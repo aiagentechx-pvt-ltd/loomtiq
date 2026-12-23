@@ -7,10 +7,14 @@ import {
   type PackingListRow,
 } from '@loomtiq/contracts';
 import type { MappedRow, RawTable } from '@loomtiq/migration';
-import { deriveCommandId } from '@loomtiq/write';
-import { findLiveReceiptBySupplierDocument } from '../infra/expected-receipt-repository';
 import { sumReceivedByOrderLine } from '../infra/goods-receipt-repository';
 import { pageOpenLines, sumDeclaredByOrderLine } from '../infra/open-line-queries';
+import {
+  documentNumberOfRow,
+  documentNumbersOf,
+  readPackingListDocument,
+  type PackingListDocument,
+} from './packing-list-document';
 import { matchPackageRow, type MatchableOpenLine } from './packing-list-matching';
 import {
   checkPackingListPackageRows,
@@ -36,9 +40,17 @@ function lineNumberOf(raw: string | undefined): number | null {
 
 async function loadOpenLines(
   caller: PurchasingReadCaller,
-  supplierId: string,
-  branchId: string,
+  search: {
+    readonly supplierId: string;
+    readonly branchId: string;
+    /**
+     * The live receipt of the file's document, imported or not. Left out of the declared total, so
+     * the save answers with the stored result or "document in use", not "beyond tolerance".
+     */
+    readonly liveReceiptId: string | null;
+  },
 ): Promise<MatchableOpenLine[]> {
+  const { supplierId, branchId, liveReceiptId } = search;
   return readInScope(caller, async (tx) => {
     const lines: MatchableOpenLine[] = [];
     for (let afterId: string | undefined; ;) {
@@ -52,7 +64,7 @@ async function loadOpenLines(
       if (page.length === 0) break;
       const lineIds = page.map((line) => line.id);
       const received = await sumReceivedByOrderLine(tx, lineIds);
-      const declared = await sumDeclaredByOrderLine(tx, lineIds);
+      const declared = await sumDeclaredByOrderLine(tx, lineIds, liveReceiptId);
       const items = await caller.ports.lookupItems(
         tx,
         page.map((line) => line.itemId),
@@ -95,23 +107,6 @@ function issueValue(args: {
     args.table.headers.indexOf(header)
   ];
   return cell === null || cell === undefined ? null : String(cell);
-}
-
-function recordDocument(
-  documents: Set<string>,
-  document: string | null | undefined,
-  issues: PackingListIssue[],
-): void {
-  if (!document) {
-    issues.push({
-      code: packingListErrors.documentMissing.code,
-      field: 'supplierDocumentNumber',
-      message: packingListErrors.documentMissing.message,
-      value: null,
-    });
-    return;
-  }
-  documents.add(document);
 }
 
 function mappingIssues(
@@ -173,16 +168,17 @@ function buildRow(args: {
   openLines: readonly MatchableOpenLine[];
   units: Awaited<ReturnType<PurchasingReadCaller['ports']['lookupUnits']>>;
   itemsByCode: Awaited<ReturnType<PurchasingReadCaller['ports']['lookupItemsByCode']>>;
-  documents: Set<string>;
 }): PackingListRow {
-  const { mappedRow, table, mapping, headerDocument, openLines, units, itemsByCode, documents } =
-    args;
+  const { mappedRow, table, mapping, headerDocument, openLines, units, itemsByCode } = args;
   const issues = mappingIssues(mappedRow, table, mapping);
-  recordDocument(
-    documents,
-    mappedRow.values['supplierDocumentNumber']?.trim() || headerDocument,
-    issues,
-  );
+  if (!documentNumberOfRow(mappedRow, headerDocument)) {
+    issues.push({
+      code: packingListErrors.documentMissing.code,
+      field: 'supplierDocumentNumber',
+      message: packingListErrors.documentMissing.message,
+      value: null,
+    });
+  }
   const quantityValue = mappedRow.values['quantity'] ?? null;
   const match = matchForRow({ mappedRow, openLines, units, itemsByCode, issues });
   issues.push(...match.issues);
@@ -227,42 +223,16 @@ function withDocumentConflict(rows: readonly PackingListRow[]): PackingListRow[]
   }));
 }
 
-function commandIdOf(supplierId: string, document: string, replaces: string | null): string {
-  return deriveCommandId(
-    supplierId,
-    replaces === null
-      ? `supplier_document:${document}`
-      : `supplier_document:${document}:replaces:${replaces}`,
-  );
-}
-
-async function liveReceiptOf(
-  caller: PurchasingReadCaller,
-  supplierId: string,
-  document: string | null,
-): Promise<PackingListPreview['liveReceipt']> {
-  if (document === null) return null;
-  const live = await readInScope(caller, (tx) =>
-    findLiveReceiptBySupplierDocument(tx, supplierId, document),
-  );
-  if (live === null) return null;
-  return {
-    id: live.id,
-    number: live.number,
-    status: live.status as 'draft' | 'submitted' | 'voided',
-  };
-}
-
 function matchMappedRows(args: {
   mapped: readonly MappedRow[];
   table: RawTable;
   mapping: PackingListMapping;
   headerDocument: string | null;
+  documentNumbers: readonly string[];
   openLines: readonly MatchableOpenLine[];
   units: Awaited<ReturnType<PurchasingReadCaller['ports']['lookupUnits']>>;
   itemsByCode: Awaited<ReturnType<PurchasingReadCaller['ports']['lookupItemsByCode']>>;
-}): { rows: PackingListRow[]; supplierDocumentNumber: string | null } {
-  const documents = new Set<string>();
+}): PackingListRow[] {
   const built = args.mapped.map((mappedRow) =>
     buildRow({
       mappedRow,
@@ -272,16 +242,23 @@ function matchMappedRows(args: {
       openLines: args.openLines,
       units: args.units,
       itemsByCode: args.itemsByCode,
-      documents,
     }),
   );
-  if (documents.size > 1) {
-    return { rows: withDocumentConflict(built), supplierDocumentNumber: null };
-  }
-  return {
-    rows: built,
-    supplierDocumentNumber: documents.size === 1 ? ([...documents][0] ?? null) : null,
-  };
+  return args.documentNumbers.length > 1 ? withDocumentConflict(built) : built;
+}
+
+/** The items and units the rows name by code. */
+async function lookupItemsAndUnits(caller: PurchasingReadCaller, mapped: readonly MappedRow[]) {
+  const itemCodes = distinctValues(mapped, 'itemCode');
+  const unitCodes = distinctValues(mapped, 'unit');
+  const itemsByCode = await readInScope(caller, (tx) =>
+    caller.ports.lookupItemsByCode(tx, itemCodes),
+  );
+  const packageUnits = packageCheckUnitCodes(mapped, caller.ports.packageTypes());
+  const units = await readInScope(caller, (tx) =>
+    caller.ports.lookupUnits(tx, [...new Set([...unitCodes, ...packageUnits])]),
+  );
+  return { itemsByCode, units };
 }
 
 /**
@@ -293,32 +270,38 @@ export async function previewPackingListForCommit(
   input: { readonly payload: unknown; readonly fileBytes: Uint8Array },
 ): Promise<{
   preview: PackingListPreview;
+  /** The voided receipt the commit replaces. */
+  replaces: string | null;
   readyPackages: ReadonlyMap<number, PackingListDeclaredPackage>;
 }> {
   const parsed = await parseAndMap(caller, input);
   if (parsed.status === 'mapping_incomplete') return incompleteMappingResult(parsed);
   const { request, table, mapping, mapped, branchId } = parsed;
-  const openLines = await loadOpenLines(caller, request.supplierId, branchId);
-  const itemCodes = distinctValues(mapped, 'itemCode');
-  const unitCodes = distinctValues(mapped, 'unit');
-  const itemsByCode = await readInScope(caller, (tx) =>
-    caller.ports.lookupItemsByCode(tx, itemCodes),
-  );
-  const packageUnits = packageCheckUnitCodes(mapped, caller.ports.packageTypes());
-  const units = await readInScope(caller, (tx) =>
-    caller.ports.lookupUnits(tx, [...new Set([...unitCodes, ...packageUnits])]),
-  );
+  const supplierAtBranch = { supplierId: request.supplierId, branchId };
+  const headerDocument = documentFromPreamble(table.preamble);
+  const documentNumbers = documentNumbersOf(mapped, headerDocument);
+  const document = await readPackingListDocument(caller, {
+    ...supplierAtBranch,
+    replaces: request.replaces,
+    documentNumbers,
+  });
+  const openLines = await loadOpenLines(caller, {
+    ...supplierAtBranch,
+    liveReceiptId: document.liveReceipt?.id ?? null,
+  });
+  const { itemsByCode, units } = await lookupItemsAndUnits(caller, mapped);
   const matched = matchMappedRows({
     mapped,
     table,
     mapping,
-    headerDocument: documentFromPreamble(table.preamble),
+    headerDocument,
+    documentNumbers,
     openLines,
     units,
     itemsByCode,
   });
   const checked = checkPackingListPackageRows({
-    rows: matched.rows,
+    rows: matched,
     mapped,
     table,
     mapping,
@@ -328,20 +311,18 @@ export async function previewPackingListForCommit(
     ports: caller.ports,
     units,
   });
-  const document = matched.supplierDocumentNumber;
   return {
     preview: packingListPreviewSchema.parse(
       previewResultOf({
-        request,
+        document,
         table,
         mapping,
         rows: checked.rows,
-        readyBeforeChecks: matched.rows.filter((row) => row.outcome === 'ready'),
+        readyBeforeChecks: matched.filter((row) => row.outcome === 'ready'),
         openLines,
-        supplierDocumentNumber: document,
-        liveReceipt: await liveReceiptOf(caller, request.supplierId, document),
       }),
     ),
+    replaces: document.replaces,
     readyPackages: checked.readyPackages,
   };
 }
@@ -362,23 +343,18 @@ export async function previewPackingList(
 const englishYesNoTranslations = packingListYesNoTranslations(packingListTemplateBooleanWords);
 
 function previewResultOf(args: {
-  request: { supplierId: string; replaces: string | null };
+  document: PackingListDocument;
   table: RawTable;
   mapping: PackingListMapping;
   rows: PackingListRow[];
   readyBeforeChecks: PackingListRow[];
   openLines: readonly MatchableOpenLine[];
-  supplierDocumentNumber: string | null;
-  liveReceipt: PackingListPreview['liveReceipt'];
 }): PackingListPreview {
   const readyRows = args.rows.filter((row) => row.outcome === 'ready');
   return {
-    supplierDocumentNumber: args.supplierDocumentNumber,
-    commandId:
-      args.supplierDocumentNumber === null
-        ? null
-        : commandIdOf(args.request.supplierId, args.supplierDocumentNumber, args.request.replaces),
-    liveReceipt: args.liveReceipt,
+    supplierDocumentNumber: args.document.number,
+    commandId: args.document.commandId,
+    liveReceipt: args.document.liveReceipt,
     headers: args.table.headers,
     mapping: args.mapping,
     suggestedMapping: null,

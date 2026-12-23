@@ -7,10 +7,17 @@ export function staleDraft(receipt: GoodsReceiptRecord) {
   return versionConflict(receipt, receipt.lastSavedByName);
 }
 
-/** The receipt exists and is still a draft. */
-export async function loadOpenDraft(tx: AppDatabase, id: string): Promise<GoodsReceiptRecord> {
+/**
+ * An open draft of the active branch. A draft of another branch is not found: a confirm takes its
+ * number and posts its stock at the active branch, so it would book the goods at the wrong one.
+ */
+export async function loadOpenDraft(
+  tx: AppDatabase,
+  id: string,
+  branchId: string,
+): Promise<GoodsReceiptRecord> {
   const receipt = await findGoodsReceipt(tx, id);
-  if (!receipt) {
+  if (!receipt || receipt.branchId !== branchId) {
     throw notFound('Goods receipt', id);
   }
   if (receipt.status !== 'draft') {
@@ -19,14 +26,13 @@ export async function loadOpenDraft(tx: AppDatabase, id: string): Promise<GoodsR
   return receipt;
 }
 
-/** The draft the client read: it is still a draft and has the version the client saw. */
+/** The draft the client read: an open draft of the branch, at the version the client saw. */
 export async function loadDraft(
   tx: AppDatabase,
-  id: string,
-  expectedVersion: number | null,
+  read: { goodsReceiptId: string; branchId: string; expectedVersion: number | null },
 ): Promise<GoodsReceiptRecord> {
-  const receipt = await loadOpenDraft(tx, id);
-  if (receipt.version !== expectedVersion) {
+  const receipt = await loadOpenDraft(tx, read.goodsReceiptId, read.branchId);
+  if (receipt.version !== read.expectedVersion) {
     throw staleDraft(receipt);
   }
   return receipt;

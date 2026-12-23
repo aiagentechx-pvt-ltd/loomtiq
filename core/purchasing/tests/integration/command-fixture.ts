@@ -13,7 +13,7 @@ import {
   type SeededUser,
 } from '@loomtiq/testing';
 import { withScopedTransaction, type VerifiedAuthContext } from '@loomtiq/tenancy';
-import type { WriteCaller } from '@loomtiq/write';
+import { deriveCommandId, type WriteCaller } from '@loomtiq/write';
 import type { NamedRecord, PurchasingCommandOptions, UnitRecord } from '../../index';
 import type { PurchasingRequest } from '../../api/request';
 import type { PurchasingReadCaller } from '../../application/read-support';
@@ -43,6 +43,17 @@ export function home(): Home {
     throw new Error('the fixture needs a tenant with a company and a branch');
   }
   return { tenant, company, branch, user: tenant.users.corporate };
+}
+
+/** The home user at the tenant's other branch, with that branch's company. */
+export function otherBranch(): Home {
+  const at = home();
+  const branch = at.tenant.branches.find((candidate) => candidate.id !== at.branch.id);
+  const company = at.tenant.companies.find((candidate) => candidate.id === branch?.companyId);
+  if (!branch || !company) {
+    throw new Error('the fixture needs a second branch');
+  }
+  return { ...at, branch, company };
 }
 
 function authOf(user: SeededUser): VerifiedAuthContext {
@@ -187,8 +198,11 @@ export function optionsFor(
   };
 }
 
-/** The number series the seed would create: no branch token, so one counter per company. */
-export async function createSeries(at: Home): Promise<void> {
+/**
+ * The number series the seed would create: no branch token, so one counter per company. A second
+ * company needs a prefix, because a number is unique in the tenant.
+ */
+export async function createSeries(at: Home, prefix = ''): Promise<void> {
   await asUser(database, at.user, async (tx) => {
     for (const [documentType, template] of [
       ['purchase_order', 'PO-{seq:5}'],
@@ -201,7 +215,7 @@ export async function createSeries(at: Home): Promise<void> {
         actorId: at.user.id,
         companyId: at.company.id,
         documentType,
-        template,
+        template: `${prefix}${template}`,
       });
     }
   });
@@ -274,6 +288,21 @@ export function auditedValues(user: SeededUser, entityId: string, fieldName: str
       .orderBy(auditEntryProbe.id);
     return rows.map((row): unknown => (row.after === null ? null : JSON.parse(row.after)));
   });
+}
+
+/** The command id a packing list preview derives at the home branch, or at the branch given. */
+export function packingListCommandId(source: {
+  supplierId: string;
+  document: string;
+  replaces?: string | null;
+  branchId?: string;
+}): string {
+  const { supplierId, document, replaces = null, branchId = home().branch.id } = source;
+  const importKey = `branch:${branchId}:supplier_document:${document}`;
+  return deriveCommandId(
+    supplierId,
+    replaces === null ? importKey : `${importKey}:replaces:${replaces}`,
+  );
 }
 
 /** Receipts and audit rows now in the database: what a rolled-back command must not leave. */

@@ -92,6 +92,7 @@ async function checkSupplierAndLines(
   );
   const orderLines = await findOrderLines(
     tx,
+    options.branchId,
     input.lines.map((line) => line.purchaseOrderLineId),
   );
   input.lines.forEach((line, index) => {
@@ -109,16 +110,18 @@ async function checkSupplierAndLines(
 
 /**
  * One live receipt (draft or submitted) per supplier document. `replaces` must name a voided
- * receipt of the same supplier and document. The partial unique index decides a race.
+ * receipt of the same branch, supplier and document. The partial unique index decides a race.
  */
 async function assertSupplierDocumentRules(
   tx: AppDatabase,
   input: Pick<SaveExpectedReceiptInput, 'supplierId' | 'supplierDocumentRef' | 'replaces'>,
+  branchId: string,
 ): Promise<void> {
   if (input.replaces !== null) {
     const replaced = await findExpectedReceiptReplaceTarget(tx, input.replaces);
     if (
       replaced === null ||
+      replaced.branchId !== branchId ||
       replaced.status !== 'voided' ||
       replaced.supplierId !== input.supplierId ||
       replaced.supplierDocumentRef !== input.supplierDocumentRef
@@ -208,8 +211,9 @@ export function saveExpectedReceiptCommand(
         throw invalid('expectedReceiptId', inventoryCommandErrors.notSupportedYet.message);
       }
       await checkSupplierAndLines(options, tx, input);
+      // The document first: one in use is refused as in use, not as beyond tolerance.
+      await assertSupplierDocumentRules(tx, input, options.branchId);
       await assertDeclaredWithinTolerance(tx, input.lines);
-      await assertSupplierDocumentRules(tx, input);
       const id = uuidv7();
       const lines = input.lines.map(toNewLine);
       await insertReceiptOrRefuse(tx, {
