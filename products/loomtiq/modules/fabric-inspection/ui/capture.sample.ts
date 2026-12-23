@@ -10,7 +10,7 @@ import {
   type Score,
   type VoidResultLineInput,
 } from '@loomtiq/contracts';
-import type { CaptureOutcome, QualityInspectionApi } from '@loomtiq/quality/ui';
+import type { CaptureOutcome, QualityInspectionApi, StartOutcome } from '@loomtiq/quality/ui';
 
 export const sampleRequestId = '0199b2a0-7c31-7abc-8def-0f0000000001';
 
@@ -168,6 +168,8 @@ export class SampleCaptureApi implements QualityInspectionApi {
   defectRefusal: { code: string; message: string } | null = null;
   /** Defect commands that are recorded and then fail without an answer, as a lost connection does. */
   lostDefectAnswers = 0;
+  /** Finish-lot commands that are carried out and then fail without an answer. */
+  lostLotFinishAnswers = 0;
   /** Reads that fail before the next one is answered. */
   failedReadsLeft = 0;
   private current: InspectionRun;
@@ -264,7 +266,7 @@ export class SampleCaptureApi implements QualityInspectionApi {
   }
 
   /** Refuses as the server does: a unit with lines still open, then too few finished units. */
-  finishInspection(command: FinishInspectionInput): Promise<CaptureOutcome> {
+  finishInspection(command: FinishInspectionInput): Promise<StartOutcome> {
     this.lotFinishes.push(command);
     const { units, standard } = this.current;
     const hasUnfinishedWork = units.some(
@@ -277,8 +279,22 @@ export class SampleCaptureApi implements QualityInspectionApi {
     if (units.filter((unit) => unit.state === 'finished').length < standard.minimumUnits) {
       return Promise.resolve({ ok: false, failure: captureErrors.tooFewUnits });
     }
-    this.current = { ...this.current, state: 'finished', requestVersion: requestVersion + 1 };
-    return Promise.resolve({ ok: true, result: { commandId: command.commandId, lineId: null } });
+    const version = requestVersion + 1;
+    this.current = { ...this.current, state: 'finished', requestVersion: version };
+    if (this.lostLotFinishAnswers > 0) {
+      this.lostLotFinishAnswers -= 1;
+      return Promise.reject(new Error('The server did not answer.'));
+    }
+    return Promise.resolve({
+      ok: true,
+      result: {
+        commandId: command.commandId,
+        requestId: command.requestId,
+        inspectionId: this.current.inspectionId,
+        version,
+        state: 'awaiting_decision',
+      },
+    });
   }
 
   startInspection = notUsed;
