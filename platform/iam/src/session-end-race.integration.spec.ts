@@ -178,6 +178,20 @@ describe('a token stored while its session ends (integration)', () => {
     await ending;
   }
 
+  /** Ends the person's other sessions while a token is stored for `other`: a new sign-in is kept. */
+  async function expectOnlyKeptAfterRevoke(userId: string, other: SignIn): Promise<void> {
+    const kept = await signIn(userId);
+
+    await endDuringStore(userId, other.sessionId, () =>
+      revokeOtherSessions({ db }, userId, kept.refreshToken),
+    );
+
+    expect(await leftOf(userId)).toEqual({
+      sessions: [kept.sessionId],
+      tokens: [storedRefreshToken(kept.refreshToken)],
+    });
+  }
+
   async function expectUsedUp(refreshToken: string): Promise<void> {
     const [presented] = await db
       .select({ revoked: oauthRefreshToken.revoked })
@@ -261,17 +275,7 @@ describe('a token stored while its session ends (integration)', () => {
 
   it('#972 TC1 ending the other sessions leaves no token stored meanwhile, and keeps the kept one', async () => {
     const userId = await makeUser();
-    const kept = await signIn(userId);
-    const other = await signIn(userId);
-
-    await endDuringStore(userId, other.sessionId, () =>
-      revokeOtherSessions({ db }, userId, kept.refreshToken),
-    );
-
-    expect(await leftOf(userId)).toEqual({
-      sessions: [kept.sessionId],
-      tokens: [storedRefreshToken(kept.refreshToken)],
-    });
+    await expectOnlyKeptAfterRevoke(userId, await signIn(userId));
   });
 
   it('#972 TC1 revoking a user leaves no token stored meanwhile', async () => {
@@ -368,17 +372,7 @@ describe('a token stored while its session ends (integration)', () => {
 
   it('#976 TC1 ending the other sessions during a refresh of an expired one leaves only the kept one', async () => {
     const userId = await makeUser();
-    const kept = await signIn(userId);
-    const other = await signInWithExpiredSession(userId);
-
-    await endDuringStore(userId, other.sessionId, () =>
-      revokeOtherSessions({ db }, userId, kept.refreshToken),
-    );
-
-    expect(await leftOf(userId)).toEqual({
-      sessions: [kept.sessionId],
-      tokens: [storedRefreshToken(kept.refreshToken)],
-    });
+    await expectOnlyKeptAfterRevoke(userId, await signInWithExpiredSession(userId));
   });
 
   it('#976 TC2 an expired session stays while its refresh token lives, and the token still refreshes', async () => {
