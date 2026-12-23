@@ -145,13 +145,13 @@ describe('sign-in notice routes', () => {
       IAM_DATABASE_URL: iamUrl,
       BETTER_AUTH_SECRET: 'local-only-iam-secret-change-me-now',
       sessionKey: Buffer.from('local-only-session-key-32-bytes!'),
+      BACKGROUND_WORKERS: 'off',
     };
     const opened = openIamDirectory(env);
     closeIam = () => opened.pool.end();
     app = await NestFactory.create(
       AppModule.register(env, {
         access: { verifier, resolver: orgScopeResolver(database.app), identity: opened.directory },
-        employmentExit: { tenants: () => Promise.resolve([home().id]), intervalMs: 0 },
       }),
       { logger: false },
     );

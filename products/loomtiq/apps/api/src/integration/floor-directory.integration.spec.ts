@@ -153,14 +153,11 @@ describe('API-A01 floor directory in the host', () => {
       IAM_DATABASE_URL: iamUrl,
       BETTER_AUTH_SECRET: 'local-only-iam-secret-change-me-now',
       sessionKey: Buffer.from('local-only-session-key-32-bytes!'),
+      BACKGROUND_WORKERS: 'off',
     };
     app = await NestFactory.create(
       AppModule.register(env, {
         access: { verifier, resolver: orgScopeResolver(database.app) },
-        employmentExit: {
-          tenants: () => Promise.resolve(database.fixture.tenants.map((tenant) => tenant.id)),
-          intervalMs: 0,
-        },
       }),
       { logger: false },
     );

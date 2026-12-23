@@ -288,11 +288,11 @@ describe('Workforce exit blocks access', () => {
       IAM_DATABASE_URL: 'postgresql://iam:iam@localhost:5432/iam',
       BETTER_AUTH_SECRET: 'local-only-iam-secret-change-me-now',
       sessionKey: Buffer.from('local-only-session-key-32-bytes!'),
+      BACKGROUND_WORKERS: 'off',
     };
     app = await NestFactory.create(
       AppModule.register(env, {
         access: { verifier, resolver, identity },
-        employmentExit: { tenants: () => Promise.resolve([home().id]), intervalMs: 0 },
       }),
       { logger: false },
     );
@@ -587,8 +587,21 @@ describe('Workforce exit blocks access', () => {
     expect((await request('104382')).status).toBe(200);
   });
 
-  it('is built into the API', () => {
-    expect(app.get(EMPLOYMENT_EXIT_CONSUMER)).toBeInstanceOf(EmploymentExitConsumer);
+  it('is built into the API', async () => {
+    // Never started, so no worker runs.
+    const host = await NestFactory.create(
+      AppModule.register(
+        { ...env, BACKGROUND_WORKERS: 'on' },
+        {
+          access: { verifier, resolver, identity },
+          employmentExit: { tenants: () => Promise.resolve([home().id]) },
+        },
+      ),
+      { logger: false },
+    );
+
+    expect(host.get(EMPLOYMENT_EXIT_CONSUMER)).toBeInstanceOf(EmploymentExitConsumer);
+    await host.close();
   });
 
   it('stops with the API after the event in flight, leaving the rest for the next start', async () => {
@@ -606,10 +619,13 @@ describe('Workforce exit blocks access', () => {
     });
     // A long interval: only the pass that runs at start-up happens during the test.
     const running = await NestFactory.create(
-      AppModule.register(env, {
-        access: { verifier, resolver, identity },
-        employmentExit: { tenants: () => Promise.resolve([home().id]), intervalMs: 3_600_000 },
-      }),
+      AppModule.register(
+        { ...env, BACKGROUND_WORKERS: 'on' },
+        {
+          access: { verifier, resolver, identity },
+          employmentExit: { tenants: () => Promise.resolve([home().id]), intervalMs: 3_600_000 },
+        },
+      ),
       { logger: false },
     );
     await running.init();

@@ -366,6 +366,7 @@ describe('giving access from the employee record', () => {
       IAM_DATABASE_URL: 'postgresql://iam:iam@localhost:5432/iam',
       BETTER_AUTH_SECRET: 'local-only-iam-secret-change-me-now',
       sessionKey: Buffer.from('local-only-session-key-32-bytes!'),
+      BACKGROUND_WORKERS: 'off',
     };
     app = await NestFactory.create(
       AppModule.register(env, {
@@ -386,7 +387,6 @@ describe('giving access from the employee record', () => {
             };
           },
         },
-        employmentExit: { tenants: () => Promise.resolve([home().id]), intervalMs: 0 },
       }),
       { logger: false },
     );
@@ -837,8 +837,19 @@ describe('giving access from the employee record', () => {
     const before = await call('GET', `/v1/access/users/${user.id}`, bearer);
     expect(userDataSchema.parse(before.body.data).accessState).toBe('blocked-workforce-exit');
 
-    const consumer = app.get<EmploymentExitConsumer>(EMPLOYMENT_EXIT_CONSUMER);
-    await consumer.runOnce();
+    // The consumer as the API builds it. This host is never started, so no worker runs.
+    const consumerHost = await NestFactory.create(
+      AppModule.register(
+        { ...env, BACKGROUND_WORKERS: 'on' },
+        {
+          access: { verifier, resolver, identity },
+          employmentExit: { tenants: () => Promise.resolve([home().id]) },
+        },
+      ),
+      { logger: false },
+    );
+    await consumerHost.get<EmploymentExitConsumer>(EMPLOYMENT_EXIT_CONSUMER).runOnce();
+    await consumerHost.close();
     expect(await openUnits('named-user')).toBe(0);
     const after = await call('GET', `/v1/access/users/${user.id}`, bearer);
     expect(userDataSchema.parse(after.body.data)).toMatchObject({

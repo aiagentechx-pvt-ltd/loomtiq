@@ -33,6 +33,8 @@ A new purpose adds its own internal key to the owning module's `permissions`, a 
 
 `src/system/session-end-providers.ts` runs access's `SessionEndPass` every hour, and at API start, while `BACKGROUND_WORKERS` is not `off`, on its own pool. The pass ends sessions past their longest time that nobody used again, and the refresh tokens IAM did not end. Its audit rows name the system actor `system: session end`, and the person in `user_id`. It writes only session rows, which need no permission key, so it has no `systemPurpose`. `PassWorker` (`pass-worker.ts`) is the timer: use it for the next job of this kind.
 
+A spec that boots `AppModule` and empties tables (`database.reset()`) sets `BACKGROUND_WORKERS: 'off'` when it gives a tenant list or no `access.identity`: a pass that reads while the tables are emptied can deadlock with it. A test that needs a worker's job takes it from a second host that is never started.
+
 ## Seats, sites and the access-request mark
 
 - `AppModule` always composes the named-user seat release in front of any `onUserDeactivated` hook a caller passes, for the access module and for the exit consumer alike.
