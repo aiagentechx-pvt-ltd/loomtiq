@@ -435,6 +435,7 @@ describe('a token stored while its session ends (integration)', () => {
   it('#976 TC4 two revokes of one person run one after the other', async () => {
     const userId = await makeUser();
     const { refreshToken } = await signIn(userId);
+    await signIn(userId);
     let revoking: Promise<unknown> = Promise.resolve();
 
     await db.transaction(async (otherRevoke) => {
@@ -444,7 +445,7 @@ describe('a token stored while its session ends (integration)', () => {
         revokeOtherSessions({ db }, userId, refreshToken),
       ]);
       expect(await isDoneWithin(revoking, LOCK_WAIT_MS)).toBe(false);
-      expect((await leftOf(userId)).sessions).toHaveLength(1);
+      expect((await leftOf(userId)).sessions).toHaveLength(2);
     });
 
     await revoking;
