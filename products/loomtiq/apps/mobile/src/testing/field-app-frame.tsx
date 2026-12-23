@@ -10,6 +10,7 @@ import type { AppRoute, ScreenProps } from '../navigation/routes';
 const session: SignInSession = {
   accessToken: () => Promise.resolve('token'),
   signOut: () => Promise.resolve({ signedOut: true, revokeFailed: false }),
+  reportActivity: () => Promise.resolve(),
   signIn: () => Promise.resolve(),
   signInOnDevice: () => Promise.resolve({ kind: 'signed-in' }),
   setPinOnDevice: () => Promise.resolve(),

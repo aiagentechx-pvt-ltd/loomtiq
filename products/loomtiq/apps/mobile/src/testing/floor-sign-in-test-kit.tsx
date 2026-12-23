@@ -66,6 +66,7 @@ export function sessionHolding(holder?: string): SignInSession {
       signedInAs = 'E0042';
       return { kind: 'signed-in' };
     },
+    reportActivity: async () => undefined,
     setPinOnDevice: async () => {
       signedInAs = 'E0042';
     },
