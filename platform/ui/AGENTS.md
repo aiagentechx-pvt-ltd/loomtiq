@@ -20,4 +20,4 @@ The login shell imports `@loomtiq/ui/shell`. That entry must not import the grid
 - Do not add a component library, form library, or icon package that technical plan D21 does not name.
 - Product code may not import `antd` or use its `ant-*` class names or `--ant-*` variables; lint and a stylesheet scan in `tools/workspace-plugin` enforce it. Antd-specific styling lives here or in `platform/schema`. When a screen needs a bare control, wrap it in `src/components/controls.tsx` with narrow props that expose no Ant Design types.
 - Per-tenant logo and accent administration is not built. Do not add an accent gate here.
-- Storybook axe does not run in CI. Keep `@storybook/addon-a11y` for local runs.
+- Every kit story is checked with axe in the unit tests, in jsdom, against a baseline that may only shrink (`src/stories/axe`). A new stories file needs a three-line `<Name>.axe.spec.ts` there; copy one. `@storybook/addon-a11y` stays for local runs in a real browser.
