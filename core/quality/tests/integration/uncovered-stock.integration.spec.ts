@@ -47,6 +47,12 @@ describe('stock on hold that no request covers', () => {
     return created.requestId;
   }
 
+  function setState(requestId: string, state: string) {
+    return asUser(database, clerk(), (tx) =>
+      tx.update(inspectionRequest).set({ state }).where(eq(inspectionRequest.id, requestId)),
+    );
+  }
+
   /** Inventory finds 5 MTR on the key that no request asked about. */
   function raiseHeldStock(stockKeyId: string) {
     status.behaviour.uncovered = [
@@ -103,6 +109,7 @@ describe('stock on hold that no request covers', () => {
     const untouchedKeyId = uuidv7();
     const untouched = await requestOn(untouchedKeyId, 'L-1');
     const raised = await requestOn(raisedKeyId, 'L-2');
+    await setState(await requestOn(uuidv7(), 'L-3'), 'cancelled');
     raiseHeldStock(raisedKeyId);
     const command = rejectReceiptCommand({ branchId: branchOf(home(), 0).id, ports: status });
     const refusal = await refusalBody(
@@ -156,9 +163,7 @@ describe('stock on hold that no request covers', () => {
       const sharedKeyId = uuidv7();
       const decided = await requestOn(sharedKeyId, 'L-1');
       const other = await requestOn(sharedKeyId, 'L-2');
-      await asUser(database, clerk(), (tx) =>
-        tx.update(inspectionRequest).set({ state }).where(eq(inspectionRequest.id, other)),
-      );
+      await setState(other, state);
       await decideWith(status, decisionBody(decided));
       expect(status.checkedKeys).toEqual([
         { stockKeyId: sharedKeyId, moved: [LOT_QUANTITY], waiting },
