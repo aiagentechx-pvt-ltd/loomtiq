@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MessageKey } from '../i18n/en';
 import { UiKitProvider } from '../provider/ui-provider';
 import { installViewport } from '../test/viewport';
@@ -123,11 +123,13 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-// The first render of the page and its panel is slow. Pay for it as the file loads, so neither a test's
-// timeout nor a hook's carries it.
-renderDashboard({ home: { widgets: [], suggestions: 'shown', dismissed: [] } });
-fireEvent.click(button('Add widget'));
-cleanup();
+// The first render of the page and its panel is slow. Pay for it here, under the hook's
+// timeout, so no test's own timeout carries it.
+beforeAll(() => {
+  renderDashboard({ home: { widgets: [], suggestions: 'shown', dismissed: [] } });
+  fireEvent.click(button('Add widget'));
+  cleanup();
+});
 
 describe('MyHome', () => {
   it('with home not set, places every usable widget in registry order', () => {
