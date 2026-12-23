@@ -1,12 +1,13 @@
-import { useCallback, useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import type { PackingListCommitResult } from '@loomtiq/contracts';
-import { InlineAlert, usePagedLoad } from '@loomtiq/ui/form';
+import { InlineAlert } from '@loomtiq/ui/form';
 import { PageFrame, useMessages, type Crumb } from '@loomtiq/ui/shell';
 import { InboundHeaderActions } from './inbound-header-actions';
 import { packageCountTotal } from './package-counts';
 import type { ReplaceReceiptApi } from './packing-list-replace';
 import { PackingListUpload, type PackingListUploadProps } from './packing-list-upload';
 import type { InboundPackingListApi, PurchasingReadApi } from './purchasing-read-api';
+import { useOpenOrderSuppliers } from './use-open-order-suppliers';
 
 const PACKING_LIST_BOARD_LOOKUP_SIZE = 100;
 
@@ -49,25 +50,24 @@ function importedTitle(
   });
 }
 
-type UploadFromBoardProps = Omit<
+interface UploadFromBoardProps extends Pick<
   PackingListUploadProps,
-  'api' | 'suppliers' | 'suppliersProblem' | 'fixedSupplierId'
-> & { api: InboundPackingListApi };
+  'open' | 'replaceApi' | 'onClose' | 'onImported' | 'onReceiptsChanged'
+> {
+  api: InboundPackingListApi;
+}
 
 /** The upload for a clerk, who picks one of the suppliers with open order lines. */
 function UploadFromBoard({ api, ...upload }: UploadFromBoardProps) {
   const t = useMessages();
-  const loadSuppliers = useCallback(
-    async () => ({ rows: (await api.openOrderSuppliers()).rows, nextPageToken: null }),
-    [api],
-  );
-  const { state, retry } = usePagedLoad(loadSuppliers);
+  const { state, retry } = useOpenOrderSuppliers(api);
   const suppliers = state.kind === 'ready' ? state.rows : [];
   return (
     <PackingListUpload
       {...upload}
       api={api}
       suppliers={suppliers.map(({ id, code, name }) => ({ value: id, label: `${code} ${name}` }))}
+      suppliersLoading={state.kind === 'loading'}
       suppliersProblem={
         <>
           {state.kind === 'failed' ? (

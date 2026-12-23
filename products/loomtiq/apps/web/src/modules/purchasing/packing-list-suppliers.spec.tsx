@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -39,10 +39,33 @@ describe('suppliers of the packing list upload', () => {
     ['TC1', 'a board without the supplier', new MemoryPurchasingReadApi()],
     ['TC2', 'an empty board', new MemoryPurchasingReadApi([])],
   ])('#1192 %s offers a supplier with open order lines on %s', async (_case, _name, board) => {
-    const dialog = await openUploadOn(board, uploadApiWith([newSupplier]));
-
+    const api = uploadApiWith([newSupplier]);
+    const templates = vi.spyOn(api, 'packingListTemplate');
+    const dialog = await openUploadOn(board, api);
     await pickUploadSupplier('SUP-099 New Supplier');
-    expect(within(dialog).getByRole('button', { name: 'Download template' })).toBeEnabled();
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Download template' }));
+
+    expect(templates).toHaveBeenCalledWith({ supplierId: newSupplier.id });
+  });
+
+  it('#1192 TC1 shows that the suppliers are loading, and picks none beforehand', async () => {
+    const api = uploadApiWith([newSupplier]);
+    let finishRead = () => {};
+    vi.spyOn(api, 'openOrderSuppliers').mockReturnValue(
+      new Promise((resolve) => {
+        finishRead = () => resolve({ rows: [newSupplier] });
+      }),
+    );
+    const dialog = await openUploadOn(new MemoryPurchasingReadApi(), api);
+
+    expect(await within(dialog).findByText('Loading options')).toBeInTheDocument();
+    finishRead();
+
+    await waitFor(() =>
+      expect(within(dialog).queryByText('Loading options')).not.toBeInTheDocument(),
+    );
+    expect(within(dialog).getByRole('button', { name: 'Download template' })).toBeDisabled();
   });
 
   it('#1192 TC2 says so when no supplier has an open order line', async () => {

@@ -5,7 +5,7 @@ import { httpGateApi } from '@loomtiq/gate/ui';
 import { httpInventoryReadApi } from '@loomtiq/inventory/ui';
 import { httpPurchasingApi, InboundBoard, NO_ACCESS } from '@loomtiq/purchasing/ui';
 import { useSession } from '../../session/session';
-import { allowsScreen } from '../registry';
+import { allows, allowsScreen } from '../registry';
 import { canEnterExpectedReceipt, canReplaceExpectedReceipt } from './expected-receipt-access';
 
 const GATE_PATH = '/purchasing/gate';
@@ -54,7 +54,7 @@ export default function InboundPage() {
   return (
     <InboundBoard
       api={api}
-      packingListApi={api}
+      packingListApi={allows(menu, 'purchasing.expected-receipt.save') ? api : undefined}
       replaceApi={canReplaceExpectedReceipt(menu) ? api : undefined}
       onNewExpectedReceipt={actionWhen(canEnterExpectedReceipt(menu), openNewExpectedReceipt)}
       vehiclesOnSite={
