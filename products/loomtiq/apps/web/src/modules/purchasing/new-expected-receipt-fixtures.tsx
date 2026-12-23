@@ -38,11 +38,15 @@ export function openScreen(
   return { container, onSaved, onBack };
 }
 
-export async function pickSupplier(name: string) {
-  fireEvent.mouseDown(await screen.findByRole('combobox', { name: /Supplier/ }));
-  const option = (await screen.findAllByTitle(name)).at(-1);
-  if (!option) throw new Error(`No supplier ${name} is offered.`);
+export async function pickOption(list: HTMLElement, label: string) {
+  fireEvent.mouseDown(list);
+  const option = (await screen.findAllByTitle(label)).at(-1);
+  if (!option) throw new Error(`The list does not offer ${label}.`);
   await userEvent.click(option);
+}
+
+export async function pickSupplier(name: string) {
+  await pickOption(await screen.findByRole('combobox', { name: /Supplier/ }), name);
 }
 
 /** The sample supplier with one line in a unit counted whole and one in a unit with six decimals. */
@@ -61,14 +65,24 @@ export const typeQuantity = (line: string, value: string) =>
 export const saveButton = () => screen.getByRole('button', { name: /Save and submit$/ });
 export const arrivalDate = () => screen.getByRole('textbox', { name: /Arrival date/ });
 
-function enterArrivalDate() {
-  fireEvent.mouseDown(arrivalDate());
-  fireEvent.change(arrivalDate(), { target: { value: '2026-12-28' } });
-  fireEvent.keyDown(arrivalDate(), { key: 'Enter', keyCode: 13 });
+export function enterDate(box: HTMLElement, date: string) {
+  fireEvent.mouseDown(box);
+  fireEvent.change(box, { target: { value: date } });
+  fireEvent.keyDown(box, { key: 'Enter', keyCode: 13 });
 }
+
+export const addPackage = (line = wholeUnitLine) =>
+  userEvent.click(screen.getByRole('button', { name: `Add package to ${line}` }));
+export const boxOf = (column: string, number: number, line = wholeUnitLine) =>
+  screen.getByRole('textbox', { name: `${column} of package ${number}, ${line}` });
+export const typeInPackage = (column: string, number: number, value: string) =>
+  fireEvent.change(boxOf(column, number), { target: { value } });
+export const typeOf = (number: number) =>
+  screen.getByRole('combobox', { name: `Type of package ${number}, ${wholeUnitLine}` });
+export const pickType = (number: number, label: string) => pickOption(typeOf(number), label);
 
 export async function fillIn() {
   await chooseSupplier();
   await tickLine(wholeUnitLine);
-  enterArrivalDate();
+  enterDate(arrivalDate(), '2026-12-28');
 }

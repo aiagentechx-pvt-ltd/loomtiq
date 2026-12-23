@@ -14,13 +14,19 @@ import { useMessages } from '@loomtiq/ui/shell';
 import {
   lineQuantityOf,
   packageFieldKey,
+  packageTypeOf,
   type ChosenLine,
   type PackageDraft,
   type PackageField,
 } from './declared-packages-logic';
 import { ChoiceCell, EntryCell } from './entry-cell';
+import { PackageAttributeFields } from './package-attribute-fields';
+import { attributeFieldKey, withType } from './package-attributes-logic';
 import { lineUnitOf, quantityProblem } from './quantity-entry';
 import type { NewExpectedReceiptForm } from './use-new-expected-receipt';
+
+/** The columns of the packages table, which a package's attributes span. */
+const PACKAGE_COLUMNS = 7;
 
 interface PackageRowProps {
   line: ChosenLine['line'];
@@ -40,9 +46,15 @@ function PackageRow({ line, draft, index, form, onRemove }: PackageRowProps) {
     problem: form.packageProblems[packageFieldKey(line.purchaseOrderLineId, index, field)],
     onChange: (value: string) => form.changePackage(line, { ...draft, [field]: value }),
   });
-  const types = form.packageTypes.state.kind === 'ready' ? form.packageTypes.state.rows : [];
   // `false` would turn the boxes on again inside `LockedFields`.
-  const weightsOff = form.weightUnit === null ? true : undefined;
+  const weightsOff = form.packageRules.weightUnit === null ? true : undefined;
+  const { packageTypes } = form.packageRules;
+  function changeType(typeKey: string) {
+    const to = packageTypeOf({ typeKey }, form.packageRules);
+    if (to !== undefined) {
+      form.changePackage(line, withType(draft, packageTypeOf(draft, form.packageRules), to));
+    }
+  }
   return (
     <tr>
       <td>
@@ -51,7 +63,8 @@ function PackageRow({ line, draft, index, form, onRemove }: PackageRowProps) {
       <td>
         <ChoiceCell
           {...cell('typeKey')}
-          options={types.map((type) => ({ value: type.typeKey, label: type.label }))}
+          options={packageTypes.map(({ typeKey, label }) => ({ value: typeKey, label }))}
+          onChange={changeType}
         />
       </td>
       <td>
@@ -76,6 +89,42 @@ function PackageRow({ line, draft, index, form, onRemove }: PackageRowProps) {
         </Button>
       </td>
     </tr>
+  );
+}
+
+/** The attributes of the package's type under its row, because each type asks for its own. */
+function AttributesRow({ line, draft, index, form }: Omit<PackageRowProps, 'onRemove'>) {
+  const t = useMessages();
+  const attributes = packageTypeOf(draft, form.packageRules)?.attributes ?? [];
+  if (attributes.length === 0 && draft.droppedAttributes.length === 0) {
+    return null;
+  }
+  const names = { number: index + 1, order: line.purchaseOrder.number, line: line.lineNumber };
+  return (
+    <tr>
+      <td colSpan={PACKAGE_COLUMNS}>
+        <PackageAttributeFields
+          label={t('purchasing.newExpectedReceipt.attributesOf', names)}
+          attributes={attributes}
+          values={draft.attributes}
+          problemOf={(code) =>
+            form.packageProblems[attributeFieldKey(line.purchaseOrderLineId, index, code)]
+          }
+          dropped={draft.droppedAttributes}
+          onChange={(values) => form.changePackage(line, { ...draft, attributes: values })}
+          onDismissDropped={() => form.dismissDropped(line, draft.key)}
+        />
+      </td>
+    </tr>
+  );
+}
+
+function PackageRows(props: PackageRowProps) {
+  return (
+    <>
+      <PackageRow {...props} />
+      <AttributesRow {...props} />
+    </>
   );
 }
 
@@ -133,10 +182,13 @@ function LinePackages({ chosen, form }: { chosen: ChosenLine; form: NewExpectedR
               className="lq-plan-table"
               aria-label={t('purchasing.newExpectedReceipt.packagesOfLine', names)}
             >
-              <PackagesTableHead unit={unit} weightUnit={form.weightUnit?.code ?? null} />
+              <PackagesTableHead
+                unit={unit}
+                weightUnit={form.packageRules.weightUnit?.code ?? null}
+              />
               <tbody>
                 {packages.map((draft, index) => (
-                  <PackageRow
+                  <PackageRows
                     key={draft.key}
                     line={line}
                     draft={draft}

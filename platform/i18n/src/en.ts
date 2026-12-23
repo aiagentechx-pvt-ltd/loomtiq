@@ -2538,6 +2538,13 @@ export const en = {
   'purchasing.newExpectedReceipt.package.grossWeight':
     'Gross weight of package {number}, {order} line {line}',
   'purchasing.newExpectedReceipt.package.remove': 'Remove package {number}, {order} line {line}',
+  'purchasing.newExpectedReceipt.attributesOf':
+    'Attributes of package {number}, {order} line {line}',
+  'purchasing.newExpectedReceipt.attributesDropped':
+    'Removed, because the new type does not take them: {names}.',
+  'purchasing.newExpectedReceipt.notGiven': 'Not given',
+  'purchasing.newExpectedReceipt.yes': 'Yes',
+  'purchasing.newExpectedReceipt.no': 'No',
   'purchasing.newExpectedReceipt.submit': 'Save and submit',
   'purchasing.newExpectedReceipt.submitAgain': 'Submit again',
   'purchasing.newExpectedReceipt.notSubmitted':
@@ -2558,6 +2565,8 @@ export const en = {
   'purchasing.newExpectedReceipt.error.packageType': 'Choose a package type.',
   'purchasing.newExpectedReceipt.error.packageRepeated':
     'This package number is already on this receipt.',
+  'purchasing.newExpectedReceipt.error.attributeRequired': 'This package type needs a value here.',
+  'purchasing.newExpectedReceipt.error.number': 'Enter a number, without separators.',
   'purchasing.newExpectedReceipt.error.packageQuantities': 'Enter the quantity of each package.',
   'purchasing.newExpectedReceipt.error.packagesMax': 'A line takes at most {max} packages.',
   'purchasing.newExpectedReceipt.error.decimals': '{unit} allows at most {decimals} decimals.',
