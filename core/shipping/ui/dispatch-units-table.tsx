@@ -1,7 +1,7 @@
 import type { HandlingUnitView } from '@loomtiq/contracts';
 import { Button, quantityText } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
-import { sumQuantities, unitKey } from './use-create-dispatch';
+import { heldLinesOf, sumQuantities, unitKey } from './use-create-dispatch';
 
 export interface DispatchUnitsTableProps {
   units: readonly HandlingUnitView[];
@@ -23,8 +23,9 @@ function UnitRow({
   onRemove: DispatchUnitsTableProps['onRemove'];
 }) {
   const t = useMessages();
-  const items = [...new Set(unit.contents.map((line) => line.item.code))];
-  const pieces = sumQuantities(unit.contents.map((line) => line.onHand));
+  const heldLines = heldLinesOf(unit);
+  const items = [...new Set(heldLines.map((line) => line.item.code))];
+  const pieces = sumQuantities(heldLines.map((line) => line.onHand));
   return (
     <tr>
       <td>
@@ -61,9 +62,7 @@ export function DispatchUnitsTable({
   onRemove,
 }: DispatchUnitsTableProps) {
   const t = useMessages();
-  const totalPieces = sumQuantities(
-    units.flatMap((unit) => unit.contents.map((line) => line.onHand)),
-  );
+  const totalPieces = sumQuantities(units.flatMap(heldLinesOf).map((line) => line.onHand));
   return (
     <table className="lq-plan-table" aria-label={t('shipping.form.unit.table')}>
       <thead>
