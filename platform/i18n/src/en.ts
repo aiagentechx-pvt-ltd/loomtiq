@@ -3299,8 +3299,6 @@ export const en = {
   'purchasing.gatePass.issue.submit': 'Issue gate pass',
   'purchasing.gatePass.issue.notSubmitted':
     'This expected receipt is not submitted yet, so no gate pass can be issued.',
-  'purchasing.gatePass.issue.networkError':
-    'The gate pass could not be sent. Check the connection and press Issue again.',
   'purchasing.packages.title': 'Packages',
   'purchasing.packages.hint': 'Start unloading to weigh packages',
   'purchasing.packages.failed': 'The packages could not be loaded.',
@@ -3334,7 +3332,6 @@ export const en = {
   'purchasing.packages.scan.unknown': '{code} is not on this delivery',
   'purchasing.packages.weigh.label': 'Gross weight of {code}',
   'purchasing.packages.weigh.save': 'Save',
-  'purchasing.packages.weigh.failed': 'The weight could not be saved. Try again.',
   'purchasing.packages.reason.label': 'Reason for {code}',
   'purchasing.packages.confirmRefused':
     'Give a reason for each package beyond tolerance before confirming: {packages}.',

@@ -170,7 +170,7 @@ describe('scanning and weighing packages on the receiving screen', () => {
     api.networkFailures = 1;
     await userEvent.type(weightBox('PKG-000004'), '30.1{Enter}');
     expect(
-      await screen.findByText('The weight could not be saved. Try again.'),
+      await screen.findByText('The result is not known. Press again: sending it again is safe.'),
     ).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'Review & confirm GRN' }));

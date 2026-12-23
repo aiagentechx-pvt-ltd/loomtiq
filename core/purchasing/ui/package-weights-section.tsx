@@ -1,5 +1,5 @@
 import type { PackageWeightReasons } from '@loomtiq/contracts';
-import { ChipTabs, InlineAlert, SectionCard } from '@loomtiq/ui/form';
+import { ChipTabs, HeldCommandNotice, InlineAlert, SectionCard } from '@loomtiq/ui/form';
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
 import { PackageWeightRow, type ReceivedPackageRow } from './package-weight-row';
 import type { PackageScan } from './use-package-scan';
@@ -59,6 +59,7 @@ function PackageTable({ rows, editable, reasons, scan, weighing }: PackageTableP
             highlighted={scan.highlightedId === row.packageId}
             focusSignal={scan.focusSignal}
             failure={weighing.failed?.packageId === row.packageId ? weighing.failed.message : null}
+            held={weighing.held}
             onWeigh={weighing.weigh}
           />
         ))}
@@ -90,6 +91,8 @@ function PackageFilters({ packages }: { packages: ReceivedPackagesView }) {
     <ChipTabs
       aria-label={t('purchasing.packages.filter.label')}
       active={packages.filter}
+      // Another filter could hide the package whose weighing has to be sent again.
+      disabled={packages.weighing.held !== null}
       onChange={packages.setFilter}
       items={packageFilterOrder.map((key) => ({
         key,
@@ -151,12 +154,19 @@ export interface PackageWeightsSectionProps {
 export function PackageWeightsSection(props: PackageWeightsSectionProps) {
   const t = useMessages();
   const hasDraft = props.goodsReceiptId !== null;
+  const { weighing } = props.packages;
   const filtersShown = hasDraft && props.packages.state.kind === 'ready';
   return (
     <SectionCard
       title={t('purchasing.packages.title')}
       headerEnd={filtersShown ? <PackageFilters packages={props.packages} /> : undefined}
     >
+      <HeldCommandNotice
+        offer={weighing.offer}
+        isBusy={weighing.isBusy}
+        onSendAgain={() => void weighing.sendHeld()}
+        onDrop={weighing.dropOffer}
+      />
       <div className="lq-field-wide">
         {hasDraft ? (
           <LoadedPackages packages={props.packages} confirmed={props.confirmed} />
