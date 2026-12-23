@@ -66,7 +66,7 @@ function printRules(): string {
     .join('\n');
 }
 
-/** A page of the app as the printer sees it, with a tab beside the printed part. */
+/** A page of the app as the printer sees it, with a button beside the printed part. */
 function renderPrinted(printed: ReactNode) {
   return render(
     <UiKitProvider colorScheme="light">
@@ -116,7 +116,7 @@ describe('printing a page of the app', () => {
       </div>,
     ],
   ])(
-    '#1028 TC1 prints %s without the open-screen tabs, the page tabs or the status bar',
+    '#1028 TC1 prints %s without the open-screen tabs, the status bar or anything beside it on the page',
     (_, printed) => {
       const { container } = renderPrinted(printed);
 

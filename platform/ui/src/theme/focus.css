@@ -4180,6 +4180,7 @@
   margin: 0;
 }
 
+/* The rule that hides the rest of the page is with .lq-print-document below. */
 @media print {
   .lq-label-sheet {
     gap: 0;
@@ -4653,7 +4654,7 @@
   margin: 12mm;
 }
 
-/* A document and a label sheet print alone. The rule names what stays, not what goes, so a new part of the shell cannot print on a page of its own. */
+/* A document and a label sheet print alone. What stays: the printed part, everything inside it, and the elements around it, because hiding one of those hides the printed part too. The rule names what stays, not what goes, so a new part of the shell cannot print on a page of its own. */
 @media print {
   body:has(.lq-print-document, .lq-label-sheet)
     :not(:has(.lq-print-document, .lq-label-sheet)):not(

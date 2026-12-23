@@ -282,8 +282,8 @@ describe('route catalogue', () => {
     expect(route?.href).toBe('purchasing/labels');
     expect(route?.ownsFrame).toBe(true);
     expect(route?.nav).toBeUndefined();
-    // Manual print check (same as #73 TC3): @media print rules on body:has(.lq-label-sheet) hide
-    // .lq-chrome and the page frame chrome so only the label sheet prints.
+    // Manual print check (same as #73 TC3): the @media print rules hide
+    // everything beside .lq-label-sheet, so only the label sheet prints.
   });
 
   it('RCV-T20 TC4 registers the gate pass route as a print route that owns its frame', () => {
