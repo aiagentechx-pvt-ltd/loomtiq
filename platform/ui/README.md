@@ -39,7 +39,7 @@ After a deploy the hashed files of the old version are gone. A tab opened before
 
 ## Accessibility check of the stories
 
-The unit tests run axe on every story in `src/stories`, in light and dark. There is one `src/stories/axe/<Name>.axe.spec.ts` per stories file, so Vitest spreads them over its workers. `stories-axe-baseline.json` lists the rules a story breaks today; it may only shrink.
+The unit tests run axe on every story of the kit, in light and dark. There is one `src/stories/axe/<Name>.axe.spec.ts` per stories file, so Vitest spreads them over its workers. `stories-axe-baseline.json` lists the rules a story breaks today; it may only shrink.
 
 - **What it sees:** structure, names, roles and ARIA of a story at the width it asks for (1440 px when it names none), after its first second. jsdom draws nothing, so colour contrast and visible focus are not checked; nor is what appears only after a click. Use the accessibility panel of `pnpm storybook` for those.
 - **Left out:** the axe rule `region`. A component on its own has no page landmarks around it, so it fails for more than half of the stories.

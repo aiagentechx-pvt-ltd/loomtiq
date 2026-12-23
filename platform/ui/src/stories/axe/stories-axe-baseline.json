@@ -8,5 +8,6 @@
   "DataGrid/SortableHeaderWithSelection": ["empty-table-header"],
   "DataGrid/TotalsAndHighlight": ["empty-table-header"],
   "DataGrid/TotalsRow": ["empty-table-header"],
+  "ListPage/Notes": ["empty-table-header"],
   "MyProfile/Loading": ["empty-heading"]
 }

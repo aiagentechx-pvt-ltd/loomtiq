@@ -14,6 +14,7 @@ const DESKTOP_WIDTH = 1440;
 const WIDTH_BY_VIEWPORT = new Map([
   ['mobile2', 414],
   ['tablet', 834],
+  ['desktop', 1280],
 ]);
 /** Longer than the stories wait before they load rows, search or open a detail. */
 const SETTLE_MS = 1_000;
@@ -50,10 +51,11 @@ function composedStory(stories: StoriesFile, storyName: string, colorScheme: Col
   return story;
 }
 
-/** Renders a story and lets its timers and promises run, so axe sees what it loads or opens. */
+/** Renders a story and lets its imports, timers and promises run, so axe sees what it loads or opens. */
 async function renderSettled(Story: ComposedStory) {
   vi.useFakeTimers();
   render(<Story />);
+  await act(() => vi.dynamicImportSettled());
   await act(() => vi.advanceTimersByTimeAsync(SETTLE_MS));
   vi.useRealTimers();
 }
