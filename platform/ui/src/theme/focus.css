@@ -4687,21 +4687,20 @@
   /* Paper is white in every theme, so the ink is dark in every theme. */
   .lq-print-document {
     --lq-text: CanvasText;
-    --lq-primary-soft: Canvas;
 
     max-width: none;
     color-scheme: light;
     background: Canvas;
   }
 
-  /* Facts and alerts carry their theme's text colour inline or from the component library. */
+  /* Facts and alerts bring their theme's colours along, inline or from the component library. */
   .lq-print-document * {
     color: CanvasText !important;
+    background: transparent !important;
   }
 
-  /* A browser leaves out the colour band when it prints, and white headings would go with it. */
+  /* Table headings have no colour band on paper, so a line sets them apart. */
   .lq-print-document .lq-plan-table thead th {
-    background: none;
     border-bottom: 2px solid currentcolor;
   }
 }

@@ -143,7 +143,7 @@ describe('a printed document', () => {
   const BLACK = 'rgb(0, 0, 0)';
   const WHITE = 'rgb(255, 255, 255)';
 
-  /** A plan table in a document, as the screen draws it or as the printer does. */
+  /** A document with an alert, a fact and a plan table, as the screen draws it or as the printer does. */
   function renderPass(media: 'screen' | 'print', colorScheme: 'light' | 'dark' = 'light') {
     render(
       <UiKitProvider colorScheme={colorScheme}>
@@ -181,6 +181,7 @@ describe('a printed document', () => {
     }
     expect(page.backgroundColor).toBe(WHITE);
     expect(page.colorScheme).toBe('light');
+    expect(getComputedStyle(screen.getByRole('alert')).backgroundColor).toBe('rgba(0, 0, 0, 0)');
   });
 
   it('#1123 TC2 keeps the text of a printed document clear of its frame', () => {
