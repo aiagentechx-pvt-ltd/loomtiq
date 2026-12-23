@@ -197,6 +197,8 @@ export const printJobRowSchema = z.object({
   printedBy: person,
   printedAt: z.iso.datetime(),
   reprintReason: z.string().nullable(),
+  /** The English words of the reason as the server resolved them, or its code when there are none. */
+  reprintReasonLabel: z.string().nullable(),
   outcome: z.enum(printOutcomes),
 });
 

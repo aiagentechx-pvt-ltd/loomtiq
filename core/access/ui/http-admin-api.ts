@@ -55,8 +55,7 @@ export async function readResult<T>(response: Response): Promise<AdminResult<T>>
 }
 
 /** The issued password sits beside `data` in the body. It is read here and kept nowhere else. */
-async function readIssued(response: Response): Promise<TemporaryPasswordIssue | null> {
-  const body = await bodyOf(response.clone());
+function issuedIn(body: unknown): TemporaryPasswordIssue | null {
   const parsed = isRecord(body) ? temporaryPasswordIssueSchema.safeParse(body.issued) : null;
   return parsed?.success ? parsed.data : null;
 }
@@ -100,11 +99,12 @@ export function createHttpAdminApi(): UserAdminApi & RoleAdminApi {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(body),
       });
-      const result = await readResult<UserData>(response);
+      const answer = await bodyOf(response);
+      const result = resultOf<UserData>(response.ok, answer);
       if (!result.ok) {
         return result;
       }
-      const issued = await readIssued(response);
+      const issued = issuedIn(answer);
       if (!issued) {
         return { ok: false, failure: { code: 'WRITE-001', message: 'The request is not valid.' } };
       }
@@ -117,11 +117,12 @@ export function createHttpAdminApi(): UserAdminApi & RoleAdminApi {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(body),
       });
-      const result = await readResult<unknown>(response);
+      const answer = await bodyOf(response);
+      const result = resultOf<unknown>(response.ok, answer);
       if (!result.ok) {
         return result;
       }
-      const issued = await readIssued(response);
+      const issued = issuedIn(answer);
       if (!issued) {
         return { ok: false, failure: { code: 'WRITE-001', message: 'The request is not valid.' } };
       }

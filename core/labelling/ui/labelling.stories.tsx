@@ -17,6 +17,7 @@ const jobs: PrintJobRow[] = [
     printedBy: person,
     printedAt: '2026-12-01T08:00:00.000Z',
     reprintReason: null,
+    reprintReasonLabel: null,
     outcome: 'sent',
   },
   {
@@ -27,6 +28,7 @@ const jobs: PrintJobRow[] = [
     printedBy: person,
     printedAt: '2026-12-01T09:30:00.000Z',
     reprintReason: 'damaged',
+    reprintReasonLabel: 'Label is damaged',
     outcome: 'failed',
   },
 ];
