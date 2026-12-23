@@ -10,18 +10,18 @@
 <body>
 <x-dc>
 <helmet>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=Noto+Sans+Sinhala:wght@400;600&amp;family=Noto+Sans+Tamil:wght@400;600&amp;family=Noto+Sans+Bengali:wght@400;600&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;900&amp;family=Noto+Sans+Sinhala:wght@400;600&amp;family=Noto+Sans+Tamil:wght@400;600&amp;family=Noto+Sans+Bengali:wght@400;600&amp;display=swap" rel="stylesheet">
 <style>
-body{margin:0;background:#F3F2EF;font-family:'IBM Plex Sans','Noto Sans Sinhala','Noto Sans Tamil','Noto Sans Bengali',system-ui,sans-serif;color:#1C1917}
+body{margin:0;background:#F3F2EF;font-family:'Nunito','Noto Sans Sinhala','Noto Sans Tamil','Noto Sans Bengali',system-ui,sans-serif;color:#1C1917}
 *{box-sizing:border-box}
-a{color:#1C1917;text-underline-offset:2px}a:hover{color:#000}
-:focus-visible{outline:3px solid #1C1917;outline-offset:2px;box-shadow:0 0 0 2px #fff}
+a{color:#1B6688;text-underline-offset:2px}a:hover{color:#0E4A64}
+:focus-visible{outline:3px solid #146F7E;outline-offset:2px;box-shadow:0 0 0 2px #fff}
 /* Density = theme. Office: paper, compact. Floor: white, black text, 48 px targets */
 .d-office{--bg:#F3F2EF;--surface:#FFFFFF;--text:#1C1917;--muted:#57534E;--line:#D6D3CE;--ctl-line:#78716C;--ctl:36px;--fs:14px;--fs-sm:12px;--fs-h1:26px;--fs-h2:16px;--pad:16px;--gap:16px;--shp:12px}
 .d-floor{--bg:#FFFFFF;--surface:#FFFFFF;--text:#000000;--muted:#3A3A3A;--line:#A8A29E;--ctl-line:#1C1917;--ctl:48px;--fs:18px;--fs-sm:15px;--fs-h1:32px;--fs-h2:20px;--pad:20px;--gap:20px;--shp:16px}
 .app{background:var(--bg);color:var(--text);font-size:var(--fs);line-height:1.45;min-height:100%}
 .num,td.num,.kpi .v{font-variant-numeric:tabular-nums}
-/* Shell: calm chrome. White rail, ink active state, borders not shadows */
+/* Shell: calm chrome. White rail, teal active state, borders not shadows */
 .shell{display:flex;align-items:stretch;min-height:100%;position:relative}
 .rail{flex:0 0 68px;width:68px;background:#FFFFFF;border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 0 14px;position:relative;z-index:20}
 .rlogo{width:48px;height:48px;display:flex;align-items:center;justify-content:center;border-radius:10px;margin-bottom:10px}
@@ -29,7 +29,7 @@ a{color:#1C1917;text-underline-offset:2px}a:hover{color:#000}
 .rb{width:48px;height:48px;border-radius:10px;border:0;background:transparent;color:#1C1917;display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative;padding:0}
 .rb svg{width:22px;height:22px}
 .rb:hover,.ri:hover .rb{background:#EDEBE7}
-.ri.on .rb{background:#1C1917;color:#fff}
+.ri.on .rb{background:#146F7E;color:#fff}
 .rbadge{position:absolute;top:2px;right:0;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#fff;color:#1C1917;border:2px solid #1C1917;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;line-height:1}
 .rsp{flex:1}
 .fly{display:none;position:absolute;left:68px;top:0;bottom:0;width:248px;background:#fff;border-right:1px solid var(--line);box-shadow:8px 0 24px rgba(28,25,23,.12);flex-direction:column;gap:2px;padding:14px 12px;z-index:30;overflow-y:auto}
@@ -37,9 +37,9 @@ a{color:#1C1917;text-underline-offset:2px}a:hover{color:#000}
 .fh{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 8px 12px;margin-bottom:6px;border-bottom:1px solid var(--line)}
 .fh b{font-size:15px;font-weight:700}
 .fpin{font:inherit;font-size:13px;font-weight:600;color:#1C1917;background:#fff;border:1px solid #78716C;border-radius:6px;min-height:32px;padding:0 10px;cursor:pointer}
-.fi{display:flex;align-items:center;gap:8px;min-height:40px;padding:8px 10px;border-radius:6px;color:#1C1917;text-decoration:none;font-size:14px;font-weight:500}
+.fi{display:flex;align-items:center;gap:8px;min-height:40px;padding:8px 10px;border-radius:6px;color:#1C1917;text-decoration:none;font-size:14px;font-weight:600}
 .fi:hover{background:#F3F2EF;color:#1C1917}
-.fi.on{background:#EDEBE7;font-weight:700;box-shadow:inset 3px 0 0 #1C1917}
+.fi.on{background:#EDEBE7;font-weight:700;box-shadow:inset 3px 0 0 #146F7E}
 .fc{margin-left:auto;font-size:12px;font-weight:700;color:#8E1B14;background:#FBEAE8;border-radius:6px;padding:1px 8px}
 .shell.pinned .main{margin-left:248px}
 .shell.pin-ov .ri[data-m="ov"] .fly,.shell.pin-sup .ri[data-m="sup"] .fly,.shell.pin-grn .ri[data-m="grn"] .fly,.shell.pin-ins .ri[data-m="ins"] .fly,.shell.pin-inv .ri[data-m="inv"] .fly,.shell.pin-con .ri[data-m="con"] .fly{display:flex;box-shadow:none;z-index:31}
@@ -50,12 +50,12 @@ a{color:#1C1917;text-underline-offset:2px}a:hover{color:#000}
 .gctx{display:inline-flex;align-items:center;gap:8px;min-height:var(--ctl);padding:0 12px;border-radius:6px;border:1px solid #78716C;color:#1C1917;text-decoration:none;font-size:var(--fs-sm);font-weight:600}
 .gsp{flex:1}
 .hctl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.seg{display:inline-flex;border:1px solid #1C1917;border-radius:6px;overflow:hidden}
+.seg{display:inline-flex;border:1px solid #146F7E;border-radius:6px;overflow:hidden}
 .seg button{font:inherit;font-size:var(--fs-sm);font-weight:600;padding:0 14px;border:0;background:#fff;color:#1C1917;min-height:var(--ctl);cursor:pointer}
-.seg button[aria-pressed="true"]{background:#1C1917;color:#fff}
+.seg button[aria-pressed="true"]{background:#146F7E;color:#fff}
 .hbtn{font:inherit;font-size:var(--fs-sm);font-weight:600;display:inline-flex;align-items:center;gap:8px;min-height:var(--ctl);padding:0 12px;border-radius:6px;border:1px solid #78716C;background:#fff;color:#1C1917;cursor:pointer}
 .hbtn svg{width:18px;height:18px;flex:none}
-.hbtn[aria-pressed="true"]{border-color:#1C1917;box-shadow:inset 0 0 0 1px #1C1917}
+.hbtn[aria-pressed="true"]{border-color:#146F7E;box-shadow:inset 0 0 0 1px #146F7E}
 .gav{width:40px;height:40px;border-radius:50%;background:#1C1917;color:#fff;font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center;text-decoration:none;flex:none}
 .gav:hover{color:#fff}
 .top{background:var(--surface);border-bottom:1px solid var(--line);padding:12px 24px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
@@ -94,10 +94,10 @@ td{padding:10px;border-top:1px solid var(--line);vertical-align:top}
 .shp.idle{width:calc(var(--shp) * 1.5);height:calc(var(--shp) * .85);background:transparent;border:2px dashed currentColor;border-radius:999px}
 .swatch{display:flex;align-items:center;gap:10px}
 .swatch i{width:28px;height:28px;border-radius:6px;border:1px solid var(--line);flex:none}
-/* Buttons: ink is the only action colour */
-.btn{font:inherit;font-weight:600;font-size:var(--fs);border-radius:6px;padding:0 16px;border:1px solid #1C1917;background:#fff;color:#1C1917;min-height:var(--ctl);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:8px}
-.btn.p{background:#1C1917;color:#fff}
-.btn.p:hover{background:#000}
+/* Buttons: teal is the only action colour */
+.btn{font:inherit;font-weight:600;font-size:var(--fs);border-radius:6px;padding:0 16px;border:1px solid #146F7E;background:#fff;color:#146F7E;min-height:var(--ctl);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:8px}
+.btn.p{background:#146F7E;color:#fff}
+.btn.p:hover{background:#2C808A}
 .btn:not(.p):hover{background:#F3F2EF}
 .btn[disabled]{border-style:dashed;color:#57534E;background:#fff;cursor:not-allowed}
 .btn svg{width:18px;height:18px}
@@ -106,7 +106,7 @@ input,select{font:inherit;font-size:var(--fs);padding:0 12px;border:1px solid va
 .fl{display:flex;flex-direction:column;gap:4px;font-size:var(--fs-sm);font-weight:600}
 /* Scan pattern */
 .scanwrap{display:flex;flex-direction:column;gap:12px}
-.scan{border:2px solid #1C1917;font-size:calc(var(--fs) + 4px);padding:0 16px;min-height:calc(var(--ctl) + 12px);width:100%;font-variant-numeric:tabular-nums}
+.scan{border:2px solid #146F7E;font-size:calc(var(--fs) + 4px);padding:0 16px;min-height:calc(var(--ctl) + 12px);width:100%;font-variant-numeric:tabular-nums}
 .res{border:2px solid currentColor;border-radius:8px;padding:16px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
 .res .bigshp{width:56px;height:56px}
 .res .bigshp.idle{width:72px;height:40px;border-width:4px}
@@ -120,11 +120,11 @@ input,select{font:inherit;font-size:var(--fs);padding:0 12px;border:1px solid va
 .kpis{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
 .kpi{border:1px solid var(--line);border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:2px;background:var(--surface)}
 .kpi .l{font-size:var(--fs-sm);color:var(--muted);font-weight:600}.kpi .v{font-size:calc(var(--fs-h1) + 2px);font-weight:700}
-.bar{height:10px;background:#EEEDEB;border:1px solid var(--line);border-radius:5px;overflow:hidden}.bar i{display:block;height:100%;background:#1C1917}
+.bar{height:10px;background:#EEEDEB;border:1px solid var(--line);border-radius:5px;overflow:hidden}.bar i{display:block;height:100%;background:#146F7E}
 .hist{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .hrow{display:flex;gap:12px;align-items:center;padding:8px 12px;border-top:1px solid var(--line);flex-wrap:wrap;background:var(--surface)}
 .hrow:first-child{border-top:0}
-.code{font-family:'IBM Plex Mono',ui-monospace,monospace;font-weight:600}
+.code{font-variant-numeric:tabular-nums;font-weight:600}
 .banner{border:2px solid #6B4100;background:#FBF1DE;color:#1C1917;border-radius:8px;padding:12px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .banner .shp{color:#6B4100}
 .dens{border:1px solid var(--line);border-radius:8px;padding:var(--pad);display:flex;flex-direction:column;gap:12px;background:var(--bg);color:var(--text);font-size:var(--fs)}
@@ -324,9 +324,10 @@ input,select{font:inherit;font-size:var(--fs);padding:0 12px;border:1px solid va
 
 <div class="g2">
 <section class="card" aria-labelledby="h-col">
-<h2 id="h-col">Surfaces and ink</h2>
+<h2 id="h-col">Surfaces, ink and action colour</h2>
 <div class="g2" style="gap: 10px">
-<div class="swatch"><i style="background: #1C1917"></i><div class="col" style="gap: 0"><b>Ink #1C1917</b><span class="sm muted">The only action colour. White on ink 17.5:1</span></div></div>
+<div class="swatch"><i style="background: #146F7E"></i><div class="col" style="gap: 0"><b>Teal #146F7E</b><span class="sm muted">The only action colour. White on teal 5.8:1</span></div></div>
+<div class="swatch"><i style="background: #1C1917"></i><div class="col" style="gap: 0"><b>Ink #1C1917</b><span class="sm muted">Text. 17.5:1 on white</span></div></div>
 <div class="swatch"><i style="background: #F3F2EF"></i><div class="col" style="gap: 0"><b>Office paper #F3F2EF</b><span class="sm muted">Ink on paper 15.6:1</span></div></div>
 <div class="swatch"><i style="background: #FFFFFF"></i><div class="col" style="gap: 0"><b>Floor white #FFFFFF</b><span class="sm muted">Black text, 21:1</span></div></div>
 <div class="swatch"><i style="background: #57534E"></i><div class="col" style="gap: 0"><b>Muted #57534E</b><span class="sm muted">6.8:1 on paper, 7.6:1 on white</span></div></div>
@@ -343,14 +344,14 @@ input,select{font:inherit;font-size:var(--fs);padding:0 12px;border:1px solid va
 
 <section class="card" aria-labelledby="h-btn">
 <h2 id="h-btn">Actions</h2>
-<p class="sm">One primary action per floor screen. A blue, green or amber button would sit in the status set and be misread as OK, done or warning.</p>
+<p class="sm">One primary action per floor screen. Every action is teal. A green or amber button would sit in the status set and be misread as done or warning. A status is never a bare colour: it carries its shape and word, so a teal button is not read as In progress.</p>
 <div class="row"><button class="btn p" type="button">Confirm GRN</button><button class="btn" type="button">Save draft</button><button class="btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"></path></svg>Reject roll…</button><button class="btn" type="button" disabled aria-describedby="why-post">Post to ERP</button><span id="why-post" class="sm muted">Post to ERP needs a confirmed GRN.</span></div>
 <ul class="sm" style="margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px">
-<li><b>Primary</b>: ink fill, white text.</li>
-<li><b>Secondary</b>: ink outline.</li>
-<li><b>Destructive</b>: ink outline, an icon, a word, and a reason step. The result, not the button, shows the defect colour.</li>
+<li><b>Primary</b>: teal fill, white text.</li>
+<li><b>Secondary</b>: teal outline.</li>
+<li><b>Destructive</b>: teal outline, an icon, a word, and a reason step. The result, not the button, shows the defect colour.</li>
 <li><b>Disabled</b>: dashed edge plus a line saying why (here: “Post to ERP needs a confirmed GRN”).</li>
-<li><b>Focus</b>: 3 px ink ring with a white gap on every control. Tab through this page to see it.</li>
+<li><b>Focus</b>: 3 px teal ring with a white gap on every control. Tab through this page to see it.</li>
 </ul>
 </section>
 </div>
@@ -360,7 +361,7 @@ input,select{font:inherit;font-size:var(--fs);padding:0 12px;border:1px solid va
 <div class="g2">
 <div class="col">
 <div class="spec">1 I l 0 O · 4,180.50 m</div>
-<p class="sm">IBM Plex Sans for Latin: distinct 1, I and l, tabular figures so counts line up, built for signage legibility. Sizes: Office 26 / 16 / 14 / 12. Floor 32 / 20 / 18 / 15. Weights 400, 600, 700.</p>
+<p class="sm">Nunito for Latin, with tabular figures so counts and codes line up. Codes use the same font, never a monospace one. Sizes: Office 26 / 16 / 14 / 12. Floor 32 / 20 / 18 / 15. Weights 400, 600 and 700.</p>
 <div class="tw"><table><thead><tr><th>Roll</th><th class="num">Length (m)</th><th class="num">Points</th></tr></thead><tbody><tr><td class="code">ROLL-1042</td><td class="num">62.40</td><td class="num">18</td></tr><tr><td class="code">ROLL-1111</td><td class="num">108.05</td><td class="num">7</td></tr></tbody></table></div>
 </div>
 <div class="col">

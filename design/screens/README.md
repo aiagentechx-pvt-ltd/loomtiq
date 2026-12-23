@@ -4,6 +4,8 @@ Clickable mockups of the apparel edition's supply-chain screens, from the suppli
 
 The company, people, suppliers, vehicles and documents in them are invented.
 
+**Corrected on 23 December 2026** to the kit rules decided in #558 (#563): one typeface and teal actions in Status-System, soft fills with a word on status blocks, a tonal button in place of the green one, a visible label on every scan box, a badge scan line that moves with `transform`, and group and detail rows drawn the way the Community grid shows them.
+
 ## Viewing
 
 Start a local web server in this folder, then open a page through it:

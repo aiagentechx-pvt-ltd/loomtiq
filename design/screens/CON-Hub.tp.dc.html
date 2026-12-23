@@ -88,7 +88,7 @@ tr.sel td{background:#eef7fb}
 .tag{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:800;white-space:nowrap}
 .t-gray{background:#eef1f4;color:#44515c}.t-blue{background:#e3f1f8;color:#1b6688}.t-amber{background:#fdf1dc;color:#8a5300}.t-green{background:#e5f4ea;color:#1d6b3a}.t-red{background:#fbe7e7;color:#a3262a}.t-purple{background:#efe8fa;color:#5d3a9b}.t-indigo{background:#e7ebfb;color:#3949a1}.t-teal{background:#e0f3f1;color:#0f6b63}
 .btn{font:inherit;font-weight:800;font-size:13px;border-radius:6px;padding:8px 14px;border:1px solid #c9d3db;background:#fff;color:#1f2a33;min-height:38px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
-.btn.p{background:#2580a5;border-color:#2580a5;color:#fff}.btn.g{background:#2f8f55;border-color:#2f8f55;color:#fff}.btn.d{color:#a3262a;border-color:#e8b4b6}
+.btn.p{background:#2580a5;border-color:#2580a5;color:#fff}.btn.g{background:#E6FFFF;border-color:#E6FFFF;color:#146F7E}.btn.d{color:#a3262a;border-color:#e8b4b6}
 input,select,textarea{font:inherit;font-size:13px;padding:8px 10px;border:1px solid #c9d3db;border-radius:6px;background:#fff;color:#1f2a33;min-height:38px;min-width:0}
 .fl{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:800;color:#44515c}
 .scan{border:2px solid #2580a5;font-size:16px;padding:12px 14px;min-height:48px;width:100%}
@@ -131,6 +131,9 @@ input,select,textarea{font:inherit;font-size:13px;padding:8px 10px;border:1px so
 .dir{display:inline-block;padding:2px 8px;border-radius:4px;font-size:12px;font-weight:800;white-space:nowrap;text-transform:none;letter-spacing:0}
 .d-in{background:#e3f1f8;color:#1b6688}.d-out{background:#e0f3f1;color:#0f6b63}
 tr.grow td{background:#f7f9fb;font-weight:800;color:#44515c;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+.tgl{width:28px;height:28px;flex:none;padding:0;border:0;border-radius:6px;background:transparent;color:#44515c;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.tgl svg{width:16px;height:16px}.tgl[aria-expanded="true"] svg{transform:rotate(90deg)}
+.grl{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center}
 /* Tablet (both orientations): nav becomes a top bar, touch-size controls */
 @container (max-width: 1279px){
 .btn,input,select,.seg button{min-height:44px}
@@ -316,7 +319,7 @@ h1{font-size:21px}
 <div class="tw"><table>
 <thead><tr><th>Flow</th><th>System</th><th>Owner</th><th>Trigger</th><th>Last success</th><th class="num">Records 24 h</th><th class="num">Failed</th><th>Health</th></tr></thead>
 <tbody>
-<tr class="grow"><td colspan="8"><span class="dir d-in">Inward</span> ERP and partners → Loomtiq</td></tr>
+<tr class="grow"><td colspan="8"><div class="grl"><button class="tgl" type="button" aria-expanded="true" aria-label="Inward flows"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg></button><span><span class="dir d-in">Inward</span> ERP and partners → Loomtiq</span><span>7 flows</span></div></td></tr>
 <tr><td>Purchase orders &amp; BOM</td><td>Apparel ERP · P03</td><td>ERP</td><td>Every 2 h</td><td>10:00</td><td class="num">318</td><td class="num">0</td><td><span class="tag t-green">Healthy</span></td></tr>
 <tr><td>Purchase orders &amp; BOM</td><td>SAP · P05</td><td>ERP</td><td>On change</td><td>10:42</td><td class="num">406</td><td class="num">0</td><td><span class="tag t-green">Healthy</span></td></tr>
 <tr><td>PO changes &amp; cancellations</td><td>Apparel ERP · P03, SAP · P05</td><td>ERP</td><td>On change</td><td>10:31</td><td class="num">27</td><td class="num">0</td><td><span class="tag t-green">Healthy</span></td></tr>
@@ -324,7 +327,7 @@ h1{font-size:21px}
 <tr><td>Item costs</td><td>SAP · P05</td><td>ERP</td><td>Nightly</td><td>02:30</td><td class="num">1,610</td><td class="num">0</td><td><span class="tag t-green">Healthy</span></td></tr>
 <tr><td>Packing list / ASN</td><td>Supplier portal</td><td>Supplier</td><td>On event</td><td>10:41</td><td class="num">22</td><td class="num">0</td><td><span class="tag t-green">Healthy</span></td></tr>
 <tr><td>Vehicle position &amp; ETA</td><td>GPS provider</td><td>Transporter</td><td>On event</td><td>10:44</td><td class="num">2,860</td><td class="num">0</td><td><span class="tag t-green">Healthy</span></td></tr>
-<tr class="grow"><td colspan="8"><span class="dir d-out">Outward</span> Loomtiq → ERP</td></tr>
+<tr class="grow"><td colspan="8"><div class="grl"><button class="tgl" type="button" aria-expanded="true" aria-label="Outward flows"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg></button><span><span class="dir d-out">Outward</span> Loomtiq → ERP</span><span>7 flows</span></div></td></tr>
 <tr><td>Gate-in note (GIN)</td><td>Apparel ERP · P03</td><td>Loomtiq</td><td>On gate-in</td><td>10:12</td><td class="num">13</td><td class="num">1</td><td><span class="tag t-amber">1 failed</span></td></tr>
 <tr><td>Goods receipt (GRN)</td><td>Apparel ERP · P03</td><td>Loomtiq</td><td>On GRN confirm</td><td>09:20</td><td class="num">9</td><td class="num">4</td><td><span class="tag t-red">Failing</span></td></tr>
 <tr><td>Goods receipt (GRN)</td><td>SAP · P05</td><td>Loomtiq</td><td>On GRN confirm</td><td>10:40</td><td class="num">14</td><td class="num">0</td><td><span class="tag t-green">Healthy</span></td></tr>
