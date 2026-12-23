@@ -211,11 +211,11 @@ describe('KpiTile', () => {
     const token = theme.getDesignToken(buildTheme('light', 'compact'));
     expect(upLine).toHaveStyle({
       color: token.colorSuccessText,
-      fontWeight: String(token.fontWeightStrong),
+      fontWeight: 'var(--lq-font-weight-emphasis)',
     });
     expect(downLine).toHaveStyle({
       color: token.colorErrorText,
-      fontWeight: String(token.fontWeightStrong),
+      fontWeight: 'var(--lq-font-weight-emphasis)',
     });
   });
 

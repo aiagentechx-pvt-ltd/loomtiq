@@ -103,9 +103,9 @@ antd `Table` headers use the same cell padding as rows, so in comfortable both a
 - `.lq-truncate` cuts one line with an ellipsis (`white-space: nowrap`, `text-overflow: ellipsis`) and sets line height 1.7, so the marks above and below these scripts are not clipped by the hidden overflow. Use it for a table cell or a label that must stay on one line. The `ScriptFonts` story shows a label, a button and a cut cell in each script.
 - Weights are 400, 600, 700, 800 and 900. There is no 500.
   - 400: body text and quiet secondary copy.
-  - 600 (`--lq-font-weight-label`): labels, table headers and field names in the UI chrome. Button labels are the exception: they take the heading weight (800), as the mockup's `.btn` does (`Button` `fontWeight` in `themes.ts`).
-  - 700 (`--lq-font-weight-emphasis`): emphasised labels where the mockup needs more weight than a label but less than a heading.
-  - 800 (`--lq-font-weight-heading`, `fontWeightStrong`): headings, step titles and strong inline emphasis.
+  - 600 (`--lq-font-weight-label`): labels, table headers and field names in the UI chrome. Button labels are the exception: they take the heading weight (800), as the mockup's `.btn` does (`Button` `fontWeight` in `themes.ts`). `themes.ts` also sets `fontWeightStrong` to this weight for the antd table header and for the header and side menu.
+  - 700 (`--lq-font-weight-emphasis`): emphasised labels where the mockup needs more weight than a label but less than a heading, such as a KPI tile's label, detail line and unit.
+  - 800 (`--lq-font-weight-heading`, `fontWeightStrong`): headings, card and dialog titles, step titles and strong inline emphasis (antd's `strong` text; a bare `<strong>` keeps the browser's bold).
   - 900 (`--lq-font-weight-figure`): KPI values, the scan result word and other large figures.
 - Roles:
   - body: `fontSize` 14

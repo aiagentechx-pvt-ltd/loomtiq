@@ -1,4 +1,4 @@
-import { Menu, theme } from 'antd';
+import { Menu } from 'antd';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useMessages } from '../../../provider/use-ui';
 import type { MessageKey } from '../../../i18n/en';
@@ -23,8 +23,7 @@ export interface NavTreeProps {
 
 /** The current screen and its module are told apart by weight as well as colour. */
 function Strong({ children }: { children: string }) {
-  const { token } = theme.useToken();
-  return <span style={{ fontWeight: token.fontWeightStrong }}>{children}</span>;
+  return <span style={{ fontWeight: 'var(--lq-font-weight-label)' }}>{children}</span>;
 }
 
 function navTreeScreenItem(

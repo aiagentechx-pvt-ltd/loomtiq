@@ -78,7 +78,7 @@ function KpiTileDetail({ detail, detailTone }: { detail: string; detailTone?: Kp
     <span
       style={{
         fontSize: token.fontSizeSM,
-        fontWeight: token.fontWeightStrong,
+        fontWeight: 'var(--lq-font-weight-emphasis)',
         color: deltaColor(token, detailTone),
       }}
     >
@@ -114,7 +114,7 @@ function KpiTileDelta({ delta }: { delta: KpiDelta }) {
     <span
       style={{
         fontSize: token.fontSizeSM,
-        fontWeight: token.fontWeightStrong,
+        fontWeight: 'var(--lq-font-weight-emphasis)',
         color: deltaColor(token, delta.tone),
       }}
     >
@@ -135,7 +135,7 @@ function KpiTileLabel({ label, tone, icon }: Pick<KpiTileContent, 'label' | 'ton
         alignItems: 'center',
         gap: icon ? 8 : 6,
         fontSize: token.fontSizeSM,
-        fontWeight: token.fontWeightStrong,
+        fontWeight: 'var(--lq-font-weight-emphasis)',
         color: token.colorTextSecondary,
       }}
     >
@@ -198,7 +198,7 @@ function KpiTileFigure({
         <span
           style={{
             fontSize: token.fontSize,
-            fontWeight: token.fontWeightStrong,
+            fontWeight: 'var(--lq-font-weight-emphasis)',
             color: token.colorTextSecondary,
           }}
         >

@@ -6,6 +6,7 @@ import {
   fontFamily,
   fontFamilyCode,
   fontWeightHeading,
+  fontWeightLabel,
   type ChromeColour,
   type ColorScheme,
   type Density,
@@ -303,6 +304,7 @@ function coreTheme(
       fontSizeHeading1: 20,
       fontSizeHeading2: 16,
       fontSizeHeading3: 14,
+      fontWeightStrong: Number(fontWeightHeading),
       borderRadius: 8,
       borderRadiusLG: 8,
       sizeUnit: 4,
@@ -373,6 +375,8 @@ function coreTheme(
         cellPaddingBlock: metrics.tableCellPaddingBlock,
         headerBg: c.muted,
         headerColor: c.secondary,
+        // antd draws the header cells at this weight.
+        fontWeightStrong: Number(fontWeightLabel),
       },
       Alert: {
         defaultPadding: '9px 10px 9px 14px',
@@ -417,6 +421,7 @@ export function buildChromeTheme(
     cssVar: { prefix: 'lq', key: `chrome-${colour}-${scheme}-${density}` },
     token: {
       ...base.token,
+      fontWeightStrong: Number(fontWeightLabel),
       colorBgBase: set.bg,
       colorBgContainer: set.bg,
       colorBgLayout: set.bg,

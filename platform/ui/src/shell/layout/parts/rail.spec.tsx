@@ -43,6 +43,12 @@ describe('the module rail width', () => {
     expect(label?.style.overflowWrap).toBe('anywhere');
   });
 
+  it('#771 TC3 draws a module label at the label weight, also on a page-themed rail', () => {
+    rail('labels');
+    const label = document.querySelector<HTMLElement>('.lq-frame-rail-label');
+    expect(label?.style.fontWeight).toBe('var(--lq-font-weight-label)');
+  });
+
   it('keeps the icons rail at its fixed width', () => {
     const style = rail('icons').style;
     expect(style.width).toBe(`${shellMetrics.railIconsWidth}px`);
