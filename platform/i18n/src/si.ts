@@ -7,7 +7,6 @@ export const si: Catalogue = {
   'floor.enrol.hint': 'ඔබට මතක තබා ගත හැකි PIN එකක් තෝරන්න. කිසිවෙකුට නොකියන්න.',
   'floor.enrol.confirm': 'PIN එක නැවත ඇතුළත් කරන්න',
   'floor.enrol.mismatch': 'PIN දෙක ගැළපෙන්නේ නැහැ.',
-  'floor.enrol.done': 'PIN එක සුරැකිණි',
   'floor.header.subtitle': 'ඒකකය {unit} · {gate} · හවුල් උපාංගය',
   'floor.language.label': 'භාෂාව',
   'floor.signIn.eyebrow': 'පුරනය වන්න',

@@ -17,7 +17,6 @@ pnpm exec nx test platform-i18n
 | bn, hi, ta, si                           | `floor.enrol.hint`                       |
 | bn, hi, ta, si                           | `floor.enrol.confirm`                    |
 | bn, hi, ta, si                           | `floor.enrol.mismatch`                   |
-| bn, hi, ta, si                           | `floor.enrol.done`                       |
 | bn, hi, ta, si                           | `floor.nfc.title`                        |
 | bn, hi, ta, si                           | `floor.nfc.hint`                         |
 | bn, hi, ta, si                           | `floor.nfc.unavailable`                  |

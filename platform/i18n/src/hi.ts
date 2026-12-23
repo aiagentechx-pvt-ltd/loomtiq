@@ -7,7 +7,6 @@ export const hi: Catalogue = {
   'floor.enrol.hint': 'ऐसा पिन चुनें जो आपको याद रहे। इसे किसी को न बताएँ।',
   'floor.enrol.confirm': 'पिन फिर से लिखें',
   'floor.enrol.mismatch': 'दोनों पिन मेल नहीं खाते।',
-  'floor.enrol.done': 'पिन सहेज लिया गया',
   'floor.header.subtitle': 'यूनिट {unit} · {gate} · साझा डिवाइस',
   'floor.language.label': 'भाषा',
   'floor.signIn.eyebrow': 'साइन इन',

@@ -3416,7 +3416,6 @@ export const en = {
   'floor.enrol.hint': 'Choose a PIN you will remember. Do not share it.',
   'floor.enrol.confirm': 'Enter the PIN again',
   'floor.enrol.mismatch': 'The two PINs do not match.',
-  'floor.enrol.done': 'PIN saved',
   'floor.nfc.title': 'Or tap your ID card',
   'floor.nfc.hint': 'Hold it to the back of the phone',
   'floor.nfc.unavailable': 'This device has no NFC',

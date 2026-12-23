@@ -7,7 +7,6 @@ export const bn: Catalogue = {
   'floor.enrol.hint': 'মনে রাখতে পারবেন এমন একটি পিন বেছে নিন। কাউকে বলবেন না।',
   'floor.enrol.confirm': 'পিনটি আবার লিখুন',
   'floor.enrol.mismatch': 'দুটি পিন মেলেনি।',
-  'floor.enrol.done': 'পিন সংরক্ষিত হয়েছে',
   'floor.header.subtitle': 'ইউনিট {unit} · {gate} · শেয়ার্ড ডিভাইস',
   'floor.language.label': 'ভাষা',
   'floor.signIn.eyebrow': 'সাইন ইন',

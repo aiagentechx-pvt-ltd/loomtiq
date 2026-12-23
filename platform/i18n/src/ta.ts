@@ -8,7 +8,6 @@ export const ta: Catalogue = {
     'நினைவில் இருக்கும் ஒரு பின்னைத் தேர்ந்தெடுக்கவும். யாரிடமும் சொல்ல வேண்டாம்.',
   'floor.enrol.confirm': 'பின்னை மீண்டும் உள்ளிடவும்',
   'floor.enrol.mismatch': 'இரண்டு பின்களும் பொருந்தவில்லை.',
-  'floor.enrol.done': 'பின் சேமிக்கப்பட்டது',
   'floor.header.subtitle': 'பிரிவு {unit} · {gate} · பகிரப்பட்ட சாதனம்',
   'floor.language.label': 'மொழி',
   'floor.signIn.eyebrow': 'உள்நுழைக',
