@@ -532,19 +532,19 @@ describe('user admin screen', () => {
   it('#1064 a refusal that arrives after the record was closed is not shown on the next one', async () => {
     const answer = lateAnswer(REFUSED);
     const api = userApi();
+    api.getUser = vi.fn(async (id) => ({ ok: true as const, ['data']: user(id, 'Demo Planner') }));
     api.resetPassword = vi.fn(() => answer.pending);
     renderUsers(api, manageUsers, USER_ID);
     await screen.findByRole('textbox', { name: 'Name' });
     await fillIdentityCheck();
     pressIssue();
     fireEvent.click(screen.getByText('Open the other user'));
-    await waitFor(() =>
-      expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('Demo Reviewer'),
-    );
+    await waitFor(() => expect(api.getUser).toHaveBeenCalledWith(INACTIVE_USER_ID));
     answer.arrive();
     await act(async () => {
       await answer.pending;
     });
+    expect(await screen.findByRole('textbox', { name: /Checked by/ })).toHaveValue('');
     expect(screen.queryByText(REFUSED.failure.message)).toBeNull();
   });
 
