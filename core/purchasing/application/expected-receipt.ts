@@ -365,7 +365,7 @@ export function submitExpectedReceiptCommand(
     handle: async ({ tx, input, scope, stamp }) => {
       assertBranchInScope(scope, options.branchId);
       const receipt = await findExpectedReceipt(tx, input.expectedReceiptId);
-      if (!receipt) {
+      if (!receipt || receipt.branchId !== options.branchId) {
         throw notFound('Expected receipt', input.expectedReceiptId);
       }
       if (receipt.status === 'voided') {

@@ -684,6 +684,8 @@ describe('put-away rows that leave the queue', () => {
     await waitFor(() => {
       expect(screen.queryByText('PAL-1')).toBeNull();
     });
+    // No row is on the screen while the queue is read again.
+    await screen.findByRole('checkbox', { name: 'Select PAL-2 RCV-1' });
     pick('PAL-2 RCV-1');
     await changeTo('PAL-2 RCV-1', 'S-02');
 

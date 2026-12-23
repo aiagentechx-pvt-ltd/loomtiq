@@ -78,6 +78,9 @@ export async function findPurchaseOrder(
   return rows[0] ?? null;
 }
 
+/** The primary key of an order line: a client may choose the id, so it can already be stored. */
+export const PURCHASE_ORDER_LINE_PRIMARY_KEY = 'purchase_order_line_pkey';
+
 /** The unique index that lets one source document make only one order per tenant. */
 export const PURCHASE_ORDER_SOURCE_INDEX = 'purchase_order_tenant_source_uidx';
 

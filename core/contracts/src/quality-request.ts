@@ -83,6 +83,10 @@ export const qualityStockKeyErrors = {
     code: 'stock_keys_do_not_add_up',
     message: 'The stock keys do not add up to the lot quantity.',
   },
+  underInspection: {
+    code: 'stock_key_under_inspection',
+    message: 'This stock is already under inspection by another request.',
+  },
 } as const;
 
 export const createInspectionRequestSchema = z
