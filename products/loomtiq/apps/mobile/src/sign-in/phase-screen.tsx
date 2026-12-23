@@ -13,6 +13,7 @@ import type { FloorSignIn } from './floor-sign-in';
 import { Launcher } from './launcher';
 import type { PadWait } from './pin-entry';
 import { PinStep } from './pin-step';
+import { RecentPeople } from './recent-people';
 import { signedOutIdle, type Phase, type SignedOutPhase } from './session-phase';
 import { SetPinStep } from './set-pin-step';
 
@@ -60,13 +61,24 @@ function LauncherScreen({ phase, ...screen }: PhaseScreenProps & { phase: Signed
         />
       }
       signInCard={
-        // Off while the password page is open: that sign-in would end on the PIN step.
+        // Off while the password page is open: the password sign-in would finish on the PIN step.
         device !== undefined && !phase.waiting ? (
           <BadgeScanCard
             codePinAllowed={device.codePinAllowed}
             onPerson={(person) => changePhase({ name: 'pin', person })}
           />
         ) : undefined
+      }
+      recentUsers={
+        device && (
+          <RecentPeople
+            people={device.recent}
+            passwordPageOpen={phase.waiting}
+            onPerson={({ userId, displayName }) =>
+              changePhase({ name: 'pin', person: { userId }, shownName: displayName })
+            }
+          />
+        )
       }
       onSignIn={onSignIn}
       waiting={phase.waiting}
@@ -105,6 +117,7 @@ function PinScreen({
   return phase.name === 'pin' ? (
     <PinStep
       {...step}
+      shownName={phase.shownName}
       sendPin={(pin) => floorSignIn.sendPin(phase.person, pin)}
       onBack={showLauncher}
     />

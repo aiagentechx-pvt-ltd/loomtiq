@@ -96,7 +96,8 @@ export const hi: Catalogue = {
   'floor.home.scanAnything.off': 'गेट पास, वाहन और पैकिंग सूची अभी बने नहीं हैं',
   'floor.signIn.off.badgeCard': 'इस डिवाइस पर अभी बैज से साइन-इन उपलब्ध नहीं है',
   'floor.signIn.off.tapRow': 'कार्ड छूकर साइन-इन अभी चालू नहीं है',
-  'floor.signIn.off.recent': 'बैज या पिन से साइन-इन चालू होने तक हाल के लोग नहीं दिखाए जाएँगे',
+  'floor.signIn.off.recent': 'इस डिवाइस पर अभी हाल के लोग नहीं दिखाए जा सकते',
+  'floor.pin.signingInAs': '{name} के रूप में साइन-इन',
   'floor.pin.notFinished': 'साइन-इन पूरा नहीं हुआ। नेटवर्क देखें, फिर कोशिश करें।',
   'floor.enrol.wrongLength': 'पिन की लंबाई बदल गई है। नया पिन चुनें।',
   'floor.enrol.tooSimple':

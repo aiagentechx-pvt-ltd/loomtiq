@@ -3489,8 +3489,8 @@ export const en = {
   'floor.home.scanAnything.off': 'Gate passes, vehicles and packing lists are not built yet',
   'floor.signIn.off.badgeCard': 'Badge sign-in is not available on this device now',
   'floor.signIn.off.tapRow': 'Tap-card sign-in is not switched on yet',
-  'floor.signIn.off.recent':
-    'Recent people are not shown until sign-in by badge or PIN is switched on',
+  'floor.signIn.off.recent': 'Recent people are not available on this device now',
+  'floor.pin.signingInAs': 'Signing in as {name}',
   'floor.pin.notFinished': 'The sign-in did not finish. Check the network, then try again.',
   'floor.enrol.wrongLength': 'The length of the PIN has changed. Choose a new PIN.',
   'floor.enrol.tooSimple':
