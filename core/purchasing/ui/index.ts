@@ -11,6 +11,7 @@ export {
 export { samplePackageLabels } from './package-labels-sample';
 export { PurchaseOrderList, type PurchaseOrderListProps } from './purchase-order-list';
 export { NewExpectedReceipt, type NewExpectedReceiptProps } from './new-expected-receipt';
+export type { ReplaceReceiptApi } from './packing-list-replace';
 export { PackingListUpload, type PackingListUploadProps } from './packing-list-upload';
 export {
   PackingListPreviewTable,
@@ -40,6 +41,7 @@ export type {
   PurchasingEntryApi,
   PurchasingOrderImportApi,
   PurchasingPackingListApi,
+  InboundPackingListApi,
   PurchasingReadApi,
   PurchasingReceivingApi,
   PurchasingWriteResult,

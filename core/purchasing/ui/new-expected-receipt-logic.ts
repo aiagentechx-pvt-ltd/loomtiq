@@ -7,7 +7,7 @@ import {
 } from '@loomtiq/contracts';
 import { compareDecimal, subtractDecimal } from '@loomtiq/decimal';
 import type { MessageKey, useMessages } from '@loomtiq/ui/shell';
-import { fieldsFromIssues, refusalSentence, type WriteFailureBody } from '@loomtiq/write/envelope';
+import { fieldsFromIssues, type WriteFailureBody } from '@loomtiq/write/envelope';
 import {
   declaredUnitsOf,
   lineQuantityOf,
@@ -16,7 +16,7 @@ import {
   type PackageField,
   type PackageRules,
 } from './declared-packages-logic';
-import { purchasingErrorKey, purchasingErrorText } from './purchasing-error-messages';
+import { purchasingErrorText, refusalText } from './purchasing-error-messages';
 import { lineUnitOf, quantityProblem } from './quantity-entry';
 
 type Messages = ReturnType<typeof useMessages>;
@@ -217,13 +217,6 @@ export function commandProblems(
     words: issueWords(field, command, t),
   }));
   return placeProblems(found, command);
-}
-
-/** The refusal of a whole command as one line. */
-export function refusalText(failure: WriteFailureBody, t: Messages): string {
-  return purchasingErrorKey(failure.code) === null
-    ? refusalSentence(failure)
-    : purchasingErrorText(failure, t);
 }
 
 /**

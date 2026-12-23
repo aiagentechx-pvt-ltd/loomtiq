@@ -39,6 +39,7 @@ import type { z } from 'zod';
 import { readWriteFailure, readWriteSuccessData, withPathId } from '@loomtiq/write/envelope';
 import { httpEntryMethods } from './http-entry-methods';
 import { postHeldCommand } from './post-held-command';
+import { readImportRefusal } from './read-import-refusal';
 import { uploadPhoto } from './upload-photo';
 import type {
   GatePassApi,
@@ -157,7 +158,7 @@ async function commitPackingList(
     body: packingListForm(request, file),
   });
   if (!response.ok) {
-    return { ok: false, failure: await readWriteFailure(response) };
+    return { ok: false, failure: await readImportRefusal(response) };
   }
   return {
     ok: true,

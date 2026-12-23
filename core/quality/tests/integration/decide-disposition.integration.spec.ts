@@ -298,6 +298,7 @@ describe('decide disposition', () => {
         ...ports,
         changeStockStatus: status.changeStockStatus,
         findUncoveredStock: status.findUncoveredStock,
+        findShortStock: status.findShortStock,
         companyOfBranch: async () => branch.companyId,
       };
       return new QualityController({

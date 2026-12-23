@@ -1,3 +1,4 @@
+import { refusalSentence, type WriteFailureBody } from '@loomtiq/write/envelope';
 import { en, type MessageKey, type useMessages } from '@loomtiq/ui/shell';
 
 function isMessageKey(key: string): key is MessageKey {
@@ -21,4 +22,11 @@ export function purchasingErrorText(
   }
   const words = t(key);
   return refusal.message.startsWith(words) ? refusal.message : words;
+}
+
+/** The refusal of a whole command as one line. */
+export function refusalText(failure: WriteFailureBody, t: ReturnType<typeof useMessages>): string {
+  return purchasingErrorKey(failure.code) === null
+    ? refusalSentence(failure)
+    : purchasingErrorText(failure, t);
 }

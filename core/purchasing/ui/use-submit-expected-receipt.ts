@@ -8,7 +8,7 @@ import {
 import { newCommandId, useHeldCommand } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import type { WriteFailureBody } from '@loomtiq/write/envelope';
-import { refusalText } from './new-expected-receipt-logic';
+import { refusalText } from './purchasing-error-messages';
 import type { ExpectedReceiptWriteResult, PurchasingEntryApi } from './purchasing-read-api';
 
 /** The save and the submit that follows it, kept together until the receipt is submitted. */

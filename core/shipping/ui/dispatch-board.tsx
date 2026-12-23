@@ -5,15 +5,17 @@ import { matchesSearch, type DispatchRow } from './dispatch-filter';
 import { DispatchRegister } from './dispatch-register';
 import { DispatchSummaryTiles } from './dispatch-summary-tiles';
 import { dispatchTabOf, type DispatchTabKey } from './dispatch-tabs';
+import { RefusedCancelAlert } from './refused-cancel-alert';
 import { SelectedDispatch } from './selected-dispatch';
 import type { ShippingApi } from './shipping-api';
 import type { CancelDispatchApi } from './use-cancel-dispatch';
 import { useDispatchReads } from './use-dispatch-reads';
+import { useRefusedCancel } from './use-refused-cancel';
 
 const dispatchCrumbs: Crumb[] = [{ labelKey: 'nav.inventory' }, { labelKey: 'shipping.title' }];
 
 export interface DispatchBoardProps {
-  api: Pick<ShippingApi, 'dispatches'>;
+  api: Pick<ShippingApi, 'dispatches' | 'dispatch'>;
   /** Given only for a user who may cancel a ready dispatch. */
   cancelApi?: CancelDispatchApi;
   /** Given only for a user who may create a dispatch. */
@@ -24,6 +26,17 @@ export interface DispatchBoardProps {
 /** The selected row if it is still on show, else the first one; none when nothing shows. */
 function shownRow(rows: readonly DispatchRow[], selectedId: string | null): DispatchRow | null {
   return rows.find((row) => row.dispatchId === selectedId) ?? rows[0] ?? null;
+}
+
+function NewDispatchAction({ onNew }: { onNew: () => void }) {
+  const t = useMessages();
+  return (
+    <div className="lq-page-actions">
+      <Button primary onClick={onNew}>
+        {t('shipping.new')}
+      </Button>
+    </div>
+  );
 }
 
 /**
@@ -37,6 +50,8 @@ export function DispatchBoard({ api, cancelApi, onNew, onOpen }: DispatchBoardPr
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const { status } = dispatchTabOf(tabKey);
   const { state, retry, tilesState, reload } = useDispatchReads(api, status);
+  const { refusedCancel, heading, closeRefusedCancel, reloadAfterCancel } =
+    useRefusedCancel(reload);
   const loaded = state.kind === 'ready' ? state.rows : [];
   const shown = loaded.filter((row) => matchesSearch(row, search));
   const selected = shownRow(shown, selectedId);
@@ -45,17 +60,11 @@ export function DispatchBoard({ api, cancelApi, onNew, onOpen }: DispatchBoardPr
     <PageFrame
       crumbs={dispatchCrumbs}
       titleKey="shipping.title"
+      headingRef={heading}
       subtitle={t('shipping.subtitle')}
-      actions={
-        onNew === undefined ? undefined : (
-          <div className="lq-page-actions">
-            <Button primary onClick={onNew}>
-              {t('shipping.new')}
-            </Button>
-          </div>
-        )
-      }
+      actions={onNew === undefined ? undefined : <NewDispatchAction onNew={onNew} />}
     >
+      <RefusedCancelAlert refused={refusedCancel} onDismiss={closeRefusedCancel} />
       {tilesState.kind === 'ready' ? <DispatchSummaryTiles rows={tilesState.rows} /> : null}
       <MainAside
         main={
@@ -75,10 +84,12 @@ export function DispatchBoard({ api, cancelApi, onNew, onOpen }: DispatchBoardPr
         aside={
           selected === null ? null : (
             <SelectedDispatch
+              api={api}
               row={selected}
               onOpen={onOpen}
               cancelApi={cancelApi}
-              onCancelled={reload}
+              onCancelled={() => reloadAfterCancel(null)}
+              onMovedOn={reloadAfterCancel}
             />
           )
         }

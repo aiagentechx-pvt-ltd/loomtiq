@@ -51,6 +51,8 @@ export const purchasingMessages = {
   priceCurrency: 'A line price is in the currency of the order. Set the order currency.',
   priceUnit: 'A line price is per the unit the line is ordered in.',
   packageNumberRepeated: 'A package number appears twice.',
+  tooManyPackagesOnLine: `An order line declares at most ${purchasingLimits.declaredUnitsPerLineMax} packages in one receipt.`,
+  tooManyPackages: `A receipt declares at most ${purchasingLimits.labelsPerReceiptMax} packages. Split it into smaller receipts.`,
   weightUnitsDiffer: 'Give the net and gross weight in the same unit.',
   allowedValuesForEnumerated:
     'An enumerated attribute lists its allowed values; no other type does.',
@@ -408,6 +410,9 @@ export const expectedReceiptDetailSchema = z.object({
   replaces: id.nullable(),
   /** The goods receipt draft open for this expected receipt; null when none. A confirmed or discarded goods receipt never shows here. */
   openGoodsReceiptId: id.nullable(),
+  /** The newest gate visit that names this expected receipt has no gate-out yet. */
+  vehicleOnSite: z.boolean(),
+  gatePassIssued: z.boolean(),
   lines: z.array(expectedReceiptLineSchema),
 });
 

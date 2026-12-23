@@ -33,7 +33,8 @@ import {
   type InboundTabKey,
 } from './inbound-tabs';
 import { InboundFrame } from './inbound-frame';
-import type { PurchasingPackingListApi, PurchasingReadApi } from './purchasing-read-api';
+import type { ReplaceReceiptApi } from './packing-list-replace';
+import type { InboundPackingListApi, PurchasingReadApi } from './purchasing-read-api';
 import {
   useInboundSummary,
   inboundTabCount,
@@ -231,14 +232,33 @@ function useInboundBoardControls(api: PurchasingReadApi) {
   );
   const { state, loadMore, retry } = usePagedLoad(fetchPage);
   const suppliers = useKnownSuppliers(state);
+  const summary = useInboundSummary(api);
+  const refresh = () => {
+    retry();
+    summary.refresh();
+  };
 
-  return { tabKey, tab, filters, applyFilters, selectTab, state, loadMore, retry, suppliers };
+  return {
+    tabKey,
+    tab,
+    filters,
+    applyFilters,
+    selectTab,
+    state,
+    loadMore,
+    retry,
+    suppliers,
+    summary,
+    refresh,
+  };
 }
 
 export interface InboundBoardProps extends InboundTileProps {
   api: PurchasingReadApi;
   /** When set, the board offers "Upload packing list (Excel)". */
-  packingListApi?: PurchasingPackingListApi;
+  packingListApi?: InboundPackingListApi;
+  /** Lets an upload replace the receipt its document is on; leave it out when the user may not void. */
+  replaceApi?: ReplaceReceiptApi;
   /** Opens the entry of a new expected receipt; leave it out when the user may not make one. */
   onNewExpectedReceipt?: () => void;
   /** The host decides where a row goes, such as the receiving screen. */
@@ -275,6 +295,7 @@ function InboundFooter({
 export function InboundBoard({
   api,
   packingListApi,
+  replaceApi,
   onNewExpectedReceipt,
   onOpenRow,
   onGateIn,
@@ -283,19 +304,15 @@ export function InboundBoard({
   ...tiles
 }: InboundBoardProps) {
   const t = useMessages();
-  const { tabKey, tab, filters, applyFilters, selectTab, state, loadMore, retry, suppliers } =
+  const { tabKey, tab, filters, state, suppliers, summary, ...controls } =
     useInboundBoardControls(api);
-  const summary = useInboundSummary(api);
 
   return (
     <InboundFrame
       api={api}
       packingListApi={packingListApi}
-      suppliers={suppliers}
-      onImported={() => {
-        retry();
-        summary.refresh();
-      }}
+      replaceApi={replaceApi}
+      onImported={controls.refresh}
       onNewExpectedReceipt={onNewExpectedReceipt}
     >
       <Stack>
@@ -311,11 +328,11 @@ export function InboundBoard({
               filters={filters}
               suppliers={suppliers}
               summary={summary.state}
-              onSelectTab={selectTab}
-              onChangeFilters={applyFilters}
+              onSelectTab={controls.selectTab}
+              onChangeFilters={controls.applyFilters}
             />
           }
-          footer={<InboundFooter state={state} onLoadMore={loadMore} />}
+          footer={<InboundFooter state={state} onLoadMore={controls.loadMore} />}
         >
           <InboundResults
             state={state}
@@ -325,8 +342,8 @@ export function InboundBoard({
             onGateIn={onGateIn}
             onPrintLabels={onPrintLabels}
             onOpenGatePass={onOpenGatePass}
-            onClearFilters={() => applyFilters(noInboundFilters)}
-            onRetry={retry}
+            onClearFilters={() => controls.applyFilters(noInboundFilters)}
+            onRetry={controls.retry}
           />
         </PlanTableCard>
       </Stack>

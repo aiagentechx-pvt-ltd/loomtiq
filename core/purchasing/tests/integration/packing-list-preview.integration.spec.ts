@@ -2,6 +2,7 @@ import ExcelJS from 'exceljs';
 import { eq } from 'drizzle-orm';
 import {
   inventoryCommandMessages,
+  masterPartyLimits,
   packingListErrors,
   packingListLimits,
   purchasingCommandErrors,
@@ -10,10 +11,17 @@ import {
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { writeXlsx } from '@loomtiq/migration';
 import { asUser } from '@loomtiq/testing';
-import { deriveCommandId } from '@loomtiq/write';
 import { previewPackingList } from '../../application/packing-list-preview';
 import { expectedReceipt, expectedReceiptLine } from '../../infra/schema';
-import { database, Directory, home, leftBehind, readerFor, UnitList } from './command-fixture';
+import {
+  database,
+  Directory,
+  home,
+  leftBehind,
+  otherBranch,
+  readerFor,
+  UnitList,
+} from './command-fixture';
 import { insertExpectedReceipt, insertOrder, insertOrderLine } from './purchasing-fixtures';
 
 const directory = new Directory();
@@ -189,16 +197,51 @@ describe('packing list preview', () => {
         }),
       ]),
     );
-    expect(preview.commandId).toBe(deriveCommandId(supplierId, 'supplier_document:PL-100'));
     expect(
       (await previewPackingList(reader, { payload: payloadOf(), fileBytes: clean })).commandId,
     ).toBe(preview.commandId);
     const replaces = '0199b2a0-7c31-7abc-8def-000000000099';
-    expect(
-      (await previewPackingList(reader, { payload: payloadOf({ replaces }), fileBytes: clean }))
-        .commandId,
-    ).toBe(deriveCommandId(supplierId, `supplier_document:PL-100:replaces:${replaces}`));
+    const replacement = await previewPackingList(reader, {
+      payload: payloadOf({ replaces }),
+      fileBytes: clean,
+    });
+    const atOtherBranch = await previewPackingList(
+      { ...reader, activeBranchId: otherBranch().branch.id },
+      { payload: payloadOf(), fileBytes: clean },
+    );
+    const commandIds = [preview, replacement, atOtherBranch].map((shown) => shown.commandId);
+    expect(commandIds).not.toContain(null);
+    expect(new Set(commandIds).size).toBe(3);
     expect(preview.rows[0]?.quantity?.unit).toBe('MTR');
+  });
+
+  it('#1189 TC3 asks master data for the item codes of a long list in chunks', async () => {
+    const itemCount = masterPartyLimits.lookupIdsMax + 1;
+    const base = readerFor(home().user, directory);
+    const lookupItemsByCode = vi.fn(base.ports.lookupItemsByCode);
+
+    await previewPackingList(
+      { ...base, ports: { ...base.ports, lookupItemsByCode } },
+      {
+        payload: payloadOf(),
+        fileBytes: await workbook(
+          'PL-CODES',
+          Array.from({ length: itemCount }, (_, index) =>
+            pkg({
+              order: 'PO-1',
+              line: '1',
+              item: `ITEM-${index}`,
+              name: `P${index}`,
+              qty: '1',
+              unit: 'MTR',
+            }),
+          ),
+        ),
+      },
+    );
+
+    const codesPerCall = lookupItemsByCode.mock.calls.map(([, codes]) => codes.length);
+    expect(codesPerCall).toEqual([masterPartyLimits.lookupIdsMax, 1]);
   });
 
   it('PUR-T10b TC2 uses another document number and refuses another supplier’s open lines', async () => {
@@ -224,7 +267,7 @@ describe('packing list preview', () => {
         }),
       ]),
     });
-    expect(preview.commandId).toBe(deriveCommandId(supplierId, 'supplier_document:PL-OTHER'));
+    expect(preview.supplierDocumentNumber).toBe('PL-OTHER');
     expect(preview.rows[0]?.quantity).toEqual({ value: '10', unit: 'MTR' });
     expect(preview.rows[1]?.issues[0]?.code).toBe(packingListErrors.lineNotOpen.code);
   });

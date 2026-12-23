@@ -1,5 +1,6 @@
-import { and, asc, eq, inArray, or, sql } from 'drizzle-orm';
-import type { inspectionRequestStates } from '@loomtiq/contracts';
+import { and, asc, eq, exists, inArray, isNull, ne, or, sql } from 'drizzle-orm';
+import type { AnyPgColumn } from 'drizzle-orm/pg-core';
+import { receiptFailVerdict, type inspectionRequestStates } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
 import {
@@ -7,18 +8,27 @@ import {
   findStockKeysOfRequests,
   type RequestStockKey,
 } from './request-stock-key-repository';
-import { dispositionLine } from './result-schema';
-import { disposition, inspectionRequest, inspectionRequestStockKey } from './schema';
+import { FAIL_VERDICT } from './inspection-queries';
+import { dispositionLine, lotResult, receiptResult, unitResult } from './result-schema';
+import {
+  disposition,
+  inspection,
+  inspectionRequest,
+  inspectionRequestStockKey,
+  inspectionUnit,
+} from './schema';
 
 const RELEASE_ACTION = 'release';
 const PARTIAL_RELEASE_ACTION = 'partial_release';
+/** Its inspection is finished: the lot has a result, and so does each unit that was inspected. */
+const JUDGED_STATE = 'awaiting_decision';
 /** Until it is decided or cancelled, a request waits for its stock. */
 const WAITING_STATES: readonly (typeof inspectionRequestStates)[number][] = [
   'needs_standard',
   'requested',
   'ready',
   'in_progress',
-  'awaiting_decision',
+  JUDGED_STATE,
 ];
 
 export interface RequestToDecide {
@@ -156,37 +166,113 @@ export async function findWaitingQuantities(
   );
 }
 
+interface WantedStockKeys {
+  readonly branchId: string;
+  readonly stockKeyIds: readonly string[];
+}
+
+/** Letter case is ignored: inventory accepts the same id in capitals, so an exact match would miss it. */
+function isOneOfKeys(column: AnyPgColumn, stockKeyIds: readonly string[]) {
+  const wantedKeys = stockKeyIds.map((stockKeyId) => stockKeyId.toLowerCase());
+  return inArray(sql`lower(${column})`, wantedKeys);
+}
+
 /**
- * The number of the first open request of the branch that names one of these stock keys, as its own
- * key or as the key of one of its handling units; null when none does. Letter case is ignored:
- * inventory accepts the same id in capitals, so an exact match would miss it.
+ * The open requests of the branch that name one of these stock keys, as their own key or as the
+ * key of one of their handling units.
  */
+function openRequestOnKeys({ branchId, stockKeyIds }: WantedStockKeys) {
+  return and(
+    eq(inspectionRequest.branchId, branchId),
+    inArray(inspectionRequest.state, [...WAITING_STATES]),
+    or(
+      isOneOfKeys(inspectionRequest.stockKeyId, stockKeyIds),
+      isOneOfKeys(inspectionRequestStockKey.stockKeyId, stockKeyIds),
+    ),
+  );
+}
+
+const STOCK_KEYS_OF_REQUEST = and(
+  eq(inspectionRequestStockKey.tenantId, inspectionRequest.tenantId),
+  eq(inspectionRequestStockKey.requestId, inspectionRequest.id),
+);
+
+/** The number of the first open request of the branch on one of these stock keys; null when none is. */
 export async function findOpenRequestNumberOnKeys(
   tx: AppDatabase,
-  wanted: { branchId: string; stockKeyIds: readonly string[] },
+  wanted: WantedStockKeys,
 ): Promise<string | null> {
   if (wanted.stockKeyIds.length === 0) {
     return null;
   }
-  const stockKeyIds = wanted.stockKeyIds.map((stockKeyId) => stockKeyId.toLowerCase());
   const [found] = await tx
     .select({ number: inspectionRequest.number })
     .from(inspectionRequest)
-    .leftJoin(
-      inspectionRequestStockKey,
-      and(
-        eq(inspectionRequestStockKey.tenantId, inspectionRequest.tenantId),
-        eq(inspectionRequestStockKey.requestId, inspectionRequest.id),
-      ),
-    )
+    .leftJoin(inspectionRequestStockKey, STOCK_KEYS_OF_REQUEST)
+    .where(openRequestOnKeys(wanted))
+    .orderBy(asc(inspectionRequest.number))
+    .limit(1);
+  return found?.number ?? null;
+}
+
+/** The request's lot or receipt failed, or one of its units on these stock keys did. */
+function failedOnKeys(tx: AppDatabase, stockKeyIds: readonly string[]) {
+  const failedLot = tx
+    .select({ id: lotResult.id })
+    .from(inspection)
+    .innerJoin(lotResult, eq(lotResult.inspectionId, inspection.id))
+    .where(
+      and(eq(inspection.requestId, inspectionRequest.id), eq(lotResult.verdict, FAIL_VERDICT)),
+    );
+  // Through the inspection, so both joins use an index: inspection_unit has none on request_id.
+  const failedUnit = tx
+    .select({ id: unitResult.id })
+    .from(inspection)
+    .innerJoin(inspectionUnit, eq(inspectionUnit.inspectionId, inspection.id))
+    .innerJoin(unitResult, eq(unitResult.unitId, inspectionUnit.id))
     .where(
       and(
-        eq(inspectionRequest.branchId, wanted.branchId),
-        inArray(inspectionRequest.state, [...WAITING_STATES]),
-        or(
-          inArray(sql`lower(${inspectionRequest.stockKeyId})`, stockKeyIds),
-          inArray(sql`lower(${inspectionRequestStockKey.stockKeyId})`, stockKeyIds),
-        ),
+        eq(inspection.requestId, inspectionRequest.id),
+        eq(unitResult.verdict, FAIL_VERDICT),
+        isOneOfKeys(inspectionUnit.stockKeyId, stockKeyIds),
+      ),
+    );
+  const failedReceipt = tx
+    .select({ id: receiptResult.id })
+    .from(receiptResult)
+    .where(
+      and(
+        eq(receiptResult.branchId, inspectionRequest.branchId),
+        eq(receiptResult.sourceModule, inspectionRequest.sourceModule),
+        eq(receiptResult.sourceType, inspectionRequest.sourceType),
+        eq(receiptResult.sourceId, inspectionRequest.sourceId),
+        eq(receiptResult.verdict, receiptFailVerdict),
+      ),
+    );
+  return or(exists(failedLot), exists(failedUnit), exists(failedReceipt));
+}
+
+/**
+ * The number of the first open request on one of these stock keys that has not passed it: the
+ * request still waits for its inspection, or its lot, receipt or unit on the key failed. Null when
+ * there is none. `sources` says whether requests from a source document count too.
+ */
+export async function findUnpassedRequestNumberOnKeys(
+  tx: AppDatabase,
+  wanted: WantedStockKeys & { sources: 'any' | 'without_document' },
+): Promise<string | null> {
+  if (wanted.stockKeyIds.length === 0) {
+    return null;
+  }
+  const [found] = await tx
+    .select({ number: inspectionRequest.number })
+    .from(inspectionRequest)
+    .leftJoin(inspectionRequestStockKey, STOCK_KEYS_OF_REQUEST)
+    .where(
+      and(
+        openRequestOnKeys(wanted),
+        wanted.sources === 'any' ? undefined : isNull(inspectionRequest.sourceId),
+        or(ne(inspectionRequest.state, JUDGED_STATE), failedOnKeys(tx, wanted.stockKeyIds)),
       ),
     )
     .orderBy(asc(inspectionRequest.number))

@@ -71,6 +71,15 @@ export class ExpectedReceipts {
     return id;
   }
 
+  /** The receipt is voided after its vehicle came in, as a replacement does. */
+  void(id: string): void {
+    const record = this.records.get(id);
+    if (!record) {
+      throw new Error(`The expected receipt ${id} was not added.`);
+    }
+    this.records.set(id, { ...record, status: 'voided' });
+  }
+
   lookup = (
     _tx: AppDatabase,
     ids: readonly string[],
@@ -94,6 +103,9 @@ export function readAs<T>(user: SeededUser, run: (tx: AppDatabase) => Promise<T>
   return withScopedTransaction(database.app, verifiedAuth(user), database.resolver, run);
 }
 
+/** The vehicle of a stored visit when the test names none. */
+export const VEHICLE_REF = 'TRK-4471';
+
 /** What a visit recorded without any detail holds. */
 const noDetails = gateVisitDetailsSchema.parse({});
 
@@ -102,6 +114,7 @@ export interface StoredVisit {
   expectedReceiptIds: readonly string[];
   gateInAt: Date;
   details?: GateVisitDetails;
+  vehicleRef?: string;
 }
 
 /** A visit the way gate-in would store it, at a branch and an instant the test chooses. */
@@ -112,7 +125,7 @@ export function insertVisitIn(
 ): Promise<string> {
   return insertGateVisit(tx, {
     branchId: visit.branchId,
-    vehicleRef: 'TRK-4471',
+    vehicleRef: visit.vehicleRef ?? VEHICLE_REF,
     driverName: 'Ravi',
     details: visit.details ?? noDetails,
     expectedReceiptIds: visit.expectedReceiptIds,
