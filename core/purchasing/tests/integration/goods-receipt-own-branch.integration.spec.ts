@@ -25,6 +25,7 @@ import {
   home,
   HOST_BUSINESS_DATE,
   optionsFor,
+  otherBranch,
   readAs,
 } from './command-fixture';
 import { awaitingQc, FakeInventory } from './fake-inventory';
@@ -39,20 +40,6 @@ const parties: Parties = {
 };
 
 const PALLET = { code: 'PAL-1', typeKey: 'pallet' };
-
-/** The other branch of the same person's tenant, with its own company. */
-function otherBranchOptions(inventory = new FakeInventory()): PurchasingCommandOptions {
-  const at = home();
-  const branch = at.tenant.branches.find((candidate) => candidate.id !== at.branch.id);
-  if (!branch) {
-    throw new Error('the fixture needs a second branch');
-  }
-  return {
-    ...optionsFor(at, directory, { inventory }),
-    branchId: branch.id,
-    companyId: branch.companyId,
-  };
-}
 
 async function run<Input, Result>(command: CommandDefinition<Input, Result>, body: object) {
   return executeCommand(await callerWith(home().user), command, { commandId: uuidv7(), ...body });
@@ -153,7 +140,10 @@ describe('purchasing goods receipt draft of another branch', () => {
     inventory.landing = () => awaitingQc;
 
     await expect(
-      run(confirmGoodsReceiptCommand(otherBranchOptions(inventory)), confirmBody),
+      run(
+        confirmGoodsReceiptCommand(optionsFor(otherBranch(), directory, { inventory })),
+        confirmBody,
+      ),
     ).rejects.toMatchObject({ code: 'WRITE-002' });
 
     expect((await storedReceiving()).receipts).toMatchObject([{ status: 'draft', number: null }]);
@@ -175,7 +165,7 @@ describe('purchasing goods receipt draft of another branch', () => {
       const draft = await draftWithPallet();
       const before = await storedReceiving();
 
-      await expect(change(otherBranchOptions(), draft)).rejects.toMatchObject({
+      await expect(change(optionsFor(otherBranch(), directory), draft)).rejects.toMatchObject({
         code: 'WRITE-002',
       });
       expect(await storedReceiving()).toEqual(before);

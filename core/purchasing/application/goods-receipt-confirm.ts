@@ -189,6 +189,7 @@ async function confirmableDraft(
   const lines = acceptedLines(storedLines, discrepancies);
   const orderLines = await findOrderLines(
     tx,
+    at.branchId,
     storedLines.map((line) => line.purchaseOrderLineId),
   );
   assertConfirmable(lines, orderLines, { ...at.confirmer, lastSavedBy: receipt.lastSavedBy });

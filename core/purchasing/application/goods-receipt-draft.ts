@@ -38,6 +38,7 @@ type DraftInput = SaveGoodsReceiptDraftInput;
 
 const VOIDED: ExpectedReceiptStatus = 'voided';
 const locationMissing = 'The location was not found.';
+const expectedReceiptMissing = 'The expected receipt was not found.';
 
 /** Refuses what the demo slice does not keep: received units. */
 function assertSupportedLine(line: DraftInput['lines'][number], index: number): void {
@@ -56,21 +57,31 @@ function namedPhotoIds(input: DraftInput): string[] {
   ];
 }
 
-/** A voided expected receipt cannot be received against. The row is held until the draft is stored. */
-async function assertNotVoided(tx: AppDatabase, expectedReceiptId: string | null): Promise<void> {
+/**
+ * Only an expected receipt of this branch that is not voided can be received against. The row is
+ * held until the draft is stored.
+ */
+async function assertExpectedReceiptUsable(
+  tx: AppDatabase,
+  expectedReceiptId: string | null,
+  branchId: string,
+): Promise<void> {
   if (expectedReceiptId === null) {
     return;
   }
   const expected = await findExpectedReceiptForUpdate(tx, expectedReceiptId);
-  if (expected?.status === VOIDED) {
+  if (!expected || expected.branchId !== branchId) {
+    throw invalid('expectedReceiptId', expectedReceiptMissing);
+  }
+  if (expected.status === VOIDED) {
     throw invalid('expectedReceiptId', purchasingCommandErrors.expectedReceiptVoided.message);
   }
 }
 
 /**
  * One open draft per expected receipt, for a new draft and for a re-save that moves a draft onto
- * another expected receipt. The expected receipt row lock from assertNotVoided makes two clerks
- * wait in turn. The goods receipt row is locked before it, and a void locks only the expected
+ * another expected receipt. The expected receipt row lock from assertExpectedReceiptUsable makes two
+ * clerks wait in turn. The goods receipt row is locked before it, and a void locks only the expected
  * receipt, so the two cannot deadlock. A re-save that keeps its expected receipt, or is stale, is
  * not checked here: a stale one gets the version conflict.
  */
@@ -94,14 +105,14 @@ async function assertNoOpenDraft(
   }
 }
 
-/** The refusals that need no line: units already scanned, a voided expected receipt, another open draft. */
+/** The refusals that need no line: units already scanned, an unusable expected receipt, another open draft. */
 async function assertSaveAllowed(
   tx: AppDatabase,
   input: DraftInput,
   branchId: string,
 ): Promise<void> {
   await assertExpectedReceiptKeptWithUnits(tx, input, branchId);
-  await assertNotVoided(tx, input.expectedReceiptId);
+  await assertExpectedReceiptUsable(tx, input.expectedReceiptId, branchId);
   await assertNoOpenDraft(tx, input, branchId);
 }
 
@@ -120,10 +131,8 @@ async function checkedLines(
     tx,
     input.lines.map((line) => line.toLocationId),
   );
-  const orderLines = await findOrderLines(
-    tx,
-    input.lines.map((line) => line.purchaseOrderLineId),
-  );
+  const orderLineIds = input.lines.map((line) => line.purchaseOrderLineId);
+  const orderLines = await findOrderLines(tx, options.branchId, orderLineIds);
   const open = await openQuantities(tx, orderLines);
   const declared = input.expectedReceiptId
     ? await findExpectedQuantities(tx, input.expectedReceiptId)
