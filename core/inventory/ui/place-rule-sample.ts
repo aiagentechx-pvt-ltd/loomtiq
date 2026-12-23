@@ -1,4 +1,5 @@
 import type { PlaceRuleView } from '@loomtiq/contracts';
+import type { PlaceReads } from './place-rule-draft';
 
 const placeIdPrefix = '0199b2a0-7c31-7abc-8def-05';
 const sampleBranchPath = 'STO';
@@ -44,9 +45,63 @@ export const placeRuleSampleRows: readonly PlaceRuleView[] = [
   },
 ];
 
+/** Places with no rule of their own: a bin under STO-A1, and one with no rule above it. */
+export const placeRuleSamplePlacesWithoutRule: readonly Pick<
+  PlaceRuleView,
+  'locationId' | 'code' | 'name' | 'path'
+>[] = [
+  {
+    locationId: placeId(4),
+    code: 'STO-A1-01',
+    name: 'Bin A1, level 1',
+    path: `${sampleBranchPath}/A1/01`,
+  },
+  { locationId: placeId(5), code: 'STO-B1', name: 'Bin B1', path: `${sampleBranchPath}/B1` },
+];
+
 /** Units in each sample place, as the rack read gives them. */
 export const placeRuleSampleUse: ReadonlyMap<string, number> = new Map([
   [placeId(1), 6],
   [placeId(2), 7],
   [placeId(3), 2],
 ]);
+
+const [ruleOfA1] = placeRuleSampleRows;
+const [binUnderA1] = placeRuleSamplePlacesWithoutRule;
+
+/** Finds every sample place by its path. The bin under STO-A1 takes its rule, as the server resolves it. */
+export const placeRuleSampleReads: PlaceReads = {
+  findPlaces: () =>
+    Promise.resolve({
+      rows: [...placeRuleSampleRows, ...placeRuleSamplePlacesWithoutRule].map((place) => ({
+        value: place.locationId,
+        label: place.path,
+      })),
+      nextPageToken: null,
+    }),
+  readRack: (locationId) =>
+    Promise.resolve(
+      ruleOfA1 !== undefined && binUnderA1?.locationId === locationId
+        ? {
+            rack: {
+              id: ruleOfA1.locationId,
+              code: ruleOfA1.code,
+              name: ruleOfA1.name,
+              path: ruleOfA1.path,
+              parentName: null,
+            },
+            places: [
+              {
+                id: locationId,
+                code: binUnderA1.code,
+                name: binUnderA1.name,
+                occupancy: 'empty',
+                lockedForCount: false,
+                zoneKey: ruleOfA1.zoneKey,
+                capacityUnits: ruleOfA1.capacityUnits,
+              },
+            ],
+          }
+        : { rack: null, places: [] },
+    ),
+};

@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { UserData } from '@loomtiq/contracts';
-import { EntityDrawer, type ActionGrant } from '@loomtiq/ui/form';
+import type { ActionGrant } from '@loomtiq/ui/form';
 import type { BadgePinApi } from './badge-pin-api';
 import { BadgePinPanel } from './badge-pin-panel';
 import { MemoryAdminApi } from './memory-admin-api';
-import { TemporaryPasswordPanel, UserScreen } from './user-screen';
+import { TemporaryPasswordDialog, UserScreen } from './user-screen';
 
 const administrator: readonly ActionGrant[] = [
   { module: 'access', menu: 'users', actions: ['view', 'save', 'edit'] },
@@ -93,20 +93,19 @@ export const EditUserWithFloorPanel: Story = {
   render: () => <Demo edit={new MemoryAdminApi().users[1]?.id ?? null} floor />,
 };
 
-/** The panel the drawer shows after a create or a reset. */
+/** The dialog shown once after a create or a reset. */
 export const TemporaryPassword: Story = {
   args,
   render: () => (
     <>
       <Demo edit={null} />
-      <EntityDrawer open mode="edit" width={640} readOnly onClose={() => {}}>
-        <TemporaryPasswordPanel
-          view={{
-            name: 'Anil Kumar',
-            issue: { temporaryPassword: 'Kf7#mQ2vL9pw', expiresAt: '2026-11-25T05:12:00.000Z' },
-          }}
-        />
-      </EntityDrawer>
+      <TemporaryPasswordDialog
+        view={{
+          name: 'Anil Kumar',
+          issue: { temporaryPassword: 'Kf7#mQ2vL9pw', expiresAt: '2026-11-25T05:12:00.000Z' },
+        }}
+        onClose={() => {}}
+      />
     </>
   ),
 };

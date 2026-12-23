@@ -1,3 +1,4 @@
+import { assertPermission, permissionKey } from '@loomtiq/auth';
 import {
   commitPackingListSchema,
   packingListCommitResultSchema,
@@ -9,6 +10,7 @@ import {
 } from '@loomtiq/contracts';
 import { addDecimal, parseDecimal, plainString } from '@loomtiq/decimal';
 import { deriveCommandId, executeCommand, type WriteCaller } from '@loomtiq/write';
+import { expectedReceiptEdit } from '../domain/permissions';
 import { findExpectedReceiptNumber } from '../infra/expected-receipt-repository';
 import { saveExpectedReceiptCommand, submitExpectedReceiptCommand } from './expected-receipt';
 import { PurchasingRefusal, invalid } from './errors';
@@ -67,6 +69,17 @@ function assertCommitable(preview: PackingListPreview, commandId: string): strin
   return preview.supplierDocumentNumber;
 }
 
+/** The save commits before the submit is checked, so a refused submit would leave a draft behind. */
+async function assertMaySubmit(writer: WriteCaller): Promise<void> {
+  assertPermission({
+    catalogue: writer.catalogue,
+    granted: writer.granted,
+    permission: permissionKey(expectedReceiptEdit),
+    auth: writer.auth,
+    scope: await writer.resolver.resolve(writer.auth),
+  });
+}
+
 async function saveAndSubmit(args: {
   readonly writer: WriteCaller;
   readonly options: PurchasingCommandOptions;
@@ -102,6 +115,7 @@ export async function commitPackingList(args: {
   readonly payload: unknown;
   readonly fileBytes: Uint8Array;
 }): Promise<PackingListCommitResult> {
+  await assertMaySubmit(args.writer);
   const request = parseQuery(commitPackingListSchema, args.payload);
   const { preview, readyPackages } = await previewPackingListForCommit(args.reader, {
     payload: request,

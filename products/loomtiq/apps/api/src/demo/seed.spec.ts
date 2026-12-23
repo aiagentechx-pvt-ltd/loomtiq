@@ -238,6 +238,7 @@ describe('HOST-2 demo seed contracts and grants', () => {
     expect(buyer?.name).toBe('Buyer');
     expect([...(buyer?.permissionKeys ?? [])].sort()).toEqual([
       'access.supplier-users.save',
+      'purchasing.expected-receipt.edit',
       'purchasing.expected-receipt.save',
       'purchasing.expected-receipt.view',
       'purchasing.gate-pass.save',
