@@ -176,9 +176,9 @@ async function assertWeightReasonsGiven(
 async function confirmableDraft(
   tx: AppDatabase,
   input: ConfirmGoodsReceiptInput,
-  who: { granted: ReadonlySet<string>; actorId: string; branchId: string },
+  at: { branchId: string; confirmer: { granted: ReadonlySet<string>; actorId: string } },
 ) {
-  const receipt = await loadDraft(tx, { ...input, branchId: who.branchId });
+  const receipt = await loadDraft(tx, { ...input, branchId: at.branchId });
   await assertUnloadingClosed(tx, receipt.id);
   await assertWeightReasonsGiven(tx, receipt);
   const storedLines = await findGoodsReceiptLines(tx, receipt.id);
@@ -191,7 +191,7 @@ async function confirmableDraft(
     tx,
     storedLines.map((line) => line.purchaseOrderLineId),
   );
-  assertConfirmable(lines, orderLines, { ...who, lastSavedBy: receipt.lastSavedBy });
+  assertConfirmable(lines, orderLines, { ...at.confirmer, lastSavedBy: receipt.lastSavedBy });
   const units = await receivedUnitsToPost(tx, receipt);
   return { receipt, lines, orderLines, units };
 }
@@ -310,9 +310,8 @@ export function confirmGoodsReceiptCommand(
     handle: async ({ tx, input, scope, stamp, actor, executeNested }) => {
       assertBranchInScope(scope, options.branchId);
       const { receipt, lines, orderLines, units } = await confirmableDraft(tx, input, {
-        granted: options.granted,
-        actorId: actor.id,
         branchId: options.branchId,
+        confirmer: { granted: options.granted, actorId: actor.id },
       });
       const toPost = receiveLinesOf({
         lines,

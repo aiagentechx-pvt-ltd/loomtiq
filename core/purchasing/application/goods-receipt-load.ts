@@ -8,8 +8,8 @@ export function staleDraft(receipt: GoodsReceiptRecord) {
 }
 
 /**
- * The receipt is of the active branch and still a draft. One of another branch is not found: a
- * change there would take that branch's number and stock.
+ * An open draft of the active branch. A draft of another branch is not found: a confirm takes its
+ * number and posts its stock at the active branch, so it would book the goods at the wrong one.
  */
 export async function loadOpenDraft(
   tx: AppDatabase,
