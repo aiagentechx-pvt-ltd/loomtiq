@@ -139,7 +139,7 @@ Mark a route `@PartyAllowed()` only when a supplier user needs it (the shell's s
 
 ## Password reset
 
-`POST /v1/access/users/:id/reset-password` (`resetUserPassword` in `admin.ts`) is an `executeCommand`, unlike the other user writes. The receipt and the audit row commit before IAM makes the password; do not move the IAM call into the transaction. Only the call that wrote the receipt asks IAM, and a repeat answers `issued: null`. Never put the password in the receipt or the audit row.
+`POST /v1/access/users/:id/reset-password` (`resetUserPassword` in `admin.ts`) is an `executeCommand`. The receipt and the audit row commit before IAM makes the password; do not move the IAM call into the transaction. Only the call that wrote the receipt asks IAM, and a repeat answers `issued: null`. Never put the password in the receipt or the audit row.
 
 ## Floor badges
 

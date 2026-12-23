@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import { vi } from 'vitest';
 import { UiKitProvider } from '@loomtiq/ui/shell';
@@ -184,6 +184,9 @@ function renderUsers(api: UserAdminApi, grants: typeof manageUsers, edit: string
         <UserScreen api={api} grants={grants} edit={current} onEdit={setCurrent} />
         <button type="button" onClick={() => setCurrent(edit)}>
           Open again
+        </button>
+        <button type="button" onClick={() => setCurrent(INACTIVE_USER_ID)}>
+          Open the other user
         </button>
       </UiKitProvider>
     );
@@ -507,17 +510,52 @@ describe('user admin screen', () => {
     expect(next?.commandId).not.toBe(lost?.commandId);
   });
 
-  it('#1064 says why a refused reset gave no password', async () => {
+  const REFUSED = {
+    ok: false as const,
+    failure: { code: 'WRITE-001', message: 'The sign-in account was not found.' },
+  };
+
+  it('#1064 a press after a refusal sends the same command again', async () => {
     const api = userApi();
-    api.resetPassword = vi.fn(async () => ({
-      ok: false as const,
-      failure: { code: 'WRITE-001', message: 'The sign-in account was not found.' },
-    }));
+    api.resetPassword = vi.fn(async () => REFUSED);
     renderUsers(api, manageUsers, USER_ID);
     await screen.findByRole('textbox', { name: 'Name' });
     await fillIdentityCheck();
     pressIssue();
-    expect(await screen.findByText('The sign-in account was not found.')).toBeInTheDocument();
+    await screen.findByText(REFUSED.failure.message);
+    pressIssue();
+    await waitFor(() => expect(resetsSent(api)).toHaveLength(2));
+    const [refused, retry] = resetsSent(api);
+    expect(retry).toEqual(refused);
+  });
+
+  it('#1064 a refusal that arrives after the record was closed is not shown on the next one', async () => {
+    const answer = lateAnswer(REFUSED);
+    const api = userApi();
+    api.resetPassword = vi.fn(() => answer.pending);
+    renderUsers(api, manageUsers, USER_ID);
+    await screen.findByRole('textbox', { name: 'Name' });
+    await fillIdentityCheck();
+    pressIssue();
+    fireEvent.click(screen.getByText('Open the other user'));
+    await waitFor(() =>
+      expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('Demo Reviewer'),
+    );
+    answer.arrive();
+    await act(async () => {
+      await answer.pending;
+    });
+    expect(screen.queryByText(REFUSED.failure.message)).toBeNull();
+  });
+
+  it('#1064 says why a refused reset gave no password', async () => {
+    const api = userApi();
+    api.resetPassword = vi.fn(async () => REFUSED);
+    renderUsers(api, manageUsers, USER_ID);
+    await screen.findByRole('textbox', { name: 'Name' });
+    await fillIdentityCheck();
+    pressIssue();
+    expect(await screen.findByText(REFUSED.failure.message)).toBeInTheDocument();
   });
 
   it('#1064 TC4 a press after the dialog is closed is a new command', async () => {

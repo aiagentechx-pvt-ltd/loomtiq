@@ -31,7 +31,7 @@ export function usePasswordReset(api: Pick<UserAdminApi, 'resetPassword'>) {
     return intent.current.body;
   }
 
-  /** The next press is a new intent: the password was answered, or the record closed. */
+  /** The next press is a new intent: the server answered the command, or the record closed. */
   function finish() {
     intent.current = null;
   }

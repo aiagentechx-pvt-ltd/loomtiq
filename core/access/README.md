@@ -125,7 +125,7 @@ A corporate administrator issues and revokes a person's floor badge (`access.bad
 
 - The password is in `issued` once. A repeat of the same `commandId` makes no second password and answers `issued: null`. The receipt and the audit row never hold it. The same `commandId` for another person or another check is `idempotency_conflict`.
 - The receipt and the `password_issue` row are stored before IAM makes the password, so no reset is missing from the audit log. When IAM then fails, the row stands without a password and a repeat answers `issued: null`.
-- The Users screen sends the same body again after a lost answer or a refusal, with the first time of check. It makes a new `commandId` once the server has answered with a password or `issued: null`, and when the record is closed.
+- The Users screen sends the same body again after a lost answer or a refusal, with the first time of check. It makes a new `commandId` once the server has answered with a password or `issued: null`, when the person or the check changes, and when the record is closed or loaded again.
 
 | Symptom | Cause |
 | --- | --- |
