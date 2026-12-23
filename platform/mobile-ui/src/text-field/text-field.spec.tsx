@@ -1,10 +1,12 @@
+import { AccessibilityInfo } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { translate } from '@loomtiq/i18n';
 import { floorDensity } from '@loomtiq/tokens';
 import { MobileUiProvider } from '../provider/mobile-ui-provider';
-import { TextField, type TextFieldProps } from './text-field';
+import { TextField, type TextFieldError, type TextFieldProps } from './text-field';
 
 const label = translate('floor.receive.pauseReason.typed');
+const emptyError = translate('floor.receive.pauseReason.empty');
 const LIMIT = 200;
 
 async function renderField(props: Partial<TextFieldProps> = {}, locale?: string) {
@@ -39,14 +41,37 @@ it('#902 TC1 the field shows how much of its limit is used and takes no more tha
   expect(screen.getByLabelText(label).props.maxLength).toBe(LIMIT);
 });
 
-it('#902 TC1 the field shows its error as an alert, and none when there is none', async () => {
-  await renderField({ errorKey: 'floor.receive.pauseReason.empty' });
-  const error = screen.getByRole('alert');
-  expect(error).toHaveTextContent(translate('floor.receive.pauseReason.empty'));
-  expect(error.props.accessibilityLiveRegion).toBe('polite');
+it('#902 TC1 the field shows its error as an alert and as its hint, and neither when there is none', async () => {
+  await renderField({ error: { messageKey: 'floor.receive.pauseReason.empty' } });
+  expect(screen.getByRole('alert')).toHaveTextContent(emptyError);
+  expect(screen.getByLabelText(label).props.accessibilityHint).toBe(emptyError);
   await screen.unmount();
   await renderField();
   expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.getByLabelText(label).props.accessibilityHint).toBeUndefined();
+});
+
+it('#902 TC1 an error is read out each time it is raised, not each time the field is drawn', async () => {
+  const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockClear();
+  const fieldWith = (text: string, error?: TextFieldError) => (
+    <MobileUiProvider>
+      <TextField
+        labelKey="floor.receive.pauseReason.typed"
+        text={text}
+        onChangeText={jest.fn()}
+        limit={LIMIT}
+        error={error}
+      />
+    </MobileUiProvider>
+  );
+  const view = await render(fieldWith(''));
+  expect(announce).not.toHaveBeenCalled();
+  const firstError: TextFieldError = { messageKey: 'floor.receive.pauseReason.empty' };
+  await view.rerender(fieldWith('', firstError));
+  await view.rerender(fieldWith(' ', firstError));
+  expect(announce.mock.calls).toEqual([[emptyError]]);
+  await view.rerender(fieldWith(' ', { ...firstError }));
+  expect(announce.mock.calls).toEqual([[emptyError], [emptyError]]);
 });
 
 it('#902 TC1 typing gives the whole text as it was typed', async () => {

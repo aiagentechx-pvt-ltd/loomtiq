@@ -3,7 +3,7 @@ import type { TextInput } from 'react-native';
 import type { CaptureMode } from './scan-dock-modes';
 
 /** The typed text, the capture mode and the three ways a code reaches `onScan`. */
-export function useScanDockInput(onScan: (code: string) => void) {
+export function useScanDockInput(onScan: (code: string) => void, refocusKey?: string) {
   const inputRef = useRef<ElementRef<typeof TextInput>>(null);
   const cameraRead = useRef(false);
   const [text, setText] = useState('');
@@ -13,7 +13,7 @@ export function useScanDockInput(onScan: (code: string) => void) {
   useEffect(() => {
     inputRef.current?.blur();
     inputRef.current?.focus();
-  }, [mode]);
+  }, [mode, refocusKey]);
 
   const sendCode = (rawCode: string) => {
     const code = rawCode.trim();

@@ -1,3 +1,4 @@
+import { AccessibilityInfo, TextInput } from 'react-native';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { purchasingLimits } from '@loomtiq/contracts';
 import { translate } from '@loomtiq/i18n';
@@ -276,6 +277,8 @@ describe('the reason of a pause is stored in one language', () => {
   });
 });
 
+const LONGEST_REASON = 'x'.repeat(purchasingLimits.reasonLength);
+
 describe('a pause for a reason the worker types', () => {
   const reasonField = () => screen.getByLabelText(translate('floor.receive.pauseReason.typed'));
 
@@ -321,6 +324,40 @@ describe('a pause for a reason the worker types', () => {
       expect(postsTo(calls)).toHaveLength(0);
       await fireEvent.changeText(reasonField(), 'Rain');
       expect(screen.queryByRole('alert')).toBeNull();
+    },
+  );
+
+  it('#902 TC2 a second blank send is read out too', async () => {
+    await renderWithOtherOpen();
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockClear();
+    await press('floor.receive.pauseReason.send');
+    await press('floor.receive.pauseReason.send');
+    const emptyError = translate('floor.receive.pauseReason.empty');
+    expect(announce.mock.calls).toEqual([[emptyError], [emptyError]]);
+  });
+
+  it.each([
+    ['of 200 characters', LONGEST_REASON],
+    ['that is 200 characters without the spaces around it', `  ${LONGEST_REASON} `],
+  ])('#902 TC2 a reason %s is sent', async (_length, typed) => {
+    const { calls } = await renderWithOtherOpen();
+    await fireEvent.changeText(reasonField(), typed);
+    await press('floor.receive.pauseReason.send');
+    await waitFor(() => expect(postsTo(calls)).toHaveLength(1));
+    expect(bodyOf(postsTo(calls)[0])).toMatchObject({ reason: LONGEST_REASON });
+  });
+
+  it.each(['floor.receive.pauseReason.send', 'floor.receive.keepUnloading'] as const)(
+    '#902 TC2 the scan field has the focus again after %s closes the reasons',
+    async (closingButton) => {
+      await renderWithOtherOpen();
+      await fireEvent.changeText(reasonField(), 'Rain');
+      const focus = jest.spyOn(TextInput.prototype, 'focus').mockClear();
+      await press(closingButton);
+      expect(screen.queryByLabelText(translate('floor.receive.pauseReason.typed'))).toBeNull();
+      expect(focus.mock.contexts.map((field) => field.props.accessibilityLabel)).toEqual([
+        translate('floor.dock.label'),
+      ]);
     },
   );
 

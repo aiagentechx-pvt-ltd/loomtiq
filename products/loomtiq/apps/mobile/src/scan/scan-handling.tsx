@@ -137,17 +137,21 @@ export function FieldScanDock({
   lastCode,
   placeholderKey,
   onCameraRefused,
+  refocusKey,
 }: {
   onScan: (code: string) => void;
   lastCode: string | undefined;
   placeholderKey: MessageKey;
   onCameraRefused: () => void;
+  /** A new value gives the scan field the focus again: a screen with its own text field sets it. */
+  refocusKey?: string;
 }) {
   return (
     <ScanDock
       onScan={onScan}
       lastCode={lastCode}
       placeholderKey={placeholderKey}
+      refocusKey={refocusKey}
       camera={(onCode) => (
         <BarcodeCamera
           onCode={onCode}

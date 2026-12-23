@@ -1,31 +1,32 @@
 import { useState } from 'react';
-import type { MessageKey } from '@loomtiq/i18n';
+import type { TextFieldError } from '@loomtiq/mobile-ui';
 
 /** The pause reason a worker types after "Other". A blank one is not sent, and the field says why. */
 export function useTypedReason(sendReason: (reason: string) => void) {
   const [text, setText] = useState<string>();
-  const [errorKey, setErrorKey] = useState<MessageKey>();
+  const [error, setError] = useState<TextFieldError>();
 
   const write = (typed: string) => {
     setText(typed);
-    setErrorKey(undefined);
+    setError(undefined);
   };
   const close = () => {
     setText(undefined);
-    setErrorKey(undefined);
+    setError(undefined);
   };
   const send = () => {
-    if (text === undefined || text.trim().length === 0) {
-      setErrorKey('floor.receive.pauseReason.empty');
+    const reason = text?.trim() ?? '';
+    if (reason === '') {
+      setError({ messageKey: 'floor.receive.pauseReason.empty' });
       return;
     }
-    sendReason(text);
+    sendReason(reason);
   };
 
   return {
     /** What is typed so far; nothing until "Other" opens the field. */
     text,
-    errorKey,
+    error,
     open: () => write(''),
     write,
     close,

@@ -97,7 +97,7 @@ function OtherReason({ typedReason }: { typedReason: TypedReason }) {
         text={typedReason.text}
         onChangeText={typedReason.write}
         limit={purchasingLimits.reasonLength}
-        errorKey={typedReason.errorKey}
+        error={typedReason.error}
       />
       <FieldButton
         labelKey="floor.receive.pauseReason.send"
