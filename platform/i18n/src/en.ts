@@ -529,6 +529,18 @@ export const en = {
   'form.stay': 'Stay here',
   'form.discard': 'Discard',
   'form.unsaved.title': 'Unsaved changes',
+  'form.held.title': 'What was sent on {time} has no known result',
+  'form.held.detail':
+    'Send it again to finish it. If it was saved the first time, it is not saved twice.',
+  'form.held.sendAgain': 'Send it again',
+  'form.held.drop': 'Do not send it',
+  'form.held.cannotSend.title':
+    'What was sent on {time} had no known result and can no longer be sent again',
+  'form.held.checkFirst': 'Check whether it was saved before you enter it again.',
+  'form.held.alreadySaved':
+    'This was already saved the first time it was sent. Check it before you enter it again.',
+  'form.held.signedOut':
+    'Your sign-in has ended, and it is not known whether this was saved. Sign in again and open this screen: you can then send it again safely.',
   'form.inherited.fromSection': 'From the section',
   'form.whereUsed.title': 'Where used',
   'form.whereUsed.inUse': 'In use',
@@ -3287,8 +3299,6 @@ export const en = {
   'purchasing.gatePass.issue.submit': 'Issue gate pass',
   'purchasing.gatePass.issue.notSubmitted':
     'This expected receipt is not submitted yet, so no gate pass can be issued.',
-  'purchasing.gatePass.issue.networkError':
-    'The gate pass could not be sent. Check the connection and press Issue again.',
   'purchasing.packages.title': 'Packages',
   'purchasing.packages.hint': 'Start unloading to weigh packages',
   'purchasing.packages.failed': 'The packages could not be loaded.',
@@ -3322,7 +3332,6 @@ export const en = {
   'purchasing.packages.scan.unknown': '{code} is not on this delivery',
   'purchasing.packages.weigh.label': 'Gross weight of {code}',
   'purchasing.packages.weigh.save': 'Save',
-  'purchasing.packages.weigh.failed': 'The weight could not be saved. Try again.',
   'purchasing.packages.reason.label': 'Reason for {code}',
   'purchasing.packages.confirmRefused':
     'Give a reason for each package beyond tolerance before confirming: {packages}.',

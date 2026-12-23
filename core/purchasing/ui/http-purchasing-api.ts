@@ -41,6 +41,7 @@ import {
 } from '@loomtiq/contracts';
 import type { z } from 'zod';
 import { readWriteFailure, readWriteSuccessData, withPathId } from '@loomtiq/write/envelope';
+import { postHeldCommand } from './post-held-command';
 import { uploadPhoto } from './upload-photo';
 import type {
   GatePassApi,
@@ -261,8 +262,10 @@ async function waitingStatus(send: Send, expectedReceiptIds: readonly string[]) 
 }
 
 async function postGatePass(send: Send, command: IssueGatePassInput): Promise<GatePassWriteResult> {
-  const posted = await post(send, gatePassPaths.issue, command);
-  return posted.ok ? { ok: true, result: gatePassResultSchema.parse(posted.payload) } : posted;
+  return postHeldCommand(send, gatePassPaths.issue, {
+    command,
+    resultSchema: gatePassResultSchema,
+  });
 }
 
 function httpGatePassMethods(send: Send): GatePassApi {
@@ -302,10 +305,11 @@ async function recordPackageWeight(
   command: RecordPackageWeightInput,
 ): Promise<PackageWeightWriteResult> {
   const path = withPathId(packageWeightPaths.record, '{goodsReceiptId}', command.goodsReceiptId);
-  const posted = await post(send, path, command);
-  return posted.ok
-    ? { ok: true, weighing: packageWeightResultSchema.parse(posted.payload) }
-    : posted;
+  const posted = await postHeldCommand(send, path, {
+    command,
+    resultSchema: packageWeightResultSchema,
+  });
+  return posted.ok ? { ok: true, weighing: posted.result } : posted;
 }
 
 function packageWeightMethods(send: Send) {

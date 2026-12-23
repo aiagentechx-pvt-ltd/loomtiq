@@ -547,6 +547,11 @@
   color: var(--lq-text);
 }
 
+/* Only turns its controls off: its content keeps the layout it has without it. */
+.lq-locked-fields {
+  display: contents;
+}
+
 .lq-form-section .lq-form-section {
   padding-top: 0;
   border-top: 0;
@@ -2929,6 +2934,13 @@
   font-weight: 600;
   background: var(--lq-primary-soft);
   border-color: var(--lq-primary);
+}
+
+/* The chosen chip keeps its border, so a locked row still shows which one is chosen. */
+.lq-chip-tab[aria-disabled='true'] {
+  color: var(--lq-disabled);
+  background: var(--lq-inset);
+  cursor: not-allowed;
 }
 
 .lq-chip-tab-count {

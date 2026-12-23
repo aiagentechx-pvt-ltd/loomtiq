@@ -137,6 +137,8 @@ export interface InputProps {
   'aria-invalid'?: boolean;
   value?: string;
   disabled?: boolean;
+  /** Shows the value without letting it change; Enter still submits the form around it. */
+  readOnly?: boolean;
   status?: '' | 'error';
   onChange?: (value: string) => void;
 }
@@ -147,6 +149,7 @@ export function Input({
   'aria-invalid': ariaInvalid,
   value,
   disabled,
+  readOnly,
   status,
   onChange,
 }: InputProps) {
@@ -158,6 +161,7 @@ export function Input({
       status={status}
       value={value}
       disabled={disabled}
+      readOnly={readOnly}
       onChange={(event) => onChange?.(event.target.value)}
     />
   );
@@ -328,6 +332,11 @@ export interface ChipTabsProps<K extends string> {
    * `aria-labelledby`. Without it the ids are generated.
    */
   id?: string;
+  /**
+   * Keeps the chosen tab: a click and the keys do nothing. The tab stays in the Tab order, so a
+   * screen reader still says which one is chosen and that it is unavailable.
+   */
+  disabled?: boolean;
 }
 
 /**
@@ -351,13 +360,14 @@ export function ChipTabs<K extends string>({
   onChange,
   controls,
   id,
+  disabled = false,
 }: ChipTabsProps<K>) {
   const generated = useId();
   const base = id ?? generated;
   function move(from: number, to: number, list: HTMLElement | null) {
     const index = (to + items.length) % items.length;
     const next = items[index];
-    if (!next || index === from) {
+    if (disabled || !next || index === from) {
       return;
     }
     onChange(next.key);
@@ -374,10 +384,11 @@ export function ChipTabs<K extends string>({
             type="button"
             role="tab"
             aria-selected={selected}
+            aria-disabled={disabled || undefined}
             aria-controls={controls}
             tabIndex={selected ? 0 : -1}
             className="lq-chip-tab"
-            onClick={() => onChange(item.key)}
+            onClick={disabled ? undefined : () => onChange(item.key)}
             onKeyDown={(event) => {
               const to = chipTabTarget(event.key, index, items.length - 1);
               if (to !== undefined) {

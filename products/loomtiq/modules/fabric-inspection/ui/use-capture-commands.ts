@@ -10,7 +10,7 @@ import {
 import type { InspectionOutcome, QualityInspectionApi } from '@loomtiq/quality/ui';
 import { branchPlainDate, useHeldCommand, useIntentCommandId } from '@loomtiq/ui/form';
 import { useBranchClock, useMessages } from '@loomtiq/ui/shell';
-import { refusalSentence } from '@loomtiq/write/envelope';
+import { isAlreadySaved, refusalSentence } from '@loomtiq/write/envelope';
 
 /** One defect the inspector adds. `zone` is null when none was chosen; `along` when no position was given. */
 export interface DefectEntry {
@@ -55,7 +55,12 @@ function useSend(refresh: () => Promise<void>) {
       ids.finish();
       if (!outcome.ok) setProblem(refusalSentence(outcome.failure));
       return outcome.ok;
-    } catch {
+    } catch (error) {
+      if (isAlreadySaved(error)) {
+        ids.finish();
+        setProblem(t('form.held.alreadySaved'));
+        return false;
+      }
       setProblem(t('inspection.capture.error.sendCommand'));
       return false;
     } finally {

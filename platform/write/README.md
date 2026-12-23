@@ -12,7 +12,7 @@ When PostgreSQL aborts a transaction so that a concurrent one can finish (a dead
 
 Where-used providers are read-only and run in that same transaction, after the version check and before the write. They take no extra locks. A block rolls the transaction back. A warning commits with the write. The version predicate stays in each repository `UPDATE`. The using side must reject a link to an inactive record in its own write.
 
-Receipts are kept for 90 days (`COMMAND_RECEIPT_RETENTION_DAYS`, ADR-0008 section 4). `pruneReceiptBatch(tx, now, { retentionDays, batchSize })` deletes one batch of the session tenant's receipts older than the window, oldest first, and returns how many went; the defaults are 90 days and 1,000 rows, and a value that is not a positive whole number is refused. The caller opens the tenant transaction, repeats until a batch returns fewer rows than the batch size, and logs the count. Pruning writes no audit rows. The application role may delete receipts but never update or truncate them (`prunableTables` in `infra/migration.json`). After pruning, a retry of the same command id runs the command again instead of replaying.
+Receipts are kept for 90 days (`COMMAND_RECEIPT_RETENTION_DAYS`, ADR-0008 section 4). `pruneReceiptBatch(tx, now, { retentionDays, batchSize })` deletes one batch of the session tenant's receipts older than the window, oldest first, and returns how many went; the defaults are 90 days and 1,000 rows, and a value that is not a positive whole number is refused. The caller opens the tenant transaction, repeats until a batch returns fewer rows than the batch size, and logs the count. Pruning writes no audit rows. The application role may delete receipts but never update or truncate them (`prunableTables` in `infra/migration.json`). After pruning, a retry of the same command id runs the command again instead of replaying. The web keeps a command whose answer was lost in the browser and offers it again for 7 days (`SEND_AGAIN_DAYS` in `platform/ui/src/commands/kept-commands.ts`), so the window must stay well above 7 days: a shorter one could post the same command twice.
 
 The envelope schemas are also exported from `@loomtiq/write/envelope` so a web app can import them without the command runner. Command input schemas stay in the product contracts package.
 
@@ -26,8 +26,9 @@ The envelope schemas are also exported from `@loomtiq/write/envelope` so a web a
 | Replay | Same `commandId` and hash: return the stored result |
 | Idempotency conflict | Same `commandId`, different hash or command type |
 | Retryable conflict | `write_conflict_retry` (409): the database rolled the write back to let a concurrent one finish. It is not a judged answer, so `readCommandRefusal` throws `CommandNotJudgedError` with outcome `notJudged` |
+| Id conflict | `idempotency_conflict` (409): the id has a receipt for another body. A client makes an id once per intent, so its first send was saved; a release that adds a field with a default makes the same body hash differently. `readCommandRefusal` throws `CommandNotJudgedError` with outcome `alreadySaved` |
 | Nested command | A command run through `executeNested` inside another command's transaction |
-| Judged answer | A coded 400, 404, 409 or 422, other than a retryable conflict: the server refused the command, so a browser may drop its id. `readCommandRefusal` returns it, and throws `CommandNotJudgedError` for every other error answer |
+| Judged answer | A coded 400, 404, 409 or 422, other than a retryable conflict or an id conflict: the server refused the command, so a browser may drop its id. `readCommandRefusal` returns it, and throws `CommandNotJudgedError` for every other error answer |
 | Derived command id | `deriveCommandId(outerCommandId, purpose)`: a UUIDv7-shaped id that is the same on every retry, for a nested command |
 
 ## Troubleshooting

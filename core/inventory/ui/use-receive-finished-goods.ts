@@ -263,20 +263,10 @@ function withoutProblemsAt(places: readonly ProblemPlace[], problems: Problems):
   );
 }
 
-/**
- * What the user has typed, and the one production report that sends it. While a send is on its way,
- * or its result is not known (`held`), the form is locked: a changed form would be a new intent, and
- * the next press sends the held command again, with its id and its business date.
- */
-export function useReceiveFinishedGoods(options: ReceiveFinishedGoodsOptions) {
-  const { api, onPosted } = options;
-  const t = useMessages();
-  const ids = useIntentCommandId();
-  const { held, send, notJudgedWords } = useHeldCommand<ProductionReportCommand>();
+/** What the user has typed, and the problems shown beside it until an edit answers them. */
+function useReceiptDraft() {
   const [shown, setShown] = useState<Shown>({ problems: {}, failure: null });
   const [draft, setDraft] = useState<ReceiptDraft>(blankDraft);
-  const [isBusy, setIsBusy] = useState(false);
-  const [isPosted, setIsPosted] = useState(false);
 
   function change(edit: Partial<ReceiptDraft>) {
     // Enter in a scan box reports the code and then the emptied box: the second edit keeps the first.
@@ -286,6 +276,26 @@ export function useReceiveFinishedGoods(options: ReceiveFinishedGoodsOptions) {
       problems: withoutProblemsAt(placesAnsweredBy(edit), before.problems),
     }));
   }
+
+  return { draft, shown, setShown, change };
+}
+
+/**
+ * What the user has typed, and the one production report that sends it. While a send is on its way,
+ * or its result is not known (`held`), the form is locked: a changed form would be a new intent, and
+ * the next press sends the held command again, with its id and its business date.
+ */
+export function useReceiveFinishedGoods(options: ReceiveFinishedGoodsOptions) {
+  const { api, onPosted } = options;
+  const t = useMessages();
+  const ids = useIntentCommandId();
+  const { held, offer, send, dropOffer, notJudgedWords } = useHeldCommand({
+    place: 'inventory.receiveFinishedGoods',
+    schema: productionReportCommandSchema,
+  });
+  const { draft, shown, setShown, change } = useReceiptDraft();
+  const [isBusy, setIsBusy] = useState(false);
+  const [isPosted, setIsPosted] = useState(false);
 
   function buildCommand(): ProductionReportCommand | null {
     const checked = checkReceipt({ draft, options, commandIdFor: ids.commandIdFor, t });
@@ -321,7 +331,22 @@ export function useReceiveFinishedGoods(options: ReceiveFinishedGoodsOptions) {
     }
   }
 
-  return { draft, ...shown, isBusy, isPosted, isLocked: isBusy || held !== null, change, submit };
+  return {
+    draft,
+    ...shown,
+    isBusy,
+    isPosted,
+    isLocked: isBusy || held !== null,
+    change,
+    submit,
+    offer,
+    /** The job the held receipt names. */
+    heldJobCode: held?.sourceDocument?.code,
+    drop: () => {
+      dropOffer();
+      setShown({ problems: {}, failure: null });
+    },
+  };
 }
 
 export type ReceiveFormState = ReturnType<typeof useReceiveFinishedGoods>;

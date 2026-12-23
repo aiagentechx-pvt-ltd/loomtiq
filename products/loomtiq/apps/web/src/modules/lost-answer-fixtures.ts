@@ -1,5 +1,6 @@
+import { cleanup } from '@testing-library/react';
+import { vi, type Mock } from 'vitest';
 import { z } from 'zod';
-import type { Mock } from 'vitest';
 
 export type FetchStub = Mock<typeof fetch>;
 
@@ -31,4 +32,19 @@ const sentCommandSchema = z.looseObject({ commandId: z.string() });
 /** The command the nth request carried. */
 export function bodyOf(fetchImpl: FetchStub, index: number) {
   return sentCommandSchema.parse(JSON.parse(String(fetchImpl.mock.calls[index]?.[1]?.body)));
+}
+
+const beforeMidnight = new Date('2026-12-14T23:59:00.000Z');
+export const afterMidnight = new Date('2026-12-15T00:01:00.000Z');
+
+/** For `beforeEach`: nothing kept in the browser, and a clock a minute before midnight. */
+export function startJustBeforeMidnight(): void {
+  localStorage.clear();
+  vi.useFakeTimers({ toFake: ['Date'], now: beforeMidnight });
+}
+
+/** For `afterEach`. */
+export function cleanUpAndRestoreClock(): void {
+  cleanup();
+  vi.useRealTimers();
 }

@@ -2,9 +2,17 @@ import { useEffect, useRef, useState } from 'react';
 import type { PutAwayQueueRow } from '@loomtiq/contracts';
 import { branchPlainDate, useHeldCommand, useIntentCommandId } from '@loomtiq/ui/form';
 import { useBranchClock, useMessages } from '@loomtiq/ui/shell';
+import { isAlreadySaved } from '@loomtiq/write/envelope';
 import { InventoryCommandFailure } from './http-inventory-command-api';
 import type { ChosenPlace } from './put-away-change-cell';
-import { putAwaySends, type PutAwayApis, type PutAwaySend } from './put-away-commands';
+import {
+  putAwayAttemptSchema,
+  putAwaySends,
+  sendPutAway,
+  type PutAwayApis,
+  type PutAwayAttempt,
+  type PutAwaySend,
+} from './put-away-commands';
 
 /** A refusal that names one line of one command, with the row that line came from. */
 interface RowRefusal {
@@ -54,6 +62,10 @@ function useOutcome() {
       setMovedCount(size);
       setIsBusy(false);
       firstAttemptSize.current = null;
+    },
+    clearFailure: () => {
+      setFailure(null);
+      setRowRefusal(null);
     },
     /** The picked rows changed, so the next attempt is a new put-away. */
     reset: () => {
@@ -120,10 +132,15 @@ function toggled(keys: ReadonlySet<string>, key: string): ReadonlySet<string> {
   return next;
 }
 
-/** One press of Put away selected: how many rows it moves and what it sends. */
-interface PutAwayAttempt {
-  rowCount: number;
-  sends: readonly PutAwaySend[];
+/** An earlier send that was saved is done, so the attempt goes on to its other command. */
+async function sendUnlessSaved(apis: PutAwayApis, next: PutAwaySend): Promise<void> {
+  try {
+    await sendPutAway(apis, next);
+  } catch (error) {
+    if (!isAlreadySaved(error)) {
+      throw error;
+    }
+  }
 }
 
 /** Runs one attempt at a time and keeps it, with its command ids, while its result is not known. */
@@ -131,7 +148,10 @@ function useAttempt(apis: PutAwayApis) {
   const { timeZone } = useBranchClock();
   const unitIds = useIntentCommandId();
   const lineIds = useIntentCommandId();
-  const { held, send, notJudgedWords } = useHeldCommand<PutAwayAttempt>();
+  const { held, offer, send, dropOffer, notJudgedWords } = useHeldCommand({
+    place: 'inventory.putAway',
+    schema: putAwayAttemptSchema,
+  });
 
   function newAttempt(
     picked: readonly PutAwayQueueRow[],
@@ -143,7 +163,6 @@ function useAttempt(apis: PutAwayApis) {
       businessDate: branchPlainDate(new Date(), timeZone),
       unitIds,
       lineIds,
-      apis,
     });
     return sends === null ? null : { rowCount: picked.length, sends };
   }
@@ -151,8 +170,8 @@ function useAttempt(apis: PutAwayApis) {
   /** Runs the sends in order; `onSent` hears each one that went through before a failure. */
   async function run(attempt: PutAwayAttempt, onSent: () => void) {
     await send(attempt, async ({ sends }) => {
-      for (const { send: sendCommand } of sends) {
-        await sendCommand();
+      for (const next of sends) {
+        await sendUnlessSaved(apis, next);
         onSent();
       }
     });
@@ -164,7 +183,7 @@ function useAttempt(apis: PutAwayApis) {
     return error instanceof InventoryCommandFailure ? error.message : notJudgedWords(error);
   }
 
-  return { held, newAttempt, run, failureWords };
+  return { held, offer, dropOffer, newAttempt, run, failureWords };
 }
 
 /**
@@ -184,7 +203,7 @@ export function usePutAway(
   const { selected, places, placeIds, toggle, choosePlace, clearSelection, keepPlaces } =
     useRowChoices(rows);
   const outcome = useOutcome();
-  const { held, newAttempt, run, failureWords } = useAttempt(apis);
+  const { held, offer, dropOffer, newAttempt, run, failureWords } = useAttempt(apis);
 
   async function confirm(suggestedPlaceIds: ReadonlyMap<string, string> = new Map()) {
     const picked = (rows ?? []).filter((row) => selected.has(row.rowKey));
@@ -233,5 +252,10 @@ export function usePutAway(
     /** The rows of the attempt whose result is not known, or null. */
     heldRowCount: held?.rowCount ?? null,
     confirm,
+    offer,
+    drop: () => {
+      dropOffer();
+      outcome.clearFailure();
+    },
   };
 }

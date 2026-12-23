@@ -12,6 +12,7 @@ import { createPortal } from 'react-dom';
 import { Outlet, useLocation, useMatches, useNavigate } from 'react-router';
 import {
   AppShell,
+  CommandOwnerProvider,
   PageFrame,
   homeScreenKey,
   useMessages,
@@ -19,7 +20,7 @@ import {
   type NavGroup,
 } from '@loomtiq/ui/shell';
 import { assignmentAllows, routeAllowed, routeHref, type WebRoute } from '../modules/registry';
-import { scopeKey, type MenuResponse } from '../session/menu';
+import { commandOwnerOf, scopeKey, type MenuResponse } from '../session/menu';
 import { recordRecent } from '../session/recent';
 import { useSession } from '../session/session';
 import { markSignedOut } from '../session/sign-out-notice';
@@ -360,25 +361,27 @@ export function ShellLayout({ routes }: { routes: readonly WebRoute[] }) {
           </p>
         ) : null}
         {passwordChanged ? <p role="status">{t('access.password.changed')}</p> : null}
-        <PageActionsContext.Provider value={slot}>
-          {ownsFrame ? (
-            <OutletBoundary key={outletKey} resetKey={outletKey}>
-              <Outlet />
-            </OutletBoundary>
-          ) : (
-            <PageFrame
-              crumbs={crumbs}
-              onCrumb={(href) => void navigate(href)}
-              titleKey={pageTitleKey(route, title.screenKey, matched?.params['*'])}
-              subtitle={route?.subtitleKey ? t(route.subtitleKey) : undefined}
-              actions={<div ref={setSlot} className="lq-page-actions" />}
-            >
+        <CommandOwnerProvider owner={commandOwnerOf(menu)}>
+          <PageActionsContext.Provider value={slot}>
+            {ownsFrame ? (
               <OutletBoundary key={outletKey} resetKey={outletKey}>
                 <Outlet />
               </OutletBoundary>
-            </PageFrame>
-          )}
-        </PageActionsContext.Provider>
+            ) : (
+              <PageFrame
+                crumbs={crumbs}
+                onCrumb={(href) => void navigate(href)}
+                titleKey={pageTitleKey(route, title.screenKey, matched?.params['*'])}
+                subtitle={route?.subtitleKey ? t(route.subtitleKey) : undefined}
+                actions={<div ref={setSlot} className="lq-page-actions" />}
+              >
+                <OutletBoundary key={outletKey} resetKey={outletKey}>
+                  <Outlet />
+                </OutletBoundary>
+              </PageFrame>
+            )}
+          </PageActionsContext.Provider>
+        </CommandOwnerProvider>
       </AppShell>
       {passwordOpen ? (
         <Suspense fallback={null}>

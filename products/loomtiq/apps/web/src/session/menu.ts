@@ -1,4 +1,5 @@
 import type { AuthorisedBranch } from '@loomtiq/contracts';
+import type { CommandOwner } from '@loomtiq/ui/shell';
 
 /** Same lead as the api. The web bundle does not import `@loomtiq/auth`. */
 export const REFRESH_LEAD_MS = 120_000;
@@ -78,4 +79,13 @@ export function canSetUpOrganisation(menu: MenuResponse): boolean {
 
 export function scopeKey(menu: MenuResponse): string {
   return `${menu.assignment?.level ?? 'none'}:${menu.activeBranchId ?? 'none'}`;
+}
+
+/** Whose commands the screens send. A supplier user works in no branch, so theirs name none. */
+export function commandOwnerOf(menu: MenuResponse): CommandOwner {
+  return {
+    tenantId: menu.user.tenantId,
+    personId: menu.user.id,
+    branchId: menu.activeBranchId,
+  };
 }

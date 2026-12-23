@@ -94,6 +94,7 @@ export function useReceivedPackages(args: {
   const weighing = useWeighPackage({
     api: args.api,
     goodsReceiptId: args.goodsReceiptId,
+    rows,
     onRecorded: () => {
       reload();
       scanRegion.current?.querySelector('input')?.focus();

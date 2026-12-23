@@ -11,6 +11,7 @@ import {
   DisabledReason,
   EmptyState,
   ErrorState,
+  HeldCommandNotice,
   InlineAlert,
   LoadingState,
   LoadMore,
@@ -104,12 +105,17 @@ function useQueueTitle(counts: PutAwayQueuePage['counts'] | null, bucket: PutAwa
     : t('inventory.putAway.headingCount', { count: counts[bucket] });
 }
 
-function BucketTabs(props: { bucket: PutAwayBucket; onSelect: (bucket: PutAwayBucket) => void }) {
+function BucketTabs(props: {
+  bucket: PutAwayBucket;
+  isLocked: boolean;
+  onSelect: (bucket: PutAwayBucket) => void;
+}) {
   const t = useMessages();
   return (
     <ChipTabs
       aria-label={t('inventory.putAway.tab.label')}
       active={props.bucket}
+      disabled={props.isLocked}
       onChange={props.onSelect}
       items={putAwayBuckets.map((key) => ({ key, label: t(tabLabelKeys[key]) }))}
     />
@@ -239,9 +245,9 @@ function QueueCard(props: {
       headerEnd={
         <BucketTabs
           bucket={bucket}
+          // Another tab would clear the rows of a put-away that is on its way or not known.
+          isLocked={putAway.isLocked}
           onSelect={(next) => {
-            // Another tab would clear the rows of a put-away that is on its way or not known.
-            if (putAway.isLocked) return;
             queue.selectBucket(next);
             putAway.clear();
           }}
@@ -282,6 +288,28 @@ function QueueCard(props: {
   );
 }
 
+/** An earlier put-away with no known result, and what the last one left to say. */
+function PutAwayNotices({ putAway }: { putAway: ReturnType<typeof usePutAway> }) {
+  const t = useMessages();
+  return (
+    <>
+      <HeldCommandNotice
+        offer={putAway.offer}
+        isBusy={putAway.isBusy}
+        onSendAgain={() => void putAway.confirm()}
+        onDrop={putAway.drop}
+      />
+      {putAway.failure === null ? null : <InlineAlert tone="error" title={putAway.failure} />}
+      {putAway.movedCount === null ? null : (
+        <InlineAlert
+          tone="success"
+          title={t('inventory.putAway.done', { count: putAway.movedCount })}
+        />
+      )}
+    </>
+  );
+}
+
 /** Counts the put-aways that moved rows, so the Rack card reads its rack again after each. */
 function usePutAwayCount(movedCount: number | null): number {
   const [count, setCount] = useState(0);
@@ -315,13 +343,7 @@ export function PutAwayScreen(props: PutAwayScreenProps) {
       subtitle={t('inventory.putAway.subtitle')}
       actions={<PutAwayHeaderActions />}
     >
-      {putAway.failure === null ? null : <InlineAlert tone="error" title={putAway.failure} />}
-      {putAway.movedCount === null ? null : (
-        <InlineAlert
-          tone="success"
-          title={t('inventory.putAway.done', { count: putAway.movedCount })}
-        />
-      )}
+      <PutAwayNotices putAway={putAway} />
       <MainAside
         main={
           <QueueCard

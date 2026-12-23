@@ -74,9 +74,7 @@ describe('gate pass issue form', () => {
     type(/^Driver/, 'Driver One');
     fireEvent.click(screen.getByRole('button', { name: 'Issue gate pass' }));
     expect(
-      await screen.findByText(
-        'The gate pass could not be sent. Check the connection and press Issue again.',
-      ),
+      await screen.findByText('The result is not known. Press again: sending it again is safe.'),
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Issue gate pass' }));
 

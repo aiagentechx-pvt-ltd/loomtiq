@@ -3,12 +3,16 @@ import {
   gatePassErrors,
   issueGatePassSchema,
   type GatePassSheet as GatePassSheetData,
+  type IssueGatePassInput,
 } from '@loomtiq/contracts';
 import {
   branchPlainDate,
   Button,
+  HeldCommandNotice,
   InlineAlert,
+  LockedFields,
   TextField,
+  useHeldCommand,
   useIntentCommandId,
 } from '@loomtiq/ui/form';
 import { useBranchClock, useMessages } from '@loomtiq/ui/shell';
@@ -36,19 +40,33 @@ function firstMessageByField(
   return messages;
 }
 
+interface TypedGatePass {
+  vehicleRef: string;
+  driverName: string;
+  sealRef: string;
+}
+
+/**
+ * The one issue command of the receipt. While its result is not known (`held`), the form is locked
+ * and the next press sends the same command, with its id and its business date.
+ */
 function useIssueGatePass(args: {
   api: GatePassApi;
   expectedReceiptId: string;
   onChanged: GatePassIssueFormProps['onChanged'];
 }) {
   const { timeZone } = useBranchClock();
-  const t = useMessages();
   const ids = useIntentCommandId();
+  const { held, offer, send, dropOffer, notJudgedWords } = useHeldCommand({
+    place: `purchasing.issueGatePass:${args.expectedReceiptId}`,
+    schema: issueGatePassSchema,
+  });
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [refusal, setRefusal] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  async function issue(typed: { vehicleRef: string; driverName: string; sealRef: string }) {
+  /** The command of what was typed, or null when a field stops it. */
+  function newCommand(typed: TypedGatePass): IssueGatePassInput | null {
     const sealRef = typed.sealRef.trim();
     const body = {
       expectedReceiptId: args.expectedReceiptId,
@@ -61,16 +79,19 @@ function useIssueGatePass(args: {
       commandId: ids.commandIdFor(JSON.stringify(body)),
       businessDate: branchPlainDate(new Date(), timeZone),
     });
-    if (!parsed.success) {
-      setFieldErrors(firstMessageByField(parsed.error.issues));
-      setRefusal(null);
+    setFieldErrors(parsed.success ? {} : firstMessageByField(parsed.error.issues));
+    return parsed.data ?? null;
+  }
+
+  async function issue(typed: TypedGatePass) {
+    setRefusal(null);
+    const command = held ?? newCommand(typed);
+    if (command === null) {
       return;
     }
-    setFieldErrors({});
-    setRefusal(null);
     setBusy(true);
     try {
-      const result = await args.api.issueGatePass(parsed.data);
+      const result = await send(command, (sent) => args.api.issueGatePass(sent));
       if (result.ok) {
         ids.finish();
         args.onChanged();
@@ -79,14 +100,20 @@ function useIssueGatePass(args: {
       } else {
         setRefusal(result.failure.message);
       }
-    } catch {
-      setRefusal(t('purchasing.gatePass.issue.networkError'));
+    } catch (error) {
+      setRefusal(notJudgedWords(error));
     } finally {
       setBusy(false);
     }
   }
 
-  return { fieldErrors, refusal, busy, issue };
+  function drop() {
+    dropOffer();
+    setRefusal(null);
+  }
+
+  const isLocked = busy || held !== null;
+  return { fieldErrors, refusal, busy, isLocked, held, offer, issue, drop };
 }
 
 /** Vehicle (from the expected receipt when it names one), driver and seal, and the Issue button. */
@@ -96,6 +123,7 @@ export function GatePassIssueForm({ api, expectedReceipt, onChanged }: GatePassI
   const [driverName, setDriverName] = useState('');
   const [sealRef, setSealRef] = useState('');
   const state = useIssueGatePass({ api, expectedReceiptId: expectedReceipt.id, onChanged });
+  const issueTyped = () => void state.issue({ vehicleRef, driverName, sealRef });
 
   if (expectedReceipt.status !== 'submitted') {
     return <InlineAlert tone="info" title={t('purchasing.gatePass.issue.notSubmitted')} />;
@@ -104,39 +132,44 @@ export function GatePassIssueForm({ api, expectedReceipt, onChanged }: GatePassI
     <section className="lq-section-card" aria-label={t('purchasing.gatePass.issue.title')}>
       <h2 className="lq-section-card-title">{t('purchasing.gatePass.issue.title')}</h2>
       <div className="lq-section-card-body">
-        <div className="lq-form-grid">
-          <TextField
-            labelKey="purchasing.gatePass.vehicle"
-            name="vehicleRef"
-            value={vehicleRef}
-            required
-            error={state.fieldErrors.vehicleRef}
-            onChange={setVehicleRef}
-          />
-          <TextField
-            labelKey="purchasing.gatePass.driver"
-            name="driverName"
-            value={driverName}
-            required
-            error={state.fieldErrors.driverName}
-            onChange={setDriverName}
-          />
-          <TextField
-            labelKey="purchasing.gatePass.seal"
-            name="sealRef"
-            value={sealRef}
-            optional
-            error={state.fieldErrors.sealRef}
-            onChange={setSealRef}
-          />
-        </div>
+        <HeldCommandNotice
+          offer={state.offer}
+          subject={state.held?.vehicleRef}
+          isBusy={state.busy}
+          onSendAgain={issueTyped}
+          onDrop={state.drop}
+        />
+        <LockedFields isLocked={state.isLocked}>
+          <div className="lq-form-grid">
+            <TextField
+              labelKey="purchasing.gatePass.vehicle"
+              name="vehicleRef"
+              value={vehicleRef}
+              required
+              error={state.fieldErrors.vehicleRef}
+              onChange={setVehicleRef}
+            />
+            <TextField
+              labelKey="purchasing.gatePass.driver"
+              name="driverName"
+              value={driverName}
+              required
+              error={state.fieldErrors.driverName}
+              onChange={setDriverName}
+            />
+            <TextField
+              labelKey="purchasing.gatePass.seal"
+              name="sealRef"
+              value={sealRef}
+              optional
+              error={state.fieldErrors.sealRef}
+              onChange={setSealRef}
+            />
+          </div>
+        </LockedFields>
         {state.refusal ? <InlineAlert tone="error" title={state.refusal} /> : null}
         <div className="lq-sticky-actions">
-          <Button
-            primary
-            disabled={state.busy}
-            onClick={() => void state.issue({ vehicleRef, driverName, sealRef })}
-          >
+          <Button primary disabled={state.busy} onClick={issueTyped}>
             {t('purchasing.gatePass.issue.submit')}
           </Button>
         </div>

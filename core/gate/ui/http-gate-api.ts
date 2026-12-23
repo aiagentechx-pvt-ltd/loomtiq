@@ -7,7 +7,7 @@ import {
   type RecordGateInInput,
   type RecordGateOutInput,
 } from '@loomtiq/contracts';
-import { readWriteFailure, readWriteSuccessData, withPathId } from '@loomtiq/write/envelope';
+import { readCommandRefusal, readWriteSuccessData, withPathId } from '@loomtiq/write/envelope';
 import type { GateApi, GateWriteResult } from './gate-api';
 
 /** Paths the controller serves. Kept here so the merged GATE-T00 contract is not edited. */
@@ -34,7 +34,7 @@ type Send = (path: string, init?: RequestInit) => Promise<Response>;
 async function postCommand(send: Send, path: string, command: unknown): Promise<GateWriteResult> {
   const response = await send(path, { method: 'POST', body: JSON.stringify(command) });
   if (!response.ok) {
-    return { ok: false, failure: await readWriteFailure(response) };
+    return { ok: false, failure: await readCommandRefusal(response) };
   }
   return { ok: true, visit: gateVisitResultSchema.parse(await readWriteSuccessData(response)) };
 }
