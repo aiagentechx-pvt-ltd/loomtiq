@@ -15,7 +15,7 @@ A new purpose adds its own internal key to the owning module's `permissions`, a 
 
 ## Employment exit consumer
 
-`src/system/employment-exit-consumer.ts` processes unprocessed `workforce.employment_event` rows with the purpose `employment exit` (internal keys `workforce.employment-event.edit` and `access.user-exit.edit`). `EmploymentExitWorker` runs it every 15 seconds from API start and stops with the API. It starts only when `BACKGROUND_WORKERS` is not `off` (set `off` on extra replicas). `runOnce()` is the entry point for tests; `AppModuleOptions.employmentExit.intervalMs: 0` builds the consumer without a timer.
+`src/system/employment-exit-consumer.ts` processes unprocessed `workforce.employment_event` rows with the purpose `employment exit` (internal keys `workforce.employment-event.edit` and `access.user-exit.edit`). `EmploymentExitWorker` runs it every 15 seconds from API start and stops with the API. It starts only when `BACKGROUND_WORKERS` is not `off` (set `off` on extra replicas). `runOnce()` is the entry point for tests (see [Background workers in specs](#background-workers-in-specs)).
 
 - Why not `platform/jobs`: it is not wired into the API, and it starts one durable workflow per business key. This is a poll over an outbox, so a timer with row locks fits and adds nothing to start-up.
 - One event, one transaction: `FOR UPDATE SKIP LOCKED` claims the row, the access write, the IAM disable and the mark commit together. Two instances never take one event. An IAM failure, or an IAM call slower than `iamTimeoutMs` (default 10 seconds), rolls everything back, the event stays unprocessed, and the next pass retries. The claimed event id is known before anything else is read, so an event that fails, its employee lookup included, is skipped for the rest of the pass and does not hold up the others.
@@ -32,6 +32,10 @@ A new purpose adds its own internal key to the owning module's `permissions`, a 
 ## Session pass
 
 `src/system/session-end-providers.ts` runs access's `SessionEndPass` every hour, and at API start, while `BACKGROUND_WORKERS` is not `off`, on its own pool. The pass ends sessions past their longest time that nobody used again, and the refresh tokens IAM did not end. Its audit rows name the system actor `system: session end`, and the person in `user_id`. It writes only session rows, which need no permission key, so it has no `systemPurpose`. `PassWorker` (`pass-worker.ts`) is the timer: use it for the next job of this kind.
+
+## Background workers in specs
+
+A pass that reads while `database.reset()` empties the tables can deadlock with it. So a spec that empties tables starts no worker: it passes no `employmentExit.tenants`, and sets `BACKGROUND_WORKERS: 'off'` when it does not inject `access.identity`. `employmentExit.intervalMs: 0` stops only the exit timer; the session and receipt passes still run at start. A test that needs the consumer takes it from a second host that is never started. A test of the worker itself starts its own host and closes it before the test ends.
 
 ## Seats, sites and the access-request mark
 

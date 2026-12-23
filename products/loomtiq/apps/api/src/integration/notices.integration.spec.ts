@@ -151,7 +151,6 @@ describe('sign-in notice routes', () => {
     app = await NestFactory.create(
       AppModule.register(env, {
         access: { verifier, resolver: orgScopeResolver(database.app), identity: opened.directory },
-        employmentExit: { tenants: () => Promise.resolve([home().id]), intervalMs: 0 },
       }),
       { logger: false },
     );
