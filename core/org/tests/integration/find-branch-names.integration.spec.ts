@@ -24,8 +24,27 @@ describe('findBranchNames', () => {
       findBranchNames(tx, ids),
     );
 
-    expect([...names.keys()].sort()).toEqual(home.branches.map((branch) => branch.id).sort());
-    expect([...names.values()].every((name) => name !== '')).toBe(true);
+    expect(names).toEqual(new Map(home.branches.map((branch) => [branch.id, branch.name])));
+  });
+
+  it("#463 TC5 leaves out a branch outside the caller's own scope", async () => {
+    const home = database.fixture.tenants[0];
+    const branchUser = home?.users.branch[0];
+    const ownBranch = home?.branches.find(
+      (branch) => branch.id === branchUser?.assignment.branchId,
+    );
+    if (!home || !branchUser || !ownBranch) {
+      throw new Error('the fixture needs a user of one branch');
+    }
+
+    const names = await withScoped(branchUser, orgScopeResolver(database.app), (tx) =>
+      findBranchNames(
+        tx,
+        home.branches.map((branch) => branch.id),
+      ),
+    );
+
+    expect(names).toEqual(new Map([[ownBranch.id, ownBranch.name]]));
   });
 });
 

@@ -70,6 +70,7 @@ Permission keys: `shipping.dispatch.view`, `shipping.dispatch.save`, `shipping.g
 | Create refused with `quantity_too_precise`                 | The loose quantity has more decimals than its unit allows (trailing zeros do not count; all of an old fractional balance may still go) |
 | Create refused with `dispatch_too_many_keys`               | The loose lines and the keys inside the named units together pass 500: make two dispatches                                             |
 | Create refused with `WRITE-001` naming a document type     | The company has no `dispatch` or `gate_pass` number series                                                                             |
+| Sheet or lookup fails with "has no name to show"           | The host's `branchNames` port gave no name for the branch: org leaves out one the caller cannot see                                    |
 | Gate-out refused with `dispatch_not_found`                 | The id is unknown, or the dispatch belongs to another branch                                                                           |
 | Gate-out refused with `dispatch_already_shipped`           | The dispatch has gone through the gate, perhaps a moment ago from another device                                                       |
 | Gate-out or cancel refused with `dispatch_cancelled`       | The dispatch was cancelled: its pass is no longer valid                                                                                |

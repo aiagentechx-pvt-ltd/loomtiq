@@ -24,6 +24,17 @@ function renderSheet(dispatchId: string) {
   );
 }
 
+function renderSheetOf(sheet: DispatchSheet) {
+  render(
+    <UiKitProvider timeZone="UTC" colorScheme="light">
+      <DispatchSheetView
+        api={{ dispatch: () => Promise.resolve(sheet) }}
+        dispatchId={sheet.dispatchId}
+      />
+    </UiKitProvider>,
+  );
+}
+
 async function choose(name: string) {
   await userEvent.click(await screen.findByRole('tab', { name }));
 }
@@ -139,15 +150,7 @@ describe('gate pass parity', () => {
 
   it('#463 TC1 a line whose stock has no lot shows a dash in the Lot column', async () => {
     const { ready } = createShippingSample();
-    const sheet: DispatchSheet = { ...ready, lines: [extraLine({ lotCode: null })] };
-    render(
-      <UiKitProvider timeZone="UTC" colorScheme="light">
-        <DispatchSheetView
-          api={{ dispatch: () => Promise.resolve(sheet) }}
-          dispatchId={sheet.dispatchId}
-        />
-      </UiKitProvider>,
-    );
+    renderSheetOf({ ...ready, lines: [extraLine({ lotCode: null })] });
     await choose('Gate pass');
 
     const items = screen.getByRole('table', { name: 'Items on this pass' });
@@ -157,14 +160,7 @@ describe('gate pass parity', () => {
 
   it('#463 TC2 a dispatch without a destination names the branch and the customer only', async () => {
     const { ready } = createShippingSample();
-    render(
-      <UiKitProvider timeZone="UTC" colorScheme="light">
-        <DispatchSheetView
-          api={{ dispatch: () => Promise.resolve({ ...ready, destination: null }) }}
-          dispatchId={ready.dispatchId}
-        />
-      </UiKitProvider>,
-    );
+    renderSheetOf({ ...ready, destination: null });
     await choose('Gate pass');
 
     expect(screen.getByText('Riverside plant → First Customer')).toBeTruthy();

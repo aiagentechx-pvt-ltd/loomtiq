@@ -36,7 +36,7 @@ function PassHeader({ sheet, title }: PassProps & { title: string }) {
   );
 }
 
-/** Who made and approved the pass at one end, and the guard's check at the other. */
+/** The signature row: prepared by, approved by and the guard's check. */
 function PassFooter({ sheet }: PassProps) {
   const t = useMessages();
   return (
