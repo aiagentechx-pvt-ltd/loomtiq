@@ -3763,6 +3763,13 @@ export const en = {
   'shipping.form.loose.table': 'Loose stock',
   'shipping.form.loose.quantity': 'Quantity to take of {item}',
   'shipping.form.loose.inUnits': 'Stock in units goes on by its unit code: {codes}.',
+  'shipping.form.error.vehicle': 'Type the vehicle number.',
+  'shipping.form.error.driver': 'Type the driver name.',
+  'shipping.form.error.customer': 'Type the customer name.',
+  'shipping.form.error.reference': 'Type the customer reference.',
+  'shipping.form.error.tooLong': 'Use at most {max} characters.',
+  'shipping.form.error.character':
+    'This text has a character that cannot be saved. Delete it and type it again.',
   'shipping.form.error.notNumber': 'Enter a quantity above zero.',
   'shipping.form.error.tooMuch': 'More than the {quantity} available.',
   'shipping.form.error.notEntered':
