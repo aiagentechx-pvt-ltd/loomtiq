@@ -96,7 +96,8 @@ export const si: Catalogue = {
   'floor.home.scanAnything.off': 'ගේට් පාස්, වාහන සහ පැකිං ලැයිස්තු තවම සාදා නැත',
   'floor.signIn.off.badgeCard': 'මෙම උපාංගයේ දැන් බැජ් මගින් පිවිසිය නොහැක',
   'floor.signIn.off.tapRow': 'කාඩ්පත ස්පර්ශයෙන් පිවිසීම තවම සක්‍රිය කර නැත',
-  'floor.signIn.off.recent': 'බැජ් හෝ PIN මගින් පිවිසීම සක්‍රිය කරන තෙක් මෑත අය පෙන්වන්නේ නැත',
+  'floor.signIn.off.recent': 'මෙම උපාංගයේ දැන් මෑත අය පෙන්විය නොහැක',
+  'floor.pin.signingInAs': '{name} ලෙස පිවිසීම',
   'floor.pin.notFinished': 'පිවිසීම අවසන් වුණේ නැහැ. ජාලය පරීක්ෂා කර නැවත උත්සාහ කරන්න.',
   'floor.enrol.wrongLength': 'PIN එකේ දිග වෙනස් වී ඇත. නව PIN එකක් තෝරන්න.',
   'floor.enrol.tooSimple':

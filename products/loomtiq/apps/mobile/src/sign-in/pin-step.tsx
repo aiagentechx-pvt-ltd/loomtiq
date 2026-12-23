@@ -1,5 +1,5 @@
 import type { Reachability } from '@loomtiq/mobile-kit';
-import { FloorFrame, useMobileUi } from '@loomtiq/mobile-ui';
+import { FloorFrame, MessageText, useMobileUi } from '@loomtiq/mobile-ui';
 import { useBackPress } from '../navigation/use-back-press';
 import { PinEntry, usePinTries, type PadWait } from './pin-entry';
 import type { PinProblem } from './pin-problem';
@@ -10,14 +10,16 @@ export interface PinStepProps {
   /** The device's policy: how many digits make a PIN. */
   pinLength: number;
   padWait: PadWait;
+  /** The name on the tile the person pressed; left out after a badge, which names nobody on screen. */
+  shownName?: string;
   /** Signs in with the PIN; gives back the problem when it did not work. */
   sendPin: (pin: string) => Promise<PinProblem | undefined>;
   onBack: () => void;
 }
 
-/** The PIN of the person a badge named. The scanned code is not shown: it can be a part of a secret. */
+/** The PIN of the person a badge or a tile named. A scanned code is not shown: it can be a part of a secret. */
 export function PinStep(props: PinStepProps) {
-  const { unitCode, connection, pinLength, sendPin, onBack } = props;
+  const { unitCode, connection, pinLength, shownName, sendPin, onBack } = props;
   const { t } = useMobileUi();
   const tries = usePinTries(props.padWait);
   // No way back during a call: a late success would sign the person in on the next one's screen.
@@ -34,6 +36,9 @@ export function PinStep(props: PinStepProps) {
       connection={connection}
       leading={tries.sending ? undefined : { kind: 'back', onPress: goBack }}
     >
+      {shownName !== undefined && (
+        <MessageText messageKey="floor.pin.signingInAs" values={{ name: shownName }} />
+      )}
       <PinEntry
         key={tries.entry}
         length={pinLength}

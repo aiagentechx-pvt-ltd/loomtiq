@@ -1,6 +1,6 @@
 # Field app
 
-Expo development build for Android. It opens on a sign-in launcher laid out as `design/screens/AUTH-Floor.dc.html`: status strip, brand header, language row, then a bottom button that starts the password route (it opens IAM's page for employee code and password). On an enrolled device the badge card reads a badge (see Badge scan below); the tap-card row and recent heading are slots drawn turned off, each with its reason, until their features exist. A saved session survives an app restart; a refused refresh returns to the launcher. After `EXPO_PUBLIC_IDLE_MINUTES` with no touch, or a return from the background past that time, push stops, the session clears and the launcher says "Signed out after {minutes} min idle"; it is a client timer, not a security control. Once signed in, the home is laid out as `design/screens/MOB-Home.dc.html` (see Home below).
+Expo development build for Android. It opens on a sign-in launcher laid out as `design/screens/AUTH-Floor.dc.html`: status strip, brand header, language row, then a bottom button that starts the password route (it opens IAM's page for employee code and password). On an enrolled device the badge card reads a badge (see Badge scan below) and tiles show the people who signed in there lately (see PIN below); elsewhere both are turned off with their reason. The tap-card row is a slot drawn turned off until its feature exists. A saved session survives an app restart; a refused refresh returns to the launcher. After `EXPO_PUBLIC_IDLE_MINUTES` with no touch, or a return from the background past that time, push stops, the session clears and the launcher says "Signed out after {minutes} min idle"; it is a client timer, not a security control. Once signed in, the home is laid out as `design/screens/MOB-Home.dc.html` (see Home below).
 
 The language row switches between English, বাংলা, हिन्दी, தமிழ் and සිංහල. The choice is kept on the device in `expo-secure-store` (key `language.locale`) and read at start-up. Start-up loads Nunito and the four Noto Sans families with `expo-font` (`src/language/field-fonts.ts`) and draws nothing until they are loaded; a font that fails to load falls back to the system font. The four translations are machine-drafted and need native review (see `platform/i18n/README.md`).
 
@@ -56,6 +56,8 @@ With the camera refused, the card says so and the hand scanner still works.
 After a badge the PIN step (`src/sign-in/pin-step.tsx`) takes the PIN, with the length the device's policy asks for, and signs in. `src/sign-in/floor-sign-in.ts` makes the calls: it first ends a session that was left on the device, with its push, then signs in, then shows the home. The scanned code is never shown there. While a call runs there is no way back, because a late success would sign the person in.
 
 The sign-in service gives one answer for a wrong badge, a wrong PIN, a used-up temporary PIN, too many wrong tries and a revoked device, so the step shows one neutral message. After that answer the app also reads the device again: a revoked one goes back to the launcher, which says so.
+
+`src/sign-in/recent-people.tsx` draws the "Recent on this device" tiles. Pressing one opens the PIN step for that person, with their name on it. The sign-in service keeps the list and cuts it to the number in the policy; the app draws what it gets, adds no role and stores nothing. With the list switched off, or nobody on it, neither tiles nor heading show.
 
 After a temporary PIN the person sets their own (`src/sign-in/set-pin-step.tsx`): entered twice, then sent. The temporary PIN is used up by then, so leaving asks first. The ticket for it lasts 15 minutes. If no clear answer comes, the step says that the PIN may be set and to sign in with it.
 
@@ -182,27 +184,27 @@ First build, with the Gradle cache partly warm: Gradle took 6 minutes 56 seconds
 
 ## Glossary
 
-| Term                | Meaning                                                                                                                                                                    |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Field app           | This Expo development build, Android only.                                                                                                                                 |
-| Redirect scheme     | `com.loomtiq.field`, the custom scheme the native sign-in redirect uses.                                                                                                   |
-| Launcher            | The signed-out screen: header, language row, the typed sign-in button, and the badge card, tap row and recent heading, turned off with its reason where it cannot be used. |
-| Device code         | The secret an administrator makes for one handheld. The app stores it at enrolment. The kit and the sign-in service call it the device credential.                         |
-| Enrolled device     | A handheld that holds a device code the sign-in service accepts.                                                                                                           |
-| Issued badge        | A badge the sign-in service made. Its QR code starts with `lq1.` and is a secret.                                                                                          |
-| Employee-code badge | A badge whose QR code is just the employee code. A device takes it only where its policy allows employee codes.                                                            |
-| Temporary PIN       | A PIN a supervisor hands out. It works once, and only to set one's own PIN.                                                                                                |
-| Slot                | A launcher prop drawn turned off with a reason until its feature fills it.                                                                                                 |
-| Route               | One place the app can show (`AppRoute`).                                                                                                                                   |
-| Route map           | `src/navigation/routes.ts`: the routes and the built screens.                                                                                                              |
-| Connection          | Online or Offline, shown in the status strip, from `/health` and API calls.                                                                                                |
-| Scan outcome        | What a scan asks the home to do: open one thing, say nothing matched, or list several to pick from.                                                                        |
-| Turned-off slot     | A mockup element drawn muted and not pressable, with the reason it is off.                                                                                                 |
-| Lookup card         | What a scanned unit, place, variant or lot shows: its code and item, then its stock or its actions and history.                                                            |
-| Put-away step       | One of scan the unit, scan the bin, confirm, kept in `src/putaway/putaway-steps.ts`.                                                                                       |
-| Delivery picker     | Receive's first screen: the deliveries being unloaded, one card each; a tap chooses the goods receipt to work on.                                                          |
-| Pallet in hand      | The pallet a scanned package is recorded on: its code and type, kept by the screen until it is closed, put down or found closed by the server.                             |
-| Pick list           | The matches of a scan that found several things; the person taps one.                                                                                                      |
+| Term                | Meaning                                                                                                                                                                        |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Field app           | This Expo development build, Android only.                                                                                                                                     |
+| Redirect scheme     | `com.loomtiq.field`, the custom scheme the native sign-in redirect uses.                                                                                                       |
+| Launcher            | The signed-out screen: header, language row, the typed sign-in button, and the badge card, tap row and recent people, each turned off with its reason where it cannot be used. |
+| Device code         | The secret an administrator makes for one handheld. The app stores it at enrolment. The kit and the sign-in service call it the device credential.                             |
+| Enrolled device     | A handheld that holds a device code the sign-in service accepts.                                                                                                               |
+| Issued badge        | A badge the sign-in service made. Its QR code starts with `lq1.` and is a secret.                                                                                              |
+| Employee-code badge | A badge whose QR code is just the employee code. A device takes it only where its policy allows employee codes.                                                                |
+| Temporary PIN       | A PIN a supervisor hands out. It works once, and only to set one's own PIN.                                                                                                    |
+| Slot                | A launcher prop drawn turned off with a reason until its feature fills it.                                                                                                     |
+| Route               | One place the app can show (`AppRoute`).                                                                                                                                       |
+| Route map           | `src/navigation/routes.ts`: the routes and the built screens.                                                                                                                  |
+| Connection          | Online or Offline, shown in the status strip, from `/health` and API calls.                                                                                                    |
+| Scan outcome        | What a scan asks the home to do: open one thing, say nothing matched, or list several to pick from.                                                                            |
+| Turned-off slot     | A mockup element drawn muted and not pressable, with the reason it is off.                                                                                                     |
+| Lookup card         | What a scanned unit, place, variant or lot shows: its code and item, then its stock or its actions and history.                                                                |
+| Put-away step       | One of scan the unit, scan the bin, confirm, kept in `src/putaway/putaway-steps.ts`.                                                                                           |
+| Delivery picker     | Receive's first screen: the deliveries being unloaded, one card each; a tap chooses the goods receipt to work on.                                                              |
+| Pallet in hand      | The pallet a scanned package is recorded on: its code and type, kept by the screen until it is closed, put down or found closed by the server.                                 |
+| Pick list           | The matches of a scan that found several things; the person taps one.                                                                                                          |
 
 ## Troubleshooting
 
