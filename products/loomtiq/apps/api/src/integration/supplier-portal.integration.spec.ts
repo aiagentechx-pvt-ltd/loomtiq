@@ -178,7 +178,7 @@ describe('SUP-H01 supplier portal end to end', () => {
 
   afterAll(() => app.close());
 
-  it('#1042 a supplier user reads the time zone of the branch, which every screen waits for', async () => {
+  it('#1042 a supplier user reads the time zone of the branch', async () => {
     const context = await send('/auth/context', asOpenOrder);
 
     expect(context.status).toBe(200);

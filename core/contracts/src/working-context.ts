@@ -9,7 +9,7 @@ export const BRANCH_HEADER = 'X-Loomtiq-Branch';
 const named = z.object({ id: z.string(), code: z.string(), name: z.string() });
 
 /**
- * `GET /auth/context` (inside `{ data }`): what the home page shows about the working context.
+ * `GET /auth/context` (inside `{ data }`): the working context: what the home page shows, and the time zone the web screens use.
  * `branch` is null only for a user whose scope reaches no branch today. `company` is null then too,
  * because a company is read from the branch.
  */

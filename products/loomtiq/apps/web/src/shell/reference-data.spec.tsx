@@ -90,6 +90,13 @@ describe('PERF-T12 reference data in the shell', () => {
     expect(context.readWorkingContext).toHaveBeenCalledTimes(1);
   });
 
+  it('#1042 a focus 61 s after load reads the context again, so an open tab gets a changed zone', async () => {
+    draw(<ContextProbe />);
+    await settle(REFERENCE_DATA_STALE_MS + 1_000);
+    await focusWindow();
+    expect(context.readWorkingContext).toHaveBeenCalledTimes(2);
+  });
+
   it('PERF-T12 TC2 a remount after 61 s fetches the context again', async () => {
     const first = draw(<ContextProbe />);
     await settle();

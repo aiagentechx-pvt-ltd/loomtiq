@@ -26,7 +26,10 @@ export function BranchZoneGate({ children }: { children: ReactNode }) {
   return <p>{t('shell.loading')}</p>;
 }
 
-/** For a page that dates nothing: it shows at once, and in the branch's zone when that is known. */
+/**
+ * For a page that dates nothing: it shows at once, with its times in UTC until the zone is known or
+ * if the read fails. A page that creates documents uses `BranchZoneGate`.
+ */
 export function BranchZone({ children }: { children: ReactNode }) {
   const { data: context } = useWorkingContext();
   return (

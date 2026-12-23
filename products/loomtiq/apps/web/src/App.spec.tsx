@@ -1162,7 +1162,7 @@ describe('App shell', () => {
     await vi.waitFor(() =>
       expect(screen.getByRole('button', { name: /^Branch: / })).toHaveTextContent('Riverside plant'),
     );
-    expect(screen.getByText('form-clean')).toBeTruthy();
+    expect(await screen.findByText('form-clean')).toBeTruthy();
   });
 
   it('asks before switching away from a dirty form, and Save and switch saves first', async () => {

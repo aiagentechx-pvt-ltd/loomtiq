@@ -189,6 +189,7 @@ async function pick(selectName: string, optionTitle: string) {
 async function switchToSecondBranch() {
   await userEvent.click(screen.getByRole('button', { name: /^Branch: / }));
   await userEvent.click(await screen.findByRole('menuitemradio', { name: /Second Branch/ }));
+  await screen.findByRole('button', { name: /^Branch: .*Second Branch/ });
 }
 
 /** The card shows the first row of the All tab, the dispatch that has left: the line that says when. */
