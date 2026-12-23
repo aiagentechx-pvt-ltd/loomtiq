@@ -33,11 +33,11 @@
       "command": "node ../scripts/typecheck-guide.mjs",
       "cache": true,
       "inputs": [
-        "{projectRoot}/src/**/*",
-        "{projectRoot}/../docs/getting-started.md",
-        "{projectRoot}/../scripts/typecheck-guide.mjs",
-        "{projectRoot}/../core/src/**/*",
-        "{projectRoot}/../grid/src/**/*"
+        "production",
+        "^production",
+        "{workspaceRoot}/platform/schema/designer/src/**/*",
+        "{workspaceRoot}/platform/schema/docs/getting-started.md",
+        "{workspaceRoot}/platform/schema/scripts/typecheck-guide.mjs"
       ],
       "options": {
         "cwd": "platform/schema/form"
