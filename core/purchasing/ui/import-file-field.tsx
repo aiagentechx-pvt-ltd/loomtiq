@@ -1,16 +1,17 @@
 import { useId, useRef, type ChangeEvent } from 'react';
 import { Button } from '@loomtiq/ui/form';
-import { useMessages } from '@loomtiq/ui/shell';
+import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
 
-export interface PackingListFileFieldProps {
+export interface ImportFileFieldProps {
+  labelKey: MessageKey;
   /** The chosen file, whose name shows beside the button. */
   file: File | null;
-  disabled: boolean;
+  disabled?: boolean;
   onFile: (file: File | null) => void;
 }
 
 /** The browser's own file box is hidden: it is cleared after each choice and would say that no file is chosen. */
-export function PackingListFileField({ file, disabled, onFile }: PackingListFileFieldProps) {
+export function ImportFileField({ labelKey, file, disabled, onFile }: ImportFileFieldProps) {
   const t = useMessages();
   const inputId = useId();
   const labelId = `${inputId}-label`;
@@ -25,7 +26,7 @@ export function PackingListFileField({ file, disabled, onFile }: PackingListFile
   return (
     <div className="lq-field">
       <label id={labelId} className="lq-field-label" htmlFor={inputId}>
-        {t('purchasing.packingListUpload.file')}
+        {t(labelKey)}
       </label>
       <input
         ref={inputRef}
@@ -42,7 +43,7 @@ export function PackingListFileField({ file, disabled, onFile }: PackingListFile
           aria-describedby={`${labelId} ${chosenId}`}
           onClick={() => inputRef.current?.click()}
         >
-          {t('purchasing.packingListUpload.chooseFile')}
+          {t('purchasing.importFile.choose')}
         </Button>
         <span id={chosenId} role="status">
           {file?.name}

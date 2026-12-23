@@ -2707,6 +2707,7 @@ export const en = {
   'purchasing.error.draft_already_open':
     'This delivery is already being received. Reload to continue it.',
   'purchasing.error.gross_below_net': 'The gross weight is less than the net weight.',
+  'purchasing.importFile.choose': 'Choose file',
   'purchasing.orderImport.open': 'Upload purchase orders',
   'purchasing.orderImport.title': 'Upload purchase orders',
   'purchasing.orderImport.sourceSystem': 'Source system',
@@ -2745,7 +2746,6 @@ export const en = {
   'purchasing.packingListUpload.vehicle': 'Vehicle',
   'purchasing.packingListUpload.downloadTemplate': 'Download template',
   'purchasing.packingListUpload.file': 'Packing list file',
-  'purchasing.packingListUpload.chooseFile': 'Choose file',
   'purchasing.packingListUpload.decimalSeparator': 'Decimal separator',
   'purchasing.packingListUpload.dateFormat': 'Date format',
   'purchasing.packingListUpload.documentNumber': 'Supplier document number',
