@@ -14,11 +14,12 @@ export default function DispatchesPage() {
   if (!menu || !allowsScreen(menu, 'shipping.dispatch.view')) {
     return <AccessDenied code="AUTH-005" />;
   }
+  const canSave = allows(menu, 'shipping.dispatch.save');
   return (
     <DispatchBoard
       api={api}
-      cancelApi={allows(menu, 'shipping.dispatch.save') ? api : undefined}
-      onNew={() => void navigate('/shipping/dispatches/new')}
+      cancelApi={canSave ? api : undefined}
+      onNew={canSave ? () => void navigate('/shipping/dispatches/new') : undefined}
       onOpen={(dispatchId) =>
         void navigate(`/shipping/dispatches/${encodeURIComponent(dispatchId)}`)
       }
