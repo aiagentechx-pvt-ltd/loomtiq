@@ -31,19 +31,19 @@ export function gateOutAuditRow(visit: {
  */
 export async function gateOutVoidedVisits(
   tx: AppDatabase,
-  vehicle: {
+  arrival: {
     branchId: string;
     vehicleRef: string;
     stamp: WriteStamp;
     lookupExpectedReceipts: GatePorts['lookupExpectedReceipts'];
   },
 ): Promise<AuditedRow[]> {
-  const { branchId, stamp } = vehicle;
-  const links = await findOnSiteReceiptLinksOfVehicle(tx, vehicle);
+  const { branchId, stamp } = arrival;
+  const links = await findOnSiteReceiptLinksOfVehicle(tx, arrival);
   if (links.length === 0) {
     return [];
   }
-  const receipts = await vehicle.lookupExpectedReceipts(tx, [
+  const receipts = await arrival.lookupExpectedReceipts(tx, [
     ...new Set(links.map((link) => link.expectedReceiptId)),
   ]);
   const keptVisitIds = new Set(

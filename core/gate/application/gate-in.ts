@@ -92,7 +92,7 @@ export function recordGateInCommand(
     handle: async ({ tx, input, scope, stamp, actor, auth }) => {
       assertBranchInScope(scope, options.branchId);
       await assertReceiptsCanArrive(options, tx, input.expectedReceiptIds);
-      const voidedVisitsLeft = await gateOutVoidedVisits(tx, {
+      const voidedVisitAuditRows = await gateOutVoidedVisits(tx, {
         branchId: options.branchId,
         vehicleRef: input.vehicleRef,
         stamp,
@@ -120,7 +120,7 @@ export function recordGateInCommand(
           gateOutAt: null,
         },
         auditedRows: [
-          ...voidedVisitsLeft,
+          ...voidedVisitAuditRows,
           {
             entity: 'gate_visit',
             entityId: gateVisitId,

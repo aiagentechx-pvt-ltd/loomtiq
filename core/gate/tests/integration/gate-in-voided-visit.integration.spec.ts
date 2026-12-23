@@ -1,11 +1,11 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { uuidv7 } from '@loomtiq/db';
+import { auditEntryProbe } from '@loomtiq/testing';
 import { executeCommand } from '@loomtiq/write';
 import { readOnSiteVisits } from '../../application/read-gate-visit';
 import { recordGateInCommand, recordGateOutCommand } from '../../index';
 import { gateVisitExpectedReceipt } from '../../infra/schema';
 import {
-  auditedValues,
   callerWith,
   database,
   ExpectedReceipts,
@@ -59,6 +59,22 @@ function linksOf(gateVisitId: string) {
       .from(gateVisitExpectedReceipt)
       .where(eq(gateVisitExpectedReceipt.gateVisitId, gateVisitId)),
   );
+}
+
+/** Every gate-out the audit holds for the visit, so a second one shows. */
+async function auditedGateOuts(gateVisitId: string) {
+  const rows = await readAs(home().user, (tx) =>
+    tx
+      .select()
+      .from(auditEntryProbe)
+      .where(
+        and(
+          eq(auditEntryProbe.entityId, gateVisitId),
+          eq(auditEntryProbe.fieldName, 'gate_out_at'),
+        ),
+      ),
+  );
+  return rows.map((row) => row.afterValue);
 }
 
 async function onSite() {
@@ -122,7 +138,7 @@ describe('gate-in of a vehicle whose earlier delivery was voided', () => {
     const repeated = await recordGateIn(body);
 
     expect(repeated).toEqual(first);
-    expect((await auditedValues(home().user, oldVisit)).get('gate_out_at')).toBe(first.gateInAt);
+    expect(await auditedGateOuts(oldVisit)).toEqual([first.gateInAt]);
     expect(await onSite()).toEqual({ visitIds: [first.gateVisitId], total: 1 });
   });
 
@@ -140,6 +156,7 @@ describe('gate-in of a vehicle whose earlier delivery was voided', () => {
     ]);
 
     expect(gateIn.status).toBe('fulfilled');
+    expect(await auditedGateOuts(oldVisit)).toHaveLength(1);
     const links = await linksOf(oldVisit);
     expect(links.map((link) => link.version)).toEqual([2]);
   });
