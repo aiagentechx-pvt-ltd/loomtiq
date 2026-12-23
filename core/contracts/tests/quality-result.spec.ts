@@ -4,6 +4,8 @@ import {
   dispositionMessages,
   dispositionResultSchema,
   dispositionStates,
+  recordReceiptResultSchema,
+  rejectReceiptSchema,
   storedDispositionActions,
 } from '../src/quality-result';
 
@@ -80,5 +82,48 @@ describe('decide disposition', () => {
         movementId: null,
       }).success,
     ).toBe(true);
+  });
+});
+
+describe('record a receipt result', () => {
+  const receipt = { module: 'purchasing', type: 'goods_receipt', id: 'GR-1' };
+  const body = {
+    commandId: id,
+    receipt,
+    verdict: 'fail',
+    reasonCode: 'quality_fail',
+  };
+
+  it('QUA-RCV1 TC1 accepts a fail with a reason and a pass with none', () => {
+    expect(recordReceiptResultSchema.safeParse(body).success).toBe(true);
+    expect(
+      recordReceiptResultSchema.safeParse({ ...body, verdict: 'pass', reasonCode: null }).success,
+    ).toBe(true);
+  });
+
+  it('QUA-RCV1 TC1 refuses a fail with no reason code', () => {
+    const refused = recordReceiptResultSchema.safeParse({ ...body, reasonCode: null });
+    expect(refused.success).toBe(false);
+    expect(refused.error?.issues[0]?.path).toEqual(['reasonCode']);
+  });
+});
+
+describe('reject a whole receipt', () => {
+  const receipt = { module: 'purchasing', type: 'goods_receipt', id: 'GR-1' };
+  const body = {
+    commandId: id,
+    receipt,
+    reasonCode: 'quality_reject',
+  };
+
+  it('QUA-RCV2 TC1 accepts a reject with a reason code and an optional note', () => {
+    expect(rejectReceiptSchema.safeParse(body).success).toBe(true);
+    expect(rejectReceiptSchema.safeParse({ ...body, note: 'Shade off' }).success).toBe(true);
+  });
+
+  it('QUA-RCV2 TC1 refuses a body with no reason code', () => {
+    const refused = rejectReceiptSchema.safeParse({ commandId: id, receipt });
+    expect(refused.success).toBe(false);
+    expect(refused.error?.issues[0]?.path).toEqual(['reasonCode']);
   });
 });

@@ -136,6 +136,14 @@ describe('field api', () => {
     expect(error.fieldMessage).toBeUndefined();
   });
 
+  it('#420 TC6 a retryable conflict is not a refusal, so the command keeps its id', async () => {
+    const conflict = { code: 'write_conflict_retry', message: 'Not saved. Try again.' };
+    const error = await failureOf(
+      apiWith(() => Promise.resolve(json(409, conflict))).send('/v1/put-away', {}, unitSchema),
+    );
+    expect(error).toMatchObject({ kind: 'failed', status: 409, ...conflict });
+  });
+
   it('KIT-FA02 TC3 keeps the server code of a 403', async () => {
     const error = await failureOf(
       apiWith(() => Promise.resolve(json(403, { code: 'AUTH-005', message: 'No access.' }))).read(

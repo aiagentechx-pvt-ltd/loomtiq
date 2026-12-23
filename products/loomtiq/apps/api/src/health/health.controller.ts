@@ -15,4 +15,10 @@ export class HealthController {
     }
     return { status: 'ok', database: 'up' };
   }
+
+  /** For container health checks: a database outage must not get a running API restarted. */
+  @Get('live')
+  live(): { status: 'ok' } {
+    return { status: 'ok' };
+  }
 }

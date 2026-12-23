@@ -1,5 +1,6 @@
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import axe from 'axe-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { UiKitProvider } from '../provider/ui-provider';
 import {
@@ -149,4 +150,23 @@ describe('NotificationMenu', () => {
     await waitFor(() => expect(bell()).toHaveFocus());
     expect(bell().getAttribute('aria-expanded')).toBe('false');
   });
+
+  it.each(['light', 'dark'] as const)(
+    '#776 TC4 names the tablist of the open panel in %s',
+    async (scheme) => {
+      render(
+        <UiKitProvider colorScheme={scheme} timeZone="Asia/Kolkata">
+          <NotificationMenu now={now} unread={1} rows={rows} />
+        </UiKitProvider>,
+      );
+      await userEvent.click(bell());
+      const openPanel = await panel();
+      expect(within(openPanel).getByRole('tablist', { name: 'Notifications' })).toContainElement(
+        within(openPanel).getByRole('tab', { name: 'All' }),
+      );
+      const results = await axe.run(openPanel, { resultTypes: ['violations', 'incomplete'] });
+      expect(results.violations).toEqual([]);
+      expect(results.incomplete.map((rule) => rule.id)).not.toContain('aria-prohibited-attr');
+    },
+  );
 });

@@ -8,7 +8,7 @@ import { orgScopeResolver } from '@loomtiq/org';
 import { seedDemo } from '../demo/seed';
 import { demoRoles } from '../demo/seed-data';
 import { registeredPermissions } from '../permissions';
-import { hostUsers, startHostApiOn } from './host-support';
+import { hostUsers, receiptLinesFor, startHostApiOn } from './host-support';
 
 interface HostRequest {
   method: 'GET' | 'POST';
@@ -201,4 +201,64 @@ export function useInspectionHost(
     startShift: shiftStarter(database, () => issuer),
     ...receiptSteps(step),
   };
+}
+
+const FABRIC_CODE = 'FAB-WOV-01';
+
+interface FabricRequestRead {
+  requestId: string;
+  version: number;
+  state: string;
+  item: { code: string };
+  receiptResult: { verdict: string; reasonCode: string | null } | null;
+}
+
+/** Confirms the seeded fabric goods receipt and returns its id. */
+export async function confirmedFabricReceipt(
+  host: ReturnType<typeof useInspectionHost>,
+  shift: InspectionShift,
+  missingReceipt: string,
+): Promise<string> {
+  const expectedId = shift.seeded.expectedReceiptIds[0];
+  if (!expectedId) {
+    throw new Error(missingReceipt);
+  }
+  const expected = await host.step<{
+    supplier: { id: string };
+    lines: Parameters<typeof receiptLinesFor>[0];
+  }>(shift, {
+    method: 'GET',
+    path: `/v1/purchasing/expected-receipts/${expectedId}`,
+    bearer: shift.clerk,
+  });
+  const draft = await host.saveDraftReceipt(shift, {
+    bearer: shift.clerk,
+    supplierId: expected.supplier.id,
+    expectedReceiptId: expectedId,
+    lines: receiptLinesFor(expected.lines, FABRIC_CODE, (code) => locationIdOf(shift, code)),
+  });
+  await host.confirmReceipt(shift, shift.clerk, draft);
+  return draft.goodsReceiptId;
+}
+
+/** The fabric request of the confirmed receipt, as the inspector reads it. */
+export async function fabricRequestRead(
+  host: ReturnType<typeof useInspectionHost>,
+  shift: InspectionShift,
+  missingRequest: string,
+): Promise<FabricRequestRead> {
+  const page = await host.step<{ rows: FabricRequestRead[] }>(shift, {
+    method: 'GET',
+    path: '/v1/quality/worklist',
+    bearer: shift.inspector,
+  });
+  const listed = page.rows.find((row) => row.item.code === FABRIC_CODE);
+  if (!listed) {
+    throw new Error(missingRequest);
+  }
+  return host.step<FabricRequestRead>(shift, {
+    method: 'GET',
+    path: `/v1/quality/requests/${listed.requestId}`,
+    bearer: shift.inspector,
+  });
 }

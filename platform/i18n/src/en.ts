@@ -3110,6 +3110,10 @@ export const en = {
     'The lot failed its inspection, so it cannot be released.',
   'quality.disposition.release.blocked.unit':
     'A unit that failed its inspection cannot be released.',
+  'quality.disposition.release.blocked.receipt': 'This receipt failed, so it cannot be released.',
+  'quality.receipt.notFound': 'No request of this branch belongs to that receipt.',
+  'quality.receipt.resultExists': 'This receipt already has a result.',
+  'quality.receipt.alreadyReleased': 'A request of this receipt was already released.',
   'quality.disposition.release': 'Release',
   'quality.disposition.card': 'Disposition',
   'quality.disposition.remarks': 'Remarks',
@@ -3746,6 +3750,7 @@ export const en = {
     'Its gate pass stops working at the gate and its stock is free for another dispatch. Its number is not used again.',
   'shipping.cancel.reason': 'Reason',
   'shipping.cancel.confirm': 'Cancel dispatch',
+  'shipping.cancel.keep': 'Keep dispatch',
   'shipping.cancel.error.alreadyShipped':
     'This dispatch has already gone through the gate, so it cannot be cancelled.',
   'shipping.cancel.error.cancelled': 'This dispatch was already cancelled.',

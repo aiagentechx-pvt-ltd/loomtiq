@@ -1,6 +1,18 @@
 import { z } from 'zod';
-import { commandId, inventoryCommandLimits, reference } from './inventory-commands';
-import { qualityLimits, qualityMessages } from './quality-request';
+import { code, commandId, inventoryCommandLimits, reference } from './inventory-commands';
+import {
+  inspectionSourceDocumentSchema,
+  qualityLimits,
+  qualityMessages,
+  receiptResultVerdicts,
+} from './quality-request';
+
+export {
+  receiptFailVerdict,
+  receiptResultVerdicts,
+  requestReceiptResultSchema,
+  type RequestReceiptResult,
+} from './quality-request';
 
 /** The slice has two actions. QA-T00d adds hold, rework and use_as_is. */
 export const dispositionActions = ['release', 'reject'] as const;
@@ -22,6 +34,8 @@ export const postingStates = ['not_applicable', 'pending', 'posted', 'failed'] a
 
 export const qualityCommandPaths = {
   disposition: '/v1/quality/requests/{requestId}/disposition',
+  receiptResults: '/v1/quality/receipt-results',
+  receiptRejections: '/v1/quality/receipt-rejections',
 } as const;
 
 export const dispositionMessages = {
@@ -50,6 +64,30 @@ export const qualityDecisionErrors = {
     code: 'unit_not_in_request',
     message: 'This stock key is not part of the request.',
   },
+  receiptNotFound: {
+    code: 'receipt_not_found',
+    message: 'No request of this branch belongs to that receipt.',
+  },
+  receiptNothingToReject: {
+    code: 'receipt_nothing_to_reject',
+    message: 'Every request of this receipt is already decided.',
+  },
+  receiptResultExists: {
+    code: 'receipt_result_exists',
+    message: 'This receipt already has a result.',
+  },
+  receiptAlreadyReleased: {
+    code: 'receipt_already_released',
+    message: 'A request of this receipt was already released.',
+  },
+  receiptResultFailed: {
+    code: 'receipt_result_failed',
+    message: 'This receipt failed, so it cannot be released.',
+  },
+} as const;
+
+export const receiptMessages = {
+  failNeedsReason: 'Say why the receipt failed.',
 } as const;
 
 const id = z.uuid();
@@ -111,3 +149,67 @@ export const dispositionResultSchema = z.object({
 
 export type DecideDispositionInput = z.infer<typeof decideDispositionSchema>;
 export type DispositionResult = z.infer<typeof dispositionResultSchema>;
+
+const receiptNote = z
+  .string()
+  .trim()
+  .max(qualityLimits.reasonLength, qualityMessages.reasonTooLong)
+  .nullable()
+  .default(null);
+
+/** The receipt is the request's source without the line: one GRN or ASN, not one line of it. */
+export const receiptRefSchema = inspectionSourceDocumentSchema.omit({ lineId: true });
+
+export const recordReceiptResultSchema = z
+  .object({
+    commandId,
+    receipt: receiptRefSchema,
+    verdict: z.enum(receiptResultVerdicts),
+    reasonCode: code.nullable().default(null),
+    note: receiptNote,
+  })
+  .superRefine((command, context) => {
+    if (command.verdict === 'fail' && command.reasonCode === null) {
+      context.addIssue({
+        code: 'custom',
+        message: receiptMessages.failNeedsReason,
+        path: ['reasonCode'],
+      });
+    }
+  });
+
+export const receiptResultRecordedSchema = z.object({
+  commandId,
+  receiptResultId: id,
+  verdict: z.enum(receiptResultVerdicts),
+});
+
+export type RecordReceiptResultInput = z.infer<typeof recordReceiptResultSchema>;
+export type ReceiptResultRecorded = z.infer<typeof receiptResultRecordedSchema>;
+/** One command rejects every undecided request of a receipt. The branch comes from the signed-in scope. */
+export const rejectReceiptSchema = z.object({
+  commandId,
+  receipt: receiptRefSchema,
+  reasonCode: code,
+  note: receiptNote,
+});
+
+export const receiptRejectedSchema = z.object({
+  commandId,
+  rejected: z.array(
+    z.object({
+      requestId: id,
+      dispositionId: id,
+      movementId: id.nullable(),
+    }),
+  ),
+  skipped: z.array(
+    z.object({
+      requestId: id,
+      number: z.string(),
+    }),
+  ),
+});
+
+export type RejectReceiptInput = z.infer<typeof rejectReceiptSchema>;
+export type ReceiptRejected = z.infer<typeof receiptRejectedSchema>;

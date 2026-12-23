@@ -26,7 +26,9 @@ export function DispatchCancelDialog({
     <FormDialog
       open
       title={t('shipping.cancel.title', { number: target.number })}
+      cancelLabel={t('shipping.cancel.keep')}
       confirmLabel={t('shipping.cancel.confirm')}
+      confirmDanger
       confirmDisabled={cancel.reason.trim() === ''}
       busy={cancel.isBusy}
       onConfirm={() => {

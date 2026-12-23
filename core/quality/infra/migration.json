@@ -9,6 +9,7 @@
     "unit_result",
     "lot_result",
     "result_measure",
-    "disposition_line"
+    "disposition_line",
+    "receipt_result"
   ]
 }

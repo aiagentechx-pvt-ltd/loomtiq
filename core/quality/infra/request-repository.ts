@@ -53,7 +53,9 @@ export async function findRequestToMove(
     })
     .from(inspectionRequest)
     .where(eq(inspectionRequest.id, requestId))
-    .limit(1);
+    .limit(1)
+    // Lock the request before inventory, as every other request command does, so a move and a decision never deadlock.
+    .for('update');
   const [found] = rows;
   if (!found) {
     return null;

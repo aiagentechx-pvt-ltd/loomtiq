@@ -156,6 +156,17 @@ export async function auditedRowCount(entity: string): Promise<number> {
   return rows.length;
 }
 
+/** The rows audited for an entity: one id per row, however many fields each row has. */
+export async function auditedEntityIds(entity: string): Promise<readonly string[]> {
+  const rows = await asUser(database, clerk(), (tx) =>
+    tx
+      .selectDistinct({ entityId: auditEntryProbe.entityId })
+      .from(auditEntryProbe)
+      .where(eq(auditEntryProbe.entity, entity)),
+  );
+  return rows.map((row) => row.entityId);
+}
+
 /** Puts the unit, or its inspection, in a state by hand, as the finish command would have left it. */
 export async function finish(target: 'unit' | 'inspection', id: string): Promise<void> {
   await asUser(database, clerk(), async (tx) => {

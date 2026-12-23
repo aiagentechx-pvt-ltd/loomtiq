@@ -250,13 +250,24 @@ describe('dispatch board cancel', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel dispatch' }));
     await within(dialog).findByRole('alert');
 
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Keep dispatch' }));
     expect(screen.getByRole('dialog', { name: 'Cancel dispatch DSP-00001' })).toBeDefined();
 
     await userEvent.click(await within(dialog).findByRole('button', { name: /Cancel dispatch$/ }));
     expect(await screen.findByText('No dispatch is waiting at the gate.')).toBeDefined();
     expect(cancelDispatch).toHaveBeenCalledTimes(2);
     expect(cancelDispatch.mock.calls[1]?.[0]).toEqual(cancelDispatch.mock.calls[0]?.[0]);
+  });
+
+  it('#1018 TC1 the cancel dialog offers Keep dispatch and Cancel dispatch by name', async () => {
+    const memory = sampleApi();
+    renderBoard(memory, { cancelApi: memory });
+    await dispatchTable();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Cancel dispatch' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Cancel dispatch DSP-00001' });
+    expect(within(dialog).getByRole('button', { name: 'Keep dispatch' })).toBeDefined();
+    expect(within(dialog).getByRole('button', { name: 'Cancel dispatch' })).toBeDefined();
   });
 
   it('#980 TC5 offers no Cancel to a user who may not cancel, nor on a shipped dispatch', async () => {

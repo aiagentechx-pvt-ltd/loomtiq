@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { check, foreignKey, integer, text, unique, uuid } from 'drizzle-orm/pg-core';
-import { dispositionActions, inspectionVerdicts } from '@loomtiq/contracts';
+import { dispositionActions, inspectionVerdicts, receiptResultVerdicts } from '@loomtiq/contracts';
 import { standardColumns, uuidV7PrimaryKey } from '@loomtiq/db';
 import { quantityColumn } from '@loomtiq/quantity/columns';
 import { branchScopeColumns } from '@loomtiq/tenancy';
@@ -128,5 +128,40 @@ export const dispositionLine = quality.table(
     }).onDelete('restrict'),
     check('disposition_line_action_chk', checkInList(sql`${table.action}`, dispositionActions)),
     check('disposition_line_quantity_chk', sql`${table.quantityValue} > 0`),
+  ],
+);
+
+/**
+ * Append-only: one result for a whole receipt of a branch (source module, type and id, without the line).
+ * A second record of the same receipt is refused; changing a result is a later task.
+ */
+export const receiptResult = quality.table(
+  'receipt_result',
+  {
+    id: uuidV7PrimaryKey(),
+    ...standardColumns(),
+    ...branchScopeColumns(),
+    sourceModule: text('source_module').notNull(),
+    sourceType: text('source_type').notNull(),
+    sourceId: text('source_id').notNull(),
+    verdict: text('verdict').$type<(typeof receiptResultVerdicts)[number]>().notNull(),
+    reasonCode: text('reason_code'),
+    note: text('note'),
+    recordedByName: text('recorded_by_name').notNull(),
+  },
+  (table) => [
+    unique('receipt_result_tenant_branch_source_uk').on(
+      table.tenantId,
+      table.branchId,
+      table.sourceModule,
+      table.sourceType,
+      table.sourceId,
+    ),
+    unique('receipt_result_tenant_branch_id_uk').on(table.tenantId, table.branchId, table.id),
+    check('receipt_result_verdict_chk', checkInList(sql`${table.verdict}`, receiptResultVerdicts)),
+    check(
+      'receipt_result_fail_reason_chk',
+      sql`(${table.verdict} <> 'fail') or (${table.reasonCode} is not null)`,
+    ),
   ],
 );

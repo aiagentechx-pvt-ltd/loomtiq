@@ -106,6 +106,16 @@ describe('the answer to a refused command', () => {
     });
   });
 
+  it('#420 TC5 a retryable conflict does not judge the command, so its id is kept', async () => {
+    const body = { code: 'write_conflict_retry', message: 'Not saved. Try again.' };
+
+    await expect(readCommandRefusal(answer(409, body))).rejects.toMatchObject({
+      outcome: 'notJudged',
+      status: 409,
+      message: body.message,
+    });
+  });
+
   it.each([
     ['a 500 with a code', answer(500, { code: 'WRITE-001', message: 'Failed.' })],
     ['a 404 with no code', answer(404, { statusCode: 404, message: 'Cannot POST /v1/x' })],

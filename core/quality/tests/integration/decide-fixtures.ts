@@ -3,7 +3,7 @@ import { uuidv7 } from '@loomtiq/db';
 import { asUser } from '@loomtiq/testing';
 import { executeCommand } from '@loomtiq/write';
 import { decideDispositionCommand } from '../../application/decide-disposition';
-import { disposition } from '../../infra/schema';
+import { disposition, inspectionRequest } from '../../infra/schema';
 import { clerk } from './capture-fixtures';
 import { branchOf, callerOf, database, home, type fakeStatusPort } from './request-fixtures';
 
@@ -33,3 +33,10 @@ export const storedDispositions = (requestId: string) =>
   asUser(database, clerk(), (tx) =>
     tx.select().from(disposition).where(eq(disposition.requestId, requestId)),
   );
+
+export async function storedInspectionRequest(requestId: string) {
+  const rows = await asUser(database, clerk(), (tx) =>
+    tx.select().from(inspectionRequest).where(eq(inspectionRequest.id, requestId)),
+  );
+  return rows[0];
+}

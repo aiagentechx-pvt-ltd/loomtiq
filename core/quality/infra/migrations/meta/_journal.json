@@ -71,6 +71,20 @@
       "when": 1797894931729,
       "tag": "0009_result_tables_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797991836293,
+      "tag": "0010_receipt_result",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797991838761,
+      "tag": "0011_receipt_result_rls",
+      "breakpoints": true
     }
   ]
 }

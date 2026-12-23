@@ -20,6 +20,7 @@ import {
   type WritePermission,
 } from './pipeline';
 import type { WriteStamp } from './stamp';
+import { asRetryableConflict } from './transaction-conflict';
 
 export interface CommandSession<TInput> {
   readonly tx: AppDatabase;
@@ -103,7 +104,7 @@ export async function executeCommand<TInput, TResult>(
     if (recovered) {
       return recovered;
     }
-    throw error;
+    throw asRetryableConflict(error);
   }
 }
 
