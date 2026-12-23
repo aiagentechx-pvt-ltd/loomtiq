@@ -36,6 +36,8 @@ export interface FloorDeviceAnswer {
   codePinAllowed: boolean;
   idleMinutes: number;
   absoluteHours: number;
+  /** How long before a sign-out the app warns. */
+  warnSeconds: number;
   recent: RecentPerson[];
 }
 
@@ -55,6 +57,7 @@ export function toFloorDeviceAnswer(
     codePinAllowed: policy.floor.codePinAllowed,
     idleMinutes: policy.idleMinutes,
     absoluteHours: policy.absoluteHours,
+    warnSeconds: policy.warnSeconds,
     recent: recent.map((person) => ({
       userId: person.userId,
       displayName: person.displayName,

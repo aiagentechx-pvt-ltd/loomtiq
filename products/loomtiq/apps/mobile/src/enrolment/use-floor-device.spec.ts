@@ -17,6 +17,7 @@ const accepted = () =>
       codePinAllowed: true,
       idleMinutes: 5,
       absoluteHours: 12,
+      warnSeconds: 60,
       recent: [],
     }),
   );

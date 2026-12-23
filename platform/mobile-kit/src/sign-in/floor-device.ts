@@ -7,6 +7,8 @@ import { SignInError, SignInErrorCode } from './sign-in-error';
 
 const STATUS_UNAUTHORIZED = 401;
 const STATUS_TOO_MANY_REQUESTS = 429;
+/** The policy's own default; an identity provider from before #651 does not send the warning time. */
+const DEFAULT_WARN_SECONDS = 60;
 /** The code IAM puts in the 401 for a device that is unknown or revoked. */
 const INVALID_DEVICE_CODE = 'INVALID_DEVICE';
 
@@ -17,6 +19,7 @@ const floorDeviceSchema = z.object({
   codePinAllowed: z.boolean(),
   idleMinutes: z.number().int().positive(),
   absoluteHours: z.number().int().positive(),
+  warnSeconds: z.number().int().positive().default(DEFAULT_WARN_SECONDS),
   recent: z.array(
     z.object({ userId: z.string().min(1), displayName: z.string(), initials: z.string() }),
   ),

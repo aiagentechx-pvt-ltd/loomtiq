@@ -10,6 +10,7 @@ const ANSWER_FIELDS = [
   'locationLabel',
   'pinLength',
   'recent',
+  'warnSeconds',
 ];
 
 describe('floor device read answer', () => {
@@ -41,6 +42,7 @@ describe('floor device read answer', () => {
       codePinAllowed: true,
       idleMinutes: 9,
       absoluteHours: 12,
+      warnSeconds: 60,
       recent: [{ userId: 'user-1', displayName: 'Asha Rao', initials: 'AR' }],
     });
     const text = JSON.stringify(answer);

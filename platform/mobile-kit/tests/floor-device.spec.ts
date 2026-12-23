@@ -9,6 +9,7 @@ const deviceAnswer = {
   codePinAllowed: true,
   idleMinutes: 5,
   absoluteHours: 12,
+  warnSeconds: 90,
   recent: [{ userId: '0190a3c4-0000-7000-8000-000000000002', displayName: 'Asha', initials: 'A' }],
 };
 
@@ -64,6 +65,13 @@ describe('floor device read', () => {
     const fetchImpl = () => Promise.resolve(answer(200, { ...deviceAnswer, later: true }));
 
     await expect(readWith(fetchImpl)).resolves.toEqual(deviceAnswer);
+  });
+
+  it('#651 TC6 an identity provider that does not say when to warn gives a minute', async () => {
+    const { warnSeconds: _left, ...olderAnswer } = deviceAnswer;
+    const fetchImpl = () => Promise.resolve(answer(200, olderAnswer));
+
+    await expect(readWith(fetchImpl)).resolves.toMatchObject({ warnSeconds: 60 });
   });
 
   it('#644 TC2 an answer of another shape fails and names the field that differs', async () => {
