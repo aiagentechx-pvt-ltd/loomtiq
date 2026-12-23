@@ -9,6 +9,7 @@ import {
   receivingSamplePeople,
 } from '@loomtiq/purchasing/ui';
 import { UiKitProvider, type UiKitProviderProps } from '@loomtiq/ui/shell';
+import { expectKitTable } from './kit-table-assertions';
 
 afterEach(() => {
   cleanup();
@@ -134,16 +135,7 @@ describe('purchase order import upload', () => {
       await openUpload();
       await fillSourceAndFile(orderImportSampleFiles.clean);
 
-      const table = await screen.findByRole('table', { name });
-
-      expect(table).toHaveClass('lq-plan-table');
-      expect(within(screen.getByRole('region', { name })).getByRole('table')).toBe(table);
-      const headings = within(table).getAllByRole('columnheader');
-      const isAtTheEnd = (cell: Element) => cell.classList.contains('lq-qty');
-      expect(headings.filter(isAtTheEnd).map((heading) => heading.textContent)).toEqual(numbers);
-      const [firstRow] = within(table).getAllByRole('row').slice(1);
-      const cells = [...(firstRow?.children ?? [])];
-      expect(cells.map(isAtTheEnd)).toEqual(headings.map(isAtTheEnd));
+      await expectKitTable(name, numbers);
     },
   );
 
