@@ -54,6 +54,7 @@ function HeaderFields({ state }: { state: FormState }) {
         <TextField labelKey="shipping.form.customer" required {...field('customerName')} />
         <TextField labelKey="shipping.form.reference" required {...field('customerReference')} />
         <TextField labelKey="shipping.form.destination" optional {...field('destination')} />
+        <TextField labelKey="shipping.form.deliveryNote" optional {...field('deliveryNoteRef')} />
       </div>
     </SectionCard>
   );
