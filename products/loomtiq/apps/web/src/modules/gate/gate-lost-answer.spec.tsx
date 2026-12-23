@@ -7,6 +7,7 @@ import {
   busyGateway,
   cleanUpAndRestoreClock,
   expiredSignIn,
+  isLeaveWarned,
   refusalAt,
   startJustBeforeMidnight,
   unknownWords,
@@ -20,7 +21,10 @@ afterEach(cleanUpAndRestoreClock);
 const sample = createGateSample();
 
 /** The in-memory reads, with every command sent through the real http client. */
-async function openGate(fetchImpl: FetchStub, personId?: string) {
+async function openGate(
+  fetchImpl: FetchStub,
+  { personId, canRecordGateOut = true }: { personId?: string; canRecordGateOut?: boolean } = {},
+) {
   cleanup();
   const { recordGateIn, recordGateOut } = httpGateApi(fetchImpl);
   const api = Object.assign(
@@ -34,7 +38,7 @@ async function openGate(fetchImpl: FetchStub, personId?: string) {
         expectedReceiptChoices={[sample.choice]}
         loadWaiting={async () => [sample.waitingStatus]}
         canRecordGateIn
-        canRecordGateOut
+        canRecordGateOut={canRecordGateOut}
       />
     </SignedIn>,
   );
@@ -123,7 +127,7 @@ describe('a gate command whose answer is lost', () => {
     fillGateIn();
     await pressAndRead(gateInButton, unknownWords);
 
-    await openGate(fetchImpl, 'person-2');
+    await openGate(fetchImpl, { personId: 'person-2' });
     expect(screen.queryByRole('button', { name: 'Send it again' })).toBeNull();
 
     await openGate(fetchImpl);
@@ -146,4 +150,35 @@ describe('a gate command whose answer is lost', () => {
     await waitFor(() => expect(fetchImpl).toHaveBeenCalledTimes(2));
     expect(bodyOf(fetchImpl, 1)).toEqual(bodyOf(fetchImpl, 0));
   });
+
+  it('#1077 TC2 gate-out: a person who may not record it is offered nothing and may leave the page', async () => {
+    const fetchImpl = vi.fn<typeof fetch>(() => Promise.resolve(busyGateway()));
+    await openGate(fetchImpl);
+    await pressAndRead(gateOutButton, unknownWords);
+    expect(isLeaveWarned()).toBe(true);
+
+    await openGate(fetchImpl, { canRecordGateOut: false });
+
+    expect(screen.queryByRole('button', { name: 'Send it again' })).toBeNull();
+    expect(isLeaveWarned()).toBe(false);
+  });
+
+  it.each([
+    { name: 'gate-in', fill: fillGateIn, button: gateInButton },
+    { name: 'gate-out', fill: () => undefined, button: gateOutButton },
+  ])(
+    '#1077 TC3 $name: the offer says that the time recorded is the time of the resend',
+    async ({ fill, button }) => {
+      const fetchImpl = vi.fn<typeof fetch>(() => Promise.resolve(busyGateway()));
+      await openGate(fetchImpl);
+      fill();
+      await pressAndRead(button, unknownWords);
+
+      await openGate(fetchImpl);
+
+      expect(
+        screen.getByText(/the time recorded will be the time you send it again\./),
+      ).toBeInTheDocument();
+    },
+  );
 });

@@ -425,6 +425,7 @@ export function GateInForm({ api, choices, onRecorded, ...ports }: GateInFormPro
       <HeldCommandNotice
         offer={submitState.offer}
         subject={submitState.heldVehicleRef}
+        note={t('gate.resendNote')}
         isBusy={submitState.busy}
         onSendAgain={() => void submitState.submit()}
         onDrop={submitState.drop}

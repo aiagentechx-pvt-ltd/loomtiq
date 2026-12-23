@@ -2940,6 +2940,8 @@ export const en = {
   'gate.photos.add': 'Add photos (seal, vehicle)',
   'gate.photos.uploading': 'Wait for the photos to finish uploading',
   'gate.photos.noUpload': 'Photos cannot be added yet: no photo storage is connected.',
+  'gate.resendNote':
+    'If it was not saved the first time, the time recorded will be the time you send it again.',
   'gate.in.submit': 'Gate in',
   'gate.out.submit': 'Gate out',
   'gate.direction.label': 'Direction',
