@@ -58,7 +58,7 @@ Add these to the infra `docker-compose.yml`.
 
 Run **one API instance only** while file storage is local. An object store comes later.
 
-**PostgreSQL 18 data path: unverified (D2).** The local `compose.yaml` mounts the volume at `/var/lib/postgresql/data`. The 18 image may expect `/var/lib/postgresql` instead. Check against the image's documentation when writing the volume line, and again after the first start: read `PGDATA` inside the container and confirm the volume holds the data, not an unnamed volume the image created for itself.
+**PostgreSQL 18 data path (D2).** Mount the volume at `/var/lib/postgresql`, as the local `compose.yaml` does. The 18 image refuses to start with a volume at `/var/lib/postgresql/data`. Not yet checked on the server: after the first start, read `PGDATA` inside the container and confirm the volume holds the data, not an unnamed volume the image created for itself.
 
 **The `iam` database.** `platform/iam/docker/init-iam.sh` creates the `iam` role and database on the first start of an empty data volume, and only then. It reads `IAM_DB_PASSWORD` and refuses to run without it. Mount it read-only at `/docker-entrypoint-initdb.d/10-init-iam.sh`, and give the container `IAM_DB_PASSWORD` from `LOOMTIQ_IAM_DB_PASSWORD`. It does not run again on a volume that already holds data.
 

@@ -72,6 +72,7 @@ const roll: HandlingUnitView = {
   attributes: [{ code: 'length', value: '90.8', unit: 'm', source: 'measured' }],
   children: [],
   contents: [stockLine(STOCK_KEY_ID)],
+  nestedContents: [],
 };
 
 const box: HandlingUnitView = {
