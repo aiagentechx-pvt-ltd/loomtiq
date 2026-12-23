@@ -76,9 +76,9 @@ Menu names are the ones in the app today: **Inventory → Finished goods**, **In
 
 | Step | Do                                           | Expected                                           | Built today                                                                                                                                                           | If not built |
 | ---- | -------------------------------------------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
-| P1   | On `DSP-00001`, **Dispatch note**, **Print** | One A4 page: units with their lines and totals 📸  | **Partly.** The content is right (test `FGD-T12 TC2`). The print has **two pages**: the first holds only the app's tabs. #1028                                        | Continue     |
+| P1   | On `DSP-00001`, **Dispatch note**, **Print** | One A4 page: units with their lines and totals 📸  | **Yes.** Tests `FGD-T12 TC2` and, for one page with no app tabs, `#1028 TC1`                                                                                          | Continue     |
 | P2   | **Gate pass**, **Print**                     | One A4 page with the QR 📸                         | **Partly.** The content is right and the printed QR decodes to the pass code (test `FGD-T12 TC1`). Same extra page, #1028. It has no variant column (listed in #1026) | Continue     |
-| P3   | **Picking list**, **Print**                  | One A4 page, in place order, a box on each line 📸 | **Partly.** The content is right (test `FGD-T12 TC3`). Same extra page, #1028                                                                                         | Continue     |
+| P3   | **Picking list**, **Print**                  | One A4 page, in place order, a box on each line 📸 | **Yes.** Tests `FGD-T12 TC3` and `#1028 TC1`                                                                                                                          | Continue     |
 
 ### G. Gate-out (gate guard)
 
