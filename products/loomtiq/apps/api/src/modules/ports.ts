@@ -370,8 +370,8 @@ function qualityPorts(
         }),
         call.command,
       ),
-    findUncoveredStock: (tx, branchId, decided) =>
-      readUncoveredStock(tx, { branchId, ports: inventory }, decided),
+    findUncoveredStock: (tx, branchId, movedKeys) =>
+      readUncoveredStock(tx, { branchId, ports: inventory }, movedKeys),
     transferStock: (call) =>
       call.executeNested(
         transferCommand({

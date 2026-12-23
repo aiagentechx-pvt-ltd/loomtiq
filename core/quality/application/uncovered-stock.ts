@@ -45,6 +45,7 @@ export async function refuseUncoveredStock(
   const unitOrLotCode = moved.find(
     (line) => line.stockKeyId === uncovered.stockKeyId,
   )?.handlingUnitCode;
+  // Quantities only: the catalogue sentence labels them (on hold / requested) in the reader's language.
   throw new DecisionRefusal(qualityDecisionErrors.heldStockNotCovered, field, [
     `${unitOrLotCode ?? uncovered.stockKeyId}: ${held.value} ${held.unit} / ${covered.value} ${covered.unit}`,
   ]);

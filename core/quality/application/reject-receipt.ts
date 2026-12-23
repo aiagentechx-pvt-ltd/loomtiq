@@ -235,15 +235,17 @@ async function rejectUndecided(
   refuseNotReady(toDecide);
   const rejected: RejectedRequest[] = [];
   const auditedRows: AuditedRow[] = [];
+  const moved: HeldStock[] = [];
   for (const lockedRequest of toDecide) {
-    const outcome = await rejectOne(session, factory, loadDecidable(byId.get(lockedRequest.id)));
+    const request = loadDecidable(byId.get(lockedRequest.id));
+    const outcome = await rejectOne(session, factory, request);
+    moved.push(...heldStock(request));
     rejected.push(outcome.rejected);
     auditedRows.push(...outcome.auditedRows);
   }
-  const rejectedIds = new Set(rejected.map((outcome) => outcome.requestId));
   await refuseUncoveredStock(session.tx, factory.ports, {
     branchId: factory.branchId,
-    moved: requests.filter((request) => rejectedIds.has(request.id)).flatMap(heldStock),
+    moved,
     field: 'receipt',
   });
   return { rejected, skipped, auditedRows };
