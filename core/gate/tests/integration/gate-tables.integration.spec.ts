@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
+import { pgSchema, text, type PgColumn, type PgTable } from 'drizzle-orm/pg-core';
 import { gateVisitDetailsSchema } from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import {
@@ -16,6 +16,12 @@ import {
   gateVisitPhoto,
 } from '../../infra/schema';
 import { database, home, insertVisitIn, storeGateOut, storeVisit } from './gate-fixture';
+
+/** PostgreSQL's own list of indexes, each with the statement that creates it. */
+const indexCatalogue = pgSchema('pg_catalog').table('pg_indexes', {
+  name: text('indexname').notNull(),
+  definition: text('indexdef').notNull(),
+});
 
 type IdentifiedTable = PgTable & { id: PgColumn; updatedBy: PgColumn };
 
@@ -148,6 +154,18 @@ describe('gate tables', () => {
           .set({ gateOutAt: new Date(0) })
           .where(eq(gateVisit.id, gateVisitId)),
       ),
+    );
+  });
+
+  it('#702 TC1 only visits on site are indexed, by branch and newest gate-in first', async () => {
+    const [onSiteIndex] = await database.app
+      .select({ definition: indexCatalogue.definition })
+      .from(indexCatalogue)
+      .where(eq(indexCatalogue.name, 'gate_visit_on_site_idx'));
+
+    expect(onSiteIndex?.definition).toBe(
+      'CREATE INDEX gate_visit_on_site_idx ON gate.gate_visit USING btree ' +
+        '(tenant_id, branch_id, gate_in_at DESC, id DESC) WHERE (gate_out_at IS NULL)',
     );
   });
 });

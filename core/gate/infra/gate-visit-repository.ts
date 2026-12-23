@@ -1,4 +1,4 @@
-import { and, count, desc, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { GateVisitDetails } from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
@@ -176,9 +176,13 @@ function startsAfter(cursor: OnSiteCursor | undefined) {
     return undefined;
   }
   const gateInAt = new Date(cursor.gateInAt);
-  return or(
-    lt(gateVisit.gateInAt, gateInAt),
-    and(eq(gateVisit.gateInAt, gateInAt), lt(gateVisit.id, cursor.gateVisitId)),
+  // The bound repeats the first term of the row comparison so gate_in_at is an index condition.
+  return and(
+    lte(gateVisit.gateInAt, gateInAt),
+    or(
+      lt(gateVisit.gateInAt, gateInAt),
+      and(eq(gateVisit.gateInAt, gateInAt), lt(gateVisit.id, cursor.gateVisitId)),
+    ),
   );
 }
 

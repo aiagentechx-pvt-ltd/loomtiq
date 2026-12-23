@@ -1,0 +1,1 @@
+CREATE INDEX "gate_visit_on_site_idx" ON "gate"."gate_visit" USING btree ("tenant_id","branch_id","gate_in_at" DESC NULLS FIRST,"id" DESC NULLS FIRST) WHERE "gate"."gate_visit"."gate_out_at" is null;

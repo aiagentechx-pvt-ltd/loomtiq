@@ -25,7 +25,7 @@ Permission keys: `gate.visit.view`, `gate.visit.save`, `gate.visit.edit`.
 
 `recordGateOutCommand({ branchId })` sets `gate_out_at` and frees the visit's expected receipts. The state is the guard: an update that only matches a visit of this branch with no gate-out, so a second or racing gate-out is refused with `gate_visit_already_out`, and an unknown id or another branch's visit with `gate_visit_not_found`.
 
-The reads (`readOnSiteVisits`, `readGateVisit`) run in the caller's scope. `readOnSiteVisits(caller, query)` gives one page (`pageSize` default 50, `pageToken`), newest gate-in first, with `nextPageToken` while another page exists. `total` is every visit on site in the caller's scope, counted by one query beside the page read, so it does not change with the page size. Expected receipt numbers come from `GatePorts.lookupExpectedReceipts`, one call for the whole list.
+The reads (`readOnSiteVisits`, `readGateVisit`) run in the caller's scope. `readOnSiteVisits(caller, query)` gives one page (`pageSize` default 50, `pageToken`), newest gate-in first, with `nextPageToken` while another page exists. `total` is every visit on site in the caller's scope, counted by one query beside the page read, so it does not change with the page size. Both queries read `gate_visit_on_site_idx`, a partial index of the visits with no gate-out by branch and newest gate-in, so visits that have left do not slow them. Expected receipt numbers come from `GatePorts.lookupExpectedReceipts`, one call for the whole list.
 
 ## Routes
 

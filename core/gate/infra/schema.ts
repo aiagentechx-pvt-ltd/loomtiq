@@ -68,6 +68,15 @@ export const gateVisit = gate.table(
   },
   (table) => [
     unique('gate_visit_tenant_branch_id_uk').on(table.tenantId, table.branchId, table.id),
+    // Visits that left stay in the table for good, so the on-site list needs an index without them.
+    index('gate_visit_on_site_idx')
+      .on(
+        table.tenantId,
+        table.branchId,
+        table.gateInAt.desc().nullsFirst(),
+        table.id.desc().nullsFirst(),
+      )
+      .where(sql`${table.gateOutAt} is null`),
     check(
       'gate_visit_gate_out_chk',
       sql`${table.gateOutAt} is null or ${table.gateOutAt} >= ${table.gateInAt}`,
