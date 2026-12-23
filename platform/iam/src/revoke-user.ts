@@ -293,8 +293,8 @@ export async function hasUnexpiredRefreshToken(
 }
 
 /**
- * For a sign-in that has just stored its session: ends it and returns true when the login was disabled
- * after the sign-in read it. A disable that comes after this read finds the session itself, because
+ * For a sign-in that has just stored its session: ends it and returns true when the login is gone, or
+ * was disabled after the sign-in read it. A disable that comes after this read finds the session itself, because
  * `disableLogin` ends the sessions only once the login is marked.
  */
 export async function endSessionIfDisabled(
@@ -308,7 +308,7 @@ export async function endSessionIfDisabled(
   if (active) {
     return false;
   }
-  await db.transaction((tx) => endSessions(tx, [signedIn.id]));
+  await endSessions(db, [signedIn.id]);
   return true;
 }
 

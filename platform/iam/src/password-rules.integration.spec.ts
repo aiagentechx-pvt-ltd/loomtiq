@@ -539,7 +539,7 @@ describe('password rules, throttling and sign-in events (integration)', () => {
       }
 
       it.each(['before', 'after'] as const)(
-        '#1093 TC1 TC2 is refused, and no session stays, when it happens just %s the session is stored',
+        '#1093 TC1 TC2 refuses the sign-in and keeps no session when it is disabled just %s the session is stored',
         async (moment) => {
           const customer = await makeCustomer();
           const user = await makeUser(customer, `DIS-${moment}-${stamp}`, 'the-right-password');
@@ -555,32 +555,35 @@ describe('password rules, throttling and sign-in events (integration)', () => {
         },
       );
 
-      it('#1093 TC1 is refused, and no session stays, when it sets the first password', async () => {
-        const customer = await makeCustomer();
-        const code = `DIS-FIRST-${stamp}`;
-        const created = await createLogin(iam, {
-          organizationId: customer.id,
-          loginId: code,
-          name: 'First',
-          identityCheck: deskCheck(),
-        });
-        const forced = await signIn(customer, code, created.temporaryPassword, '10.8.3.2');
-        const { changeTicket } = forced.body as { changeTicket: string };
-        await disableAround('before', created.userId);
+      it.each(['before', 'after'] as const)(
+        '#1093 TC1 TC2 refuses the first password change and keeps no session when it is disabled just %s the session is stored',
+        async (moment) => {
+          const customer = await makeCustomer();
+          const code = `DIS-FIRST-${moment}-${stamp}`;
+          const created = await createLogin(iam, {
+            organizationId: customer.id,
+            loginId: code,
+            name: 'First',
+            identityCheck: deskCheck(),
+          });
+          const forced = await signIn(customer, code, created.temporaryPassword, '10.8.3.2');
+          const { changeTicket } = forced.body as { changeTicket: string };
+          await disableAround(moment, created.userId);
 
-        const refused = await call(connect, customer.host, '/api/auth/sign-in/change-password', {
-          body: { changeTicket, newPassword: 'a-brand-new-password' },
-          ip: '10.8.3.2',
-        });
+          const refused = await call(connect, customer.host, '/api/auth/sign-in/change-password', {
+            body: { changeTicket, newPassword: 'a-brand-new-password' },
+            ip: '10.8.3.2',
+          });
 
-        expect(refused.status).toBe(401);
-        expect(refused.body).toMatchObject({ code: 'CHANGE_EXPIRED' });
-        expect(refused.setCookie).toEqual([]);
-        expect(await sessionsOf(created.userId)).toEqual([]);
-        expect(await eventsOf(customer)).toEqual([]);
-      });
+          expect(refused.status).toBe(401);
+          expect(refused.body).toMatchObject({ code: 'CHANGE_EXPIRED' });
+          expect(refused.setCookie).toEqual([]);
+          expect(await sessionsOf(created.userId)).toEqual([]);
+          expect(await eventsOf(customer)).toEqual([]);
+        },
+      );
 
-      it('#1093 TC3 leaves two sign-ins at once of an active login alone', async () => {
+      it('#1093 TC3 lets two simultaneous sign-ins of an active login both succeed', async () => {
         const customer = await makeCustomer();
         const user = await makeUser(customer, `ACTIVE-${stamp}`, 'the-right-password');
 
