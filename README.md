@@ -43,6 +43,20 @@ pnpm db:rls:check
 
 Local defaults come from `.env.example` (database and roles use the `loomtiq` names). `.env` is ignored by git.
 
+The database volume is mounted at `/var/lib/postgresql`, where the PostgreSQL 18 image keeps its data. Compose names it after the checkout folder: `loomtiq_loomtiq_postgres` in a folder called `loomtiq` (`docker volume ls` shows it). If you already have that volume:
+
+- **It never started** (the container exited with code 1): the volume holds no data. Run `pnpm db:up` again.
+- **It holds a database of an older PostgreSQL version:** the container still exits, and your data stays in the volume. If you need the data, dump it with the old version first (17 in this example):
+
+  ```bash
+  docker run -d --name old-postgres -v loomtiq_loomtiq_postgres:/var/lib/postgresql/data postgres:17
+  until docker exec old-postgres pg_isready; do sleep 1; done
+  docker exec old-postgres pg_dumpall -U loomtiq > old-database.sql
+  docker rm -f old-postgres
+  ```
+
+  Check that `old-database.sql` holds your data. Then `docker compose down -v` deletes the volume, and `pnpm db:up` makes a new one.
+
 Then start the three services, each in its own terminal:
 
 ```bash
