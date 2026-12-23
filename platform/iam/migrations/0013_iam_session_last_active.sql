@@ -1,1 +1,1 @@
-ALTER TABLE "iam"."session" ADD COLUMN "last_active_at" timestamp DEFAULT now() NOT NULL;
+ALTER TABLE "iam"."session" ADD COLUMN "last_active_at" timestamp with time zone DEFAULT now() NOT NULL;

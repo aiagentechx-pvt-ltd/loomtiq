@@ -1,5 +1,5 @@
 {
-  "id": "d1ed5fc0-15a3-4da2-ba97-97e70a06166a",
+  "id": "c8d21473-2ed5-4918-8bdb-4ea359f58dda",
   "prevId": "edac2c94-5fa0-4417-91df-441c132dd053",
   "version": "7",
   "dialect": "postgresql",
@@ -2702,7 +2702,7 @@
         },
         "last_active_at": {
           "name": "last_active_at",
-          "type": "timestamp",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true,
           "default": "now()"

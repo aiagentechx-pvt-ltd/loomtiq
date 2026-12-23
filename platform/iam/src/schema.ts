@@ -53,7 +53,7 @@ export const session = iamSchema.table(
     deviceId: uuid('device_id'),
     // When the person last did something on that device: the sign-in, then what the app reports. Read
     // for a floor session only. The default gives a session that was open before this column a full idle time.
-    lastActiveAt: timestamp('last_active_at').defaultNow().notNull(),
+    lastActiveAt: timestamp('last_active_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
     index('session_userId_idx').on(table.userId),
