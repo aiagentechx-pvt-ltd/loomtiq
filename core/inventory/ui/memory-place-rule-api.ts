@@ -9,16 +9,22 @@ import {
 } from '@loomtiq/contracts';
 import { InventoryCommandFailure } from './http-inventory-command-api';
 import type { PlaceRuleApi, SavedPlaceRule } from './http-place-rule-api';
-import { placeRuleSampleRows, placeRuleSampleZones } from './place-rule-sample';
+import {
+  placeRuleSamplePlacesWithoutRule,
+  placeRuleSampleRows,
+  placeRuleSampleZones,
+} from './place-rule-sample';
 
 /** The write API's code for a save made on an old version. */
 const STALE_VERSION_CODE = 'WRITE-003';
 const STALE_VERSION_MESSAGE = 'Your save was not applied.';
 const NOT_FOUND_CODE = 'WRITE-002';
+const FIRST_VERSION = 1;
 
 /**
- * In-memory place rules that refuse a save on an old version as the server does. Suggestions are
- * not part of the setup screen, so there are none.
+ * In-memory place rules that refuse a save on an old version as the server does, and store the
+ * first rule of a sample place that has none. Suggestions are not part of the setup screen, so
+ * there are none.
  */
 export class MemoryPlaceRuleApi implements PlaceRuleApi {
   private rules: PlaceRuleList['rows'];
@@ -46,9 +52,7 @@ export class MemoryPlaceRuleApi implements PlaceRuleApi {
   save(command: SavePlaceRuleCommand): Promise<SavedPlaceRule> {
     const stored = this.rules.find((rule) => rule.locationId === command.locationId);
     if (stored === undefined) {
-      return Promise.reject(
-        new InventoryCommandFailure({ code: NOT_FOUND_CODE, message: 'The record was not found.' }),
-      );
+      return this.saveFirstRule(command);
     }
     if (stored.version !== command.expectedVersion) {
       return Promise.reject(
@@ -74,6 +78,20 @@ export class MemoryPlaceRuleApi implements PlaceRuleApi {
       locationId: command.locationId,
       version,
     });
+  }
+
+  private saveFirstRule(command: SavePlaceRuleCommand): Promise<SavedPlaceRule> {
+    const place = placeRuleSamplePlacesWithoutRule.find(
+      (candidate) => candidate.locationId === command.locationId,
+    );
+    if (place === undefined || command.expectedVersion !== null) {
+      return Promise.reject(
+        new InventoryCommandFailure({ code: NOT_FOUND_CODE, message: 'The record was not found.' }),
+      );
+    }
+    const { commandId, locationId, zoneKey, capacityUnits } = command;
+    this.rules = [...this.rules, { ...place, zoneKey, capacityUnits, version: FIRST_VERSION }];
+    return Promise.resolve({ commandId, locationId, version: FIRST_VERSION });
   }
 
   suggest(): Promise<PutAwaySuggestion[]> {
