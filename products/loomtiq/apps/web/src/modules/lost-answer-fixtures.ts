@@ -43,6 +43,13 @@ export function startJustBeforeMidnight(): void {
   vi.useFakeTimers({ toFake: ['Date'], now: beforeMidnight });
 }
 
+/** True when the browser would ask before it reloads or closes the page. */
+export function isLeaveWarned(): boolean {
+  const leaving = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(leaving);
+  return leaving.defaultPrevented;
+}
+
 /** For `afterEach`. */
 export function cleanUpAndRestoreClock(): void {
   cleanup();

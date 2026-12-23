@@ -119,14 +119,21 @@ export interface OnSiteTableProps {
   onChanged: () => void;
 }
 
+interface GateOutOptions {
+  api: GateApi;
+  gateVisitId: string;
+  /** A person who may not record it is offered no kept gate-out, as they could neither send nor drop it. */
+  canRecord: boolean;
+  onChanged: () => void;
+}
+
 /** One vehicle's gate-out. While its result is not known, the next press sends the same command. */
-function useGateOut(api: GateApi, gateVisitId: string, onChanged: () => void) {
+function useGateOut({ api, gateVisitId, canRecord, onChanged }: GateOutOptions) {
   const { timeZone } = useBranchClock();
   const ids = useIntentCommandId();
-  const { held, offer, send, dropOffer, notJudgedWords } = useHeldCommand({
-    place: `gate.gateOut:${gateVisitId}`,
-    schema: recordGateOutSchema,
-  });
+  const { held, offer, send, dropOffer, notJudgedWords } = useHeldCommand(
+    canRecord ? { place: `gate.gateOut:${gateVisitId}`, schema: recordGateOutSchema } : undefined,
+  );
   const [failure, setFailure] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
 
@@ -182,6 +189,7 @@ function GateOutCell({ failure, isBusy, record }: GateOut) {
 
 /** The offer to send a lost gate-out again, below its vehicle: the last column is too narrow for it. */
 function GateOutOfferRow({ gateOut, vehicleRef }: { gateOut: GateOut; vehicleRef: string }) {
+  const t = useMessages();
   if (gateOut.offer === null) {
     return null;
   }
@@ -191,6 +199,7 @@ function GateOutOfferRow({ gateOut, vehicleRef }: { gateOut: GateOut; vehicleRef
         <HeldCommandNotice
           offer={gateOut.offer}
           subject={vehicleRef}
+          note={t('gate.resendNote')}
           isBusy={gateOut.isBusy}
           onSendAgain={() => void gateOut.record()}
           onDrop={gateOut.drop}
@@ -221,7 +230,12 @@ function OnSiteRow({
 }) {
   const t = useMessages();
   const clock = useBranchClock();
-  const gateOut = useGateOut(api, visit.id, onChanged);
+  const gateOut = useGateOut({
+    api,
+    gateVisitId: visit.id,
+    canRecord: canRecordGateOut,
+    onChanged,
+  });
   const inAt = isGateInToday(visit.gateInAt, now, clock.timeZone)
     ? clock.formatTime(visit.gateInAt)
     : clock.formatDateTime(visit.gateInAt);
