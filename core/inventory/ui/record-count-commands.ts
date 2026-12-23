@@ -130,22 +130,43 @@ export interface UseCountCommandsOptions {
   onSaved: () => void;
 }
 
+/**
+ * Sends one group and returns the sheet's new version, or null when an earlier press already saved
+ * it. A group keeps its id only while its quantities stay the same, so the saved counts are these.
+ */
+async function recordUnlessSaved(
+  api: StockCountApi,
+  command: RecordCountedQuantitiesCommand,
+): Promise<number | null> {
+  try {
+    return (await api.record(command)).version;
+  } catch (error) {
+    if (isAlreadySaved(error)) {
+      return null;
+    }
+    throw error;
+  }
+}
+
 /** Saves the changed quantities, a group at a time. After a lost answer every group is sent again as it was. */
 function useSaveCounts({ api, sheet, drafts, versionState, onSaved }: UseCountCommandsOptions) {
   const t = useMessages();
   const { timeZone } = useBranchClock();
   const saveIds = useSaveGroupIds();
   const { held, send, notJudgedWords } = useHeldCommand<RecordCountedQuantitiesCommand[]>();
-  const [version, setVersion] = versionState;
+  const [, setVersion] = versionState;
   const [failure, setFailure] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
-  async function recordAll(commands: readonly RecordCountedQuantitiesCommand[]): Promise<number> {
-    let nextVersion = version;
+  /** The sheet's version after the last group, or null when only the reloaded sheet can tell it. */
+  async function recordAll(
+    commands: readonly RecordCountedQuantitiesCommand[],
+  ): Promise<number | null> {
+    let lastVersion: number | null = null;
     for (const command of commands) {
-      nextVersion = (await api.record(command)).version;
+      lastVersion = await recordUnlessSaved(api, command);
     }
-    return nextVersion;
+    return lastVersion;
   }
 
   async function save() {
@@ -158,7 +179,10 @@ function useSaveCounts({ api, sheet, drafts, versionState, onSaved }: UseCountCo
     setFailure(null);
     setIsSaving(true);
     try {
-      setVersion(await send(commands, recordAll));
+      const savedVersion = await send(commands, recordAll);
+      if (savedVersion !== null) {
+        setVersion(savedVersion);
+      }
       saveIds.finish();
       drafts.clearSavedDrafts(
         commands.flatMap((command) => command.lines.map((line) => line.countLineId)),
@@ -170,10 +194,6 @@ function useSaveCounts({ api, sheet, drafts, versionState, onSaved }: UseCountCo
         saveIds.finish();
       } else {
         setFailure(notJudgedWords(error));
-        // A group is saved under its id. Saving all groups again with new ids writes the same counts.
-        if (isAlreadySaved(error)) {
-          saveIds.finish();
-        }
       }
     } finally {
       setIsSaving(false);
