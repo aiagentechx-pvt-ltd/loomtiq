@@ -35,7 +35,7 @@ It reads the working-tree copy of each staged file, so stage the whole file. It 
 
 ## Dependency audit
 
-`pnpm audit --prod --audit-level=high` fails when a production dependency has a known high or critical advisory. CI runs it as its own job on every pull request into `main`.
+`pnpm audit --prod --audit-level=high` fails when a production dependency has a known high or critical advisory. CI runs it as its own job whenever a pull request into `main` starts a run.
 
 | Problem | Fix |
 | --- | --- |

@@ -6,13 +6,13 @@ auditConfig:
   ignoreGhsas:
     # better-auth: phone-number plugin only, which platform/iam does not use. Remove before switching that plugin on. #1113
     - GHSA-q747-mqgr-4gh7
-    # vite: a development server open to the network. Never run one with --host. #1113
+    # vite: only affects a development server that the network can reach; ours listen on localhost.
+    # Never give one a --host other than 127.0.0.1. #1113
     - GHSA-p4f5-76q4-ffq7
-    # cross-spawn: Windows only, through Expo's command-line tools, not run in production. #1113
+    # cross-spawn (the next three): Windows only, through Expo's and React Native's development tools,
+    # not run in production. #1113
     - GHSA-ghv9-86vm-4v8m
-    # cross-spawn: as above. #1113
     - GHSA-m6qr-m48x-3xhh
-    # cross-spawn: as above. #1113
     - GHSA-w3gc-668g-rf8f
     # ws: through Expo's command-line tools, not run in production. #1113
     - GHSA-37g9-w4hg-h9qr
