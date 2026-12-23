@@ -12,6 +12,7 @@ const session: SignInSession = {
   signOut: () => Promise.resolve({ signedOut: true, revokeFailed: false }),
   signIn: () => Promise.resolve(),
   signInOnDevice: () => Promise.resolve({ kind: 'signed-in' }),
+  setPinOnDevice: () => Promise.resolve(),
 };
 
 export const COMMAND_ID_V7 =

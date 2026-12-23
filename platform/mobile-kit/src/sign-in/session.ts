@@ -2,8 +2,10 @@ import { z } from 'zod';
 import { READ_TIMEOUT_MS } from '../api/field-api';
 import { authorizationUrl } from './authorization-request';
 import { startFloorAuthorization } from './floor-authorization';
+import type { FloorAuthorization } from './floor-authorization';
+import { pinResultUnknown, postFloorSetPin } from './floor-set-pin';
 import { postFloorSignIn } from './floor-sign-in';
-import type { FloorPerson } from './floor-sign-in';
+import type { FloorPerson, FloorRedirect } from './floor-sign-in';
 import { issuerUrl } from './issuer-url';
 import { discover, postForm } from './provider-calls';
 import type {
@@ -68,6 +70,14 @@ export interface DeviceSignInInput {
 export type DeviceSignInResult =
   { kind: 'signed-in' } | { kind: 'must-change-pin'; changeTicket: string };
 
+export interface SetPinInput {
+  /** The secret of the enrolled device (ADR-0023 A1.3). */
+  deviceCredential: string;
+  /** From the `must-change-pin` answer. It stays good after a refused PIN. */
+  changeTicket: string;
+  newPin: string;
+}
+
 export interface SignInSession {
   /** Exchanges the authorization code. Tokens are written only to the vault. */
   signIn(): Promise<void>;
@@ -76,6 +86,11 @@ export interface SignInSession {
    * authorisation request. Tokens are written only to the vault.
    */
   signInOnDevice(input: DeviceSignInInput): Promise<DeviceSignInResult>;
+  /**
+   * Sets the person's own PIN after a temporary one and signs them in. After `pin-result-unknown`
+   * the PIN may be set; after any other error it is not, and the ticket can be used again.
+   */
+  setPinOnDevice(input: SetPinInput): Promise<void>;
   /** Access token for the next request. Refreshes when the token is inside the lead time. */
   accessToken(): Promise<string>;
   signOut(): Promise<SignOutResult>;
@@ -122,6 +137,7 @@ export function createSignInSession(input: CreateSignInSessionInput): SignInSess
   return {
     signIn: () => gate.enqueue(() => signIn(deps)),
     signInOnDevice: (floorInput) => gate.enqueue(() => signInOnDevice(deps, floorInput)),
+    setPinOnDevice: (pinInput) => gate.enqueue(() => setPinOnDevice(deps, pinInput)),
     accessToken: () => accessTokenForRequest(deps),
     signOut: () => gate.enqueue(() => signOut(deps)),
   };
@@ -150,14 +166,9 @@ async function signInOnDevice(
   deps: SessionDeps,
   input: DeviceSignInInput,
 ): Promise<DeviceSignInResult> {
-  const started = await startFloorAuthorization({
-    issuer: deps.settings.issuer,
-    settings: deps.settings,
-    secrets: deps.browser,
-    fetchImpl: deps.fetchImpl,
-  });
+  const started = await startDeviceAuthorization(deps);
   const answer = await postFloorSignIn({
-    url: `${deps.settings.issuer.replace(/\/+$/, '')}/sign-in/floor`,
+    url: floorSignInUrl(deps.settings),
     redirectUri: deps.settings.redirectUri,
     deviceCredential: input.deviceCredential,
     person: input.person,
@@ -168,7 +179,49 @@ async function signInOnDevice(
   if (answer.kind === 'must-change-pin') {
     return answer;
   }
-  if (answer.state !== started.state) {
+  await finishDeviceSignIn(deps, started, answer);
+  return { kind: 'signed-in' };
+}
+
+async function setPinOnDevice(deps: SessionDeps, input: SetPinInput): Promise<void> {
+  const started = await startDeviceAuthorization(deps);
+  const redirect = await postFloorSetPin({
+    url: `${floorSignInUrl(deps.settings)}/set-pin`,
+    redirectUri: deps.settings.redirectUri,
+    deviceCredential: input.deviceCredential,
+    changeTicket: input.changeTicket,
+    newPin: input.newPin,
+    signedQuery: started.signedQuery,
+    fetchImpl: deps.fetchImpl,
+  });
+  try {
+    await finishDeviceSignIn(deps, started, redirect);
+  } catch {
+    // The PIN is set by now: the caller must not ask for another one.
+    throw pinResultUnknown();
+  }
+}
+
+function floorSignInUrl(settings: SignInSettings): string {
+  return `${settings.issuer.replace(/\/+$/, '')}/sign-in/floor`;
+}
+
+function startDeviceAuthorization(deps: SessionDeps): Promise<FloorAuthorization> {
+  return startFloorAuthorization({
+    issuer: deps.settings.issuer,
+    settings: deps.settings,
+    secrets: deps.browser,
+    fetchImpl: deps.fetchImpl,
+  });
+}
+
+/** Exchanges the code of a floor answer and writes the tokens. */
+async function finishDeviceSignIn(
+  deps: SessionDeps,
+  started: FloorAuthorization,
+  redirect: FloorRedirect,
+): Promise<void> {
+  if (redirect.state !== started.state) {
     throw new SignInError(
       SignInErrorCode.stateMismatch,
       'The sign-in redirect state does not match.',
@@ -178,11 +231,10 @@ async function signInOnDevice(
   const tokens = await requestTokens({
     fetchImpl: deps.fetchImpl,
     tokenEndpoint: endpoints.tokenEndpoint,
-    body: authorizationCodeBody(deps.settings, answer.code, started.secrets.codeVerifier),
+    body: authorizationCodeBody(deps.settings, redirect.code, started.secrets.codeVerifier),
     purpose: 'exchange',
   });
   await deps.vault.write(storedFrom(tokens, deps.now()));
-  return { kind: 'signed-in' };
 }
 
 async function accessTokenForRequest(deps: SessionDeps): Promise<string> {

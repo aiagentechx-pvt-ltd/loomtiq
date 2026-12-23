@@ -300,6 +300,118 @@ describe('floor sign-in on a device', () => {
   });
 });
 
+describe('setting a PIN on a device', () => {
+  const newPin = 'new-pin-secret-7305';
+  const changeTicket = 'change-ticket-secret';
+  const setPin = { deviceCredential, changeTicket, newPin };
+
+  async function failureOf(call: Promise<unknown>): Promise<SignInError> {
+    const failure = await call.catch((error: unknown) => error);
+    if (!(failure instanceof SignInError)) {
+      throw new Error(`Expected a SignInError, got ${String(failure)}.`);
+    }
+    return failure;
+  }
+
+  it('#647 TC4 a good new PIN signs the person in: the code is exchanged and the vault written', async () => {
+    const secrets = secretsFor('one');
+    const memory = memoryVault();
+    const provider = scriptedProvider({ signIn: () => redirectJson(secrets.state) });
+    const session = openSession(memory.vault, [secrets], provider.fetchImpl);
+
+    await session.setPinOnDevice(setPin);
+
+    expect(provider.signInUrls).toEqual([`${issuer}/sign-in/floor/set-pin`]);
+    expect(provider.signInBodies).toEqual([
+      { deviceCredential, changeTicket, newPin, oauth_query: `state=${secrets.state}&sig=signed` },
+    ]);
+    expect(provider.tokenBodies[0]?.get('code_verifier')).toBe(secrets.codeVerifier);
+    expect(memory.current()?.accessToken).toBe('access-from-iam');
+  });
+
+  it.each([
+    ['PIN_WRONG_LENGTH', 400, 'pin-wrong-length'],
+    ['PIN_TOO_SIMPLE', 400, 'pin-too-simple'],
+    ['PIN_SAME_AS_TEMPORARY', 400, 'pin-same-as-temporary'],
+    ['CHANGE_EXPIRED', 401, 'pin-change-refused'],
+    ['ACCESS_NOT_ACTIVE', 403, 'access-not-active'],
+    ['SERVER_BUSY', 503, 'server-busy'],
+  ])(
+    '#647 TC4 the refusal %s says that no PIN was set and why',
+    async (answerCode, status, expected) => {
+      const memory = memoryVault();
+      const provider = scriptedProvider({
+        signIn: () => jsonResponse({ code: answerCode, message: newPin }, status),
+      });
+      const session = openSession(memory.vault, [secretsFor('one')], provider.fetchImpl);
+
+      const failure = await failureOf(session.setPinOnDevice(setPin));
+
+      expect(failure.code).toBe(expected);
+      expect(failure.message).not.toContain(newPin);
+      expect(memory.writes).toBe(0);
+    },
+  );
+
+  it.each<[string, () => Response | Promise<Response>, (() => Response) | undefined]>([
+    ['no answer', () => Promise.reject(new Error(`down ${newPin}`)), undefined],
+    [
+      'a 401 after the PIN was stored',
+      () => jsonResponse({ code: 'INVALID_LOGIN' }, 401),
+      undefined,
+    ],
+    ['a fault of the server', () => new Response('<html>', { status: 502 }), undefined],
+    [
+      'a token request that fails',
+      () => redirectJson('state-one'),
+      () => jsonResponse({ error: 'server_error' }, 500),
+    ],
+  ])(
+    '#647 TC4 after %s the PIN may be set, and the error says so',
+    async (_name, answer, token) => {
+      const provider = scriptedProvider({ signIn: answer, token });
+      const session = openSession(memoryVault().vault, [secretsFor('one')], provider.fetchImpl);
+
+      const failure = await failureOf(session.setPinOnDevice(setPin));
+
+      expect(failure.code).toBe('pin-result-unknown');
+      for (const secret of [newPin, changeTicket, deviceCredential]) {
+        expect(failure.message).not.toContain(secret);
+      }
+    },
+  );
+
+  it('#647 TC4 with no network before the PIN is sent, no PIN was set', async () => {
+    const session = openSession(memoryVault().vault, [secretsFor('one')], () =>
+      Promise.reject(new TypeError('Network request failed')),
+    );
+    expect((await failureOf(session.setPinOnDevice(setPin))).code).toBe('provider-failed');
+  });
+
+  it.each([
+    ['Retry-After', '60', 60],
+    ['X-Retry-After', '8', 8],
+    ['X-Retry-After', 'soon', undefined],
+  ])('#647 TC3 a 429 with %s: %s says how long to wait', async (header, value, expected) => {
+    const provider = scriptedProvider({
+      signIn: () => new Response('{}', { status: 429, headers: { [header]: value } }),
+    });
+    const session = openSession(
+      memoryVault().vault,
+      [secretsFor('one'), secretsFor('two')],
+      provider.fetchImpl,
+    );
+
+    const signInFailure = await failureOf(
+      session.signInOnDevice({ deviceCredential, person, pin }),
+    );
+    const setPinFailure = await failureOf(session.setPinOnDevice(setPin));
+
+    expect(signInFailure).toMatchObject({ code: 'throttled', retryAfterSeconds: expected });
+    expect(setPinFailure).toMatchObject({ code: 'throttled', retryAfterSeconds: expected });
+  });
+});
+
 function redirectJson(state: string): Response {
   return jsonResponse({ url: `${redirectUri}?code=${code}&state=${state}` });
 }
@@ -350,6 +462,7 @@ function scriptedProvider(script: {
   token?: (() => Response) | undefined;
 }) {
   const state = {
+    signInUrls: [] as string[],
     signInBodies: [] as Record<string, unknown>[],
     signInInits: [] as (RequestInit | undefined)[],
     tokenBodies: [] as URLSearchParams[],
@@ -368,7 +481,8 @@ function scriptedProvider(script: {
       state.authorizeInits.push(init);
       return Promise.resolve(jsonResponse({ url: `/sign-in?state=${requestState}&sig=signed` }));
     }
-    if (url.endsWith('/sign-in/floor')) {
+    if (url.endsWith('/sign-in/floor') || url.endsWith('/sign-in/floor/set-pin')) {
+      state.signInUrls.push(url);
       state.signInInits.push(init);
       state.signInBodies.push(parseJsonRecord(init?.body));
       return Promise.resolve(script.signIn());
