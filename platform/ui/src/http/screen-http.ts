@@ -11,7 +11,7 @@ export const REQUEST_TIMEOUT_MS = 30_000;
 
 const FAILURE_MESSAGES = {
   request_timeout: `The server did not answer within ${REQUEST_TIMEOUT_MS / 1000} seconds.`,
-  network_error: 'The server could not be reached.',
+  network_error: 'The connection to the server failed.',
 } as const;
 
 /**
@@ -21,7 +21,7 @@ const FAILURE_MESSAGES = {
 export class RequestFailure extends Error {
   constructor(
     readonly code: keyof typeof FAILURE_MESSAGES,
-    /** The `X-Request-Id` of the call, which the server writes in its log. */
+    /** The `X-Request-Id` of the call, as in the api log, so a support ticket can name it. */
     readonly requestId: string,
     cause: unknown,
   ) {
@@ -59,6 +59,7 @@ interface Answer {
 
 /** Sends one call and waits for the whole body, so the timeout covers a body that stalls. */
 async function exchange(fetchImpl: typeof fetch, path: string, init: RequestInit): Promise<Answer> {
+  // Only the UUID format is shared with a command id: this one is new on every send, retries too.
   const requestId = newCommandId();
   const abort = new AbortController();
   const timer = setTimeout(() => {
@@ -75,6 +76,8 @@ async function exchange(fetchImpl: typeof fetch, path: string, init: RequestInit
     return {
       ok: response.ok,
       status: response.status,
+      // Parsed when read, and as a rejection: an error page is an answer, not a network error, and
+      // `readCommandRefusal` then says that the command was not judged.
       json: async () => JSON.parse(body),
     };
   } catch (error) {

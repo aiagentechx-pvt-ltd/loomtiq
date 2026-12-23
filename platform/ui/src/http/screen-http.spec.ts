@@ -22,9 +22,14 @@ function untilAborted(signal: AbortSignal | null | undefined): Promise<never> {
 
 /** An answer whose status arrives and whose body never does. */
 function stalledAnswer(status: number, signal: AbortSignal | null | undefined): Response {
-  const response = new Response(null, { status });
-  response.text = () => untilAborted(signal);
-  return response;
+  const body = new ReadableStream({
+    start: (controller) => {
+      signal?.addEventListener('abort', () => {
+        controller.error(new DOMException('The request was aborted.', 'AbortError'));
+      });
+    },
+  });
+  return new Response(body, { status });
 }
 
 function sentHeaders(fetchImpl: ReturnType<typeof vi.fn<typeof fetch>>, call: number): Headers {
