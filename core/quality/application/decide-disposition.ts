@@ -33,7 +33,7 @@ import { DecisionRefusal } from './decision-refusal';
 import { auditedDecision, heldStock, type HeldStock } from './disposition-support';
 import type { QualityPorts } from './ports';
 import { refuseReleaseOfSharedStock } from './shared-stock';
-import { refuseUncoveredStock } from './uncovered-stock';
+import { refuseShortStock, refuseUncoveredStock } from './uncovered-stock';
 
 const DECIDABLE_STATES = ['ready', 'awaiting_decision'];
 const STATUS_CHANGE_PURPOSE = 'change-status';
@@ -46,7 +46,7 @@ export interface DecideDispositionFactoryInput {
   readonly companyId: string;
   /** The branch's business date. Without one, the date of the stamp in UTC. */
   readonly businessDate?: string;
-  readonly ports: Pick<QualityPorts, 'changeStockStatus' | 'findUncoveredStock'>;
+  readonly ports: Pick<QualityPorts, 'changeStockStatus' | 'findUncoveredStock' | 'findShortStock'>;
 }
 
 /** What each action does to the held stock. */
@@ -207,7 +207,7 @@ async function postStock(
 
 /**
  * Marks the request decided, then refuses the decision if it released stock another request still
- * holds, or left stock on hold nobody asks about.
+ * holds or waits for, or left stock on hold nobody asks about.
  */
 async function markDecidedAndCheckStock(
   { tx, stamp }: CommandSession<DecideDispositionInput>,
@@ -217,11 +217,15 @@ async function markDecidedAndCheckStock(
   if (!(await markRequestDecided(tx, request, { ...stamp, version: request.version + 1 }))) {
     throw conflict();
   }
-  const releasedKeyIds = planned
-    .filter((line) => line.action === 'release')
-    .map((line) => line.stockKeyId);
-  await refuseReleaseOfSharedStock(tx, request, releasedKeyIds);
-  await refuseUncoveredStock(tx, ports, { branchId, moved: planned, field: 'requestId' });
+  const field = 'requestId';
+  const released = planned.filter((line) => line.action === 'release');
+  await refuseReleaseOfSharedStock(
+    tx,
+    request,
+    released.map((line) => line.stockKeyId),
+  );
+  await refuseUncoveredStock(tx, ports, { branchId, moved: planned, field });
+  await refuseShortStock(tx, ports, { branchId, moved: released, field });
 }
 
 export function decideDispositionCommand(

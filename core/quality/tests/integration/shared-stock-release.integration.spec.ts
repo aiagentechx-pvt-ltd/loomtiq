@@ -1,5 +1,9 @@
 import { eq } from 'drizzle-orm';
-import { qualityStockKeyErrors, receiptFailVerdict } from '@loomtiq/contracts';
+import {
+  qualityDecisionErrors,
+  qualityStockKeyErrors,
+  receiptFailVerdict,
+} from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import { asUser, auditEntryProbe } from '@loomtiq/testing';
 import { executeCommand, stampInsert } from '@loomtiq/write';
@@ -72,7 +76,7 @@ describe('releasing stock that two open requests hold', () => {
     const stockKeyId = uuidv7();
     const manualRequestId = await manualRequest(stockKeyId);
     const receiptRequestId = await receiptRequest(stockKeyId);
-    return { manualRequestId, receiptRequestId };
+    return { stockKeyId, manualRequestId, receiptRequestId };
   }
 
   /** Inspects every unit of a request; a unit on one of the failed keys gets a defect. */
@@ -99,6 +103,7 @@ describe('releasing stock that two open requests hold', () => {
       ports: {
         lookupStockLocationType: ports.lookupStockLocationType,
         findUncoveredStock: status.findUncoveredStock,
+        findShortStock: status.findShortStock,
         transferStock: transfer.transferStock,
       },
     });
@@ -158,6 +163,26 @@ describe('releasing stock that two open requests hold', () => {
 
     const { data: decided } = await release(receiptRequestId);
 
+    expect(decided.state).toBe('posted');
+  });
+
+  it('#1151 TC1 keeps the stock a passed manual request still waits for: the receipt is released once the missing stock is back', async () => {
+    const { stockKeyId, manualRequestId, receiptRequestId } = await manualAndReceiptOnOneKey();
+    await inspect(manualRequestId, { lotVerdict: 'pass' });
+    status.behaviour.short = [
+      {
+        stockKeyId,
+        held: { value: '20.5', unit: 'MTR' },
+        covered: { value: '120.5', unit: 'MTR' },
+      },
+    ];
+
+    const refusal = await refusalBody(release(receiptRequestId));
+    expect(refusal).toMatchObject({ code: qualityDecisionErrors.heldStockShort.code });
+    expect((await stored()).dispositions).toEqual([]);
+
+    status.behaviour.short = [];
+    const { data: decided } = await release(receiptRequestId);
     expect(decided.state).toBe('posted');
   });
 

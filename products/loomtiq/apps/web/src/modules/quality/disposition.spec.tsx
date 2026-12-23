@@ -357,10 +357,22 @@ describe('disposition screen', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Release' })).toBeEnabled());
   });
 
-  it('#900 TC1 names the lot and both quantities when more stock is on hold than was asked for', async () => {
+  it.each([
+    {
+      testCase: '#900 TC1',
+      cause: 'more is on hold than was asked for',
+      refusal: qualityDecisionErrors.heldStockNotCovered,
+      difference: 'LOT-7: 55 KGM / 50 KGM',
+    },
+    {
+      testCase: '#1185 TC5',
+      cause: 'another request would be left short',
+      refusal: qualityDecisionErrors.heldStockShort,
+      difference: 'LOT-7: 100 KGM / 160 KGM',
+    },
+  ])('$testCase names the lot and both quantities when $cause', async ({ refusal, difference }) => {
     const api = new MemoryQualityApi();
-    const difference = 'LOT-7: 55 KGM / 50 KGM';
-    const { code, message } = qualityDecisionErrors.heldStockNotCovered;
+    const { code, message } = refusal;
     vi.spyOn(api, 'decide').mockResolvedValue({
       ok: false,
       failure: {
