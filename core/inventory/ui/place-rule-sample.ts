@@ -1,4 +1,4 @@
-import type { PlaceRuleView } from '@loomtiq/contracts';
+import type { PlaceRuleView, PlaceWithoutZone } from '@loomtiq/contracts';
 import type { PlaceReads } from './place-rule-draft';
 
 const placeIdPrefix = '0199b2a0-7c31-7abc-8def-05';
@@ -45,6 +45,17 @@ export const placeRuleSampleRows: readonly PlaceRuleView[] = [
   },
 ];
 
+/** A place no rule covers, neither its own nor one from a place above. */
+export const placeRuleSamplePlaceWithoutZone: PlaceWithoutZone = {
+  locationId: placeId(5),
+  code: 'STO-B1',
+  name: 'Bin B1',
+  path: `${sampleBranchPath}/B1`,
+  zoneKey: null,
+  capacityUnits: null,
+  version: null,
+};
+
 /** Places with no rule of their own: a bin under STO-A1, and one with no rule above it. */
 export const placeRuleSamplePlacesWithoutRule: readonly Pick<
   PlaceRuleView,
@@ -56,7 +67,7 @@ export const placeRuleSamplePlacesWithoutRule: readonly Pick<
     name: 'Bin A1, level 1',
     path: `${sampleBranchPath}/A1/01`,
   },
-  { locationId: placeId(5), code: 'STO-B1', name: 'Bin B1', path: `${sampleBranchPath}/B1` },
+  placeRuleSamplePlaceWithoutZone,
 ];
 
 /** Units in each sample place, as the rack read gives them. */

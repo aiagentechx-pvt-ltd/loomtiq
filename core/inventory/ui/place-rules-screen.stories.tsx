@@ -47,5 +47,14 @@ export const FirstRuleDialog: Story = {
   },
 };
 
+/** The zone filter on "No zone" lists every place no zone applies to, also one with no rule. */
+export const PlacesWithNoZone: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('combobox', { name: 'Zone' }));
+    await userEvent.click(await within(document.body).findByTitle('No zone: takes any status'));
+  },
+};
+
 /** Nothing is listed yet. */
 export const Empty: Story = { args: { api: new MemoryPlaceRuleApi([]) } };

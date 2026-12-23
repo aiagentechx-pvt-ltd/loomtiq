@@ -28,7 +28,8 @@ function matchesSearch(search: string): SQL | undefined {
   return or(ilike(location.code, pattern), ilike(location.name, pattern));
 }
 
-function comesAfter(cursor: LocationCursor): SQL | undefined {
+/** Past the cursor's place, in path then id order. */
+export function comesAfter(cursor: LocationCursor): SQL | undefined {
   return or(
     gt(location.path, cursor.path),
     and(eq(location.path, cursor.path), gt(location.id, cursor.locationId)),

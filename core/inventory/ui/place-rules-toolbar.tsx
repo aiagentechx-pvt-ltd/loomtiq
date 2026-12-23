@@ -6,8 +6,9 @@ import { PlaceRulePicker } from './place-rule-picker';
 
 export const allZonesFilter = '' as const;
 /** A zone key is a code of letters, digits and underscores, so this can never be one. */
-const noZoneFilter = '*none' as const;
+export const noZoneFilter = '*none' as const;
 
+/** The rules of one zone. The places with no zone come from their own read, as most of them have no rule. */
 export function rulesInZone(
   rows: readonly PlaceRuleView[],
   zoneFilter: string,
@@ -15,8 +16,7 @@ export function rulesInZone(
   if (zoneFilter === allZonesFilter) {
     return rows;
   }
-  const zoneKey = zoneFilter === noZoneFilter ? null : zoneFilter;
-  return rows.filter((row) => row.zoneKey === zoneKey);
+  return rows.filter((row) => row.zoneKey === zoneFilter);
 }
 
 export function PlaceRulesToolbar({

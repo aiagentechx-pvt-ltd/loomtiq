@@ -1,6 +1,9 @@
-import { and, asc, count, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, count, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
+import { physicalLocationTypes } from '../domain/location-type';
+import type { LocationCursor } from '../domain/page-cursor';
+import { comesAfter } from './location-list-queries';
 import { placeRule } from './place-rule-schema';
 import { location } from './schema';
 
@@ -135,4 +138,46 @@ export function findPlaceRulesWithPlaces(tx: AppDatabase): Promise<PlaceRuleWith
     .from(placeRule)
     .innerJoin(location, eq(location.id, placeRule.locationId))
     .orderBy(asc(location.path), asc(placeRule.id));
+}
+
+/** A place whose own rule names no zone, or that has no rule; the version is that of its own rule. */
+export interface PlaceWithoutOwnZone {
+  id: string;
+  branchId: string;
+  code: string;
+  name: string;
+  path: string;
+  version: number | null;
+}
+
+/**
+ * The active physical places past the cursor that carry no zone themselves, by path then id, in one
+ * statement. It takes no limit: only the caller, who matches rules in memory (ADR-0034 D6), knows
+ * which of them take a zone from a place above. Row-level security keeps it to the caller's branches.
+ */
+export async function findPlacesWithoutOwnZone(
+  tx: AppDatabase,
+  after: LocationCursor | undefined,
+): Promise<PlaceWithoutOwnZone[]> {
+  const rows = await tx
+    .select({
+      id: location.id,
+      branchId: location.branchId,
+      code: location.code,
+      name: location.name,
+      path: location.path,
+      version: placeRule.version,
+    })
+    .from(location)
+    .leftJoin(placeRule, eq(placeRule.locationId, location.id))
+    .where(
+      and(
+        eq(location.active, true),
+        inArray(location.locationType, [...physicalLocationTypes]),
+        isNull(placeRule.zoneKey),
+        after === undefined ? undefined : comesAfter(after),
+      ),
+    )
+    .orderBy(asc(location.path), asc(location.id));
+  return rows.flatMap((row) => (row.branchId === null ? [] : [{ ...row, branchId: row.branchId }]));
 }

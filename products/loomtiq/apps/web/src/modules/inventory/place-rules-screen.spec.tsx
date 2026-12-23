@@ -6,6 +6,7 @@ import {
   MemoryPlaceRuleApi,
   PlaceRulesScreen,
   placeRuleSamplePlacesWithoutRule,
+  placeRuleSamplePlaceWithoutZone,
   placeRuleSampleReads,
   placeRuleSampleRows,
   placeRuleSampleUse,
@@ -44,6 +45,11 @@ async function ruleRow(text: string) {
   return row;
 }
 
+async function showPlacesWithoutZone() {
+  await userEvent.click(await screen.findByRole('combobox', { name: 'Zone' }));
+  await userEvent.click(await screen.findByTitle('No zone: takes any status'));
+}
+
 async function openEditor(code: string) {
   await userEvent.click(await screen.findByRole('button', { name: `Edit ${code}` }));
   return screen.findByRole('dialog');
@@ -76,13 +82,13 @@ describe('Zones and capacity screen', () => {
     expect(within(open).queryByText('Over capacity')).toBeNull();
   });
 
-  it('#933 TC2 the zone filter narrows the list to the places with no zone', async () => {
+  it('#933 TC22 the no-zone filter lists the places with no zone, also those with no rule', async () => {
     renderScreen(new MemoryPlaceRuleApi());
     await ruleRow('STO-A1');
 
-    await userEvent.click(screen.getByRole('combobox', { name: 'Zone' }));
-    await userEvent.click(await screen.findByTitle('No zone: takes any status'));
+    await showPlacesWithoutZone();
 
+    expect(await ruleRow('STO-B1')).toHaveTextContent('No zone: takes any status');
     expect(await ruleRow('STO-A3')).toBeInTheDocument();
     expect(screen.queryByText(/STO-A1/)).toBeNull();
     expect(screen.queryByText(/STO-A2/)).toBeNull();
@@ -390,6 +396,115 @@ describe('Zones and capacity screen: a place with no rule yet', () => {
     const result = await axe.run(document.body, {
       resultTypes: ['violations'],
       rules: { region: { enabled: false } },
+    });
+    expect(result.violations.map((violation) => violation.id)).toEqual([]);
+  });
+});
+
+describe('Zones and capacity screen: the places with no zone', () => {
+  it('#933 TC23 a place given a zone from the list leaves it', async () => {
+    const api = new MemoryPlaceRuleApi();
+    const save = vi.spyOn(api, 'save');
+    renderScreen(api);
+    await showPlacesWithoutZone();
+
+    const dialog = await openEditor('STO-B1');
+    await userEvent.click(within(dialog).getByRole('combobox', { name: 'Zone' }));
+    // The toolbar's filter keeps its own closed list on the page; the dialog's opened last.
+    const zoneChoices = await screen.findAllByTitle('Zone B');
+    await userEvent.click(zoneChoices[zoneChoices.length - 1] ?? dialog);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save rule' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(await ruleRow('STO-A3')).toBeInTheDocument();
+    expect(screen.queryByText(/STO-B1/)).toBeNull();
+    expect(save.mock.lastCall?.[0]).toMatchObject({ expectedVersion: null, zoneKey: 'zone_b' });
+  });
+
+  it('#933 TC24 a first rule starts from the capacity the place takes from above', async () => {
+    const api = new MemoryPlaceRuleApi();
+    vi.spyOn(api, 'withoutZone').mockResolvedValue({
+      rows: [{ ...placeRuleSamplePlaceWithoutZone, capacityUnits: 6 }],
+      nextPageToken: null,
+    });
+    renderScreen(api);
+    await showPlacesWithoutZone();
+
+    const dialog = await openEditor('STO-B1');
+
+    expect(within(dialog).getByRole('spinbutton', { name: /Capacity/ })).toHaveValue('6');
+    expect(within(dialog).getByText(/has no rule of its own yet/)).toBeInTheDocument();
+  });
+
+  it('#933 TC25 Load more adds the next page', async () => {
+    const api = new MemoryPlaceRuleApi();
+    const withoutZone = vi
+      .spyOn(api, 'withoutZone')
+      .mockResolvedValueOnce({ rows: [placeRuleSamplePlaceWithoutZone], nextPageToken: 'page-2' })
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            ...placeRuleSamplePlaceWithoutZone,
+            locationId: '0199b2a0-7c31-7abc-8def-050000000006',
+            code: 'STO-B2',
+          },
+        ],
+        nextPageToken: null,
+      });
+    renderScreen(api);
+    await showPlacesWithoutZone();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Load more' }));
+
+    expect(await ruleRow('STO-B2')).toBeInTheDocument();
+    expect(await ruleRow('STO-B1')).toBeInTheDocument();
+    expect(withoutZone).toHaveBeenLastCalledWith(expect.objectContaining({ pageToken: 'page-2' }));
+    expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
+  });
+
+  it('#933 TC26 a failed read says so and Try again reads the places', async () => {
+    const api = new MemoryPlaceRuleApi();
+    vi.spyOn(api, 'withoutZone').mockRejectedValueOnce(new Error('offline'));
+    renderScreen(api);
+    await showPlacesWithoutZone();
+
+    expect(
+      await screen.findByText('The places with no zone could not be loaded.'),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+    expect(await ruleRow('STO-B1')).toBeInTheDocument();
+  });
+
+  it('#933 TC26 the list shows even when the rules could not be read', async () => {
+    const api = new MemoryPlaceRuleApi();
+    vi.spyOn(api, 'list').mockRejectedValue(new Error('offline'));
+    renderScreen(api);
+    await screen.findByText('The place rules could not be loaded.');
+    await showPlacesWithoutZone();
+
+    expect(await ruleRow('STO-B1')).toBeInTheDocument();
+  });
+
+  it('#933 TC27 says that every place has a zone when none is left', async () => {
+    const api = new MemoryPlaceRuleApi();
+    vi.spyOn(api, 'withoutZone').mockResolvedValue({ rows: [], nextPageToken: null });
+    renderScreen(api);
+    await showPlacesWithoutZone();
+
+    expect(await screen.findByText('Every place has a zone.')).toBeInTheDocument();
+  });
+
+  it('#933 TC27 a person who may not save sees the places without Edit, and axe finds nothing', async () => {
+    renderScreen(new MemoryPlaceRuleApi(), false);
+    await showPlacesWithoutZone();
+    await ruleRow('STO-B1');
+
+    expect(screen.queryByRole('button', { name: /^Edit/ })).toBeNull();
+    const result = await axe.run(screen.getByRole('region', { name: 'Zones and capacity' }), {
+      resultTypes: ['violations'],
     });
     expect(result.violations.map((violation) => violation.id)).toEqual([]);
   });

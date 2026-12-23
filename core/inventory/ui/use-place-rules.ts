@@ -8,11 +8,13 @@ type PlaceRulesState =
 /** The place rules of the caller's branches, read again whenever `reload` is called. */
 export function usePlaceRules(api: PlaceRuleApi) {
   const [state, setState] = useState<PlaceRulesState>({ kind: 'loading' });
+  const [reads, setReads] = useState(0);
   const latestRead = useRef(0);
 
   const reload = useCallback(() => {
     latestRead.current += 1;
     const read = latestRead.current;
+    setReads(read);
     setState({ kind: 'loading' });
     api.list().then(
       (value) => {
@@ -29,5 +31,5 @@ export function usePlaceRules(api: PlaceRuleApi) {
   }, [api]);
 
   useEffect(reload, [reload]);
-  return { state, reload };
+  return { state, reads, reload };
 }

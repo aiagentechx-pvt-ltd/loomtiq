@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import type { PlaceRuleView } from '@loomtiq/contracts';
 import {
   EmptyState,
   ErrorState,
@@ -10,31 +9,53 @@ import {
 import { useMessages } from '@loomtiq/ui/shell';
 import type { PlaceRuleApi } from './http-place-rule-api';
 import { PlaceRuleDialog } from './place-rule-dialog';
-import type { PlaceReads, PlaceRuleDraft } from './place-rule-draft';
+import type { PlaceReads, PlaceRuleDraft, PlaceRuleRow } from './place-rule-draft';
 import { PlaceRulesTable } from './place-rules-table';
-import { allZonesFilter, PlaceRulesToolbar, rulesInZone } from './place-rules-toolbar';
+import {
+  allZonesFilter,
+  noZoneFilter,
+  PlaceRulesToolbar,
+  rulesInZone,
+} from './place-rules-toolbar';
+import { PlacesWithoutZone } from './places-without-zone';
 import { usePlaceRules } from './use-place-rules';
 
 const noZones: readonly SelectOption<string>[] = [];
 const noUse: ReadonlyMap<string, number> = new Map();
 
 function PlaceRulesResults({
+  api,
+  reads,
   state,
   zones,
   zoneFilter,
   usedByPlace,
   onEdit,
-  onClearFilter,
+  onZoneFilterChange,
   onRetry,
 }: {
+  api: PlaceRuleApi;
+  /** Goes up whenever the rules are read again; the places with no zone are then read again too. */
+  reads: number;
   state: ReturnType<typeof usePlaceRules>['state'];
   zones: readonly SelectOption<string>[];
   zoneFilter: string;
   usedByPlace: ReadonlyMap<string, number>;
-  onEdit: ((rule: PlaceRuleView) => void) | undefined;
-  onClearFilter: () => void;
+  onEdit: ((rule: PlaceRuleRow) => void) | undefined;
+  onZoneFilterChange: (zoneFilter: string) => void;
   onRetry: () => void;
 }) {
+  if (zoneFilter === noZoneFilter) {
+    return (
+      <PlacesWithoutZone
+        key={reads}
+        api={api}
+        zones={zones}
+        usedByPlace={usedByPlace}
+        onEdit={onEdit}
+      />
+    );
+  }
   if (state.kind === 'loading') {
     return <LoadingState />;
   }
@@ -48,7 +69,9 @@ function PlaceRulesResults({
         kind="no-match"
         titleKey="inventory.placeRules.empty.filter"
         actionKey="list.clearFilters"
-        onAction={onClearFilter}
+        onAction={() => {
+          onZoneFilterChange(allZonesFilter);
+        }}
       />
     );
   }
@@ -70,7 +93,7 @@ export interface PlaceRulesScreenProps {
   placeReads?: PlaceReads;
 }
 
-/** Zone and capacity of each place with a rule; the warehouse manager changes them, finds a place to give it its first rule, and sees rules with no zone. */
+/** Zone and capacity of each place with a rule; the warehouse manager changes them, finds a place to give it its first rule, and lists the places with no zone. */
 export function PlaceRulesScreen({
   api,
   canSave,
@@ -79,7 +102,7 @@ export function PlaceRulesScreen({
   placeReads,
 }: PlaceRulesScreenProps) {
   const t = useMessages();
-  const { state, reload } = usePlaceRules(api);
+  const { state, reads, reload } = usePlaceRules(api);
   const [zoneFilter, setZoneFilter] = useState<string>(allZonesFilter);
   const [editing, setEditing] = useState<PlaceRuleDraft | null>(null);
 
@@ -107,14 +130,14 @@ export function PlaceRulesScreen({
         }
       >
         <PlaceRulesResults
+          api={api}
+          reads={reads}
           state={state}
           zones={zones}
           zoneFilter={zoneFilter}
           usedByPlace={usedByPlace}
           onEdit={canSave ? setEditing : undefined}
-          onClearFilter={() => {
-            setZoneFilter(allZonesFilter);
-          }}
+          onZoneFilterChange={setZoneFilter}
           onRetry={reload}
         />
       </PlanTableCard>
