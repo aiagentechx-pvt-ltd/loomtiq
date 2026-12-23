@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { inventoryReadLimits } from '@loomtiq/contracts';
 import { InlineAlert } from '@loomtiq/ui/form';
-import { AccessDenied, Button, translate } from '@loomtiq/ui/shell';
+import { AccessDenied, translate } from '@loomtiq/ui/shell';
 import { listLocations } from '@loomtiq/inventory/ui';
 import {
   httpDocumentHistoryApi,
@@ -12,6 +12,7 @@ import {
 } from '@loomtiq/purchasing/ui';
 import { useSession } from '../../session/session';
 import { allows, allowsScreen } from '../registry';
+import { ConfirmedNextSteps } from './confirmed-next-steps';
 import { receivingReasonOptions } from './receiving-reasons';
 
 type ReceivingView = NonNullable<ReceivingScreenProps['view']>;
@@ -79,7 +80,7 @@ export default function ReceivingPage() {
   const [searchParams] = useSearchParams();
   const [api] = useState(() => httpPurchasingApi());
   const [historyApi] = useState(() => httpDocumentHistoryApi());
-  const [confirmed, setConfirmed] = useState(false);
+  const [confirmedReceiptId, setConfirmedReceiptId] = useState<string | null>(null);
   const { locations, defaultLocationId, ready } = useReceivingLocations();
   const menu = session.menu;
   const expectedReceiptId = (params['*'] ?? '').split('/').find((part) => part !== '');
@@ -122,13 +123,14 @@ export default function ReceivingPage() {
             : undefined
         }
         onConfirmed={() => {
-          setConfirmed(true);
+          setConfirmedReceiptId(expectedReceiptId);
         }}
       />
-      {confirmed ? (
-        <Button onClick={() => void navigate('/purchasing/inbound')}>
-          {translate('nav.purchasing.inbound')}
-        </Button>
+      {confirmedReceiptId === expectedReceiptId ? (
+        <ConfirmedNextSteps
+          canViewWorklist={allows(menu, 'quality.request.view')}
+          canPutAway={allows(menu, 'inventory.put-away.save')}
+        />
       ) : null}
     </>
   );
