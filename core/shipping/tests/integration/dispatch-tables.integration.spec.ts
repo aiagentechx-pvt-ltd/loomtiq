@@ -125,12 +125,17 @@ describe('shipping dispatch tables', () => {
       run: (tx) => insertDispatch(tx, home(), { shipMovementId: uuidv7() }),
     },
     {
+      name: 'a cancelled dispatch that has a movement id',
+      sqlState: '23514',
+      run: (tx) => insertDispatch(tx, home(), { status: 'cancelled', shipMovementId: uuidv7() }),
+    },
+    {
       name: 'a pass code without dp-',
       sqlState: '23514',
       run: (tx) => insertDispatch(tx, home(), { passCode: `gp-${uuidv7()}` }),
     },
     {
-      name: 'a status that is neither ready nor shipped',
+      name: 'a status that is not ready, shipped or cancelled',
       sqlState: '23514',
       run: (tx) => insertDispatch(tx, home(), { status: 'draft' }),
     },

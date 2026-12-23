@@ -11,13 +11,17 @@ import { quantitySchema } from './inventory-read';
 import { driverName, shortText, vehicleRef } from './gate-visit';
 import { count, date, id, namedRef, person, variantRef } from './purchasing-refs';
 
-/** ready: numbered, with its gate pass, at the dock. shipped: through the gate, stock posted out. */
-export const dispatchStatuses = ['ready', 'shipped'] as const;
+/**
+ * ready: numbered, with its gate pass, at the dock. shipped: through the gate, stock posted out.
+ * cancelled: withdrawn before the gate; its pass no longer lets the vehicle through.
+ */
+export const dispatchStatuses = ['ready', 'shipped', 'cancelled'] as const;
 
 export const dispatchLimits = {
   customerNameLength: 200,
   destinationLength: 200,
   listMax: 100,
+  cancelReasonLength: 200,
 } as const;
 
 export const dispatchPaths = {
@@ -27,6 +31,7 @@ export const dispatchPaths = {
   /** GET with `?code=`: the pass code from the QR, the pass number or the dispatch number. */
   lookup: '/v1/shipping/dispatches/lookup',
   gateOut: '/v1/shipping/dispatches/gate-out',
+  cancel: '/v1/shipping/dispatches/cancel',
 } as const;
 
 export const dispatchMessages = {
@@ -94,6 +99,21 @@ export const dispatchGateOutResultSchema = z.object({
   shippedAt: z.iso.datetime(),
 });
 
+/** `expectedVersion` is the dispatch's `version` as the clerk read it. The reason is kept in the audit trail. */
+export const cancelDispatchSchema = z.object({
+  ...commandEnvelope,
+  dispatchId: id,
+  expectedVersion: z.number().int().min(1),
+  reason: shortText(dispatchLimits.cancelReasonLength),
+});
+
+export const cancelDispatchResultSchema = z.object({
+  commandId,
+  dispatchId: id,
+  /** The version after the cancel. */
+  version: z.number().int().min(1),
+});
+
 const unitRef = z.object({ id, code: z.string(), typeKey: z.string() });
 
 /**
@@ -116,6 +136,8 @@ export const dispatchSheetSchema = z.object({
   dispatchId: id,
   number: z.string(),
   status: z.enum(dispatchStatuses),
+  /** Changes with the status; send it back as `expectedVersion` to cancel. */
+  version: z.number().int().min(1),
   businessDate: date,
   customerName: z.string(),
   customerReference: z.string(),
@@ -142,6 +164,7 @@ export const dispatchListRowSchema = z.object({
   dispatchId: id,
   number: z.string(),
   status: z.enum(dispatchStatuses),
+  version: z.number().int().min(1),
   businessDate: date,
   customerName: z.string(),
   customerReference: z.string(),
@@ -213,6 +236,10 @@ export const dispatchErrors = {
     code: 'dispatch_already_shipped',
     message: 'This dispatch has already gone through the gate.',
   },
+  dispatchCancelled: {
+    code: 'dispatch_cancelled',
+    message: 'This dispatch was cancelled. Its gate pass is no longer valid.',
+  },
   dispatchUnitChanged: {
     code: 'dispatch_unit_changed',
     message: 'A unit on this dispatch has changed since it was made. Tell the dispatch clerk.',
@@ -231,6 +258,8 @@ export const dispatchErrors = {
 export type CreateDispatchInput = z.infer<typeof createDispatchSchema>;
 export type DispatchResult = z.infer<typeof dispatchResultSchema>;
 export type RecordDispatchGateOutInput = z.infer<typeof recordDispatchGateOutSchema>;
+export type CancelDispatchInput = z.infer<typeof cancelDispatchSchema>;
+export type CancelDispatchResult = z.infer<typeof cancelDispatchResultSchema>;
 export type DispatchGateOutResult = z.infer<typeof dispatchGateOutResultSchema>;
 export type DispatchSheet = z.infer<typeof dispatchSheetSchema>;
 export type DispatchList = z.infer<typeof dispatchListSchema>;

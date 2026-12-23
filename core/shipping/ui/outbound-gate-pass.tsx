@@ -1,7 +1,7 @@
 import type { DispatchSheet } from '@loomtiq/contracts';
 import { FactList, PrintDocument, QrCode, textOrDash } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
-import { ShippedAt } from './dispatch-note';
+import { CancelledBand, ShippedAt } from './dispatch-note';
 import { GatePassItems } from './gate-pass-items';
 
 /** What the guard checks: the pass number, a QR holding the pass code, and the truck's facts. */
@@ -17,6 +17,7 @@ export function OutboundGatePass({ sheet }: { sheet: DispatchSheet }) {
         });
   return (
     <PrintDocument ariaLabel={title} width="full">
+      <CancelledBand sheet={sheet} />
       <header style={{ display: 'flex', justifyContent: 'space-between', gap: 16 }}>
         <div>
           <p
@@ -33,7 +34,11 @@ export function OutboundGatePass({ sheet }: { sheet: DispatchSheet }) {
           <h2>{title}</h2>
           <p>{to}</p>
         </div>
-        <QrCode value={sheet.passCode} />
+        {sheet.status === 'cancelled' ? (
+          <strong>{t('shipping.sheet.pass.cancelledInPlaceOfQr')}</strong>
+        ) : (
+          <QrCode value={sheet.passCode} />
+        )}
       </header>
       <FactList
         entries={[

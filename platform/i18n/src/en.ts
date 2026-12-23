@@ -3628,6 +3628,7 @@ export const en = {
   'shipping.column.status': 'Status',
   'shipping.status.ready': 'Ready',
   'shipping.status.shipped': 'Shipped',
+  'shipping.status.cancelled': 'Cancelled',
   'shipping.empty.ready': 'No dispatch is waiting at the gate.',
   'shipping.empty.shipped': 'No dispatch has gone through the gate yet.',
   'shipping.empty.all': 'No dispatch has been made yet.',
@@ -3689,6 +3690,8 @@ export const en = {
   'shipping.sheet.picking.titleWithNumber': 'Picking list {number}',
   'shipping.sheet.picking.table': 'Lines to pick',
   'shipping.sheet.picking.box': 'Picked: {item}',
+  'shipping.sheet.cancelledBand': 'CANCELLED — NOT VALID',
+  'shipping.sheet.pass.cancelledInPlaceOfQr': 'Cancelled',
   'shipping.sheet.shippedAt': 'Shipped at {at}',
   'shipping.sheet.unit': 'Unit {code}',
   'shipping.sheet.loose': 'Loose stock',
@@ -3720,6 +3723,8 @@ export const en = {
   'shipping.gateOut.error.placeCounting':
     'A stock count has frozen the place this stock is in. Try again after the count.',
   'shipping.gateOut.error.alreadyShipped': 'This dispatch has already gone through the gate.',
+  'shipping.gateOut.cancelled':
+    'This dispatch was cancelled. Do not let the vehicle through on this pass.',
   'shipping.gateOut.verified': 'Gate pass {number} verified',
   'shipping.gateOut.check.matched': 'Pass or number matched',
   'shipping.gateOut.check.open': 'Ready for gate-out',
@@ -3733,6 +3738,15 @@ export const en = {
   'shipping.detail.lines': 'Lines',
   'shipping.detail.shippedAt': 'Gone through the gate',
   'shipping.detail.open': 'Open dispatch',
+  'shipping.cancel.action': 'Cancel dispatch',
+  'shipping.cancel.title': 'Cancel dispatch {number}',
+  'shipping.cancel.body':
+    'Its gate pass stops working at the gate and its stock is free for another dispatch. Its number is not used again.',
+  'shipping.cancel.reason': 'Reason',
+  'shipping.cancel.confirm': 'Cancel dispatch',
+  'shipping.cancel.error.alreadyShipped':
+    'This dispatch has already gone through the gate, so it cannot be cancelled.',
+  'shipping.cancel.error.cancelled': 'This dispatch was already cancelled.',
   'shipping.empty.search': 'No dispatch matches this search.',
   'shipping.sheet.pass.band': 'GATE PASS — MATERIAL DISPATCH',
   'shipping.sheet.pass.to': 'To: {customer}',

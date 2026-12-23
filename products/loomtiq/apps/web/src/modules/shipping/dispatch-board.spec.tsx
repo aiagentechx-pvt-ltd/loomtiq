@@ -1,15 +1,33 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, renderHook, screen, within } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DispatchBoard, MemoryShippingApi, type ShippingApi } from '@loomtiq/shipping/ui';
+import { dispatchErrors } from '@loomtiq/contracts';
+import {
+  DispatchBoard,
+  MemoryShippingApi,
+  useCancelDispatch,
+  shippingSampleIds,
+  type ShippingApi,
+} from '@loomtiq/shipping/ui';
 import { UiKitProvider } from '@loomtiq/ui/shell';
+import { writeRefusal } from '@loomtiq/write/envelope';
 
 afterEach(cleanup);
 
-function renderBoard(api: Pick<ShippingApi, 'dispatches'>, onNew = vi.fn(), onOpen = vi.fn()) {
+interface BoardOptions {
+  onNew?: () => void;
+  onOpen?: (dispatchId: string) => void;
+  cancelApi?: Pick<ShippingApi, 'cancelDispatch'>;
+}
+
+function renderBoard(
+  api: Pick<ShippingApi, 'dispatches'>,
+  { onNew = vi.fn(), onOpen = vi.fn(), cancelApi }: BoardOptions = {},
+) {
   render(
     <UiKitProvider timeZone="UTC" colorScheme="light">
-      <DispatchBoard api={api} onNew={onNew} onOpen={onOpen} />
+      <DispatchBoard api={api} cancelApi={cancelApi} onNew={onNew} onOpen={onOpen} />
     </UiKitProvider>,
   );
   return { onNew, onOpen };
@@ -149,5 +167,137 @@ describe('dispatch board parity', () => {
 
     expect(await screen.findByRole('button', { name: 'DSP-00001' })).toBeDefined();
     expect(dispatches).toHaveBeenCalledWith('ready');
+  });
+});
+
+describe('dispatch board cancel', () => {
+  const cancelButton = () => screen.queryByRole('button', { name: 'Cancel dispatch' });
+
+  it('#980 TC1 Cancel on a ready row asks for a reason, sends the cancel with the version read, and the row leaves the Ready tab', async () => {
+    const memory = sampleApi();
+    const cancelDispatch = vi.fn<ShippingApi['cancelDispatch']>((command) =>
+      memory.cancelDispatch(command),
+    );
+    renderBoard(memory, { cancelApi: { cancelDispatch } });
+    await dispatchTable();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Cancel dispatch' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Cancel dispatch DSP-00001' });
+    const confirm = within(dialog).getByRole('button', { name: 'Cancel dispatch' });
+    expect((confirm as HTMLButtonElement).disabled).toBe(true);
+    await userEvent.type(within(dialog).getByRole('textbox', { name: /Reason/ }), 'Wrong customer');
+    await userEvent.click(confirm);
+
+    expect(await screen.findByText('No dispatch is waiting at the gate.')).toBeDefined();
+    expect(cancelDispatch).toHaveBeenCalledTimes(1);
+    expect(cancelDispatch.mock.calls[0]?.[0]).toMatchObject({
+      dispatchId: shippingSampleIds.readyDispatch,
+      expectedVersion: 1,
+      reason: 'Wrong customer',
+    });
+    await userEvent.click(screen.getByRole('tab', { name: 'All' }));
+    const cancelledRow = (await screen.findByText('CO-1001')).closest('tr');
+    expect(within(cancelledRow as HTMLElement).getByText('Cancelled')).toBeDefined();
+  });
+
+  it('#980 TC2 a refusal that says the dispatch moved on reloads the board, so Cancel goes away', async () => {
+    const memory = sampleApi();
+    const cancelDispatch = vi.fn<ShippingApi['cancelDispatch']>(async (command) => {
+      await memory.cancelDispatch(command);
+      return writeRefusal(dispatchErrors.dispatchCancelled);
+    });
+    renderBoard(memory, { cancelApi: { cancelDispatch } });
+    await dispatchTable();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Cancel dispatch' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Cancel dispatch DSP-00001' });
+    await userEvent.type(within(dialog).getByRole('textbox', { name: /Reason/ }), 'Wrong customer');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel dispatch' }));
+
+    expect(await screen.findByText('No dispatch is waiting at the gate.')).toBeDefined();
+    expect(cancelButton()).toBeNull();
+  });
+
+  it('#980 TC2 another refusal stays in the dialog with the server words, and nothing is cancelled', async () => {
+    const memory = sampleApi();
+    const cancelDispatch = vi.fn<ShippingApi['cancelDispatch']>(() =>
+      Promise.resolve(writeRefusal(dispatchErrors.dispatchNotFound)),
+    );
+    renderBoard(memory, { cancelApi: { cancelDispatch } });
+    await dispatchTable();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Cancel dispatch' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Cancel dispatch DSP-00001' });
+    await userEvent.type(within(dialog).getByRole('textbox', { name: /Reason/ }), 'Wrong customer');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel dispatch' }));
+
+    expect(await within(dialog).findByText(dispatchErrors.dispatchNotFound.message)).toBeDefined();
+    expect(screen.getByRole('dialog', { name: 'Cancel dispatch DSP-00001' })).toBeDefined();
+  });
+
+  it('#980 TC5 a cancel whose result is not known keeps the dialog open, so a reopened one cannot send a new command id', async () => {
+    const memory = sampleApi();
+    const cancelDispatch = vi
+      .fn<ShippingApi['cancelDispatch']>()
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockImplementation((command) => memory.cancelDispatch(command));
+    renderBoard(memory, { cancelApi: { cancelDispatch } });
+    await dispatchTable();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Cancel dispatch' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Cancel dispatch DSP-00001' });
+    await userEvent.type(within(dialog).getByRole('textbox', { name: /Reason/ }), 'Wrong customer');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel dispatch' }));
+    await within(dialog).findByRole('alert');
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByRole('dialog', { name: 'Cancel dispatch DSP-00001' })).toBeDefined();
+
+    await userEvent.click(await within(dialog).findByRole('button', { name: /Cancel dispatch$/ }));
+    expect(await screen.findByText('No dispatch is waiting at the gate.')).toBeDefined();
+    expect(cancelDispatch).toHaveBeenCalledTimes(2);
+    expect(cancelDispatch.mock.calls[1]?.[0]).toEqual(cancelDispatch.mock.calls[0]?.[0]);
+  });
+
+  it('#980 TC5 offers no Cancel to a user who may not cancel, nor on a shipped dispatch', async () => {
+    const memory = sampleApi();
+    renderBoard(memory);
+    await dispatchTable();
+    expect(cancelButton()).toBeNull();
+    cleanup();
+
+    renderBoard(memory, { cancelApi: memory });
+    await dispatchTable();
+    await userEvent.click(screen.getByRole('tab', { name: 'Shipped' }));
+    await screen.findByText('DSP-00002');
+    expect(cancelButton()).toBeNull();
+  });
+});
+
+describe('cancel dispatch words', () => {
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <UiKitProvider timeZone="UTC" colorScheme="light">
+      {children}
+    </UiKitProvider>
+  );
+  const target = { dispatchId: shippingSampleIds.readyDispatch, version: 1 };
+
+  it('#980 TC2 says in our words that a dispatch already shipped, and reloads the board', async () => {
+    const onCancelled = vi.fn();
+    const cancelDispatch = vi.fn<ShippingApi['cancelDispatch']>(() =>
+      Promise.resolve(writeRefusal(dispatchErrors.dispatchAlreadyShipped)),
+    );
+    const { result } = renderHook(
+      () => useCancelDispatch({ api: { cancelDispatch }, target, onCancelled }),
+      { wrapper },
+    );
+    act(() => result.current.setReason('Wrong customer'));
+
+    await act(() => result.current.confirm());
+
+    expect(result.current.failure).toBe(
+      'This dispatch has already gone through the gate, so it cannot be cancelled.',
+    );
+    expect(onCancelled).toHaveBeenCalledTimes(1);
   });
 });

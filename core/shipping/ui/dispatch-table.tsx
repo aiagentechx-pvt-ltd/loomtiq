@@ -6,6 +6,7 @@ import type { DispatchStatus } from './shipping-api';
 export const statusLooks = {
   ready: { tone: 'info', wordKey: 'shipping.status.ready' },
   shipped: { tone: 'success', wordKey: 'shipping.status.shipped' },
+  cancelled: { tone: 'neutral', wordKey: 'shipping.status.cancelled' },
 } as const satisfies Record<DispatchStatus, { tone: ChipTone; wordKey: MessageKey }>;
 
 export interface DispatchTableProps {

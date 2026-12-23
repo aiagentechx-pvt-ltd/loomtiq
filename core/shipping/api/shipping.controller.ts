@@ -19,6 +19,7 @@ import {
   writeErrorMessage,
   type CommandDefinition,
 } from '@loomtiq/write';
+import { cancelDispatchCommand } from '../application/cancel-dispatch';
 import { createDispatchCommand, type CreateDispatchOptions } from '../application/create-dispatch';
 import { recordDispatchGateOutCommand } from '../application/dispatch-gate-out';
 import type { ShippingReader } from '../application/read-deps';
@@ -70,6 +71,13 @@ export class ShippingController {
   @RequirePermission(permissionKey(gateOutSave))
   async gateOut(@Req() request: ShippingRequest, @Body() body: unknown) {
     return this.run(request, recordDispatchGateOutCommand(this.optionsFor(request)), body);
+  }
+
+  @Post('dispatches/cancel')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(dispatchSave))
+  async cancel(@Req() request: ShippingRequest, @Body() body: unknown) {
+    return this.run(request, cancelDispatchCommand(this.optionsFor(request)), body);
   }
 
   /** The command factories close over the request's active branch, never a body field. */

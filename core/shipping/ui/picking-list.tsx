@@ -1,7 +1,7 @@
 import type { DispatchSheet } from '@loomtiq/contracts';
 import { PrintDocument, quantityText, textOrDash } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
-import { ShippedAt } from './dispatch-note';
+import { CancelledBand, ShippedAt } from './dispatch-note';
 
 const PICKED_BOX = '☐';
 
@@ -25,6 +25,7 @@ export function PickingList({ sheet }: { sheet: DispatchSheet }) {
   const title = t('shipping.sheet.picking.titleWithNumber', { number: sheet.number });
   return (
     <PrintDocument ariaLabel={title}>
+      <CancelledBand sheet={sheet} />
       <header>
         <h2>{title}</h2>
       </header>

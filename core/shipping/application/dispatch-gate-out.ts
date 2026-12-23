@@ -6,7 +6,6 @@ import {
   type DispatchGateOutResult,
   type RecordDispatchGateOutInput,
 } from '@loomtiq/contracts';
-import type { AppDatabase } from '@loomtiq/db';
 import { compareDecimal } from '@loomtiq/decimal';
 import {
   deriveCommandId,
@@ -19,35 +18,18 @@ import {
 import { gateOutSave } from '../domain/permissions';
 import {
   findDispatchLines,
-  lockDispatch,
   markDispatchShipped,
   type StoredDispatchLine,
 } from '../infra/dispatch-repository';
 import { assertBranchInScope, type CreateDispatchOptions } from './create-dispatch';
 import type { HandlingUnitFacts } from './ports';
-import { refuseWith, ShippingRefusal } from './refusal';
+import { DISPATCH_FIELD, lockReadyDispatch, refuseWith, ShippingRefusal } from './refusal';
 
-const DISPATCH_FIELD = 'dispatchId';
 /** Where the owner of stock puts a refusal about a unit itself, not about the stock in it. */
 const UNIT_FIELD = /^lines(\.\d+\.handlingUnitId)?$/;
 
 const refuseUnitChanged = (detail: string): never =>
   refuseWith(dispatchErrors.dispatchUnitChanged, DISPATCH_FIELD, detail);
-
-/** The lock comes before every other read, so two gate-outs of one dispatch cannot both pass. */
-async function lockReadyDispatch(
-  tx: AppDatabase,
-  target: { dispatchId: string; branchId: string },
-) {
-  const locked = await lockDispatch(tx, target);
-  if (!locked) {
-    return refuseWith(dispatchErrors.dispatchNotFound, DISPATCH_FIELD, target.dispatchId);
-  }
-  if (locked.status === 'shipped') {
-    refuseWith(dispatchErrors.dispatchAlreadyShipped, DISPATCH_FIELD, locked.number);
-  }
-  return locked;
-}
 
 /** Each named unit once, in line order: a unit has one dispatch line per stock key it holds. */
 const namedUnitIdsOf = (lines: readonly StoredDispatchLine[]): string[] => [

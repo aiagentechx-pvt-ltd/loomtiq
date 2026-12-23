@@ -22,6 +22,7 @@ const refusalWords: Readonly<Record<string, MessageKey>> = {
   [dispatchErrors.dispatchUnitChanged.code]: 'shipping.gateOut.error.unitChanged',
   [dispatchErrors.dispatchPlaceCounting.code]: 'shipping.gateOut.error.placeCounting',
   [dispatchErrors.dispatchAlreadyShipped.code]: 'shipping.gateOut.error.alreadyShipped',
+  [dispatchErrors.dispatchCancelled.code]: 'shipping.gateOut.cancelled',
 };
 
 /** What a code finds: its dispatch, nothing, or a failed lookup. */

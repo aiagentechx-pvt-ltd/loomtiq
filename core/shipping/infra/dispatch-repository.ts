@@ -129,7 +129,14 @@ export async function lockDispatch(
   target: { dispatchId: string; branchId: string },
 ) {
   const [locked] = await tx
-    .select({ id: dispatch.id, number: dispatch.number, status: dispatch.status })
+    .select({
+      id: dispatch.id,
+      number: dispatch.number,
+      status: dispatch.status,
+      version: dispatch.version,
+      updatedBy: dispatch.updatedBy,
+      updatedAt: dispatch.updatedAt,
+    })
     .from(dispatch)
     .where(and(eq(dispatch.id, target.dispatchId), eq(dispatch.branchId, target.branchId)))
     .for('update');
@@ -180,4 +187,24 @@ export async function markDispatchShipped(
     .where(and(eq(dispatch.id, dispatchId), eq(dispatch.status, 'ready')))
     .returning({ id: dispatch.id });
   return shipped.length > 0;
+}
+
+/** Marks a `ready` dispatch of the version the clerk read `cancelled`. False when it was not, and then nothing changed. */
+export async function markDispatchCancelled(
+  tx: AppDatabase,
+  cancellation: { dispatchId: string; expectedVersion: number; stamp: WriteStamp },
+): Promise<boolean> {
+  const { dispatchId, expectedVersion, stamp } = cancellation;
+  const cancelled = await tx
+    .update(dispatch)
+    .set({ ...stampUpdate(stamp), version: sql`${dispatch.version} + 1`, status: 'cancelled' })
+    .where(
+      and(
+        eq(dispatch.id, dispatchId),
+        eq(dispatch.status, 'ready'),
+        eq(dispatch.version, expectedVersion),
+      ),
+    )
+    .returning({ id: dispatch.id });
+  return cancelled.length > 0;
 }

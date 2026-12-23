@@ -141,4 +141,39 @@ describe('http shipping api', () => {
       'The dispatches could not be loaded.',
     );
   });
+
+  it('#980 TC1 posts a cancel to its path and keeps the code of a refusal', async () => {
+    const commandId = '0199b2a0-7c31-7abc-8def-000000000097';
+    const fetchImpl = vi.fn<typeof fetch>();
+    fetchImpl.mockResolvedValueOnce(
+      reply({
+        ['data']: { commandId, dispatchId: shippingSampleIds.readyDispatch, version: 2 },
+      }),
+    );
+    fetchImpl.mockResolvedValueOnce(reply(dispatchErrors.dispatchAlreadyShipped, 422));
+    const api = httpShippingApi(fetchImpl);
+    const command = {
+      commandId,
+      businessDate,
+      dispatchId: shippingSampleIds.readyDispatch,
+      expectedVersion: 1,
+      reason: 'Wrong customer',
+    };
+
+    const cancelled = await api.cancelDispatch(command);
+    const refused = await api.cancelDispatch({
+      ...command,
+      commandId: '0199b2a0-7c31-7abc-8def-000000000098',
+    });
+
+    expect(cancelled.ok && cancelled.result.version).toBe(2);
+    expect(refused.ok === false && refused.failure.code).toBe(
+      dispatchErrors.dispatchAlreadyShipped.code,
+    );
+    expect(fetchImpl.mock.calls.map((call) => call[0])).toEqual([
+      dispatchPaths.cancel,
+      dispatchPaths.cancel,
+    ]);
+    expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('POST');
+  });
 });

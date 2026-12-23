@@ -1300,6 +1300,8 @@ export {
 } from './purchasing-gate-pass';
 
 export {
+  cancelDispatchResultSchema,
+  cancelDispatchSchema,
   createDispatchSchema,
   dispatchErrors,
   dispatchGateOutResultSchema,
@@ -1317,6 +1319,8 @@ export {
   dispatchSheetSchema,
   dispatchStatuses,
   recordDispatchGateOutSchema,
+  type CancelDispatchInput,
+  type CancelDispatchResult,
   type CreateDispatchInput,
   type DispatchGateOutResult,
   type DispatchLineInput,
