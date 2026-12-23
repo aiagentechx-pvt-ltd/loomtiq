@@ -39,12 +39,6 @@ export type UnansweredSends = Map<string, Unanswered>;
 /** What the server did with a command it judged: it applied it, or it refused it. */
 export type Judgement = 'applied' | 'refused';
 
-/** The failed sends the server judged; after any other the command waits for its answer. */
-const JUDGEMENTS: Partial<Record<SendFailure['outcome'], Judgement>> = {
-  refused: 'refused',
-  alreadySaved: 'applied',
-};
-
 interface Judging {
   unanswered: UnansweredSends;
   onJudged: (judgement: Judgement) => void;
@@ -58,10 +52,13 @@ function judgeFailure(
 ): SendFailure {
   const { goodsReceiptId } = attempt.command;
   const failure = sendFailureWith(error, UNLOADING_WORDS);
-  const judgement = JUDGEMENTS[failure.outcome];
-  if (judgement !== undefined) {
+  if (failure.outcome === 'refused') {
     unanswered.delete(goodsReceiptId);
-    onJudged(judgement);
+    onJudged('refused');
+  }
+  if (failure.outcome === 'alreadySaved') {
+    unanswered.delete(goodsReceiptId);
+    onJudged('applied');
   }
   if (failure.outcome === 'unknown') unanswered.set(goodsReceiptId, attempt);
   return failure;
