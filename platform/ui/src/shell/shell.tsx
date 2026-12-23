@@ -53,7 +53,6 @@ import {
 } from './connection-state';
 import { NotificationMenu, type NotificationMenuProps } from './notification-menu';
 import { ShellFrame } from './shell-frame';
-import { YearMenu, YearSwitchedToast, useYearChange, type YearSwitcherProps } from './year-menu';
 import './shell.css';
 
 export {
@@ -73,7 +72,6 @@ export {
   type NotificationRow,
   type NotificationTone,
 } from './notification-menu';
-export type { YearOption, YearSwitcherProps } from './year-menu';
 
 /** A navigation tree on its own, outside the shell. `AppShell` draws its navigation with `ShellFrame`. */
 export function SideNav({
@@ -351,8 +349,6 @@ export interface AppShellProps {
   globalSearch?: boolean;
   /** Adds documents to the header search. Needs `globalSearch`. */
   documentSearch?: DocumentSearchProps;
-  /** The financial-year chip and its menu. With no years the chip is not drawn. */
-  year?: YearSwitcherProps;
   /** Shows the Create button in the header. */
   onCreate?: () => void;
   /** The status bar's environment, business date, version, and Helpdesk and Help buttons. */
@@ -423,23 +419,18 @@ function ModulesLauncherControls({
 function ShellPageBody({
   switching,
   switched,
-  yearSwitched,
   onUndoBranch,
-  onUndoYear,
   children,
 }: {
   switching?: boolean;
   switched: ScopeSwitcherProps['switched'];
-  yearSwitched: YearSwitcherProps['switched'] | undefined;
   onUndoBranch: (branchId: string) => void;
-  onUndoYear: (yearId: string) => void;
   children: ReactNode;
 }) {
   const t = useMessages();
   return (
     <>
       <SwitchedToast switched={switched} onUndo={onUndoBranch} />
-      <YearSwitchedToast switched={yearSwitched} onUndo={onUndoYear} />
       {switching ? (
         <div aria-busy="true">
           <span className="lq-frame-sr" role="status">
@@ -503,7 +494,6 @@ export function AppShell({
   onSave,
   globalSearch,
   documentSearch,
-  year,
   onCreate,
   statusBar,
   modules,
@@ -513,7 +503,6 @@ export function AppShell({
   const { colorScheme } = useUiKit();
   const layout = useShellLayout();
   const scopeChange = useScopeChange(scope, inKit);
-  const yearChange = useYearChange(year, scope, inKit);
   const openScreens = useOpenScreens(navigation, flags, selectedKey, onNavigate);
   const [launcherOpen, setLauncherOpen] = useState(false);
   const launcherButton = useRef<HTMLButtonElement>(null);
@@ -552,9 +541,6 @@ export function AppShell({
     apiRef: searchRef,
     modalRender: inKit,
   });
-  const yearMenu = year ? (
-    <YearMenu {...year} choose={yearChange.choose} trigger={yearChange.trigger} />
-  ) : null;
   const header = (
     <ConfigProvider getPopupContainer={inChrome}>
       {products.length > 1 ? <ProductSwitcher products={products} /> : null}
@@ -578,7 +564,7 @@ export function AppShell({
   const headerEnd = (
     <ConfigProvider getPopupContainer={inChrome}>
       {globalSearch ? search.trigger : <span aria-hidden="true" style={{ flex: 1 }} />}
-      <HeaderActions year={yearMenu} onCreate={onCreate}>
+      <HeaderActions onCreate={onCreate}>
         {connection ? <ConnectionStatusChip {...connection} /> : null}
         <NotificationMenu {...(notifications ?? noNotifications)} />
         <UserMenu
@@ -614,15 +600,10 @@ export function AppShell({
         <ShellPageBody
           switching={scope.switching}
           switched={scope.switched}
-          yearSwitched={year?.switched}
           onUndoBranch={(branchId) => {
             // The toast goes as Undo is pressed; focus returns to the branch button.
             scopeChange.returnFocus();
             scopeChange.choose(branchId);
-          }}
-          onUndoYear={(yearId) => {
-            yearChange.returnFocus();
-            yearChange.choose(yearId);
           }}
         >
           {connection && !connection.online ? (
@@ -638,7 +619,6 @@ export function AppShell({
       />
       {/* Page dialogs, so they stay outside the chrome theme. */}
       {scopeChange.guard}
-      {yearChange.guard}
       {globalSearch ? search.dialog : null}
       <ShortcutsModal
         open={shortcutsOpen}

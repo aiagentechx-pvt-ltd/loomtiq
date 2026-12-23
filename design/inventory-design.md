@@ -323,7 +323,7 @@ A pack can register **sub-types** (for example apparel `issue_cutting` under `is
 
 - `cost_layer` rows are created by valuing receipts and consumed by valuing issues. The method is FIFO or moving average, chosen per item and company. Standard cost comes later.
 - Layers are immutable. A landed-cost correction is a revaluation entry.
-- Valuation entries are written in the posting transaction. They go to `finance-core` through the outbox, so the general ledger can be reconciled every night (G9).
+- Valuation entries are written in the posting transaction. They go out through the outbox to the system that keeps the general ledger, so it can be reconciled every night (G9).
 - Customer-supplied and consigned stock is not valued.
 
 ### 6.16 Counting
@@ -555,7 +555,7 @@ Each milestone ends with a demo and its exit criteria checked in CI.
 | **M1 Ledger core** | Items and tracking policy, locations, statuses, owner, movement-type registry; receipt, put-away, transfer, issue, ship, adjust, scrap, reverse, opening balance; balances; on-hand and ledger queries; outbox events | I1–I3 and I5–I7 pass in simulation; the two-tenant suite passes |
 | **M2 Tracking** | Lots and typed attributes, serials, handling units, genealogy, barcode resolver; mobile receive, put-away, transfer and move-HU flows | Apparel roll and bundle scenarios and paint drum scenarios pass |
 | **M3 Demand** | Reservations, allocation strategies, picking, counting, quality hold and release, subcontracting, branch transfers | I4 passes in simulation; mutation score on the posting engine ≥ 80% |
-| **M4 Value and history** | Cost layers (FIFO and moving average), valuation to finance-core, snapshots and as-of queries, reporting read models | Nightly general-ledger reconciliation is clean on the golden datasets |
+| **M4 Value and history** | Cost layers (FIFO and moving average), valuation entries through the outbox, snapshots and as-of queries, reporting read models | Nightly general-ledger reconciliation is clean on the golden datasets |
 | **M5 Second industry** | Paints pack and acceptance suite | Passes with **no core code change** except bug fixes |
 
 ### 14.1 Rollout

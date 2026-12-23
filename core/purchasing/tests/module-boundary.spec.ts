@@ -1,6 +1,6 @@
 import { execSync } from 'node:child_process';
 
-const peerModules = ['master-data', 'inventory', 'quality', 'org', 'finance-core'];
+const peerModules = ['master-data', 'inventory', 'quality', 'org'];
 
 describe('purchasing module boundary', () => {
   it('PUR-T03 TC7 imports no peer module in its server source', () => {

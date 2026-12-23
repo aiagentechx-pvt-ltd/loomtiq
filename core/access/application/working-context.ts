@@ -2,17 +2,16 @@ import type { WorkingContext } from '@loomtiq/contracts';
 import type { BusinessDateCaller } from './business-date';
 
 /**
- * What the host reads for the branch: names from org, the year from the company's calendar, and the
- * branch's business date the year was found with (one date per request, so they never disagree).
+ * What the host reads for the branch: names from org and the branch's business date.
  */
 export type BranchContext = Pick<
   WorkingContext,
-  'company' | 'division' | 'branch' | 'financialYear' | 'businessDate'
+  'company' | 'division' | 'branch' | 'businessDate'
 >;
 
 /**
- * Reads the organisation names and the financial year for the branch the request works in.
- * The caller carries the request's own scope. Access does not import org or periods: the api host
+ * Reads the organisation names and the business date for the branch the request works in.
+ * The caller carries the request's own scope. Access does not import org: the api host
  * builds this port, like `BusinessToday`.
  */
 export type BranchContextReader = (
@@ -53,6 +52,5 @@ export const emptyBranchContext: BranchContext = {
   company: null,
   division: null,
   branch: null,
-  financialYear: null,
   businessDate: null,
 };

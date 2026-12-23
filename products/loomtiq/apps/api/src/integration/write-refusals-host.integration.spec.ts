@@ -60,13 +60,6 @@ const refusals: readonly Refusal[] = [
     body: {},
     ...INVALID_REQUEST,
   },
-  {
-    module: 'finance-core',
-    method: 'POST',
-    path: `/v1/finance-core/companies/${UNKNOWN_ID}/ledgers`,
-    body: {},
-    ...INVALID_REQUEST,
-  },
   { module: 'gate', method: 'POST', path: '/v1/gate/visits', body: {}, ...INVALID_REQUEST },
   {
     module: 'org',

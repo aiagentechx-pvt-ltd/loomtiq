@@ -40,7 +40,6 @@ const answers: Record<string, { status: number; body: unknown }> = {
   },
   '/master-data/organisation/label': { status: 403, body: { code: 'AUTH-005' } },
   '/master-data/organisation/branch-labels': { status: 403, body: { code: 'AUTH-005' } },
-  '/auth/financial-years': { status: 403, body: { code: 'AUTH-005' } },
 };
 
 const asked: string[] = [];
@@ -83,6 +82,5 @@ describe('supplier session with refused reads', () => {
     const count = (path: string) => asked.filter((item) => item === path).length;
     expect(count('/master-data/organisation/label')).toBe(1);
     expect(count('/master-data/organisation/branch-labels')).toBe(1);
-    expect(count('/auth/financial-years')).toBe(0);
   });
 });

@@ -30,11 +30,6 @@ export interface WebRoute {
   crumb?: (splat: string) => Crumb | null;
   /** Parent route `path` when the URL does not nest under that parent's path. */
   parent?: string;
-  /**
-   * The screen filters by the tab's financial year. In a closed year it opens
-   * view only, through `useScreenGrants`, and a year change remounts it. Masters leave it out.
-   */
-  yearFiltered?: boolean;
   /** The page draws its own `PageFrame`, so the shell does not draw a second heading. */
   ownsFrame?: boolean;
   /** The line under the page title, in the page frame the shell draws. */

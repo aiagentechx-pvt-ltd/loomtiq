@@ -4,7 +4,6 @@ const context = {
   company: null,
   division: null,
   branch: null,
-  financialYear: null,
   employee: { code: '104382', name: 'Priya Nair' },
   lastSignInAt: null,
 };

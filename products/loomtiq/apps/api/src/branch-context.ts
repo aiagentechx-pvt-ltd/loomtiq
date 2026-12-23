@@ -1,12 +1,9 @@
-import { listPeriods, PeriodError, resolvePeriod } from '@loomtiq/periods';
-import { withScopedTransaction } from '@loomtiq/tenancy';
 import type {
   BranchContextReader,
   BranchNameListReader,
   BranchNameReader,
   BusinessToday,
 } from '@loomtiq/access';
-import type { WorkingContext } from '@loomtiq/contracts';
 import {
   branchTimeZone,
   readBranch,
@@ -16,14 +13,8 @@ import {
 } from '@loomtiq/org';
 import { plainDateIn } from './business-date';
 
-type FinancialYear = NonNullable<WorkingContext['financialYear']>;
-
 /**
- * The names and the financial year `GET /auth/context` shows for a branch.
- *
- * The year is the one holding today's business date at the branch, from the company's calendar in
- * `@loomtiq/periods`. It is `closed` when every regular period of the year is closed, `open`
- * otherwise. A company with no year over that date gives `null`.
+ * The names and today's business date `GET /auth/context` shows for a branch.
  */
 export function orgBranchContext(businessToday: BusinessToday): BranchContextReader {
   return async (caller, branchId) => {
@@ -33,39 +24,10 @@ export function orgBranchContext(businessToday: BusinessToday): BranchContextRea
       businessToday(caller, branchId),
     ]);
     const division = await visibleDivision(caller, branchId, today);
-    const financialYear = await withScopedTransaction(
-      caller.db,
-      caller.auth,
-      caller.resolver,
-      async (tx): Promise<FinancialYear | null> => {
-        try {
-          const period = await resolvePeriod(tx, company.id, today);
-          const periods = await listPeriods(tx, period.fiscalYearId);
-          const first = periods[0];
-          const last = periods[periods.length - 1];
-          if (!first || !last) {
-            return null;
-          }
-          return {
-            id: period.fiscalYearId,
-            label: period.fiscalYearLabel,
-            startsOn: first.startsOn,
-            endsOn: last.endsOn,
-            state: periods.every((item) => item.status === 'closed') ? 'closed' : 'open',
-          };
-        } catch (error) {
-          if (error instanceof PeriodError && error.code === 'no_period') {
-            return null;
-          }
-          throw error;
-        }
-      },
-    );
     return {
       company: { id: company.id, code: company.code, name: company.name },
       division,
       branch: { id: branch.id, code: branch.code, name: branch.name },
-      financialYear,
       businessDate: today,
     };
   };
