@@ -10,7 +10,7 @@ import {
   type ShippingApi,
 } from '@loomtiq/shipping/ui';
 import { UiKitProvider } from '@loomtiq/ui/shell';
-import { writeRefusal } from '@loomtiq/write/envelope';
+import { CommandNotJudgedError, writeRefusal } from '@loomtiq/write/envelope';
 
 afterEach(cleanup);
 
@@ -440,6 +440,22 @@ describe('gate-out screen layout', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
 
     await screen.findByText('This dispatch has already gone through the gate.');
+    expect(document.activeElement).toBe(scanBox());
+  });
+
+  it('#464 TC7 when Try again goes away because the gate-out was already saved, the scan box takes the focus', async () => {
+    const gateOut = vi
+      .fn<ShippingApi['gateOut']>()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockRejectedValue(new CommandNotJudgedError(409, 'already saved', 'alreadySaved'));
+    renderScreen(sampleApi(gateOut));
+    await scan('GP-00001');
+    await userEvent.click(await screen.findByRole('button', { name: /Confirm gate-out/ }));
+    const retry = await screen.findByRole('button', { name: 'Try again' });
+
+    await userEvent.click(retry);
+
+    await vi.waitFor(() => expect(retry.isConnected).toBe(false));
     expect(document.activeElement).toBe(scanBox());
   });
 

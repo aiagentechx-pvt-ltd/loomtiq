@@ -6,6 +6,7 @@ import {
 } from '@loomtiq/contracts';
 import { branchPlainDate, useHeldCommand, useIntentCommandId } from '@loomtiq/ui/form';
 import { useBranchClock, useMessages, type MessageKey } from '@loomtiq/ui/shell';
+import { isAlreadySaved } from '@loomtiq/write/envelope';
 import type { ShippingApi } from './shipping-api';
 
 export type GateOutApi = Pick<ShippingApi, 'lookupDispatch' | 'gateOut'>;
@@ -77,7 +78,7 @@ function recordedAt(scanned: Scanned, recorded: Recorded | null): string | null 
 }
 
 /** Why the last gate-out did not go through. */
-export interface GateFailure {
+interface GateFailure {
   words: string;
   /** Grows with each failure, so the same words a second time still count as news. */
   sequence: number;
@@ -179,6 +180,9 @@ export function useGateOut(api: GateOutApi) {
       }
     } catch (error) {
       fail(notJudgedWords(error));
+      if (held !== null && isAlreadySaved(error)) {
+        focusScanBox();
+      }
     } finally {
       setIsBusy(false);
     }
