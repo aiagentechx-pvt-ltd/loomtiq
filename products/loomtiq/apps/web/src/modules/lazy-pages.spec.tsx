@@ -108,11 +108,12 @@ function openRoute(page: WebRoute) {
   return render(<App router={router} />);
 }
 
-/** What one test leaves for the next: the stubbed answers, the cached reads and the kept choices. */
-function forgetSession() {
+/** Leaves nothing for the next test: no stubbed globals, cached reads or stored choices. */
+function clearTestState() {
   vi.unstubAllGlobals();
   queryClient.clear();
   localStorage.clear();
+  sessionStorage.clear();
 }
 
 const loadedPage = route(async () => ({ default: () => <p>loaded-page</p> }));
@@ -120,14 +121,14 @@ const loadedPage = route(async () => ({ default: () => <p>loaded-page</p> }));
 describe('Pages that load when a person moves to them', () => {
   let reload: MockInstance<() => void>;
 
-  // The first drawing of the whole app is slow. Pay for it here, under the hook's timeout, so no
-  // test's own wait carries it.
+  // The first render of the whole app is slow. Pay for it here, where `findByText` waits five
+  // seconds (`test/setup.ts`), so the one-second `vi.waitFor` of a test does not carry it.
   beforeAll(async () => {
     answerAs('active');
     openRoute(loadedPage);
     await screen.findByText('loaded-page');
     cleanup();
-    forgetSession();
+    clearTestState();
   });
   beforeEach(() => {
     reload = vi.spyOn(reloadSeam, 'reload').mockImplementation(() => undefined);
@@ -136,7 +137,7 @@ describe('Pages that load when a person moves to them', () => {
   });
   afterEach(() => {
     vi.restoreAllMocks();
-    forgetSession();
+    clearTestState();
   });
 
   it('#126 TC1 reloads the tab once for a missing page file and shows no error panel', async () => {
