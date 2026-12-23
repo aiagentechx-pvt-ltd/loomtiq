@@ -4,12 +4,11 @@ import { join } from 'node:path';
 const composeFile = join(__dirname, '../../../../compose.yaml');
 const projectName = `loomtiq-local-database-${process.pid}`;
 // The developer's own database, or the CI service, already holds port 5432.
-const withoutPublishedPort = 'services: { postgres: { ports: !override [] } }';
+const composeOverrideWithoutPort = 'services: { postgres: { ports: !override [] } }';
 
 function compose(...args: string[]): void {
   execFileSync('docker', ['compose', '-p', projectName, '-f', composeFile, '-f', '-', ...args], {
-    encoding: 'utf8',
-    input: withoutPublishedPort,
+    input: composeOverrideWithoutPort,
     stdio: 'pipe',
   });
 }
@@ -22,25 +21,29 @@ function runInDatabase(...command: string[]): void {
   compose('exec', '-T', 'postgres', ...command);
 }
 
+// psql exits with an error, and compose() throws, when the database does not accept the user.
+function expectDatabaseAccepts(user: string, database: string): void {
+  runInDatabase('psql', '-U', user, '-d', database, '-c', '\\conninfo');
+}
+
 describe('the local database of compose.yaml', () => {
+  beforeEach(startDatabase);
+
   afterEach(() => {
     compose('down', '--volumes');
   });
 
   it('#1034 TC1 becomes healthy on a new volume, with the product and iam databases', () => {
-    startDatabase();
-
-    runInDatabase('psql', '-U', 'loomtiq', '-d', 'loomtiq', '-c', '\\conninfo');
-    runInDatabase('psql', '-U', 'iam', '-d', 'iam', '-c', '\\conninfo');
+    expectDatabaseAccepts('loomtiq', 'loomtiq');
+    expectDatabaseAccepts('iam', 'iam');
   });
 
-  it('#1034 TC2 keeps its data when the container is removed and started again', () => {
-    startDatabase();
+  it('#1034 TC1 keeps its data when the container is removed and started again', () => {
     runInDatabase('createdb', '-U', 'loomtiq', 'kept');
 
     compose('down');
     startDatabase();
 
-    runInDatabase('psql', '-U', 'loomtiq', '-d', 'kept', '-c', '\\conninfo');
+    expectDatabaseAccepts('loomtiq', 'kept');
   });
 });
