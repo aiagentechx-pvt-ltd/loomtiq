@@ -1698,6 +1698,17 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Cells and headings only: the mark is also on text inside a cell, which stays at the start. */
+.lq-plan-table th.lq-qty,
+.lq-plan-table td.lq-qty {
+  text-align: end;
+}
+
+/* A browser starts typed text at the left whatever its cell says. */
+.lq-plan-table td.lq-qty input {
+  text-align: inherit;
+}
+
 .lq-plan-table thead th {
   height: 36px;
   font-size: 12px;

@@ -2,7 +2,7 @@ import type { InspectionUnitView } from '@loomtiq/contracts';
 import { Checkbox, quantityText, SectionCard } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import { isFailedUnit } from './partial-release';
-import { UnitVerdict } from './test-results-card';
+import { UnitTableHead, UnitVerdict } from './test-results-card';
 
 export interface UnitActionsTableProps {
   units: readonly InspectionUnitView[];
@@ -59,15 +59,7 @@ export function UnitActionsTable({ units, ...rowProps }: UnitActionsTableProps) 
   return (
     <SectionCard variant="inset" title={t('quality.disposition.partial.title')}>
       <table className="lq-plan-table" aria-label={t('quality.disposition.partial.title')}>
-        <thead>
-          <tr>
-            {columnWords.map((word) => (
-              <th key={word} scope="col">
-                {t(word)}
-              </th>
-            ))}
-          </tr>
-        </thead>
+        <UnitTableHead columns={columnWords} />
         <tbody>
           {units.map((unit) => (
             <UnitActionRow key={unit.inspectionUnitId} unit={unit} {...rowProps} />

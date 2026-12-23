@@ -151,6 +151,15 @@ describe('decision screen with an inspection', () => {
     );
   });
 
+  it('#1130 TC1 lines up the quantity heading with its numbers, and leaves the measures as text', async () => {
+    renderScreen({ inspectionApi: inspectionReads(failedUnitRun) });
+    const table = await screen.findByRole('table', { name: 'Test results by sample unit' });
+    const row = within(table).getByRole('row', { name: /UNIT-1/ });
+    expect(within(table).getByRole('columnheader', { name: 'Quantity' })).toHaveClass('lq-qty');
+    expect(within(row).getByRole('cell', { name: '10 KG' })).toHaveClass('lq-qty');
+    expect(within(row).getByRole('cell', { name: 'Defects 0.0' })).not.toHaveClass('lq-qty');
+  });
+
   it('#957 TC2 highlights the failed unit row and says how many units are not inspected yet', async () => {
     renderScreen({ inspectionApi: inspectionReads(failedUnitRun) });
     const table = await screen.findByRole('table', { name: 'Test results by sample unit' });
