@@ -151,6 +151,7 @@ export function createDispatchCommand(
         vehicleRef: input.vehicleRef,
         driverName: input.driverName,
         sealRef: input.sealRef,
+        deliveryNoteRef: input.deliveryNoteRef,
         passNumber,
         passCode,
         stamp,

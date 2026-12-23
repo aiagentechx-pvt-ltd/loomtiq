@@ -1,2 +1,24 @@
 packages:
   - 'tools/*'
+
+# Advisories `pnpm audit` accepts for now. Each names the package, why it can wait and the issue that removes it.
+auditConfig:
+  ignoreGhsas:
+    # better-auth: phone-number plugin only, which platform/iam does not use. Remove before switching that plugin on. #1113
+    - GHSA-q747-mqgr-4gh7
+    # vite: only affects a development server that the network can reach; ours listen on localhost.
+    # Never give one a --host other than 127.0.0.1. #1113
+    - GHSA-p4f5-76q4-ffq7
+    # cross-spawn (the next three): Windows only, through Expo's and React Native's development tools,
+    # not run in production. #1113
+    - GHSA-ghv9-86vm-4v8m
+    - GHSA-m6qr-m48x-3xhh
+    - GHSA-w3gc-668g-rf8f
+    # ws: through Expo's command-line tools, not run in production. #1113
+    - GHSA-37g9-w4hg-h9qr
+    # plist: through Expo's build configuration tools, not run in production. #1113
+    - GHSA-rwwr-mcmf-whxp
+    # probe-image-size: through vitest, a peer of better-auth, not run in production. #1113
+    - GHSA-gvwc-5hr5-44p8
+    # parse5: through vitest, a peer of better-auth, not run in production. #1113
+    - GHSA-wp8c-jm64-5g84

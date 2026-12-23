@@ -96,6 +96,7 @@ async function sheetsOf(
       vehicleRef: row.vehicleRef,
       driverName: row.driverName,
       sealRef: row.sealRef,
+      deliveryNoteRef: row.deliveryNoteRef,
       passNumber: row.passNumber,
       passCode: row.passCode,
       createdBy: { id: row.createdBy, name: creatorName },

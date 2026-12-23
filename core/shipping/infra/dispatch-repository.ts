@@ -13,6 +13,7 @@ export interface NewDispatch {
   vehicleRef: string;
   driverName: string;
   sealRef: string | null;
+  deliveryNoteRef: string | null;
   passNumber: string;
   passCode: string;
   stamp: WriteStamp;

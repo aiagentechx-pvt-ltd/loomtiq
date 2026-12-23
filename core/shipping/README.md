@@ -8,18 +8,19 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 
 ## Glossary
 
-| Term               | Meaning                                                                                                                                                                   |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Dispatch           | A customer document: the stock that leaves in one vehicle, made `ready` with its gate pass and `shipped` at gate-out. Table `shipping.dispatch`.                          |
-| Dispatch line      | One row per stock key shipped, as it was when the dispatch was made: item, place, variant, quantity and unit, and the handling unit that holds it. Insert-only.           |
-| Handling unit      | A package, pallet or similar that holds stock. A dispatch line names the unit that holds its key (`unit_*`) and the unit the clerk named (`named_unit_*`, an outer unit). |
-| Customer reference | The customer's order number, as text: there is no sales order yet.                                                                                                        |
-| Outbound gate pass | The pass the vehicle shows at the gate. Its number comes from the shared gate pass series; its code is `dp-` and a UUID, and the QR holds it.                             |
-| Pass number        | The number of the outbound gate pass. Unique per tenant.                                                                                                                  |
-| Ready              | A dispatch that is numbered and has its pass, and has not gone through the gate.                                                                                          |
-| Shipped            | A dispatch whose stock was posted out at gate-out. It has the instant, the person and at least one movement id (loose stock, whole units, or both).                       |
-| Cancelled          | A dispatch withdrawn while `ready`, with a reason. Its lines and numbers stay, and its pass is refused at the gate.                                                       |
-| Gate-out           | The moment the guard records the dispatch leaving. Needs `shipping.gate-out.save`.                                                                                        |
+| Term               | Meaning                                                                                                                                                                                                 |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dispatch           | A customer document: the stock that leaves in one vehicle, made `ready` with its gate pass and `shipped` at gate-out. Table `shipping.dispatch`.                                                        |
+| Dispatch line      | One row per stock key shipped, as it was when the dispatch was made: item, place, variant, quantity and unit, and the handling unit that holds it. Insert-only.                                         |
+| Handling unit      | A package, pallet or similar that holds stock. A dispatch line names the unit that holds its key (`unit_*`) and the unit the clerk named (`named_unit_*`, an outer unit).                               |
+| Customer reference | The customer's order number, as text: there is no sales order yet.                                                                                                                                      |
+| Delivery note      | The paper that travels with the goods. A dispatch keeps only its number, as optional text (`delivery_note_ref`). Not the dispatch note, which this module prints and which carries the dispatch number. |
+| Outbound gate pass | The pass the vehicle shows at the gate. Its number comes from the shared gate pass series; its code is `dp-` and a UUID, and the QR holds it.                                                           |
+| Pass number        | The number of the outbound gate pass. Unique per tenant.                                                                                                                                                |
+| Ready              | A dispatch that is numbered and has its pass, and has not gone through the gate.                                                                                                                        |
+| Shipped            | A dispatch whose stock was posted out at gate-out. It has the instant, the person and at least one movement id (loose stock, whole units, or both).                                                     |
+| Cancelled          | A dispatch withdrawn while `ready`, with a reason. Its lines and numbers stay, and its pass is refused at the gate.                                                                                     |
+| Gate-out           | The moment the guard records the dispatch leaving. Needs `shipping.gate-out.save`.                                                                                                                      |
 
 `createDispatchCommand` (`application/create-dispatch.ts`) needs `shipping.dispatch.save`. It checks the stock through the ports, numbers the dispatch and its pass last, and stores the dispatch `ready` with one line per stock key. There is no hold on the stock: the soft check counts the other ready dispatches.
 

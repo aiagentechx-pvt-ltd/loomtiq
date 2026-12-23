@@ -1,0 +1,13 @@
+{
+  "DataGrid/Default": ["empty-table-header"],
+  "DataGrid/ExpandableCollapsed": ["empty-table-header"],
+  "DataGrid/ExpandableEmptyDetail": ["empty-table-header"],
+  "DataGrid/ExpandableManyOpen": ["empty-table-header"],
+  "DataGrid/ExpandableOneOpen": ["empty-table-header"],
+  "DataGrid/HighlightedRow": ["empty-table-header"],
+  "DataGrid/SortableHeaderWithSelection": ["empty-table-header"],
+  "DataGrid/TotalsAndHighlight": ["empty-table-header"],
+  "DataGrid/TotalsRow": ["empty-table-header"],
+  "ListPage/Notes": ["empty-table-header"],
+  "MyProfile/Loading": ["empty-heading"]
+}
