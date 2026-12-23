@@ -255,10 +255,10 @@ export function UnitPutaway(props: UnitPutawayProps) {
         <DataText text={takeDetail(unit, t)} />
       </FieldCard>
       <PutInCard load={load} offline={offline} bin={binCode(progress)} />
+      <DifferentBinWarning bin={progress.bin} suggested={suggested} />
       <FieldCard>
         <StepList steps={stepList(unit, progress, suggested?.code)} />
       </FieldCard>
-      <DifferentBinWarning bin={progress.bin} suggested={suggested} />
       {notice !== undefined && <NoticeCard notice={notice} />}
       {step === 'confirm' && (
         <FieldButton
