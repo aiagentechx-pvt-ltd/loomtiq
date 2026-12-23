@@ -18,10 +18,12 @@ const line = {
   unitDecimals: 6,
 };
 
-describe('the packing list template workbook', async () => {
-  // The workbook library loads on first use, and a cold load is slow on a busy machine. Load it with the
-  // file, so no test's timeout carries it.
-  await writeXlsx([{ name: 'Warm-up', headers: ['Item code'], rows: [] }]);
+describe('the packing list template workbook', () => {
+  // The workbook library loads on first use, and a cold load is slow on a busy machine. Load it
+  // here, under the hook's timeout, so no test's own timeout carries it.
+  beforeAll(async () => {
+    await writeXlsx([{ name: 'Warm-up', headers: ['Item code'], rows: [] }]);
+  });
 
   it('PUR-T10a TC1–TC3 write starter rows, attribute columns and formula-safe item codes', async () => {
     const two = [
