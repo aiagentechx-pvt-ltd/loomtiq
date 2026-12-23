@@ -292,7 +292,6 @@ describe('Workforce exit blocks access', () => {
     app = await NestFactory.create(
       AppModule.register(env, {
         access: { verifier, resolver, identity },
-        employmentExit: { tenants: () => Promise.resolve([home().id]), intervalMs: 0 },
       }),
       { logger: false },
     );
@@ -587,8 +586,18 @@ describe('Workforce exit blocks access', () => {
     expect((await request('104382')).status).toBe(200);
   });
 
-  it('is built into the API', () => {
-    expect(app.get(EMPLOYMENT_EXIT_CONSUMER)).toBeInstanceOf(EmploymentExitConsumer);
+  it('is built into the API', async () => {
+    // Never started, so no worker runs.
+    const host = await NestFactory.create(
+      AppModule.register(env, {
+        access: { verifier, resolver, identity },
+        employmentExit: { tenants: () => Promise.resolve([home().id]) },
+      }),
+      { logger: false },
+    );
+
+    expect(host.get(EMPLOYMENT_EXIT_CONSUMER)).toBeInstanceOf(EmploymentExitConsumer);
+    await host.close();
   });
 
   it('stops with the API after the event in flight, leaving the rest for the next start', async () => {
