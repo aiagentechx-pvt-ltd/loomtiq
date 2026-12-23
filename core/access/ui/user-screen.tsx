@@ -437,7 +437,8 @@ export function UserScreen({
   const [failure, setFailure] = useState<WriteFailure | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [check, setCheck] = useState<IdentityCheckDraft>(EMPTY_CHECK);
-  const [issued, setIssued] = useState<IssuedView | null>(null);
+  /** `recordId` is the open record (`edit`) the password was asked for on. */
+  const [issued, setIssued] = useState<(IssuedView & { recordId: string }) | null>(null);
   const [formDirty, setFormDirty] = useState(false);
   const [assignmentsDirty, setAssignmentsDirty] = useState(false);
   const [closing, setClosing] = useState(false);
@@ -657,7 +658,11 @@ export function UserScreen({
     if (currentEdit === 'new') {
       const created = await api.createUser(parsed.data);
       if (created.ok) {
-        setIssued({ name: values.displayName, issue: created.data.issued });
+        setIssued({
+          recordId: currentEdit,
+          name: values.displayName,
+          issue: created.data.issued,
+        });
       }
       return applySave(
         created.ok ? { ok: true, data: created.data.user } : created,
@@ -695,7 +700,7 @@ export function UserScreen({
       return;
     }
     setFailure(null);
-    setIssued({ name: current.displayName, issue: result.data });
+    setIssued({ recordId: current.id, name: current.displayName, issue: result.data });
   }
 
   function applySave(
@@ -784,6 +789,16 @@ export function UserScreen({
       return;
     }
     onEdit(null);
+  }
+
+  function closeIssued() {
+    if (issued?.recordId === edit) {
+      // Closing the record clears `issued`. Clearing it here first would show the drawer again.
+      onEdit(null);
+      return;
+    }
+    // The answer came after the user left that record: whatever is open now stays open.
+    setIssued(null);
   }
 
   function stay() {
@@ -1120,10 +1135,7 @@ export function UserScreen({
           drawerBody
         )}
       </EntityDrawer>
-      {issued ? (
-        // Closing the record clears `issued`. Clearing it here first would show the drawer again.
-        <TemporaryPasswordDialog view={issued} onClose={() => onEdit(null)} />
-      ) : null}
+      {issued ? <TemporaryPasswordDialog view={issued} onClose={closeIssued} /> : null}
       <UnsavedChangesGuard
         open={closing || leaving}
         record={recordLabel}

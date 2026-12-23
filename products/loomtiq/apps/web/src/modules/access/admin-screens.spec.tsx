@@ -382,6 +382,59 @@ describe('user admin screen', () => {
     });
   });
 
+  /** Holds an answer back until the test lets it arrive. */
+  function lateAnswer<T>(answer: T) {
+    let arrive = () => {};
+    const pending = new Promise<T>((resolve) => {
+      arrive = () => resolve(answer);
+    });
+    return { pending, arrive: () => arrive() };
+  }
+
+  async function expectPasswordCloses() {
+    expect(await screen.findByText('ABCD-EFGH-JKLM')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    await waitFor(() => {
+      expect(screen.queryByText('ABCD-EFGH-JKLM')).toBeNull();
+    });
+  }
+
+  it('#1027 TC5 closes a created password that arrives after the drawer was cancelled', async () => {
+    const answer = lateAnswer({
+      ok: true as const,
+      ['data']: { user: user(USER_ID, 'New User'), issued: ISSUED },
+    });
+    const api = userApi({ onCreate: vi.fn(() => answer.pending) });
+    renderUsers(api, manageUsers, 'new');
+    fireEvent.change(await screen.findByRole('textbox', { name: /Employee code/ }), {
+      target: { value: 'EMP-0042' },
+    });
+    fireEvent.change(screen.getByRole('textbox', { name: /Name/ }), {
+      target: { value: 'New User' },
+    });
+    await fillIdentityCheck();
+    await chooseRole('Planner');
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    await waitFor(() => expect(api.createUser).toHaveBeenCalledOnce());
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Discard' }));
+    answer.arrive();
+    await expectPasswordCloses();
+  });
+
+  it('#1027 TC5 closes a reset password that arrives after the drawer was cancelled', async () => {
+    const answer = lateAnswer({ ok: true as const, ['data']: ISSUED });
+    const api = userApi();
+    api.resetPassword = vi.fn(() => answer.pending);
+    renderUsers(api, manageUsers, USER_ID);
+    await screen.findByRole('textbox', { name: 'Name' });
+    await fillIdentityCheck();
+    fireEvent.click(screen.getByRole('button', { name: 'Issue temporary password' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    answer.arrive();
+    await expectPasswordCloses();
+  });
+
   it('saves an edited user and a changed role assignment', async () => {
     const api = userApi();
     renderUsers(api, manageUsers, USER_ID);
