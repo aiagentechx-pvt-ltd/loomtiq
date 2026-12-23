@@ -211,8 +211,8 @@ export function saveExpectedReceiptCommand(
         throw invalid('expectedReceiptId', inventoryCommandErrors.notSupportedYet.message);
       }
       await checkSupplierAndLines(options, tx, input);
-      await assertDeclaredWithinTolerance(tx, input.lines);
       await assertSupplierDocumentRules(tx, input, options.branchId);
+      await assertDeclaredWithinTolerance(tx, input.lines);
       const id = uuidv7();
       const lines = input.lines.map(toNewLine);
       await insertReceiptOrRefuse(tx, {

@@ -3,6 +3,7 @@ import {
   commitPackingListSchema,
   packingListCommitResultSchema,
   packingListErrors,
+  purchasingCommandErrors,
   type CommitPackingListInput,
   type PackingListCommitResult,
   type PackingListPreview,
@@ -11,9 +12,9 @@ import {
 import { addDecimal, parseDecimal, plainString } from '@loomtiq/decimal';
 import { deriveCommandId, executeCommand, type WriteCaller } from '@loomtiq/write';
 import { expectedReceiptEdit } from '../domain/permissions';
-import { findExpectedReceiptNumber } from '../infra/expected-receipt-repository';
+import { findExpectedReceiptOutcome } from '../infra/expected-receipt-repository';
 import { saveExpectedReceiptCommand, submitExpectedReceiptCommand } from './expected-receipt';
-import { PurchasingRefusal, invalid } from './errors';
+import { PurchasingRefusal, invalid, refuseWith } from './errors';
 import type { PurchasingCommandOptions } from './options';
 import type { PackingListDeclaredPackage } from './packing-list-package-rows';
 import { previewPackingListForCommit } from './packing-list-preview';
@@ -85,6 +86,7 @@ async function saveAndSubmit(args: {
   readonly options: PurchasingCommandOptions;
   readonly request: CommitPackingListInput;
   readonly document: string;
+  readonly replaces: string | null;
   readonly lines: ReturnType<typeof saveLinesOf>;
 }): Promise<string> {
   const saved = await executeCommand(args.writer, saveExpectedReceiptCommand(args.options), {
@@ -95,7 +97,7 @@ async function saveAndSubmit(args: {
     expectedArrivalDate: args.request.expectedArrivalDate,
     supplierDocumentRef: args.document,
     vehicleRef: args.request.vehicleRef,
-    replaces: args.request.replaces,
+    replaces: args.replaces,
     source: { systemKey: PACKING_LIST_SOURCE, externalId: args.document },
     lines: args.lines,
   });
@@ -105,6 +107,23 @@ async function saveAndSubmit(args: {
     expectedVersion: FIRST_VERSION,
   });
   return saved.data.expectedReceiptId;
+}
+
+/** The number to report. A replayed import may name a receipt that was voided since: refuse that. */
+async function importedNumberOf(
+  reader: PurchasingReadCaller,
+  expectedReceiptId: string,
+): Promise<string> {
+  const outcome = await readInScope(reader, (tx) =>
+    findExpectedReceiptOutcome(tx, expectedReceiptId),
+  );
+  if (outcome?.status === 'voided') {
+    refuseWith(purchasingCommandErrors.expectedReceiptVoided, 'commandId');
+  }
+  if (!outcome?.number) {
+    throw new Error(`Expected receipt ${expectedReceiptId} was submitted without a number.`);
+  }
+  return outcome.number;
 }
 
 /** Saves and submits one expected receipt from a packing list; save and submit are separate transactions. */
@@ -117,7 +136,7 @@ export async function commitPackingList(args: {
 }): Promise<PackingListCommitResult> {
   await assertMaySubmit(args.writer);
   const request = parseQuery(commitPackingListSchema, args.payload);
-  const { preview, readyPackages } = await previewPackingListForCommit(args.reader, {
+  const { preview, replaces, readyPackages } = await previewPackingListForCommit(args.reader, {
     payload: request,
     fileBytes: args.fileBytes,
   });
@@ -127,20 +146,15 @@ export async function commitPackingList(args: {
     options: args.options,
     request,
     document,
+    replaces,
     lines: saveLinesOf(
       preview.rows.filter((row) => row.outcome === 'ready'),
       readyPackages,
     ),
   });
-  const number = await readInScope(args.reader, (tx) =>
-    findExpectedReceiptNumber(tx, expectedReceiptId),
-  );
-  if (number === null) {
-    throw new Error(`Expected receipt ${expectedReceiptId} was submitted without a number.`);
-  }
   return packingListCommitResultSchema.parse({
     commandId: request.commandId,
     expectedReceiptId,
-    number,
+    number: await importedNumberOf(args.reader, expectedReceiptId),
   });
 }
