@@ -2740,6 +2740,7 @@ export const en = {
   'purchasing.packingListUpload.open': 'Upload packing list (Excel)',
   'purchasing.packingListUpload.title': 'Upload packing list',
   'purchasing.packingListUpload.supplier': 'Supplier',
+  'purchasing.packingListUpload.suppliersFailed': 'The suppliers could not be loaded.',
   'purchasing.packingListUpload.arrival': 'Expected arrival',
   'purchasing.packingListUpload.vehicle': 'Vehicle',
   'purchasing.packingListUpload.downloadTemplate': 'Download template',
@@ -2767,6 +2768,31 @@ export const en = {
   'purchasing.packingListUpload.mapping': 'Column mapping',
   'purchasing.packingListUpload.mappingHint': 'Confirm the suggested columns, then preview again.',
   'purchasing.packingListUpload.confirmMapping': 'Use suggested mapping',
+  'purchasing.packingListUpload.noAnswer': 'The server did not answer.',
+  'purchasing.packingListUpload.importUnknown':
+    'The result of the import is not known. Press Import again: the same file is not imported twice.',
+  'purchasing.packingListReplace.alreadyOn': 'This document is already on {receipt}.',
+  'purchasing.packingListReplace.draft': 'a draft without a number',
+  'purchasing.packingListReplace.open': 'Replace it',
+  'purchasing.packingListReplace.readFailed': 'The receipt could not be read. Try again.',
+  'purchasing.packingListReplace.title': 'Replace {receipt}',
+  'purchasing.packingListReplace.body':
+    'This voids {receipt}, expected on {date}, and then imports this file in its place.',
+  'purchasing.packingListReplace.vehicleOnSite':
+    'The vehicle for {receipt} is on site. After the import, the gate must record it again on the new receipt.',
+  'purchasing.packingListReplace.gatePassIssued':
+    'The gate pass for {receipt} will no longer be valid. Issue a new one for the new receipt.',
+  'purchasing.packingListReplace.reason': 'Reason for voiding',
+  'purchasing.packingListReplace.confirm': 'Void and import',
+  'purchasing.packingListReplace.notImported':
+    'The packing list is not imported yet, but {receipt} is now voided. Check the file and import it.',
+  'purchasing.packingListReplace.voided': '{receipt} is now voided.',
+  'purchasing.packingListReplace.voidedElsewhere':
+    'Someone else already voided {receipt}. Check the preview, then import if the file is still right.',
+  'purchasing.packingListReplace.changedElsewhere':
+    'Someone else changed {receipt}, so it was not voided. Check the preview, then replace it again.',
+  'purchasing.packingListReplace.voidUnknown':
+    'It is not known whether {receipt} was voided. Check the preview, then import or replace again.',
   'purchasing.packingListUpload.imported': 'Imported {number} with {packages} packages.',
   'purchasing.packingListUpload.importedNoCount': 'Imported {number}.',
   'purchasing.orderList.title': 'Purchase orders',
@@ -3173,7 +3199,8 @@ export const en = {
   'quality.title': 'Inspection worklist',
   'quality.subtitle': 'Every inspection request in one queue, by where it is.',
   'quality.filter.search': 'Search item, lot code',
-  'quality.filter.kindTabs': 'Inspection kind',
+  'quality.filter.kind': 'Inspection kind',
+  'quality.filter.allKinds': 'All kinds',
   'quality.filter.standardTabs': 'Test type',
   'quality.filter.all': 'All',
   'quality.filter.standardsError': 'The test types could not be loaded.',
@@ -3195,7 +3222,7 @@ export const en = {
   'quality.card.due': 'Due {date}',
   'quality.card.typeOrKindLot': '{lead} · {lot} {quantity}',
   'quality.card.item': '{code} {name}',
-  'quality.card.supplier': '{name}',
+  'quality.card.itemAndSupplier': '{code} {name} · {supplier}',
   'quality.card.units': 'Handling units: {count}',
   'quality.card.inspector': 'Inspector {name}',
   'quality.card.progressNotRecorded': 'Progress is not recorded yet',
@@ -3259,6 +3286,10 @@ export const en = {
   'quality.disposition.release.blocked.receipt': 'This receipt failed, so it cannot be released.',
   'quality.disposition.heldStockNotCovered':
     'More stock is on hold than the open requests cover, so nothing was changed. Check the difference first (on hold / requested): {value}',
+  'quality.disposition.stockKeyUnderInspection':
+    'Request {value} holds the same stock and has not passed it, so nothing was released. Finish, move or reject that request first.',
+  'quality.disposition.heldStockShort':
+    'Another open request would be left with less stock than it asks for, so nothing was changed. Put the missing stock back first (on hold / requested): {value}',
   'quality.receipt.notFound': 'No request of this branch belongs to receipt {value}.',
   'quality.receipt.resultExists': 'This receipt already has a result ({value}).',
   'quality.receipt.alreadyReleased': 'A request of this receipt was already released ({value}).',
@@ -3969,6 +4000,7 @@ export const en = {
   'shipping.gateOut.cancelled':
     'This dispatch was cancelled. Do not let the vehicle through on this pass.',
   'shipping.gateOut.verified': 'Gate pass {number} verified',
+  'shipping.gateOut.verifiedLoad': '{customer} · {vehicle} · Units: {count}',
   'shipping.gateOut.check.matched': 'Pass or number matched',
   'shipping.gateOut.check.open': 'Ready for gate-out',
   'shipping.gateOut.retry': 'Try again',
@@ -3980,12 +4012,16 @@ export const en = {
   'shipping.detail.title': '{number} · {customer}',
   'shipping.detail.lines': 'Lines',
   'shipping.detail.shippedAt': 'Gone through the gate',
+  'shipping.detail.items': 'Items on this dispatch',
+  'shipping.detail.loadFailed': 'The rest of this dispatch could not be loaded.',
+  'shipping.detail.retry': 'Try again',
   'shipping.detail.open': 'Open dispatch',
   'shipping.cancel.action': 'Cancel dispatch',
   'shipping.cancel.title': 'Cancel dispatch {number}',
   'shipping.cancel.body':
     'Its gate pass stops working at the gate and its stock is free for another dispatch. Its number is not used again.',
   'shipping.cancel.reason': 'Reason',
+  'shipping.cancel.refusedNumber': 'Dispatch {number}',
   'shipping.cancel.confirm': 'Cancel dispatch',
   'shipping.cancel.keep': 'Keep dispatch',
   'shipping.cancel.error.alreadyShipped':
@@ -3993,10 +4029,11 @@ export const en = {
   'shipping.cancel.error.cancelled': 'This dispatch was already cancelled.',
   'shipping.empty.search': 'No dispatch matches this search.',
   'shipping.sheet.pass.band': 'GATE PASS — MATERIAL DISPATCH',
-  'shipping.sheet.pass.to': 'To: {customer}',
-  'shipping.sheet.pass.toPlace': 'To: {customer} · {destination}',
+  'shipping.sheet.pass.route': '{branch} → {customer}',
+  'shipping.sheet.pass.routeToPlace': '{branch} → {customer} · {destination}',
   'shipping.sheet.pass.items': 'Items on this pass',
   'shipping.sheet.pass.column.line': 'Line',
+  'shipping.sheet.pass.column.lot': 'Lot',
   'shipping.sheet.pass.column.unit': 'Unit',
   'shipping.sheet.pass.preparedBy': 'Prepared by: {name}',
   'shipping.sheet.pass.approvedBy': 'Approved by: ________',

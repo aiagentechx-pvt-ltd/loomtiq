@@ -166,6 +166,7 @@ export class MemoryShippingApi implements ShippingApi {
       number: result.number,
       status: 'ready',
       version: 1,
+      branchName: 'Riverside plant',
       businessDate,
       customerName: content.customerName,
       customerReference: content.customerReference,

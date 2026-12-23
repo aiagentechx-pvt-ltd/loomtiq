@@ -1,3 +1,6 @@
+// Nx loads a local .env file, whose NODE_ENV=development would make React Native run its animations.
+process.env['NODE_ENV'] = 'test';
+
 const config = {
   preset: 'jest-expo',
   // The first test in a suite pays for transforming React Native, which takes longer than

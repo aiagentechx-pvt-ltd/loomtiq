@@ -35,6 +35,7 @@ beforeEach(async () => {
     ports: shipping.ports(),
     businessDateOf,
     personNames: (_tx, ids) => Promise.resolve(new Map(ids.map((id) => [id, 'Clerk A']))),
+    branchNames: (_tx, ids) => Promise.resolve(new Map(ids.map((id) => [id, 'Riverside plant']))),
   });
 });
 

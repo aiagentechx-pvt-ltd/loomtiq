@@ -216,6 +216,8 @@ function sampleExpectedReceipt(purchaseOrder: PurchaseOrderDetail): ExpectedRece
     vehicleRef: 'VEH-0001',
     replaces: null,
     openGoodsReceiptId: null,
+    vehicleOnSite: false,
+    gatePassIssued: false,
     lines: [
       {
         lineId: sampleId(1, 11),

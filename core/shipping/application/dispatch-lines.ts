@@ -280,6 +280,7 @@ export function snapshotRows(checked: readonly CheckedLine[]): NewDispatchLine[]
     itemName: facts.item.name,
     placeId: facts.location.id,
     placeCode: facts.location.code,
+    lotCode: facts.lot?.code ?? null,
     variant: facts.variant,
     ...held,
   }));

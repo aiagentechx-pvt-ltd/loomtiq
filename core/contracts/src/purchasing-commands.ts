@@ -276,7 +276,9 @@ const expectedReceiptLine = z.object({
   purchaseOrderLineId: id,
   quantity: positiveQuantity,
   supplierLotCode: reference.nullable(),
-  units: z.array(declaredUnitSchema).max(purchasingLimits.declaredUnitsPerLineMax),
+  units: z
+    .array(declaredUnitSchema)
+    .max(purchasingLimits.declaredUnitsPerLineMax, purchasingMessages.tooManyPackagesOnLine),
 });
 
 export const saveExpectedReceiptSchema = z
@@ -305,6 +307,13 @@ export const saveExpectedReceiptSchema = z
     (command) =>
       new Set(command.lines.map((line) => line.purchaseOrderLineId)).size === command.lines.length,
     { message: purchasingMessages.duplicateLine, path: ['lines'] },
+  )
+  // The labels and the received packages list no more than this, so a larger receipt could not be opened there.
+  .refine(
+    (command) =>
+      command.lines.reduce((total, line) => total + line.units.length, 0) <=
+      purchasingLimits.labelsPerReceiptMax,
+    { message: purchasingMessages.tooManyPackages, path: ['lines'] },
   )
   .superRefine(checkPackageNumbers);
 

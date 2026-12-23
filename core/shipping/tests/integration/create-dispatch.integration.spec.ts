@@ -199,6 +199,23 @@ describe('create dispatch', () => {
     },
   );
 
+  it('#463 TC3 keeps the lot of loose stock and of stock in a unit, and none for stock without one', async () => {
+    const looseKey = stock.addKey({ lotCode: 'L-2190' });
+    const unitKey = stock.addKey({ lotCode: 'L-2191' });
+    const unitId = stock.addUnit([unitKey]);
+    const keyWithoutLot = stock.addKey();
+
+    const created = await create(
+      bodyOf([loose(looseKey, '10'), whole(unitId), loose(keyWithoutLot, '5')]),
+    );
+
+    const lines = await storedLines(created.data.dispatchId);
+    const lotOf = new Map(lines.map((line) => [line.stockKeyId, line.lotCode]));
+    expect(lotOf.get(looseKey)).toBe('L-2190');
+    expect(lotOf.get(unitKey)).toBe('L-2191');
+    expect(lotOf.get(keyWithoutLot)).toBeNull();
+  });
+
   it('FGD-T06 TC2 refuses stock that ready dispatches already take, and lets 20 pass', async () => {
     const { looseKey, unitId } = stockWithUnit();
     await create(bodyOf([loose(looseKey, '100'), whole(unitId)]));

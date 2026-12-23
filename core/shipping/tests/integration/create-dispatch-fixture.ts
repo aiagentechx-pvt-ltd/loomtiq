@@ -70,6 +70,7 @@ interface KeyOptions {
   readonly status?: StockLine['status'];
   readonly placeType?: string;
   readonly branchId?: string;
+  readonly lotCode?: string;
 }
 
 /** The owner of stock, as shipping sees it: unknown ids are absent, not errors. */
@@ -104,7 +105,10 @@ export class FakeStock {
       onHand: { value: options.onHand ?? '120', unit },
       reserved: { value: options.reserved ?? '0', unit },
       availableToPromise: null,
-      lot: null,
+      lot:
+        options.lotCode === undefined
+          ? null
+          : { id: uuidv7(), code: options.lotCode, attributes: [] },
       handlingUnit: null,
       lastMovementAt: '2026-12-22T00:00:00.000Z',
     });

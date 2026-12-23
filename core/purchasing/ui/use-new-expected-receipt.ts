@@ -13,6 +13,7 @@ import {
 } from './new-expected-receipt-logic';
 import type { PurchasingEntryApi } from './purchasing-read-api';
 import type { EntryUnit } from './quantity-entry';
+import { useOpenOrderSuppliers } from './use-open-order-suppliers';
 import { useReceiptDraft, type LineEntry } from './use-receipt-draft';
 import { useSubmitExpectedReceipt, type SubmitOutcome } from './use-submit-expected-receipt';
 
@@ -33,10 +34,6 @@ export interface WeightUnitsRead {
 
 /** The suppliers with open order lines, and the open lines of the chosen one. */
 function useOpenOrders(api: PurchasingEntryApi, supplierId: string) {
-  const loadSuppliers = useCallback(
-    async () => ({ rows: (await api.openOrderSuppliers()).rows, nextPageToken: null }),
-    [api],
-  );
   const loadLines = useCallback(
     (pageToken: string | undefined) =>
       supplierId === ''
@@ -44,7 +41,7 @@ function useOpenOrders(api: PurchasingEntryApi, supplierId: string) {
         : api.openOrderLines({ supplierId, pageSize: ORDER_LINE_PAGE_SIZE, pageToken }),
     [api, supplierId],
   );
-  const suppliers = usePagedLoad(loadSuppliers);
+  const suppliers = useOpenOrderSuppliers(api);
   const lines = usePagedLoad(loadLines);
   return { suppliers, lines };
 }

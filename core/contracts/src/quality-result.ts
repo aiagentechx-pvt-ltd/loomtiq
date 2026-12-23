@@ -66,6 +66,11 @@ export const qualityDecisionErrors = {
     code: 'held_stock_not_covered',
     message: 'More stock is on hold than the open requests cover, so nothing was changed.',
   },
+  heldStockShort: {
+    code: 'held_stock_short',
+    message:
+      'Another open request would be left with less stock than it asks for, so nothing was changed.',
+  },
   unitNotInRequest: {
     code: 'unit_not_in_request',
     message: 'This stock key is not part of the request.',

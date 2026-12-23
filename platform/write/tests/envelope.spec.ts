@@ -124,6 +124,22 @@ describe('the answer to a refused command', () => {
     });
   });
 
+  it('#1128 TC3 a command over the size limit is refused, so its id is dropped', async () => {
+    const body = { code: 'command_too_large', message: 'This document is too large to save.' };
+
+    await expect(readCommandRefusal(answer(413, body))).resolves.toEqual(body);
+  });
+
+  it.each([
+    ['with no code', { statusCode: 413, message: 'request entity too large' }],
+    ['with the code of a proxy', { code: 'too_big', message: 'Too big.' }],
+  ])('#1128 TC3 a 413 %s leaves the outcome unknown', async (_name, body) => {
+    await expect(readCommandRefusal(answer(413, body))).rejects.toMatchObject({
+      outcome: 'unknown',
+      status: 413,
+    });
+  });
+
   it.each([
     ['a 500 with a code', answer(500, { code: 'WRITE-001', message: 'Failed.' })],
     ['a 404 with no code', answer(404, { statusCode: 404, message: 'Cannot POST /v1/x' })],

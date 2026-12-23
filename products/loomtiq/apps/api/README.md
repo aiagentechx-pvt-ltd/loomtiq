@@ -54,6 +54,12 @@ The portal's address rate limit counts `request.ip` under `TRUSTED_PROXY_HOPS`. 
 
 The workers read the tenant lists (IAM's organisations, and those with a user) at most once every 5 minutes (`TENANT_LIST_REFRESH_MS`). A tenant that signs its first user in is picked up within that time.
 
+## Body limits
+
+`src/body-limit.ts` accepts JSON up to 2 MB under `/v1/`, which holds a receipt of 2,000 packages with lots, weights and attributes. A larger command is refused with `command_too_large` (413) before the sign-in is checked. Every other route, so each one that needs no sign-in, keeps the framework's 100 KB. File uploads have limits of their own. Never lower the limit: see the note in the file.
+
+A proxy in front of the API must accept 2 MB as well, or it refuses the command first and the screen can only say that the result is not known.
+
 ## Label printing
 
 `src/modules/labelling-ports.ts` gives `@loomtiq/labelling` its ports: label subjects from inventory (`describeHandlingUnits`, `readLocationsByIds`) and purchasing (`readDeclaredPackageSubjects`), the guarded sender of `@loomtiq/print`, new pallet codes from the company's `pallet` number series (`allocateBlock`), and the pack's label layouts and reprint reasons (`packs/industry/apparel/labelling`). `AppModuleOptions.printerSender` lets a test pass a fake sender.

@@ -9,9 +9,10 @@ import {
 import type { AppDatabase } from '@loomtiq/db';
 import type { CommandDefinition } from '@loomtiq/write';
 import { gateVisitEdit } from '../domain/permissions';
-import { findVisitById, recordVisitGateOut } from '../infra/gate-visit-repository';
+import { findVisitById, recordVisitsGateOut } from '../infra/gate-visit-repository';
 import { assertBranchInScope, type GateCommandOptions } from './gate-in';
 import { GateRefusal } from './refusal';
+import { gateOutAuditRow } from './voided-visits';
 
 const VISIT_FIELD = 'gateVisitId';
 
@@ -41,8 +42,8 @@ export function recordGateOutCommand(
     resultSchema: gateVisitResultSchema,
     handle: async ({ tx, input, scope, stamp }) => {
       assertBranchInScope(scope, options.branchId);
-      const left = await recordVisitGateOut(tx, {
-        gateVisitId: input.gateVisitId,
+      const [left] = await recordVisitsGateOut(tx, {
+        gateVisitIds: [input.gateVisitId],
         branchId: options.branchId,
         stamp,
       });
@@ -57,13 +58,11 @@ export function recordGateOutCommand(
           gateOutAt: stamp.at.toISOString(),
         },
         auditedRows: [
-          {
-            entity: 'gate_visit',
-            entityId: input.gateVisitId,
-            action: 'update',
+          gateOutAuditRow({
+            gateVisitId: input.gateVisitId,
             branchId: options.branchId,
-            fields: [{ field: 'gate_out_at', before: null, after: stamp.at.toISOString() }],
-          },
+            at: stamp.at,
+          }),
         ],
       };
     },

@@ -3,6 +3,7 @@ import type { CSSProperties, ReactElement } from 'react';
 import { useMessages } from '../provider/use-ui';
 
 const FACT_MIN_WIDTH = 140;
+const LABEL_LETTER_SPACING = '0.04em';
 
 export interface FactListEntry {
   key: string;
@@ -25,7 +26,8 @@ function isBlankText(value: string): boolean {
 }
 
 /**
- * A record's facts as a definition list: label above value, columns that fit at 140px.
+ * A record's facts as a definition list: a small label in capitals above a bold value, columns
+ * that fit at 140px.
  * A missing or blank value reads "Not set".
  */
 export function FactList({ entries }: { entries: readonly FactListItem[] }) {
@@ -39,16 +41,22 @@ export function FactList({ entries }: { entries: readonly FactListItem[] }) {
   };
   const labelStyle: CSSProperties = {
     color: token.colorTextSecondary,
-    fontWeight: 'var(--lq-font-weight-label)',
+    fontSize: token.fontSizeSM,
+    fontWeight: 'var(--lq-font-weight-heading)',
+    letterSpacing: LABEL_LETTER_SPACING,
+    textTransform: 'uppercase',
   };
   const valueStyle: CSSProperties = {
     margin: 0,
     color: token.colorText,
+    fontSize: token.fontSize,
+    fontWeight: 'var(--lq-font-weight-emphasis)',
     fontVariantNumeric: 'tabular-nums',
   };
   const notSetStyle: CSSProperties = {
     ...valueStyle,
     color: token.colorTextSecondary,
+    fontWeight: 'normal',
   };
 
   return (

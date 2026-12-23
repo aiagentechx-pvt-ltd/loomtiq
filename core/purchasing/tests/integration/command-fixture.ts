@@ -13,7 +13,7 @@ import {
   type SeededUser,
 } from '@loomtiq/testing';
 import { withScopedTransaction, type VerifiedAuthContext } from '@loomtiq/tenancy';
-import type { WriteCaller } from '@loomtiq/write';
+import { deriveCommandId, type WriteCaller } from '@loomtiq/write';
 import type { NamedRecord, PurchasingCommandOptions, UnitRecord } from '../../index';
 import type { PurchasingRequest } from '../../api/request';
 import type { PurchasingReadCaller } from '../../application/read-support';
@@ -286,6 +286,21 @@ export function auditedValues(user: SeededUser, entityId: string, fieldName: str
       .orderBy(auditEntryProbe.id);
     return rows.map((row) => row.after);
   });
+}
+
+/** The command id a packing list preview derives at the home branch, or at the branch given. */
+export function packingListCommandId(source: {
+  supplierId: string;
+  document: string;
+  replaces?: string | null;
+  branchId?: string;
+}): string {
+  const { supplierId, document, replaces = null, branchId = home().branch.id } = source;
+  const importKey = `branch:${branchId}:supplier_document:${document}`;
+  return deriveCommandId(
+    supplierId,
+    replaces === null ? importKey : `${importKey}:replaces:${replaces}`,
+  );
 }
 
 /** Receipts and audit rows now in the database: what a rolled-back command must not leave. */
