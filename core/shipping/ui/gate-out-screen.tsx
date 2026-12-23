@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import type { DispatchSheet } from '@loomtiq/contracts';
 import {
   Button,
@@ -6,10 +7,10 @@ import {
   ScanField,
   SectionCard,
   StatusChip,
-  textOrDash,
 } from '@loomtiq/ui/form';
 import { PageFrame, useBranchClock, useMessages, type Crumb } from '@loomtiq/ui/shell';
 import { statusLooks } from './dispatch-table';
+import { transportFacts } from './transport-facts';
 import { useGateOut, type GateOutApi } from './use-gate-out';
 
 const gateOutCrumbs: Crumb[] = [
@@ -36,6 +37,11 @@ function VerifiedBanner({ sheet }: { sheet: DispatchSheet }) {
     <InlineAlert
       tone="success"
       title={t('shipping.gateOut.verified', { number: sheet.passNumber })}
+      description={t('shipping.gateOut.verifiedLoad', {
+        customer: sheet.customerName,
+        vehicle: sheet.vehicleRef,
+        count: String(sheet.unitCount),
+      })}
       end={
         <span style={{ display: 'inline-flex', gap: 8 }}>
           <StatusChip tone="success">{t('shipping.gateOut.check.matched')}</StatusChip>
@@ -56,9 +62,11 @@ function GateAction({ sheet, shippedAt, isBusy, onConfirm }: DispatchCardProps) 
   }
   if (goneAt === null) {
     return (
-      <Button primary busy={isBusy} onClick={onConfirm}>
-        {t('shipping.gateOut.confirm')}
-      </Button>
+      <div className="lq-row-actions">
+        <Button primary busy={isBusy} onClick={onConfirm}>
+          {t('shipping.gateOut.confirm')}
+        </Button>
+      </div>
     );
   }
   return (
@@ -103,9 +111,7 @@ function DispatchCard(props: DispatchCardProps) {
         entries={[
           { key: 'pass', label: t('shipping.gateOut.passNumber'), value: sheet.passNumber },
           { key: 'customer', label: t('shipping.column.customer'), value: sheet.customerName },
-          { key: 'vehicle', label: t('shipping.form.vehicle'), value: sheet.vehicleRef },
-          { key: 'driver', label: t('shipping.form.driver'), value: sheet.driverName },
-          { key: 'seal', label: t('shipping.form.seal'), value: textOrDash(sheet.sealRef) },
+          ...transportFacts(sheet, t),
           { key: 'units', label: t('shipping.column.units'), value: String(sheet.unitCount) },
           { key: 'lines', label: t('shipping.gateOut.lines'), value: String(sheet.lines.length) },
         ]}
@@ -113,6 +119,63 @@ function DispatchCard(props: DispatchCardProps) {
       <GateAction {...props} />
     </SectionCard>
   );
+}
+
+interface ProblemAlertProps {
+  words: string;
+  /** Grows when the same problem happens again, so that it is told again. */
+  sequence?: number;
+  onRetry?: () => void;
+}
+
+/** Confirm sits below the card, so this alert may be out of view: it scrolls to itself, and leaves the focus where the guard works. */
+function ProblemAlert({ words, sequence = 0, onRetry }: ProblemAlertProps) {
+  const t = useMessages();
+  const alertBox = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    alertBox.current?.scrollIntoView({ block: 'nearest' });
+  }, [sequence]);
+  return (
+    <div ref={alertBox}>
+      <InlineAlert
+        tone="error"
+        // A screen reader speaks the alert again only when its words are added anew.
+        title={<span key={sequence}>{words}</span>}
+        action={
+          onRetry === undefined
+            ? undefined
+            : { label: t('shipping.gateOut.retry'), button: true, onClick: onRetry }
+        }
+      />
+    </div>
+  );
+}
+
+/** What went wrong with the last scan or gate-out; nothing while all is well. */
+function GateProblem({ gate }: { gate: ReturnType<typeof useGateOut> }) {
+  const t = useMessages();
+  const { scanned, failure } = gate;
+  if (failure !== null) {
+    return (
+      <ProblemAlert
+        words={failure.words}
+        sequence={failure.sequence}
+        onRetry={gate.canRetry ? () => void gate.confirm() : undefined}
+      />
+    );
+  }
+  if (scanned.kind === 'missing') {
+    return <ProblemAlert words={t('shipping.gateOut.noMatch')} />;
+  }
+  if (scanned.kind === 'lookupFailed') {
+    return (
+      <ProblemAlert
+        words={t('shipping.gateOut.lookupFailed', { code: scanned.code })}
+        onRetry={() => void gate.retryLookup(scanned.code)}
+      />
+    );
+  }
+  return null;
 }
 
 /** The guard scans the outbound pass (or types its number), checks the vehicle and records gate-out. */
@@ -126,6 +189,7 @@ export function GateOutScreen({ api }: GateOutScreenProps) {
       titleKey="shipping.gateOut.title"
       subtitle={t('shipping.gateOut.subtitle')}
     >
+      <GateProblem gate={gate} />
       <ScanField
         key={gate.focusKey}
         labelKey="shipping.gateOut.scan"
@@ -134,20 +198,6 @@ export function GateOutScreen({ api }: GateOutScreenProps) {
         onScan={(code) => void gate.scan(code)}
         onPendingText={gate.setPendingText}
       />
-      {scanned.kind === 'missing' ? (
-        <InlineAlert tone="error" title={t('shipping.gateOut.noMatch')} />
-      ) : null}
-      {scanned.kind === 'lookupFailed' ? (
-        <InlineAlert
-          tone="error"
-          title={t('shipping.gateOut.lookupFailed', { code: scanned.code })}
-          action={{
-            label: t('shipping.gateOut.retry'),
-            button: true,
-            onClick: () => void gate.scan(scanned.code),
-          }}
-        />
-      ) : null}
       {scanned.kind === 'found' ? (
         <DispatchCard
           sheet={scanned.sheet}
@@ -156,21 +206,6 @@ export function GateOutScreen({ api }: GateOutScreenProps) {
           onConfirm={() => void gate.confirm()}
         />
       ) : null}
-      {gate.failure === null ? null : (
-        <InlineAlert
-          tone="error"
-          title={gate.failure}
-          action={
-            gate.canRetry
-              ? {
-                  label: t('shipping.gateOut.retry'),
-                  button: true,
-                  onClick: () => void gate.confirm(),
-                }
-              : undefined
-          }
-        />
-      )}
       <p className="lq-field-hint">{t('shipping.gateOut.footnote')}</p>
     </PageFrame>
   );

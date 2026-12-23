@@ -39,6 +39,7 @@ function lineOf(line: DispatchLineRow) {
         ? null
         : { id: line.variantId, code: line.variantCode, label: line.variantLabel },
     place: { id: line.placeId, code: line.placeCode },
+    lotCode: line.lotCode,
     quantity: { value: line.quantityValue, unit: line.quantityUnit },
     handlingUnit: unitOf(line.unitId, line.unitCode, line.unitTypeKey),
     namedUnit:
@@ -59,7 +60,7 @@ function shippedOf(row: DispatchRow) {
   };
 }
 
-/** The sheets of the dispatches: one query for the lines and one port call for the creators' names. */
+/** The sheets of the dispatches: one query for the lines and one port call each for the creators' and branches' names. */
 async function sheetsOf(
   tx: AppDatabase,
   reader: ShippingReader,
@@ -76,6 +77,10 @@ async function sheetsOf(
     tx,
     rows.map((row) => row.createdBy),
   );
+  const branchNames = await reader.branchNames(
+    tx,
+    rows.map((row) => row.branchId),
+  );
   return rows.map((row) => {
     const own = lines.filter((line) => line.dispatchId === row.id);
     const creatorName = names.get(row.createdBy);
@@ -84,11 +89,18 @@ async function sheetsOf(
         `Dispatch ${row.number} has a creator ${row.createdBy} with no name to show.`,
       );
     }
+    const branchName = branchNames.get(row.branchId);
+    if (branchName === undefined) {
+      throw new Error(
+        `Dispatch ${row.number} leaves from branch ${row.branchId}, which has no name to show.`,
+      );
+    }
     return dispatchSheetSchema.parse({
       dispatchId: row.id,
       number: row.number,
       status: row.status,
       version: row.version,
+      branchName,
       businessDate: row.businessDate,
       customerName: row.customerName,
       customerReference: row.customerReference,

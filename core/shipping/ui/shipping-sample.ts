@@ -27,6 +27,7 @@ export function createShippingSample(): { ready: DispatchSheet; shipped: Dispatc
     number: 'DSP-00001',
     status: 'ready',
     version: 1,
+    branchName: 'Riverside plant',
     businessDate: '2026-12-01',
     customerName: 'First Customer',
     customerReference: 'CO-1001',
@@ -47,6 +48,7 @@ export function createShippingSample(): { ready: DispatchSheet; shipped: Dispatc
         item: { id: shippingSampleIds.itemA, code: 'item_a', name: 'Item A' },
         variant: null,
         place: { id: shippingSampleIds.place, code: 'DOCK-1' },
+        lotCode: 'L-2190',
         quantity: { value: '12.000000', unit: 'H87' },
         handlingUnit: {
           id: shippingSampleIds.handlingUnit,
