@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import {
   deleteKeptCommand,
+  forgetOldCommands,
   FORGET_AFTER_DAYS,
   keepCommand,
   placeKeyOf,
@@ -66,6 +67,28 @@ describe('kept commands', () => {
     });
   });
 
+  it('#975 TC1 keeps nothing of the body once it can no longer be sent, whoever sent it', () => {
+    const { entryKey } = keepCommand(placeKey, command, sentAt);
+
+    forgetOldCommands(daysLater(SEND_AGAIN_DAYS, 1));
+
+    expect(localStorage.getItem(entryKey ?? '')).toBe(
+      JSON.stringify({ sentAt: sentAt.toISOString() }),
+    );
+  });
+
+  it('#975 TC1 gives the command that can be sent before an older one that cannot', () => {
+    keepCommand(placeKey, command, sentAt);
+    const newer = { ...command, commandId: 'id-2' };
+    const { entryKey } = keepCommand(placeKey, newer, daysLater(SEND_AGAIN_DAYS));
+    const now = daysLater(SEND_AGAIN_DAYS + 1);
+    expect(readKeptCommand(placeKey, schema, now)?.command).toEqual(newer);
+
+    deleteKeptCommand(entryKey ?? '');
+
+    expect(readKeptCommand(placeKey, schema, now)).toMatchObject({ command: null });
+  });
+
   it('#975 TC1 cannot be sent again when it is dated further ahead than its life', () => {
     keepCommand(placeKey, command, daysLater(SEND_AGAIN_DAYS + 1));
 
@@ -116,6 +139,7 @@ describe('kept commands', () => {
 
     expect(keepCommand(placeKey, command, sentAt)).toMatchObject({ entryKey: null, command });
     expect(readKeptCommand(placeKey, schema, sentAt)).toBeNull();
+    expect(() => forgetOldCommands(sentAt)).not.toThrow();
     expect(() => deleteKeptCommand(kept.entryKey ?? '')).not.toThrow();
   });
 });

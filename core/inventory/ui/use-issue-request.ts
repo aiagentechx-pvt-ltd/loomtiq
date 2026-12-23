@@ -103,8 +103,11 @@ function useLineChoices(held: readonly ReservationRow[]) {
   return { picked, pickedRows, quantityOf, problemOf, canConfirm, toggle, setQuantity };
 }
 
-/** What the last send left to say: at the refused line when the server named one, else above the table. */
-function useIssueNotice() {
+/**
+ * What the last send left to say: at the refused line when the table shows it, else above the
+ * table. An issue sent again after a reload can name a reservation that has left the table.
+ */
+function useIssueNotice(shownRows: readonly ReservationRow[]) {
   const t = useMessages();
   const [failure, setFailure] = useState<string | null>(null);
   const [refusedLine, setRefusedLine] = useState<RefusedLine | null>(null);
@@ -117,8 +120,9 @@ function useIssueNotice() {
   function showRefusal(error: InventoryCommandFailure, command: IssueAgainstRequestCommand) {
     const words = refusalWords(error, t);
     const line = refusedLineOf(error, command, words);
-    setRefusedLine(line);
-    setFailure(line === null ? words : null);
+    const isLineShown = shownRows.some((row) => row.reservationId === line?.reservationId);
+    setRefusedLine(isLineShown ? line : null);
+    setFailure(isLineShown ? null : words);
   }
 
   return { failure, refusedLine, showFailure, showRefusal };
@@ -138,7 +142,7 @@ export function useIssueLines(api: MaterialRequestApi, source: IssueSource) {
   const ids = useIntentCommandId();
   const { held, offer, send, dropOffer, notJudgedWords } = useHeldIssue(source.request);
   const choices = useLineChoices(source.held);
-  const { failure, refusedLine, showFailure, showRefusal } = useIssueNotice();
+  const { failure, refusedLine, showFailure, showRefusal } = useIssueNotice(source.held);
   const [isBusy, setIsBusy] = useState(false);
   const [isIssued, setIsIssued] = useState(false);
 

@@ -13,9 +13,16 @@ import {
   RaiseMaterialRequestScreen,
   type InventoryCommandApi,
   type HandlingUnitApi,
+  type MaterialRequestApi,
 } from '@loomtiq/inventory/ui';
 import { CommandNotJudgedError } from '@loomtiq/write/envelope';
-import { bodyOf, busyGateway, unknownWords, type FetchStub } from '../lost-answer-fixtures';
+import {
+  bodyOf,
+  busyGateway,
+  refusalAt,
+  unknownWords,
+  type FetchStub,
+} from '../lost-answer-fixtures';
 import { SignedIn } from '../signed-in';
 import {
   changeTo,
@@ -72,16 +79,20 @@ function choose(selectName: string, optionTitle: string) {
   fireEvent.click(option);
 }
 
-async function issueScreen(fetchImpl: FetchStub) {
+async function issueApi(fetchImpl: FetchStub) {
   const memory = new MemoryMaterialRequestApi();
   await memory.allocate({
     commandId: '0199b2a0-7c31-7abc-8def-990000000001',
     businessDate: '2026-12-14',
     requestLineIds: request.lines.map((line) => line.lineId),
   });
+  return Object.assign(memory, { issue: httpMaterialRequestApi(fetchImpl).issue });
+}
+
+function issueScreen(api: MaterialRequestApi) {
   return (
     <IssueScreen
-      api={Object.assign(memory, { issue: httpMaterialRequestApi(fetchImpl).issue })}
+      api={api}
       materialRequestId={request.materialRequestId}
       canIssue
       boardHref="/allocation"
@@ -90,15 +101,20 @@ async function issueScreen(fetchImpl: FetchStub) {
   );
 }
 
+/** Issues the first line, whose answer is lost. */
+async function loseFirstIssue() {
+  await screen.findByRole('table', { name: 'Stock held for this request' });
+  fireEvent.click(screen.getAllByRole('checkbox')[0] ?? document.body);
+  fireEvent.click(screen.getByRole('button', { name: /Confirm issue/ }));
+  await screen.findByText(unknownWords);
+}
+
 describe('an inventory command kept over a new sign-in', () => {
   it('#975 TC1 issue against a request: the same issue is offered to the same person only', async () => {
     const fetchImpl = vi.fn<typeof fetch>(() => Promise.resolve(busyGateway()));
-    const issue = await issueScreen(fetchImpl);
+    const issue = issueScreen(await issueApi(fetchImpl));
     reopen(issue);
-    await screen.findByRole('table', { name: 'Stock held for this request' });
-    fireEvent.click(screen.getAllByRole('checkbox')[0] ?? document.body);
-    fireEvent.click(screen.getByRole('button', { name: /Confirm issue/ }));
-    await screen.findByText(unknownWords);
+    await loseFirstIssue();
 
     reopen(issue, 'person-2');
     await screen.findByRole('table', { name: 'Stock held for this request' });
@@ -114,6 +130,39 @@ describe('an inventory command kept over a new sign-in', () => {
 
     await waitFor(() => expect(fetchImpl).toHaveBeenCalledTimes(2));
     expect(bodyOf(fetchImpl, 1)).toEqual(bodyOf(fetchImpl, 0));
+  });
+
+  it.each([
+    [
+      'the stock it names is no longer held',
+      () => refusalAt('lines.0.reservationId', 'The reservation is not open.'),
+      'The reservation is not open.',
+    ],
+    [
+      'it was already saved',
+      () =>
+        Response.json(
+          { code: 'idempotency_conflict', message: 'Used with different content.' },
+          { status: 409 },
+        ),
+      'This was already saved the first time it was sent. Check it before you enter it again.',
+    ],
+  ])('#975 TC1 issue against a request: says above the table that %s', async (_, answer, words) => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(busyGateway())
+      .mockImplementation(() => Promise.resolve(answer()));
+    const api = await issueApi(fetchImpl);
+    reopen(issueScreen(api));
+    await loseFirstIssue();
+    const reservations = await api.reservations(request.materialRequestId);
+    const nothingHeld = { ...reservations, rows: [] };
+
+    reopen(issueScreen(Object.assign(api, { reservations: () => Promise.resolve(nothingHeld) })));
+    fireEvent.click(await sendAgainButton());
+
+    expect(await screen.findByText(words)).toBeInTheDocument();
+    noOffer();
   });
 
   it('#975 TC1 raise a request: a dropped offer frees the form and does not come back', async () => {

@@ -178,10 +178,10 @@ export async function readWriteFailure(response: JsonBody): Promise<WriteFailure
 
 /**
  * A coded answer with one of these is the write path judging the command: invalid (400), not found
- * (404), version conflict, in use or id reused with other content (409), and a coded business
- * refusal (422). `executeCommand` looks for a receipt before it refuses, so no earlier send of the
- * same body was applied. A `write_conflict_retry` (409) is the exception: an earlier send may still
- * be running, so it does not judge the command.
+ * (404), version conflict or in use (409), and a coded business refusal (422). `executeCommand`
+ * looks for a receipt before it refuses, so no earlier send of the same body was applied. Two 409
+ * codes are the exceptions: with `write_conflict_retry` an earlier send may still be running, and
+ * `idempotency_conflict` says that an earlier send with this id was saved.
  */
 const JUDGED_STATUSES: ReadonlySet<number> = new Set([400, 404, 409, 422]);
 /** Sign-in and permission are checked before the receipt is read. */
@@ -191,13 +191,15 @@ const TURNED_AWAY_STATUSES: ReadonlySet<number> = new Set([401, 403]);
  * An error answer that does not judge the command, so its id must be kept:
  * - `notJudged`: turned away before it was judged, or rolled back by a retryable conflict; an
  *   earlier send may still have been applied;
- * - `unknown`: this send may have been applied.
+ * - `unknown`: this send may have been applied;
+ * - `alreadySaved`: the id has a receipt for another body. The client makes an id once, so its first
+ *   send was saved, and a release has since changed how the server reads the same body.
  */
 export class CommandNotJudgedError extends Error {
   constructor(
     readonly status: number,
     message: string,
-    readonly outcome: 'notJudged' | 'unknown' = TURNED_AWAY_STATUSES.has(status)
+    readonly outcome: 'notJudged' | 'unknown' | 'alreadySaved' = TURNED_AWAY_STATUSES.has(status)
       ? 'notJudged'
       : 'unknown',
   ) {
@@ -214,6 +216,9 @@ export async function readCommandRefusal(
   const parsed = writeFailureSchema.safeParse(await response.json().catch(() => null));
   if (parsed.success && parsed.data.code === WriteErrorCode.retryableConflict) {
     throw new CommandNotJudgedError(status, parsed.data.message, 'notJudged');
+  }
+  if (parsed.success && parsed.data.code === WriteErrorCode.idempotencyConflict) {
+    throw new CommandNotJudgedError(status, parsed.data.message, 'alreadySaved');
   }
   if (parsed.success && JUDGED_STATUSES.has(status)) {
     return parsed.data;

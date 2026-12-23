@@ -90,14 +90,18 @@ const firstSend = new Date('2026-12-14T23:59:00.000Z');
 const lostAnswer = new TypeError('Failed to fetch');
 
 /** Opens the screen as a person, as after a reload or a sign-in. */
-function openScreen({ personId = 'person-1', place = commandPlace.place } = {}) {
+function openScreen({
+  personId = 'person-1',
+  place = commandPlace.place,
+  schema = commandPlace.schema,
+} = {}) {
   const signedIn = ({ children }: { children: ReactNode }) => (
     <CommandOwnerProvider owner={{ tenantId: 'tenant-1', personId, branchId: 'branch-1' }}>
       {children}
     </CommandOwnerProvider>
   );
   const { result, unmount, rerender } = renderHook(
-    (current: { place: string }) => useHeldCommand({ ...commandPlace, place: current.place }),
+    (current: { place: string }) => useHeldCommand({ schema, place: current.place }),
     { wrapper: signedIn, initialProps: { place } },
   );
   async function sendTo(post: () => Promise<unknown>, sent = result.current.held ?? command) {
@@ -180,6 +184,42 @@ describe('useHeldCommand with a place in the browser', () => {
     expect(after.result.current).toMatchObject({ held: null, offer: null });
     after.unmount();
     expect(openScreen().result.current.offer).toBeNull();
+  });
+
+  it('#975 TC1 says that it was already saved when a release changed the body in between', async () => {
+    const before = openScreen();
+    await before.sendTo(() => Promise.reject(lostAnswer));
+    before.unmount();
+    const withNewDefault = commandPlace.schema.extend({ priority: z.string().default('normal') });
+    const after = openScreen({ schema: withNewDefault });
+    expect(after.result.current.held).toEqual({ ...command, priority: 'normal' });
+    const alreadySaved = failure('alreadySaved', 409, 'Used with different content.');
+
+    await after.sendTo(() => Promise.reject(alreadySaved));
+
+    expect(after.result.current).toMatchObject({ held: null, offer: null });
+    expect(after.result.current.notJudgedWords(alreadySaved)).toBe(
+      'This was already saved the first time it was sent. Check it before you enter it again.',
+    );
+    after.unmount();
+    expect(openScreen().result.current.offer).toBeNull();
+  });
+
+  it('#975 TC1 offers the command of another tab once the first one is settled', async () => {
+    const [first, second] = [openScreen(), openScreen()];
+    await first.sendTo(() => Promise.reject(lostAnswer));
+    vi.setSystemTime(new Date('2026-12-15T08:00:00.000Z'));
+    const other = { ...command, commandId: 'id-2' };
+    await second.sendTo(() => Promise.reject(lostAnswer), other);
+    first.unmount();
+    second.unmount();
+    const after = openScreen();
+    expect(after.result.current.held).toEqual(command);
+
+    await after.sendTo(() => Promise.resolve('saved'));
+
+    expect(after.result.current.held).toEqual(other);
+    expect(after.result.current.offer?.kind).toBe('sendAgain');
   });
 
   it('#975 TC1 keeps offering it with its first instant while the answer stays lost', async () => {

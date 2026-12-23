@@ -14,13 +14,14 @@ const MILLISECONDS_PER_DAY = 86_400_000;
 export const SEND_AGAIN_DAYS = 7;
 
 /**
- * When a kept command is deleted, whoever it belongs to: its body can name people, and its owner
- * may never use this browser again. Until then the owner is told that it is too old to send.
+ * When the last trace of a kept command is deleted, whoever it belongs to. Its body goes once it
+ * can no longer be sent, because it can name people; the instant of its first send stays until now,
+ * so that its owner is told that something was too old to send.
  */
 export const FORGET_AFTER_DAYS = 14;
 
 /** What storage holds. Anybody can change it in the browser, so it is checked on every read. */
-const entrySchema = z.object({ sentAt: z.iso.datetime(), command: z.unknown() });
+const entrySchema = z.object({ sentAt: z.iso.datetime(), command: z.unknown().optional() });
 
 export interface KeptCommand<Command> {
   /** The storage key, or null when the browser could not store it. */
@@ -61,7 +62,10 @@ function keptKeys(): string[] {
   );
 }
 
-/** Deletes every broken entry and every one past `FORGET_AFTER_DAYS`, and returns the others. */
+/**
+ * Deletes every broken entry and every one past `FORGET_AFTER_DAYS`, and returns the others. One
+ * past `SEND_AGAIN_DAYS` keeps only the instant of its first send.
+ */
 function readEntries(now: Date) {
   return keptKeys().flatMap((entryKey) => {
     const entry = parseEntry(localStorage.getItem(entryKey));
@@ -69,26 +73,39 @@ function readEntries(now: Date) {
       localStorage.removeItem(entryKey);
       return [];
     }
+    const { sentAt } = entry;
+    if (daysFrom(sentAt, now) > SEND_AGAIN_DAYS) {
+      localStorage.setItem(entryKey, JSON.stringify({ sentAt }));
+      return [{ entryKey, sentAt }];
+    }
     return [{ entryKey, ...entry }];
   });
 }
 
-/** The oldest command kept at the place, or null when there is none or storage cannot be read. */
+/** The shell calls it when it starts, so a body goes on time also when nobody opens its screen. */
+export function forgetOldCommands(now: Date): void {
+  try {
+    readEntries(now);
+  } catch {
+    // Storage is blocked, so nothing was kept.
+  }
+}
+
+/**
+ * The command kept at the place, or null when there is none or storage cannot be read. The oldest
+ * one that can be sent comes first: one that is too old must not hide it.
+ */
 export function readKeptCommand<Command>(
   placeKey: string,
   schema: z.ZodType<Command>,
   now: Date,
 ): KeptCommand<Command> | null {
   try {
-    const [oldest] = readEntries(now)
+    const keptHere = readEntries(now)
       .filter((entry) => entry.entryKey.startsWith(placeKey))
-      .sort((left, right) => left.sentAt.localeCompare(right.sentAt));
-    if (oldest === undefined) {
-      return null;
-    }
-    const canSendAgain = daysFrom(oldest.sentAt, now) <= SEND_AGAIN_DAYS;
-    const command = canSendAgain ? (schema.safeParse(oldest.command).data ?? null) : null;
-    return { ...oldest, command };
+      .sort((left, right) => left.sentAt.localeCompare(right.sentAt))
+      .map((entry) => ({ ...entry, command: schema.safeParse(entry.command).data ?? null }));
+    return keptHere.find((kept) => kept.command !== null) ?? keptHere[0] ?? null;
   } catch {
     // Storage is blocked: the screen works, and nothing was kept.
     return null;

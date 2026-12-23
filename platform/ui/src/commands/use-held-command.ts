@@ -13,19 +13,20 @@ import {
 
 const HTTP_UNAUTHORIZED = 401;
 
-type SendOutcome = 'refused' | 'notJudged' | 'unknown';
+const MARKED_OUTCOMES = ['refused', 'alreadySaved', 'notJudged'] as const;
+
+type SendOutcome = (typeof MARKED_OUTCOMES)[number] | 'unknown';
 
 /**
  * What a failed send says about the command: the API clients mark their errors with an `outcome`.
  * An error without one (no network, an answer that is not the result) leaves it unknown.
  */
 function outcomeOf(error: unknown): SendOutcome {
-  if (error instanceof Error && 'outcome' in error) {
-    if (error.outcome === 'refused' || error.outcome === 'notJudged') {
-      return error.outcome;
-    }
+  if (!(error instanceof Error && 'outcome' in error)) {
+    return 'unknown';
   }
-  return 'unknown';
+  const { outcome } = error;
+  return MARKED_OUTCOMES.find((marked) => marked === outcome) ?? 'unknown';
 }
 
 function isSignedOut(error: unknown): boolean {
@@ -121,7 +122,10 @@ function useHeldState<Command>(commandPlace: CommandPlace<Command> | undefined) 
       if (kept.entryKey !== null) {
         deleteKeptCommand(kept.entryKey);
       }
-      changeHere((now) => ({ ...now, held: null, found: now.found === kept ? null : now.found }));
+      // Another command may be kept at the place, such as one of another tab: it is offered next.
+      changeHere((now) =>
+        now.found === kept ? openPlace(placeKey, commandPlace?.schema) : { ...now, held: null },
+      );
     },
   };
 }
@@ -129,8 +133,8 @@ function useHeldState<Command>(commandPlace: CommandPlace<Command> | undefined) 
 /**
  * Keeps a command whose outcome is not known, so that the next press sends the same one again:
  * its id and its whole body, business date included. While `held` is set the form is locked and
- * the caller sends `held` instead of building a new command. An answer that judges the command,
- * accepted or refused, lets it go.
+ * the caller sends `held` instead of building a new command. An answer that settles the command,
+ * accepted, refused or saved by an earlier send, lets it go.
  *
  * With a `commandPlace` the command also outlives the screen: it is kept in the browser from before
  * the send until it is judged, for the signed-in person only. The next time that person opens the
@@ -159,7 +163,7 @@ export function useHeldCommand<Command extends object>(commandPlace?: CommandPla
       const outcome = outcomeOf(error);
       if (outcome === 'unknown') {
         hold(sent);
-      } else if (outcome === 'refused' || sentBefore === null) {
+      } else if (outcome !== 'notJudged' || sentBefore === null) {
         letGo(sent);
       }
       throw error;
@@ -175,8 +179,11 @@ export function useHeldCommand<Command extends object>(commandPlace?: CommandPla
     }
   }
 
-  /** What to tell the person after a send that was not judged. A refusal has the server's words. */
+  /** What to tell the person after a send that was not refused. A refusal has the server's words. */
   function notJudgedWords(error: unknown): string {
+    if (outcomeOf(error) === 'alreadySaved') {
+      return t('form.held.alreadySaved');
+    }
     if (outcomeOf(error) !== 'notJudged' || !(error instanceof Error)) {
       return t('floor.receive.action.unknown');
     }
