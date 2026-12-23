@@ -14,6 +14,7 @@ import {
   waitingReadPaths,
   type ConfirmGoodsReceiptInput,
   type DiscardGoodsReceiptDraftInput,
+  type SaveExpectedReceiptInput,
   type SaveGoodsReceiptDraftInput,
 } from '@loomtiq/contracts';
 import { sampleGatePassCode, sampleGatePassResult, sampleGatePassSheet } from './gate-pass-sample';
@@ -639,5 +640,119 @@ describe('http purchase order list and import client', () => {
       );
     }
     expect(await api.orderImportTemplate()).toEqual({ ok: false, failure });
+  });
+});
+
+const expectedReceiptId = receivingSampleIds.expectedReceipt;
+const openLine = {
+  purchaseOrder: { id: receivingSampleIds.purchaseOrder, number: 'PO-0001' },
+  purchaseOrderLineId: receivingSampleIds.purchaseOrderLine,
+  lineNumber: 1,
+  item: { id: receivingSampleIds.item, code: 'ITEM-001', name: 'Sample item' },
+  openQuantity: { value: '100', unit: 'H87' },
+  declaredOnOtherExpectedReceipts: { value: '0', unit: 'H87' },
+  unitDecimals: 0,
+  expectedDate: null,
+};
+const saveExpectedCommand: SaveExpectedReceiptInput = {
+  commandId,
+  expectedReceiptId: null,
+  expectedVersion: null,
+  supplierId: receivingSampleIds.supplier,
+  expectedArrivalDate: '2026-12-10',
+  supplierDocumentRef: null,
+  vehicleRef: null,
+  replaces: null,
+  source: null,
+  lines: [
+    {
+      purchaseOrderLineId: receivingSampleIds.purchaseOrderLine,
+      quantity: { value: '12', unit: 'H87' },
+      supplierLotCode: null,
+      units: [],
+    },
+  ],
+};
+const submitCommand = { commandId, expectedReceiptId: 'id/with space', expectedVersion: 1 };
+const voidCommand = { ...submitCommand, reason: 'Wrong supplier' };
+const expectedResult = { commandId, expectedReceiptId, version: 1 };
+const openLinesQuery = { supplierId: receivingSampleIds.supplier, pageSize: 20 };
+const receiptPath = '/v1/purchasing/expected-receipts';
+
+describe('http expected receipt entry client', () => {
+  it.each([
+    {
+      name: 'openOrderSuppliers',
+      call: (api: PurchasingApi) => api.openOrderSuppliers(),
+      path: '/v1/purchasing/open-order-lines/suppliers',
+      answer: { rows: [purchasingReceivingSample.purchaseOrder.supplier] },
+    },
+    {
+      name: 'openOrderLines',
+      call: (api: PurchasingApi) => api.openOrderLines(openLinesQuery),
+      path: `/v1/purchasing/open-order-lines?supplierId=${receivingSampleIds.supplier}&pageSize=20`,
+      answer: { rows: [openLine], nextPageToken: null },
+    },
+  ])('#28 TC1 $name reads the contract path', async ({ call, path, answer }) => {
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValueOnce(reply({ ['data']: answer }));
+
+    expect(await call(httpPurchasingApi(fetchImpl))).toEqual(answer);
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(path);
+    expect(fetchImpl.mock.calls[0]?.[1]?.method).toBeUndefined();
+  });
+
+  it.each([
+    {
+      name: 'saveExpectedReceipt',
+      call: (api: PurchasingApi) => api.saveExpectedReceipt(saveExpectedCommand),
+      path: receiptPath,
+      command: saveExpectedCommand,
+    },
+    {
+      name: 'submitExpectedReceipt',
+      call: (api: PurchasingApi) => api.submitExpectedReceipt(submitCommand),
+      path: `${receiptPath}/id%2Fwith%20space/submit`,
+      command: submitCommand,
+    },
+    {
+      name: 'voidExpectedReceipt',
+      call: (api: PurchasingApi) => api.voidExpectedReceipt(voidCommand),
+      path: `${receiptPath}/id%2Fwith%20space/void`,
+      command: voidCommand,
+    },
+  ])('#28 TC1 $name posts its command to the contract path', async ({ call, path, command }) => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(reply({ ['data']: expectedResult }));
+
+    expect(await call(httpPurchasingApi(fetchImpl))).toEqual({ ok: true, result: expectedResult });
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(path);
+    expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('POST');
+    expect(JSON.parse(String(fetchImpl.mock.calls[0]?.[1]?.body))).toEqual(command);
+  });
+
+  it.each([
+    { status: 422, error: purchasingCommandErrors.tooManyDecimals },
+    { status: 409, error: purchasingCommandErrors.idempotencyConflict },
+  ])('#28 TC2 returns a $status refusal with its fields', async ({ status, error }) => {
+    const failure = { ...error, fields: [{ field: 'lines.0.quantity', message: error.message }] };
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValueOnce(reply(failure, status));
+
+    expect(await httpPurchasingApi(fetchImpl).saveExpectedReceipt(saveExpectedCommand)).toEqual({
+      ok: false,
+      failure,
+    });
+  });
+
+  it('#28 TC2 throws a clear error when a read fails', async () => {
+    const fetchImpl = vi.fn<typeof fetch>(() => Promise.resolve(reply({}, 500)));
+    const api = httpPurchasingApi(fetchImpl);
+
+    await expect(api.openOrderSuppliers()).rejects.toThrow(
+      'The suppliers with open order lines could not be loaded.',
+    );
+    await expect(api.openOrderLines(openLinesQuery)).rejects.toThrow(
+      'The open order lines could not be loaded.',
+    );
   });
 });

@@ -55,6 +55,14 @@ export const webAliases = [
     replacement: source('../../../../core/labelling/ui/index.ts'),
   },
   {
+    find: /^@loomtiq\/gate\/ui$/,
+    replacement: source('../../../../core/gate/ui/index.ts'),
+  },
+  {
+    find: /^@loomtiq\/shipping\/ui$/,
+    replacement: source('../../../../core/shipping/ui/index.ts'),
+  },
+  {
     find: /^@loomtiq\/fabric-inspection\/ui$/,
     replacement: source('../../modules/fabric-inspection/ui/index.ts'),
   },
@@ -65,6 +73,14 @@ export const webAliases = [
   {
     find: /^@loomtiq\/decimal$/,
     replacement: source('../../../../platform/decimal/src/index.ts'),
+  },
+  {
+    find: /^@loomtiq\/money$/,
+    replacement: source('../../../../platform/money/src/index.ts'),
+  },
+  {
+    find: /^@loomtiq\/quantity$/,
+    replacement: source('../../../../platform/quantity/src/index.ts'),
   },
   {
     find: /^@loomtiq\/i18n$/,
