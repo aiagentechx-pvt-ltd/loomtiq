@@ -8,6 +8,8 @@ export interface HeldCommandNoticeProps {
   offer: HeldCommandOffer | null;
   /** Names what was sent, such as a vehicle, when the screen itself does not. */
   subject?: string;
+  /** What sending it again does that the person would not expect. Not shown once it can no longer be sent. */
+  note?: string;
   isBusy: boolean;
   /** Sends the held command again. */
   onSendAgain: () => void;
@@ -21,7 +23,7 @@ export interface HeldCommandNoticeProps {
  * person checks whether it was saved.
  */
 export function HeldCommandNotice(props: HeldCommandNoticeProps) {
-  const { offer, subject, isBusy } = props;
+  const { offer, subject, note, isBusy } = props;
   const t = useMessages();
   const { formatDateTime } = useBranchClock();
   if (offer === null) {
@@ -39,7 +41,9 @@ export function HeldCommandNotice(props: HeldCommandNoticeProps) {
     );
   }
   // Dropping it does not undo it: the person who enters it again has to check first.
-  const detail = `${t('form.held.detail')} ${t('form.held.checkFirst')}`;
+  const detail = [t('form.held.detail'), note, t('form.held.checkFirst')]
+    .filter((sentence) => sentence !== undefined)
+    .join(' ');
   return (
     <InlineAlert
       tone="warning"
