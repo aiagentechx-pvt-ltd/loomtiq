@@ -2,7 +2,7 @@
 // budget.json allows. The browser loads them all before the sign-in page shows. Fonts the
 // stylesheets ask for and pages loaded on demand do not count.
 // Run with `pnpm bundle:check` after a web build.
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
@@ -74,6 +74,8 @@ function main() {
   console.log(`Sign-in bundle OK: ${totalGzipBytes} of ${maxGzipBytes} bytes gzipped.`);
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+// The real path: in a clone opened through a link, the plain one would never match, and the check
+// would pass without measuring anything.
+if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(process.argv[1])) {
   main();
 }
