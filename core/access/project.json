@@ -4,7 +4,8 @@
   "projectType": "library",
   "sourceRoot": "core/access",
   "tags": [
-    "tier:core", "module:access",
+    "tier:core",
+    "module:access",
     "type:domain",
     "type:application",
     "type:infra",
@@ -48,6 +49,12 @@
       "options": {
         "cwd": "core/access"
       }
+    },
+    "test": {
+      "inputs": ["...", "{workspaceRoot}/core/access/ui/**/*.ts"]
+    },
+    "typecheck": {
+      "inputs": ["...", "{workspaceRoot}/core/access/ui/**/*.ts"]
     }
   }
 }

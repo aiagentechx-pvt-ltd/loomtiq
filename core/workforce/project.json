@@ -30,9 +30,7 @@
         }
       ],
       "cache": true,
-      "outputs": [
-        "{projectRoot}/dist"
-      ],
+      "outputs": ["{projectRoot}/dist"],
       "options": {
         "cwd": "core/workforce"
       }
@@ -50,6 +48,9 @@
       "options": {
         "cwd": "core/workforce"
       }
+    },
+    "typecheck": {
+      "inputs": ["...", "{workspaceRoot}/core/workforce/ui/**/*.ts"]
     }
   }
 }
