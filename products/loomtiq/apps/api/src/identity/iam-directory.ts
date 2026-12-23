@@ -90,7 +90,7 @@ export function openIamDirectory(env: AppEnv): {
         }
       },
       revokeSessions(userId) {
-        return revokeUser(iam.auth, userId);
+        return revokeUser(iam, userId);
       },
       async disableLogin(userId) {
         try {

@@ -4,7 +4,6 @@ const data = {
   company: { id: 'company-1', code: 'NWF', name: 'Northwind Foods' },
   division: null,
   branch: { id: 'branch-a', code: 'RIV', name: 'Riverside plant' },
-  financialYear: null,
   employee: { code: '104382', name: 'Priya Nair' },
   lastSignInAt: null,
 };

@@ -1160,7 +1160,7 @@
 
 .lq-section-inset {
   background: var(--lq-muted);
-  border-radius: 12px;
+  border-radius: 8px;
   overflow: hidden;
 }
 
@@ -1579,7 +1579,7 @@
   margin-top: 16px;
   padding: 10px 16px;
   border: 1px solid var(--lq-border);
-  border-radius: 12px;
+  border-radius: 8px;
 }
 
 .lq-policy-savebar > span {
@@ -3088,7 +3088,7 @@
   padding: 16px;
   background: var(--lq-surface);
   border: 1px solid var(--lq-border);
-  border-radius: 12px;
+  border-radius: 8px;
 }
 
 .lq-record-card-head {
@@ -3531,7 +3531,7 @@
 .lq-movements-wrap {
   overflow-x: auto;
   border: 1px solid var(--lq-border);
-  border-radius: 12px;
+  border-radius: 8px;
 }
 
 .lq-movements {
@@ -4192,17 +4192,8 @@
   margin: 0;
 }
 
+/* The rule that hides the rest of the page is with .lq-print-document below. */
 @media print {
-  body:has(.lq-label-sheet) .lq-frame-header,
-  body:has(.lq-label-sheet) .lq-frame-screens,
-  body:has(.lq-label-sheet) .lq-chrome,
-  body:has(.lq-label-sheet) .lq-breadcrumb,
-  body:has(.lq-label-sheet) .lq-page-heading,
-  body:has(.lq-label-sheet) .lq-page-footer,
-  body:has(.lq-label-sheet) .lq-skip {
-    display: none !important;
-  }
-
   .lq-label-sheet {
     gap: 0;
   }
@@ -4675,15 +4666,22 @@
   margin: 12mm;
 }
 
+/* A document and a label sheet print alone. What stays: the printed part, everything inside it, and the elements around it, because hiding one of those hides the printed part too. The rule names what stays, not what goes, so a new part of the shell cannot print on a page of its own. */
 @media print {
-  body:has(.lq-print-document) .lq-frame-header,
-  body:has(.lq-print-document) .lq-frame-screens,
-  body:has(.lq-print-document) .lq-chrome,
-  body:has(.lq-print-document) .lq-breadcrumb,
-  body:has(.lq-print-document) .lq-page-heading,
-  body:has(.lq-print-document) .lq-page-footer,
-  body:has(.lq-print-document) .lq-skip {
+  body:has(.lq-print-document, .lq-label-sheet)
+    :not(:has(.lq-print-document, .lq-label-sheet)):not(
+      .lq-print-document,
+      .lq-print-document *,
+      .lq-label-sheet,
+      .lq-label-sheet *
+    ) {
     display: none !important;
+  }
+
+  /* The shell sets its spacing inline; left in place it would move the document off the paper. */
+  :has(.lq-print-document, .lq-label-sheet) {
+    min-height: 0 !important;
+    padding: 0 !important;
   }
 
   .lq-print-document {

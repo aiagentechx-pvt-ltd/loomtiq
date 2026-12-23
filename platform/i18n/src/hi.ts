@@ -7,7 +7,6 @@ export const hi: Catalogue = {
   'floor.enrol.hint': 'ऐसा पिन चुनें जो आपको याद रहे। इसे किसी को न बताएँ।',
   'floor.enrol.confirm': 'पिन फिर से लिखें',
   'floor.enrol.mismatch': 'दोनों पिन मेल नहीं खाते।',
-  'floor.enrol.done': 'पिन सहेज लिया गया',
   'floor.header.subtitle': 'यूनिट {unit} · {gate} · साझा डिवाइस',
   'floor.language.label': 'भाषा',
   'floor.signIn.eyebrow': 'साइन इन',
@@ -19,8 +18,10 @@ export const hi: Catalogue = {
   'floor.nfc.unavailable': 'इस डिवाइस में NFC नहीं है',
   'floor.pin.delete': 'आख़िरी अंक मिटाएँ',
   'floor.pin.title': 'अपना पिन लिखें',
-  'floor.pin.wrong': 'गलत पिन। फिर कोशिश करें।',
-  'floor.pin.tryLater': 'बहुत बार गलत हुआ। कुछ देर बाद फिर कोशिश करें।',
+  'floor.pin.wrong':
+    'साइन-इन स्वीकार नहीं हुआ। फिर कोशिश करें। बार-बार न हो तो कुछ मिनट रुकें या सुपरवाइज़र से पूछें।',
+  'floor.pin.tryLater':
+    'एक साथ बहुत साइन-इन हो रहे हैं। बटन फिर चालू होने तक रुकें, फिर कोशिश करें।',
   'floor.pin.notActive': 'आपका एक्सेस चालू नहीं है। अपने सुपरवाइज़र से कहें।',
   'floor.recent.title': 'इस डिवाइस पर हाल के · टैप करें, फिर पिन',
   'floor.signIn.pinAction': 'कर्मचारी आईडी और पिन लिखें',
@@ -93,9 +94,51 @@ export const hi: Catalogue = {
   'floor.home.scanFailed': 'स्कैन की जाँच नहीं हो सकी। फिर कोशिश करें।',
   'floor.home.queueWaiting': '{count} प्रतीक्षा में > {minutes} मिनट',
   'floor.home.scanAnything.off': 'गेट पास, वाहन और पैकिंग सूची अभी बने नहीं हैं',
-  'floor.signIn.off.badgeCard': 'बैज से साइन-इन अभी चालू नहीं है',
+  'floor.signIn.off.badgeCard': 'इस डिवाइस पर अभी बैज से साइन-इन उपलब्ध नहीं है',
   'floor.signIn.off.tapRow': 'कार्ड छूकर साइन-इन अभी चालू नहीं है',
-  'floor.signIn.off.recent': 'बैज या पिन से साइन-इन चालू होने तक हाल के लोग नहीं दिखाए जाएँगे',
+  'floor.signIn.off.recent': 'इस डिवाइस पर अभी हाल के लोग नहीं दिखाए जा सकते',
+  'floor.pin.signingInAs': '{name} के रूप में साइन-इन',
+  'floor.codePin.label': 'कर्मचारी आईडी',
+  'floor.codePin.continue': 'आगे बढ़ें',
+  'floor.codePin.invalid': 'यह कर्मचारी आईडी नहीं है। जैसा बैज पर है, वैसा ही लिखें।',
+  'floor.pin.notFinished': 'साइन-इन पूरा नहीं हुआ। नेटवर्क देखें, फिर कोशिश करें।',
+  'floor.enrol.wrongLength': 'पिन की लंबाई बदल गई है। नया पिन चुनें।',
+  'floor.enrol.tooSimple':
+    'यह पिन आसानी से पता चल सकता है। एक ही अंक बार-बार या 1234 जैसा क्रम न रखें।',
+  'floor.enrol.sameAsTemporary': 'अस्थायी पिन से अलग पिन चुनें।',
+  'floor.enrol.refused':
+    'पिन सहेजा नहीं गया। एक मिनट बाद फिर कोशिश करें, या सुपरवाइज़र से नया अस्थायी पिन माँगें।',
+  'floor.enrol.notSaved': 'पिन सहेजा नहीं गया। नेटवर्क देखें, फिर कोशिश करें।',
+  'floor.enrol.maybeSet':
+    'हो सकता है आपका नया पिन सहेजा जा चुका हो। उसी से साइन-इन करें। न चले तो सुपरवाइज़र से नया अस्थायी पिन माँगें।',
+  'floor.enrol.leaveTitle': 'बिना पिन के जाएँ?',
+  'floor.enrol.leaveHint':
+    'आपका अस्थायी पिन इस्तेमाल हो चुका है। अभी जाने पर सुपरवाइज़र से नया लेना होगा।',
+  'floor.enrol.leave': 'जाएँ',
+  'floor.enrol.stay': 'रुकें और पिन सेट करें',
+  'floor.badge.notAllowed': 'यह बैज इस डिवाइस पर काम नहीं करता। अपने सुपरवाइज़र से कहें।',
+  'floor.badge.cameraRefused':
+    'कैमरे की अनुमति नहीं है। स्कैनर इस्तेमाल करें, या डिवाइस की सेटिंग में कैमरे की अनुमति दें।',
+  'floor.device.enrol': 'इस डिवाइस को पंजीकृत करें',
+  'floor.device.enrolHint':
+    'व्यवस्थापक ने इस डिवाइस के लिए जो डिवाइस कोड बनाया है, उसे स्कैन करें या लिखें। यहाँ स्वीकार होते ही यह काम करेगा।',
+  'floor.device.codeHint': 'डिवाइस कोड स्कैन करें या लिखें',
+  'floor.device.checking': 'डिवाइस कोड जाँचा जा रहा है',
+  'floor.device.codeRefused': 'यह डिवाइस कोड मान्य नहीं है। व्यवस्थापक से नया कोड माँगें।',
+  'floor.device.codeNotChecked':
+    'डिवाइस कोड जाँचा नहीं जा सका, इसलिए कुछ सहेजा नहीं गया। फिर कोशिश करें।',
+  'floor.device.codeNeedsNetwork':
+    'डिवाइस कोड नेटवर्क से जाँचा जाता है। कनेक्ट करके इसे फिर से लिखें।',
+  'floor.device.codeNotSaved': 'कोड इस डिवाइस पर सहेजा नहीं जा सका। इसे फिर से लिखें।',
+  'floor.device.enrolled': 'यह डिवाइस पंजीकृत है',
+  'floor.device.place': 'जहाँ रखा जाता है: {place}',
+  'floor.device.done': 'साइन इन पर जाएँ',
+  'floor.device.noLongerEnrolled':
+    'यह डिवाइस अब पंजीकृत नहीं है। व्यवस्थापक से नया डिवाइस कोड माँगें।',
+  'floor.device.storeFailed':
+    'सहेजा हुआ डिवाइस कोड पढ़ा नहीं जा सका। डिवाइस को फिर से पंजीकृत करें।',
+  'floor.device.notRead': 'इस डिवाइस की साइन इन सेटिंग पढ़ी नहीं जा सकी।',
+  'floor.device.tryAgain': 'फिर कोशिश करें',
   'floor.lookup.title': 'स्टॉक खोज',
   'floor.lookup.hint': 'यूनिट या बिन स्कैन करें',
   'floor.lookup.status.available': 'उपलब्ध',

@@ -15,18 +15,19 @@ import type { ModulePorts } from '../modules/ports';
 import { plainDateIn } from '../business-date';
 import {
   NUMBER_SERIES,
-  demoAnnouncedPackages,
   demoBranch,
   demoCurrency,
   demoItems,
   demoOpenPurchaseOrder,
   demoPurchaseOrders,
+  type demoReceivedRollOrder,
   demoWaitingTerms,
 } from './seed-data';
 import type { SeedActor } from './seed-context';
 import { quantityOf } from './seed-issue';
 
-type DemoOrder = (typeof demoPurchaseOrders)[number] | typeof demoOpenPurchaseOrder;
+type AnnouncedOrder = (typeof demoPurchaseOrders)[number] | typeof demoReceivedRollOrder;
+type DemoOrder = AnnouncedOrder | typeof demoOpenPurchaseOrder;
 
 /** Today's business date at the demo branch, from an instant (rule 4). */
 export function demoBusinessDate(now: Date): string {
@@ -44,7 +45,10 @@ export function demoDatesOf(
   };
 }
 
-function supplierOf(supplierIds: Readonly<Record<string, string>>, order: DemoOrder): string {
+export function supplierOf(
+  supplierIds: Readonly<Record<string, string>>,
+  order: DemoOrder,
+): string {
   const supplierId = supplierIds[order.supplierCode];
   if (!supplierId) {
     throw new Error(`Demo supplier ${order.supplierCode} was not created.`);
@@ -74,7 +78,7 @@ export async function seedNumberSeries(input: {
   );
 }
 
-export async function seedOrdersAndReceipts(input: {
+export interface DocumentSeedInput {
   readonly actor: SeedActor;
   readonly ports: ModulePorts;
   readonly caller: WriteCaller;
@@ -83,13 +87,23 @@ export async function seedOrdersAndReceipts(input: {
   readonly itemIds: Readonly<Record<string, string>>;
   readonly supplierIds: Readonly<Record<string, string>>;
   readonly today: string;
-}): Promise<{ purchaseOrderIds: string[]; expectedReceiptIds: string[] }> {
-  const purchasing: PurchasingCommandOptions = {
+}
+
+/** The seed runs outside a signed-in request, so it gives purchasing its own business date. */
+export function demoPurchasingOptions(input: DocumentSeedInput): PurchasingCommandOptions {
+  return {
     branchId: input.branchId,
     companyId: input.companyId,
     ports: input.ports.purchasing,
     granted: input.actor.granted,
+    businessDateOf: () => Promise.resolve(input.today),
   };
+}
+
+export async function seedOrdersAndReceipts(
+  input: DocumentSeedInput,
+): Promise<{ purchaseOrderIds: string[]; expectedReceiptIds: string[] }> {
+  const purchasing = demoPurchasingOptions(input);
   await saveDemoWaitingTerms({
     caller: input.caller,
     purchasing,
@@ -134,9 +148,9 @@ async function saveDemoWaitingTerms(input: {
   });
 }
 
-type PlacedOrder = { purchaseOrderId: string; lineIds: string[] };
+export type PlacedOrder = { purchaseOrderId: string; lineIds: string[] };
 
-async function placeConfirmedOrder(input: {
+export async function placeConfirmedOrder(input: {
   readonly caller: WriteCaller;
   readonly purchasing: PurchasingCommandOptions;
   readonly itemIds: Readonly<Record<string, string>>;
@@ -188,49 +202,70 @@ async function submitReceiptsForOrders(input: {
     if (!order || !placed) {
       throw new Error('Purchase order lines were not stored.');
     }
-    const lines = order.lines.map((line, lineIndex) => {
-      const sample = demoItems.find((row) => row.code === line.itemCode);
-      const purchaseOrderLineId = placed.lineIds[lineIndex];
-      if (!sample || !purchaseOrderLineId) {
-        throw new Error(`Demo PO line ${line.itemCode} is missing.`);
-      }
-      return {
-        purchaseOrderLineId,
-        quantity: { value: line.value, unit: sample.unitCode },
-        supplierLotCode: null,
-        units: line.itemCode === demoAnnouncedPackages.itemCode ? announcedPackages() : [],
-      };
-    });
-    const saved = await executeCommand(input.caller, saveExpectedReceiptCommand(input.purchasing), {
-      commandId: uuidv7(),
-      expectedReceiptId: null,
-      expectedVersion: null,
-      supplierId: supplierOf(input.supplierIds, order),
-      expectedArrivalDate: demoDatesOf(order, input.today).arrivalDate,
-      supplierDocumentRef: `DN-${index + 1}`,
-      vehicleRef: order.vehicleRef,
-      replaces: null,
-      source: null,
-      lines,
-    });
-    await executeCommand(input.caller, submitExpectedReceiptCommand(input.purchasing), {
-      commandId: uuidv7(),
-      expectedReceiptId: saved.data.expectedReceiptId,
-      expectedVersion: 1,
-    });
-    expectedReceiptIds.push(saved.data.expectedReceiptId);
+    const supplierDocumentRef = `DN-${index + 1}`;
+    expectedReceiptIds.push(
+      await announceDelivery({ ...input, order, placed, supplierDocumentRef }),
+    );
   }
   return expectedReceiptIds;
 }
 
-/** The packages the supplier declares, one per label, each holding the same quantity. */
-function announcedPackages() {
-  const { itemCode, typeKey, labels, value } = demoAnnouncedPackages;
+export function orderLineIdOf(placed: PlacedOrder, lineIndex: number): string {
+  const lineId = placed.lineIds[lineIndex];
+  if (!lineId) {
+    throw new Error(`Demo order ${placed.purchaseOrderId} has no line ${lineIndex + 1}.`);
+  }
+  return lineId;
+}
+
+/** Saves and submits the expected receipt of one placed order; returns its id. */
+export async function announceDelivery(input: {
+  readonly caller: WriteCaller;
+  readonly purchasing: PurchasingCommandOptions;
+  readonly supplierIds: Readonly<Record<string, string>>;
+  readonly today: string;
+  readonly order: AnnouncedOrder;
+  readonly placed: PlacedOrder;
+  readonly supplierDocumentRef: string;
+}): Promise<string> {
+  const { order, placed } = input;
+  const lines = order.lines.map((line, lineIndex) => ({
+    purchaseOrderLineId: orderLineIdOf(placed, lineIndex),
+    quantity: quantityOf(line.itemCode, line.value),
+    supplierLotCode: null,
+    units: declaredPackagesOf(line),
+  }));
+  const saved = await executeCommand(input.caller, saveExpectedReceiptCommand(input.purchasing), {
+    commandId: uuidv7(),
+    expectedReceiptId: null,
+    expectedVersion: null,
+    supplierId: supplierOf(input.supplierIds, order),
+    expectedArrivalDate: demoDatesOf(order, input.today).arrivalDate,
+    supplierDocumentRef: input.supplierDocumentRef,
+    vehicleRef: order.vehicleRef,
+    replaces: null,
+    source: null,
+    lines,
+  });
+  await executeCommand(input.caller, submitExpectedReceiptCommand(input.purchasing), {
+    commandId: uuidv7(),
+    expectedReceiptId: saved.data.expectedReceiptId,
+    expectedVersion: 1,
+  });
+  return saved.data.expectedReceiptId;
+}
+
+/** The packages the supplier declares on a line, one per label, each holding the same quantity. */
+export function declaredPackagesOf(line: AnnouncedOrder['lines'][number]) {
+  if (!('packages' in line)) {
+    return [];
+  }
+  const { labels, typeKey, value, attributes } = line.packages;
   return labels.map((label) => ({
     label,
     typeKey,
-    quantity: quantityOf(itemCode, value),
-    attributes: [],
+    quantity: quantityOf(line.itemCode, value),
+    attributes: [...attributes],
   }));
 }
 

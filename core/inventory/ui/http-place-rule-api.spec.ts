@@ -105,6 +105,30 @@ describe('place rule client', () => {
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(placeRulePaths.zones);
   });
 
+  it('#933 TC16 reads a page of the places with no zone from the contract path', async () => {
+    const place = {
+      locationId: placeId,
+      code: 'A-01',
+      name: 'Bin A-01',
+      path: 'A-01',
+      zoneKey: null,
+      capacityUnits: 4,
+      version: null,
+    };
+    const page = { rows: [place], nextPageToken: 'page-3' };
+    const fetchImpl = vi.fn().mockResolvedValue(reply(dataEnvelope(page)));
+
+    const read = await httpPlaceRuleApi(fetchImpl).withoutZone({
+      pageSize: 50,
+      pageToken: 'page-2',
+    });
+
+    expect(read).toEqual(page);
+    const requested = new URL(String(fetchImpl.mock.calls[0]?.[0]), 'http://host');
+    expect(requested.pathname).toBe(placeRulePaths.withoutZone);
+    expect(requested.searchParams.get('pageToken')).toBe('page-2');
+  });
+
   it('#936 TC1 a refused zone read says so instead of returning no zones', async () => {
     const fetchImpl = vi.fn().mockResolvedValue(reply({ code: 'AUTH-005' }, 403));
 

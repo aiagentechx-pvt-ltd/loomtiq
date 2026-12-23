@@ -63,9 +63,11 @@ describe('createUserSchema', () => {
 });
 
 describe('resetPasswordSchema and updateUserSchema', () => {
-  it('needs the identity check for a reset', () => {
-    expect(resetPasswordSchema.safeParse({ identityCheck: check }).success).toBe(true);
-    expect(resetPasswordSchema.safeParse({}).success).toBe(false);
+  it('needs the command id and the identity check for a reset', () => {
+    const commandId = '01980000-0000-7000-8000-000000000001';
+    expect(resetPasswordSchema.safeParse({ commandId, identityCheck: check }).success).toBe(true);
+    expect(resetPasswordSchema.safeParse({ commandId }).success).toBe(false);
+    expect(resetPasswordSchema.safeParse({ identityCheck: check }).success).toBe(false);
   });
 
   it('does not let an update change the employee code', () => {

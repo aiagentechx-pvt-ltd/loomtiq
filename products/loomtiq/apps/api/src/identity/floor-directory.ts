@@ -45,7 +45,7 @@ export function iamFloorOperations(iam: Iam) {
     issuePin: (input: IssuePinInput) => issuePin(iam.db, input),
     readPinState: (input: { organizationId: string; userId: string }) =>
       readPinState(iam.db, input),
-    endSessions: (userId: string) => revokeUser(iam.auth, userId),
+    endSessions: (userId: string) => revokeUser(iam, userId),
   };
 }
 

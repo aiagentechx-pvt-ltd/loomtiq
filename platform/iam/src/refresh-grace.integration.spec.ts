@@ -79,7 +79,7 @@ describe('a refresh token sent again after a lost answer (integration)', () => {
   });
 
   afterEach(async () => {
-    await revokeUser(auth, userId);
+    await revokeUser({ db }, userId);
     await db.delete(organization).where(eq(organization.id, organizationId));
   });
 
@@ -342,7 +342,7 @@ describe('a refresh token sent again after a lost answer (integration)', () => {
     const old = await signIn(nativeClientId);
     await refreshed(nativeClientId, old);
 
-    await revokeUser(auth, userId);
+    await revokeUser({ db }, userId);
 
     await expectRefused(await refresh(nativeClientId, old));
   });

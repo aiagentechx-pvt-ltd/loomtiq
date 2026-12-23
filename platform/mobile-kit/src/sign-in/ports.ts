@@ -42,7 +42,6 @@ export interface AuthorizationBrowser extends AuthorizationSecretsSource {
 
 /** What an enrolled device sends to prove itself. It outlives a person's sign-in. */
 export interface DeviceCredential {
-  deviceId: string;
   secret: string;
 }
 

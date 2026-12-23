@@ -24,42 +24,12 @@ import {
   tableOwner,
   tryStatement,
 } from '../probes.sql-escape';
+import { databaseUrl, writeJournal } from './migration-fixture';
 
 const execFileAsync = promisify(execFile);
 const MAINTENANCE_URL =
   process.env.MIGRATION_DATABASE_URL ?? 'postgresql://loomtiq:loomtiq@127.0.0.1:5432/loomtiq';
 const TEST_DATABASE = 'loomtiq_db_test';
-
-function databaseUrl(base: string, database: string, username?: string, password?: string): string {
-  const url = new URL(base);
-  url.pathname = `/${database}`;
-  if (username) {
-    url.username = username;
-  }
-  if (password) {
-    url.password = password;
-  }
-  return url.toString();
-}
-
-function writeJournal(
-  folder: string,
-  entries: Array<{ idx: number; when: number; tag: string }>,
-  sql: Record<string, string>,
-): void {
-  mkdirSync(join(folder, 'meta'), { recursive: true });
-  writeFileSync(
-    join(folder, 'meta', '_journal.json'),
-    JSON.stringify({
-      version: '7',
-      dialect: 'postgresql',
-      entries: entries.map((entry) => ({ ...entry, version: '7', breakpoints: true })),
-    }),
-  );
-  for (const [tag, contents] of Object.entries(sql)) {
-    writeFileSync(join(folder, `${tag}.sql`), contents);
-  }
-}
 
 function fixtureModules(root: string): ModuleRegistration[] {
   const alpha = join(root, 'mig-alpha', 'infra', 'migrations');
@@ -92,8 +62,8 @@ describe('concurrent role setup', () => {
     const modules = fixtureModules(root);
     await Promise.all(
       databases.map(async (name) => {
-        const raceMigrationUrl = databaseUrl(MAINTENANCE_URL, name, 'loomtiq', 'loomtiq');
-        const raceAppUrl = databaseUrl(MAINTENANCE_URL, name, 'loomtiq_app', 'loomtiq_app');
+        const raceMigrationUrl = databaseUrl(MAINTENANCE_URL, name, 'loomtiq');
+        const raceAppUrl = databaseUrl(MAINTENANCE_URL, name, 'loomtiq_app');
         const applied = await migrate({
           migrationUrl: raceMigrationUrl,
           appUrl: raceAppUrl,
@@ -113,8 +83,8 @@ describe('concurrent role setup', () => {
 });
 
 describe('database foundation', () => {
-  const migrationUrl = databaseUrl(MAINTENANCE_URL, TEST_DATABASE, 'loomtiq', 'loomtiq');
-  const appUrl = databaseUrl(MAINTENANCE_URL, TEST_DATABASE, 'loomtiq_app', 'loomtiq_app');
+  const migrationUrl = databaseUrl(MAINTENANCE_URL, TEST_DATABASE, 'loomtiq');
+  const appUrl = databaseUrl(MAINTENANCE_URL, TEST_DATABASE, 'loomtiq_app');
 
   beforeAll(async () => {
     await recreateDatabase(MAINTENANCE_URL, TEST_DATABASE);

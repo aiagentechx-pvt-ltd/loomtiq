@@ -35,7 +35,6 @@ import { OptionalPart } from './optional-part';
 import { partyFrame, shellProducts } from './party-frame';
 import { recentFor } from './recent-view';
 import { branchName, knownBranchName, roleLabel, toScopeSwitcher } from './scope-view';
-import { ScreenYearProvider, useTabYear } from './tab-year';
 
 export const SIGN_OUT_FORM_ID = 'loomtiq-sign-out';
 
@@ -233,7 +232,6 @@ export function ShellLayout({ routes }: { routes: readonly WebRoute[] }) {
   useEffect(() => {
     setPasswordChanged(false);
   }, [pathname]);
-  const tabYear = useTabYear();
   const matched = [...matches].reverse().find((match) => isWebRoute(match.handle));
   const readyMenu = session.status === 'ready' ? session.menu : null;
   const menuReady = readyMenu !== null;
@@ -299,14 +297,7 @@ export function ShellLayout({ routes }: { routes: readonly WebRoute[] }) {
     (item) => routeAllowed(menu, item) && assignmentAllows(item, menu.assignment?.level),
     matched?.params['*'],
   );
-  // A screen that filters by year starts again in the new year; other screens are not affected.
-  const yearFiltered = route?.yearFiltered === true;
-  const screenYear = {
-    year: tabYear.current,
-    viewOnly: yearFiltered && tabYear.current?.state === 'closed',
-  };
-  const outletKey =
-    yearFiltered && tabYear.current ? `${scopeKey(menu)}:${tabYear.current.id}` : scopeKey(menu);
+  const outletKey = scopeKey(menu);
   return (
     <>
       <SignOutForm />
@@ -353,7 +344,6 @@ export function ShellLayout({ routes }: { routes: readonly WebRoute[] }) {
         screenKey={title.screenKey}
         moduleKey={title.moduleKey}
         globalSearch
-        year={tabYear.year}
         modules={{
           pinned: pins.value ?? null,
           // A save that fails puts the rail back as it was, which the person sees.
@@ -371,29 +361,27 @@ export function ShellLayout({ routes }: { routes: readonly WebRoute[] }) {
           </p>
         ) : null}
         {passwordChanged ? <p role="status">{t('access.password.changed')}</p> : null}
-        <ScreenYearProvider value={screenYear}>
-          <CommandOwnerProvider owner={commandOwnerOf(menu)}>
-            <PageActionsContext.Provider value={slot}>
-              {ownsFrame ? (
+        <CommandOwnerProvider owner={commandOwnerOf(menu)}>
+          <PageActionsContext.Provider value={slot}>
+            {ownsFrame ? (
+              <OutletBoundary key={outletKey} resetKey={outletKey}>
+                <Outlet />
+              </OutletBoundary>
+            ) : (
+              <PageFrame
+                crumbs={crumbs}
+                onCrumb={(href) => void navigate(href)}
+                titleKey={pageTitleKey(route, title.screenKey, matched?.params['*'])}
+                subtitle={route?.subtitleKey ? t(route.subtitleKey) : undefined}
+                actions={<div ref={setSlot} className="lq-page-actions" />}
+              >
                 <OutletBoundary key={outletKey} resetKey={outletKey}>
                   <Outlet />
                 </OutletBoundary>
-              ) : (
-                <PageFrame
-                  crumbs={crumbs}
-                  onCrumb={(href) => void navigate(href)}
-                  titleKey={pageTitleKey(route, title.screenKey, matched?.params['*'])}
-                  subtitle={route?.subtitleKey ? t(route.subtitleKey) : undefined}
-                  actions={<div ref={setSlot} className="lq-page-actions" />}
-                >
-                  <OutletBoundary key={outletKey} resetKey={outletKey}>
-                    <Outlet />
-                  </OutletBoundary>
-                </PageFrame>
-              )}
-            </PageActionsContext.Provider>
-          </CommandOwnerProvider>
-        </ScreenYearProvider>
+              </PageFrame>
+            )}
+          </PageActionsContext.Provider>
+        </CommandOwnerProvider>
       </AppShell>
       {passwordOpen ? (
         <Suspense fallback={null}>

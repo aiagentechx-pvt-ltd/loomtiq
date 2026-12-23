@@ -3,13 +3,13 @@ import { COMMAND_TIMEOUT_MS } from '../api/field-api';
 import { withTimeLimit } from '../time-limit';
 import { providerUnreachable } from './provider-calls';
 import { SignInError, SignInErrorCode } from './sign-in-error';
+import { throttledErrorOf } from './throttled';
 
 const STATUS_UNAUTHORIZED = 401;
 const STATUS_FORBIDDEN = 403;
-const STATUS_TOO_MANY_REQUESTS = 429;
 const STATUS_UNAVAILABLE = 503;
 /** The code IAM puts in the body of the 403 for a login that is not active. */
-const ACCESS_NOT_ACTIVE_CODE = 'ACCESS_NOT_ACTIVE';
+export const ACCESS_NOT_ACTIVE_CODE = 'ACCESS_NOT_ACTIVE';
 const REDIRECT_STATUS_MIN = 300;
 const REDIRECT_STATUS_MAX = 399;
 
@@ -29,10 +29,15 @@ export interface PostFloorSignInInput {
   fetchImpl: typeof fetch;
 }
 
+/** The code of a good answer, and the state of the request it belongs to. */
+export interface FloorRedirect {
+  code: string;
+  state: string;
+}
+
 /** What the floor endpoint answered, before any token is asked for. */
 export type FloorAnswer =
-  | { kind: 'redirect'; code: string; state: string }
-  | { kind: 'must-change-pin'; changeTicket: string };
+  ({ kind: 'redirect' } & FloorRedirect) | { kind: 'must-change-pin'; changeTicket: string };
 
 const errorBodySchema = z.object({ code: z.string() });
 const redirectBodySchema = z.object({ url: z.string().min(1) });
@@ -47,41 +52,63 @@ const changeTicketBodySchema = z.object({
  * badge token, the device credential or the code.
  */
 export async function postFloorSignIn(input: PostFloorSignInInput): Promise<FloorAnswer> {
-  // The limit covers reading the body too: a server can answer the headers and then stall.
-  const response = await withTimeLimit(
-    COMMAND_TIMEOUT_MS,
-    (signal) => sendAndRead(input, signal),
-    providerUnreachable,
-  );
+  const response = await postToFloor({
+    url: input.url,
+    fetchImpl: input.fetchImpl,
+    body: {
+      deviceCredential: input.deviceCredential,
+      ...input.person,
+      pin: input.pin,
+      oauth_query: input.signedQuery,
+    },
+  });
   refuseStatus(response);
-  if (isRedirect(response.status) && response.location) {
-    return redirectAnswer(response.location, input.redirectUri);
-  }
-  if (!response.ok) {
-    throw badAnswer();
-  }
   const ticket = changeTicketBodySchema.safeParse(response.json);
-  if (ticket.success) {
+  if (response.ok && ticket.success) {
     return { kind: 'must-change-pin', changeTicket: ticket.data.changeTicket };
   }
-  const redirect = redirectBodySchema.safeParse(response.json);
-  if (!redirect.success) {
-    throw badAnswer();
-  }
-  return redirectAnswer(redirect.data.url, input.redirectUri);
+  return { kind: 'redirect', ...redirectOf(response, input.redirectUri) };
 }
 
-interface FloorResponse {
+interface PostToFloorInput {
+  url: string;
+  body: Record<string, string>;
+  fetchImpl: typeof fetch;
+}
+
+export interface FloorResponse {
   status: number;
   ok: boolean;
   location: string | null;
   json: unknown;
 }
 
-async function sendAndRead(
-  input: PostFloorSignInInput,
-  signal: AbortSignal,
-): Promise<FloorResponse> {
+/**
+ * Sends one floor sign-in request. No answer in time, or no network, is a `provider-failed` error;
+ * a 429 is `throttled`.
+ */
+export function postToFloor(input: PostToFloorInput): Promise<FloorResponse> {
+  // The limit covers reading the body too: a server can answer the headers and then stall.
+  return withTimeLimit(
+    COMMAND_TIMEOUT_MS,
+    (signal) => sendAndRead(input, signal),
+    providerUnreachable,
+  );
+}
+
+/** The code and state of a good answer: a `Location` header or the JSON `url`. */
+export function redirectOf(response: FloorResponse, redirectUri: string): FloorRedirect {
+  if (isRedirect(response.status) && response.location) {
+    return parseRedirect(response.location, redirectUri);
+  }
+  const redirect = redirectBodySchema.safeParse(response.json);
+  if (!response.ok || !redirect.success) {
+    throw badAnswer();
+  }
+  return parseRedirect(redirect.data.url, redirectUri);
+}
+
+async function sendAndRead(input: PostToFloorInput, signal: AbortSignal): Promise<FloorResponse> {
   let response: Response;
   try {
     // Never followed: the redirect goes to a custom scheme that no fetch can open.
@@ -92,15 +119,14 @@ async function sendAndRead(
       credentials: 'omit',
       signal,
       headers: { accept: 'application/json', 'content-type': 'application/json' },
-      body: JSON.stringify({
-        deviceCredential: input.deviceCredential,
-        ...input.person,
-        pin: input.pin,
-        oauth_query: input.signedQuery,
-      }),
+      body: JSON.stringify(input.body),
     });
   } catch {
     throw providerUnreachable();
+  }
+  const throttled = throttledErrorOf(response);
+  if (throttled) {
+    throw throttled;
   }
   const json: unknown = await response.json().catch(() => null);
   return {
@@ -121,9 +147,6 @@ function refuseStatus({ status, json }: FloorResponse): void {
   if (status === STATUS_FORBIDDEN && errorCodeOf(json) === ACCESS_NOT_ACTIVE_CODE) {
     throw new SignInError(SignInErrorCode.accessNotActive, 'This access is not active.');
   }
-  if (status === STATUS_TOO_MANY_REQUESTS) {
-    throw new SignInError(SignInErrorCode.throttled, 'Too many sign-in attempts. Try again later.');
-  }
   if (status === STATUS_UNAVAILABLE) {
     throw new SignInError(
       SignInErrorCode.serverBusy,
@@ -133,7 +156,7 @@ function refuseStatus({ status, json }: FloorResponse): void {
 }
 
 /** The code and state of the redirect, read without a URL parser: custom schemes parse unevenly. */
-function redirectAnswer(redirect: string, redirectUri: string): FloorAnswer {
+function parseRedirect(redirect: string, redirectUri: string): FloorRedirect {
   const [beforeFragment = ''] = redirect.split('#');
   const queryStart = beforeFragment.indexOf('?');
   const target = queryStart < 0 ? beforeFragment : beforeFragment.slice(0, queryStart);
@@ -146,10 +169,11 @@ function redirectAnswer(redirect: string, redirectUri: string): FloorAnswer {
   if (!code || !state) {
     throw badAnswer();
   }
-  return { kind: 'redirect', code, state };
+  return { code, state };
 }
 
-function errorCodeOf(json: unknown): string {
+/** The `code` of an error body of IAM, or empty text when it has none. */
+export function errorCodeOf(json: unknown): string {
   const body = errorBodySchema.safeParse(json);
   return body.success ? body.data.code : '';
 }

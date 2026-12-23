@@ -5,7 +5,6 @@ import type { DeviceCredential, DeviceCredentialStore } from '../sign-in/ports';
 const CREDENTIAL_KEY = 'floor.deviceCredential';
 
 const deviceCredentialSchema = z.object({
-  deviceId: z.string().min(1),
   secret: z.string().min(1),
 });
 

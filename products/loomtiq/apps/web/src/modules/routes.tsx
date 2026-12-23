@@ -25,6 +25,7 @@ import { allows, allowsScreen, assignmentAllows, routeAllowed, type WebRoute } f
 import { useSession, type SignedOutReason } from '../session/session';
 import { takeSignedOut } from '../session/sign-out-notice';
 import { useChosenBranch } from '../session/use-chosen-branch';
+import { BranchZone, BranchZoneGate } from '../shell/branch-zone';
 import { useHomePreferences } from '../shell/home-preferences';
 import { homeGreeting } from '../shell/home-view';
 import { homeWidgets, useWorkingContext } from '../shell/home-widgets';
@@ -212,14 +213,16 @@ function StaffHome({ routes }: { routes: readonly WebRoute[] }) {
     return null;
   }
   return (
-    <MyHome
-      greeting={homeGreeting(menu, context.data)}
-      widgets={widgets}
-      canUse={canUse}
-      home={prefs.home}
-      editable={prefs.editable}
-      onSave={prefs.save}
-    />
+    <BranchZone>
+      <MyHome
+        greeting={homeGreeting(menu, context.data)}
+        widgets={widgets}
+        canUse={canUse}
+        home={prefs.home}
+        editable={prefs.editable}
+        onSave={prefs.save}
+      />
+    </BranchZone>
   );
 }
 
@@ -237,9 +240,11 @@ function GuardedRoute({ route }: { route: WebRoute }) {
   }
   const Page = loadPage(route);
   return (
-    <Suspense fallback={<p>{t('shell.loading')}</p>}>
-      <Page />
-    </Suspense>
+    <BranchZoneGate>
+      <Suspense fallback={<p>{t('shell.loading')}</p>}>
+        <Page />
+      </Suspense>
+    </BranchZoneGate>
   );
 }
 
@@ -247,9 +252,11 @@ function GuardedRoute({ route }: { route: WebRoute }) {
 function ProfileRoute({ routes }: { routes: readonly WebRoute[] }) {
   const t = useMessages();
   return (
-    <Suspense fallback={<p>{t('shell.loading')}</p>}>
-      <ProfilePage routes={routes} />
-    </Suspense>
+    <BranchZone>
+      <Suspense fallback={<p>{t('shell.loading')}</p>}>
+        <ProfilePage routes={routes} />
+      </Suspense>
+    </BranchZone>
   );
 }
 

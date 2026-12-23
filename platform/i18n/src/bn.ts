@@ -7,7 +7,6 @@ export const bn: Catalogue = {
   'floor.enrol.hint': 'মনে রাখতে পারবেন এমন একটি পিন বেছে নিন। কাউকে বলবেন না।',
   'floor.enrol.confirm': 'পিনটি আবার লিখুন',
   'floor.enrol.mismatch': 'দুটি পিন মেলেনি।',
-  'floor.enrol.done': 'পিন সংরক্ষিত হয়েছে',
   'floor.header.subtitle': 'ইউনিট {unit} · {gate} · শেয়ার্ড ডিভাইস',
   'floor.language.label': 'ভাষা',
   'floor.signIn.eyebrow': 'সাইন ইন',
@@ -19,8 +18,10 @@ export const bn: Catalogue = {
   'floor.nfc.unavailable': 'এই ডিভাইসে NFC নেই',
   'floor.pin.delete': 'শেষ সংখ্যাটি মুছুন',
   'floor.pin.title': 'আপনার পিন লিখুন',
-  'floor.pin.wrong': 'ভুল পিন। আবার চেষ্টা করুন।',
-  'floor.pin.tryLater': 'অনেকবার ভুল হয়েছে। পরে আবার চেষ্টা করুন।',
+  'floor.pin.wrong':
+    'সাইন ইন গ্রহণ করা হয়নি। আবার চেষ্টা করুন। বারবার না হলে কয়েক মিনিট অপেক্ষা করুন বা সুপারভাইজারকে জানান।',
+  'floor.pin.tryLater':
+    'একসঙ্গে অনেক সাইন ইন হচ্ছে। বোতামগুলো আবার কাজ করা পর্যন্ত অপেক্ষা করে চেষ্টা করুন।',
   'floor.pin.notActive': 'আপনার অ্যাক্সেস চালু নেই। আপনার সুপারভাইজারকে জানান।',
   'floor.recent.title': 'এই ডিভাইসে সাম্প্রতিক · ছোঁয়ান, তারপর পিন',
   'floor.signIn.pinAction': 'কর্মী আইডি ও পিন লিখুন',
@@ -93,10 +94,50 @@ export const bn: Catalogue = {
   'floor.home.scanFailed': 'স্ক্যান যাচাই করা যায়নি। আবার চেষ্টা করুন।',
   'floor.home.queueWaiting': '{count} অপেক্ষায় > {minutes} মিনিট',
   'floor.home.scanAnything.off': 'গেট পাস, যানবাহন ও প্যাকিং লিস্ট এখনও তৈরি হয়নি',
-  'floor.signIn.off.badgeCard': 'ব্যাজ দিয়ে সাইন ইন এখনও চালু হয়নি',
+  'floor.signIn.off.badgeCard': 'এই ডিভাইসে এখন ব্যাজ দিয়ে সাইন ইন করা যাচ্ছে না',
   'floor.signIn.off.tapRow': 'কার্ড ছুঁয়ে সাইন ইন এখনও চালু হয়নি',
-  'floor.signIn.off.recent':
-    'ব্যাজ বা পিন দিয়ে সাইন ইন চালু না হওয়া পর্যন্ত সাম্প্রতিক ব্যক্তিদের দেখানো হবে না',
+  'floor.signIn.off.recent': 'এই ডিভাইসে এখন সাম্প্রতিক ব্যক্তিদের দেখানো যাচ্ছে না',
+  'floor.pin.signingInAs': '{name} হিসেবে সাইন ইন',
+  'floor.codePin.label': 'কর্মী আইডি',
+  'floor.codePin.continue': 'এগিয়ে যান',
+  'floor.codePin.invalid': 'এটি কর্মী আইডি নয়। ব্যাজে যেমন আছে তেমন লিখুন।',
+  'floor.pin.notFinished': 'সাইন ইন শেষ হয়নি। নেটওয়ার্ক দেখে আবার চেষ্টা করুন।',
+  'floor.enrol.wrongLength': 'পিনের দৈর্ঘ্য বদলেছে। নতুন পিন বেছে নিন।',
+  'floor.enrol.tooSimple':
+    'এই পিন সহজে অনুমান করা যায়। একই সংখ্যা বারবার বা 1234-এর মতো ক্রম ব্যবহার করবেন না।',
+  'floor.enrol.sameAsTemporary': 'অস্থায়ী পিন ছাড়া অন্য একটি পিন বেছে নিন।',
+  'floor.enrol.refused':
+    'পিন সংরক্ষিত হয়নি। এক মিনিট পরে আবার চেষ্টা করুন, অথবা সুপারভাইজারের কাছে নতুন অস্থায়ী পিন চান।',
+  'floor.enrol.notSaved': 'পিন সংরক্ষিত হয়নি। নেটওয়ার্ক দেখে আবার চেষ্টা করুন।',
+  'floor.enrol.maybeSet':
+    'আপনার নতুন পিন হয়তো সংরক্ষিত হয়ে গেছে। সেটি দিয়ে সাইন ইন করুন। না হলে সুপারভাইজারের কাছে নতুন অস্থায়ী পিন চান।',
+  'floor.enrol.leaveTitle': 'পিন ছাড়াই চলে যাবেন?',
+  'floor.enrol.leaveHint':
+    'আপনার অস্থায়ী পিন ব্যবহার হয়ে গেছে। এখন চলে গেলে সুপারভাইজারের কাছ থেকে নতুন একটি লাগবে।',
+  'floor.enrol.leave': 'চলে যান',
+  'floor.enrol.stay': 'থেকে পিন সেট করব',
+  'floor.badge.notAllowed': 'এই ব্যাজ এই ডিভাইসে ব্যবহার করা যাবে না। আপনার সুপারভাইজারকে জানান।',
+  'floor.badge.cameraRefused':
+    'ক্যামেরার অনুমতি নেই। স্ক্যানার ব্যবহার করুন, অথবা ডিভাইসের সেটিংসে ক্যামেরার অনুমতি দিন।',
+  'floor.device.enrol': 'এই ডিভাইসটি নিবন্ধন করুন',
+  'floor.device.enrolHint':
+    'প্রশাসক এই ডিভাইসের জন্য যে ডিভাইস কোড তৈরি করেছেন তা স্ক্যান করুন বা লিখুন। এখানে গ্রহণ হলেই এটি কাজ করবে।',
+  'floor.device.codeHint': 'ডিভাইস কোড স্ক্যান করুন বা লিখুন',
+  'floor.device.checking': 'ডিভাইস কোড যাচাই হচ্ছে',
+  'floor.device.codeRefused': 'এই ডিভাইস কোডটি সঠিক নয়। প্রশাসকের কাছে নতুন কোড চান।',
+  'floor.device.codeNotChecked':
+    'ডিভাইস কোডটি যাচাই করা যায়নি, তাই কিছু সংরক্ষণ হয়নি। আবার চেষ্টা করুন।',
+  'floor.device.codeNeedsNetwork':
+    'ডিভাইস কোড নেটওয়ার্কের মাধ্যমে যাচাই হয়। সংযোগ করে আবার লিখুন।',
+  'floor.device.codeNotSaved': 'কোডটি এই ডিভাইসে সংরক্ষণ করা যায়নি। আবার লিখুন।',
+  'floor.device.enrolled': 'এই ডিভাইসটি নিবন্ধিত হয়েছে',
+  'floor.device.place': 'যেখানে রাখা হয়: {place}',
+  'floor.device.done': 'সাইন ইনে যান',
+  'floor.device.noLongerEnrolled':
+    'এই ডিভাইসটি আর নিবন্ধিত নয়। প্রশাসকের কাছে নতুন ডিভাইস কোড চান।',
+  'floor.device.storeFailed': 'সংরক্ষিত ডিভাইস কোডটি পড়া যায়নি। ডিভাইসটি আবার নিবন্ধন করুন।',
+  'floor.device.notRead': 'এই ডিভাইসের সাইন ইন সেটিংস পড়া যায়নি।',
+  'floor.device.tryAgain': 'আবার চেষ্টা করুন',
   'floor.lookup.title': 'স্টক খোঁজা',
   'floor.lookup.hint': 'ইউনিট বা বিন স্ক্যান করুন',
   'floor.lookup.status.available': 'উপলব্ধ',

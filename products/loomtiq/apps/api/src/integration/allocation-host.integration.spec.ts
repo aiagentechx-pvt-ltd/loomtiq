@@ -397,8 +397,8 @@ describe('host wiring over the apparel pack', () => {
     });
     expect(confirmed.status).toBe(200);
     const worklist = await call('GET', '/v1/quality/worklist');
-    const rows = worklist.payload['rows'] as { requestId: string; source: string }[];
-    const request = rows.find((row) => row.source === 'goods_receipt');
+    const rows = worklist.payload['rows'] as { requestId: string; item: { code: string } }[];
+    const request = rows.find((row) => row.item.code === 'FAB-WOV-01');
 
     const findings = await call('GET', `/v1/quality/requests/${request?.requestId}/findings`);
 

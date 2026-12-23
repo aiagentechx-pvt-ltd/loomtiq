@@ -8,6 +8,7 @@ import { buildRoutes } from '../modules/routes';
 import { supplierRoutes } from '../modules/supplier-routes';
 import { supplierMenu } from './party-test-menu';
 import type { MenuResponse } from '../session/menu';
+import { utcWorkingContext } from '../test/working-context';
 
 const files = vi.hoisted((): { session: unknown } => ({ session: undefined }));
 
@@ -19,6 +20,10 @@ vi.mock('@loomtiq/purchasing/ui', async (importOriginal) => ({
 vi.mock('../session/session', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../session/session')>()),
   useSession: () => files.session,
+}));
+
+vi.mock('../session/working-context', () => ({
+  readWorkingContext: () => Promise.resolve(utcWorkingContext),
 }));
 
 afterEach(cleanup);

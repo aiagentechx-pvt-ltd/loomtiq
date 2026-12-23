@@ -5,6 +5,7 @@ import {
   chromeColourIds,
   chromeSet,
   floorDensity,
+  fontWeightLabel,
   loomtiqTheme,
   type ColorScheme,
   type Density,
@@ -28,6 +29,8 @@ function inkChromeBeforeColourSets(
     inherit: false,
     token: {
       ...dark.token,
+      // #771: the page's strong weight is the heading weight; names in the chrome stay labels.
+      fontWeightStrong: Number(fontWeightLabel),
       colorBgBase: c.chromeBg,
       colorBgContainer: c.chromeBg,
       colorBgLayout: c.chromeBg,
@@ -60,7 +63,7 @@ function inkChromeBeforeColourSets(
       Button: {
         ...dark.components?.Button,
         controlHeight: shellMetrics.headerControl,
-        controlHeightSM: shellMetrics.headerChip,
+        controlHeightSM: shellMetrics.headerControlSmall,
         paddingInline: 8,
         paddingInlineSM: 8,
         contentFontSize: 14,

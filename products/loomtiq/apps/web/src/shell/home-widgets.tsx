@@ -1,12 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
-import {
-  QuickAccess,
-  RecentBody,
-  PeriodsBody,
-  TicketsBody,
-  type HomeWidget,
-} from '@loomtiq/ui/shell';
+import { QuickAccess, RecentBody, TicketsBody, type HomeWidget } from '@loomtiq/ui/shell';
 import { useMemo } from 'react';
 import { routeHref, type WebRoute } from '../modules/registry';
 import { REFERENCE_DATA_STALE_MS } from '../session/query-client';
@@ -19,10 +13,7 @@ import {
   quickAccessPlaced,
   routeForScreen,
 } from './quick-access';
-import { periodRows } from './periods-view';
 import { recentRows } from './recent-view';
-import { readYears, useScreenYear } from './tab-year';
-import { defaultYear } from './year';
 
 /** The reader loads on demand, so the contract's full zod stays off the sign-in path. */
 export async function readWorkingContext() {
@@ -30,7 +21,7 @@ export async function readWorkingContext() {
   return reader.readWorkingContext();
 }
 
-/** `GET /auth/context` for the active branch: My Home's greeting. */
+/** `GET /auth/context` for the active branch: My Home's greeting, and the zone for `BranchZone` and `BranchZoneGate`. */
 export function useWorkingContext() {
   const session = useSession();
   const ready = session.status === 'ready' && session.menu !== null;
@@ -39,7 +30,6 @@ export function useWorkingContext() {
     queryFn: readWorkingContext,
     enabled: ready,
     staleTime: REFERENCE_DATA_STALE_MS,
-    refetchOnWindowFocus: false,
   });
 }
 
@@ -113,32 +103,6 @@ function MyTicketsWidget() {
   return <TicketsBody tickets={tickets.data?.slice(0, TICKETS_SHOWN)} />;
 }
 
-/** The tab's year's periods. It shares the header year menu's read and shows the year that menu holds. */
-function PeriodsWidget() {
-  const session = useSession();
-  const { year } = useScreenYear();
-  const branchId = session.menu?.activeBranchId ?? null;
-  const years = useQuery({
-    queryKey: ['auth', 'financial-years', branchId],
-    queryFn: readYears,
-    enabled: session.status === 'ready' && branchId !== null,
-    staleTime: REFERENCE_DATA_STALE_MS,
-    refetchOnWindowFocus: false,
-  });
-  if (branchId === null) {
-    return <PeriodsBody periods={[]} />;
-  }
-  if (years.isLoadingError) {
-    // The widget's boundary shows "Did not load"; Try again remounts this and reads again.
-    throw years.error;
-  }
-  if (years.data === undefined) {
-    return <PeriodsBody periods={undefined} />;
-  }
-  const { periods, currentId } = periodRows(year ?? defaultYear(years.data) ?? null);
-  return <PeriodsBody periods={periods} currentId={currentId} />;
-}
-
 /** The widgets My Home can place, in registry order. Call once per `routes` so each keeps its identity. */
 export function homeWidgets(routes: readonly WebRoute[]): readonly HomeWidget[] {
   return [
@@ -165,14 +129,6 @@ export function homeWidgets(routes: readonly WebRoute[]): readonly HomeWidget[] 
       defaultSpan: 5,
       flush: true,
       component: MyTicketsWidget,
-    },
-    {
-      id: 'periods',
-      labelKey: 'shell.home.periods',
-      screenKey: null,
-      defaultSpan: 5,
-      flush: true,
-      component: PeriodsWidget,
     },
   ];
 }

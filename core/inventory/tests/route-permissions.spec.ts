@@ -189,6 +189,12 @@ describe('inventory routes check their own action', () => {
     expect(filters.some((filter) => filter instanceof WriteErrorFilter)).toBe(true);
   });
 
+  it('#933 TC16 the places with no zone are read behind the place rule view permission', () => {
+    expect(requiredKey(InventoryController.prototype, 'placesWithoutZone')).toBe(
+      'inventory.place-rule.view',
+    );
+  });
+
   it.each([
     ['placeRules', 'inventory.place-rule.view', 'transaction'],
     ['placeZones', 'inventory.place-rule.view', 'transaction'],

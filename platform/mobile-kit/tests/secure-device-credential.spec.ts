@@ -16,7 +16,7 @@ vi.mock('expo-secure-store', () => ({
 }));
 
 const STORE_KEY = 'floor.deviceCredential';
-const credential: DeviceCredential = { deviceId: 'device-17', secret: 'secret-value-abc' };
+const credential: DeviceCredential = { secret: 'secret-value-abc' };
 
 describe('secure device credential store', () => {
   beforeEach(() => {
@@ -35,8 +35,8 @@ describe('secure device credential store', () => {
   it.each([
     ['empty', ''],
     ['not JSON', 'not-json'],
-    ['missing the secret', JSON.stringify({ deviceId: 'device-17' })],
-    ['an empty secret', JSON.stringify({ deviceId: 'device-17', secret: '' })],
+    ['missing the secret', JSON.stringify({ other: 'value' })],
+    ['an empty secret', JSON.stringify({ secret: '' })],
   ])('KIT-01 TC2 a %s value reads as none', async (_name, raw) => {
     secureStore.items.set(STORE_KEY, raw);
 
@@ -62,7 +62,7 @@ describe('secure device credential store', () => {
     const store = createSecureDeviceCredentialStore();
     await store.write(credential);
     await store.read();
-    secureStore.items.set(STORE_KEY, `{"deviceId":"device-17","secret":${credential.secret}`);
+    secureStore.items.set(STORE_KEY, `{"secret":${credential.secret}`);
 
     const corrupt = await store.read();
 

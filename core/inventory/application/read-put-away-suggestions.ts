@@ -20,7 +20,6 @@ import {
   findStatusesInUnits,
   findStockedKeysAtPlaces,
   findUnitsInBranches,
-  type BranchRuleRow,
   type CandidatePlaceRow,
   type UnitStatusRow,
 } from '../infra/suggestion-queries';
@@ -30,6 +29,7 @@ import {
   type InventoryReadPorts,
   type InventoryReader,
 } from './read-deps';
+import { rulesByBranch } from './place-rules';
 import { usedCounts } from './place-use';
 
 const suggestionsSchema = z.array(putAwaySuggestionSchema);
@@ -53,16 +53,6 @@ function statusesOfTrees(
     }
   }
   return treesOfAsked;
-}
-
-function rulesByBranch(rows: readonly BranchRuleRow[]): Map<string, Map<string, PlaceRuleSetting>> {
-  const byBranch = new Map<string, Map<string, PlaceRuleSetting>>();
-  for (const { branchId, path, zoneKey, capacityUnits } of rows) {
-    const rules = byBranch.get(branchId) ?? new Map<string, PlaceRuleSetting>();
-    rules.set(path, { zoneKey, capacityUnits });
-    byBranch.set(branchId, rules);
-  }
-  return byBranch;
 }
 
 function suggestionPlaceOf(input: {

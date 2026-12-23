@@ -1,10 +1,12 @@
 import { z } from 'zod';
 import { code, commandId } from './inventory-commands';
+import { pageSize, pageToken } from './inventory-read';
 import { count } from './purchasing-refs';
 
 export const placeRulePaths = {
   rules: '/v1/inventory/place-rules',
   zones: '/v1/inventory/place-zones',
+  withoutZone: '/v1/inventory/places-without-zone',
   suggestions: '/v1/inventory/put-away-suggestions',
 } as const;
 
@@ -96,6 +98,23 @@ export const placeRuleViewSchema = z.object({
 /** The rules of the caller's branches, by place path. */
 export const placeRuleListSchema = z.object({ rows: z.array(placeRuleViewSchema) });
 
+export const placesWithoutZoneQuerySchema = z.object({
+  pageSize,
+  pageToken: pageToken.optional(),
+});
+
+/** A place no zone applies to. Its version is null when it has no rule of its own; its capacity is the one that applies, which may come from a place above. */
+export const placeWithoutZoneSchema = placeRuleViewSchema.extend({
+  zoneKey: z.null(),
+  version: placeRuleViewSchema.shape.version.nullable(),
+});
+
+/** One page of the places of the caller's branches that no zone applies to, by place path. */
+export const placesWithoutZoneSchema = z.object({
+  rows: z.array(placeWithoutZoneSchema),
+  nextPageToken: z.string().nullable(),
+});
+
 /** A zone the pack lists: its key, its name in the caller's language and the statuses it takes. */
 export const placeZoneViewSchema = z.object({
   key: code,
@@ -110,6 +129,9 @@ export type PlaceZoneList = z.infer<typeof placeZoneListSchema>;
 export type PlaceZoneView = z.infer<typeof placeZoneViewSchema>;
 export type PlaceRuleView = z.infer<typeof placeRuleViewSchema>;
 export type PlaceRuleList = z.infer<typeof placeRuleListSchema>;
+export type PlacesWithoutZoneQuery = z.input<typeof placesWithoutZoneQuerySchema>;
+export type PlaceWithoutZone = z.infer<typeof placeWithoutZoneSchema>;
+export type PlacesWithoutZone = z.infer<typeof placesWithoutZoneSchema>;
 export type SavePlaceRuleCommand = z.infer<typeof savePlaceRuleCommandSchema>;
 export type PutAwaySuggestionQuery = z.infer<typeof putAwaySuggestionQuerySchema>;
 export type PutAwaySuggestion = z.infer<typeof putAwaySuggestionSchema>;

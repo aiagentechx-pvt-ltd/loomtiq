@@ -13,7 +13,7 @@ This library currently ships the 29 P0 components (shell, master list, simple fo
 | `@loomtiq/ui/layout-screen` | The Layout and colours screen. Load it from a lazy route |
 | `@loomtiq/ui/grid`          | Grid wrapper only                                        |
 
-Wrap screens in `UiKitProvider`. `timeZone` is the branch IANA zone. Dates on screen go through `formatBranchDate`, `formatBranchTime`, and `formatBranchDateTime`. Visible copy goes through `translate` and the English catalog in `src/i18n/en.ts`.
+Wrap screens in `UiKitProvider`. `timeZone` is the branch IANA zone. To change the zone alone inside an app that already has a kit root, use `BranchTimeZoneProvider` from `@loomtiq/ui/shell`. Dates on screen go through `formatBranchDate`, `formatBranchTime`, and `formatBranchDateTime`. Visible copy goes through `translate` and the English catalog in `src/i18n/en.ts`.
 
 `UiKitProvider` also takes:
 

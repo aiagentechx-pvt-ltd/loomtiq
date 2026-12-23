@@ -1338,13 +1338,11 @@ export function useGlobalSearch({
   return { trigger, dialog };
 }
 
-/** The header's right group: the financial-year chip, the create button, then `children`. */
+/** The header's right group: the create button, then `children`. */
 export function HeaderActions({
-  year,
   onCreate,
   children,
 }: {
-  year?: ReactNode;
   onCreate?: () => void;
   children: ReactNode;
 }) {
@@ -1352,7 +1350,6 @@ export function HeaderActions({
   const { token } = theme.useToken();
   return (
     <Flex align="center" gap={token.sizeXXS} style={{ flex: 'none' }}>
-      {year}
       {onCreate ? (
         <Button aria-label={t('shell.create')} icon={<IconPlus />} onClick={onCreate} />
       ) : null}

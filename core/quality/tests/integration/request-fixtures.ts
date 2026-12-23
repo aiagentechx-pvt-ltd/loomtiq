@@ -22,6 +22,7 @@ import {
   type NamedRecord,
   type QualityPorts,
 } from '../../index';
+import type { MovedStockKey, UncoveredStockKey } from '../../application/ports';
 
 export const database = useTestDatabase();
 export const catalogue = new PermissionCatalogue();
@@ -205,10 +206,14 @@ export async function createUnitRequest(
   return { requestId: created.requestId, stockKeys };
 }
 
-/** Stands in for inventory's status change: records each command and can be told to refuse. */
+/** Stands in for inventory's status change and its check of what stays on hold: records each call. */
 export function fakeStatusPort() {
   const calls: ChangeStatusCommand[] = [];
-  const behaviour = { refuse: false };
+  const behaviour: { refuse: boolean; uncovered: readonly UncoveredStockKey[] } = {
+    refuse: false,
+    uncovered: [],
+  };
+  const checkedKeys: MovedStockKey[] = [];
   const inner: CommandDefinition<ChangeStatusCommand, MovementResult> = {
     module: 'inventory',
     name: 'change_status',
@@ -238,7 +243,15 @@ export function fakeStatusPort() {
   };
   const changeStockStatus: QualityPorts['changeStockStatus'] = (call) =>
     call.executeNested(inner, call.command);
-  return { calls, behaviour, changeStockStatus };
+  const findUncoveredStock: QualityPorts['findUncoveredStock'] = async (
+    _tx,
+    _branchId,
+    movedKeys,
+  ) => {
+    checkedKeys.push(...movedKeys);
+    return behaviour.uncovered;
+  };
+  return { calls, checkedKeys, behaviour, changeStockStatus, findUncoveredStock };
 }
 
 /** Stands in for inventory's transfer: records each command and names the stock key the lot lands on. */

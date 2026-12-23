@@ -8,7 +8,6 @@ import {
   LauncherFrame,
   MessageText,
   NoticeLine,
-  OutlinedAction,
   RecentTiles,
   TapCardRow,
   ViewfinderCard,
@@ -19,42 +18,37 @@ import type { AppSettings } from '../settings';
 export interface LauncherProps {
   device: Pick<AppSettings, 'deviceUnitCode' | 'deviceGateName' | 'deviceIdleMinutes'>;
   connection: Reachability;
-  onSignIn: () => void;
-  /** The sign-in is open in the browser; a second press does nothing. */
-  waiting: boolean;
   failed: boolean;
   /** Set when the last person was signed out for being idle this many minutes. */
   idleSignedOutMinutes?: number;
-  /** Badge scan. Turned off with its reason until that feature gives it. */
+  /** What to say or do about this device's enrolment; draws nothing when it is in order. */
+  enrolmentNotice: ReactNode;
+  /** The button for typing an employee ID; draws nothing where the device takes none. */
+  footerAction: ReactNode;
+  /** Badge scan; left out where a badge cannot be used. */
   signInCard?: ReactNode;
   /** Tap-card row. Turned off with its reason until that feature gives it. */
   tapCardRow?: ReactNode;
-  /** People who signed in recently on this device. Turned off with its reason until that feature gives it. */
+  /** People who signed in recently on this device; left out where they are not known. */
   recentUsers?: ReactNode;
 }
 
 /** The recent section is turned off, so no tile exists to press; the kit still requires the handler. */
 const ignoreSelection = () => undefined;
 
-/** The signed-out screen, laid out as AUTH-Floor. Badge, tap card and recent users fill their slots later. */
+/** The signed-out screen, laid out as AUTH-Floor. A slot left out is drawn turned off with its reason. */
 export function Launcher({
   device,
   connection,
-  onSignIn,
-  waiting,
   failed,
   idleSignedOutMinutes,
+  enrolmentNotice,
+  footerAction,
   signInCard,
   tapCardRow,
   recentUsers,
 }: LauncherProps) {
   const { locale, setLocale } = useMobileUi();
-  const pressSignIn = () => {
-    if (!waiting) {
-      onSignIn();
-    }
-  };
-
   return (
     <LauncherFrame
       unitCode={device.deviceUnitCode}
@@ -62,10 +56,7 @@ export function Launcher({
       header={<BrandHeader unitCode={device.deviceUnitCode} gateName={device.deviceGateName} />}
       footer={
         <>
-          <OutlinedAction
-            labelKey={waiting ? 'shell.signIn.signingIn' : 'floor.signIn.passwordAction'}
-            onPress={pressSignIn}
-          />
+          {footerAction}
           <NoticeLine
             messageKey="floor.signIn.idleNotice"
             values={{ minutes: device.deviceIdleMinutes }}
@@ -78,6 +69,7 @@ export function Launcher({
       {idleSignedOutMinutes !== undefined && (
         <MessageText messageKey="floor.idle.signedOut" values={{ minutes: idleSignedOutMinutes }} />
       )}
+      {enrolmentNotice}
       <LauncherCard>
         {signInCard ?? <ViewfinderCard offReasonKey="floor.signIn.off.badgeCard" />}
       </LauncherCard>

@@ -9,6 +9,7 @@ import { supplierRoutes } from '../modules/supplier-routes';
 import { supplierMenu } from './party-test-menu';
 import { queryClient } from '../session/query-client';
 import { SessionProvider } from '../session/session';
+import { utcWorkingContext } from '../test/working-context';
 
 vi.mock('@loomtiq/purchasing/ui', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@loomtiq/purchasing/ui')>()),
@@ -32,6 +33,7 @@ const answers: Record<string, { status: number; body: unknown }> = {
       keepSignedIn: false,
     }),
   },
+  '/auth/context': { status: 200, body: enveloped(utcWorkingContext) },
   '/auth/branches': {
     status: 200,
     body: enveloped([
@@ -40,7 +42,6 @@ const answers: Record<string, { status: number; body: unknown }> = {
   },
   '/master-data/organisation/label': { status: 403, body: { code: 'AUTH-005' } },
   '/master-data/organisation/branch-labels': { status: 403, body: { code: 'AUTH-005' } },
-  '/auth/financial-years': { status: 403, body: { code: 'AUTH-005' } },
 };
 
 const asked: string[] = [];
@@ -83,6 +84,5 @@ describe('supplier session with refused reads', () => {
     const count = (path: string) => asked.filter((item) => item === path).length;
     expect(count('/master-data/organisation/label')).toBe(1);
     expect(count('/master-data/organisation/branch-labels')).toBe(1);
-    expect(count('/auth/financial-years')).toBe(0);
   });
 });

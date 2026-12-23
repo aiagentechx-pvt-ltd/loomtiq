@@ -5,7 +5,6 @@ import { createLocalJWKSet } from 'jose';
 import { Client } from 'pg';
 import { createAccessTokenVerifier, PermissionCatalogue } from '@loomtiq/auth';
 import { uuidv7 } from '@loomtiq/db';
-import { createFiscalYear } from '@loomtiq/periods';
 import {
   applyOrgSeed,
   createTestIssuer,
@@ -13,7 +12,7 @@ import {
   type SeededTenant,
   type TestIssuer,
 } from '@loomtiq/testing';
-import { withScopedTransaction, type ScopeResolver } from '@loomtiq/tenancy';
+import type { ScopeResolver } from '@loomtiq/tenancy';
 import type { IdentityDirectory } from '@loomtiq/access';
 import {
   authorisedBranchSchema,
@@ -232,25 +231,6 @@ describe('working context: the branch per tab and GET /auth/context', () => {
     );
   }
 
-  /** A fiscal year that holds today, for the company of the branch. */
-  async function seedYear(tenant: SeededTenant, companyId: string) {
-    const head = tenant.users.corporate;
-    const startYear = new Date().getUTCFullYear();
-    return withScopedTransaction(
-      database.app,
-      { tenantId: tenant.id, userId: head.id, assignment: head.assignment },
-      resolver,
-      (tx) =>
-        createFiscalYear(tx, {
-          tenantId: tenant.id,
-          companyId,
-          actorId: head.id,
-          startMonth: 1,
-          startYear,
-        }),
-    );
-  }
-
   /**
    * company > division > (hidden levels) > branch for `branchId`, and a second division with no
    * branch under it. Returns the two divisions.
@@ -348,9 +328,8 @@ describe('working context: the branch per tab and GET /auth/context', () => {
   });
 
   describe('GET /auth/context', () => {
-    it('answers a corporate user with the first branch, its company and its year', async () => {
+    it('answers a corporate user with the first branch and its company', async () => {
       const [first] = branches();
-      const year = await seedYear(home(), first.companyId);
       const user = await makeUser('CO-1', [{ level: 'corporate' }]);
 
       const context = await contextOf(await user.token());
@@ -360,14 +339,8 @@ describe('working context: the branch per tab and GET /auth/context', () => {
         company: { id: first.companyId, code: company?.code, name: company?.name },
         division: null,
         branch: { id: first.id, code: first.code, name: first.name },
-        financialYear: {
-          id: year.id,
-          label: year.label,
-          startsOn: year.startsOn,
-          endsOn: year.endsOn,
-          state: 'open',
-        },
         businessDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+        timeZone: null,
         employee: { code: 'CO-1', name: 'Name of CO-1' },
         lastSignInAt: null,
       });
@@ -385,36 +358,14 @@ describe('working context: the branch per tab and GET /auth/context', () => {
       expect(context.company?.id).toBe(first.companyId);
     });
 
-    it('answers a branch user for their branch, with the year of its company', async () => {
-      const [first, second] = branches();
+    it('answers a branch user for their branch and its company', async () => {
+      const [, second] = branches();
       const user = await makeUser('BR-1', [{ level: 'branch', branchId: second.id }]);
-      const bearer = await user.token();
-
-      const before = await contextOf(bearer);
-      expect(before.branch?.id).toBe(second.id);
-      expect(before.company?.id).toBe(second.companyId);
-      expect(before.financialYear).toBeNull();
-
-      // The year belongs to the branch's company, which a branch scope reaches.
-      await seedYear(home(), second.companyId);
-      await seedYear(home(), first.companyId);
-      const after = await contextOf(bearer);
-      expect(after.financialYear?.state).toBe('open');
-      expect(after.financialYear?.label).toBe(`FY${String(new Date().getUTCFullYear()).slice(2)}`);
-    });
-
-    it('says a year is closed once every period of it is closed', async () => {
-      const [first] = branches();
-      const year = await seedYear(home(), first.companyId);
-      await sql('update periods.fiscal_period set status = $2 where fiscal_year_id = $1', [
-        year.id,
-        'closed',
-      ]);
-      const user = await makeUser('CO-2', [{ level: 'corporate' }]);
 
       const context = await contextOf(await user.token());
 
-      expect(context.financialYear).toMatchObject({ id: year.id, state: 'closed' });
+      expect(context.branch?.id).toBe(second.id);
+      expect(context.company?.id).toBe(second.companyId);
     });
 
     it('gives the sign-in before this one, as an instant', async () => {
@@ -448,6 +399,16 @@ describe('working context: the branch per tab and GET /auth/context', () => {
       expect(context.businessDate).not.toBe(plainDateIn(null, now));
     });
 
+    it('#1042 TC1 gives the time zone stored on the branch', async () => {
+      const [first, second] = branches();
+      await setZone(first.id, 'Asia/Dhaka');
+      const user = await makeUser('CO-13', [{ level: 'corporate' }]);
+      const bearer = await user.token();
+
+      expect((await contextOf(bearer, first.id)).timeZone).toBe('Asia/Dhaka');
+      expect((await contextOf(bearer, second.id)).timeZone).toBeNull();
+    });
+
     it('ACC-FA01 TC2 gives a null business date when the user has no branch', async () => {
       const [first] = branches();
       const { empty } = await seedDivisions(first.companyId, first.id);
@@ -457,6 +418,7 @@ describe('working context: the branch per tab and GET /auth/context', () => {
 
       expect(context.branch).toBeNull();
       expect(context.businessDate).toBeNull();
+      expect(context.timeZone).toBeNull();
     });
 
     it('is refused without a sign-in', async () => {
@@ -475,7 +437,6 @@ describe('working context: the branch per tab and GET /auth/context', () => {
 
       expect(context.branch).toBeNull();
       expect(context.company).toBeNull();
-      expect(context.financialYear).toBeNull();
       expect(context.employee.code).toBe('RO-2');
       expect(await activeBranchOf(bearer)).toBeNull();
     });

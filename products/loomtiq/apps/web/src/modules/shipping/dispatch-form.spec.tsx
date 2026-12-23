@@ -134,6 +134,10 @@ async function create() {
   await userEvent.click(await screen.findByRole('button', { name: /Create dispatch$/ }));
 }
 
+function changeText(name: string | RegExp, text: string) {
+  fireEvent.change(screen.getByRole('textbox', { name }), { target: { value: text } });
+}
+
 function sentCommand(send: CreateDispatch, call = 0): CreateDispatchInput {
   const command = send.mock.calls[call]?.[0];
   if (command === undefined) {
@@ -300,5 +304,53 @@ describe('dispatch form', () => {
     await scanUnit('P1');
 
     expect(await screen.findByText(/Pieces: 300/)).toBeDefined();
+  });
+
+  it('#1029 TC1 each required field left empty shows its own words', async () => {
+    const { send } = renderForm();
+
+    await create();
+
+    expect(screen.getByRole('textbox', { name: 'Vehicle' })).toHaveAccessibleDescription(
+      'Type the vehicle number.',
+    );
+    expect(screen.getByRole('textbox', { name: 'Driver' })).toHaveAccessibleDescription(
+      'Type the driver name.',
+    );
+    expect(screen.getByRole('textbox', { name: 'Customer' })).toHaveAccessibleDescription(
+      'Type the customer name.',
+    );
+    expect(screen.getByRole('textbox', { name: 'Customer reference' })).toHaveAccessibleDescription(
+      'Type the customer reference.',
+    );
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('#1029 TC2 text that is too long shows how many characters are allowed', async () => {
+    renderForm();
+    await fillHeader();
+    changeText('Vehicle', 'V'.repeat(31));
+    changeText(/^Seal/, 'S'.repeat(101));
+
+    await create();
+
+    expect(screen.getByRole('textbox', { name: 'Vehicle' })).toHaveAccessibleDescription(
+      'Use at most 30 characters.',
+    );
+    expect(screen.getByRole('textbox', { name: /^Seal/ })).toHaveAccessibleDescription(
+      'Use at most 100 characters.',
+    );
+  });
+
+  it('#1029 TC2 text with a character that cannot be saved shows plain words', async () => {
+    renderForm();
+    await fillHeader();
+    changeText('Driver', 'Rahul\u0000K');
+
+    await create();
+
+    expect(screen.getByRole('textbox', { name: 'Driver' })).toHaveAccessibleDescription(
+      'This text has a character that cannot be saved. Delete it and type it again.',
+    );
   });
 });

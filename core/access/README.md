@@ -16,7 +16,7 @@ A settled cookie request from a staff user with one assignment (bootstrap off, n
 
 `grantedKeysOf(tx, userId)` and `bootstrapOwnersOf(tx)` are small host-facing readers (HOST-2): the demo seed builds its write context from the signed-in owner's real grants, and finds that owner after the first development sign-in.
 
-`GET /auth/context` also answers `businessDate`: the active branch's date from the `businessToday` port, `null` when the request has no branch (ACC-FA01). A client shows it and never works it out from an instant.
+`GET /auth/context` also answers `businessDate`: the active branch's date from the `businessToday` port, `null` when the request has no branch (ACC-FA01). A client shows it and never works it out from a stored instant. It answers `timeZone` too, the active branch's IANA zone, `null` when the branch has none or the request has no branch (#1042). A client shows instants in that zone. It dates a new document by today in that zone at the moment of saving, not by `businessDate`, because the answer it holds can be from before midnight.
 
 Integration tests use `@loomtiq/testing` and `createTestIssuer()`. Tokens are checked with `createLocalJWKSet(issuer.jwks())`.
 
@@ -118,6 +118,19 @@ A corporate administrator issues and revokes a person's floor badge (`access.bad
 | 400 `WRITE-001` on issue, field `user` | The person is inactive (reactivate the user first) or a supplier user (floor badges are for staff) |
 | 404 `WRITE-002` on revoke | The person holds no badge: none was issued, or it is already revoked |
 | An issue answered `qrPayload: null` | That `commandId` was used before; the QR text is shown once. Issue a new badge |
+
+## Password reset
+
+`POST /v1/access/users/:id/reset-password` (`access.users.edit`, corporate assignment only) takes a `commandId` and an `identityCheck`, and answers `{ data, issued }`.
+
+- The password is in `issued` once. A repeat of the same `commandId` makes no second password and answers `issued: null`. The receipt and the audit row never hold it. The same `commandId` for another person or another check is `idempotency_conflict`.
+- The receipt and the `password_issue` row are stored before IAM makes the password, so no reset is missing from the audit log. When IAM then fails, the row stands without a password and a repeat answers `issued: null`.
+- The Users screen sends the same body again after a lost answer or a refusal, with the first time of check. It makes a new `commandId` once the server has answered with a password or `issued: null`, when the person or the check changes, and when the record is closed or loaded again.
+
+| Symptom | Cause |
+| --- | --- |
+| A reset answered `issued: null` | That `commandId` was used before; the password is shown once. Reset again with a new one |
+| 400 `WRITE-001` on field `user` | The person is inactive (reactivate them first), or IAM has no sign-in account for them |
 
 ## Temporary PINs
 

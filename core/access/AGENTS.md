@@ -77,7 +77,7 @@ A cookie session is `active`, `locked` or `expired`, judged from the clock and t
 
 - The branch of a request comes from `X-Loomtiq-Branch` (`BRANCH_HEADER`, `@loomtiq/contracts`). `authenticate` reads it and passes it to `establish`, which uses `selectRequested` (domain/selection.ts): the winning assignment for that branch, never the stored focus. A value outside the user's branches, including another tenant's, is `AUTH-006`. The principal is built per request, so two tabs do not share state.
 - The last branch used is stored with `saveLastBranch`, which does not bump `version` (two tabs would otherwise make an administrator's edit of the user conflict). The no-header path keeps `selectActive` and `saveActive`: last used, then `default_branch_id`, then the next authorised branch.
-- `GET /auth/context` takes company, division, branch, the financial year and the branch's business date (one date per request, ACC-FA01; null without an active branch) from the `branchContext` port (`BranchContextReader`) that the api host builds from org and periods (`apps/api/src/branch-context.ts`). Access imports neither. `lastSignInAt` there is `previous_sign_in_at`, which `recordSignIn` fills from the sign-in it replaces (migration `0006_working_context`).
+- `GET /auth/context` takes company, division, branch, the branch's business date (one date per request, ACC-FA01) and its time zone (all null without an active branch) from the `branchContext` port (`BranchContextReader`) that the api host builds from org (`apps/api/src/branch-context.ts`). Access does not import org. `lastSignInAt` there is `previous_sign_in_at`, which `recordSignIn` fills from the sign-in it replaces (migration `0006_working_context`).
 - `GET /auth/branches` takes names from the `branchNameList` port (`BranchNameListReader`): one call per distinct winning assignment, each under that assignment's own auth, never under a wider one. The answer must hold every requested id, or the request fails naming the branch id. Without it nothing is listed. `branchNames` is read only for the branch label.
 - `POST /auth/active-branch` is deprecated and kept until the web shell sends the header. Remove it, `switchBranch` and its tests then.
 
@@ -136,6 +136,10 @@ Mark a route `@PartyAllowed()` only when a supplier user needs it (the shell's s
 - Enrol and revoke are commands (`executeCommand`), each with a `commandId`. The organisation is the signed-in tenant. A branch must be in the caller's scope (`AUTH-006` otherwise).
 - **The credential is shown once.** The receipt and the audit row hold the device without it. A repeat of an enrolment returns the same device with `deviceCredential: null`. A device IAM made that the transaction did not keep is revoked again.
 - `branchId` is a client scope key that the write pipeline strips, so inside the pipeline the enrolment carries it as `deviceBranchId` (`domain/devices.ts`).
+
+## Password reset
+
+`POST /v1/access/users/:id/reset-password` (`resetUserPassword` in `admin.ts`) is an `executeCommand`. The receipt and the audit row commit before IAM makes the password; do not move the IAM call into the transaction. Only the call that wrote the receipt asks IAM, and a repeat answers `issued: null`. Never put the password in the receipt or the audit row.
 
 ## Floor badges
 

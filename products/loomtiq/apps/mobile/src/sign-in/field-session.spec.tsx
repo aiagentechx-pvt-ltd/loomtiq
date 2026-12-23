@@ -1,7 +1,12 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { AppState, BackHandler, type AppStateStatus } from 'react-native';
 import { translate } from '@loomtiq/i18n';
-import { SignInError, type PushRegistration, type SignInSession } from '@loomtiq/mobile-kit';
+import {
+  SignInError,
+  type DeviceCredentialStore,
+  type PushRegistration,
+  type SignInSession,
+} from '@loomtiq/mobile-kit';
 import { MobileUiProvider } from '@loomtiq/mobile-ui';
 import { Home } from '../home/home';
 import * as routes from '../navigation/routes';
@@ -40,6 +45,13 @@ function fakePush(): PushRegistration {
   };
 }
 
+/** A handheld that was never enrolled. */
+const deviceStore: DeviceCredentialStore = {
+  read: async () => null,
+  write: async () => undefined,
+  clear: async () => undefined,
+};
+
 /** The strip's real checks: `/health` answers 200, or the network is down. */
 function serverIs(reachable: boolean) {
   jest
@@ -68,7 +80,12 @@ async function renderSession(session: SignInSession, push: PushRegistration = fa
   const openPush = () => push;
   await render(
     <MobileUiProvider>
-      <FieldSession session={session} settings={settings} openPush={openPush} />
+      <FieldSession
+        session={session}
+        settings={settings}
+        deviceStore={deviceStore}
+        openPush={openPush}
+      />
     </MobileUiProvider>,
   );
 }
@@ -227,6 +244,7 @@ it('PUSH-T03 TC3 a tap naming an unknown screen leaves the signed-in person on h
       <FieldSession
         session={session}
         settings={settings}
+        deviceStore={deviceStore}
         openPush={(open) => {
           openScreen = open;
           return fakePush();
@@ -462,6 +480,7 @@ describe('route stack in the session', () => {
         <FieldSession
           session={session}
           settings={settings}
+          deviceStore={deviceStore}
           openPush={(open) => {
             openTapped = open;
             return fakePush();

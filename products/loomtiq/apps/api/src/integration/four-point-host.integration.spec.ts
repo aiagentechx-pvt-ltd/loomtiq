@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { uuidv7 } from '@loomtiq/db';
 import { useTestDatabase } from '@loomtiq/testing';
+import { demoReceivedRollOrder } from '../demo/seed-data';
 import { THREAD_CODE, receiveMarkedCartons } from './carton-announcement-support';
 import { useInspectionHost, type InspectionShift } from './inspection-host-support';
 
@@ -14,11 +15,16 @@ const ROLL_WIDTH = { value: '57', unit: 'INH' };
 const FOURTEEN_POINTS = ['hole', 'hole', 'hole', 'slub'] as const;
 /** Nine 4-point holes make 36 points, which is over the limit of the default standard. */
 const OVER_THE_LIMIT = Array.from({ length: 9 }, () => 'hole' as const);
+const [{ itemCode: SEEDED_FABRIC }] = demoReceivedRollOrder.lines;
+/** The seeded delivery of rolls that is still expected. */
+const ROLL_RECEIPT_INDEX = 3;
 
 interface WorklistRow {
   requestId: string;
   version: number;
+  state: string;
   item: { id: string; code: string };
+  place?: { code: string } | null;
   unitCount?: number;
 }
 
@@ -66,17 +72,17 @@ describe('#963 four-point inspection through the host', () => {
     });
   }
 
-  async function rollRequest(shift: Shift): Promise<WorklistRow> {
+  async function rollRequest(shift: Shift, itemCode: string = THREAD_CODE): Promise<WorklistRow> {
     const worklist = await step<{ rows: WorklistRow[] }>(shift, {
       method: 'GET',
       path: '/v1/quality/worklist',
       bearer: shift.storekeeper,
     });
     const row = worklist.rows.find(
-      (candidate) => candidate.item.code === THREAD_CODE && candidate.unitCount !== undefined,
+      (candidate) => candidate.item.code === itemCode && candidate.unitCount !== undefined,
     );
     if (!row) {
-      throw new Error('#963 expected an inspection request made of rolls');
+      throw new Error(`Expected an inspection request for ${itemCode} made of rolls`);
     }
     return row;
   }
@@ -162,13 +168,13 @@ describe('#963 four-point inspection through the host', () => {
     return readRun(shift, held.requestId);
   }
 
-  async function rollStock(shift: Shift): Promise<StockRow[]> {
+  async function rollStock(shift: Shift, itemCode: string = THREAD_CODE): Promise<StockRow[]> {
     const stock = await step<{ rows: StockRow[] }>(shift, {
       method: 'GET',
       path: '/v1/inventory/stock',
       bearer: shift.storekeeper,
     });
-    return stock.rows.filter((row) => row.item.code === THREAD_CODE && row.handlingUnit !== null);
+    return stock.rows.filter((row) => row.item.code === itemCode && row.handlingUnit !== null);
   }
 
   async function statusChangeMovements(shift: Shift, itemId: string): Promise<string[]> {
@@ -245,5 +251,61 @@ describe('#963 four-point inspection through the host', () => {
     expect(await statusChangeMovements(shift, held.item.id)).toEqual([first.movementId]);
     expect(repeat).toEqual(first);
     expect(await rollStock(shift)).toEqual(stockAfterFirst);
+  });
+
+  it('#1035 TC2 a fresh seed has one ready request for three fabric rolls at the inspection area', async () => {
+    const shift = await startShift();
+
+    expect(await rollRequest(shift, SEEDED_FABRIC)).toMatchObject({
+      state: 'ready',
+      unitCount: ROLL_COUNT,
+      place: { code: 'INS-01' },
+    });
+  });
+
+  it('#1035 TC3 the seeded rolls can be inspected, two released and the one over the limit rejected', async () => {
+    const shift = await startShift();
+    const held = await rollRequest(shift, SEEDED_FABRIC);
+    const run = await inspectLot(shift, held, [FOURTEEN_POINTS, FOURTEEN_POINTS, OVER_THE_LIMIT]);
+    const failedRoll = run.units.find((unit) => unit.score?.verdict === 'fail');
+    if (!failedRoll?.stockKeyId) {
+      throw new Error('#1035 expected the third roll to fail with a stock key');
+    }
+
+    await inspectorWrite(shift, `/v1/quality/requests/${held.requestId}/disposition`, {
+      requestId: held.requestId,
+      expectedRequestVersion: run.requestVersion,
+      action: 'release',
+      reason: 'Over the 4-point limit',
+      unitActions: [{ stockKeyId: failedRoll.stockKeyId, action: 'reject' }],
+    });
+
+    const rolls = await rollStock(shift, SEEDED_FABRIC);
+    expect(rolls.map((roll) => roll.status).sort()).toEqual(['available', 'available', 'blocked']);
+  });
+
+  it('#1035 TC4 a fresh seed has an open expected receipt that declares three fabric rolls with their lengths', async () => {
+    const shift = await startShift();
+
+    const receipt = await step<{
+      status: string;
+      lines: { item: { code: string }; units: { typeKey: string; attributes: unknown[] }[] }[];
+    }>(shift, {
+      method: 'GET',
+      path: `/v1/purchasing/expected-receipts/${shift.seeded.expectedReceiptIds[ROLL_RECEIPT_INDEX]}`,
+      bearer: shift.clerk,
+    });
+
+    expect(receipt.status).toBe('submitted');
+    expect(receipt.lines).toHaveLength(1);
+    expect(receipt.lines[0]?.item.code).toBe(SEEDED_FABRIC);
+    expect(receipt.lines[0]?.units).toEqual(
+      Array.from({ length: ROLL_COUNT }, () =>
+        expect.objectContaining({
+          typeKey: 'roll',
+          attributes: [expect.objectContaining({ code: 'actual_length', source: 'supplier' })],
+        }),
+      ),
+    );
   });
 });
