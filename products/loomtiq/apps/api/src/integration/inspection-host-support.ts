@@ -218,12 +218,12 @@ interface FabricRequestRead {
   receiptResult: { verdict: string; reasonCode: string | null } | null;
 }
 
-/** Confirms the seeded fabric goods receipt and returns its id. */
-export async function confirmedFabricReceipt(
+/** Saves a draft goods receipt over the seeded fabric delivery. */
+export async function draftFabricReceipt(
   host: ReturnType<typeof useInspectionHost>,
   shift: InspectionShift,
   missingReceipt: string,
-): Promise<string> {
+): Promise<DraftReceipt> {
   const expectedId = shift.seeded.expectedReceiptIds[0];
   if (!expectedId) {
     throw new Error(missingReceipt);
@@ -236,12 +236,21 @@ export async function confirmedFabricReceipt(
     path: `/v1/purchasing/expected-receipts/${expectedId}`,
     bearer: shift.clerk,
   });
-  const draft = await host.saveDraftReceipt(shift, {
+  return host.saveDraftReceipt(shift, {
     bearer: shift.clerk,
     supplierId: expected.supplier.id,
     expectedReceiptId: expectedId,
     lines: receiptLinesFor(expected.lines, FABRIC_CODE, (code) => locationIdOf(shift, code)),
   });
+}
+
+/** Confirms the seeded fabric goods receipt and returns its id. */
+export async function confirmedFabricReceipt(
+  host: ReturnType<typeof useInspectionHost>,
+  shift: InspectionShift,
+  missingReceipt: string,
+): Promise<string> {
+  const draft = await draftFabricReceipt(host, shift, missingReceipt);
   await host.confirmReceipt(shift, shift.clerk, draft);
   return draft.goodsReceiptId;
 }

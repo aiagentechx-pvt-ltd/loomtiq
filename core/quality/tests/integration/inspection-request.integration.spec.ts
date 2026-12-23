@@ -225,6 +225,19 @@ describe('inspection request', () => {
     expect(stored).toEqual([{ id: heldId }]);
   });
 
+  it('#1118 TC1 still says that a request exists when the source document line has one', async () => {
+    await create(clerk(), requestBody());
+
+    await expect(create(clerk(), requestBody())).rejects.toMatchObject({
+      fields: [
+        {
+          field: 'sourceDocument',
+          message: 'An inspection request already exists for this document line.',
+        },
+      ],
+    });
+  });
+
   it('PUSH-T04c TC1 tells the inspectors once after the request commits, not on a refusal or a replay', async () => {
     const told: InspectionRequested[] = [];
     const inspectionRequested = async (request: InspectionRequested) => {

@@ -61,7 +61,7 @@ The check does not catch everything:
 - It does not know branch and company codes, so it misses one typed as text (`MR/KNIT/{seq}` and `MR/{branch}/{seq}`) and one that runs into the sequence (`{branch}{seq}`).
 - It misses two templates with the sequence in a different place (`{seq}/{fy:yy}` and `{fy:yy}/{seq}`).
 
-A document module must therefore turn a violation of its unique number index into the refusal `documentNumberErrors.numberTaken` of `@loomtiq/contracts`. Inspection requests and package codes do not yet (#1118).
+A document module must therefore turn a violation of its unique number index into the refusal `documentNumberErrors.numberTaken` of `@loomtiq/contracts`.
 
 Saving a series again changes its template, prefix and limit and leaves the counter alone. Failures are `NumberingError` with a stable `code`.
 

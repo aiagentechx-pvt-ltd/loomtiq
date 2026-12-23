@@ -6,11 +6,13 @@ import { uuidv7 } from '@loomtiq/db';
 import { orgScopeResolver } from '@loomtiq/org';
 import { withScopedTransaction } from '@loomtiq/tenancy';
 import { useTestDatabase } from '@loomtiq/testing';
-import { receiptLinesFor } from './host-support';
-import { locationIdOf, useInspectionHost, type InspectionShift } from './inspection-host-support';
+import {
+  draftFabricReceipt,
+  useInspectionHost,
+  type InspectionShift,
+} from './inspection-host-support';
 
 const database = useTestDatabase();
-const FABRIC_CODE = 'FAB-WOV-01';
 
 /** The counter columns of the series; the numbering package does not export its table. */
 const seriesCounter = pgSchema('numbering').table('number_series', {
@@ -35,34 +37,13 @@ async function rewindInspectionSeries({ seeded }: InspectionShift): Promise<void
 describe('a goods receipt whose inspection request gets a taken number', () => {
   const host = useInspectionHost(database);
 
-  async function draftFabricReceipt(shift: InspectionShift) {
-    const expectedReceiptId = shift.seeded.expectedReceiptIds[0];
-    if (!expectedReceiptId) {
-      throw new Error('#1118 needs a seeded expected receipt');
-    }
-    const expected = await host.step<{
-      supplier: { id: string };
-      lines: Parameters<typeof receiptLinesFor>[0];
-    }>(shift, {
-      method: 'GET',
-      path: `/v1/purchasing/expected-receipts/${expectedReceiptId}`,
-      bearer: shift.clerk,
-    });
-    return host.saveDraftReceipt(shift, {
-      bearer: shift.clerk,
-      supplierId: expected.supplier.id,
-      expectedReceiptId,
-      lines: receiptLinesFor(expected.lines, FABRIC_CODE, (code) => locationIdOf(shift, code)),
-    });
-  }
-
   function readAsClerk<T>(shift: InspectionShift, path: string): Promise<T> {
     return host.step<T>(shift, { method: 'GET', path, bearer: shift.clerk });
   }
 
   it('#1118 TC1 refuses the confirm by number, keeps the receipt a draft and posts no stock', async () => {
     const shift = await host.startShift();
-    const draft = await draftFabricReceipt(shift);
+    const draft = await draftFabricReceipt(host, shift, '#1118 needs a seeded expected receipt');
     const stockBefore = await readAsClerk(shift, '/v1/inventory/stock');
     await rewindInspectionSeries(shift);
 

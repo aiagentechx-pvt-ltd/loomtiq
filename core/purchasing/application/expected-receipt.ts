@@ -292,15 +292,17 @@ function declaredAttributeRows(options: {
 }
 
 /**
- * Names the codes this save took. PostgreSQL does not say which of them is taken, so several codes
- * are named as a range.
+ * Names the codes allocated to this save. PostgreSQL does not say which of them another package
+ * already has, so several codes are named as a range.
  */
 function refuseTakenPackageCode(packages: readonly NewDeclaredPackage[]): never {
-  const codes = [...new Set([packages.at(0)?.packageCode, packages.at(-1)?.packageCode])];
+  const firstCode = packages.at(0)?.packageCode;
+  const lastCode = packages.at(-1)?.packageCode;
+  const allocatedCodes = firstCode === lastCode ? firstCode : `${firstCode} to ${lastCode}`;
   refuseWith(
     documentNumberErrors.numberTaken,
     'number',
-    `${DECLARED_PACKAGE_NUMBER} ${codes.join(' to ')}`,
+    `${DECLARED_PACKAGE_NUMBER} ${allocatedCodes}`,
   );
 }
 
