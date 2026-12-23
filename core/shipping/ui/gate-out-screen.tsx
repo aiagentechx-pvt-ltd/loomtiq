@@ -7,10 +7,10 @@ import {
   ScanField,
   SectionCard,
   StatusChip,
-  textOrDash,
 } from '@loomtiq/ui/form';
 import { PageFrame, useBranchClock, useMessages, type Crumb } from '@loomtiq/ui/shell';
 import { statusLooks } from './dispatch-table';
+import { transportFacts } from './transport-facts';
 import { useGateOut, type GateOutApi } from './use-gate-out';
 
 const gateOutCrumbs: Crumb[] = [
@@ -111,19 +111,7 @@ function DispatchCard(props: DispatchCardProps) {
         entries={[
           { key: 'pass', label: t('shipping.gateOut.passNumber'), value: sheet.passNumber },
           { key: 'customer', label: t('shipping.column.customer'), value: sheet.customerName },
-          {
-            key: 'destination',
-            label: t('shipping.form.destination'),
-            value: textOrDash(sheet.destination),
-          },
-          { key: 'vehicle', label: t('shipping.form.vehicle'), value: sheet.vehicleRef },
-          { key: 'driver', label: t('shipping.form.driver'), value: sheet.driverName },
-          { key: 'seal', label: t('shipping.form.seal'), value: textOrDash(sheet.sealRef) },
-          {
-            key: 'deliveryNote',
-            label: t('shipping.form.deliveryNote'),
-            value: textOrDash(sheet.deliveryNoteRef),
-          },
+          ...transportFacts(sheet, t),
           { key: 'units', label: t('shipping.column.units'), value: String(sheet.unitCount) },
           { key: 'lines', label: t('shipping.gateOut.lines'), value: String(sheet.lines.length) },
         ]}

@@ -8,6 +8,7 @@ import {
   textOrDash,
 } from '@loomtiq/ui/form';
 import { useBranchClock, useMessages } from '@loomtiq/ui/shell';
+import { transportFacts } from './transport-facts';
 import { sumQuantities } from './use-create-dispatch';
 
 type SheetLine = DispatchSheet['lines'][number];
@@ -123,19 +124,7 @@ export function DispatchNote({ sheet }: { sheet: DispatchSheet }) {
             label: t('shipping.column.customerReference'),
             value: sheet.customerReference,
           },
-          {
-            key: 'destination',
-            label: t('shipping.form.destination'),
-            value: textOrDash(sheet.destination),
-          },
-          { key: 'vehicle', label: t('shipping.form.vehicle'), value: sheet.vehicleRef },
-          { key: 'driver', label: t('shipping.form.driver'), value: sheet.driverName },
-          { key: 'seal', label: t('shipping.form.seal'), value: textOrDash(sheet.sealRef) },
-          {
-            key: 'deliveryNote',
-            label: t('shipping.form.deliveryNote'),
-            value: textOrDash(sheet.deliveryNoteRef),
-          },
+          ...transportFacts(sheet, t),
         ]}
       />
       {groupByUnit(sheet.lines).map((group) => (
