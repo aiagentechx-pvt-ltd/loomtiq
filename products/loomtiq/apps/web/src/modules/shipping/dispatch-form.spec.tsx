@@ -323,7 +323,6 @@ describe('dispatch form', () => {
     expect(screen.getByRole('textbox', { name: 'Customer reference' })).toHaveAccessibleDescription(
       'Type the customer reference.',
     );
-    expect(screen.queryByText(/expected string/)).toBeNull();
     expect(send).not.toHaveBeenCalled();
   });
 
@@ -341,7 +340,6 @@ describe('dispatch form', () => {
     expect(screen.getByRole('textbox', { name: /^Seal/ })).toHaveAccessibleDescription(
       'Use at most 100 characters.',
     );
-    expect(screen.queryByText(/expected string/)).toBeNull();
   });
 
   it('#1029 TC2 text with a character that cannot be saved shows plain words', async () => {

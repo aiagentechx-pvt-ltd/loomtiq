@@ -171,7 +171,7 @@ function isHeaderField(name: unknown): name is HeaderField {
   return headerFields.some((field) => field === name);
 }
 
-/** The words for a required field left empty. */
+/** Destination and seal are not here: left blank, they are sent as null. */
 const emptyFieldKeys: Readonly<Partial<Record<HeaderField, MessageKey>>> = {
   vehicleRef: 'shipping.form.error.vehicle',
   driverName: 'shipping.form.error.driver',
@@ -192,6 +192,7 @@ function fieldWords(
   if (issue.code === 'too_big') {
     return t('shipping.form.error.tooLong', { max: Number(issue.maximum) });
   }
+  // The only other rule on these fields is the contract's NUL check. A new rule needs its own words here.
   return t('shipping.form.error.character');
 }
 
