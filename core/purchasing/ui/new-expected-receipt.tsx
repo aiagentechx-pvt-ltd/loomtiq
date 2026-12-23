@@ -14,9 +14,13 @@ import {
   TextField,
 } from '@loomtiq/ui/form';
 import { PageFrame, useMessages, type Crumb } from '@loomtiq/ui/shell';
+import { DeclaredPackages } from './declared-packages';
 import { OpenOrderLinesTable } from './new-expected-receipt-lines';
-import type { PurchasingEntryApi } from './purchasing-read-api';
-import { useNewExpectedReceipt, type NewExpectedReceiptForm } from './use-new-expected-receipt';
+import {
+  useNewExpectedReceipt,
+  type NewExpectedReceiptForm,
+  type NewExpectedReceiptPorts,
+} from './use-new-expected-receipt';
 
 const crumbs: Crumb[] = [
   { labelKey: 'nav.purchasing' },
@@ -67,6 +71,39 @@ function OrdersCard({ form }: { form: NewExpectedReceiptForm }) {
   );
 }
 
+/** One unit for every package weight of the receipt. Without it the weight boxes are off and this says why. */
+function WeightUnitField({ form }: { form: NewExpectedReceiptForm }) {
+  const t = useMessages();
+  const { load, retry } = form.weightUnits;
+  if (load.kind === 'failed') {
+    return (
+      <InlineAlert
+        tone="warning"
+        title={t('purchasing.newExpectedReceipt.weightUnitsFailed')}
+        action={{ label: t('list.error.retry'), onClick: retry }}
+      />
+    );
+  }
+  const units = load.kind === 'ready' ? load.units : [];
+  return (
+    <LookupSelect
+      labelKey="purchasing.newExpectedReceipt.weightUnit"
+      name="weightUnit"
+      loading={load.kind === 'loading'}
+      // `false` would turn it on again inside `LockedFields`.
+      disabled={units.length === 0 ? true : undefined}
+      hint={
+        load.kind === 'ready' && units.length === 0
+          ? t('purchasing.newExpectedReceipt.noWeightUnits')
+          : undefined
+      }
+      value={form.weightUnit?.code}
+      options={units.map(({ code, name }) => ({ value: code, label: name }))}
+      onChange={form.changeWeightUnit}
+    />
+  );
+}
+
 function HeaderCard({ form }: { form: NewExpectedReceiptForm }) {
   const { header, fieldProblems, changeHeader } = form;
   return (
@@ -95,6 +132,7 @@ function HeaderCard({ form }: { form: NewExpectedReceiptForm }) {
         error={fieldProblems.vehicleRef}
         onChange={(vehicleRef) => changeHeader({ vehicleRef })}
       />
+      <WeightUnitField form={form} />
     </FormSection>
   );
 }
@@ -119,23 +157,21 @@ function EntryForm({ form }: { form: NewExpectedReceiptForm }) {
       <Stack>
         <OrdersCard form={form} />
         <HeaderCard form={form} />
+        <DeclaredPackages form={form} />
       </Stack>
     </LockedFields>
   );
 }
 
-export interface NewExpectedReceiptProps {
-  api: PurchasingEntryApi;
-  /** The receipt is saved and submitted; the host goes back to the inbound board. */
-  onSaved: () => void;
+export interface NewExpectedReceiptProps extends NewExpectedReceiptPorts {
   /** Leaves the screen without finishing. */
   onBack: () => void;
 }
 
 /** A clerk enters what a supplier is sending against its open purchase order lines. */
-export function NewExpectedReceipt({ api, onSaved, onBack }: NewExpectedReceiptProps) {
+export function NewExpectedReceipt({ onBack, ...ports }: NewExpectedReceiptProps) {
   const t = useMessages();
-  const form = useNewExpectedReceipt(api, onSaved);
+  const form = useNewExpectedReceipt(ports);
   const { sending } = form;
   const { state: suppliers } = form.suppliers;
   const canEnter =
@@ -150,7 +186,7 @@ export function NewExpectedReceipt({ api, onSaved, onBack }: NewExpectedReceiptP
         <Button
           primary
           busy={sending.isBusy}
-          disabled={sending.held === null && (!canEnter || form.hasQuantityProblem)}
+          disabled={sending.held === null && (!canEnter || form.hasBrokenRule)}
           onClick={press}
         >
           {t(
