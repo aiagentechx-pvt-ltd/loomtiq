@@ -97,7 +97,7 @@ function WeightUnitField({ form }: { form: NewExpectedReceiptForm }) {
           ? t('purchasing.newExpectedReceipt.noWeightUnits')
           : undefined
       }
-      value={form.weightUnit?.code}
+      value={form.packageRules.weightUnit?.code}
       options={units.map(({ code, name }) => ({ value: code, label: name }))}
       onChange={form.changeWeightUnit}
     />

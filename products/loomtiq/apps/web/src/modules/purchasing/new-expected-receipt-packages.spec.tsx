@@ -4,13 +4,18 @@ import axe from 'axe-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { purchasingCommandErrors } from '@loomtiq/contracts';
 import {
+  addPackage,
+  boxOf,
   chooseSupplier,
   fillIn,
   memoryApi,
   openScreen,
+  pickType,
   quantityOf,
   saveButton,
   tickLine,
+  typeInPackage,
+  typeOf,
   wholeUnitLine,
 } from './new-expected-receipt-fixtures';
 
@@ -18,26 +23,11 @@ beforeEach(() => localStorage.clear());
 afterEach(cleanup);
 
 const lengthLine = 'PO-0013 line 2';
-const addPackage = (line = wholeUnitLine) =>
-  userEvent.click(screen.getByRole('button', { name: `Add package to ${line}` }));
-const boxOf = (column: string, number: number, line = wholeUnitLine) =>
-  screen.getByRole('textbox', { name: `${column} of package ${number}, ${line}` });
-const type = (column: string, number: number, value: string) =>
-  fireEvent.change(boxOf(column, number), { target: { value } });
-const typeOf = (number: number) =>
-  screen.getByRole('combobox', { name: `Type of package ${number}, ${wholeUnitLine}` });
-
-async function pickType(number: number, label: string) {
-  fireEvent.mouseDown(typeOf(number));
-  const option = (await screen.findAllByTitle(label)).at(-1);
-  if (!option) throw new Error(`No package type ${label} is offered.`);
-  await userEvent.click(option);
-}
 
 async function enterPackage(number: number, quantity: string) {
   await addPackage();
-  type('Package number', number, `BX-${number}`);
-  type('Quantity', number, quantity);
+  typeInPackage('Package number', number, `BX-${number}`);
+  typeInPackage('Quantity', number, quantity);
   await pickType(number, 'Box');
 }
 
@@ -50,9 +40,9 @@ describe('packages of a chosen order line', () => {
     for (const number of [1, 2, 3]) {
       await enterPackage(number, '4');
     }
-    type('Lot', 1, 'LOT-7');
-    type('Net weight', 1, '10.5');
-    type('Gross weight', 1, '11');
+    typeInPackage('Lot', 1, 'LOT-7');
+    typeInPackage('Net weight', 1, '10.5');
+    typeInPackage('Gross weight', 1, '11');
 
     expect(quantityOf(wholeUnitLine)).toHaveValue('12');
     expect(quantityOf(wholeUnitLine)).toHaveAttribute('readonly');
@@ -104,7 +94,7 @@ describe('packages of a chosen order line', () => {
     await addPackage();
     expect(saveButton()).toBeEnabled();
 
-    type('Quantity', 1, '2.5');
+    typeInPackage('Quantity', 1, '2.5');
 
     expect(boxOf('Quantity', 1)).toHaveAccessibleDescription('pcs allows at most 0 decimals.');
     expect(saveButton()).toBeDisabled();
@@ -121,7 +111,7 @@ describe('packages of a chosen order line', () => {
     expect(screen.getByText('— of 120 pcs')).toBeInTheDocument();
 
     await addPackage();
-    type('Quantity', 1, tooLongToShow);
+    typeInPackage('Quantity', 1, tooLongToShow);
     expect(screen.getByText('— of 120 pcs')).toBeInTheDocument();
   });
 
@@ -131,7 +121,7 @@ describe('packages of a chosen order line', () => {
     await tickLine(wholeUnitLine);
     await addPackage();
 
-    type('Net weight', 1, '1.2345');
+    typeInPackage('Net weight', 1, '1.2345');
 
     expect(boxOf('Net weight', 1)).toHaveAccessibleDescription('kg allows at most 3 decimals.');
     expect(saveButton()).toBeDisabled();
@@ -142,15 +132,15 @@ describe('packages of a chosen order line', () => {
     await chooseSupplier();
     await tickLine(wholeUnitLine);
     await addPackage();
-    type('Net weight', 1, '10');
+    typeInPackage('Net weight', 1, '10');
 
-    type('Gross weight', 1, '9.9');
+    typeInPackage('Gross weight', 1, '9.9');
     expect(boxOf('Gross weight', 1)).toHaveAccessibleDescription(
       'The gross weight is less than the net weight.',
     );
     expect(saveButton()).toBeDisabled();
 
-    type('Gross weight', 1, '10');
+    typeInPackage('Gross weight', 1, '10');
     expect(saveButton()).toBeEnabled();
   });
 
@@ -161,7 +151,7 @@ describe('packages of a chosen order line', () => {
     await tickLine(lengthLine);
     await addPackage(wholeUnitLine);
     await addPackage(lengthLine);
-    type('Package number', 1, 'BX-1');
+    typeInPackage('Package number', 1, 'BX-1');
 
     fireEvent.change(boxOf('Package number', 1, lengthLine), { target: { value: ' BX-1' } });
 
@@ -274,7 +264,7 @@ describe('accessibility of the packages', () => {
     await chooseSupplier();
     await tickLine(wholeUnitLine);
     await addPackage();
-    type('Quantity', 1, '2.5');
+    typeInPackage('Quantity', 1, '2.5');
     const table = screen.getByRole('table', { name: `Packages of ${wholeUnitLine}` });
     expect(within(table).getByRole('alert')).toBeInTheDocument();
 

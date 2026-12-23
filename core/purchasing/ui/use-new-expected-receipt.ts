@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import type { OpenOrderLine, OpenOrderLinePage } from '@loomtiq/contracts';
 import { useIntentCommandId, usePagedLoad } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
-import { packageProblemsOf, type ChosenLine } from './declared-packages-logic';
+import { packageProblemsOf, type ChosenLine, type PackageRules } from './declared-packages-logic';
 import {
   commandProblems,
   noProblems,
@@ -21,7 +21,7 @@ const ORDER_LINE_PAGE_SIZE = 50;
 const noOrderLines: OpenOrderLinePage = { rows: [], nextPageToken: null };
 
 /** A mass unit a package weight may be typed in. */
-export interface WeightUnit extends EntryUnit {
+interface WeightUnit extends EntryUnit {
   name: string;
 }
 
@@ -49,20 +49,30 @@ function useOpenOrders(api: PurchasingEntryApi, supplierId: string) {
   return { suppliers, lines };
 }
 
-function usePackageTypes(api: PurchasingEntryApi) {
-  const loadTypes = useCallback(
-    async () => ({ rows: (await api.packageTypes()).rows, nextPageToken: null }),
-    [api],
-  );
-  return usePagedLoad(loadTypes);
-}
-
 /** The unit the clerk picked, or the first one. */
 function weightUnitOf({ load }: WeightUnitsRead, pickedCode: string): WeightUnit | null {
   if (load.kind !== 'ready') {
     return null;
   }
   return load.units.find((unit) => unit.code === pickedCode) ?? load.units[0] ?? null;
+}
+
+/** The package types of the edition, and what packages are checked against. */
+function usePackageRules(
+  api: PurchasingEntryApi,
+  weightUnits: WeightUnitsRead,
+  pickedWeightUnitCode: string,
+) {
+  const loadTypes = useCallback(
+    async () => ({ rows: (await api.packageTypes()).rows, nextPageToken: null }),
+    [api],
+  );
+  const packageTypes = usePagedLoad(loadTypes);
+  const packageRules: PackageRules = {
+    weightUnit: weightUnitOf(weightUnits, pickedWeightUnitCode),
+    packageTypes: packageTypes.state.kind === 'ready' ? packageTypes.state.rows : [],
+  };
+  return { packageTypes, packageRules };
 }
 
 function chosenLinesOf(
@@ -90,13 +100,12 @@ export function useNewExpectedReceipt({ api, weightUnits, onSaved }: NewExpected
   const clearProblems = () => setProblems(noProblems);
   const draft = useReceiptDraft(clearProblems);
   const { suppliers, lines } = useOpenOrders(api, draft.header.supplierId);
-  const packageTypes = usePackageTypes(api);
+  const { packageTypes, packageRules } = usePackageRules(api, weightUnits, draft.weightUnitCode);
   const sending = useSubmitExpectedReceipt(api);
   const orderLines = lines.state.kind === 'ready' ? lines.state.rows : [];
   const chosenLines = chosenLinesOf(orderLines, draft.entries);
-  const weightUnit = weightUnitOf(weightUnits, draft.weightUnitCode);
   const quantityProblems = quantityProblemsOf(chosenLines, t);
-  const packageProblems = packageProblemsOf(chosenLines, weightUnit, t);
+  const packageProblems = packageProblemsOf(chosenLines, packageRules, t);
 
   function showOutcome(outcome: SubmitOutcome) {
     if (outcome.kind === 'submitted') {
@@ -115,7 +124,7 @@ export function useNewExpectedReceipt({ api, weightUnits, onSaved }: NewExpected
       showOutcome(await sending.sendAgain(sending.held));
       return;
     }
-    const body = saveBodyOf(draft.header, chosenLines, weightUnit);
+    const body = saveBodyOf(draft.header, chosenLines, packageRules);
     const command = { commandId: saveIds.commandIdFor(JSON.stringify(body)), ...body };
     const found = commandProblems(command, t);
     if (found === null) {
@@ -131,7 +140,7 @@ export function useNewExpectedReceipt({ api, weightUnits, onSaved }: NewExpected
     lines,
     packageTypes,
     weightUnits,
-    weightUnit,
+    packageRules,
     chosenLines,
     lineProblems: { ...problems.lines, ...quantityProblems },
     packageProblems: { ...problems.packages, ...packageProblems },

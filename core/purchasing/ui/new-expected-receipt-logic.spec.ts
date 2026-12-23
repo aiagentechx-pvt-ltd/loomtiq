@@ -57,7 +57,10 @@ describe('a refused save', () => {
   const line = sampleLine();
   const command = {
     commandId: '0199b2a0-7c31-7abc-8def-500000000001',
-    ...saveBodyOf(blankReceiptHeader, [{ line, typed: '12', packages: [] }], null),
+    ...saveBodyOf(blankReceiptHeader, [{ line, typed: '12', packages: [] }], {
+      weightUnit: null,
+      packageTypes: [],
+    }),
   };
   const refusalAt = (field: string) => ({
     code: 'declared_beyond_tolerance',

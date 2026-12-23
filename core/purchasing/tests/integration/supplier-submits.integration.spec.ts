@@ -3,7 +3,7 @@ import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { writeXlsx } from '@loomtiq/migration';
 import { saveSeries } from '@loomtiq/numbering';
 import { asUser, type SeededUser } from '@loomtiq/testing';
-import { deriveCommandId, executeCommand } from '@loomtiq/write';
+import { executeCommand } from '@loomtiq/write';
 import { commitPackingList } from '../../application/packing-list-commit';
 import { previewPackingList } from '../../application/packing-list-preview';
 import { readPackingListTemplate } from '../../application/packing-list-template';
@@ -20,6 +20,7 @@ import {
   home,
   leftBehind,
   optionsFor,
+  packingListCommandId,
   readAs,
   readerFor,
   UnitList,
@@ -95,7 +96,7 @@ async function confirmedLine(forSupplier: string, receivedValue?: string) {
 
 function payloadFor(forSupplier: string, document: string) {
   return {
-    commandId: deriveCommandId(forSupplier, `supplier_document:${document}`),
+    commandId: packingListCommandId({ supplierId: forSupplier, document }),
     supplierId: forSupplier,
     expectedArrivalDate: '2026-12-10',
     vehicleRef: null,

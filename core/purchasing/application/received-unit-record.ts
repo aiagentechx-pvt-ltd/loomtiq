@@ -287,7 +287,7 @@ export function recordReceivedUnitCommand(
     handle: async ({ tx, input, scope, stamp, actor }) => {
       assertBranchInScope(scope, options.branchId);
       await lockGoodsReceipt(tx, input.goodsReceiptId);
-      const receipt = await loadOpenDraft(tx, input.goodsReceiptId);
+      const receipt = await loadOpenDraft(tx, input.goodsReceiptId, options.branchId);
       const onReceipt = await loadPackageOnReceipt(tx, receipt, input.packageId);
       const { declaredPackage } = onReceipt;
       await assertNotReceivedYet(tx, declaredPackage);
