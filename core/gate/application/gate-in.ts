@@ -17,6 +17,7 @@ import { EXPECTED_RECEIPT_ON_SITE_INDEX } from '../infra/schema';
 import { detailAuditFields } from './gate-in-details';
 import type { GatePorts } from './ports';
 import { GateRefusal } from './refusal';
+import { gateOutVoidedVisits } from './voided-visits';
 
 /** What a command factory closes over: the request's branch, never a body field. */
 export interface GateCommandOptions {
@@ -91,6 +92,12 @@ export function recordGateInCommand(
     handle: async ({ tx, input, scope, stamp, actor, auth }) => {
       assertBranchInScope(scope, options.branchId);
       await assertReceiptsCanArrive(options, tx, input.expectedReceiptIds);
+      const voidedVisitsLeft = await gateOutVoidedVisits(tx, {
+        branchId: options.branchId,
+        vehicleRef: input.vehicleRef,
+        stamp,
+        lookupExpectedReceipts: options.ports.lookupExpectedReceipts,
+      });
       const gateVisitId = await insertVisitOrRefuse(tx, {
         branchId: options.branchId,
         vehicleRef: input.vehicleRef,
@@ -113,6 +120,7 @@ export function recordGateInCommand(
           gateOutAt: null,
         },
         auditedRows: [
+          ...voidedVisitsLeft,
           {
             entity: 'gate_visit',
             entityId: gateVisitId,
