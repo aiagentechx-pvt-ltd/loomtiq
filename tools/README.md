@@ -43,3 +43,14 @@ It reads the working-tree copy of each staged file, so stage the whole file. It 
 - **Exceptions:** an exception names one exact package version, the reason, and the issue that removes it. Changes to the policy need review by the Office of the CTO. An exception that no longer matches a dependency fails the check, so the list cannot go stale.
 
 `pnpm licenses:test` runs the tests for the licence-expression rules.
+
+## Sign-in bundle budget
+
+`pnpm bundle:check` fails when the scripts and stylesheets that the built web `index.html` names weigh more than `maxGzipBytes` in `tools/bundle-budget/budget.json`. The browser loads them all before the sign-in page shows. Fonts and pages loaded on demand do not count. Run `pnpm exec nx run loomtiq-web:build --skip-nx-cache` first. CI runs both on every pull request into `main`.
+
+| Problem | Fix |
+| --- | --- |
+| The bundle is over the budget | Find what the entry now imports (the check lists each file and its size) and load it from a lazy route. Raise the budget only in a reviewed change that says what grew |
+| "No web build at …" | Run the build named in the message |
+
+`pnpm bundle:test` runs its tests. The schema packages have their own budget ([platform/schema](../platform/schema/README.md)).
