@@ -78,6 +78,11 @@ async function discard(goodsReceiptId: string) {
   );
 }
 
+/** The same draft lines under line ids that are already stored. */
+function withLineIds(lines: object[], storedLines: readonly { id: string }[] = []) {
+  return lines.map((line, index) => ({ ...line, lineId: storedLines[index]?.id ?? null }));
+}
+
 function openIdOf(expectedReceiptId: string) {
   return readExpectedReceipt(readerFor(home().user, directory), expectedReceiptId).then(
     (detail) => detail.openGoodsReceiptId,
@@ -371,6 +376,48 @@ describe('purchasing goods receipt draft', () => {
         },
       );
     }
+  });
+
+  it('#1110 TC2 refuses a new and a changed draft that name a line id of another draft', async () => {
+    const lineIds = await placeOrder(directory, parties);
+    const first = await saveDraft(draftBody(parties, lineIds));
+    const second = await saveDraft(draftBody(parties, lineIds));
+    const before = [
+      await stored(first.data.goodsReceiptId),
+      await stored(second.data.goodsReceiptId),
+    ];
+    const lines = withLineIds(draftBody(parties, lineIds).lines, before[0]?.lines);
+    const change = { goodsReceiptId: second.data.goodsReceiptId, expectedVersion: 1 };
+    for (const target of [{}, change]) {
+      await expect(
+        saveDraft(draftBody(parties, lineIds, { lines, ...target })),
+      ).rejects.toMatchObject({
+        code: 'WRITE-001',
+        fields: [
+          {
+            field: 'lines',
+            message: 'A line id is already in use. Send a new line without an id.',
+          },
+        ],
+      });
+    }
+    expect([
+      await stored(first.data.goodsReceiptId),
+      await stored(second.data.goodsReceiptId),
+    ]).toEqual(before);
+    expect(await readAs(home().user, (tx) => tx.select().from(goodsReceipt))).toHaveLength(2);
+  });
+
+  it('#1110 TC3 saves a draft with new line ids, and again with the same ids', async () => {
+    const lineIds = await placeOrder(directory, parties);
+    const body = draftBody(parties, lineIds);
+    const lines = body.lines.map((line) => ({ ...line, lineId: uuidv7() }));
+    const saved = await saveDraft({ ...body, lines });
+    const { goodsReceiptId } = saved.data;
+    await saveDraft({ ...body, commandId: uuidv7(), goodsReceiptId, expectedVersion: 1, lines });
+    expect((await stored(goodsReceiptId)).lines.map((line) => line.id)).toEqual(
+      lines.map((line) => line.lineId),
+    );
   });
 
   it('#208 TC1 names the open draft on the expected receipt, and null when there is none', async () => {
