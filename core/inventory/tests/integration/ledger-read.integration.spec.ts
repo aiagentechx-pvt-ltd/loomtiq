@@ -341,6 +341,17 @@ describe('ledger reads', () => {
     ]);
   });
 
+  it('#991 TC5 reads a status change at one place as out for the old key and in for the new one', async () => {
+    const { holdKeyId, availableKeyId } = await holdAndRelease();
+    const statusChangesOf = async (stockKeyId: string) => {
+      const query = { stockKeyId, movementType: 'status_change', pageSize: 50 };
+      return (await readLedger(readerOf(), readPorts, query)).rows;
+    };
+
+    expect(await statusChangesOf(holdKeyId)).toMatchObject([{ direction: 'out' }]);
+    expect(await statusChangesOf(availableKeyId)).toMatchObject([{ direction: 'in' }]);
+  });
+
   it('#991 TC4 leaves direction out of a read that is not filtered by a stock key', async () => {
     const { itemId } = await holdAndRelease();
     const page = await readLedger(readerOf(), readPorts, { itemId, pageSize: 50 });

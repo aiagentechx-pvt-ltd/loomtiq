@@ -533,12 +533,12 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
     ).rows;
     for (const row of allStock) {
       const page = await call({ method: 'GET', path: `/v1/inventory/ledger?stockKeyId=${row.stockKeyId}`, bearer: clerkToken,  branch });
-      const lines = (page.body.payload as { rows: { direction: 'in' | 'out'; quantity: { value: string } }[] }).rows;
+      const lines = (page.body.payload as { rows: { direction: 'in' | 'out'; baseQuantity: { value: string } }[] }).rows;
       const balance = lines.reduce(
         (sum, line) =>
           line.direction === 'in'
-            ? addDecimal(sum, line.quantity.value)
-            : subtractDecimal(sum, line.quantity.value),
+            ? addDecimal(sum, line.baseQuantity.value)
+            : subtractDecimal(sum, line.baseQuantity.value),
         '0',
       );
       expect(balance).toBe(row.onHand.value);

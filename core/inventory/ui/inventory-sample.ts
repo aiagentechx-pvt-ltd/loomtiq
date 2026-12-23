@@ -166,6 +166,7 @@ function ledgerRow(source: LedgerRowSource, change: Partial<LedgerRow>): LedgerR
     to: place,
     quantity: line.onHand,
     baseQuantity: line.onHand,
+    direction: 'in',
     reasonCode: null,
     sourceDocument: {
       type: 'receipt_note',
@@ -185,8 +186,9 @@ function ledgerRows(line: StockLine, lineIndex: number): LedgerRow[] {
     { line, lineIndex, day: 2 },
     {
       movementType: 'transfer',
-      quantity: { value: '-1.000', unit: line.onHand.unit },
-      baseQuantity: { value: '-1.000', unit: line.onHand.unit },
+      quantity: { value: '1.000', unit: line.onHand.unit },
+      baseQuantity: { value: '1.000', unit: line.onHand.unit },
+      direction: 'out',
       sourceDocument: null,
     },
   );
