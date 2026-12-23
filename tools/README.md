@@ -23,7 +23,7 @@ A name outside these lists is placed at `products/<product>/modules/<name>` and 
 
 | Problem | Fix |
 | --- | --- |
-| It stopped at a step | Fix what that step printed and run `pnpm gate` again; the Nx cache skips what already passed |
+| It stopped at a step | Fix what that step printed and run `pnpm gate` again; the Nx cache skips the lint, typecheck, test and build work that already passed |
 | `pnpm db:setup:native` asks for `DB_ADMIN_URL` | Docker is not running: start it, or set that value in your `.env` |
 
 `pnpm gate:test` runs its tests (CI runs them too).

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { commonSteps, firstFailure, projectsToIntegrationTest } from './run.mjs';
+import { commonSteps, runUntilFailure, projectsToIntegrationTest } from './run.mjs';
 
 const names = (steps) => steps.map((step) => step.name);
 
@@ -42,13 +42,13 @@ test('#165 the gate stops at the first failure and names it', () => {
     ran.push(step.name);
     return step.name === 'typecheck' ? 1 : 0;
   };
-  const failed = firstFailure([{ name: 'lint' }, { name: 'typecheck' }, { name: 'test' }], run);
+  const failed = runUntilFailure([{ name: 'lint' }, { name: 'typecheck' }, { name: 'test' }], run);
   assert.equal(failed.name, 'typecheck');
   assert.deepEqual(ran, ['lint', 'typecheck']);
 });
 
 test('#165 a step that did not start is a failure', () => {
-  assert.equal(firstFailure([{ name: 'lint' }], () => null).name, 'lint');
+  assert.equal(runUntilFailure([{ name: 'lint' }], () => null).name, 'lint');
 });
 
 test('#165 only a project whose own files changed runs its integration tests', () => {

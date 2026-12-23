@@ -126,7 +126,7 @@ Every commit first runs the pre-commit hook: ESLint and Prettier on the staged f
 pnpm gate
 ```
 
-It runs these in order and stops at the first failure: `git fetch origin`, `lint:local`, `typecheck:local`, `test:local`, `build:local`, `db:up` (without Docker: `db:setup:native`), `db:migrate`, `db:migrate:check`, `db:rls:check`, then `pnpm exec nx run <project>:integration-test --skip-nx-cache` for each project the next rule names.
+It runs these in order and stops at the first failure: `git fetch origin`, `lint:local`, `typecheck:local`, `test:local`, `build:local`, `db:up` (without Docker: `db:setup:native`), `db:migrate`, `db:migrate:check`, `db:rls:check`, then `pnpm exec nx run <project>:integration-test --skip-nx-cache` for each project the **Integration tests** rule below names.
 
 - The `:local` scripts check only the projects changed since `origin/main`, and they use the Nx cache.
 - **Integration tests:** run them only for the projects whose own files you changed, one project at a time and without the cache. Do not run them for every affected project. A change to `@loomtiq/contracts` marks almost every project as affected; CI already covers the full set.

@@ -38,6 +38,7 @@ export function assertShellSafe(args) {
 
 // Under `pnpm antd`, pnpm names itself in npm_execpath and runs without a shell. The
 // `.mcp.json` server starts this file with plain node; on Windows only cmd.exe finds pnpm.cmd.
+// The local gate (tools/local-gate) starts pnpm through this too.
 export function spawnPlan(args, { platform, execPath, npmExecPath }) {
   if (npmExecPath) {
     return /\.[cm]?js$/i.test(npmExecPath)

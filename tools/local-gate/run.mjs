@@ -2,6 +2,7 @@
 // time, and stops at the first failure. It takes no options, so no step can be skipped.
 import { createProjectGraphAsync } from '@nx/devkit';
 import { spawnSync } from 'node:child_process';
+import { realpathSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnPlan } from '../antd/run.mjs';
@@ -12,6 +13,7 @@ const INTEGRATION_TARGET = 'integration-test';
 // git lists every changed path at once; the default 1 MiB would fail on a very large change.
 const MAX_LIST_BYTES = 64 * 1024 * 1024;
 
+// The antd launcher already knows how to start pnpm on Windows, where only cmd.exe finds pnpm.cmd.
 function pnpmStep(...args) {
   const plan = spawnPlan(args, {
     platform: process.platform,
@@ -55,7 +57,7 @@ export function projectsToIntegrationTest(changedFiles, projects) {
 }
 
 /** Runs the steps in order and returns the first one that failed, or null. */
-export function firstFailure(steps, run) {
+export function runUntilFailure(steps, run) {
   for (const step of steps) {
     console.log(`\ngate: ${step.name}`);
     if (run(step) !== 0) {
@@ -86,7 +88,7 @@ function git(...args) {
 }
 
 /** Every file the branch changed since it left main: committed, uncommitted and untracked. */
-function changedFiles() {
+function listChangedFiles() {
   const forkPoint = git('merge-base', BASE, 'HEAD').trim();
   const listed = [
     git('diff', '--name-only', '--no-renames', '-z', forkPoint),
@@ -118,19 +120,19 @@ async function main() {
     console.error('pnpm gate takes no options: it always runs every step.');
     process.exit(1);
   }
-  const failedStep = firstFailure(commonSteps({ hasDocker: dockerIsRunning() }), runStep);
+  const failedStep = runUntilFailure(commonSteps({ hasDocker: dockerIsRunning() }), runStep);
   if (failedStep !== null) {
     stopAt(failedStep);
   }
 
-  const projects = projectsToIntegrationTest(changedFiles(), await workspaceProjects());
+  const projects = projectsToIntegrationTest(listChangedFiles(), await workspaceProjects());
   if (projects.length === 0) {
     console.log('\ngate: no project with integration tests has changed files.');
   }
   const integrationSteps = projects.map((project) =>
     pnpmStep('exec', 'nx', 'run', `${project}:${INTEGRATION_TARGET}`, '--skip-nx-cache'),
   );
-  const failedTests = firstFailure(integrationSteps, runStep);
+  const failedTests = runUntilFailure(integrationSteps, runStep);
   if (failedTests !== null) {
     stopAt(failedTests);
   }
@@ -139,6 +141,8 @@ async function main() {
   process.exit(0);
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+// The real path: in a clone opened through a link, the plain one would never match, and the gate
+// would pass without running a step.
+if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(process.argv[1])) {
   await main();
 }
