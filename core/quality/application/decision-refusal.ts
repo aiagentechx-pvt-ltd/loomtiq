@@ -11,8 +11,9 @@ export type DecisionError =
   | typeof qualityStockKeyErrors.underInspection;
 
 /**
- * A coded refusal of a decision, or of a request on stock that waits for one. It is a `WriteError`, so every host filter gives it its status,
- * and its body carries the contract code instead of the generic one.
+ * A refusal that carries its contract code: of a decision, or of creating a request on stock that
+ * another open request holds. It is a `WriteError`, so every host filter gives it its status, and
+ * its body carries the contract code instead of the generic one.
  */
 export class DecisionRefusal extends WriteError {
   constructor(

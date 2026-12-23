@@ -159,7 +159,7 @@ export async function findWaitingQuantities(
 /**
  * The number of the first open request of the branch that names one of these stock keys, as its own
  * key or as the key of one of its handling units; null when none does. Letter case is ignored:
- * inventory takes the same id in capitals, so an exact match could be got round.
+ * inventory accepts the same id in capitals, so an exact match would miss it.
  */
 export async function findOpenRequestNumberOnKeys(
   tx: AppDatabase,

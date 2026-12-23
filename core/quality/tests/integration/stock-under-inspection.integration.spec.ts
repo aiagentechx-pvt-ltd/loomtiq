@@ -1,3 +1,4 @@
+import { eq } from 'drizzle-orm';
 import { uuidv7 } from '@loomtiq/db';
 import { qualityStockKeyErrors, type CreateInspectionRequestInput } from '@loomtiq/contracts';
 import { asUser, auditEntryProbe } from '@loomtiq/testing';
@@ -43,6 +44,13 @@ function placePortThatWaitsFor(callCount: number) {
   };
 }
 
+function bodyOf(refusal: unknown) {
+  if (!(refusal instanceof DecisionRefusal)) {
+    throw new Error(`expected a refusal, got ${String(refusal)}`);
+  }
+  return refusal.toBody();
+}
+
 describe('a request on stock under inspection', () => {
   beforeEach(async () => {
     await database.reset();
@@ -65,10 +73,7 @@ describe('a request on stock under inspection', () => {
       () => null,
       (error: unknown) => error,
     );
-    if (!(refusal instanceof DecisionRefusal)) {
-      throw new Error(`expected a refusal, got ${String(refusal)}`);
-    }
-    return refusal.toBody();
+    return bodyOf(refusal);
   }
 
   function refusedOn(field: string, openRequestNumber: string) {
@@ -137,6 +142,21 @@ describe('a request on stock under inspection', () => {
     expect(second.state).toBe('ready');
   });
 
+  it.each([
+    ['is cancelled', () => ({ state: 'cancelled' })],
+    ['belongs to another branch', () => ({ branchId: branchOf(home(), 1).id })],
+  ])('#1019 TC3 takes a manual request when the other request %s', async (_case, changes) => {
+    const stockKeyId = uuidv7();
+    const { data: first } = await create(clerk(), requestBody({ stockKeyId }));
+    await asUser(database, clerk(), (tx) =>
+      tx.update(inspectionRequest).set(changes()).where(eq(inspectionRequest.id, first.requestId)),
+    );
+
+    const { data: second } = await create(clerk(), manualBody({ stockKeyId }));
+
+    expect(second.state).toBe('ready');
+  });
+
   it('#1019 TC4 lets exactly one of two manual requests at once take a free key', async () => {
     const stockKeyId = uuidv7();
     const lookupStockLocationType = placePortThatWaitsFor(2);
@@ -148,9 +168,7 @@ describe('a request on stock under inspection', () => {
 
     const refused = outcomes.filter((outcome) => outcome.status === 'rejected');
     expect(refused).toHaveLength(1);
-    expect(await refusalBody(Promise.reject(refused[0]?.reason))).toEqual(
-      refusedOn('stockKeyId', 'INSP-00001'),
-    );
+    expect(bodyOf(refused[0]?.reason)).toEqual(refusedOn('stockKeyId', 'INSP-00001'));
     expect((await stored()).requests).toHaveLength(1);
   });
 
