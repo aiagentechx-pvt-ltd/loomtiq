@@ -16,6 +16,9 @@ import {
 
 const physicalTypes = [...physicalLocationTypes];
 
+/** Each id is one parameter, and PostgreSQL takes at most 65,535 of them in one statement. */
+const MAX_STOCK_KEYS_PER_PLACE_LOOKUP = 10_000;
+
 export interface StockLineRow {
   stockKeyId: string;
   branchId: string;
@@ -362,11 +365,20 @@ export interface StockKeyPlaceRow {
   locationType: string;
 }
 
-/** The place each of the given stock keys sits in, in one statement; unknown keys have no row. */
-export function queryStockKeyPlaces(
+/** The place each of the given stock keys sits in, in one statement for each group of ids; unknown keys have no row. */
+export async function queryStockKeyPlaces(
   tx: AppDatabase,
   stockKeyIds: readonly string[],
 ): Promise<StockKeyPlaceRow[]> {
+  const places: StockKeyPlaceRow[] = [];
+  for (let start = 0; start < stockKeyIds.length; start += MAX_STOCK_KEYS_PER_PLACE_LOOKUP) {
+    const group = stockKeyIds.slice(start, start + MAX_STOCK_KEYS_PER_PLACE_LOOKUP);
+    places.push(...(await queryPlacesOfGroup(tx, group)));
+  }
+  return places;
+}
+
+function queryPlacesOfGroup(tx: AppDatabase, stockKeyIds: string[]): Promise<StockKeyPlaceRow[]> {
   return tx
     .select({
       stockKeyId: stockKey.id,
@@ -380,5 +392,5 @@ export function queryStockKeyPlaces(
       location,
       and(eq(location.tenantId, stockKey.tenantId), eq(location.id, stockKey.locationId)),
     )
-    .where(inArray(stockKey.id, [...stockKeyIds]));
+    .where(inArray(stockKey.id, stockKeyIds));
 }
