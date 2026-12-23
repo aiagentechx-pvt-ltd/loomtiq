@@ -1,6 +1,7 @@
-// Fails when the files the browser loads for the sign-in page weigh more than budget.json allows.
-// Run with `pnpm bundle:check` after a web build. The built index.html names those files; pages
-// loaded on demand are not in it and do not count.
+// Fails when the scripts and stylesheets that the built index.html names weigh more than
+// budget.json allows. The browser loads them all before the sign-in page shows. Fonts the
+// stylesheets ask for and pages loaded on demand do not count.
+// Run with `pnpm bundle:check` after a web build.
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,7 +14,7 @@ function attributeOf(tag, name) {
   return new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1];
 }
 
-/** The paths of the entry script, its preloaded modules and the stylesheets, in page order. */
+/** The paths of the scripts first, then of the preloaded modules and the stylesheets. */
 export function entryFiles(html) {
   const scripts = [];
   const links = [];
@@ -24,6 +25,7 @@ export function entryFiles(html) {
       links.push(attributeOf(tag, 'href'));
     }
   }
+  // An inline script has no src: it is part of the page, not a file.
   const scriptFiles = scripts.filter((path) => path !== undefined);
   if (scriptFiles.length === 0) {
     throw new Error('The built index.html has no entry script, so there is nothing to measure.');
@@ -44,6 +46,11 @@ export function measureBundle(distFolder) {
   return { files, totalGzipBytes: files.reduce((total, file) => total + file.gzipBytes, 0) };
 }
 
+/** How many bytes a bundle is over its budget; 0 when it fits. */
+export function bytesOverBudget(totalGzipBytes, maxGzipBytes) {
+  return Math.max(0, totalGzipBytes - maxGzipBytes);
+}
+
 function main() {
   const here = dirname(fileURLToPath(import.meta.url));
   const { maxGzipBytes } = JSON.parse(readFileSync(join(here, 'budget.json'), 'utf8'));
@@ -54,9 +61,10 @@ function main() {
   for (const { path, gzipBytes } of files) {
     console.log(`${String(gzipBytes).padStart(8)}  ${path}`);
   }
-  if (totalGzipBytes > maxGzipBytes) {
+  const bytesOver = bytesOverBudget(totalGzipBytes, maxGzipBytes);
+  if (bytesOver > 0) {
     console.error(
-      `The sign-in bundle is ${totalGzipBytes} bytes gzipped, ${totalGzipBytes - maxGzipBytes} over the budget of ${maxGzipBytes}. ` +
+      `The sign-in bundle is ${totalGzipBytes} bytes gzipped, ${bytesOver} over the budget of ${maxGzipBytes}. ` +
         'Load the new code on demand, or raise tools/bundle-budget/budget.json in a reviewed change.',
     );
     process.exit(1);

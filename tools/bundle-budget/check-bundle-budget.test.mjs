@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { gzipSync } from 'node:zlib';
-import { entryFiles, measureBundle } from './check-bundle-budget.mjs';
+import { bytesOverBudget, entryFiles, measureBundle } from './check-bundle-budget.mjs';
 
 const builtPage = `
   <link rel="icon" href="/favicon.svg" />
@@ -54,4 +54,9 @@ test('#160 the total is the sum of each file gzipped on its own', (context) => {
 
 test('#160 a missing web build says which command makes it', () => {
   assert.throws(() => measureBundle('/no/such/build'), /nx run loomtiq-web:build/);
+});
+
+test('#160 a bundle at its budget fits, and one byte more does not', () => {
+  assert.equal(bytesOverBudget(560_000, 560_000), 0);
+  assert.equal(bytesOverBudget(560_001, 560_000), 1);
 });

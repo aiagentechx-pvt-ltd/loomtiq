@@ -156,12 +156,12 @@ jobs:
           pnpm exec nx affected -t test --parallel=2 --base="${NX_BASE}" --head="${NX_HEAD}"
 
       # The build above skips the web app when the change does not affect it, so build it by name
-      # here; Nx takes it from the cache when it was just built.
+      # here. No cache: a change to the app's vite.config.ts does not change its Nx cache key.
       - name: Sign-in bundle budget
         run: |
           set -euo pipefail
           pnpm bundle:test
-          pnpm exec nx run loomtiq-web:build
+          pnpm exec nx run loomtiq-web:build --skip-nx-cache
           pnpm bundle:check
 
       # Shared runners are slower than the reference machine the grid budgets are set for, so CI
