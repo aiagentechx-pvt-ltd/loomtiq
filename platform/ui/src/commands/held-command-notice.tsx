@@ -8,11 +8,17 @@ export interface HeldCommandNoticeProps {
   offer: HeldCommandOffer | null;
   /** Names what was sent, such as a vehicle, when the screen itself does not. */
   subject?: string;
+  /** What sending it again does that the person would not expect. Not shown once it can no longer be sent. */
+  note?: string;
   isBusy: boolean;
   /** Sends the held command again. */
   onSendAgain: () => void;
   /** Drops the offer, from `useHeldCommand`. */
   onDrop: () => void;
+}
+
+function withSubject(subject: string | undefined, words: string): string {
+  return subject ? `${subject} · ${words}` : words;
 }
 
 /**
@@ -21,7 +27,7 @@ export interface HeldCommandNoticeProps {
  * person checks whether it was saved.
  */
 export function HeldCommandNotice(props: HeldCommandNoticeProps) {
-  const { offer, subject, isBusy } = props;
+  const { offer, subject, note, isBusy } = props;
   const t = useMessages();
   const { formatDateTime } = useBranchClock();
   if (offer === null) {
@@ -33,18 +39,20 @@ export function HeldCommandNotice(props: HeldCommandNoticeProps) {
       <InlineAlert
         tone="warning"
         title={t('form.held.cannotSend.title', { time })}
-        description={t('form.held.checkFirst')}
+        description={withSubject(subject, t('form.held.checkFirst'))}
         onDismiss={props.onDrop}
       />
     );
   }
   // Dropping it does not undo it: the person who enters it again has to check first.
-  const detail = `${t('form.held.detail')} ${t('form.held.checkFirst')}`;
+  const detail = [t('form.held.detail'), note, t('form.held.checkFirst')]
+    .filter((sentence) => sentence !== undefined)
+    .join(' ');
   return (
     <InlineAlert
       tone="warning"
       title={t('form.held.title', { time })}
-      description={subject ? `${subject} · ${detail}` : detail}
+      description={withSubject(subject, detail)}
       end={
         <div className="lq-row-actions">
           <Button primary size="small" busy={isBusy} onClick={props.onSendAgain}>

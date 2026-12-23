@@ -16,4 +16,12 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 export const SendAgain: Story = { args: { subject: 'TRK-4471' } };
-export const CannotSend: Story = { args: { offer: { kind: 'cannotSend', sentAt } } };
+export const WithNote: Story = {
+  args: {
+    subject: 'TRK-4471',
+    note: 'If it was not saved the first time, the time recorded will be the time you send it again.',
+  },
+};
+export const CannotSend: Story = {
+  args: { subject: 'TRK-4471', offer: { kind: 'cannotSend', sentAt } },
+};

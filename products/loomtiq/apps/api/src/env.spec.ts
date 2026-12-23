@@ -66,6 +66,13 @@ describe('loadEnv', () => {
     expect(() => loadEnv(validSource({ BACKGROUND_WORKERS: 'no' }))).toThrow(/BACKGROUND_WORKERS/);
   });
 
+  it('#1077 TC1 keeps receipts longer than the 7 days a browser offers a kept command again', () => {
+    expect(loadEnv(validSource({ RECEIPT_RETENTION_DAYS: '8' })).RECEIPT_RETENTION_DAYS).toBe(8);
+    expect(() => loadEnv(validSource({ RECEIPT_RETENTION_DAYS: '7' }))).toThrow(
+      /RECEIPT_RETENTION_DAYS/,
+    );
+  });
+
   it('WRT-R03 receipt pruning settings default to 90 days, every 6 hours, 20,000 rows, and refuse bad values', () => {
     const defaults = loadEnv(validSource());
     expect(defaults.RECEIPT_RETENTION_DAYS).toBe(90);
