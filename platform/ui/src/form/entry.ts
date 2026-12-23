@@ -197,6 +197,7 @@ export { CheckDialog, type CheckDialogProps, type CheckRow } from '../components
 export { Avatar, avatarTone, type AvatarProps } from '../components/avatar';
 export { Glyph, type GlyphName } from '../components/glyph';
 export { newCommandId } from '../commands/command-id';
+export { createScreenHttp } from '../http/screen-http';
 export { useIntentCommandId } from '../commands/use-intent-command-id';
 export {
   useHeldCommand,

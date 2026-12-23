@@ -2487,8 +2487,41 @@ export const en = {
   'purchasing.title': 'Inbound',
   'purchasing.subtitle':
     'Everything arriving at this branch, from expected receipt to put-away, in one place. Confirmed goods receipts stay visible under History.',
-  'purchasing.newExpectedReceipt': 'New expected receipt',
-  'purchasing.newExpectedReceipt.reason': 'Creating an expected receipt here is not built yet.',
+  'purchasing.newExpectedReceipt': '+ New ASN',
+  'purchasing.newExpectedReceipt.title': 'New expected receipt',
+  'purchasing.newExpectedReceipt.subtitle':
+    'What a supplier is sending against its open purchase order lines.',
+  'purchasing.newExpectedReceipt.orders': '1 · Purchase orders in this expected receipt',
+  'purchasing.newExpectedReceipt.chooseSupplier': 'Choose a supplier to see its open order lines.',
+  'purchasing.newExpectedReceipt.noSuppliers': 'No supplier has an open order line.',
+  'purchasing.newExpectedReceipt.noLines': 'This supplier has no open order line.',
+  'purchasing.newExpectedReceipt.lines': 'Open order lines',
+  'purchasing.newExpectedReceipt.column.use': 'Use',
+  'purchasing.newExpectedReceipt.column.line': 'Line',
+  'purchasing.newExpectedReceipt.column.item': 'Item',
+  'purchasing.newExpectedReceipt.column.open': 'Open quantity',
+  'purchasing.newExpectedReceipt.column.expected': 'Expected date',
+  'purchasing.newExpectedReceipt.column.quantity': 'Quantity',
+  'purchasing.newExpectedReceipt.useLine': 'Use {order} line {line}',
+  'purchasing.newExpectedReceipt.quantityOfLine': 'Quantity of {order} line {line}',
+  'purchasing.newExpectedReceipt.header': 'Header',
+  'purchasing.newExpectedReceipt.arrival': 'Arrival date',
+  'purchasing.newExpectedReceipt.document': 'Supplier document',
+  'purchasing.newExpectedReceipt.vehicle': 'Vehicle',
+  'purchasing.newExpectedReceipt.submit': 'Save and submit',
+  'purchasing.newExpectedReceipt.submitAgain': 'Submit again',
+  'purchasing.newExpectedReceipt.notSubmitted':
+    'The expected receipt is saved, but its submit is not confirmed.',
+  'purchasing.newExpectedReceipt.held':
+    'New expected receipt. If it was saved but not submitted, it stays as a draft that the inbound board does not list.',
+  'purchasing.newExpectedReceipt.backToBoard': 'Back to inbound',
+  'purchasing.newExpectedReceipt.error.load': 'The open order lines could not be loaded.',
+  'purchasing.newExpectedReceipt.error.supplier': 'Choose a supplier.',
+  'purchasing.newExpectedReceipt.error.arrival': 'The arrival date is required.',
+  'purchasing.newExpectedReceipt.error.tooLong': 'Enter at most {max} characters.',
+  'purchasing.newExpectedReceipt.error.lines': 'Choose 1 to {max} order lines.',
+  'purchasing.newExpectedReceipt.error.quantity': 'Enter a number above zero, without separators.',
+  'purchasing.newExpectedReceipt.error.decimals': '{unit} allows at most {decimals} decimals.',
   'purchasing.dock.heading': 'Dock schedule: today',
   'purchasing.dock.unloading': 'Unloading',
   'purchasing.dock.booked': 'Booked',
@@ -2576,6 +2609,37 @@ export const en = {
   'purchasing.error.replaces_invalid':
     'The receipt it replaces must be a voided receipt of the same supplier and document number.',
   'purchasing.error.item_unknown': 'No item has this code.',
+  'purchasing.error.idempotency_conflict': 'This was already sent with different content.',
+  'purchasing.error.supplier_inactive': 'The supplier is inactive. Choose an active one.',
+  'purchasing.error.purchase_order_not_open': 'The purchase order is not open.',
+  'purchasing.error.purchase_order_line_closed': 'The purchase order line is closed.',
+  'purchasing.error.unit_not_allowed': 'This unit cannot be used for this item.',
+  'purchasing.error.expected_receipt_voided': 'The expected receipt was voided.',
+  'purchasing.error.approval_required': 'Someone with the approve permission must do this.',
+  'purchasing.error.over_receipt_not_approved':
+    'The quantity is beyond tolerance and nobody has approved it.',
+  'purchasing.error.same_person_approval': 'The person who entered this cannot approve it.',
+  'purchasing.error.too_many_decimals': 'The quantity has more decimals than its unit allows.',
+  'purchasing.error.unit_unknown':
+    'The unit is not in the unit list, so its decimals are not known.',
+  'purchasing.error.expected_receipt_in_use':
+    'Receiving has started on this expected receipt, so it cannot be voided.',
+  'purchasing.error.declared_beyond_tolerance':
+    'With what other expected receipts already declare, this line is beyond the open quantity and its tolerance.',
+  'purchasing.error.packages_do_not_add_up':
+    'When packages are declared, the line quantity is the sum of their quantities.',
+  'purchasing.error.package_type_unknown': 'This package type is not set up for the edition.',
+  'purchasing.error.package_attribute_invalid':
+    'This attribute is not set up for the package type, or its value does not fit its type.',
+  'purchasing.error.package_attribute_missing':
+    'A required attribute of this package type is missing.',
+  'purchasing.error.unloading_not_allowed':
+    'This unloading action does not fit the current unloading state.',
+  'purchasing.error.unloading_still_open':
+    'Unloading is still running or paused. Complete it before confirming.',
+  'purchasing.error.draft_already_open':
+    'This delivery is already being received. Reload to continue it.',
+  'purchasing.error.gross_below_net': 'The gross weight is less than the net weight.',
   'purchasing.orderImport.open': 'Upload purchase orders',
   'purchasing.orderImport.title': 'Upload purchase orders',
   'purchasing.orderImport.sourceSystem': 'Source system',
@@ -2801,6 +2865,13 @@ export const en = {
   'purchasing.receiving.discardBody': 'The counted quantities will be lost.',
   'purchasing.receiving.discardReason': 'Reason',
   'purchasing.receiving.confirmed': 'Confirmed as {number}',
+  'purchasing.receiving.nextSteps.title': 'Next steps',
+  'purchasing.receiving.nextSteps.confirmed': 'The receipt is confirmed.',
+  'purchasing.receiving.nextSteps.heldItems':
+    'Items held for inspection are on the inspection worklist.',
+  'purchasing.receiving.nextSteps.openWorklist': 'Open the inspection worklist',
+  'purchasing.receiving.nextSteps.openPutAway': 'Open put-away',
+  'purchasing.receiving.nextSteps.backToInbound': 'Back to inbound',
   'purchasing.receiving.error': 'The expected receipt could not be loaded.',
   'purchasing.receiving.notFound': 'That expected receipt was not found.',
   'purchasing.receiving.alreadyReceived': 'This delivery is already received',
