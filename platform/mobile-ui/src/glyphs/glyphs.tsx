@@ -1,23 +1,74 @@
 import { View } from 'react-native';
 import { useMobileUi } from '../provider/mobile-ui-provider';
 
-// The mockup draws these on a 32px (logo), 24px (key) and 24px (shield) grid; the kit has no SVG
-// library, so each is built from plain views at the mockup's rendered size.
+// `AUTH-Floor.dc.html` draws the logo on a 32px grid and the key and shield on a 24px one; the kit has no SVG
+// library, so each is built from round-ended lines between the points of the mockup's paths.
+type Point = readonly [x: number, y: number];
+
+interface Segment {
+  from: Point;
+  to: Point;
+}
+
+interface LineProps extends Segment {
+  stroke: number;
+  color: string;
+  /** Pixels per grid unit. */
+  scale: number;
+}
+
+/** A straight line with round ends. The ends reach half a stroke past the points, as in the mockup. */
+function Line({ from, to, stroke, color, scale }: LineProps) {
+  const [fromX, fromY] = from;
+  const [toX, toY] = to;
+  const length = Math.hypot(toX - fromX, toY - fromY) + stroke;
+  return (
+    <View
+      style={{
+        position: 'absolute',
+        width: length * scale,
+        height: stroke * scale,
+        borderRadius: (stroke * scale) / 2,
+        backgroundColor: color,
+        // Moved by a transform: layout would round each position to a whole pixel and break the joins.
+        transform: [
+          { translateX: ((fromX + toX - length) / 2) * scale },
+          { translateY: ((fromY + toY - stroke) / 2) * scale },
+          { rotate: `${Math.atan2(toY - fromY, toX - fromX)}rad` },
+        ],
+      }}
+    />
+  );
+}
+
 const LOGO_SIZE = 40;
 const LOGO_SCALE = LOGO_SIZE / 32;
-const LOGO_RADIUS = 9 * LOGO_SCALE;
-const LOGO_STROKE = 3 * LOGO_SCALE;
-const LOGO_HALO = 6.5 * LOGO_SCALE;
-const LOGO_ROW_CENTRES = [11.5, 20.5];
-const LOGO_COLUMN_CENTRES = [11.5, 20.5];
+const LOGO_RADIUS = 9;
+const THREAD_STROKE = 3;
+const HALO_STROKE = 6.5;
+
+interface LogoLine extends Segment {
+  /** A halo is a wide line in the tile's colour: it cuts the thread that passes below. */
+  halo?: boolean;
+}
+
+/** In drawing order: a later line passes over the earlier ones, which weaves the threads. */
+const LOGO_LINES: readonly LogoLine[] = [
+  { from: [7, 11.5], to: [25, 11.5] },
+  { from: [7, 20.5], to: [25, 20.5] },
+  { from: [11.5, 7], to: [11.5, 25], halo: true },
+  { from: [20.5, 7], to: [20.5, 25], halo: true },
+  { from: [11.5, 7], to: [11.5, 25] },
+  { from: [20.5, 7], to: [20.5, 25] },
+  { from: [17.5, 11.5], to: [23.5, 11.5], halo: true },
+  { from: [8.5, 20.5], to: [14.5, 20.5], halo: true },
+  { from: [17, 11.5], to: [25, 11.5] },
+  { from: [7, 20.5], to: [15, 20.5] },
+];
 
 export function LogoTile() {
   const { colours } = useMobileUi();
   const tile = colours.primaryBorder;
-  const thread = colours.chromeBg;
-  const start = 7 * LOGO_SCALE;
-  const span = 18 * LOGO_SCALE;
-
   return (
     <View
       accessibilityElementsHidden
@@ -25,60 +76,41 @@ export function LogoTile() {
       style={{
         width: LOGO_SIZE,
         height: LOGO_SIZE,
-        borderRadius: LOGO_RADIUS,
+        borderRadius: LOGO_RADIUS * LOGO_SCALE,
         backgroundColor: tile,
       }}
     >
-      {LOGO_ROW_CENTRES.map((centre) => (
-        <View
-          key={`row-${centre}`}
-          style={{
-            position: 'absolute',
-            left: start,
-            top: centre * LOGO_SCALE - LOGO_STROKE / 2,
-            width: span,
-            height: LOGO_STROKE,
-            borderRadius: LOGO_STROKE / 2,
-            backgroundColor: thread,
-          }}
+      {LOGO_LINES.map(({ from, to, halo = false }) => (
+        <Line
+          key={`${from.join()}-${to.join()}-${halo}`}
+          from={from}
+          to={to}
+          stroke={halo ? HALO_STROKE : THREAD_STROKE}
+          color={halo ? tile : colours.chromeBg}
+          scale={LOGO_SCALE}
         />
-      ))}
-      {LOGO_COLUMN_CENTRES.map((centre) => (
-        <View
-          key={`column-${centre}`}
-          style={{
-            position: 'absolute',
-            left: centre * LOGO_SCALE - LOGO_HALO / 2,
-            top: start,
-            width: LOGO_HALO,
-            height: span,
-            borderRadius: LOGO_HALO / 2,
-            backgroundColor: tile,
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <View
-            style={{
-              width: LOGO_STROKE,
-              height: span,
-              borderRadius: LOGO_STROKE / 2,
-              backgroundColor: thread,
-            }}
-          />
-        </View>
       ))}
     </View>
   );
 }
 
+const ICON_GRID = 24;
+
 const KEY_SIZE = 22;
-const KEY_RING = 8.25;
-const KEY_STROKE = 1.65;
-const KEY_SHAFT = 11.7;
+const KEY_SCALE = KEY_SIZE / ICON_GRID;
+const KEY_STROKE = 1.8;
+// An SVG stroke straddles its radius; a View's border lies inside its box, so half the stroke is added.
+const KEY_RING = { centreX: 8, centreY: 14, outerRadius: 4.5 + KEY_STROKE / 2 };
+/** The shaft and the two teeth. */
+const KEY_LINES: readonly Segment[] = [
+  { from: [11.2, 10.8], to: [19.5, 2.5] },
+  { from: [16.5, 5.5], to: [19, 8] },
+  { from: [14, 8], to: [16, 10] },
+];
 
 export function KeyGlyph() {
   const { colours } = useMobileUi();
+  const ringSize = KEY_RING.outerRadius * 2 * KEY_SCALE;
   return (
     <View
       accessibilityElementsHidden
@@ -88,34 +120,47 @@ export function KeyGlyph() {
       <View
         style={{
           position: 'absolute',
-          left: 1.9,
-          bottom: 1.7,
-          width: KEY_RING,
-          height: KEY_RING,
-          borderRadius: KEY_RING / 2,
-          borderWidth: KEY_STROKE,
+          left: (KEY_RING.centreX - KEY_RING.outerRadius) * KEY_SCALE,
+          top: (KEY_RING.centreY - KEY_RING.outerRadius) * KEY_SCALE,
+          width: ringSize,
+          height: ringSize,
+          borderRadius: ringSize / 2,
+          borderWidth: KEY_STROKE * KEY_SCALE,
           borderColor: colours.text,
         }}
       />
-      <View
-        style={{
-          position: 'absolute',
-          left: 9.6,
-          top: 5.4,
-          width: KEY_SHAFT,
-          height: KEY_STROKE,
-          borderRadius: KEY_STROKE / 2,
-          backgroundColor: colours.text,
-          transform: [{ rotate: '-45deg' }],
-        }}
-      />
+      {KEY_LINES.map(({ from, to }) => (
+        <Line
+          key={from.join()}
+          from={from}
+          to={to}
+          stroke={KEY_STROKE}
+          color={colours.text}
+          scale={KEY_SCALE}
+        />
+      ))}
     </View>
   );
 }
 
-const SHIELD_WIDTH = 13;
-const SHIELD_HEIGHT = 15;
-const SHIELD_STROKE = 1.7;
+const SHIELD_SIZE = 16;
+const SHIELD_SCALE = SHIELD_SIZE / ICON_GRID;
+const SHIELD_STROKE = 2;
+/** Round the shield from its top, three short lines for each curved lower side; then the tick. */
+const SHIELD_LINES: readonly Segment[] = [
+  { from: [12, 3], to: [4.5, 6] },
+  { from: [4.5, 6], to: [4.5, 11.5] },
+  { from: [4.5, 11.5], to: [5.5, 15.7] },
+  { from: [5.5, 15.7], to: [8.1, 19] },
+  { from: [8.1, 19], to: [12, 21] },
+  { from: [12, 21], to: [15.9, 19] },
+  { from: [15.9, 19], to: [18.5, 15.7] },
+  { from: [18.5, 15.7], to: [19.5, 11.5] },
+  { from: [19.5, 11.5], to: [19.5, 6] },
+  { from: [19.5, 6], to: [12, 3] },
+  { from: [8.8, 12], to: [11, 14.2] },
+  { from: [11, 14.2], to: [15.2, 10] },
+];
 
 export function ShieldGlyph() {
   const { colours } = useMobileUi();
@@ -123,29 +168,18 @@ export function ShieldGlyph() {
     <View
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      style={{
-        width: SHIELD_WIDTH,
-        height: SHIELD_HEIGHT,
-        borderWidth: SHIELD_STROKE,
-        borderColor: colours.positive,
-        borderTopLeftRadius: 2,
-        borderTopRightRadius: 2,
-        borderBottomLeftRadius: SHIELD_WIDTH / 2,
-        borderBottomRightRadius: SHIELD_WIDTH / 2,
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}
+      style={{ width: SHIELD_SIZE, height: SHIELD_SIZE }}
     >
-      <View
-        style={{
-          width: 6,
-          height: 3.5,
-          borderLeftWidth: SHIELD_STROKE,
-          borderBottomWidth: SHIELD_STROKE,
-          borderColor: colours.positive,
-          transform: [{ rotate: '-45deg' }],
-        }}
-      />
+      {SHIELD_LINES.map(({ from, to }) => (
+        <Line
+          key={from.join()}
+          from={from}
+          to={to}
+          stroke={SHIELD_STROKE}
+          color={colours.positive}
+          scale={SHIELD_SCALE}
+        />
+      ))}
     </View>
   );
 }
