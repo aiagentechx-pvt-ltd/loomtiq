@@ -6,6 +6,8 @@ One command pipeline for every table write.
 
 `executeCommand` is for multi-line commands that carry a `commandId` (ADR-0008). It runs permission, validation, then looks up `write.command_receipt`. The same id and payload hash return the stored result with no handler run and no new audit. A different hash or command type fails with `idempotency_conflict` (409). A new id runs the handler, audits its rows, inserts the receipt, and commits. A failure before the receipt leaves nothing, so a corrected retry runs normally. Two callers with the same new id race on the primary key; the loser re-reads the receipt and returns the winner's result.
 
+When PostgreSQL aborts a transaction so that a concurrent one can finish (a deadlock, `40P01`, or a serialization failure, `40001`), both `executeWrite` and `executeCommand` fail with `write_conflict_retry` (409). Nothing was written, so the client may send the same command again with the same id. The server does not retry by itself.
+
 `session.executeNested` runs another command inside the same open transaction and change set (when purchasing and inventory must commit or fail together). Each command keeps its own receipt and permission check. Use it only for that shared-transaction case; do not open a second transaction. Give the nested command `deriveCommandId(outerCommandId, purpose)` as its id, so a retry replays it.
 
 Where-used providers are read-only and run in that same transaction, after the version check and before the write. They take no extra locks. A block rolls the transaction back. A warning commits with the write. The version predicate stays in each repository `UPDATE`. The using side must reject a link to an inactive record in its own write.
@@ -23,8 +25,9 @@ The envelope schemas are also exported from `@loomtiq/write/envelope` so a web a
 | Retention window | How long a receipt is kept: 90 days from `created_at`. A receipt exactly at the cut-off stays |
 | Replay | Same `commandId` and hash: return the stored result |
 | Idempotency conflict | Same `commandId`, different hash or command type |
+| Retryable conflict | `write_conflict_retry` (409): the database rolled the write back to let a concurrent one finish. It is not a judged answer, so `readCommandRefusal` throws `CommandNotJudgedError` with outcome `notJudged` |
 | Nested command | A command run through `executeNested` inside another command's transaction |
-| Judged answer | A coded 400, 404, 409 or 422: the server refused the command, so a browser may drop its id. `readCommandRefusal` returns it, and throws `CommandNotJudgedError` for every other error answer |
+| Judged answer | A coded 400, 404, 409 or 422, other than a retryable conflict: the server refused the command, so a browser may drop its id. `readCommandRefusal` returns it, and throws `CommandNotJudgedError` for every other error answer |
 | Derived command id | `deriveCommandId(outerCommandId, purpose)`: a UUIDv7-shaped id that is the same on every retry, for a nested command |
 
 ## Troubleshooting
@@ -35,6 +38,7 @@ The envelope schemas are also exported from `@loomtiq/write/envelope` so a web a
 | Replay returns a thrown Error naming the command id | The stored `result` no longer matches `resultSchema` |
 | Handler ran twice for one id | The first call never inserted a receipt (it threw); that is expected |
 | A retry long after the first call ran the command again | The receipt was older than the retention window and `pruneReceiptBatch` deleted it; the command itself must reject a repeat (a unique key on its document) |
+| `write_conflict_retry` keeps coming back for one pair of commands | They lock the same rows in opposite order. The error's `cause` is the driver error; take the locks in one sorted order in the module |
 | `AUTH-005` on a known id | Permission is checked before replay, so a result is never leaked |
 | A nested command fails with `idempotency_conflict` | The inner `commandId` was already used with other content |
 | A unique violation is not recognised as your constraint | Check the constraint name in `schema.ts`; `isUniqueViolationOn` matches that name on the driver error, not the English message |

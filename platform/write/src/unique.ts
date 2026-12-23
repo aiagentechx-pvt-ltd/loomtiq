@@ -14,12 +14,13 @@ function walkCauseChain(
   return false;
 }
 
+/** True when the error, or one of its causes, carries this PostgreSQL error code. */
+export function hasSqlState(error: unknown, sqlState: string): boolean {
+  return walkCauseChain(error, (current) => 'code' in current && current.code === sqlState);
+}
+
 export function isUniqueViolation(error: unknown): boolean {
-  return walkCauseChain(
-    error,
-    (current) =>
-      'code' in current && (current as { code?: unknown }).code === '23505',
-  );
+  return hasSqlState(error, '23505');
 }
 
 /** True when a unique violation names this constraint (no message parsing). */

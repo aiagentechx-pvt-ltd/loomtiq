@@ -8,6 +8,8 @@ export const WriteErrorCode = {
   inUse: 'WRITE-004',
   /** Same commandId with different content (ADR-0008). */
   idempotencyConflict: 'idempotency_conflict',
+  /** The database aborted the write to let a concurrent one finish: send the same command again. */
+  retryableConflict: 'write_conflict_retry',
 } as const;
 
 export type WriteErrorCode = (typeof WriteErrorCode)[keyof typeof WriteErrorCode];
@@ -18,6 +20,7 @@ const STATUS: Record<WriteErrorCode, number> = {
   'WRITE-003': 409,
   'WRITE-004': 409,
   idempotency_conflict: 409,
+  write_conflict_retry: 409,
 };
 
 /** One dialog row. `key` is not shown. `label` is the only column. */
@@ -75,6 +78,7 @@ const MESSAGES: Record<WriteErrorCode, string> = {
   'WRITE-003': 'Your save was not applied.',
   'WRITE-004': 'This record is still in use.',
   idempotency_conflict: 'This command id was already used with different content.',
+  write_conflict_retry: 'Not saved: the same records were being changed at that moment. Try again.',
 };
 
 export function writeErrorMessage(code: WriteErrorCode): string {
@@ -94,9 +98,10 @@ export class WriteError extends Error {
       fields?: readonly FieldError[];
       conflict?: ConflictBody;
       whereUsed?: readonly WhereUsedItem[];
+      cause?: unknown;
     },
   ) {
-    super(message);
+    super(message, extra);
     this.name = 'WriteError';
     this.status = STATUS[code];
     this.fields = extra?.fields;
@@ -183,19 +188,20 @@ const TURNED_AWAY_STATUSES: ReadonlySet<number> = new Set([401, 403]);
 
 /**
  * An error answer that does not judge the command, so its id must be kept:
- * - `notJudged`: turned away before it was judged; an earlier send may still have been applied;
+ * - `notJudged`: turned away before it was judged, or rolled back by a retryable conflict; an
+ *   earlier send may still have been applied;
  * - `unknown`: this send may have been applied.
  */
 export class CommandNotJudgedError extends Error {
-  readonly outcome: 'notJudged' | 'unknown';
-
   constructor(
     readonly status: number,
     message: string,
+    readonly outcome: 'notJudged' | 'unknown' = TURNED_AWAY_STATUSES.has(status)
+      ? 'notJudged'
+      : 'unknown',
   ) {
     super(message);
     this.name = 'CommandNotJudgedError';
-    this.outcome = TURNED_AWAY_STATUSES.has(status) ? 'notJudged' : 'unknown';
   }
 }
 
@@ -205,6 +211,9 @@ export async function readCommandRefusal(
 ): Promise<WriteFailureBody> {
   const { status } = response;
   const parsed = writeFailureSchema.safeParse(await response.json().catch(() => null));
+  if (parsed.success && parsed.data.code === WriteErrorCode.retryableConflict) {
+    throw new CommandNotJudgedError(status, parsed.data.message, 'notJudged');
+  }
   if (parsed.success && JUDGED_STATUSES.has(status)) {
     return parsed.data;
   }
