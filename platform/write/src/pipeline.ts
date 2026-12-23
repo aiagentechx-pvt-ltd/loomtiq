@@ -27,6 +27,7 @@ import {
 import { assertAllowed, parseWriteBody } from './guard';
 import { type WriteOutcome } from './outcome';
 import type { WriteStamp } from './stamp';
+import { asRetryableConflict } from './transaction-conflict';
 import { isUniqueViolation } from './unique';
 import {
   collectWhereUsed,
@@ -156,7 +157,9 @@ export async function executeWrite<TInput, TRecord extends VersionedRecord>(
     caller.actor,
     (tx, changeSetId) => applyWrite({ tx, changeSetId, caller, command, body, auth, scope }),
     caller.request,
-  );
+  ).catch((error: unknown) => {
+    throw asRetryableConflict(error);
+  });
   if (result.type === 'conflict') {
     throw result.error;
   }
