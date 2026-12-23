@@ -213,9 +213,11 @@ function useSessionExit(options: SessionExitOptions) {
 }
 
 /** This device's enrolment, read each time the launcher shows, and when the network is back after a read that failed. */
-function useLauncherDevice(phase: Phase, connection: Reachability, input: UseFloorDeviceInput) {
-  // Not while the password page is open: an enrolment found then would open a PIN step under that sign-in.
-  const onLauncher = phase.name === 'signedOut' && !phase.waiting;
+function useLauncherDevice(
+  onLauncher: boolean,
+  connection: Reachability,
+  input: UseFloorDeviceInput,
+) {
   const floorDevice = useFloorDevice(input);
   const { state, readAgain, dropRead } = floorDevice;
   useEffect(() => {
@@ -276,7 +278,7 @@ function SessionScreens({
     reset: resetRoutes,
   });
 
-  const floorDevice = useLauncherDevice(phase, connection, {
+  const floorDevice = useLauncherDevice(phase.name === 'signedOut', connection, {
     store: deviceStore,
     issuer: settings.iamIssuer,
   });

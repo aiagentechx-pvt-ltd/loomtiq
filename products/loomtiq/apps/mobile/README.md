@@ -41,7 +41,7 @@ The unit, gate and idle minutes still come from the build settings above, not fr
 
 ## Badge scan
 
-`src/sign-in/badge-scan-card.tsx` is the "Scan your ID badge" card. The camera (QR only) or a hand scanner reads the badge, and the card hands on who it names, once, for the PIN step. The launcher shows it on an enrolled device, and turned off with its reason elsewhere. `src/sign-in/badge-code.ts` decides what a code is:
+`src/sign-in/badge-scan-card.tsx` is the "Scan your ID badge" card. The camera (QR only) or a hand scanner reads the badge, and the card hands on who it names, once, for the PIN step. The launcher shows it on an enrolled device, and turned off with its reason elsewhere and while the password page is open. `src/sign-in/badge-code.ts` decides what a code is:
 
 | Code                                     | What happens                                                                                                                                                                                                         |
 | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -59,7 +59,7 @@ The sign-in service gives one answer for a wrong badge, a wrong PIN, a used-up t
 
 `src/sign-in/recent-people.tsx` draws the "Recent on this device" tiles. Pressing one opens the PIN step for that person, with their name on it. The sign-in service keeps the list and cuts it to the number in the policy; the app draws what it gets, adds no role and stores nothing. With the list switched off, or nobody on it, neither tiles nor heading show.
 
-`src/sign-in/code-pin-form.tsx` takes a typed employee ID, for a person without a badge. Its button shows only on an enrolled device whose policy allows employee code and PIN. An enrolled device never offers the password route, and neither does one whose enrolment is not known yet; `src/sign-in/typed-sign-in-action.tsx` decides which button shows. A badge that a hand scanner types into the field works too, and its text is not shown on the PIN step.
+`src/sign-in/code-pin-form.tsx` takes a typed employee ID, for a person without a badge. Its button shows only on an enrolled device whose policy allows employee code and PIN. An enrolled device never offers the password route, and neither does one whose enrolment is not known yet. One whose stored device code cannot be read counts as not enrolled, so it keeps that route; `src/sign-in/typed-sign-in-action.tsx` decides which button shows. An issued badge (`lq1.`) that a hand scanner types into the empty field works too, and its text is not shown on the PIN step; behind typed text it is refused.
 
 After a temporary PIN the person sets their own (`src/sign-in/set-pin-step.tsx`): entered twice, then sent. The temporary PIN is used up by then, so leaving asks first. The ticket for it lasts 15 minutes. If no clear answer comes, the step says that the PIN may be set and to sign in with it.
 

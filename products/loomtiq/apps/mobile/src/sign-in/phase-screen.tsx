@@ -49,7 +49,9 @@ function CheckingFrame({ connection }: Pick<PhaseScreenProps, 'connection'>) {
 
 function LauncherScreen({ phase, ...screen }: PhaseScreenProps & { phase: SignedOutPhase }) {
   const { settings, connection, floorDevice, changePhase, onSignIn } = screen;
-  const device = enrolledDevice(floorDevice);
+  // None while the password page is open, also when an enrolment is found just then: the password
+  // sign-in would finish over a PIN step opened from the badge card or a tile.
+  const device = phase.waiting ? undefined : enrolledDevice(floorDevice);
   return (
     <Launcher
       device={settings}

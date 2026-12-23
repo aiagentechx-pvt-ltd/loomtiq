@@ -1,7 +1,7 @@
 import { AccessibilityInfo, BackHandler } from 'react-native';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { translate, type MessageKey } from '@loomtiq/i18n';
-import { SignInErrorCode, type DeviceCredentialStore } from '@loomtiq/mobile-kit';
+import { SignInErrorCode } from '@loomtiq/mobile-kit';
 import {
   BADGE,
   DEVICE_CODE,
@@ -10,6 +10,7 @@ import {
   enrolled,
   enterPin,
   homeOf,
+  neverEnrolledStore,
   openLauncher,
   pressHardwareBack,
   refusal,
@@ -21,14 +22,6 @@ import {
 jest.mock('@loomtiq/mobile-kit/device', () => ({ BarcodeCamera: () => null }));
 
 const buttonOf = (key: MessageKey) => screen.queryByText(translate(key));
-const launcherReady = () =>
-  screen.findByTestId('scan-catcher', { includeHiddenElements: true }).then(() => undefined);
-
-const neverEnrolledStore: DeviceCredentialStore = {
-  read: async () => null,
-  write: async () => undefined,
-  clear: async () => undefined,
-};
 
 async function openCodeForm() {
   await fireEvent.press(await shows('floor.signIn.pinAction'));
@@ -85,6 +78,14 @@ it('#650 TC1 a badge scanned into the field works, and its secret is not shown o
   expect(signInOnDevice.mock.calls[0]?.[0].person).toEqual({ badgeToken: BADGE });
 });
 
+it('#650 TC1 a badge scanned behind typed text is not taken for an employee ID', async () => {
+  await openLauncher(sessionHolding());
+  await openCodeForm();
+  await typeCode(`EMP-00${BADGE}`);
+  expect(await shows('floor.codePin.invalid')).toBeTruthy();
+  expect(screen.queryByText(translate('floor.pin.title'))).toBeNull();
+});
+
 it('#650 TC1 Back goes from the form to the launcher', async () => {
   const backHandlers = jest.spyOn(BackHandler, 'addEventListener');
   await openLauncher(sessionHolding());
@@ -99,7 +100,7 @@ it('#650 TC1 Back goes from the form to the launcher', async () => {
 it('#650 TC2 when the policy takes no typed employee ID, an enrolled device has no button at all', async () => {
   deviceIs(() => enrolled({ codePinAllowed: false }));
   await openLauncher(sessionHolding());
-  await launcherReady();
+  await screen.findByTestId('scan-catcher', { includeHiddenElements: true });
   expect(buttonOf('floor.signIn.pinAction')).toBeNull();
   expect(buttonOf('floor.signIn.passwordAction')).toBeNull();
 });
@@ -129,7 +130,41 @@ it('#650 TC3 a device whose enrolment was taken away has the password button', a
   expect(await shows('floor.signIn.passwordAction')).toBeTruthy();
 });
 
-it('#650 TC4 a wrong employee ID and a wrong PIN get the same message', async () => {
+it('#650 TC3 a device whose device code cannot be read has the password button', async () => {
+  const read = async () => {
+    throw new Error('secure storage is locked');
+  };
+  await openLauncher(sessionHolding(), { deviceStore: { ...neverEnrolledStore, read } });
+  expect(await shows('floor.signIn.passwordAction')).toBeTruthy();
+});
+
+it('#650 TC3 an enrolment found while the password page is open turns no other way in on', async () => {
+  const session = sessionHolding();
+  let failPassword: () => void = () => undefined;
+  jest
+    .spyOn(session, 'signIn')
+    .mockReturnValue(
+      new Promise((_resolve, reject) => (failPassword = () => reject(refusal('browser-closed')))),
+    );
+  let answerStore: (saved: { secret: string }) => void = () => undefined;
+  const read = jest
+    .fn<Promise<{ secret: string } | null>, []>()
+    .mockResolvedValueOnce(null)
+    .mockReturnValue(new Promise((resolve) => (answerStore = resolve)));
+  await openLauncher(session, { deviceStore: { ...neverEnrolledStore, read } });
+  // The enrolment screen and back: the device is read again.
+  await fireEvent.press(await shows('floor.device.enrol'));
+  await fireEvent.press(await screen.findByLabelText(translate('floor.frame.back')));
+  await fireEvent.press(await shows('floor.signIn.passwordAction'));
+  await act(async () => answerStore({ secret: DEVICE_CODE }));
+  expect(await shows('shell.signIn.signingIn')).toBeTruthy();
+  expect(screen.queryByTestId('scan-catcher', { includeHiddenElements: true })).toBeNull();
+
+  await act(async () => failPassword());
+  expect(await shows('floor.signIn.pinAction')).toBeTruthy();
+});
+
+it('#650 TC4 a sign-in with a typed employee ID that is refused gets the one neutral message', async () => {
   const session = sessionHolding();
   jest.spyOn(session, 'signInOnDevice').mockRejectedValue(refusal(SignInErrorCode.invalidLogin));
   await openLauncher(session);

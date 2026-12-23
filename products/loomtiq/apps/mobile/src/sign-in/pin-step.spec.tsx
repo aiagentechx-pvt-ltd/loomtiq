@@ -14,6 +14,7 @@ import {
   quietPush,
   pressHardwareBack,
   homeOf,
+  neverEnrolledStore,
   openLauncher,
   refusal,
   revoked,
@@ -275,19 +276,15 @@ it('#647 TC5 tokens that name nobody are cleared and nobody is signed in', async
   expect(session.signOut).toHaveBeenCalledTimes(2);
 });
 
-it('#647 TC6 the password route still signs in on a device that is not enrolled, and the device is not read meanwhile', async () => {
+it('#647 TC6 the password route still signs in on a device that is not enrolled', async () => {
   const session = sessionOf();
   let finishPassword: () => void = () => undefined;
   session.signIn.mockReturnValue(
     new Promise((resolve) => (finishPassword = () => resolve(undefined))),
   );
-  const read = jest.fn(async () => null);
-  await openLauncher(session, {
-    deviceStore: { read, write: async () => undefined, clear: async () => undefined },
-  });
+  await openLauncher(session, { deviceStore: neverEnrolledStore });
   await fireEvent.press(await shows('floor.signIn.passwordAction'));
   expect(await shows('shell.signIn.signingIn')).toBeTruthy();
-  expect(read).toHaveBeenCalledTimes(1);
 
   session.accessToken.mockResolvedValue(accessTokenFor('E0042'));
   await act(async () => finishPassword());

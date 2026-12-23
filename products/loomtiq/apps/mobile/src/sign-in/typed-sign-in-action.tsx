@@ -3,11 +3,14 @@ import type { FloorDeviceState } from '../enrolment/use-floor-device';
 
 export interface TypedSignInActionProps {
   enrolment: FloorDeviceState;
-  /** The password page is open; a second press does nothing. */
+  /** The password page is open. */
   waiting: boolean;
   onPassword: () => void;
   onTypeCode: () => void;
 }
+
+/** The password page is open already. */
+const ignorePress = () => undefined;
 
 /**
  * The launcher's button for typing an employee ID. An enrolled device takes it with a PIN where the
@@ -15,21 +18,18 @@ export interface TypedSignInActionProps {
  */
 export function TypedSignInAction(props: TypedSignInActionProps) {
   const { enrolment, waiting, onPassword, onTypeCode } = props;
-  if (enrolment.name === 'enrolled' && enrolment.device.codePinAllowed) {
-    return <OutlinedAction labelKey="floor.signIn.pinAction" onPress={onTypeCode} />;
+  if (waiting) {
+    return <OutlinedAction labelKey="shell.signIn.signingIn" onPress={ignorePress} />;
   }
-  if (enrolment.name !== 'notEnrolled') {
-    return null;
+  switch (enrolment.name) {
+    case 'enrolled':
+      return enrolment.device.codePinAllowed ? (
+        <OutlinedAction labelKey="floor.signIn.pinAction" onPress={onTypeCode} />
+      ) : null;
+    case 'notEnrolled':
+      return <OutlinedAction labelKey="floor.signIn.passwordAction" onPress={onPassword} />;
+    case 'reading':
+    case 'notRead':
+      return null;
   }
-  const pressPassword = () => {
-    if (!waiting) {
-      onPassword();
-    }
-  };
-  return (
-    <OutlinedAction
-      labelKey={waiting ? 'shell.signIn.signingIn' : 'floor.signIn.passwordAction'}
-      onPress={pressPassword}
-    />
-  );
 }

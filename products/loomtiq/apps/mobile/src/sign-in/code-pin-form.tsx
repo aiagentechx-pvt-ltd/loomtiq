@@ -8,15 +8,12 @@ import {
   type TextFieldError,
 } from '@loomtiq/mobile-ui';
 import { useBackPress } from '../navigation/use-back-press';
-import { readBadge } from './badge-code';
-
-/** Longer than any employee code, and than a badge that a hand scanner types into the field. */
-const TYPED_CODE_LIMIT = 64;
+import { EMPLOYEE_CODE_LIMIT, readBadge } from './badge-code';
 
 export interface CodePinFormProps {
   unitCode: string;
   connection: Reachability;
-  /** `shownName` is the employee ID as typed; left out when the field held a badge, which is a secret. */
+  /** `shownName` is the employee ID as typed; left out when the field held an issued badge, which is a secret. */
   onPerson: (person: FloorPerson, shownName?: string) => void;
   onBack: () => void;
 }
@@ -50,7 +47,7 @@ export function CodePinForm({ unitCode, connection, onPerson, onBack }: CodePinF
         labelKey="floor.codePin.label"
         text={typedText}
         onChangeText={setTypedText}
-        limit={TYPED_CODE_LIMIT}
+        limit={EMPLOYEE_CODE_LIMIT}
         error={error}
       />
       <FieldButton labelKey="floor.codePin.continue" tone="primary" onPress={continueToPin} />

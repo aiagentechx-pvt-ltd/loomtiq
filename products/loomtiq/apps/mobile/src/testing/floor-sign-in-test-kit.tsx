@@ -93,6 +93,11 @@ const enrolledStore: DeviceCredentialStore = {
   clear: async () => undefined,
 };
 
+export const neverEnrolledStore: DeviceCredentialStore = {
+  ...enrolledStore,
+  read: async () => null,
+};
+
 export async function openLauncher(
   session: SignInSession,
   {
