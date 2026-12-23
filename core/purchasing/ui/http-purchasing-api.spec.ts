@@ -733,7 +733,7 @@ describe('http expected receipt entry client', () => {
 
   it.each([
     { status: 422, error: purchasingCommandErrors.tooManyDecimals },
-    { status: 409, error: purchasingCommandErrors.idempotencyConflict },
+    { status: 409, error: { code: 'WRITE-003', message: 'Your save was not applied.' } },
   ])('#28 TC2 returns a $status refusal with its fields', async ({ status, error }) => {
     const failure = { ...error, fields: [{ field: 'lines.0.quantity', message: error.message }] };
     const fetchImpl = vi.fn<typeof fetch>().mockResolvedValueOnce(reply(failure, status));
@@ -742,6 +742,23 @@ describe('http expected receipt entry client', () => {
       ok: false,
       failure,
     });
+  });
+
+  it('#38 TC6 an answer that does not judge a save or a submit is not a refusal', async () => {
+    const fetchImpl = vi.fn<typeof fetch>(() => Promise.resolve(new Response('', { status: 504 })));
+    const api = httpPurchasingApi(fetchImpl);
+
+    await expect(api.saveExpectedReceipt(saveExpectedCommand)).rejects.toThrow('504');
+    await expect(api.submitExpectedReceipt(submitCommand)).rejects.toThrow('504');
+  });
+
+  it('#38 TC6 an id already used with other content is not a refusal', async () => {
+    const conflict = purchasingCommandErrors.idempotencyConflict;
+    const fetchImpl = vi.fn<typeof fetch>(() => Promise.resolve(reply(conflict, 422)));
+
+    await expect(
+      httpPurchasingApi(fetchImpl).saveExpectedReceipt(saveExpectedCommand),
+    ).rejects.toMatchObject({ outcome: 'alreadySaved' });
   });
 
   it('#28 TC2 throws a clear error when a read fails', async () => {

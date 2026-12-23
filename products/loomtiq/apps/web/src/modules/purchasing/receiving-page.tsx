@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { inventoryReadLimits } from '@loomtiq/contracts';
-import { InlineAlert } from '@loomtiq/ui/form';
-import { AccessDenied, Button, translate } from '@loomtiq/ui/shell';
+import { InlineAlert, Stack } from '@loomtiq/ui/form';
+import { AccessDenied, translate } from '@loomtiq/ui/shell';
 import { listLocations } from '@loomtiq/inventory/ui';
 import {
   httpDocumentHistoryApi,
@@ -12,6 +12,7 @@ import {
 } from '@loomtiq/purchasing/ui';
 import { useSession } from '../../session/session';
 import { allows, allowsScreen } from '../registry';
+import { ConfirmedNextSteps } from './confirmed-next-steps';
 import { receivingReasonOptions } from './receiving-reasons';
 
 type ReceivingView = NonNullable<ReceivingScreenProps['view']>;
@@ -79,7 +80,7 @@ export default function ReceivingPage() {
   const [searchParams] = useSearchParams();
   const [api] = useState(() => httpPurchasingApi());
   const [historyApi] = useState(() => httpDocumentHistoryApi());
-  const [confirmed, setConfirmed] = useState(false);
+  const [confirmedExpectedReceiptId, setConfirmedExpectedReceiptId] = useState<string | null>(null);
   const { locations, defaultLocationId, ready } = useReceivingLocations();
   const menu = session.menu;
   const expectedReceiptId = (params['*'] ?? '').split('/').find((part) => part !== '');
@@ -102,7 +103,7 @@ export default function ReceivingPage() {
   }
 
   return (
-    <>
+    <Stack>
       <ReceivingScreen
         api={api}
         expectedReceiptId={expectedReceiptId}
@@ -122,14 +123,16 @@ export default function ReceivingPage() {
             : undefined
         }
         onConfirmed={() => {
-          setConfirmed(true);
+          setConfirmedExpectedReceiptId(expectedReceiptId);
         }}
       />
-      {confirmed ? (
-        <Button onClick={() => void navigate('/purchasing/inbound')}>
-          {translate('nav.purchasing.inbound')}
-        </Button>
+      {/* These are the exact rights the work needs; any other right on the screen is not enough. */}
+      {confirmedExpectedReceiptId === expectedReceiptId ? (
+        <ConfirmedNextSteps
+          canViewWorklist={allows(menu, 'quality.request.view')}
+          canPutAway={allows(menu, 'inventory.put-away.save')}
+        />
       ) : null}
-    </>
+    </Stack>
   );
 }

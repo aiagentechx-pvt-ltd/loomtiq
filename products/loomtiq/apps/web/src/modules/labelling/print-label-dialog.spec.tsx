@@ -99,6 +99,25 @@ describe('PRT-11 print label dialog', () => {
     });
   });
 
+  it('#161 a print without an answer can be sent again with the same command id', async () => {
+    const print = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('The server did not answer.'))
+      .mockResolvedValue({ ok: false, failure: labellingErrors.printerUnreachable });
+    renderInKit(<PrintLabelDialog api={makeApi({ print })} labels={labels} onClose={vi.fn()} />);
+    const dialog = await screen.findByRole('dialog');
+    await within(dialog).findByRole('combobox', { name: /Printer/ });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Print' }));
+
+    expect(await within(dialog).findByText(/sending it again is safe/)).toBeTruthy();
+    expect(within(dialog).getByRole('spinbutton', { name: /Copies/ })).toBeDisabled();
+    fireEvent.click(await within(dialog).findByRole('button', { name: /Print$/ }));
+
+    expect(await within(dialog).findByText(/The printer did not answer/)).toBeTruthy();
+    expect(print).toHaveBeenCalledTimes(2);
+    expect(print.mock.calls[1]).toEqual(print.mock.calls[0]);
+  });
+
   it('PRT-11 TC4 names every control and leaves each one reachable by keyboard', async () => {
     renderInKit(
       <PrintLabelDialog

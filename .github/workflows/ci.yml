@@ -111,9 +111,17 @@ jobs:
       - name: antd launcher
         run: pnpm antd:test
 
+      # The local gate: the order of its steps and which integration tests it picks.
+      - name: Local gate
+        run: pnpm gate:test
+
       # The pre-commit hook script (#767).
       - name: Pre-commit hook
         run: pnpm hooks:test
+
+      # The scripts that link an install into a worktree, and refuse to delete through a link.
+      - name: Worktree scripts
+        run: pnpm worktree:test
 
       # Keyed per lockfile, PR branch and commit, falling back to the newest
       # cache from this branch, then from any branch. workspace-data holds
@@ -155,6 +163,15 @@ jobs:
           git cat-file -e "${NX_HEAD}^{commit}"
           pnpm exec nx affected -t lint typecheck build --base="${NX_BASE}" --head="${NX_HEAD}"
           pnpm exec nx affected -t test --parallel=2 --base="${NX_BASE}" --head="${NX_HEAD}"
+
+      # The build above skips the web app when the change does not affect it, so build it by name
+      # here. No cache: a change to the app's vite.config.ts does not change its Nx cache key.
+      - name: Sign-in bundle budget
+        run: |
+          set -euo pipefail
+          pnpm bundle:test
+          pnpm exec nx run loomtiq-web:build --skip-nx-cache
+          pnpm bundle:check
 
       # Shared runners are slower than the reference machine the grid budgets are set for, so CI
       # allows three times the budget and still blocks a large slowdown. It runs alone, so other

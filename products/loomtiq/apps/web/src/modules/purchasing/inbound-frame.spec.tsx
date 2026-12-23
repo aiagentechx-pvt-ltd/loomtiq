@@ -85,17 +85,11 @@ describe('inbound board frame', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('#750 TC3 New expected receipt is disabled and its reason is linked', async () => {
+  it('#38 TC1 without the callback the header offers no new expected receipt', async () => {
     renderBoard(true);
     await screen.findByRole('table', { name: 'Inbound' });
 
-    const button = screen.getByRole('button', { name: 'New expected receipt' });
-    expect(button).toBeDisabled();
-    const reasonId = button.getAttribute('aria-describedby');
-    expect(reasonId).not.toBeNull();
-    expect(document.getElementById(reasonId ?? '')).toHaveTextContent(
-      'Creating an expected receipt here is not built yet.',
-    );
+    expect(screen.queryByRole('button', { name: '+ New ASN' })).not.toBeInTheDocument();
   });
 
   it('#750 TC4 the dock card has its heading, legend and the nothing-yet message', async () => {

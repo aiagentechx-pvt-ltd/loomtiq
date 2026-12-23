@@ -95,14 +95,16 @@ Claude Code's plan lives in a GitHub issue, not in a chat session, because Curso
    ```bash
    git fetch origin
    git worktree add ../loomtiq-123 -b feature/123-receive-goods origin/main
-   cd ../loomtiq-123 && pnpm install
+   cd ../loomtiq-123 && pnpm worktree:link
    ```
+
+   `pnpm worktree:link` reuses the install of the main checkout. When the lockfiles differ it refuses: run `pnpm install` in the worktree instead. The rules for a linked worktree are in [tools/README.md](../tools/README.md#worktrees).
 
 4. **Build.** Open the worktree folder in Cursor (or Antigravity) and ask: "Implement #123. Follow AGENTS.md." The agent reads the issue, restates the plan, and waits for approval. Then it follows the loop in `AGENTS.md`. The hooks check each edit (§6).
 5. **Read every line.** When the agent says it is done, the developer reads the whole diff (R24) and runs the local gate in `AGENTS.md`.
 6. **Review.** In Claude Code, in the same worktree: "Use the code-reviewer and readability-reviewer agents on `git diff origin/main...HEAD`." Fix what they find back in the implementer tool.
 7. **Open the pull request** (`#123: …`). CI runs; the AI readability reviewer runs when it is marked ready for review; the two keys approve; the merge queue merges.
-8. **Finish.** Close the issue with a link to the pull request, and remove the worktree (`git worktree remove ../loomtiq-123`).
+8. **Finish.** Close the issue with a link to the pull request, and remove the worktree (`pnpm worktree:unlink` in it if it is linked, then `pnpm worktree:remove ../loomtiq-123` from the main checkout).
 
 ## 5. What each tool can enforce
 
