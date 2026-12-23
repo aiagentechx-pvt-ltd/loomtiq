@@ -18,7 +18,7 @@ import { assertNeededGrants, NEEDED_SEED_KEYS } from './grants';
 import {
   NUMBER_SERIES,
   RESET_MESSAGE,
-  demoAnnouncedPackages,
+  demoPolyBagCartons,
   demoFinishedGoods,
   demoItems,
   demoItemsKeptInUnits,
@@ -28,11 +28,12 @@ import {
   demoOpeningStock,
   demoOpeningStockB1,
   demoPurchaseOrders,
+  demoReceivedRollOrder,
   demoRoles,
   demoSuppliers,
   demoWaitingTerms,
 } from './seed-data';
-import { demoBusinessDate, demoDatesOf } from './seed-documents';
+import { declaredPackagesOf, demoBusinessDate, demoDatesOf } from './seed-documents';
 import { parseSeedArgs } from './seed-cli';
 import { seedDemo } from './seed';
 
@@ -65,7 +66,7 @@ describe('HOST-2 demo seed contracts and grants', () => {
     }
 
     const fixedToday = '2026-12-05';
-    for (const order of [...demoPurchaseOrders, demoOpenPurchaseOrder]) {
+    for (const order of [...demoPurchaseOrders, demoOpenPurchaseOrder, demoReceivedRollOrder]) {
       const dates = demoDatesOf(order, fixedToday);
       const lines = order.lines.map((line) => {
         const unit = unitByCode.get(line.itemCode);
@@ -535,12 +536,13 @@ describe('HOST-2 demo seed contracts and grants', () => {
       'DHAKA-METRO-TA-1101',
       'DHAKA-METRO-TA-1102',
       'DHAKA-METRO-TA-1103',
+      'DHAKA-METRO-TA-1104',
     ]);
-    expect(demoItemsKeptInUnits).toContain(demoAnnouncedPackages.itemCode);
+    expect(demoItemsKeptInUnits).toContain('BAG-POLY-01');
     const announcedLine = demoPurchaseOrders
       .flatMap((order) => [...order.lines])
-      .find((line) => line.itemCode === demoAnnouncedPackages.itemCode);
-    const declared = demoAnnouncedPackages.labels.map(() => demoAnnouncedPackages.value);
+      .find((line) => line.itemCode === 'BAG-POLY-01');
+    const declared = demoPolyBagCartons.labels.map(() => demoPolyBagCartons.value);
     const declaredTotal = declared.reduce((sum, value) => addDecimal(sum, value), '0');
     expect(compareDecimal(declaredTotal, announcedLine?.value ?? '0')).toBe(0);
     expect(
@@ -559,16 +561,69 @@ describe('HOST-2 demo seed contracts and grants', () => {
             purchaseOrderLineId: uuidv7(),
             quantity: { value: announcedLine?.value, unit: 'H87' },
             supplierLotCode: null,
-            units: demoAnnouncedPackages.labels.map((label) => ({
+            units: demoPolyBagCartons.labels.map((label) => ({
               label,
-              typeKey: demoAnnouncedPackages.typeKey,
-              quantity: { value: demoAnnouncedPackages.value, unit: 'H87' },
+              typeKey: demoPolyBagCartons.typeKey,
+              quantity: { value: demoPolyBagCartons.value, unit: 'H87' },
               attributes: [],
             })),
           },
         ],
       }).success,
     ).toBe(true);
+  });
+
+  it('#1035 TC1 two deliveries of an inspected fabric declare three rolls each, with their lengths, that add up to the order line', () => {
+    const openRolls = demoPurchaseOrders.find(
+      (order) => order.vehicleRef === 'DHAKA-METRO-TA-1104',
+    );
+    const deliveries = [openRolls, demoReceivedRollOrder];
+    const labels: string[] = [];
+    for (const delivery of deliveries) {
+      const [line] = delivery?.lines ?? [];
+      if (!line) {
+        throw new Error('A demo roll delivery has no line.');
+      }
+      expect(demoItems.find((item) => item.code === line.itemCode)).toMatchObject({
+        unitCode: 'MTR',
+        inspectionRequired: true,
+      });
+      expect(demoItemsKeptInUnits).toContain(line.itemCode);
+      expect(demoOpeningStock.lines.map((row) => row.itemCode)).not.toContain(line.itemCode);
+      const rolls = declaredPackagesOf(line);
+      expect(rolls).toHaveLength(3);
+      const total = rolls.reduce((sum, roll) => addDecimal(sum, roll.quantity.value), '0');
+      expect(compareDecimal(total, line.value)).toBe(0);
+      for (const roll of rolls) {
+        expect(roll).toMatchObject({
+          typeKey: 'roll',
+          attributes: [
+            {
+              code: 'actual_length',
+              value: roll.quantity.value,
+              unit: roll.quantity.unit,
+              source: 'supplier',
+            },
+          ],
+        });
+        labels.push(roll.label);
+      }
+    }
+    expect(new Set(labels).size).toBe(6);
+    const places = new Map<string, string>(
+      demoLocations.map((place) => [place.code, place.locationType]),
+    );
+    expect(places.get(demoReceivedRollOrder.receivedInto.locationCode)).toBe('quality');
+  });
+
+  it('#1035 TC1 the needed keys include the ones that receive the rolls and ask for their inspection', () => {
+    expect(NEEDED_SEED_KEYS).toEqual(
+      expect.arrayContaining([
+        'purchasing.goods-receipt.save',
+        'inventory.receipt.save',
+        'quality.request.save',
+      ]),
+    );
   });
 
   it('MRI-T20 TC1: the needed keys include the ones that post opening stock and raise requests', () => {
