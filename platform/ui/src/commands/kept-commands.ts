@@ -9,7 +9,8 @@ const MILLISECONDS_PER_DAY = 86_400_000;
  * How long after its first send a kept command may be sent again. The server recognises a repeated
  * command by its receipt and deletes receipts after 90 days (`COMMAND_RECEIPT_RETENTION_DAYS` in
  * `platform/write`); a command sent again after that would be saved twice. A week covers a holiday
- * and stays far inside the 90 days.
+ * and stays far inside the 90 days. A deployment may set fewer days: the API's settings accept no
+ * fewer than 8, so raise that limit with this one.
  */
 export const SEND_AGAIN_DAYS = 7;
 
