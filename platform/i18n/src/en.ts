@@ -1091,6 +1091,9 @@ export const en = {
     '{name} already has access. The temporary password was shown once; reset the password on the Users screen to issue a new one.',
   'access.resetPassword.heading': 'Reset password',
   'access.resetPassword.action': 'Issue temporary password',
+  'access.resetPassword.failed': 'No password came back. Try again.',
+  'access.resetPassword.replayed':
+    'This password may already have been issued and cannot be shown again. Issue a new one.',
   'access.resetPassword.inactive': 'Reactivate the user before issuing a password.',
   'access.devices.title': 'Shared devices',
   'access.devices.enrol': 'Add a device',

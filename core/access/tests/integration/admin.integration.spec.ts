@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { createLocalJWKSet } from 'jose';
 import { listRecordHistory, withAuditedTransaction } from '@loomtiq/audit';
 import { createAccessTokenVerifier, PermissionCatalogue, permissionKey } from '@loomtiq/auth';
@@ -54,6 +54,7 @@ import {
   saveActive,
   type AssignmentDraft,
 } from '../../infra/repository';
+import { readReceiptResult } from './floor-test-support';
 import { grantsForceRowSecurity, plantGrants, rerunMigration } from './migration.sql-escape';
 import { PRODUCT_KEY } from '../product-key';
 
@@ -310,18 +311,23 @@ describe('user and role administration', () => {
     const created = await createUser(deps, actor, userBody('EMP-1', roleId));
     const userId = (created.data as { id: string }).id;
 
-    await expect(resetUserPassword(deps, actor, userId, {})).rejects.toMatchObject({
+    await expect(
+      resetUserPassword(deps, actor, userId, { commandId: uuidv7() }),
+    ).rejects.toMatchObject({
       code: 'WRITE-001',
       fields: [expect.objectContaining({ field: 'identityCheck' })],
     });
     expect(identity.issued).toBe(1);
 
     const reset = await resetUserPassword(deps, actor, userId, {
+      commandId: uuidv7(),
       identityCheck: { ...identityCheck(), method: 'video-call' },
     });
     expect(identity.issued).toBe(2);
-    expect(reset.issued.temporaryPassword).not.toBe(created.issued.temporaryPassword);
-    expect(JSON.stringify(reset.data)).not.toContain(reset.issued.temporaryPassword);
+    const resetPassword = reset.issued?.temporaryPassword;
+    expect(resetPassword).toMatch(/^TEMP-/);
+    expect(resetPassword).not.toBe(created.issued.temporaryPassword);
+    expect(JSON.stringify(reset.data)).not.toContain(resetPassword);
     const issues = await scoped(tenantId, actorId, (tx) =>
       tx.select().from(passwordIssue).where(eq(passwordIssue.userId, userId)),
     );
@@ -329,7 +335,7 @@ describe('user and role administration', () => {
     const resetRow = issues.find((row) => row.reason === 'reset');
     expect(resetRow).toMatchObject({ checkMethod: 'video-call', createdBy: actorId });
     const history = await historyFor(tenantId, actorId, 'password_issue', resetRow?.id ?? '');
-    expect(JSON.stringify(history.items)).not.toContain(reset.issued.temporaryPassword);
+    expect(JSON.stringify(history.items)).not.toContain(resetPassword);
     expect(
       history.items.some(
         (item) => item.fieldName === 'check_method' && item.after === 'video-call',
@@ -337,18 +343,115 @@ describe('user and role administration', () => {
     ).toBe(true);
 
     await expect(
-      resetUserPassword(deps, actor, uuidv7(), { identityCheck: identityCheck() }),
+      resetUserPassword(deps, actor, uuidv7(), {
+        commandId: uuidv7(),
+        identityCheck: identityCheck(),
+      }),
     ).rejects.toMatchObject({ code: 'WRITE-002' });
     const loaded = await listUserDirectory(deps, actor, { search: 'EMP-1', page: 1, pageSize: 25 });
     const version = loaded.data.rows[0]?.version;
     await deactivateUser(deps, actor, userId, { version });
     await expect(
-      resetUserPassword(deps, actor, userId, { identityCheck: identityCheck() }),
+      resetUserPassword(deps, actor, userId, {
+        commandId: uuidv7(),
+        identityCheck: identityCheck(),
+      }),
     ).rejects.toMatchObject({
       code: 'WRITE-001',
       fields: [expect.objectContaining({ field: 'user' })],
     });
     expect(identity.issued).toBe(2);
+  });
+
+  /** A user with a first password, and an administrator who may reset it. */
+  async function userToReset() {
+    const tenantId = uuidv7();
+    const actorId = uuidv7();
+    const identity = new FakeDirectory();
+    const roleId = await seedRole(tenantId, actorId, manageUsers);
+    await seedUser(tenantId, actorId, `${actorId}@example.com`, roleId);
+    const deps = adminDeps(identity);
+    const actor = principal(tenantId, actorId);
+    const created = await createUser(deps, actor, userBody('EMP-1', roleId));
+    const userId = (created.data as { id: string }).id;
+    const resets = () =>
+      scoped(tenantId, actorId, (tx) =>
+        tx
+          .select()
+          .from(passwordIssue)
+          .where(and(eq(passwordIssue.userId, userId), eq(passwordIssue.reason, 'reset'))),
+      );
+    return { identity, deps, actor, tenantId, actorId, userId, resets };
+  }
+
+  it('#1064 TC2 the same command sent twice resets the password once and shows it once', async () => {
+    const { identity, deps, actor, tenantId, userId, resets } = await userToReset();
+    const body = { commandId: uuidv7(), identityCheck: identityCheck() };
+
+    const first = await resetUserPassword(deps, actor, userId, body);
+    const working = identity.users.get(userId)?.password;
+    const repeat = await resetUserPassword(deps, actor, userId, body);
+
+    expect(first.issued?.temporaryPassword).toBe(working);
+    expect(repeat).toEqual({ ['data']: first.data, issued: null });
+    expect(identity.users.get(userId)?.password).toBe(working);
+    expect(await resets()).toHaveLength(1);
+    const receipt = await readReceiptResult(database.app, resolver, {
+      tenantId,
+      commandId: body.commandId,
+    });
+    expect(receipt).toMatchObject({ userId });
+    expect(JSON.stringify(receipt)).not.toContain(working);
+  });
+
+  it('#1064 TC2 the same command sent twice at once leaves the one password that was shown', async () => {
+    const { identity, deps, actor, userId, resets } = await userToReset();
+    const body = { commandId: uuidv7(), identityCheck: identityCheck() };
+
+    const answers = await Promise.all([
+      resetUserPassword(deps, actor, userId, body),
+      resetUserPassword(deps, actor, userId, body),
+    ]);
+
+    const shown = answers.flatMap((answer) => answer.issued?.temporaryPassword ?? []);
+    expect(shown).toEqual([identity.users.get(userId)?.password]);
+    expect(await resets()).toHaveLength(1);
+  });
+
+  it('#1064 TC3 refuses a used command id with another check or for another person', async () => {
+    const { identity, deps, actor, actorId, userId, resets } = await userToReset();
+    const body = { commandId: uuidv7(), identityCheck: identityCheck() };
+    await resetUserPassword(deps, actor, userId, body);
+    const working = identity.users.get(userId)?.password;
+
+    await expect(
+      resetUserPassword(deps, actor, userId, {
+        ...body,
+        identityCheck: { ...body.identityCheck, method: 'video-call' },
+      }),
+    ).rejects.toMatchObject({ code: 'idempotency_conflict' });
+    await expect(resetUserPassword(deps, actor, actorId, body)).rejects.toMatchObject({
+      code: 'idempotency_conflict',
+    });
+    expect(identity.users.get(userId)?.password).toBe(working);
+    expect(await resets()).toHaveLength(1);
+  });
+
+  it('#1064 a reset IAM refused is audited, and its command does not run again', async () => {
+    const { identity, deps, actor, userId, resets } = await userToReset();
+    const body = { commandId: uuidv7(), identityCheck: identityCheck() };
+    const login = identity.users.get(userId);
+    if (!login) {
+      throw new Error(`IAM holds no login for user ${userId}.`);
+    }
+    identity.users.delete(userId);
+    await expect(resetUserPassword(deps, actor, userId, body)).rejects.toMatchObject({
+      code: 'WRITE-001',
+    });
+    identity.users.set(userId, login);
+
+    expect((await resetUserPassword(deps, actor, userId, body)).issued).toBeNull();
+    expect(await resets()).toHaveLength(1);
   });
 
   it('refuses every admin write from a branch user who can manage users', async () => {
@@ -372,7 +475,10 @@ describe('user and role administration', () => {
       updateUser(deps, actor, actorId, { ...userBody('ada@example.com', headRole), version: 1 }),
     ).rejects.toMatchObject(missing);
     await expect(
-      resetUserPassword(deps, actor, actorId, { identityCheck: identityCheck() }),
+      resetUserPassword(deps, actor, actorId, {
+        commandId: uuidv7(),
+        identityCheck: identityCheck(),
+      }),
     ).rejects.toMatchObject(missing);
     await expect(deactivateUser(deps, actor, actorId, { version: 1 })).rejects.toMatchObject(
       missing,
