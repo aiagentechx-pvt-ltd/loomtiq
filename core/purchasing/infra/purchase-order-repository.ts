@@ -80,6 +80,7 @@ export async function findPurchaseOrder(
 
 /** The unique index that lets one source document make only one order per tenant. */
 export const PURCHASE_ORDER_SOURCE_INDEX = 'purchase_order_tenant_source_uidx';
+export const PURCHASE_ORDER_NUMBER_INDEX = 'purchase_order_tenant_number_uidx';
 
 /** The order already made from this source document, or null. */
 export async function findPurchaseOrderBySource(

@@ -1,11 +1,11 @@
 import { and, eq, sql } from 'drizzle-orm';
-import { dispatchErrors } from '@loomtiq/contracts';
+import { dispatchErrors, documentNumberErrors } from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { asUser, auditEntryProbe, countingDatabase, type CountingDatabase } from '@loomtiq/testing';
 import { executeCommand } from '@loomtiq/write';
 import { createDispatchCommand, ShippingRefusal } from '../../index';
 import { dispatch, dispatchLine } from '../../infra/schema';
-import { branchOf, database, home } from './dispatch-fixture';
+import { branchOf, database, home, insertDispatch } from './dispatch-fixture';
 import {
   callerWith,
   createSeries,
@@ -158,6 +158,35 @@ describe('create dispatch', () => {
     expect(await auditedValues(created.data.dispatchId, 'line_count')).toEqual([2]);
     expect(await auditedValues(created.data.dispatchId, 'unit_count')).toEqual([1]);
   });
+
+  it.each([
+    {
+      held: 'dispatch',
+      named: 'dispatch DSP-00001',
+      numbers: { number: 'DSP-00001', passNumber: 'GP-HELD' },
+    },
+    {
+      held: 'gate pass',
+      named: 'gate_pass GP-00001',
+      numbers: { number: 'DSP-HELD', passNumber: 'GP-00001' },
+    },
+  ])(
+    '#370 TC3 refuses a dispatch whose $held number another dispatch holds, and stores none',
+    async ({ named, numbers }) => {
+      const holderId = await asUser(database, home().users.corporate, (tx) =>
+        insertDispatch(tx, home(), numbers),
+      );
+      const stockKeyId = stock.addKey({ onHand: '120' });
+
+      const body = await refusalBody(create(bodyOf([loose(stockKeyId, '100')])));
+
+      expect(body).toMatchObject({
+        code: documentNumberErrors.numberTaken.code,
+        fields: [{ field: 'number', message: expect.stringContaining(named) }],
+      });
+      expect((await storedDispatches()).map((stored) => stored.id)).toEqual([holderId]);
+    },
+  );
 
   it('FGD-T06 TC2 refuses stock that ready dispatches already take, and lets 20 pass', async () => {
     const { looseKey, unitId } = stockWithUnit();

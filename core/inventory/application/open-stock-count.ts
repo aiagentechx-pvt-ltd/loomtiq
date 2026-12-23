@@ -27,12 +27,14 @@ import {
   insertStockCount,
   lockBalancesForCount,
   lockPlacesForCount,
+  STOCK_COUNT_NUMBER_INDEX,
   type NewStockCount,
   type NewStockCountLine,
   type NewStockCountPlace,
   type StockToCount,
 } from '../infra/stock-count-repository';
 import { assertBranchInScope } from './create-stock';
+import { refuseTakenNumber } from './document-number';
 import { refuse, refuseWith } from './line-support';
 import type { InventoryPorts } from './ports';
 
@@ -186,13 +188,10 @@ async function openCount(session: Session, factory: OpenStockCountFactoryInput) 
   };
   const places = placesToInsert(scopePlaces, new Set(input.locationIds));
   const lines = linesToInsert(stock);
-  await insertStockCount(tx, {
-    stamp,
-    count,
-    places,
-    itemIds: input.itemIds,
-    lines,
-  });
+  await refuseTakenNumber(
+    insertStockCount(tx, { stamp, count, places, itemIds: input.itemIds, lines }),
+    { documentType: STOCK_COUNT_NUMBER_TYPE, number, uniqueIndex: STOCK_COUNT_NUMBER_INDEX },
+  );
   return {
     result: {
       commandId: input.commandId,

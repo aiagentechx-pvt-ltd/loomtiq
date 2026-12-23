@@ -131,9 +131,14 @@ export async function insertStockCount(
   return { id, number };
 }
 
-/** The home company's number series for stock counts, as `CNT-00001`. */
-/** The `stock_count` series of the company that owns the tenant's branch at `branchIndex`. */
-export async function seedStockCountSeries(database: TestDatabase, branchIndex = 0): Promise<void> {
+// Count numbers are unique per tenant, so each company's series needs its own prefix.
+const countPrefixByBranch = ['CNT', 'CNB'] as const;
+
+/** The `stock_count` series of the company that owns the tenant's branch at `branchIndex`, as `CNT-00001`. */
+export async function seedStockCountSeries(
+  database: TestDatabase,
+  branchIndex: 0 | 1 = 0,
+): Promise<void> {
   const user = clerk();
   const companyId = homeTenant(database).branches[branchIndex]?.companyId ?? '';
   await asUser(database, user, (tx) =>
@@ -142,8 +147,8 @@ export async function seedStockCountSeries(database: TestDatabase, branchIndex =
       actorId: user.id,
       companyId,
       documentType: 'stock_count',
-      prefix: 'CNT',
-      template: 'CNT-{seq:5}',
+      prefix: countPrefixByBranch[branchIndex],
+      template: '{prefix}-{seq:5}',
     }),
   );
 }

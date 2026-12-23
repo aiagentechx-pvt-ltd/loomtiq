@@ -15,9 +15,11 @@ import { findItemCopy, findItemVariantCopy } from '../infra/item-copy-repository
 import { findLocation } from '../infra/location-repository';
 import {
   insertMaterialRequest,
+  MATERIAL_REQUEST_NUMBER_INDEX,
   type NewMaterialRequest,
   type NewMaterialRequestLine,
 } from '../infra/material-request-repository';
+import { refuseTakenNumber } from './document-number';
 import { baseQuantityOf, newQuantities, refuse, refuseTooManyDecimals } from './line-support';
 import type { InventoryPorts } from './ports';
 
@@ -177,7 +179,11 @@ export function raiseMaterialRequestCommand(
         branchId: factory.branchId,
         number,
       });
-      await insertMaterialRequest(tx, { stamp: session.stamp, request, lines });
+      await refuseTakenNumber(insertMaterialRequest(tx, { stamp: session.stamp, request, lines }), {
+        documentType: MATERIAL_REQUEST_NUMBER_TYPE,
+        number,
+        uniqueIndex: MATERIAL_REQUEST_NUMBER_INDEX,
+      });
       return {
         result: {
           commandId: input.commandId,

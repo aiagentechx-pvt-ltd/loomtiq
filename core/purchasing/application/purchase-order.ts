@@ -19,9 +19,11 @@ import {
   confirmPurchaseOrderRow,
   findPurchaseOrder,
   insertPurchaseOrder,
+  PURCHASE_ORDER_NUMBER_INDEX,
   PURCHASE_ORDER_SOURCE_INDEX,
   type NewPurchaseOrderLine,
 } from '../infra/purchase-order-repository';
+import { refuseTakenNumber } from './document-number';
 import { assertBranchInScope, invalid, notFound, refuseWith, versionConflict } from './errors';
 import type { PurchasingCommandOptions } from './options';
 import { assertQuantityDecimals } from './quantity-decimals';
@@ -179,7 +181,14 @@ export function confirmPurchaseOrderCommand(
         companyId: options.companyId,
         documentType: PURCHASE_ORDER_NUMBER,
       });
-      const written = await confirmPurchaseOrderRow(tx, { current: order, number, stamp });
+      const written = await refuseTakenNumber(
+        confirmPurchaseOrderRow(tx, { current: order, number, stamp }),
+        {
+          documentType: PURCHASE_ORDER_NUMBER,
+          number,
+          uniqueIndex: PURCHASE_ORDER_NUMBER_INDEX,
+        },
+      );
       if (written === 'conflict') {
         throw versionConflict(order);
       }

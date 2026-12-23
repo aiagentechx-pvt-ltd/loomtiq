@@ -15,9 +15,11 @@ import { gatePassSave } from '../domain/permissions';
 import { findExpectedReceiptForUpdate } from '../infra/expected-receipt-repository';
 import {
   GATE_PASS_EXPECTED_RECEIPT_INDEX,
+  GATE_PASS_NUMBER_INDEX,
   insertGatePass,
   type NewGatePass,
 } from '../infra/gate-pass-repository';
+import { refuseTakenNumber } from './document-number';
 import { assertBranchInScope, notFound, refuseWith } from './errors';
 import type { PurchasingCommandOptions } from './options';
 import { assertOwnReceipt, submitterOf } from './supplier-party';
@@ -30,7 +32,11 @@ const EXPECTED_RECEIPT_FIELD = 'expectedReceiptId';
 /** The unique index decides a race between two issues, so no read-then-write check is made. */
 async function insertPassOrRefuse(tx: AppDatabase, pass: NewGatePass): Promise<string> {
   try {
-    return await insertGatePass(tx, pass);
+    return await refuseTakenNumber(insertGatePass(tx, pass), {
+      documentType: GATE_PASS_NUMBER,
+      number: pass.number,
+      uniqueIndex: GATE_PASS_NUMBER_INDEX,
+    });
   } catch (error) {
     if (isUniqueViolationOn(error, GATE_PASS_EXPECTED_RECEIPT_INDEX)) {
       refuseWith(

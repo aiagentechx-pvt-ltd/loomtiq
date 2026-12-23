@@ -1,5 +1,6 @@
 import { asc, eq, inArray } from 'drizzle-orm';
 import {
+  documentNumberErrors,
   packageWeightErrors,
   purchasingCommandErrors,
   receivedUnitErrors,
@@ -31,6 +32,7 @@ import {
   readerFor,
 } from './command-fixture';
 import { awaitingQc, FakeInventory } from './fake-inventory';
+import { insertGoodsReceipt } from './purchasing-fixtures';
 import { addWeighing, declaredPackageIds, submitWithPackages } from './package-weight-fixture';
 import {
   countedLines,
@@ -158,6 +160,23 @@ describe('purchasing goods receipt confirm', () => {
     });
     expect(receipt?.confirmedAt).toBeInstanceOf(Date);
     expect(result.data).toMatchObject({ status: 'confirmed', movementId: receipt?.movementId });
+  });
+
+  it('#370 TC3 refuses to confirm a receipt whose number another receipt holds, and leaves it a draft', async () => {
+    const at = home();
+    await readAs(at.user, (tx) =>
+      insertGoodsReceipt(
+        tx,
+        { tenant: at.tenant, branchId: at.branch.id },
+        { number: 'GRN-00001' },
+      ),
+    );
+    const id = await saveDraft(await placeOrder(directory, parties));
+    await expect(confirm(id, inventory)).rejects.toMatchObject({
+      refusalCode: documentNumberErrors.numberTaken.code,
+      fields: [{ field: 'number', message: expect.stringContaining('goods_receipt GRN-00001') }],
+    });
+    expect((await storedReceipt(id)).receipt).toMatchObject({ status: 'draft', number: null });
   });
 
   it('PUR-T04 TC5 sends the accepted quantity and maps results back by line index', async () => {
