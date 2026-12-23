@@ -28,7 +28,7 @@ import {
 import type { WriteFailureBody } from '@loomtiq/write/envelope';
 // prettier-ignore
 import { emptyOrderImportListRows, type MemoryImportCommitState } from './memory-purchasing-imports';
-import { MemoryPackageWeights } from './memory-package-weights';
+import { MemoryExpectedReceipts, type ExpectedReceiptState } from './memory-expected-receipts';
 import { readApiForBoard } from './memory-purchasing-read-api';
 import { recordUnloadingOn } from './memory-unloading';
 import {
@@ -61,10 +61,8 @@ const SAMPLE_BUSINESS_DATE = '2026-12-01';
 
 type ConfirmReceipt = { payloadKey: string; result: GoodsReceiptResult };
 
-interface ReceivingState extends MemoryImportCommitState {
-  expectedReceipts: Map<string, ExpectedReceiptDetail>;
+interface ReceivingState extends MemoryImportCommitState, ExpectedReceiptState {
   purchaseOrders: Map<string, PurchaseOrderDetail>;
-  goodsReceipts: Map<string, GoodsReceiptDetail>;
   confirms: Map<string, ConfirmReceipt>;
   seq: { goods: number; line: number; discrepancy: number; movement: number };
   waitingStatus: WaitingStatus | null;
@@ -81,7 +79,7 @@ export interface MemoryPurchasingApiOptions {
  * In-memory purchasing API for receiving: tolerance, progress, D31 approval,
  * idempotent confirm, and the Q7 save and discrepancy rules.
  */
-export class MemoryPurchasingApi extends MemoryPackageWeights implements PurchasingApi {
+export class MemoryPurchasingApi extends MemoryExpectedReceipts implements PurchasingApi {
   private readonly boardRows: InboundBoardRow[];
   private readonly board: ReturnType<typeof readApiForBoard>;
   private readonly state: ReceivingState;
@@ -100,6 +98,7 @@ export class MemoryPurchasingApi extends MemoryPackageWeights implements Purchas
         [sample.expectedReceipt.id, structuredClone(sample.expectedReceipt)],
       ]),
       purchaseOrders: new Map([[sample.purchaseOrder.id, structuredClone(sample.purchaseOrder)]]),
+      expectedReceiptCommands: new Map(),
       goodsReceipts: new Map(),
       confirms: new Map(),
       packingListCommits: new Map(),
@@ -112,6 +111,7 @@ export class MemoryPurchasingApi extends MemoryPackageWeights implements Purchas
     this.boardRows = boardRows ?? purchasingSample.map((row) => structuredClone(row));
     this.board = readApiForBoard(this.boardRows, this.state.orderListRows);
     this.bindImportCommits(this.state);
+    this.bindExpectedReceipts(this.state);
     this.bindPackageWeights(sample, (id) => this.state.goodsReceipts.has(id));
     this.bindPackingListBoard(this.boardRows, (supplierId) => this.supplierOf(supplierId));
     this.canApprove = options.canApprove ?? false;

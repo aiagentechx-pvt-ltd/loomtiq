@@ -21,6 +21,7 @@ export {
   type OrderImportUploadProps,
 } from './order-import-upload';
 export type {
+  ExpectedReceiptWriteResult,
   OrderImportCommitOutcome,
   OrderImportFileRequest,
   OrderImportPreviewOutcome,
@@ -35,6 +36,7 @@ export type {
   PackageLabelsApi,
   PurchaseOrderListApi,
   PurchasingApi,
+  PurchasingEntryApi,
   PurchasingOrderImportApi,
   PurchasingPackingListApi,
   PurchasingReadApi,
