@@ -38,12 +38,15 @@ interface CellProps {
   label: string;
   value: string;
   problem: string | undefined;
-  disabled?: boolean;
   onChange: (value: string) => void;
 }
 
 /** A text box in a table cell, with its reason under it. */
-export function EntryCell({ label, problem, ...input }: CellProps & { readOnly?: boolean }) {
+export function EntryCell({
+  label,
+  problem,
+  ...input
+}: CellProps & { disabled?: boolean; readOnly?: boolean }) {
   return (
     <WithReason problem={problem}>
       {(reason) => <Input aria-label={label} {...input} {...reason} />}

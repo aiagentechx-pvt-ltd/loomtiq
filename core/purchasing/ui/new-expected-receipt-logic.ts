@@ -16,7 +16,7 @@ import {
   type PackageField,
 } from './declared-packages-logic';
 import { purchasingErrorKey, purchasingErrorText } from './purchasing-error-messages';
-import { quantityProblem, type EntryUnit } from './quantity-entry';
+import { lineUnitOf, quantityProblem, type EntryUnit } from './quantity-entry';
 
 type Messages = ReturnType<typeof useMessages>;
 
@@ -64,9 +64,7 @@ function lineProblem({ line, typed, packages }: ChosenLine, t: Messages): string
     });
   }
   // A line with packages declares their sum, and each package shows its own problems.
-  return packages.length > 0
-    ? null
-    : quantityProblem(typed, { code: line.openQuantity.unit, decimals: line.unitDecimals }, t);
+  return packages.length > 0 ? null : quantityProblem(typed, lineUnitOf(line), t);
 }
 
 /** The quantity problem of each chosen line that has one, by the order line's id. */
@@ -139,17 +137,17 @@ const LINE_PATH = /^lines[.[](\d+)\]?(?:\.units[.[](\d+)\]?\.(\w+))?/;
 
 /** Reads `lines.0.units.1.grossWeight` and `lines[0].units[1].grossWeight.value`; null for a header field. */
 function linePathOf(field: string) {
-  const [, line, unit, name] = LINE_PATH.exec(field) ?? [];
-  if (line === undefined) {
+  const [, linePlace, unitPlace, name] = LINE_PATH.exec(field) ?? [];
+  if (linePlace === undefined) {
     return null;
   }
   return {
-    lineIndex: Number(line),
+    lineIndex: Number(linePlace),
     /** A package's attributes belong to its type, so what is wrong with them shows there. */
     packagePlace:
-      unit === undefined
+      unitPlace === undefined
         ? null
-        : { index: Number(unit), field: isPackageField(name) ? name : ('typeKey' as const) },
+        : { index: Number(unitPlace), field: isPackageField(name) ? name : ('typeKey' as const) },
   };
 }
 

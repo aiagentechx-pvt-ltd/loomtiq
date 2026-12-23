@@ -2551,6 +2551,8 @@ export const en = {
   'purchasing.newExpectedReceipt.error.tooLong': 'Enter at most {max} characters.',
   'purchasing.newExpectedReceipt.error.lines': 'Choose 1 to {max} order lines.',
   'purchasing.newExpectedReceipt.error.quantity': 'Enter a number above zero, without separators.',
+  'purchasing.newExpectedReceipt.error.tooLarge':
+    'Enter at most {max} digits before the decimal point.',
   'purchasing.newExpectedReceipt.error.packageNumber':
     'Enter a package number of at most {max} characters.',
   'purchasing.newExpectedReceipt.error.packageType': 'Choose a package type.',

@@ -61,7 +61,7 @@ export const typeQuantity = (line: string, value: string) =>
 export const saveButton = () => screen.getByRole('button', { name: /Save and submit$/ });
 export const arrivalDate = () => screen.getByRole('textbox', { name: /Arrival date/ });
 
-export function enterArrivalDate() {
+function enterArrivalDate() {
   fireEvent.mouseDown(arrivalDate());
   fireEvent.change(arrivalDate(), { target: { value: '2026-12-28' } });
   fireEvent.keyDown(arrivalDate(), { key: 'Enter', keyCode: 13 });

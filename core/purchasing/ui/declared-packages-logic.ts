@@ -1,7 +1,7 @@
 import type { OpenOrderLine, SaveExpectedReceiptInput } from '@loomtiq/contracts';
 import { addDecimal } from '@loomtiq/decimal';
 import type { useMessages } from '@loomtiq/ui/shell';
-import { positiveDecimalOf, quantityProblem, type EntryUnit } from './quantity-entry';
+import { lineUnitOf, positiveDecimalOf, quantityProblem, type EntryUnit } from './quantity-entry';
 
 type Messages = ReturnType<typeof useMessages>;
 
@@ -107,10 +107,9 @@ export function packageProblemsOf(
   );
   const repeats = repeatedNumbers(all.map(({ draft }) => draft.label.trim()));
   const found = all.flatMap(({ line, draft, index }, place) => {
-    const lineUnit = { code: line.openQuantity.unit, decimals: line.unitDecimals };
     const problems = {
       label: repeats.has(place) ? t('purchasing.newExpectedReceipt.error.packageRepeated') : null,
-      quantity: filledProblem(draft.quantity, lineUnit, t),
+      quantity: filledProblem(draft.quantity, lineUnitOf(line), t),
       netWeight: filledProblem(draft.netWeight, weightUnit, t),
       grossWeight: grossProblem(draft, weightUnit, t),
     };

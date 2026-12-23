@@ -110,6 +110,21 @@ describe('packages of a chosen order line', () => {
     expect(saveButton()).toBeDisabled();
   });
 
+  it('#39 TC2 a quantity that cannot be declared is a dash in the heading, not a figure', async () => {
+    const tooLongToShow = `0.${'0'.repeat(100)}1`;
+    openScreen(memoryApi());
+    await chooseSupplier();
+    await tickLine(wholeUnitLine);
+    expect(screen.getByText('100 pcs of 120 pcs')).toBeInTheDocument();
+
+    fireEvent.change(quantityOf(wholeUnitLine), { target: { value: tooLongToShow } });
+    expect(screen.getByText('— of 120 pcs')).toBeInTheDocument();
+
+    await addPackage();
+    type('Quantity', 1, tooLongToShow);
+    expect(screen.getByText('— of 120 pcs')).toBeInTheDocument();
+  });
+
   it('#39 TC2 a weight with more decimals than its unit allows is refused', async () => {
     openScreen(memoryApi());
     await chooseSupplier();

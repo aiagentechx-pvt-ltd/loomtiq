@@ -19,6 +19,7 @@ import {
   type PackageField,
 } from './declared-packages-logic';
 import { ChoiceCell, EntryCell } from './entry-cell';
+import { lineUnitOf, quantityProblem } from './quantity-entry';
 import type { NewExpectedReceiptForm } from './use-new-expected-receipt';
 
 interface PackageRowProps {
@@ -109,6 +110,8 @@ function LinePackages({ chosen, form }: { chosen: ChosenLine; form: NewExpectedR
   const { line, packages } = chosen;
   const { unit } = line.openQuantity;
   const names = { order: line.purchaseOrder.number, line: line.lineNumber };
+  const declared = lineQuantityOf(chosen);
+  const canDeclare = quantityProblem(declared, lineUnitOf(line), t) === null;
   function removePackage(key: string) {
     form.removePackage(line, key);
     // The pressed button goes away with its row, so the keyboard would start again at the top.
@@ -119,7 +122,7 @@ function LinePackages({ chosen, form }: { chosen: ChosenLine; form: NewExpectedR
       variant="inset"
       title={`${t('purchasing.newExpectedReceipt.packagesOfLine', names)} · ${line.item.code} ${line.item.name}`}
       headerEnd={t('purchasing.newExpectedReceipt.declaredOfOpen', {
-        declared: quantityText({ value: lineQuantityOf(chosen) || '0', unit }),
+        declared: quantityText(canDeclare ? { value: declared, unit } : null),
         open: quantityText(line.openQuantity),
       })}
     >

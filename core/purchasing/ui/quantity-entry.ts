@@ -1,3 +1,4 @@
+import { inventoryReadLimits, type OpenOrderLine } from '@loomtiq/contracts';
 import { parseDecimal, type ExactDecimalValue } from '@loomtiq/decimal';
 import { unitSymbol } from '@loomtiq/ui/form';
 import type { useMessages } from '@loomtiq/ui/shell';
@@ -6,6 +7,11 @@ import type { useMessages } from '@loomtiq/ui/shell';
 export interface EntryUnit {
   code: string;
   decimals: number;
+}
+
+/** The unit the order line is ordered in. */
+export function lineUnitOf(line: Pick<OpenOrderLine, 'openQuantity' | 'unitDecimals'>): EntryUnit {
+  return { code: line.openQuantity.unit, decimals: line.unitDecimals };
 }
 
 /** The typed text as an exact number above zero, or null when it is not one. */
@@ -28,6 +34,10 @@ export function quantityProblem(
   const quantity = positiveDecimalOf(typed);
   if (quantity === null) {
     return t('purchasing.newExpectedReceipt.error.quantity');
+  }
+  const { integerDigits } = inventoryReadLimits;
+  if (quantity.trunc().toFixed().length > integerDigits) {
+    return t('purchasing.newExpectedReceipt.error.tooLarge', { max: integerDigits });
   }
   return quantity.decimalPlaces() > unit.decimals
     ? t('purchasing.newExpectedReceipt.error.decimals', {

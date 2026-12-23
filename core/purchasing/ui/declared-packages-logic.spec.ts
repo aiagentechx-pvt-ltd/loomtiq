@@ -88,6 +88,14 @@ describe('the rules of a package', () => {
     });
   });
 
+  it('#39 TC2 a quantity with more than 14 digits before the point is refused', () => {
+    const packages = [packageOf({ quantity: '100000000000000' })];
+
+    expect(packageProblemsOf([{ line, typed: '', packages }], kilogram, translate)).toEqual({
+      [packageFieldKey(lineId, 0, 'quantity')]: 'Enter at most 14 digits before the decimal point.',
+    });
+  });
+
   it('#39 TC2 a lot that is too long is named at the lot', () => {
     const [draft] = packagesOf(1);
     const command = commandOf([{ ...blankPackage(), ...draft, lotCode: 'L'.repeat(101) }]);
