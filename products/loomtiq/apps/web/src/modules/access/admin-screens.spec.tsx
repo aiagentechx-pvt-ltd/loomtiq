@@ -484,6 +484,29 @@ describe('user admin screen', () => {
     expect(next?.commandId).not.toBe(lost?.commandId);
   });
 
+  it('#1064 TC4 a press after the record was closed on a lost answer is a new command', async () => {
+    const api = userApi();
+    api.resetPassword = vi
+      .fn<UserAdminApi['resetPassword']>()
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce({ ok: true, ['data']: ISSUED });
+    renderUsers(api, manageUsers, USER_ID);
+    await screen.findByRole('textbox', { name: 'Name' });
+    await fillIdentityCheck();
+    pressIssue();
+    expect(await screen.findByText(/No password came back/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByText('Open again'));
+    await screen.findByRole('textbox', { name: 'Name' });
+    expect(screen.queryByText(/No password came back/)).toBeNull();
+    await fillIdentityCheck();
+    pressIssue();
+    expect(await screen.findByText('ABCD-EFGH-JKLM')).toBeInTheDocument();
+
+    const [lost, next] = resetsSent(api);
+    expect(next?.commandId).not.toBe(lost?.commandId);
+  });
+
   it('#1064 says why a refused reset gave no password', async () => {
     const api = userApi();
     api.resetPassword = vi.fn(async () => ({

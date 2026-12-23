@@ -137,6 +137,10 @@ Mark a route `@PartyAllowed()` only when a supplier user needs it (the shell's s
 - **The credential is shown once.** The receipt and the audit row hold the device without it. A repeat of an enrolment returns the same device with `deviceCredential: null`. A device IAM made that the transaction did not keep is revoked again.
 - `branchId` is a client scope key that the write pipeline strips, so inside the pipeline the enrolment carries it as `deviceBranchId` (`domain/devices.ts`).
 
+## Password reset
+
+`POST /v1/access/users/:id/reset-password` (`resetUserPassword` in `admin.ts`) is an `executeCommand`, unlike the other user writes. The receipt and the audit row commit before IAM makes the password; do not move the IAM call into the transaction. Only the call that wrote the receipt asks IAM, and a repeat answers `issued: null`. Never put the password in the receipt or the audit row.
+
 ## Floor badges
 
 `POST /v1/access/badges` and `POST /v1/access/badges/revoke` (`api/badge.controller.ts`, `application/badges.ts`, keys `access.badges.{view,save,edit}`, entity `badge`). Badges live in IAM behind the same optional `FloorDirectory` port as devices; without it both routes answer `WRITE-002`.

@@ -838,7 +838,10 @@ export async function insertNewUser(
   };
 }
 
-/** The body as the write pipeline sees it: the person comes from the path, and the receipt covers them. */
+/**
+ * The body as the write pipeline sees it, so the receipt covers the person in the path. `userId` is
+ * a client scope key that the pipeline strips from every body, so the person travels as `personId`.
+ */
 const resetCommandSchema = resetPasswordSchema.extend({ personId: z.string() });
 type ResetCommandBody = z.infer<typeof resetCommandSchema>;
 

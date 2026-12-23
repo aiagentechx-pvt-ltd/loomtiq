@@ -440,14 +440,15 @@ describe('user and role administration', () => {
   it('#1064 a reset IAM refused is audited, and its command does not run again', async () => {
     const { identity, deps, actor, userId, resets } = await userToReset();
     const body = { commandId: uuidv7(), identityCheck: identityCheck() };
-    const before = identity.users.get(userId);
+    const login = identity.users.get(userId);
+    if (!login) {
+      throw new Error(`IAM holds no login for user ${userId}.`);
+    }
     identity.users.delete(userId);
     await expect(resetUserPassword(deps, actor, userId, body)).rejects.toMatchObject({
       code: 'WRITE-001',
     });
-    if (before) {
-      identity.users.set(userId, before);
-    }
+    identity.users.set(userId, login);
 
     expect((await resetUserPassword(deps, actor, userId, body)).issued).toBeNull();
     expect(await resets()).toHaveLength(1);

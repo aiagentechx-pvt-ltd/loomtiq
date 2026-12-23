@@ -455,16 +455,19 @@ export function UserScreen({
   const recordRef = useRef(record);
   const editRef = useRef(edit);
   const onDirtyRef = useRef(onDirtyChange);
+  const finishReset = useRef(passwordReset.finish);
   draftsRef.current = drafts;
   recordRef.current = record;
   editRef.current = edit;
   onDirtyRef.current = onDirtyChange;
+  finishReset.current = passwordReset.finish;
 
   useEffect(() => {
     let cancelled = false;
     setCheck(EMPTY_CHECK);
     setIssued(null);
     setResetProblem(null);
+    finishReset.current();
     if (!edit || edit === 'new') {
       setRecord(null);
       setMissing(false);
