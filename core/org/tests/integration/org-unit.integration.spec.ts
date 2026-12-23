@@ -49,6 +49,7 @@ import {
   insertUnit,
   setUnitInactiveFrom,
 } from '../../infra/unit-repository';
+import { runStatements } from './scratch-database.sql-escape';
 
 const database = useTestDatabase();
 const catalogue = new PermissionCatalogue();
@@ -65,9 +66,12 @@ catalogue.register([
 /** Paged parent options: units are active from this date and read on the next one. */
 const PAGED_FROM = '2024-04-01';
 const PAGED_ON = '2025-01-01';
+/** The role's own limit is 15 seconds. A list of about 120 units answers well inside this one. */
+const SHORT_STATEMENT_LIMIT_MS = 1_000;
+const ANALYZE_UNITS = 'analyze org.unit, org.unit_link';
 /**
  * Beyond the scope read, a zone page under a company filter takes 6 statements: 1 for the page
- * (the company filter is nested subqueries inside it), 1 for the page's units and 4 walking up to
+ * (the company filter is scalar subqueries inside it), 1 for the page's units and 4 walking up to
  * the company.
  */
 const PAGED_STATEMENTS = 6;
@@ -112,6 +116,11 @@ function shift(date: string, days: number): string {
 describe('organisation hierarchy', () => {
   beforeEach(async () => {
     await database.reset();
+    await seedCompanies();
+  });
+
+  /** The two fixture tenants, each company with its unit. */
+  async function seedCompanies(): Promise<void> {
     await applyOrgSeed(database.adminUrl, database.fixture);
     // Companies written before units existed get theirs from the migration backfill.
     for (const tenant of database.fixture.tenants) {
@@ -129,7 +138,7 @@ describe('organisation hierarchy', () => {
         );
       }
     }
-  });
+  }
 
   afterEach(() => {
     vi.useRealTimers();
@@ -1405,6 +1414,54 @@ describe('organisation hierarchy', () => {
     const everyone = await readAllPages(head, { pageSize: 50 });
     expect(everyone.map((page) => page.rows.length)).toEqual([50, 50, 20]);
   });
+
+  it.each([
+    { statistics: 'not taken since the rows were written', prepare: () => Promise.resolve() },
+    {
+      statistics: 'taken while the tables were empty',
+      prepare: async () => {
+        await database.reset();
+        await runStatements(database.adminUrl, [ANALYZE_UNITS]);
+        await seedCompanies();
+      },
+    },
+    {
+      statistics: 'taken when only another tenant had zones',
+      prepare: async () => {
+        const head = away().users.corporate;
+        // Many more zones than this tenant gets, so the statistics know only the other tenant.
+        await addZones(head, await addRegion(head, firstCompany(away()), 'c'), zoneCodes(600));
+        await runStatements(database.adminUrl, [ANALYZE_UNITS]);
+      },
+    },
+  ])(
+    '#1179 TC1 the company filter lists its zones, each statement within a second, with statistics $statistics',
+    async ({ prepare }) => {
+      await prepare();
+      const tenant = home();
+      const head = tenant.users.corporate;
+      const [companyA, companyB] = tenant.companies;
+      if (!companyA || !companyB) {
+        throw new Error('the fixture needs two companies');
+      }
+      await addZones(head, await addRegion(head, companyA.id, 'a'), zoneCodes(60, 1, 2));
+      await addZones(head, await addRegion(head, companyB.id, 'b'), zoneCodes(60, 2, 2));
+      const limitedUrl = new URL(database.appUrl);
+      limitedUrl.searchParams.set('statement_timeout', String(SHORT_STATEMENT_LIMIT_MS));
+      const limited = countingDatabase(limitedUrl.toString(), 1);
+      try {
+        const page = await listUnitParentOptions(
+          { db: limited.db, auth: authOf(head), resolver: orgScopeResolver(limited.db) },
+          { level: 'branch', asOf: PAGED_ON, companyId: companyA.id, pageSize: 100 },
+        );
+        expect(page.rows.map((row) => row.code)).toEqual(
+          zoneCodes(60, 1, 2).map((zone) => zone.code),
+        );
+      } finally {
+        await limited.end();
+      }
+    },
+  );
 
   it('PICK-06 TC5 each path equals the one unitPathAsOf returns, hidden levels skipped', async () => {
     const tenant = home();
