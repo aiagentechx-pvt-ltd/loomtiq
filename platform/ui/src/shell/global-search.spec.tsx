@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { UiKitProvider } from '../provider/ui-provider';
 import { installViewport } from '../test/viewport';
 import type { NavGroup } from './nav-types';
@@ -92,17 +92,16 @@ const shown = () =>
 const type = (field: HTMLElement, value: string) => fireEvent.change(field, { target: { value } });
 const press = (field: HTMLElement, key: string) => fireEvent.keyDown(field, { key });
 
-// The first render of the shell is slow. Pay for it here, under the hook's timeout, so no test's
-// own timeout carries it.
-beforeAll(() => {
-  setup();
-  cleanup();
-  viewport?.restore();
-  viewport = undefined;
-});
+// The first render of the shell and of the search is slow. Pay for it as the file loads, so neither a
+// test's timeout nor a hook's carries it.
+setup();
+openSearch();
+cleanup();
+viewport?.restore();
+viewport = undefined;
 
 describe('header search', () => {
-  it('opens on Ctrl+K or Cmd+K with every screen the user holds, focused in the field', () => {
+  it('opens on Ctrl+K with every screen the user holds, focused in the field', () => {
     const { trigger } = setup();
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -112,8 +111,11 @@ describe('header search', () => {
     expect(shown()).toEqual(['Organisation', 'Suppliers', 'Items and units', 'Roles']);
     const roles = screen.getByRole('option', { name: /Roles/ });
     expect(within(roles).getByText('Administration')).toBeTruthy();
+  });
 
-    press(field, 'Escape');
+  it('closes on Escape and opens again on Cmd+K', () => {
+    const { trigger } = setup();
+    press(openSearch(), 'Escape');
     expectSearchClosed(trigger);
     openSearch('meta');
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
