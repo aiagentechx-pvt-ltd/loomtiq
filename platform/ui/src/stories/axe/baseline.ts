@@ -3,6 +3,7 @@ export type AxeBaseline = Record<string, readonly string[]>;
 
 export interface AxeFinding {
   rule: string;
+  colorScheme: 'light' | 'dark';
   /** The first element that breaks the rule, as a CSS selector. */
   selector: string;
 }
@@ -16,7 +17,10 @@ export function baselineProblems(
   const allowed = baseline[storyKey] ?? [];
   const broken = findings
     .filter(({ rule }) => !allowed.includes(rule))
-    .map(({ rule, selector }) => `${storyKey} breaks the axe rule ${rule} at ${selector}.`);
+    .map(
+      ({ rule, selector, colorScheme }) =>
+        `${storyKey} breaks the axe rule ${rule} at ${selector} in ${colorScheme}.`,
+    );
   const fixed = allowed
     .filter((rule) => !findings.some((finding) => finding.rule === rule))
     .map(

@@ -41,22 +41,15 @@ After a deploy the hashed files of the old version are gone. A tab opened before
 
 The unit tests run axe on every story in `src/stories`, in light and dark. There is one `src/stories/axe/<Name>.axe.spec.ts` per stories file, so Vitest spreads them over its workers. `stories-axe-baseline.json` lists the rules a story breaks today; it may only shrink.
 
-- **What it sees:** structure, names, roles and ARIA of a story as it first shows. jsdom draws nothing, so colour contrast and visible focus are not checked, and neither is what a `play` function opens. Use the accessibility panel of `pnpm storybook` for those.
+- **What it sees:** structure, names, roles and ARIA of a story at the width it asks for (1440 px when it names none), after its first second. jsdom draws nothing, so colour contrast and visible focus are not checked; nor is what appears only after a click. Use the accessibility panel of `pnpm storybook` for those.
 - **Left out:** the axe rule `region`. A component on its own has no page landmarks around it, so it fails for more than half of the stories.
 
-| Failure                        | Fix                                                             |
-| ------------------------------ | --------------------------------------------------------------- |
-| "breaks the axe rule …"        | Fix the component or the story. Do not add it to the baseline   |
-| "no longer breaks …"           | The problem is gone. Write the baseline again                   |
-| A stories file has no axe spec | Copy an existing `<Name>.axe.spec.ts` and change the name in it |
-
-To write the baseline again, one file at a time so that no entry is lost:
-
-```bash
-cd platform/ui
-LMTQ_WRITE_AXE_BASELINE=1 pnpm exec vitest run --no-file-parallelism src/stories/axe
-pnpm exec prettier --write src/stories/axe/stories-axe-baseline.json
-```
+| Failure                        | Fix                                                                   |
+| ------------------------------ | --------------------------------------------------------------------- |
+| "breaks the axe rule …"        | Fix the component or the story. Do not add it to the baseline         |
+| "no longer breaks …"           | The problem is gone. Remove the rule from `stories-axe-baseline.json` |
+| "is not a story"               | The story was renamed or deleted. Remove its entry from the baseline  |
+| A stories file has no axe spec | Copy an existing `<Name>.axe.spec.ts` and change the name in it       |
 
 ## Commands
 

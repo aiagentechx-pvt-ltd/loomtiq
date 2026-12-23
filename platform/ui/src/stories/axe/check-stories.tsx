@@ -1,64 +1,71 @@
-import { composeStories, setProjectAnnotations } from '@storybook/react-vite';
-import { cleanup, render } from '@testing-library/react';
+import { composeStories, setProjectAnnotations, type composeStory } from '@storybook/react-vite';
+import { act, cleanup, render } from '@testing-library/react';
 import axe from 'axe-core';
-import { readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import type { ComponentType } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import preview from '../../../.storybook/preview';
-import { baselineProblems, type AxeBaseline, type AxeFinding } from './baseline';
+import { installViewport } from '../../test/viewport';
+import { baselineProblems, type AxeFinding } from './baseline';
+import baseline from './stories-axe-baseline.json';
 
-const BASELINE_PATH = join(dirname(fileURLToPath(import.meta.url)), 'stories-axe-baseline.json');
 const COLOR_SCHEMES = ['light', 'dark'] as const;
 type ColorScheme = (typeof COLOR_SCHEMES)[number];
+const DESKTOP_WIDTH = 1440;
+/** The widths Storybook gives the viewports that stories choose in `globals`. */
+const WIDTH_BY_VIEWPORT = new Map([
+  ['mobile2', 414],
+  ['tablet', 834],
+]);
+/** Longer than the stories wait before they load rows, search or open a detail. */
+const SETTLE_MS = 1_000;
 /** The largest screens need about a second each on a free machine; CI runs four files at once. */
 const STORY_TIMEOUT_MS = 20_000;
 
-function readBaseline(): AxeBaseline {
-  return JSON.parse(readFileSync(BASELINE_PATH, 'utf8'));
-}
-
-function writeToBaseline(storyKey: string, findings: readonly AxeFinding[]) {
-  const { [storyKey]: _replaced, ...others } = readBaseline();
-  const rules = [...new Set(findings.map((finding) => finding.rule))].sort();
-  const entries = Object.entries(rules.length === 0 ? others : { ...others, [storyKey]: rules });
-  entries.sort(([first], [second]) => first.localeCompare(second));
-  writeFileSync(BASELINE_PATH, `${JSON.stringify(Object.fromEntries(entries), null, 2)}\n`);
-}
-
-async function findingsOnPage(): Promise<AxeFinding[]> {
+async function findingsOnPage(colorScheme: ColorScheme): Promise<AxeFinding[]> {
   // The whole body, because dialogs and menus open outside the story's own element. A component
-  // alone has no page landmarks around it, so `region` would fail for nearly every story.
+  // alone has no page landmarks around it, so `region` does not apply.
   const { violations } = await axe.run(document.body, {
     resultTypes: ['violations'],
     rules: { region: { enabled: false } },
   });
   return violations.map(({ id, nodes }) => ({
     rule: id,
+    colorScheme,
     selector: nodes[0]?.target.join(' ') ?? 'unknown element',
   }));
 }
 
 setProjectAnnotations(preview);
+const viewport = installViewport(DESKTOP_WIDTH);
 
 type StoriesFile = Parameters<typeof composeStories>[0];
 
+type ComposedStory = ReturnType<typeof composeStory>;
+
 function composedStory(stories: StoriesFile, storyName: string, colorScheme: ColorScheme) {
   const composed = composeStories(stories, { initialGlobals: { colorScheme } });
-  const Story = new Map(Object.entries<ComponentType>(composed)).get(storyName);
-  if (Story === undefined) {
+  const story = new Map(Object.entries<ComposedStory>(composed)).get(storyName);
+  if (story === undefined) {
     throw new Error(`Storybook did not compose the story ${storyName}.`);
   }
-  return <Story />;
+  return story;
 }
 
-/** The axe findings of a story as it first shows, in light and in dark. */
+/** Renders a story and lets its timers and promises run, so axe sees what it loads or opens. */
+async function renderSettled(Story: ComposedStory) {
+  vi.useFakeTimers();
+  render(<Story />);
+  await act(() => vi.advanceTimersByTimeAsync(SETTLE_MS));
+  vi.useRealTimers();
+}
+
+/** The axe findings of a story at the width it asks for, in light and in dark. */
 async function findingsOf(stories: StoriesFile, storyName: string): Promise<AxeFinding[]> {
   const findings: AxeFinding[] = [];
   for (const colorScheme of COLOR_SCHEMES) {
-    render(composedStory(stories, storyName, colorScheme));
-    findings.push(...(await findingsOnPage()));
+    const story = composedStory(stories, storyName, colorScheme);
+    viewport.resize(WIDTH_BY_VIEWPORT.get(story.globals.viewport?.value) ?? DESKTOP_WIDTH);
+    await renderSettled(story);
+    findings.push(...(await findingsOnPage(colorScheme)));
     cleanup();
   }
   return findings;
@@ -70,17 +77,17 @@ export function checkStories(stories: StoriesFile) {
   const storyNames = Object.keys(stories).filter((name) => name !== 'default');
 
   describe(`axe: ${title}`, () => {
-    afterEach(cleanup);
+    afterEach(() => {
+      vi.useRealTimers();
+      cleanup();
+    });
 
     it.each(storyNames)(
       '#129 the story %s has no accessibility problem outside the baseline',
       async (storyName) => {
         const storyKey = `${title}/${storyName}`;
         const findings = await findingsOf(stories, storyName);
-        if (process.env['LMTQ_WRITE_AXE_BASELINE'] === '1') {
-          writeToBaseline(storyKey, findings);
-        }
-        expect(baselineProblems(storyKey, findings, readBaseline())).toEqual([]);
+        expect(baselineProblems(storyKey, findings, baseline)).toEqual([]);
       },
       STORY_TIMEOUT_MS,
     );

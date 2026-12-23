@@ -1,15 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { baselineProblems } from './baseline';
+import { baselineProblems, type AxeFinding } from './baseline';
 
 const baseline = { 'Board/Empty': ['empty-heading'] };
-const emptyHeading = { rule: 'empty-heading', selector: 'h2' };
+const emptyHeading: AxeFinding = {
+  rule: 'empty-heading',
+  selector: 'h2',
+  colorScheme: 'light',
+};
+const unnamedButton: AxeFinding = {
+  rule: 'button-name',
+  selector: '.lq-close',
+  colorScheme: 'dark',
+};
 
 describe('axe baseline of the kit stories', () => {
   it('#129 TC2 a rule the baseline does not list is a problem that names story, rule and element', () => {
-    const findings = [emptyHeading, { rule: 'button-name', selector: '.lq-close' }];
+    const findings = [emptyHeading, unnamedButton];
 
     expect(baselineProblems('Board/Empty', findings, baseline)).toEqual([
-      'Board/Empty breaks the axe rule button-name at .lq-close.',
+      'Board/Empty breaks the axe rule button-name at .lq-close in dark.',
     ]);
   });
 

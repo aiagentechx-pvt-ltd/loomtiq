@@ -1,15 +1,16 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import baseline from './stories-axe-baseline.json';
 
 const axeFolder = dirname(fileURLToPath(import.meta.url));
 const storiesFolder = join(axeFolder, '..');
+const kitFolder = join(storiesFolder, '..');
 
-const storiesFiles = readdirSync(storiesFolder)
-  .filter((name) => name.endsWith('.stories.tsx'))
-  .map((name) => name.replace('.stories.tsx', ''));
+const storiesFiles = readdirSync(kitFolder, { recursive: true, encoding: 'utf8' })
+  .filter((path) => path.endsWith('.stories.tsx'))
+  .map((path) => relative(storiesFolder, join(kitFolder, path)).replace('.stories.tsx', ''));
 
 function storyKeysIn(file: string): string[] {
   const source = readFileSync(join(storiesFolder, `${file}.stories.tsx`), 'utf8');
@@ -29,6 +30,9 @@ describe('axe over every kit story', () => {
 
   it('#129 TC4 the baseline names only stories that exist', () => {
     const storyKeys = storiesFiles.flatMap(storyKeysIn);
-    expect(Object.keys(baseline).filter((key) => !storyKeys.includes(key))).toEqual([]);
+    const unknownStories = Object.keys(baseline)
+      .filter((key) => !storyKeys.includes(key))
+      .map((key) => `${key} is not a story: remove it from stories-axe-baseline.json.`);
+    expect(unknownStories).toEqual([]);
   });
 });
