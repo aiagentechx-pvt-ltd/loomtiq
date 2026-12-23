@@ -11,6 +11,7 @@ import {
   sendFailureWith,
   wordsNotice,
   type Notice,
+  type SendFailure,
   type SendWords,
 } from '../commands/send-failure';
 
@@ -37,6 +38,31 @@ export type UnansweredSends = Map<string, Unanswered>;
 
 /** What the server did with a command it judged: it applied it, or it refused it. */
 export type Judgement = 'applied' | 'refused';
+
+interface Judging {
+  unanswered: UnansweredSends;
+  onJudged: (judgement: Judgement) => void;
+}
+
+/** What a failed send means: a judged command is let go, one with no known outcome is kept for the retry. */
+function judgeFailure(
+  error: unknown,
+  attempt: Unanswered,
+  { unanswered, onJudged }: Judging,
+): SendFailure {
+  const { goodsReceiptId } = attempt.command;
+  const failure = sendFailureWith(error, UNLOADING_WORDS);
+  if (failure.outcome === 'refused') {
+    unanswered.delete(goodsReceiptId);
+    onJudged('refused');
+  }
+  if (failure.outcome === 'alreadySaved') {
+    unanswered.delete(goodsReceiptId);
+    onJudged('applied');
+  }
+  if (failure.outcome === 'unknown') unanswered.set(goodsReceiptId, attempt);
+  return failure;
+}
 
 /**
  * Pause and resume of one goods receipt's unloading. One `commandId` is made per intent. A send
@@ -85,12 +111,7 @@ export function useUnloadingAction(
       unanswered.delete(goodsReceiptId);
       onJudged('applied');
     } catch (error) {
-      const failure = sendFailureWith(error, UNLOADING_WORDS);
-      if (failure.outcome === 'refused') {
-        unanswered.delete(goodsReceiptId);
-        onJudged('refused');
-      }
-      if (failure.outcome === 'unknown') unanswered.set(goodsReceiptId, attempt);
+      const failure = judgeFailure(error, attempt, { unanswered, onJudged });
       if (here.current) setNotice(failure.notice);
     } finally {
       sendingNow.current = false;

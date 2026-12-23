@@ -49,7 +49,7 @@ export type UnansweredScans = Map<string, ScanSend>;
 export interface ScanSendEffects {
   recorded: (result: ReceivedUnitResult) => void;
   closed: (result: ClosePalletResult) => void;
-  /** The server said the pallet in hand is closed. */
+  /** The server's answer says that the pallet in hand is closed. */
   palletWasClosed: () => void;
   /** The server answered, either way: the receipt, its units and its pallets are read again. */
   judged: (judgement: Judgement) => void;
@@ -78,7 +78,10 @@ interface Judging {
   effects: ScanSendEffects;
 }
 
-/** What a failed send means: a refusal frees the scan, no known outcome keeps its body for the retry. */
+/**
+ * What a failed send means. A refusal, or an earlier send that was saved, frees the scan. When the
+ * outcome is not known, the scan keeps its body for the retry.
+ */
 function judgeFailure(error: unknown, attempt: ScanSend, judging: Judging): SendFailure {
   const { goodsReceiptId, unanswered, effects } = judging;
   const failure = sendFailureWith(error, RECORDING_WORDS);
@@ -88,6 +91,11 @@ function judgeFailure(error: unknown, attempt: ScanSend, judging: Judging): Send
       effects.palletWasClosed();
     }
     effects.judged('refused');
+  }
+  if (failure.outcome === 'alreadySaved') {
+    unanswered.delete(goodsReceiptId);
+    if (attempt.kind === 'close') effects.palletWasClosed();
+    effects.judged('applied');
   }
   if (failure.outcome === 'unknown') unanswered.set(goodsReceiptId, attempt);
   return failure;

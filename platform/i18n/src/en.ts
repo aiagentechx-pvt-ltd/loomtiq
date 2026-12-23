@@ -3823,6 +3823,8 @@ export const en = {
   'floor.receive.off.sending': 'Sending: wait for the answer',
   'floor.receive.off.notUnloading': 'This delivery is not being unloaded now',
   'floor.receive.action.forbidden': 'You may not pause or resume unloading',
+  'floor.send.alreadySaved':
+    'This was already saved the first time it was sent. Check it before you do it again.',
   'floor.receive.action.signedOut': 'Your sign-in has ended. Sign in again, then try again.',
   'floor.receive.action.signedOutUnknown':
     'Your sign-in has ended, and it is not known whether this was saved. Sign in again and check it before you repeat it.',

@@ -264,6 +264,7 @@ export const bn: Catalogue = {
   'floor.receive.off.sending': 'পাঠানো হচ্ছে: উত্তরের জন্য অপেক্ষা করুন',
   'floor.receive.off.notUnloading': 'এই ডেলিভারি এখন নামানো হচ্ছে না',
   'floor.receive.action.forbidden': 'আপনি নামানো থামাতে বা আবার শুরু করতে পারবেন না',
+  'floor.send.alreadySaved': 'প্রথমবার পাঠানোর সময়ই এটি সেভ হয়েছে। আবার করার আগে দেখে নিন।',
   'floor.receive.action.signedOut':
     'আপনার সাইন-ইন শেষ হয়েছে। আবার সাইন ইন করুন, তারপর আবার চেষ্টা করুন।',
   'floor.receive.action.signedOutUnknown':

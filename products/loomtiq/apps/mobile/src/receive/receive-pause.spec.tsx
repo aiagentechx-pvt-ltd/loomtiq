@@ -154,6 +154,25 @@ it('APP-FA09 TC2 a refused send frees the command: the next intent has a new com
   expect(bodyOf(second).commandId).not.toBe(bodyOf(first).commandId);
 });
 
+it('#1077 TC7 a pause that was already saved shows the paused delivery, says so and is not sent again', async () => {
+  const alreadySaved = () =>
+    answer(409, { code: 'idempotency_conflict', message: 'Used already.' });
+  const { calls } = await renderRunning({
+    receipts: [receiptReply(runningUnloading), receiptReply(pausedUnloading)],
+    posts: [networkFailure, alreadySaved],
+  });
+  await pauseForBreak();
+  await screen.findByText(translate('floor.receive.action.unknown'));
+
+  await press('floor.receive.pauseAgain');
+
+  expect(await screen.findByText(translate('floor.send.alreadySaved'))).toBeTruthy();
+  expect(
+    await screen.findByRole('button', { name: translate('floor.receive.resume') }),
+  ).toBeTruthy();
+  expect(postsTo(calls)).toHaveLength(2);
+});
+
 it('APP-FA09 TC2 Pause is off with its reason while offline and when the delivery is not being unloaded', async () => {
   serverAnswers({ receipts: [receiptReply(runningUnloading)] });
   const { setConnection } = await renderReceive('offline');
