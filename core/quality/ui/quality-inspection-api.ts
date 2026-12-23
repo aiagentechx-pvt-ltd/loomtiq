@@ -34,5 +34,6 @@ export interface QualityInspectionApi {
   recordDefect(command: RecordDefectInput): Promise<CaptureOutcome>;
   voidLine(command: VoidResultLineInput): Promise<CaptureOutcome>;
   finishUnit(command: FinishUnitInput): Promise<CaptureOutcome>;
-  finishInspection(command: FinishInspectionInput): Promise<CaptureOutcome>;
+  /** Answers with the request's new version and state, like a start. */
+  finishInspection(command: FinishInspectionInput): Promise<StartOutcome>;
 }
