@@ -127,7 +127,7 @@ One send at a time: a scan that arrives while one is being sent, or while one ha
 
 Turned off, each with its reason: Flag issue, the variance card and the inspection-pick card.
 
-Deviations from `MOB-Receive.dc.html`: the pallet tag shows the unit count only, with no capacity; the result card says "{package} → {pallet}" on one line with the package code not bold, and the pallet row "Current pallet {code}" is one line too (the kit has no inline bold), with no tick; its values line has no cloth width (no read carries it); the variance card is a plain card with a grey "Flagged" tag, not a live amber alert, because nothing is flagged yet; the inspection card shows "—" for the next package; and a type with more received than declared has no bar (above).
+Deviations from `MOB-Receive.dc.html`: the pallet tag shows the unit count only, with no capacity; the result card says "{package} → {pallet}" on one line with the package code not bold, and the pallet row "Current pallet {code}" is one line too (the kit has no inline bold), with no tick; its values line has no cloth width (no read carries it); the variance card is a plain card with a grey "Flagged" tag, not a live amber alert, and has no "goes to GRN review" line, because nothing is flagged yet; the dock's hint says "type a code", not "type roll / pallet", so that it fits the field; the inspection card shows "—" for the next package; and a type with more received than declared has no bar (above).
 
 ## Push notifications
 

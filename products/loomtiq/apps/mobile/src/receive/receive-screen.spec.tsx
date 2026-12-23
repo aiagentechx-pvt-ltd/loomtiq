@@ -177,12 +177,11 @@ it('APP-FA09 TC4 a refused scan is replaced by the card of the next scan that fi
   ).toBeNull();
 });
 
-it('#988 TC3 the variance card has its own title and a reason, and its review line is not the title', async () => {
+it('#988 TC3 the variance card has its own title and the reason it is off', async () => {
   serverAnswers({ receipts: [receiptReply(runningUnloading)] });
   await renderReceive();
   await screen.findByText('74 / 120');
   expect(screen.getByText(translate('floor.receive.varianceTitle'))).toBeTruthy();
-  expect(screen.getByText(translate('floor.receive.goesToReview'))).toBeTruthy();
   expect(screen.getByText(translate('floor.receive.off.varianceRule'))).toBeTruthy();
 });
 

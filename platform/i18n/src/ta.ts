@@ -234,12 +234,10 @@ export const ta: Catalogue = {
   'floor.receive.currentPallet': 'தற்போதைய பேலட்',
   'floor.receive.flagged': 'குறிக்கப்பட்டது',
   'floor.receive.varianceTitle': 'அளவு வேறுபாடு',
-  'floor.receive.goesToReview': 'GRN மதிப்பாய்வுக்குச் செல்லும்',
   'floor.receive.inspectionPick': 'ஆய்வுக்கு எடுத்தல்',
   'floor.receive.flagIssue': 'சிக்கலைக் குறி',
   'floor.receive.closePallet': 'பேலட்டை மூடு',
-  'floor.receive.hint':
-    'டிரிகரை அழுத்தவும் அல்லது பொதி அல்லது பேலட் குறியீட்டைத் தட்டச்சு செய்யவும்',
+  'floor.receive.hint': 'டிரிகரை அழுத்தவும் அல்லது குறியீட்டை உள்ளிடவும்',
   'floor.receive.chooseDelivery': 'ஒரு விநியோகத்தைத் தேர்ந்தெடுக்கவும்',
   'floor.receive.empty': 'தற்போது எதுவும் இறக்கப்படவில்லை',
   'floor.receive.loading': 'விநியோகங்கள் ஏற்றப்படுகின்றன',

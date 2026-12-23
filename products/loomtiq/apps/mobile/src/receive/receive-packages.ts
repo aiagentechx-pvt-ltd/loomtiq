@@ -1,4 +1,5 @@
 import type { ReceivedPackages } from '@loomtiq/contracts';
+import { quantityText } from '../lookup/quantity-text';
 
 type DeclaredPackage = ReceivedPackages['rows'][number];
 
@@ -88,10 +89,8 @@ export function supplierValuesText(
   lotText: (lotCode: string) => string,
 ): string {
   const parts = [
-    `${row.quantity.value} ${row.quantity.unit}`,
-    row.declaredGrossWeight === null
-      ? null
-      : `${row.declaredGrossWeight.value} ${row.declaredGrossWeight.unit}`,
+    quantityText(row.quantity),
+    row.declaredGrossWeight === null ? null : quantityText(row.declaredGrossWeight),
     row.lotCode === null ? null : lotText(row.lotCode),
   ];
   return parts.filter((part) => part !== null).join(' · ');
