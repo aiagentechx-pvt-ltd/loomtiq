@@ -214,6 +214,25 @@ it('#651 TC3 a late refusal of the last person does not sign the next one out', 
   expect(await homeOf('E0042')).toBeTruthy();
 });
 
+it('#651 TC3 work of the last person that gets its token late is not sent as the next person', async () => {
+  const fetchSpy = jest.spyOn(globalThis, 'fetch');
+  const session = sessionHolding();
+  await openLauncher(session);
+  await signInWithPin();
+  await homeOf('E0042');
+  let answerLate: (token: string) => void = () => undefined;
+  const accessToken = jest.spyOn(session, 'accessToken');
+  accessToken.mockReturnValueOnce(new Promise((resolve) => (answerLate = resolve)));
+  await fireEvent.changeText(screen.getByLabelText(translate('floor.dock.label')), 'P-1');
+  await fireEvent.press(screen.getByLabelText(translate('floor.dock.submit')));
+  await fireEvent.press(screen.getByLabelText(translate('floor.frame.openMenu')));
+  await fireEvent.press(screen.getByText(translate('shell.user.signOut')));
+  await signInWithPin();
+  await homeOf('E0042');
+  await act(async () => answerLate('token-of-the-next-person'));
+  expect(fetchSpy.mock.calls.filter(([url]) => String(url).includes('scanned=P-1'))).toEqual([]);
+});
+
 it('#651 TC1 a PIN step nobody finishes goes back to the launcher after the idle minutes', async () => {
   await openLauncher(sessionHolding());
   await scanBadge();
