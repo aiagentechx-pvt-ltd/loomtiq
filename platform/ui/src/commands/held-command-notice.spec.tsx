@@ -49,6 +49,16 @@ describe('held command notice', () => {
     expect(onSendAgain).not.toHaveBeenCalled();
   });
 
+  it('#1077 TC3 adds what sending it again does, while it can be sent again', () => {
+    const note = 'The time recorded is the time you send it again.';
+    show({ note });
+    expect(screen.getByRole('status')).toHaveTextContent(note);
+    cleanup();
+
+    show({ note, offer: { kind: 'cannotSend', sentAt } });
+    expect(screen.getByRole('status')).not.toHaveTextContent(note);
+  });
+
   it('#975 TC1 tells the person to check one that is too old, with no way to send it', () => {
     show({ offer: { kind: 'cannotSend', sentAt } });
 
