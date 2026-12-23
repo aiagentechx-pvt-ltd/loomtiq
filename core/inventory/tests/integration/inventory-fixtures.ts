@@ -109,13 +109,16 @@ export async function seedItem(options: { unit: string; decimals?: number; activ
   return item.id;
 }
 
-/** Numbers the seeded places, so no two share a path. A whole id would pass the 40-character limit on a code. */
+/**
+ * Numbers the seeded places, so no two share a path. Named by the end of an id, two collided in a run
+ * of INV-T23 TC6 (#18). A whole id would pass the 40-character limit on a code.
+ */
 let seededLocations = 0;
 
 export async function seedLocation(type: string, onBranch: 0 | 1 = 0) {
   const id = uuidv7();
   seededLocations += 1;
-  const code = `${type}-${seededLocations}`;
+  const code = `${type}-${String(seededLocations).padStart(4, '0')}`;
   await asUser(db(), clerk(), (tx) =>
     insertLocation(tx, {
       id,
