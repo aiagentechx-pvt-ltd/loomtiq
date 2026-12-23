@@ -289,11 +289,16 @@ describe('receiving page after the receipt is confirmed', () => {
   ])('#88 TC2 offers %s, which opens %s', async (name, path) => {
     session.grants = [...receivingGrants, worklistGrant, putAwayGrant];
     const nextSteps = await confirmReceipt();
-    expect(within(nextSteps).getByText('The receipt is confirmed.')).toBeInTheDocument();
 
     fireEvent.click(within(nextSteps).getByRole('button', { name }));
 
     expect(screen.getByLabelText('Current path')).toHaveTextContent(path);
+  });
+
+  it('#88 TC2 says that the receipt is confirmed', async () => {
+    const nextSteps = await confirmReceipt();
+
+    expect(within(nextSteps).getByText('The receipt is confirmed.')).toBeInTheDocument();
   });
 
   it('#88 TC2 shows no next steps before the receipt is confirmed', async () => {

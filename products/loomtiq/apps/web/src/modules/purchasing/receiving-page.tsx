@@ -126,6 +126,7 @@ export default function ReceivingPage() {
           setConfirmedExpectedReceiptId(expectedReceiptId);
         }}
       />
+      {/* These are the exact rights the work needs; any other right on the screen is not enough. */}
       {confirmedExpectedReceiptId === expectedReceiptId ? (
         <ConfirmedNextSteps
           canViewWorklist={allows(menu, 'quality.request.view')}
