@@ -2,31 +2,23 @@ import { permissionKey } from '@loomtiq/auth';
 import {
   importPurchaseOrderResultSchema,
   importPurchaseOrderSchema,
-  orderImportErrors,
   type ImportPurchaseOrderInput,
   type ImportPurchaseOrderResult,
 } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
-import {
-  deriveCommandId,
-  isUniqueViolationOn,
-  type AuditedRow,
-  type CommandDefinition,
-  type CommandSession,
-} from '@loomtiq/write';
+import { deriveCommandId, type AuditedRow, type CommandDefinition } from '@loomtiq/write';
 import { purchaseOrderSave } from '../domain/permissions';
-import {
-  findPurchaseOrder,
-  findPurchaseOrderBySource,
-  PURCHASE_ORDER_SOURCE_INDEX,
-} from '../infra/purchase-order-repository';
-import { assertBranchInScope, notFound, refuseWith } from './errors';
+import { findPurchaseOrder, findPurchaseOrderBySource } from '../infra/purchase-order-repository';
+import { assertBranchInScope, notFound } from './errors';
 import type { PurchasingCommandOptions } from './options';
-import { confirmPurchaseOrderCommand, savePurchaseOrderCommand } from './purchase-order';
+import {
+  confirmPurchaseOrderCommand,
+  refuseArrived,
+  savePurchaseOrderCommand,
+} from './purchase-order';
 
 /** A fixed namespace, so one source document gets the same command id in every tenant and on every retry. */
 const SOURCE_NAMESPACE = '01950000-0000-7000-8000-000000286001';
-const SOURCE_FIELD = 'source.externalId';
 const FIRST_VERSION = 1;
 
 type ImportedSource = ImportPurchaseOrderInput['source'];
@@ -36,10 +28,6 @@ export function purchaseOrderSourceCommandId(
   source: Pick<ImportedSource, 'systemKey' | 'externalId'>,
 ): string {
   return deriveCommandId(SOURCE_NAMESPACE, `${source.systemKey}:${source.externalId}`);
-}
-
-function refuseArrived(source: ImportedSource): never {
-  return refuseWith(orderImportErrors.alreadyArrived, SOURCE_FIELD, source.externalId);
 }
 
 function draftBodyOf(input: ImportPurchaseOrderInput, commandId: string) {
@@ -54,26 +42,6 @@ function draftBodyOf(input: ImportPurchaseOrderInput, commandId: string) {
     source: input.source,
     lines: input.lines.map((line) => ({ ...line, lineId: null, variantId: null })),
   };
-}
-
-/** Two imports of one source can race, so the unique index has the last word and a read is only the early, cheap refusal. */
-async function saveDraft(
-  executeNested: CommandSession<unknown>['executeNested'],
-  options: PurchasingCommandOptions,
-  input: ImportPurchaseOrderInput,
-): Promise<string> {
-  try {
-    const saved = await executeNested(
-      savePurchaseOrderCommand(options),
-      draftBodyOf(input, deriveCommandId(input.commandId, 'save-purchase-order')),
-    );
-    return saved.purchaseOrderId;
-  } catch (error) {
-    if (isUniqueViolationOn(error, PURCHASE_ORDER_SOURCE_INDEX)) {
-      return refuseArrived(input.source);
-    }
-    throw error;
-  }
 }
 
 async function confirmedNumber(tx: AppDatabase, purchaseOrderId: string): Promise<string> {
@@ -119,11 +87,15 @@ export function importPurchaseOrderCommand(
     resultSchema: importPurchaseOrderResultSchema,
     handle: async ({ tx, input, scope, executeNested }) => {
       assertBranchInScope(scope, options.branchId);
+      // The early, cheap refusal; the save refuses the import that loses a race.
       const arrived = await findPurchaseOrderBySource(tx, input.source);
       if (arrived) {
         refuseArrived(input.source);
       }
-      const purchaseOrderId = await saveDraft(executeNested, options, input);
+      const { purchaseOrderId } = await executeNested(
+        savePurchaseOrderCommand(options),
+        draftBodyOf(input, deriveCommandId(input.commandId, 'save-purchase-order')),
+      );
       await executeNested(confirmPurchaseOrderCommand(options), {
         commandId: deriveCommandId(input.commandId, 'confirm-purchase-order'),
         purchaseOrderId,

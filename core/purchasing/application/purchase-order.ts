@@ -3,6 +3,7 @@ import {
   confirmPurchaseOrderSchema,
   inventoryCommandErrors,
   itemMasterMessages,
+  orderImportErrors,
   purchaseOrderResultSchema,
   purchasingCommandErrors,
   savePurchaseOrderSchema,
@@ -12,12 +13,13 @@ import {
 } from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { allocate } from '@loomtiq/numbering';
-import type { CommandDefinition } from '@loomtiq/write';
+import { isUniqueViolationOn, type CommandDefinition } from '@loomtiq/write';
 import { purchaseOrderApprove, purchaseOrderSave } from '../domain/permissions';
 import {
   confirmPurchaseOrderRow,
   findPurchaseOrder,
   insertPurchaseOrder,
+  PURCHASE_ORDER_SOURCE_INDEX,
   type NewPurchaseOrderLine,
 } from '../infra/purchase-order-repository';
 import { assertBranchInScope, invalid, notFound, refuseWith, versionConflict } from './errors';
@@ -26,6 +28,30 @@ import { assertQuantityDecimals } from './quantity-decimals';
 
 const DEFAULT_SOURCE_SYSTEM = 'loomtiq';
 const PURCHASE_ORDER_NUMBER = 'purchase_order';
+const SOURCE_FIELD = 'source.externalId';
+
+type OrderSource = NonNullable<SavePurchaseOrderInput['source']>;
+
+/** Refuses a second order from a source document that already made one, naming its number. */
+export function refuseArrived(source: OrderSource): never {
+  return refuseWith(orderImportErrors.alreadyArrived, SOURCE_FIELD, source.externalId);
+}
+
+/** Two saves of one source can race, so the unique index has the last word. */
+async function insertOncePerSource(
+  tx: AppDatabase,
+  source: OrderSource | null,
+  draft: Parameters<typeof insertPurchaseOrder>[1],
+): Promise<void> {
+  try {
+    await insertPurchaseOrder(tx, draft);
+  } catch (error) {
+    if (source !== null && isUniqueViolationOn(error, PURCHASE_ORDER_SOURCE_INDEX)) {
+      refuseArrived(source);
+    }
+    throw error;
+  }
+}
 
 async function checkSuppliersAndItems(
   options: PurchasingCommandOptions,
@@ -92,7 +118,7 @@ export function savePurchaseOrderCommand(
       }
       await checkSuppliersAndItems(options, tx, input);
       const id = uuidv7();
-      await insertPurchaseOrder(tx, {
+      await insertOncePerSource(tx, input.source, {
         order: {
           id,
           branchId: options.branchId,
@@ -140,7 +166,7 @@ export function confirmPurchaseOrderCommand(
     handle: async ({ tx, input, scope, stamp }) => {
       assertBranchInScope(scope, options.branchId);
       const order = await findPurchaseOrder(tx, input.purchaseOrderId);
-      if (!order) {
+      if (!order || order.branchId !== options.branchId) {
         throw notFound('Purchase order', input.purchaseOrderId);
       }
       if (order.status !== 'draft') {
