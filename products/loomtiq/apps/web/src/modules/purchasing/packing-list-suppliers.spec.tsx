@@ -10,7 +10,10 @@ import {
 import { UiKitProvider } from '@loomtiq/ui/shell';
 import { pickUploadSupplier } from './packing-list-fixtures';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 const newSupplier = {
   id: '0199b2a0-7c31-7abc-8def-030000000099',
@@ -41,6 +44,8 @@ describe('suppliers of the packing list upload', () => {
   ])('#1192 %s offers a supplier with open order lines on %s', async (_case, _name, board) => {
     const api = uploadApiWith([newSupplier]);
     const templates = vi.spyOn(api, 'packingListTemplate');
+    Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:template'), revokeObjectURL: vi.fn() });
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
     const dialog = await openUploadOn(board, api);
     await pickUploadSupplier('SUP-099 New Supplier');
 
