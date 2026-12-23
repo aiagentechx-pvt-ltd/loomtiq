@@ -88,6 +88,11 @@ function quantityProblem(typed: string, available: string): QuantityProblem | nu
   }
 }
 
+/** Every stock line that goes out with the unit: its own and those of the units nested in it. */
+export function heldLinesOf(unit: HandlingUnitView): StockLine[] {
+  return [...unit.contents, ...unit.nestedContents];
+}
+
 /** The quantities added up per unit of measure. */
 export function sumQuantities(quantities: readonly Quantity[]): Quantity[] {
   const totals = new Map<string, string>();
@@ -110,7 +115,7 @@ function piecesOf(
   problemOf: (row: StockLine) => QuantityProblem | null,
 ) {
   return sumQuantities([
-    ...units.flatMap((unit) => unit.contents.map((line) => line.onHand)),
+    ...units.flatMap(heldLinesOf).map((line) => line.onHand),
     ...taken
       .filter(({ row }) => problemOf(row) === null)
       .map(({ row, text }) => ({ value: text, unit: row.onHand.unit })),

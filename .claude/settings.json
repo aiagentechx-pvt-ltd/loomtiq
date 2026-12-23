@@ -3,6 +3,11 @@
   "model": "sonnet",
   "effortLevel": "high",
   "advisorModel": "opus",
+  "attribution": {
+    "commit": "",
+    "pr": "",
+    "sessionUrl": false
+  },
   "enabledPlugins": {
     "superpowers@claude-plugins-official": true,
     "andrej-karpathy-skills@karpathy-skills": true
