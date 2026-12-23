@@ -174,24 +174,26 @@ First build, with the Gradle cache partly warm: Gradle took 6 minutes 56 seconds
 
 ## Glossary
 
-| Term            | Meaning                                                                                                                                                 |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Field app       | This Expo development build, Android only.                                                                                                              |
-| Redirect scheme | `com.loomtiq.field`, the custom scheme the native sign-in redirect uses.                                                                                |
-| Launcher        | The signed-out screen: header, language row, the typed sign-in button, and the badge card, tap row and recent heading, each turned off with its reason. |
-| Device code     | The secret an administrator makes for one handheld. The app stores it at enrolment. The kit and the sign-in service call it the device credential.      |
-| Enrolled device | A handheld that holds a device code the sign-in service accepts.                                                                                        |
-| Slot            | A launcher prop drawn turned off with a reason until its feature fills it.                                                                              |
-| Route           | One place the app can show (`AppRoute`).                                                                                                                |
-| Route map       | `src/navigation/routes.ts`: the routes and the built screens.                                                                                           |
-| Connection      | Online or Offline, shown in the status strip, from `/health` and API calls.                                                                             |
-| Scan outcome    | What a scan asks the home to do: open one thing, say nothing matched, or list several to pick from.                                                     |
-| Turned-off slot | A mockup element drawn muted and not pressable, with the reason it is off.                                                                              |
-| Lookup card     | What a scanned unit, place, variant or lot shows: its code and item, then its stock or its actions and history.                                         |
-| Put-away step   | One of scan the unit, scan the bin, confirm, kept in `src/putaway/putaway-steps.ts`.                                                                    |
-| Delivery picker | Receive's first screen: the deliveries being unloaded, one card each; a tap chooses the goods receipt to work on.                                       |
-| Pallet in hand  | The pallet a scanned package is recorded on: its code and type, kept by the screen until it is closed, put down or found closed by the server.          |
-| Pick list       | The matches of a scan that found several things; the person taps one.                                                                                   |
+| Term                | Meaning                                                                                                                                                 |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Field app           | This Expo development build, Android only.                                                                                                              |
+| Redirect scheme     | `com.loomtiq.field`, the custom scheme the native sign-in redirect uses.                                                                                |
+| Launcher            | The signed-out screen: header, language row, the typed sign-in button, and the badge card, tap row and recent heading, each turned off with its reason. |
+| Device code         | The secret an administrator makes for one handheld. The app stores it at enrolment. The kit and the sign-in service call it the device credential.      |
+| Enrolled device     | A handheld that holds a device code the sign-in service accepts.                                                                                        |
+| Issued badge        | A badge the sign-in service made. Its QR code starts with `lq1.` and is a secret.                                                                       |
+| Employee-code badge | A badge whose QR code is just the employee code. A device takes it only where its policy allows employee codes.                                         |
+| Slot                | A launcher prop drawn turned off with a reason until its feature fills it.                                                                              |
+| Route               | One place the app can show (`AppRoute`).                                                                                                                |
+| Route map           | `src/navigation/routes.ts`: the routes and the built screens.                                                                                           |
+| Connection          | Online or Offline, shown in the status strip, from `/health` and API calls.                                                                             |
+| Scan outcome        | What a scan asks the home to do: open one thing, say nothing matched, or list several to pick from.                                                     |
+| Turned-off slot     | A mockup element drawn muted and not pressable, with the reason it is off.                                                                              |
+| Lookup card         | What a scanned unit, place, variant or lot shows: its code and item, then its stock or its actions and history.                                         |
+| Put-away step       | One of scan the unit, scan the bin, confirm, kept in `src/putaway/putaway-steps.ts`.                                                                    |
+| Delivery picker     | Receive's first screen: the deliveries being unloaded, one card each; a tap chooses the goods receipt to work on.                                       |
+| Pallet in hand      | The pallet a scanned package is recorded on: its code and type, kept by the screen until it is closed, put down or found closed by the server.          |
+| Pick list           | The matches of a scan that found several things; the person taps one.                                                                                   |
 
 ## Troubleshooting
 
@@ -223,3 +225,4 @@ First build, with the Gradle cache partly warm: Gradle took 6 minutes 56 seconds
 | The pause button reads "Send the pause again"               | The last send got no answer (no network, a 500). The screen keeps the command: pressing sends the same body with the same `commandId`, and the server applies it once.                                                                   |
 | The launcher says "This device is no longer enrolled"       | The service refused the stored device code: an administrator revoked it or made a new one. Make a new device code in the web app and enrol the device again.                                                                             |
 | "The device code could not be checked" at enrolment         | The service answered, but not with this device's settings: too many tries, a server fault, or an app and service of different versions. Nothing was stored. Wait a minute and enter the code again.                                      |
+| "This badge cannot be used on this device"                  | The badge holds only the employee code, and "Allow employee code and PIN" is off in the sign-in policy for the field app. Turn it on, or give the person an issued badge.                                                                |

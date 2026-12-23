@@ -1,3 +1,4 @@
+import { AccessibilityInfo } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { translate } from '@loomtiq/i18n';
 import type { FloorPerson } from '@loomtiq/mobile-kit';
@@ -38,6 +39,8 @@ const scanWithScanner = (code: string) =>
     nativeEvent: { text: code },
   });
 
+afterEach(() => jest.restoreAllMocks());
+
 const shownTree = () => JSON.stringify(screen.toJSON());
 
 it('#646 TC1 a badge in front of the camera is handed on once', async () => {
@@ -73,16 +76,26 @@ it('#646 TC3 a badge read by the hand scanner is handed on', async () => {
   expect(onPerson.mock.calls).toEqual([[{ badgeToken: TOKEN }]]);
 });
 
-it('#646 TC4 a refused camera says so and the hand scanner still works', async () => {
+it('#646 TC1 a badge printed with a line break after the code is still read by the camera', async () => {
+  const onPerson = await renderCard();
+  await showToCamera('EMP-0042\n');
+  expect(onPerson.mock.calls).toEqual([[{ employeeCode: 'EMP-0042' }]]);
+});
+
+it('#646 TC4 a refused camera says so, also to a screen reader, and the hand scanner still works', async () => {
+  const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
   const onPerson = await renderCard();
   await act(async () => mockCamera.onRefused());
   expect(screen.getByText(translate('floor.badge.cameraRefused'))).toBeTruthy();
+  expect(announce).toHaveBeenCalledWith(translate('floor.badge.cameraRefused'));
   await scanWithScanner(TOKEN);
   expect(onPerson).toHaveBeenCalledTimes(1);
 });
 
 it('#646 TC5 the badge secret is never shown or logged', async () => {
-  const logs = (['log', 'warn', 'error'] as const).map((level) => jest.spyOn(console, level));
+  const logs = (['log', 'warn', 'error'] as const).map((level) =>
+    jest.spyOn(console, level).mockImplementation(() => undefined),
+  );
   await renderCard();
   await showToCamera(`${TOKEN} broken`);
   await scanWithScanner(TOKEN);

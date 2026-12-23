@@ -8,12 +8,12 @@ const scan = (text: string) => fireEvent(catcher(), 'submitEditing', { nativeEve
 afterEach(() => jest.restoreAllMocks());
 
 it('#646 TC3 a scan ended with Enter gives the trimmed code once and clears the field', async () => {
-  const clear = jest.spyOn(TextInput.prototype, 'clear');
   const onScan = jest.fn();
   await render(<ScanCatcher onScan={onScan} />);
+  await fireEvent.changeText(catcher(), ' lq1.token ');
   await scan(' lq1.token ');
   expect(onScan.mock.calls).toEqual([['lq1.token']]);
-  expect(clear).toHaveBeenCalledTimes(1);
+  expect(catcher().props.value).toBe('');
 });
 
 it('#646 TC3 an Enter with nothing before it gives no code', async () => {

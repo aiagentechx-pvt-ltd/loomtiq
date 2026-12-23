@@ -4,16 +4,16 @@ const TOKEN = 'lq1.V2hhdCBhIHNlY3JldCB0b2tlbiE';
 
 it('#646 TC1 an issued badge names its holder by the whole code, whatever the policy says of typed codes', () => {
   const reading = { kind: 'person', person: { badgeToken: TOKEN } };
-  expect(readBadge(TOKEN, true)).toEqual(reading);
-  expect(readBadge(TOKEN, false)).toEqual(reading);
+  expect(readBadge(TOKEN, { codePinAllowed: true })).toEqual(reading);
+  expect(readBadge(TOKEN, { codePinAllowed: false })).toEqual(reading);
 });
 
 it('#646 TC1 an employee code names the person where the policy takes employee codes', () => {
-  expect(readBadge('EMP-0042', true)).toEqual({
+  expect(readBadge('EMP-0042', { codePinAllowed: true })).toEqual({
     kind: 'person',
     person: { employeeCode: 'EMP-0042' },
   });
-  expect(readBadge('EMP-0042', false)).toEqual({ kind: 'notAllowed' });
+  expect(readBadge('EMP-0042', { codePinAllowed: false })).toEqual({ kind: 'notAllowed' });
 });
 
 it.each([
@@ -23,5 +23,5 @@ it.each([
   ['an issued badge with a broken secret', 'lq1.not a token'],
   ['an issued badge with no secret', 'lq1.'],
 ])('#646 TC2 %s is not a badge', (_name, code) => {
-  expect(readBadge(code, true)).toEqual({ kind: 'notABadge' });
+  expect(readBadge(code, { codePinAllowed: true })).toEqual({ kind: 'notABadge' });
 });

@@ -1,4 +1,4 @@
-import { useRef, type ElementRef } from 'react';
+import { useRef, useState, type ElementRef } from 'react';
 import { StyleSheet, TextInput } from 'react-native';
 
 /** One pixel: Android gives no focus to a view without a size. */
@@ -20,14 +20,19 @@ export interface ScanCatcherProps {
  */
 export function ScanCatcher({ onScan }: ScanCatcherProps) {
   const field = useRef<ElementRef<typeof TextInput>>(null);
+  const [text, setText] = useState('');
   return (
     <TextInput
       ref={field}
       testID="scan-catcher"
+      value={text}
+      onChangeText={setText}
       onSubmitEditing={({ nativeEvent }) => {
+        // Read from the event: `text` can be a character behind a scanner that types fast.
         const code = nativeEvent.text.trim();
-        // The code lives in the field only: no state holds it, and it is cleared before it is used.
-        field.current?.clear();
+        // Not `clear()`: Android ignores it when the last key and Enter arrive together, and the
+        // next scan would then be added to this one.
+        setText('');
         if (code.length > 0) {
           onScan(code);
         }
