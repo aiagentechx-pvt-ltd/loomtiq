@@ -15,6 +15,11 @@ import {
 } from './files/storage-settings';
 
 /** Six hours. */
+/**
+ * The web app offers a kept command again for 7 days (`SEND_AGAIN_DAYS` in `platform/ui`). A receipt
+ * deleted before then would let that command be saved twice, so receipts live at least a day longer.
+ */
+const RECEIPT_RETENTION_DAYS_MIN = 8;
 export const RECEIPT_PRUNE_INTERVAL_MINUTES_DEFAULT = 360;
 export const RECEIPT_PRUNE_MAX_PER_TENANT_DEFAULT = 20_000;
 
@@ -175,7 +180,7 @@ const envSchema = z
     RECEIPT_RETENTION_DAYS: z.coerce
       .number()
       .int()
-      .positive()
+      .min(RECEIPT_RETENTION_DAYS_MIN)
       .default(COMMAND_RECEIPT_RETENTION_DAYS),
     /** Minutes between prune passes. 0 starts no prune timer. */
     RECEIPT_PRUNE_INTERVAL_MINUTES: z.coerce
