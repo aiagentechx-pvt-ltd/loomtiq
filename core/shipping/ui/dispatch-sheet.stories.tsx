@@ -2,7 +2,21 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { userEvent, within } from 'storybook/test';
 import { DispatchSheetView } from './dispatch-sheet';
 import { MemoryShippingApi } from './memory-shipping-api';
-import { shippingSampleIds } from './shipping-sample';
+import { createShippingSample, shippingSampleIds } from './shipping-sample';
+
+const { ready } = createShippingSample();
+const sizes = [
+  { id: '0199b2a0-7c31-7abc-8def-470000000001', code: 'S', label: 'Small' },
+  { id: '0199b2a0-7c31-7abc-8def-470000000002', code: 'M', label: 'Medium' },
+  { id: '0199b2a0-7c31-7abc-8def-470000000003', code: 'L', label: 'Large' },
+  null,
+];
+const mixedVariants = {
+  ...ready,
+  lines: ready.lines.flatMap((line) =>
+    sizes.map((variant, index) => ({ ...line, lineNumber: index + 1, variant })),
+  ),
+};
 
 const meta = {
   title: 'Shipping/Dispatch sheet',
@@ -23,6 +37,12 @@ export const GatePass: Story = {
   play: async ({ canvasElement }) => {
     await userEvent.click(await within(canvasElement).findByRole('tab', { name: 'Gate pass' }));
   },
+};
+
+/** One item in three variants and without one: the guard tells the lines apart. */
+export const GatePassVariants: Story = {
+  args: { api: { dispatch: () => Promise.resolve(mixedVariants) } },
+  play: GatePass.play,
 };
 
 /** The picking list the store works from. */
