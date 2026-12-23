@@ -320,8 +320,7 @@ describe('user admin screen', () => {
       expect(writeText).toHaveBeenCalledWith('ABCD-EFGH-JKLM');
     });
     expect(await screen.findByText('Copied')).toBeInTheDocument();
-    // The drawer has a header close and a footer close; either one clears the password.
-    fireEvent.click(screen.getAllByRole('button', { name: 'Close' }).at(-1) as HTMLElement);
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     await waitFor(() => {
       expect(screen.queryByText('ABCD-EFGH-JKLM')).toBeNull();
     });
@@ -357,6 +356,83 @@ describe('user admin screen', () => {
       });
     });
     expect(await screen.findByText('ABCD-EFGH-JKLM')).toBeInTheDocument();
+  });
+
+  it('#1027 TC4 keeps the temporary password open on Esc and an outside click, until Done', async () => {
+    renderUsers(userApi(), manageUsers, USER_ID);
+    await screen.findByRole('textbox', { name: 'Name' });
+    await fillIdentityCheck();
+    fireEvent.click(screen.getByRole('button', { name: 'Issue temporary password' }));
+    const password = await screen.findByText('ABCD-EFGH-JKLM');
+    const dialog = password.closest('[role="dialog"]');
+    const outside = dialog?.parentElement;
+    if (!(dialog instanceof HTMLElement) || !outside) {
+      throw new Error('temporary password dialog not found');
+    }
+
+    fireEvent.keyDown(dialog, { key: 'Escape', keyCode: 27 });
+    fireEvent.mouseDown(outside);
+    fireEvent.mouseUp(outside);
+    fireEvent.click(outside);
+    expect(within(dialog).getByText('ABCD-EFGH-JKLM')).toBeInTheDocument();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
+    await waitFor(() => {
+      expect(screen.queryByText('ABCD-EFGH-JKLM')).toBeNull();
+    });
+  });
+
+  /** Holds an answer back until the test lets it arrive. */
+  function lateAnswer<T>(answer: T) {
+    let arrive = () => {};
+    const pending = new Promise<T>((resolve) => {
+      arrive = () => resolve(answer);
+    });
+    return { pending, arrive: () => arrive() };
+  }
+
+  async function expectPasswordCloses() {
+    expect(await screen.findByText('ABCD-EFGH-JKLM')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    await waitFor(() => {
+      expect(screen.queryByText('ABCD-EFGH-JKLM')).toBeNull();
+    });
+  }
+
+  it('#1027 TC5 closes a created password that arrives after the drawer was cancelled', async () => {
+    const answer = lateAnswer({
+      ok: true as const,
+      ['data']: { user: user(USER_ID, 'New User'), issued: ISSUED },
+    });
+    const api = userApi({ onCreate: vi.fn(() => answer.pending) });
+    renderUsers(api, manageUsers, 'new');
+    fireEvent.change(await screen.findByRole('textbox', { name: /Employee code/ }), {
+      target: { value: 'EMP-0042' },
+    });
+    fireEvent.change(screen.getByRole('textbox', { name: /Name/ }), {
+      target: { value: 'New User' },
+    });
+    await fillIdentityCheck();
+    await chooseRole('Planner');
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    await waitFor(() => expect(api.createUser).toHaveBeenCalledOnce());
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Discard' }));
+    answer.arrive();
+    await expectPasswordCloses();
+  });
+
+  it('#1027 TC5 closes a reset password that arrives after the drawer was cancelled', async () => {
+    const answer = lateAnswer({ ok: true as const, ['data']: ISSUED });
+    const api = userApi();
+    api.resetPassword = vi.fn(() => answer.pending);
+    renderUsers(api, manageUsers, USER_ID);
+    await screen.findByRole('textbox', { name: 'Name' });
+    await fillIdentityCheck();
+    fireEvent.click(screen.getByRole('button', { name: 'Issue temporary password' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    answer.arrive();
+    await expectPasswordCloses();
   });
 
   it('saves an edited user and a changed role assignment', async () => {

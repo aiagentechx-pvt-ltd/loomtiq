@@ -4,6 +4,7 @@ import {
   startInspectionResultSchema,
   type InspectionRun,
   type StartInspectionInput,
+  type StartInspectionResult,
 } from '@loomtiq/contracts';
 import { httpInspectionApi } from './http-inspection-api';
 import { inspectionSetupSample } from './inspection-sample';
@@ -64,9 +65,16 @@ describe('http inspection api', () => {
       state: 'in_progress',
     };
     const captureResult = { commandId, lineId: null };
+    const finishResult = { ...startResult, version: 3, state: 'awaiting_decision' };
     const fetchImpl = vi.fn<typeof fetch>();
     fetchImpl.mockResolvedValueOnce(reply({ ['data']: startResult }));
-    fetchImpl.mockImplementation(() => Promise.resolve(reply({ ['data']: captureResult })));
+    fetchImpl.mockImplementation((path) =>
+      Promise.resolve(
+        reply({
+          ['data']: String(path).endsWith('/inspection/finish') ? finishResult : captureResult,
+        }),
+      ),
+    );
     const api = httpInspectionApi(fetchImpl);
     const envelope = { commandId, businessDate };
 
@@ -100,7 +108,7 @@ describe('http inspection api', () => {
     });
 
     expect(started).toEqual({ ok: true, result: startInspectionResultSchema.parse(startResult) });
-    expect(finished).toEqual({ ok: true, result: captureResult });
+    expect(finished).toEqual({ ok: true, result: finishResult });
     expect(
       fetchImpl.mock.calls.map(([path, init]) => `${init?.method ?? 'GET'} ${String(path)}`),
     ).toEqual([
@@ -111,6 +119,28 @@ describe('http inspection api', () => {
       `POST /v1/quality/inspection-units/${unitId}/finish`,
       `POST /v1/quality/requests/${requestId}/inspection/finish`,
     ]);
+  });
+
+  it('#1031 TC1 accepts the answer the finish route gives: the request with its new version and state', async () => {
+    const commandId = '0199b2a0-7c31-7abc-8def-0b0000000004';
+    const answer: StartInspectionResult = {
+      commandId,
+      requestId,
+      inspectionId: '0199b2a0-7c31-7abc-8def-0c0000000001',
+      version: 3,
+      state: 'awaiting_decision',
+    };
+    const fetchImpl = vi.fn<typeof fetch>();
+    fetchImpl.mockResolvedValueOnce(reply({ ['data']: answer }));
+
+    const outcome = await httpInspectionApi(fetchImpl).finishInspection({
+      commandId,
+      businessDate,
+      requestId,
+      expectedRequestVersion: 2,
+    });
+
+    expect(outcome).toEqual({ ok: true, result: answer });
   });
 
   it('#956 TC4 returns a refused command as a failure with the server message', async () => {

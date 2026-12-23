@@ -73,8 +73,9 @@ async function placeOfTree(
 
 /**
  * One handling unit with its parent, the units nested directly in it, the stock it holds itself,
- * its current attributes and its place. Null when the id is not a unit in the caller's scope. The
- * statement count follows the depth of the tree, never the number of stock lines.
+ * the stock nested units hold at any depth, its current attributes and its place. Null when the id
+ * is not a unit in the caller's scope. The statement count follows the depth of the tree, never the
+ * number of stock lines.
  */
 export async function readHandlingUnit(
   reader: InventoryReader,
@@ -97,11 +98,8 @@ export async function readHandlingUnit(
     }
     const below = await readNestedUnits(tx, [handlingUnitId]);
     const treeKeys = await readHandlingUnitContents(tx, [handlingUnitId, ...below.keys()]);
-    const ownKeyIds = treeKeys
-      .filter((key) => key.handlingUnitId === handlingUnitId)
-      .map((key) => key.stockKeyId)
-      .sort();
-    const contents = await linesForIds({ tx, ports, stockKeyIds: ownKeyIds, rules });
+    const treeKeyIds = treeKeys.map((key) => key.stockKeyId).sort();
+    const treeLines = await linesForIds({ tx, ports, stockKeyIds: treeKeyIds, rules });
     const attributes = await currentAttributesOfHandlingUnits(tx, [handlingUnitId]);
     return handlingUnitViewSchema.parse({
       ...unitRef(unit),
@@ -112,7 +110,8 @@ export async function readHandlingUnit(
         .filter((node) => node.parentHandlingUnitId === handlingUnitId)
         .sort(byCode)
         .map(unitRef),
-      contents,
+      contents: treeLines.filter((line) => line.handlingUnit?.id === handlingUnitId),
+      nestedContents: treeLines.filter((line) => line.handlingUnit?.id !== handlingUnitId),
     });
   });
 }
