@@ -1,0 +1,50 @@
+import { useRef, type ElementRef } from 'react';
+import { StyleSheet, TextInput } from 'react-native';
+
+/** One pixel: Android gives no focus to a view without a size. */
+const UNSEEN_SIZE = 1;
+
+const styles = StyleSheet.create({
+  field: { position: 'absolute', width: UNSEEN_SIZE, height: UNSEEN_SIZE, opacity: 0, padding: 0 },
+});
+
+export interface ScanCatcherProps {
+  /** Receives the trimmed code when the scanner ends it with Enter. */
+  onScan: (code: string) => void;
+}
+
+/**
+ * Takes a scanner's code (typed by its DataWedge profile, then Enter) on a screen that must not show
+ * it, such as a badge that signs a person in. It is never drawn and is hidden from screen readers.
+ * It holds the focus, so use it only where no other field is on the screen.
+ */
+export function ScanCatcher({ onScan }: ScanCatcherProps) {
+  const field = useRef<ElementRef<typeof TextInput>>(null);
+  return (
+    <TextInput
+      ref={field}
+      testID="scan-catcher"
+      onSubmitEditing={({ nativeEvent }) => {
+        const code = nativeEvent.text.trim();
+        // The code lives in the field only: no state holds it, and it is cleared before it is used.
+        field.current?.clear();
+        if (code.length > 0) {
+          onScan(code);
+        }
+      }}
+      onBlur={() => field.current?.focus()}
+      autoFocus
+      submitBehavior="submit"
+      showSoftInputOnFocus={false}
+      caretHidden
+      contextMenuHidden
+      autoCorrect={false}
+      autoCapitalize="none"
+      autoComplete="off"
+      importantForAutofill="no"
+      importantForAccessibility="no-hide-descendants"
+      accessibilityElementsHidden
+      style={styles.field}
+    />
+  );
+}
