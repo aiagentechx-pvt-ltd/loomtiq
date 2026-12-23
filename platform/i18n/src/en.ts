@@ -540,7 +540,7 @@ export const en = {
     'What was sent on {time} had no known result and can no longer be sent again',
   'form.held.checkFirst': 'Check whether it was saved before you enter it again.',
   'form.held.alreadySaved':
-    'This was already saved the first time it was sent. Check it before you enter it again.',
+    'This was already saved the first time it was sent. Check it. To enter the same again on purpose, reload the page first.',
   'form.held.signedOut':
     'Your sign-in has ended, and it is not known whether this was saved. Sign in again and open this screen: you can then send it again safely.',
   'form.inherited.fromSection': 'From the section',
