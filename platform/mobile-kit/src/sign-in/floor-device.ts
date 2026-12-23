@@ -35,8 +35,8 @@ export interface ReadFloorDeviceInput {
 /**
  * Asks IAM what this enrolled device may offer. Fails with a `SignInError`: `device-refused` when
  * the device must be enrolled again, `throttled` after too many reads, `unreachable` with no network
- * or no answer in time, `invalid-settings` for an
- * issuer that is not allowed, and `provider-failed` for any other answer. No error carries the credential.
+ * or no answer in time, `invalid-settings` for an issuer that is not allowed, and `provider-failed`
+ * for any other answer. No error carries the credential.
  */
 export async function readFloorDevice(input: ReadFloorDeviceInput): Promise<FloorDevice> {
   if (!issuerUrl.safeParse(input.issuer).success) {
