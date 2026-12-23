@@ -17,6 +17,17 @@ Supporting names: master-data, reference, org, access, integration, reporting. T
 
 A name outside these lists is placed at `products/<product>/modules/<name>` and the generator prints a warning.
 
+## Local gate
+
+`pnpm gate` runs every step of the local gate in the root `AGENTS.md`, one at a time, and stops at the first failure. It has no option to skip a step. It uses Docker for the database when Docker is running, and `pnpm db:setup:native` otherwise. The integration tests it runs are those of the projects whose own files changed since `origin/main`, uncommitted and untracked files included.
+
+| Problem | Fix |
+| --- | --- |
+| It stopped at a step | Fix what that step printed and run `pnpm gate` again; the Nx cache skips the lint, typecheck, test and build work that already passed |
+| `pnpm db:setup:native` asks for `DB_ADMIN_URL` | Docker is not running: start it, or set that value in your `.env` |
+
+`pnpm gate:test` runs its tests (CI runs them too).
+
 ## Pre-commit hook
 
 `pnpm install` points git at `.githooks/` (the `prepare` script sets `core.hooksPath`; it does nothing where there is no git, as in the Docker builds). Before each commit, `tools/git-hooks/pre-commit.mjs` runs:
@@ -33,6 +44,34 @@ It reads the working-tree copy of each staged file, so stage the whole file. It 
 | Hooks you kept in `.git/hooks/` stopped running | `core.hooksPath` replaces that folder for every worktree of the clone; move them into `.githooks/` |
 | You had your own `core.hooksPath` | `pnpm install` replaces it; put your hooks in `.githooks/` locally or set the path back after install |
 
+## Dependency audit
+
+`pnpm audit --prod --audit-level=high` fails when a production dependency has a known high or critical advisory. CI runs it as its own job whenever a pull request into `main` starts a run.
+
+| Problem | Fix |
+| --- | --- |
+| A new advisory | Move the dependency to a fixed version. If that has to wait, add the advisory to `auditConfig.ignoreGhsas` in `pnpm-workspace.yaml`, with a comment that says why it can wait and names the issue that removes it |
+| The registry does not answer | Run the job again. Do not add an exception |
+
+pnpm does not report an exception that is no longer needed, so remove it in the change that moves the dependency.
+
+## Worktrees
+
+`pnpm worktree:link`, run in a new worktree, links the `node_modules` folders of the main checkout, so lint, type checks, tests and builds run without `pnpm install`. It refuses when that install was made from another `pnpm-lock.yaml`. `pnpm worktree:unlink` removes the links, and `pnpm worktree:remove <path>` removes a worktree that has none.
+
+- **Never run `pnpm install`, `pnpm add` or `pnpm remove` in a linked worktree.** It would change the install of every checkout that shares it. A task that changes the lockfile unlinks first and has its own install.
+- **Run the web app from a worktree with its own install.** In a linked one the dev server answers 403 for the font files, because they lie outside the worktree, and the screens show fallback fonts.
+- **After an install in the main checkout,** run `pnpm worktree:unlink` and `pnpm worktree:link` in each linked worktree. The lockfile is compared only when linking.
+- **Do not delete a linked worktree with `git worktree remove` or by hand.** On Windows that can go through the link and empty the shared install.
+
+| Problem | Fix |
+| --- | --- |
+| "does not match" | The branch has another lockfile than the main checkout. Run `pnpm install` in the worktree |
+| "already exists" | The folder is a link or an install of its own. For a link, run `pnpm worktree:unlink` and link again |
+| "still links node_modules" | Run `pnpm worktree:unlink` in that worktree, then remove it again |
+
+`pnpm worktree:test` runs the tests (CI runs them too).
+
 ## Dependency licences
 
 `pnpm licenses:check` fails when a production dependency has a licence outside `tools/licenses/policy.json`. CI runs it on every pull request.
@@ -43,3 +82,14 @@ It reads the working-tree copy of each staged file, so stage the whole file. It 
 - **Exceptions:** an exception names one exact package version, the reason, and the issue that removes it. Changes to the policy need review by the Office of the CTO. An exception that no longer matches a dependency fails the check, so the list cannot go stale.
 
 `pnpm licenses:test` runs the tests for the licence-expression rules.
+
+## Sign-in bundle budget
+
+`pnpm bundle:check` fails when the scripts and stylesheets that the built web `index.html` names weigh more than `maxGzipBytes` in `tools/bundle-budget/budget.json`. The browser loads them all before the sign-in page shows. Fonts and pages loaded on demand do not count. Run `pnpm exec nx run loomtiq-web:build --skip-nx-cache` first. CI runs both on every pull request into `main`.
+
+| Problem | Fix |
+| --- | --- |
+| The bundle is over the budget | Find what the entry now imports (the check lists each file and its size) and load it from a lazy route. Raise the budget only in a reviewed change that says what grew |
+| "No web build at …" | Run the build named in the message |
+
+`pnpm bundle:test` runs its tests. The schema packages have their own budget ([platform/schema](../platform/schema/README.md)).

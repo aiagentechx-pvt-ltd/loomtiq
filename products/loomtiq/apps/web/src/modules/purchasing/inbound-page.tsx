@@ -5,14 +5,28 @@ import { httpGateApi } from '@loomtiq/gate/ui';
 import { httpInventoryReadApi } from '@loomtiq/inventory/ui';
 import { httpPurchasingApi, InboundBoard, NO_ACCESS } from '@loomtiq/purchasing/ui';
 import { useSession } from '../../session/session';
-import { allowsScreen } from '../registry';
+import { allows, allowsScreen } from '../registry';
+import { canEnterExpectedReceipt, canReplaceExpectedReceipt } from './expected-receipt-access';
 
 const GATE_PATH = '/purchasing/gate';
+const NEW_EXPECTED_RECEIPT_PATH = '/purchasing/inbound/new';
 const PUT_AWAY_PATH = '/inventory/put-away';
 const GATE_PERMISSION = 'gate.visit.view';
 const PUT_AWAY_PERMISSION = 'inventory.put-away.save';
 /** Each tile reads one row to learn a total, so a page of one is enough. */
 const TILE_PAGE_SIZE = 1;
+
+/** The board offers an action only when it is given one. */
+function actionWhen(isAllowed: boolean, action: () => void): (() => void) | undefined {
+  return isAllowed ? action : undefined;
+}
+
+function receivingPath(expectedReceiptId: string, goodsReceiptId: string | null): string {
+  const path = `/purchasing/receiving/${encodeURIComponent(expectedReceiptId)}`;
+  return goodsReceiptId === null
+    ? path
+    : `${path}?goodsReceipt=${encodeURIComponent(goodsReceiptId)}`;
+}
 
 /** Route chunk. The inbound board loads with this page, not with the shell entry. */
 export default function InboundPage() {
@@ -31,13 +45,18 @@ export default function InboundPage() {
   const openGate = () => {
     void navigate(GATE_PATH);
   };
+  const openNewExpectedReceipt = () => {
+    void navigate(NEW_EXPECTED_RECEIPT_PATH);
+  };
   const openPutAway = () => {
     void navigate(PUT_AWAY_PATH);
   };
   return (
     <InboundBoard
       api={api}
-      packingListApi={api}
+      packingListApi={allows(menu, 'purchasing.expected-receipt.save') ? api : undefined}
+      replaceApi={canReplaceExpectedReceipt(menu) ? api : undefined}
+      onNewExpectedReceipt={actionWhen(canEnterExpectedReceipt(menu), openNewExpectedReceipt)}
       vehiclesOnSite={
         canOpenGate
           ? async () => (await gateApi.onSite({ pageSize: TILE_PAGE_SIZE })).total
@@ -50,19 +69,13 @@ export default function InboundPage() {
                 .counts.released
           : NO_ACCESS
       }
-      onOpenGate={canOpenGate ? openGate : undefined}
-      onOpenPutAway={canOpenPutAway ? openPutAway : undefined}
-      onGateIn={canOpenGate ? openGate : undefined}
+      onOpenGate={actionWhen(canOpenGate, openGate)}
+      onOpenPutAway={actionWhen(canOpenPutAway, openPutAway)}
+      onGateIn={actionWhen(canOpenGate, openGate)}
       onOpenRow={(row) => {
-        if (row.expectedReceiptId === null) {
-          return;
+        if (row.expectedReceiptId !== null) {
+          void navigate(receivingPath(row.expectedReceiptId, row.goodsReceiptId));
         }
-        const receivingPath = `/purchasing/receiving/${encodeURIComponent(row.expectedReceiptId)}`;
-        const goodsReceiptQuery =
-          row.goodsReceiptId === null
-            ? ''
-            : `?goodsReceipt=${encodeURIComponent(row.goodsReceiptId)}`;
-        void navigate(`${receivingPath}${goodsReceiptQuery}`);
       }}
       onPrintLabels={(expectedReceiptId) => {
         void navigate(`/purchasing/labels/${encodeURIComponent(expectedReceiptId)}`);

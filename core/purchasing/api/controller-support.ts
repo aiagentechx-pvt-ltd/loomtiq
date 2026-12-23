@@ -54,10 +54,10 @@ export async function commandOptions(
 }
 
 /** The id in the URL is the document; a body that names another one is refused. */
-export function assertSameReceipt(
+export function assertSameDocument(
   urlId: string,
   body: unknown,
-  idField: 'expectedReceiptId' | 'goodsReceiptId',
+  idField: 'expectedReceiptId' | 'goodsReceiptId' | 'purchaseOrderId',
 ): void {
   const bodyId = typeof body === 'object' && body !== null ? Reflect.get(body, idField) : undefined;
   if (bodyId !== urlId) {

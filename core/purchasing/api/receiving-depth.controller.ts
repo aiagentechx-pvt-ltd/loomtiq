@@ -28,7 +28,7 @@ import {
   goodsReceiptSave,
   goodsReceiptView,
 } from '../domain/permissions';
-import { assertSameReceipt, commandOptions, reader, writeCaller } from './controller-support';
+import { assertSameDocument, commandOptions, reader, writeCaller } from './controller-support';
 import type { PurchasingDeps } from './deps';
 import { signedIn, type PurchasingRequest } from './request';
 import { PURCHASING_DEPS } from './tokens';
@@ -68,7 +68,7 @@ export class ReceivingDepthController {
     @Param('id') id: string,
     @Body() body: unknown,
   ) {
-    assertSameReceipt(id, body, 'goodsReceiptId');
+    assertSameDocument(id, body, 'goodsReceiptId');
     return this.run(request, recordPackageWeightCommand, body);
   }
 
@@ -80,7 +80,7 @@ export class ReceivingDepthController {
     @Param('id') id: string,
     @Body() body: unknown,
   ) {
-    assertSameReceipt(id, body, 'goodsReceiptId');
+    assertSameDocument(id, body, 'goodsReceiptId');
     return this.run(request, recordReceivedUnitCommand, body);
   }
 
@@ -92,7 +92,7 @@ export class ReceivingDepthController {
     @Param('id') id: string,
     @Body() body: unknown,
   ) {
-    assertSameReceipt(id, body, 'goodsReceiptId');
+    assertSameDocument(id, body, 'goodsReceiptId');
     return this.run(request, closePalletCommand, body);
   }
 

@@ -3,8 +3,9 @@ import { packingListErrors, purchasingCommandErrors } from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { writeXlsx } from '@loomtiq/migration';
 import { asUser } from '@loomtiq/testing';
-import { deriveCommandId, executeCommand } from '@loomtiq/write';
+import { executeCommand } from '@loomtiq/write';
 import { commitPackingList } from '../../application/packing-list-commit';
+import { previewPackingList } from '../../application/packing-list-preview';
 import { readInboundBoard } from '../../application/read-board';
 import {
   expectedReceiptEdit,
@@ -22,8 +23,11 @@ import {
   Directory,
   home,
   optionsFor,
+  otherBranch,
+  packingListCommandId,
   readerFor,
   UnitList,
+  type Home,
 } from './command-fixture';
 import { insertOrder, insertOrderLine } from './purchasing-fixtures';
 
@@ -47,17 +51,18 @@ const headers = [
   'Weight unit',
 ];
 
-async function openLine(orderedValue = '100') {
+async function openLine(orderedValue = '100', orderHome = home()) {
+  const writer = { tenant: orderHome.tenant, branchId: orderHome.branch.id };
   return asUser(database, home().user, async (tx: AppDatabase) => {
     const number = `PO-${(orderCount += 1)}`;
-    const purchaseOrderId = await insertOrder(tx, at(), {
+    const purchaseOrderId = await insertOrder(tx, writer, {
       supplierId,
       number,
       status: 'confirmed',
     });
     return {
       number,
-      lineId: await insertOrderLine(tx, at(), {
+      lineId: await insertOrderLine(tx, writer, {
         purchaseOrderId,
         itemId: itemA,
         lineNumber: 1,
@@ -68,67 +73,93 @@ async function openLine(orderedValue = '100') {
   });
 }
 
-async function commitOf(args: {
+interface PackingListFile {
   document: string;
   order: string;
   packages: [string, string][];
   units?: UnitList;
-  commandId?: string;
   replaces?: string | null;
   supplierId?: string;
-  granted?: readonly string[];
-}) {
-  const units = args.units ?? new UnitList();
-  const forSupplier = args.supplierId ?? supplierId;
-  const replaces = args.replaces ?? null;
+  importHome?: Home;
+}
+
+function readerOf(file: PackingListFile) {
+  const importHome = file.importHome ?? home();
   const base = readerFor(home().user, directory, () => Promise.resolve('2026-12-10'));
+  const units = file.units ?? new UnitList();
+  return {
+    ...base,
+    activeBranchId: importHome.branch.id,
+    ports: { ...base.ports, lookupUnits: units.lookup },
+  };
+}
+
+function previewPayloadOf(file: PackingListFile) {
+  return {
+    supplierId: file.supplierId ?? supplierId,
+    expectedArrivalDate: '2026-12-10',
+    vehicleRef: null,
+    replaces: file.replaces ?? null,
+    fileFormat: 'xlsx',
+    decimalSeparator: '.',
+    dateFormat: 'YYYY-MM-DD',
+    mapping: { fields: {}, attributes: {} },
+  };
+}
+
+function fileBytesOf(file: PackingListFile) {
+  return writeXlsx([
+    {
+      name: 'Packages',
+      headerBlock: [
+        ['Supplier document number', file.document],
+        ['Document date', '2026-12-01'],
+      ],
+      headers,
+      rows: file.packages.map(([name, qty]) => [
+        file.order,
+        '1',
+        'ITEM-A',
+        name,
+        'box',
+        null,
+        qty,
+        'MTR',
+        null,
+        null,
+        null,
+      ]),
+      textColumns: [6],
+    },
+  ]);
+}
+
+async function previewOf(file: PackingListFile) {
+  return previewPackingList(readerOf(file), {
+    payload: previewPayloadOf(file),
+    fileBytes: await fileBytesOf(file),
+  });
+}
+
+async function commitOf(
+  args: PackingListFile & { commandId?: string | null; granted?: readonly string[] },
+) {
+  const importHome = args.importHome ?? home();
+  const { replaces, supplierId: forSupplier } = previewPayloadOf(args);
   const commandId =
     args.commandId ??
-    deriveCommandId(
-      forSupplier,
-      replaces === null
-        ? `supplier_document:${args.document}`
-        : `supplier_document:${args.document}:replaces:${replaces}`,
-    );
-  return commitPackingList({
-    reader: { ...base, ports: { ...base.ports, lookupUnits: units.lookup } },
-    writer: await callerWith(home().user, args.granted),
-    options: optionsFor(home(), directory, { units }),
-    payload: {
-      commandId,
+    packingListCommandId({
       supplierId: forSupplier,
-      expectedArrivalDate: '2026-12-10',
-      vehicleRef: null,
+      document: args.document,
       replaces,
-      fileFormat: 'xlsx',
-      decimalSeparator: '.',
-      dateFormat: 'YYYY-MM-DD',
-      mapping: { fields: {}, attributes: {} },
-    },
-    fileBytes: await writeXlsx([
-      {
-        name: 'Packages',
-        headerBlock: [
-          ['Supplier document number', args.document],
-          ['Document date', '2026-12-01'],
-        ],
-        headers,
-        rows: args.packages.map(([name, qty]) => [
-          args.order,
-          '1',
-          'ITEM-A',
-          name,
-          'box',
-          null,
-          qty,
-          'MTR',
-          null,
-          null,
-          null,
-        ]),
-        textColumns: [6],
-      },
-    ]),
+      branchId: importHome.branch.id,
+    });
+  return commitPackingList({
+    reader: readerOf(args),
+    writer: await callerWith(home().user, args.granted),
+    options: optionsFor(importHome, directory, { units: args.units ?? new UnitList() }),
+    payload: { ...previewPayloadOf(args), commandId },
+    fileBytes: await fileBytesOf(args),
   });
 }
 
@@ -314,7 +345,7 @@ describe('committing a packing list', () => {
 
   it('#45 TC8 finishes a draft when the file is sent again after a failed submit', async () => {
     const first = await openLine();
-    const commandId = deriveCommandId(supplierId, 'supplier_document:PL-RETRY');
+    const commandId = packingListCommandId({ supplierId, document: 'PL-RETRY' });
     const unit = {
       label: 'P1',
       typeKey: 'box',
@@ -399,6 +430,52 @@ describe('committing a packing list', () => {
     expect(stored.find((row) => row.id === original.expectedReceiptId)?.status).toBe('voided');
   });
 
+  it('#1171 TC1 imports a document at another branch once its first receipt is voided', async () => {
+    const homeLine = await openLine();
+    const first = await commitOf({
+      document: 'PL-MOVED',
+      order: homeLine.number,
+      packages: [['P1', '10']],
+    });
+    await voidReceipt(first.expectedReceiptId, 2);
+    const importHome = otherBranch();
+    await createSeries(importHome, 'B-');
+    const otherLine = await openLine('100', importHome);
+
+    const moved = await commitOf({
+      document: 'PL-MOVED',
+      order: otherLine.number,
+      packages: [['P1', '10']],
+      importHome,
+    });
+
+    expect((await receipts()).find((row) => row.id === moved.expectedReceiptId)).toMatchObject({
+      branchId: importHome.branch.id,
+      status: 'submitted',
+      supplierDocumentRef: 'PL-MOVED',
+      replaces: null,
+    });
+  });
+
+  it('#1171 TC2 refuses a document at another branch while its first receipt is live', async () => {
+    const homeLine = await openLine();
+    await commitOf({ document: 'PL-LIVE', order: homeLine.number, packages: [['P1', '10']] });
+    const importHome = otherBranch();
+    const otherLine = await openLine('100', importHome);
+
+    await expect(
+      commitOf({
+        document: 'PL-LIVE',
+        order: otherLine.number,
+        packages: [['P1', '10']],
+        importHome,
+      }),
+    ).rejects.toMatchObject({
+      refusalCode: purchasingCommandErrors.supplierDocumentInUse.code,
+    });
+    expect(await receipts()).toHaveLength(1);
+  });
+
   it('#317 TC2 replaces naming a live, other-supplier or other-document receipt is replaces_invalid', async () => {
     const ours = await openLine();
     const live = await commitOf({
@@ -479,10 +556,110 @@ describe('committing a packing list', () => {
     });
   });
 
+  it('#1173 TC1 a file that declares the whole open quantity is answered again, not refused', async () => {
+    const first = await openLine('100');
+    const file: PackingListFile = {
+      document: 'PL-FULL',
+      order: first.number,
+      packages: [['P1', '100']],
+    };
+    const once = await commitOf(file);
+
+    const preview = await previewOf(file);
+    expect(preview.rows.map((row) => row.outcome)).toEqual(['ready']);
+    expect(preview.lines[0]?.alreadyDeclared).toEqual({ value: '0', unit: 'MTR' });
+    expect(preview.liveReceipt).toMatchObject({ id: once.expectedReceiptId, status: 'submitted' });
+
+    expect(await commitOf(file)).toEqual(once);
+    expect(await receipts()).toHaveLength(1);
+  });
+
+  it('#1173 TC2 the same file after a void makes a new receipt that replaces the voided one', async () => {
+    const first = await openLine('100');
+    const file: PackingListFile = {
+      document: 'PL-AGAIN',
+      order: first.number,
+      packages: [['P1', '100']],
+    };
+    const voided = await commitOf(file);
+    await voidReceipt(voided.expectedReceiptId, 2);
+
+    const { commandId } = await previewOf(file);
+    const again = await commitOf({ ...file, commandId });
+
+    expect(again.expectedReceiptId).not.toBe(voided.expectedReceiptId);
+    expect((await receipts()).find((row) => row.id === again.expectedReceiptId)).toMatchObject({
+      status: 'submitted',
+      replaces: voided.expectedReceiptId,
+    });
+    expect(await commitOf({ ...file, commandId })).toEqual(again);
+  });
+
+  it('#1173 TC3 each corrected file replaces the newest voided receipt of its document', async () => {
+    const first = await openLine('100');
+    const importAndVoid = async (quantity: string) => {
+      const file: PackingListFile = {
+        document: 'PL-CHAIN',
+        order: first.number,
+        packages: [['P1', quantity]],
+      };
+      const { commandId } = await previewOf(file);
+      const { expectedReceiptId } = await commitOf({ ...file, commandId });
+      await voidReceipt(expectedReceiptId, 2);
+      return expectedReceiptId;
+    };
+    const original = await importAndVoid('100');
+    const corrected = await importAndVoid('90');
+    const correctedAgain = await importAndVoid('80');
+
+    const stored = new Map((await receipts()).map((row) => [row.id, row.replaces]));
+    expect(stored.size).toBe(3);
+    expect(stored.get(original)).toBeNull();
+    expect(stored.get(corrected)).toBe(original);
+    expect(stored.get(correctedAgain)).toBe(corrected);
+  });
+
+  it('#1173 TC4 a document in use is refused as in use, not as beyond tolerance', async () => {
+    const first = await openLine('10');
+    await saveDraftReceipt({ lineId: first.lineId, document: 'PL-IN-USE' });
+    await expect(
+      commitOf({ document: 'PL-IN-USE', order: first.number, packages: [['P1', '10']] }),
+    ).rejects.toMatchObject({ refusalCode: purchasingCommandErrors.supplierDocumentInUse.code });
+  });
+
+  it('#1173 TC5 a replaces that names an unknown receipt is replaces_invalid', async () => {
+    const first = await openLine();
+    await expect(
+      commitOf({
+        document: 'PL-UNKNOWN',
+        order: first.number,
+        packages: [['P1', '10']],
+        replaces: uuidv7(),
+      }),
+    ).rejects.toMatchObject({ refusalCode: packingListErrors.replacesInvalid.code });
+  });
+
+  it('#1173 TC6 an import whose stored receipt is voided is refused, not reported as imported', async () => {
+    const first = await openLine('100');
+    const original: PackingListFile = {
+      document: 'PL-STALE',
+      order: first.number,
+      packages: [['P1', '100']],
+    };
+    const replaced = await commitOf(original);
+    await voidReceipt(replaced.expectedReceiptId, 2);
+    const corrected = { ...original, replaces: replaced.expectedReceiptId };
+    await voidReceipt((await commitOf(corrected)).expectedReceiptId, 2);
+
+    await expect(commitOf(corrected)).rejects.toMatchObject({
+      refusalCode: purchasingCommandErrors.expectedReceiptVoided.code,
+    });
+  });
+
   it("#45 TC1 stores each package's supplier attributes", async () => {
     const first = await openLine();
     const attributeHeaders = [...headers, 'Actual length (MTR)', 'Dyed on'];
-    const commandId = deriveCommandId(supplierId, 'supplier_document:PL-ATTR-COMMIT');
+    const commandId = packingListCommandId({ supplierId, document: 'PL-ATTR-COMMIT' });
     const result = await commitPackingList({
       reader: readerFor(home().user, directory, () => Promise.resolve('2026-12-10')),
       writer: await callerWith(home().user),

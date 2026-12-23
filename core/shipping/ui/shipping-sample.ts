@@ -34,6 +34,7 @@ export function createShippingSample(): { ready: DispatchSheet; shipped: Dispatc
     vehicleRef: 'TRK-7781',
     driverName: 'Rahul K',
     sealRef: null,
+    deliveryNoteRef: 'DN-1140',
     passNumber: 'GP-00001',
     passCode: shippingSamplePassCode,
     createdBy: clerk,

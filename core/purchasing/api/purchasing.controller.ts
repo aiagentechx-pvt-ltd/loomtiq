@@ -68,7 +68,7 @@ import {
   supplierTermsSave,
 } from '../domain/permissions';
 import {
-  assertSameReceipt,
+  assertSameDocument,
   commandOptions,
   reader,
   sendStoredFile,
@@ -375,7 +375,7 @@ export class PurchasingController {
   @HttpCode(HttpStatus.OK)
   @RequirePermission(permissionKey(goodsReceiptSave))
   async confirm(@Req() request: PurchasingRequest, @Param('id') id: string, @Body() body: unknown) {
-    assertSameReceipt(id, body, 'goodsReceiptId');
+    assertSameDocument(id, body, 'goodsReceiptId');
     const principal = signedIn(request);
     const options = await commandOptions(principal, this.deps);
     return executeCommand(
@@ -389,7 +389,7 @@ export class PurchasingController {
   @HttpCode(HttpStatus.OK)
   @RequirePermission(permissionKey(goodsReceiptCancel))
   async discard(@Req() request: PurchasingRequest, @Param('id') id: string, @Body() body: unknown) {
-    assertSameReceipt(id, body, 'goodsReceiptId');
+    assertSameDocument(id, body, 'goodsReceiptId');
     const principal = signedIn(request);
     const options = await commandOptions(principal, this.deps);
     return executeCommand(
@@ -407,7 +407,7 @@ export class PurchasingController {
     @Param('id') id: string,
     @Body() body: unknown,
   ) {
-    assertSameReceipt(id, body, 'goodsReceiptId');
+    assertSameDocument(id, body, 'goodsReceiptId');
     const principal = signedIn(request);
     const options = await commandOptions(principal, this.deps);
     return executeCommand(
@@ -436,7 +436,7 @@ export class PurchasingController {
     target: { id: string; body: unknown },
     command: (options: PurchasingCommandOptions) => CommandDefinition<TInput, TResult>,
   ) {
-    assertSameReceipt(target.id, target.body, 'expectedReceiptId');
+    assertSameDocument(target.id, target.body, 'expectedReceiptId');
     const principal = signedIn(request);
     const options = await commandOptions(principal, this.deps);
     return executeCommand(await writeCaller(principal, this.deps), command(options), target.body);

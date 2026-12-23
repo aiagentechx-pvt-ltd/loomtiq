@@ -50,6 +50,7 @@ const readySheet = {
   vehicleRef: 'KA01AB1234',
   driverName: 'Ravi',
   sealRef: null,
+  deliveryNoteRef: null,
   passNumber: 'GP-00001',
   passCode,
   createdBy: person,
@@ -87,6 +88,14 @@ describe('FGD-T02 dispatch contract', () => {
     expect(parsed.sealRef).toBeNull();
   });
 
+  it('#462 TC1 takes a delivery note without the spaces around it, and none when it is left out', () => {
+    const typed = createDispatchSchema.parse({ ...createBody, deliveryNoteRef: ' DN-1140 ' });
+    const leftOut = createDispatchSchema.parse(createBody);
+
+    expect(typed.deliveryNoteRef).toBe('DN-1140');
+    expect(leftOut.deliveryNoteRef).toBeNull();
+  });
+
   it.each([
     [
       'a command id that is not UUIDv7',
@@ -107,6 +116,12 @@ describe('FGD-T02 dispatch contract', () => {
     ],
     ['a 31-character vehicle', { vehicleRef: 'V'.repeat(31) }, 'vehicleRef'],
     ['a customer name with a NUL', { customerName: 'A\u0000B' }, 'customerName'],
+    [
+      'a delivery note over 100 characters',
+      { deliveryNoteRef: 'D'.repeat(101) },
+      'deliveryNoteRef',
+    ],
+    ['a delivery note with a NUL', { deliveryNoteRef: 'A\u0000B' }, 'deliveryNoteRef'],
     ['a destination with a NUL', { destination: 'A\u0000B' }, 'destination'],
     [
       'a line with an unknown kind',

@@ -1,0 +1,4 @@
+{
+  "$comment": "The most the scripts and stylesheets named in the built index.html may weigh together, each gzipped at level 9. Raise it only in a reviewed change that says what grew and why.",
+  "maxGzipBytes": 560000
+}

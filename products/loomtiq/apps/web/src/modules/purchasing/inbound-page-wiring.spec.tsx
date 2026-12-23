@@ -5,15 +5,21 @@ import { afterEach, describe, expect, it, vi, type Mock } from 'vitest';
 import type { InboundBoardRow } from '@loomtiq/contracts';
 import type { GateApi } from '@loomtiq/gate/ui';
 import { MemoryInventoryReadApi } from '@loomtiq/inventory/ui';
-import { MemoryPurchasingReadApi } from '@loomtiq/purchasing/ui';
+import {
+  MemoryPurchasingApi,
+  MemoryPurchasingReadApi,
+  packingListSampleFiles,
+  receivingSamplePeople,
+} from '@loomtiq/purchasing/ui';
 import { UiKitProvider } from '@loomtiq/ui/shell';
 import type { MenuResponse } from '../../session/menu';
 import { webRoutes } from '../registry';
 import InboundPage from './inbound-page';
+import { chooseArrival, openUpload, uploadNamed } from './packing-list-fixtures';
 
 const wiring = vi.hoisted(
   (): {
-    purchasing: MemoryPurchasingReadApi | null;
+    purchasing: MemoryPurchasingReadApi | MemoryPurchasingApi | null;
     onSite: Mock<GateApi['onSite']>;
     grants: MenuResponse['menus'];
   } => ({ purchasing: null, onSite: vi.fn<GateApi['onSite']>(), grants: [] }),
@@ -240,5 +246,37 @@ describe('inbound page wiring', () => {
 
     const tile = await screen.findByRole('button', { name: /Awaiting put-away/ });
     expect(await within(tile).findByText(String(queue.counts.released))).toBeInTheDocument();
+  });
+
+  it.each([
+    { who: 'may void and enter', actions: ['view', 'save', 'edit', 'cancel'], buttons: 1 },
+    { who: 'may not void', actions: ['view', 'save', 'edit'], buttons: 0 },
+    { who: 'may not submit', actions: ['view', 'save', 'cancel'], buttons: 0 },
+  ])(
+    'PUR-T10g TC1 shows a person who $who $buttons Replace it buttons',
+    async ({ actions, buttons }) => {
+      wiring.grants = [{ module: 'purchasing', menu: 'expected-receipt', actions }];
+      wiring.purchasing = new MemoryPurchasingApi({
+        currentUserId: receivingSamplePeople.counter.id,
+      });
+      renderInbound();
+      await openUpload();
+      await chooseArrival('2026-12-10');
+      await uploadNamed(packingListSampleFiles.liveReceipt);
+
+      expect(await screen.findByText('This document is already on ER-0001.')).toBeInTheDocument();
+      expect(screen.queryAllByRole('button', { name: 'Replace it' })).toHaveLength(buttons);
+    },
+  );
+
+  it('#1192 TC1 offers no upload to a person who may not enter expected receipts', async () => {
+    wiring.grants = [viewRight];
+    wiring.purchasing = new MemoryPurchasingReadApi();
+    renderInbound();
+
+    await screen.findByRole('table', { name: 'Inbound' });
+    expect(
+      screen.queryByRole('button', { name: 'Upload packing list (Excel)' }),
+    ).not.toBeInTheDocument();
   });
 });

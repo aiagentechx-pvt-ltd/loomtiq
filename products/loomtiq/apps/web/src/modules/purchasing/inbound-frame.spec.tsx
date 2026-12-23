@@ -9,6 +9,7 @@ import {
   receivingSamplePeople,
 } from '@loomtiq/purchasing/ui';
 import { UiKitProvider } from '@loomtiq/ui/shell';
+import { pickUploadSupplier } from './packing-list-fixtures';
 
 afterEach(() => {
   cleanup();
@@ -34,6 +35,7 @@ function renderBoard(withUpload: boolean) {
 async function importSamplePackingList() {
   await screen.findByRole('table', { name: 'Inbound' });
   await userEvent.click(screen.getByRole('button', { name: 'Upload packing list (Excel)' }));
+  await pickUploadSupplier();
   await userEvent.click(await screen.findByLabelText(/Expected arrival/));
   fireEvent.click(await screen.findByTitle('2026-12-10'));
   await userEvent.upload(
@@ -85,17 +87,11 @@ describe('inbound board frame', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('#750 TC3 New expected receipt is disabled and its reason is linked', async () => {
+  it('#38 TC1 without the callback the header offers no new expected receipt', async () => {
     renderBoard(true);
     await screen.findByRole('table', { name: 'Inbound' });
 
-    const button = screen.getByRole('button', { name: 'New expected receipt' });
-    expect(button).toBeDisabled();
-    const reasonId = button.getAttribute('aria-describedby');
-    expect(reasonId).not.toBeNull();
-    expect(document.getElementById(reasonId ?? '')).toHaveTextContent(
-      'Creating an expected receipt here is not built yet.',
-    );
+    expect(screen.queryByRole('button', { name: '+ New ASN' })).not.toBeInTheDocument();
   });
 
   it('#750 TC4 the dock card has its heading, legend and the nothing-yet message', async () => {

@@ -10,6 +10,7 @@ import {
   SupplierPackingListScreen,
   type SupplierPortalApi,
 } from '@loomtiq/purchasing/ui';
+import { writeRefusal } from '@loomtiq/write/envelope';
 import { UiKitProvider } from '@loomtiq/ui/shell';
 
 afterEach(cleanup);
@@ -108,6 +109,15 @@ describe('supplier packing list screen', () => {
     expect(preview.mock.calls[0]?.[0].request.vehicleRef).toHaveLength(101);
   });
 
+  it('PUR-T10g TC1 says which receipt the document is on, and offers a supplier no replacement', async () => {
+    renderScreen(new MemorySupplierPortalApi());
+
+    await uploadNamed(packingListSampleFiles.liveReceipt);
+
+    expect(await screen.findByText('This document is already on ER-0001.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Replace it' })).not.toBeInTheDocument();
+  });
+
   it('SUP-W02 TC4 shows a refused row with its reason and keeps Import disabled', async () => {
     renderScreen(new MemorySupplierPortalApi());
 
@@ -135,23 +145,24 @@ describe('supplier packing list screen', () => {
     expect(await screen.findByText(error.message)).toBeInTheDocument();
   });
 
-  it('SUP-W02 TC4 shows a refused submit inline and stays on the upload', async () => {
-    const api = new MemorySupplierPortalApi();
-    api.commitPackingList = () =>
-      Promise.resolve({
-        ok: false,
-        failure: {
-          code: supplierPortalErrors.rateLimited.code,
-          message: supplierPortalErrors.rateLimited.message,
-        },
-      });
-    renderScreen(api);
-    await uploadNamed(packingListSampleFiles.clean);
-    await screen.findByRole('table', { name: 'Package rows' });
+  it.each([
+    supplierPortalErrors.rateLimited,
+    { code: 'AUTH-005', message: 'You do not have access to this.' },
+  ])(
+    'SUP-W02 TC4 shows a submit refused with $code inline and keeps the preview',
+    async (error) => {
+      const api = new MemorySupplierPortalApi();
+      api.commitPackingList = () => Promise.resolve(writeRefusal(error));
+      renderScreen(api);
+      await uploadNamed(packingListSampleFiles.clean);
+      await screen.findByRole('table', { name: 'Package rows' });
+      api.previewPackingList = () => Promise.resolve(writeRefusal(error));
 
-    await userEvent.click(screen.getByRole('button', { name: 'Import' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Import' }));
 
-    expect(await screen.findByText(supplierPortalErrors.rateLimited.message)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Gate pass' })).not.toBeInTheDocument();
-  });
+      expect(await screen.findByText(error.message)).toBeInTheDocument();
+      expect(screen.getByRole('table', { name: 'Package rows' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Gate pass' })).not.toBeInTheDocument();
+    },
+  );
 });

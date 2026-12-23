@@ -88,7 +88,7 @@ export const GateTileFailed: Story = {
 };
 
 const uploadApi = new MemoryPurchasingApi({ currentUserId: receivingSamplePeople.counter.id });
-/** With a packing list API the header offers Upload packing list (Excel) beside the disabled New expected receipt. */
+/** With a packing list API the header offers Upload packing list (Excel) beside + New ASN. */
 export const WithUpload: Story = {
-  args: { api: uploadApi, packingListApi: uploadApi },
+  args: { api: uploadApi, packingListApi: uploadApi, onNewExpectedReceipt: doNothing },
 };

@@ -494,9 +494,10 @@ describe('Security settings screen', () => {
     setNumber('Sign out after no activity for', '45');
     fireEvent.click(saveButton());
     expect(await screen.findByText(/Ravi Kumar changed these settings/)).toBeTruthy();
-    await ready();
+    await waitFor(() => {
+      expect(numberInput('Minimum length').value).toBe('14');
+    });
     expect(numberInput('Sign out after no activity for').value).toBe('45');
-    expect(numberInput('Minimum length').value).toBe('14');
     expect(within(row('idleMinutes')).getByText('Changed')).toBeTruthy();
     fireEvent.click(saveButton());
     await waitFor(() => {

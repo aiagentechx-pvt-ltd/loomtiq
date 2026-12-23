@@ -14,6 +14,7 @@ const newDispatch = (commandId: string, customerReference: string) => ({
   vehicleRef: 'TRK-9',
   driverName: 'Driver',
   sealRef: null,
+  deliveryNoteRef: null,
   lines: [{ kind: 'unit' as const, handlingUnitId: shippingSampleIds.handlingUnit }],
 });
 
