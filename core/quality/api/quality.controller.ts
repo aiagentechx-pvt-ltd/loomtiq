@@ -28,6 +28,7 @@ import { readInspectionRun } from '../application/read-inspection-run';
 import { readInspectionSetup } from '../application/read-inspection-setup';
 import { recordDefectCommand } from '../application/record-defect';
 import { recordReceiptResultCommand } from '../application/record-receipt-result';
+import { rejectReceiptCommand } from '../application/reject-receipt';
 import { recordResultCommand } from '../application/record-result';
 import { readRequest } from '../application/read-request';
 import { readRequestFindings } from '../application/read-request-findings';
@@ -113,6 +114,23 @@ export class QualityController {
     return executeCommand(
       await this.callerOf(principal),
       recordReceiptResultCommand({ branchId: principal.branchId }),
+      body,
+    );
+  }
+
+  @Post('receipt-rejections')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(dispositionSave))
+  async rejectReceipt(@Req() request: QualityRequest, @Body() body: unknown) {
+    const principal = signedInWithBranch(request);
+    const businessDate = await this.deps.businessDateOf?.(principal.branchId);
+    return executeCommand(
+      await this.callerOf(principal),
+      rejectReceiptCommand({
+        branchId: principal.branchId,
+        ports: this.deps.ports,
+        ...(businessDate === undefined ? {} : { businessDate }),
+      }),
       body,
     );
   }

@@ -1,0 +1,195 @@
+import { qualityDecisionErrors } from '@loomtiq/contracts';
+import { uuidv7 } from '@loomtiq/db';
+import { asUser } from '@loomtiq/testing';
+import { deriveCommandId, executeCommand } from '@loomtiq/write';
+import { rejectReceiptCommand } from '../../application/reject-receipt';
+import { disposition } from '../../infra/schema';
+import { auditedEntityIds, clerk, refusalBody } from './capture-fixtures';
+import {
+  decideWith,
+  decisionBodyAt,
+  storedDispositions,
+  storedInspectionRequest,
+} from './decide-fixtures';
+import {
+  branchOf,
+  callerOf,
+  create,
+  createSeries,
+  database,
+  fakeStatusPort,
+  GRANTED,
+  home,
+  requestBody,
+} from './request-fixtures';
+
+const RECEIPT = { module: 'purchasing', type: 'goods_receipt', id: 'GR-RCV2' };
+
+describe('reject a whole receipt', () => {
+  const status = fakeStatusPort();
+  const decisionBody = decisionBodyAt(1);
+
+  beforeEach(async () => {
+    await database.reset();
+    await createSeries(clerk(), branchOf(home(), 0).companyId);
+    status.calls.length = 0;
+    status.behaviour.refuse = false;
+  });
+
+  async function goodsReceiptRequest(lineId: string) {
+    const { data: created } = await create(
+      clerk(),
+      requestBody({
+        stockKeyId: uuidv7(),
+        sourceDocument: { ...RECEIPT, lineId },
+      }),
+    );
+    return created.requestId;
+  }
+
+  async function threeRequestsOfOneReceipt() {
+    const first = await goodsReceiptRequest('L-1');
+    const second = await goodsReceiptRequest('L-2');
+    const third = await goodsReceiptRequest('L-3');
+    return { first, second, third };
+  }
+
+  function rejectBody(overrides: Record<string, unknown> = {}) {
+    return {
+      commandId: uuidv7(),
+      receipt: RECEIPT,
+      reasonCode: 'quality_reject',
+      ...overrides,
+    };
+  }
+
+  async function reject(
+    body: unknown,
+    options: { granted?: ReadonlySet<string>; user?: ReturnType<typeof clerk> } = {},
+  ) {
+    const branch = branchOf(home(), 0);
+    const command = rejectReceiptCommand({
+      branchId: branch.id,
+      ports: { changeStockStatus: status.changeStockStatus },
+    });
+    return executeCommand(await callerOf(options.user ?? clerk(), options.granted), command, body);
+  }
+
+  function storedReceiptDispositions() {
+    return asUser(database, clerk(), (tx) => tx.select().from(disposition));
+  }
+
+  it('QUA-RCV2 TC1 rejects three undecided requests of one receipt as three rejects, three movements and one result', async () => {
+    const { first, second, third } = await threeRequestsOfOneReceipt();
+    const body = rejectBody();
+    const { data: rejected } = await reject(body);
+    expect(rejected.rejected).toHaveLength(3);
+    expect(rejected.skipped).toEqual([]);
+    expect(status.calls).toHaveLength(3);
+    expect(status.calls.map((call) => call.commandId).sort()).toEqual(
+      [first, second, third].map((requestId) => deriveCommandId(body.commandId, requestId)).sort(),
+    );
+    expect(status.calls[0]?.lines[0]).toMatchObject({
+      quantity: { value: '120.500000', unit: 'MTR' },
+      toStatus: 'blocked',
+      toStatusReason: 'rejected',
+    });
+    expect(await storedReceiptDispositions()).toHaveLength(3);
+    expect(await storedDispositions(first)).toMatchObject([{ action: 'reject', state: 'posted' }]);
+    expect(await storedInspectionRequest(first)).toMatchObject({ state: 'decided' });
+    expect(await storedInspectionRequest(second)).toMatchObject({ state: 'decided' });
+    expect(await storedInspectionRequest(third)).toMatchObject({ state: 'decided' });
+    expect(await auditedEntityIds('disposition')).toHaveLength(3);
+  });
+
+  it('QUA-RCV2 TC2 refuses a receipt whose request was already released, naming its number, and stores nothing', async () => {
+    const { first, second } = await threeRequestsOfOneReceipt();
+    await decideWith(status, decisionBody(first));
+    const released = await storedInspectionRequest(first);
+    if (!released) {
+      throw new Error('QUA-RCV2 TC2 needs the released request');
+    }
+    const refusal = await refusalBody(reject(rejectBody()));
+    expect(refusal).toMatchObject({
+      code: qualityDecisionErrors.receiptAlreadyReleased.code,
+      fields: [{ field: 'receipt', message: expect.stringContaining(released.number) }],
+    });
+    expect(await storedDispositions(second)).toEqual([]);
+    expect(await storedInspectionRequest(second)).toMatchObject({ state: 'ready' });
+    expect(status.calls).toHaveLength(1);
+  });
+
+  it('QUA-RCV2 TC3 skips a request that was already rejected and lists it', async () => {
+    const { first, second, third } = await threeRequestsOfOneReceipt();
+    await decideWith(status, decisionBody(first, { action: 'reject', reason: 'Shade off' }));
+    const alreadyRejected = await storedInspectionRequest(first);
+    if (!alreadyRejected) {
+      throw new Error('QUA-RCV2 TC3 needs the rejected request');
+    }
+    const { data: rejected } = await reject(rejectBody());
+    expect(rejected.skipped).toEqual([{ requestId: first, number: alreadyRejected.number }]);
+    expect(rejected.rejected.map((row) => row.requestId).sort()).toEqual([second, third].sort());
+    expect(await storedDispositions(first)).toHaveLength(1);
+    expect(await storedDispositions(second)).toHaveLength(1);
+    expect(await storedDispositions(third)).toHaveLength(1);
+    expect(status.calls).toHaveLength(3);
+  });
+
+  it('QUA-RCV2 TC4 stores nothing when inventory refuses one status change', async () => {
+    const { first, second, third } = await threeRequestsOfOneReceipt();
+    const refusing = fakeStatusPort();
+    let calls = 0;
+    const changeStockStatus: typeof refusing.changeStockStatus = async (call) => {
+      calls += 1;
+      if (calls === 2) {
+        refusing.behaviour.refuse = true;
+      }
+      return refusing.changeStockStatus(call);
+    };
+    const branch = branchOf(home(), 0);
+    await expect(
+      executeCommand(
+        await callerOf(clerk()),
+        rejectReceiptCommand({
+          branchId: branch.id,
+          ports: { changeStockStatus },
+        }),
+        rejectBody(),
+      ),
+    ).rejects.toThrow('insufficient_stock');
+    expect(await storedReceiptDispositions()).toEqual([]);
+    expect(await storedInspectionRequest(first)).toMatchObject({ state: 'ready' });
+    expect(await storedInspectionRequest(second)).toMatchObject({ state: 'ready' });
+    expect(await storedInspectionRequest(third)).toMatchObject({ state: 'ready' });
+  });
+
+  it('QUA-RCV2 TC5 replays the same command id and refuses a different payload', async () => {
+    await threeRequestsOfOneReceipt();
+    const body = rejectBody();
+    const first = await reject(body);
+    const replay = await reject(body);
+    expect(replay.data).toEqual(first.data);
+    expect(await storedReceiptDispositions()).toHaveLength(3);
+    expect(status.calls).toHaveLength(3);
+    await expect(reject({ ...body, reasonCode: 'quality_fail' })).rejects.toMatchObject({
+      code: 'idempotency_conflict',
+    });
+  });
+
+  it('QUA-RCV2 TC6 refuses a user without the save key and a branch outside the scope', async () => {
+    const { first } = await threeRequestsOfOneReceipt();
+    const withoutKey = new Set([...GRANTED].filter((key) => key !== 'quality.disposition.save'));
+    await expect(reject(rejectBody(), { granted: withoutKey })).rejects.toMatchObject({
+      code: 'AUTH-005',
+    });
+    const otherBranchUser = home().users.branch[1];
+    if (!otherBranchUser) {
+      throw new Error('the fixture needs a user on branch 1');
+    }
+    await expect(reject(rejectBody(), { user: otherBranchUser })).rejects.toMatchObject({
+      code: 'AUTH-006',
+    });
+    expect(await storedDispositions(first)).toEqual([]);
+    expect(status.calls).toHaveLength(0);
+  });
+});

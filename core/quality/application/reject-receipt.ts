@@ -1,0 +1,300 @@
+import {
+  movementResultSchema,
+  qualityDecisionErrors,
+  receiptRejectedSchema,
+  rejectReceiptSchema,
+  type ChangeStatusCommand,
+  type ReceiptRejected,
+  type RejectReceiptInput,
+} from '@loomtiq/contracts';
+import { AuthError, AuthErrorCode, permissionKey } from '@loomtiq/auth';
+import { uuidv7, type AppDatabase } from '@loomtiq/db';
+import {
+  deriveCommandId,
+  WriteError,
+  WriteErrorCode,
+  writeErrorMessage,
+  type AuditedRow,
+  type CommandDefinition,
+  type CommandSession,
+} from '@loomtiq/write';
+import { dispositionSave } from '../domain/permissions';
+import {
+  findDispositionsOfRequests,
+  findRequestsToDecide,
+  insertDisposition,
+  insertDispositionLines,
+  markRequestDecided,
+  type NewDispositionLine,
+  type RequestToDecide,
+} from '../infra/disposition-repository';
+import {
+  findReleasedRequestNumber,
+  lockRequestsOfReceipt,
+  type RequestOfReceipt,
+} from '../infra/receipt-result-repository';
+import { DecisionRefusal } from './decision-refusal';
+import { auditedDecision, heldStock, type HeldStock } from './disposition-support';
+import type { QualityPorts } from './ports';
+
+const DECIDABLE_STATES = ['ready', 'awaiting_decision'];
+const REJECT_ACTION = 'reject';
+const REJECT_REASON_CODE = 'quality_reject';
+const REJECT_STATUS = 'blocked';
+const REJECT_STATUS_REASON = 'rejected';
+
+export interface RejectReceiptFactoryInput {
+  /** The principal's active branch; the body carries no branch (the write path strips scope keys). */
+  readonly branchId: string;
+  /** The branch's business date. Without one, the date of the stamp in UTC. */
+  readonly businessDate?: string;
+  readonly ports: Pick<QualityPorts, 'changeStockStatus'>;
+}
+
+interface RejectedRequest {
+  readonly requestId: string;
+  readonly dispositionId: string;
+  readonly movementId: string | null;
+}
+
+interface SkippedRequest {
+  readonly requestId: string;
+  readonly number: string;
+}
+
+function conflict(): WriteError {
+  return new WriteError(WriteErrorCode.conflict, writeErrorMessage(WriteErrorCode.conflict));
+}
+
+function requestNotReady(): WriteError {
+  return new WriteError(WriteErrorCode.invalid, writeErrorMessage(WriteErrorCode.invalid), {
+    fields: [{ field: 'requestId', message: qualityDecisionErrors.requestNotReady.message }],
+  });
+}
+
+function dispositionLineOf(line: HeldStock): NewDispositionLine {
+  return {
+    stockKeyId: line.stockKeyId,
+    handlingUnitCode: line.handlingUnitCode,
+    action: REJECT_ACTION,
+    quantityValue: line.quantity.value,
+    quantityUnit: line.quantity.unit,
+  };
+}
+
+function statusChangeBody(
+  command: { commandId: string; requestId: string },
+  planned: readonly HeldStock[],
+  context: { dispositionId: string; businessDate: string },
+): ChangeStatusCommand {
+  return {
+    commandId: deriveCommandId(command.commandId, command.requestId),
+    businessDate: context.businessDate,
+    reasonCode: REJECT_REASON_CODE,
+    dispositionId: context.dispositionId,
+    lines: planned.map((line) => ({
+      stockKeyId: line.stockKeyId,
+      quantity: line.quantity,
+      toStatus: REJECT_STATUS,
+      toStatusReason: REJECT_STATUS_REASON,
+    })),
+  };
+}
+
+/** Moves every held stock key through inventory. Null when the request holds no stock key. */
+async function postStock(
+  session: CommandSession<RejectReceiptInput>,
+  factory: RejectReceiptFactoryInput,
+  decision: { requestId: string; planned: readonly HeldStock[]; dispositionId: string },
+): Promise<string | null> {
+  const { requestId, planned, dispositionId } = decision;
+  if (planned.length === 0) {
+    return null;
+  }
+  const businessDate = factory.businessDate ?? session.stamp.at.toISOString().slice(0, 10);
+  const result = await factory.ports.changeStockStatus({
+    executeNested: session.executeNested,
+    branchId: factory.branchId,
+    command: statusChangeBody({ commandId: session.input.commandId, requestId }, planned, {
+      dispositionId,
+      businessDate,
+    }),
+  });
+  return movementResultSchema.parse(result).movementId;
+}
+
+function dispositionReason(input: RejectReceiptInput): string {
+  return input.note ?? input.reasonCode;
+}
+
+async function refuseUnrejectable(
+  tx: AppDatabase,
+  branchId: string,
+  input: RejectReceiptInput,
+): Promise<readonly RequestOfReceipt[]> {
+  const requests = await lockRequestsOfReceipt(tx, branchId, input.receipt);
+  if (requests.length === 0) {
+    throw new DecisionRefusal(qualityDecisionErrors.receiptNotFound, 'receipt');
+  }
+  const releasedNumber = await findReleasedRequestNumber(
+    tx,
+    requests.map((request) => request.id),
+  );
+  if (releasedNumber !== null) {
+    throw new DecisionRefusal(qualityDecisionErrors.receiptAlreadyReleased, 'receipt', [
+      releasedNumber,
+    ]);
+  }
+  return requests;
+}
+
+function loadDecidable(found: RequestToDecide | undefined): RequestToDecide {
+  if (!found) {
+    throw new WriteError(WriteErrorCode.notFound, writeErrorMessage(WriteErrorCode.notFound));
+  }
+  if (!DECIDABLE_STATES.includes(found.state)) {
+    throw requestNotReady();
+  }
+  return found;
+}
+
+async function rejectOne(
+  session: CommandSession<RejectReceiptInput>,
+  factory: RejectReceiptFactoryInput,
+  request: RequestToDecide,
+): Promise<{ rejected: RejectedRequest; auditedRows: readonly AuditedRow[] }> {
+  const planned = heldStock(request);
+  const dispositionId = uuidv7();
+  const movementId = await postStock(session, factory, {
+    requestId: request.id,
+    planned,
+    dispositionId,
+  });
+  const state = movementId === null ? 'recorded' : 'posted';
+  await insertDisposition(session.tx, session.stamp, {
+    id: dispositionId,
+    branchId: factory.branchId,
+    requestId: request.id,
+    action: REJECT_ACTION,
+    state,
+    reason: dispositionReason(session.input),
+    movementId,
+    decidedByName: session.actor.label,
+  });
+  await insertDispositionLines(session.tx, session.stamp, {
+    dispositionId,
+    branchId: factory.branchId,
+    lines: planned.map(dispositionLineOf),
+  });
+  const decided = await markRequestDecided(session.tx, request, {
+    ...session.stamp,
+    version: request.version + 1,
+  });
+  if (!decided) {
+    throw conflict();
+  }
+  return {
+    rejected: { requestId: request.id, dispositionId, movementId },
+    auditedRows: auditedDecision({
+      branchId: factory.branchId,
+      dispositionId,
+      request,
+      action: REJECT_ACTION,
+      state,
+      lineCount: planned.length,
+    }),
+  };
+}
+
+function skippedAudit(branchId: string, skipped: SkippedRequest): AuditedRow {
+  return {
+    entity: 'inspection_request',
+    entityId: skipped.requestId,
+    action: 'update',
+    branchId,
+    fields: [{ field: 'state', before: 'decided', after: 'decided' }],
+  };
+}
+
+async function rejectUndecided(
+  session: CommandSession<RejectReceiptInput>,
+  factory: RejectReceiptFactoryInput,
+  locked: readonly RequestOfReceipt[],
+): Promise<{
+  rejected: RejectedRequest[];
+  skipped: SkippedRequest[];
+  auditedRows: AuditedRow[];
+}> {
+  const requestIds = locked.map((request) => request.id);
+  const requests = await findRequestsToDecide(session.tx, {
+    requestIds,
+    branchId: factory.branchId,
+  });
+  const byId = new Map(requests.map((request) => [request.id, request]));
+  const dispositions = await findDispositionsOfRequests(session.tx, requestIds);
+  const rejected: RejectedRequest[] = [];
+  const skipped: SkippedRequest[] = [];
+  const auditedRows: AuditedRow[] = [];
+  for (const lockedRequest of locked) {
+    if (dispositions.has(lockedRequest.id)) {
+      skipped.push({ requestId: lockedRequest.id, number: lockedRequest.number });
+      continue;
+    }
+    const outcome = await rejectOne(session, factory, loadDecidable(byId.get(lockedRequest.id)));
+    rejected.push(outcome.rejected);
+    auditedRows.push(...outcome.auditedRows);
+  }
+  return { rejected, skipped, auditedRows };
+}
+
+function auditWhenNothingRejected(
+  branchId: string,
+  skipped: readonly SkippedRequest[],
+  auditedRows: AuditedRow[],
+): readonly AuditedRow[] {
+  if (auditedRows.length > 0) {
+    return auditedRows;
+  }
+  const firstSkipped = skipped[0];
+  if (!firstSkipped) {
+    throw new DecisionRefusal(qualityDecisionErrors.receiptNotFound, 'receipt');
+  }
+  return [...auditedRows, skippedAudit(branchId, firstSkipped)];
+}
+
+/**
+ * Rejects every request of a receipt that has no disposition yet. A posted release of any request
+ * refuses the whole command. Requests already decided are left alone and listed.
+ */
+export function rejectReceiptCommand(
+  factory: RejectReceiptFactoryInput,
+): CommandDefinition<RejectReceiptInput, ReceiptRejected> {
+  return {
+    module: 'quality',
+    name: 'reject_receipt',
+    permission: { kind: 'catalogue', key: permissionKey(dispositionSave) },
+    schema: rejectReceiptSchema,
+    commandId: (input) => input.commandId,
+    resultSchema: receiptRejectedSchema,
+    handle: async (session: CommandSession<RejectReceiptInput>) => {
+      const { input, tx, scope } = session;
+      if (!scope.branchIds.includes(factory.branchId)) {
+        throw new AuthError(AuthErrorCode.outsideScope, 'The branch is outside your scope.');
+      }
+      const locked = await refuseUnrejectable(tx, factory.branchId, input);
+      const outcome = await rejectUndecided(session, factory, locked);
+      return {
+        result: {
+          commandId: input.commandId,
+          rejected: outcome.rejected,
+          skipped: outcome.skipped,
+        },
+        auditedRows: auditWhenNothingRejected(
+          factory.branchId,
+          outcome.skipped,
+          outcome.auditedRows,
+        ),
+      };
+    },
+  };
+}

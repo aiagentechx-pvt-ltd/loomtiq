@@ -7,6 +7,7 @@ import {
   qualityDecisionErrors,
   receiptResultVerdicts,
   recordReceiptResultSchema,
+  rejectReceiptSchema,
   storedDispositionActions,
 } from '../src/quality-result';
 
@@ -114,5 +115,25 @@ describe('record a receipt result', () => {
     expect(qualityDecisionErrors.receiptResultExists.code).toBe('receipt_result_exists');
     expect(qualityDecisionErrors.receiptAlreadyReleased.code).toBe('receipt_already_released');
     expect(qualityDecisionErrors.receiptResultFailed.code).toBe('receipt_result_failed');
+  });
+});
+
+describe('reject a whole receipt', () => {
+  const receipt = { module: 'purchasing', type: 'goods_receipt', id: 'GR-1' };
+  const body = {
+    commandId: id,
+    receipt,
+    reasonCode: 'quality_reject',
+  };
+
+  it('QUA-RCV2 TC1 accepts a reject with a reason code and an optional note', () => {
+    expect(rejectReceiptSchema.safeParse(body).success).toBe(true);
+    expect(rejectReceiptSchema.safeParse({ ...body, note: 'Shade off' }).success).toBe(true);
+  });
+
+  it('QUA-RCV2 TC1 refuses a body with no reason code', () => {
+    const refused = rejectReceiptSchema.safeParse({ commandId: id, receipt });
+    expect(refused.success).toBe(false);
+    expect(refused.error?.issues[0]?.path).toEqual(['reasonCode']);
   });
 });

@@ -23,6 +23,7 @@ export const postingStates = ['not_applicable', 'pending', 'posted', 'failed'] a
 export const qualityCommandPaths = {
   disposition: '/v1/quality/requests/{requestId}/disposition',
   receiptResults: '/v1/quality/receipt-results',
+  receiptRejections: '/v1/quality/receipt-rejections',
 } as const;
 
 /** A receipt result is pass or fail. A lot result may also be within_tolerance. */
@@ -184,3 +185,31 @@ export const requestReceiptResultSchema = z.object({
 export type RecordReceiptResultInput = z.infer<typeof recordReceiptResultSchema>;
 export type ReceiptResultRecorded = z.infer<typeof receiptResultRecordedSchema>;
 export type RequestReceiptResult = z.infer<typeof requestReceiptResultSchema>;
+
+/** One command rejects every undecided request of a receipt. The branch comes from the signed-in scope. */
+export const rejectReceiptSchema = z.object({
+  commandId,
+  receipt: receiptRefSchema,
+  reasonCode: code,
+  note: receiptNote,
+});
+
+export const receiptRejectedSchema = z.object({
+  commandId,
+  rejected: z.array(
+    z.object({
+      requestId: id,
+      dispositionId: id,
+      movementId: id.nullable(),
+    }),
+  ),
+  skipped: z.array(
+    z.object({
+      requestId: id,
+      number: z.string(),
+    }),
+  ),
+});
+
+export type RejectReceiptInput = z.infer<typeof rejectReceiptSchema>;
+export type ReceiptRejected = z.infer<typeof receiptRejectedSchema>;
