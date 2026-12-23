@@ -10,6 +10,7 @@ const refusalCatalogueKeys: ReadonlyMap<string, MessageKey> = new Map([
   ['request_not_ready', 'quality.receipt.requestNotReady'],
   ['receipt_not_found', 'quality.receipt.notFound'],
   ['held_stock_not_covered', 'quality.disposition.heldStockNotCovered'],
+  ['held_stock_short', 'quality.disposition.heldStockShort'],
 ]);
 
 type CatalogueTranslate = (key: MessageKey, values?: { value: string }) => string;
