@@ -9,8 +9,8 @@ export interface StockKeyPlace {
 }
 
 /**
- * The place where each stock key sits, read inside the caller's transaction. Up to 10,000 keys
- * are one statement. A key that does not exist, or is not visible to the caller, is absent.
+ * The place where each stock key sits, read inside the caller's transaction. Takes any number of
+ * keys. A key that does not exist, or is not visible to the caller, is absent.
  */
 export async function readStockKeyPlaces(
   tx: AppDatabase,

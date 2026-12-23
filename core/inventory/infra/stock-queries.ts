@@ -17,7 +17,7 @@ import {
 const physicalTypes = [...physicalLocationTypes];
 
 /** Each id is one parameter, and PostgreSQL takes at most 65,535 of them in one statement. */
-const MAX_STOCK_KEYS_PER_PLACE_LOOKUP = 10_000;
+const MAX_STOCK_KEYS_PER_STATEMENT = 10_000;
 
 export interface StockLineRow {
   stockKeyId: string;
@@ -365,20 +365,23 @@ export interface StockKeyPlaceRow {
   locationType: string;
 }
 
-/** The place each of the given stock keys sits in, in one statement for each group of ids; unknown keys have no row. */
+/**
+ * The place each of the given stock keys sits in, one statement per chunk of ids; an unknown key
+ * has no row.
+ */
 export async function queryStockKeyPlaces(
   tx: AppDatabase,
   stockKeyIds: readonly string[],
 ): Promise<StockKeyPlaceRow[]> {
   const places: StockKeyPlaceRow[] = [];
-  for (let start = 0; start < stockKeyIds.length; start += MAX_STOCK_KEYS_PER_PLACE_LOOKUP) {
-    const group = stockKeyIds.slice(start, start + MAX_STOCK_KEYS_PER_PLACE_LOOKUP);
-    places.push(...(await queryPlacesOfGroup(tx, group)));
+  for (let start = 0; start < stockKeyIds.length; start += MAX_STOCK_KEYS_PER_STATEMENT) {
+    const chunk = stockKeyIds.slice(start, start + MAX_STOCK_KEYS_PER_STATEMENT);
+    places.push(...(await queryPlacesOfChunk(tx, chunk)));
   }
   return places;
 }
 
-function queryPlacesOfGroup(tx: AppDatabase, stockKeyIds: string[]): Promise<StockKeyPlaceRow[]> {
+function queryPlacesOfChunk(tx: AppDatabase, stockKeyIds: string[]): Promise<StockKeyPlaceRow[]> {
   return tx
     .select({
       stockKeyId: stockKey.id,
