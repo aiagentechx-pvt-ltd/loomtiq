@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test';
+import { fireEvent, userEvent, waitFor, within } from 'storybook/test';
 import { purchasingCommandErrors } from '@loomtiq/contracts';
 import { MemoryPurchasingApi } from './memory-purchasing-api';
 import { NewExpectedReceipt } from './new-expected-receipt';
@@ -58,19 +58,19 @@ export const QuantityRefused: Story = {
   },
 };
 
-/** Each row's list stays in the page once opened, so the option to press is the one that is added. */
+/** Each row's list stays in the page once opened, so the option is looked for in the row's own list. */
 async function pickType(
   canvas: ReturnType<typeof within>,
   { number, label }: { number: number; label: string },
 ) {
-  const list = canvas.getByRole('combobox', {
-    name: `Type of package ${number}, PO-0013 line 1`,
+  const box = canvas.getByRole('combobox', { name: `Type of package ${number}, PO-0013 line 1` });
+  fireEvent.mouseDown(box);
+  const option = await waitFor(() => {
+    const list = document.getElementById(box.getAttribute('aria-controls') ?? '');
+    if (!list?.parentElement) throw new Error('The list of package types is not open.');
+    return within(list.parentElement).getByTitle(label);
   });
-  const body = within(document.body);
-  const shownBefore = body.queryAllByTitle(label).length;
-  fireEvent.mouseDown(list);
-  await waitFor(() => expect(body.getAllByTitle(label).length).toBeGreaterThan(shownBefore));
-  await userEvent.click(body.getAllByTitle(label).at(-1) ?? list);
+  await userEvent.click(option);
 }
 
 async function enterPackages(canvasElement: HTMLElement) {

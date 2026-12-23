@@ -1,11 +1,4 @@
-import {
-  InlineAlert,
-  LookupSelect,
-  PlainDateField,
-  Stack,
-  TextField,
-  unitSymbol,
-} from '@loomtiq/ui/form';
+import { InlineAlert, LookupSelect, PlainDateField, TextField, unitSymbol } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import { enteredValueOf, type PackageAttribute } from './package-attributes-logic';
 
@@ -81,7 +74,7 @@ export function PackageAttributeFields({
 }: PackageAttributeFieldsProps) {
   const t = useMessages();
   return (
-    <Stack>
+    <div className="lq-section-card-body">
       {dropped.length === 0 ? null : (
         <InlineAlert
           tone="info"
@@ -104,6 +97,6 @@ export function PackageAttributeFields({
           ))}
         </div>
       )}
-    </Stack>
+    </div>
   );
 }
