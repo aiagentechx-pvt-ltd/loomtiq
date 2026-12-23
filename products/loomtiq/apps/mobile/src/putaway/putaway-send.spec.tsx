@@ -251,6 +251,20 @@ it.each([
   },
 );
 
+it('#420 TC7 a send that lost a deadlock keeps its commandId for the next press', async () => {
+  const conflict = { code: 'write_conflict_retry', message: REFUSAL };
+  const { calls } = await readyToConfirm({
+    queues: [page([firstUnit])],
+    posts: [() => Promise.resolve(answer(409, conflict)), putAwayDone],
+  });
+  await pressConfirm();
+  await screen.findByText(text('floor.putaway.sendFailed'));
+  await pressConfirm();
+  await waitFor(() => expect(postsTo(calls)).toHaveLength(2));
+  const [first, second] = postsTo(calls).map(bodyOf);
+  expect(second?.['commandId']).toBe(first?.['commandId']);
+});
+
 it('APP-FA07 TC6 offline turns Confirm off with the network reason', async () => {
   const { calls, setConnection } = await readyToConfirm({ queues: [page([firstUnit])] });
   await setConnection('offline');

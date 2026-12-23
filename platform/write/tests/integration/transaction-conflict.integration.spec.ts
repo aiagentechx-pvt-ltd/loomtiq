@@ -125,7 +125,7 @@ describe('#420 two writes that deadlock', () => {
     const reasons = reasonsOf(outcomes);
     expect(reasons).toHaveLength(1);
     expect(reasons[0]).toMatchObject(RETRYABLE_CONFLICT);
-    expect((await counts(user)).receipts).toBe(3);
+    expect(await counts(user)).toEqual({ receipts: 3, audits: 6 });
 
     const refused = attempts[outcomes.findIndex((outcome) => outcome.status === 'rejected')];
     if (!refused) {
@@ -133,11 +133,12 @@ describe('#420 two writes that deadlock', () => {
     }
     const retried = await executeCommand(caller, refused.command, refused.sent);
     expect(retried.data.quantity).toBe('10');
-    expect((await counts(user)).receipts).toBe(4);
+    expect(await counts(user)).toEqual({ receipts: 4, audits: 8 });
   });
 
   it('#420 TC2 a single-record write that loses a deadlock is a retryable 409', async () => {
-    const caller = await callerOf(corporateUser(0));
+    const user = corporateUser(0);
+    const caller = await callerOf(user);
     const [lockA, lockB] = [uuidv7(), uuidv7()];
     const meet = meetingOfTwo();
 
@@ -149,5 +150,6 @@ describe('#420 two writes that deadlock', () => {
     const reasons = reasonsOf(outcomes);
     expect(reasons).toHaveLength(1);
     expect(reasons[0]).toMatchObject(RETRYABLE_CONFLICT);
+    expect(await counts(user)).toEqual({ receipts: 2, audits: 2 });
   });
 });

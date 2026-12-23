@@ -101,7 +101,7 @@ export class WriteError extends Error {
       cause?: unknown;
     },
   ) {
-    super(message, extra);
+    super(message, { cause: extra?.cause });
     this.name = 'WriteError';
     this.status = STATUS[code];
     this.fields = extra?.fields;
@@ -180,7 +180,8 @@ export async function readWriteFailure(response: JsonBody): Promise<WriteFailure
  * A coded answer with one of these is the write path judging the command: invalid (400), not found
  * (404), version conflict, in use or id reused with other content (409), and a coded business
  * refusal (422). `executeCommand` looks for a receipt before it refuses, so no earlier send of the
- * same body was applied.
+ * same body was applied. A `write_conflict_retry` (409) is the exception: an earlier send may still
+ * be running, so it does not judge the command.
  */
 const JUDGED_STATUSES: ReadonlySet<number> = new Set([400, 404, 409, 422]);
 /** Sign-in and permission are checked before the receipt is read. */

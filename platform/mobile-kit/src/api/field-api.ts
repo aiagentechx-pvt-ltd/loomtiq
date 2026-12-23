@@ -49,6 +49,11 @@ const HTTP_BAD_REQUEST = 400;
 const HTTP_CONFLICT = 409;
 /** A coded answer to these is the server refusing the request, with its code and field. */
 const REFUSAL_STATUSES = new Set([HTTP_BAD_REQUEST, HTTP_CONFLICT, HTTP_UNPROCESSABLE]);
+/**
+ * The server rolled this send back to let a concurrent write finish. That does not refuse the
+ * command: an earlier send of it may still be applied, so the screen must keep its id.
+ */
+const RETRYABLE_CONFLICT_CODE = 'write_conflict_retry';
 
 /** A read that is not answered by now is a network failure. */
 export const READ_TIMEOUT_MS = 15_000;
@@ -208,6 +213,9 @@ async function failureOf(path: string, response: Response): Promise<FieldApiErro
       status,
       code,
     });
+  }
+  if (body.success && body.data.code === RETRYABLE_CONFLICT_CODE) {
+    return new FieldApiError(FieldApiErrorKind.failed, body.data.message, { status, code });
   }
   if (REFUSAL_STATUSES.has(status) && body.success) {
     return new FieldApiError(FieldApiErrorKind.refused, body.data.message, {
