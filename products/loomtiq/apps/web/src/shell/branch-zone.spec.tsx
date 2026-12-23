@@ -5,9 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   BRANCH_HEADER,
   requestableItemPaths,
-  type LocationRow,
   type RequestableItem,
-  type StockLine,
   type WorkingContext,
 } from '@loomtiq/contracts';
 import { listLocations } from '@loomtiq/inventory/ui';
@@ -17,6 +15,7 @@ import { buildRoutes } from '../modules/routes';
 import type { MenuResponse } from '../session/menu';
 import { queryClient } from '../session/query-client';
 import { withTabBranch } from '../session/tab-branch';
+import { looseLine, place } from '../test/loose-stock';
 import { utcWorkingContext } from '../test/working-context';
 
 /** 11:23 in Dhaka, 14:23 in Tokyo. */
@@ -63,29 +62,6 @@ vi.mock('@loomtiq/inventory/ui', async (importOriginal) => {
   };
 });
 
-const place: LocationRow = {
-  id: '0199b2a0-7c31-7abc-8def-770000000001',
-  code: 'FG-01',
-  name: 'Finished goods',
-  type: 'storage',
-  path: 'FG-01',
-};
-const looseLine: StockLine = {
-  stockKeyId: '0199b2a0-7c31-7abc-8def-770000000004',
-  item: { id: '0199b2a0-7c31-7abc-8def-770000000005', code: 'item_1', name: 'Item 1' },
-  variant: null,
-  location: { id: place.id, code: place.code, type: 'storage', path: place.path },
-  status: 'available',
-  statusReason: null,
-  stateKey: 'available',
-  segment: null,
-  onHand: { value: '100.000000', unit: 'H87' },
-  reserved: null,
-  availableToPromise: { value: '100.000000', unit: 'H87' },
-  lot: null,
-  handlingUnit: null,
-  lastMovementAt: '2026-12-01T06:00:00.000Z',
-};
 const looseItem: RequestableItem = {
   itemId: looseLine.item.id,
   code: 'item_1',
