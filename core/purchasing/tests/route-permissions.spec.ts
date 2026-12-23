@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { REQUIRED_PERMISSION, permissionKey } from '@loomtiq/auth';
 import { permissions } from '../domain/permissions';
+import { PurchaseOrderController } from '../api/purchase-order.controller';
 import { PurchasingController } from '../api/purchasing.controller';
 import { ReceivingDepthController } from '../api/receiving-depth.controller';
 import { SupplierPortalController } from '../api/supplier-portal.controller';
@@ -67,6 +68,17 @@ describe('receiving depth routes check their own action', () => {
     ['packageWeightReasons', 'purchasing.goods-receipt.view'],
   ])('RCV-T10 TC1 and PUR-FA05 TC3 %s requires %s, a registered key', (method, key) => {
     expect(receivingDepthKey(method)).toBe(key);
+    expect(permissions.map(permissionKey)).toContain(key);
+  });
+});
+
+describe('purchase order command routes check their own action', () => {
+  it.each([
+    ['savePurchaseOrder', 'purchasing.purchase-order.save'],
+    ['confirmPurchaseOrder', 'purchasing.purchase-order.approve'],
+  ] as const)('#27 TC4 %s requires %s, a registered key', (method, key) => {
+    const handler = PurchaseOrderController.prototype[method];
+    expect(Reflect.getMetadata(REQUIRED_PERMISSION, handler)).toBe(key);
     expect(permissions.map(permissionKey)).toContain(key);
   });
 });

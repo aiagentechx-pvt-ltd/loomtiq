@@ -13,6 +13,7 @@ import {
   FormDialog,
   InlineAlert,
   LoadingState,
+  LockedFields,
   LookupSelect,
   NumberField,
   useHeldCommand,
@@ -117,14 +118,13 @@ interface PrintFieldsProps {
   /** Without reasons the dialog is a first print and shows no reason field. */
   reasons: readonly ReprintReasonOption[] | null;
   reasonCode: string;
-  isLocked: boolean;
   onPrinter: (printerId: string) => void;
   onCopies: (copies: number | null) => void;
   onReason: (reasonCode: string) => void;
 }
 
 function PrintFields(props: PrintFieldsProps) {
-  const { printers, printerId, copies, reasons, reasonCode, isLocked } = props;
+  const { printers, printerId, copies, reasons, reasonCode } = props;
   const t = useMessages();
   return (
     <>
@@ -134,7 +134,6 @@ function PrintFields(props: PrintFieldsProps) {
         placeholder={t('labelling.print.printer.placeholder')}
         required
         value={printerId}
-        disabled={isLocked}
         options={printers.map((printer) => ({ value: printer.id, label: printer.name }))}
         onChange={props.onPrinter}
       />
@@ -155,7 +154,6 @@ function PrintFields(props: PrintFieldsProps) {
           placeholder={t('labelling.print.reason.placeholder')}
           required
           value={reasonCode}
-          disabled={isLocked}
           options={reasons.map((reason) => ({ value: reason.code, label: reason.label }))}
           onChange={props.onReason}
         />
@@ -207,7 +205,7 @@ export function PrintLabelDialog(props: PrintLabelDialogProps) {
       open
       title={t(printedBefore ? 'labelling.reprint.title' : 'labelling.print.title')}
       confirmLabel={t(printedBefore ? 'labelling.reprint.confirm' : 'labelling.print.confirm')}
-      confirmDisabled={!isReady || request.isLocked}
+      confirmDisabled={!isReady}
       busy={request.isBusy}
       onConfirm={() => {
         if (isReady) {
@@ -222,17 +220,18 @@ export function PrintLabelDialog(props: PrintLabelDialogProps) {
       ) : null}
       <PrintersNotice read={read} />
       {active.length === 0 ? null : (
-        <PrintFields
-          printers={active}
-          printerId={printerId}
-          copies={copies}
-          reasons={printedBefore ? reasons : null}
-          reasonCode={reasonCode}
-          isLocked={request.isLocked}
-          onPrinter={setChosenPrinterId}
-          onCopies={setCopies}
-          onReason={setReasonCode}
-        />
+        <LockedFields isLocked={request.isLocked}>
+          <PrintFields
+            printers={active}
+            printerId={printerId}
+            copies={copies}
+            reasons={printedBefore ? reasons : null}
+            reasonCode={reasonCode}
+            onPrinter={setChosenPrinterId}
+            onCopies={setCopies}
+            onReason={setReasonCode}
+          />
+        </LockedFields>
       )}
     </FormDialog>
   );

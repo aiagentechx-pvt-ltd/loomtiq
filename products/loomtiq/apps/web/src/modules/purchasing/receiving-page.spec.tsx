@@ -1,7 +1,7 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ComponentProps } from 'react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LocationRow } from '@loomtiq/contracts';
 import { listLocations } from '@loomtiq/inventory/ui';
 import {
@@ -14,6 +14,7 @@ import type { MenuResponse } from '../../session/menu';
 import ReceivingPage from './receiving-page';
 
 const memoryApi = vi.hoisted((): { current: MemoryPurchasingApi | null } => ({ current: null }));
+const session = vi.hoisted((): { grants: MenuResponse['menus'] } => ({ grants: [] }));
 const screenProps = vi.hoisted((): { historyGoodsReceiptId: (string | undefined)[] } => ({
   historyGoodsReceiptId: [],
 }));
@@ -37,16 +38,19 @@ vi.mock('@loomtiq/purchasing/ui', async (importOriginal) => {
 
 vi.mock('../../session/session', () => ({
   useSession: () => ({
-    menu: {
-      menus: [
-        { module: 'purchasing', menu: 'goods-receipt', actions: ['save'] },
-        { module: 'purchasing', menu: 'expected-receipt', actions: ['view'] },
-      ],
-    } satisfies Pick<MenuResponse, 'menus'>,
+    menu: { menus: session.grants } satisfies Pick<MenuResponse, 'menus'>,
   }),
 }));
 
+const receivingGrants: MenuResponse['menus'] = [
+  { module: 'purchasing', menu: 'goods-receipt', actions: ['save'] },
+  { module: 'purchasing', menu: 'expected-receipt', actions: ['view'] },
+];
+const worklistGrant = { module: 'quality', menu: 'request', actions: ['view'] };
+const putAwayGrant = { module: 'inventory', menu: 'put-away', actions: ['save'] };
+
 const goodsReceiptId = '0199b2a0-7c31-7abc-8def-000000000081';
+const otherExpectedReceiptId = '0199b2a0-7c31-7abc-8def-000000000082';
 
 const quarantineIds = {
   first: '0199b2a0-7c31-7abc-8def-0000000a0001',
@@ -72,6 +76,10 @@ function LabelsRoute() {
   return <p>Labels route {useLocation().pathname}</p>;
 }
 
+function PathProbe() {
+  return <output aria-label="Current path">{useLocation().pathname}</output>;
+}
+
 function SearchProbe() {
   return <output aria-label="Current search">{useLocation().search}</output>;
 }
@@ -89,13 +97,20 @@ function renderPage(
         <Routes>
           <Route path="/purchasing/receiving/*" element={<ReceivingPage />} />
           <Route path="/purchasing/labels/*" element={<LabelsRoute />} />
+          <Route path="*" element={null} />
         </Routes>
+        <Link to={`/purchasing/receiving/${otherExpectedReceiptId}`}>Another receipt</Link>
+        <PathProbe />
         <SearchProbe />
       </MemoryRouter>
     </UiKitProvider>,
   );
   return api;
 }
+
+beforeEach(() => {
+  session.grants = receivingGrants;
+});
 
 afterEach(() => {
   cleanup();
@@ -251,5 +266,93 @@ describe('receiving page review and labels wiring', () => {
         `Labels route /purchasing/labels/${receivingSampleIds.expectedReceipt}`,
       ),
     ).toBeInTheDocument();
+  });
+});
+
+describe('receiving page after the receipt is confirmed', () => {
+  async function openReview(api?: MemoryPurchasingApi) {
+    answerLocations([location(quarantineIds.first, 'QUAR-01', 'quality')]);
+    renderPage('', api);
+    fireEvent.click(await screen.findByRole('button', { name: 'Review & confirm GRN' }));
+    return screen.findByRole('button', { name: 'Confirm GRN' });
+  }
+
+  async function confirmReceipt() {
+    fireEvent.click(await openReview());
+    return screen.findByRole('region', { name: 'Next steps' });
+  }
+
+  it.each([
+    ['Open the inspection worklist', '/quality/worklist'],
+    ['Open put-away', '/inventory/put-away'],
+    ['Back to inbound', '/purchasing/inbound'],
+  ])('#88 TC2 offers %s, which opens %s', async (name, path) => {
+    session.grants = [...receivingGrants, worklistGrant, putAwayGrant];
+    const nextSteps = await confirmReceipt();
+
+    fireEvent.click(within(nextSteps).getByRole('button', { name }));
+
+    expect(screen.getByLabelText('Current path')).toHaveTextContent(path);
+  });
+
+  it('#88 TC2 says that the receipt is confirmed', async () => {
+    const nextSteps = await confirmReceipt();
+
+    expect(within(nextSteps).getByText('The receipt is confirmed.')).toBeInTheDocument();
+  });
+
+  it('#88 TC2 shows no next steps before the receipt is confirmed', async () => {
+    await openReview();
+
+    expect(screen.queryByRole('region', { name: 'Next steps' })).toBeNull();
+  });
+
+  it('#88 TC2 shows no next steps when the confirm is refused', async () => {
+    const api = new MemoryPurchasingApi({ currentUserId: receivingSamplePeople.counter.id });
+    const confirm = vi.spyOn(api, 'confirmGoodsReceipt').mockResolvedValue({
+      ok: false,
+      failure: { code: 'WRITE-001', message: 'The receipt was not confirmed.', fields: [] },
+    });
+    fireEvent.click(await openReview(api));
+
+    await waitFor(() => expect(confirm).toHaveBeenCalled());
+    expect(await screen.findByText('The receipt was not confirmed.')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Next steps' })).toBeNull();
+  });
+
+  it('#88 TC2 hides the next steps when another receipt opens', async () => {
+    await confirmReceipt();
+
+    fireEvent.click(screen.getByRole('link', { name: 'Another receipt' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('region', { name: 'Next steps' })).toBeNull();
+    });
+  });
+
+  it.each([
+    [
+      'no worklist without the inspection right',
+      [putAwayGrant],
+      ['Open put-away', 'Back to inbound'],
+    ],
+    [
+      'no put-away without the put-away right',
+      [worklistGrant],
+      ['Open the inspection worklist', 'Back to inbound'],
+    ],
+    ['only the way back with neither right', [], ['Back to inbound']],
+  ])('#88 TC3 offers %s', async (_offer, grants, names) => {
+    session.grants = [...receivingGrants, ...grants];
+    const nextSteps = await confirmReceipt();
+
+    const buttons = within(nextSteps).getAllByRole('button');
+    expect(buttons.map((button) => button.textContent)).toEqual(names);
+  });
+
+  it('#88 TC3 does not mention held items without the inspection right', async () => {
+    const nextSteps = await confirmReceipt();
+
+    expect(within(nextSteps).queryByText(/held for inspection/)).toBeNull();
   });
 });

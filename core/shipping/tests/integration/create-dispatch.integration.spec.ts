@@ -116,6 +116,17 @@ function stockWithUnit() {
 }
 
 describe('create dispatch', () => {
+  it('#462 TC2 stores the delivery note the clerk typed, and none when it is left out', async () => {
+    const { looseKey, unitId } = stockWithUnit();
+
+    const typed = await create(bodyOf([loose(looseKey, '10')], { deliveryNoteRef: 'DN-1140' }));
+    const leftOut = await create(bodyOf([whole(unitId)]));
+
+    const noteOf = new Map((await storedDispatches()).map((row) => [row.id, row.deliveryNoteRef]));
+    expect(noteOf.get(typed.data.dispatchId)).toBe('DN-1140');
+    expect(noteOf.get(leftOut.data.dispatchId)).toBeNull();
+  });
+
   it('FGD-T06 TC1 stores a ready dispatch with its numbers, pass code, snapshots and one audit row', async () => {
     const { looseKey, unitKey, unitId } = stockWithUnit();
 

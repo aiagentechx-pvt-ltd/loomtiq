@@ -39,6 +39,7 @@ interface Header {
   vehicleRef: string;
   driverName: string;
   sealRef: string;
+  deliveryNoteRef: string;
   placeId: string;
 }
 
@@ -51,6 +52,7 @@ const blankHeader: Header = {
   vehicleRef: '',
   driverName: '',
   sealRef: '',
+  deliveryNoteRef: '',
   placeId: '',
 };
 
@@ -165,13 +167,14 @@ const headerFields: readonly HeaderField[] = [
   'vehicleRef',
   'driverName',
   'sealRef',
+  'deliveryNoteRef',
 ];
 
 function isHeaderField(name: unknown): name is HeaderField {
   return headerFields.some((field) => field === name);
 }
 
-/** Destination and seal are not here: left blank, they are sent as null. */
+/** Destination, seal and delivery note are not here: left blank, they are sent as null. */
 const emptyFieldKeys: Readonly<Partial<Record<HeaderField, MessageKey>>> = {
   vehicleRef: 'shipping.form.error.vehicle',
   driverName: 'shipping.form.error.driver',
@@ -285,6 +288,7 @@ function checkDraft({ header, lines, commandId, businessDate, t }: Draft) {
     vehicleRef: header.vehicleRef.trim(),
     driverName: header.driverName.trim(),
     sealRef: nullIfBlank(header.sealRef),
+    deliveryNoteRef: nullIfBlank(header.deliveryNoteRef),
     lines: lineInputs(lines.units, lines.taken),
   };
   const parsed = createDispatchSchema.safeParse({

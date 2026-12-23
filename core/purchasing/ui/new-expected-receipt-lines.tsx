@@ -1,0 +1,139 @@
+import type { OpenOrderLine } from '@loomtiq/contracts';
+import {
+  Checkbox,
+  Code,
+  EmptyState,
+  formatPlainDate,
+  LoadingState,
+  LoadMore,
+  PlanTableCard,
+  quantityText,
+  textOrDash,
+} from '@loomtiq/ui/form';
+import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
+import { lineQuantityOf } from './declared-packages-logic';
+import { EntryCell } from './entry-cell';
+import type { NewExpectedReceiptForm } from './use-new-expected-receipt';
+import type { LineEntry } from './use-receipt-draft';
+
+const columns = [
+  { word: 'purchasing.newExpectedReceipt.column.use' },
+  { word: 'purchasing.column.purchaseOrder' },
+  { word: 'purchasing.newExpectedReceipt.column.line', numeric: true },
+  { word: 'purchasing.newExpectedReceipt.column.item' },
+  { word: 'purchasing.newExpectedReceipt.column.open', numeric: true },
+  { word: 'purchasing.newExpectedReceipt.column.expected' },
+  { word: 'purchasing.newExpectedReceipt.column.quantity', numeric: true },
+] as const satisfies readonly { word: MessageKey; numeric?: true }[];
+
+interface OrderLineRowProps {
+  line: OpenOrderLine;
+  /** What is entered for the line; undefined while it is not chosen. */
+  entry: LineEntry | undefined;
+  problem: string | undefined;
+  form: NewExpectedReceiptForm;
+}
+
+function OrderLineRow({ line, entry, problem, form }: OrderLineRowProps) {
+  const t = useMessages();
+  const names = { order: line.purchaseOrder.number, line: line.lineNumber };
+  return (
+    <tr aria-selected={entry !== undefined}>
+      <td>
+        <Checkbox
+          aria-label={t('purchasing.newExpectedReceipt.useLine', names)}
+          checked={entry !== undefined}
+          onChange={(isChosen) => (isChosen ? form.choose(line) : form.leaveOut(line))}
+        />
+      </td>
+      <td>
+        <strong>{line.purchaseOrder.number}</strong>
+      </td>
+      <td className="lq-qty">{line.lineNumber}</td>
+      <td>
+        <Code>{line.item.code}</Code> {line.item.name}
+      </td>
+      <td className="lq-qty">{quantityText(line.openQuantity)}</td>
+      <td>{textOrDash(line.expectedDate && formatPlainDate(line.expectedDate))}</td>
+      <td className="lq-qty">
+        {entry === undefined ? null : (
+          <EntryCell
+            label={t('purchasing.newExpectedReceipt.quantityOfLine', names)}
+            value={entry.packages.length === 0 ? entry.typed : lineQuantityOf(entry)}
+            readOnly={entry.packages.length > 0}
+            problem={problem}
+            onChange={(typed) => form.changeQuantity(line, typed)}
+          />
+        )}
+      </td>
+    </tr>
+  );
+}
+
+function LinesTableHead() {
+  const t = useMessages();
+  return (
+    <thead>
+      <tr>
+        {columns.map((column) => (
+          <th key={column.word} scope="col" className={'numeric' in column ? 'lq-qty' : undefined}>
+            {t(column.word)}
+          </th>
+        ))}
+      </tr>
+    </thead>
+  );
+}
+
+/** The chosen supplier's open order lines. A chosen line takes the quantity this receipt declares. */
+export function OpenOrderLinesTable({ form }: { form: NewExpectedReceiptForm }) {
+  const t = useMessages();
+  const { state, loadMore } = form.lines;
+  if (form.header.supplierId === '') {
+    return (
+      <EmptyState
+        compact
+        kind="nothing-yet"
+        titleKey="purchasing.newExpectedReceipt.chooseSupplier"
+      />
+    );
+  }
+  if (state.kind !== 'ready') {
+    return <LoadingState />;
+  }
+  if (state.rows.length === 0) {
+    return (
+      <EmptyState compact kind="nothing-yet" titleKey="purchasing.newExpectedReceipt.noLines" />
+    );
+  }
+  return (
+    <PlanTableCard
+      label={t('purchasing.newExpectedReceipt.lines')}
+      footer={
+        state.nextPageToken === null ? undefined : (
+          <LoadMore
+            nextPageToken={state.nextPageToken}
+            isLoadingMore={state.isLoadingMore}
+            hasFailed={state.hasLoadMoreFailed}
+            onLoadMore={loadMore}
+          />
+        )
+      }
+    >
+      <table className="lq-plan-table" aria-label={t('purchasing.newExpectedReceipt.lines')}>
+        <LinesTableHead />
+        <tbody>
+          {state.rows.map((line) => (
+            <OrderLineRow
+              key={line.purchaseOrderLineId}
+              line={line}
+              entry={form.entries[line.purchaseOrderLineId]}
+              problem={form.lineProblems[line.purchaseOrderLineId]}
+              form={form}
+            />
+          ))}
+        </tbody>
+      </table>
+    </PlanTableCard>
+  );
+}

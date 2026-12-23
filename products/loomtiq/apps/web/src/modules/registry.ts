@@ -4,7 +4,9 @@ import type { MenuResponse, ScopeAssignment } from '../session/menu';
 import { trailingRoutes } from './floor-routes';
 import { movementRoutes } from './inventory-routes';
 import { labellingRoutes } from './labelling-routes';
-import { inspectionRoutes } from './quality-routes';
+import { overviewRoutes } from './overview-routes';
+import { newExpectedReceiptRoute } from './purchasing-routes';
+import { qualityRoutes } from './quality-routes';
 import { gateOutRoutes, shippingRoutes } from './shipping-routes';
 
 export interface WebRoute {
@@ -14,7 +16,8 @@ export interface WebRoute {
   permission: string;
   /**
    * A landing page over several screens: shown when the user may open any of these, in place of
-   * the `permission` check. `permission` still names a catalogue key, for the parity test.
+   * the `permission` check. `permission` still names a catalogue key, for the parity test. Quick
+   * access leaves these pages out: that key belongs to one of the screens they gather.
    */
   anyOf?: readonly string[];
   /** Menu place. Omit for a framed screen that has no link of its own. */
@@ -94,6 +97,7 @@ export function routeAllowed(menu: MenuResponse | null, route: WebRoute): boolea
 
 /** Eager registry. Page modules load only from `lazy`. */
 export const webRoutes: readonly WebRoute[] = [
+  ...overviewRoutes,
   {
     path: 'purchasing/gate',
     permission: 'gate.visit.view',
@@ -139,6 +143,7 @@ export const webRoutes: readonly WebRoute[] = [
     ownsFrame: true,
     lazy: () => import('./purchasing/inbound-page'),
   },
+  newExpectedReceiptRoute,
   {
     path: 'purchasing/receiving/*',
     href: 'purchasing/receiving',
@@ -197,19 +202,7 @@ export const webRoutes: readonly WebRoute[] = [
     ownsFrame: true,
     lazy: () => import('./quality/worklist-page'),
   },
-  {
-    path: 'quality/requests/*',
-    href: 'quality/requests',
-    permission: 'quality.disposition.save',
-    parent: 'quality/worklist',
-    title: {
-      moduleKey: 'nav.quality',
-      screenKey: 'nav.quality.disposition',
-    },
-    ownsFrame: true,
-    lazy: () => import('./quality/disposition-page'),
-  },
-  ...inspectionRoutes,
+  ...qualityRoutes,
   {
     path: 'inventory/home',
     permission: 'inventory.stock.view',

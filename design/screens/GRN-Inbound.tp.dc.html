@@ -88,7 +88,7 @@ tr.sel td{background:#eef7fb}
 .tag{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:800;white-space:nowrap}
 .t-gray{background:#eef1f4;color:#44515c}.t-blue{background:#e3f1f8;color:#1b6688}.t-amber{background:#fdf1dc;color:#8a5300}.t-green{background:#e5f4ea;color:#1d6b3a}.t-red{background:#fbe7e7;color:#a3262a}.t-purple{background:#efe8fa;color:#5d3a9b}.t-indigo{background:#e7ebfb;color:#3949a1}.t-teal{background:#e0f3f1;color:#0f6b63}
 .btn{font:inherit;font-weight:800;font-size:13px;border-radius:6px;padding:8px 14px;border:1px solid #c9d3db;background:#fff;color:#1f2a33;min-height:38px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
-.btn.p{background:#2580a5;border-color:#2580a5;color:#fff}.btn.g{background:#2f8f55;border-color:#2f8f55;color:#fff}.btn.d{color:#a3262a;border-color:#e8b4b6}
+.btn.p{background:#2580a5;border-color:#2580a5;color:#fff}.btn.g{background:#E6FFFF;border-color:#E6FFFF;color:#146F7E}.btn.d{color:#a3262a;border-color:#e8b4b6}
 input,select,textarea{font:inherit;font-size:13px;padding:8px 10px;border:1px solid #c9d3db;border-radius:6px;background:#fff;color:#1f2a33;min-height:38px;min-width:0}
 .fl{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:800;color:#44515c}
 .scan{border:2px solid #2580a5;font-size:16px;padding:12px 14px;min-height:48px;width:100%}
@@ -271,13 +271,13 @@ h1{font-size:21px}
 </div>
 
 <section class="card" aria-labelledby="dock">
-<div class="row sp"><h2 id="dock">Dock schedule — today</h2><div class="lg"><span><b style="background:#2580a5"></b>Unloading</span><span><b style="background:#8fbcd0"></b>Booked</span><span><b style="background:#b7791f"></b>Late arrival</span></div></div>
+<div class="row sp"><h2 id="dock">Dock schedule — today</h2><div class="lg"><span><b style="background:#e3f1f8;color:#1b6688;border:1px solid currentColor;"></b>Unloading</span><span><b style="background:#eef1f4;color:#44515c;border:1px solid currentColor;"></b>Booked</span><span><b style="background:#fdf1dc;color:#8a5300;border:1px solid currentColor;"></b>Late arrival</span></div></div>
 <div style="overflow-x:auto">
 <div style="display:grid;grid-template-columns:70px repeat(10,minmax(70px,1fr));gap:4px;min-width:820px;font-size:12px">
 <span></span><span class="muted">08:00</span><span class="muted">09:00</span><span class="muted">10:00</span><span class="muted">11:00</span><span class="muted">12:00</span><span class="muted">13:00</span><span class="muted">14:00</span><span class="muted">15:00</span><span class="muted">16:00</span><span class="muted">17:00</span>
-<b style="align-self:center">Dock 1</b><div style="grid-column:2 / 4;background:#2580a5;color:#fff;border-radius:6px;padding:6px 8px"><b>TRK-4471</b><br>PL-77134 · Meridian Fabrics</div><div style="grid-column:5 / 7;background:#8fbcd0;color:#0d3a4c;border-radius:6px;padding:6px 8px"><b>PL-77140</b><br>Trims · ZipPro</div><span style="grid-column:7 / 12"></span>
-<b style="align-self:center">Dock 2</b><div style="grid-column:2 / 3;background:#2580a5;color:#fff;border-radius:6px;padding:6px 8px"><b>TRK-2210</b><br>PL-77129</div><div style="grid-column:4 / 6;background:#b7791f;color:#fff;border-radius:6px;padding:6px 8px"><b>PL-77131 · late 1h</b><br>Laurel Weaves</div><span style="grid-column:6 / 12"></span>
-<b style="align-self:center">Dock 3</b><span style="grid-column:2 / 6"></span><div style="grid-column:6 / 9;background:#8fbcd0;color:#0d3a4c;border-radius:6px;padding:6px 8px"><b>PL-77142</b><br>Fabric · 2 vehicles</div><span style="grid-column:9 / 12"></span>
+<b style="align-self:center">Dock 1</b><div style="grid-column:2 / 4;background:#e3f1f8;color:#1b6688;border:1px solid currentColor;border-radius:6px;padding:6px 8px"><b>Unloading · TRK-4471</b><br>PL-77134 · Meridian Fabrics</div><div style="grid-column:5 / 7;background:#eef1f4;color:#44515c;border:1px solid currentColor;border-radius:6px;padding:6px 8px"><b>Booked · PL-77140</b><br>Trims · ZipPro</div><span style="grid-column:7 / 12"></span>
+<b style="align-self:center">Dock 2</b><div style="grid-column:2 / 3;background:#e3f1f8;color:#1b6688;border:1px solid currentColor;border-radius:6px;padding:6px 8px"><b>Unloading · TRK-2210</b><br>PL-77129</div><div style="grid-column:4 / 6;background:#fdf1dc;color:#8a5300;border:1px solid currentColor;border-radius:6px;padding:6px 8px"><b>Late 1 h · PL-77131</b><br>Laurel Weaves</div><span style="grid-column:6 / 12"></span>
+<b style="align-self:center">Dock 3</b><span style="grid-column:2 / 6"></span><div style="grid-column:6 / 9;background:#eef1f4;color:#44515c;border:1px solid currentColor;border-radius:6px;padding:6px 8px"><b>Booked · PL-77142</b><br>Fabric · 2 vehicles</div><span style="grid-column:9 / 12"></span>
 </div>
 </div>
 </section>
