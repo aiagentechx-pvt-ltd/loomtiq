@@ -1,12 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { InlineAlert } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
-
-/** A cancel the server refused because the dispatch is no longer ready. */
-export interface RefusedCancel {
-  number: string;
-  words: string;
-}
+import type { RefusedCancel } from './use-refused-cancel';
 
 export interface RefusedCancelAlertProps {
   /** Null while no cancel was refused. */

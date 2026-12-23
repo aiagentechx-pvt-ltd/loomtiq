@@ -452,17 +452,24 @@ describe('dispatch board after a refused cancel', () => {
     await dispatchTable();
     expect(within(alert).getByText(alreadyShipped)).toBeDefined();
     expect(within(alert).getByText('Dispatch DSP-00001')).toBeDefined();
-    expect(document.activeElement?.contains(alert)).toBe(true);
-    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement).toBe(alert.parentElement);
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('#1124 TC2 a dispatch cancelled elsewhere says so after the reload', async () => {
-    boardThatRefuses(dispatchErrors.dispatchCancelled);
+  it('#1124 TC2 a dispatch cancelled elsewhere leaves the Ready tab, and its message stays with the focus', async () => {
+    const memory = sampleApi();
+    const cancelDispatch = vi.fn<ShippingApi['cancelDispatch']>(async (command) => {
+      await memory.cancelDispatch(command);
+      return writeRefusal(dispatchErrors.dispatchCancelled);
+    });
+    renderBoard(memory, { cancelApi: { cancelDispatch } });
 
     await tryToCancel();
 
-    expect((await screen.findByRole('alert')).textContent).toMatch(/cancelled/);
+    expect(await screen.findByText('No dispatch is waiting at the gate.')).toBeDefined();
+    const alert = screen.getByRole('alert');
+    expect(within(alert).getByText('This dispatch was already cancelled.')).toBeDefined();
+    expect(document.activeElement).toBe(alert.parentElement);
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
@@ -474,7 +481,7 @@ describe('dispatch board after a refused cancel', () => {
     expect(await within(dialog).findByText('Your save was not applied.')).toBeDefined();
   });
 
-  it('#1124 TC3 closing the message leaves the fresh rows', async () => {
+  it('#1124 TC3 closing the message leaves the rows and moves the focus to the page title', async () => {
     boardThatRefuses(dispatchErrors.dispatchAlreadyShipped);
     await tryToCancel();
     const alert = await screen.findByRole('alert');
@@ -483,6 +490,7 @@ describe('dispatch board after a refused cancel', () => {
 
     await vi.waitFor(() => expect(screen.queryByText(alreadyShipped)).toBeNull());
     expect(await dispatchTable()).toBeDefined();
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
   });
 
   it('#1124 TC4 a cancel that works takes the older message away', async () => {
