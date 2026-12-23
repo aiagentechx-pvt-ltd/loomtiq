@@ -5,12 +5,13 @@ import { shellMetrics } from '../../../theme/shell-metrics';
 import type { NavGroup } from '../../nav-types';
 import { deriveNav } from '../nav-model';
 import { RailPart } from './rail';
+import type { NavPartProps } from './types';
 
 const groups: NavGroup[] = [
   { key: 'sales', labelKey: 'nav.sales', links: [{ key: 'orders', labelKey: 'nav.sales.orders' }] },
 ];
 
-function rail(mode: 'labels' | 'icons') {
+function rail(mode: 'labels' | 'icons', surface: Partial<NavPartProps> = {}) {
   render(
     <UiKitProvider>
       <RailPart
@@ -21,6 +22,7 @@ function rail(mode: 'labels' | 'icons') {
         rail={mode}
         colour="ink"
         collapsed={false}
+        {...surface}
       />
     </UiKitProvider>,
   );
@@ -43,8 +45,8 @@ describe('the module rail width', () => {
     expect(label?.style.overflowWrap).toBe('anywhere');
   });
 
-  it('#771 TC3 draws a module label at the label weight, also on a page-themed rail', () => {
-    rail('labels');
+  it('#771 TC3 draws a module label at the label weight on a page-themed rail', () => {
+    rail('labels', { inDrawer: true, colour: 'cloud' });
     const label = document.querySelector<HTMLElement>('.lq-frame-rail-label');
     expect(label?.style.fontWeight).toBe('var(--lq-font-weight-label)');
   });

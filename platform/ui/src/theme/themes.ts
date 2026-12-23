@@ -375,7 +375,7 @@ function coreTheme(
         cellPaddingBlock: metrics.tableCellPaddingBlock,
         headerBg: c.muted,
         headerColor: c.secondary,
-        // antd draws the header cells at this weight.
+        // antd draws header cells at fontWeightStrong; ours are labels, not headings.
         fontWeightStrong: Number(fontWeightLabel),
       },
       Alert: {
@@ -421,6 +421,7 @@ export function buildChromeTheme(
     cssVar: { prefix: 'lq', key: `chrome-${colour}-${scheme}-${density}` },
     token: {
       ...base.token,
+      // Names in the header and side menu are labels, not headings.
       fontWeightStrong: Number(fontWeightLabel),
       colorBgBase: set.bg,
       colorBgContainer: set.bg,

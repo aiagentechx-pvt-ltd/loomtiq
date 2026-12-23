@@ -22,7 +22,7 @@ export interface NavTreeProps {
 }
 
 /** The current screen and its module are told apart by weight as well as colour. */
-function Strong({ children }: { children: string }) {
+function CurrentLabel({ children }: { children: string }) {
   return <span style={{ fontWeight: 'var(--lq-font-weight-label)' }}>{children}</span>;
 }
 
@@ -38,7 +38,7 @@ function navTreeScreenItem(
   if (hasCount) {
     label = navScreenMenuLabel(link, translate, { emphasizeName: selected });
   } else if (selected) {
-    label = <Strong>{plain}</Strong>;
+    label = <CurrentLabel>{plain}</CurrentLabel>;
   } else {
     label = plain;
   }
@@ -77,7 +77,7 @@ export function NavTree({
     const sections = module.sections?.filter((section) => section.links.length > 0);
     return {
       key: moduleKey(module.key),
-      label: module.key === current ? <Strong>{label}</Strong> : label,
+      label: module.key === current ? <CurrentLabel>{label}</CurrentLabel> : label,
       // A wrapper takes antd's icon class and gap, which the line glyphs do not accept.
       icon: (
         <span aria-hidden="true" style={{ display: 'inline-flex' }}>
