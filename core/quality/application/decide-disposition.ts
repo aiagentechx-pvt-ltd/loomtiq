@@ -3,6 +3,7 @@ import {
   dispositionResultSchema,
   movementResultSchema,
   qualityDecisionErrors,
+  receiptFailVerdict,
   type ChangeStatusCommand,
   type DecideDispositionInput,
   type DispositionResult,
@@ -14,12 +15,12 @@ import {
   WriteError,
   WriteErrorCode,
   writeErrorMessage,
-  type AuditedRow,
   type CommandDefinition,
   type CommandSession,
 } from '@loomtiq/write';
 import { dispositionSave } from '../domain/permissions';
 import { findRequestVerdicts } from '../infra/inspection-queries';
+import { findReceiptResult, receiptOf } from '../infra/receipt-result-repository';
 import {
   findRequestToDecide,
   insertDisposition,
@@ -29,6 +30,7 @@ import {
   type RequestToDecide,
 } from '../infra/disposition-repository';
 import { DecisionRefusal } from './decision-refusal';
+import { auditedDecision, heldStock, type HeldStock } from './disposition-support';
 import type { QualityPorts } from './ports';
 
 const DECIDABLE_STATES = ['ready', 'awaiting_decision'];
@@ -80,36 +82,8 @@ async function loadRequest(tx: AppDatabase, branchId: string, input: DecideDispo
 type UnitAction = DecideDispositionInput['action'];
 type DecisionAction = UnitAction | typeof PARTIAL_RELEASE;
 
-interface HeldStock {
-  readonly stockKeyId: string;
-  /** The column case has no handling unit, so the line carries the request's lot code. */
-  readonly handlingUnitCode: string;
-  readonly quantity: { value: string; unit: string };
-}
-
 interface PlannedStock extends HeldStock {
   readonly action: UnitAction;
-}
-
-/** Key rows win over the column; a request with neither holds nothing to move. */
-function heldStock(request: RequestToDecide): readonly HeldStock[] {
-  if (request.stockKeys.length > 0) {
-    return request.stockKeys.map((key) => ({
-      stockKeyId: key.stockKeyId,
-      handlingUnitCode: key.handlingUnitCode,
-      quantity: { value: key.quantityValue, unit: key.quantityUnit },
-    }));
-  }
-  if (request.stockKeyId === null) {
-    return [];
-  }
-  return [
-    {
-      stockKeyId: request.stockKeyId,
-      handlingUnitCode: request.lotCode,
-      quantity: { value: request.lotValue, unit: request.lotUnit },
-    },
-  ];
 }
 
 /** Each key's action is its own entry or the default; an entry for a key the request lacks is refused. */
@@ -154,6 +128,7 @@ async function assertReleasable(
   if (releasesNothing) {
     return;
   }
+  await refuseFailedReceipt(tx, request);
   const verdicts = await findRequestVerdicts(tx, request.id);
   if (verdicts.lotFailed) {
     throw new DecisionRefusal(qualityDecisionErrors.lotResultFailed, 'action');
@@ -161,6 +136,18 @@ async function assertReleasable(
   const failedKeys = new Set(verdicts.failedStockKeyIds);
   if (released.some((line) => failedKeys.has(line.stockKeyId))) {
     throw new DecisionRefusal(qualityDecisionErrors.unitResultFailed, 'action');
+  }
+}
+
+/** A failed receipt releases no request of that receipt. Reject stays allowed. Manual requests have no receipt. */
+async function refuseFailedReceipt(tx: AppDatabase, request: RequestToDecide): Promise<void> {
+  const receipt = receiptOf(request);
+  if (receipt === null) {
+    return;
+  }
+  const stored = await findReceiptResult(tx, request.branchId, receipt);
+  if (stored?.verdict === receiptFailVerdict) {
+    throw new DecisionRefusal(qualityDecisionErrors.receiptResultFailed, 'action', [receipt.id]);
   }
 }
 
@@ -214,38 +201,6 @@ async function postStock(
     command: statusChangeBody(session.input, planned, { dispositionId, businessDate, action }),
   });
   return movementResultSchema.parse(result).movementId;
-}
-
-function auditedDecision(input: {
-  branchId: string;
-  dispositionId: string;
-  request: RequestToDecide;
-  action: string;
-  state: string;
-  lineCount: number;
-}): readonly AuditedRow[] {
-  const { branchId, dispositionId, request } = input;
-  return [
-    {
-      entity: 'disposition',
-      entityId: dispositionId,
-      action: 'insert',
-      branchId,
-      fields: [
-        { field: 'request_id', after: request.id },
-        { field: 'action', after: input.action },
-        { field: 'state', after: input.state },
-        { field: 'line_count', after: String(input.lineCount) },
-      ],
-    },
-    {
-      entity: 'inspection_request',
-      entityId: request.id,
-      action: 'update',
-      branchId,
-      fields: [{ field: 'state', before: request.state, after: 'decided' }],
-    },
-  ];
 }
 
 export function decideDispositionCommand(

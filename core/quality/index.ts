@@ -21,6 +21,11 @@ export {
 export { readInspectionRun } from './application/read-inspection-run';
 export { readInspectionSetup } from './application/read-inspection-setup';
 export { recordDefectCommand, type RecordDefectFactoryInput } from './application/record-defect';
+export {
+  recordReceiptResultCommand,
+  type RecordReceiptResultFactoryInput,
+} from './application/record-receipt-result';
+export { rejectReceiptCommand, type RejectReceiptFactoryInput } from './application/reject-receipt';
 export { recordResultCommand, type RecordResultFactoryInput } from './application/record-result';
 export {
   voidResultLineCommand,

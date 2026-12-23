@@ -190,6 +190,19 @@ export const inspectionPlaceSchema = z.object({
   name: z.string(),
 });
 
+/** A receipt result is pass or fail. A lot result may also be within_tolerance. */
+export const receiptResultVerdicts = ['pass', 'fail'] as const;
+export const receiptFailVerdict: (typeof receiptResultVerdicts)[number] = 'fail';
+
+export const requestReceiptResultSchema = z.object({
+  verdict: z.enum(receiptResultVerdicts),
+  reasonCode: code.nullable(),
+  recordedAt: z.iso.datetime(),
+  recordedBy: z.string(),
+});
+
+export type RequestReceiptResult = z.infer<typeof requestReceiptResultSchema>;
+
 export const worklistRowSchema = z.object({
   requestId: id,
   number: z.string(),
@@ -227,6 +240,11 @@ export const worklistRowSchema = z.object({
   inspection: z
     .object({ unitsFinished: z.number().int().min(0), unitsTotal: z.number().int().min(1) })
     .optional(),
+  /**
+   * The receipt-level result of this request's source, or null when none is recorded.
+   * Absent on a worklist row that did not load it. A manual or import request has none.
+   */
+  receiptResult: requestReceiptResultSchema.nullable().optional(),
 });
 
 export const worklistPageSchema = z.object({

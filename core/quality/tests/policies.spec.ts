@@ -48,4 +48,10 @@ describe('quality row level security', () => {
       );
     },
   );
+
+  it('QUA-RCV1 TC7 embeds the branch policy for receipt_result', () => {
+    expect(migrationSql).toContain(
+      rowLevelSecuritySql({ schema: 'quality', table: 'receipt_result', ownership: 'branch' }),
+    );
+  });
 });

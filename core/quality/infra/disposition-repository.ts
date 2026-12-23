@@ -1,7 +1,11 @@
 import { and, eq, inArray } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
 import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
-import { findStockKeysOfRequest, type RequestStockKey } from './request-stock-key-repository';
+import {
+  findStockKeysOfRequest,
+  findStockKeysOfRequests,
+  type RequestStockKey,
+} from './request-stock-key-repository';
 import { dispositionLine } from './result-schema';
 import { disposition, inspectionRequest } from './schema';
 
@@ -10,12 +14,16 @@ const PARTIAL_RELEASE_ACTION = 'partial_release';
 
 export interface RequestToDecide {
   readonly id: string;
+  readonly branchId: string;
   readonly version: number;
   readonly state: string;
   readonly stockKeyId: string | null;
   readonly lotCode: string;
   readonly lotValue: string;
   readonly lotUnit: string;
+  readonly sourceModule: string | null;
+  readonly sourceType: string | null;
+  readonly sourceId: string | null;
   /** The request's stock key rows, empty when it is not made of handling units. */
   readonly stockKeys: readonly RequestStockKey[];
 }
@@ -33,12 +41,16 @@ export async function findRequestToDecide(
   const rows = await tx
     .select({
       id: inspectionRequest.id,
+      branchId: inspectionRequest.branchId,
       version: inspectionRequest.version,
       state: inspectionRequest.state,
       stockKeyId: inspectionRequest.stockKeyId,
       lotCode: inspectionRequest.lotCode,
       lotValue: inspectionRequest.lotValue,
       lotUnit: inspectionRequest.lotUnit,
+      sourceModule: inspectionRequest.sourceModule,
+      sourceType: inspectionRequest.sourceType,
+      sourceId: inspectionRequest.sourceId,
     })
     .from(inspectionRequest)
     .where(
@@ -47,12 +59,82 @@ export async function findRequestToDecide(
         eq(inspectionRequest.branchId, request.branchId),
       ),
     )
-    .limit(1);
+    .limit(1)
+    .for('update');
   const found = rows[0];
   if (!found) {
     return null;
   }
   return { ...found, stockKeys: await findStockKeysOfRequest(tx, found.id) };
+}
+
+const REQUEST_TO_DECIDE_COLUMNS = {
+  id: inspectionRequest.id,
+  branchId: inspectionRequest.branchId,
+  version: inspectionRequest.version,
+  state: inspectionRequest.state,
+  stockKeyId: inspectionRequest.stockKeyId,
+  lotCode: inspectionRequest.lotCode,
+  lotValue: inspectionRequest.lotValue,
+  lotUnit: inspectionRequest.lotUnit,
+  sourceModule: inspectionRequest.sourceModule,
+  sourceType: inspectionRequest.sourceType,
+  sourceId: inspectionRequest.sourceId,
+};
+
+/** The requests (the caller holds their locks) of a receipt, with their stock keys, in one pair of statements. */
+export async function findRequestsToDecide(
+  tx: AppDatabase,
+  request: { requestIds: readonly string[]; branchId: string },
+): Promise<readonly RequestToDecide[]> {
+  if (request.requestIds.length === 0) {
+    return [];
+  }
+  const rows = await tx
+    .select(REQUEST_TO_DECIDE_COLUMNS)
+    .from(inspectionRequest)
+    .where(
+      and(
+        inArray(inspectionRequest.id, [...request.requestIds]),
+        eq(inspectionRequest.branchId, request.branchId),
+      ),
+    );
+  const keysByRequest = await findStockKeysOfRequests(
+    tx,
+    rows.map((row) => row.id),
+  );
+  const byId = new Map(
+    rows.map((row) => [row.id, { ...row, stockKeys: keysByRequest.get(row.id) ?? [] }]),
+  );
+  return request.requestIds.flatMap((requestId) => {
+    const found = byId.get(requestId);
+    return found ? [found] : [];
+  });
+}
+
+export interface StoredDispositionOfRequest {
+  readonly requestId: string;
+  readonly action: string;
+  readonly state: string;
+}
+
+/** One statement for the dispositions already stored on these requests. */
+export async function findDispositionsOfRequests(
+  tx: AppDatabase,
+  requestIds: readonly string[],
+): Promise<ReadonlyMap<string, StoredDispositionOfRequest>> {
+  if (requestIds.length === 0) {
+    return new Map();
+  }
+  const rows = await tx
+    .select({
+      requestId: disposition.requestId,
+      action: disposition.action,
+      state: disposition.state,
+    })
+    .from(disposition)
+    .where(inArray(disposition.requestId, [...requestIds]));
+  return new Map(rows.map((row) => [row.requestId, row]));
 }
 
 export async function insertDisposition(

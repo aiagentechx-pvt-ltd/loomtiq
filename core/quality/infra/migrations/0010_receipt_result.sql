@@ -1,0 +1,21 @@
+CREATE TABLE "quality"."receipt_result" (
+	"id" uuid PRIMARY KEY NOT NULL,
+	"tenant_id" uuid NOT NULL,
+	"created_by" uuid NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_by" uuid NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"version" integer DEFAULT 1 NOT NULL,
+	"branch_id" uuid NOT NULL,
+	"source_module" text NOT NULL,
+	"source_type" text NOT NULL,
+	"source_id" text NOT NULL,
+	"verdict" text NOT NULL,
+	"reason_code" text,
+	"note" text,
+	"recorded_by_name" text NOT NULL,
+	CONSTRAINT "receipt_result_tenant_branch_source_uk" UNIQUE("tenant_id","branch_id","source_module","source_type","source_id"),
+	CONSTRAINT "receipt_result_tenant_branch_id_uk" UNIQUE("tenant_id","branch_id","id"),
+	CONSTRAINT "receipt_result_verdict_chk" CHECK ("quality"."receipt_result"."verdict" in ('pass', 'fail')),
+	CONSTRAINT "receipt_result_fail_reason_chk" CHECK (("quality"."receipt_result"."verdict" <> 'fail') or ("quality"."receipt_result"."reason_code" is not null))
+);
