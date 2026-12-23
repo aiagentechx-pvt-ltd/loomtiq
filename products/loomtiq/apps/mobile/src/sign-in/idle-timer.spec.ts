@@ -1,4 +1,4 @@
-import { checkSession } from './idle-timer';
+import { checkSession, type SessionLimits } from './idle-timer';
 
 const SIGNED_IN_AT = 1_000_000;
 const SECOND = 1000;
@@ -6,7 +6,7 @@ const MINUTE = 60 * SECOND;
 const HOUR = 60 * MINUTE;
 const limits = { idleMinutes: 5, absoluteHours: 12, warnSeconds: 60 };
 
-const checkAfter = (elapsed: number, touchedAfter = 0, changes = {}) =>
+const checkAfter = (elapsed: number, touchedAfter = 0, changes: Partial<SessionLimits> = {}) =>
   checkSession(
     { ...limits, ...changes },
     { signedInAt: SIGNED_IN_AT, touchedAt: SIGNED_IN_AT + touchedAfter },

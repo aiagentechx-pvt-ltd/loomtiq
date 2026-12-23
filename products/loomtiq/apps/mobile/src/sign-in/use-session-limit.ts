@@ -3,9 +3,14 @@ import { AppState } from 'react-native';
 import { DEFAULT_WARN_SECONDS } from '@loomtiq/mobile-kit';
 import type { FloorDeviceState } from '../enrolment/use-floor-device';
 import type { AppSettings } from '../settings';
-import { checkSession, type SessionLimits, type SignOutReason } from './idle-timer';
+import {
+  MILLISECONDS_PER_MINUTE,
+  checkSession,
+  type SessionLimits,
+  type SignOutReason,
+} from './idle-timer';
 
-const RETRY_MILLISECONDS = 60_000;
+const RETRY_MILLISECONDS = MILLISECONDS_PER_MINUTE;
 /** How long a warning stays after the touch that answers it. */
 const WARNING_STAYS_MILLISECONDS = 1000;
 const NOBODY_TO_SIGN_OUT = () => true;
@@ -62,7 +67,10 @@ export function useSessionLimit({ active, limits, signOut }: UseSessionLimitInpu
   return { warning, touch };
 }
 
-/** Times one session from now until `stop`. */
+/**
+ * Times one session from now until `stop`. A touch only moves `touchedAt`: the timer that is set
+ * already then runs `check`, which finds the new end and waits again.
+ */
 function watchSession(
   latest: { readonly current: Pick<UseSessionLimitInput, 'limits' | 'signOut'> },
   showWarning: (reason: SignOutReason | undefined) => void,
@@ -85,12 +93,12 @@ function watchSession(
     warned = found.kind === 'warning';
     showWarning(found.kind === 'warning' ? found.reason : undefined);
     if (found.kind === 'over') {
-      void endSession(found.reason);
+      void signOutPerson(found.reason);
       return;
     }
     checkAt(found.nextCheckAt);
   }
-  async function endSession(reason: SignOutReason) {
+  async function signOutPerson(reason: SignOutReason) {
     clearTimeout(timer);
     const result = await latest.current.signOut(reason);
     // After 'busy' too: the sign-out that is running can still fail.

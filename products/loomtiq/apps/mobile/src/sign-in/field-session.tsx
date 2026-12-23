@@ -149,7 +149,7 @@ export function FieldSession(props: FieldSessionProps) {
   });
 
   const limits = sessionLimitsOf(floorDevice.state, settings);
-  const { sessionStarted, clearSession, touch, warning, ...exits } = useSessionExit({
+  const exit = useSessionExit({
     push,
     session,
     report,
@@ -162,15 +162,15 @@ export function FieldSession(props: FieldSessionProps) {
   const { signInWithPassword, floorSignIn } = signInWays({
     session,
     deviceStore,
-    clearSession,
+    clearSession: exit.clearSession,
     readDeviceAgain: floorDevice.readAgain,
-    sessionStarted,
+    sessionStarted: exit.sessionStarted,
     resetRoutes,
     changePhase,
   });
 
   return (
-    <SessionFrame touch={touch} warning={warning}>
+    <SessionFrame touch={exit.touch} warning={exit.warning}>
       <PhaseScreen
         phase={phase}
         route={route}
@@ -185,8 +185,8 @@ export function FieldSession(props: FieldSessionProps) {
         floorSignIn={floorSignIn}
         changePhase={changePhase}
         onSignIn={signInWithPassword}
-        onSignOut={exits.signOut}
-        onSessionRefused={exits.onSessionRefused}
+        onSignOut={exit.signOut}
+        onSessionRefused={exit.onSessionRefused}
       />
     </SessionFrame>
   );

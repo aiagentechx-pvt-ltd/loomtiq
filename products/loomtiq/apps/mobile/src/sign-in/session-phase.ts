@@ -73,6 +73,7 @@ export async function phaseAtStart(input: PhaseAtStartInput): Promise<Phase> {
     }
     return { name: 'signedIn', person: await currentPerson(session) };
   } catch {
+    // A session that could not be ended here is ended before the next sign-in with a PIN (`sendPin`).
     return signedOutIdle;
   }
 }

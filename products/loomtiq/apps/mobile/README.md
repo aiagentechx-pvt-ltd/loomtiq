@@ -71,11 +71,11 @@ The app ends a session, push first, and the launcher says why:
 - **Longest time:** the policy's hours since the sign-in are over, whatever the person does.
 - **Refused:** the sign-in service no longer accepts the session when a screen makes a call.
 
-On an enrolled device both times, and how early to warn, come from the sign-in policy. A device that is not enrolled takes `EXPO_PUBLIC_IDLE_MINUTES`, has no longest time and warns a minute before. `src/sign-in/use-session-limit.ts` keeps the time; a sign-out that fails is tried again each minute and at each touch, and until then no touch or scan reaches the last person's screen.
+On an enrolled device both times, and how early to warn, come from the sign-in policy. A device that is not enrolled takes `EXPO_PUBLIC_IDLE_MINUTES`, has no longest time and warns a minute before. `src/sign-in/idle-timer.ts` decides when to warn and when either time is over, and `use-session-limit.ts` keeps the time; a sign-out that fails is tried again each minute and at each touch, and until then no touch or scan reaches the last person's screen.
 
 The warning stands under the screen, so work goes on. A touch, a scan or "Stay signed in" gives the full idle time again. The idle warning never shows before half of the idle time is over. Typing on the phone's own keyboard is no touch the app can see.
 
-An enrolled device never opens on a saved session: when the app starts, it ends the session and shows the launcher, because others use the device too. The PIN steps and the typed employee ID go back to the launcher when nobody gets on with them for the idle minutes.
+An enrolled device never opens on a saved session: when the app starts, it ends the session and shows the launcher, because others use the device too. The PIN steps and the typed employee ID go back to the launcher when nobody gets on with them for the idle minutes, also while the handheld sleeps.
 
 These are timers in the app, not a security control: the sign-in service has its own limits (`platform/iam/README.md`, Floor session limits).
 

@@ -132,7 +132,7 @@ function PinScreen({
     unitCode: settings.deviceUnitCode,
     connection,
     pinLength: device.pinLength,
-    idleMinutes: device.idleMinutes,
+    idleMinutes: screen.idleMinutes,
     padWait: screen.padWait,
   };
   return phase.name === 'pin' ? (

@@ -27,8 +27,15 @@ async function passSeconds(seconds: number) {
   await act(async () => jest.advanceTimersByTimeAsync(seconds * 1000));
 }
 const passMinutes = (minutes: number) => passSeconds(minutes * SECONDS_PER_MINUTE);
+/** Answers whether the frame took the touch, so that nothing under it is pressed. */
 const touchScreen = () =>
   fireEvent(screen.getByTestId('idle-touch-capture'), 'startShouldSetResponderCapture');
+/** The phone slept: the clock moved on and no timer ran. */
+async function wakeAfterMinutes(minutes: number) {
+  const listeners = jest.mocked(AppState.addEventListener).mock.calls;
+  jest.setSystemTime(Date.now() + minutes * SECONDS_PER_MINUTE * 1000);
+  await act(async () => listeners.forEach(([, onChange]) => onChange('active')));
+}
 const warningShown = () => screen.queryByText(translate('floor.idle.warning')) !== null;
 
 /** Someone signed in with a PIN on an enrolled device. */
@@ -96,31 +103,51 @@ it('#651 TC3 at the end of the longest time a working person is warned, then sig
 
 it('#651 TC4 a touch after the limit does not save a session that slept past it', async () => {
   const { signOut } = await signInAtDevice();
+  expect(await touchScreen()).toBe(false);
   jest.setSystemTime(Date.now() + (IDLE_MINUTES + 1) * SECONDS_PER_MINUTE * 1000);
-  await touchScreen();
+  expect(await touchScreen()).toBe(true);
   await passSeconds(0);
   expect(signOut).toHaveBeenCalledTimes(1);
 });
 
 it('#651 TC4 coming back from the background past the limit signs out', async () => {
-  const appState = jest.spyOn(AppState, 'addEventListener');
+  jest.spyOn(AppState, 'addEventListener');
   const { signOut } = await signInAtDevice();
-  jest.setSystemTime(Date.now() + (IDLE_MINUTES + 1) * SECONDS_PER_MINUTE * 1000);
-  await act(async () => appState.mock.calls.forEach(([, onChange]) => onChange('active')));
+  await wakeAfterMinutes(IDLE_MINUTES + 1);
+  expect(signOut).toHaveBeenCalledTimes(1);
+});
+
+it('#651 TC4 a temporary PIN left open while the handheld slept cannot be used by the next person', async () => {
+  jest.spyOn(AppState, 'addEventListener');
+  const session = sessionHolding();
+  jest
+    .spyOn(session, 'signInOnDevice')
+    .mockResolvedValue({ kind: 'must-change-pin', changeTicket: 'ticket' });
+  await openLauncher(session);
+  await signInWithPin();
+  await shows('floor.enrol.title');
+  await wakeAfterMinutes(IDLE_MINUTES);
+  expect(await shows('floor.signIn.scanTitle')).toBeTruthy();
+});
+
+it('#651 TC1 a clock that is set back gives no more than one full idle time again', async () => {
+  const { signOut } = await signInAtDevice();
+  jest.setSystemTime(Date.now() - 60 * SECONDS_PER_MINUTE * 1000);
+  await passMinutes(IDLE_MINUTES * 2);
   expect(signOut).toHaveBeenCalledTimes(1);
 });
 
 it('#651 TC4 a scan after the limit is not sent for the person who left', async () => {
   const push = quietPush();
   await signInAtDevice(push);
-  const address = jest.spyOn(globalThis, 'fetch');
+  const fetchSpy = jest.spyOn(globalThis, 'fetch');
   // The sign-out hangs, so the last person's screen is still there.
   jest.spyOn(push, 'stop').mockReturnValue(new Promise(() => undefined));
   await passMinutes(IDLE_MINUTES);
-  address.mockClear();
+  fetchSpy.mockClear();
   await fireEvent.changeText(screen.getByLabelText(translate('floor.dock.label')), 'P-1');
   await fireEvent.press(screen.getByLabelText(translate('floor.dock.submit')));
-  expect(address.mock.calls.filter(([url]) => String(url).includes('/scan'))).toEqual([]);
+  expect(fetchSpy.mock.calls.filter(([url]) => String(url).includes('/scan'))).toEqual([]);
 });
 
 it('#651 TC1 when the Sign out button is pressed just before the limit and fails, the app tries again', async () => {
@@ -195,7 +222,7 @@ it('#651 TC1 a PIN step nobody finishes goes back to the launcher after the idle
   expect(await shows('floor.signIn.scanTitle')).toBeTruthy();
 });
 
-it('#651 TC1 the choice of a new PIN is left after the idle minutes, each entry gives the full time', async () => {
+it('#651 TC1 the set-PIN step is left only when the idle minutes pass after the last entry', async () => {
   const session = sessionHolding();
   jest
     .spyOn(session, 'signInOnDevice')
@@ -260,6 +287,8 @@ it.each([
   await passMinutes(IDLE_MINUTES - 1);
   expect(warningShown()).toBe(true);
   await stay();
+  // It stays a moment, so that the screen does not move under the finger.
+  expect(warningShown()).toBe(true);
   await passSeconds(1);
   expect(warningShown()).toBe(false);
   await passMinutes(IDLE_MINUTES - 1);

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
-
-const MILLISECONDS_PER_MINUTE = 60_000;
+import { AppState } from 'react-native';
+import { MILLISECONDS_PER_MINUTE } from './idle-timer';
 
 export interface UnattendedStepInput {
   idleMinutes: number;
@@ -20,7 +20,18 @@ export function useUnattendedStep(input: UnattendedStepInput): void {
     if (paused) {
       return undefined;
     }
-    const timer = setTimeout(() => latestOnLeave.current(), idleMinutes * MILLISECONDS_PER_MINUTE);
-    return () => clearTimeout(timer);
+    const idleTime = idleMinutes * MILLISECONDS_PER_MINUTE;
+    const leavesAt = Date.now() + idleTime;
+    const timer = setTimeout(() => latestOnLeave.current(), idleTime);
+    // The timer stands still while the handheld sleeps.
+    const appState = AppState.addEventListener('change', (state) => {
+      if (state === 'active' && Date.now() >= leavesAt) {
+        latestOnLeave.current();
+      }
+    });
+    return () => {
+      clearTimeout(timer);
+      appState.remove();
+    };
   }, [idleMinutes, progress, paused]);
 }

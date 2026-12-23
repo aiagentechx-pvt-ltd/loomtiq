@@ -108,7 +108,8 @@ export function SetPinStep(props: SetPinStepProps) {
   useBackPress(goBack);
   useUnattendedStep({
     idleMinutes: props.idleMinutes,
-    progress: tries.entry,
+    // Answering the question to leave is progress too.
+    progress: `${tries.entry} ${leaving}`,
     paused: tries.sending,
     onLeave: props.onLeave,
   });

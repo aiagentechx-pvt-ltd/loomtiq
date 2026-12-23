@@ -29,6 +29,7 @@ function watched<T>(call: Promise<T>, report: ConnectionReport): Promise<T> {
 function useAccessToken(session: SignInSession, onRefused: () => void) {
   const latestOnRefused = useRef(onRefused);
   latestOnRefused.current = onRefused;
+  // PhaseScreen mounts the provider for one person's session, so unmounting means that they left.
   const personLeft = useRef(false);
   useEffect(() => {
     personLeft.current = false;
@@ -38,8 +39,9 @@ function useAccessToken(session: SignInSession, onRefused: () => void) {
   }, []);
   return useMemo(
     () => async () => {
+      let accessToken;
       try {
-        return await session.accessToken();
+        accessToken = await session.accessToken();
       } catch (error) {
         const refused = error instanceof SignInError && error.code === SignInErrorCode.signedOut;
         // A late refusal of the last person's session must not sign the next one out.
@@ -48,6 +50,11 @@ function useAccessToken(session: SignInSession, onRefused: () => void) {
         }
         throw error;
       }
+      if (personLeft.current) {
+        // It could be the next person's token, and this call is the last person's work.
+        throw new SignInError(SignInErrorCode.signedOut, 'The person has signed out.');
+      }
+      return accessToken;
     },
     [session],
   );
