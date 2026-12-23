@@ -30,10 +30,12 @@ vi.mock('../../session/session', () =>
 
 const viewRight = { module: 'inventory', menu: 'place-rule', actions: ['view'] };
 const saveRight = { module: 'inventory', menu: 'place-rule', actions: ['view', 'save'] };
+const stockViewRight = { module: 'inventory', menu: 'stock', actions: ['view'] };
 const putAwayRight = { module: 'inventory', menu: 'put-away', actions: ['save'] };
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   sessionGrants.grants = [];
   putAwayProps.seen = [];
 });
@@ -86,6 +88,27 @@ describe('place rules page', () => {
     expect(await screen.findByText('The zones could not be loaded.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /Try again|Retry/ }));
     expect(await screen.findByRole('table', { name: 'Place rules' })).toBeInTheDocument();
+  });
+
+  it('#933 TC11 the place picker shows to a person who may also read the places', async () => {
+    const readPlaces = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(() =>
+        Promise.resolve(Response.json({ ['data']: { rows: [], nextPageToken: null } })),
+      );
+    sessionGrants.grants = [saveRight, stockViewRight];
+    renderRulesPage();
+    expect(
+      await screen.findByRole('combobox', { name: 'Set the zone of a place' }),
+    ).toBeInTheDocument();
+    expect(String(readPlaces.mock.calls[0]?.[0])).toContain('/v1/inventory/locations');
+  });
+
+  it('#933 TC11 there is no place picker without the right to read the places', async () => {
+    sessionGrants.grants = [saveRight];
+    renderRulesPage();
+    await screen.findByRole('table', { name: 'Place rules' });
+    expect(screen.queryByRole('combobox', { name: 'Set the zone of a place' })).toBeNull();
   });
 
   it('#936 TC2 a user with only put-away save gets the suggestion read and no setup entry', async () => {
