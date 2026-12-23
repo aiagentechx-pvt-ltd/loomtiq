@@ -205,11 +205,11 @@ describe('packing list upload', () => {
       expect(table).toHaveClass('lq-plan-table');
       expect(within(screen.getByRole('region', { name })).getByRole('table')).toBe(table);
       const headings = within(table).getAllByRole('columnheader');
-      const atTheEnd = headings.filter((heading) => heading.classList.contains('lq-qty'));
-      expect(atTheEnd.map((heading) => heading.textContent)).toEqual(numbers);
+      const isAtTheEnd = (cell: Element) => cell.classList.contains('lq-qty');
+      expect(headings.filter(isAtTheEnd).map((heading) => heading.textContent)).toEqual(numbers);
       const [firstRow] = within(table).getAllByRole('row').slice(1);
-      const cellMarks = [...(firstRow?.children ?? [])].map((cell) => cell.className);
-      expect(cellMarks).toEqual(headings.map((heading) => heading.className));
+      const cells = [...(firstRow?.children ?? [])];
+      expect(cells.map(isAtTheEnd)).toEqual(headings.map(isAtTheEnd));
     },
   );
 

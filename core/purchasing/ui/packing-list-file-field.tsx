@@ -1,17 +1,16 @@
 import { useId, useRef, type ChangeEvent } from 'react';
 import { Button } from '@loomtiq/ui/form';
-import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
+import { useMessages } from '@loomtiq/ui/shell';
 
-export interface ImportFileFieldProps {
-  labelKey: MessageKey;
+export interface PackingListFileFieldProps {
   /** The chosen file, whose name shows beside the button. */
   file: File | null;
   disabled: boolean;
   onFile: (file: File | null) => void;
 }
 
-/** One spreadsheet to import. The browser's own box is hidden: it is emptied, so it names no file. */
-export function ImportFileField({ labelKey, file, disabled, onFile }: ImportFileFieldProps) {
+/** The browser's own file box is hidden: it is cleared after each choice and would say that no file is chosen. */
+export function PackingListFileField({ file, disabled, onFile }: PackingListFileFieldProps) {
   const t = useMessages();
   const inputId = useId();
   const labelId = `${inputId}-label`;
@@ -26,7 +25,7 @@ export function ImportFileField({ labelKey, file, disabled, onFile }: ImportFile
   return (
     <div className="lq-field">
       <label id={labelId} className="lq-field-label" htmlFor={inputId}>
-        {t(labelKey)}
+        {t('purchasing.packingListUpload.file')}
       </label>
       <input
         ref={inputRef}

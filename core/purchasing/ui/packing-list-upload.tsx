@@ -16,7 +16,6 @@ import {
   type SelectOption,
 } from '@loomtiq/ui/form';
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
-import { ImportFileField } from './import-file-field';
 import {
   canImport,
   mappingFieldLabels,
@@ -24,6 +23,7 @@ import {
   packingListDateFormatOptions,
   packingListDecimalOptions,
 } from './packing-list-upload-logic';
+import { PackingListFileField } from './packing-list-file-field';
 import { PackingListPreviewTable } from './packing-list-preview-table';
 import { PackingListReplace, type ReplaceReceiptApi } from './packing-list-replace';
 import {
@@ -113,7 +113,7 @@ function HeaderFields(props: {
           props.onDraft({ ...props.draft, vehicleRef: vehicleRef === '' ? null : vehicleRef });
         }}
       />
-      <div>
+      <div className="lq-actions">
         <Button onClick={props.onDownload} disabled={props.draft.supplierId === ''}>
           {t('purchasing.packingListUpload.downloadTemplate')}
         </Button>
@@ -122,7 +122,7 @@ function HeaderFields(props: {
   );
 }
 
-/** A choice that is always made, under its visible name. */
+/** A `Select` under its visible name. `LookupSelect` would hand back a plain string, not the option's type. */
 function NamedSelect<T extends string>(props: {
   labelKey: MessageKey;
   value: T;
@@ -158,12 +158,7 @@ function FileFields(props: {
 }) {
   return (
     <>
-      <ImportFileField
-        labelKey="purchasing.packingListUpload.file"
-        file={props.file}
-        disabled={props.disabled}
-        onFile={props.onFile}
-      />
+      <PackingListFileField file={props.file} disabled={props.disabled} onFile={props.onFile} />
       <NamedSelect
         labelKey="purchasing.packingListUpload.decimalSeparator"
         value={props.draft.decimalSeparator}
