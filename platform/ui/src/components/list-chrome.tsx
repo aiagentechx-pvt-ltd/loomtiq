@@ -3,6 +3,7 @@ import { cloneElement, isValidElement, useId, useState, type ReactNode } from 'r
 import type { MessageKey } from '../i18n/en';
 import { useMessages } from '../provider/use-ui';
 import { IconColumns, IconMore, IconSearch } from '../shell/glyphs';
+import { useTablistName } from './use-tablist-name';
 
 export interface ColumnToggle {
   colId: string;
@@ -88,11 +89,14 @@ export function FilterBar({
 }
 
 export function StatusTabs({
+  'aria-label': ariaLabel,
   active,
   activeCount,
   inactiveCount,
   onChange,
 }: {
+  /** What the tabs split, such as the list's title. */
+  'aria-label': string;
   active: 'active' | 'inactive';
   /** `null` while the count is not known, such as before the first read or after a failed one. */
   activeCount: number | null;
@@ -100,8 +104,10 @@ export function StatusTabs({
   onChange?: (next: 'active' | 'inactive') => void;
 }) {
   const t = useMessages();
+  const tabsRef = useTablistName(ariaLabel);
   return (
     <Tabs
+      ref={tabsRef}
       className="lq-status-tabs"
       activeKey={active}
       onChange={(key) => onChange?.(key === 'inactive' ? 'inactive' : 'active')}
@@ -282,9 +288,10 @@ export function CountTabs({
   active: string;
   onChange: (key: string) => void;
 }) {
+  const tabsRef = useTablistName(ariaLabel);
   return (
     <Tabs
-      aria-label={ariaLabel}
+      ref={tabsRef}
       className="lq-status-tabs"
       activeKey={active}
       onChange={onChange}
