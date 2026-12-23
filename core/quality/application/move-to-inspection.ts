@@ -27,7 +27,7 @@ import {
 } from '../infra/request-repository';
 import type { HeldStock } from './disposition-support';
 import type { QualityPorts } from './ports';
-import { refuseUncoveredStock } from './uncovered-stock';
+import { refuseShortStock, refuseUncoveredStock } from './uncovered-stock';
 
 const MOVE_PURPOSE = 'move-to-inspection';
 const INSPECTION_LOCATION_TYPE = 'quality';
@@ -37,7 +37,7 @@ export interface MoveToInspectionFactoryInput {
   readonly branchId: string;
   readonly ports: Pick<
     QualityPorts,
-    'transferStock' | 'lookupStockLocationType' | 'findUncoveredStock'
+    'transferStock' | 'lookupStockLocationType' | 'findUncoveredStock' | 'findShortStock'
   >;
 }
 
@@ -177,11 +177,13 @@ export function moveToInspectionCommand(
       if (!stored) {
         throw conflict();
       }
-      await refuseUncoveredStock(tx, factory.ports, {
+      const taken = {
         branchId: factory.branchId,
         moved: [heldLotOf(request)],
         field: 'requestId',
-      });
+      };
+      await refuseUncoveredStock(tx, factory.ports, taken);
+      await refuseShortStock(tx, factory.ports, taken);
       return {
         result: {
           commandId: input.commandId,

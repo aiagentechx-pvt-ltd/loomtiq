@@ -375,6 +375,25 @@ describe('disposition screen', () => {
     ).toBeInTheDocument();
   });
 
+  it('#1185 TC5 names the lot and both quantities when another open request would be left short', async () => {
+    const api = new MemoryQualityApi();
+    const difference = 'LOT-7: 100 KGM / 160 KGM';
+    const { code, message } = qualityDecisionErrors.heldStockShort;
+    vi.spyOn(api, 'decide').mockResolvedValue({
+      ok: false,
+      failure: {
+        code,
+        message,
+        fields: [{ field: 'requestId', message: `${message} ${difference}` }],
+      },
+    });
+    renderScreen({ api });
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Release' }));
+    expect(
+      await screen.findByText(`(on hold / requested): ${difference}`, { exact: false }),
+    ).toBeInTheDocument();
+  });
+
   it('#76 TC1 says the material is awaited for a requested request and shows no form', async () => {
     const api = new MemoryQualityApi([{ ...readyRequestSample, state: 'requested' }]);
     renderScreen({ api });
