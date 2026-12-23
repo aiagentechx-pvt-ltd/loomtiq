@@ -44,6 +44,7 @@ export function BadgeScanCard({ codePinAllowed, onPerson }: BadgeScanCardProps) 
     if (handedOn.current) {
       return;
     }
+    // The camera gives the raw text, which can end in a line break.
     const reading = readBadge(scannedText.trim(), { codePinAllowed });
     switch (reading.kind) {
       case 'person':
@@ -56,7 +57,7 @@ export function BadgeScanCard({ codePinAllowed, onPerson }: BadgeScanCardProps) 
         setBadgeNotAllowed(true);
         return;
       case 'notABadge':
-        // Silent on purpose: a stranger learns nothing from the screen.
+        // Silent on purpose: see above.
         return;
     }
   };

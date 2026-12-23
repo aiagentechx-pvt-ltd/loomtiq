@@ -34,4 +34,5 @@ it('#646 TC3 it holds the focus with the keyboard down and takes it back when it
 it('#646 TC5 a screen reader does not find the field', async () => {
   await render(<ScanCatcher onScan={jest.fn()} />);
   expect(screen.queryByTestId('scan-catcher')).toBeNull();
+  expect(catcher().props['aria-hidden']).toBe(true);
 });

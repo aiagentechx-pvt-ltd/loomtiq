@@ -47,8 +47,8 @@ export function ScanCatcher({ onScan }: ScanCatcherProps) {
       autoCapitalize="none"
       autoComplete="off"
       importantForAutofill="no"
-      importantForAccessibility="no-hide-descendants"
-      accessibilityElementsHidden
+      // React Native drops `importantForAccessibility` on an Android text field and reads only this.
+      aria-hidden
       style={styles.field}
     />
   );

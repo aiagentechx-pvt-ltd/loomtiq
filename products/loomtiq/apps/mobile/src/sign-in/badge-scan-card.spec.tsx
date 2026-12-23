@@ -22,7 +22,7 @@ jest.mock('@loomtiq/mobile-kit/device', () => ({
 
 const TOKEN = 'lq1.V2hhdCBhIHNlY3JldCB0b2tlbiE';
 
-async function renderCard(codePinAllowed = true) {
+async function renderCard({ codePinAllowed } = { codePinAllowed: true }) {
   const onPerson = jest.fn((_person: FloorPerson) => undefined);
   await render(
     <MobileUiProvider>
@@ -34,10 +34,11 @@ async function renderCard(codePinAllowed = true) {
 
 const showToCamera = (code: string) => act(async () => mockCamera.onCode(code));
 
-const scanWithScanner = (code: string) =>
-  fireEvent(screen.getByTestId('scan-catcher', { includeHiddenElements: true }), 'submitEditing', {
-    nativeEvent: { text: code },
-  });
+const scanWithScanner = async (code: string) => {
+  const catcher = screen.getByTestId('scan-catcher', { includeHiddenElements: true });
+  await fireEvent.changeText(catcher, code);
+  await fireEvent(catcher, 'submitEditing', { nativeEvent: { text: code } });
+};
 
 afterEach(() => jest.restoreAllMocks());
 
@@ -64,7 +65,7 @@ it('#646 TC2 a code that is no badge is ignored without a word, and the next bad
 });
 
 it('#646 TC2 an employee-code badge on a device that takes none says to ask the supervisor', async () => {
-  const onPerson = await renderCard(false);
+  const onPerson = await renderCard({ codePinAllowed: false });
   await showToCamera('EMP-0042');
   expect(screen.getByText(translate('floor.badge.notAllowed'))).toBeTruthy();
   expect(onPerson).not.toHaveBeenCalled();
