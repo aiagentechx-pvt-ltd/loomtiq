@@ -300,7 +300,7 @@ describe('StockCountScreen', () => {
     const large = sheetWithLines(inventoryCommandLimits.linesMax + 1);
     const alreadySaved = new CommandNotJudgedError(409, 'Other body.', 'alreadySaved');
 
-    function saveEveryLine() {
+    function typeEveryLine() {
       const api = new MemoryStockCountApi();
       const record = vi.spyOn(api, 'record');
       const onSaved = vi.fn();
@@ -313,16 +313,16 @@ describe('StockCountScreen', () => {
       return { record, onSaved, result, save: () => act(() => result.current.save()) };
     }
 
-    const savedAt = (version: number) => ({
+    const savedGroup = {
       commandId: large.stockCountId,
       stockCountId: large.stockCountId,
       lineCount: 1,
-      version,
-    });
+      version: 3,
+    };
 
     it('#1077 TC4 a group that was already saved counts as saved and the next one goes out in the same press', async () => {
-      const { record, onSaved, result, save } = saveEveryLine();
-      record.mockRejectedValueOnce(alreadySaved).mockResolvedValueOnce(savedAt(4));
+      const { record, onSaved, result, save } = typeEveryLine();
+      record.mockRejectedValueOnce(alreadySaved).mockResolvedValueOnce(savedGroup);
 
       await save();
 
@@ -332,8 +332,8 @@ describe('StockCountScreen', () => {
     });
 
     it('#1077 TC4 a save whose last group was already saved is saved', async () => {
-      const { record, onSaved, result, save } = saveEveryLine();
-      record.mockResolvedValueOnce(savedAt(3)).mockRejectedValueOnce(alreadySaved);
+      const { record, onSaved, result, save } = typeEveryLine();
+      record.mockResolvedValueOnce(savedGroup).mockRejectedValueOnce(alreadySaved);
 
       await save();
 
@@ -342,7 +342,7 @@ describe('StockCountScreen', () => {
     });
 
     it('#1077 TC4 a refusal after a group that was already saved is shown, and nothing counts as saved', async () => {
-      const { record, onSaved, result, save } = saveEveryLine();
+      const { record, onSaved, result, save } = typeEveryLine();
       record
         .mockRejectedValueOnce(alreadySaved)
         .mockRejectedValueOnce(
