@@ -17,6 +17,8 @@
     "build:local": "nx affected -t build --base=origin/main --parallel=3",
     "serve:api": "nx serve loomtiq-api",
     "serve:web": "nx serve loomtiq-web",
+    "gate": "node tools/local-gate/run.mjs",
+    "gate:test": "node --test tools/local-gate/run.test.mjs",
     "db:up": "docker compose up -d --wait postgres",
     "db:down": "docker compose down",
     "db:setup:native": "node tools/db/setup-native.mjs",

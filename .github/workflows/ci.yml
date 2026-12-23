@@ -110,6 +110,10 @@ jobs:
       - name: antd launcher
         run: pnpm antd:test
 
+      # The local gate: the order of its steps and which integration tests it picks.
+      - name: Local gate
+        run: pnpm gate:test
+
       # The pre-commit hook script (#767).
       - name: Pre-commit hook
         run: pnpm hooks:test
