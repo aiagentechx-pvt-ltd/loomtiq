@@ -17,6 +17,17 @@ Supporting names: master-data, reference, org, access, integration, reporting. T
 
 A name outside these lists is placed at `products/<product>/modules/<name>` and the generator prints a warning.
 
+## Local gate
+
+`pnpm gate` runs every step of the local gate in the root `AGENTS.md`, one at a time, and stops at the first failure. It has no option to skip a step. It uses Docker for the database when Docker is running, and `pnpm db:setup:native` otherwise. The integration tests it runs are those of the projects whose own files changed since `origin/main`, uncommitted and untracked files included.
+
+| Problem | Fix |
+| --- | --- |
+| It stopped at a step | Fix what that step printed and run `pnpm gate` again; the Nx cache skips what already passed |
+| `pnpm db:setup:native` asks for `DB_ADMIN_URL` | Docker is not running: start it, or set that value in your `.env` |
+
+`pnpm gate:test` runs its tests (CI runs them too).
+
 ## Pre-commit hook
 
 `pnpm install` points git at `.githooks/` (the `prepare` script sets `core.hooksPath`; it does nothing where there is no git, as in the Docker builds). Before each commit, `tools/git-hooks/pre-commit.mjs` runs:
