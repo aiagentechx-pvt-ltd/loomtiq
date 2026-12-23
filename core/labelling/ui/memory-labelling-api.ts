@@ -150,6 +150,7 @@ export class MemoryLabellingApi implements LabellingApi {
       printedBy: SAMPLE_PERSON,
       printedAt: SAMPLE_INSTANT,
       reprintReason,
+      reprintReasonLabel: reprintReason,
       outcome: result.outcome,
     }));
     this.jobs = [...rows, ...this.jobs];
