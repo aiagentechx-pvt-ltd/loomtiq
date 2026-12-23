@@ -151,6 +151,18 @@ it('#647 TC4 there is no way to leave while the new PIN is sent', async () => {
   expect(screen.queryByText(translate('floor.enrol.leave'))).toBeNull();
 });
 
+it('#647 TC4 the question to leave does not come back over the message that the PIN may be set', async () => {
+  const session = sessionOf();
+  await openSetPinStep(session);
+  session.setPinOnDevice.mockRejectedValue(refusal(SignInErrorCode.pinResultUnknown));
+  await enterPin(NEW_PIN);
+  await shows('floor.enrol.confirm');
+  await fireEvent.press(screen.getByLabelText(translate('floor.frame.back')));
+  await enterPin(NEW_PIN);
+  expect(await shows('floor.enrol.maybeSet')).toBeTruthy();
+  expect(screen.queryByText(translate('floor.enrol.leave'))).toBeNull();
+});
+
 it('#647 TC4 a device found revoked while the PIN is chosen goes back to the launcher', async () => {
   const session = sessionOf();
   await openSetPinStep(session);

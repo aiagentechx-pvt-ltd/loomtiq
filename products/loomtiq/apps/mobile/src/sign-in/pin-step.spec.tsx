@@ -131,6 +131,25 @@ it('#647 TC2 a launcher read that ends after the badge scan does not take the PI
   expect(emptyDots()).toHaveLength(4);
 });
 
+it('#647 TC2 a device found revoked at the moment of the badge scan shows the launcher, not an empty screen', async () => {
+  let answerLateRead: (answer: Response) => void = () => undefined;
+  await openLauncher(sessionOf());
+  await scanBadge();
+  await shows('floor.pin.title');
+  deviceIs(() => new Promise<Response>((resolve) => (answerLateRead = resolve)));
+  await fireEvent.press(screen.getByLabelText(translate('floor.frame.back')));
+  const catcher = screen.getByTestId('scan-catcher', { includeHiddenElements: true });
+  await act(async () => {
+    answerLateRead(revoked());
+    // Enough turns for the answer to be read, all before the launcher is drawn again.
+    for (let turn = 0; turn < 20; turn += 1) {
+      await Promise.resolve();
+    }
+    catcher.props.onSubmitEditing({ nativeEvent: { text: BADGE } });
+  });
+  expect(await shows('floor.device.noLongerEnrolled')).toBeTruthy();
+});
+
 it('#647 TC2 with no readable device code nothing is sent, and the launcher says so', async () => {
   const session = sessionOf();
   const read = jest.fn(async () => ({ secret: DEVICE_CODE }));
