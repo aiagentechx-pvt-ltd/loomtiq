@@ -59,8 +59,9 @@ export async function refuseUncoveredStock(
 
 /**
  * Refuses to take stock that the other open requests on the key still wait for: after a count or a
- * transfer took some away, what is left may be the part another request failed. Call it as
- * `refuseUncoveredStock`, for a release and a move. A rejection frees nothing, so it may go ahead.
+ * transfer took some away, what is left may be the part another request failed. Call it for a release
+ * or a move, once the requests are marked decided or moved. A rejection frees nothing, so it may go
+ * ahead.
  */
 export async function refuseShortStock(
   tx: AppDatabase,

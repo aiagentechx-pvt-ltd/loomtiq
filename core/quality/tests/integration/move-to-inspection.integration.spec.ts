@@ -1,5 +1,5 @@
 import { and, eq } from 'drizzle-orm';
-import { inspectionMoveErrors } from '@loomtiq/contracts';
+import { inspectionMoveErrors, qualityDecisionErrors } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import { asUser, auditEntryProbe, type SeededUser } from '@loomtiq/testing';
 import { deriveCommandId, executeCommand } from '@loomtiq/write';
@@ -324,7 +324,10 @@ describe('move a request lot to an inspection place', () => {
     const before = await storedRequest(requestId);
     await expect(move(moveBody(requestId))).rejects.toMatchObject({
       fields: [
-        { field: 'requestId', message: expect.stringContaining('LOT-1: 220.5 MTR / 241 MTR') },
+        {
+          field: 'requestId',
+          message: `${qualityDecisionErrors.heldStockShort.message} LOT-1: 220.5 MTR / 241 MTR`,
+        },
       ],
     });
     expect(await storedRequest(requestId)).toEqual(before);

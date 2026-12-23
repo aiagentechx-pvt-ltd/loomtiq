@@ -44,8 +44,8 @@ function baseTotalOf(
 }
 
 interface ComparedStockKey extends MismatchedStockKey {
-  /** What is left on the key against what others wait for: above zero is more, below zero is less. */
-  readonly difference: number;
+  /** A sign, never an amount: above zero when the key holds more than others wait for, below zero when less. */
+  readonly heldVersusWaiting: number;
 }
 
 interface ReadContext {
@@ -82,7 +82,7 @@ async function compareLeftStock(
         stockKeyId,
         held: withMovedAddedBack(balance.onHand),
         covered: withMovedAddedBack(waitingBase),
-        difference: compareDecimal(balance.onHand, waitingBase),
+        heldVersusWaiting: compareDecimal(balance.onHand, waitingBase),
       },
     ];
   });
@@ -99,11 +99,11 @@ export async function readUncoveredStock(
 ): Promise<MismatchedStockKey[]> {
   const compared = await compareLeftStock(tx, context, movedKeys);
   return compared
-    .filter(({ difference }) => difference > 0)
+    .filter(({ heldVersusWaiting }) => heldVersusWaiting > 0)
     .map(({ stockKeyId, held, covered }) => ({ stockKeyId, held, covered }));
 }
 
-/** The keys left with less than others wait for. Call it as `readUncoveredStock`. */
+/** The keys left with less than others wait for. Call it after the movement too, in the same transaction. */
 export async function readShortStock(
   tx: AppDatabase,
   context: ReadContext,
@@ -111,6 +111,6 @@ export async function readShortStock(
 ): Promise<MismatchedStockKey[]> {
   const compared = await compareLeftStock(tx, context, movedKeys);
   return compared
-    .filter(({ difference }) => difference < 0)
+    .filter(({ heldVersusWaiting }) => heldVersusWaiting < 0)
     .map(({ stockKeyId, held, covered }) => ({ stockKeyId, held, covered }));
 }

@@ -180,6 +180,24 @@ describe('stock on hold that no request covers', () => {
     expect(await storedInspectionRequest(second)).toMatchObject({ state: 'ready', version: 1 });
   });
 
+  it("#1151 TC4 does not count another branch's request on the stock key as waiting", async () => {
+    const sharedKeyId = uuidv7();
+    const released = await requestOn(sharedKeyId, 'L-1');
+    const elsewhere = await requestOn(sharedKeyId, 'L-2');
+    await asUser(database, clerk(), (tx) =>
+      tx
+        .update(inspectionRequest)
+        .set({ branchId: branchOf(home(), 1).id })
+        .where(eq(inspectionRequest.id, elsewhere)),
+    );
+
+    await decideWith(status, decisionBody(released));
+
+    expect(status.checkedKeys).toEqual([
+      { stockKeyId: sharedKeyId, moved: [LOT_QUANTITY], waiting: [] },
+    ]);
+  });
+
   it('#1151 TC3 rejects a lot on a stock key that is short', async () => {
     const stockKeyId = uuidv7();
     const requestId = await requestOn(stockKeyId, 'L-1');
@@ -206,7 +224,7 @@ describe('stock on hold that no request covers', () => {
       }),
     );
 
-    expect(await storedInspectionRequest(requestId)).toMatchObject({ state: 'decided' });
+    expect(await storedDispositions(requestId)).toMatchObject([{ action: 'partial_release' }]);
   });
 
   it.each([

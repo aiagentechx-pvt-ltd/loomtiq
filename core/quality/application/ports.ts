@@ -80,7 +80,10 @@ export interface QualityPorts {
     branchId: string,
     movedKeys: readonly MovedStockKey[],
   ) => Promise<readonly MismatchedStockKey[]>;
-  /** As `findUncoveredStock`, those now left with less than the other open requests wait for. */
+  /**
+   * Of the same stock keys, those left with less than the other open requests wait for. Runs in the
+   * same transaction, after the movement.
+   */
   readonly findShortStock: (
     tx: AppDatabase,
     branchId: string,
