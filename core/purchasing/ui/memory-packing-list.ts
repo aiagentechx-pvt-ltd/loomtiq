@@ -40,7 +40,7 @@ export function memoryPackingListTemplate(): PackingListTemplateOutcome {
   return { ok: true, bytes: bytes.buffer };
 }
 
-/** The sample preview, with a live receipt left out once it is voided: another import then. */
+/** The sample preview. Once its live receipt is voided, the file is a new import with a new command id. */
 function previewNow(
   expectedReceipts: ReadonlyMap<string, ExpectedReceiptDetail>,
   { request, file }: PackingListPreviewRequest,

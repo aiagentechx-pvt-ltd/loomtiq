@@ -3,17 +3,12 @@ import {
   purchasingCommandErrors,
   type ExpectedReceiptDetail,
   type PackingListPreview,
+  type VoidExpectedReceiptInput,
 } from '@loomtiq/contracts';
-import {
-  ConfirmDialog,
-  formatPlainDate,
-  InlineAlert,
-  TextField,
-  useIntentCommandId,
-} from '@loomtiq/ui/form';
+import { ConfirmDialog, formatPlainDate, InlineAlert, TextField } from '@loomtiq/ui/form';
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
-import { WriteErrorCode } from '@loomtiq/write/envelope';
-import { commandRefusalText } from './purchasing-error-messages';
+import { CommandNotJudgedError, WriteErrorCode } from '@loomtiq/write/envelope';
+import { refusalText } from './purchasing-error-messages';
 import type { PurchasingEntryApi, PurchasingReceivingApi } from './purchasing-read-api';
 
 /** What replacing needs beyond the import. Give it only to a person who may void and submit. */
@@ -33,25 +28,44 @@ interface ReplaceDialogProps extends ReplaceOutcomes {
   api: ReplaceReceiptApi;
   receipt: ExpectedReceiptDetail;
   open: boolean;
-  /** One id per receipt, version and reason, so that a press after a lost answer repeats the void. */
   commandIdFor: (key: string) => string;
   onClose: () => void;
   afterClose: () => void;
 }
 
-type VoidOutcome = Awaited<ReturnType<ReplaceReceiptApi['voidExpectedReceipt']>>;
+type VoidOutcome =
+  | { kind: 'voided' }
+  | { kind: 'refused'; reason: string }
+  /** Only a new preview can say how the receipt stands now. */
+  | { kind: 'unsettled'; noticeKey: MessageKey };
 
-/** The notice for a void that a new preview must settle, or null when the outcome is clear. */
-function unsettledNoticeKey(outcome: VoidOutcome | null): MessageKey | null {
-  if (outcome === null) return 'purchasing.packingListReplace.voidUnknown';
-  if (outcome.ok) return null;
-  switch (outcome.failure.code) {
-    case purchasingCommandErrors.expectedReceiptVoided.code:
-      return 'purchasing.packingListReplace.voidedElsewhere';
-    case WriteErrorCode.conflict:
-      return 'purchasing.packingListReplace.changedElsewhere';
-    default:
-      return null;
+async function sendVoid(
+  api: ReplaceReceiptApi,
+  command: VoidExpectedReceiptInput,
+  t: ReturnType<typeof useMessages>,
+): Promise<VoidOutcome> {
+  try {
+    const answer = await api.voidExpectedReceipt(command);
+    if (answer.ok) return { kind: 'voided' };
+    switch (answer.failure.code) {
+      case purchasingCommandErrors.expectedReceiptVoided.code:
+        return {
+          kind: 'unsettled',
+          noticeKey: 'purchasing.packingListReplace.voidedElsewhere',
+        };
+      case WriteErrorCode.conflict:
+        return {
+          kind: 'unsettled',
+          noticeKey: 'purchasing.packingListReplace.changedElsewhere',
+        };
+      default:
+        return { kind: 'refused', reason: refusalText(answer.failure, t) };
+    }
+  } catch (error) {
+    // Turned away, such as without the right: a new preview would not tell why.
+    return error instanceof CommandNotJudgedError && error.outcome === 'notJudged'
+      ? { kind: 'refused', reason: error.message }
+      : { kind: 'unsettled', noticeKey: 'purchasing.packingListReplace.voidUnknown' };
   }
 }
 
@@ -68,18 +82,16 @@ function ReplaceDialog(props: ReplaceDialogProps) {
     setFailure(null);
     const body = { expectedReceiptId: receipt.id, expectedVersion: receipt.version, reason };
     const commandId = props.commandIdFor(JSON.stringify(body));
-    const outcome = await props.api.voidExpectedReceipt({ commandId, ...body }).catch(() => null);
+    const outcome = await sendVoid(props.api, { commandId, ...body }, t);
     setBusy(false);
-    const noticeKey = unsettledNoticeKey(outcome);
-    if (noticeKey !== null) {
-      props.onClose();
-      await props.onNotVoided(t(noticeKey, { receipt: receiptName }));
-    } else if (outcome?.ok) {
-      props.onClose();
-      await props.onVoided(receiptName);
-    } else if (outcome) {
-      setFailure(commandRefusalText(outcome.failure, t));
+    if (outcome.kind === 'refused') {
+      setFailure(outcome.reason);
+      return;
     }
+    props.onClose();
+    await (outcome.kind === 'voided'
+      ? props.onVoided(receiptName)
+      : props.onNotVoided(t(outcome.noticeKey, { receipt: receiptName })));
   }
 
   return (
@@ -117,6 +129,8 @@ interface PackingListReplaceProps extends ReplaceOutcomes {
   liveReceipt: LiveReceipt;
   /** Absent when the person may not replace, or the preview is not ready to import. */
   api: ReplaceReceiptApi | undefined;
+  /** One id per receipt, version and reason, so that a press after a lost answer repeats the void. */
+  voidCommandIdFor: (key: string) => string;
 }
 
 /**
@@ -126,11 +140,11 @@ interface PackingListReplaceProps extends ReplaceOutcomes {
 export function PackingListReplace({
   liveReceipt,
   api,
+  voidCommandIdFor,
   onVoided,
   onNotVoided,
 }: PackingListReplaceProps) {
   const t = useMessages();
-  const voidIntent = useIntentCommandId();
   const [receipt, setReceipt] = useState<ExpectedReceiptDetail | null>(null);
   const [open, setOpen] = useState(false);
   const [readFailed, setReadFailed] = useState(false);
@@ -166,7 +180,7 @@ export function PackingListReplace({
           api={api}
           receipt={receipt}
           open={open}
-          commandIdFor={voidIntent.commandIdFor}
+          commandIdFor={voidCommandIdFor}
           onVoided={onVoided}
           onNotVoided={onNotVoided}
           onClose={() => setOpen(false)}

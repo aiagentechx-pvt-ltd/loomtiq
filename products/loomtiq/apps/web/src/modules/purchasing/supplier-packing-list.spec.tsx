@@ -10,6 +10,7 @@ import {
   SupplierPackingListScreen,
   type SupplierPortalApi,
 } from '@loomtiq/purchasing/ui';
+import { writeRefusal } from '@loomtiq/write/envelope';
 import { UiKitProvider } from '@loomtiq/ui/shell';
 
 afterEach(cleanup);
@@ -157,10 +158,12 @@ describe('supplier packing list screen', () => {
     renderScreen(api);
     await uploadNamed(packingListSampleFiles.clean);
     await screen.findByRole('table', { name: 'Package rows' });
+    api.previewPackingList = () => Promise.resolve(writeRefusal(supplierPortalErrors.rateLimited));
 
     await userEvent.click(screen.getByRole('button', { name: 'Import' }));
 
     expect(await screen.findByText(supplierPortalErrors.rateLimited.message)).toBeInTheDocument();
+    expect(screen.getByRole('table', { name: 'Package rows' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Gate pass' })).not.toBeInTheDocument();
   });
 });

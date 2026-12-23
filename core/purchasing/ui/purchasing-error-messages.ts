@@ -24,10 +24,9 @@ export function purchasingErrorText(
   return refusal.message.startsWith(words) ? refusal.message : words;
 }
 
-/** Why a command was refused, with the reason at its field when the message is a general one. */
-export function commandRefusalText(
-  failure: WriteFailureBody,
-  t: ReturnType<typeof useMessages>,
-): string {
-  return purchasingErrorText({ code: failure.code, message: refusalSentence(failure) }, t);
+/** The refusal of a whole command as one line. */
+export function refusalText(failure: WriteFailureBody, t: ReturnType<typeof useMessages>): string {
+  return purchasingErrorKey(failure.code) === null
+    ? refusalSentence(failure)
+    : purchasingErrorText(failure, t);
 }

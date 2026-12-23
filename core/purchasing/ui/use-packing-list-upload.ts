@@ -1,5 +1,9 @@
 import { useRef, useState } from 'react';
-import type { PackingListCommitResult, PackingListPreview } from '@loomtiq/contracts';
+import {
+  supplierPortalErrors,
+  type PackingListCommitResult,
+  type PackingListPreview,
+} from '@loomtiq/contracts';
 import { downloadFile, type SelectOption } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import type { WriteFailureBody } from '@loomtiq/write/envelope';
@@ -10,7 +14,7 @@ import {
   fileFormatOf,
   packingListRequestOf,
 } from './packing-list-upload-logic';
-import { commandRefusalText } from './purchasing-error-messages';
+import { refusalText } from './purchasing-error-messages';
 import type { PurchasingPackingListApi } from './purchasing-read-api';
 
 export type PackingListDraft = ReturnType<typeof emptyPackingListDraft>;
@@ -22,8 +26,8 @@ export interface PackingListUploadOptions {
   fixedSupplierId?: string;
   onClose: () => void;
   onImported: (result: PackingListCommitResult) => void;
-  /** Told when replacing voided a receipt, or may have, and nothing was imported in its place. */
-  onReceiptVoided?: () => void;
+  /** Told when a receipt was made, voided or changed, or may have been, without `onImported`. */
+  onReceiptsChanged?: () => void;
 }
 
 async function runPreview(
@@ -156,13 +160,20 @@ function usePreview(api: PurchasingPackingListApi, state: UploadState) {
   };
 }
 
-/** Runs work on the chosen file with the dialog's buttons off. */
+/** Turned away before the file was judged: asking for a preview would be turned away as well. */
+function isTurnedAway(refusal: WriteFailureBody): boolean {
+  return refusal.code === supplierPortalErrors.rateLimited.code || refusal.code.startsWith('AUTH-');
+}
+
+/** Runs work on the chosen file while the dialog can be neither changed nor closed. */
 async function whileBusy(state: UploadState, work: (file: File) => Promise<void>) {
-  const file = state.fileRef.current;
-  if (file === null) return;
+  if (state.file === null) return;
   state.setImportBusy(true);
-  await work(file);
-  state.setImportBusy(false);
+  try {
+    await work(state.file);
+  } finally {
+    state.setImportBusy(false);
+  }
 }
 
 function useImport(
@@ -172,30 +183,20 @@ function useImport(
 ) {
   const t = useMessages();
 
-  /** Shows why an import was refused, on a new preview: what changed since may be the receipt. */
-  async function showRefusal(
-    refusal: WriteFailureBody,
-    sent: { draft: PackingListDraft; file: File },
-  ) {
-    // A field or file changed meanwhile has its own preview, and the refusal is not about it.
-    const isStillShown = () =>
-      state.draftRef.current === sent.draft && state.fileRef.current === sent.file;
-    if (!isStillShown()) return;
-    await previewFile(sent.draft, sent.file);
-    if (isStillShown()) state.setFailure(commandRefusalText(refusal, t));
-  }
-
   /** Imports a file whose preview can be imported (`canImport`). */
   async function importAs(preview: PackingListPreview, file: File): Promise<ImportAnswer['kind']> {
-    const draft = state.draftRef.current;
+    const { draft } = state;
     const answer = await commitPreview({ api: props.api, draft, file, preview });
     if (answer.kind === 'imported') {
       props.onImported(answer.result);
       props.onClose();
     } else if (answer.kind === 'unknown') {
       state.setFailure(t('purchasing.packingListUpload.importUnknown'));
+      props.onReceiptsChanged?.();
     } else {
-      await showRefusal(answer.refusal, { draft, file });
+      // What changed since the preview may be the document's receipt, so the file is read again.
+      if (!isTurnedAway(answer.refusal)) await previewFile(draft, file);
+      state.setFailure(refusalText(answer.refusal, t));
     }
     return answer.kind;
   }
@@ -208,8 +209,9 @@ function useImport(
     /** The receipt the file corrects is voided: imports the file if it still previews cleanly. */
     importInPlaceOf: (receipt: string) =>
       whileBusy(state, async (file) => {
+        state.setNotice(null);
         const voidedDocumentNumber = state.preview?.supplierDocumentNumber ?? null;
-        const fresh = await previewFile(state.draftRef.current, file);
+        const fresh = await previewFile(state.draft, file);
         const outcome = canImportInPlace(fresh, voidedDocumentNumber)
           ? await importAs(fresh, file)
           : 'refused';
@@ -219,14 +221,15 @@ function useImport(
             ? t('purchasing.packingListReplace.voided', { receipt })
             : t('purchasing.packingListReplace.notImported', { receipt }),
         );
-        props.onReceiptVoided?.();
+        props.onReceiptsChanged?.();
       }),
     /** The void did not go through as asked: a new preview shows how the document stands. */
     previewAgain: (notice: string) =>
       whileBusy(state, async (file) => {
-        await previewFile(state.draftRef.current, file);
+        state.setNotice(null);
+        await previewFile(state.draft, file);
         state.setNotice(notice);
-        props.onReceiptVoided?.();
+        props.onReceiptsChanged?.();
       }),
   };
 }

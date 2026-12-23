@@ -71,7 +71,7 @@ function PackingListImport(props: PackingListImportProps) {
           suppliers={props.suppliers}
           open={props.open}
           onClose={props.onClose}
-          onReceiptVoided={props.onImported}
+          onReceiptsChanged={props.onImported}
           onImported={(result) => {
             newestImportNumber.current += 1;
             const thisImportNumber = newestImportNumber.current;

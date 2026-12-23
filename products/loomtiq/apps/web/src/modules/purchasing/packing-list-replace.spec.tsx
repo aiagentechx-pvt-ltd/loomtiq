@@ -2,6 +2,7 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { CommandNotJudgedError } from '@loomtiq/write/envelope';
 import {
   packingListErrors,
   purchasingCommandErrors,
@@ -269,6 +270,8 @@ describe('replacing the receipt a packing list corrects', () => {
 
     await confirmReplace();
     await waitFor(() => expect(previews).toHaveBeenCalled());
+    expect(screen.getByLabelText(/Vehicle/)).toBeDisabled();
+    expect(screen.getByLabelText('Packing list file')).toBeDisabled();
     await userEvent.keyboard('{Escape}');
     expect(screen.getByText('Packing list file')).toBeInTheDocument();
     finishPreview();
@@ -325,6 +328,19 @@ describe('replacing the receipt a packing list corrects', () => {
     const notice = await screen.findByText(words);
     await waitFor(() => expect(document.activeElement).toContainElement(notice));
     expect(commits).not.toHaveBeenCalled();
+  });
+
+  it('PUR-T10g TC3 says why a person was turned away, and keeps the dialog open', async () => {
+    const api = newApi();
+    vi.spyOn(api, 'voidExpectedReceipt').mockRejectedValue(
+      new CommandNotJudgedError(403, 'You do not have access to this.'),
+    );
+    await previewLiveDocument(api);
+
+    await confirmReplace();
+
+    const dialog = await replaceDialog();
+    expect(await within(dialog).findByText('You do not have access to this.')).toBeInTheDocument();
   });
 
   it('PUR-T10g TC3 repeats a void with the same command id after its answer was lost', async () => {

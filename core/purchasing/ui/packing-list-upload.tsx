@@ -11,6 +11,7 @@ import {
   PlainDateField,
   Select,
   TextField,
+  useIntentCommandId,
   type SelectOption,
 } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
@@ -63,6 +64,7 @@ function HeaderFields(props: {
   fixedSupplierId: string | undefined;
   onDraft: (draft: PackingListDraft) => void;
   onDownload: () => void;
+  disabled: boolean;
 }) {
   const t = useMessages();
   return (
@@ -71,6 +73,7 @@ function HeaderFields(props: {
         <LookupSelect
           labelKey="purchasing.packingListUpload.supplier"
           name="packingListSupplier"
+          disabled={props.disabled}
           required
           filter
           value={props.draft.supplierId}
@@ -82,6 +85,7 @@ function HeaderFields(props: {
       )}
       <PlainDateField
         name="packingListArrival"
+        disabled={props.disabled}
         labelKey="purchasing.packingListUpload.arrival"
         required
         value={props.draft.expectedArrivalDate}
@@ -94,6 +98,7 @@ function HeaderFields(props: {
       />
       <TextField
         name="packingListVehicle"
+        disabled={props.disabled}
         labelKey="purchasing.packingListUpload.vehicle"
         optional
         value={props.draft.vehicleRef ?? ''}
@@ -114,6 +119,7 @@ function FileFields(props: {
   fileInputId: string;
   onDraft: (draft: PackingListDraft) => void;
   onFile: (file: File | null) => void;
+  disabled: boolean;
 }) {
   const t = useMessages();
   function chooseFile(event: ChangeEvent<HTMLInputElement>) {
@@ -130,6 +136,7 @@ function FileFields(props: {
         <input
           id={props.fileInputId}
           type="file"
+          disabled={props.disabled}
           accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
           onChange={chooseFile}
         />
@@ -138,6 +145,7 @@ function FileFields(props: {
       <Select
         aria-label={t('purchasing.packingListUpload.decimalSeparator')}
         value={props.draft.decimalSeparator}
+        disabled={props.disabled}
         options={packingListDecimalOptions}
         onChange={(decimalSeparator) => {
           props.onDraft({ ...props.draft, decimalSeparator });
@@ -146,6 +154,7 @@ function FileFields(props: {
       <Select
         aria-label={t('purchasing.packingListUpload.dateFormat')}
         value={props.draft.dateFormat}
+        disabled={props.disabled}
         options={packingListDateFormatOptions}
         onChange={(dateFormat) => {
           props.onDraft({ ...props.draft, dateFormat });
@@ -215,6 +224,8 @@ function ReplaceStep({
   upload: ReturnType<typeof usePackingListUpload>;
   api: ReplaceReceiptApi | undefined;
 }) {
+  // Kept here, because the notice below goes away with a preview that fails.
+  const voidIntent = useIntentCommandId();
   return (
     <>
       {upload.notice === null ? null : <FocusedNotice key={upload.notice} text={upload.notice} />}
@@ -223,6 +234,7 @@ function ReplaceStep({
           key={upload.preview.liveReceipt.id}
           liveReceipt={upload.preview.liveReceipt}
           api={api}
+          voidCommandIdFor={voidIntent.commandIdFor}
           onVoided={upload.importInPlaceOf}
           onNotVoided={upload.previewAgain}
         />
@@ -262,6 +274,7 @@ export function PackingListUpload(props: PackingListUploadProps) {
         suppliers={props.suppliers}
         fixedSupplierId={props.fixedSupplierId}
         onDraft={upload.changeDraft}
+        disabled={upload.importBusy}
         onDownload={() => {
           void upload.downloadTemplate();
         }}
@@ -271,6 +284,7 @@ export function PackingListUpload(props: PackingListUploadProps) {
         file={upload.file}
         fileInputId={fileInputId}
         onDraft={upload.changeDraft}
+        disabled={upload.importBusy}
         onFile={upload.chooseFile}
       />
       <ReplaceStep upload={upload} api={importable ? props.replaceApi : undefined} />
