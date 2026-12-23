@@ -29,6 +29,10 @@ A new purpose adds its own internal key to the owning module's `permissions`, a 
 
 `src/system/receipt-pruner.ts` deletes every tenant's expired command receipts (`pruneReceiptBatch`, one tenant transaction per batch of 1,000, at most `RECEIPT_PRUNE_MAX_PER_TENANT` rows per tenant per pass). `ReceiptPruneWorker` runs it every `RECEIPT_PRUNE_INTERVAL_MINUTES` while `BACKGROUND_WORKERS` is not `off`, on its own pool; it writes no audit rows and logs counts only. The three settings live in `env.ts`; never hard-code them.
 
+## Session pass
+
+`src/system/session-end-providers.ts` runs access's `SessionEndPass` every hour, and at API start, while `BACKGROUND_WORKERS` is not `off`, on its own pool. The pass ends sessions past their longest time that nobody used again, and the refresh tokens IAM did not end. Its audit rows name the system actor `system: session end`, and the person in `user_id`. It writes only session rows, which need no permission key, so it has no `systemPurpose`. `PassWorker` (`pass-worker.ts`) is the timer: use it for the next job of this kind.
+
 ## Seats, sites and the access-request mark
 
 - `AppModule` always composes the named-user seat release in front of any `onUserDeactivated` hook a caller passes, for the access module and for the exit consumer alike.

@@ -27,7 +27,7 @@ A script a person follows in the browser on a seeded demo. It is a **test run, n
 Made by the seed (`products/loomtiq/apps/api/src/demo/seed-data.ts`):
 
 - **Places:** Quarantine bay (`QUA-01`) and Inspection area (`INS-01`), both type quality.
-- **Items that need inspection:** `FAB-WOV-01` and `THR-POLY-01`. Neither is kept in handling units; only `BAG-POLY-01` and `TEE-CREW-01` are (`demoItemsKeptInUnits`).
+- **Items that need inspection:** `FAB-WOV-01`, `THR-POLY-01` and, since #1035, `FAB-TWL-01`. Of these only `FAB-TWL-01` is kept in handling units (`demoItemsKeptInUnits`).
 - **The default standard:** "4-point, woven fabric" (`four_point_woven` in `packs/industry/apparel/quality/standards.json`): grade A up to 15 points per 100 square yards, B up to 20, C above that fails; the lot average may be at most 16; at least 1 roll.
 
 | Role (code)                             | Sign in as it for | Keys that matter here                                          |
@@ -36,6 +36,8 @@ Made by the seed (`products/loomtiq/apps/api/src/demo/seed-data.ts`):
 | Receiving clerk (`receiving-clerk`)     | P4, R1, S4        | goods receipt save, inspection request view                    |
 | Quality inspector (`quality-inspector`) | S, C, F, D        | inspection view and save, disposition save, status change save |
 | Storekeeper (`storekeeper`)             | V                 | stock and ledger view                                          |
+
+**Since #1035** the seed receives three rolls of `FAB-TWL-01` into the inspection area, so a new run can skip P1 to P4 and R1 and start at R2 with that request. In R2 and V1 read `INS-01` for `QUA-01`, and 273 m for 273 pcs. The rest of this section describes the run of 23 Dec 2026, before that change.
 
 **The seed gives no fabric in rolls, and the web app can't record rolls on a receipt.** `FAB-WOV-01` has opening stock, so inventory refuses to start keeping it in units. The walk therefore uses `THR-POLY-01`, which has no stock, as the item on the rolls. The preparation:
 

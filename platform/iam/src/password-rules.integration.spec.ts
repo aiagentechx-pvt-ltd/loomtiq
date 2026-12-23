@@ -506,6 +506,98 @@ describe('password rules, throttling and sign-in events (integration)', () => {
       expect(events.map((event) => event.category)).toEqual(['access-not-active']);
     });
 
+    describe('#1093 a login disabled while its sign-in is under way', () => {
+      afterEach(() => {
+        vi.restoreAllMocks();
+      });
+
+      /** Disables the login just before or just after the next session is stored. */
+      async function disableAround(moment: 'before' | 'after', userId: string): Promise<void> {
+        const { internalAdapter } = await iam.auth.$context;
+        const createSession = internalAdapter.createSession.bind(internalAdapter);
+        vi.spyOn(internalAdapter, 'createSession').mockImplementationOnce(async (...input) => {
+          if (moment === 'before') {
+            await disableLogin(iam, userId);
+          }
+          const created = await createSession(...input);
+          if (moment === 'after') {
+            await disableLogin(iam, userId);
+          }
+          return created;
+        });
+      }
+
+      const sessionsOf = (userId: string) =>
+        running.db.select().from(session).where(eq(session.userId, userId));
+
+      async function eventsOf(customer: Customer) {
+        const events = await takeSignInEvents(running.db, {
+          limit: 500,
+          organizationIds: [customer.id],
+        });
+        return events.map((event) => [event.outcome, event.category]);
+      }
+
+      it.each(['before', 'after'] as const)(
+        '#1093 TC1 TC2 refuses the sign-in and keeps no session when it is disabled just %s the session is stored',
+        async (moment) => {
+          const customer = await makeCustomer();
+          const user = await makeUser(customer, `DIS-${moment}-${stamp}`, 'the-right-password');
+          await disableAround(moment, user.userId);
+
+          const refused = await signIn(customer, user.code, 'the-right-password', '10.8.3.1');
+
+          expect(refused.status).toBe(403);
+          expect(refused.body).toMatchObject({ code: 'ACCESS_NOT_ACTIVE' });
+          expect(refused.setCookie).toEqual([]);
+          expect(await sessionsOf(user.userId)).toEqual([]);
+          expect(await eventsOf(customer)).toEqual([['failure', 'access-not-active']]);
+        },
+      );
+
+      it.each(['before', 'after'] as const)(
+        '#1093 TC1 TC2 refuses the first password change and keeps no session when it is disabled just %s the session is stored',
+        async (moment) => {
+          const customer = await makeCustomer();
+          const code = `DIS-FIRST-${moment}-${stamp}`;
+          const created = await createLogin(iam, {
+            organizationId: customer.id,
+            loginId: code,
+            name: 'First',
+            identityCheck: deskCheck(),
+          });
+          const forced = await signIn(customer, code, created.temporaryPassword, '10.8.3.2');
+          const { changeTicket } = forced.body as { changeTicket: string };
+          await disableAround(moment, created.userId);
+
+          const refused = await call(connect, customer.host, '/api/auth/sign-in/change-password', {
+            body: { changeTicket, newPassword: 'a-brand-new-password' },
+            ip: '10.8.3.2',
+          });
+
+          expect(refused.status).toBe(401);
+          expect(refused.body).toMatchObject({ code: 'CHANGE_EXPIRED' });
+          expect(refused.setCookie).toEqual([]);
+          expect(await sessionsOf(created.userId)).toEqual([]);
+          expect(await eventsOf(customer)).toEqual([]);
+        },
+      );
+
+      it('#1093 TC3 lets two simultaneous sign-ins of an active login both succeed', async () => {
+        const customer = await makeCustomer();
+        const user = await makeUser(customer, `ACTIVE-${stamp}`, 'the-right-password');
+
+        const answers = await Promise.all(
+          ['10.8.3.3', '10.8.3.4'].map((ip) =>
+            signIn(customer, user.code, 'the-right-password', ip),
+          ),
+        );
+
+        expect(answers.map((answer) => answer.status)).toEqual([200, 200]);
+        expect(await sessionsOf(user.userId)).toHaveLength(2);
+      });
+    });
+
     it('records the sign-in that follows a forced change, and no event for an unknown host', async () => {
       const customer = await makeCustomer();
       const created = await createLogin(iam, {

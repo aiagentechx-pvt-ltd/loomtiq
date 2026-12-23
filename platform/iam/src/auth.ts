@@ -19,7 +19,7 @@ import {
   NO_REFRESH_REUSE_SECONDS,
   refreshGraceHook,
 } from './refresh-grace.js';
-import { endSessions } from './revoke-user.js';
+import { endSessions, hasUnexpiredRefreshToken } from './revoke-user.js';
 import { iamTables, login, member, session } from './schema.js';
 import { endsItsTokens } from './session-end.js';
 
@@ -134,9 +134,14 @@ function buildAuth(db: IamDatabase, env: IamEnv, settings: ProviderSettings) {
           // session goes in the same transaction, so no token can be stored in between; Better Auth
           // then finds no session to delete.
           before: async (deleted, context) => {
-            if (endsItsTokens(deleted, context?.path, new Date())) {
+            const now = new Date();
+            if (endsItsTokens(deleted, context?.path, now)) {
               await endSessions(db, [deleted.id]);
+              return undefined;
             }
+            // False keeps the expired session: without its row a revoke has nothing to lock, and
+            // could miss a token that is being stored.
+            return (await hasUnexpiredRefreshToken(db, deleted.id, now)) ? false : undefined;
           },
         },
       },

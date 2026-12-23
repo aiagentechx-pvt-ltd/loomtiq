@@ -2,7 +2,7 @@ import { Button, Flex, Modal, theme, type ModalProps } from 'antd';
 import { useRef, useState } from 'react';
 import { useMessages } from '../provider/use-ui';
 
-/** A change of working context (a branch, a year) the user asked for. */
+/** A change of working context (such as a branch) the user asked for. */
 export interface SwitchRequest {
   /** What the tab is on now, as the user reads it. */
   from: string;
@@ -46,8 +46,8 @@ const arrow = (
 
 /**
  * Holds back a switch while a form is dirty and asks first: discard the changes, stay here, or save
- * and switch. A clean page switches at once. It knows nothing of what is switched, so the branch
- * menu and the year menu share it.
+ * and switch. A clean page switches at once. It knows nothing of what is switched, so any
+ * menu can use it.
  */
 export function useSwitchGuard({ dirty, onSave, modalRender, returnFocus }: SwitchGuardOptions) {
   const t = useMessages();

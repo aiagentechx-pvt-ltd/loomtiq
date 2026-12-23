@@ -31,6 +31,7 @@ export interface RequestToMove {
   readonly version: number;
   readonly state: string;
   readonly stockKeyId: string | null;
+  readonly lotCode: string;
   readonly lotValue: string;
   readonly lotUnit: string;
   /** How many stock key rows the request has; above zero it is made of handling units. */
@@ -48,6 +49,7 @@ export async function findRequestToMove(
       version: inspectionRequest.version,
       state: inspectionRequest.state,
       stockKeyId: inspectionRequest.stockKeyId,
+      lotCode: inspectionRequest.lotCode,
       lotValue: inspectionRequest.lotValue,
       lotUnit: inspectionRequest.lotUnit,
     })

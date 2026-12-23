@@ -11,6 +11,7 @@ import {
 import {
   createAuthorizationBrowser,
   createExpoPushPlatform,
+  createSecureDeviceCredentialStore,
   createSecurePushStore,
   createSecureTokenVault,
   newUuidV7,
@@ -58,6 +59,7 @@ function pushFor(session: SignInSession, settings: AppSettings) {
 
 function SignedInApp({ settings }: { settings: AppSettings }) {
   const [session, setSession] = useState<SignInSession>();
+  const [deviceStore] = useState(createSecureDeviceCredentialStore);
   const [failure, setFailure] = useState<string>();
   // One registration factory per session: a new one on every render would restart push.
   const openPush = useMemo(
@@ -78,7 +80,12 @@ function SignedInApp({ settings }: { settings: AppSettings }) {
     return <StartupError detailKey="floor.startup.device" values={{ reason: failure }} />;
   }
   return session && openPush ? (
-    <FieldSession session={session} settings={settings} openPush={openPush} />
+    <FieldSession
+      session={session}
+      settings={settings}
+      deviceStore={deviceStore}
+      openPush={openPush}
+    />
   ) : null;
 }
 

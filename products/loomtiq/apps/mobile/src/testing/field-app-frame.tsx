@@ -10,8 +10,10 @@ import type { AppRoute, ScreenProps } from '../navigation/routes';
 const session: SignInSession = {
   accessToken: () => Promise.resolve('token'),
   signOut: () => Promise.resolve({ signedOut: true, revokeFailed: false }),
+  reportActivity: () => Promise.resolve(),
   signIn: () => Promise.resolve(),
   signInOnDevice: () => Promise.resolve({ kind: 'signed-in' }),
+  setPinOnDevice: () => Promise.resolve(),
 };
 
 export const COMMAND_ID_V7 =
@@ -73,7 +75,12 @@ const report = { callSucceeded: () => undefined, callFailed: () => undefined };
 export function inFieldApp(element: ReactElement, locale?: string) {
   return (
     <MobileUiProvider initialLocale={locale}>
-      <FieldApiProvider session={session} settings={settings} report={report}>
+      <FieldApiProvider
+        session={session}
+        settings={settings}
+        report={report}
+        onSessionRefused={() => undefined}
+      >
         {element}
       </FieldApiProvider>
     </MobileUiProvider>

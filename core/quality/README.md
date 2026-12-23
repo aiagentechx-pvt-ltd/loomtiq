@@ -26,6 +26,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 - **Reject:** a disposition that blocks the lot, with a reason: its held stock becomes blocked as rejected.
 - **Receiving finding:** a package of the request's goods-receipt line whose weight was beyond tolerance when received. Quality stores none; it reads them through an optional host port when asked.
 - **Request stock key:** one row of a request made from handling units: a stock key, the unit's code and its quantity. The keys add up exactly to the lot. Rows are append-only and are never updated or deleted; a request made with `stockKeyId`, or with no stock, has none.
+- **Covered stock:** stock on hold that an open inspection request asks about. The rest of a stock key is uncovered: nobody would be asked to free it.
 - **Inspection place:** a `quality` location of the branch where a lot waits for its inspection. The lot moves there as a whole; a sample quantity is not supported.
 - **Move to inspection:** the store's action that moves a request's whole lot to an inspection place. The request follows its stock to the new stock key.
 - **Unit result, lot result:** the verdict and grade of one finished unit and of the whole inspection, each stored once and never changed. Their measures are rows of `result_measure`, each with its decimals and the limit it was judged against.
@@ -51,6 +52,18 @@ The routes are `GET quality/worklist`, `GET quality/requests/:requestId`, `GET q
 ## Rejecting a whole receipt
 
 `rejectReceiptCommand({ branchId, ports })` rejects every request of a receipt that has no disposition yet. It needs `quality.disposition.save`. The route is `POST quality/receipt-rejections`. The body carries `commandId`, `receipt`, `reasonCode` and an optional `note`; the branch is the signed-in user's active branch. No request of this branch with that source is `receipt_not_found`. The command locks every request of the receipt, in id order, then refuses with `receipt_already_released` (the field message names the request number) once any request has a posted release or partial release. Each remaining request is rejected as `decideDispositionCommand` would: one disposition of action `reject`, one nested status change whose id is `deriveCommandId(commandId, requestId)`, and the held stock blocked as rejected. A request that already has a disposition is left alone and listed in `skipped`; when every request already has one, the command is refused with `receipt_nothing_to_reject` (naming the receipt) and stores nothing. A cancelled request is listed with the skipped ones. A request still to decide that is not `ready` or `awaiting_decision` refuses the whole command with `request_not_ready` on `receipt`, naming its number, before any stock moves. The stored reason is the reason code, followed by the note when the note has text. One inventory refusal rolls the whole command back.
+
+## Stock on hold that no request covers
+
+A stock key can hold more than its request asked about: an adjustment, a posted count, a transfer, a reversal or a receipt posted straight into inventory can raise it after the request was made. Deciding only the requested quantity would leave the rest on hold with nobody asked to free it, so a decision, a receipt rejection and a move to inspection end with `refuseUncoveredStock` (`application/uncovered-stock.ts`): what a key still holds after the movement must be covered by the other open requests on that key, or the command is refused with `held_stock_not_covered`, naming the unit or lot and both quantities, and everything it did is undone. Two receipts of the same item into one place share a stock key, each with its own request, so the other open requests count as cover. The check runs after the movement because the movement holds the balance row: no count can slip in between. Inventory compares the quantities in the item's base unit through the required port `findUncoveredStock`.
+
+When it refuses, find out why the key holds more, then put that right:
+
+- **A wrong count or adjustment:** adjust the key back.
+- **Another lot was transferred here:** move it back to the place its own request names.
+- **Real extra material:** adjust it off and receive it on a goods receipt, so it gets its own request.
+
+An adjustment is not allowed at a receiving place: transfer the difference to a quality or staging place first and adjust it off there.
 
 ## Moving a lot to inspection
 
@@ -102,6 +115,7 @@ The routes are `POST quality/inspection-units/:inspectionUnitId/results`, `/defe
 | A receipt rejection fails with `receipt_already_released`            | A request of that receipt already has a posted release; reject cannot undo it                                                                                                       |
 | A receipt result fails with `receipt_result_exists`                  | This receipt already has a result; changing it is a later task                                                                                                                      |
 | A decision fails with `unit_not_in_request`                          | A unit action names a stock key that is not in the request; list only its keys                                                                                                      |
+| A decision, rejection or move fails with `held_stock_not_covered`    | The key holds more than its open requests ask for; [find out why](#stock-on-hold-that-no-request-covers), then put that right                                                       |
 | A release fails with `unit_result_failed`                            | An inspected unit failed; reject that unit in the unit actions and release the rest                                                                                                 |
 | A decision fails with `insufficient_stock` or `disposition_required` | Inventory refused the status change; nothing was stored, so decide again once the stock is right                                                                                    |
 | A move fails with `inspection_request_not_movable`                   | The request is in progress, awaiting a decision, decided or cancelled; material moves only while it is requested or ready                                                           |

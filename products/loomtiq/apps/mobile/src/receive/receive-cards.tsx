@@ -116,7 +116,6 @@ export function TurnedOffSlots() {
           left={<MessageText messageKey="floor.receive.varianceTitle" />}
           right={<StatusTag tone="neutral" labelKey="floor.receive.flagged" />}
         />
-        <MessageText messageKey="floor.receive.goesToReview" variant="support" />
         <MessageText messageKey="floor.receive.off.varianceRule" variant="support" />
       </FieldCard>
       <FieldCard>

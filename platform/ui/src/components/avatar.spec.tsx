@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Avatar, AVATAR_TONES, avatarTone } from './avatar';
 import { ChipTabs } from './controls';
 
@@ -91,5 +91,51 @@ describe('chip tabs', () => {
       'period-panel',
     );
     expect(screen.getByRole('tabpanel', { name: '7 days' })).toBeTruthy();
+  });
+
+  it('#975 TC2 stays on the chosen tab while disabled, by mouse and by keyboard', () => {
+    const onChange = vi.fn();
+    render(
+      <ChipTabs
+        aria-label="Period"
+        active="today"
+        disabled
+        onChange={onChange}
+        items={[
+          { key: 'today', label: 'Today' },
+          { key: 'week', label: '7 days' },
+        ]}
+      />,
+    );
+    const today = screen.getByRole('tab', { name: 'Today' });
+    today.focus();
+
+    fireEvent.click(screen.getByRole('tab', { name: '7 days' }));
+    for (const key of ['ArrowRight', 'ArrowLeft', 'Home', 'End']) {
+      fireEvent.keyDown(today, { key });
+    }
+
+    expect(onChange).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(today);
+  });
+
+  it('#975 TC2 announces every tab as unavailable and keeps the chosen one in the Tab order', () => {
+    render(
+      <ChipTabs
+        aria-label="Period"
+        active="week"
+        disabled
+        onChange={() => undefined}
+        items={[
+          { key: 'today', label: 'Today' },
+          { key: 'week', label: '7 days' },
+        ]}
+      />,
+    );
+    const chosen = screen.getByRole('tab', { name: '7 days', selected: true });
+    expect(chosen.tabIndex).toBe(0);
+    for (const tab of screen.getAllByRole('tab')) {
+      expect(tab).toHaveAttribute('aria-disabled', 'true');
+    }
   });
 });

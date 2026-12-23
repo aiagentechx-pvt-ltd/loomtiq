@@ -1,5 +1,5 @@
 import type { PackageWeightReasons } from '@loomtiq/contracts';
-import { ChipTabs, InlineAlert, SectionCard } from '@loomtiq/ui/form';
+import { ChipTabs, HeldCommandNotice, InlineAlert, SectionCard } from '@loomtiq/ui/form';
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
 import { PackageWeightRow, type ReceivedPackageRow } from './package-weight-row';
 import type { PackageScan } from './use-package-scan';
@@ -59,6 +59,7 @@ function PackageTable({ rows, editable, reasons, scan, weighing }: PackageTableP
             highlighted={scan.highlightedId === row.packageId}
             focusSignal={scan.focusSignal}
             failure={weighing.failed?.packageId === row.packageId ? weighing.failed.message : null}
+            held={weighing.held}
             onWeigh={weighing.weigh}
           />
         ))}
@@ -90,6 +91,8 @@ function PackageFilters({ packages }: { packages: ReceivedPackagesView }) {
     <ChipTabs
       aria-label={t('purchasing.packages.filter.label')}
       active={packages.filter}
+      // Another filter could hide the package whose weighing has to be sent again.
+      disabled={packages.weighing.held !== null}
       onChange={packages.setFilter}
       items={packageFilterOrder.map((key) => ({
         key,
@@ -138,6 +141,16 @@ function LoadedPackages(props: { packages: ReceivedPackagesView; confirmed: bool
   );
 }
 
+/** Why an offered weighing was not saved, when its package is not in the table to say it there. */
+function FailureOutsideTable({ packages }: { packages: ReceivedPackagesView }) {
+  const { failed } = packages.weighing;
+  const isInTable =
+    packages.state.kind === 'ready' &&
+    packages.shown.some((row) => row.packageId === failed?.packageId);
+  if (failed === null || isInTable) return null;
+  return <InlineAlert tone="error" title={failed.message} />;
+}
+
 export interface PackageWeightsSectionProps {
   /** Read by `useReceivedPackages`, which the screen calls so the scan box can sit elsewhere. */
   packages: ReceivedPackagesView;
@@ -151,12 +164,20 @@ export interface PackageWeightsSectionProps {
 export function PackageWeightsSection(props: PackageWeightsSectionProps) {
   const t = useMessages();
   const hasDraft = props.goodsReceiptId !== null;
+  const { weighing } = props.packages;
   const filtersShown = hasDraft && props.packages.state.kind === 'ready';
   return (
     <SectionCard
       title={t('purchasing.packages.title')}
       headerEnd={filtersShown ? <PackageFilters packages={props.packages} /> : undefined}
     >
+      <HeldCommandNotice
+        offer={weighing.offer}
+        isBusy={weighing.isBusy}
+        onSendAgain={() => void weighing.sendHeld()}
+        onDrop={weighing.dropOffer}
+      />
+      <FailureOutsideTable packages={props.packages} />
       <div className="lq-field-wide">
         {hasDraft ? (
           <LoadedPackages packages={props.packages} confirmed={props.confirmed} />

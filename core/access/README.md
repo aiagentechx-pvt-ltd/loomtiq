@@ -8,7 +8,7 @@ Queries use `withScopedTransaction`. The client cannot set tenant, company, or b
 
 The development owner grant (role, permission grants, and corporate assignment) and an explicit branch switch go through `executeWrite` from `@loomtiq/write`, which audits them. Automatic re-derivation of the active branch is not an audit event. Record history stays deny-all because the audit authorizer cannot see the request.
 
-The browser session cookie is a sealed `{ sessionId, tenantId, userId }`. Refresh and id tokens stay encrypted in `browser_session`. A refresh locks that row and rotates only when the locked expiry is still inside the lead. Sign-out is `POST /auth/logout`. Sign-out and expiry read the refresh token from the locked row and end it at IAM after the commit; a failure there is reported and never blocks the sign-out. Vite proxies `/auth` to the api so the cookie is on the web origin.
+The browser session cookie is a sealed `{ sessionId, tenantId, userId }`. Refresh and id tokens stay encrypted in `browser_session`. A refresh locks that row and rotates only when the locked expiry is still inside the lead. Sign-out is `POST /auth/logout`. Every end of a session reads the refresh token from the locked row and ends it at IAM after the commit; a failure there is reported and never blocks the request. The ended row keeps the sealed token until IAM has ended it, and an hourly pass (`SessionEndPass`) tries again. The pass also ends sessions past their longest time that nobody used again. Vite proxies `/auth` to the api so the cookie is on the web origin.
 
 A settled cookie request from a staff user with one assignment (bootstrap off, no token refresh, no branch change) calls the scope resolver five times (PERF-T05): four scoped transactions (the session with its user, the user with the Workforce check, the assignments, and the role, its permission keys and the plan features together) and one resolve per assignment. Each further assignment adds one resolve; a branch change, the bootstrap top-up and a supplier user each add their own read. The users are counted, in a sixth, only when `bootstrapOwner` is on and the user has no assignment. `tests/integration/session-path-count.integration.spec.ts` pins the count; if it rises, a read was added in its own transaction.
 
@@ -16,7 +16,7 @@ A settled cookie request from a staff user with one assignment (bootstrap off, n
 
 `grantedKeysOf(tx, userId)` and `bootstrapOwnersOf(tx)` are small host-facing readers (HOST-2): the demo seed builds its write context from the signed-in owner's real grants, and finds that owner after the first development sign-in.
 
-`GET /auth/context` also answers `businessDate`: the active branch's date from the `businessToday` port, `null` when the request has no branch (ACC-FA01). A client shows it and never works it out from an instant.
+`GET /auth/context` also answers `businessDate`: the active branch's date from the `businessToday` port, `null` when the request has no branch (ACC-FA01). A client shows it and never works it out from a stored instant. It answers `timeZone` too, the active branch's IANA zone, `null` when the branch has none or the request has no branch (#1042). A client shows instants in that zone. It dates a new document by today in that zone at the moment of saving, not by `businessDate`, because the answer it holds can be from before midnight.
 
 Integration tests use `@loomtiq/testing` and `createTestIssuer()`. Tokens are checked with `createLocalJWKSet(issuer.jwks())`.
 
@@ -65,6 +65,7 @@ A supplier user (`user_kind` `supplier`) signs in like staff, through the same I
 | Term | Meaning |
 | --- | --- |
 | preferences | The signed-in user's My Home arrangement, Quick access, pinned modules and start page (`GET`/`PATCH /auth/preferences`). One `user_preference` row per user; `shellLayout` is refused until ADR-0015 |
+| session pass | The hourly job (`SessionEndPass`) that ends sessions past their longest time that nobody used again, and the refresh tokens that ended sessions still hold |
 | push device | One install of the field app that a person signed in on: `push_device`, keyed by `device_install_id`, holding the person's push token |
 | supplier user | A user whose `user_kind` is `supplier`: a person at a supplier who acts only for that supplier, named by `party_id` (ADR-0031 D1) |
 | user kind | `app_user.user_kind`, `staff` (the default) or `supplier`. A supplier row must carry a `party_id` and a staff row must not (`app_user_party_chk`) |
@@ -82,6 +83,8 @@ A supplier user (`user_kind` `supplier`) signs in like staff, through the same I
 | 400 on `employeeCode` or `loginId` on an invitation | The login ID is already in IAM or on another user |
 | 409 `ENT-001` on an invitation | No named-user seat is left in the plan |
 | My Home layout not saved | `PATCH /auth/preferences` failed (network or WRITE-001), or the API was still answering 404 before this table existed |
+| The log says a refresh token "could not be ended at IAM" | IAM did not answer within 3 seconds or failed. The ended session keeps the token and the session pass tries again every hour. After three failures in a row it leaves the tenant's others for the next hour. One exception: the token of a refresh that answered after its session was given up is tried once, and otherwise runs out by itself |
+| The log says a refresh token "cannot be read" | The session was stored under an earlier `AUTH_SESSION_KEY`. The token stays valid at IAM until it runs out, 30 days after its last refresh. To end it sooner, end the person's sessions |
 | Push token not stored after sign-in | `POST /v1/access/push-devices` was refused (400 on `token` over 4096 characters, `deviceInstallId` not a UUID or `commandId` not a UUIDv7), or the user is a supplier user (403) |
 | Another person's token replaced mine | The same install id was registered by them: one row per install, and the last sign-in on the device owns it |
 | 403 for a supplier user on a staff route | The key is not in `supplierPortal.routeKeys`, or an `@Authenticated` route lacks `@PartyAllowed()`. The guard refuses it with a missing-permission error naming the key. Staff are not affected |
@@ -118,6 +121,19 @@ A corporate administrator issues and revokes a person's floor badge (`access.bad
 | 400 `WRITE-001` on issue, field `user` | The person is inactive (reactivate the user first) or a supplier user (floor badges are for staff) |
 | 404 `WRITE-002` on revoke | The person holds no badge: none was issued, or it is already revoked |
 | An issue answered `qrPayload: null` | That `commandId` was used before; the QR text is shown once. Issue a new badge |
+
+## Password reset
+
+`POST /v1/access/users/:id/reset-password` (`access.users.edit`, corporate assignment only) takes a `commandId` and an `identityCheck`, and answers `{ data, issued }`.
+
+- The password is in `issued` once. A repeat of the same `commandId` makes no second password and answers `issued: null`. The receipt and the audit row never hold it. The same `commandId` for another person or another check is `idempotency_conflict`.
+- The receipt and the `password_issue` row are stored before IAM makes the password, so no reset is missing from the audit log. When IAM then fails, the row stands without a password and a repeat answers `issued: null`.
+- The Users screen sends the same body again after a lost answer or a refusal, with the first time of check. It makes a new `commandId` once the server has answered with a password or `issued: null`, when the person or the check changes, and when the record is closed or loaded again.
+
+| Symptom | Cause |
+| --- | --- |
+| A reset answered `issued: null` | That `commandId` was used before; the password is shown once. Reset again with a new one |
+| 400 `WRITE-001` on field `user` | The person is inactive (reactivate them first), or IAM has no sign-in account for them |
 
 ## Temporary PINs
 

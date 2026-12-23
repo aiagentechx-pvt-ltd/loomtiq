@@ -1,13 +1,15 @@
-import { useRef, useState } from 'react';
-import type { GateVisit, WaitingStatus } from '@loomtiq/contracts';
+import { useState } from 'react';
+import { recordGateOutSchema, type GateVisit, type WaitingStatus } from '@loomtiq/contracts';
 import { formatMoney, type Money } from '@loomtiq/money';
 import {
   branchPlainDate,
   Button,
   EmptyState,
   formatHoursMinutes,
-  newCommandId,
+  HeldCommandNotice,
   StatusChip,
+  useHeldCommand,
+  useIntentCommandId,
   type ChipTone,
 } from '@loomtiq/ui/form';
 import { useBranchClock, useMessages, type MessageKey } from '@loomtiq/ui/shell';
@@ -15,6 +17,7 @@ import type { GateApi } from './gate-api';
 
 const DISPLAY_LOCALE = 'en';
 const SECONDS_PER_MINUTE = 60;
+const COLUMN_COUNT = 6;
 
 const phaseTone = {
   waiting: 'warning',
@@ -116,42 +119,84 @@ export interface OnSiteTableProps {
   onChanged: () => void;
 }
 
-function GateOutButton({
-  api,
-  visit,
-  onChanged,
-}: {
-  api: GateApi;
-  visit: GateVisit;
-  onChanged: () => void;
-}) {
-  const t = useMessages();
+/** One vehicle's gate-out. While its result is not known, the next press sends the same command. */
+function useGateOut(api: GateApi, gateVisitId: string, onChanged: () => void) {
   const { timeZone } = useBranchClock();
-  const [busy, setBusy] = useState(false);
-  const commandId = useRef(newCommandId());
+  const ids = useIntentCommandId();
+  const { held, offer, send, dropOffer, notJudgedWords } = useHeldCommand({
+    place: `gate.gateOut:${gateVisitId}`,
+    schema: recordGateOutSchema,
+  });
+  const [failure, setFailure] = useState<string | null>(null);
+  const [isBusy, setIsBusy] = useState(false);
 
-  async function send() {
-    if (busy) return;
-    setBusy(true);
+  async function record() {
+    if (isBusy) return;
+    const command = held ?? {
+      commandId: ids.commandIdFor(gateVisitId),
+      businessDate: branchPlainDate(new Date(), timeZone),
+      gateVisitId,
+    };
+    setFailure(null);
+    setIsBusy(true);
     try {
-      const result = await api.recordGateOut({
-        commandId: commandId.current,
-        businessDate: branchPlainDate(new Date(), timeZone),
-        gateVisitId: visit.id,
-      });
+      const result = await send(command, (sent) => api.recordGateOut(sent));
+      ids.finish();
       if (result.ok) {
-        commandId.current = newCommandId();
         onChanged();
+      } else {
+        setFailure(result.failure.message);
       }
+    } catch (error) {
+      setFailure(notJudgedWords(error));
     } finally {
-      setBusy(false);
+      setIsBusy(false);
     }
   }
 
+  function drop() {
+    dropOffer();
+    setFailure(null);
+  }
+
+  return { failure, isBusy, offer, record, drop };
+}
+
+type GateOut = ReturnType<typeof useGateOut>;
+
+function GateOutCell({ failure, isBusy, record }: GateOut) {
+  const t = useMessages();
   return (
-    <Button busy={busy} disabled={busy} onClick={() => void send()}>
-      {t('gate.out.submit')}
-    </Button>
+    <>
+      <Button busy={isBusy} disabled={isBusy} onClick={() => void record()}>
+        {t('gate.out.submit')}
+      </Button>
+      {failure === null ? null : (
+        <p className="lq-field-error" role="alert">
+          {failure}
+        </p>
+      )}
+    </>
+  );
+}
+
+/** The offer to send a lost gate-out again, below its vehicle: the last column is too narrow for it. */
+function GateOutOfferRow({ gateOut, vehicleRef }: { gateOut: GateOut; vehicleRef: string }) {
+  if (gateOut.offer === null) {
+    return null;
+  }
+  return (
+    <tr>
+      <td colSpan={COLUMN_COUNT}>
+        <HeldCommandNotice
+          offer={gateOut.offer}
+          subject={vehicleRef}
+          isBusy={gateOut.isBusy}
+          onSendAgain={() => void gateOut.record()}
+          onDrop={gateOut.drop}
+        />
+      </td>
+    </tr>
   );
 }
 
@@ -176,33 +221,37 @@ function OnSiteRow({
 }) {
   const t = useMessages();
   const clock = useBranchClock();
+  const gateOut = useGateOut(api, visit.id, onChanged);
   const inAt = isGateInToday(visit.gateInAt, now, clock.timeZone)
     ? clock.formatTime(visit.gateInAt)
     : clock.formatDateTime(visit.gateInAt);
   return (
-    <tr>
-      <td>
-        <Button kind="link" aria-current={isSelected} onClick={() => onSelect(visit.id)}>
-          {visit.vehicleRef}
-        </Button>
-      </td>
-      <td>{receiptNumbers(visit)}</td>
-      <td>
-        <time dateTime={visit.gateInAt}>{inAt}</time>
-      </td>
-      <td>
-        <PhaseChip phase={status?.phase} />
-        <div className="lq-section-note">
-          <WaitingCell status={status} />
-        </div>
-      </td>
-      <td>
-        <StatusChip tone="neutral">{t('gate.gin.notConnected')}</StatusChip>
-      </td>
-      <td>
-        {canRecordGateOut ? <GateOutButton api={api} visit={visit} onChanged={onChanged} /> : null}
-      </td>
-    </tr>
+    <>
+      <tr>
+        <td>
+          <Button kind="link" aria-current={isSelected} onClick={() => onSelect(visit.id)}>
+            {visit.vehicleRef}
+          </Button>
+        </td>
+        <td>{receiptNumbers(visit)}</td>
+        <td>
+          <time dateTime={visit.gateInAt}>{inAt}</time>
+        </td>
+        <td>
+          <PhaseChip phase={status?.phase} />
+          <div className="lq-section-note">
+            <WaitingCell status={status} />
+          </div>
+        </td>
+        <td>
+          <StatusChip tone="neutral">{t('gate.gin.notConnected')}</StatusChip>
+        </td>
+        <td>{canRecordGateOut ? <GateOutCell {...gateOut} /> : null}</td>
+      </tr>
+      {canRecordGateOut ? (
+        <GateOutOfferRow gateOut={gateOut} vehicleRef={visit.vehicleRef} />
+      ) : null}
+    </>
   );
 }
 

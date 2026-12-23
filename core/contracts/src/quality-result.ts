@@ -62,6 +62,10 @@ export const qualityDecisionErrors = {
     code: 'unit_result_failed',
     message: 'A unit that failed its inspection cannot be released.',
   },
+  heldStockNotCovered: {
+    code: 'held_stock_not_covered',
+    message: 'More stock is on hold than the open requests cover, so nothing was changed.',
+  },
   unitNotInRequest: {
     code: 'unit_not_in_request',
     message: 'This stock key is not part of the request.',

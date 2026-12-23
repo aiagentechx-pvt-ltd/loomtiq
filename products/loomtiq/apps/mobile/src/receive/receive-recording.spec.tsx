@@ -443,7 +443,6 @@ describe('with recording off', () => {
               company: null,
               division: null,
               branch: null,
-              financialYear: null,
               employee: { code: 'E', name: 'R' },
               lastSignInAt: null,
               businessDate: null,

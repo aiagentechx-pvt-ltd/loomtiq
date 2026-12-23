@@ -12,6 +12,7 @@ import { createPortal } from 'react-dom';
 import { Outlet, useLocation, useMatches, useNavigate } from 'react-router';
 import {
   AppShell,
+  CommandOwnerProvider,
   PageFrame,
   homeScreenKey,
   useMessages,
@@ -19,7 +20,7 @@ import {
   type NavGroup,
 } from '@loomtiq/ui/shell';
 import { assignmentAllows, routeAllowed, routeHref, type WebRoute } from '../modules/registry';
-import { scopeKey, type MenuResponse } from '../session/menu';
+import { commandOwnerOf, scopeKey, type MenuResponse } from '../session/menu';
 import { recordRecent } from '../session/recent';
 import { useSession } from '../session/session';
 import { markSignedOut } from '../session/sign-out-notice';
@@ -34,7 +35,6 @@ import { OptionalPart } from './optional-part';
 import { partyFrame, shellProducts } from './party-frame';
 import { recentFor } from './recent-view';
 import { branchName, knownBranchName, roleLabel, toScopeSwitcher } from './scope-view';
-import { ScreenYearProvider, useTabYear } from './tab-year';
 
 export const SIGN_OUT_FORM_ID = 'loomtiq-sign-out';
 
@@ -232,7 +232,6 @@ export function ShellLayout({ routes }: { routes: readonly WebRoute[] }) {
   useEffect(() => {
     setPasswordChanged(false);
   }, [pathname]);
-  const tabYear = useTabYear();
   const matched = [...matches].reverse().find((match) => isWebRoute(match.handle));
   const readyMenu = session.status === 'ready' ? session.menu : null;
   const menuReady = readyMenu !== null;
@@ -298,14 +297,7 @@ export function ShellLayout({ routes }: { routes: readonly WebRoute[] }) {
     (item) => routeAllowed(menu, item) && assignmentAllows(item, menu.assignment?.level),
     matched?.params['*'],
   );
-  // A screen that filters by year starts again in the new year; other screens are not affected.
-  const yearFiltered = route?.yearFiltered === true;
-  const screenYear = {
-    year: tabYear.current,
-    viewOnly: yearFiltered && tabYear.current?.state === 'closed',
-  };
-  const outletKey =
-    yearFiltered && tabYear.current ? `${scopeKey(menu)}:${tabYear.current.id}` : scopeKey(menu);
+  const outletKey = scopeKey(menu);
   return (
     <>
       <SignOutForm />
@@ -352,7 +344,6 @@ export function ShellLayout({ routes }: { routes: readonly WebRoute[] }) {
         screenKey={title.screenKey}
         moduleKey={title.moduleKey}
         globalSearch
-        year={tabYear.year}
         modules={{
           pinned: pins.value ?? null,
           // A save that fails puts the rail back as it was, which the person sees.
@@ -370,7 +361,7 @@ export function ShellLayout({ routes }: { routes: readonly WebRoute[] }) {
           </p>
         ) : null}
         {passwordChanged ? <p role="status">{t('access.password.changed')}</p> : null}
-        <ScreenYearProvider value={screenYear}>
+        <CommandOwnerProvider owner={commandOwnerOf(menu)}>
           <PageActionsContext.Provider value={slot}>
             {ownsFrame ? (
               <OutletBoundary key={outletKey} resetKey={outletKey}>
@@ -390,7 +381,7 @@ export function ShellLayout({ routes }: { routes: readonly WebRoute[] }) {
               </PageFrame>
             )}
           </PageActionsContext.Provider>
-        </ScreenYearProvider>
+        </CommandOwnerProvider>
       </AppShell>
       {passwordOpen ? (
         <Suspense fallback={null}>

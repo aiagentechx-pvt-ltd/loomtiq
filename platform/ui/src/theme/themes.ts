@@ -6,6 +6,7 @@ import {
   fontFamily,
   fontFamilyCode,
   fontWeightHeading,
+  fontWeightLabel,
   type ChromeColour,
   type ColorScheme,
   type Density,
@@ -303,6 +304,7 @@ function coreTheme(
       fontSizeHeading1: 20,
       fontSizeHeading2: 16,
       fontSizeHeading3: 14,
+      fontWeightStrong: Number(fontWeightHeading),
       borderRadius: 8,
       borderRadiusLG: 8,
       sizeUnit: 4,
@@ -373,6 +375,8 @@ function coreTheme(
         cellPaddingBlock: metrics.tableCellPaddingBlock,
         headerBg: c.muted,
         headerColor: c.secondary,
+        // antd draws header cells at fontWeightStrong; ours are labels, not headings.
+        fontWeightStrong: Number(fontWeightLabel),
       },
       Alert: {
         defaultPadding: '9px 10px 9px 14px',
@@ -417,6 +421,8 @@ export function buildChromeTheme(
     cssVar: { prefix: 'lq', key: `chrome-${colour}-${scheme}-${density}` },
     token: {
       ...base.token,
+      // Names in the header and side menu are labels, not headings.
+      fontWeightStrong: Number(fontWeightLabel),
       colorBgBase: set.bg,
       colorBgContainer: set.bg,
       colorBgLayout: set.bg,
@@ -434,9 +440,9 @@ export function buildChromeTheme(
       colorSplit: set.border,
       colorBgTextHover: set.hover,
       colorBgTextActive: set.hover,
-      // The filled financial-year chip.
+      // The fill of the header search button and of a filled antd control in the chrome.
       colorFillTertiary: set.field,
-      // The chip's hover and pressed fills. Left to the algorithm when the set gives none.
+      // A filled antd control's hover and pressed fills. Left to the algorithm when the set gives none.
       ...(set.fieldHover ? { colorFillSecondary: set.fieldHover } : {}),
       ...(set.fieldActive ? { colorFill: set.fieldActive } : {}),
       // The search field and the create button are outlined in this colour.
@@ -457,9 +463,9 @@ export function buildChromeTheme(
       },
       Button: {
         ...base.components?.Button,
-        // The header is one fixed band: its buttons and fields are 36 high and its chip 28, in any density.
+        // The header is one fixed band: its buttons and fields are 36 high and its small controls 28, in any density.
         controlHeight: shellMetrics.headerControl,
-        controlHeightSM: shellMetrics.headerChip,
+        controlHeightSM: shellMetrics.headerControlSmall,
         paddingInline: 8,
         paddingInlineSM: 8,
         contentFontSize: 14,

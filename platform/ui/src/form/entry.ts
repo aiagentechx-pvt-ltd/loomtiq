@@ -198,7 +198,13 @@ export { Avatar, avatarTone, type AvatarProps } from '../components/avatar';
 export { Glyph, type GlyphName } from '../components/glyph';
 export { newCommandId } from '../commands/command-id';
 export { useIntentCommandId } from '../commands/use-intent-command-id';
-export { useHeldCommand } from '../commands/use-held-command';
+export {
+  useHeldCommand,
+  type CommandPlace,
+  type HeldCommandOffer,
+} from '../commands/use-held-command';
+export { HeldCommandNotice, type HeldCommandNoticeProps } from '../commands/held-command-notice';
+export { LockedFields, type LockedFieldsProps } from '../components/locked-fields';
 export { uploadFile, type UploadFileResult, type UploadStep } from '../files/upload-file';
 export { PhotoCapture, type PhotoCaptureProps } from '../files/photo-capture';
 export { downloadFile, type DownloadFile } from '../files/download-file';

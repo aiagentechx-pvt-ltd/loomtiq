@@ -157,7 +157,10 @@ export function useRaiseMaterialRequest(api: RaiseApi, items: readonly Requestab
   const t = useMessages();
   const { timeZone } = useBranchClock();
   const ids = useIntentCommandId();
-  const { held, send, notJudgedWords } = useHeldCommand<RaiseMaterialRequestCommand>();
+  const { held, offer, send, dropOffer, notJudgedWords } = useHeldCommand({
+    place: 'inventory.raiseMaterialRequest',
+    schema: raiseMaterialRequestCommandSchema,
+  });
   const today = () => branchPlainDate(new Date(), timeZone);
   const draft = useDraft(today);
   const [problems, setProblems] = useState<Problems>({});
@@ -199,7 +202,13 @@ export function useRaiseMaterialRequest(api: RaiseApi, items: readonly Requestab
     }
   }
 
-  return { ...draft, problems, failure, isBusy, isLocked: isBusy || held !== null, raised, raise };
+  function drop() {
+    dropOffer();
+    setFailure(null);
+  }
+
+  const isLocked = isBusy || held !== null;
+  return { ...draft, problems, failure, isBusy, isLocked, raised, raise, offer, drop };
 }
 
 export type RaiseFormState = ReturnType<typeof useRaiseMaterialRequest>;

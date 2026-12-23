@@ -1,15 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const peerModules = [
-  'master-data',
-  'inventory',
-  'purchasing',
-  'quality',
-  'org',
-  'finance-core',
-  'gate',
-];
+const peerModules = ['master-data', 'inventory', 'purchasing', 'quality', 'org', 'gate'];
 const peerImport = new RegExp(`@loomtiq/(${peerModules.join('|')})`);
 const serverFolders = ['api', 'application', 'domain', 'infra'];
 

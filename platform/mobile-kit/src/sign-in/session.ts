@@ -1,9 +1,12 @@
 import { z } from 'zod';
 import { READ_TIMEOUT_MS } from '../api/field-api';
 import { authorizationUrl } from './authorization-request';
+import { postFloorActivity } from './floor-activity';
 import { startFloorAuthorization } from './floor-authorization';
+import type { FloorAuthorization } from './floor-authorization';
+import { pinResultUnknown, postFloorSetPin } from './floor-set-pin';
 import { postFloorSignIn } from './floor-sign-in';
-import type { FloorPerson } from './floor-sign-in';
+import type { FloorPerson, FloorRedirect } from './floor-sign-in';
 import { issuerUrl } from './issuer-url';
 import { discover, postForm } from './provider-calls';
 import type {
@@ -13,6 +16,7 @@ import type {
   StoredSession,
   TokenVault,
 } from './ports';
+import { authorizationCodeBody, refreshTokenBody, revokeBody } from './token-request-bodies';
 import { clearIfRefreshHeld, createSessionLock, writeIfRefreshHeld } from './session-lock';
 import type { SessionLock } from './session-lock';
 import { SignInError, SignInErrorCode } from './sign-in-error';
@@ -68,6 +72,14 @@ export interface DeviceSignInInput {
 export type DeviceSignInResult =
   { kind: 'signed-in' } | { kind: 'must-change-pin'; changeTicket: string };
 
+export interface SetPinInput {
+  /** The secret of the enrolled device (ADR-0023 A1.3). */
+  deviceCredential: string;
+  /** From the `must-change-pin` answer. `setPinOnDevice` says when it can be used again. */
+  changeTicket: string;
+  newPin: string;
+}
+
 export interface SignInSession {
   /** Exchanges the authorization code. Tokens are written only to the vault. */
   signIn(): Promise<void>;
@@ -76,8 +88,19 @@ export interface SignInSession {
    * authorisation request. Tokens are written only to the vault.
    */
   signInOnDevice(input: DeviceSignInInput): Promise<DeviceSignInResult>;
+  /**
+   * Sets the person's own PIN after a temporary one and signs them in. After `pin-result-unknown`
+   * the PIN may be set. After any other error it is not, and the ticket can be used again, but
+   * after `pin-change-refused` it may no longer be good.
+   */
+  setPinOnDevice(input: SetPinInput): Promise<void>;
   /** Access token for the next request. Refreshes when the token is inside the lead time. */
   accessToken(): Promise<string>;
+  /**
+   * Tells the sign-in service when the person at an enrolled device last did something, so that its
+   * idle time starts again. A failure ends no session: report again later.
+   */
+  reportActivity(activeAt: Date): Promise<void>;
   signOut(): Promise<SignOutResult>;
 }
 
@@ -122,7 +145,9 @@ export function createSignInSession(input: CreateSignInSessionInput): SignInSess
   return {
     signIn: () => gate.enqueue(() => signIn(deps)),
     signInOnDevice: (floorInput) => gate.enqueue(() => signInOnDevice(deps, floorInput)),
+    setPinOnDevice: (pinInput) => gate.enqueue(() => setPinOnDevice(deps, pinInput)),
     accessToken: () => accessTokenForRequest(deps),
+    reportActivity: (activeAt) => reportActivity(deps, activeAt),
     signOut: () => gate.enqueue(() => signOut(deps)),
   };
 }
@@ -150,14 +175,9 @@ async function signInOnDevice(
   deps: SessionDeps,
   input: DeviceSignInInput,
 ): Promise<DeviceSignInResult> {
-  const started = await startFloorAuthorization({
-    issuer: deps.settings.issuer,
-    settings: deps.settings,
-    secrets: deps.browser,
-    fetchImpl: deps.fetchImpl,
-  });
+  const started = await startDeviceAuthorization(deps);
   const answer = await postFloorSignIn({
-    url: `${deps.settings.issuer.replace(/\/+$/, '')}/sign-in/floor`,
+    url: floorSignInUrl(deps.settings),
     redirectUri: deps.settings.redirectUri,
     deviceCredential: input.deviceCredential,
     person: input.person,
@@ -168,7 +188,53 @@ async function signInOnDevice(
   if (answer.kind === 'must-change-pin') {
     return answer;
   }
-  if (answer.state !== started.state) {
+  await finishDeviceSignIn(deps, started, answer);
+  return { kind: 'signed-in' };
+}
+
+async function setPinOnDevice(deps: SessionDeps, input: SetPinInput): Promise<void> {
+  const started = await startDeviceAuthorization(deps);
+  const redirect = await postFloorSetPin({
+    url: `${floorSignInUrl(deps.settings)}/set-pin`,
+    redirectUri: deps.settings.redirectUri,
+    deviceCredential: input.deviceCredential,
+    changeTicket: input.changeTicket,
+    newPin: input.newPin,
+    signedQuery: started.signedQuery,
+    fetchImpl: deps.fetchImpl,
+  });
+  try {
+    await finishDeviceSignIn(deps, started, redirect);
+  } catch {
+    // The PIN is set by now: the caller must not ask for another one.
+    throw pinResultUnknown();
+  }
+}
+
+function floorSignInUrl(settings: SignInSettings): string {
+  return `${issuerBase(settings)}/sign-in/floor`;
+}
+
+function issuerBase(settings: SignInSettings): string {
+  return settings.issuer.replace(/\/+$/, '');
+}
+
+function startDeviceAuthorization(deps: SessionDeps): Promise<FloorAuthorization> {
+  return startFloorAuthorization({
+    issuer: deps.settings.issuer,
+    settings: deps.settings,
+    secrets: deps.browser,
+    fetchImpl: deps.fetchImpl,
+  });
+}
+
+/** Exchanges the code of a floor answer and writes the tokens. */
+async function finishDeviceSignIn(
+  deps: SessionDeps,
+  started: FloorAuthorization,
+  redirect: FloorRedirect,
+): Promise<void> {
+  if (redirect.state !== started.state) {
     throw new SignInError(
       SignInErrorCode.stateMismatch,
       'The sign-in redirect state does not match.',
@@ -178,11 +244,10 @@ async function signInOnDevice(
   const tokens = await requestTokens({
     fetchImpl: deps.fetchImpl,
     tokenEndpoint: endpoints.tokenEndpoint,
-    body: authorizationCodeBody(deps.settings, answer.code, started.secrets.codeVerifier),
+    body: authorizationCodeBody(deps.settings, redirect.code, started.secrets.codeVerifier),
     purpose: 'exchange',
   });
   await deps.vault.write(storedFrom(tokens, deps.now()));
-  return { kind: 'signed-in' };
 }
 
 async function accessTokenForRequest(deps: SessionDeps): Promise<string> {
@@ -193,11 +258,28 @@ async function accessTokenForRequest(deps: SessionDeps): Promise<string> {
   return decision.refresh;
 }
 
-async function startAccess(deps: SessionDeps): Promise<AccessDecision> {
+/** The request itself stays outside the queue, so a slow report holds nothing up. */
+async function reportActivity(deps: SessionDeps, activeAt: Date): Promise<void> {
+  const { refreshToken } = await deps.gate.enqueue(() => storedSession(deps));
+  await postFloorActivity({
+    url: `${issuerBase(deps.settings)}/floor/activity`,
+    refreshToken,
+    activeAt,
+    now: deps.now(),
+    fetchImpl: deps.fetchImpl,
+  });
+}
+
+async function storedSession(deps: SessionDeps): Promise<StoredSession> {
   const stored = await deps.vault.read();
   if (!stored) {
     throw new SignInError(SignInErrorCode.signedOut, 'signed out');
   }
+  return stored;
+}
+
+async function startAccess(deps: SessionDeps): Promise<AccessDecision> {
+  const stored = await storedSession(deps);
   if (!accessTokenNeedsRefresh(stored.accessExpiresAt, deps.now())) {
     return { kind: 'ready', accessToken: stored.accessToken };
   }
@@ -289,38 +371,6 @@ async function revokeRefreshToken(deps: SessionDeps, refreshToken: string): Prom
   }
 }
 
-function authorizationCodeBody(
-  settings: SignInSettings,
-  code: string,
-  codeVerifier: string,
-): URLSearchParams {
-  const body = new URLSearchParams();
-  body.set('grant_type', 'authorization_code');
-  body.set('client_id', settings.clientId);
-  body.set('redirect_uri', settings.redirectUri);
-  body.set('code', code);
-  body.set('code_verifier', codeVerifier);
-  body.set('resource', settings.audience);
-  return body;
-}
-
-function refreshTokenBody(settings: SignInSettings, refreshToken: string): URLSearchParams {
-  const body = new URLSearchParams();
-  body.set('grant_type', 'refresh_token');
-  body.set('client_id', settings.clientId);
-  body.set('refresh_token', refreshToken);
-  body.set('resource', settings.audience);
-  return body;
-}
-
-function revokeBody(clientId: string, refreshToken: string): URLSearchParams {
-  const body = new URLSearchParams();
-  body.set('token', refreshToken);
-  body.set('token_type_hint', 'refresh_token');
-  body.set('client_id', clientId);
-  return body;
-}
-
 function storedFrom(tokens: TokenResponse, now: Date): StoredSession {
   return {
     accessToken: tokens.accessToken,
@@ -362,6 +412,10 @@ async function requestTokens(input: {
     body: input.body,
     timeoutMs: REFRESH_TIMEOUT_MS,
   });
+  // Only a sign-in: a refresh that must wait fails like any other one, and the next request tries again.
+  if (body.throttled && input.purpose === 'exchange') {
+    throw body.throttled;
+  }
   if (!body.ok) {
     refuseToken(body.json, input.purpose);
   }

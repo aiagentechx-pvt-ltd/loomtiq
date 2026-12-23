@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { commandId } from './inventory-commands';
 import { securityActivities } from './security-events';
 import { userKinds } from './user-kinds';
 
@@ -200,7 +201,9 @@ export const updateUserSchema = z
 
 export type UpdateUserInput = z.infer<typeof updateUserSchema>;
 
+/** `POST /access/users/:id/reset-password`. */
 export const resetPasswordSchema = z.object({
+  commandId,
   identityCheck: identityCheckSchema,
 });
 
@@ -213,6 +216,14 @@ export const temporaryPasswordIssueSchema = z.object({
 });
 
 export type TemporaryPasswordIssue = z.infer<typeof temporaryPasswordIssueSchema>;
+
+/**
+ * `issued` is null when the command id was used before: the password is shown once and never stored,
+ * so a repeat makes no second password and cannot show the first one again.
+ */
+export const resetPasswordResultSchema = z.object({
+  issued: temporaryPasswordIssueSchema.nullable(),
+});
 
 export const userActiveSchema = z.object({
   version,

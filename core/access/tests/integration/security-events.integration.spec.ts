@@ -170,6 +170,7 @@ describe('security audit log', () => {
     const created = await createUser(deps, actor, newUser('EMP-ADA', admin.roleId));
     const adaId = (created.data as { id: string }).id;
     await resetUserPassword(deps, actor, adaId, {
+      commandId: uuidv7(),
       identityCheck: newUser('x', admin.roleId).identityCheck,
     });
     await updateRole(deps, actor, second.roleId, {
@@ -292,6 +293,7 @@ describe('security audit log', () => {
     const ada = await createUser(deps, actor, newUser('EMP-ADA', admin.roleId));
     await createUser(deps, actor, newUser('EMP-BOB', admin.roleId));
     await resetUserPassword(deps, actor, (ada.data as { id: string }).id, {
+      commandId: uuidv7(),
       identityCheck: newUser('x', admin.roleId).identityCheck,
     });
 

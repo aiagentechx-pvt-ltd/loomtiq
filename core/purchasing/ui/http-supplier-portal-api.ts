@@ -10,6 +10,7 @@ import {
 } from '@loomtiq/contracts';
 import { readWriteFailure, readWriteSuccessData, withPathId } from '@loomtiq/write/envelope';
 import { packingListForm } from './http-purchasing-api';
+import { postHeldCommand } from './post-held-command';
 import type {
   GatePassWriteResult,
   PackingListCommitOutcome,
@@ -91,13 +92,10 @@ async function issueGatePass(
   send: Send,
   command: IssueGatePassInput,
 ): Promise<GatePassWriteResult> {
-  const response = await send(supplierPortalPaths.gatePassIssue, {
-    method: 'POST',
-    body: JSON.stringify(command),
+  return postHeldCommand(send, supplierPortalPaths.gatePassIssue, {
+    command,
+    resultSchema: gatePassResultSchema,
   });
-  return response.ok
-    ? { ok: true, result: gatePassResultSchema.parse(await readWriteSuccessData(response)) }
-    : { ok: false, failure: await readWriteFailure(response) };
 }
 
 async function home(send: Send) {

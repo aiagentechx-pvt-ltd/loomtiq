@@ -1,3 +1,4 @@
+import { listRecordHistory } from '@loomtiq/audit';
 import { eq } from 'drizzle-orm';
 import { date, pgSchema, text, uuid } from 'drizzle-orm/pg-core';
 import { createLocalJWKSet } from 'jose';
@@ -24,6 +25,7 @@ import type {
   UnlockCheckResult,
 } from '../../application/identity';
 import { listSecurityEvents } from '../../application/security-events';
+import { SessionEndPass } from '../../application/session-end-pass';
 import type { AdminDeps, AdminPrincipal } from '../../application/admin';
 import { SESSION_COOKIE, AccessService, readCookie } from '../../application/session';
 import { permissions as accessPermissions } from '../../domain/permissions';
@@ -49,6 +51,7 @@ const workforceEmployee = pgSchema('workforce').table('employee', {
 });
 
 const clientId = 'loomtiq-web';
+const sessionKey = Buffer.from('local-only-session-key-32-bytes!');
 const webOrigin = 'http://127.0.0.1:4200';
 const database = useTestDatabase();
 const MINUTE = 60_000;
@@ -65,6 +68,13 @@ const resolver: ScopeResolver = {
     return { branchIds: [], companyIds: [] };
   },
 };
+
+/** A refresh that never answers is given up after this, so its test need not wait 10 seconds. */
+const refreshLimitMs = vi.hoisted(() => 1_500);
+vi.mock('../../application/iam-time-limit', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../application/iam-time-limit')>()),
+  IAM_REFRESH_LIMIT_MS: refreshLimitMs,
+}));
 
 describe('sessions: states, one per channel, unlock and audit', () => {
   let issuer: TestIssuer;
@@ -83,6 +93,10 @@ describe('sessions: states, one per channel, unlock and audit', () => {
   let unlockChecks: UnlockCheckRequest[] = [];
   let endedSignIns: EndSignInsRequest[] = [];
   let endSignInsFails = false;
+  /** Runs when IAM is asked to end sign-ins. */
+  let onEndSignIns: (() => void) | null = null;
+  /** The tokens IAM was asked to keep while it ended the person's other sign-ins. */
+  let keptRefreshTokens: (string | null)[] = [];
   let endSessionUrlFails = false;
   let signInCount = 0;
   /** The refresh tokens IAM would still accept. */
@@ -90,10 +104,19 @@ describe('sessions: states, one per channel, unlock and audit', () => {
   /** When set, the answer to a refresh waits here. IAM has rotated the token by then. */
   let refreshAnswer: { onRotated: () => void; release: Promise<void> } | null = null;
   let refreshAtIam: (refreshToken: string) => Promise<TokenSet>;
+  /** What a refresh answers in place of the person's own access token. */
+  let refreshedAccessToken: string | null = null;
+  /** True when the keys to check an access token with never arrive. */
+  let accessCheckHangs = false;
+  /** Tenants whose policy IAM cannot read. */
+  let unreadablePolicies: string[] = [];
   let reports: string[] = [];
   let tenantA: string;
   let tenantB: string;
   let sessionsFactory: () => AccessService;
+  /** One pass over both tenants, as the API runs it every hour. */
+  let endPass: () => SessionEndPass;
+  const runEndPass = () => endPass().runOnce();
 
   const catalogue = new PermissionCatalogue();
   catalogue.register(accessPermissions);
@@ -160,7 +183,11 @@ describe('sessions: states, one per channel, unlock and audit', () => {
       );
       refreshAnswer?.onRotated();
       await refreshAnswer?.release;
-      return { ...rotated, idToken: null };
+      return {
+        ...rotated,
+        accessToken: refreshedAccessToken ?? rotated.accessToken,
+        idToken: null,
+      };
     };
     const oidc = {
       authorizationUrl(input: { state: string; nonce: string; codeChallenge: string }) {
@@ -196,7 +223,10 @@ describe('sessions: states, one per channel, unlock and audit', () => {
       },
     };
     const identity = {
-      readPolicy: () => Promise.resolve(policyLevel()),
+      readPolicy: ({ organizationId }: { organizationId: string }) =>
+        unreadablePolicies.includes(organizationId)
+          ? Promise.reject(new Error('IAM is down'))
+          : Promise.resolve(policyLevel()),
       checkUnlockPassword: (input: UnlockCheckRequest) => {
         unlockChecks.push(input);
         return Promise.resolve(unlockAnswer);
@@ -206,8 +236,13 @@ describe('sessions: states, one per channel, unlock and audit', () => {
           return Promise.reject(new Error('IAM is down'));
         }
         endedSignIns.push(input);
+        onEndSignIns?.();
         input.refreshTokens.forEach((token) => livingTokens.delete(token));
         return Promise.resolve();
+      },
+      endOtherSessions: (input: { keepRefreshToken: string | null }) => {
+        keptRefreshTokens.push(input.keepRefreshToken);
+        return Promise.resolve({ endedRefreshTokenIds: [] });
       },
     } as unknown as IdentityDirectory;
     const build = (): AccessService =>
@@ -221,13 +256,17 @@ describe('sessions: states, one per channel, unlock and audit', () => {
           redirectUri,
           postLogoutRedirectUri: `${webOrigin}/`,
           webOrigin,
-          sessionKey: Buffer.from('local-only-session-key-32-bytes!'),
+          sessionKey,
           secureCookies: false,
           bootstrapOwner: false,
         },
         catalogue,
         resolver,
-        verifier,
+        verifier: {
+          ...verifier,
+          verifyAccessToken: (token) =>
+            accessCheckHangs ? new Promise(() => undefined) : verifier.verifyAccessToken(token),
+        },
         oidc,
         productKey: PRODUCT_KEY,
         businessToday: () => Promise.resolve('2026-11-23'),
@@ -238,6 +277,20 @@ describe('sessions: states, one per channel, unlock and audit', () => {
         now: () => clock.at,
       });
     sessionsFactory = build;
+    endPass = () =>
+      new SessionEndPass({
+        db: database.app,
+        catalogue,
+        resolver,
+        identity,
+        sessionKey,
+        actor: { type: 'system', id: uuidv7(), label: 'system: session end' },
+        tenants: () => Promise.resolve([tenantA, tenantB]),
+        report: (message) => {
+          reports.push(message);
+        },
+        now: () => clock.at,
+      });
     adminDeps = {
       db: database.app,
       catalogue,
@@ -258,8 +311,13 @@ describe('sessions: states, one per channel, unlock and audit', () => {
     unlockChecks = [];
     endedSignIns = [];
     endSignInsFails = false;
+    onEndSignIns = null;
+    keptRefreshTokens = [];
     endSessionUrlFails = false;
     refreshAnswer = null;
+    refreshedAccessToken = null;
+    accessCheckHangs = false;
+    unreadablePolicies = [];
     reports = [];
     livingTokens.clear();
     signInCount = 0;
@@ -340,6 +398,33 @@ describe('sessions: states, one per channel, unlock and audit', () => {
     });
     return page.data.rows;
   }
+
+  /**
+   * A request whose refresh IAM has done but whose answer is still on its way, so the request holds
+   * the session row. `answer` lets it arrive.
+   */
+  async function refreshInFlight(cookie: string) {
+    let answer = (): void => undefined;
+    const release = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    let onRotated = (): void => undefined;
+    const rotated = new Promise<void>((resolve) => {
+      onRotated = resolve;
+    });
+    refreshAnswer = { onRotated, release };
+    const request = authenticate(cookie);
+    // A request that fails before IAM rotates must fail the test, not leave it waiting.
+    await Promise.race([rotated, request]);
+    return { request, answer };
+  }
+
+  /** Long enough for the other request to reach the locked row; the lock itself may wait 3 seconds. */
+  const reachTheLock = () => new Promise((resolve) => setTimeout(resolve, 500));
+
+  /** The token IAM gave with the nth sign-in or refresh of the test, counted from 0. */
+  const tokenOf = (user: Seeded, nth: number): string =>
+    `refresh|${user.tenantId}|${user.id}|${user.code}|${nth}`;
 
   describe('the states', () => {
     it('ends an idle session without "Keep me logged in", and a heartbeat moves the limit', async () => {
@@ -815,10 +900,6 @@ describe('sessions: states, one per channel, unlock and audit', () => {
   });
 
   describe('the refresh token of a session that ends', () => {
-    /** The token IAM gave with the nth sign-in or refresh of the test, counted from 0. */
-    const tokenOf = (user: Seeded, nth: number): string =>
-      `refresh|${user.tenantId}|${user.id}|${user.code}|${nth}`;
-
     function signOut(cookie: string) {
       return sessions.signOut(readCookie(cookie, SESSION_COOKIE));
     }
@@ -837,29 +918,6 @@ describe('sessions: states, one per channel, unlock and audit', () => {
         },
       );
     }
-
-    /**
-     * A request whose refresh IAM has done but whose answer is still on its way, so the request holds
-     * the session row. `answer` lets it arrive.
-     */
-    async function refreshInFlight(cookie: string) {
-      let answer = (): void => undefined;
-      const release = new Promise<void>((resolve) => {
-        answer = resolve;
-      });
-      let onRotated = (): void => undefined;
-      const rotated = new Promise<void>((resolve) => {
-        onRotated = resolve;
-      });
-      refreshAnswer = { onRotated, release };
-      const request = authenticate(cookie);
-      // A request that fails before IAM rotates must fail the test, not leave it waiting.
-      await Promise.race([rotated, request]);
-      return { request, answer };
-    }
-
-    /** Long enough for the other request to reach the locked row; the lock itself may wait 3 seconds. */
-    const reachTheLock = () => new Promise((resolve) => setTimeout(resolve, 500));
 
     it('#971 TC1 is refused after a sign-out whose redirect nobody followed', async () => {
       const user = makeUser(tenantA, 'E-1');
@@ -948,7 +1006,9 @@ describe('sessions: states, one per channel, unlock and audit', () => {
       const out = await signOut(cookie);
       expect(out.url).toBe(`${webOrigin}/?error=AUTH-009`);
       expect(out.cookies).toHaveLength(1);
-      expect(await rows(tenantA, user.id)).toHaveLength(0);
+      // The ended session keeps its token for the session pass.
+      expect(await rows(tenantA, user.id)).toMatchObject([{ endedReason: 'signed-out' }]);
+      await expect(authenticate(cookie)).rejects.toMatchObject({ code: 'AUTH-007' });
       expect(await events(tenantA, 'logout')).toHaveLength(1);
       expect(reports).toEqual([
         `The refresh tokens of 1 session(s) of user ${user.id} (signed-out) could not be ended at IAM: IAM is down`,
@@ -972,6 +1032,329 @@ describe('sessions: states, one per channel, unlock and audit', () => {
       await Promise.all([signOut(cookie), signOut(cookie)]);
       expect(await events(tenantA, 'logout')).toHaveLength(1);
       expect(endedSignIns).toHaveLength(1);
+    });
+  });
+
+  describe('#973 the refresh tokens the other ends leave', () => {
+    function changeSessions(
+      user: Seeded,
+      values: Partial<typeof browserSession.$inferInsert>,
+    ): Promise<unknown> {
+      return withScopedTransaction(
+        database.app,
+        { tenantId: user.tenantId, userId: user.id, assignment: { level: 'corporate' } },
+        resolver,
+        (tx) => tx.update(browserSession).set(values).where(eq(browserSession.userId, user.id)),
+      );
+    }
+
+    /** A signed-in person whose next request has to refresh. */
+    async function signedInWithEndedAccess() {
+      const user = makeUser(tenantA, 'E-1');
+      const cookie = await signIn(user);
+      await changeSessions(user, { accessExpiresAt: new Date(0) });
+      return { user, cookie };
+    }
+
+    it('#973 TC1 a sign-in ends the newest token of a session that was being refreshed', async () => {
+      const { user, cookie } = await signedInWithEndedAccess();
+      const { request, answer } = await refreshInFlight(cookie);
+      refreshAnswer = null;
+
+      const newSignIn = signIn(user);
+      await reachTheLock();
+      answer();
+      await request;
+      await newSignIn;
+
+      expect([...livingTokens]).toEqual([tokenOf(user, 2)]);
+      await expect(authenticate(cookie)).rejects.toMatchObject({ code: 'AUTH-012' });
+    });
+
+    it('#973 TC1 a sign-in succeeds while the refresh of the earlier session fails', async () => {
+      const { user, cookie } = await signedInWithEndedAccess();
+      refreshedAccessToken = 'not-a-token';
+      const { request, answer } = await refreshInFlight(cookie);
+      const refused = expect(request).rejects.toMatchObject({ code: 'AUTH-002' });
+
+      const newSignIn = signIn(user);
+      await reachTheLock();
+      answer();
+      await refused;
+      await newSignIn;
+
+      expect([...livingTokens]).toEqual([tokenOf(user, 2)]);
+      expect(await rows(tenantA, user.id)).toMatchObject([{ endedAt: null }]);
+    });
+
+    it('#973 TC2 a refresh that IAM did not answer ends the session and its token', async () => {
+      const { user, cookie } = await signedInWithEndedAccess();
+      const [token = ''] = [...livingTokens];
+      livingTokens.clear();
+
+      await expect(authenticate(cookie)).rejects.toMatchObject({ code: 'AUTH-007' });
+
+      expect(endedSignIns.map((ended) => ended.refreshTokens)).toEqual([[token]]);
+      expect(await rows(tenantA, user.id)).toEqual([]);
+    });
+
+    it.each([
+      ['cannot be verified', () => Promise.resolve('not-a-token'), 'AUTH-002'],
+      [
+        'is of another organisation',
+        () => issuer.issueAccessToken({ id: uuidv7(), tenantId: uuidv7(), loginId: 'E-2' }),
+        'AUTH-004',
+      ],
+    ])(
+      '#973 TC2 a refresh whose access token %s ends the old and the new token',
+      async (_, otherAccessToken, code) => {
+        const { user, cookie } = await signedInWithEndedAccess();
+        refreshedAccessToken = await otherAccessToken();
+
+        await expect(authenticate(cookie)).rejects.toMatchObject({ code });
+
+        expect(endedSignIns.map((ended) => ended.refreshTokens)).toEqual([
+          [tokenOf(user, 0), tokenOf(user, 1)],
+        ]);
+        expect([...livingTokens]).toEqual([]);
+        expect(await rows(tenantA, user.id)).toEqual([]);
+      },
+    );
+
+    it('#973 TC2 a refresh that answers too late ends the session, its token and the late one', async () => {
+      const { user, cookie } = await signedInWithEndedAccess();
+
+      const { request, answer } = await refreshInFlight(cookie);
+      await expect(request).rejects.toMatchObject({ code: 'AUTH-007' });
+
+      expect(endedSignIns.map((ended) => ended.refreshTokens)).toEqual([[tokenOf(user, 0)]]);
+      expect(await rows(tenantA, user.id)).toEqual([]);
+      expect([...livingTokens]).toEqual([tokenOf(user, 1)]);
+
+      answer();
+      await vi.waitFor(() => {
+        expect([...livingTokens]).toEqual([]);
+      });
+    });
+
+    it('#973 TC2 a refresh whose new access token is never checked ends both tokens', async () => {
+      const { user, cookie } = await signedInWithEndedAccess();
+      accessCheckHangs = true;
+
+      await expect(authenticate(cookie)).rejects.toMatchObject({ code: 'AUTH-007' });
+
+      expect(endedSignIns.map((ended) => ended.refreshTokens)).toEqual([
+        [tokenOf(user, 0), tokenOf(user, 1)],
+      ]);
+      expect(await rows(tenantA, user.id)).toEqual([]);
+    });
+
+    it('#973 TC2 the pass ends the new token of a failed refresh that IAM could not end', async () => {
+      const { user, cookie } = await signedInWithEndedAccess();
+      refreshedAccessToken = 'not-a-token';
+      endSignInsFails = true;
+      await expect(authenticate(cookie)).rejects.toMatchObject({ code: 'AUTH-002' });
+      expect([...livingTokens]).toEqual([tokenOf(user, 1)]);
+      await expect(authenticate(cookie)).rejects.toMatchObject({ code: 'AUTH-007' });
+
+      endSignInsFails = false;
+      await runEndPass();
+
+      expect([...livingTokens]).toEqual([]);
+      expect(await rows(tenantA, user.id)).toEqual([]);
+    });
+
+    it('#973 TC3 the pass ends a session nobody used again after its longest time, once', async () => {
+      const user = makeUser(tenantA, 'E-1');
+      const cookie = await signIn(user, { keep: true });
+      clock.at = at(12 * HOUR - 1);
+      await runEndPass();
+      expect([...livingTokens]).toEqual([tokenOf(user, 0)]);
+
+      clock.at = at(12 * HOUR);
+      await Promise.all([runEndPass(), runEndPass()]);
+
+      expect([...livingTokens]).toEqual([]);
+      expect(await events(tenantA, 'session-termination')).toMatchObject([{ employeeCode: 'E-1' }]);
+      const [session] = await rows(tenantA, user.id);
+      const history = await withScopedTransaction(
+        database.app,
+        { tenantId: tenantA, userId: user.id, assignment: { level: 'corporate' } },
+        resolver,
+        (tx) =>
+          listRecordHistory(
+            tx,
+            {
+              module: 'access',
+              entity: 'session_termination',
+              entityId: session?.id ?? '',
+              limit: 1,
+            },
+            [],
+          ),
+      );
+      expect(history.items).toMatchObject([
+        { actorType: 'system', actorLabel: 'system: session end' },
+      ]);
+      expect(await rows(tenantA, user.id)).toMatchObject([
+        { endedReason: 'absolute', refreshTokenSeal: '', idTokenSeal: '' },
+      ]);
+      await expect(authenticate(cookie)).rejects.toMatchObject({ code: 'AUTH-007' });
+      expect(reports).toEqual([]);
+    });
+
+    it('#973 TC4 the pass ends the token of a sign-out that IAM could not end, and the row goes', async () => {
+      const user = makeUser(tenantA, 'E-1');
+      const cookie = await signIn(user);
+      endSignInsFails = true;
+      await sessions.signOut(readCookie(cookie, SESSION_COOKIE));
+      // Signing out again must not lose the token.
+      await sessions.signOut(readCookie(cookie, SESSION_COOKIE));
+      expect([...livingTokens]).toEqual([tokenOf(user, 0)]);
+
+      endSignInsFails = false;
+      await runEndPass();
+
+      expect([...livingTokens]).toEqual([]);
+      expect(await rows(tenantA, user.id)).toEqual([]);
+      expect(await events(tenantA, 'logout')).toHaveLength(1);
+    });
+
+    it('#973 TC4 the pass gives up for now when IAM stays down, and loses no token', async () => {
+      policy = { singleSessionPerChannel: false };
+      const user = makeUser(tenantA, 'E-1');
+      endSignInsFails = true;
+      for (let count = 0; count < 5; count += 1) {
+        const cookie = await signIn(user);
+        await sessions.signOut(readCookie(cookie, SESSION_COOKIE));
+      }
+      reports = [];
+
+      await runEndPass();
+
+      expect(reports).toHaveLength(3);
+      expect(await rows(tenantA, user.id)).toHaveLength(5);
+      endSignInsFails = false;
+      await runEndPass();
+      expect([...livingTokens]).toEqual([]);
+    });
+
+    it('#973 TC3 a session whose end cannot be stored does not hold up the next one', async () => {
+      const first = makeUser(tenantA, 'E-1');
+      await signIn(first);
+      const second = makeUser(tenantA, 'E-2');
+      await signIn(second);
+      clock.at = at(12 * HOUR);
+
+      await withScopedTransaction(
+        database.app,
+        { tenantId: tenantA, userId: first.id, assignment: { level: 'corporate' } },
+        resolver,
+        async (tx) => {
+          // The pass cannot lock this row, and gives up on it after the database's 3 seconds.
+          await tx
+            .select({ id: browserSession.id })
+            .from(browserSession)
+            .where(eq(browserSession.userId, first.id))
+            .for('update');
+          await runEndPass();
+        },
+      );
+
+      expect(reports).toEqual([expect.stringContaining('could not be stored')]);
+      const open = (await rows(tenantA, first.id)).filter((session) => session.endedAt === null);
+      expect(open.map((session) => session.userId)).toEqual([first.id]);
+      expect([...livingTokens]).toEqual([tokenOf(first, 0)]);
+    });
+
+    it('#973 TC4 a session that has ended does not ask IAM to keep its token', async () => {
+      const user = makeUser(tenantA, 'E-1');
+      const principal = await authenticate(await signIn(user));
+      endSignInsFails = true;
+      await signIn(user);
+
+      await sessions.endOtherSessions(principal);
+
+      expect(keptRefreshTokens).toEqual([null]);
+    });
+
+    it('#973 TC4 the pass reaches every session, and stops after the one it is on', async () => {
+      policy = { singleSessionPerChannel: false };
+      const user = makeUser(tenantA, 'E-1');
+      await signIn(user);
+      const [signedIn] = await rows(tenantA, user.id);
+      if (!signedIn) throw new Error('The sign-in stored no session');
+      const pageAndOneMore = 101;
+      const others = Array.from({ length: pageAndOneMore }, () => ({ ...signedIn, id: uuidv7() }));
+      await withScopedTransaction(
+        database.app,
+        { tenantId: tenantA, userId: user.id, assignment: { level: 'corporate' } },
+        resolver,
+        (tx) => tx.insert(browserSession).values(others),
+      );
+      await changeSessions(user, { endedAt: clock.at, endedReason: 'replaced' });
+      const holding = async () =>
+        (await rows(tenantA, user.id)).filter((session) => session.refreshTokenSeal !== '').length;
+
+      const pass = endPass();
+      onEndSignIns = () => {
+        pass.stop();
+      };
+      await pass.runOnce();
+      expect(await holding()).toBe(pageAndOneMore);
+
+      onEndSignIns = null;
+      await runEndPass();
+      expect(await holding()).toBe(0);
+    });
+
+    it('#973 TC4 a token that cannot be read is reported once and does not come back', async () => {
+      const user = makeUser(tenantA, 'E-1');
+      await signIn(user);
+      await changeSessions(user, {
+        endedAt: clock.at,
+        endedReason: 'replaced',
+        refreshTokenSeal: 'sealed with an earlier key',
+      });
+
+      await runEndPass();
+      await runEndPass();
+
+      expect(reports).toEqual([expect.stringContaining('cannot be read')]);
+    });
+
+    it('#973 TC4 the pass removes an ended session once its cookie has run out', async () => {
+      const user = makeUser(tenantA, 'E-1');
+      await signIn(user);
+      await signIn(user);
+      expect(await rows(tenantA, user.id)).toHaveLength(2);
+
+      clock.at = at(30 * 24 * HOUR);
+      await runEndPass();
+      expect(await rows(tenantA, user.id)).toHaveLength(2);
+      clock.at = at(30 * 24 * HOUR + 1);
+      await runEndPass();
+
+      // The second sign-in ended only now, at its longest time, so its row stays.
+      expect(await rows(tenantA, user.id)).toMatchObject([{ endedReason: 'absolute' }]);
+    });
+
+    it('#973 TC5 a tenant whose policy cannot be read does not hold up the others', async () => {
+      const mine = makeUser(tenantA, 'E-1');
+      const theirs = makeUser(tenantB, 'E-1');
+      await signIn(mine);
+      await signIn(theirs);
+      clock.at = at(12 * HOUR);
+      unreadablePolicies = [tenantA];
+
+      await runEndPass();
+
+      expect([...livingTokens]).toEqual([tokenOf(mine, 0)]);
+      expect(reports).toEqual([`The session pass failed for tenant ${tenantA}: IAM is down`]);
+      expect(await rows(tenantA, mine.id)).toMatchObject([{ endedAt: null }]);
+      expect(endedSignIns).toEqual([
+        { organizationId: tenantB, userId: theirs.id, refreshTokens: [tokenOf(theirs, 1)] },
+      ]);
     });
   });
 

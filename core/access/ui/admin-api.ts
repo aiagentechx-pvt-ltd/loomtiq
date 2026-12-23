@@ -74,7 +74,8 @@ export interface UserAdminApi {
   /** Branches and companies for the role-assignment pickers. */
   listPlaces(): Promise<AdminResult<AssignmentPlace[]>>;
   createUser(body: unknown): Promise<AdminResult<CreatedUser>>;
-  resetPassword(id: string, body: unknown): Promise<AdminResult<TemporaryPasswordIssue>>;
+  /** Null when the same command was answered before: the password is shown once. */
+  resetPassword(id: string, body: unknown): Promise<AdminResult<TemporaryPasswordIssue | null>>;
   /** A buyer invites a person at a supplier. A repeat of the same command returns `issued: null`. */
   inviteSupplierUser(body: unknown): Promise<AdminResult<InviteSupplierUserResult>>;
   updateUser(id: string, body: unknown): Promise<AdminResult<UserData>>;

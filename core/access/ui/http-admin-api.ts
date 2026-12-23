@@ -1,5 +1,6 @@
 import {
   inviteSupplierUserResultSchema,
+  resetPasswordResultSchema,
   supplierUserPaths,
   temporaryPasswordIssueSchema,
   type RoleData,
@@ -122,11 +123,11 @@ export function createHttpAdminApi(): UserAdminApi & RoleAdminApi {
       if (!result.ok) {
         return result;
       }
-      const issued = issuedIn(answer);
-      if (!issued) {
+      const reset = resetPasswordResultSchema.safeParse(answer);
+      if (!reset.success) {
         return { ok: false, failure: { code: 'WRITE-001', message: 'The request is not valid.' } };
       }
-      return { ok: true, data: issued };
+      return { ok: true, data: reset.data.issued };
     },
     async inviteSupplierUser(body) {
       const response = await send(supplierUserPaths.invite, {

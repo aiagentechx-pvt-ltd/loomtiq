@@ -72,6 +72,8 @@ Which purchase order became `ER-00001` and which `ER-00002` depends on the seed 
 
 ### C. The inspection (Quality)
 
+**The seed also leaves one request for `FAB-TWL-01` at `INS-01`** (#1035). This walk does not use it: follow the item you received.
+
 | # | Do | Expected | 📸 |
 | --- | --- | --- | --- |
 | C1 | Side menu: **Quality → Inspections** | The inspector worklist shows **one request (INSP-…) for each line that needs inspection**, in the **Ready to inspect** column, with the item, the lot or GRN reference, and the quantity. Write down the INSP number | 📸 |

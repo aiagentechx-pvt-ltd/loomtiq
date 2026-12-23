@@ -23,6 +23,7 @@ export function GatePassItems({ lines }: { lines: DispatchSheet['lines'] }) {
             <td>{line.lineNumber}</td>
             <td>
               {line.item.code} {line.item.name}
+              {line.variant === null ? null : ` ${line.variant.label}`}
             </td>
             <td>{line.namedUnit?.code ?? t('shipping.sheet.loose')}</td>
             <td className="lq-qty">{quantityText(line.quantity)}</td>

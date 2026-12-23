@@ -82,6 +82,21 @@ it('RCK-11 TC3 another bin warns with the suggested path, vibrates and still all
   expect(screen.getByRole('button', { name: translate('floor.putaway.confirmDrop') })).toBeTruthy();
 });
 
+it('#935 TC3 the warning about another bin stands between the suggested bin and the steps', async () => {
+  serverAnswers({ queues: [page([firstUnit])], suggestions: [[suggestedOther]] });
+  await renderPutaway();
+  await screen.findByText('PAL-0188');
+  await screen.findAllByText('F-B07-04');
+  await scanUnitAndBin('PAL-0188', BIN_PATH);
+  const drawn = JSON.stringify(screen.toJSON());
+  const suggestedAt = drawn.indexOf(translate('floor.putaway.putIn'));
+  const warningAt = drawn.indexOf(differentWords(OTHER_BIN_PATH));
+  const stepsAt = drawn.indexOf(translate('floor.putaway.scanned', { code: 'PAL-0188' }));
+  expect(suggestedAt).toBeGreaterThan(-1);
+  expect(warningAt).toBeGreaterThan(suggestedAt);
+  expect(stepsAt).toBeGreaterThan(warningAt);
+});
+
 it('RCK-11 TC4 Bin full asks again without the shown bin and shows the new suggestion', async () => {
   const calls = serverAnswers({
     queues: [page([firstUnit])],

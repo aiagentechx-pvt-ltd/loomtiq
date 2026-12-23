@@ -67,7 +67,7 @@ describe('decide disposition', () => {
     const command = decideDispositionCommand({
       branchId: branch.id,
       companyId: branch.companyId,
-      ports: { changeStockStatus: status.changeStockStatus },
+      ports: status,
     });
     const caller = await callerOf(options.user ?? clerk(), options.granted);
     return executeCommand(caller, command, body);
@@ -297,6 +297,7 @@ describe('decide disposition', () => {
       const fullPorts: QualityPorts = {
         ...ports,
         changeStockStatus: status.changeStockStatus,
+        findUncoveredStock: status.findUncoveredStock,
         companyOfBranch: async () => branch.companyId,
       };
       return new QualityController({

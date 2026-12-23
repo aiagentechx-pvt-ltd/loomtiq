@@ -9,6 +9,9 @@ export type PlaceRuleDraft = Pick<
   'locationId' | 'code' | 'zoneKey' | 'capacityUnits'
 > & { version: number | null };
 
+/** A row of the setup screen: a place and what applies to it. The version is null when it has no rule of its own. */
+export type PlaceRuleRow = Omit<PlaceRuleView, 'version'> & Pick<PlaceRuleDraft, 'version'>;
+
 /** The reads that let a person find a place with no rule and give it its first one. */
 export interface PlaceReads {
   findPlaces: PlaceFinder;

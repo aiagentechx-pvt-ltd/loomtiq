@@ -120,7 +120,12 @@ function receiptSteps(step: Step) {
   /** Saves a new draft goods receipt over an expected receipt. */
   function saveDraftReceipt(
     shift: InspectionShift,
-    draft: { bearer: string; supplierId: string; expectedReceiptId: string; lines: unknown[] },
+    draft: {
+      bearer: string;
+      supplierId: string;
+      expectedReceiptId: string | null;
+      lines: unknown[];
+    },
   ): Promise<DraftReceipt> {
     return step<DraftReceipt>(shift, {
       method: 'POST',

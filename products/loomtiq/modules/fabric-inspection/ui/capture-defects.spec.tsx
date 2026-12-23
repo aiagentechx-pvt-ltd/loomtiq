@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { captureErrors, recordDefectSchema } from '@loomtiq/contracts';
 import { UiKitProvider } from '@loomtiq/ui/shell';
+import { CommandNotJudgedError } from '@loomtiq/write/envelope';
 import { FourPointCaptureScreen } from './capture-screen';
 import { sampleRequestId, SampleCaptureApi } from './capture.sample';
 
@@ -27,6 +28,9 @@ async function enter(field: RegExp, value: string) {
   await userEvent.type(box, value);
   await userEvent.tab();
 }
+
+const alreadySaved = new CommandNotJudgedError(409, 'Used with another body.', 'alreadySaved');
+const alreadySavedWords = /already saved the first time/;
 
 async function measureRoll() {
   await enter(/^Actual length/, '91.0');
@@ -142,5 +146,27 @@ describe('capture screen B', () => {
     await vi.waitFor(() => expect(api.defects).toHaveLength(2));
     expect(api.defects[1]?.commandId).toBe(api.defects[0]?.commandId);
     expect(await defectsTable()).toBeInTheDocument();
+  });
+
+  it('#975 TC3 a defect that was already saved is said to be saved and ends its command', async () => {
+    const api = new SampleCaptureApi();
+    const recordDefect = vi.spyOn(api, 'recordDefect').mockRejectedValueOnce(alreadySaved);
+    renderScreen(api);
+    await measureRoll();
+    await addSlub('47.5{Enter}');
+    expect(await screen.findByText(alreadySavedWords)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Add · Enter' }));
+    await vi.waitFor(() => expect(recordDefect).toHaveBeenCalledTimes(2));
+    const [first, second] = recordDefect.mock.calls.map(([command]) => command);
+    expect(second?.commandId).not.toBe(first?.commandId);
+  });
+
+  it('#975 TC3 a reading that was already saved is said to be saved', async () => {
+    const api = new SampleCaptureApi();
+    vi.spyOn(api, 'recordResult').mockRejectedValueOnce(alreadySaved);
+    renderScreen(api);
+    await enter(/^Actual length/, '91.0');
+    expect(await screen.findByText(alreadySavedWords)).toBeInTheDocument();
   });
 });

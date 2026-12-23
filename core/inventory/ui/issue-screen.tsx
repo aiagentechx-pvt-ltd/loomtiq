@@ -4,6 +4,7 @@ import {
   ErrorState,
   FactList,
   formatPlainDate,
+  HeldCommandNotice,
   InlineAlert,
   LoadingState,
   PlanTableCard,
@@ -75,6 +76,12 @@ function IssueLines(props: IssueScreenProps & { source: IssueSource }) {
     <>
       <IssueFacts request={request} />
       <MaterialRequestHistory api={api} materialRequestId={request.materialRequestId} />
+      <HeldCommandNotice
+        offer={issue.offer}
+        isBusy={issue.isBusy}
+        onSendAgain={() => void issue.confirm()}
+        onDrop={issue.drop}
+      />
       {issue.failure === null ? null : <InlineAlert tone="error" title={issue.failure} />}
       <PlanTableCard
         label={t('inventory.issue.table')}

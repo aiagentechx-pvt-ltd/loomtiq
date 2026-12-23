@@ -179,8 +179,9 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
         order by i.code`,
       [owner.tenantId],
     );
-    expect(items).toHaveLength(7);
+    expect(items).toHaveLength(8);
     expect(items.filter((row) => row.inspection === true).map((row) => row.code).sort()).toEqual([
+      'FAB-TWL-01',
       'FAB-WOV-01',
       'THR-POLY-01',
     ]);
@@ -189,7 +190,8 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
       'select code, location_type from inventory.location where tenant_id = $1 order by code',
       [owner.tenantId],
     );
-    // `opening` is inventory's virtual source, made by the seed's opening balance (MRI-T20).
+    // `opening` and `supplier` are inventory's virtual sources, made by the seed's opening balance
+    // (MRI-T20) and by the rolls it receives (#1035).
     // Sorted here, not by the database: collations order lower case differently.
     expect(locations.map((row) => row.code).sort()).toEqual([
       'FG-01',
@@ -201,6 +203,7 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
       'STO-A1',
       'STO-B1',
       'opening',
+      'supplier',
     ]);
     expect(locations.find((row) => row.code === 'QUA-01')?.location_type).toBe('quality'); // PUR-T11 TC1
 
@@ -236,14 +239,14 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
       'select status from purchasing.purchase_order where tenant_id = $1',
       [owner.tenantId],
     );
-    expect(orders).toHaveLength(4); // DEMO-T01 TC2
+    expect(orders).toHaveLength(6); // DEMO-T01 TC2
     expect(orders.every((row) => row.status === 'confirmed')).toBe(true);
 
     const receipts = await adminRows<{ status: string }>(
       'select status from purchasing.expected_receipt where tenant_id = $1',
       [owner.tenantId],
     );
-    expect(receipts).toHaveLength(3);
+    expect(receipts).toHaveLength(5);
     expect(receipts.every((row) => row.status === 'submitted')).toBe(true);
 
     const orderLinesWithoutReceipt = await adminRows<{ lines: string }>(
@@ -263,7 +266,7 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
       'select id from inventory.item_copy where tenant_id = $1',
       [owner.tenantId],
     );
-    expect(copies).toHaveLength(7);
+    expect(copies).toHaveLength(8);
 
     await expect(
       seedDemo({
@@ -279,13 +282,13 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
       'select count(*)::text as n from master_data.item where tenant_id = $1',
       [owner.tenantId],
     );
-    expect(itemsAgain[0]?.n).toBe('7');
+    expect(itemsAgain[0]?.n).toBe('8');
     const locationsAgain = await adminRows<{ n: string }>(
       'select count(*)::text as n from inventory.location where tenant_id = $1 and code = $2',
       [owner.tenantId, 'QUA-01'],
     );
     expect(locationsAgain[0]?.n).toBe('1'); // PUR-T11 TC2
-    expect(seeded.expectedReceiptIds).toHaveLength(3);
+    expect(seeded.expectedReceiptIds).toHaveLength(4);
   });
 
   it('DEMO-T02 TC1, TC2, TC5: the seed makes the demo roles, active, with their keys and no users', async () => {
@@ -364,8 +367,12 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
     expect(board.status).toBe(200);
     const boardRows = (board.body.payload as { rows: { expectedReceiptId: string; stage: string }[] })
       .rows;
-    expect(boardRows).toHaveLength(3);
-    expect(boardRows.every((row) => row.stage === 'expected')).toBe(true);
+    expect(boardRows).toHaveLength(5);
+    const waitingIds = boardRows
+      .filter((row) => row.stage === 'expected')
+      .map((row) => row.expectedReceiptId);
+    // The fifth is the roll delivery the seed received itself (#1035).
+    expect(waitingIds.sort()).toEqual([...seeded.expectedReceiptIds].sort());
 
     const firstReceiptId = seeded.expectedReceiptIds[0];
     if (!firstReceiptId) {

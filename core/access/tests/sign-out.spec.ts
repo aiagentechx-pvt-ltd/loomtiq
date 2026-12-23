@@ -17,7 +17,8 @@ vi.mock('../infra/transaction', () => ({
 }));
 vi.mock('../infra/repository', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../infra/repository')>()),
-  deleteSession: vi.fn(),
+  endSession: vi.fn(() => Promise.resolve(true)),
+  forgetEndedTokens: vi.fn(),
   findSession: vi.fn(),
   findUser: vi.fn(),
   lockSession: vi.fn(),

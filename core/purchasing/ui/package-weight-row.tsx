@@ -64,14 +64,18 @@ export function differenceText(weighing: NonNullable<ReceivedPackageRow['weighin
 
 interface WeighProps {
   row: ReceivedPackageRow;
+  /** The weighing whose result is not known: only its own package can send it again. */
+  held: WeighPackage['held'];
   onWeigh: WeighPackage['weigh'];
 }
 
-/** The gross weight in the declared unit. Enter or Save sends it. */
-function WeightEntry({ row, onWeigh }: WeighProps) {
+/** The gross weight in the declared unit. Enter or Save sends it, and sends a held one again. */
+function WeightEntry({ row, held, onWeigh }: WeighProps) {
   const t = useMessages();
   const [text, setText] = useState('');
   const unit = row.declaredGrossWeight?.unit ?? '';
+  const heldHere = held?.packageId === row.packageId ? held : null;
+  const isTurnedOff = held !== null && heldHere === null;
   const submit = async () => {
     if (await onWeigh(row, text, null)) setText('');
   };
@@ -85,11 +89,13 @@ function WeightEntry({ row, onWeigh }: WeighProps) {
     >
       <Input
         aria-label={t('purchasing.packages.weigh.label', { code: row.packageCode })}
-        value={text}
+        value={heldHere?.grossWeight.value ?? text}
+        readOnly={heldHere !== null}
+        disabled={isTurnedOff}
         onChange={setText}
       />
       <span>{unitSymbol(unit)}</span>
-      <Button size="small" onClick={() => void submit()}>
+      <Button size="small" disabled={isTurnedOff} onClick={() => void submit()}>
         {t('purchasing.packages.weigh.save')}
       </Button>
     </form>
@@ -109,6 +115,7 @@ function ReasonCell(
   return (
     <Select
       aria-label={t('purchasing.packages.reason.label', { code: row.packageCode })}
+      disabled={props.held !== null}
       options={reasons.map((reason) => ({ value: reason.code, label: reason.label }))}
       onChange={(code) => void props.onWeigh(row, weighing.grossWeight.value, code)}
     />
@@ -151,7 +158,7 @@ export function PackageWeightRow(props: PackageWeightRowProps) {
       <td className="lq-qty">{quantityText(row.declaredGrossWeight)}</td>
       <td className="lq-qty">
         {quantityText(weighing?.grossWeight ?? null)}
-        {canWeigh ? <WeightEntry row={row} onWeigh={props.onWeigh} /> : null}
+        {canWeigh ? <WeightEntry row={row} held={props.held} onWeigh={props.onWeigh} /> : null}
         {props.failure ? (
           <p className="lq-field-error" role="alert">
             {props.failure}

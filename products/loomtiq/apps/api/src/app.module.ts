@@ -22,7 +22,6 @@ import {
   type IdentityDirectory,
   type UserDeactivatedHook,
 } from '@loomtiq/access';
-import { financeCoreWhereUsedProviders, FinanceCoreModule } from '@loomtiq/finance-core';
 import { GateModule } from '@loomtiq/gate';
 import { InventoryModule } from '@loomtiq/inventory';
 import { LabellingModule, type PrinterSender } from '@loomtiq/labelling';
@@ -71,6 +70,7 @@ import {
 import { cachedTenantList, TENANT_LIST_REFRESH_MS } from './system/cached-tenants';
 import { productTenants } from './system/product-tenants';
 import { receiptPruneProviders } from './system/receipt-prune-providers';
+import { sessionEndProviders } from './system/session-end-providers';
 import {
   SIGN_IN_EVENT_ACTOR_ID,
   SIGN_IN_EVENT_POLL_MS,
@@ -157,7 +157,6 @@ export class AppModule implements NestModule {
     catalogue.register(registeredPermissions);
     // One registry for every module, so a where-used list covers all of them.
     const whereUsed = new WhereUsedRegistry();
-    whereUsed.register(financeCoreWhereUsedProviders);
     const scope = scopeFor(env, options.access?.resolver);
     const ops = opsDatabase(env, scope);
     const system = { db: ops.db, catalogue, resolver: scope.resolver };
@@ -282,13 +281,6 @@ export class AppModule implements NestModule {
           local: fileStorage.local !== undefined,
           ...(scope.pool && scope.db ? { pool: scope.pool, db: scope.db } : {}),
         }),
-        FinanceCoreModule.register({
-          databaseUrl: env.DATABASE_URL,
-          catalogue,
-          resolver: scope.resolver,
-          whereUsed,
-          ...(scope.pool && scope.db ? { pool: scope.pool, db: scope.db } : {}),
-        }),
         InventoryModule.register({ ...operations, ports: modulePorts.inventory, businessDateOf }),
         PurchasingModule.register({
           ...operations,
@@ -321,6 +313,9 @@ export class AppModule implements NestModule {
             )
           : []),
         ...(workersOn && tenants ? receiptPruneProviders(env, tenants, WORKER_POOL_MAX) : []),
+        ...(workersOn && tenants
+          ? sessionEndProviders(env, { catalogue, identity: iam.directory, tenants })
+          : []),
         ...(workersOn &&
         (options.signInEvents || !options.access?.identity) &&
         (options.signInEvents?.tenants ?? tenants)

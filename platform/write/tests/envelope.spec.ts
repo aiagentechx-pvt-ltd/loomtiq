@@ -87,7 +87,6 @@ describe('the answer to a refused command', () => {
     [404, 'WRITE-002'],
     [409, 'WRITE-003'],
     [409, 'WRITE-004'],
-    [409, 'idempotency_conflict'],
     [422, 'insufficient_stock'],
   ])('#967 TC3 a %i with code %s is the server judging the command', async (status, code) => {
     const body = { code, message: 'Refused.' };
@@ -113,6 +112,15 @@ describe('the answer to a refused command', () => {
       outcome: 'notJudged',
       status: 409,
       message: body.message,
+    });
+  });
+
+  it('#975 TC1 an id that was used with another body means that its first send was saved', async () => {
+    const body = { code: 'idempotency_conflict', message: 'Used with different content.' };
+
+    await expect(readCommandRefusal(answer(409, body))).rejects.toMatchObject({
+      outcome: 'alreadySaved',
+      status: 409,
     });
   });
 

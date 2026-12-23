@@ -69,6 +69,7 @@ export { pushTokensForUsers, type PushToken } from './infra/push-device-reposito
 export { removeDeadPushTokens } from './application/push-device-removal';
 export { usersHoldingPermissionAtBranch, type BranchPlace } from './infra/permission-holders';
 export { bootstrapOwnersOf, grantedKeysOf, type BootstrapOwner } from './application/granted-keys';
+export { SessionEndPass, type SessionEndPassDeps } from './application/session-end-pass';
 export { iamAnswerWithin } from './application/iam-time-limit';
 export { pendingOrgScopeResolver } from './domain/resolver';
 export {

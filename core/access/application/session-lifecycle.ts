@@ -14,22 +14,23 @@ import {
   liveOtherSessions,
   type SessionEnd,
   type SessionPolicy,
+  type StoredSessionEnd,
 } from '../domain/session-state';
 import {
   deleteEndedSessionsBefore,
   deleteOpenSessions,
-  deleteSession,
   endLiveSessionsOfChannel,
   endSession,
   insertSession,
   listOpenSessions,
   lockSession,
+  lockOpenSessionsOfChannel,
   lockSessionScreen,
   lockUserRow,
   unlockSessionScreen,
   type SessionRecord,
 } from '../infra/repository';
-import { endTokensAtIam } from './iam-sign-in-end';
+import { endTokensOf, type SessionEndDeps } from './iam-sign-in-end';
 import type { IdentityDirectory } from './identity';
 
 /** The application client of a browser session: the web app. The field app uses bearer tokens and has no session. */
@@ -47,19 +48,13 @@ export const POLICY_CACHE_MS = 30_000;
 /** How long the last policy read is still used while IAM cannot be reached. After it, requests fail closed. */
 export const POLICY_STALE_LIMIT_MS = 15 * 60_000;
 
-/** What a change that ends a session needs besides the session store: IAM, to end the tokens it held. */
-export interface SessionEndDeps extends SessionDeps {
-  readonly identity: IdentityDirectory;
-  /** The refresh token a stored session holds, or null when it cannot be read. */
-  readonly refreshTokenOf: (session: SessionRecord) => string | null;
-  readonly report?: (message: string) => void;
-}
-
 export interface SessionDeps {
   readonly db: AppDatabase;
   readonly catalogue: PermissionCatalogue;
   readonly resolver: ScopeResolver;
   readonly now: () => Date;
+  /** Who the audit rows name when the server acts on its own. Without it, the person. */
+  readonly actor?: AuditActor;
 }
 
 /** Who the audit rows name. The code is the actor's label. */
@@ -144,7 +139,7 @@ async function writeSessionEvent(
     userId: who.userId,
     assignment: { level: 'corporate' },
   });
-  const actor: AuditActor = { type: 'user', id: who.userId, label: who.loginId };
+  const actor = deps.actor ?? { type: 'user' as const, id: who.userId, label: who.loginId };
   const command: WriteCommand<Record<string, never>, SessionEventRecord> = {
     module: 'access',
     entity: 'session',
@@ -227,19 +222,16 @@ export async function startSession(
     singleSessionPerChannel: boolean;
   },
 ): Promise<void> {
-  let replacedRefreshTokens: string[] = [];
+  let replaced: SessionRecord[] = [];
   await writeSessionEvent(deps, who, async (tx) => {
     const at = deps.now();
     await lockUserRow(tx, who.userId);
-    replacedRefreshTokens = await refreshTokensToReplace(deps, tx, { ...who, ...input });
-    const replaced = input.singleSessionPerChannel
-      ? await endLiveSessionsOfChannel(tx, {
-          userId: who.userId,
-          channel: input.channel,
-          reason: 'replaced',
-          at,
-        })
-      : [];
+    if (input.singleSessionPerChannel) {
+      const { userId } = who;
+      const { channel } = input;
+      replaced = await lockOpenSessionsOfChannel(tx, userId, channel);
+      await endLiveSessionsOfChannel(tx, { userId, channel, reason: 'replaced', at });
+    }
     await insertSession(tx, {
       id: input.sessionId,
       tenantId: who.tenantId,
@@ -259,8 +251,8 @@ export async function startSession(
           channelField(input.channel),
           { field: 'keep_signed_in', after: input.keepSignedIn },
         ]),
-        ...replaced.map((id) =>
-          row('session_termination', id, who, [
+        ...replaced.map((session) =>
+          row('session_termination', session.id, who, [
             { field: 'reason', after: 'replaced' },
             channelField(input.channel),
           ]),
@@ -268,60 +260,56 @@ export async function startSession(
       ],
     };
   });
-  await endTokensAtIam(deps, who, { refreshTokens: replacedRefreshTokens, reason: 'replaced' });
-}
-
-/** The refresh tokens the sessions this sign-in replaces hold. Read before they end: ending empties them. */
-async function refreshTokensToReplace(
-  deps: SessionEndDeps,
-  tx: AppDatabase,
-  input: { userId: string; channel: string; singleSessionPerChannel: boolean },
-): Promise<string[]> {
-  if (!input.singleSessionPerChannel) {
-    return [];
-  }
-  const open = await listOpenSessions(tx, input.userId);
-  return refreshTokensHeldBy(
-    deps,
-    open.filter((session) => session.channel === input.channel),
-  );
-}
-
-function refreshTokensHeldBy(deps: SessionEndDeps, sessions: readonly SessionRecord[]): string[] {
-  return sessions
-    .map((session) => deps.refreshTokenOf(session))
-    .filter((token): token is string => token !== null);
+  await endTokensOf(deps, who, { sessions: replaced, reason: 'replaced' });
 }
 
 /**
- * `logout`: the person signed out. The session row goes with the event, once, and then the refresh
- * token it held ends at IAM. The token is read from the locked row: a refresh in flight holds that
- * lock until it has stored the new token, and one that comes later finds no session.
+ * Ends a session once, with its audit event, and returns it as it was: with the refresh token to end
+ * at IAM. Null when another request ended it first. The token is read from the locked row: a refresh
+ * in flight holds that lock until it has stored the new token, and one that comes later finds an
+ * ended session.
  */
+async function endStoredSession(
+  deps: SessionDeps,
+  who: SessionSubject,
+  end: { session: SessionRecord; reason: StoredSessionEnd; auditedRow: AuditedRow },
+): Promise<SessionRecord | null> {
+  // An array, because the compiler does not see that the write below has run.
+  const held: SessionRecord[] = [];
+  const isEndedHere = await writeSessionEvent(deps, who, async (tx) => {
+    const locked = await lockSession(tx, end.session.id, who.userId);
+    if (!locked) {
+      return { done: false, rows: [] };
+    }
+    held.push(locked);
+    return {
+      done: await endSession(tx, locked.id, end.reason, deps.now()),
+      rows: [end.auditedRow],
+    };
+  });
+  return isEndedHere ? (held[0] ?? null) : null;
+}
+
+/** `logout`: the person signed out. Once IAM has ended the refresh token, the row goes too. */
 export async function recordLogout(
   deps: SessionEndDeps,
   who: SessionSubject,
   session: SessionRecord,
 ): Promise<void> {
-  let refreshTokens: string[] = [];
-  await writeSessionEvent(deps, who, async (tx) => {
-    const locked = await lockSession(tx, session.id, who.userId);
-    if (!locked) {
-      return { done: false, rows: [] };
-    }
-    refreshTokens = refreshTokensHeldBy(deps, [locked]);
-    await deleteSession(tx, session.id);
-    return {
-      done: true,
-      rows: [row('session_logout', session.id, who, [channelField(session.channel)])],
-    };
+  const reason = 'signed-out';
+  const ended = await endStoredSession(deps, who, {
+    session,
+    reason,
+    auditedRow: row('session_logout', session.id, who, [channelField(session.channel)]),
   });
-  await endTokensAtIam(deps, who, { refreshTokens, reason: 'signed-out' });
+  if (ended) {
+    await endTokensOf(deps, who, { sessions: [ended], reason });
+  }
 }
 
 /**
  * `session-termination`: idle time or the absolute lifetime ended the session. Once, whoever notices
- * first; that request then ends the refresh token at IAM, read from the locked row as at sign-out.
+ * first; that request then ends the refresh token at IAM.
  */
 export async function recordExpiry(
   deps: SessionEndDeps,
@@ -329,24 +317,28 @@ export async function recordExpiry(
   session: SessionRecord,
   reason: Exclude<SessionEnd, 'replaced'>,
 ): Promise<boolean> {
-  let refreshTokens: string[] = [];
-  const ended = await writeSessionEvent(deps, who, async (tx) => {
-    const locked = await lockSession(tx, session.id, who.userId);
-    refreshTokens = locked ? refreshTokensHeldBy(deps, [locked]) : [];
-    return {
-      done: await endSession(tx, session.id, reason, deps.now()),
-      rows: [
-        row('session_termination', session.id, who, [
-          { field: 'reason', after: reason },
-          channelField(session.channel),
-        ]),
-      ],
-    };
-  });
+  const ended = await storeExpiry(deps, who, { session, reason });
   if (ended) {
-    await endTokensAtIam(deps, who, { refreshTokens, reason });
+    await endTokensOf(deps, who, { sessions: [ended], reason });
   }
-  return ended;
+  return ended !== null;
+}
+
+/** The first half of `recordExpiry`: the refresh token stays on the ended session. */
+export function storeExpiry(
+  deps: SessionDeps,
+  who: SessionSubject,
+  expired: { session: SessionRecord; reason: Exclude<SessionEnd, 'replaced'> },
+): Promise<SessionRecord | null> {
+  const { session, reason } = expired;
+  return endStoredSession(deps, who, {
+    session,
+    reason,
+    auditedRow: row('session_termination', session.id, who, [
+      { field: 'reason', after: reason },
+      channelField(session.channel),
+    ]),
+  });
 }
 
 /**

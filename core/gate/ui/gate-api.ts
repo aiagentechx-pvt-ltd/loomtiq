@@ -23,6 +23,7 @@ export interface GateApi {
   /** One page of the visits on site, newest gate-in first. No query is the first page. */
   onSite(query?: OnSiteVisitsQuery): Promise<OnSiteVisits>;
   visit(gateVisitId: string): Promise<GateVisit | null>;
+  /** Both commands throw when the server did not judge the command, so it can be sent again. */
   recordGateIn(command: RecordGateInInput): Promise<GateWriteResult>;
   recordGateOut(command: RecordGateOutInput): Promise<GateWriteResult>;
 }
