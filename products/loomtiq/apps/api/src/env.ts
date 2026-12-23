@@ -14,12 +14,12 @@ import {
   type RawFileStorage,
 } from './files/storage-settings';
 
-/** Six hours. */
 /**
  * The web app offers a kept command again for 7 days (`SEND_AGAIN_DAYS` in `platform/ui`). A receipt
  * deleted before then would let that command be saved twice, so receipts live at least a day longer.
  */
 const RECEIPT_RETENTION_DAYS_MIN = 8;
+/** Six hours. */
 export const RECEIPT_PRUNE_INTERVAL_MINUTES_DEFAULT = 360;
 export const RECEIPT_PRUNE_MAX_PER_TENANT_DEFAULT = 20_000;
 
