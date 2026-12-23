@@ -314,7 +314,7 @@ describe('move a request lot to an inspection place', () => {
     const moving = await request({ stockKeyId: storageKeyId });
     await request({ stockKeyId: storageKeyId });
     await move(moveBody(moving));
-    const lot = { value: '120.5', unit: 'MTR' };
+    const lot = { value: '120.500000', unit: 'MTR' };
     expect(status.checkedKeys).toEqual([
       { stockKeyId: storageKeyId, moved: [lot], waiting: [lot] },
     ]);
