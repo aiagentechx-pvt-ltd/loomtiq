@@ -1,6 +1,6 @@
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { en } from '../../../i18n/en';
 import { installViewport } from '../../../test/viewport';
 import { ShellFrame } from '../../shell-frame';
@@ -30,16 +30,15 @@ function setup() {
   return {
     config: () => ref.api?.config,
     api: () => ref.api as ReturnType<typeof useLayout>,
-    user: userEvent.setup(),
+    // No pause between key presses and clicks: each pause is a timer a loaded machine can stretch.
+    user: userEvent.setup({ delay: null }),
   };
 }
 
-// The first render of the kit is slow. Pay for it here, under the hook's timeout, so no test's own
-// timeout carries it.
-beforeAll(() => {
-  setup();
-  cleanup();
-});
+// The first render of the kit is slow. Pay for it as the file loads, so neither a test's
+// timeout nor a hook's carries it.
+setup();
+cleanup();
 
 // Reduced motion lets antd remove a closed toast at once, which jsdom could not animate.
 const originalMatchMedia = window.matchMedia;
@@ -62,26 +61,33 @@ afterEach(() => {
 
 const toastOf = async (text: string) =>
   (await screen.findByText(text)).closest('[role="status"]') as HTMLElement;
-const undoButton = () => screen.queryByRole('button', { name: en['shell.layout.undo'] });
 
-const pick = (user: ReturnType<typeof userEvent.setup>, group: string, option: string) =>
+// Naming a control by role reads the style of every candidate on this large page, which is a third of
+// a test's time. The first test finds each control by role; these find it by its label text.
+const buttonOf = (label: string) => screen.queryByText(label)?.closest('button') ?? null;
+const undoButton = () => buttonOf(en['shell.layout.undo']);
+const saveButton = () => buttonOf(en['shell.layout.save']) as HTMLElement;
+const resetButton = () => buttonOf(en['shell.layout.reset']) as HTMLElement;
+
+const pickDensity = (user: ReturnType<typeof userEvent.setup>, option: string) =>
   user.click(
-    within(screen.getByRole('radiogroup', { name: new RegExp(`${group}$`) }))
-      .getByRole('radio', { name: option })
+    screen
+      .getByLabelText(option, { selector: 'input[type="radio"]' })
       .closest('label') as HTMLElement,
   );
 const comfortable = (user: ReturnType<typeof userEvent.setup>) =>
-  pick(user, en['shell.layout.group.density'], en['shell.layout.density.comfortable']);
-const saveButton = () => screen.getByRole('button', { name: en['shell.layout.save'] });
-const resetButton = () => screen.getByRole('button', { name: en['shell.layout.reset'] });
+  pickDensity(user, en['shell.layout.density.comfortable']);
 const status = () => screen.getAllByRole('status')[0] as HTMLElement;
 
 describe('LayoutScreen', () => {
   it('renders the title and its actions, with Save disabled until something changes', () => {
     setup();
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(en['shell.layout.title']);
-    expect(saveButton()).toBeDisabled();
-    expect(resetButton()).toBeEnabled();
+    expect(screen.getByRole('button', { name: en['shell.layout.save'] })).toBeDisabled();
+    expect(screen.getByRole('button', { name: en['shell.layout.reset'] })).toBeEnabled();
+    expect(
+      screen.getByRole('radiogroup', { name: new RegExp(`${en['shell.layout.group.density']}$`) }),
+    ).toBeInTheDocument();
     expect(status()).toBeEmptyDOMElement();
   });
 
@@ -144,9 +150,8 @@ describe('LayoutScreen', () => {
   });
 
   it('resets, announces it, and undoes the reset', async () => {
-    const { user, config } = setup();
-    await comfortable(user);
-    await user.click(saveButton());
+    const { user, config, api } = setup();
+    act(() => api().update({ density: 'comfortable' }));
     await user.click(resetButton());
     expect(config()?.density).toBe('compact');
     const toast = await toastOf(en['shell.layout.resetDone']);
@@ -159,7 +164,7 @@ describe('LayoutScreen', () => {
     await comfortable(user);
     await user.click(saveButton());
     await toastOf(en['shell.layout.saved']);
-    await pick(user, en['shell.layout.group.density'], en['shell.layout.density.spacious']);
+    await pickDensity(user, en['shell.layout.density.spacious']);
     await waitFor(() => expect(undoButton()).toBeNull());
   });
 
@@ -284,7 +289,7 @@ describe('LayoutScreen inside the shell', () => {
   it('has the "Not saved" status mounted and empty before a change, then announces it', async () => {
     const viewport = installViewport(1400);
     try {
-      const user = userEvent.setup();
+      const user = userEvent.setup({ delay: null });
       render(
         <LayoutProvider storage={memoryStorage()}>
           <InShell />
