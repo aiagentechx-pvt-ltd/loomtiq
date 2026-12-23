@@ -314,7 +314,7 @@ describe('StockCountScreen', () => {
     }
 
     const savedGroup = {
-      commandId: large.stockCountId,
+      commandId: '00000000-0000-7000-8000-00000000c0de',
       stockCountId: large.stockCountId,
       lineCount: 1,
       version: 3,
