@@ -18,6 +18,7 @@ import {
   unitCodeOf,
   useFixtureDatabase,
 } from './inventory-fixtures';
+import { readIndexDefinition } from './stock-count-index.sql-escape';
 import { countingReaderOf, stockReaderOf } from './stock-read-fixture';
 import { writeStamp } from './stock-seed';
 
@@ -269,5 +270,17 @@ describe('movement list', () => {
     } finally {
       await counting.end();
     }
+  });
+
+  it('#700 TC1 an index holds the movements of a tenant in the order the list pages them', async () => {
+    const definition = await readIndexDefinition(
+      database.adminUrl,
+      'movement_tenant_posted_at_idx',
+    );
+
+    expect(definition).toBe(
+      'CREATE INDEX movement_tenant_posted_at_idx ON inventory.movement USING btree ' +
+        '(tenant_id, posted_at, id, branch_id)',
+    );
   });
 });

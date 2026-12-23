@@ -55,6 +55,14 @@ export const movement = inventory.table(
       table.branchId,
       table.postedAt,
     ),
+    // The movement list's order, read backwards. The branch comes last so PostgreSQL skips other
+    // branches' rows without reading the table; a branch with only old movements needs that.
+    index('movement_tenant_posted_at_idx').on(
+      table.tenantId,
+      table.postedAt,
+      table.id,
+      table.branchId,
+    ),
     uniqueIndex('movement_reversal_once_uidx')
       .on(table.tenantId, table.branchId, table.reversalOf)
       .where(sql`${table.reversalOf} is not null`),
