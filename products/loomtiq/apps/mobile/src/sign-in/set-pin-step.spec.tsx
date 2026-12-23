@@ -24,12 +24,10 @@ jest.mock('@loomtiq/mobile-kit/device', () => ({ BarcodeCamera: () => null }));
 const NEW_PIN = '7305';
 const TICKET = 'change-ticket';
 
-/** The kit's session with every call watched, so a test can change its answers. */
-function sessionOf(holder?: string) {
-  const session = sessionHolding(holder);
-  jest.spyOn(session, 'signIn');
+/** A session with the calls of the PIN steps watched, so a test can change their answers. */
+function watchedSession() {
+  const session = sessionHolding();
   jest.spyOn(session, 'accessToken');
-  jest.spyOn(session, 'signOut');
   jest.spyOn(session, 'signInOnDevice');
   jest.spyOn(session, 'setPinOnDevice');
   return jest.mocked(session);
@@ -39,7 +37,7 @@ beforeEach(() => deviceIs(enrolled));
 afterEach(() => jest.restoreAllMocks());
 
 /** Signs in with a temporary PIN and waits for the set-PIN step. */
-async function openSetPinStep(session: ReturnType<typeof sessionOf>) {
+async function openSetPinStep(session: ReturnType<typeof watchedSession>) {
   session.signInOnDevice.mockResolvedValue({ kind: 'must-change-pin', changeTicket: TICKET });
   await openLauncher(session);
   await signInWithPin();
@@ -53,7 +51,7 @@ async function chooseNewPin() {
 }
 
 it('#647 TC4 after a temporary PIN the person sets their own, enters it again and is signed in', async () => {
-  const session = sessionOf();
+  const session = watchedSession();
   await openSetPinStep(session);
   await chooseNewPin();
   expect(await homeOf('E0042')).toBeTruthy();
@@ -63,7 +61,7 @@ it('#647 TC4 after a temporary PIN the person sets their own, enters it again an
 });
 
 it('#647 TC4 two PINs that differ start the choice over and send nothing', async () => {
-  const session = sessionOf();
+  const session = watchedSession();
   await openSetPinStep(session);
   await enterPin(NEW_PIN);
   await shows('floor.enrol.confirm');
@@ -82,7 +80,7 @@ it.each<[SignInError['code'], MessageKey]>([
 ])(
   '#647 TC4 a new PIN refused as %s says why and can be chosen again',
   async (code, messageKey) => {
-    const session = sessionOf();
+    const session = watchedSession();
     await openSetPinStep(session);
     session.setPinOnDevice.mockRejectedValueOnce(refusal(code));
     await chooseNewPin();
@@ -94,7 +92,7 @@ it.each<[SignInError['code'], MessageKey]>([
 );
 
 it('#647 TC4 when the PIN length changed, the pad takes the new length', async () => {
-  const session = sessionOf();
+  const session = watchedSession();
   await openSetPinStep(session);
   deviceIs(() => enrolled({ pinLength: 6 }));
   session.setPinOnDevice.mockRejectedValueOnce(refusal(SignInErrorCode.pinWrongLength));
@@ -104,7 +102,7 @@ it('#647 TC4 when the PIN length changed, the pad takes the new length', async (
 });
 
 it('#647 TC4 when no clear answer comes, the person is told the PIN may be set and is not asked for another', async () => {
-  const session = sessionOf();
+  const session = watchedSession();
   await openSetPinStep(session);
   session.setPinOnDevice.mockRejectedValue(refusal(SignInErrorCode.pinResultUnknown));
   await chooseNewPin();
@@ -115,7 +113,7 @@ it('#647 TC4 when no clear answer comes, the person is told the PIN may be set a
 });
 
 it('#647 TC4 leaving the set-PIN step asks first, because the temporary PIN is used up', async () => {
-  await openSetPinStep(sessionOf());
+  await openSetPinStep(watchedSession());
   await fireEvent.press(screen.getByLabelText(translate('floor.frame.back')));
   await fireEvent.press(await shows('floor.enrol.stay'));
   expect(screen.queryByText(translate('floor.enrol.leaveHint'))).toBeNull();
@@ -127,7 +125,7 @@ it('#647 TC4 leaving the set-PIN step asks first, because the temporary PIN is u
 });
 
 it('#647 TC4 a PIN that is set, with a sign-in that then fails, is not asked for again', async () => {
-  const session = sessionOf();
+  const session = watchedSession();
   await openSetPinStep(session);
   session.accessToken.mockRejectedValue(refusal(SignInErrorCode.providerFailed));
   await chooseNewPin();
@@ -136,7 +134,7 @@ it('#647 TC4 a PIN that is set, with a sign-in that then fails, is not asked for
 
 it('#647 TC4 there is no way to leave while the new PIN is sent', async () => {
   const backHandlers = jest.spyOn(BackHandler, 'addEventListener');
-  const session = sessionOf();
+  const session = watchedSession();
   await openSetPinStep(session);
   session.setPinOnDevice.mockReturnValue(new Promise(() => undefined));
   await enterPin(NEW_PIN);
@@ -152,7 +150,7 @@ it('#647 TC4 there is no way to leave while the new PIN is sent', async () => {
 });
 
 it('#647 TC4 the question to leave does not come back over the message that the PIN may be set', async () => {
-  const session = sessionOf();
+  const session = watchedSession();
   await openSetPinStep(session);
   session.setPinOnDevice.mockRejectedValue(refusal(SignInErrorCode.pinResultUnknown));
   await enterPin(NEW_PIN);
@@ -164,7 +162,7 @@ it('#647 TC4 the question to leave does not come back over the message that the 
 });
 
 it('#647 TC4 a device found revoked while the PIN is chosen goes back to the launcher', async () => {
-  const session = sessionOf();
+  const session = watchedSession();
   await openSetPinStep(session);
   deviceIs(revoked);
   session.setPinOnDevice.mockRejectedValue(refusal(SignInErrorCode.pinWrongLength));
