@@ -123,6 +123,12 @@ function headingCounts(): number {
     .reduce((sum, heading) => sum + Number(heading.textContent?.match(/\d+$/)?.[0] ?? 0), 0);
 }
 
+/** Picks a kind in the filter row's select. */
+async function chooseKind(label: string) {
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Inspection kind' }));
+  fireEvent.click(await screen.findByTitle(label));
+}
+
 function headingOf(word: string): HTMLElement {
   return screen.getByRole('heading', { level: 3, name: new RegExp(`^${word}( \\d+)?$`) });
 }
@@ -385,7 +391,7 @@ describe('inspector worklist', () => {
     expect(headingCounts()).toBe(searched.length);
 
     fireEvent.change(screen.getByLabelText('Search item, lot code'), { target: { value: '' } });
-    fireEvent.click(screen.getByRole('tab', { name: 'Retest' }));
+    await chooseKind('Retest');
     const retests = boardRows.filter((row) => row.kind === 'retest');
     await waitFor(() => {
       expect(screen.getAllByRole('article')).toHaveLength(retests.length);
@@ -393,35 +399,31 @@ describe('inspector worklist', () => {
     expect(retests.length).toBeLessThan(boardRows.length);
     expect(headingCounts()).toBe(retests.length);
 
-    fireEvent.click(screen.getByRole('tab', { name: 'All' }));
+    await chooseKind('All kinds');
     await waitFor(() => {
       expect(screen.getAllByRole('article')).toHaveLength(boardRows.length);
     });
     expect(screen.queryByLabelText(/^Due by/)).toBeNull();
   });
 
-  it('INS-U2 TC2 offers All, Incoming, Retest and Ad hoc as kind tabs, with All active', async () => {
+  it('INS-U2 TC2 #1017 TC1 offers All kinds, Incoming, Retest and Ad hoc in a select, not as chips', async () => {
     renderWorklist(new MemoryQualityReadApi());
     await boardLoaded();
 
-    const tabs = within(screen.getByRole('tablist', { name: 'Inspection kind' })).getAllByRole(
-      'tab',
-    );
-    expect(tabs.map((tab) => tab.textContent)).toEqual(['All', 'Incoming', 'Retest', 'Ad hoc']);
-    expect(tabs.map((tab) => tab.getAttribute('aria-selected'))).toEqual([
-      'true',
-      'false',
-      'false',
-      'false',
-    ]);
-    expect(screen.queryByLabelText('Kind')).not.toBeInTheDocument();
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Inspection kind' }));
+
+    for (const label of ['All kinds', 'Incoming', 'Retest', 'Ad hoc']) {
+      expect(await screen.findByTitle(label)).toBeInTheDocument();
+    }
+    expect(screen.queryByRole('tab', { name: 'All' })).not.toBeInTheDocument();
   });
 
   it('QA-T09 TC6 INS-U2 TC4 says nothing matches and Clear filters restores the board', async () => {
     renderWorklist(new MemoryQualityReadApi());
     await boardLoaded();
+    const countBeforeFilters = headingCounts();
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Retest' }));
+    await chooseKind('Retest');
     fireEvent.change(screen.getByLabelText('Search item, lot code'), {
       target: { value: 'no such item' },
     });
@@ -433,7 +435,7 @@ describe('inspector worklist', () => {
       expect(screen.getAllByRole('region')).toHaveLength(boardColumns.length);
     });
     expect(screen.getByLabelText('Search item, lot code')).toHaveValue('');
-    expect(screen.getByRole('tab', { name: 'All' })).toHaveAttribute('aria-selected', 'true');
+    expect(headingCounts()).toBe(countBeforeFilters);
   });
 
   it('QA-T09 TC7 INS-U3 TC6 opens a request from its number, once', async () => {

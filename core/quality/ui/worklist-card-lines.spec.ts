@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { WorklistRow } from '@loomtiq/contracts';
+import { inspectionRequestStates, type WorklistRow } from '@loomtiq/contracts';
 import { MemoryQualityReadApi } from './memory-quality-read-api';
 import { inspectionPercent, worklistCardLines } from './worklist-card-lines';
 
@@ -14,8 +14,28 @@ async function sampleRowIn(state: WorklistRow['state']): Promise<WorklistRow> {
   return row;
 }
 
+/** A card in `state` with every fact a card can show. */
+async function fullRowIn(state: WorklistRow['state']): Promise<WorklistRow> {
+  return {
+    ...(await sampleRowIn('in_progress')),
+    state,
+    supplier: {
+      id: '0199b2a0-7c31-7abc-8def-030000000001',
+      code: 'SUP-001',
+      name: 'First Supplier',
+    },
+    place: {
+      locationId: '0199b2a0-7c31-7abc-8def-060000000010',
+      code: 'INS-01',
+      name: 'Inspection area',
+    },
+    unitCount: 3,
+    inspection: { unitsFinished: 1, unitsTotal: 3 },
+  };
+}
+
 describe('worklist card lines', () => {
-  it('INS-U3 TC5 lists kind with lot and quantity first, then item, supplier, place', async () => {
+  it('INS-U3 TC5 #1017 TC2 lists kind with lot and quantity, then item and supplier on one line, then place', async () => {
     const row: WorklistRow = {
       ...(await sampleRowIn('ready')),
       place: {
@@ -29,11 +49,15 @@ describe('worklist card lines', () => {
 
     expect(lines.map((line) => line.key)).toEqual([
       'quality.card.typeOrKindLot',
-      'quality.card.item',
-      'quality.card.supplier',
+      'quality.card.itemAndSupplier',
       'quality.place.at',
     ]);
     expect(lines[0]?.values).toMatchObject({ lead: 'Incoming', lot: row.lot.code });
+    expect(lines[1]?.values).toEqual({
+      code: row.item.code,
+      name: row.item.name,
+      supplier: row.supplier?.name,
+    });
     expect(lines[0]?.muted).toBe(false);
     expect(lines.slice(1).every((line) => line.muted)).toBe(true);
   });
@@ -65,8 +89,8 @@ describe('worklist card lines', () => {
 
     expect(keysOf(started)).toContain('quality.card.progressNotRecorded');
     expect(keysOf(started).slice(-2)).toEqual([
-      'quality.card.inspector',
       'quality.card.progressNotRecorded',
+      'quality.card.inspector',
     ]);
     expect(keysOf({ ...started, inspector: null })).not.toContain('quality.card.inspector');
     expect(keysOf({ ...started, state: 'awaiting_decision' })).not.toContain(
@@ -103,12 +127,32 @@ describe('worklist card lines', () => {
 
     const lines = worklistCardLines(row, 'Incoming');
 
-    expect(lines.at(-1)).toEqual({
+    expect(lines).toContainEqual({
       key: 'quality.card.inspected',
       values: { finished: 3, total: 40 },
       muted: true,
     });
     expect(lines.map((line) => line.key)).not.toContain('quality.card.progressNotRecorded');
+  });
+
+  it.each(inspectionRequestStates)(
+    '#1017 TC3 shows at most four lines on a full %s card',
+    async (state) => {
+      expect(worklistCardLines(await fullRowIn(state), 'Incoming').length).toBeLessThanOrEqual(4);
+    },
+  );
+
+  it.each([
+    ['needs_standard', true],
+    ['requested', true],
+    ['ready', true],
+    ['in_progress', false],
+    ['awaiting_decision', false],
+    ['decided', false],
+  ] as const)('#1017 TC4 shows the place on a %s card: %s', async (state, isShown) => {
+    const keys = worklistCardLines(await fullRowIn(state), 'Incoming').map((line) => line.key);
+
+    expect(keys.includes('quality.place.at')).toBe(isShown);
   });
 
   it('#956 TC3 fills the bar by the share of units finished, and not at all without progress', () => {

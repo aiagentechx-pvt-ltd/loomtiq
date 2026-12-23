@@ -1,5 +1,5 @@
 import { inspectionKinds, type WorklistRow } from '@loomtiq/contracts';
-import { ChipTabs, TextField } from '@loomtiq/ui/form';
+import { ChipTabs, LookupSelect, TextField } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import type { StandardChoice } from './worklist-standards';
 
@@ -13,14 +13,6 @@ export interface WorklistFilterValues {
   standardCode: string;
 }
 
-const allKindsTab = 'all';
-
-type KindTab = typeof allKindsTab | InspectionKind;
-
-function kindFilterOf(tab: KindTab): InspectionKind | '' {
-  return tab === allKindsTab ? '' : tab;
-}
-
 export const noWorklistFilters: WorklistFilterValues = { search: '', kind: '', standardCode: '' };
 
 export interface WorklistFiltersProps {
@@ -30,12 +22,12 @@ export interface WorklistFiltersProps {
   standards: readonly StandardChoice[];
 }
 
-/** The kind chips and the standard chips, with the search box beside them, as the mockup has it. */
+/** One row: the chips (All, then one per standard), the search box, then the inspection kind. */
 export function WorklistFilters({ values, onChange, standards }: WorklistFiltersProps) {
   const t = useMessages();
-  const tabs: { key: KindTab; label: string }[] = [
-    { key: allKindsTab, label: t('quality.filter.all') },
-    ...inspectionKinds.map((kind) => ({ key: kind, label: t(`quality.kind.${kind}`) })),
+  const kindOptions = [
+    { value: '', label: t('quality.filter.allKinds') },
+    ...inspectionKinds.map((kind) => ({ value: kind, label: t(`quality.kind.${kind}`) })),
   ];
   const standardTabs = [
     { key: '', label: t('quality.filter.all') },
@@ -43,14 +35,6 @@ export function WorklistFilters({ values, onChange, standards }: WorklistFilters
   ];
   return (
     <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', gap: 12 }}>
-      <ChipTabs
-        aria-label={t('quality.filter.kindTabs')}
-        active={values.kind === '' ? allKindsTab : values.kind}
-        items={tabs}
-        onChange={(tab) => {
-          onChange({ ...values, kind: kindFilterOf(tab) });
-        }}
-      />
       {standards.length === 0 ? null : (
         <ChipTabs
           aria-label={t('quality.filter.standardTabs')}
@@ -69,6 +53,19 @@ export function WorklistFilters({ values, onChange, standards }: WorklistFilters
           value={values.search}
           onChange={(search) => {
             onChange({ ...values, search });
+          }}
+        />
+      </div>
+      <div style={{ width: 200 }}>
+        <LookupSelect
+          labelKey="quality.filter.kind"
+          name="kind"
+          filter
+          placeholder={t('quality.filter.allKinds')}
+          value={values.kind}
+          options={kindOptions}
+          onChange={(chosen) => {
+            onChange({ ...values, kind: inspectionKinds.find((kind) => kind === chosen) ?? '' });
           }}
         />
       </div>
