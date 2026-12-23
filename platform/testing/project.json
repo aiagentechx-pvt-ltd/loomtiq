@@ -17,6 +17,12 @@
     "integration-test": {
       "command": "vitest run --config vitest.integration.config.ts",
       "dependsOn": ["build"],
+      "inputs": [
+        "default",
+        "^default",
+        "{workspaceRoot}/compose.yaml",
+        "{workspaceRoot}/platform/iam/docker/init-iam.sh"
+      ],
       "cache": false,
       "options": {
         "cwd": "platform/testing"
