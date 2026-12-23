@@ -473,6 +473,25 @@ export async function endSession(
   return rows.length > 0;
 }
 
+/**
+ * Ends a session whose refresh failed, holding the token to end at IAM. The caller has locked the row.
+ * Keep it one update: a second one in the same transaction repeats the foreign-key check on the
+ * user's row, and a sign-in that holds that row while it waits for this session would deadlock.
+ */
+export async function endUnrefreshedSession(
+  tx: AppDatabase,
+  sessionId: string,
+  input: { refreshTokenSeal: string; at: Date },
+): Promise<void> {
+  await tx
+    .update(browserSession)
+    .set({
+      ...endedValues('refresh-failed', input.at),
+      refreshTokenSeal: input.refreshTokenSeal,
+    })
+    .where(eq(browserSession.id, sessionId));
+}
+
 /** True when this call locked it. */
 export async function lockSessionScreen(
   tx: AppDatabase,

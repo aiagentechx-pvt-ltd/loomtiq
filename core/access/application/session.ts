@@ -82,7 +82,7 @@ import { withAccessTransaction } from '../infra/transaction';
 import {
   countUsers,
   deleteSettledSession,
-  endSession,
+  endUnrefreshedSession,
   findRole,
   findRoles,
   findSession,
@@ -1043,14 +1043,13 @@ export class AccessService {
     failure: { error: unknown; newRefreshToken: string | null },
   ) {
     const { error, newRefreshToken } = failure;
-    if (newRefreshToken !== null) {
-      await updateSession(tx, locked, {
-        refreshTokenSeal: seal(newRefreshToken, this.deps.runtime.sessionKey),
-        idTokenSeal: locked.idTokenSeal,
-        accessExpiresAt: locked.accessExpiresAt,
-      });
-    }
-    await endSession(tx, locked.id, 'refresh-failed', this.clock());
+    await endUnrefreshedSession(tx, locked.id, {
+      refreshTokenSeal:
+        newRefreshToken === null
+          ? locked.refreshTokenSeal
+          : seal(newRefreshToken, this.deps.runtime.sessionKey),
+      at: this.clock(),
+    });
     return {
       status: 'failed' as const,
       session: locked,

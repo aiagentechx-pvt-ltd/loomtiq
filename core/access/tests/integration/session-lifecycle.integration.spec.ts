@@ -1071,6 +1071,22 @@ describe('sessions: states, one per channel, unlock and audit', () => {
       await expect(authenticate(cookie)).rejects.toMatchObject({ code: 'AUTH-012' });
     });
 
+    it('#973 TC1 a sign-in succeeds while the refresh of the earlier session fails', async () => {
+      const { user, cookie } = await signedInWithEndedAccess();
+      refreshedAccessToken = 'not-a-token';
+      const { request, answer } = await refreshInFlight(cookie);
+      const refused = expect(request).rejects.toMatchObject({ code: 'AUTH-002' });
+
+      const newSignIn = signIn(user);
+      await reachTheLock();
+      answer();
+      await refused;
+      await newSignIn;
+
+      expect([...livingTokens]).toEqual([tokenOf(user, 2)]);
+      expect(await rows(tenantA, user.id)).toMatchObject([{ endedAt: null }]);
+    });
+
     it('#973 TC2 a refresh that IAM did not answer ends the session and its token', async () => {
       const { user, cookie } = await signedInWithEndedAccess();
       const [token = ''] = [...livingTokens];
