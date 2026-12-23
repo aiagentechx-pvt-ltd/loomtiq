@@ -4,10 +4,12 @@ import {
   purchaseOrderImportTemplateContentType,
 } from '../application/purchase-order-import-template';
 
-describe('the purchase order import template workbook', async () => {
-  // The workbook library loads on first use, and a cold load is slow on a busy machine. Load it with the
-  // file, so no test's timeout carries it.
-  await writeXlsx([{ name: 'Warm-up', headers: ['Item code'], rows: [] }]);
+describe('the purchase order import template workbook', () => {
+  // The workbook library loads on first use, and a cold load is slow on a busy machine. Load it
+  // here, under the hook's timeout, so no test's own timeout carries it.
+  beforeAll(async () => {
+    await writeXlsx([{ name: 'Warm-up', headers: ['Item code'], rows: [] }]);
+  });
 
   it('#287 TC1 names the download and uses the spreadsheet content type', async () => {
     const file = await buildPurchaseOrderImportTemplateFile();
