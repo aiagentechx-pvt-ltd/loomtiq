@@ -80,7 +80,7 @@ function installFetch(input: {
   refused?: string[];
   branchLabels?: MenuResponse['branchLabels'];
   branches?: MenuResponse['branchOptions'];
-  /** The `data` of `GET /auth/context`; without it the read is refused. */
+  /** The `data` of `GET /auth/context`; without it a branch in UTC answers. */
   context?: WorkingContext;
   contextStatus?: number;
   /** `GET /auth/branch-access`; without it the read is refused. */
@@ -152,10 +152,10 @@ function installFetch(input: {
     if (path.endsWith('/auth/sessions/end-others') && input.endOthers) {
       return input.endOthers();
     }
-    if (path.endsWith('/auth/context') && input.context) {
+    if (path.endsWith('/auth/context')) {
       return input.contextStatus
         ? json({ code: 'SHELL-500', message: 'down' }, input.contextStatus)
-        : envelope(input.context);
+        : envelope(input.context ?? workingContext);
     }
     return json({ code: 'AUTH-001' }, 401);
   });
@@ -177,6 +177,7 @@ const workingContext: WorkingContext = {
   branch: { id: 'branch-a', code: 'RIV', name: 'Riverside plant' },
   employee: { code: '104382', name: 'Priya Nair' },
   lastSignInAt: '2026-11-17T12:34:00.000Z',
+  timeZone: 'UTC',
 };
 
 function storedLayout(): { config: { collapsed: boolean; theme: string } } | null {
@@ -612,7 +613,10 @@ describe('App shell', () => {
     }
 
     it('greets with the division, employee code and last sign-in', async () => {
-      vi.stubGlobal('fetch', installFetch({ menu: menu(), context: workingContext }));
+      vi.stubGlobal(
+        'fetch',
+        installFetch({ menu: menu(), context: { ...workingContext, timeZone: 'Asia/Dhaka' } }),
+      );
       renderAt('/', []);
       expect(
         await screen.findByRole('heading', {
@@ -620,10 +624,9 @@ describe('App shell', () => {
           name: /^Good (morning|afternoon|evening), Priya Nair$/,
         }),
       ).toBeTruthy();
-      // The web app gives the kit no time zone yet, so the instant shows in UTC.
       await waitFor(async () =>
         expect((await greetingLine()).textContent).toMatch(
-          /^Processing · 104382 · Last sign-in 17 Nov 2026, 12:34/,
+          /^Processing · 104382 · Last sign-in 17 Nov 2026, 18:34/,
         ),
       );
     });
@@ -1159,7 +1162,7 @@ describe('App shell', () => {
     await vi.waitFor(() =>
       expect(screen.getByRole('button', { name: /^Branch: / })).toHaveTextContent('Riverside plant'),
     );
-    expect(screen.getByText('form-clean')).toBeTruthy();
+    expect(await screen.findByText('form-clean')).toBeTruthy();
   });
 
   it('asks before switching away from a dirty form, and Save and switch saves first', async () => {

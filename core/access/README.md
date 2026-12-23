@@ -16,7 +16,7 @@ A settled cookie request from a staff user with one assignment (bootstrap off, n
 
 `grantedKeysOf(tx, userId)` and `bootstrapOwnersOf(tx)` are small host-facing readers (HOST-2): the demo seed builds its write context from the signed-in owner's real grants, and finds that owner after the first development sign-in.
 
-`GET /auth/context` also answers `businessDate`: the active branch's date from the `businessToday` port, `null` when the request has no branch (ACC-FA01). A client shows it and never works it out from an instant.
+`GET /auth/context` also answers `businessDate`: the active branch's date from the `businessToday` port, `null` when the request has no branch (ACC-FA01). A client shows it and never works it out from a stored instant. It answers `timeZone` too, the active branch's IANA zone, `null` when the branch has none or the request has no branch (#1042). A client shows instants in that zone. It dates a new document by today in that zone at the moment of saving, not by `businessDate`, because the answer it holds can be from before midnight.
 
 Integration tests use `@loomtiq/testing` and `createTestIssuer()`. Tokens are checked with `createLocalJWKSet(issuer.jwks())`.
 

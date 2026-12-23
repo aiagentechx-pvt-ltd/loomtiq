@@ -1,5 +1,6 @@
 export { translate, formatMessage } from '../i18n/translate';
 export { en, type MessageKey, type MessageValues } from '../i18n/en';
+export { BranchTimeZoneProvider } from '../provider/branch-time-zone';
 export { UiKitProvider, readMedia, type UiKitProviderProps } from '../provider/ui-provider';
 export { useBranchClock, useMessages, useUiKit } from '../provider/use-ui';
 export { Breadcrumbs, PageHeader, type Crumb, type PageHeaderProps } from './page';

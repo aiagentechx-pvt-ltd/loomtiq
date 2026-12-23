@@ -1,6 +1,6 @@
 import { QueryClient } from '@tanstack/react-query';
 
-/** The working context changes rarely: it is kept this long and not refetched on focus. */
+/** The working context changes rarely: a focus or a new page reads it again only after this long. */
 export const REFERENCE_DATA_STALE_MS = 60_000;
 
 /**

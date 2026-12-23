@@ -9,6 +9,7 @@ import { supplierRoutes } from '../modules/supplier-routes';
 import { supplierMenu } from './party-test-menu';
 import { queryClient } from '../session/query-client';
 import { SessionProvider } from '../session/session';
+import { utcWorkingContext } from '../test/working-context';
 
 vi.mock('@loomtiq/purchasing/ui', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@loomtiq/purchasing/ui')>()),
@@ -32,6 +33,7 @@ const answers: Record<string, { status: number; body: unknown }> = {
       keepSignedIn: false,
     }),
   },
+  '/auth/context': { status: 200, body: enveloped(utcWorkingContext) },
   '/auth/branches': {
     status: 200,
     body: enveloped([

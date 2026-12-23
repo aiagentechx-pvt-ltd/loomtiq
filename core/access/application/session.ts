@@ -158,7 +158,7 @@ export interface AccessDeps {
   oidc: OidcGateway;
   /** Today's business date, for the plan date a seat is judged on. */
   businessToday: BusinessToday;
-  /** Names and the business date for `GET /auth/context`. Without it those parts are null. */
+  /** Names, the business date and the time zone for `GET /auth/context`. Without it those parts are null. */
   branchContext?: BranchContextReader;
   /** Code and name of a branch, for the branch label. */
   branchNames?: BranchNameReader;

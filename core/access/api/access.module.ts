@@ -77,7 +77,7 @@ export interface AccessModuleOptions {
   supplierPortal?: SupplierPortal;
   /** Today's business date for the signed-in user. Required: the host builds it from org. */
   businessToday: BusinessToday;
-  /** Names and the business date for `GET /auth/context`. The host builds it from org. */
+  /** Names, the business date and the time zone for `GET /auth/context`. The host builds it from org. */
   branchContext?: BranchContextReader;
   /** Code and name of a branch, for the branch label. The host builds it from org. */
   branchNames?: BranchNameReader;
