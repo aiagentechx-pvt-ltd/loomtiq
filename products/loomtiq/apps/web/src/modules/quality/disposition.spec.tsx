@@ -356,29 +356,22 @@ describe('disposition screen', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Release' })).toBeEnabled());
   });
 
-  it('#900 TC1 names the lot and both quantities when more stock is on hold than was asked for', async () => {
+  it.each([
+    {
+      behaviour:
+        '#900 TC1 names the lot and both quantities when more is on hold than was asked for',
+      refusal: qualityDecisionErrors.heldStockNotCovered,
+      difference: 'LOT-7: 55 KGM / 50 KGM',
+    },
+    {
+      behaviour:
+        '#1185 TC5 names the lot and both quantities when another request would be left short',
+      refusal: qualityDecisionErrors.heldStockShort,
+      difference: 'LOT-7: 100 KGM / 160 KGM',
+    },
+  ])('$behaviour', async ({ refusal, difference }) => {
     const api = new MemoryQualityApi();
-    const difference = 'LOT-7: 55 KGM / 50 KGM';
-    const { code, message } = qualityDecisionErrors.heldStockNotCovered;
-    vi.spyOn(api, 'decide').mockResolvedValue({
-      ok: false,
-      failure: {
-        code,
-        message,
-        fields: [{ field: 'requestId', message: `${message} ${difference}` }],
-      },
-    });
-    renderScreen({ api });
-    await userEvent.setup().click(await screen.findByRole('button', { name: 'Release' }));
-    expect(
-      await screen.findByText(`(on hold / requested): ${difference}`, { exact: false }),
-    ).toBeInTheDocument();
-  });
-
-  it('#1185 TC5 names the lot and both quantities when another open request would be left short', async () => {
-    const api = new MemoryQualityApi();
-    const difference = 'LOT-7: 100 KGM / 160 KGM';
-    const { code, message } = qualityDecisionErrors.heldStockShort;
+    const { code, message } = refusal;
     vi.spyOn(api, 'decide').mockResolvedValue({
       ok: false,
       failure: {
