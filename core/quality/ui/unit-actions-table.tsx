@@ -2,7 +2,7 @@ import type { InspectionUnitView } from '@loomtiq/contracts';
 import { Checkbox, quantityText, SectionCard } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import { isFailedUnit } from './partial-release';
-import { UnitVerdict } from './test-results-card';
+import { quantityColumnWord, UnitVerdict } from './test-results-card';
 
 export interface UnitActionsTableProps {
   units: readonly InspectionUnitView[];
@@ -48,7 +48,7 @@ function UnitActionRow({
 
 const columnWords = [
   'quality.disposition.results.column.unit',
-  'quality.disposition.results.column.quantity',
+  quantityColumnWord,
   'quality.disposition.results.column.result',
   'quality.disposition.partial.column.reject',
 ] as const;
@@ -62,7 +62,11 @@ export function UnitActionsTable({ units, ...rowProps }: UnitActionsTableProps) 
         <thead>
           <tr>
             {columnWords.map((word) => (
-              <th key={word} scope="col">
+              <th
+                key={word}
+                scope="col"
+                className={word === quantityColumnWord ? 'lq-qty' : undefined}
+              >
                 {t(word)}
               </th>
             ))}

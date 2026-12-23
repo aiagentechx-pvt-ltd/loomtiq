@@ -109,6 +109,14 @@ describe('partial release on the decision screen', () => {
     );
   });
 
+  it('#1130 TC1 marks the quantity heading as its numbers', async () => {
+    renderScreen(newApi());
+    const table = await choosePartial(userEvent.setup());
+    const row = within(table).getByRole('row', { name: /UNIT-1/ });
+    expect(within(table).getByRole('columnheader', { name: 'Quantity' })).toHaveClass('lq-qty');
+    expect(within(row).getByRole('cell', { name: '10 KG' })).toHaveClass('lq-qty');
+  });
+
   it('#957 TC1 words Partial release with the units released and the units rejected, and follows a tick', async () => {
     const user = userEvent.setup();
     renderScreen(newApi());

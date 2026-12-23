@@ -31,9 +31,12 @@ const verdictLook = {
   { key: MessageKey; tone: StatusChipProps['tone']; shape: StatusChipProps['shape'] }
 >;
 
+/** The one number column of the unit tables: its heading stands over its numbers. */
+export const quantityColumnWord = 'quality.disposition.results.column.quantity';
+
 const columnWords = [
   'quality.disposition.results.column.unit',
-  'quality.disposition.results.column.quantity',
+  quantityColumnWord,
   'quality.disposition.results.column.measures',
   'quality.disposition.results.column.result',
 ] as const satisfies readonly MessageKey[];
@@ -63,7 +66,7 @@ function UnitRow({ unit, view }: { unit: InspectionUnitView; view: InspectionVie
         <strong>{unit.label}</strong>
       </td>
       <td className="lq-qty">{quantityText(unit.quantity)}</td>
-      <td className="lq-qty">
+      <td>
         {textOrDash(
           measures
             .map((measure) => `${view.measureLabel(measure.code)} ${measureText(measure)}`)
@@ -125,7 +128,11 @@ export function TestResultsCard({ inspection, unitCount }: TestResultsCardProps)
           <thead>
             <tr>
               {columnWords.map((word) => (
-                <th key={word} scope="col">
+                <th
+                  key={word}
+                  scope="col"
+                  className={word === quantityColumnWord ? 'lq-qty' : undefined}
+                >
                   {t(word)}
                 </th>
               ))}

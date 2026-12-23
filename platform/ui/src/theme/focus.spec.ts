@@ -127,6 +127,12 @@ describe('kit stylesheets', () => {
     );
   });
 
+  it('#1130 TC1 puts the numbers and the number headings of a plan table at the end of the cell', () => {
+    expect(focusCss).toMatch(
+      /\.lq-plan-table th\.lq-qty,\n\.lq-plan-table td\.lq-qty \{[^}]*text-align: end;/,
+    );
+  });
+
   it('SP-T02 TC3 draws a plan table header in the table header colours, bold, with no hex value', () => {
     expect(focusCss).toMatch(
       /\.lq-plan-table thead th \{[^}]*font-weight: 600;[^}]*color: var\(--lq-table-header-text\);[^}]*background: var\(--lq-table-header\);/,
