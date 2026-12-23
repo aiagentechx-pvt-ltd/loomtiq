@@ -239,6 +239,8 @@ export interface InboundBoardProps extends InboundTileProps {
   api: PurchasingReadApi;
   /** When set, the board offers "Upload packing list (Excel)". */
   packingListApi?: PurchasingPackingListApi;
+  /** Opens the entry of a new expected receipt; leave it out when the user may not make one. */
+  onNewExpectedReceipt?: () => void;
   /** The host decides where a row goes, such as the receiving screen. */
   onOpenRow: (row: InboundBoardRow) => void;
   /** Takes a vehicle in at the gate for a row's expected receipt; without it rows have no Gate in link. */
@@ -273,6 +275,7 @@ function InboundFooter({
 export function InboundBoard({
   api,
   packingListApi,
+  onNewExpectedReceipt,
   onOpenRow,
   onGateIn,
   onPrintLabels,
@@ -283,17 +286,17 @@ export function InboundBoard({
   const { tabKey, tab, filters, applyFilters, selectTab, state, loadMore, retry, suppliers } =
     useInboundBoardControls(api);
   const summary = useInboundSummary(api);
-  const refreshAfterImport = () => {
-    retry();
-    summary.refresh();
-  };
 
   return (
     <InboundFrame
       api={api}
       packingListApi={packingListApi}
       suppliers={suppliers}
-      onImported={refreshAfterImport}
+      onImported={() => {
+        retry();
+        summary.refresh();
+      }}
+      onNewExpectedReceipt={onNewExpectedReceipt}
     >
       <Stack>
         <InboundSummaryTiles summary={summary.state} {...tiles} />
