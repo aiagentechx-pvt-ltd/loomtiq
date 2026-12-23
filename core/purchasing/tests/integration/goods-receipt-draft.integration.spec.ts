@@ -78,11 +78,6 @@ async function discard(goodsReceiptId: string) {
   );
 }
 
-/** The same draft lines under line ids that are already stored. */
-function withLineIds(lines: object[], storedLines: readonly { id: string }[] = []) {
-  return lines.map((line, index) => ({ ...line, lineId: storedLines[index]?.id ?? null }));
-}
-
 function openIdOf(expectedReceiptId: string) {
   return readExpectedReceipt(readerFor(home().user, directory), expectedReceiptId).then(
     (detail) => detail.openGoodsReceiptId,
@@ -386,7 +381,10 @@ describe('purchasing goods receipt draft', () => {
       await stored(first.data.goodsReceiptId),
       await stored(second.data.goodsReceiptId),
     ];
-    const lines = withLineIds(draftBody(parties, lineIds).lines, before[0]?.lines);
+    const lines = draftBody(parties, lineIds).lines.map((line, index) => ({
+      ...line,
+      lineId: before[0]?.lines[index]?.id,
+    }));
     const change = { goodsReceiptId: second.data.goodsReceiptId, expectedVersion: 1 };
     for (const target of [{}, change]) {
       await expect(

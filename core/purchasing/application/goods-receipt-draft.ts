@@ -183,10 +183,14 @@ async function persistDraft(
   return current.version + 1;
 }
 
-/** Stores the draft, or refuses it when one of its line ids is already stored. */
-async function persistDraftOrRefuse(...args: Parameters<typeof persistDraft>): Promise<number> {
+/** A client may choose a line id, so the primary key decides whether it is already stored. */
+async function persistDraftOrRefuse(
+  tx: AppDatabase,
+  target: Parameters<typeof persistDraft>[1],
+  draft: Parameters<typeof persistDraft>[2],
+): Promise<number> {
   try {
-    return await persistDraft(...args);
+    return await persistDraft(tx, target, draft);
   } catch (error) {
     refuseStoredLineId(error, GOODS_RECEIPT_LINE_PRIMARY_KEY);
     throw error;

@@ -184,8 +184,8 @@ describe('purchasing purchase order commands', () => {
 
   it('#1110 TC1 refuses an order whose line id is already stored, and stores nothing', async () => {
     const [firstLine] = orderBody(parties).lines;
-    const body = () => orderBody(parties, { lines: [{ ...firstLine, lineId }] });
     const lineId = uuidv7();
+    const body = () => orderBody(parties, { lines: [{ ...firstLine, lineId }] });
     const saved = await saveOrder(body());
     await expect(saveOrder(body())).rejects.toMatchObject({
       code: 'WRITE-001',
