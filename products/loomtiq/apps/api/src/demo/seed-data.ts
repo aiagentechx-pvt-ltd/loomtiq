@@ -383,13 +383,15 @@ export const demoRoles = [
     code: 'buyer',
     name: 'Buyer',
     // Save also covers the order-import upload and its preview. Until the supplier portal exists
-    // the buyer uploads the packing list and issues the gate pass.
+    // the buyer uploads the packing list and issues the gate pass. An import also submits the
+    // expected receipt, which needs the edit key.
     permissionKeys: [
       'purchasing.purchase-order.view',
       'purchasing.purchase-order.save',
       'purchasing.purchase-order.approve',
       'purchasing.expected-receipt.view',
       'purchasing.expected-receipt.save',
+      'purchasing.expected-receipt.edit',
       'purchasing.gate-pass.save',
       // A buyer invites the people at its suppliers (ADR-0031 D3).
       'access.supplier-users.save',

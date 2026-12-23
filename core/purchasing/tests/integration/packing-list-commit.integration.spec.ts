@@ -1,3 +1,4 @@
+import { AuthErrorCode, permissionKey } from '@loomtiq/auth';
 import { packingListErrors, purchasingCommandErrors } from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { writeXlsx } from '@loomtiq/migration';
@@ -6,6 +7,7 @@ import { deriveCommandId, executeCommand } from '@loomtiq/write';
 import { commitPackingList } from '../../application/packing-list-commit';
 import { readInboundBoard } from '../../application/read-board';
 import {
+  expectedReceiptEdit,
   saveExpectedReceiptCommand,
   submitExpectedReceiptCommand,
   voidExpectedReceiptCommand,
@@ -13,6 +15,7 @@ import {
 import { findDeclaredPackages } from '../../infra/declared-package-repository';
 import { expectedReceipt } from '../../infra/schema';
 import {
+  ALL_KEYS,
   callerWith,
   createSeries,
   database,
@@ -73,6 +76,7 @@ async function commitOf(args: {
   commandId?: string;
   replaces?: string | null;
   supplierId?: string;
+  granted?: readonly string[];
 }) {
   const units = args.units ?? new UnitList();
   const forSupplier = args.supplierId ?? supplierId;
@@ -88,7 +92,7 @@ async function commitOf(args: {
     );
   return commitPackingList({
     reader: { ...base, ports: { ...base.ports, lookupUnits: units.lookup } },
-    writer: await callerWith(home().user),
+    writer: await callerWith(home().user, args.granted),
     options: optionsFor(home(), directory, { units }),
     payload: {
       commandId,
@@ -350,6 +354,23 @@ describe('committing a packing list', () => {
     });
     expect(finished.commandId).toBe(commandId);
     expect((await receipts())[0]).toMatchObject({ status: 'submitted', number: finished.number });
+  });
+
+  it('#1033 TC2 refuses a user without the submit key before anything is saved', async () => {
+    const first = await openLine();
+    const submitKey = permissionKey(expectedReceiptEdit);
+    await expect(
+      commitOf({
+        document: 'PL-NO-SUBMIT',
+        order: first.number,
+        packages: [['P1', '10']],
+        granted: ALL_KEYS.filter((key) => key !== submitKey),
+      }),
+    ).rejects.toMatchObject({
+      code: AuthErrorCode.missingPermission,
+      message: expect.stringContaining(submitKey),
+    });
+    expect(await receipts()).toEqual([]);
   });
 
   it('#317 TC1 a corrected file with replaces naming the voided receipt makes a new receipt', async () => {
