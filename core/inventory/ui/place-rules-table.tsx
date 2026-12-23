@@ -1,6 +1,6 @@
-import type { PlaceRuleView } from '@loomtiq/contracts';
 import { Button, StatusChip, type SelectOption } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
+import type { PlaceRuleRow } from './place-rule-draft';
 import { isOverCapacity } from './place-rule-use';
 
 type Messages = ReturnType<typeof useMessages>;
@@ -18,7 +18,7 @@ function capacityWords(capacityUnits: number | null, t: Messages) {
     : t('inventory.placeRules.capacity.units', { capacity: capacityUnits });
 }
 
-function UseCell({ rule, used }: { rule: PlaceRuleView; used: number | undefined }) {
+function UseCell({ rule, used }: { rule: PlaceRuleRow; used: number | undefined }) {
   const t = useMessages();
   if (used === undefined) {
     return <>{t('inventory.placeRules.use.unknown')}</>;
@@ -42,11 +42,11 @@ export function PlaceRulesTable({
   usedByPlace,
   onEdit,
 }: {
-  rows: readonly PlaceRuleView[];
+  rows: readonly PlaceRuleRow[];
   zones: readonly SelectOption<string>[];
   usedByPlace: ReadonlyMap<string, number>;
   /** Absent when the person may not save rules: the column of buttons is left out. */
-  onEdit: ((rule: PlaceRuleView) => void) | undefined;
+  onEdit: ((rule: PlaceRuleRow) => void) | undefined;
 }) {
   const t = useMessages();
   return (

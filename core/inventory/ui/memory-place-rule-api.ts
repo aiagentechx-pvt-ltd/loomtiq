@@ -1,8 +1,10 @@
 import {
   placeRuleListSchema,
+  placesWithoutZoneSchema,
   placeZoneListSchema,
   type PlaceRuleList,
   type PlaceRuleView,
+  type PlacesWithoutZone,
   type PlaceZoneList,
   type PutAwaySuggestion,
   type SavePlaceRuleCommand,
@@ -11,6 +13,7 @@ import { InventoryCommandFailure } from './http-inventory-command-api';
 import type { PlaceRuleApi, SavedPlaceRule } from './http-place-rule-api';
 import {
   placeRuleSamplePlacesWithoutRule,
+  placeRuleSamplePlaceWithoutZone,
   placeRuleSampleRows,
   placeRuleSampleZones,
 } from './place-rule-sample';
@@ -45,6 +48,21 @@ export class MemoryPlaceRuleApi implements PlaceRuleApi {
           label: zone.label,
           statuses: ['available'],
         })),
+      }),
+    );
+  }
+
+  /** Every place on one page: the rules with no zone, and the sample place no rule covers until it has one. */
+  withoutZone(): Promise<PlacesWithoutZone> {
+    const { locationId } = placeRuleSamplePlaceWithoutZone;
+    const hasOwnRule = this.rules.some((rule) => rule.locationId === locationId);
+    return Promise.resolve(
+      placesWithoutZoneSchema.parse({
+        rows: [
+          ...this.rules.filter((rule) => rule.zoneKey === null),
+          ...(hasOwnRule ? [] : [placeRuleSamplePlaceWithoutZone]),
+        ],
+        nextPageToken: null,
       }),
     );
   }
