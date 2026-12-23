@@ -40,7 +40,7 @@ const toolbarStyle: CSSProperties = {
 const tabsStyle: CSSProperties = { flex: '1 1 auto' };
 
 /** FilterBar grows to fill a row; at a set width it stays at the end and shows its whole hint. */
-const searchStyle: CSSProperties = { flex: '0 1 400px' };
+const searchStyle: CSSProperties = { flex: '0 1 360px' };
 
 /** The tabs and search above the table of dispatches, and its loading, failed and empty words. */
 export function DispatchRegister({
