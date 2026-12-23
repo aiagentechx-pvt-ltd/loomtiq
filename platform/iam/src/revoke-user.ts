@@ -6,7 +6,15 @@ import {
   ticketValuePrefix,
 } from './change-ticket.js';
 import type { IamDatabase } from './db.js';
-import { login, oauthAccessToken, oauthRefreshToken, session, verification } from './schema.js';
+import { HashPoolBusyError, verifyPassword } from './password-hash.js';
+import {
+  account,
+  login,
+  oauthAccessToken,
+  oauthRefreshToken,
+  session,
+  verification,
+} from './schema.js';
 
 /**
  * Ends the user's sessions and tokens, and any password-change or floor PIN change ticket still
@@ -38,7 +46,7 @@ export async function revokeUser(iam: { db: IamDatabase }, userId: string): Prom
  * Makes two revokes of one person run one after the other. Each deletes late sessions in no set
  * order, so side by side they could block each other. Floor sign-in locks the login first too.
  */
-async function lockLogin(executor: IamExecutor, userId: string): Promise<void> {
+export async function lockLogin(executor: IamExecutor, userId: string): Promise<void> {
   await executor
     .select({ userId: login.userId })
     .from(login)
@@ -292,24 +300,67 @@ export async function hasUnexpiredRefreshToken(
   return unexpired !== undefined;
 }
 
+/** Why a sign-in may not go on. `busy`: too many password checks are running to tell. */
+export type StaleSignIn = 'disabled' | 'password-changed' | 'busy';
+
+/** The password a sign-in was let in with, and the stored hash it matched. */
+export interface AcceptedPassword {
+  password: string;
+  hash: string;
+}
+
 /**
- * For a sign-in that has just stored its session: ends it and returns true when the login is gone, or
- * was disabled after the sign-in read it. A disable that comes after this read finds the session itself, because
- * `disableLogin` ends the sessions only once the login is marked.
+ * For a sign-in that has just stored its session: ends it and says why when, after the sign-in read
+ * the login, the login was disabled or removed or its password was changed. Null when nothing changed.
+ *
+ * A change that comes after this read finds the session itself, because `disableLogin`,
+ * `issueTemporaryPassword` and `changePassword` end the sessions only once their change is committed.
+ * That holds only while the session is committed before this read, so never run a sign-in in a transaction.
  */
-export async function endSessionIfDisabled(
+export async function endStaleSession(
   db: IamDatabase,
   signedIn: { id: string; userId: string },
-): Promise<boolean> {
-  const [active] = await db
-    .select({ userId: login.userId })
-    .from(login)
-    .where(and(eq(login.userId, signedIn.userId), isNull(login.disabledAt)));
-  if (active) {
-    return false;
+  accepted: AcceptedPassword,
+): Promise<StaleSignIn | null> {
+  const stale = await findStaleReason(db, signedIn.userId, accepted);
+  if (stale) {
+    await endSessions(db, [signedIn.id]);
   }
-  await endSessions(db, [signedIn.id]);
-  return true;
+  return stale;
+}
+
+async function findStaleReason(
+  db: IamDatabase,
+  userId: string,
+  accepted: AcceptedPassword,
+): Promise<StaleSignIn | null> {
+  const [active] = await db
+    .select({ hash: account.password })
+    .from(login)
+    .leftJoin(account, and(eq(account.userId, login.userId), eq(account.providerId, 'credential')))
+    .where(and(eq(login.userId, userId), isNull(login.disabledAt)));
+  if (!active) {
+    return 'disabled';
+  }
+  if (active.hash === accepted.hash) {
+    return null;
+  }
+  if (active.hash === null) {
+    return 'password-changed';
+  }
+  try {
+    // Another sign-in may have stored the same password at the current cost: that is no change.
+    const isSamePassword = await verifyPassword({
+      hash: active.hash,
+      password: accepted.password,
+    });
+    return isSamePassword ? null : 'password-changed';
+  } catch (error) {
+    if (error instanceof HashPoolBusyError) {
+      return 'busy';
+    }
+    throw error;
+  }
 }
 
 export interface EndSignInsInput {

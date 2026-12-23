@@ -1,7 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { createServer, request as httpRequest } from 'node:http';
+import { setTimeout as delay } from 'node:timers/promises';
 import { hashPassword as betterAuthHash } from 'better-auth/crypto';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, like } from 'drizzle-orm';
 import { addOrganizationHost } from './host.js';
 import { loadEnv } from './env.js';
 import { currentDatabase, ensureDatabase } from './ensure-database.sql-escape.js';
@@ -13,7 +14,7 @@ import {
   type Iam,
   type IdentityCheck,
 } from './login.js';
-import { configureHashPool, needsRehash, verifyPassword } from './password-hash.js';
+import { configureHashPool, hashPassword, needsRehash, verifyPassword } from './password-hash.js';
 import { changePassword, PasswordChangeError } from './password-change.js';
 import { resolvePolicy, savePolicyLevel } from './policy.js';
 import {
@@ -21,8 +22,10 @@ import {
   oauthRefreshToken,
   organization,
   passwordHistory,
+  login,
   session,
   signInAttempt,
+  verification,
 } from './schema.js';
 import { startIam, type RunningIam } from './server.js';
 import {
@@ -506,44 +509,47 @@ describe('password rules, throttling and sign-in events (integration)', () => {
       expect(events.map((event) => event.category)).toEqual(['access-not-active']);
     });
 
+    const sessionsOf = (userId: string) =>
+      running.db.select().from(session).where(eq(session.userId, userId));
+
+    async function eventsOf(customer: Customer) {
+      const events = await takeSignInEvents(running.db, {
+        limit: 500,
+        organizationIds: [customer.id],
+      });
+      return events.map((event) => [event.outcome, event.category]);
+    }
+
+    /** Runs `change` once, just before or just after the next session is stored. */
+    async function runAround(
+      moment: 'before' | 'after',
+      change: () => Promise<unknown>,
+    ): Promise<void> {
+      const { internalAdapter } = await iam.auth.$context;
+      const createSession = internalAdapter.createSession.bind(internalAdapter);
+      vi.spyOn(internalAdapter, 'createSession').mockImplementationOnce(async (...input) => {
+        if (moment === 'before') {
+          await change();
+        }
+        const created = await createSession(...input);
+        if (moment === 'after') {
+          await change();
+        }
+        return created;
+      });
+    }
+
     describe('#1093 a login disabled while its sign-in is under way', () => {
       afterEach(() => {
         vi.restoreAllMocks();
       });
-
-      /** Disables the login just before or just after the next session is stored. */
-      async function disableAround(moment: 'before' | 'after', userId: string): Promise<void> {
-        const { internalAdapter } = await iam.auth.$context;
-        const createSession = internalAdapter.createSession.bind(internalAdapter);
-        vi.spyOn(internalAdapter, 'createSession').mockImplementationOnce(async (...input) => {
-          if (moment === 'before') {
-            await disableLogin(iam, userId);
-          }
-          const created = await createSession(...input);
-          if (moment === 'after') {
-            await disableLogin(iam, userId);
-          }
-          return created;
-        });
-      }
-
-      const sessionsOf = (userId: string) =>
-        running.db.select().from(session).where(eq(session.userId, userId));
-
-      async function eventsOf(customer: Customer) {
-        const events = await takeSignInEvents(running.db, {
-          limit: 500,
-          organizationIds: [customer.id],
-        });
-        return events.map((event) => [event.outcome, event.category]);
-      }
 
       it.each(['before', 'after'] as const)(
         '#1093 TC1 TC2 refuses the sign-in and keeps no session when it is disabled just %s the session is stored',
         async (moment) => {
           const customer = await makeCustomer();
           const user = await makeUser(customer, `DIS-${moment}-${stamp}`, 'the-right-password');
-          await disableAround(moment, user.userId);
+          await runAround(moment, () => disableLogin(iam, user.userId));
 
           const refused = await signIn(customer, user.code, 'the-right-password', '10.8.3.1');
 
@@ -568,7 +574,7 @@ describe('password rules, throttling and sign-in events (integration)', () => {
           });
           const forced = await signIn(customer, code, created.temporaryPassword, '10.8.3.2');
           const { changeTicket } = forced.body as { changeTicket: string };
-          await disableAround(moment, created.userId);
+          await runAround(moment, () => disableLogin(iam, created.userId));
 
           const refused = await call(connect, customer.host, '/api/auth/sign-in/change-password', {
             body: { changeTicket, newPassword: 'a-brand-new-password' },
@@ -595,6 +601,167 @@ describe('password rules, throttling and sign-in events (integration)', () => {
 
         expect(answers.map((answer) => answer.status)).toEqual([200, 200]);
         expect(await sessionsOf(user.userId)).toHaveLength(2);
+      });
+    });
+
+    describe('#1094 a password changed while a sign-in with the old one is under way', () => {
+      afterEach(() => {
+        vi.restoreAllMocks();
+        configureHashPool(2, 64);
+      });
+
+      const reset = (userId: string) =>
+        issueTemporaryPassword(iam, { userId, identityCheck: deskCheck() });
+
+      async function newcomer(customer: Customer, code: string) {
+        const created = await createLogin(iam, {
+          organizationId: customer.id,
+          loginId: code,
+          name: 'Newcomer',
+          identityCheck: deskCheck(),
+        });
+        return { code, ...created };
+      }
+
+      const ticketsOf = (userId: string) =>
+        running.db
+          .select()
+          .from(verification)
+          .where(like(verification.value, `${userId}:%`));
+
+      it('#1094 TC1 refuses the old temporary password when a new one is issued after the check', async () => {
+        const customer = await makeCustomer();
+        const person = await newcomer(customer, `REISSUE-${stamp}`);
+        let reissued = '';
+        const transaction = running.db.transaction.bind(running.db);
+        // The transaction that uses up the temporary password is the first one after the check.
+        vi.spyOn(running.db, 'transaction').mockImplementationOnce(async (run, config) => {
+          reissued = (await reset(person.userId)).temporaryPassword;
+          return transaction(run, config);
+        });
+
+        const refused = await signIn(customer, person.code, person.temporaryPassword, '10.8.4.1');
+
+        expect(refused.status).toBe(401);
+        expect(refused.body).toMatchObject({ code: 'INVALID_LOGIN' });
+        expect(await ticketsOf(person.userId)).toEqual([]);
+        expect(await eventsOf(customer)).toEqual([['failure', 'temporary-expired']]);
+        const accepted = await signIn(customer, person.code, reissued, '10.8.4.1');
+        expect(accepted.body).toMatchObject({ mustChangePassword: true });
+      });
+
+      it('#1094 TC1 refuses the old temporary password when the new one is still being stored', async () => {
+        const customer = await makeCustomer();
+        const person = await newcomer(customer, `REISSUING-${stamp}`);
+        const reissued = 'the-new-temporary-password';
+        const hash = await hashPassword(reissued);
+
+        const { answer } = await running.db.transaction(async (tx) => {
+          await tx
+            .update(login)
+            .set({ temporaryConsumedAt: null, updatedAt: new Date() })
+            .where(eq(login.userId, person.userId));
+          await tx.update(account).set({ password: hash }).where(eq(account.userId, person.userId));
+          const pending = signIn(customer, person.code, person.temporaryPassword, '10.8.4.2');
+          // Long enough for the sign-in to check the old password and wait for this transaction.
+          await delay(2_000);
+          return { answer: pending };
+        });
+        const refused = await answer;
+
+        expect(refused.status).toBe(401);
+        expect(await ticketsOf(person.userId)).toEqual([]);
+        const accepted = await signIn(customer, person.code, reissued, '10.8.4.2');
+        expect(accepted.body).toMatchObject({ mustChangePassword: true });
+      });
+
+      it.each(['before', 'after'] as const)(
+        '#1094 TC2 refuses the sign-in and keeps no session when the password is reset just %s the session is stored',
+        async (moment) => {
+          const customer = await makeCustomer();
+          const user = await makeUser(customer, `RESET-${moment}-${stamp}`, 'the-right-password');
+          await runAround(moment, () => reset(user.userId));
+
+          const refused = await signIn(customer, user.code, 'the-right-password', '10.8.4.3');
+
+          expect(refused.status).toBe(401);
+          expect(refused.body).toMatchObject({ code: 'INVALID_LOGIN' });
+          expect(refused.setCookie).toEqual([]);
+          expect(await sessionsOf(user.userId)).toEqual([]);
+          expect(await eventsOf(customer)).toEqual([['failure', 'wrong-password']]);
+        },
+      );
+
+      it('#1094 TC2 refuses the first password change and keeps no session when the password is reset meanwhile', async () => {
+        const customer = await makeCustomer();
+        const person = await newcomer(customer, `RESET-FIRST-${stamp}`);
+        const forced = await signIn(customer, person.code, person.temporaryPassword, '10.8.4.4');
+        const { changeTicket } = forced.body as { changeTicket: string };
+        await runAround('before', () => reset(person.userId));
+
+        const refused = await call(connect, customer.host, '/api/auth/sign-in/change-password', {
+          body: { changeTicket, newPassword: 'a-brand-new-password' },
+          ip: '10.8.4.4',
+        });
+
+        expect(refused.status).toBe(401);
+        expect(refused.body).toMatchObject({ code: 'CHANGE_EXPIRED' });
+        expect(refused.setCookie).toEqual([]);
+        expect(await sessionsOf(person.userId)).toEqual([]);
+      });
+
+      it("#1094 TC3 refuses a sign-in with the old password when the person's own change comes first", async () => {
+        const customer = await makeCustomer();
+        const user = await makeUser(customer, `OWN-${stamp}`, 'the-right-password');
+        await runAround('before', () =>
+          changePassword(iam, {
+            userId: user.userId,
+            currentPassword: 'the-right-password',
+            newPassword: 'a-brand-new-password',
+            keepRefreshToken: null,
+            client,
+          }),
+        );
+
+        const refused = await signIn(customer, user.code, 'the-right-password', '10.8.4.5');
+
+        expect(refused.status).toBe(401);
+        expect(await sessionsOf(user.userId)).toEqual([]);
+      });
+
+      it('#1094 TC4 lets two sign-ins succeed when one stores the same password at a new cost', async () => {
+        const customer = await makeCustomer();
+        const user = await makeUser(customer, `REHASH-${stamp}`, 'ignored');
+        await running.db
+          .update(account)
+          .set({ password: await betterAuthHash('the-right-password') })
+          .where(eq(account.userId, user.userId));
+        const during: Called[] = [];
+        await runAround('before', async () => {
+          during.push(await signIn(customer, user.code, 'the-right-password', '10.8.4.6'));
+          expect(needsRehash(await accountHash(user.userId))).toBe(false);
+        });
+
+        const answer = await signIn(customer, user.code, 'the-right-password', '10.8.4.7');
+
+        expect([answer, ...during].map((signedIn) => signedIn.status)).toEqual([200, 200]);
+        expect(await sessionsOf(user.userId)).toHaveLength(2);
+      });
+
+      it('#1094 TC5 answers busy and keeps no session when it cannot check whether the password changed', async () => {
+        const customer = await makeCustomer();
+        const user = await makeUser(customer, `RESET-BUSY-${stamp}`, 'the-right-password');
+        await runAround('before', async () => {
+          await reset(user.userId);
+          configureHashPool(0, 0);
+        });
+
+        const refused = await signIn(customer, user.code, 'the-right-password', '10.8.4.8');
+
+        expect(refused.status).toBe(503);
+        expect(refused.body).toMatchObject({ code: 'SERVER_BUSY' });
+        expect(await sessionsOf(user.userId)).toEqual([]);
+        expect(await eventsOf(customer)).toEqual([]);
       });
     });
 

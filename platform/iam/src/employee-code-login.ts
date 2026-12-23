@@ -38,7 +38,7 @@ import {
   rememberedCookieAttributes,
   rememberedFrom,
 } from './remembered-employee.js';
-import { endSessionIfDisabled } from './revoke-user.js';
+import { endStaleSession, lockLogin } from './revoke-user.js';
 import {
   attemptKey,
   beginAttempt,
@@ -95,6 +95,40 @@ function loginQuery(db: IamDatabase) {
     .innerJoin(user, eq(user.id, login.userId))
     .leftJoin(account, and(eq(account.userId, login.userId), eq(account.providerId, 'credential')))
     .limit(1);
+}
+
+/**
+ * Uses up the temporary password that was checked, and returns false when it cannot be used: it was
+ * used, has expired, or was replaced by a new one since `hash` was read. The hash is read in its own
+ * statement after the lock: a reset holds the same lock, and one statement would still see the old hash.
+ */
+async function consumeTemporaryPassword(
+  db: IamDatabase,
+  { userId, hash, now }: { userId: string; hash: string; now: Date },
+): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    await lockLogin(tx, userId);
+    const [stored] = await tx
+      .select({ hash: account.password })
+      .from(account)
+      .where(and(eq(account.userId, userId), eq(account.providerId, 'credential')));
+    if (stored?.hash !== hash) {
+      return false;
+    }
+    const consumed = await tx
+      .update(login)
+      .set({ temporaryConsumedAt: now, updatedAt: now })
+      .where(
+        and(
+          eq(login.userId, userId),
+          eq(login.mustChange, true),
+          isNull(login.temporaryConsumedAt),
+          gt(login.temporaryExpiresAt, now),
+        ),
+      )
+      .returning({ userId: login.userId });
+    return consumed.length > 0;
+  });
 }
 
 function hostOf(ctx: {
@@ -264,19 +298,12 @@ export function employeeCodeLogin(
             if (found.login.mustChange) {
               // The temporary password works for one sign-in and only until it expires.
               const now = new Date();
-              const consumed = await db
-                .update(login)
-                .set({ temporaryConsumedAt: now, updatedAt: now })
-                .where(
-                  and(
-                    eq(login.userId, found.login.userId),
-                    eq(login.mustChange, true),
-                    isNull(login.temporaryConsumedAt),
-                    gt(login.temporaryExpiresAt, now),
-                  ),
-                )
-                .returning({ userId: login.userId });
-              if (consumed.length === 0) {
+              const isConsumed = await consumeTemporaryPassword(db, {
+                userId: found.login.userId,
+                hash: found.password,
+                now,
+              });
+              if (!isConsumed) {
                 return refuse('temporary-expired', found.login.userId);
               }
               const ticket = randomBytes(32).toString('base64url');
@@ -302,8 +329,16 @@ export function employeeCodeLogin(
               await discard();
               throw APIError.from('UNAUTHORIZED', INVALID_LOGIN);
             }
-            if (await endSessionIfDisabled(db, session)) {
+            const stale = await endStaleSession(db, session, { password, hash: found.password });
+            if (stale === 'disabled') {
               return refuseInactive(found.user.id);
+            }
+            if (stale === 'password-changed') {
+              return refuse('wrong-password', found.user.id);
+            }
+            if (stale === 'busy') {
+              await discard();
+              throw APIError.from('SERVICE_UNAVAILABLE', BUSY);
             }
             await finish({ outcome: 'success', userId: found.user.id });
             if (needsRehash(found.password)) {
@@ -485,7 +520,7 @@ export function employeeCodeLogin(
             { keepSignedIn: ctx.body.keepSignedIn === true && values.keepSignedInAllowed },
             true,
           );
-          if (!session || (await endSessionIfDisabled(db, session))) {
+          if (!session || (await endStaleSession(db, session, { password: newPassword, hash }))) {
             throw APIError.from('UNAUTHORIZED', CHANGE_EXPIRED);
           }
           const source: AttemptSource = {
