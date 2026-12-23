@@ -194,7 +194,7 @@ function SubmitButton({ choice, blockedWords, isBusy, onSubmit }: SubmitButtonPr
   if (blockedWords !== null) {
     return (
       <DisabledReason primary reason={blockedWords}>
-        {t('quality.disposition.release')}
+        {t(submitWords[choice])}
       </DisabledReason>
     );
   }
@@ -280,6 +280,16 @@ function RemarksField({ decision, isRejecting, needsReason }: RemarksFieldProps)
   );
 }
 
+/** Why the button is turned off for the chosen Release or Partial release, or null. */
+function submitBlockedWordsOf(
+  choice: DecidableChoice | null,
+  releaseBlockedWords: string | null,
+  partialBlockedWords: string | null,
+): string | null {
+  if (choice === 'release') return releaseBlockedWords;
+  return choice === 'partial' ? partialBlockedWords : null;
+}
+
 /** The Disposition card: the choice, the remarks, and one button that carries the choice out. */
 export function DecisionForm({
   choice,
@@ -299,7 +309,7 @@ export function DecisionForm({
   }
   const isRejecting = choice === 'reject';
   const needsReason = isReasonNeeded(choice, decisionProps.rejectedStockKeys.length);
-  const isReleaseBlocked = choice === 'release' && releaseBlockedWords !== null;
+  const submitBlockedWords = submitBlockedWordsOf(choice, releaseBlockedWords, partialBlockedWords);
   return (
     <SectionCard title={t('quality.disposition.card')}>
       <ChoiceTiles
@@ -333,7 +343,7 @@ export function DecisionForm({
       <div className="lq-sticky-actions">
         <SubmitButton
           choice={choice}
-          blockedWords={isReleaseBlocked ? releaseBlockedWords : null}
+          blockedWords={submitBlockedWords}
           isBusy={decision.isBusy}
           onSubmit={() => {
             if (choice !== null) void decision.submit(choice);

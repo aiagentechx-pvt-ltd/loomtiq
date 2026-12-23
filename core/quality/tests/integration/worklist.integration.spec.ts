@@ -370,6 +370,18 @@ describe('inspection worklist', () => {
         lot: { lotCode: 'LOT-OTHER', quantity: { value: '10', unit: 'MTR' }, units: [] },
       }),
     );
+    const { data: otherType } = await create(
+      clerk(),
+      requestBody({
+        sourceDocument: {
+          module: 'purchasing',
+          type: 'asn',
+          id: 'GR-1',
+          lineId: 'L-10',
+        },
+        lot: { lotCode: 'LOT-ASN', quantity: { value: '10', unit: 'MTR' }, units: [] },
+      }),
+    );
     const receipt = { module: 'purchasing', type: 'goods_receipt', id: 'GR-1' };
     const seen: string[] = [];
     let pageToken: string | undefined;
@@ -392,5 +404,6 @@ describe('inspection worklist', () => {
     } while (pageToken);
     expect(seen).toHaveLength(3);
     expect(new Set(seen).size).toBe(3);
+    expect(seen).not.toContain(otherType.requestId);
   });
 });

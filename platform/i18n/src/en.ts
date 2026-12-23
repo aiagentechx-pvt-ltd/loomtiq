@@ -3134,6 +3134,9 @@ export const en = {
   'quality.receipt.reject.action': 'Reject whole receipt',
   'quality.receipt.reject.title': 'Reject whole receipt',
   'quality.receipt.reject.body': 'These requests of the receipt will be rejected.',
+  'quality.receipt.reject.body.blocked':
+    'Decide or move these requests first; then the receipt can be rejected.',
+  'quality.receipt.reject.body.nothing': 'Every request of this receipt is already decided.',
   'quality.receipt.reject.willReject': '{number} will be rejected',
   'quality.receipt.reject.needsDecision':
     '{number} needs a decision state first: it is not ready or awaiting a decision.',

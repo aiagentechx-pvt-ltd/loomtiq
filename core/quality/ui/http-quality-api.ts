@@ -25,36 +25,10 @@ function withId(path: string, requestId: string): string {
 
 function queryString(query: WorklistQuery): string {
   const params = new URLSearchParams();
-  if (query.state !== undefined) {
-    params.set('state', query.state);
-  }
-  if (query.kind !== undefined) {
-    params.set('kind', query.kind);
-  }
-  if (query.search !== undefined) {
-    params.set('search', query.search);
-  }
-  if (query.dueTo !== undefined) {
-    params.set('dueTo', query.dueTo);
-  }
-  if (query.standardCode !== undefined) {
-    params.set('standardCode', query.standardCode);
-  }
-  if (query.inspectorId !== undefined) {
-    params.set('inspectorId', query.inspectorId);
-  }
-  if (query.receiptModule !== undefined) {
-    params.set('receiptModule', query.receiptModule);
-  }
-  if (query.receiptType !== undefined) {
-    params.set('receiptType', query.receiptType);
-  }
-  if (query.receiptId !== undefined) {
-    params.set('receiptId', query.receiptId);
-  }
-  params.set('pageSize', String(query.pageSize));
-  if (query.pageToken !== undefined) {
-    params.set('pageToken', query.pageToken);
+  for (const [name, value] of Object.entries(query)) {
+    if (value !== undefined) {
+      params.set(name, String(value));
+    }
   }
   return params.toString();
 }

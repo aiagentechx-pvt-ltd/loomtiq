@@ -129,16 +129,22 @@ export function RecordReceiptResultDialog(props: RecordReceiptResultDialogProps)
         }}
       />
       {needsReason ? (
-        <Select
-          aria-label={t('quality.receipt.record.reason')}
-          value={record.reasonCode}
-          disabled={record.isLocked}
-          options={[
-            { value: '', label: t('quality.receipt.record.reason.choose') },
-            ...record.failReasons,
-          ]}
-          onChange={(value) => record.setReasonCode(reasonChoiceOf(value))}
-        />
+        <div className="lq-field">
+          <label className="lq-field-label" htmlFor="receipt-result-reason">
+            {t('quality.receipt.record.reason')}
+          </label>
+          <Select
+            id="receipt-result-reason"
+            aria-label={t('quality.receipt.record.reason')}
+            value={record.reasonCode}
+            disabled={record.isLocked}
+            options={[
+              { value: '', label: t('quality.receipt.record.reason.choose') },
+              ...record.failReasons,
+            ]}
+            onChange={(value) => record.setReasonCode(reasonChoiceOf(value))}
+          />
+        </div>
       ) : null}
     </FormDialog>
   );

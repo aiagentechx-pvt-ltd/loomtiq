@@ -13,7 +13,7 @@ import {
   useIntentCommandId,
   type WhereUsedItem,
 } from '@loomtiq/ui/form';
-import { useMessages } from '@loomtiq/ui/shell';
+import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
 import { isDecisionNeeded } from './decision-header-facts';
 import {
   dispositionReasonOption,
@@ -41,8 +41,10 @@ const RECEIPT_PAGE_SIZE = 50;
 async function loadReceiptRequests(
   api: QualityDecisionApi,
   receipt: ReceiptRef,
+  isCurrent: () => boolean,
 ): Promise<WorklistRow[]> {
   const rows: WorklistRow[] = [];
+  const seenTokens = new Set<string>();
   let pageToken: string | undefined;
   do {
     const page = await api.worklist({
@@ -52,8 +54,12 @@ async function loadReceiptRequests(
       pageSize: RECEIPT_PAGE_SIZE,
       ...(pageToken === undefined ? {} : { pageToken }),
     });
+    if (!isCurrent()) return rows;
     rows.push(...page.rows);
     pageToken = page.nextPageToken ?? undefined;
+    // A token that comes back would loop for ever.
+    if (pageToken !== undefined && seenTokens.has(pageToken)) return rows;
+    if (pageToken !== undefined) seenTokens.add(pageToken);
   } while (pageToken !== undefined);
   return rows;
 }
@@ -71,11 +77,11 @@ function useReceiptPeers(api: QualityDecisionApi, receipt: ReceiptRef): PeerLoad
 
   useEffect(() => {
     let isCurrent = true;
-    void loadReceiptRequests(api, {
-      module: receiptModule,
-      type: receiptType,
-      id: receiptId,
-    }).then(
+    void loadReceiptRequests(
+      api,
+      { module: receiptModule, type: receiptType, id: receiptId },
+      () => isCurrent,
+    ).then(
       (rows) => {
         if (!isCurrent) return;
         const open = rows.filter(hasNoDisposition);
@@ -164,6 +170,14 @@ function peerItems(
   ];
 }
 
+/** The sentence above the list: what happens, what must happen first, or why there is nothing to do. */
+function rejectBodyKey(peers: Extract<PeerLoad, { kind: 'ready' }>): MessageKey {
+  if (peers.blockers.length > 0) return 'quality.receipt.reject.body.blocked';
+  return peers.willReject.length > 0
+    ? 'quality.receipt.reject.body'
+    : 'quality.receipt.reject.body.nothing';
+}
+
 /** Lists the undecided requests, then rejects the whole receipt. */
 export function RejectReceiptDialog(props: RejectReceiptDialogProps) {
   const t = useMessages();
@@ -179,11 +193,7 @@ export function RejectReceiptDialog(props: RejectReceiptDialogProps) {
       open
       danger
       titleKey="quality.receipt.reject.title"
-      body={
-        peers.kind === 'ready'
-          ? t('quality.receipt.reject.body')
-          : t('quality.receipt.reject.loading')
-      }
+      body={peers.kind === 'ready' ? t(rejectBodyKey(peers)) : t('quality.receipt.reject.loading')}
       whereUsed={peers.kind === 'ready' ? peerItems(peers, t) : []}
       confirmKey="quality.receipt.reject.confirm"
       confirmDisabled={!canConfirm}

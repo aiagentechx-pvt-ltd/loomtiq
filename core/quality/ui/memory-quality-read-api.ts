@@ -2,6 +2,7 @@ import {
   inspectionMoveErrors,
   inspectionRequestStates,
   movableRequestStates,
+  qualityMessages,
   type MoveToInspectionInput,
   type WorklistPage,
   type WorklistQuery,
@@ -37,6 +38,14 @@ function matchesFilters(row: WorklistRow, query: WorklistQuery): boolean {
   );
 }
 
+/** The schema's rule: the receipt's module, type and id are given together or not at all. */
+function hasIncompleteReceiptFilter(query: WorklistQuery): boolean {
+  const given = [query.receiptModule, query.receiptType, query.receiptId].filter(
+    (part) => part !== undefined,
+  );
+  return given.length > 0 && given.length < 3;
+}
+
 /** In-memory requests for the screen tests and for building screens before the backend exists. */
 export class MemoryQualityReadApi implements QualityReadApi {
   #rows: WorklistRow[];
@@ -63,6 +72,9 @@ export class MemoryQualityReadApi implements QualityReadApi {
   }
 
   worklist(query: WorklistQuery): Promise<WorklistPage> {
+    if (hasIncompleteReceiptFilter(query)) {
+      return Promise.reject(new Error(qualityMessages.receiptFilterIncomplete));
+    }
     const filtered = this.#rows.filter((row) => matchesFilters(row, query));
     const inState = filtered.filter(
       (row) => query.state === undefined || row.state === query.state,

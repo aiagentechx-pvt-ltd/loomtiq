@@ -296,10 +296,12 @@ function RefreshedDispositionBody({
   const refreshRow = useCallback(() => {
     void api.request(requestId).then(
       (next) => {
-        if (next !== null) {
-          setRow(next);
-          setRefreshFailed(false);
+        if (next === null) {
+          setRefreshFailed(true);
+          return;
         }
+        setRow(next);
+        setRefreshFailed(false);
       },
       () => {
         setRefreshFailed(true);

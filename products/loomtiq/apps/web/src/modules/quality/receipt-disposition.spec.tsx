@@ -12,6 +12,8 @@ import {
 } from '@loomtiq/quality/ui';
 import { UiKitProvider } from '@loomtiq/ui/shell';
 
+const PAGES_OF_REQUESTS = 120;
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -177,5 +179,68 @@ describe('#1006 receipt on the decision screen', () => {
     await user.click(screen.getByRole('button', { name: /Save result$/ }));
     await waitFor(() => expect(record).toHaveBeenCalledTimes(2));
     expect(record.mock.calls[1]?.[0]).toEqual(record.mock.calls[0]?.[0]);
+  });
+
+  it('#1006 TC9 the reject dialog reads every page of the receipt', async () => {
+    const many = Array.from({ length: PAGES_OF_REQUESTS }, (_, index) => ({
+      ...siblingRequestSample,
+      requestId: `0199b2a0-7c31-7abc-8def-0100000${String(10000 + index)}`,
+      number: `INSP-9${String(1000 + index)}`,
+    }));
+    const api = new MemoryQualityApi([failedReceiptRequestSample, ...many]);
+    renderScreen({ api, requestId: failedReceiptRequestSample.requestId });
+    await userEvent
+      .setup()
+      .click(await screen.findByRole('button', { name: 'Reject whole receipt' }));
+    const dialog = await screen.findByRole('dialog');
+    const lastNumber = many[many.length - 1]?.number ?? '';
+    expect(await within(dialog).findByText(new RegExp(lastNumber))).toBeInTheDocument();
+  });
+
+  it('#1006 TC10 a request that is not ready blocks rejecting the whole receipt', async () => {
+    const api = new MemoryQualityApi([
+      failedReceiptRequestSample,
+      { ...siblingRequestSample, state: 'in_progress' },
+    ]);
+    renderScreen({ api, requestId: failedReceiptRequestSample.requestId });
+    await userEvent
+      .setup()
+      .click(await screen.findByRole('button', { name: 'Reject whole receipt' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      await within(dialog).findByText(/INSP-00005 needs a decision state first/),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(
+        'Decide or move these requests first; then the receipt can be rejected.',
+      ),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Reject whole receipt' })).toBeDisabled();
+  });
+
+  it('#1006 TC11 says why when every request of the receipt is already decided', async () => {
+    const api = new MemoryQualityApi([
+      { ...failedReceiptRequestSample, state: 'decided' },
+      { ...siblingRequestSample, state: 'decided' },
+    ]);
+    renderScreen({ api, requestId: failedReceiptRequestSample.requestId });
+    await userEvent
+      .setup()
+      .click(await screen.findByRole('button', { name: 'Reject whole receipt' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      await within(dialog).findByText('Every request of this receipt is already decided.'),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Reject whole receipt' })).toBeDisabled();
+  });
+
+  it('#1006 TC12 a failed receipt turns Partial release off with the receipt reason', async () => {
+    renderScreen({
+      api: new MemoryQualityApi([failedReceiptRequestSample]),
+      requestId: failedReceiptRequestSample.requestId,
+    });
+    const partial = await screen.findByRole('radio', { name: /Partial release/ });
+    expect(partial).toBeDisabled();
+    expect(partial).toHaveAccessibleDescription(/This receipt failed, so it cannot be released\./);
   });
 });

@@ -13,17 +13,16 @@ const refusalCatalogueKeys: ReadonlyMap<string, MessageKey> = new Map([
 
 type CatalogueTranslate = (key: MessageKey, values?: { value: string }) => string;
 
-/** The request number or receipt id the server put at the end of the field message. */
+/** What the server put after the refusal's own message in the field message: a request number or receipt id. */
 function refusalValue(failure: DecisionFailure): string {
   const message = failure.fields?.[0]?.message;
-  if (message === undefined || message.trim() === '') {
+  if (message === undefined || !message.startsWith(failure.message)) {
     return '';
   }
-  const tokens = message.trim().split(/\s+/);
-  return tokens[tokens.length - 1] ?? '';
+  return message.slice(failure.message.length).trim();
 }
 
-/** Catalogue words when this refusal code is one of the receipt-related ones; otherwise null. */
+/** Catalogue words when this refusal code is one of the receipt-related ones and names its value; otherwise null. */
 export function cataloguedReceiptRefusalWords(
   failure: DecisionFailure,
   t: CatalogueTranslate,
@@ -33,7 +32,8 @@ export function cataloguedReceiptRefusalWords(
     return null;
   }
   const key = refusalCatalogueKeys.get(failure.code);
-  return key === undefined ? null : t(key, { value: refusalValue(failure) });
+  const value = refusalValue(failure);
+  return key === undefined || value === '' ? null : t(key, { value });
 }
 
 /** Words for a receipt command refusal, from the catalogue when the code is known. */

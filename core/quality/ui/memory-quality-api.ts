@@ -1,5 +1,6 @@
 import {
   dispositionMessages,
+  receiptFailVerdict,
   qualityDecisionErrors,
   type DecideDispositionInput,
   type ReceivingFindings,
@@ -18,6 +19,7 @@ import {
   readyRequestSample,
 } from './quality-decision-sample';
 import type {
+  DecisionFailure,
   DecisionOutcome,
   QualityDecisionApi,
   ReceiptRejectOutcome,
@@ -26,15 +28,17 @@ import type {
 
 const RELEASE_ACTIONS = ['release', 'partial_release'] as const;
 
+/** A refusal shaped like the server's: the field message is the error's message, then the value. */
 function receiptRefusal(
   error: { code: string; message: string },
   value: string,
-): ReceiptRejectOutcome {
+  field = 'receipt',
+): { ok: false; failure: DecisionFailure } {
   return {
     ok: false,
     failure: {
       ...error,
-      fields: [{ field: 'receipt', message: `${error.message} ${value}` }],
+      fields: [{ field, message: `${error.message} ${value}` }],
     },
   };
 }
@@ -115,7 +119,11 @@ export class MemoryQualityApi extends MemoryQualityReadApi implements QualityDec
       return { ok: false, failure: qualityDecisionErrors.requestNotReady };
     }
     if (command.action === 'release' && receiptFailed(row)) {
-      return { ok: false, failure: qualityDecisionErrors.receiptResultFailed };
+      return receiptRefusal(
+        qualityDecisionErrors.receiptResultFailed,
+        row.receipt?.id ?? '',
+        'action',
+      );
     }
     const rejects =
       command.action === 'reject' || command.unitActions.some(({ action }) => action === 'reject');
@@ -154,13 +162,29 @@ export class MemoryQualityApi extends MemoryQualityReadApi implements QualityDec
     );
   }
 
+  /** A request of the anchor's receipt that already has a release or partial release. */
+  private releasedRequestOf(anchor: WorklistRow): WorklistRow | undefined {
+    return this.listRows().find((row) => {
+      const action = this.decidedActions.get(row.requestId);
+      return (
+        sharesReceipt(anchor, row) &&
+        action !== undefined &&
+        RELEASE_ACTIONS.some((release) => release === action)
+      );
+    });
+  }
+
   private recordReceiptOnce(command: RecordReceiptResultInput): ReceiptResultOutcome {
     const anchor = this.findReceiptAnchor(command.receipt);
     if (anchor === undefined) {
-      return { ok: false, failure: qualityDecisionErrors.receiptNotFound };
+      return receiptRefusal(qualityDecisionErrors.receiptNotFound, command.receipt.id);
     }
     if (anchor.receiptResult !== undefined && anchor.receiptResult !== null) {
-      return { ok: false, failure: qualityDecisionErrors.receiptResultExists };
+      return receiptRefusal(qualityDecisionErrors.receiptResultExists, command.receipt.id);
+    }
+    const released = this.releasedRequestOf(anchor);
+    if (command.verdict === receiptFailVerdict && released !== undefined) {
+      return receiptRefusal(qualityDecisionErrors.receiptAlreadyReleased, released.number);
     }
     const recorded = {
       verdict: command.verdict,
@@ -188,13 +212,10 @@ export class MemoryQualityApi extends MemoryQualityReadApi implements QualityDec
   private rejectReceiptOnce(command: RejectReceiptInput): ReceiptRejectOutcome {
     const anchor = this.findReceiptAnchor(command.receipt);
     if (anchor === undefined) {
-      return { ok: false, failure: qualityDecisionErrors.receiptNotFound };
+      return receiptRefusal(qualityDecisionErrors.receiptNotFound, command.receipt.id);
     }
     const ofReceipt = this.listRows().filter((row) => sharesReceipt(anchor, row));
-    const released = ofReceipt.find((row) => {
-      const action = this.decidedActions.get(row.requestId);
-      return action !== undefined && RELEASE_ACTIONS.some((release) => release === action);
-    });
+    const released = this.releasedRequestOf(anchor);
     if (released !== undefined) {
       return receiptRefusal(qualityDecisionErrors.receiptAlreadyReleased, released.number);
     }

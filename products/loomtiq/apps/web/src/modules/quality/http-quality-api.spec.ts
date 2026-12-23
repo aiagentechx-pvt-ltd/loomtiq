@@ -30,7 +30,7 @@ describe('http quality api', () => {
     const api = httpQualityApi(fetchImpl);
     expect((await api.worklist({ pageSize: 2, state: 'ready' })).rows).toHaveLength(2);
     expect((await api.request(readyRequestSample.requestId))?.number).toBe('INSP-00001');
-    expect(fetchImpl.mock.calls[0]?.[0]).toBe('/v1/quality/worklist?state=ready&pageSize=2');
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe('/v1/quality/worklist?pageSize=2&state=ready');
     expect(fetchImpl.mock.calls[1]?.[0]).toBe(
       `/v1/quality/requests/${readyRequestSample.requestId}`,
     );
@@ -182,7 +182,7 @@ describe('http quality api', () => {
     fetchImpl.mockResolvedValueOnce(reply({ ['data']: page }));
     await httpQualityApi(fetchImpl).worklist(query);
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
-      '/v1/quality/worklist?receiptModule=purchasing&receiptType=goods_receipt&receiptId=GR-SAMPLE-1&pageSize=2',
+      '/v1/quality/worklist?pageSize=2&receiptModule=purchasing&receiptType=goods_receipt&receiptId=GR-SAMPLE-1',
     );
   });
 
