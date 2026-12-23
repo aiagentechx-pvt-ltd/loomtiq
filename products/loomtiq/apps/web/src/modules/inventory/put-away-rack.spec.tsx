@@ -243,4 +243,37 @@ describe('put-away rack card', () => {
     expect(placeRack.mock.lastCall).toEqual([storageLocations[1]?.value]);
     expect(await tiles()).not.toHaveLength(0);
   });
+
+  it("#778 TC1 opening an earlier row's Change again shows that row's rack", async () => {
+    const { api, placeRack } = rackApi();
+    renderScreen(api);
+    await putAwayTable();
+    await changeTo(palletName, 'S-01');
+    await changeTo(looseName, 'S-02');
+    await waitFor(() => {
+      expect(placeRack.mock.lastCall).toEqual([storageLocations[1]?.value]);
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: `Change the place of ${palletName}` }));
+
+    await waitFor(() => {
+      expect(placeRack.mock.lastCall).toEqual([storageLocations[0]?.value]);
+    });
+    const marked = (await tiles()).filter((item) => item.hasAttribute('data-marked'));
+    expect(marked).toHaveLength(1);
+    expect(marked[0]).toHaveTextContent('STO-A1Chosenmarked');
+  });
+
+  it('#778 TC2 opening Change on a row with no place yet shows the hint', async () => {
+    const { api } = rackApi();
+    renderScreen(api);
+    await putAwayTable();
+    await changeTo(palletName, 'S-01');
+    await tiles();
+
+    fireEvent.click(screen.getByRole('button', { name: `Change the place of ${looseName}` }));
+
+    expect(await screen.findByText('Choose a place with Change to see its rack')).toBeVisible();
+    expect(screen.queryByRole('list', { name: 'Places in the rack' })).toBeNull();
+  });
 });
