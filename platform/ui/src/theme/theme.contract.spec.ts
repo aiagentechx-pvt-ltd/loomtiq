@@ -63,7 +63,7 @@ function inkChromeBeforeColourSets(
       Button: {
         ...dark.components?.Button,
         controlHeight: shellMetrics.headerControl,
-        controlHeightSM: shellMetrics.headerChip,
+        controlHeightSM: shellMetrics.headerControlSmall,
         paddingInline: 8,
         paddingInlineSM: 8,
         contentFontSize: 14,

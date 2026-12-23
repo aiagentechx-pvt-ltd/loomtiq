@@ -3,8 +3,10 @@ import type { FloorPerson } from '@loomtiq/mobile-kit';
 /** A badge the sign-in service issued starts with this (`platform/iam/src/badge.ts`); the rest is a secret. */
 const ISSUED_BADGE_PREFIX = 'lq1.';
 const badgeSecretPattern = /^[A-Za-z0-9_-]+$/;
+/** The most characters an employee code has; an issued badge is shorter. */
+export const EMPLOYEE_CODE_LIMIT = 64;
 /** The shape the sign-in service gives an employee code (`platform/iam/src/login.ts`). */
-const employeeCodePattern = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+const employeeCodePattern = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
 export type BadgeReading =
   | { kind: 'person'; person: FloorPerson }
@@ -20,7 +22,11 @@ export function readBadge(code: string, policy: { codePinAllowed: boolean }): Ba
       ? { kind: 'person', person: { badgeToken: code } }
       : { kind: 'notABadge' };
   }
-  if (!employeeCodePattern.test(code)) {
+  // A badge scanned behind typed text, or by a scanner with Caps Lock on: also a secret.
+  if (code.toLowerCase().includes(ISSUED_BADGE_PREFIX)) {
+    return { kind: 'notABadge' };
+  }
+  if (code.length > EMPLOYEE_CODE_LIMIT || !employeeCodePattern.test(code)) {
     return { kind: 'notABadge' };
   }
   return policy.codePinAllowed

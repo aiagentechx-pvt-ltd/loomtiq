@@ -96,7 +96,17 @@ export const si: Catalogue = {
   'floor.home.scanAnything.off': 'ගේට් පාස්, වාහන සහ පැකිං ලැයිස්තු තවම සාදා නැත',
   'floor.signIn.off.badgeCard': 'මෙම උපාංගයේ දැන් බැජ් මගින් පිවිසිය නොහැක',
   'floor.signIn.off.tapRow': 'කාඩ්පත ස්පර්ශයෙන් පිවිසීම තවම සක්‍රිය කර නැත',
-  'floor.signIn.off.recent': 'බැජ් හෝ PIN මගින් පිවිසීම සක්‍රිය කරන තෙක් මෑත අය පෙන්වන්නේ නැත',
+  'floor.signIn.off.recent': 'මෙම උපාංගයේ දැන් මෑත අය පෙන්විය නොහැක',
+  'floor.pin.signingInAs': '{name} ලෙස පිවිසීම',
+  'floor.codePin.label': 'සේවක හැඳුනුම්පත',
+  'floor.codePin.continue': 'ඉදිරියට යන්න',
+  'floor.codePin.invalid': 'මෙය සේවක හැඳුනුම්පතක් නොවේ. බැජ් එකේ ඇති පරිදිම ටයිප් කරන්න.',
+  'floor.idle.warning': 'ඔබ ඉක්මනින් පිටවනු ඇත. පිවිසී සිටීමට තිරය ස්පර්ශ කරන්න.',
+  'floor.idle.warningAbsolute':
+    'ඔබේ පිවිසුම් කාලය අවසන් වීමට ආසන්නයි. කරන දේ අවසන් කර නැවත පිවිසෙන්න.',
+  'floor.idle.stay': 'පිවිසී සිටින්න',
+  'floor.idle.signedOutAbsolute': 'ඔබේ පිවිසුම් කාලය අවසන්. නැවත පිවිසෙන්න.',
+  'floor.idle.signedOutRefused': 'ඔබ පිටවනු ලැබීය. නැවත පිවිසෙන්න.',
   'floor.pin.notFinished': 'පිවිසීම අවසන් වුණේ නැහැ. ජාලය පරීක්ෂා කර නැවත උත්සාහ කරන්න.',
   'floor.enrol.wrongLength': 'PIN එකේ දිග වෙනස් වී ඇත. නව PIN එකක් තෝරන්න.',
   'floor.enrol.tooSimple':

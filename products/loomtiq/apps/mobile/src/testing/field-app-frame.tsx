@@ -74,7 +74,12 @@ const report = { callSucceeded: () => undefined, callFailed: () => undefined };
 export function inFieldApp(element: ReactElement, locale?: string) {
   return (
     <MobileUiProvider initialLocale={locale}>
-      <FieldApiProvider session={session} settings={settings} report={report}>
+      <FieldApiProvider
+        session={session}
+        settings={settings}
+        report={report}
+        onSessionRefused={() => undefined}
+      >
         {element}
       </FieldApiProvider>
     </MobileUiProvider>

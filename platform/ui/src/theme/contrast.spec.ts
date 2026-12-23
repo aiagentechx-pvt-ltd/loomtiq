@@ -136,18 +136,18 @@ function chromePairs(colour: ChromeColour, scheme: ColorScheme, density: Density
   text('Search text on its field', set.textActive, flatten(set.field, set.bg));
   text('Search placeholder on its field', set.text, flatten(set.field, set.bg));
   text(
-    'Financial-year chip on its fill',
+    'Filled chrome control on its fill',
     chrome.colorText,
     flatten(chrome.colorFillTertiary, set.bg),
   );
-  // The chip is a filled default button: antd draws its hover and pressed fills from these tokens.
+  // For a filled default button, antd draws its hover and pressed fills from these tokens.
   text(
-    'Financial-year chip on its fill when hovered',
+    'Filled chrome control on its fill when hovered',
     chrome.colorText,
     flatten(chrome.colorFillSecondary, set.bg),
   );
   text(
-    'Financial-year chip on its fill when pressed',
+    'Filled chrome control on its fill when pressed',
     chrome.colorText,
     flatten(chrome.colorFill, set.bg),
   );

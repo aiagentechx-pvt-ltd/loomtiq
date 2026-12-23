@@ -1,5 +1,6 @@
 export { translate, formatMessage } from '../i18n/translate';
 export { en, type MessageKey, type MessageValues } from '../i18n/en';
+export { BranchTimeZoneProvider } from '../provider/branch-time-zone';
 export { UiKitProvider, readMedia, type UiKitProviderProps } from '../provider/ui-provider';
 export { useBranchClock, useMessages, useUiKit } from '../provider/use-ui';
 export { Breadcrumbs, PageHeader, type Crumb, type PageHeaderProps } from './page';
@@ -49,8 +50,6 @@ export {
   type ProductOption,
   type ScopeOption,
   type ScopeSwitcherProps,
-  type YearOption,
-  type YearSwitcherProps,
   type StatusBarProps,
   type ShellConnectionState,
 } from './shell';
@@ -66,7 +65,6 @@ export { ScreensBody, WorkingContextBody } from './home/cards';
 export { QuickAccess, type QuickAccessItem } from './home/quick-access';
 export { RecentBody, type RecentBodyProps, type RecentRow } from './home/recent';
 export { TicketsBody, type TicketsBodyProps, type TicketRow } from './home/tickets';
-export { PeriodsBody, type PeriodsBodyProps, type PeriodRow } from './home/periods';
 export type { HomeLayout, HomeWidget, WidgetSpan } from './home/model';
 export { SessionTimeoutDialog, type SessionTimeoutDialogProps } from './session-timeout-dialog';
 export { homeScreenKey } from './open-screens';

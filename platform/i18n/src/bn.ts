@@ -96,8 +96,17 @@ export const bn: Catalogue = {
   'floor.home.scanAnything.off': 'গেট পাস, যানবাহন ও প্যাকিং লিস্ট এখনও তৈরি হয়নি',
   'floor.signIn.off.badgeCard': 'এই ডিভাইসে এখন ব্যাজ দিয়ে সাইন ইন করা যাচ্ছে না',
   'floor.signIn.off.tapRow': 'কার্ড ছুঁয়ে সাইন ইন এখনও চালু হয়নি',
-  'floor.signIn.off.recent':
-    'ব্যাজ বা পিন দিয়ে সাইন ইন চালু না হওয়া পর্যন্ত সাম্প্রতিক ব্যক্তিদের দেখানো হবে না',
+  'floor.signIn.off.recent': 'এই ডিভাইসে এখন সাম্প্রতিক ব্যক্তিদের দেখানো যাচ্ছে না',
+  'floor.pin.signingInAs': '{name} হিসেবে সাইন ইন',
+  'floor.codePin.label': 'কর্মী আইডি',
+  'floor.codePin.continue': 'এগিয়ে যান',
+  'floor.codePin.invalid': 'এটি কর্মী আইডি নয়। ব্যাজে যেমন আছে তেমন লিখুন।',
+  'floor.idle.warning': 'শীঘ্রই আপনাকে সাইন আউট করা হবে। সাইন ইন থাকতে স্ক্রিন ছুঁয়ে দিন।',
+  'floor.idle.warningAbsolute':
+    'আপনার সাইন ইনের সময় প্রায় শেষ। হাতের কাজ শেষ করে আবার সাইন ইন করুন।',
+  'floor.idle.stay': 'সাইন ইন থাকুন',
+  'floor.idle.signedOutAbsolute': 'আপনার সাইন ইনের সময় শেষ। আবার সাইন ইন করুন।',
+  'floor.idle.signedOutRefused': 'আপনাকে সাইন আউট করা হয়েছে। আবার সাইন ইন করুন।',
   'floor.pin.notFinished': 'সাইন ইন শেষ হয়নি। নেটওয়ার্ক দেখে আবার চেষ্টা করুন।',
   'floor.enrol.wrongLength': 'পিনের দৈর্ঘ্য বদলেছে। নতুন পিন বেছে নিন।',
   'floor.enrol.tooSimple':

@@ -16,7 +16,6 @@ import { onlineManager } from '@tanstack/react-query';
 import { markSignedOut } from './session/sign-out-notice';
 import { ShellError } from './shell/boundary';
 import { PageActions } from './shell/layout';
-import { useScreenGrants } from './shell/tab-year';
 import { NAV_PIN_KEY } from './shell/nav-pin';
 
 const title = {
@@ -81,17 +80,13 @@ function installFetch(input: {
   refused?: string[];
   branchLabels?: MenuResponse['branchLabels'];
   branches?: MenuResponse['branchOptions'];
-  /** The `data` of `GET /auth/context`; without it the read is refused. */
+  /** The `data` of `GET /auth/context`; without it a branch in UTC answers. */
   context?: WorkingContext;
   contextStatus?: number;
   /** `GET /auth/branch-access`; without it the read is refused. */
   access?: BranchAccessData;
   /** Answers `POST /auth/branch-access/requests`. */
   sendRequest?: (body: unknown) => Response | Promise<Response>;
-  /** The `data` of `GET /auth/financial-years`; without it the read is refused. */
-  years?: unknown[];
-  /** Answers `GET /auth/financial-years` with this status, as before the API serves it. */
-  yearsStatus?: number;
   /** The `data` of `GET /auth/profile`; without it the read is refused. */
   profile?: unknown;
   /** Answers `PATCH /auth/default-branch`. */
@@ -157,16 +152,10 @@ function installFetch(input: {
     if (path.endsWith('/auth/sessions/end-others') && input.endOthers) {
       return input.endOthers();
     }
-    if (path.endsWith('/auth/financial-years') && input.yearsStatus) {
-      return json({ code: 'NOT_FOUND', message: 'not served' }, input.yearsStatus);
-    }
-    if (path.endsWith('/auth/financial-years') && input.years) {
-      return envelope(input.years);
-    }
-    if (path.endsWith('/auth/context') && input.context) {
+    if (path.endsWith('/auth/context')) {
       return input.contextStatus
         ? json({ code: 'SHELL-500', message: 'down' }, input.contextStatus)
-        : envelope(input.context);
+        : envelope(input.context ?? workingContext);
     }
     return json({ code: 'AUTH-001' }, 401);
   });
@@ -186,15 +175,9 @@ const workingContext: WorkingContext = {
   company: { id: 'company-1', code: 'NWF', name: 'Northwind Foods' },
   division: { id: 'division-1', code: 'PRC', name: 'Processing' },
   branch: { id: 'branch-a', code: 'RIV', name: 'Riverside plant' },
-  financialYear: {
-    id: 'fy-1',
-    label: 'FY 2026-27',
-    startsOn: '2026-04-01',
-    endsOn: '2027-03-31',
-    state: 'open',
-  },
   employee: { code: '104382', name: 'Priya Nair' },
   lastSignInAt: '2026-11-17T12:34:00.000Z',
+  timeZone: 'UTC',
 };
 
 function storedLayout(): { config: { collapsed: boolean; theme: string } } | null {
@@ -630,7 +613,10 @@ describe('App shell', () => {
     }
 
     it('greets with the division, employee code and last sign-in', async () => {
-      vi.stubGlobal('fetch', installFetch({ menu: menu(), context: workingContext }));
+      vi.stubGlobal(
+        'fetch',
+        installFetch({ menu: menu(), context: { ...workingContext, timeZone: 'Asia/Dhaka' } }),
+      );
       renderAt('/', []);
       expect(
         await screen.findByRole('heading', {
@@ -638,10 +624,9 @@ describe('App shell', () => {
           name: /^Good (morning|afternoon|evening), Priya Nair$/,
         }),
       ).toBeTruthy();
-      // The web app gives the kit no time zone yet, so the instant shows in UTC.
       await waitFor(async () =>
         expect((await greetingLine()).textContent).toMatch(
-          /^Processing · 104382 · Last sign-in 17 Nov 2026, 12:34/,
+          /^Processing · 104382 · Last sign-in 17 Nov 2026, 18:34/,
         ),
       );
     });
@@ -1177,7 +1162,7 @@ describe('App shell', () => {
     await vi.waitFor(() =>
       expect(screen.getByRole('button', { name: /^Branch: / })).toHaveTextContent('Riverside plant'),
     );
-    expect(screen.getByText('form-clean')).toBeTruthy();
+    expect(await screen.findByText('form-clean')).toBeTruthy();
   });
 
   it('asks before switching away from a dirty form, and Save and switch saves first', async () => {
@@ -1842,123 +1827,26 @@ describe('Change password', () => {
   });
 });
 
-describe('Financial year per tab', () => {
+describe('#1056 no financial year in the shell', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
     queryClient.clear();
     localStorage.clear();
-    mounts = 0;
   });
 
-  const year = (id: string, label: string, state: 'open' | 'closed', isCurrent = false) => ({
-    id,
-    label,
-    startsOn: '2026-04-01',
-    endsOn: '2027-03-31',
-    state,
-    isCurrent,
-    periods: [],
-  });
-  const years = [year('fy27', 'FY 2026–27', 'open', true), year('fy26', 'FY 2025–26', 'closed')];
-  const writing = menu({
-    menus: [
-      {
-        module: 'master-data',
-        menu: 'organisation',
-        actions: ['view', 'save', 'edit', 'cancel', 'print'],
-      },
-    ],
-  });
-  const byYear = (lazy: WebRoute['lazy']): WebRoute => ({ ...route(lazy), yearFiltered: true });
-
-  function Grants() {
-    const grants = useScreenGrants();
-    return <span>{`grants:${grants[0]?.actions.join(',') ?? ''}`}</span>;
-  }
-
-  async function chooseYear(name: RegExp) {
-    const chip = await screen.findByRole('button', { name: /^Financial year: / });
-    fireEvent.mouseDown(chip);
-    fireEvent.click(chip);
-    fireEvent.click(await screen.findByRole('menuitemradio', { name }));
-  }
-
-  it('shows no year chip while the API does not serve the years', async () => {
-    const fetchMock = installFetch({ menu: menu(), yearsStatus: 404 });
+  it('#1056 TC3 shows no year chip and no Periods widget, and never asks for the years', async () => {
+    const fetchMock = installFetch({ menu: menu(), context: workingContext });
     vi.stubGlobal('fetch', fetchMock);
-    renderAt('/master-data/organisation', [route(async () => ({ default: Probe }))]);
-    expect(await screen.findByText('mount-1')).toBeTruthy();
-    await waitFor(() =>
-      expect(
-        fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/auth/financial-years')),
-      ).toHaveLength(1),
-    );
+    renderAt('/', [route(async () => ({ default: Probe }))]);
+    // The default My Home places every widget the user may see.
+    expect(await screen.findByRole('region', { name: 'Recent' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 2, name: /Priya Nair$/ })).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Periods' })).toBeNull();
     expect(screen.queryByLabelText(/^Financial year/)).toBeNull();
-  });
-
-  it('starts in the current year, and a switch remounts a screen that filters by year', async () => {
-    vi.stubGlobal('fetch', installFetch({ menu: menu(), years }));
-    renderAt('/master-data/organisation', [byYear(async () => ({ default: Probe }))]);
-    expect(await screen.findByRole('button', { name: 'Financial year: FY 2026–27' })).toBeTruthy();
-    expect(await screen.findByText('mount-1')).toBeTruthy();
-    await chooseYear(/FY 2025–26/);
-    expect(await screen.findByText('mount-2')).toBeTruthy();
-    expect(JSON.parse(sessionStorage.getItem('loomtiq.tab.year') ?? 'null')).toEqual({
-      id: 'fy26',
-      open: false,
-    });
-    expect(
-      screen.getByRole('button', { name: 'Financial year: FY 2025–26, view only' }),
-    ).toBeTruthy();
-    fireEvent.click(
-      within(
-        screen.getByText('Now in FY 2025–26').closest('[role="status"]') as HTMLElement,
-      ).getByRole('button', { name: 'Undo' }),
-    );
-    expect(await screen.findByText('mount-3')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Financial year: FY 2026–27' })).toBeTruthy();
-  });
-
-  it('leaves a screen that does not filter by year as it is', async () => {
-    vi.stubGlobal('fetch', installFetch({ menu: menu(), years }));
-    renderAt('/master-data/organisation', [route(async () => ({ default: Probe }))]);
-    expect(await screen.findByText('mount-1')).toBeTruthy();
-    await chooseYear(/FY 2025–26/);
-    expect(await screen.findByText('Now in FY 2025–26')).toBeTruthy();
-    expect(screen.getByText('mount-1')).toBeTruthy();
-    expect(screen.queryByText('mount-2')).toBeNull();
-  });
-
-  it('takes save, edit and cancel away on a screen that filters by year, in a closed year', async () => {
-    sessionStorage.setItem('loomtiq.tab.year', JSON.stringify({ id: 'fy26', open: false }));
-    vi.stubGlobal('fetch', installFetch({ menu: writing, years }));
-    renderAt('/master-data/organisation', [byYear(async () => ({ default: Grants }))]);
-    expect(await screen.findByText('grants:view,print')).toBeTruthy();
-    await chooseYear(/FY 2026–27/);
-    expect(await screen.findByText('grants:view,save,edit,cancel,print')).toBeTruthy();
-  });
-
-  it('keeps every grant on a screen that does not filter by year, in a closed year', async () => {
-    sessionStorage.setItem('loomtiq.tab.year', JSON.stringify({ id: 'fy26', open: false }));
-    vi.stubGlobal('fetch', installFetch({ menu: writing, years }));
-    renderAt('/master-data/organisation', [route(async () => ({ default: Grants }))]);
-    expect(await screen.findByText('grants:view,save,edit,cancel,print')).toBeTruthy();
-  });
-
-  it('moves off a year that closed while the tab held it, and says so', async () => {
-    sessionStorage.setItem('loomtiq.tab.year', JSON.stringify({ id: 'fy26', open: true }));
-    vi.stubGlobal('fetch', installFetch({ menu: menu(), years }));
-    renderAt('/master-data/organisation', [byYear(async () => ({ default: Probe }))]);
-    const toast = (await screen.findByText('FY 2025–26 closed. Now in FY 2026–27')).closest(
-      '[role="status"]',
-    );
-    expect(within(toast as HTMLElement).queryByRole('button', { name: 'Undo' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Financial year: FY 2026–27' })).toBeTruthy();
-    expect(JSON.parse(sessionStorage.getItem('loomtiq.tab.year') ?? 'null')).toEqual({
-      id: 'fy27',
-      open: true,
-    });
+    const asked = fetchMock.mock.calls.map(([url]) => String(url));
+    expect(asked.some((url) => url.endsWith('/auth/context'))).toBe(true);
+    expect(asked.filter((url) => url.includes('financial-years'))).toEqual([]);
   });
 });
 

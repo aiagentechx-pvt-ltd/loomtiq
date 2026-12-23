@@ -1,6 +1,6 @@
 import { execSync } from 'node:child_process';
 
-const peerModules = ['master-data', 'inventory', 'purchasing', 'quality', 'org', 'finance-core'];
+const peerModules = ['master-data', 'inventory', 'purchasing', 'quality', 'org'];
 
 describe('gate module boundary', () => {
   it('#114 TC1 imports no peer module in its server source', () => {

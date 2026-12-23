@@ -35,6 +35,7 @@ const deviceAnswer = {
   codePinAllowed: true,
   idleMinutes: 5,
   absoluteHours: 12,
+  warnSeconds: 60,
   recent: [],
 };
 
@@ -91,6 +92,11 @@ const enrolledStore: DeviceCredentialStore = {
   read: async () => ({ secret: DEVICE_CODE }),
   write: async () => undefined,
   clear: async () => undefined,
+};
+
+export const neverEnrolledStore: DeviceCredentialStore = {
+  ...enrolledStore,
+  read: async () => null,
 };
 
 export async function openLauncher(

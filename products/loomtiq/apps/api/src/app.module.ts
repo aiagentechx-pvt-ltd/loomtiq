@@ -22,7 +22,6 @@ import {
   type IdentityDirectory,
   type UserDeactivatedHook,
 } from '@loomtiq/access';
-import { financeCoreWhereUsedProviders, FinanceCoreModule } from '@loomtiq/finance-core';
 import { GateModule } from '@loomtiq/gate';
 import { InventoryModule } from '@loomtiq/inventory';
 import { LabellingModule, type PrinterSender } from '@loomtiq/labelling';
@@ -157,7 +156,6 @@ export class AppModule implements NestModule {
     catalogue.register(registeredPermissions);
     // One registry for every module, so a where-used list covers all of them.
     const whereUsed = new WhereUsedRegistry();
-    whereUsed.register(financeCoreWhereUsedProviders);
     const scope = scopeFor(env, options.access?.resolver);
     const ops = opsDatabase(env, scope);
     const system = { db: ops.db, catalogue, resolver: scope.resolver };
@@ -280,13 +278,6 @@ export class AppModule implements NestModule {
           storage: fileStorage.storage,
           presigner: fileStorage.presigner,
           local: fileStorage.local !== undefined,
-          ...(scope.pool && scope.db ? { pool: scope.pool, db: scope.db } : {}),
-        }),
-        FinanceCoreModule.register({
-          databaseUrl: env.DATABASE_URL,
-          catalogue,
-          resolver: scope.resolver,
-          whereUsed,
           ...(scope.pool && scope.db ? { pool: scope.pool, db: scope.db } : {}),
         }),
         InventoryModule.register({ ...operations, ports: modulePorts.inventory, businessDateOf }),

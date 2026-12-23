@@ -158,7 +158,7 @@ export interface AccessDeps {
   oidc: OidcGateway;
   /** Today's business date, for the plan date a seat is judged on. */
   businessToday: BusinessToday;
-  /** Names and the financial year for `GET /auth/context`. Without it those parts are null. */
+  /** Names, the business date and the time zone for `GET /auth/context`. Without it those parts are null. */
   branchContext?: BranchContextReader;
   /** Code and name of a branch, for the branch label. */
   branchNames?: BranchNameReader;
@@ -464,8 +464,8 @@ export class AccessService {
       branchId && principal.auth
         ? { db: this.deps.db, auth: principal.auth, resolver: this.deps.resolver }
         : null;
-    // The reader returns the branch's own date (rule 4) with the year it found, so a client never
-    // works the date out from an instant and the two cannot disagree at midnight.
+    // The reader returns the branch's own date (rule 4), so a client never works it out from an
+    // instant.
     const found = caller && branchId && read ? await read(caller, branchId) : emptyBranchContext;
     return {
       ...found,

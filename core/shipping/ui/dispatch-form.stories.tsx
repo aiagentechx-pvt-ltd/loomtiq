@@ -75,6 +75,15 @@ type Story = StoryObj<typeof meta>;
 /** A blank form: the header fields, and a stock card that waits for a place. */
 export const Blank: Story = {};
 
+/** Create is pressed on a blank form: each required field says what to type. */
+export const RequiredFieldsEmpty: Story = {
+  play: async ({ canvasElement }) => {
+    await userEvent.click(
+      await within(canvasElement).findByRole('button', { name: 'Create dispatch' }),
+    );
+  },
+};
+
 /** The header is filled and a place is chosen: its loose stock is listed with the quantity to take. */
 export const PlaceChosen: Story = {
   play: async ({ canvasElement }) => {

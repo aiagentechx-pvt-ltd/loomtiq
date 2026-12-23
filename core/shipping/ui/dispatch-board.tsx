@@ -16,7 +16,8 @@ export interface DispatchBoardProps {
   api: Pick<ShippingApi, 'dispatches'>;
   /** Given only for a user who may cancel a ready dispatch. */
   cancelApi?: CancelDispatchApi;
-  onNew: () => void;
+  /** Given only for a user who may create a dispatch. */
+  onNew?: () => void;
   onOpen: (dispatchId: string) => void;
 }
 
@@ -46,11 +47,13 @@ export function DispatchBoard({ api, cancelApi, onNew, onOpen }: DispatchBoardPr
       titleKey="shipping.title"
       subtitle={t('shipping.subtitle')}
       actions={
-        <div className="lq-page-actions">
-          <Button primary onClick={onNew}>
-            {t('shipping.new')}
-          </Button>
-        </div>
+        onNew === undefined ? undefined : (
+          <div className="lq-page-actions">
+            <Button primary onClick={onNew}>
+              {t('shipping.new')}
+            </Button>
+          </div>
+        )
       }
     >
       {tilesState.kind === 'ready' ? <DispatchSummaryTiles rows={tilesState.rows} /> : null}

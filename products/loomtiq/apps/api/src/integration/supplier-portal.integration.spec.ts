@@ -2,14 +2,19 @@ import 'reflect-metadata';
 import type { INestApplication } from '@nestjs/common';
 import { z } from 'zod';
 import { permissionKey } from '@loomtiq/auth';
-import { BRANCH_HEADER, supplierPortalHomeSchema, supplierPortalPaths } from '@loomtiq/contracts';
+import {
+  BRANCH_HEADER,
+  supplierPortalHomeSchema,
+  supplierPortalPaths,
+  workingContextSchema,
+} from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import { orgScopeResolver } from '@loomtiq/org';
 import { createTestIssuer, useTestDatabase, type TestIssuer } from '@loomtiq/testing';
 import type { ScopeResolver } from '@loomtiq/tenancy';
 import { buildModulePorts } from '../modules/ports';
 import { seedDemo } from '../demo/seed';
-import { demoRoles } from '../demo/seed-data';
+import { demoBranch, demoRoles } from '../demo/seed-data';
 import { registeredPermissions } from '../permissions';
 import { hostUsers, startHostApi } from './host-support';
 import { insertSupplierUser } from './supplier-user.sql-escape';
@@ -196,6 +201,13 @@ describe('SUP-H01 supplier portal end to end', () => {
   }, SEED_TIMEOUT_MS);
 
   afterAll(() => app.close());
+
+  it('#1042 a supplier user reads the time zone of the branch', async () => {
+    const context = await send('/auth/context', asOpenOrder);
+
+    expect(context.status).toBe(200);
+    expect(workingContextSchema.parse(context.payload).timeZone).toBe(demoBranch.timeZone);
+  });
 
   it("SUP-H01 TC2 the home of the supplier with an open order shows only that supplier's order", async () => {
     const home = await send(supplierPortalPaths.home, asOpenOrder);

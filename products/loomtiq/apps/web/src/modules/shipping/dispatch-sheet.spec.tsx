@@ -128,6 +128,44 @@ describe('gate pass parity', () => {
     expect(screen.getByText('Approved by: ________')).toBeTruthy();
   });
 
+  it('#1043 TC1 two lines of one item with different variants each show their variant', async () => {
+    const { ready } = createShippingSample();
+    const sheet: DispatchSheet = {
+      ...ready,
+      lines: [
+        extraLine({
+          lineNumber: 1,
+          variant: { id: '0199b2a0-7c31-7abc-8def-470000000001', code: 'M', label: 'Medium' },
+        }),
+        extraLine({
+          lineNumber: 2,
+          variant: { id: '0199b2a0-7c31-7abc-8def-470000000002', code: 'L', label: 'Large' },
+        }),
+      ],
+    };
+    render(
+      <UiKitProvider timeZone="UTC" colorScheme="light">
+        <DispatchSheetView
+          api={{ dispatch: () => Promise.resolve(sheet) }}
+          dispatchId={sheet.dispatchId}
+        />
+      </UiKitProvider>,
+    );
+    await choose('Gate pass');
+
+    const items = screen.getByRole('table', { name: 'Items on this pass' });
+    expect(within(items).getByRole('cell', { name: 'item_a Item A Medium' })).toBeTruthy();
+    expect(within(items).getByRole('cell', { name: 'item_a Item A Large' })).toBeTruthy();
+  });
+
+  it('#1043 TC2 a line without a variant shows only its item', async () => {
+    renderSheet(shippingSampleIds.readyDispatch);
+    await choose('Gate pass');
+
+    const items = screen.getByRole('table', { name: 'Items on this pass' });
+    expect(within(items).getAllByRole('cell')[1]?.textContent).toBe('item_a Item A');
+  });
+
   it('#980 TC4 every document of a cancelled dispatch carries the Cancelled band, and the gate pass has no QR', async () => {
     const memory = new MemoryShippingApi({ withSampleDispatches: true });
     await memory.cancelDispatch({

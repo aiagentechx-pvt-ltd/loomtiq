@@ -24,13 +24,6 @@ function context(overrides: Partial<WorkingContext> = {}): WorkingContext {
     company: { id: 'company-1', code: 'NWF', name: 'Northwind Foods' },
     division: { id: 'division-1', code: 'PRC', name: 'Processing' },
     branch: { id: 'branch-a', code: 'RIV', name: 'Riverside plant' },
-    financialYear: {
-      id: 'fy-1',
-      label: 'FY 2026-27',
-      startsOn: '2026-04-01',
-      endsOn: '2027-03-31',
-      state: 'open',
-    },
     employee: { code: '104382', name: 'Priya Nair' },
     lastSignInAt: '2026-11-17T12:34:00.000Z',
     ...overrides,

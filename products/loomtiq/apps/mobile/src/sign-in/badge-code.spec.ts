@@ -22,6 +22,8 @@ it.each([
   ['a text longer than an employee code', 'A'.repeat(65)],
   ['an issued badge with a broken secret', 'lq1.not a token'],
   ['an issued badge with no secret', 'lq1.'],
+  ['an issued badge behind typed text', `EMP-00${TOKEN}`],
+  ['an issued badge read with Caps Lock on', TOKEN.toUpperCase()],
 ])('#646 TC2 %s is not a badge', (_name, code) => {
   expect(readBadge(code, { codePinAllowed: true })).toEqual({ kind: 'notABadge' });
 });

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { availableLocales } from '@loomtiq/i18n';
+import { availableLocales, type MessageKey } from '@loomtiq/i18n';
 import type { Reachability } from '@loomtiq/mobile-kit';
 import {
   BrandHeader,
@@ -8,56 +8,57 @@ import {
   LauncherFrame,
   MessageText,
   NoticeLine,
-  OutlinedAction,
   RecentTiles,
   TapCardRow,
   ViewfinderCard,
   useMobileUi,
 } from '@loomtiq/mobile-ui';
 import type { AppSettings } from '../settings';
+import type { SessionEnded } from './session-phase';
 
 export interface LauncherProps {
-  device: Pick<AppSettings, 'deviceUnitCode' | 'deviceGateName' | 'deviceIdleMinutes'>;
+  device: Pick<AppSettings, 'deviceUnitCode' | 'deviceGateName'>;
+  /** Shown in the shared-device line. */
+  idleMinutes: number;
   connection: Reachability;
-  onSignIn: () => void;
-  /** The sign-in is open in the browser; a second press does nothing. */
-  waiting: boolean;
   failed: boolean;
-  /** Set when the last person was signed out for being idle this many minutes. */
-  idleSignedOutMinutes?: number;
+  /** Set when the app signed the last person out by itself. */
+  ended?: SessionEnded;
   /** What to say or do about this device's enrolment; draws nothing when it is in order. */
   enrolmentNotice: ReactNode;
-  /** Badge scan. Turned off with its reason until that feature gives it. */
+  /** The button for typing an employee ID; draws nothing where the device takes none. */
+  footerAction: ReactNode;
+  /** Badge scan; left out where a badge cannot be used. */
   signInCard?: ReactNode;
   /** Tap-card row. Turned off with its reason until that feature gives it. */
   tapCardRow?: ReactNode;
-  /** People who signed in recently on this device. Turned off with its reason until that feature gives it. */
+  /** People who signed in recently on this device; left out where they are not known. */
   recentUsers?: ReactNode;
 }
+
+const ENDED_TEXT: Record<SessionEnded['reason'], MessageKey> = {
+  idle: 'floor.idle.signedOut',
+  absolute: 'floor.idle.signedOutAbsolute',
+  refused: 'floor.idle.signedOutRefused',
+};
 
 /** The recent section is turned off, so no tile exists to press; the kit still requires the handler. */
 const ignoreSelection = () => undefined;
 
-/** The signed-out screen, laid out as AUTH-Floor. Badge, tap card and recent users fill their slots later. */
+/** The signed-out screen, laid out as AUTH-Floor. A slot left out is drawn turned off with its reason. */
 export function Launcher({
   device,
+  idleMinutes,
   connection,
-  onSignIn,
-  waiting,
   failed,
-  idleSignedOutMinutes,
+  ended,
   enrolmentNotice,
+  footerAction,
   signInCard,
   tapCardRow,
   recentUsers,
 }: LauncherProps) {
   const { locale, setLocale } = useMobileUi();
-  const pressSignIn = () => {
-    if (!waiting) {
-      onSignIn();
-    }
-  };
-
   return (
     <LauncherFrame
       unitCode={device.deviceUnitCode}
@@ -65,21 +66,18 @@ export function Launcher({
       header={<BrandHeader unitCode={device.deviceUnitCode} gateName={device.deviceGateName} />}
       footer={
         <>
-          <OutlinedAction
-            labelKey={waiting ? 'shell.signIn.signingIn' : 'floor.signIn.passwordAction'}
-            onPress={pressSignIn}
-          />
-          <NoticeLine
-            messageKey="floor.signIn.idleNotice"
-            values={{ minutes: device.deviceIdleMinutes }}
-          />
+          {footerAction}
+          <NoticeLine messageKey="floor.signIn.idleNotice" values={{ minutes: idleMinutes }} />
         </>
       }
     >
       <LanguageRow locales={availableLocales} selectedCode={locale} onSelect={setLocale} />
       {failed && <MessageText messageKey="shell.signIn.failed" />}
-      {idleSignedOutMinutes !== undefined && (
-        <MessageText messageKey="floor.idle.signedOut" values={{ minutes: idleSignedOutMinutes }} />
+      {ended !== undefined && (
+        <MessageText
+          messageKey={ENDED_TEXT[ended.reason]}
+          values={{ minutes: ended.idleMinutes }}
+        />
       )}
       {enrolmentNotice}
       <LauncherCard>

@@ -142,14 +142,6 @@ const base = {
   moduleKey: 'nav.purchasing' as const,
   selectedKey: 'purchase-orders',
   globalSearch: true,
-  year: {
-    years: [
-      { id: 'fy27', label: 'FY 2026–27' },
-      { id: 'fy26', label: 'FY 2025–26', closed: true },
-      { id: 'fy25', label: 'FY 2024–25', closed: true },
-    ],
-    currentId: 'fy27',
-  },
   onCreate: () => undefined,
   modules: {
     pinned: [
@@ -350,41 +342,6 @@ export const LongUserName: Story = {
 export const PageChromeInPage: Story = {
   args: { ...base, children: page },
   parameters: { shellLayout: { pageChrome: 'page' } },
-};
-
-/** The year states of the "Change financial year" canvas page (8), for the screenshots. */
-export const YearOneOnly: Story = {
-  args: {
-    ...base,
-    year: { years: [{ id: 'fy27', label: 'FY 2026–27' }], currentId: 'fy27' },
-    children: page,
-  },
-};
-export const YearClosedViewOnly: Story = {
-  args: {
-    ...base,
-    year: {
-      ...base.year,
-      currentId: 'fy26',
-      switched: { key: 1, year: 'FY 2025–26', fromId: 'fy27' },
-    },
-    children: page,
-  },
-};
-export const YearMoved: Story = {
-  args: {
-    ...base,
-    year: {
-      ...base.year,
-      switched: {
-        key: 1,
-        year: 'FY 2026–27',
-        fromId: null,
-        notice: 'FY 2025–26 closed. Now in FY 2026–27',
-      },
-    },
-    children: page,
-  },
 };
 
 /**

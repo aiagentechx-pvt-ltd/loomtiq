@@ -12,7 +12,7 @@ import { currentPerson, signedOutIdle, type Phase } from './session-phase';
 export interface FloorSignInOptions {
   session: SignInSession;
   deviceStore: DeviceCredentialStore;
-  /** Ends a session that a start-up without network left on the device, and its push. */
+  /** Ends a session that could not be ended when the app started, and its push. */
   clearSession: () => Promise<void>;
   readDeviceAgain: () => Promise<FloorDeviceState>;
   showHome: (person: SignedInPerson) => void;
