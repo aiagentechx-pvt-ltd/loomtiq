@@ -75,7 +75,10 @@ export const createDispatchSchema = z.object({
   vehicleRef,
   driverName,
   sealRef: reference.nullable().default(null),
-  /** The number of the paper that travels with the goods, when it is not ours. */
+  /**
+   * The number of the delivery note that travels with the goods. Not `reference`: typed text is
+   * trimmed, and the database cannot store a NUL.
+   */
   deliveryNoteRef: shortText(inventoryCommandLimits.referenceLength).nullable().default(null),
   lines: linesOf(dispatchLineInputSchema).refine(noRepeatedTarget, {
     message: dispatchMessages.lineRepeated,
