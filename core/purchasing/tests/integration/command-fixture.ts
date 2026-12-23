@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { pgSchema, text, uuid } from 'drizzle-orm/pg-core';
 import { PermissionCatalogue, permissionKey } from '@loomtiq/auth';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
@@ -265,14 +265,12 @@ const receiptProbe = pgSchema('write').table('command_receipt', {
 /** What the audit rows of one record say a field became, oldest first. */
 export function auditedValues(user: SeededUser, entityId: string, fieldName: string) {
   return readAs(user, async (tx) => {
-    // Read as text and parse once: the jsonb column reader parses a string value a second time,
-    // which would turn a decimal string such as "600.00" into the number 600.
     const rows = await tx
-      .select({ after: sql<string | null>`${auditEntryProbe.afterValue}::text` })
+      .select({ after: auditEntryProbe.afterValue })
       .from(auditEntryProbe)
       .where(and(eq(auditEntryProbe.entityId, entityId), eq(auditEntryProbe.fieldName, fieldName)))
       .orderBy(auditEntryProbe.id);
-    return rows.map((row): unknown => (row.after === null ? null : JSON.parse(row.after)));
+    return rows.map((row) => row.after);
   });
 }
 
