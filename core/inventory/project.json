@@ -50,6 +50,9 @@
       "options": {
         "cwd": "core/inventory"
       }
+    },
+    "test": {
+      "inputs": ["...", "{workspaceRoot}/core/inventory/ui/**/*"]
     }
   }
 }

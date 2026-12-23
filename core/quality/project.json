@@ -50,6 +50,9 @@
       "options": {
         "cwd": "core/quality"
       }
+    },
+    "test": {
+      "inputs": ["...", "{workspaceRoot}/core/quality/ui/**/*"]
     }
   }
 }
