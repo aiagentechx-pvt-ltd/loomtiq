@@ -32,13 +32,13 @@ const SOURCE_FIELD = 'source.externalId';
 
 type OrderSource = NonNullable<SavePurchaseOrderInput['source']>;
 
-/** Refuses a second order from a source document that already made one, naming its number. */
+/** Refuses a second order from one source document, naming the document's external id. */
 export function refuseArrived(source: OrderSource): never {
   return refuseWith(orderImportErrors.alreadyArrived, SOURCE_FIELD, source.externalId);
 }
 
 /** Two saves of one source can race, so the unique index has the last word. */
-async function insertOncePerSource(
+async function insertOrderOrRefuse(
   tx: AppDatabase,
   source: OrderSource | null,
   draft: Parameters<typeof insertPurchaseOrder>[1],
@@ -118,7 +118,7 @@ export function savePurchaseOrderCommand(
       }
       await checkSuppliersAndItems(options, tx, input);
       const id = uuidv7();
-      await insertOncePerSource(tx, input.source, {
+      await insertOrderOrRefuse(tx, input.source, {
         order: {
           id,
           branchId: options.branchId,

@@ -65,14 +65,17 @@ export async function callerWith(
   };
 }
 
-/** A request of the home user with every key, at this active branch or none. */
-export function requestAt(branchId: string | null): PurchasingRequest {
+/** A request of the home user with these keys, at this active branch or none. */
+export function requestAt(
+  branchId: string | null,
+  granted: readonly string[] = ALL_KEYS,
+): PurchasingRequest {
   const { user } = home();
   return {
     accessPrincipal: {
       loginId: user.email,
-      permissions: new Set(ALL_KEYS),
-      auth: { tenantId: user.tenantId, userId: user.id, assignment: user.assignment },
+      permissions: new Set(granted),
+      auth: authOf(user),
       activeBranchId: branchId,
     },
   };

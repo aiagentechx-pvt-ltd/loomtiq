@@ -98,6 +98,19 @@ describe('importing one purchase order', () => {
     expect(await storedOrders()).toEqual(before);
   });
 
+  it('#27 TC3 makes one order when two imports of one source race', async () => {
+    const outcomes = await Promise.allSettled([
+      importOrder(importBody({ commandId: uuidv7() })),
+      importOrder(importBody({ commandId: uuidv7() })),
+    ]);
+    const refused = outcomes.filter((outcome) => outcome.status === 'rejected');
+    expect(refused).toHaveLength(1);
+    expect(refused[0]?.reason).toMatchObject({
+      refusalCode: orderImportErrors.alreadyArrived.code,
+    });
+    expect((await storedOrders()).orders).toHaveLength(1);
+  });
+
   it('#286 TC4 refuses a caller without the approve permission and leaves no draft', async () => {
     const withoutApprove = ALL_KEYS.filter((key) => key !== permissionKey(purchaseOrderApprove));
     expect(withoutApprove).toContain(permissionKey(purchaseOrderSave));

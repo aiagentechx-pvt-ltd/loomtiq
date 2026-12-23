@@ -79,8 +79,9 @@ describe('purchase order routes through the controller', () => {
     return saved.data.purchaseOrderId;
   }
 
-  it('#27 TC1 saves a draft at the active branch', async () => {
-    const saved = await controller.savePurchaseOrder(requestAtHome(), orderBody(parties));
+  it('#27 TC1 a buyer with only the save key saves a draft at the active branch', async () => {
+    const buyer = requestAt(home().branch.id, ['purchasing.purchase-order.save']);
+    const saved = await controller.savePurchaseOrder(buyer, orderBody(parties));
     const result = purchaseOrderResultSchema.parse(saved.data);
     expect(result.status).toBe('draft');
     expect(await storedOrder(result.purchaseOrderId)).toMatchObject({
@@ -90,9 +91,10 @@ describe('purchase order routes through the controller', () => {
     });
   });
 
-  it('#27 TC1 confirms the draft and gives it a number', async () => {
+  it('#27 TC1 someone with only the approve key confirms the draft and gives it a number', async () => {
     const id = await savedOrderId();
-    const confirmed = await controller.confirmPurchaseOrder(requestAtHome(), id, confirmBody(id));
+    const approver = requestAt(home().branch.id, ['purchasing.purchase-order.approve']);
+    const confirmed = await controller.confirmPurchaseOrder(approver, id, confirmBody(id));
     expect(purchaseOrderResultSchema.parse(confirmed.data)).toMatchObject({
       purchaseOrderId: id,
       status: 'confirmed',
@@ -104,21 +106,32 @@ describe('purchase order routes through the controller', () => {
     });
   });
 
-  it('#27 TC2 returns the stored result when a save is sent again, and refuses a changed body', async () => {
+  it('#27 TC2 returns the stored result when the same save is sent again', async () => {
     const body = orderBody(parties);
     const saved = await controller.savePurchaseOrder(requestAtHome(), body);
     expect(await controller.savePurchaseOrder(requestAtHome(), body)).toEqual(saved);
     expect(await storedOrders()).toHaveLength(1);
+  });
+
+  it('#27 TC2 refuses a save that reuses a command id with a changed body', async () => {
+    const body = orderBody(parties);
+    await controller.savePurchaseOrder(requestAtHome(), body);
     await expect(
       controller.savePurchaseOrder(requestAtHome(), { ...body, note: 'Deliver to gate 2.' }),
     ).rejects.toMatchObject({ code: 'idempotency_conflict', status: 409 });
   });
 
-  it('#27 TC2 returns the stored result when a confirm is sent again, and refuses a changed body', async () => {
+  it('#27 TC2 returns the stored result when the same confirm is sent again', async () => {
     const id = await savedOrderId();
     const body = confirmBody(id);
     const confirmed = await controller.confirmPurchaseOrder(requestAtHome(), id, body);
     expect(await controller.confirmPurchaseOrder(requestAtHome(), id, body)).toEqual(confirmed);
+  });
+
+  it('#27 TC2 refuses a confirm that reuses a command id with a changed body', async () => {
+    const id = await savedOrderId();
+    const body = confirmBody(id);
+    await controller.confirmPurchaseOrder(requestAtHome(), id, body);
     await expect(
       controller.confirmPurchaseOrder(requestAtHome(), id, { ...body, expectedVersion: 2 }),
     ).rejects.toMatchObject({ code: 'idempotency_conflict', status: 409 });
