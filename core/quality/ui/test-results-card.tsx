@@ -31,15 +31,16 @@ const verdictLook = {
   { key: MessageKey; tone: StatusChipProps['tone']; shape: StatusChipProps['shape'] }
 >;
 
-/** The one number column of the unit tables: its heading stands over its numbers. */
-export const quantityColumnWord = 'quality.disposition.results.column.quantity';
-
 const columnWords = [
   'quality.disposition.results.column.unit',
-  quantityColumnWord,
+  'quality.disposition.results.column.quantity',
   'quality.disposition.results.column.measures',
   'quality.disposition.results.column.result',
 ] as const satisfies readonly MessageKey[];
+
+const numericColumns: ReadonlySet<MessageKey> = new Set([
+  'quality.disposition.results.column.quantity',
+]);
 
 export function UnitVerdict({ unit }: { unit: InspectionUnitView }) {
   const t = useMessages();
@@ -131,7 +132,7 @@ export function TestResultsCard({ inspection, unitCount }: TestResultsCardProps)
                 <th
                   key={word}
                   scope="col"
-                  className={word === quantityColumnWord ? 'lq-qty' : undefined}
+                  className={numericColumns.has(word) ? 'lq-qty' : undefined}
                 >
                   {t(word)}
                 </th>

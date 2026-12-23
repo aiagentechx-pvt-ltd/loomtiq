@@ -131,6 +131,7 @@ describe('kit stylesheets', () => {
     expect(focusCss).toMatch(
       /\.lq-plan-table th\.lq-qty,\n\.lq-plan-table td\.lq-qty \{[^}]*text-align: end;/,
     );
+    expect(focusCss).toMatch(/\.lq-plan-table td\.lq-qty input \{[^}]*text-align: inherit;/);
   });
 
   it('SP-T02 TC3 draws a plan table header in the table header colours, bold, with no hex value', () => {

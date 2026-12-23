@@ -1,8 +1,8 @@
 import type { InspectionUnitView } from '@loomtiq/contracts';
 import { Checkbox, quantityText, SectionCard } from '@loomtiq/ui/form';
-import { useMessages } from '@loomtiq/ui/shell';
+import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
 import { isFailedUnit } from './partial-release';
-import { quantityColumnWord, UnitVerdict } from './test-results-card';
+import { UnitVerdict } from './test-results-card';
 
 export interface UnitActionsTableProps {
   units: readonly InspectionUnitView[];
@@ -48,10 +48,14 @@ function UnitActionRow({
 
 const columnWords = [
   'quality.disposition.results.column.unit',
-  quantityColumnWord,
+  'quality.disposition.results.column.quantity',
   'quality.disposition.results.column.result',
   'quality.disposition.partial.column.reject',
 ] as const;
+
+const numericColumns: ReadonlySet<MessageKey> = new Set([
+  'quality.disposition.results.column.quantity',
+]);
 
 /** A Reject box per sample unit: failed units are ticked and locked, the others are the inspector's call. */
 export function UnitActionsTable({ units, ...rowProps }: UnitActionsTableProps) {
@@ -65,7 +69,7 @@ export function UnitActionsTable({ units, ...rowProps }: UnitActionsTableProps) 
               <th
                 key={word}
                 scope="col"
-                className={word === quantityColumnWord ? 'lq-qty' : undefined}
+                className={numericColumns.has(word) ? 'lq-qty' : undefined}
               >
                 {t(word)}
               </th>

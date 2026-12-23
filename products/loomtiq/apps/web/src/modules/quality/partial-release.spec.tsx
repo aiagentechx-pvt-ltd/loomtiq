@@ -109,7 +109,7 @@ describe('partial release on the decision screen', () => {
     );
   });
 
-  it('#1130 TC1 marks the quantity heading as its numbers', async () => {
+  it('#1130 TC1 lines up the quantity heading with its numbers', async () => {
     renderScreen(newApi());
     const table = await choosePartial(userEvent.setup());
     const row = within(table).getByRole('row', { name: /UNIT-1/ });

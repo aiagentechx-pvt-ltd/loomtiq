@@ -1704,6 +1704,11 @@
   text-align: end;
 }
 
+/* A browser starts typed text at the left whatever its cell says. */
+.lq-plan-table td.lq-qty input {
+  text-align: inherit;
+}
+
 .lq-plan-table thead th {
   height: 36px;
   font-size: 12px;

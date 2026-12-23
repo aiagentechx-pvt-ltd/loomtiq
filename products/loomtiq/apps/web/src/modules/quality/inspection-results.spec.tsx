@@ -151,7 +151,7 @@ describe('decision screen with an inspection', () => {
     );
   });
 
-  it('#1130 TC1 marks the quantity heading as its numbers, and leaves the measures as text', async () => {
+  it('#1130 TC1 lines up the quantity heading with its numbers, and leaves the measures as text', async () => {
     renderScreen({ inspectionApi: inspectionReads(failedUnitRun) });
     const table = await screen.findByRole('table', { name: 'Test results by sample unit' });
     const row = within(table).getByRole('row', { name: /UNIT-1/ });
