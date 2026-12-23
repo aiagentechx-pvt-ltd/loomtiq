@@ -52,7 +52,7 @@ A change that is faster to ship but harder to read, or that won't scale to a mea
   - at most **one open schema-changing task per module**, so two tasks never write the same migration number or drizzle-kit journal;
   - **agents per machine are capped.** Start with 3 and adjust to the hardware and team size (Q10);
   - **one heavy job per machine at a time** (repository rule). The hook scripts take a machine-wide lock for the type check and tests, so parallel agents queue for it instead of timing out. A timeout would look like a failure and trip the Stop-hook retry;
-  - each worktree needs its own `node_modules`. pnpm's shared content store keeps that cheap.
+  - a worktree links the install of the main checkout when the lockfiles match (`pnpm worktree:link`, see [tools/README.md](../tools/README.md#worktrees)). Otherwise it needs its own `node_modules`, and pnpm's shared content store keeps that cheap.
 
 ## 4. Hotspots: shared files and how we remove them
 

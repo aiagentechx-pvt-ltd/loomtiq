@@ -4,7 +4,15 @@
 //   pnpm worktree:remove <path>   remove a worktree, refused while it still has links
 // `worktree:link` runs before the worktree has an install, so this file uses Node only.
 import { spawnSync } from 'node:child_process';
-import { existsSync, lstatSync, readdirSync, readFileSync, symlinkSync, unlinkSync } from 'node:fs';
+import {
+  existsSync,
+  lstatSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  symlinkSync,
+  unlinkSync,
+} from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -118,7 +126,9 @@ function runCommand([command, path]) {
   throw new Error('Use: pnpm worktree:link, pnpm worktree:unlink or pnpm worktree:remove <path>');
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+// The real path: started through a linked folder, the plain one would never match, and the
+// command would end without doing anything.
+if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(process.argv[1])) {
   try {
     console.log(runCommand(process.argv.slice(2)));
   } catch (error) {
