@@ -33,6 +33,23 @@ It reads the working-tree copy of each staged file, so stage the whole file. It 
 | Hooks you kept in `.git/hooks/` stopped running | `core.hooksPath` replaces that folder for every worktree of the clone; move them into `.githooks/` |
 | You had your own `core.hooksPath` | `pnpm install` replaces it; put your hooks in `.githooks/` locally or set the path back after install |
 
+## Worktrees
+
+`pnpm worktree:link`, run in a new worktree, links the `node_modules` folders of the main checkout, so lint, type checks, tests and builds run without `pnpm install`. It refuses when that install was made from another `pnpm-lock.yaml`. `pnpm worktree:unlink` removes the links, and `pnpm worktree:remove <path>` removes a worktree that has none.
+
+- **Never run `pnpm install`, `pnpm add` or `pnpm remove` in a linked worktree.** It would change the install of every checkout that shares it. A task that changes the lockfile unlinks first and has its own install.
+- **Run the web app from a worktree with its own install.** In a linked one the dev server answers 403 for the font files, because they lie outside the worktree, and the screens show fallback fonts.
+- **After an install in the main checkout,** run `pnpm worktree:unlink` and `pnpm worktree:link` in each linked worktree. The lockfile is compared only when linking.
+- **Do not delete a linked worktree with `git worktree remove` or by hand.** On Windows that can go through the link and empty the shared install.
+
+| Problem | Fix |
+| --- | --- |
+| "does not match" | The branch has another lockfile than the main checkout. Run `pnpm install` in the worktree |
+| "already exists" | The folder is a link or an install of its own. For a link, run `pnpm worktree:unlink` and link again |
+| "still links node_modules" | Run `pnpm worktree:unlink` in that worktree, then remove it again |
+
+`pnpm worktree:test` runs the tests (CI runs them too).
+
 ## Dependency licences
 
 `pnpm licenses:check` fails when a production dependency has a licence outside `tools/licenses/policy.json`. CI runs it on every pull request.

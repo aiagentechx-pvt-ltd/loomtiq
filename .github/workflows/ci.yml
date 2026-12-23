@@ -114,6 +114,10 @@ jobs:
       - name: Pre-commit hook
         run: pnpm hooks:test
 
+      # The scripts that link an install into a worktree, and refuse to delete through a link.
+      - name: Worktree scripts
+        run: pnpm worktree:test
+
       # Keyed per lockfile, PR branch and commit, falling back to the newest
       # cache from this branch, then from any branch. workspace-data holds
       # the metadata Nx needs to trust the restored cache.
