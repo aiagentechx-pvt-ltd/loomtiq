@@ -22,6 +22,8 @@ export const workingContextSchema = z.object({
   lastSignInAt: z.string().nullable(),
   /** The active branch's business date, `YYYY-MM-DD`. Null when `branch` is null. Optional so the contract can merge before the server fills it (ACC-FA01). */
   businessDate: z.iso.date().nullable().optional(),
+  /** The active branch's IANA time zone. Null when the branch has none or `branch` is null. Optional so a client still reads the answer of an older server. */
+  timeZone: z.string().nullable().optional(),
 });
 
 export type WorkingContext = z.infer<typeof workingContextSchema>;

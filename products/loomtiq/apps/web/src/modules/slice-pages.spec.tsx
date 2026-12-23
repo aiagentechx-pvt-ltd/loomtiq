@@ -39,6 +39,7 @@ import InboundPage from './purchasing/inbound-page';
 import ReceivingPage from './purchasing/receiving-page';
 import DispositionPage from './quality/disposition-page';
 import WorklistPage from './quality/worklist-page';
+import { utcWorkingContext } from '../test/working-context';
 
 const sessionState = vi.hoisted(() => {
   function stubSession(menu: MenuResponse) {
@@ -262,6 +263,9 @@ function installShellFetch(menu: MenuResponse) {
     }
     if (path.endsWith('/auth/session')) {
       return envelope(activeSession);
+    }
+    if (path.endsWith('/auth/context')) {
+      return envelope(utcWorkingContext);
     }
     if (path.endsWith('/auth/session/activity')) {
       return new Response(null, { status: 204 });

@@ -2,15 +2,15 @@ import type { WorkingContext } from '@loomtiq/contracts';
 import type { BusinessDateCaller } from './business-date';
 
 /**
- * What the host reads for the branch: names from org and the branch's business date.
+ * What the host reads for the branch: names from org, the branch's business date and its time zone.
  */
 export type BranchContext = Pick<
   WorkingContext,
-  'company' | 'division' | 'branch' | 'businessDate'
+  'company' | 'division' | 'branch' | 'businessDate' | 'timeZone'
 >;
 
 /**
- * Reads the organisation names and the business date for the branch the request works in.
+ * Reads the organisation names, the business date and the time zone for the branch the request works in.
  * The caller carries the request's own scope. Access does not import org: the api host
  * builds this port, like `BusinessToday`.
  */
@@ -53,4 +53,5 @@ export const emptyBranchContext: BranchContext = {
   division: null,
   branch: null,
   businessDate: null,
+  timeZone: null,
 };

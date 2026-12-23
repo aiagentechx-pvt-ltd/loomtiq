@@ -21,7 +21,7 @@ export async function readWorkingContext() {
   return reader.readWorkingContext();
 }
 
-/** `GET /auth/context` for the active branch: My Home's greeting. */
+/** `GET /auth/context` for the active branch: My Home's greeting and the zone every screen uses. */
 export function useWorkingContext() {
   const session = useSession();
   const ready = session.status === 'ready' && session.menu !== null;
