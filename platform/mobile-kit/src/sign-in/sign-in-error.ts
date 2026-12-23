@@ -9,6 +9,8 @@ export const SignInErrorCode = {
   accessNotActive: 'access-not-active',
   throttled: 'throttled',
   serverBusy: 'server-busy',
+  deviceRefused: 'device-refused',
+  unreachable: 'unreachable',
 } as const;
 
 type SignInErrorCode = (typeof SignInErrorCode)[keyof typeof SignInErrorCode];
