@@ -642,7 +642,7 @@ describe('HOST-3 slice pages', () => {
           String(url).includes('/confirm') && (init?.method ?? 'GET').toUpperCase() === 'POST',
       ),
     ).toBe(true);
-    expect(screen.getByRole('button', { name: 'Inbound control tower' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Back to inbound' })).toBeInTheDocument();
     expect(screen.queryByText(/Needs approval/i)).toBeNull();
   });
 

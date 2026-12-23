@@ -2801,6 +2801,13 @@ export const en = {
   'purchasing.receiving.discardBody': 'The counted quantities will be lost.',
   'purchasing.receiving.discardReason': 'Reason',
   'purchasing.receiving.confirmed': 'Confirmed as {number}',
+  'purchasing.receiving.nextSteps.title': 'Next steps',
+  'purchasing.receiving.nextSteps.confirmed': 'The receipt is confirmed.',
+  'purchasing.receiving.nextSteps.heldItems':
+    'Items held for inspection are on the inspection worklist.',
+  'purchasing.receiving.nextSteps.openWorklist': 'Open the inspection worklist',
+  'purchasing.receiving.nextSteps.openPutAway': 'Open put-away',
+  'purchasing.receiving.nextSteps.backToInbound': 'Back to inbound',
   'purchasing.receiving.error': 'The expected receipt could not be loaded.',
   'purchasing.receiving.notFound': 'That expected receipt was not found.',
   'purchasing.receiving.alreadyReceived': 'This delivery is already received',
