@@ -52,11 +52,16 @@ describe('what a person is told before a receipt is replaced', () => {
     expect(within(dialog).queryByText(PASS_ISSUED)).not.toBeInTheDocument();
   });
 
-  it('#1195 TC1 and TC2 show both warnings together with no axe violations', async () => {
+  it('#1195 TC1 and TC2 show both warnings together', async () => {
     const dialog = await openReplaceWith({ vehicleOnSite: true, gatePassIssued: true });
 
     expect(within(dialog).getByText(ON_SITE)).toBeInTheDocument();
     expect(within(dialog).getByText(PASS_ISSUED)).toBeInTheDocument();
+  });
+
+  it('#1195 TC1 and TC2 have no axe violations with both warnings', async () => {
+    const dialog = await openReplaceWith({ vehicleOnSite: true, gatePassIssued: true });
+
     const results = await axe.run(dialog, { resultTypes: ['violations'] });
     expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
   });

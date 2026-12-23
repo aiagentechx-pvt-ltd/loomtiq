@@ -77,6 +77,7 @@ export async function readExpectedReceipt(
       vehicleRef: receipt.vehicleRef,
       replaces: null,
       openGoodsReceiptId: await findOpenDraftId(tx, id),
+      // No visit gives undefined, not null, so a receipt without one is not on site.
       vehicleOnSite: newestVisit?.gateOutAt === null,
       gatePassIssued: (await findGatePassByExpectedReceipt(tx, id)) !== null,
       lines: lines.map((line) => {
