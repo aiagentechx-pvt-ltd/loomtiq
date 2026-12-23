@@ -48,6 +48,7 @@ describe('route catalogue', () => {
   it('registers permissions that the catalogues publish', async () => {
     const keys = new Set(catalogueKeys(permissionsSource));
     expect(webRoutes.map((route) => route.permission)).toEqual([
+      'purchasing.expected-receipt.view',
       'gate.visit.view',
       'shipping.gate-out.save',
       'purchasing.purchase-order.view',
@@ -100,6 +101,7 @@ describe('route catalogue', () => {
     }
     for (const route of webRoutes.filter((item) =>
       [
+        'overview/executive',
         'inventory/stock',
         'inventory/home',
         'inventory/put-away',
@@ -179,6 +181,32 @@ describe('route catalogue', () => {
     );
   });
 
+  it('#86 TC4 lists the executive page for a holder of any of its three view grants only', () => {
+    const linksWith = (menus: MenuResponse['menus']) =>
+      navigationFor(
+        {
+          user: { id: 'user-1', loginId: 'EMP-0001', tenantId: 'tenant-1' },
+          activeBranchId: 'branch-a',
+          assignment: { level: 'branch', branchId: 'branch-a' },
+          branches: ['branch-a'],
+          menus,
+          accessExpiresAt: null,
+        },
+        webRoutes,
+      ).flatMap((group) => group.links.map((link) => link.key));
+
+    for (const [module, menu] of [
+      ['purchasing', 'expected-receipt'],
+      ['quality', 'request'],
+      ['inventory', 'stock'],
+    ] as const) {
+      expect(linksWith([{ module, menu, actions: ['view'] }])).toContain('executive');
+    }
+    expect(linksWith([{ module: 'gate', menu: 'visit', actions: ['view'] }])).not.toContain(
+      'executive',
+    );
+  });
+
   it('#9 TC4 INV-W1 TC1 the stock explorer and storekeeper home draw their own frame', () => {
     for (const path of ['inventory/stock', 'inventory/home']) {
       const route = webRoutes.find((candidate) => candidate.path === path);
@@ -217,12 +245,13 @@ describe('route catalogue', () => {
       group: en[group.labelKey],
       links: group.links.map((link) => en[link.labelKey]),
     }));
-    expect(groups.slice(0, 3)).toEqual([
+    expect(groups.slice(0, 4)).toEqual([
+      { group: 'Overview', links: ['Executive MIS'] },
       { group: 'Warehouse · GRN', links: ['Inbound control tower'] },
       { group: 'Inspection', links: ['Worklist'] },
       { group: 'Inventory', links: ['Storekeeper home', 'Stock explorer'] },
     ]);
-    expect(groups.slice(3).map((item) => item.group)).toEqual([
+    expect(groups.slice(4).map((item) => item.group)).toEqual([
       'Master data',
       'Workforce',
       'Administration',

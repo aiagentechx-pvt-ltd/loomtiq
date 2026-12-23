@@ -37,6 +37,21 @@ describe('quickAccessAvailable', () => {
     );
     expect(keys).toEqual(['master-data.branch']);
   });
+
+  it('#86 offers the inbound board, not the executive page that gathers it with other screens', () => {
+    const arrivals = { module: 'purchasing', menu: 'expected-receipt', actions: ['view'] };
+
+    expect(quickAccessAvailable(menu('branch', [arrivals]), webRoutes)).toEqual([
+      {
+        key: 'purchasing.expected-receipt',
+        labelKey: 'nav.purchasing.inbound',
+        iconKey: 'purchasing',
+      },
+    ]);
+    expect(routeForScreen('purchasing.expected-receipt', webRoutes)?.path).toBe(
+      'purchasing/inbound',
+    );
+  });
 });
 
 describe('quickAccessPlaced', () => {
