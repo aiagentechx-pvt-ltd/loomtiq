@@ -107,7 +107,7 @@ describe('packing list upload', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Import' }));
     expect(await screen.findByText(/Imported ER-0002 with 2 packages/)).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Upload packing list (Excel)' }));
+    await openUpload();
     await chooseArrival('2026-12-10');
     await uploadNamed(packingListSampleFiles.clean);
     await screen.findByRole('table', { name: 'Package rows' });

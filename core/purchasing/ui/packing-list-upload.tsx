@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ChangeEvent } from 'react';
+import { useEffect, useId, useRef, type ChangeEvent, type ReactNode } from 'react';
 import type { PackingListMapping, PackingListPreview } from '@loomtiq/contracts';
 import {
   Button,
@@ -32,6 +32,8 @@ import {
 
 export interface PackingListUploadProps extends PackingListUploadOptions {
   open: boolean;
+  /** Why no supplier can be picked, such as a failed read. */
+  suppliersProblem?: ReactNode;
   /** Offers to replace the live receipt a document is on; leave it out when the user may not void. */
   replaceApi?: ReplaceReceiptApi;
   /** Told 'check' while a preview shows and 'upload' once it is cleared. */
@@ -269,6 +271,7 @@ export function PackingListUpload(props: PackingListUploadProps) {
         if (!upload.importBusy) props.onClose();
       }}
     >
+      {props.suppliersProblem}
       <HeaderFields
         draft={upload.draft}
         suppliers={props.suppliers}
