@@ -125,8 +125,10 @@ function Row({
 
 function Loading() {
   const { token } = theme.useToken();
+  // Hidden from a screen reader: the skeleton draws its title bar as a heading without text.
   const block = (rows: number) => (
     <div
+      aria-hidden="true"
       style={{
         padding: token.paddingLG - 4,
         background: token.colorBgContainer,

@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { inventoryCommandErrors, stockCountErrors } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import {
@@ -149,9 +149,8 @@ async function auditOfLines(lineIds: readonly string[]) {
       .select({
         fieldName: auditEntryProbe.fieldName,
         entityId: auditEntryProbe.entityId,
-        // As text: Drizzle's jsonb column parses the driver's string again, so '3.000000' would read as 3.
-        beforeValue: sql<string | null>`${auditEntryProbe.beforeValue} #>> '{}'`,
-        afterValue: sql<string | null>`${auditEntryProbe.afterValue} #>> '{}'`,
+        beforeValue: auditEntryProbe.beforeValue,
+        afterValue: auditEntryProbe.afterValue,
       })
       .from(auditEntryProbe)
       .where(

@@ -2,6 +2,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { ColDef } from 'ag-grid-community';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { DataGrid } from '../grid/data-grid';
+import { HiddenHeader } from '../grid/hidden-header';
+import { translate } from '../i18n/translate';
 
 interface LoadRow {
   id: string;
@@ -14,7 +16,14 @@ const columns: ColDef<LoadRow>[] = [
   { field: 'packages', headerName: 'Packages', width: 100 },
   { field: 'quantity', headerName: 'Quantity', width: 120 },
   { field: 'note', headerName: 'Note', width: 200 },
-  { colId: 'actions', headerName: '', pinned: 'right', width: 96, valueGetter: () => '⋯' },
+  {
+    colId: 'actions',
+    headerName: translate('list.rowMenu'),
+    headerComponent: HiddenHeader,
+    pinned: 'right',
+    width: 96,
+    valueGetter: () => '⋯',
+  },
 ];
 
 const rows: LoadRow[] = [

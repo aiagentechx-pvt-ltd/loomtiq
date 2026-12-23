@@ -73,7 +73,7 @@ export const CanInspect: Story = {
   },
 };
 
-/** Cards of a request that has no supplier or deadline: those lines are left out, never a dash. */
+/** Cards of a request that has no supplier or deadline: those facts are left out, never a dash. */
 export const BareCards: Story = {
   args: {
     api: new MemoryQualityReadApi(
