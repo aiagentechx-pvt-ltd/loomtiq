@@ -124,6 +124,8 @@ export type FormDialogProps = FormDialogBaseProps &
   (
     | {
         confirmLabel: string;
+        cancelLabel?: string;
+        confirmDanger?: boolean;
         confirmDisabled?: boolean;
         busy?: boolean;
         onConfirm: () => void;
@@ -140,14 +142,16 @@ export type FormDialogProps = FormDialogBaseProps &
 export function FormDialog(props: FormDialogProps) {
   const t = useMessages();
   const { open, title, children, onCancel } = props;
+  const confirmDanger = props.confirmLabel ? (props.confirmDanger ?? false) : false;
   const footer = props.confirmLabel
     ? [
-        <Button key="cancel" onClick={onCancel}>
-          {t('form.cancel')}
+        <Button key="cancel" autoFocus={confirmDanger} onClick={onCancel}>
+          {props.cancelLabel ?? t('form.cancel')}
         </Button>,
         <Button
           key="ok"
           type="primary"
+          danger={confirmDanger}
           {...busyButton(props.busy ?? false)}
           disabled={props.confirmDisabled ?? false}
           onClick={props.onConfirm}

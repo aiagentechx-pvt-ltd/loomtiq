@@ -38,5 +38,8 @@ export const CancelReady: Story = {
   play: async ({ canvasElement }) => {
     const board = within(canvasElement);
     await userEvent.click(await board.findByRole('button', { name: 'Cancel dispatch' }));
+    const dialog = await board.findByRole('dialog', { name: 'Cancel dispatch DSP-00001' });
+    await within(dialog).findByRole('button', { name: 'Keep dispatch' });
+    await within(dialog).findByRole('button', { name: 'Cancel dispatch' });
   },
 };
