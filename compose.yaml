@@ -16,7 +16,7 @@ services:
       timeout: 5s
       retries: 20
     volumes:
-      - loomtiq_postgres:/var/lib/postgresql/data
+      - loomtiq_postgres:/var/lib/postgresql
       - ./platform/iam/docker/init-iam.sh:/docker-entrypoint-initdb.d/10-init-iam.sh:ro
 
   iam:
