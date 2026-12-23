@@ -219,6 +219,21 @@ describe('KpiTile', () => {
     });
   });
 
+  it('#771 TC5 draws the label, the unit and a toned detail line at the emphasis weight', () => {
+    wrap(
+      <KpiTile
+        label="Bins used"
+        value="96"
+        suffix="/ 120"
+        detail="4 bins over"
+        detailTone="negative"
+      />,
+    );
+    for (const text of ['Bins used', '/ 120', '4 bins over']) {
+      expect(screen.getByText(text)).toHaveStyle({ fontWeight: 'var(--lq-font-weight-emphasis)' });
+    }
+  });
+
   it('#543 TC3 draws suffix, a negative value and an icon well beside the label', () => {
     const { container } = wrap(
       <KpiTiles>

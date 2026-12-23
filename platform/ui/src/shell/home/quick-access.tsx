@@ -64,9 +64,9 @@ function PanelList({ label, children }: { label: string; children: ReactNode }) 
       <Typography.Text
         id={id}
         type="secondary"
-        strong
         style={{
           display: 'block',
+          fontWeight: 'var(--lq-font-weight-label)',
           padding: `${token.padding}px ${token.paddingMD}px ${token.paddingXXS}px`,
           fontSize: token.fontSizeSM,
         }}

@@ -22,6 +22,9 @@ const cardClasses = [
   'lq-empty',
   'lq-tab-bar',
   'lq-policy-preview',
+];
+
+const innerPanelClasses = [
   'lq-section-inset',
   'lq-record-card',
   'lq-movements-wrap',
@@ -62,6 +65,12 @@ describe('KIT-12f card radius and button weight', () => {
       expect(table?.fontWeightStrong).toBe(Number(fontWeightLabel));
       const chrome = theme.getDesignToken(buildChromeTheme(scheme, 'compact'));
       expect(chrome.fontWeightStrong).toBe(Number(fontWeightLabel));
+    }
+  });
+
+  it('#771 TC4 the inner panels take the same radius as the cards around them', () => {
+    for (const name of innerPanelClasses) {
+      expect(focusCss).toMatch(new RegExp(`\\.${name} \\{[^}]*border-radius: 8px;`));
     }
   });
 

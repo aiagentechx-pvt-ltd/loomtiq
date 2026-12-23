@@ -11,7 +11,7 @@ const groups: NavGroup[] = [
   { key: 'sales', labelKey: 'nav.sales', links: [{ key: 'orders', labelKey: 'nav.sales.orders' }] },
 ];
 
-function rail(mode: 'labels' | 'icons', surface: Partial<NavPartProps> = {}) {
+function rail(mode: 'labels' | 'icons', overrides: Partial<NavPartProps> = {}) {
   render(
     <UiKitProvider>
       <RailPart
@@ -22,7 +22,7 @@ function rail(mode: 'labels' | 'icons', surface: Partial<NavPartProps> = {}) {
         rail={mode}
         colour="ink"
         collapsed={false}
-        {...surface}
+        {...overrides}
       />
     </UiKitProvider>,
   );
@@ -45,15 +45,17 @@ describe('the module rail width', () => {
     expect(label?.style.overflowWrap).toBe('anywhere');
   });
 
-  it('#771 TC3 draws a module label at the label weight on a page-themed rail', () => {
-    rail('labels', { inDrawer: true, colour: 'cloud' });
-    const label = document.querySelector<HTMLElement>('.lq-frame-rail-label');
-    expect(label?.style.fontWeight).toBe('var(--lq-font-weight-label)');
-  });
-
   it('keeps the icons rail at its fixed width', () => {
     const style = rail('icons').style;
     expect(style.width).toBe(`${shellMetrics.railIconsWidth}px`);
     expect(style.maxWidth).toBe('');
+  });
+});
+
+describe('the module rail labels', () => {
+  it('#771 TC3 draws a module label at the label weight on a page-themed rail', () => {
+    rail('labels', { inDrawer: true, colour: 'cloud' });
+    const label = document.querySelector<HTMLElement>('.lq-frame-rail-label');
+    expect(label?.style.fontWeight).toBe('var(--lq-font-weight-label)');
   });
 });
