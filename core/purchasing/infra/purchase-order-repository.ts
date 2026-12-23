@@ -125,9 +125,10 @@ export async function findPurchaseOrdersBySourceExternalIds(
   );
 }
 
-/** One query for the lines and the facts of their orders. Unknown ids are left out. */
+/** One query for the branch's lines and the facts of their orders. Any other id is left out. */
 export async function findOrderLines(
   tx: AppDatabase,
+  branchId: string,
   ids: readonly string[],
 ): Promise<OrderLineRecord[]> {
   const rows = await tx
@@ -142,7 +143,7 @@ export async function findOrderLines(
     })
     .from(purchaseOrderLine)
     .innerJoin(purchaseOrder, eq(purchaseOrder.id, purchaseOrderLine.purchaseOrderId))
-    .where(inArray(purchaseOrderLine.id, [...ids]));
+    .where(and(eq(purchaseOrderLine.branchId, branchId), inArray(purchaseOrderLine.id, [...ids])));
   return rows;
 }
 

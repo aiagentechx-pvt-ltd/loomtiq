@@ -92,6 +92,7 @@ async function checkSupplierAndLines(
   );
   const orderLines = await findOrderLines(
     tx,
+    options.branchId,
     input.lines.map((line) => line.purchaseOrderLineId),
   );
   input.lines.forEach((line, index) => {

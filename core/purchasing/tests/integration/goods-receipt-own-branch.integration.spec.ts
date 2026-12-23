@@ -1,3 +1,4 @@
+import { purchasingCommandErrors } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import { executeCommand, type CommandDefinition } from '@loomtiq/write';
 import {
@@ -29,7 +30,7 @@ import {
 } from './command-fixture';
 import { awaitingQc, FakeInventory } from './fake-inventory';
 import { declaredPackageIds, submitWithPackages } from './package-weight-fixture';
-import { draftBody, placeOrder, type Parties } from './receiving-fixture';
+import { draftBody, placeOrder, submitExpected, type Parties } from './receiving-fixture';
 
 const directory = new Directory();
 const parties: Parties = {
@@ -52,6 +53,16 @@ function otherBranchOptions(inventory = new FakeInventory()): PurchasingCommandO
     branchId: branch.id,
     companyId: branch.companyId,
   };
+}
+
+/** A goods receipt draft of the home branch's order lines and expected receipt. */
+async function receivingBody() {
+  const lineIds = await placeOrder(directory, parties);
+  const expectedReceiptId = await submitExpected(directory, parties, {
+    lineIds,
+    arrival: HOST_BUSINESS_DATE,
+  });
+  return draftBody(parties, lineIds, { expectedReceiptId });
 }
 
 async function run<Input, Result>(command: CommandDefinition<Input, Result>, body: object) {
@@ -184,4 +195,45 @@ describe('purchasing goods receipt draft of another branch', () => {
       expect(await storedReceiving()).not.toEqual(before);
     },
   );
+});
+
+describe('purchasing goods receipt draft that names a document of another branch', () => {
+  beforeEach(async () => {
+    await database.reset();
+    await createSeries(home());
+  });
+
+  it('#1139 TC1 refuses an order line of another branch at that line, and stores nothing', async () => {
+    const body = { ...(await receivingBody()), expectedReceiptId: null };
+    await expect(
+      run(saveGoodsReceiptDraftCommand(otherBranchOptions()), body),
+    ).rejects.toMatchObject({
+      code: 'WRITE-001',
+      fields: [
+        {
+          field: 'lines.0.purchaseOrderLineId',
+          message: purchasingCommandErrors.purchaseOrderNotOpen.message,
+        },
+      ],
+    });
+    expect((await storedReceiving()).receipts).toEqual([]);
+  });
+
+  it('#1139 TC2 refuses an expected receipt of another branch or one that does not exist, and stores nothing', async () => {
+    const body = await receivingBody();
+    const refusal = {
+      code: 'WRITE-001',
+      fields: [{ field: 'expectedReceiptId', message: 'The expected receipt was not found.' }],
+    };
+    await expect(
+      run(saveGoodsReceiptDraftCommand(otherBranchOptions()), body),
+    ).rejects.toMatchObject(refusal);
+    await expect(
+      run(saveGoodsReceiptDraftCommand(optionsFor(home(), directory)), {
+        ...body,
+        expectedReceiptId: uuidv7(),
+      }),
+    ).rejects.toMatchObject(refusal);
+    expect((await storedReceiving()).receipts).toEqual([]);
+  });
 });

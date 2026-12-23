@@ -342,6 +342,26 @@ describe('expected receipt routes through the controller', () => {
     ).rejects.toMatchObject(voidedRefusal);
   });
 
+  it('#1139 TC1 refuses an order line of another branch at that line, and stores nothing', async () => {
+    const [first = '', second = ''] = await placeOrder(directory, parties);
+    const otherBranch = home().tenant.branches.find((branch) => branch.id !== home().branch.id);
+    if (!otherBranch) {
+      throw new Error('the fixture needs a second branch');
+    }
+    await expect(
+      controller.saveExpectedReceipt(
+        requestOf(home().user, otherBranch.id),
+        saveBody(first, second),
+      ),
+    ).rejects.toMatchObject({
+      code: 'WRITE-001',
+      fields: [
+        { field: 'lines.0.purchaseOrderLineId', message: 'The purchase order is not open.' },
+      ],
+    });
+    expect(await readAs(home().user, (tx) => tx.select().from(expectedReceipt))).toEqual([]);
+  });
+
   it('PUR-T08a TC8 does not find the receipt of another tenant', async () => {
     const { id } = await expectedReceiptOf(false);
     const tenant = database.fixture.tenants[1];
