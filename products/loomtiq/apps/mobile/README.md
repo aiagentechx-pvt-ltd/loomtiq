@@ -43,11 +43,11 @@ The unit, gate and idle minutes still come from the build settings above, not fr
 
 `src/sign-in/badge-scan-card.tsx` is the "Scan your ID badge" card. The camera (QR only) or a hand scanner reads the badge, and the card hands on who it names, once, for the PIN step. The launcher shows it on an enrolled device, and turned off with its reason elsewhere and while the password page is open. `src/sign-in/badge-code.ts` decides what a code is:
 
-| Code                                     | What happens                                                                                                                                                                                                         |
-| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Starts with `lq1.` and is well formed    | An issued badge. The whole code is a secret: it is never shown or logged.                                                                                                                                            |
-| Has the shape of an employee code        | The person with that employee code, where the device's policy takes employee codes. Elsewhere the card says to ask the supervisor. A bin or roll label can have this shape too; the sign-in service then refuses it. |
-| Anything else, also a broken `lq1.` code | Ignored without a word, so a stranger learns nothing from the screen.                                                                                                                                                |
+| Code                                                                  | What happens                                                                                                                                                                                                         |
+| --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Starts with `lq1.` and is well formed                                 | An issued badge. The whole code is a secret: it is never shown on the badge card or the PIN step, and never logged.                                                                                                  |
+| Has the shape of an employee code                                     | The person with that employee code, where the device's policy takes employee codes. Elsewhere the card says to ask the supervisor. A bin or roll label can have this shape too; the sign-in service then refuses it. |
+| Anything else, also a broken `lq1.` code or one with `lq1.` inside it | Ignored without a word, so a stranger learns nothing from the screen.                                                                                                                                                |
 
 With the camera refused, the card says so and the hand scanner still works.
 
