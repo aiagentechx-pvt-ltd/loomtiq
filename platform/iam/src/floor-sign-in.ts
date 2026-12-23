@@ -10,7 +10,7 @@ import {
   type FloorPerson,
   type VerifiedTemporaryPin,
 } from './floor-check.js';
-import { FLOOR_ACTIVITY_RATE_LIMIT, floorActivity } from './floor-activity.js';
+import { floorActivity, NO_LIBRARY_LIMIT } from './floor-activity.js';
 import { floorDeviceRead } from './floor-device-read.js';
 import {
   findDeviceByCredential,
@@ -231,8 +231,8 @@ export function floorSignIn(db: IamDatabase, options: FloorSignInOptions): Bette
         (ctx) => setPinAtFloor(ctx, db, { options, allow: allowSetPin }),
       ),
       readFloorDevice: floorDeviceRead(db, { trustedProxyHops: options.trustedProxyHops }),
-      reportFloorActivity: floorActivity(db),
+      reportFloorActivity: floorActivity(db, { trustedProxyHops: options.trustedProxyHops }),
     },
-    rateLimit: [FLOOR_ACTIVITY_RATE_LIMIT],
+    rateLimit: [NO_LIBRARY_LIMIT],
   };
 }

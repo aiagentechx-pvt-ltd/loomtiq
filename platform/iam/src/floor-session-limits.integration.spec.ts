@@ -26,6 +26,8 @@ const IDLE_MINUTES = 5;
 const ABSOLUTE_HOURS = 2;
 const MINUTE_SECONDS = 60;
 const HOUR_SECONDS = 60 * MINUTE_SECONDS;
+/** The most activity reports one address may send in a minute. */
+const REPORTS_PER_MINUTE = 1000;
 /** How long ago the last activity may be. */
 const IDLE_LIMIT_SECONDS = IDLE_MINUTES * MINUTE_SECONDS + IDLE_GRACE_SECONDS;
 
@@ -95,7 +97,11 @@ describe('the limits of a floor session (integration)', () => {
     await db.delete(organization).where(eq(organization.id, organizationId));
   });
 
-  const post = (path: string, body: Record<string, unknown>, cookie = '') =>
+  const post = (
+    path: string,
+    body: Record<string, unknown>,
+    { cookie = '', peer = '10.9.8.7' }: { cookie?: string; peer?: string } = {},
+  ) =>
     auth.handler(
       new Request(`${issuerOrigin}/api/auth${path}`, {
         method: 'POST',
@@ -105,7 +111,7 @@ describe('the limits of a floor session (integration)', () => {
           origin: issuerOrigin,
           host,
           cookie,
-          [PEER_HEADER]: '10.9.8.7',
+          [PEER_HEADER]: peer,
         },
         body: JSON.stringify(body),
       }),
@@ -365,7 +371,7 @@ describe('the limits of a floor session (integration)', () => {
 
   it('#641 TC9 a report after the sign-out is refused and makes no session', async () => {
     const { cookie, refreshToken } = await signInAtFloor();
-    await post('/sign-out', {}, cookie);
+    await post('/sign-out', {}, { cookie });
 
     await expectReportRefused(await reportActivity(refreshToken));
 
@@ -386,10 +392,11 @@ describe('the limits of a floor session (integration)', () => {
     ['field app browser', fieldClient],
   ])('#641 TC9 a password session cannot report activity (%s)', async (_name, client) => {
     const { refreshToken } = await signInWithPassword(client);
+    const { lastActiveAt } = await sessionOfPerson();
 
     await expectReportRefused(await reportActivity(refreshToken));
 
-    expect((await sessionOfPerson()).lastActiveAt).toBeNull();
+    expect((await sessionOfPerson()).lastActiveAt).toEqual(lastActiveAt);
   });
 
   it.each([
@@ -408,17 +415,32 @@ describe('the limits of a floor session (integration)', () => {
     await expectReportRefused(await reportActivity(refreshToken, idleSeconds));
   });
 
-  it('#641 TC10 a session from before activity was kept counts from its start until the first report', async () => {
+  it('#641 TC10 a session made without a time of activity starts with a full idle time', async () => {
+    const before = Date.now();
+    await signInWithPassword(fieldClient);
+
+    const { lastActiveAt } = await sessionOfPerson();
+
+    // The database's clock can be a little off this one's.
+    expect(Math.abs(lastActiveAt.getTime() - before)).toBeLessThan(MINUTE_SECONDS * 1000);
+  });
+
+  it('#641 TC9 reports past the limit of one address are refused, and another address is not slowed', async () => {
     const { refreshToken } = await signInAtFloor();
-    await db.update(session).set({ lastActiveAt: null }).where(eq(session.userId, userId));
-    await letPass(IDLE_LIMIT_SECONDS - 10);
+    const busyAddress = '10.9.8.8';
+    for (let sent = 0; sent < REPORTS_PER_MINUTE; sent += 1) {
+      await post('/floor/activity', {}, { peer: busyAddress });
+    }
+
+    const limited = await post(
+      '/floor/activity',
+      { refreshToken, idleSeconds: 0 },
+      { peer: busyAddress },
+    );
+
+    expect(limited.status).toBe(429);
+    expect(limited.headers.get('cache-control')).toBe('no-store');
     await reportSuccessfully(refreshToken);
-
-    await letPass(20);
-
-    const second = await refreshSuccessfully(fieldClient, refreshToken);
-    await db.update(session).set({ lastActiveAt: null }).where(eq(session.userId, userId));
-    await expectSignedOut(await refresh(fieldClient, second));
   });
 
   it.each([
@@ -472,7 +494,7 @@ describe('the limits of a floor session (integration)', () => {
     const answer = await post(
       '/update-user',
       { name: 'Asha', oauth_query: started.redirect.search.slice(1) },
-      cookie,
+      { cookie },
     );
 
     expect(await answer.text()).not.toContain('code=');
@@ -493,7 +515,7 @@ describe('the limits of a floor session (integration)', () => {
   it('#641 TC5 signing out with the cookie still ends the floor session and its tokens', async () => {
     const { cookie, refreshToken } = await signInAtFloor();
 
-    expect((await post('/sign-out', {}, cookie)).status).toBe(200);
+    expect((await post('/sign-out', {}, { cookie })).status).toBe(200);
 
     await expectSignedOut(await refresh(fieldClient, refreshToken));
   });

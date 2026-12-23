@@ -1,5 +1,5 @@
 {
-  "id": "65c9db43-a6fa-4bbd-b2b7-7e8e8a882b45",
+  "id": "d1ed5fc0-15a3-4da2-ba97-97e70a06166a",
   "prevId": "edac2c94-5fa0-4417-91df-441c132dd053",
   "version": "7",
   "dialect": "postgresql",
@@ -2704,7 +2704,8 @@
           "name": "last_active_at",
           "type": "timestamp",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true,
+          "default": "now()"
         }
       },
       "indexes": {

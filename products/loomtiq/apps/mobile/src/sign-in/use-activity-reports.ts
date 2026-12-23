@@ -16,17 +16,17 @@ export interface UseActivityReportsInput {
  * `active` is false, and nothing of one person is reported for the next.
  */
 export function useActivityReports({ active, session }: UseActivityReportsInput): () => void {
-  const reporterSaw = useRef<() => void>(NOBODY_TO_REPORT);
+  const activitySeen = useRef<() => void>(NOBODY_TO_REPORT);
   useEffect(() => {
     if (!active) {
       return undefined;
     }
     const reporter = createActivityReporter((activeAt) => session.reportActivity(activeAt));
-    reporterSaw.current = reporter.activitySeen;
+    activitySeen.current = reporter.activitySeen;
     return () => {
-      reporterSaw.current = NOBODY_TO_REPORT;
+      activitySeen.current = NOBODY_TO_REPORT;
       reporter.stop();
     };
   }, [active, session]);
-  return useCallback(() => reporterSaw.current(), []);
+  return useCallback(() => activitySeen.current(), []);
 }

@@ -33,19 +33,10 @@ const SIGN_OUT_PATHS: ReadonlySet<string> = new Set([
  */
 const refreshRequestSchema = z.object({ refresh_token: z.string() });
 
-const floorSessionColumns = {
-  id: session.id,
-  createdAt: session.createdAt,
-  expiresAt: session.expiresAt,
-  lastActiveAt: session.lastActiveAt,
-  organizationId: floorDevice.organizationId,
-};
-
 export interface FloorSession {
   id: string;
-  createdAt: Date;
   expiresAt: Date;
-  lastActiveAt: Date | null;
+  lastActiveAt: Date;
   organizationId: string;
 }
 
@@ -55,7 +46,12 @@ export async function floorSessionOf(
   refreshToken: string,
 ): Promise<FloorSession | undefined> {
   const [found] = await db
-    .select(floorSessionColumns)
+    .select({
+      id: session.id,
+      expiresAt: session.expiresAt,
+      lastActiveAt: session.lastActiveAt,
+      organizationId: floorDevice.organizationId,
+    })
     .from(oauthRefreshToken)
     .innerJoin(session, eq(session.id, oauthRefreshToken.sessionId))
     .innerJoin(floorDevice, eq(floorDevice.id, session.deviceId))
@@ -78,9 +74,7 @@ export async function isPastLimits(
   const { values } = await resolvePolicy(db, floorSession.organizationId, 'mobile');
   const allowedMs =
     values.idleMinutes * MILLISECONDS_PER_MINUTE + IDLE_GRACE_SECONDS * MILLISECONDS_PER_SECOND;
-  // A session from before activity was kept has only its start.
-  const activeAt = floorSession.lastActiveAt ?? floorSession.createdAt;
-  return now.getTime() - activeAt.getTime() > allowedMs;
+  return now.getTime() - floorSession.lastActiveAt.getTime() > allowedMs;
 }
 
 async function endIfPastLimits(db: IamDatabase, refreshToken: string): Promise<void> {

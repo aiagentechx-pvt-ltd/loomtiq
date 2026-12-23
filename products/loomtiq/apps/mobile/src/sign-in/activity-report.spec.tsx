@@ -1,6 +1,6 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { translate } from '@loomtiq/i18n';
-import type { DeviceCredentialStore } from '@loomtiq/mobile-kit';
+import type { SignInSession } from '@loomtiq/mobile-kit';
 import {
   deviceIs,
   enrolled,
@@ -27,18 +27,26 @@ async function signOutInMenu() {
   await fireEvent.press(screen.getByText(translate('shell.user.signOut')));
 }
 
-/** Someone at home, with nothing reported yet and no pause running. */
-async function openHome(deviceStore?: DeviceCredentialStore) {
-  const session = sessionHolding(deviceStore && 'E0042');
+/** Waits for home until nothing is left to report from the way there. */
+async function watchReports(session: SignInSession) {
   const reportActivity = jest.spyOn(session, 'reportActivity');
-  await openLauncher(session, { deviceStore });
-  if (!deviceStore) {
-    await signInWithPin();
-  }
   await homeOf('E0042');
   await passSeconds(PAUSE_SECONDS);
   reportActivity.mockClear();
   return { session, reportActivity };
+}
+
+async function openHomeOnEnrolledDevice() {
+  const session = sessionHolding();
+  await openLauncher(session);
+  await signInWithPin();
+  return watchReports(session);
+}
+
+async function openHomeOnDeviceNotEnrolled() {
+  const session = sessionHolding('E0042');
+  await openLauncher(session, { deviceStore: neverEnrolledStore });
+  return watchReports(session);
 }
 
 beforeEach(() => {
@@ -51,21 +59,21 @@ afterEach(() => {
 });
 
 it('#641 TC13 a touch is reported to the sign-in service', async () => {
-  const { reportActivity } = await openHome();
+  const { reportActivity } = await openHomeOnEnrolledDevice();
   const touchedAt = Date.now();
   await touchScreen();
   expect(reportActivity.mock.calls).toEqual([[new Date(touchedAt)]]);
 });
 
 it('#641 TC13 a scan is reported like a touch', async () => {
-  const { reportActivity } = await openHome();
+  const { reportActivity } = await openHomeOnEnrolledDevice();
   await fireEvent.changeText(screen.getByLabelText(translate('floor.dock.label')), 'P-1');
   await fireEvent.press(screen.getByLabelText(translate('floor.dock.submit')));
   expect(reportActivity).toHaveBeenCalledTimes(1);
 });
 
 it('#641 TC13 a report that fails leaves the person signed in', async () => {
-  const { reportActivity } = await openHome();
+  const { reportActivity } = await openHomeOnEnrolledDevice();
   reportActivity.mockRejectedValue(new Error('no network'));
   await touchScreen();
   await passSeconds(PAUSE_SECONDS);
@@ -74,7 +82,7 @@ it('#641 TC13 a report that fails leaves the person signed in', async () => {
 });
 
 it('#641 TC14 activity that waited is not reported for the next person', async () => {
-  const { reportActivity } = await openHome();
+  const { reportActivity } = await openHomeOnEnrolledDevice();
   await touchScreen();
   await touchScreen();
   await signOutInMenu();
@@ -86,7 +94,7 @@ it('#641 TC14 activity that waited is not reported for the next person', async (
 });
 
 it('#641 TC14 a touch after the idle time is not reported', async () => {
-  const { session, reportActivity } = await openHome();
+  const { session, reportActivity } = await openHomeOnEnrolledDevice();
   jest.spyOn(session, 'signOut').mockReturnValue(new Promise(() => undefined));
   jest.setSystemTime(Date.now() + IDLE_SECONDS * 1000);
   await touchScreen();
@@ -95,7 +103,7 @@ it('#641 TC14 a touch after the idle time is not reported', async () => {
 });
 
 it('#641 TC14 a device that is not enrolled reports nothing', async () => {
-  const { reportActivity } = await openHome(neverEnrolledStore);
+  const { reportActivity } = await openHomeOnDeviceNotEnrolled();
   await touchScreen();
   expect(reportActivity).not.toHaveBeenCalled();
 });

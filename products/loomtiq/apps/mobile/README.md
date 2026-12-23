@@ -77,7 +77,7 @@ The warning stands under the screen, so work goes on. A touch, a scan or "Stay s
 
 An enrolled device never opens on a saved session: when the app starts, it ends the session and shows the launcher, because others use the device too. The PIN steps and the typed employee ID go back to the launcher when nobody gets on with them for the idle minutes, also while the handheld sleeps.
 
-These are timers in the app, not a security control: the sign-in service has its own limits (`platform/iam/README.md`, Floor session limits). Its idle limit is the same minutes plus 60 seconds, so on an enrolled device the app tells it about each touch and scan: the first at once, then at most every 30 seconds, the newest one (`src/sign-in/activity-reporter.ts`). A report that fails goes again after the pause and shows nothing. A handheld with no network for longer than the idle minutes plus 60 seconds asks for a new sign-in when its next refresh reaches the service, also if its person was working.
+These are timers in the app, not a security control: the sign-in service has its own limits (`platform/iam/README.md`, Floor session limits). Its idle limit is the same minutes plus 60 seconds, so on an enrolled device the app tells it about each touch and scan: the first at once, then at most every 30 seconds, the newest one (`src/sign-in/activity-reporter.ts`). A report that fails goes again after the pause and shows nothing. A handheld with no network for about the idle minutes asks for a new sign-in when its next refresh reaches the service, also if its person was working.
 
 ## Home
 

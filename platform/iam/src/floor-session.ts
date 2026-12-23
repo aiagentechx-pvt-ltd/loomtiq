@@ -144,7 +144,10 @@ export async function readSignedInPerson(db: IamDatabase, organizationId: string
 export type FloorContext = Parameters<typeof setSessionCookie>[0];
 
 /** The client address as the sign-in throttle reads it (null when there is none), and its user agent. */
-export function requestOrigin(ctx: FloorContext, options: FloorSignInOptions) {
+export function requestOrigin(
+  ctx: FloorContext,
+  options: Pick<FloorSignInOptions, 'trustedProxyHops'>,
+) {
   const headers = ctx.request?.headers ?? ctx.headers;
   const address = clientAddress({
     forwardedFor: headers?.get('x-forwarded-for'),

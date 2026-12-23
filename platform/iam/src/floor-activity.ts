@@ -1,8 +1,11 @@
 import { APIError, createAuthEndpoint } from 'better-auth/api';
-import { and, eq, isNull, lt, or } from 'drizzle-orm';
+import { and, eq, isNull, lt } from 'drizzle-orm';
 import * as z from 'zod';
+import { throttleAddress } from './client-address.js';
 import type { IamDatabase } from './db.js';
+import { requestOrigin } from './floor-session.js';
 import { floorSessionOf, isPastLimits, type FloorSession } from './floor-session-limits.js';
+import { createRequestLimiter } from './public-sign-in.js';
 import { storedRefreshToken } from './revoke-user.js';
 import { oauthRefreshToken, session } from './schema.js';
 
@@ -12,6 +15,11 @@ const FLOOR_ACTIVITY_PATH = '/floor/activity';
 const NO_FLOOR_SESSION = {
   code: 'NO_FLOOR_SESSION',
   message: 'This is not the token of a floor session that is still running.',
+} as const;
+
+const RATE_LIMITED = {
+  code: 'RATE_LIMITED',
+  message: 'Too many activity reports. Try again in a minute.',
 } as const;
 
 const MILLISECONDS_PER_SECOND = 1000;
@@ -24,14 +32,21 @@ const activityBody = z.object({
   idleSeconds: z.number().int().min(0).max(LONGEST_IDLE_SECONDS),
 });
 
+/** Handhelds of a site can share one address, and each reports up to twice a minute: this is 500 of them. */
+const REPORTS_PER_MINUTE = 1000;
+const RETRY_AFTER_SECONDS = '60';
+/** With no client address (the server always sets the peer), every such report shares one bucket. */
+const NO_ADDRESS_KEY = 'unknown:floor-activity';
+
 /**
- * Every handheld of a site can share one address, and each reports up to twice a minute. The
- * library's window only ends after a pause of its own length, so it has to be short.
+ * Lifts the library's own limit for this path. That one reads no peer address, so all handhelds
+ * could share one count, and it starts again only after a pause that steady reports never make.
+ * `floorActivity` has its own limit.
  */
-export const FLOOR_ACTIVITY_RATE_LIMIT = {
+export const NO_LIBRARY_LIMIT = {
   pathMatcher: (path: string) => path === FLOOR_ACTIVITY_PATH,
   window: 1,
-  max: 100,
+  max: Number.MAX_SAFE_INTEGER,
 };
 
 /** The running floor session of a refresh token that was not used or revoked yet. */
@@ -60,12 +75,15 @@ function refuse(): never {
 
 /**
  * `POST /api/auth/floor/activity`: the field app says how long ago the person at a floor device last
- * did something, and that instant restarts the idle time of the session (#641). The app names the
- * age, not the time of its clock, and an age can only shorten the time the session has left. A
- * report never moves the instant back, and never brings back a session that is past a limit: ending
- * that one is left to the next refresh. The token travels in the body, never the URL.
+ * did something, and the idle time of the session starts again from there (#641). It sends an age,
+ * because its clock can be wrong; an age is never negative, so no report claims activity in the
+ * future. A report never moves the last activity back, and never brings back a session that is past
+ * a limit: ending that one is left to the next refresh. The token travels in the body, never the
+ * URL. The per-address limit runs before any database work.
  */
-export function floorActivity(db: IamDatabase) {
+export function floorActivity(db: IamDatabase, options: { trustedProxyHops: number }) {
+  // One limiter for the plugin's life: a limiter made per request would count nothing.
+  const allow = createRequestLimiter({ limit: REPORTS_PER_MINUTE });
   return createAuthEndpoint(
     FLOOR_ACTIVITY_PATH,
     {
@@ -75,6 +93,13 @@ export function floorActivity(db: IamDatabase) {
     },
     async (ctx) => {
       ctx.setHeader('Cache-Control', 'no-store');
+      const { address } = requestOrigin(ctx, options);
+      if (!allow(address === null ? NO_ADDRESS_KEY : throttleAddress(address))) {
+        throw new APIError('TOO_MANY_REQUESTS', RATE_LIMITED, {
+          'Cache-Control': 'no-store',
+          'Retry-After': RETRY_AFTER_SECONDS,
+        });
+      }
       const report = activityBody.safeParse(ctx.body);
       if (!report.success) {
         return refuse();
@@ -88,12 +113,7 @@ export function floorActivity(db: IamDatabase) {
       await db
         .update(session)
         .set({ lastActiveAt: activeAt })
-        .where(
-          and(
-            eq(session.id, floorSession.id),
-            or(isNull(session.lastActiveAt), lt(session.lastActiveAt, activeAt)),
-          ),
-        );
+        .where(and(eq(session.id, floorSession.id), lt(session.lastActiveAt, activeAt)));
       return ctx.json({ recorded: true });
     },
   );
