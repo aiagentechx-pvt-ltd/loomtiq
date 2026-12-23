@@ -1,5 +1,6 @@
 import type { InspectionSetup, InspectionStandard, ReceivingFinding } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
+import type { Quantity } from '@loomtiq/quantity';
 import type { CommandSession } from '@loomtiq/write';
 import type { ScoringParameters } from '../domain/scoring/method';
 import type { ScoringRegistry } from '../domain/scoring/registry';
@@ -17,6 +18,22 @@ export interface NestedCall {
   readonly executeNested: CommandSession<unknown>['executeNested'];
   readonly branchId: string;
   readonly command: unknown;
+}
+
+/** A stock key a decision or a move took stock from, with what other open requests wait for on it. */
+export interface MovedStockKey {
+  readonly stockKeyId: string;
+  readonly moved: readonly Quantity[];
+  readonly waiting: readonly Quantity[];
+}
+
+/** A stock key that held more than its requests cover, both in the item's base unit. */
+export interface UncoveredStockKey {
+  readonly stockKeyId: string;
+  /** On hand before this transaction's movement. */
+  readonly held: Quantity;
+  /** Moved, plus what the other open requests still wait for. */
+  readonly covered: Quantity;
 }
 
 /** The place a stock key sits in, as the host reads it from inventory. */
@@ -54,6 +71,15 @@ export interface QualityPorts {
   readonly lookupStockLocationType: (tx: AppDatabase, stockKeyId: string) => Promise<string | null>;
   /** Changes a stock status through inventory (QA-T03). */
   readonly changeStockStatus: (call: NestedCall) => Promise<unknown>;
+  /**
+   * Of the stock keys a decision or a move to inspection just took stock from, those that still
+   * hold more than the other open requests wait for. Runs in its transaction, after the movement.
+   */
+  readonly findUncoveredStock: (
+    tx: AppDatabase,
+    branchId: string,
+    movedKeys: readonly MovedStockKey[],
+  ) => Promise<readonly UncoveredStockKey[]>;
   /**
    * Moves stock through inventory's transfer (INS-T05). Without it, moving a lot to an inspection
    * place is a wiring mistake.

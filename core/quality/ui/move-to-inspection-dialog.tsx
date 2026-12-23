@@ -14,8 +14,8 @@ import {
   type SelectOption,
 } from '@loomtiq/ui/form';
 import { useBranchClock, useMessages } from '@loomtiq/ui/shell';
-import { refusalSentence } from '@loomtiq/write/envelope';
 import type { QualityReadApi } from './quality-read-api';
+import { receiptRefusalWords } from './receipt-refusal-words';
 
 export interface MoveToInspectionDialogProps {
   api: QualityReadApi;
@@ -58,7 +58,7 @@ function useMove({ api, row, onMoved }: MoveToInspectionDialogProps) {
     try {
       const outcome = await send(command, (sent) => api.moveToInspection(sent));
       if (!outcome.ok) {
-        setFailure(refusalSentence(outcome.failure));
+        setFailure(receiptRefusalWords(outcome.failure, t));
         return;
       }
       ids.finish();

@@ -9,6 +9,7 @@ import {
   checkAttributeValues,
   readItemsKeptInUnits,
   readLocationsByIds,
+  readUncoveredStock,
   readStockKeyLocationType,
   readStockKeyPlaces,
   receiveStockCommand,
@@ -369,6 +370,8 @@ function qualityPorts(
         }),
         call.command,
       ),
+    findUncoveredStock: (tx, branchId, movedKeys) =>
+      readUncoveredStock(tx, { branchId, ports: inventory }, movedKeys),
     transferStock: (call) =>
       call.executeNested(
         transferCommand({

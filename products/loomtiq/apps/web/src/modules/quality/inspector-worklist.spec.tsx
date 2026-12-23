@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   inspectionMoveErrors,
   moveToInspectionSchema,
+  qualityDecisionErrors,
   type InspectionPlace,
   type WorklistRow,
 } from '@loomtiq/contracts';
@@ -696,6 +697,33 @@ describe('inspector worklist', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
     expect(move.mock.calls[1]).toEqual(move.mock.calls[0]);
+  });
+
+  it('#900 TC1 a refused move names the lot and both quantities, with what each one is', async () => {
+    const api = new MemoryQualityReadApi([await heldRow('ready', 'QR-RAISED')]);
+    const difference = 'LOT-7: 55 KGM / 50 KGM';
+    const { code, message } = qualityDecisionErrors.heldStockNotCovered;
+    vi.spyOn(api, 'moveToInspection').mockResolvedValue({
+      ok: false,
+      failure: {
+        code,
+        message,
+        fields: [{ field: 'requestId', message: `${message} ${difference}` }],
+      },
+    });
+    renderMovable(api);
+    await boardLoaded();
+    fireEvent.click(
+      within(cardOf('QR-RAISED')).getByRole('button', { name: 'Move to inspection' }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.mouseDown(within(dialog).getByLabelText('Inspection place'));
+    fireEvent.click(await screen.findByTitle('INS-01 Inspection area'));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Move' }));
+
+    expect(
+      await within(dialog).findByText(`(on hold / requested): ${difference}`, { exact: false }),
+    ).toBeInTheDocument();
   });
 
   it('INS-T06 TC4 INS-U3 TC7 shows the refusal message in the dialog and reuses the command id on the next confirm', async () => {

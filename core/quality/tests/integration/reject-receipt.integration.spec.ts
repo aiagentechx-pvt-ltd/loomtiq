@@ -71,7 +71,7 @@ describe('reject a whole receipt', () => {
     const branch = branchOf(home(), 0);
     const command = rejectReceiptCommand({
       branchId: branch.id,
-      ports: { changeStockStatus: status.changeStockStatus },
+      ports: status,
     });
     return executeCommand(await callerOf(options.user ?? clerk(), options.granted), command, body);
   }
@@ -213,7 +213,7 @@ describe('reject a whole receipt', () => {
         await callerOf(clerk()),
         rejectReceiptCommand({
           branchId: branch.id,
-          ports: { changeStockStatus },
+          ports: { ...refusing, changeStockStatus },
         }),
         rejectBody(),
       ),
