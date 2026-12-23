@@ -25,6 +25,8 @@ export interface LauncherProps {
   failed: boolean;
   /** Set when the last person was signed out for being idle this many minutes. */
   idleSignedOutMinutes?: number;
+  /** What to say or do about this device's enrolment; draws nothing when it is in order. */
+  enrolmentNotice: ReactNode;
   /** Badge scan. Turned off with its reason until that feature gives it. */
   signInCard?: ReactNode;
   /** Tap-card row. Turned off with its reason until that feature gives it. */
@@ -44,6 +46,7 @@ export function Launcher({
   waiting,
   failed,
   idleSignedOutMinutes,
+  enrolmentNotice,
   signInCard,
   tapCardRow,
   recentUsers,
@@ -78,6 +81,7 @@ export function Launcher({
       {idleSignedOutMinutes !== undefined && (
         <MessageText messageKey="floor.idle.signedOut" values={{ minutes: idleSignedOutMinutes }} />
       )}
+      {enrolmentNotice}
       <LauncherCard>
         {signInCard ?? <ViewfinderCard offReasonKey="floor.signIn.off.badgeCard" />}
       </LauncherCard>

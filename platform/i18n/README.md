@@ -162,6 +162,21 @@ pnpm exec nx test platform-i18n
 | bn, hi, ta, si                           | `floor.receive.pauseReason.send`         |
 | bn, hi, ta, si                           | `floor.receive.pauseReason.empty`        |
 | bn, hi, ta, si                           | `floor.textField.count`                  |
+| bn, hi, ta, si                           | `floor.device.enrol`                     |
+| bn, hi, ta, si                           | `floor.device.enrolHint`                 |
+| bn, hi, ta, si                           | `floor.device.codeHint`                  |
+| bn, hi, ta, si                           | `floor.device.checking`                  |
+| bn, hi, ta, si                           | `floor.device.codeRefused`               |
+| bn, hi, ta, si                           | `floor.device.codeNotChecked`            |
+| bn, hi, ta, si                           | `floor.device.codeNeedsNetwork`          |
+| bn, hi, ta, si                           | `floor.device.codeNotSaved`              |
+| bn, hi, ta, si                           | `floor.device.enrolled`                  |
+| bn, hi, ta, si                           | `floor.device.place`                     |
+| bn, hi, ta, si                           | `floor.device.done`                      |
+| bn, hi, ta, si                           | `floor.device.noLongerEnrolled`          |
+| bn, hi, ta, si                           | `floor.device.storeFailed`               |
+| bn, hi, ta, si                           | `floor.device.notRead`                   |
+| bn, hi, ta, si                           | `floor.device.tryAgain`                  |
 
 A new key the field app starts to use is added to all four files; the field-app language spec fails until it is.
 

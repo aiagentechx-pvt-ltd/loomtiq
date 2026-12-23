@@ -3483,6 +3483,25 @@ export const en = {
   'floor.signIn.off.tapRow': 'Tap-card sign-in is not switched on yet',
   'floor.signIn.off.recent':
     'Recent people are not shown until sign-in by badge or PIN is switched on',
+  'floor.device.enrol': 'Enrol this device',
+  'floor.device.enrolHint':
+    'Scan or type the device code an administrator made for this device. It works once it is accepted here.',
+  'floor.device.codeHint': 'Scan or type the device code',
+  'floor.device.checking': 'Checking the device code',
+  'floor.device.codeRefused': 'This device code is not valid. Ask an administrator for a new one.',
+  'floor.device.codeNotChecked':
+    'The device code could not be checked, so nothing was saved. Try again.',
+  'floor.device.codeNeedsNetwork':
+    'The device code is checked over the network. Connect, then enter it again.',
+  'floor.device.codeNotSaved': 'This device could not save the device code. Enter it again.',
+  'floor.device.enrolled': 'This device is enrolled',
+  'floor.device.place': 'Where it is kept: {place}',
+  'floor.device.done': 'Go to sign-in',
+  'floor.device.noLongerEnrolled':
+    'This device is no longer enrolled. Ask an administrator for a new device code.',
+  'floor.device.storeFailed': 'The saved device code could not be read. Enrol this device again.',
+  'floor.device.notRead': 'The sign-in settings of this device could not be read.',
+  'floor.device.tryAgain': 'Try again',
   'floor.lookup.title': 'Stock lookup',
   'floor.lookup.hint': 'Scan a unit or a bin',
   'floor.lookup.status.available': 'Available',

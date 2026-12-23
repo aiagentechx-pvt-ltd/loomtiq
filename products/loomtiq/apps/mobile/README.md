@@ -23,6 +23,22 @@ The status strip on the launcher and on every screen says Online or Offline from
 | `EXPO_PUBLIC_IDLE_MINUTES`          | Environment. Whole minutes, above zero. Shown in the shared-device line; no touch this long signs out soon. |
 | `EXPO_PUBLIC_API_BASE_URL`          | Environment. The API origin the app registers its push token with, such as `http://10.0.2.2:3000`.          |
 
+## Enrolment
+
+A shared handheld is enrolled once: an administrator makes a device code in the web app, and a person scans or types it here. On a device that is not enrolled the launcher shows "Enrol this device" (`src/enrolment/enrol-device.tsx`). The code is checked with `POST {issuer}/floor/device` first and stored only when the service accepts it, in secure storage on the device, so the device is still enrolled after a restart. The screen then shows the place the device is kept at. The code is never logged and never shown after it is entered; leaving the screen while it is checked stores nothing.
+
+`src/enrolment/use-floor-device.ts` holds the enrolment. The launcher reads it from the service each time it shows, and again when the network is back after a read that failed:
+
+| What the launcher finds                                   | What it shows                                                         |
+| --------------------------------------------------------- | --------------------------------------------------------------------- |
+| No device code stored                                     | "Enrol this device"                                                   |
+| The service refuses the stored code (revoked or replaced) | "This device is no longer enrolled" and the enrol button              |
+| Secure storage cannot be read                             | "The saved device code could not be read" and the button              |
+| No answer yet since the app started                       | "The sign-in settings of this device could not be read" and Try again |
+| No answer, after an earlier good one                      | Nothing new: the last good answer stays                               |
+
+The unit, gate and idle minutes still come from the build settings above, not from the enrolment.
+
 ## Home
 
 `src/home/home.tsx` draws `MOB-Home`: the greeting with the person's name (`GET /auth/context`, `employee.name`; until it answers, or if it fails, the employee code from the access token's `login_id` claim), the gate under it, the queue card, the gate pass inbox button, Receive, Putaway, Stock lookup, RFID sweep, the "Scan anything" card and the scan dock. The menu button (first in the header) opens a sheet over the screen with the employee code and Sign out; sign-out still stops push before it clears the session. Role and shift are not drawn: nothing provides them. A failed scan says "Needs the network" only when the server was unreachable, "You may not look up stock" on a refusal of rights, and "The scan could not be checked" otherwise. The status strip clock changes on the minute.
@@ -151,6 +167,8 @@ First build, with the Gradle cache partly warm: Gradle took 6 minutes 56 seconds
 | Field app       | This Expo development build, Android only.                                                                                                              |
 | Redirect scheme | `com.loomtiq.field`, the custom scheme the native sign-in redirect uses.                                                                                |
 | Launcher        | The signed-out screen: header, language row, the typed sign-in button, and the badge card, tap row and recent heading, each turned off with its reason. |
+| Device code     | The secret an administrator makes for one handheld. The app stores it at enrolment. The kit and the sign-in service call it the device credential.      |
+| Enrolled device | A handheld that holds a device code the sign-in service accepts.                                                                                        |
 | Slot            | A launcher prop drawn turned off with a reason until its feature fills it.                                                                              |
 | Route           | One place the app can show (`AppRoute`).                                                                                                                |
 | Route map       | `src/navigation/routes.ts`: the routes and the built screens.                                                                                           |
@@ -191,3 +209,5 @@ First build, with the Gradle cache partly warm: Gradle took 6 minutes 56 seconds
 | "The result is not known" after a scan on Receive           | The scan got no answer. Nothing else is recorded until it is judged: press "Send the scan again"; the same body and `commandId` go, so it is never recorded twice.                                                                       |
 | Recording is off on Receive, with a reason under the pallet | The reason names it: the pack's package types carry no `mayContain`, the receipt is not a draft, the branch date is not set, or the device is offline.                                                                                   |
 | The pause button reads "Send the pause again"               | The last send got no answer (no network, a 500). The screen keeps the command: pressing sends the same body with the same `commandId`, and the server applies it once.                                                                   |
+| The launcher says "This device is no longer enrolled"       | The service refused the stored device code: an administrator revoked it or made a new one. Make a new device code in the web app and enrol the device again.                                                                             |
+| "The device code could not be checked" at enrolment         | The service answered, but not with this device's settings: too many tries, a server fault, or an app and service of different versions. Nothing was stored. Wait a minute and enter the code again.                                      |
