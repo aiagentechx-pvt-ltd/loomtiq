@@ -173,6 +173,7 @@ export class MemoryShippingApi implements ShippingApi {
       vehicleRef: content.vehicleRef,
       driverName: content.driverName,
       sealRef: content.sealRef,
+      deliveryNoteRef: content.deliveryNoteRef,
       passNumber: result.passNumber,
       passCode: result.passCode,
       createdBy: { id: shippingSampleIds.clerk, name: 'Clerk One' },

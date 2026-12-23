@@ -1,78 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
-import { z } from 'zod';
-import { unitLookupSchema, waitingLimits } from '@loomtiq/contracts';
-import { BASE_UNITS } from '@loomtiq/quantity';
-import { LoadingState, type LookupOption } from '@loomtiq/ui/form';
+import { waitingLimits } from '@loomtiq/contracts';
+import { LoadingState } from '@loomtiq/ui/form';
 import { AccessDenied } from '@loomtiq/ui/shell';
 import { GateScreen, httpGateApi, type ExpectedReceiptChoice } from '@loomtiq/gate/ui';
 import { httpPurchasingApi } from '@loomtiq/purchasing/ui';
 import { useSession } from '../../session/session';
 import { allows, allowsScreen } from '../registry';
+import { useWeightUnits } from '../weight-units';
 
 const EXPECTED_PAGE_SIZE = 50;
-const UNIT_LOOKUP_PATH = '/master-data/reference/lookups/units';
-const UNIT_LOOKUP_PAGE_SIZE = 100;
-const WEIGHT_DIMENSION = 'mass';
-
-const unitLookupEnvelope = z.object({ ['data']: unitLookupSchema });
-
-/** The mass base unit leads, because the weight fields default to the first unit; the rest keep the catalogue's order. */
-function baseUnitFirst<Unit extends { standardCode: string }>(units: readonly Unit[]): Unit[] {
-  const baseUnit = BASE_UNITS.mass;
-  return [
-    ...units.filter((unit) => unit.standardCode === baseUnit),
-    ...units.filter((unit) => unit.standardCode !== baseUnit),
-  ];
-}
-
-type WeightUnitsLoad =
-  { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; units: readonly LookupOption[] };
-
-/**
- * The mass units of the unit catalogue. A failed read keeps the weight fields off and says so,
- * and `retry` reads again without hiding the form, so what the guard typed stays.
- */
-function useWeightUnits(): { load: WeightUnitsLoad; retry: () => void } {
-  const [load, setLoad] = useState<WeightUnitsLoad>({ kind: 'loading' });
-  const [attempt, setAttempt] = useState(0);
-  const retry = useCallback(() => {
-    setAttempt((count) => count + 1);
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    const query = new URLSearchParams({
-      dimension: WEIGHT_DIMENSION,
-      pageSize: String(UNIT_LOOKUP_PAGE_SIZE),
-    });
-    void fetch(`${UNIT_LOOKUP_PATH}?${query.toString()}`, { credentials: 'same-origin' })
-      .then((response) => {
-        if (!response.ok) {
-          throw new Error(`GET ${UNIT_LOOKUP_PATH} answered ${String(response.status)}`);
-        }
-        return response.json();
-      })
-      .then((body) => {
-        if (cancelled) return;
-        const lookup = unitLookupEnvelope.parse(body);
-        setLoad({
-          kind: 'ready',
-          units: baseUnitFirst(
-            lookup['data'].rows.filter((unit) => unit.dimension === WEIGHT_DIMENSION),
-          ).map((unit) => ({ value: unit.code, label: unit.name })),
-        });
-      })
-      // A guard can still gate a vehicle in without weights, so a failed read leaves the fields off.
-      .catch(() => {
-        if (!cancelled) setLoad({ kind: 'failed' });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [attempt]);
-
-  return { load, retry };
-}
 
 function useExpectedReceiptChoices() {
   const [choices, setChoices] = useState<readonly ExpectedReceiptChoice[] | null>(null);
@@ -153,7 +89,11 @@ export default function GatePage() {
       expectedReceiptChoices={choices}
       loadWaiting={loadWaiting}
       uploadPhoto={(file) => purchasing.uploadPhoto(file)}
-      weightUnits={weightUnitsLoad.kind === 'ready' ? weightUnitsLoad.units : undefined}
+      weightUnits={
+        weightUnitsLoad.kind === 'ready'
+          ? weightUnitsLoad.units.map(({ code, name }) => ({ value: code, label: name }))
+          : undefined
+      }
       weightUnitsFailed={
         weightUnitsLoad.kind === 'failed' ? { onRetry: retryWeightUnits } : undefined
       }

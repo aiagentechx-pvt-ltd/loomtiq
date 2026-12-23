@@ -4,18 +4,24 @@ import axe from 'axe-core';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { purchasingCommandErrors } from '@loomtiq/contracts';
-import {
-  httpPurchasingApi,
-  MemoryPurchasingApi,
-  NewExpectedReceipt,
-  receivingSamplePeople,
-  type PurchasingApi,
-} from '@loomtiq/purchasing/ui';
+import { httpPurchasingApi, type PurchasingApi } from '@loomtiq/purchasing/ui';
 import { UiKitProvider } from '@loomtiq/ui/shell';
 import type { MenuResponse } from '../../session/menu';
 import { bodyOf, busyGateway, expiredSignIn, type FetchStub } from '../lost-answer-fixtures';
-import { SignedIn } from '../signed-in';
 import InboundPage from './inbound-page';
+import {
+  arrivalDate,
+  chooseSupplier,
+  fillIn,
+  memoryApi,
+  openScreen,
+  pickSupplier,
+  quantityOf,
+  saveButton,
+  tickLine,
+  typeQuantity,
+  wholeUnitLine,
+} from './new-expected-receipt-fixtures';
 import NewExpectedReceiptPage from './new-expected-receipt-page';
 
 const page = vi.hoisted((): { api: PurchasingApi | null; actions: string[] } => ({
@@ -40,59 +46,15 @@ vi.mock('../../session/session', () => ({
   }),
 }));
 
-const memoryApi = () =>
-  new MemoryPurchasingApi({ currentUserId: receivingSamplePeople.counter.id });
-
 beforeEach(() => {
   localStorage.clear();
   page.api = null;
   page.actions = ['view', 'save', 'edit'];
 });
-afterEach(cleanup);
-
-function openScreen(api: PurchasingApi, { onSaved = vi.fn(), onBack = vi.fn() } = {}) {
+afterEach(() => {
+  vi.unstubAllGlobals();
   cleanup();
-  render(
-    <SignedIn>
-      <NewExpectedReceipt api={api} onSaved={onSaved} onBack={onBack} />
-    </SignedIn>,
-  );
-  return { onSaved, onBack };
-}
-
-async function pickSupplier(name: string) {
-  fireEvent.mouseDown(await screen.findByRole('combobox', { name: /Supplier/ }));
-  const option = (await screen.findAllByTitle(name)).at(-1);
-  if (!option) throw new Error(`No supplier ${name} is offered.`);
-  await userEvent.click(option);
-}
-
-/** The sample supplier with one line in a unit counted whole and one in a unit with six decimals. */
-async function chooseSupplier(name = 'SUP-002 Second Supplier') {
-  await pickSupplier(name);
-  await screen.findByRole('table', { name: 'Open order lines' });
-}
-
-const wholeUnitLine = 'PO-0013 line 1';
-const tickLine = (line: string) =>
-  userEvent.click(screen.getByRole('checkbox', { name: `Use ${line}` }));
-const quantityOf = (line: string) => screen.getByRole('textbox', { name: `Quantity of ${line}` });
-const typeQuantity = (line: string, value: string) =>
-  fireEvent.change(quantityOf(line), { target: { value } });
-const saveButton = () => screen.getByRole('button', { name: /Save and submit$/ });
-const arrivalDate = () => screen.getByRole('textbox', { name: /Arrival date/ });
-
-function enterArrivalDate() {
-  fireEvent.mouseDown(arrivalDate());
-  fireEvent.change(arrivalDate(), { target: { value: '2026-12-28' } });
-  fireEvent.keyDown(arrivalDate(), { key: 'Enter', keyCode: 13 });
-}
-
-async function fillIn() {
-  await chooseSupplier();
-  await tickLine(wholeUnitLine);
-  enterArrivalDate();
-}
+});
 
 function renderBoardAndEntry(path: string) {
   render(
@@ -137,6 +99,30 @@ describe('opening a new expected receipt', () => {
       expect(await screen.findByText(/AUTH-005/)).toBeInTheDocument();
     },
   );
+
+  it('#39 TC2 weights take the decimals the unit list gives their unit', async () => {
+    page.api = memoryApi();
+    const pound = {
+      id: '0199b2a0-7c31-7abc-8def-000000000076',
+      code: 'LBR',
+      name: 'Pound',
+      standardCode: 'LBR',
+      dimension: 'mass',
+      decimals: 1,
+    };
+    const units = { rows: [pound], total: 1, page: 1, pageSize: 100 };
+    vi.stubGlobal('fetch', () => Promise.resolve(Response.json({ ['data']: units })));
+    renderBoardAndEntry('/purchasing/inbound/new');
+    await chooseSupplier();
+    await tickLine(wholeUnitLine);
+    await userEvent.click(screen.getByRole('button', { name: `Add package to ${wholeUnitLine}` }));
+
+    const netWeight = screen.getByRole('textbox', { name: /^Net weight of package 1/ });
+    await waitFor(() => expect(netWeight).toBeEnabled());
+    fireEvent.change(netWeight, { target: { value: '1.25' } });
+
+    expect(netWeight).toHaveAccessibleDescription(/allows at most 1 decimals/);
+  });
 
   it('#38 TC1 another supplier starts with no line chosen', async () => {
     openScreen(memoryApi());
@@ -398,11 +384,7 @@ describe('letting go of a receipt that was not submitted', () => {
 
 describe('accessibility of the new expected receipt', () => {
   it.each(['light', 'dark'] as const)('#38 TC11 has no axe violations in %s', async (scheme) => {
-    const { container } = render(
-      <UiKitProvider timeZone="UTC" colorScheme={scheme}>
-        <NewExpectedReceipt api={memoryApi()} onSaved={vi.fn()} onBack={vi.fn()} />
-      </UiKitProvider>,
-    );
+    const { container } = openScreen(memoryApi(), { colorScheme: scheme });
     await chooseSupplier();
     await tickLine(wholeUnitLine);
     typeQuantity(wholeUnitLine, '12.5');

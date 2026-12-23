@@ -18,6 +18,7 @@ import type {
   PackageLabels,
   PackageWeightReasons,
   PackageWeightResult,
+  packageTypesSchema,
   OrderImportCommitResult,
   PackingListCommitResult,
   PackingListImport,
@@ -39,6 +40,7 @@ import type {
   WaitingStatusPage,
 } from '@loomtiq/contracts';
 import type { WriteFailureBody } from '@loomtiq/write/envelope';
+import type { z } from 'zod';
 
 /** The inbound board talks to this port. The HTTP client and the sample store both fit. */
 export interface PurchasingReadApi {
@@ -106,11 +108,16 @@ export interface PurchasingReceivingApi {
 export type ExpectedReceiptWriteResult =
   { ok: true; result: ExpectedReceiptResult } | { ok: false; failure: WriteFailureBody };
 
+/** The edition's package types, each with the attributes a package of the type carries. */
+export type PackageTypes = z.infer<typeof packageTypesSchema>;
+
 /** Entering an expected receipt by hand: the open order lines to pick from, and its commands. */
 export interface PurchasingEntryApi {
   /** Active suppliers with an open order line at the active branch, by name. */
   openOrderSuppliers(): Promise<OpenOrderSuppliers>;
   openOrderLines(query: OpenOrderLinesQuery): Promise<OpenOrderLinePage>;
+  /** The package types of the edition's pack; none when it has no pack. */
+  packageTypes(): Promise<PackageTypes>;
   saveExpectedReceipt(command: SaveExpectedReceiptInput): Promise<ExpectedReceiptWriteResult>;
   submitExpectedReceipt(command: SubmitExpectedReceiptInput): Promise<ExpectedReceiptWriteResult>;
   voidExpectedReceipt(command: VoidExpectedReceiptInput): Promise<ExpectedReceiptWriteResult>;

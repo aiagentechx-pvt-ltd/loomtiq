@@ -83,7 +83,11 @@ describe('gate page', () => {
         { module: 'gate', menu: 'visit', actions: ['view'] },
         { module: 'purchasing', menu: 'expected-receipt', actions: ['view'] },
       ]),
-    ).toEqual(['Warehouse · GRN / Gate entry', 'Warehouse · GRN / Inbound control tower']);
+    ).toEqual([
+      'Overview / Executive MIS',
+      'Warehouse · GRN / Gate entry',
+      'Warehouse · GRN / Inbound control tower',
+    ]);
   });
 
   it('RCV-T20 TC3 a scanned gate pass code is looked up through the purchasing client', async () => {
