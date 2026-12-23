@@ -11,6 +11,15 @@ import { MobileUiProvider } from '@loomtiq/mobile-ui';
 import { CONNECTION_CHECK_SECONDS } from '../connection/use-connection';
 import { FieldSession } from '../sign-in/field-session';
 
+let mockCameraRefused: () => void = () => undefined;
+
+jest.mock('@loomtiq/mobile-kit/device', () => ({
+  BarcodeCamera: ({ onRefused }: { onRefused: () => void }) => {
+    mockCameraRefused = onRefused;
+    return null;
+  },
+}));
+
 const DEVICE_CODE = 'device-code-of-the-gate-handheld';
 
 const settings = {
@@ -277,4 +286,28 @@ it('#645 TC1 the enrol button is off while a password sign-in is running', async
   await fireEvent.press(screen.getByText(translate('floor.signIn.passwordAction')));
   await fireEvent.press(screen.getByText(translate('floor.device.enrol')));
   expect(screen.queryByText(translate('floor.device.enrolHint'))).toBeNull();
+});
+
+it('#645 TC2 refusing the camera late does not hide the check or the enrolment', async () => {
+  let answerDeviceRead: (answer: Response) => void = () => undefined;
+  deviceReadAnswers(() => new Promise((resolve) => (answerDeviceRead = resolve)));
+  await openApp(storeHolding(null));
+  await enterDeviceCode();
+  await fireEvent.press(screen.getByText(translate('floor.dock.mode.camera')));
+  await act(async () => mockCameraRefused());
+  expect(screen.getByText(translate('floor.device.checking'))).toBeTruthy();
+
+  await act(async () => answerDeviceRead(accepted()));
+  await act(async () => mockCameraRefused());
+  expect(screen.getByText(translate('floor.device.enrolled'))).toBeTruthy();
+});
+
+it('#645 TC3 a refused camera says so and the code can still be typed', async () => {
+  deviceReadAnswers(accepted);
+  await openApp(storeHolding(null));
+  await fireEvent.press(await enrolButton());
+  await fireEvent.press(screen.getByText(translate('floor.dock.mode.camera')));
+  await act(async () => mockCameraRefused());
+  expect(screen.getAllByText(translate('floor.dock.device.cameraRefused'))).not.toHaveLength(0);
+  expect(screen.getByLabelText(translate('floor.dock.label'))).toBeTruthy();
 });

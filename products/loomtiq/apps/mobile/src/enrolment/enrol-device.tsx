@@ -82,20 +82,26 @@ function useEnrolment({ store, issuer, onEnrolled }: EnrolDeviceProps) {
     checking.current = false;
   };
 
-  const cameraRefused = () => {
-    if (!checking.current) {
-      setStep({ name: 'asking', problemKey: 'floor.dock.device.cameraRefused' });
-    }
-  };
+  // Only while a code is asked for: the camera prompt can be answered during a check or after it.
+  const showCameraRefused = () =>
+    setStep((current) =>
+      current.name === 'asking'
+        ? { name: 'asking', problemKey: 'floor.dock.device.cameraRefused' }
+        : current,
+    );
 
-  return { step, takeCode, cameraRefused };
+  return { step, takeCode, showCameraRefused };
 }
 
 function messageOf(step: EnrolStep): MessageKey | undefined {
-  if (step.name === 'asking') {
-    return step.problemKey;
+  switch (step.name) {
+    case 'asking':
+      return step.problemKey;
+    case 'checking':
+      return 'floor.device.checking';
+    case 'enrolled':
+      return 'floor.device.enrolled';
   }
-  return step.name === 'checking' ? 'floor.device.checking' : 'floor.device.enrolled';
 }
 
 /** Speaks a message that appears away from the field: a screen reader stays on the field. */
@@ -134,7 +140,7 @@ function EnrolledCard({
  */
 export function EnrolDevice(props: EnrolDeviceProps) {
   const { t } = useMobileUi();
-  const { step, takeCode, cameraRefused } = useEnrolment(props);
+  const { step, takeCode, showCameraRefused } = useEnrolment(props);
   useAnnouncement(messageOf(step));
   useBackPress(props.onClose);
   return (
@@ -149,7 +155,7 @@ export function EnrolDevice(props: EnrolDeviceProps) {
             onScan={takeCode}
             lastCode={undefined}
             placeholderKey="floor.device.codeHint"
-            onCameraRefused={cameraRefused}
+            onCameraRefused={showCameraRefused}
           />
         )
       }
