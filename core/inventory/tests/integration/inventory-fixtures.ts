@@ -4,12 +4,7 @@ import { uuidv7 } from '@loomtiq/db';
 import { saveSeries } from '@loomtiq/numbering';
 import { asUser, type SeededTenant, type SeededUser, type TestDatabase } from '@loomtiq/testing';
 import { executeCommand, type CommandDefinition, type WriteCaller } from '@loomtiq/write';
-import {
-  applyItemChange,
-  locationPath,
-  permissions,
-  receiveStockCommand,
-} from '../../index';
+import { applyItemChange, locationPath, permissions, receiveStockCommand } from '../../index';
 import { readBalances } from '../../infra/balance-repository';
 import { insertLocation } from '../../infra/location-repository';
 import type { balance, movement, movementLine, stockKey } from '../../infra/schema';
@@ -114,17 +109,25 @@ export async function seedItem(options: { unit: string; decimals?: number; activ
   return item.id;
 }
 
+/**
+ * Numbers the seeded places, so no two share a path. Named by the end of an id, two collided in a run
+ * of INV-T23 TC6 (#18). A whole id would pass the 40-character limit on a code.
+ */
+let seededLocations = 0;
+
 export async function seedLocation(type: string, onBranch: 0 | 1 = 0) {
   const id = uuidv7();
+  seededLocations += 1;
+  const code = `${type}-${String(seededLocations).padStart(4, '0')}`;
   await asUser(db(), clerk(), (tx) =>
     insertLocation(tx, {
       id,
       branchId: branchId(onBranch),
       parentId: null,
       locationType: type,
-      code: `${type}-${id.slice(-8)}`,
+      code,
       name: type,
-      path: locationPath(null, `${type}-${id.slice(-8)}`),
+      path: locationPath(null, code),
       tenantId: clerk().tenantId,
       actorId: clerk().id,
       at: new Date(),

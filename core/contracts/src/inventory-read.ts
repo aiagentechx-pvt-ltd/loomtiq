@@ -128,6 +128,8 @@ export const ledgerRowSchema = z.object({
   /** As entered. */
   quantity: signedQuantitySchema,
   baseQuantity: signedQuantitySchema,
+  /** `in` when the stock key the read is filtered by gained the quantity, `out` when it lost it; absent on other reads. */
+  direction: z.enum(['in', 'out']).optional(),
   reasonCode: z.string().nullable(),
   sourceDocument: z.object({ type: z.string(), id: id.nullable(), code: z.string() }).nullable(),
   postedBy: z.object({ id, name: z.string() }),

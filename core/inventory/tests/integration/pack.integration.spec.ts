@@ -5,6 +5,7 @@ import { asUser, auditEntryProbe, useTestDatabase } from '@loomtiq/testing';
 import type { CommandDefinition } from '@loomtiq/write';
 import {
   packCommand,
+  readLedger,
   receiveStockCommand,
   reverseMovementCommand,
   setTrackingDimensionsCommand,
@@ -28,6 +29,7 @@ import {
   useFixtureDatabase,
 } from './inventory-fixtures';
 import { unitReads } from './handling-unit-fixtures';
+import { stockReaderOf, stockReadPorts } from './stock-read-fixture';
 
 const DAY = '2026-12-17';
 const RED = { code: 'attr_a', value: 'red', source: 'supplier' };
@@ -520,6 +522,22 @@ describe('pack and unpack', () => {
     });
     expect(await snapshot()).toEqual(afterPack);
     expect(await balanceOf(unitKey)).toBe('90.000000');
+  });
+
+  it('#991 TC3 reads a pack at one place as out for the loose key and in for the key in the unit', async () => {
+    const itemId = await unitItem();
+    const looseKeyId = await looseKey(itemId, await seedLocation('storage'), 'CR-FROM');
+    const { data: packed } = await pack({ kind: 'new', code: 'CR-TO', typeKey: 'type_crate' }, [
+      looseKeyId,
+    ]);
+    const packRowsOf = async (stockKeyId: string) => {
+      const query = { stockKeyId, movementType: 'pack', pageSize: 50 };
+      return (await readLedger(stockReaderOf(database, clerk()), stockReadPorts(), query)).rows;
+    };
+
+    const quantity = nar('10');
+    expect(await packRowsOf(looseKeyId)).toMatchObject([{ direction: 'out', quantity }]);
+    expect(await packRowsOf(firstKeyOf(packed))).toMatchObject([{ direction: 'in', quantity }]);
   });
 });
 

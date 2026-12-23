@@ -1,4 +1,4 @@
-import { Pressable, Text } from 'react-native';
+import { Pressable, Text, TextInput } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { translate, type MessageKey } from '@loomtiq/i18n';
 import { MobileUiProvider } from '../provider/mobile-ui-provider';
@@ -35,6 +35,20 @@ it('MUI-FA05 TC1 F03b-1 TC1 the field keeps focus after Enter and holds the soft
   expect(field.props.autoFocus).toBe(true);
   expect(field.props.submitBehavior).toBe('submit');
   expect(field.props.showSoftInputOnFocus).toBe(false);
+});
+
+it('#902 TC2 the field takes the focus back when another field gives it up, and not when it is lent', async () => {
+  const dockWith = (focusLent: boolean) => (
+    <MobileUiProvider>
+      <ScanDock onScan={jest.fn()} focusLent={focusLent} />
+    </MobileUiProvider>
+  );
+  const view = await render(dockWith(false));
+  const focus = jest.spyOn(TextInput.prototype, 'focus').mockClear();
+  await view.rerender(dockWith(true));
+  expect(focus).not.toHaveBeenCalled();
+  await view.rerender(dockWith(false));
+  expect(focus).toHaveBeenCalledTimes(1);
 });
 
 it('MUI-FA05 TC1 F03b-1 TC2 a blank Enter does nothing', async () => {

@@ -79,6 +79,7 @@ function worklistRowOf(
   const keys = names.unitKeys.get(record.id);
   const progress = names.progress.get(record.id);
   const inspectionStandard = names.standards.get(record.id);
+  const receipt = receiptOf(record);
   return worklistRowSchema.parse({
     requestId: record.id,
     number: record.number,
@@ -115,6 +116,7 @@ function worklistRowOf(
     ...(keys === undefined ? {} : { unitCount: keys.length }),
     ...(progress === undefined ? {} : { inspection: progress }),
     ...(inspectionStandard === undefined ? {} : { inspectionStandard }),
+    ...(receipt === null ? {} : { receipt }),
     receiptResult: receiptResultOf(record, names.receiptResults),
   });
 }
@@ -234,6 +236,9 @@ export async function readWorklist(
     ...(query.search === undefined ? {} : { search: query.search }),
     ...(query.dueTo === undefined ? {} : { dueTo: query.dueTo }),
     ...(query.standardCode === undefined ? {} : { standardCode: query.standardCode }),
+    ...(query.receiptModule === undefined ? {} : { receiptModule: query.receiptModule }),
+    ...(query.receiptType === undefined ? {} : { receiptType: query.receiptType }),
+    ...(query.receiptId === undefined ? {} : { receiptId: query.receiptId }),
     byInspector: query.inspectorId !== undefined,
   };
   return inTenantScope(reader, async (tx) => {

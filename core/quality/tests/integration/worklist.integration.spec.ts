@@ -335,4 +335,75 @@ describe('inspection worklist', () => {
     expect(row).toEqual(listed);
     await expect(readRequest(withPlaces, uuidv7())).rejects.toMatchObject({ code: 'WRITE-002' });
   });
+
+  it('#1006 TC6 a goods-receipt row carries the receipt and a manual row has none', async () => {
+    const goodsReceiptId = await addRequest('L-1', 'LOT-A');
+    const { data: manual } = await create(
+      clerk(),
+      requestBody({ source: 'manual', sourceDocument: null, kind: 'ad_hoc' }),
+    );
+    const page = worklistPageSchema.parse(await readPage());
+    const goodsReceiptRow = page.rows.find((row) => row.requestId === goodsReceiptId);
+    const manualRow = page.rows.find((row) => row.requestId === manual.requestId);
+    expect(goodsReceiptRow?.receipt).toEqual({
+      module: 'purchasing',
+      type: 'goods_receipt',
+      id: 'GR-1',
+    });
+    expect(manualRow).toBeDefined();
+    expect(manualRow).not.toHaveProperty('receipt');
+  });
+
+  it('#1006 TC7 the receipt filter returns only that receipt, across pages of two', async () => {
+    await addRequest('L-1', 'LOT-A');
+    await addRequest('L-2', 'LOT-B');
+    await addRequest('L-3', 'LOT-C');
+    await create(
+      clerk(),
+      requestBody({
+        sourceDocument: {
+          module: 'purchasing',
+          type: 'goods_receipt',
+          id: 'GR-OTHER',
+          lineId: 'L-9',
+        },
+        lot: { lotCode: 'LOT-OTHER', quantity: { value: '10', unit: 'MTR' }, units: [] },
+      }),
+    );
+    const { data: otherType } = await create(
+      clerk(),
+      requestBody({
+        sourceDocument: {
+          module: 'purchasing',
+          type: 'asn',
+          id: 'GR-1',
+          lineId: 'L-10',
+        },
+        lot: { lotCode: 'LOT-ASN', quantity: { value: '10', unit: 'MTR' }, units: [] },
+      }),
+    );
+    const receipt = { module: 'purchasing', type: 'goods_receipt', id: 'GR-1' };
+    const seen: string[] = [];
+    let pageToken: string | undefined;
+    do {
+      const page = worklistPageSchema.parse(
+        await readPage({
+          receiptModule: receipt.module,
+          receiptType: receipt.type,
+          receiptId: receipt.id,
+          pageSize: 2,
+          ...(pageToken ? { pageToken } : {}),
+        }),
+      );
+      expect(page.rows.length).toBeLessThanOrEqual(2);
+      for (const row of page.rows) {
+        expect(row.receipt).toEqual(receipt);
+        seen.push(row.requestId);
+      }
+      pageToken = page.nextPageToken ?? undefined;
+    } while (pageToken);
+    expect(seen).toHaveLength(3);
+    expect(new Set(seen).size).toBe(3);
+    expect(seen).not.toContain(otherType.requestId);
+  });
 });

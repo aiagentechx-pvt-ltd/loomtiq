@@ -28,6 +28,7 @@ export interface LedgerLineRow {
   fromLocationId: string;
   fromLocationCode: string;
   fromStatus: string;
+  toStockKeyId: string;
   toLocationId: string;
   toLocationCode: string;
   toStatus: string;
@@ -93,6 +94,7 @@ function ledgerSelect() {
     fromLocationId: fromLoc.id,
     fromLocationCode: fromLoc.code,
     fromStatus: fromKey.status,
+    toStockKeyId: movementLine.toStockKeyId,
     toLocationId: toLoc.id,
     toLocationCode: toLoc.code,
     toStatus: toKey.status,

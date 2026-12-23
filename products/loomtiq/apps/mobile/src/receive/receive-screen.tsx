@@ -118,7 +118,11 @@ function ControlCards({
         <MessageText messageKey={control.offReasonKey} variant="support" />
       )}
       {control.asking && (
-        <PauseReasons choose={control.choose} keepUnloading={control.keepUnloading} />
+        <PauseReasons
+          choose={control.choose}
+          typedReason={control.typedReason}
+          keepUnloading={control.keepUnloading}
+        />
       )}
       {action.notice !== undefined && <NoticeCard notice={action.notice} />}
     </>
@@ -236,6 +240,7 @@ function DeliveryView({
           lastCode={scans.lastCode}
           placeholderKey="floor.receive.hint"
           onCameraRefused={scans.onCameraRefused}
+          focusLent={control.asking && control.typedReason.text !== undefined}
         />
       }
     >
