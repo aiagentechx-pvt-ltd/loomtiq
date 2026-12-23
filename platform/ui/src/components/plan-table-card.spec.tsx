@@ -89,7 +89,6 @@ describe('PlanTableCard', () => {
   });
 });
 
-/** One quantity column, with the figures' class on its header or not. */
 function renderQuantities(headerClass?: string) {
   return render(
     <UiKitProvider colorScheme="light">

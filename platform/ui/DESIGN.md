@@ -104,8 +104,8 @@ antd `Table` headers use the same cell padding as rows, so in comfortable both a
 - Weights are 400, 600, 700, 800 and 900. There is no 500.
   - 400: body text and quiet secondary copy.
   - 600 (`--lq-font-weight-label`): labels, table headers and field names in the UI chrome. Button labels are the exception: they take the heading weight (800), as the mockup's `.btn` does (`Button` `fontWeight` in `themes.ts`). `themes.ts` also sets `fontWeightStrong` to this weight for the antd table header and for the chrome (`buildChromeTheme`: header, rail and side menu). A navigation part can also be drawn on the page theme, where the token is 800, so its labels use `--lq-font-weight-label`, not the token.
-  - 700 (`--lq-font-weight-emphasis`): emphasised labels where the mockup needs more weight than a label but less than a heading, such as a KPI tile's label, detail line and unit.
-  - 800 (`--lq-font-weight-heading`, `fontWeightStrong`): headings, card and dialog titles, the module or section name above a fly-out, a strip or a side list, step titles and strong inline emphasis (antd's `strong` text; a bare `<strong>` keeps the browser's bold).
+  - 700 (`--lq-font-weight-emphasis`): emphasised labels where the mockup needs more weight than a label but less than a heading, such as a KPI tile's label, detail line and unit, and a `FactList` value.
+  - 800 (`--lq-font-weight-heading`, `fontWeightStrong`): headings, card and dialog titles, the module or section name above a fly-out, a strip or a side list, step titles, a `FactList` label in capitals, and strong inline emphasis (antd's `strong` text; a bare `<strong>` keeps the browser's bold).
   - 900 (`--lq-font-weight-figure`): KPI values, the scan result word and other large figures.
 - Roles:
   - body: `fontSize` 14
@@ -113,7 +113,7 @@ antd `Table` headers use the same cell padding as rows, so in comfortable both a
   - captions: `fontSizeSM` 12
   - page title (`PageFrame`): `--lq-page-title-size` 24 at weight 800 (see Space and shape)
   - titles: `fontSizeHeading1` 20, `fontSizeHeading2` 16, `fontSizeHeading3` 14
-- Figures use tabular numerals and align right. In a `.lq-plan-table`, put `lq-qty` on the column's header and its cells: the figures align right only when the header has the class too.
+- Figures use tabular numerals and align right. In a `.lq-plan-table`, put `lq-qty` on the header and the cells of every figure column. A table with the class on no header keeps its figures at the start.
 - A record's code (employee, branch, unit, cost centre) is `Code`, or the grid's `code` column type: the body font in tabular figures, in the colour of where it sits. Never monospace, a chip or the primary colour. A short class code (CO, RO, BR) stays `.lq-code-tag`.
 
 ## Space and shape

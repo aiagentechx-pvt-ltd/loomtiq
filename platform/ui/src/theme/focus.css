@@ -1791,7 +1791,7 @@
   font-weight: normal;
 }
 
-/* Figures align right, under a header that does too. A table whose header has no `lq-qty` keeps its figures at the start, so the two never part. */
+/* Some tables have `lq-qty` cells under plain headers, so a table aligns its figures only once a header has the class. The check is per table: then every figure column's header needs it. */
 .lq-plan-table:has(thead th.lq-qty) :is(th, td).lq-qty,
 .lq-plan-table:has(thead th.lq-qty) td.lq-qty input {
   text-align: end;

@@ -106,21 +106,20 @@ describe('FactList', () => {
     expect((pairs[1] as HTMLElement).style.gridColumn).toBe('1 / -1');
   });
 
-  it('#461 KIT TC1 sets a small label in capitals over a bold value, and leaves Not set light', () => {
-    wrap(
-      <FactList
-        entries={[
-          { key: 'vehicle', label: 'Vehicle', value: 'TRK-7781' },
-          { key: 'seal', label: 'Seal', value: null },
-        ]}
-      />,
-    );
+  it('#461 KIT TC1 sets a small bold label in capitals over a bold value', () => {
+    wrap(<FactList entries={[{ key: 'vehicle', label: 'Vehicle', value: 'TRK-7781' }]} />);
 
     expect(screen.getByText('Vehicle')).toHaveStyle({
       fontSize: '12px',
       textTransform: 'uppercase',
     });
+    expect(screen.getByText('Vehicle').style.fontWeight).toBe('var(--lq-font-weight-heading)');
     expect(screen.getByText('TRK-7781').style.fontWeight).toBe('var(--lq-font-weight-emphasis)');
+  });
+
+  it('#461 KIT TC4 keeps Not set light, so a missing fact does not read as a value', () => {
+    wrap(<FactList entries={[{ key: 'seal', label: 'Seal', value: null }]} />);
+
     expect(screen.getByText('Not set').style.fontWeight).toBe('normal');
   });
 
