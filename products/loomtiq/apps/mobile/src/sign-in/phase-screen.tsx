@@ -47,8 +47,7 @@ function CheckingFrame({ connection }: Pick<PhaseScreenProps, 'connection'>) {
 
 function LauncherScreen({ phase, ...screen }: PhaseScreenProps & { phase: SignedOutPhase }) {
   const { settings, connection, floorDevice, changePhase, onSignIn } = screen;
-  // None while the password page is open: that sign-in would end on the PIN step.
-  const device = phase.waiting ? undefined : enrolledDevice(floorDevice);
+  const device = enrolledDevice(floorDevice);
   return (
     <Launcher
       device={settings}
@@ -62,17 +61,19 @@ function LauncherScreen({ phase, ...screen }: PhaseScreenProps & { phase: Signed
         />
       }
       signInCard={
-        device && (
+        // Off while the password page is open: the password sign-in would finish on the PIN step.
+        device !== undefined && !phase.waiting ? (
           <BadgeScanCard
             codePinAllowed={device.codePinAllowed}
             onPerson={(person) => changePhase({ name: 'pin', person })}
           />
-        )
+        ) : undefined
       }
       recentUsers={
         device && (
           <RecentPeople
             people={device.recent}
+            passwordPageOpen={phase.waiting}
             onPerson={({ userId, displayName }) =>
               changePhase({ name: 'pin', person: { userId }, shownName: displayName })
             }

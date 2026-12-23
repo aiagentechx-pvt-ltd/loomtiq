@@ -27,18 +27,18 @@ export interface LauncherProps {
   idleSignedOutMinutes?: number;
   /** What to say or do about this device's enrolment; draws nothing when it is in order. */
   enrolmentNotice: ReactNode;
-  /** Badge scan. Turned off with its reason until that feature gives it. */
+  /** Badge scan; left out where a badge cannot be used. */
   signInCard?: ReactNode;
   /** Tap-card row. Turned off with its reason until that feature gives it. */
   tapCardRow?: ReactNode;
-  /** People who signed in recently on this device. Turned off with its reason until that feature gives it. */
+  /** People who signed in recently on this device; left out where they are not known. */
   recentUsers?: ReactNode;
 }
 
 /** The recent section is turned off, so no tile exists to press; the kit still requires the handler. */
 const ignoreSelection = () => undefined;
 
-/** The signed-out screen, laid out as AUTH-Floor. Badge, tap card and recent users fill their slots later. */
+/** The signed-out screen, laid out as AUTH-Floor. A slot left out is drawn turned off with its reason. */
 export function Launcher({
   device,
   connection,

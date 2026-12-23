@@ -1,4 +1,5 @@
 import { fireEvent, screen } from '@testing-library/react-native';
+import * as SecureStore from 'expo-secure-store';
 import { translate } from '@loomtiq/i18n';
 import {
   DEVICE_CODE,
@@ -23,6 +24,7 @@ const pressTile = async (name: string) =>
   fireEvent.press(await screen.findByRole('button', { name }));
 
 beforeEach(() => deviceIs(() => enrolled({ recent: [RAVI, MEENA] })));
+afterEach(() => jest.restoreAllMocks());
 
 it('#649 TC1 the launcher shows a tile with initials and name for each person the service lists', async () => {
   await openLauncher(sessionHolding());
@@ -65,17 +67,27 @@ it('#649 TC2 the tiles are off while the password page is open', async () => {
   await screen.findByRole('button', { name: 'Meena S' });
   await fireEvent.press(await shows('floor.signIn.passwordAction'));
   expect(screen.queryByRole('button', { name: 'Meena S' })).toBeNull();
+  expect(
+    screen.getByText(translate('floor.signIn.off.recent'), { includeHiddenElements: true }),
+  ).toBeTruthy();
 });
 
-it('#649 TC3 with nobody to show there are no tiles and no heading', async () => {
+it('#649 TC3 with nobody to show there are no tiles and no heading, also while the password page is open', async () => {
   deviceIs(() => enrolled({ recent: [] }));
-  await openLauncher(sessionHolding());
+  const session = sessionHolding();
+  jest.spyOn(session, 'signIn').mockReturnValue(new Promise(() => undefined));
+  await openLauncher(session);
   await screen.findByTestId('scan-catcher', { includeHiddenElements: true });
+  expect(recentHeading()).toBeNull();
+
+  await fireEvent.press(await shows('floor.signIn.passwordAction'));
+  expect(await shows('shell.signIn.signingIn')).toBeTruthy();
   expect(recentHeading()).toBeNull();
 });
 
-it('#649 TC4 showing the people and signing one in writes nothing to the device store', async () => {
+it('#649 TC4 showing the people and signing one in writes nothing on the device', async () => {
   const write = jest.fn(async () => undefined);
+  const keep = jest.spyOn(SecureStore, 'setItemAsync');
   await openLauncher(sessionHolding(), {
     deviceStore: {
       read: async () => ({ secret: DEVICE_CODE }),
@@ -88,4 +100,5 @@ it('#649 TC4 showing the people and signing one in writes nothing to the device 
   await enterPin(PIN);
   await homeOf('E0042');
   expect(write).not.toHaveBeenCalled();
+  expect(keep).not.toHaveBeenCalled();
 });
