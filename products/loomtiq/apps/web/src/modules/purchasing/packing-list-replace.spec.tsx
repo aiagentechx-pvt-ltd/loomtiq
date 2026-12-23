@@ -232,8 +232,12 @@ describe('replacing the receipt a packing list corrects', () => {
       .spyOn(api, 'commitPackingList')
       .mockRejectedValueOnce(new TypeError('Failed to fetch'));
 
+    const boardReads = vi.spyOn(api, 'inboundBoard');
+    boardReads.mockClear();
+
     await userEvent.click(screen.getByRole('button', { name: 'Import' }));
     expect(await screen.findByText(/result of the import is not known/)).toBeInTheDocument();
+    expect(boardReads).toHaveBeenCalled();
     await userEvent.click(await screen.findByRole('button', { name: /Import$/ }));
 
     expect(await screen.findByText(/Imported ER-0002 with 2 packages/)).toBeInTheDocument();

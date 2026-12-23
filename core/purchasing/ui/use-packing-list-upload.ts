@@ -214,14 +214,14 @@ function useImport(
         const fresh = await previewFile(state.draft, file);
         const outcome = canImportInPlace(fresh, voidedDocumentNumber)
           ? await importAs(fresh, file)
-          : 'refused';
+          : 'notSent';
         if (outcome === 'imported') return;
+        props.onReceiptsChanged?.();
         state.setNotice(
           outcome === 'unknown'
             ? t('purchasing.packingListReplace.voided', { receipt })
             : t('purchasing.packingListReplace.notImported', { receipt }),
         );
-        props.onReceiptsChanged?.();
       }),
     /** The void did not go through as asked: a new preview shows how the document stands. */
     previewAgain: (notice: string) =>

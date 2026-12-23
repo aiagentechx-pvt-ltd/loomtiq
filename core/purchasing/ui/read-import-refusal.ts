@@ -10,8 +10,8 @@ const HTTP_SERVER_ERROR = 500;
 /**
  * The refusal in a non-2xx answer to a file import. Throws when the answer does not say whether the
  * file was imported, such as a gateway timeout. Unlike `readCommandRefusal`, any coded answer below
- * 500 is a refusal, also a file too large or a conflicting command id, because the upload dialog
- * explains each of them.
+ * 500 but `write_conflict_retry` is a refusal, also a file too large or a conflicting command id,
+ * because the upload dialog explains each of them.
  */
 export async function readImportRefusal(response: Response): Promise<WriteFailureBody> {
   const { status } = response;

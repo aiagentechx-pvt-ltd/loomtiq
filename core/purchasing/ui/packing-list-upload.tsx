@@ -224,7 +224,7 @@ function ReplaceStep({
   upload: ReturnType<typeof usePackingListUpload>;
   api: ReplaceReceiptApi | undefined;
 }) {
-  // Kept here, because the notice below goes away with a preview that fails.
+  // Kept here, because `PackingListReplace` unmounts when a preview fails.
   const voidIntent = useIntentCommandId();
   return (
     <>
