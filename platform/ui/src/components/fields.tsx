@@ -111,8 +111,18 @@ export function ReadOnlyField({
   );
 }
 
-export interface TextFieldProps {
-  labelKey: MessageKey;
+/** A field's name: from the catalogue, or as data such as an attribute name from a pack, which wins. */
+type FieldLabel =
+  { labelKey: MessageKey; label?: string } | { labelKey?: MessageKey; label: string };
+
+/** The value of `aria-describedby`: the ids of the lines that are shown. */
+function describedByIds(...ids: (string | false | undefined)[]): string | undefined {
+  return ids.filter(Boolean).join(' ') || undefined;
+}
+
+export type TextFieldProps = FieldLabel & TextFieldOptions;
+
+interface TextFieldOptions {
   name: string;
   /** A unit shown inside the box at its end, such as "sq ft". */
   suffix?: string;
@@ -143,6 +153,7 @@ export interface TextFieldProps {
 
 export function TextField({
   labelKey,
+  label,
   name,
   suffix,
   inputMode,
@@ -191,9 +202,7 @@ export function TextField({
     'aria-required': required || undefined,
     'aria-invalid': invalid || undefined,
     'aria-readonly': readOnly || undefined,
-    'aria-describedby':
-      [invalid ? errorId : '', hint ? hintId : ''].filter((item) => item.length > 0).join(' ') ||
-      undefined,
+    'aria-describedby': describedByIds(invalid && errorId, hint && hintId),
     ref: inputRef as never,
     inputMode,
     onBlur,
@@ -213,6 +222,7 @@ export function TextField({
       <FieldChrome
         id={id}
         labelKey={labelKey}
+        label={label}
         required={required}
         optional={optional}
         showLegend={showLegend}
@@ -481,7 +491,7 @@ export function LookupSelect(props: LookupSelectProps) {
       <Select
         id={id}
         aria-label={ariaLabel}
-        aria-describedby={hint ? hintId : undefined}
+        aria-describedby={describedByIds(invalid && `${id}-error`, hint && hintId)}
         placeholder={placeholder}
         aria-invalid={invalid || undefined}
         aria-required={required || undefined}
@@ -676,8 +686,9 @@ export function DateField({ labelKey, name, value, onChange }: DateFieldProps) {
   );
 }
 
-export interface PlainDateFieldProps {
-  labelKey: MessageKey;
+export type PlainDateFieldProps = FieldLabel & PlainDateFieldOptions;
+
+interface PlainDateFieldOptions {
   name: string;
   id?: string;
   /** A business date, `YYYY-MM-DD`. It is never an instant and never shifts with a time zone. */
@@ -706,6 +717,7 @@ export function formatPlainDate(value: string): string {
 
 export function PlainDateField({
   labelKey,
+  label,
   name,
   id: idProp,
   value,
@@ -724,6 +736,7 @@ export function PlainDateField({
     <FieldChrome
       id={id}
       labelKey={labelKey}
+      label={label}
       required={required}
       optional={optional}
       error={error}
@@ -735,6 +748,7 @@ export function PlainDateField({
         disabled={disabled}
         status={invalid ? 'error' : ''}
         aria-invalid={invalid || undefined}
+        aria-describedby={invalid ? `${id}-error` : undefined}
         aria-required={required || undefined}
         format={TYPED_DATE_FORMATS}
         style={{ width: '100%' }}

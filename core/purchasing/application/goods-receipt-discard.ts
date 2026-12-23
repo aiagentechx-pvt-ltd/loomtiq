@@ -26,7 +26,7 @@ export function discardGoodsReceiptDraftCommand(
     handle: async ({ tx, input, scope, stamp }) => {
       assertBranchInScope(scope, options.branchId);
       const businessDate = await commandBusinessDate(options);
-      const receipt = await loadDraft(tx, input.goodsReceiptId, input.expectedVersion);
+      const receipt = await loadDraft(tx, { ...input, branchId: options.branchId });
       const written = await moveGoodsReceipt(tx, {
         current: receipt,
         change: { status: 'discarded' },

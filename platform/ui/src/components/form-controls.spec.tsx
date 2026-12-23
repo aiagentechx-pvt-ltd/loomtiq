@@ -56,6 +56,44 @@ describe('PlainDateField', () => {
   });
 });
 
+describe('a label that arrives as data', () => {
+  it('#1134 TC1 names a text field, also when it is required and wrong', () => {
+    renderIn(
+      <TextField label="Actual length (m)" name="length" required error="Enter a number." />,
+    );
+
+    expect(screen.getByRole('textbox', { name: /^Actual length \(m\)/ })).toBeRequired();
+    expect(screen.getByRole('textbox')).toHaveAccessibleDescription('Enter a number.');
+  });
+
+  it('#1134 TC2 names a date field, also when it is required and wrong', () => {
+    renderIn(
+      <PlainDateField label="Best before" name="bestBefore" required error="Enter a date." />,
+    );
+
+    expect(screen.getByRole('textbox', { name: /^Best before/ })).toBeRequired();
+    expect(screen.getByRole('textbox')).toHaveAccessibleDescription('Enter a date.');
+  });
+});
+
+describe('LookupSelect', () => {
+  it('#1134 TC4 reads out its error, then its hint', () => {
+    renderIn(
+      <LookupSelect
+        label="Grade"
+        name="grade"
+        options={[]}
+        hint="From the mill."
+        error="Choose one."
+      />,
+    );
+
+    expect(screen.getByRole('combobox', { name: 'Grade' })).toHaveAccessibleDescription(
+      'Choose one. From the mill.',
+    );
+  });
+});
+
 describe('DateField', () => {
   it('takes a typed date as the branch calendar date', () => {
     const onChange = vi.fn();

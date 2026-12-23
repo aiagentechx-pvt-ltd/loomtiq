@@ -45,6 +45,17 @@ export function home(): Home {
   return { tenant, company, branch, user: tenant.users.corporate };
 }
 
+/** The home user at the tenant's other branch, with that branch's company. */
+export function otherBranch(): Home {
+  const at = home();
+  const branch = at.tenant.branches.find((candidate) => candidate.id !== at.branch.id);
+  const company = at.tenant.companies.find((candidate) => candidate.id === branch?.companyId);
+  if (!branch || !company) {
+    throw new Error('the fixture needs a second branch');
+  }
+  return { ...at, branch, company };
+}
+
 function authOf(user: SeededUser): VerifiedAuthContext {
   return { tenantId: user.tenantId, userId: user.id, assignment: user.assignment };
 }
@@ -187,8 +198,11 @@ export function optionsFor(
   };
 }
 
-/** The number series the seed would create: no branch token, so one counter per company. */
-export async function createSeries(at: Home): Promise<void> {
+/**
+ * The number series the seed would create: no branch token, so one counter per company. A second
+ * company needs a prefix, because a number is unique in the tenant.
+ */
+export async function createSeries(at: Home, prefix = ''): Promise<void> {
   await asUser(database, at.user, async (tx) => {
     for (const [documentType, template] of [
       ['purchase_order', 'PO-{seq:5}'],
@@ -201,7 +215,7 @@ export async function createSeries(at: Home): Promise<void> {
         actorId: at.user.id,
         companyId: at.company.id,
         documentType,
-        template,
+        template: `${prefix}${template}`,
       });
     }
   });

@@ -17,7 +17,7 @@ function sampleLine(changes: Partial<OpenOrderLine> = {}): OpenOrderLine {
 }
 
 function problemOf(typed: string, line: OpenOrderLine): string | undefined {
-  return quantityProblemsOf([{ line, typed }], translate)[line.purchaseOrderLineId];
+  return quantityProblemsOf([{ line, typed, packages: [] }], translate)[line.purchaseOrderLineId];
 }
 
 describe('the quantity of a new expected receipt line', () => {
@@ -57,7 +57,10 @@ describe('a refused save', () => {
   const line = sampleLine();
   const command = {
     commandId: '0199b2a0-7c31-7abc-8def-500000000001',
-    ...saveBodyOf(blankReceiptHeader, [{ line, typed: '12' }]),
+    ...saveBodyOf(blankReceiptHeader, [{ line, typed: '12', packages: [] }], {
+      weightUnit: null,
+      packageTypes: [],
+    }),
   };
   const refusalAt = (field: string) => ({
     code: 'declared_beyond_tolerance',
@@ -82,7 +85,7 @@ describe('a refused save', () => {
     (field) => {
       const problems = refusalProblems(refusalAt(field), { command, isOnForm: false }, translate);
 
-      expect(problems).toEqual({ fields: {}, lines: {}, general: words });
+      expect(problems).toEqual({ fields: {}, lines: {}, packages: {}, general: words });
     },
   );
 

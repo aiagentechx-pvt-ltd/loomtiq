@@ -38,7 +38,7 @@ export function closePalletCommand(
     handle: async ({ tx, input, scope, stamp, actor }) => {
       assertBranchInScope(scope, options.branchId);
       await lockGoodsReceipt(tx, input.goodsReceiptId);
-      const receipt = await loadOpenDraft(tx, input.goodsReceiptId);
+      const receipt = await loadOpenDraft(tx, input.goodsReceiptId, options.branchId);
       const pallet = await findPalletByCode(tx, receipt.id, input.palletCode);
       if (pallet === null) {
         refuseWith(receivedUnitErrors.palletNotOnReceipt, 'palletCode', input.palletCode);

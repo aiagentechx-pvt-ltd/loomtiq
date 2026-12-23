@@ -1576,7 +1576,8 @@ describe('Session states', () => {
     // jsdom never ends antd's loading-icon exit motion, so the name keeps a "loading" prefix.
     fireEvent.click(screen.getByRole('button', { name: /Sign in again$/ }));
     await waitFor(() => expect(screen.queryByText('Session timed out')).toBeNull());
-    const back = screen.getByRole('textbox', { name: 'Note 1' }) as HTMLInputElement;
+    // The shell is uncovered in an effect, after the lock screen has gone.
+    const back = (await screen.findByRole('textbox', { name: 'Note 1' })) as HTMLInputElement;
     expect(back.value).toBe('half typed');
     expect(back.closest('[inert]')).toBeNull();
     expect(openDialog.closest('[inert]')).toBeNull();

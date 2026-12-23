@@ -38,6 +38,7 @@ type DraftInput = SaveGoodsReceiptDraftInput;
 
 const VOIDED: ExpectedReceiptStatus = 'voided';
 const locationMissing = 'The location was not found.';
+const expectedReceiptMissing = 'The expected receipt was not found.';
 
 /** Refuses what the demo slice does not keep: received units. */
 function assertSupportedLine(line: DraftInput['lines'][number], index: number): void {
@@ -56,30 +57,44 @@ function namedPhotoIds(input: DraftInput): string[] {
   ];
 }
 
-/** A voided expected receipt cannot be received against. The row is held until the draft is stored. */
-async function assertNotVoided(tx: AppDatabase, expectedReceiptId: string | null): Promise<void> {
+/**
+ * Only an expected receipt of this branch that is not voided can be received against. The row is
+ * held until the draft is stored.
+ */
+async function assertExpectedReceiptUsable(
+  tx: AppDatabase,
+  expectedReceiptId: string | null,
+  branchId: string,
+): Promise<void> {
   if (expectedReceiptId === null) {
     return;
   }
   const expected = await findExpectedReceiptForUpdate(tx, expectedReceiptId);
-  if (expected?.status === VOIDED) {
+  if (!expected || expected.branchId !== branchId) {
+    throw invalid('expectedReceiptId', expectedReceiptMissing);
+  }
+  if (expected.status === VOIDED) {
     throw invalid('expectedReceiptId', purchasingCommandErrors.expectedReceiptVoided.message);
   }
 }
 
 /**
  * One open draft per expected receipt, for a new draft and for a re-save that moves a draft onto
- * another expected receipt. The expected receipt row lock from assertNotVoided makes two clerks
- * wait in turn. The goods receipt row is locked before it, and a void locks only the expected
+ * another expected receipt. The expected receipt row lock from assertExpectedReceiptUsable makes two
+ * clerks wait in turn. The goods receipt row is locked before it, and a void locks only the expected
  * receipt, so the two cannot deadlock. A re-save that keeps its expected receipt, or is stale, is
  * not checked here: a stale one gets the version conflict.
  */
-async function assertNoOpenDraft(tx: AppDatabase, input: DraftInput): Promise<void> {
+async function assertNoOpenDraft(
+  tx: AppDatabase,
+  input: DraftInput,
+  branchId: string,
+): Promise<void> {
   if (input.expectedReceiptId === null) {
     return;
   }
   if (input.goodsReceiptId !== null) {
-    const current = await loadOpenDraft(tx, input.goodsReceiptId);
+    const current = await loadOpenDraft(tx, input.goodsReceiptId, branchId);
     const isStale = current.version !== input.expectedVersion;
     if (isStale || current.expectedReceiptId === input.expectedReceiptId) {
       return;
@@ -90,11 +105,15 @@ async function assertNoOpenDraft(tx: AppDatabase, input: DraftInput): Promise<vo
   }
 }
 
-/** The refusals that need no line: units already scanned, a voided expected receipt, another open draft. */
-async function assertSaveAllowed(tx: AppDatabase, input: DraftInput): Promise<void> {
-  await assertExpectedReceiptKeptWithUnits(tx, input);
-  await assertNotVoided(tx, input.expectedReceiptId);
-  await assertNoOpenDraft(tx, input);
+/** The refusals that need no line: units already scanned, an unusable expected receipt, another open draft. */
+async function assertSaveAllowed(
+  tx: AppDatabase,
+  input: DraftInput,
+  branchId: string,
+): Promise<void> {
+  await assertExpectedReceiptKeptWithUnits(tx, input, branchId);
+  await assertExpectedReceiptUsable(tx, input.expectedReceiptId, branchId);
+  await assertNoOpenDraft(tx, input, branchId);
 }
 
 /** Checks the supplier, locations and order lines; returns the lines ready to store. */
@@ -112,10 +131,8 @@ async function checkedLines(
     tx,
     input.lines.map((line) => line.toLocationId),
   );
-  const orderLines = await findOrderLines(
-    tx,
-    input.lines.map((line) => line.purchaseOrderLineId),
-  );
+  const orderLineIds = input.lines.map((line) => line.purchaseOrderLineId);
+  const orderLines = await findOrderLines(tx, options.branchId, orderLineIds);
   const open = await openQuantities(tx, orderLines);
   const declared = input.expectedReceiptId
     ? await findExpectedQuantities(tx, input.expectedReceiptId)
@@ -175,7 +192,11 @@ async function persistDraft(
     await insertGoodsReceipt(tx, { receipt: { ...header, ...target }, lines, stamp });
     return 1;
   }
-  const current = await loadDraft(tx, target.id, input.expectedVersion);
+  const current = await loadDraft(tx, {
+    goodsReceiptId: target.id,
+    branchId: target.branchId,
+    expectedVersion: input.expectedVersion,
+  });
   const written = await replaceGoodsReceiptDraft(tx, { current, header, lines, stamp });
   if (written === 'conflict') {
     throw staleDraft(current);
@@ -209,7 +230,7 @@ export function saveGoodsReceiptDraftCommand(
     resultSchema: goodsReceiptResultSchema,
     handle: async ({ tx, input, scope, stamp, actor, auth }) => {
       assertBranchInScope(scope, options.branchId);
-      await assertSaveAllowed(tx, input);
+      await assertSaveAllowed(tx, input, options.branchId);
       const lines = await checkedLines(options, tx, input);
       const header = {
         supplierId: input.supplierId,
