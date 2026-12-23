@@ -1,3 +1,4 @@
+import { inventoryCommandErrors } from '@loomtiq/contracts';
 import type { MessageKey, MessageValues } from '@loomtiq/i18n';
 import { FieldApiError, FieldApiErrorKind } from '@loomtiq/mobile-kit';
 
@@ -34,7 +35,7 @@ export interface SendWords {
 
 const HTTP_BAD_REQUEST = 400;
 /** The server's code for a command id that it has already saved. */
-const ALREADY_SAVED_CODE = 'idempotency_conflict';
+const ALREADY_SAVED_CODE = inventoryCommandErrors.idempotencyConflict.code;
 
 /** The server's refusal sentence: a 400 carries it in its first field, the general text is in `message`. */
 function refusalSentence(error: FieldApiError): string {
@@ -42,7 +43,8 @@ function refusalSentence(error: FieldApiError): string {
 }
 
 /**
- * A refusal shows the server's own text. No right, and a sign-in that ended, have the screen's words.
+ * A command that was already saved has the same words on every screen. A refusal shows the server's
+ * own text. No right, and a sign-in that ended, have the screen's words.
  * Anything else (no network, a 500, a reply that is not the result) leaves the outcome unknown.
  */
 export function sendFailureWith(error: unknown, words: SendWords): SendFailure {

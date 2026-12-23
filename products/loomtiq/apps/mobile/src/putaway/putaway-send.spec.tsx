@@ -190,7 +190,7 @@ it('APP-FA07 TC5 a 422 route_not_allowed shows its message and keeps the steps',
 it('APP-FA07 TC5 a 409 shows its message too', async () => {
   await readyToConfirm({
     queues: [page([firstUnit])],
-    posts: [() => Promise.resolve(answer(409, { code: 'version_conflict', message: REFUSAL }))],
+    posts: [() => Promise.resolve(answer(409, { code: 'WRITE-003', message: REFUSAL }))],
   });
   await pressConfirm();
   expect(await screen.findByText(REFUSAL)).toBeTruthy();
@@ -213,7 +213,9 @@ it('#1077 TC7 a put-away that was already saved moves on to the next unit, says 
 });
 
 it('#1077 TC7 a unit still in the queue after its put-away was already saved starts again with clean steps', async () => {
-  await readyToConfirm({ queues: [page([firstUnit])], posts: [alreadySaved] });
+  await readyToConfirm({ queues: [page([firstUnit])], posts: [networkFailure, alreadySaved] });
+  await pressConfirm();
+  await screen.findByText(text('floor.putaway.sendFailed'));
 
   await pressConfirm();
 

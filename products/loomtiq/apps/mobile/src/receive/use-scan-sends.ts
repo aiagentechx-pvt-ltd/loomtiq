@@ -78,7 +78,10 @@ interface Judging {
   effects: ScanSendEffects;
 }
 
-/** What a failed send means: a refusal or an earlier saved send frees the scan, no known outcome keeps its body for the retry. */
+/**
+ * What a failed send means. A refusal, or an earlier send that was saved, frees the scan. When the
+ * outcome is not known, the scan keeps its body for the retry.
+ */
 function judgeFailure(error: unknown, attempt: ScanSend, judging: Judging): SendFailure {
   const { goodsReceiptId, unanswered, effects } = judging;
   const failure = sendFailureWith(error, RECORDING_WORDS);

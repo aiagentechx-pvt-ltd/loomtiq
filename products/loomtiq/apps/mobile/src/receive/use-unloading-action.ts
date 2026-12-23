@@ -11,6 +11,7 @@ import {
   sendFailureWith,
   wordsNotice,
   type Notice,
+  type SendFailure,
   type SendWords,
 } from '../commands/send-failure';
 
@@ -37,6 +38,34 @@ export type UnansweredSends = Map<string, Unanswered>;
 
 /** What the server did with a command it judged: it applied it, or it refused it. */
 export type Judgement = 'applied' | 'refused';
+
+/** The failed sends the server judged; after any other the command waits for its answer. */
+const JUDGEMENTS: Partial<Record<SendFailure['outcome'], Judgement>> = {
+  refused: 'refused',
+  alreadySaved: 'applied',
+};
+
+interface Judging {
+  unanswered: UnansweredSends;
+  onJudged: (judgement: Judgement) => void;
+}
+
+/** What a failed send means: a judged command is let go, one with no known outcome is kept for the retry. */
+function judgeFailure(
+  error: unknown,
+  attempt: Unanswered,
+  { unanswered, onJudged }: Judging,
+): SendFailure {
+  const { goodsReceiptId } = attempt.command;
+  const failure = sendFailureWith(error, UNLOADING_WORDS);
+  const judgement = JUDGEMENTS[failure.outcome];
+  if (judgement !== undefined) {
+    unanswered.delete(goodsReceiptId);
+    onJudged(judgement);
+  }
+  if (failure.outcome === 'unknown') unanswered.set(goodsReceiptId, attempt);
+  return failure;
+}
 
 /**
  * Pause and resume of one goods receipt's unloading. One `commandId` is made per intent. A send
@@ -85,12 +114,7 @@ export function useUnloadingAction(
       unanswered.delete(goodsReceiptId);
       onJudged('applied');
     } catch (error) {
-      const failure = sendFailureWith(error, UNLOADING_WORDS);
-      if (failure.outcome === 'refused' || failure.outcome === 'alreadySaved') {
-        unanswered.delete(goodsReceiptId);
-        onJudged(failure.outcome === 'refused' ? 'refused' : 'applied');
-      }
-      if (failure.outcome === 'unknown') unanswered.set(goodsReceiptId, attempt);
+      const failure = judgeFailure(error, attempt, { unanswered, onJudged });
       if (here.current) setNotice(failure.notice);
     } finally {
       sendingNow.current = false;
