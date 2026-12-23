@@ -141,7 +141,7 @@ it('#647 TC4 there is no way to leave while the new PIN is sent', async () => {
   session.setPinOnDevice.mockReturnValue(new Promise(() => undefined));
   await enterPin(NEW_PIN);
   await shows('floor.enrol.confirm');
-  // The sheet opens just before the last digit is taken.
+  // The sheet is open when the second entry completes and the call starts.
   await pressHardwareBack(backHandlers.mock.lastCall?.[1]);
   await shows('floor.enrol.leave');
   await enterPin(NEW_PIN);

@@ -1,3 +1,5 @@
+// What the sign-in step specs share. Like the other test kits it is typechecked with the app, without
+// Jest's types: each spec mocks `@loomtiq/mobile-kit/device` and watches the session itself.
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { translate, type MessageKey } from '@loomtiq/i18n';
 import {
@@ -11,7 +13,6 @@ import {
 import { MobileUiProvider } from '@loomtiq/mobile-ui';
 import { FieldSession } from '../sign-in/field-session';
 
-/** What the sign-in step specs share. Each spec mocks `@loomtiq/mobile-kit/device` itself. */
 export const DEVICE_CODE = 'device-code-of-the-gate-handheld';
 export const BADGE = 'lq1.V2hhdCBhIHNlY3JldCB0b2tlbiE';
 export const PIN = '4827';

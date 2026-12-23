@@ -73,7 +73,7 @@ export type DeviceSignInResult =
 export interface SetPinInput {
   /** The secret of the enrolled device (ADR-0023 A1.3). */
   deviceCredential: string;
-  /** From the `must-change-pin` answer. It stays good after a refused PIN. */
+  /** From the `must-change-pin` answer. `setPinOnDevice` says when it can be used again. */
   changeTicket: string;
   newPin: string;
 }

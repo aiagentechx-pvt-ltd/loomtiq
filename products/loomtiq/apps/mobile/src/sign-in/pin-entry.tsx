@@ -9,28 +9,28 @@ const MILLISECONDS_PER_SECOND = 1000;
 /** Until when the service refuses more tries. It is kept above the PIN steps, so leaving one does not end it. */
 export interface PadWait {
   /** Epoch milliseconds; 0 when there is nothing to wait for. */
-  until: number;
-  waitUntil: (instant: number) => void;
+  waitEndsAt: number;
+  setWaitEndsAt: (instant: number) => void;
 }
 
 /** True while the wait runs; it turns false by itself. */
-function useMustWait(until: number): boolean {
-  const [mustWait, setMustWait] = useState(until > Date.now());
+function useMustWait(waitEndsAt: number): boolean {
+  const [mustWait, setMustWait] = useState(waitEndsAt > Date.now());
   useEffect(() => {
-    const waitMilliseconds = until - Date.now();
+    const waitMilliseconds = waitEndsAt - Date.now();
     if (waitMilliseconds <= 0) {
       return undefined;
     }
     setMustWait(true);
     const timer = setTimeout(() => setMustWait(false), waitMilliseconds);
     return () => clearTimeout(timer);
-  }, [until]);
+  }, [waitEndsAt]);
   return mustWait;
 }
 
 /** The tries on one PIN step: one call at a time, and none while the service asks to wait. */
-export function usePinTries({ until, waitUntil }: PadWait) {
-  const mustWait = useMustWait(until);
+export function usePinTries({ waitEndsAt, setWaitEndsAt }: PadWait) {
+  const mustWait = useMustWait(waitEndsAt);
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<PinProblem | undefined>(
     mustWait ? { messageKey: 'floor.pin.tryLater' } : undefined,
@@ -55,7 +55,7 @@ export function usePinTries({ until, waitUntil }: PadWait) {
     try {
       const found = await sendPin();
       if (found?.waitSeconds !== undefined) {
-        waitUntil(Date.now() + found.waitSeconds * MILLISECONDS_PER_SECOND);
+        setWaitEndsAt(Date.now() + found.waitSeconds * MILLISECONDS_PER_SECOND);
       }
       if (found !== undefined) {
         startEntry(found);

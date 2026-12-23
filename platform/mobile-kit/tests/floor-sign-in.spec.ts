@@ -366,6 +366,11 @@ describe('setting a PIN on a device', () => {
       () => redirectJson('state-one'),
       () => jsonResponse({ error: 'server_error' }, 500),
     ],
+    [
+      'a token request that must wait',
+      () => redirectJson('state-one'),
+      () => new Response('{}', { status: 429 }),
+    ],
   ])(
     '#647 TC4 after %s the PIN may be set, and the error says so',
     async (_name, answer, token) => {

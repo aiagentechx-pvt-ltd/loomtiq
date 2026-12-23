@@ -123,7 +123,7 @@ export function SetPinStep(props: SetPinStepProps) {
       )}
       {/* Never over a running call: a late success would sign in a person who has left. */}
       <LeaveSheet
-        visible={leaving && !tries.sending}
+        visible={leaving && !tries.sending && !maybeSet}
         onStay={() => setLeaving(false)}
         onLeave={props.onLeave}
       />
