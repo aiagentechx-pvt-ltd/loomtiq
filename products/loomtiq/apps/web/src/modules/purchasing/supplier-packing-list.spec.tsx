@@ -108,6 +108,15 @@ describe('supplier packing list screen', () => {
     expect(preview.mock.calls[0]?.[0].request.vehicleRef).toHaveLength(101);
   });
 
+  it('PUR-T10g TC1 says which receipt the document is on, and offers a supplier no replacement', async () => {
+    renderScreen(new MemorySupplierPortalApi());
+
+    await uploadNamed(packingListSampleFiles.liveReceipt);
+
+    expect(await screen.findByText('This document is already on ER-0001.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Replace it' })).not.toBeInTheDocument();
+  });
+
   it('SUP-W02 TC4 shows a refused row with its reason and keeps Import disabled', async () => {
     renderScreen(new MemorySupplierPortalApi());
 

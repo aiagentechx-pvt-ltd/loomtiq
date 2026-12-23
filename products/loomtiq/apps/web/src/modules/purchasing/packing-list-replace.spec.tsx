@@ -2,13 +2,19 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { packingListErrors, purchasingCommandErrors } from '@loomtiq/contracts';
+import {
+  packingListErrors,
+  purchasingCommandErrors,
+  purchasingLimits,
+  purchasingMessages,
+} from '@loomtiq/contracts';
 import {
   MemoryPurchasingApi,
   packingListSampleCommandId,
   packingListSampleFiles,
   receivingSampleIds,
   receivingSamplePeople,
+  type PackingListPreviewRequest,
 } from '@loomtiq/purchasing/ui';
 import { chooseArrival, openUpload, renderBoard, uploadNamed } from './packing-list-fixtures';
 
@@ -18,6 +24,18 @@ afterEach(() => {
 
 const REASON = 'The supplier sent a corrected list.';
 const ALREADY_ON = 'This document is already on ER-0001.';
+
+const OTHER_RECEIPT_ID = '0199b2a0-7c31-7abc-8def-120000000009';
+const previewRequest: PackingListPreviewRequest['request'] = {
+  supplierId: receivingSampleIds.supplier,
+  expectedArrivalDate: '2026-12-10',
+  vehicleRef: null,
+  fileFormat: 'csv',
+  decimalSeparator: '.',
+  dateFormat: 'YYYY-MM-DD',
+  mapping: { fields: {}, attributes: {} },
+  replaces: null,
+};
 
 const newApi = () => new MemoryPurchasingApi({ currentUserId: receivingSamplePeople.counter.id });
 
@@ -49,8 +67,10 @@ async function openReplace() {
 
 async function confirmReplace() {
   const dialog = await openReplace();
-  await userEvent.type(within(dialog).getByRole('textbox', { name: /Reason/ }), REASON);
-  await userEvent.click(within(dialog).getByRole('button', { name: 'Void and import' }));
+  const reason = within(dialog).getByRole('textbox', { name: /Reason/ });
+  await userEvent.clear(reason);
+  await userEvent.type(reason, REASON);
+  await userEvent.click(within(dialog).getByRole('button', { name: /Void and import$/ }));
 }
 
 describe('replacing the receipt a packing list corrects', () => {
@@ -125,16 +145,7 @@ describe('replacing the receipt a packing list corrects', () => {
     const commits = vi.spyOn(api, 'commitPackingList');
     await previewLiveDocument(api);
     const refused = await newApi().previewPackingList({
-      request: {
-        supplierId: receivingSampleIds.supplier,
-        expectedArrivalDate: '2026-12-10',
-        vehicleRef: null,
-        fileFormat: 'csv',
-        decimalSeparator: '.',
-        dateFormat: 'YYYY-MM-DD',
-        mapping: { fields: {}, attributes: {} },
-        replaces: null,
-      },
+      request: previewRequest,
       file: new File(['sample'], packingListSampleFiles.bad),
     });
     vi.spyOn(api, 'previewPackingList').mockResolvedValue(refused);
@@ -209,15 +220,139 @@ describe('replacing the receipt a packing list corrects', () => {
     expect(await screen.findByRole('button', { name: 'Replace it' })).toBeEnabled();
   });
 
-  it('PUR-T10g TC4 says so when the answer to an import is lost, and lets it be sent again', async () => {
+  it('PUR-T10g TC4 sends the same command id again after the answer to an import is lost', async () => {
     const api = newApi();
-    await previewLiveDocument(api, {});
-    vi.spyOn(api, 'commitPackingList').mockRejectedValue(new TypeError('Failed to fetch'));
+    renderBoard(api, { replaceApi: api });
+    await openUpload();
+    await chooseArrival('2026-12-10');
+    await uploadNamed(packingListSampleFiles.clean);
+    await screen.findByRole('table', { name: 'Package rows' });
+    const commits = vi
+      .spyOn(api, 'commitPackingList')
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'));
 
     await userEvent.click(screen.getByRole('button', { name: 'Import' }));
-
     expect(await screen.findByText(/result of the import is not known/)).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByRole('button', { name: /Import$/ })).toBeEnabled());
+    await userEvent.click(await screen.findByRole('button', { name: /Import$/ }));
+
+    expect(await screen.findByText(/Imported ER-0002 with 2 packages/)).toBeInTheDocument();
+    const [firstId, secondId] = commits.mock.calls.map(([sent]) => sent.request.commandId);
+    expect(secondId).toBe(firstId);
+  });
+
+  it('PUR-T10g TC2 says the receipt is voided when the answer to the import after it is lost', async () => {
+    const api = newApi();
+    vi.spyOn(api, 'commitPackingList').mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    const boardReads = vi.spyOn(api, 'inboundBoard');
+    await previewLiveDocument(api);
+    boardReads.mockClear();
+
+    await confirmReplace();
+
+    expect(await screen.findByText('ER-0001 is now voided.')).toBeInTheDocument();
+    expect(screen.getByText(/result of the import is not known/)).toBeInTheDocument();
+    expect(boardReads).toHaveBeenCalled();
+  });
+
+  it('PUR-T10g TC2 stays open until the file is imported once the receipt is voided', async () => {
+    const api = newApi();
+    await previewLiveDocument(api);
+    const previewNow = api.previewPackingList.bind(api);
+    let finishPreview = () => {};
+    const held = new Promise<void>((resolve) => {
+      finishPreview = resolve;
+    });
+    const previews = vi.spyOn(api, 'previewPackingList').mockImplementation(async (request) => {
+      await held;
+      return previewNow(request);
+    });
+
+    await confirmReplace();
+    await waitFor(() => expect(previews).toHaveBeenCalled());
+    await userEvent.keyboard('{Escape}');
+    expect(screen.getByText('Packing list file')).toBeInTheDocument();
+    finishPreview();
+
+    expect(await screen.findByText(/Imported ER-0002 with 2 packages/)).toBeInTheDocument();
+  });
+
+  it('PUR-T10g TC2 never opens a slow read of one receipt over the notice of another', async () => {
+    const api = newApi();
+    const readNow = api.expectedReceipt.bind(api);
+    let finishRead = () => {};
+    const held = new Promise<void>((resolve) => {
+      finishRead = resolve;
+    });
+    vi.spyOn(api, 'expectedReceipt').mockImplementation(async (id) => {
+      await held;
+      return readNow(id);
+    });
+    await previewLiveDocument(api);
+    await userEvent.click(screen.getByRole('button', { name: 'Replace it' }));
+    const live = await api.previewPackingList({
+      request: previewRequest,
+      file: new File(['sample'], packingListSampleFiles.liveReceipt),
+    });
+    if (!live.ok) throw new Error('The sample file has no preview.');
+    vi.spyOn(api, 'previewPackingList').mockResolvedValue({
+      ok: true,
+      preview: {
+        ...live.preview,
+        liveReceipt: { id: OTHER_RECEIPT_ID, number: 'ER-0009', status: 'submitted' },
+      },
+    });
+
+    await userEvent.type(screen.getByLabelText(/Vehicle/), 'T');
+    await screen.findByText('This document is already on ER-0009.');
+    finishRead();
+    await held;
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Replace it' })).toBeEnabled());
+    expect(screen.queryByText(/^Replace ER-/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [purchasingCommandErrors.expectedReceiptVoided, /Someone else already voided ER-0001/],
+    [{ code: 'WRITE-003', message: 'Your save was not applied.' }, /Someone else changed ER-0001/],
+  ])('PUR-T10g TC3 imports nothing by itself after $code', async (failure, words) => {
+    const api = newApi();
+    vi.spyOn(api, 'voidExpectedReceipt').mockResolvedValue({ ok: false, failure });
+    const commits = vi.spyOn(api, 'commitPackingList');
+    await previewLiveDocument(api);
+
+    await confirmReplace();
+
+    const notice = await screen.findByText(words);
+    await waitFor(() => expect(document.activeElement).toContainElement(notice));
+    expect(commits).not.toHaveBeenCalled();
+  });
+
+  it('PUR-T10g TC3 repeats a void with the same command id after its answer was lost', async () => {
+    const api = newApi();
+    const voids = vi
+      .spyOn(api, 'voidExpectedReceipt')
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await previewLiveDocument(api);
+
+    await confirmReplace();
+    await screen.findByText(/not known whether ER-0001 was voided/);
+    await confirmReplace();
+
+    expect(await screen.findByText(/Imported ER-0002 with 2 packages/)).toBeInTheDocument();
+    const [firstId, secondId] = voids.mock.calls.map(([command]) => command.commandId);
+    expect(secondId).toBe(firstId);
+  });
+
+  it('PUR-T10g TC3 says why a reason is refused', async () => {
+    const api = newApi();
+    await previewLiveDocument(api);
+    const dialog = await openReplace();
+
+    await userEvent.click(within(dialog).getByRole('textbox', { name: /Reason/ }));
+    await userEvent.paste('x'.repeat(purchasingLimits.reasonLength + 1));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Void and import' }));
+
+    expect(await within(dialog).findByText(purchasingMessages.reasonTooLong)).toBeInTheDocument();
   });
 
   it.each(['light', 'dark'] as const)(

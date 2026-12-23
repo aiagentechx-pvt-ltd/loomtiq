@@ -1,3 +1,4 @@
+import { refusalSentence, type WriteFailureBody } from '@loomtiq/write/envelope';
 import { en, type MessageKey, type useMessages } from '@loomtiq/ui/shell';
 
 function isMessageKey(key: string): key is MessageKey {
@@ -21,4 +22,12 @@ export function purchasingErrorText(
   }
   const words = t(key);
   return refusal.message.startsWith(words) ? refusal.message : words;
+}
+
+/** Why a command was refused, with the reason at its field when the message is a general one. */
+export function commandRefusalText(
+  failure: WriteFailureBody,
+  t: ReturnType<typeof useMessages>,
+): string {
+  return purchasingErrorText({ code: failure.code, message: refusalSentence(failure) }, t);
 }

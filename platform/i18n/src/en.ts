@@ -2781,6 +2781,11 @@ export const en = {
   'purchasing.packingListReplace.confirm': 'Void and import',
   'purchasing.packingListReplace.notImported':
     'The packing list is not imported yet, but {receipt} is now voided. Check the file and import it.',
+  'purchasing.packingListReplace.voided': '{receipt} is now voided.',
+  'purchasing.packingListReplace.voidedElsewhere':
+    'Someone else already voided {receipt}. Check the preview, then import if the file is still right.',
+  'purchasing.packingListReplace.changedElsewhere':
+    'Someone else changed {receipt}, so it was not voided. Check the preview, then replace it again.',
   'purchasing.packingListReplace.voidUnknown':
     'It is not known whether {receipt} was voided. Check the preview, then import or replace again.',
   'purchasing.packingListUpload.imported': 'Imported {number} with {packages} packages.',

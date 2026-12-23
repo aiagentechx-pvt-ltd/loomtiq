@@ -1,4 +1,4 @@
-import { useEffect, useId, type ChangeEvent } from 'react';
+import { useEffect, useId, useRef, type ChangeEvent } from 'react';
 import type { PackingListMapping, PackingListPreview } from '@loomtiq/contracts';
 import {
   Button,
@@ -196,6 +196,41 @@ function PreviewBody(props: {
   );
 }
 
+/** What replacing a receipt came to. It takes the focus, because the button that led here is gone. */
+function FocusedNotice({ text }: { text: string }) {
+  const notice = useRef<HTMLDivElement>(null);
+  useEffect(() => notice.current?.focus(), []);
+  return (
+    <div ref={notice} tabIndex={-1}>
+      <InlineAlert tone="warning" title={text} />
+    </div>
+  );
+}
+
+/** The live receipt the document is already on, and what replacing it came to. */
+function ReplaceStep({
+  upload,
+  api,
+}: {
+  upload: ReturnType<typeof usePackingListUpload>;
+  api: ReplaceReceiptApi | undefined;
+}) {
+  return (
+    <>
+      {upload.notice === null ? null : <FocusedNotice key={upload.notice} text={upload.notice} />}
+      {upload.preview?.liveReceipt ? (
+        <PackingListReplace
+          key={upload.preview.liveReceipt.id}
+          liveReceipt={upload.preview.liveReceipt}
+          api={api}
+          onVoided={upload.importInPlaceOf}
+          onNotVoided={upload.previewAgain}
+        />
+      ) : null}
+    </>
+  );
+}
+
 /** Upload dialog: template, preview, optional mapping confirm, then import. */
 export function PackingListUpload(props: PackingListUploadProps) {
   const t = useMessages();
@@ -217,7 +252,10 @@ export function PackingListUpload(props: PackingListUploadProps) {
       onConfirm={() => {
         void upload.importPreview();
       }}
-      onCancel={props.onClose}
+      onCancel={() => {
+        // Closing would hide the answer of an import, or that a receipt was voided for it.
+        if (!upload.importBusy) props.onClose();
+      }}
     >
       <HeaderFields
         draft={upload.draft}
@@ -235,15 +273,7 @@ export function PackingListUpload(props: PackingListUploadProps) {
         onDraft={upload.changeDraft}
         onFile={upload.chooseFile}
       />
-      {upload.notice === null ? null : <InlineAlert tone="warning" title={upload.notice} />}
-      {upload.preview?.liveReceipt ? (
-        <PackingListReplace
-          liveReceipt={upload.preview.liveReceipt}
-          api={importable ? props.replaceApi : undefined}
-          onVoided={upload.importInPlaceOf}
-          onVoidUnknown={upload.previewAfterUnknownVoid}
-        />
-      ) : null}
+      <ReplaceStep upload={upload} api={importable ? props.replaceApi : undefined} />
       <PreviewBody
         preview={upload.preview}
         failure={upload.failure}

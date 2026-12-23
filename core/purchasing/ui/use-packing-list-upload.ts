@@ -2,15 +2,16 @@ import { useRef, useState } from 'react';
 import type { PackingListCommitResult, PackingListPreview } from '@loomtiq/contracts';
 import { downloadFile, type SelectOption } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
+import type { WriteFailureBody } from '@loomtiq/write/envelope';
 import {
-  canImport,
+  canImportInPlace,
   canPreview,
   emptyPackingListDraft,
   fileFormatOf,
   packingListRequestOf,
 } from './packing-list-upload-logic';
-import { purchasingErrorText } from './purchasing-error-messages';
-import type { PackingListCommitRequest, PurchasingPackingListApi } from './purchasing-read-api';
+import { commandRefusalText } from './purchasing-error-messages';
+import type { PurchasingPackingListApi } from './purchasing-read-api';
 
 export type PackingListDraft = ReturnType<typeof emptyPackingListDraft>;
 
@@ -21,6 +22,8 @@ export interface PackingListUploadOptions {
   fixedSupplierId?: string;
   onClose: () => void;
   onImported: (result: PackingListCommitResult) => void;
+  /** Told when replacing voided a receipt, or may have, and nothing was imported in its place. */
+  onReceiptVoided?: () => void;
 }
 
 async function runPreview(
@@ -58,16 +61,24 @@ async function downloadTemplateBytes(
 
 type ImportAnswer =
   | { kind: 'imported'; result: PackingListCommitResult }
-  | { kind: 'refused'; refusal: { code: string; message: string } }
+  | { kind: 'refused'; refusal: WriteFailureBody }
   | { kind: 'unknown' };
 
 /** Sends the previewed file. A lost answer is 'unknown': sending the same id again is safe. */
 async function commitPreview(args: {
   api: PurchasingPackingListApi;
-  request: PackingListCommitRequest;
+  draft: PackingListDraft;
+  file: File;
+  preview: PackingListPreview;
 }): Promise<ImportAnswer> {
+  const format = fileFormatOf(args.file.name);
+  const { commandId } = args.preview;
+  if (format === null || commandId === null) {
+    throw new Error(`${args.file.name} has no preview that can be imported.`);
+  }
   try {
-    const outcome = await args.api.commitPackingList(args.request);
+    const request = { ...packingListRequestOf(args.draft, format), commandId };
+    const outcome = await args.api.commitPackingList({ request, file: args.file });
     return outcome.ok
       ? { kind: 'imported', result: outcome.result }
       : { kind: 'refused', refusal: outcome.failure };
@@ -122,12 +133,11 @@ function usePreview(api: PurchasingPackingListApi, state: UploadState) {
   const t = useMessages();
   return async function previewFile(
     draft: PackingListDraft,
-    file: File,
+    file: File | null,
   ): Promise<PackingListPreview | null> {
     state.previewGeneration.current += 1;
     const generation = state.previewGeneration.current;
-    state.setNotice(null);
-    if (!canPreview(draft, file)) {
+    if (file === null || !canPreview(draft, file)) {
       state.setPreviewing(false);
       state.setPreview(null);
       state.setFailure(null);
@@ -146,6 +156,15 @@ function usePreview(api: PurchasingPackingListApi, state: UploadState) {
   };
 }
 
+/** Runs work on the chosen file with the dialog's buttons off. */
+async function whileBusy(state: UploadState, work: (file: File) => Promise<void>) {
+  const file = state.fileRef.current;
+  if (file === null) return;
+  state.setImportBusy(true);
+  await work(file);
+  state.setImportBusy(false);
+}
+
 function useImport(
   props: PackingListUploadOptions,
   state: UploadState,
@@ -153,59 +172,61 @@ function useImport(
 ) {
   const t = useMessages();
 
-  /** Imports the file as previewed, or says why not. */
+  /** Shows why an import was refused, on a new preview: what changed since may be the receipt. */
+  async function showRefusal(
+    refusal: WriteFailureBody,
+    sent: { draft: PackingListDraft; file: File },
+  ) {
+    // A field or file changed meanwhile has its own preview, and the refusal is not about it.
+    const isStillShown = () =>
+      state.draftRef.current === sent.draft && state.fileRef.current === sent.file;
+    if (!isStillShown()) return;
+    await previewFile(sent.draft, sent.file);
+    if (isStillShown()) state.setFailure(commandRefusalText(refusal, t));
+  }
+
+  /** Imports a file whose preview can be imported (`canImport`). */
   async function importAs(preview: PackingListPreview, file: File): Promise<ImportAnswer['kind']> {
-    const format = fileFormatOf(file.name);
-    if (format === null || preview.commandId === null) return 'refused';
     const draft = state.draftRef.current;
-    const request = { ...packingListRequestOf(draft, format), commandId: preview.commandId };
-    const answer = await commitPreview({ api: props.api, request: { request, file } });
+    const answer = await commitPreview({ api: props.api, draft, file, preview });
     if (answer.kind === 'imported') {
       props.onImported(answer.result);
       props.onClose();
     } else if (answer.kind === 'unknown') {
       state.setFailure(t('purchasing.packingListUpload.importUnknown'));
     } else {
-      // Something changed since the preview, such as the document's receipt: show how the file stands now.
-      await previewFile(draft, file);
-      state.setFailure(purchasingErrorText(answer.refusal, t));
+      await showRefusal(answer.refusal, { draft, file });
     }
     return answer.kind;
   }
 
-  async function whileBusy(work: (file: File) => Promise<void>) {
-    const file = state.fileRef.current;
-    if (file === null) return;
-    state.setImportBusy(true);
-    await work(file);
-    state.setImportBusy(false);
-  }
-
   return {
     importPreview: () =>
-      whileBusy(async (file) => {
+      whileBusy(state, async (file) => {
         if (state.preview !== null) await importAs(state.preview, file);
       }),
     /** The receipt the file corrects is voided: imports the file if it still previews cleanly. */
     importInPlaceOf: (receipt: string) =>
-      whileBusy(async (file) => {
-        const documentNumber = state.preview?.supplierDocumentNumber;
+      whileBusy(state, async (file) => {
+        const voidedDocumentNumber = state.preview?.supplierDocumentNumber ?? null;
         const fresh = await previewFile(state.draftRef.current, file);
-        const isReady =
-          fresh !== null &&
-          canImport(fresh) &&
-          fresh.liveReceipt === null &&
-          fresh.supplierDocumentNumber === documentNumber;
-        const outcome = isReady ? await importAs(fresh, file) : 'refused';
-        if (outcome === 'refused') {
-          state.setNotice(t('purchasing.packingListReplace.notImported', { receipt }));
-        }
+        const outcome = canImportInPlace(fresh, voidedDocumentNumber)
+          ? await importAs(fresh, file)
+          : 'refused';
+        if (outcome === 'imported') return;
+        state.setNotice(
+          outcome === 'unknown'
+            ? t('purchasing.packingListReplace.voided', { receipt })
+            : t('purchasing.packingListReplace.notImported', { receipt }),
+        );
+        props.onReceiptVoided?.();
       }),
-    /** The answer to the void was lost: the new preview shows whether the receipt is still live. */
-    previewAfterUnknownVoid: (receipt: string) =>
-      whileBusy(async (file) => {
+    /** The void did not go through as asked: a new preview shows how the document stands. */
+    previewAgain: (notice: string) =>
+      whileBusy(state, async (file) => {
         await previewFile(state.draftRef.current, file);
-        state.setNotice(t('purchasing.packingListReplace.voidUnknown', { receipt }));
+        state.setNotice(notice);
+        props.onReceiptVoided?.();
       }),
   };
 }
@@ -215,38 +236,40 @@ export function usePackingListUpload(props: PackingListUploadOptions) {
   const state = useUploadState(props.suppliers, props.fixedSupplierId);
   const previewFile = usePreview(props.api, state);
   const imports = useImport(props, state, previewFile);
+  const { draft, file, preview, failure, notice, previewing, importBusy, mappingBusy } = state;
+
+  function changeDraft(next: PackingListDraft) {
+    state.setDraft(next);
+    if (state.fileRef.current !== null) void previewFile(next, state.fileRef.current);
+  }
 
   return {
-    ...state,
+    draft,
+    file,
+    preview,
+    failure,
+    notice,
+    previewing,
+    importBusy,
+    mappingBusy,
     ...imports,
-    previewFile,
+    changeDraft,
     async downloadTemplate() {
-      const outcome = await downloadTemplateBytes(props.api, state.draft.supplierId);
+      const outcome = await downloadTemplateBytes(props.api, draft.supplierId);
       if (outcome.failure !== null) state.setFailure(outcome.failure);
     },
     async confirmMapping() {
-      if (state.file === null || state.preview?.suggestedMapping == null) return;
-      const next = { ...state.draft, mapping: state.preview.suggestedMapping };
+      if (file === null || preview?.suggestedMapping == null) return;
+      const next = { ...draft, mapping: preview.suggestedMapping };
       state.setDraft(next);
       state.setMappingBusy(true);
-      await previewFile(next, state.file);
+      await previewFile(next, file);
       state.setMappingBusy(false);
-    },
-    changeDraft(next: PackingListDraft) {
-      state.setDraft(next);
-      if (state.fileRef.current !== null) void previewFile(next, state.fileRef.current);
     },
     chooseFile(next: File | null) {
       state.setFile(next);
-      if (next !== null) {
-        void previewFile(state.draftRef.current, next);
-        return;
-      }
-      state.previewGeneration.current += 1;
-      state.setPreviewing(false);
-      state.setPreview(null);
-      state.setFailure(null);
       state.setNotice(null);
+      void previewFile(state.draftRef.current, next);
     },
   };
 }

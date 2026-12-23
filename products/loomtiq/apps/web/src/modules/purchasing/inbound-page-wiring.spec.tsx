@@ -249,12 +249,12 @@ describe('inbound page wiring', () => {
   });
 
   it.each([
-    { actions: ['view', 'save', 'edit', 'cancel'], offers: 1 },
-    { actions: ['view', 'save', 'edit'], offers: 0 },
-    { actions: ['view', 'save', 'cancel'], offers: 0 },
+    { who: 'may void and enter', actions: ['view', 'save', 'edit', 'cancel'], buttons: 1 },
+    { who: 'may not void', actions: ['view', 'save', 'edit'], buttons: 0 },
+    { who: 'may not submit', actions: ['view', 'save', 'cancel'], buttons: 0 },
   ])(
-    'PUR-T10g TC1 offers $offers replacement of a live receipt with the rights $actions',
-    async ({ actions, offers }) => {
+    'PUR-T10g TC1 shows a person who $who $buttons Replace it buttons',
+    async ({ actions, buttons }) => {
       wiring.grants = [{ module: 'purchasing', menu: 'expected-receipt', actions }];
       wiring.purchasing = new MemoryPurchasingApi({
         currentUserId: receivingSamplePeople.counter.id,
@@ -265,7 +265,7 @@ describe('inbound page wiring', () => {
       await uploadNamed(packingListSampleFiles.liveReceipt);
 
       expect(await screen.findByText('This document is already on ER-0001.')).toBeInTheDocument();
-      expect(screen.queryAllByRole('button', { name: 'Replace it' })).toHaveLength(offers);
+      expect(screen.queryAllByRole('button', { name: 'Replace it' })).toHaveLength(buttons);
     },
   );
 });

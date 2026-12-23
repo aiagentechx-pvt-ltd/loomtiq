@@ -17,6 +17,7 @@ import {
   type SaveExpectedReceiptInput,
   type SaveGoodsReceiptDraftInput,
 } from '@loomtiq/contracts';
+import { CommandNotJudgedError } from '@loomtiq/write/envelope';
 import { sampleGatePassCode, sampleGatePassResult, sampleGatePassSheet } from './gate-pass-sample';
 import { httpPurchasingApi } from './http-purchasing-api';
 import { MemoryPurchasingApi } from './memory-purchasing-api';
@@ -558,6 +559,36 @@ describe('http packing list client', () => {
     expect(
       await api.commitPackingList({ request: { ...packingListRequest, commandId }, file }),
     ).toEqual({ ok: false, failure });
+  });
+
+  it.each([
+    ['a gateway timeout', () => new Response('<html></html>', { status: 504 })],
+    ['a server error with a code', () => reply({ code: 'WRITE-001', message: 'Failed.' }, 500)],
+    [
+      'a write rolled back for another one',
+      () => reply({ code: 'write_conflict_retry', message: 'Not saved.' }, 409),
+    ],
+  ])('PUR-T10g TC4 does not call %s a refused import', async (_case, answer) => {
+    const api = httpPurchasingApi(vi.fn<typeof fetch>().mockResolvedValue(answer()));
+
+    await expect(
+      api.commitPackingList({
+        request: { ...packingListRequest, commandId },
+        file: sampleFile('list.csv'),
+      }),
+    ).rejects.toBeInstanceOf(CommandNotJudgedError);
+  });
+
+  it('PUR-T10g TC4 reads a conflicting command id as a refused import', async () => {
+    const failure = purchasingCommandErrors.idempotencyConflict;
+    const api = httpPurchasingApi(vi.fn<typeof fetch>().mockResolvedValue(reply(failure, 409)));
+
+    expect(
+      await api.commitPackingList({
+        request: { ...packingListRequest, commandId },
+        file: sampleFile('list.csv'),
+      }),
+    ).toMatchObject({ ok: false, failure });
   });
 });
 
