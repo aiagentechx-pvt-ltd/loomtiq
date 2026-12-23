@@ -16,6 +16,8 @@ export interface UseCancelDispatchOptions {
   api: CancelDispatchApi;
   target: CancelTarget;
   onCancelled: () => void;
+  /** The dispatch is no longer ready: the words say why. The board tells them and reloads. */
+  onMovedOn: (words: string) => void;
 }
 
 /** The refusals that say the dispatch is no longer ready: the board must stop offering Cancel. */
@@ -28,7 +30,8 @@ const movedOnWords: Readonly<Record<string, MessageKey>> = {
  * The one cancel command of a dispatch and a reason. Its id is kept until the server judges it, so a
  * lost answer is sent again with the same id and body; a new reason after a refusal is a new intent.
  */
-export function useCancelDispatch({ api, target, onCancelled }: UseCancelDispatchOptions) {
+export function useCancelDispatch(options: UseCancelDispatchOptions) {
+  const { api, target, onCancelled, onMovedOn } = options;
   const t = useMessages();
   const { timeZone } = useBranchClock();
   const ids = useIntentCommandId();
@@ -69,9 +72,7 @@ export function useCancelDispatch({ api, target, onCancelled }: UseCancelDispatc
         setFailure(outcome.failure.message);
         return false;
       }
-      setFailure(t(movedOn));
-      // The board read a ready dispatch that is not any more: it reloads so Cancel goes away.
-      onCancelled();
+      onMovedOn(t(movedOn));
       return false;
     } catch (error) {
       setFailure(notJudgedWords(error));
