@@ -122,10 +122,10 @@ The issue listed cancel as not built. #980 built it.
 
 ## 4. Also look at
 
-| #   | Check                                         | Expected                                                                              |
-| --- | --------------------------------------------- | ------------------------------------------------------------------------------------- |
-| C1  | The dispatch clerk types `/shipping/gate-out` | "No access", `AUTH-005`                                                               |
-| C2  | The gate guard opens **Dispatches**           | No **New dispatch** button. Today it shows and leads to "No access" (listed in #1026) |
+| #   | Check                                         | Expected                                      |
+| --- | --------------------------------------------- | --------------------------------------------- |
+| C1  | The dispatch clerk types `/shipping/gate-out` | "No access", `AUTH-005`                       |
+| C2  | The gate guard opens **Dispatches**           | No **New dispatch** button (test `#1041 TC1`) |
 
 ## 5. Report
 
