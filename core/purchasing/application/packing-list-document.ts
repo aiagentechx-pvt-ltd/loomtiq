@@ -1,0 +1,94 @@
+import type { PackingListPreview } from '@loomtiq/contracts';
+import type { MappedRow } from '@loomtiq/migration';
+import { deriveCommandId } from '@loomtiq/write';
+import {
+  findLiveReceiptBySupplierDocument,
+  findNewestVoidedReceiptId,
+} from '../infra/expected-receipt-repository';
+import { readInScope, type PurchasingReadCaller } from './read-support';
+
+/** What the stored receipts say about the supplier document of an uploaded packing list. */
+export interface PackingListDocument {
+  /** Null when the rows name none, or more than one. */
+  readonly number: string | null;
+  readonly liveReceipt: PackingListPreview['liveReceipt'];
+  /** The voided receipt this import replaces. */
+  readonly replaces: string | null;
+  readonly commandId: string | null;
+}
+
+/** The document number of a row: its own cell, or else the file's header block. */
+export function documentNumberOfRow(row: MappedRow, headerDocument: string | null): string | null {
+  return row.values['supplierDocumentNumber']?.trim() || headerDocument;
+}
+
+/** The distinct document numbers the rows name. */
+export function documentNumbersOf(
+  rows: readonly MappedRow[],
+  headerDocument: string | null,
+): string[] {
+  const named = rows.map((row) => documentNumberOfRow(row, headerDocument));
+  return [...new Set(named.filter((documentNumber): documentNumber is string => !!documentNumber))];
+}
+
+/** One id per document at a branch, so the same file again is a repeat only where it was imported. */
+function commandIdOf(source: {
+  branchId: string;
+  supplierId: string;
+  documentNumber: string;
+  replaces: string | null;
+}): string {
+  const importKey = `branch:${source.branchId}:supplier_document:${source.documentNumber}`;
+  return deriveCommandId(
+    source.supplierId,
+    source.replaces === null ? importKey : `${importKey}:replaces:${source.replaces}`,
+  );
+}
+
+function liveReceiptOf(
+  live: Awaited<ReturnType<typeof findLiveReceiptBySupplierDocument>>,
+): PackingListPreview['liveReceipt'] {
+  if (live === null) return null;
+  return {
+    id: live.id,
+    number: live.number,
+    status: live.status as 'draft' | 'submitted' | 'voided',
+  };
+}
+
+/**
+ * Reads the document's live receipt and settles what the import replaces. Without a `replaces` from
+ * the caller it is the newest voided receipt of the document: the command id must change after a
+ * void, or the voided receipt's stored result would come back as a success.
+ */
+export async function readPackingListDocument(
+  caller: PurchasingReadCaller,
+  request: {
+    readonly supplierId: string;
+    readonly branchId: string;
+    readonly replaces: string | null;
+    readonly documentNumbers: readonly string[];
+  },
+): Promise<PackingListDocument> {
+  const [documentNumber] = request.documentNumbers;
+  if (documentNumber === undefined || request.documentNumbers.length > 1) {
+    return { number: null, liveReceipt: null, replaces: request.replaces, commandId: null };
+  }
+  return readInScope(caller, async (tx) => {
+    const { supplierId, branchId } = request;
+    const live = await findLiveReceiptBySupplierDocument(tx, supplierId, documentNumber);
+    const replaces =
+      request.replaces ??
+      (await findNewestVoidedReceiptId(tx, {
+        supplierId,
+        branchId,
+        supplierDocumentRef: documentNumber,
+      }));
+    return {
+      number: documentNumber,
+      liveReceipt: liveReceiptOf(live),
+      replaces,
+      commandId: commandIdOf({ branchId, supplierId, documentNumber, replaces }),
+    };
+  });
+}

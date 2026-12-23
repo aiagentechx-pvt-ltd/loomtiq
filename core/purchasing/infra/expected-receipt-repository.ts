@@ -1,4 +1,4 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray } from 'drizzle-orm';
 import type { expectedReceiptStatuses, submitterKinds } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
@@ -20,9 +20,10 @@ export interface ExpectedReceiptRecord {
   updatedBy: string;
 }
 
-/** Status and document fields needed to decide whether `replaces` names a valid voided receipt. */
+/** Branch, status and document fields needed to decide whether `replaces` names a valid voided receipt. */
 export interface ExpectedReceiptReplaceTarget {
   id: string;
+  branchId: string;
   status: string;
   supplierId: string;
   supplierDocumentRef: string | null;
@@ -203,6 +204,31 @@ export async function findLiveReceiptBySupplierDocument(
   return rows[0] ?? null;
 }
 
+/** The newest voided receipt of the branch that carries this document. Ids are time-ordered. */
+export async function findNewestVoidedReceiptId(
+  tx: AppDatabase,
+  input: {
+    readonly branchId: string;
+    readonly supplierId: string;
+    readonly supplierDocumentRef: string;
+  },
+): Promise<string | null> {
+  const rows = await tx
+    .select({ id: expectedReceipt.id })
+    .from(expectedReceipt)
+    .where(
+      and(
+        eq(expectedReceipt.branchId, input.branchId),
+        eq(expectedReceipt.supplierId, input.supplierId),
+        eq(expectedReceipt.supplierDocumentRef, input.supplierDocumentRef),
+        eq(expectedReceipt.status, 'voided'),
+      ),
+    )
+    .orderBy(desc(expectedReceipt.id))
+    .limit(1);
+  return rows[0]?.id ?? null;
+}
+
 /** The receipt a new one may name in `replaces`, or null when the id is unknown. */
 export async function findExpectedReceiptReplaceTarget(
   tx: AppDatabase,
@@ -211,6 +237,7 @@ export async function findExpectedReceiptReplaceTarget(
   const rows = await tx
     .select({
       id: expectedReceipt.id,
+      branchId: expectedReceipt.branchId,
       status: expectedReceipt.status,
       supplierId: expectedReceipt.supplierId,
       supplierDocumentRef: expectedReceipt.supplierDocumentRef,
@@ -221,15 +248,15 @@ export async function findExpectedReceiptReplaceTarget(
   return rows[0] ?? null;
 }
 
-/** Number of a stored expected receipt after submit. */
-export async function findExpectedReceiptNumber(
+/** Number and status of a stored expected receipt after submit. */
+export async function findExpectedReceiptOutcome(
   tx: AppDatabase,
   id: string,
-): Promise<string | null> {
+): Promise<{ number: string | null; status: string } | null> {
   const rows = await tx
-    .select({ number: expectedReceipt.number })
+    .select({ number: expectedReceipt.number, status: expectedReceipt.status })
     .from(expectedReceipt)
     .where(eq(expectedReceipt.id, id))
     .limit(1);
-  return rows[0]?.number ?? null;
+  return rows[0] ?? null;
 }

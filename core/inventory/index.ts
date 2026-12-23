@@ -189,8 +189,9 @@ export { readItemsKeptInUnits } from './application/read-items-kept-in-units';
 export { readScan } from './application/read-scan';
 export { readStock, readStockLine } from './application/read-stock';
 export {
+  readShortStock,
   readUncoveredStock,
-  type UncoveredStockKey,
+  type MismatchedStockKey,
   type MovedStockKey,
 } from './application/read-uncovered-stock';
 export { readStockKeyLocationType } from './application/read-stock-key-location';
