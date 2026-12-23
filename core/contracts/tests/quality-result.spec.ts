@@ -4,8 +4,6 @@ import {
   dispositionMessages,
   dispositionResultSchema,
   dispositionStates,
-  qualityDecisionErrors,
-  receiptResultVerdicts,
   recordReceiptResultSchema,
   storedDispositionActions,
 } from '../src/quality-result';
@@ -100,19 +98,11 @@ describe('record a receipt result', () => {
     expect(
       recordReceiptResultSchema.safeParse({ ...body, verdict: 'pass', reasonCode: null }).success,
     ).toBe(true);
-    expect(receiptResultVerdicts).toEqual(['pass', 'fail']);
   });
 
   it('QUA-RCV1 TC1 refuses a fail with no reason code', () => {
     const refused = recordReceiptResultSchema.safeParse({ ...body, reasonCode: null });
     expect(refused.success).toBe(false);
     expect(refused.error?.issues[0]?.path).toEqual(['reasonCode']);
-  });
-
-  it('QUA-RCV1 TC2 names the receipt refusals the command and the decision use', () => {
-    expect(qualityDecisionErrors.receiptNotFound.code).toBe('receipt_not_found');
-    expect(qualityDecisionErrors.receiptResultExists.code).toBe('receipt_result_exists');
-    expect(qualityDecisionErrors.receiptAlreadyReleased.code).toBe('receipt_already_released');
-    expect(qualityDecisionErrors.receiptResultFailed.code).toBe('receipt_result_failed');
   });
 });

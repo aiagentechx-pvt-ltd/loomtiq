@@ -3,6 +3,7 @@ import {
   dispositionResultSchema,
   movementResultSchema,
   qualityDecisionErrors,
+  receiptFailVerdict,
   type ChangeStatusCommand,
   type DecideDispositionInput,
   type DispositionResult,
@@ -20,7 +21,7 @@ import {
 } from '@loomtiq/write';
 import { dispositionSave } from '../domain/permissions';
 import { findRequestVerdicts } from '../infra/inspection-queries';
-import { findReceiptResult } from '../infra/receipt-result-repository';
+import { findReceiptResult, receiptOf } from '../infra/receipt-result-repository';
 import {
   findRequestToDecide,
   insertDisposition,
@@ -166,20 +167,14 @@ async function assertReleasable(
   }
 }
 
-const FAIL_VERDICT = 'fail';
-
 /** A failed receipt releases no request of that receipt. Reject stays allowed. Manual requests have no receipt. */
 async function refuseFailedReceipt(tx: AppDatabase, request: RequestToDecide): Promise<void> {
-  if (request.sourceModule === null || request.sourceType === null || request.sourceId === null) {
+  const receipt = receiptOf(request);
+  if (receipt === null) {
     return;
   }
-  const receipt = {
-    module: request.sourceModule,
-    type: request.sourceType,
-    id: request.sourceId,
-  };
   const stored = await findReceiptResult(tx, request.branchId, receipt);
-  if (stored?.verdict === FAIL_VERDICT) {
+  if (stored?.verdict === receiptFailVerdict) {
     throw new DecisionRefusal(qualityDecisionErrors.receiptResultFailed, 'action', [receipt.id]);
   }
 }

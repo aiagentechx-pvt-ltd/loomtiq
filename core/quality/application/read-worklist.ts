@@ -1,7 +1,6 @@
 import {
   inspectionRequestStates,
   worklistQuerySchema,
-  requestReceiptResultSchema,
   worklistRowSchema,
   type WorklistPage,
   type WorklistRow,
@@ -24,9 +23,9 @@ import {
   type RequestStockKey,
 } from '../infra/request-stock-key-repository';
 import {
-  findReceiptResultsOfSources,
+  findReceiptResults,
+  receiptOf,
   receiptResultKey,
-  type ReceiptRef,
   type StoredReceiptResult,
 } from '../infra/receipt-result-repository';
 import type { QualityPorts, StockPlace } from './ports';
@@ -120,13 +119,6 @@ function worklistRowOf(
   });
 }
 
-function receiptOf(record: RequestRecord): ReceiptRef | null {
-  if (record.sourceModule === null || record.sourceType === null || record.sourceId === null) {
-    return null;
-  }
-  return { module: record.sourceModule, type: record.sourceType, id: record.sourceId };
-}
-
 function receiptResultOf(
   record: RequestRecord,
   stored: ReadonlyMap<string, StoredReceiptResult>,
@@ -139,12 +131,12 @@ function receiptResultOf(
   if (!found) {
     return null;
   }
-  return requestReceiptResultSchema.parse({
+  return {
     verdict: found.verdict,
     reasonCode: found.reasonCode,
     recordedAt: found.recordedAt.toISOString(),
     recordedBy: found.recordedBy,
-  });
+  };
 }
 
 /** The one place all the keys share. Null when a key is unknown, the keys are in two places, or there is no key. */
@@ -198,7 +190,7 @@ export async function worklistRows(
     records.map((record) => record.id),
   );
   const standards = await standardLabelsOfRequests(tx, reader, records);
-  const receiptResults = await findReceiptResultsOfSources(
+  const receiptResults = await findReceiptResults(
     tx,
     reader.branchId,
     records.flatMap((record) => {

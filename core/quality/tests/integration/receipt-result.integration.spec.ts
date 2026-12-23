@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { qualityDecisionErrors } from '@loomtiq/contracts';
+import { qualityDecisionErrors, receiptFailVerdict } from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { asUser, defineAppendOnlyTenantIsolation, type SeededTenant } from '@loomtiq/testing';
 import { executeCommand, stampInsert } from '@loomtiq/write';
@@ -27,11 +27,10 @@ const RECEIPT = { module: 'purchasing', type: 'goods_receipt', id: 'GR-RCV1' };
 function receiptResultRow(tenant: SeededTenant, sourceId: string) {
   return {
     ...stampInsert(stampFor(tenant)),
-    branchId: tenant.branches[0]?.id ?? '',
     sourceModule: RECEIPT.module,
     sourceType: RECEIPT.type,
     sourceId,
-    verdict: 'fail',
+    verdict: receiptFailVerdict,
     reasonCode: 'quality_fail',
     recordedByName: 'Inspector A',
   };
@@ -187,10 +186,10 @@ describe('receipt result', () => {
     const loserCode = released
       ? qualityDecisionErrors.receiptAlreadyReleased.code
       : qualityDecisionErrors.receiptResultFailed.code;
-    const refusal = await refusalBody(
-      loser.status === 'rejected' ? Promise.reject(loser.reason) : Promise.resolve(),
-    );
-    expect(refusal).toMatchObject({ code: loserCode });
+    expect(loser.status).toBe('rejected');
+    if (loser.status === 'rejected') {
+      expect(await refusalBody(Promise.reject(loser.reason))).toMatchObject({ code: loserCode });
+    }
     expect((await storedReceiptResults()).length).toBe(released ? 0 : 1);
     expect((await storedDispositions(first)).length).toBe(released ? 1 : 0);
   });

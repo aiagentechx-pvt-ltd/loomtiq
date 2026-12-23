@@ -1,6 +1,18 @@
 import { z } from 'zod';
 import { code, commandId, inventoryCommandLimits, reference } from './inventory-commands';
-import { qualityLimits, qualityMessages } from './quality-request';
+import {
+  inspectionSourceDocumentSchema,
+  qualityLimits,
+  qualityMessages,
+  receiptResultVerdicts,
+} from './quality-request';
+
+export {
+  receiptFailVerdict,
+  receiptResultVerdicts,
+  requestReceiptResultSchema,
+  type RequestReceiptResult,
+} from './quality-request';
 
 /** The slice has two actions. QA-T00d adds hold, rework and use_as_is. */
 export const dispositionActions = ['release', 'reject'] as const;
@@ -24,9 +36,6 @@ export const qualityCommandPaths = {
   disposition: '/v1/quality/requests/{requestId}/disposition',
   receiptResults: '/v1/quality/receipt-results',
 } as const;
-
-/** A receipt result is pass or fail. A lot result may also be within_tolerance. */
-export const receiptResultVerdicts = ['pass', 'fail'] as const;
 
 export const dispositionMessages = {
   rejectNeedsReason: 'Say why the lot is rejected.',
@@ -144,11 +153,7 @@ const receiptNote = z
   .default(null);
 
 /** The receipt is the request's source without the line: one GRN or ASN, not one line of it. */
-export const receiptRefSchema = z.object({
-  module: code,
-  type: code,
-  id: reference,
-});
+export const receiptRefSchema = inspectionSourceDocumentSchema.omit({ lineId: true });
 
 export const recordReceiptResultSchema = z
   .object({
@@ -174,13 +179,5 @@ export const receiptResultRecordedSchema = z.object({
   verdict: z.enum(receiptResultVerdicts),
 });
 
-export const requestReceiptResultSchema = z.object({
-  verdict: z.enum(receiptResultVerdicts),
-  reasonCode: code.nullable(),
-  recordedAt: z.iso.datetime(),
-  recordedBy: z.string(),
-});
-
 export type RecordReceiptResultInput = z.infer<typeof recordReceiptResultSchema>;
 export type ReceiptResultRecorded = z.infer<typeof receiptResultRecordedSchema>;
-export type RequestReceiptResult = z.infer<typeof requestReceiptResultSchema>;

@@ -1,5 +1,6 @@
 import {
   qualityDecisionErrors,
+  receiptFailVerdict,
   receiptResultRecordedSchema,
   recordReceiptResultSchema,
   type ReceiptResultRecorded,
@@ -23,8 +24,6 @@ import {
   type NewReceiptResult,
 } from '../infra/receipt-result-repository';
 import { DecisionRefusal } from './decision-refusal';
-
-const FAIL_VERDICT = 'fail';
 
 export interface RecordReceiptResultFactoryInput {
   /** The principal's active branch; the body carries no branch (the write path strips scope keys). */
@@ -61,12 +60,14 @@ async function refuseUnrecordable(
 ): Promise<void> {
   const requests = await lockRequestsOfReceipt(tx, branchId, input.receipt);
   if (requests.length === 0) {
-    throw new DecisionRefusal(qualityDecisionErrors.receiptNotFound, 'receipt');
+    throw new DecisionRefusal(qualityDecisionErrors.receiptNotFound, 'receipt', [input.receipt.id]);
   }
   if (await findReceiptResult(tx, branchId, input.receipt)) {
-    throw new DecisionRefusal(qualityDecisionErrors.receiptResultExists, 'receipt');
+    throw new DecisionRefusal(qualityDecisionErrors.receiptResultExists, 'receipt', [
+      input.receipt.id,
+    ]);
   }
-  if (input.verdict !== FAIL_VERDICT) {
+  if (input.verdict !== receiptFailVerdict) {
     return;
   }
   const releasedNumber = await findReleasedRequestNumber(
@@ -90,7 +91,9 @@ async function storeReceiptResult(
     await insertReceiptResult(tx, stamp, row);
   } catch (error) {
     if (isUniqueViolation(error)) {
-      throw new DecisionRefusal(qualityDecisionErrors.receiptResultExists, 'receipt');
+      throw new DecisionRefusal(qualityDecisionErrors.receiptResultExists, 'receipt', [
+        row.sourceId,
+      ]);
     }
     throw error;
   }

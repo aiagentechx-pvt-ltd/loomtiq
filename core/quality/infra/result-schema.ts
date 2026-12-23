@@ -144,7 +144,7 @@ export const receiptResult = quality.table(
     sourceModule: text('source_module').notNull(),
     sourceType: text('source_type').notNull(),
     sourceId: text('source_id').notNull(),
-    verdict: text('verdict').notNull(),
+    verdict: text('verdict').$type<(typeof receiptResultVerdicts)[number]>().notNull(),
     reasonCode: text('reason_code'),
     note: text('note'),
     recordedByName: text('recorded_by_name').notNull(),
