@@ -12,7 +12,8 @@ import {
   pagePrintLog,
   type PrintLogCursor,
 } from '../infra/print-job-repository';
-import type { PersonNames } from './ports';
+import type { PersonNames, ReprintReasonLabels } from './ports';
+import { reprintReasonLabel } from './read-reprint-reasons';
 
 /** Who is reading the print log: the scope's rows, narrowed to the caller's active branch. */
 export interface PrintLogReader {
@@ -21,6 +22,7 @@ export interface PrintLogReader {
   readonly resolver: ScopeResolver;
   readonly branchId: string;
   readonly personNames: PersonNames;
+  readonly reprintReasonLabels?: ReprintReasonLabels;
 }
 
 const CURSOR_SEPARATOR = ':';
@@ -89,6 +91,10 @@ export function readPrintJobs(reader: PrintLogReader, query: unknown): Promise<P
         printedBy: { id: row.printedBy, name },
         printedAt: row.printedAt.toISOString(),
         reprintReason: row.reasonCode,
+        reprintReasonLabel:
+          row.reasonCode === null
+            ? null
+            : reprintReasonLabel(row.reasonCode, reader.reprintReasonLabels),
         outcome: outcomes.get(row.jobId) ?? NEVER_SENT_OUTCOME,
       };
     });

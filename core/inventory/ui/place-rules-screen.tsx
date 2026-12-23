@@ -10,6 +10,7 @@ import {
 import { useMessages } from '@loomtiq/ui/shell';
 import type { PlaceRuleApi } from './http-place-rule-api';
 import { PlaceRuleDialog } from './place-rule-dialog';
+import type { PlaceReads, PlaceRuleDraft } from './place-rule-draft';
 import { PlaceRulesTable } from './place-rules-table';
 import { allZonesFilter, PlaceRulesToolbar, rulesInZone } from './place-rules-toolbar';
 import { usePlaceRules } from './use-place-rules';
@@ -65,19 +66,22 @@ export interface PlaceRulesScreenProps {
   zones?: readonly SelectOption<string>[];
   /** Units in each place by place id, as the rack read gives them; a place without one shows "Not read". */
   usedByPlace?: ReadonlyMap<string, number>;
+  /** Finds places, each labelled by its path, and reads what applies to one. Without it only places with a rule can be set. */
+  placeReads?: PlaceReads;
 }
 
-/** Zone and capacity of each place with a rule; the warehouse manager changes them and sees places with no zone. */
+/** Zone and capacity of each place with a rule; the warehouse manager changes them, finds a place to give it its first rule, and sees rules with no zone. */
 export function PlaceRulesScreen({
   api,
   canSave,
   zones = noZones,
   usedByPlace = noUse,
+  placeReads,
 }: PlaceRulesScreenProps) {
   const t = useMessages();
   const { state, reload } = usePlaceRules(api);
   const [zoneFilter, setZoneFilter] = useState<string>(allZonesFilter);
-  const [editing, setEditing] = useState<PlaceRuleView | null>(null);
+  const [editing, setEditing] = useState<PlaceRuleDraft | null>(null);
 
   function closeAndReload() {
     setEditing(null);
@@ -93,6 +97,12 @@ export function PlaceRulesScreen({
             zones={zones}
             zoneFilter={zoneFilter}
             onZoneFilterChange={setZoneFilter}
+            placeReads={canSave ? placeReads : undefined}
+            rules={state.kind === 'ready' ? state.value.rows : null}
+            onEdit={(rule) => {
+              // The picker's read can end after another place was opened; that one stays.
+              setEditing((opened) => opened ?? rule);
+            }}
           />
         }
       >

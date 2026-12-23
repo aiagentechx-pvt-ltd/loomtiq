@@ -2362,6 +2362,9 @@ export const en = {
   'inventory.placeRules.title': 'Zones and capacity',
   'inventory.placeRules.table': 'Place rules',
   'inventory.placeRules.zoneFilter': 'Zone',
+  'inventory.placeRules.picker': 'Set the zone of a place',
+  'inventory.placeRules.picker.placeholder':
+    'Set the zone of a place: type part of its code or name',
   'inventory.placeRules.zone.all': 'All zones',
   'inventory.placeRules.zone.none': 'No zone: takes any status',
   'inventory.placeRules.column.place': 'Place',
@@ -2380,8 +2383,11 @@ export const en = {
   'inventory.placeRules.empty': 'No place has a zone or capacity yet.',
   'inventory.placeRules.empty.filter': 'No place is in this zone.',
   'inventory.placeRules.error.load': 'The place rules could not be loaded.',
+  'inventory.placeRules.error.place': 'What applies to {place} now could not be loaded.',
   'inventory.placeRules.error.zones': 'The zones could not be loaded.',
   'inventory.placeRules.dialog.title': 'Zone and capacity of {code}',
+  'inventory.placeRules.dialog.firstRule':
+    'This place has no rule of its own yet. The values below apply to it now. Once saved, it keeps its own rule, whatever is set on a place above it.',
   'inventory.placeRules.dialog.save': 'Save rule',
   'inventory.placeRules.dialog.zone': 'Zone',
   'inventory.placeRules.dialog.capacity': 'Capacity (units)',
