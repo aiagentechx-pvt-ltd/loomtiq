@@ -70,9 +70,9 @@ describe('releasing stock that two open requests hold', () => {
   /** A manual request first, then a goods receipt that adds its request to the same key. */
   async function manualAndReceiptOnOneKey() {
     const stockKeyId = uuidv7();
-    const manualId = await manualRequest(stockKeyId);
-    const receiptId = await receiptRequest(stockKeyId);
-    return { manualId, receiptId };
+    const manualRequestId = await manualRequest(stockKeyId);
+    const receiptRequestId = await receiptRequest(stockKeyId);
+    return { manualRequestId, receiptRequestId };
   }
 
   /** Inspects every unit of a request; a unit on one of the failed keys gets a defect. */
@@ -132,39 +132,39 @@ describe('releasing stock that two open requests hold', () => {
   }
 
   it('#1151 TC1 refuses to release a goods receipt request while a manual one holds the key, and stores nothing', async () => {
-    const { manualId, receiptId } = await manualAndReceiptOnOneKey();
+    const { manualRequestId, receiptRequestId } = await manualAndReceiptOnOneKey();
     const before = await stored();
 
-    await expectRefusedNaming(release(receiptId), manualId);
+    await expectRefusedNaming(release(receiptRequestId), manualRequestId);
 
     expect(await stored()).toEqual(before);
   });
 
   it('#1151 TC1 refuses to release a manual request while a goods receipt request holds the key', async () => {
-    const { manualId, receiptId } = await manualAndReceiptOnOneKey();
+    const { manualRequestId, receiptRequestId } = await manualAndReceiptOnOneKey();
 
-    await expectRefusedNaming(release(manualId), receiptId);
+    await expectRefusedNaming(release(manualRequestId), receiptRequestId);
   });
 
   it('#1151 TC1 releases the key once the other request has passed it', async () => {
-    const { manualId, receiptId } = await manualAndReceiptOnOneKey();
-    await inspect(manualId, { lotVerdict: 'pass' });
+    const { manualRequestId, receiptRequestId } = await manualAndReceiptOnOneKey();
+    await inspect(manualRequestId, { lotVerdict: 'pass' });
 
-    const { data: decided } = await release(receiptId);
+    const { data: decided } = await release(receiptRequestId);
 
     expect(decided.state).toBe('posted');
   });
 
   it('#1151 TC1 refuses to release the key after the lot of the other request failed', async () => {
-    const { manualId, receiptId } = await manualAndReceiptOnOneKey();
-    await inspect(manualId, { lotVerdict: 'fail' });
+    const { manualRequestId, receiptRequestId } = await manualAndReceiptOnOneKey();
+    await inspect(manualRequestId, { lotVerdict: 'fail' });
 
-    await expectRefusedNaming(release(receiptId), manualId);
+    await expectRefusedNaming(release(receiptRequestId), manualRequestId);
   });
 
   it('#1151 TC1 refuses to release the key after the receipt of the other request failed', async () => {
-    const { manualId, receiptId } = await manualAndReceiptOnOneKey();
-    await inspect(receiptId, { lotVerdict: 'pass' });
+    const { manualRequestId, receiptRequestId } = await manualAndReceiptOnOneKey();
+    await inspect(receiptRequestId, { lotVerdict: 'pass' });
     await asUser(database, clerk(), (tx) =>
       tx.insert(receiptResult).values({
         ...stampInsert(stampFor(home())),
@@ -178,16 +178,20 @@ describe('releasing stock that two open requests hold', () => {
       }),
     );
 
-    await expectRefusedNaming(release(manualId), receiptId);
+    await expectRefusedNaming(release(manualRequestId), receiptRequestId);
   });
 
   it('#1151 TC1 refuses a decision per unit only when it releases the shared unit', async () => {
     const stockKeys = unitKeys();
-    const sharedKeyId = stockKeys[0]?.stockKeyId ?? '';
-    const manualId = await manualRequest(sharedKeyId.toUpperCase());
+    const [shared] = stockKeys;
+    if (!shared) {
+      throw new Error('the request needs a unit');
+    }
+    const sharedKeyId = shared.stockKeyId;
+    const manualRequestId = await manualRequest(sharedKeyId.toUpperCase());
     const { requestId } = await createUnitRequest(clerk(), { stockKeys });
 
-    await expectRefusedNaming(release(requestId), manualId);
+    await expectRefusedNaming(release(requestId), manualRequestId);
 
     const { data: decided } = await release(requestId, {
       reason: REJECT.reason,
@@ -197,16 +201,19 @@ describe('releasing stock that two open requests hold', () => {
   });
 
   it('#1151 TC1 refuses only the unit that failed in the other request', async () => {
-    const { requestId: receiptId, stockKeys } = await createUnitRequest(clerk());
+    const { requestId: receiptRequestId, stockKeys } = await createUnitRequest(clerk());
     const [failed, passed] = stockKeys;
     if (!failed || !passed) {
       throw new Error('the request needs two units');
     }
-    await inspect(receiptId, { lotVerdict: 'pass', failedKeyIds: [failed.stockKeyId] });
+    await inspect(receiptRequestId, { lotVerdict: 'pass', failedKeyIds: [failed.stockKeyId] });
     const onFailedUnit = await manualRequestMovedOnto(failed.stockKeyId);
     const onPassedUnit = await manualRequestMovedOnto(passed.stockKeyId);
 
-    await expectRefusedNaming(release(onFailedUnit, { expectedRequestVersion: 2 }), receiptId);
+    await expectRefusedNaming(
+      release(onFailedUnit, { expectedRequestVersion: 2 }),
+      receiptRequestId,
+    );
     const { data: decided } = await release(onPassedUnit, { expectedRequestVersion: 2 });
     expect(decided.state).toBe('posted');
   });
@@ -219,38 +226,47 @@ describe('releasing stock that two open requests hold', () => {
 
   it('#1151 TC2 refuses the release after a manual request was moved onto the key', async () => {
     const stockKeyId = uuidv7();
-    const receiptId = await receiptRequest(stockKeyId);
-    const manualId = await manualRequestMovedOnto(stockKeyId);
+    const receiptRequestId = await receiptRequest(stockKeyId);
+    const manualRequestId = await manualRequestMovedOnto(stockKeyId);
 
-    await expectRefusedNaming(release(receiptId), manualId);
-    await expectRefusedNaming(release(manualId, { expectedRequestVersion: 2 }), receiptId);
+    await expectRefusedNaming(release(receiptRequestId), manualRequestId);
+    await expectRefusedNaming(
+      release(manualRequestId, { expectedRequestVersion: 2 }),
+      receiptRequestId,
+    );
   });
 
   it('#1151 TC2 refuses to release a goods receipt request moved onto the key of a manual one', async () => {
     const stockKeyId = uuidv7();
-    const manualId = await manualRequest(stockKeyId);
-    const receiptId = await receiptRequest(uuidv7());
-    await moveOnto(receiptId, stockKeyId);
+    const manualRequestId = await manualRequest(stockKeyId);
+    const receiptRequestId = await receiptRequest(uuidv7());
+    await moveOnto(receiptRequestId, stockKeyId);
 
-    await expectRefusedNaming(release(receiptId, { expectedRequestVersion: 2 }), manualId);
+    await expectRefusedNaming(
+      release(receiptRequestId, { expectedRequestVersion: 2 }),
+      manualRequestId,
+    );
   });
 
   it('#1151 TC2 refuses the release when the other request arrives on the key while the stock changes', async () => {
     const stockKeyId = uuidv7();
-    const receiptId = await receiptRequest(stockKeyId);
-    const manualId = await manualRequest(uuidv7());
+    const receiptRequestId = await receiptRequest(stockKeyId);
+    const manualRequestId = await manualRequest(uuidv7());
     const statusAfterMove: typeof status = {
       ...status,
       changeStockStatus: async (call) => {
-        await moveOnto(manualId, stockKeyId);
+        await moveOnto(manualRequestId, stockKeyId);
         return status.changeStockStatus(call);
       },
     };
 
-    await expectRefusedNaming(decideWith(statusAfterMove, decisionBody(receiptId)), manualId);
+    await expectRefusedNaming(
+      decideWith(statusAfterMove, decisionBody(receiptRequestId)),
+      manualRequestId,
+    );
   });
 
-  it('#1151 TC3 releases two goods receipt requests on one key, one of them moved there', async () => {
+  it('#1151 TC3 releases every goods receipt request on one key, also one that was moved there', async () => {
     const stockKeyId = uuidv7();
     const firstId = await receiptRequest(stockKeyId, 'L-1');
     const secondId = await receiptRequest(stockKeyId, 'L-2');
@@ -265,7 +281,7 @@ describe('releasing stock that two open requests hold', () => {
     expect(requests.map((request) => request.state)).toEqual(['decided', 'decided', 'decided']);
   });
 
-  it.each(['receiptId', 'manualId'] as const)(
+  it.each(['receiptRequestId', 'manualRequestId'] as const)(
     '#1151 TC4 rejects a request while another one holds the key (%s)',
     async (rejected) => {
       const requestIds = await manualAndReceiptOnOneKey();
@@ -283,12 +299,12 @@ describe('releasing stock that two open requests hold', () => {
     ['is cancelled', () => ({ state: 'cancelled' })],
     ['belongs to another branch', () => ({ branchId: branchOf(home(), 1).id })],
   ])('#1151 TC5 releases the key when the other request %s', async (_case, changes) => {
-    const { manualId, receiptId } = await manualAndReceiptOnOneKey();
+    const { manualRequestId, receiptRequestId } = await manualAndReceiptOnOneKey();
     await asUser(database, clerk(), (tx) =>
-      tx.update(inspectionRequest).set(changes()).where(eq(inspectionRequest.id, manualId)),
+      tx.update(inspectionRequest).set(changes()).where(eq(inspectionRequest.id, manualRequestId)),
     );
 
-    const { data: decided } = await release(receiptId);
+    const { data: decided } = await release(receiptRequestId);
 
     expect(decided.state).toBe('posted');
   });
@@ -306,9 +322,9 @@ describe('releasing stock that two open requests hold', () => {
       createInspectionRequestCommand({ branchId, companyId, ports }),
       requestBody({ ...NO_DOCUMENT, stockKeyId }),
     );
-    const receiptId = await receiptRequest(stockKeyId);
+    const receiptRequestId = await receiptRequest(stockKeyId);
 
-    const { data: decided } = await release(receiptId);
+    const { data: decided } = await release(receiptRequestId);
 
     expect(decided.state).toBe('posted');
   });

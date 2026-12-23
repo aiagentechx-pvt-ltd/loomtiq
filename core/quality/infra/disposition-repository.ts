@@ -1,4 +1,5 @@
 import { and, asc, eq, exists, inArray, isNull, ne, or, sql } from 'drizzle-orm';
+import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { receiptFailVerdict, type inspectionRequestStates } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
@@ -19,7 +20,7 @@ import {
 
 const RELEASE_ACTION = 'release';
 const PARTIAL_RELEASE_ACTION = 'partial_release';
-/** Its inspection is finished, so its lot and units have results. */
+/** Its inspection is finished: the lot has a result, and so does each unit that was inspected. */
 const JUDGED_STATE = 'awaiting_decision';
 /** Until it is decided or cancelled, a request waits for its stock. */
 const WAITING_STATES: readonly (typeof inspectionRequestStates)[number][] = [
@@ -170,19 +171,23 @@ interface WantedStockKeys {
   readonly stockKeyIds: readonly string[];
 }
 
+/** Letter case is ignored: inventory accepts the same id in capitals, so an exact match would miss it. */
+function isOneOfKeys(column: AnyPgColumn, stockKeyIds: readonly string[]) {
+  const wantedKeys = stockKeyIds.map((stockKeyId) => stockKeyId.toLowerCase());
+  return inArray(sql`lower(${column})`, wantedKeys);
+}
+
 /**
  * The open requests of the branch that name one of these stock keys, as their own key or as the
- * key of one of their handling units. Letter case is ignored: inventory accepts the same id in
- * capitals, so an exact match would miss it.
+ * key of one of their handling units.
  */
 function openRequestOnKeys({ branchId, stockKeyIds }: WantedStockKeys) {
-  const wantedKeys = stockKeyIds.map((stockKeyId) => stockKeyId.toLowerCase());
   return and(
     eq(inspectionRequest.branchId, branchId),
     inArray(inspectionRequest.state, [...WAITING_STATES]),
     or(
-      inArray(sql`lower(${inspectionRequest.stockKeyId})`, wantedKeys),
-      inArray(sql`lower(${inspectionRequestStockKey.stockKeyId})`, wantedKeys),
+      isOneOfKeys(inspectionRequest.stockKeyId, stockKeyIds),
+      isOneOfKeys(inspectionRequestStockKey.stockKeyId, stockKeyIds),
     ),
   );
 }
@@ -210,9 +215,8 @@ export async function findOpenRequestNumberOnKeys(
   return found?.number ?? null;
 }
 
-/** The request's lot, its receipt or its unit on one of these stock keys has a failed result. */
+/** The request's lot or receipt failed, or one of its units on these stock keys did. */
 function failedOnKeys(tx: AppDatabase, stockKeyIds: readonly string[]) {
-  const wantedKeys = stockKeyIds.map((stockKeyId) => stockKeyId.toLowerCase());
   const failedLot = tx
     .select({ id: lotResult.id })
     .from(inspection)
@@ -220,6 +224,7 @@ function failedOnKeys(tx: AppDatabase, stockKeyIds: readonly string[]) {
     .where(
       and(eq(inspection.requestId, inspectionRequest.id), eq(lotResult.verdict, FAIL_VERDICT)),
     );
+  // Through the inspection, so both joins use an index: inspection_unit has none on request_id.
   const failedUnit = tx
     .select({ id: unitResult.id })
     .from(inspection)
@@ -229,7 +234,7 @@ function failedOnKeys(tx: AppDatabase, stockKeyIds: readonly string[]) {
       and(
         eq(inspection.requestId, inspectionRequest.id),
         eq(unitResult.verdict, FAIL_VERDICT),
-        inArray(sql`lower(${inspectionUnit.stockKeyId})`, wantedKeys),
+        isOneOfKeys(inspectionUnit.stockKeyId, stockKeyIds),
       ),
     );
   const failedReceipt = tx
