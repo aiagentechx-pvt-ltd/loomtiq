@@ -227,12 +227,17 @@ function withDocumentConflict(rows: readonly PackingListRow[]): PackingListRow[]
   }));
 }
 
-function commandIdOf(supplierId: string, document: string, replaces: string | null): string {
+/** One id per document at a branch, so the same file again is a repeat only where it was imported. */
+function commandIdOf(source: {
+  branchId: string;
+  supplierId: string;
+  document: string;
+  replaces: string | null;
+}): string {
+  const importKey = `branch:${source.branchId}:supplier_document:${source.document}`;
   return deriveCommandId(
-    supplierId,
-    replaces === null
-      ? `supplier_document:${document}`
-      : `supplier_document:${document}:replaces:${replaces}`,
+    source.supplierId,
+    source.replaces === null ? importKey : `${importKey}:replaces:${source.replaces}`,
   );
 }
 
@@ -332,6 +337,7 @@ export async function previewPackingListForCommit(
   return {
     preview: packingListPreviewSchema.parse(
       previewResultOf({
+        branchId,
         request,
         table,
         mapping,
@@ -362,6 +368,7 @@ export async function previewPackingList(
 const englishYesNoTranslations = packingListYesNoTranslations(packingListTemplateBooleanWords);
 
 function previewResultOf(args: {
+  branchId: string;
   request: { supplierId: string; replaces: string | null };
   table: RawTable;
   mapping: PackingListMapping;
@@ -377,7 +384,12 @@ function previewResultOf(args: {
     commandId:
       args.supplierDocumentNumber === null
         ? null
-        : commandIdOf(args.request.supplierId, args.supplierDocumentNumber, args.request.replaces),
+        : commandIdOf({
+            branchId: args.branchId,
+            supplierId: args.request.supplierId,
+            document: args.supplierDocumentNumber,
+            replaces: args.request.replaces,
+          }),
     liveReceipt: args.liveReceipt,
     headers: args.table.headers,
     mapping: args.mapping,
