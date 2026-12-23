@@ -27,6 +27,7 @@ async function readerFor(
     auth,
     resolver: database.resolver,
     personNames: (_tx, ids) => Promise.resolve(new Map(ids.map((id) => [id, 'Clerk A']))),
+    branchNames: (_tx, ids) => Promise.resolve(new Map(ids.map((id) => [id, 'Riverside plant']))),
   };
 }
 
@@ -145,6 +146,28 @@ describe('dispatch reads', () => {
     const sheet = await readDispatch(await readerFor(), dispatchId);
 
     expect(sheet?.deliveryNoteRef).toBe('DN-1140');
+  });
+
+  it('#463 TC4 the sheet names the branch the goods leave from and the lot of each line', async () => {
+    const at = home();
+    const dispatchId = await storeDispatch(1);
+    await asUser(database, at.users.corporate, (tx) =>
+      insertLine(tx, at, { dispatchId, lineNumber: 2, lotCode: 'L-2190' }),
+    );
+
+    const sheet = await readDispatch(await readerFor(), dispatchId);
+
+    expect(sheet?.branchName).toBe('Riverside plant');
+    expect(sheet?.lines.map((line) => line.lotCode)).toEqual([null, 'L-2190']);
+  });
+
+  it('#463 TC4 a branch without a name fails the read and says which dispatch and branch', async () => {
+    const dispatchId = await storeDispatch(1, { number: 'DSP-70001' });
+    const reader = { ...(await readerFor()), branchNames: () => Promise.resolve(new Map()) };
+
+    await expect(readDispatch(reader, dispatchId)).rejects.toThrow(
+      `Dispatch DSP-70001 leaves from branch ${branchOf(home())}, which has no name to show.`,
+    );
   });
 
   it('FGD-T08 TC3 finds a dispatch from its pass code, pass number or number, and not a stranger or another branch', async () => {

@@ -127,14 +127,47 @@ describe('gate pass parity', () => {
     await choose('Gate pass');
 
     expect(screen.getByText('GATE PASS — MATERIAL DISPATCH')).toBeTruthy();
-    expect(screen.getByText('To: First Customer · Port')).toBeTruthy();
+    expect(screen.getByText('Riverside plant → First Customer · Port')).toBeTruthy();
     const items = screen.getByRole('table', { name: 'Items on this pass' });
     const cells = within(within(items).getAllByRole('row')[1] as HTMLElement)
       .getAllByRole('cell')
       .map((cell) => cell.textContent);
-    expect(cells).toEqual(['1', 'item_a Item A', 'C1', '12 pcs']);
+    expect(cells).toEqual(['1', 'item_a Item A', 'L-2190', 'C1', '12 pcs']);
     expect(screen.getByText('Prepared by: Clerk One')).toBeTruthy();
     expect(screen.getByText('Approved by: ________')).toBeTruthy();
+  });
+
+  it('#463 TC1 a line whose stock has no lot shows a dash in the Lot column', async () => {
+    const { ready } = createShippingSample();
+    const sheet: DispatchSheet = { ...ready, lines: [extraLine({ lotCode: null })] };
+    render(
+      <UiKitProvider timeZone="UTC" colorScheme="light">
+        <DispatchSheetView
+          api={{ dispatch: () => Promise.resolve(sheet) }}
+          dispatchId={sheet.dispatchId}
+        />
+      </UiKitProvider>,
+    );
+    await choose('Gate pass');
+
+    const items = screen.getByRole('table', { name: 'Items on this pass' });
+    expect(within(items).getByRole('columnheader', { name: 'Lot' })).toBeTruthy();
+    expect(within(items).getAllByRole('cell')[2]?.textContent).toBe('—');
+  });
+
+  it('#463 TC2 a dispatch without a destination names the branch and the customer only', async () => {
+    const { ready } = createShippingSample();
+    render(
+      <UiKitProvider timeZone="UTC" colorScheme="light">
+        <DispatchSheetView
+          api={{ dispatch: () => Promise.resolve({ ...ready, destination: null }) }}
+          dispatchId={ready.dispatchId}
+        />
+      </UiKitProvider>,
+    );
+    await choose('Gate pass');
+
+    expect(screen.getByText('Riverside plant → First Customer')).toBeTruthy();
   });
 
   it('#1043 TC1 two lines of one item with different variants each show their variant', async () => {

@@ -138,6 +138,8 @@ export const dispatchLine = shipping.table(
     itemCode: text('item_code').notNull(),
     itemName: text('item_name').notNull(),
     placeCode: text('place_code').notNull(),
+    /** Null for stock without a lot, and on lines made before this column. */
+    lotCode: text('lot_code'),
     variantId: uuid('variant_id'),
     variantCode: text('variant_code'),
     variantLabel: text('variant_label'),
@@ -160,6 +162,10 @@ export const dispatchLine = shipping.table(
       foreignColumns: [dispatch.tenantId, dispatch.branchId, dispatch.id],
     }).onDelete('restrict'),
     check('dispatch_line_number_chk', sql`${table.lineNumber} >= 1`),
+    check(
+      'dispatch_line_lot_code_chk',
+      sql`${table.lotCode} is null or ${lengthBetween(sql`${table.lotCode}`, inventoryCommandLimits.referenceLength)}`,
+    ),
     check('dispatch_line_quantity_chk', sql`${table.quantityValue} > 0`),
     check(
       'dispatch_line_quantity_unit_chk',
