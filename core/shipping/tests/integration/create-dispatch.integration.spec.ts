@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { dispatchErrors } from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { asUser, auditEntryProbe, countingDatabase, type CountingDatabase } from '@loomtiq/testing';
@@ -85,14 +85,14 @@ function storedLines(dispatchId: string) {
   );
 }
 
-/** What an audit row says a field became. Read as text so a decimal string stays a string. */
+/** What an audit row says a field became. */
 function auditedValues(entityId: string, fieldName: string) {
   return asUser(database, home().users.corporate, async (tx) => {
     const rows = await tx
-      .select({ after: sql<string | null>`${auditEntryProbe.afterValue}::text` })
+      .select({ after: auditEntryProbe.afterValue })
       .from(auditEntryProbe)
       .where(and(eq(auditEntryProbe.entityId, entityId), eq(auditEntryProbe.fieldName, fieldName)));
-    return rows.map((row): unknown => (row.after === null ? null : JSON.parse(row.after)));
+    return rows.map((row) => row.after);
   });
 }
 
