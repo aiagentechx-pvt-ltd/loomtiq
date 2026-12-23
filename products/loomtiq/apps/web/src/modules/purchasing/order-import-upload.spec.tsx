@@ -90,7 +90,7 @@ describe('purchase order import upload', () => {
     },
   );
 
-  it('#1211 TC2 shows the name of the chosen file once, without the box of the browser', async () => {
+  it('#1211 TC2 opens the file picker from its button and shows the chosen name once', async () => {
     renderList();
     await openUpload();
     const input = screen.getByLabelText('Purchase order file');
