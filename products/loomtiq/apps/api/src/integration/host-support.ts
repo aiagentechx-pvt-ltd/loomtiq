@@ -1,5 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { createLocalJWKSet } from 'jose';
 import { Client } from 'pg';
 import { createAccessTokenVerifier, permissionKey } from '@loomtiq/auth';
@@ -10,6 +11,7 @@ import type { PrinterSender } from '@loomtiq/labelling';
 import type { ScopeResolver } from '@loomtiq/tenancy';
 import { AppModule } from '../app.module';
 import { applyApiVersionPrefix } from '../api-prefix';
+import { applyBodyLimits } from '../body-limit';
 import type { AppEnv } from '../env';
 import { registeredPermissions } from '../permissions';
 
@@ -217,7 +219,7 @@ export async function startHostApiOn(options: {
     BETTER_AUTH_SECRET: 'local-only-iam-secret-change-me-now',
     ...(printNetworks === undefined ? {} : { PRINT_ALLOWED_NETWORKS: printNetworks }),
   };
-  const app = await NestFactory.create(
+  const app = await NestFactory.create<NestExpressApplication>(
     AppModule.register(env, {
       access: { verifier, resolver, identity },
       ...(apparelPackRoot ? { apparelPackRoot } : {}),
@@ -225,6 +227,7 @@ export async function startHostApiOn(options: {
     }),
     { logger: false },
   );
+  applyBodyLimits(app);
   applyApiVersionPrefix(app);
   await app.listen(0, '127.0.0.1');
   const address = app.getHttpServer().address();
