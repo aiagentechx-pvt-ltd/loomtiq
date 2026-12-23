@@ -10,11 +10,12 @@ import { login, oauthAccessToken, oauthRefreshToken, session, verification } fro
 
 /**
  * Ends the user's sessions and tokens, and any password-change or floor PIN change ticket still
- * waiting for them. The sessions go before the tokens, so a token cannot be stored for one of them
- * after the tokens went.
+ * waiting for them, in one transaction. `endSessions` locks the sessions first, so a token stored
+ * meanwhile is deleted or refused.
  */
 export async function revokeUser(iam: { db: IamDatabase }, userId: string): Promise<void> {
   await iam.db.transaction(async (tx) => {
+    await lockLogin(tx, userId);
     const sessions = await tx
       .select({ id: session.id })
       .from(session)
@@ -31,6 +32,18 @@ export async function revokeUser(iam: { db: IamDatabase }, userId: string): Prom
     await deleteTickets(tx, userId, changeTicketIdentifierPrefix);
     await deleteTickets(tx, userId, floorPinTicketIdentifierPrefix);
   });
+}
+
+/**
+ * Makes two revokes of one person run one after the other. Each deletes late sessions in no set
+ * order, so side by side they could block each other. Floor sign-in locks the login first too.
+ */
+async function lockLogin(executor: IamExecutor, userId: string): Promise<void> {
+  await executor
+    .select({ userId: login.userId })
+    .from(login)
+    .where(eq(login.userId, userId))
+    .for('update');
 }
 
 async function deleteTickets(
@@ -72,6 +85,7 @@ export async function revokeOtherSessions(
     ? and(eq(session.userId, userId), ne(session.id, kept.sessionId))
     : eq(session.userId, userId);
   await iam.db.transaction(async (tx) => {
+    await lockLogin(tx, userId);
     const others = await tx.select({ id: session.id }).from(session).where(isOther);
     await endSessions(
       tx,

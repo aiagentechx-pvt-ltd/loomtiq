@@ -139,8 +139,8 @@ function buildAuth(db: IamDatabase, env: IamEnv, settings: ProviderSettings) {
               await endSessions(db, [deleted.id]);
               return undefined;
             }
-            // False keeps the expired session: a refresh of a token without one has nothing to lock,
-            // so a revoke at that moment could miss the new token.
+            // False keeps the expired session: without its row a revoke has nothing to lock, and
+            // could miss a token that is being stored.
             return (await hasUnexpiredRefreshToken(db, deleted.id, now)) ? false : undefined;
           },
         },

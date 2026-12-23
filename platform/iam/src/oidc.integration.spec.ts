@@ -280,6 +280,7 @@ describe('iam oidc', () => {
     // Better Auth would clear the expired session away when the browser comes back with its cookie.
     const answer = await request(base, signedIn.jar, new URL(`${base}/api/auth/get-session`));
     expect(answer.status).toBe(200);
+    expect(sessionUser(await answer.json())).toBeNull();
     expect(await sessionRows(sessionId)).toHaveLength(1);
 
     expect((await refreshWith(context, signedIn.refreshToken)).status).toBe(200);
