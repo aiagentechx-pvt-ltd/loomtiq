@@ -53,7 +53,7 @@ The package returns the rendered number only. Document tables keep their own uni
 
 Other text is literal: letters, digits, space and `/ - _ . # :`. A template needs exactly one `{seq}`. `saveSeries` validates it when saved (unknown tokens, unmatched braces, `{fy}` on a series with no fiscal year, a fiscal year with no `{fy}`, a fixed part longer than `maxLength`). A branch, company or fiscal year the template needs but the caller did not pass is `missing_context`. Every allocation checks `maxLength` again, because branch codes vary, and refuses with `number_too_long`.
 
-Document numbers are unique per tenant, while a series belongs to one company, branch and fiscal year. So `saveSeries` also refuses a template that can print the numbers of another series of the same document type (`template_clash`). Two series are kept apart by their fixed text, by `{company}` or `{branch}` in both templates, or by `{fy}` within one company. Padding does not keep them apart, and neither do digits next to `{seq}`: `MR{seq}` and `MR1{seq}` both print `MR11`.
+Document numbers are unique per tenant, while a series belongs to one company, branch and fiscal year. So `saveSeries` also refuses a template that can print the numbers of another series of the same document type (`template_clash`). Two series are kept apart by their fixed text, by `{company}` or `{branch}` in both templates, or by `{fy}` within one company. Padding does not keep them apart, and neither do digits next to `{seq}`: `MR{seq}` and `MR1{seq}` both print `MR11`. The check may refuse two series that padding or their years would keep apart in practice; choose another prefix then.
 
 The check does not catch everything:
 
