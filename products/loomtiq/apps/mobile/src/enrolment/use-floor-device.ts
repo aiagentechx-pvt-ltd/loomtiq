@@ -47,8 +47,9 @@ async function readEnrolment({ store, issuer }: UseFloorDeviceInput): Promise<Fl
 }
 
 /**
- * This device's enrolment. `readAgain` asks the service once more; when that gets no answer, the
- * last good one stays; it gives back what this read found. `keepEnrolment` is for a device code the enrolment screen has just stored.
+ * This device's enrolment. `readAgain` asks the service once more and returns what that read
+ * found; when it gets no answer, `state` keeps the last good one. `dropRead` ignores a read that has
+ * not ended. `keepEnrolment` is for a device code the enrolment screen has just stored.
  */
 export function useFloorDevice({ store, issuer }: UseFloorDeviceInput) {
   const [state, setState] = useState<FloorDeviceState>({ name: 'reading' });
@@ -65,10 +66,14 @@ export function useFloorDevice({ store, issuer }: UseFloorDeviceInput) {
     return found;
   }, [store, issuer]);
 
+  const dropRead = useCallback(() => {
+    latestRead.current += 1;
+  }, []);
+
   const keepEnrolment = useCallback((device: FloorDevice) => {
     latestRead.current += 1;
     setState({ name: 'enrolled', device });
   }, []);
 
-  return { state, readAgain, keepEnrolment };
+  return { state, readAgain, dropRead, keepEnrolment };
 }

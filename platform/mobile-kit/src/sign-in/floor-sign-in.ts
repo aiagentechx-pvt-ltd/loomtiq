@@ -3,13 +3,13 @@ import { COMMAND_TIMEOUT_MS } from '../api/field-api';
 import { withTimeLimit } from '../time-limit';
 import { providerUnreachable } from './provider-calls';
 import { SignInError, SignInErrorCode } from './sign-in-error';
+import { throttledErrorOf } from './throttled';
 
 const STATUS_UNAUTHORIZED = 401;
 const STATUS_FORBIDDEN = 403;
-const STATUS_TOO_MANY_REQUESTS = 429;
 const STATUS_UNAVAILABLE = 503;
 /** The code IAM puts in the body of the 403 for a login that is not active. */
-const ACCESS_NOT_ACTIVE_CODE = 'ACCESS_NOT_ACTIVE';
+export const ACCESS_NOT_ACTIVE_CODE = 'ACCESS_NOT_ACTIVE';
 const REDIRECT_STATUS_MIN = 300;
 const REDIRECT_STATUS_MAX = 399;
 
@@ -80,12 +80,13 @@ export interface FloorResponse {
   status: number;
   ok: boolean;
   location: string | null;
-  /** The wait a 429 asks for, when it names one. */
-  retryAfterSeconds: number | undefined;
   json: unknown;
 }
 
-/** Sends one floor sign-in request. No answer in time, or no network, is a `provider-failed` error. */
+/**
+ * Sends one floor sign-in request. No answer in time, or no network, is a `provider-failed` error;
+ * a 429 is `throttled`.
+ */
 export function postToFloor(input: PostToFloorInput): Promise<FloorResponse> {
   // The limit covers reading the body too: a server can answer the headers and then stall.
   return withTimeLimit(
@@ -123,32 +124,20 @@ async function sendAndRead(input: PostToFloorInput, signal: AbortSignal): Promis
   } catch {
     throw providerUnreachable();
   }
+  const throttled = throttledErrorOf(response);
+  if (throttled) {
+    throw throttled;
+  }
   const json: unknown = await response.json().catch(() => null);
   return {
     status: response.status,
     ok: response.ok,
     location: response.headers.get('location'),
-    retryAfterSeconds: retryAfterSecondsOf(response.headers),
     json,
   };
 }
 
-/** The sign-in service's own limiter answers `Retry-After`; the library under it, `X-Retry-After`. */
-function retryAfterSecondsOf(headers: Headers): number | undefined {
-  const seconds = Number(headers.get('retry-after') ?? headers.get('x-retry-after'));
-  return Number.isInteger(seconds) && seconds > 0 ? seconds : undefined;
-}
-
-export function throttledError({ retryAfterSeconds }: FloorResponse): SignInError {
-  return new SignInError(
-    SignInErrorCode.throttled,
-    'Too many sign-in attempts. Try again later.',
-    retryAfterSeconds,
-  );
-}
-
-function refuseStatus(response: FloorResponse): void {
-  const { status, json } = response;
+function refuseStatus({ status, json }: FloorResponse): void {
   if (status === STATUS_UNAUTHORIZED) {
     throw new SignInError(
       SignInErrorCode.invalidLogin,
@@ -157,9 +146,6 @@ function refuseStatus(response: FloorResponse): void {
   }
   if (status === STATUS_FORBIDDEN && errorCodeOf(json) === ACCESS_NOT_ACTIVE_CODE) {
     throw new SignInError(SignInErrorCode.accessNotActive, 'This access is not active.');
-  }
-  if (status === STATUS_TOO_MANY_REQUESTS) {
-    throw throttledError(response);
   }
   if (status === STATUS_UNAVAILABLE) {
     throw new SignInError(

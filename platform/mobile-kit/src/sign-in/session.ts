@@ -88,7 +88,8 @@ export interface SignInSession {
   signInOnDevice(input: DeviceSignInInput): Promise<DeviceSignInResult>;
   /**
    * Sets the person's own PIN after a temporary one and signs them in. After `pin-result-unknown`
-   * the PIN may be set; after any other error it is not, and the ticket can be used again.
+   * the PIN may be set. After any other error it is not, and the ticket can be used again, but
+   * after `pin-change-refused` it may no longer be good.
    */
   setPinOnDevice(input: SetPinInput): Promise<void>;
   /** Access token for the next request. Refreshes when the token is inside the lead time. */
@@ -414,6 +415,10 @@ async function requestTokens(input: {
     body: input.body,
     timeoutMs: REFRESH_TIMEOUT_MS,
   });
+  // Only a sign-in: a refresh that must wait fails like any other one, and the next request tries again.
+  if (body.throttled && input.purpose === 'exchange') {
+    throw body.throttled;
+  }
   if (!body.ok) {
     refuseToken(body.json, input.purpose);
   }

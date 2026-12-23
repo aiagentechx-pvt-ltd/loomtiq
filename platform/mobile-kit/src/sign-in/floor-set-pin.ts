@@ -1,13 +1,11 @@
 import {
+  ACCESS_NOT_ACTIVE_CODE,
   errorCodeOf,
   postToFloor,
   redirectOf,
-  throttledError,
   type FloorRedirect,
 } from './floor-sign-in';
 import { SignInError, SignInErrorCode } from './sign-in-error';
-
-const STATUS_TOO_MANY_REQUESTS = 429;
 
 export interface PostFloorSetPinInput {
   /** The set-PIN url of the identity provider: `<issuer>/sign-in/floor/set-pin`. */
@@ -39,9 +37,6 @@ export async function postFloorSetPin(input: PostFloorSetPinInput): Promise<Floo
         oauth_query: input.signedQuery,
       },
     });
-    if (response.status === STATUS_TOO_MANY_REQUESTS) {
-      throw throttledError(response);
-    }
     refuseNamedAnswer(errorCodeOf(response.json));
     return redirectOf(response, input.redirectUri);
   } catch (error) {
@@ -66,7 +61,7 @@ function refuseNamedAnswer(answerCode: string): void {
       );
     case 'CHANGE_EXPIRED':
       throw new SignInError(SignInErrorCode.pinChangeRefused, 'The PIN change was refused.');
-    case 'ACCESS_NOT_ACTIVE':
+    case ACCESS_NOT_ACTIVE_CODE:
       throw new SignInError(SignInErrorCode.accessNotActive, 'This access is not active.');
     case 'SERVER_BUSY':
       throw new SignInError(

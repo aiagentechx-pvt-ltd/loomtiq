@@ -219,12 +219,15 @@ function useLauncherDevice(
   input: UseFloorDeviceInput,
 ) {
   const floorDevice = useFloorDevice(input);
-  const { state, readAgain } = floorDevice;
+  const { state, readAgain, dropRead } = floorDevice;
   useEffect(() => {
-    if (onLauncher) {
-      void readAgain();
+    if (!onLauncher) {
+      return undefined;
     }
-  }, [onLauncher, readAgain]);
+    void readAgain();
+    // A read that ends later must not take the enrolment from under a PIN step.
+    return dropRead;
+  }, [onLauncher, readAgain, dropRead]);
   useWhenConnectionReturns(connection, () => {
     if (onLauncher && state.name === 'notRead') {
       void readAgain();

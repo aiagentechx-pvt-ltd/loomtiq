@@ -10,13 +10,13 @@ export interface PinProblem {
 /** The wait when the service refuses more tries without naming one: its limit counts per minute. */
 const DEFAULT_WAIT_SECONDS = 60;
 
-const SIGN_IN_MESSAGES = new Map<string, MessageKey>([
+const SIGN_IN_MESSAGES = new Map<SignInError['code'], MessageKey>([
   [SignInErrorCode.invalidLogin, 'floor.pin.wrong'],
   [SignInErrorCode.accessNotActive, 'floor.pin.notActive'],
   [SignInErrorCode.throttled, 'floor.pin.tryLater'],
 ]);
 
-const NEW_PIN_MESSAGES = new Map<string, MessageKey>([
+const NEW_PIN_MESSAGES = new Map<SignInError['code'], MessageKey>([
   [SignInErrorCode.pinWrongLength, 'floor.enrol.wrongLength'],
   [SignInErrorCode.pinTooSimple, 'floor.enrol.tooSimple'],
   [SignInErrorCode.pinSameAsTemporary, 'floor.enrol.sameAsTemporary'],
@@ -31,7 +31,7 @@ export function hasSignInErrorCode(error: unknown, code: SignInError['code']): b
 
 function problemFrom(
   error: unknown,
-  messages: Map<string, MessageKey>,
+  messages: Map<SignInError['code'], MessageKey>,
   otherwise: MessageKey,
 ): PinProblem {
   if (!(error instanceof SignInError)) {

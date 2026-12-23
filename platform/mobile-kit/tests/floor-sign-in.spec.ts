@@ -410,6 +410,20 @@ describe('setting a PIN on a device', () => {
     expect(signInFailure).toMatchObject({ code: 'throttled', retryAfterSeconds: expected });
     expect(setPinFailure).toMatchObject({ code: 'throttled', retryAfterSeconds: expected });
   });
+
+  const tooMany = () => new Response('{}', { status: 429, headers: { 'X-Retry-After': '20' } });
+  it.each([
+    ['the start of the sign-in', { signIn: () => redirectJson('state-one'), authorize: tooMany }],
+    ['the token request', { signIn: () => redirectJson('state-one'), token: tooMany }],
+  ])('#647 TC3 a 429 to %s says how long to wait too', async (_name, script) => {
+    const session = openSession(
+      memoryVault().vault,
+      [secretsFor('one')],
+      scriptedProvider(script).fetchImpl,
+    );
+    const failure = await failureOf(session.signInOnDevice({ deviceCredential, person, pin }));
+    expect(failure).toMatchObject({ code: 'throttled', retryAfterSeconds: 20 });
+  });
 });
 
 function redirectJson(state: string): Response {
@@ -458,6 +472,7 @@ function memoryVault(): {
 }
 
 function scriptedProvider(script: {
+  authorize?: () => Response;
   signIn: () => Response | Promise<Response>;
   token?: (() => Response) | undefined;
 }) {
@@ -479,7 +494,9 @@ function scriptedProvider(script: {
       const requestState = new URL(url).searchParams.get('state') ?? '';
       state.authorizeStates.push(requestState);
       state.authorizeInits.push(init);
-      return Promise.resolve(jsonResponse({ url: `/sign-in?state=${requestState}&sig=signed` }));
+      return Promise.resolve(
+        script.authorize?.() ?? jsonResponse({ url: `/sign-in?state=${requestState}&sig=signed` }),
+      );
     }
     if (url.endsWith('/sign-in/floor') || url.endsWith('/sign-in/floor/set-pin')) {
       state.signInUrls.push(url);

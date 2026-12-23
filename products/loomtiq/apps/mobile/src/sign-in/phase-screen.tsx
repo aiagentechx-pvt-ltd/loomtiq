@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { DeviceCredentialStore, FloorDevice, Reachability } from '@loomtiq/mobile-kit';
 import { FloorFrame } from '@loomtiq/mobile-ui';
 import { connectionStatusKey } from '../connection/use-connection';
@@ -10,6 +11,7 @@ import { BadgeScanCard } from './badge-scan-card';
 import { EnrolmentNotice } from './enrolment-notice';
 import type { FloorSignIn } from './floor-sign-in';
 import { Launcher } from './launcher';
+import type { PadWait } from './pin-entry';
 import { PinStep } from './pin-step';
 import { signedOutIdle, type Phase, type SignedOutPhase } from './session-phase';
 import { SetPinStep } from './set-pin-step';
@@ -78,17 +80,21 @@ function LauncherScreen({ phase, ...screen }: PhaseScreenProps & { phase: Signed
 function PinScreen({
   phase,
   ...screen
-}: PhaseScreenProps & { phase: Extract<Phase, { name: 'pin' | 'settingPin' }> }) {
+}: PhaseScreenProps & {
+  phase: Extract<Phase, { name: 'pin' | 'settingPin' }>;
+  padWait: PadWait;
+}) {
   const { settings, connection, floorDevice, floorSignIn, changePhase } = screen;
   const device = enrolledDevice(floorDevice);
   if (device === undefined) {
-    // The device was found revoked: the launcher follows at once.
+    // A PIN call has just found the device revoked, and shows the launcher next.
     return <CheckingFrame connection={connection} />;
   }
   const step = {
     unitCode: settings.deviceUnitCode,
     connection,
     pinLength: device.pinLength,
+    padWait: screen.padWait,
   };
   const showLauncher = () => changePhase(signedOutIdle);
   return phase.name === 'pin' ? (
@@ -109,6 +115,7 @@ function PinScreen({
 /** The screen for the phase: the checking frame, the route's screen, a sign-in step, or the launcher. */
 export function PhaseScreen(props: PhaseScreenProps) {
   const { phase, settings, connection } = props;
+  const [until, waitUntil] = useState(0);
   switch (phase.name) {
     case 'checking':
       return <CheckingFrame connection={connection} />;
@@ -138,7 +145,7 @@ export function PhaseScreen(props: PhaseScreenProps) {
       );
     case 'pin':
     case 'settingPin':
-      return <PinScreen {...props} phase={phase} />;
+      return <PinScreen {...props} phase={phase} padWait={{ until, waitUntil }} />;
     case 'signedOut':
       return <LauncherScreen {...props} phase={phase} />;
   }

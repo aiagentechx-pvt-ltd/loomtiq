@@ -90,7 +90,11 @@ async function sendNewPin(
     }
     if (hasSignInErrorCode(error, SignInErrorCode.pinWrongLength)) {
       // The policy changed after this device was read: the pad takes the new length from it.
-      await readDeviceAgain();
+      const device = await readDeviceAgain();
+      if (device.name === 'notEnrolled') {
+        changePhase(signedOutIdle);
+        return undefined;
+      }
     }
     return { kind: 'problem', problem: newPinProblem(error) };
   }
@@ -103,12 +107,14 @@ async function sendNewPin(
   }
 }
 
-/** The device code, read when it is sent so that no state holds it; undefined when it is gone. */
+/**
+ * The device code, read when it is sent so that no state holds it. Undefined when it is gone or
+ * cannot be read: the caller then shows the launcher, which reads the store again and says which.
+ */
 async function readDeviceCode(store: DeviceCredentialStore): Promise<string | undefined> {
   try {
     return (await store.read())?.secret;
   } catch {
-    // The launcher reads the store again and says what is wrong with it.
     return undefined;
   }
 }

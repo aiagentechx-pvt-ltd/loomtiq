@@ -6,30 +6,39 @@ import type { PinProblem } from './pin-problem';
 
 const MILLISECONDS_PER_SECOND = 1000;
 
+/** Until when the service refuses more tries. It is kept above the PIN steps, so leaving one does not end it. */
+export interface PadWait {
+  /** Epoch milliseconds; 0 when there is nothing to wait for. */
+  until: number;
+  waitUntil: (instant: number) => void;
+}
+
+/** True while the wait runs; it turns false by itself. */
+function useMustWait(until: number): boolean {
+  const [mustWait, setMustWait] = useState(until > Date.now());
+  useEffect(() => {
+    const waitMilliseconds = until - Date.now();
+    if (waitMilliseconds <= 0) {
+      return undefined;
+    }
+    setMustWait(true);
+    const timer = setTimeout(() => setMustWait(false), waitMilliseconds);
+    return () => clearTimeout(timer);
+  }, [until]);
+  return mustWait;
+}
+
 /** The tries on one PIN step: one call at a time, and none while the service asks to wait. */
-export function usePinTries() {
+export function usePinTries({ until, waitUntil }: PadWait) {
+  const mustWait = useMustWait(until);
   const [sending, setSending] = useState(false);
-  const [problem, setProblem] = useState<PinProblem>();
-  const [resting, setResting] = useState(false);
+  const [problem, setProblem] = useState<PinProblem | undefined>(
+    mustWait ? { messageKey: 'floor.pin.tryLater' } : undefined,
+  );
   /** Counts the entries: each one gets an empty pad, also after the same problem twice. */
   const [entry, setEntry] = useState(0);
   // A ref, not `sending`: a second PIN can be complete before the step is drawn again.
   const inFlight = useRef(false);
-
-  useEffect(() => {
-    if (problem?.waitSeconds === undefined) {
-      return undefined;
-    }
-    setResting(true);
-    const timer = setTimeout(
-      () => setResting(false),
-      problem.waitSeconds * MILLISECONDS_PER_SECOND,
-    );
-    return () => {
-      clearTimeout(timer);
-      setResting(false);
-    };
-  }, [problem]);
 
   const startEntry = (nextProblem?: PinProblem) => {
     setProblem(nextProblem);
@@ -43,27 +52,33 @@ export function usePinTries() {
     }
     inFlight.current = true;
     setSending(true);
-    const found = await sendPin();
-    inFlight.current = false;
-    setSending(false);
-    if (found !== undefined) {
-      startEntry(found);
+    try {
+      const found = await sendPin();
+      if (found?.waitSeconds !== undefined) {
+        waitUntil(Date.now() + found.waitSeconds * MILLISECONDS_PER_SECOND);
+      }
+      if (found !== undefined) {
+        startEntry(found);
+      }
+    } finally {
+      inFlight.current = false;
+      setSending(false);
     }
   };
 
-  return { sending, resting, problemKey: problem?.messageKey, entry, startEntry, send };
+  return { sending, mustWait, problemKey: problem?.messageKey, entry, startEntry, send };
 }
 
 export interface PinEntryProps {
   hintKey?: MessageKey;
   length: number;
-  tries: Pick<ReturnType<typeof usePinTries>, 'sending' | 'resting' | 'problemKey'>;
+  tries: Pick<ReturnType<typeof usePinTries>, 'sending' | 'mustWait' | 'problemKey'>;
   onComplete: (pin: string) => void;
 }
 
 /** One empty pad with its problem, spoken as it appears. Give it a new `key` for each entry. */
 export function PinEntry({ hintKey, length, tries, onComplete }: PinEntryProps) {
-  const { sending, resting, problemKey } = tries;
+  const { sending, mustWait, problemKey } = tries;
   useAnnouncement(sending ? 'shell.signIn.signingIn' : problemKey);
   return (
     <>
@@ -71,7 +86,7 @@ export function PinEntry({ hintKey, length, tries, onComplete }: PinEntryProps) 
       <PinPad
         length={length}
         onComplete={onComplete}
-        disabled={sending || resting}
+        disabled={sending || mustWait}
         errorKey={problemKey}
       />
       {sending && <MessageText messageKey="shell.signIn.signingIn" />}
