@@ -4,6 +4,7 @@ import {
   type OpenOrderLine,
   type PurchaseOrderRow,
 } from '@loomtiq/contracts';
+import type { PackageTypes } from './purchasing-read-api';
 
 /** 75 rows give 56 open (Active) rows so the Active tab needs Load more. */
 const SAMPLE_ROW_COUNT = 75;
@@ -187,4 +188,10 @@ export const openOrderLineSample: readonly SampleOpenOrderLine[] = [
       declaredElsewhere: '0',
     },
   ]),
+];
+
+/** The package types an edition's pack might name. */
+export const packageTypeSample: PackageTypes['rows'] = [
+  { typeKey: 'box', label: 'Box', attributes: [] },
+  { typeKey: 'carton', label: 'Carton', attributes: [] },
 ];
