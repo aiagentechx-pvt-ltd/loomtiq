@@ -25,7 +25,7 @@ const noUse: ReadonlyMap<string, number> = new Map();
 
 function PlaceRulesResults({
   api,
-  reads,
+  readCount,
   state,
   zones,
   zoneFilter,
@@ -36,7 +36,7 @@ function PlaceRulesResults({
 }: {
   api: PlaceRuleApi;
   /** Goes up whenever the rules are read again; the places with no zone are then read again too. */
-  reads: number;
+  readCount: number;
   state: ReturnType<typeof usePlaceRules>['state'];
   zones: readonly SelectOption<string>[];
   zoneFilter: string;
@@ -48,7 +48,7 @@ function PlaceRulesResults({
   if (zoneFilter === noZoneFilter) {
     return (
       <PlacesWithoutZone
-        key={reads}
+        key={readCount}
         api={api}
         zones={zones}
         usedByPlace={usedByPlace}
@@ -102,7 +102,7 @@ export function PlaceRulesScreen({
   placeReads,
 }: PlaceRulesScreenProps) {
   const t = useMessages();
-  const { state, reads, reload } = usePlaceRules(api);
+  const { state, readCount, reload } = usePlaceRules(api);
   const [zoneFilter, setZoneFilter] = useState<string>(allZonesFilter);
   const [editing, setEditing] = useState<PlaceRuleDraft | null>(null);
 
@@ -131,7 +131,7 @@ export function PlaceRulesScreen({
       >
         <PlaceRulesResults
           api={api}
-          reads={reads}
+          readCount={readCount}
           state={state}
           zones={zones}
           zoneFilter={zoneFilter}

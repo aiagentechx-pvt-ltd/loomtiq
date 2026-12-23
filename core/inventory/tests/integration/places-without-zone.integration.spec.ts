@@ -93,16 +93,24 @@ describe('places with no zone read', () => {
     ]);
   });
 
-  it('#933 TC17 lists a place whose own rule has no zone, even under a zoned rack, and gives a place the capacity from above', async () => {
+  it('#933 TC17 lists a place whose own rule has no zone, even under a zoned rack', async () => {
     const zonedRack = await seedPlace('R1');
     const openBin = await seedPlace('R1/01');
-    await seedPlace('R1/01/A');
     await ruleOn(zonedRack, { zoneKey: 'general', capacityUnits: 9 });
     await ruleOn(openBin, { zoneKey: null, capacityUnits: 4 });
 
     expect((await readUnzoned()).rows).toMatchObject([
       { path: 'R1/01', capacityUnits: 4, version: 1 },
-      { path: 'R1/01/A', capacityUnits: 4, version: null },
+    ]);
+  });
+
+  it('#933 TC17 gives a place with no rule the capacity it takes from above', async () => {
+    await ruleOn(await seedPlace('R1'), { zoneKey: null, capacityUnits: 4 });
+    await seedPlace('R1/01');
+
+    expect((await readUnzoned()).rows).toMatchObject([
+      { path: 'R1', capacityUnits: 4, version: 1 },
+      { path: 'R1/01', capacityUnits: 4, version: null },
     ]);
   });
 
@@ -133,6 +141,10 @@ describe('places with no zone read', () => {
       await seedPlace(path);
     }
     await ruleOn(await seedPlace('R2-zoned'), { zoneKey: 'general', capacityUnits: null });
+    // More bins than a page that take the zone of their rack: a page cut in SQL would end here.
+    for (const path of ['R2-zoned/01', 'R2-zoned/02', 'R2-zoned/03']) {
+      await seedPlace(path);
+    }
 
     const first = await readUnzoned({ pageSize: 2 });
     const second = await readUnzoned({ pageSize: 2, pageToken: first.nextPageToken });
@@ -159,6 +171,7 @@ describe('places with no zone read', () => {
       return counting.statements() - before;
     };
     try {
+      // The first read opens the connection, which sends statements of its own.
       await statementsOfRead();
       const forOnePlace = await statementsOfRead();
       for (let index = 1; index <= MANY_PLACES; index += 1) {

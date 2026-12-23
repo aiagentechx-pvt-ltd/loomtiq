@@ -8,7 +8,7 @@ export const allZonesFilter = '' as const;
 /** A zone key is a code of letters, digits and underscores, so this can never be one. */
 export const noZoneFilter = '*none' as const;
 
-/** The rules of one zone. The places with no zone come from their own read, as most of them have no rule. */
+/** The rules of one zone. Handle `noZoneFilter` before calling this: no rule matches it, as most places with no zone have no rule. */
 export function rulesInZone(
   rows: readonly PlaceRuleView[],
   zoneFilter: string,

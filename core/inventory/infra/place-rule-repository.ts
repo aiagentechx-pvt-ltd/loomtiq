@@ -155,11 +155,11 @@ export interface PlaceWithoutOwnZone {
  * statement. It takes no limit: only the caller, who matches rules in memory (ADR-0034 D6), knows
  * which of them take a zone from a place above. Row-level security keeps it to the caller's branches.
  */
-export async function findPlacesWithoutOwnZone(
+export function findPlacesWithoutOwnZone(
   tx: AppDatabase,
   after: LocationCursor | undefined,
 ): Promise<PlaceWithoutOwnZone[]> {
-  const rows = await tx
+  return tx
     .select({
       id: location.id,
       branchId: location.branchId,
@@ -179,5 +179,4 @@ export async function findPlacesWithoutOwnZone(
       ),
     )
     .orderBy(asc(location.path), asc(location.id));
-  return rows.flatMap((row) => (row.branchId === null ? [] : [{ ...row, branchId: row.branchId }]));
 }

@@ -28,9 +28,10 @@ export async function readPlacesWithoutZone(
     const unzoned = places.flatMap(({ id, branchId, ...place }) => {
       const rule = resolvePlaceRule(place.path, rules.get(branchId) ?? new Map());
       const zoneKey = rule?.zoneKey ?? null;
-      return zoneKey === null
-        ? [{ ...place, locationId: id, zoneKey, capacityUnits: rule?.capacityUnits ?? null }]
-        : [];
+      if (zoneKey !== null) {
+        return [];
+      }
+      return [{ ...place, locationId: id, zoneKey, capacityUnits: rule?.capacityUnits ?? null }];
     });
     const rows = unzoned.slice(0, pageSize);
     const last = rows[rows.length - 1];
