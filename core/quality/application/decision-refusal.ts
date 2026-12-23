@@ -1,4 +1,4 @@
-import { type qualityDecisionErrors } from '@loomtiq/contracts';
+import type { qualityDecisionErrors, qualityStockKeyErrors } from '@loomtiq/contracts';
 import {
   WriteError,
   WriteErrorCode,
@@ -6,10 +6,12 @@ import {
   type WriteFailureBody,
 } from '@loomtiq/write';
 
-export type DecisionError = (typeof qualityDecisionErrors)[keyof typeof qualityDecisionErrors];
+export type DecisionError =
+  | (typeof qualityDecisionErrors)[keyof typeof qualityDecisionErrors]
+  | typeof qualityStockKeyErrors.underInspection;
 
 /**
- * A coded refusal of a decision. It is a `WriteError`, so every host filter gives it its status,
+ * A coded refusal of a decision, or of a request on stock that waits for one. It is a `WriteError`, so every host filter gives it its status,
  * and its body carries the contract code instead of the generic one.
  */
 export class DecisionRefusal extends WriteError {

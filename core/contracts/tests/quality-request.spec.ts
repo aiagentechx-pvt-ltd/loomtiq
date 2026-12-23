@@ -390,4 +390,8 @@ describe('several stock keys on a request', () => {
     expect(requestStockKeySchema.safeParse(keyOne).success).toBe(true);
     expect(qualityStockKeyErrors.doNotAddUp.code).toBe('stock_keys_do_not_add_up');
   });
+
+  it('#1019 exports the refusal of stock another request holds', () => {
+    expect(qualityStockKeyErrors.underInspection.code).toBe('stock_key_under_inspection');
+  });
 });
