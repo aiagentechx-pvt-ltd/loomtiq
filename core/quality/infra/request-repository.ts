@@ -4,6 +4,11 @@ import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
 import { findStockKeysOfRequest } from './request-stock-key-repository';
 import { inspectionRequest } from './schema';
 
+/** One inspection request per number in a tenant. */
+export const INSPECTION_REQUEST_NUMBER_INDEX = 'inspection_request_tenant_number_uk';
+/** One inspection request per source document line in a tenant. */
+export const INSPECTION_REQUEST_SOURCE_LINE_INDEX = 'inspection_request_source_line_uidx';
+
 export type NewInspectionRequest = Omit<
   typeof inspectionRequest.$inferInsert,
   | 'createdAt'

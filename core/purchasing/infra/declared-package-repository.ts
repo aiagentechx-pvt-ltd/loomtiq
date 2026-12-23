@@ -40,6 +40,9 @@ export interface NewDeclaredPackageAttribute {
   valueBool: boolean | null;
 }
 
+/** One declared package per package code in a tenant. */
+export const DECLARED_PACKAGE_CODE_INDEX = 'expected_receipt_unit_package_code_uidx';
+
 /** Writes all the packages in one insert and all their attributes in another. */
 export async function insertDeclaredPackages(
   tx: AppDatabase,
