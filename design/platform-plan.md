@@ -35,7 +35,7 @@ How we decide, ship and run is in the [operating model](operating-model.md).
 
 | Input                                             | What it gives us                                                                                                                                                                                                                                                                                                                                                      |
 | ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **The platform and tooling**                      | An Nx and pnpm modular monolith with 21 platform projects. NestJS 11 API, React 19 web, antd 6.6.8, PostgreSQL with Drizzle and forced row-level security, DBOS workflows, the module generator, the `AGENTS.md` rules, CI and promotion workflows, the Claude Code setup, and the supporting modules (org, access, reference, master-data, workforce, finance-core). |
+| **The platform and tooling**                      | An Nx and pnpm modular monolith with 21 platform projects. NestJS 11 API, React 19 web, antd 6.6.8, PostgreSQL with Drizzle and forced row-level security, DBOS workflows, the module generator, the `AGENTS.md` rules, CI and promotion workflows, the Claude Code setup, and the supporting modules (org, access, reference, master-data, workforce). |
 | **The apparel domain design**                     | The floor-module flow and domain events, SMV in routing versions, versioned inbound APIs, save conflicts, reporting read models, one shell with a floor mode, UX documents, tokens and wireframes.                                                                                                                                                                    |
 | **Apparel requirements**                          | The capability catalogue, business rules, the enum vocabulary, background processing to build as workflows, and the floor's real-world edge cases. See the [requirements baseline](requirements-baseline.md).                                                                                                                                                         |
 | **Floor hardware needs**                          | Zebra DataWedge set-up, the scanner input buffer and scan validation, the stale-session and version-check patterns, and the list of floor screens for prioritisation.                                                                                                                                                                                                 |
@@ -53,7 +53,7 @@ loomtiq/
     + connect (outbox/inbox, connectors), observability, i18n and tokens (universal), mobile-kit
   core/            industry-neutral business modules (new tier)
     org access reference master-data inventory purchasing quality production
-    subcontracting shipping workforce finance-core integration reporting
+    subcontracting shipping workforce integration reporting
   packs/           versioned configuration bundles, no code
     industry/apparel  industry/paints  ...   country/in  country/bd  ...
   products/

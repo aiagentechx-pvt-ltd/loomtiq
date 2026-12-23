@@ -61,6 +61,8 @@ Anything else is `transition_not_allowed`. The package does not know permission 
 - Room for later work, not implemented: `calendar_type` other than `monthly` (4-4-5, 52/53-week) and `period_kind = 'adjustment'`, which may overlap the last regular period. `resolvePeriod` only ever returns regular periods.
 - The exclusion constraints need the `btree_gist` extension. Migration `0002_no_overlap.sql` creates it as the migration user, so that user needs the right to create extensions (a superuser, or `CREATE` on the database).
 
+Migration `0003_drop_finance_core.sql` drops the schema of a module that was removed ([ADR-0002](../../design/decisions/0002-tiers-platform-core-editions.md)). It is here because the runner reads migrations only from modules that exist. It touches nothing in this schema.
+
 Not built here: the date-control stage of the write pipeline, backdate relaxation, and future-date policy. Audit rows for period changes come from the write path.
 
 ## Tests

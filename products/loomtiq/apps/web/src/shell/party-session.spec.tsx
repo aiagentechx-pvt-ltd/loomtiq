@@ -40,7 +40,6 @@ const answers: Record<string, { status: number; body: unknown }> = {
   },
   '/master-data/organisation/label': { status: 403, body: { code: 'AUTH-005' } },
   '/master-data/organisation/branch-labels': { status: 403, body: { code: 'AUTH-005' } },
-  '/auth/financial-years': { status: 403, body: { code: 'AUTH-005' } },
 };
 
 const asked: string[] = [];

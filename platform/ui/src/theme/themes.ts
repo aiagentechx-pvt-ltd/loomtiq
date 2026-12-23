@@ -434,9 +434,9 @@ export function buildChromeTheme(
       colorSplit: set.border,
       colorBgTextHover: set.hover,
       colorBgTextActive: set.hover,
-      // The filled financial-year chip.
+      // A filled control in the chrome, such as the search's key caps.
       colorFillTertiary: set.field,
-      // The chip's hover and pressed fills. Left to the algorithm when the set gives none.
+      // Its hover and pressed fills. Left to the algorithm when the set gives none.
       ...(set.fieldHover ? { colorFillSecondary: set.fieldHover } : {}),
       ...(set.fieldActive ? { colorFill: set.fieldActive } : {}),
       // The search field and the create button are outlined in this colour.

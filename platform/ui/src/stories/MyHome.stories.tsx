@@ -24,7 +24,6 @@ function SampleContext() {
       facts={[
         { labelKey: 'shell.home.company', value: 'Northwind Foods' },
         { labelKey: 'shell.home.branch', value: 'Crestview' },
-        { labelKey: 'shell.home.financialYear', value: '2026-27' },
       ]}
     />
   );

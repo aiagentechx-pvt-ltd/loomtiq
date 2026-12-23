@@ -191,7 +191,7 @@ describe('shell presentation', () => {
     expect(user.closest('.lq-frame-header')).not.toBeNull();
   });
 
-  it('shows the search, financial-year chip, create button and status bar only when given', () => {
+  it('shows the search, create button and status bar only when given', () => {
     desktop();
     const { unmount } = renderInTree(<AppShell {...shell} />);
     expect(screen.queryByRole('button', { name: 'Search screens' })).toBeNull();
@@ -199,7 +199,6 @@ describe('shell presentation', () => {
     expect(fireEvent.keyDown(window, { key: 'k', ctrlKey: true })).toBe(true);
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Create' })).toBeNull();
-    expect(screen.queryByText('FY 2026–27')).toBeNull();
     expect(screen.queryByRole('contentinfo')).toBeNull();
     unmount();
 
@@ -210,13 +209,6 @@ describe('shell presentation', () => {
         {...shell}
         globalSearch
         onCreate={onCreate}
-        year={{
-          years: [
-            { id: 'fy27', label: 'FY 2026–27' },
-            { id: 'fy26', label: 'FY 2025–26', closed: true },
-          ],
-          currentId: 'fy27',
-        }}
         statusBar={{
           environment: 'Production',
           businessDate: '18/11/2026',
@@ -230,10 +222,6 @@ describe('shell presentation', () => {
     expect(screen.getByText('Ctrl K')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Create' }));
     expect(onCreate).toHaveBeenCalledTimes(1);
-    const year = screen.getByRole('button', { name: 'Financial year: FY 2026–27' });
-    fireEvent.mouseDown(year);
-    fireEvent.click(year);
-    expect(screen.getByRole('menu', { name: 'Change financial year' })).toBeTruthy();
     const status = within(screen.getByRole('contentinfo'));
     expect(status.getByText('Production')).toBeTruthy();
     expect(status.getByText('Business date 18/11/2026')).toBeTruthy();

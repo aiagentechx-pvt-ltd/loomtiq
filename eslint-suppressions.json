@@ -440,56 +440,6 @@
       "count": 4
     }
   },
-  "core/finance-core/api/finance-core.controller.ts": {
-    "id-denylist": {
-      "count": 10
-    }
-  },
-  "core/finance-core/application/groups.ts": {
-    "id-denylist": {
-      "count": 6
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "core/finance-core/application/ledgers.ts": {
-    "id-denylist": {
-      "count": 6
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "core/finance-core/application/parties.ts": {
-    "id-denylist": {
-      "count": 6
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "core/finance-core/application/shared.ts": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
-  "core/finance-core/domain/permissions.ts": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
-  "core/finance-core/infra/repository.ts": {
-    "max-lines": {
-      "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 1
-    },
-    "no-restricted-syntax": {
-      "count": 3
-    }
-  },
   "core/workforce/api/employee.controller.ts": {
     "id-denylist": {
       "count": 11
@@ -2505,11 +2455,6 @@
       "count": 1
     }
   },
-  "platform/ui/src/shell/year-menu.tsx": {
-    "max-lines-per-function": {
-      "count": 2
-    }
-  },
   "platform/ui/src/theme/themes.ts": {
     "id-denylist": {
       "count": 10
@@ -2672,9 +2617,6 @@
     }
   },
   "products/loomtiq/apps/web/src/App.spec.tsx": {
-    "no-restricted-syntax": {
-      "count": 1
-    },
     "sonarjs/cognitive-complexity": {
       "count": 1
     }
@@ -2814,16 +2756,6 @@
       "count": 1
     }
   },
-  "products/loomtiq/apps/web/src/session/financial-years.spec.ts": {
-    "id-denylist": {
-      "count": 2
-    }
-  },
-  "products/loomtiq/apps/web/src/session/financial-years.ts": {
-    "id-denylist": {
-      "count": 1
-    }
-  },
   "products/loomtiq/apps/web/src/session/idle.spec.ts": {
     "id-denylist": {
       "count": 4
@@ -2940,11 +2872,6 @@
   },
   "products/loomtiq/apps/web/src/shell/session-lock.tsx": {
     "no-nested-ternary": {
-      "count": 1
-    }
-  },
-  "products/loomtiq/apps/web/src/shell/tab-year.tsx": {
-    "max-lines-per-function": {
       "count": 1
     }
   },

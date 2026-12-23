@@ -11,14 +11,7 @@ import { withAccessTransaction } from '../infra/transaction';
 export const CORE_FEATURE = 'core';
 export const OPERATIONS_FEATURE = 'food-ops';
 
-export const CORE_MODULES = [
-  'access',
-  'master-data',
-  'workforce',
-  'audit',
-  'support',
-  'finance-core',
-] as const;
+export const CORE_MODULES = ['access', 'master-data', 'workforce', 'audit', 'support'] as const;
 /** Operational modules, named as they are added. An unnamed module still lands here by default. */
 export const OPERATIONS_MODULES: readonly string[] = [
   'inventory',

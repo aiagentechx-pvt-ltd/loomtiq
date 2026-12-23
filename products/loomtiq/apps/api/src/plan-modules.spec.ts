@@ -18,6 +18,23 @@ describe('the plan map covers every module the api registers', () => {
     expect(unmapped).toEqual([]);
   });
 
+  it('#1056 TC1 registers permissions for these modules only', () => {
+    const modules = new Set(registeredPermissions.map((permission) => permission.module));
+    expect([...modules].sort()).toEqual([
+      'access',
+      'audit',
+      'gate',
+      'inventory',
+      'labelling',
+      'master-data',
+      'purchasing',
+      'quality',
+      'shipping',
+      'support',
+      'workforce',
+    ]);
+  });
+
   it('HOST-1 TC2 registers every inventory, purchasing and quality permission key', () => {
     const keys = new Set(registeredPermissions.map(permissionKey));
     for (const permission of [

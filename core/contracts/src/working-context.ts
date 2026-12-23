@@ -11,22 +11,12 @@ const named = z.object({ id: z.string(), code: z.string(), name: z.string() });
 /**
  * `GET /auth/context` (inside `{ data }`): what the home page shows about the working context.
  * `branch` is null only for a user whose scope reaches no branch today. `company` is null then too,
- * because a company is read from the branch. `financialYear` is the year that holds today's business
- * date at the branch, or null when the company has no such year.
+ * because a company is read from the branch.
  */
 export const workingContextSchema = z.object({
   company: named.nullable(),
   division: named.nullable(),
   branch: named.nullable(),
-  financialYear: z
-    .object({
-      id: z.string(),
-      label: z.string(),
-      startsOn: z.string(),
-      endsOn: z.string(),
-      state: z.enum(['open', 'closed']),
-    })
-    .nullable(),
   employee: z.object({ code: z.string(), name: z.string() }),
   /** The sign-in before this one, as an instant. Null on a first sign-in. */
   lastSignInAt: z.string().nullable(),

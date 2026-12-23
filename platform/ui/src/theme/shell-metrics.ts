@@ -6,7 +6,7 @@ export const shellMetrics = {
   headerHeight: 52,
   /** The header's buttons and fields: their `controlHeight` in the chrome theme. */
   headerControl: 36,
-  /** The financial-year chip: the header Button's `controlHeightSM`. */
+  /** A small control in the header: the header Button's `controlHeightSM`. */
   headerChip: 28,
   railWidth: 76,
   /** The widest the labelled rail grows for a long label; past it the label breaks. */

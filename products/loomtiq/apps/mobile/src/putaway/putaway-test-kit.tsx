@@ -164,7 +164,6 @@ function contextOf(businessDate: string | null) {
     company: null,
     division: null,
     branch: null,
-    financialYear: null,
     employee: { code: 'E0042', name: 'Ravi' },
     lastSignInAt: null,
     businessDate,
