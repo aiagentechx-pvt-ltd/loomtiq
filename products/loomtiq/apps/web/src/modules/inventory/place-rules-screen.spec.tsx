@@ -1,13 +1,16 @@
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   MemoryPlaceRuleApi,
   PlaceRulesScreen,
+  placeRuleSamplePlacesWithoutRule,
+  placeRuleSampleReads,
   placeRuleSampleRows,
   placeRuleSampleUse,
   placeRuleSampleZones,
+  type PlaceReads,
   type PlaceRuleApi,
 } from '@loomtiq/inventory/ui';
 import { UiKitProvider } from '@loomtiq/ui/shell';
@@ -180,5 +183,214 @@ describe('Zones and capacity screen', () => {
     const dialog = await openEditor('STO-A1');
     const onDialog = await axe.run(dialog, { resultTypes: ['violations'] });
     expect(onDialog.violations.map((violation) => violation.id)).toEqual([]);
+  });
+});
+
+const pickerName = 'Set the zone of a place';
+const [binUnderA1, freePlace] = placeRuleSamplePlacesWithoutRule;
+
+interface PickerOptions extends Partial<PlaceReads> {
+  canSave?: boolean;
+}
+
+function renderWithPicker(api: PlaceRuleApi, { canSave = true, ...reads }: PickerOptions = {}) {
+  return render(
+    <UiKitProvider>
+      <PlaceRulesScreen
+        api={api}
+        canSave={canSave}
+        zones={placeRuleSampleZones}
+        placeReads={{ ...placeRuleSampleReads, ...reads }}
+      />
+    </UiKitProvider>,
+  );
+}
+
+async function pickPlace(path: string) {
+  await userEvent.click(await screen.findByRole('combobox', { name: pickerName }));
+  await userEvent.click(await screen.findByTitle(path));
+  return screen.findByRole('dialog');
+}
+
+describe('Zones and capacity screen: a place with no rule yet', () => {
+  it('#933 TC6 a place with no rule is given a zone, and shows in the list', async () => {
+    const api = new MemoryPlaceRuleApi();
+    const save = vi.spyOn(api, 'save');
+    renderWithPicker(api);
+
+    const dialog = await pickPlace('STO/B1');
+    await userEvent.click(within(dialog).getByRole('combobox', { name: 'Zone' }));
+    await userEvent.click(await screen.findByTitle('Zone B'));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save rule' }));
+
+    const saved = await ruleRow('STO-B1');
+    expect(within(saved).getByText('Zone B')).toBeInTheDocument();
+    expect(save.mock.lastCall?.[0]).toMatchObject({
+      locationId: freePlace?.locationId,
+      expectedVersion: null,
+      zoneKey: 'zone_b',
+      capacityUnits: null,
+    });
+  });
+
+  it('#933 TC7 a place under one with a rule starts from the zone it takes from it', async () => {
+    const api = new MemoryPlaceRuleApi();
+    const save = vi.spyOn(api, 'save');
+    renderWithPicker(api);
+
+    const dialog = await pickPlace('STO/A1/01');
+    expect(within(dialog).getByText(/has no rule of its own yet/)).toBeInTheDocument();
+    const capacity = within(dialog).getByRole('spinbutton', { name: /Capacity/ });
+    await userEvent.clear(capacity);
+    await userEvent.type(capacity, '2');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save rule' }));
+
+    await ruleRow('STO-A1-01');
+    expect(save.mock.lastCall?.[0]).toMatchObject({
+      locationId: binUnderA1?.locationId,
+      expectedVersion: null,
+      zoneKey: 'zone_a',
+      capacityUnits: 2,
+    });
+  });
+
+  it('#933 TC8 a place that has a rule opens on that rule', async () => {
+    const api = new MemoryPlaceRuleApi();
+    const save = vi.spyOn(api, 'save');
+    renderWithPicker(api);
+
+    const dialog = await pickPlace('STO/A2');
+    expect(within(dialog).queryByText(/has no rule of its own yet/)).toBeNull();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save rule' }));
+
+    await waitFor(() => {
+      expect(save.mock.lastCall?.[0]).toMatchObject({ expectedVersion: 2, zoneKey: 'zone_b' });
+    });
+  });
+
+  it('#933 TC9 the picker waits until the rules are read', async () => {
+    const api = new MemoryPlaceRuleApi();
+    vi.spyOn(api, 'list').mockRejectedValueOnce(new Error('offline'));
+    renderWithPicker(api);
+    const retry = await screen.findByRole('button', { name: 'Try again' });
+    expect(screen.queryByRole('combobox', { name: pickerName })).toBeNull();
+    await userEvent.click(retry);
+    expect(await screen.findByRole('combobox', { name: pickerName })).toBeInTheDocument();
+  });
+
+  it('#933 TC9 there is no picker without the right to save', async () => {
+    renderWithPicker(new MemoryPlaceRuleApi(), { canSave: false });
+    await ruleRow('STO-A1');
+    expect(screen.queryByRole('combobox', { name: pickerName })).toBeNull();
+  });
+
+  it('#933 TC10 a failed place search says so and Try again reads the places', async () => {
+    const findPlaces = vi
+      .fn<PlaceReads['findPlaces']>()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockImplementation(placeRuleSampleReads.findPlaces);
+    renderWithPicker(new MemoryPlaceRuleApi(), { findPlaces });
+
+    expect(await screen.findByText('Places could not be loaded.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+    await waitFor(() => {
+      expect(screen.queryByText('Places could not be loaded.')).toBeNull();
+    });
+    expect(await pickPlace('STO/B1')).toBeInTheDocument();
+  });
+
+  it('#933 TC12 the starting zone is the one the server gives, not a listed rule with the same path', async () => {
+    const [ruleOfA1] = placeRuleSampleRows;
+    if (ruleOfA1 === undefined) {
+      throw new Error('The sample has no rule for STO-A1.');
+    }
+    // Another branch the person sees has the same rack, in another zone.
+    renderWithPicker(new MemoryPlaceRuleApi([{ ...ruleOfA1, zoneKey: 'zone_b' }]));
+
+    const dialog = await pickPlace('STO/A1/01');
+
+    expect(within(dialog).getByTitle('Zone A')).toBeInTheDocument();
+    expect(within(dialog).queryByTitle('Zone B')).toBeNull();
+  });
+
+  it('#933 TC13 the dialog stays closed when what applies to the place cannot be read', async () => {
+    const readRack = vi
+      .fn<PlaceReads['readRack']>()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockImplementation(placeRuleSampleReads.readRack);
+    renderWithPicker(new MemoryPlaceRuleApi(), { readRack });
+    await userEvent.click(await screen.findByRole('combobox', { name: pickerName }));
+    await userEvent.click(await screen.findByTitle('STO/A1/01'));
+
+    expect(
+      await screen.findByText('What applies to STO/A1/01 now could not be loaded.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('#933 TC14 a slow read does not replace the place opened meanwhile', async () => {
+    let answerRead: () => void = () => undefined;
+    const readRack: PlaceReads['readRack'] = (locationId) =>
+      new Promise((resolve) => {
+        answerRead = () => {
+          resolve(placeRuleSampleReads.readRack(locationId));
+        };
+      });
+    renderWithPicker(new MemoryPlaceRuleApi(), { readRack });
+    await userEvent.click(await screen.findByRole('combobox', { name: pickerName }));
+    await userEvent.click(await screen.findByTitle('STO/A1/01'));
+    const dialog = await openEditor('STO-A2');
+
+    await act(async () => {
+      answerRead();
+      await Promise.resolve();
+    });
+
+    expect(within(dialog).getByText('Zone and capacity of STO-A2')).toBeInTheDocument();
+    expect(within(dialog).getByTitle('Zone B')).toBeInTheDocument();
+  });
+
+  it('#933 TC15 of two places picked in a row, only the last one opens', async () => {
+    const answers: (() => Promise<void>)[] = [];
+    const readRack: PlaceReads['readRack'] = (locationId) =>
+      new Promise((resolve) => {
+        answers.push(() =>
+          act(async () => {
+            resolve(placeRuleSampleReads.readRack(locationId));
+            await Promise.resolve();
+          }),
+        );
+      });
+    renderWithPicker(new MemoryPlaceRuleApi(), { readRack });
+    for (const path of ['STO/A1/01', 'STO/B1']) {
+      await userEvent.click(await screen.findByRole('combobox', { name: pickerName }));
+      await userEvent.click(await screen.findByTitle(path));
+    }
+
+    await answers[0]?.();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await answers[1]?.();
+
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Zone and capacity of STO/B1')).toBeInTheDocument();
+  });
+
+  it('#933 TC4 the place picker is reached with the keyboard and has no axe violations', async () => {
+    renderWithPicker(new MemoryPlaceRuleApi());
+    await ruleRow('STO-A1');
+
+    await userEvent.tab();
+    expect(screen.getByRole('combobox', { name: 'Zone' })).toHaveFocus();
+    await userEvent.tab();
+    expect(screen.getByRole('combobox', { name: pickerName })).toHaveFocus();
+    const result = await axe.run(document.body, {
+      resultTypes: ['violations'],
+      rules: { region: { enabled: false } },
+    });
+    expect(result.violations.map((violation) => violation.id)).toEqual([]);
   });
 });

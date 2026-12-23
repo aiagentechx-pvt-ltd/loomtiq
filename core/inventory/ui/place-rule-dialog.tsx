@@ -1,4 +1,4 @@
-import { placeRuleLimits, type PlaceRuleView } from '@loomtiq/contracts';
+import { placeRuleLimits } from '@loomtiq/contracts';
 import {
   FormDialog,
   InlineAlert,
@@ -9,11 +9,12 @@ import {
 } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import type { PlaceRuleApi } from './http-place-rule-api';
+import type { PlaceRuleDraft } from './place-rule-draft';
 import { noZoneValue, useSavePlaceRule } from './use-save-place-rule';
 
 export interface PlaceRuleDialogProps {
   api: PlaceRuleApi;
-  rule: PlaceRuleView;
+  rule: PlaceRuleDraft;
   /** The zones the pack offers, with their words. */
   zones: readonly SelectOption<string>[];
   onClose: () => void;
@@ -106,6 +107,9 @@ export function PlaceRuleDialog({
           }
         />
       )}
+      {rule.version === null ? (
+        <p className="lq-section-note">{t('inventory.placeRules.dialog.firstRule')}</p>
+      ) : null}
       <PlaceRuleFields
         zones={zones}
         zone={save.zone}
