@@ -65,10 +65,10 @@ describe('SUP-H01 supplier portal end to end', () => {
   let asOpenOrder: { bearer: string; branch: string };
   let asOwnReceipts: { bearer: string; branch: string };
   let asBuyer: { bearer: string; branch: string };
+  let openOrderSupplierId: string;
   // Set by the steps that make them; later steps read them, so the cases keep their order.
   let orderNumber = '';
   let expectedReceiptId = '';
-  let openOrderSupplierId = '';
 
   /** A supplier user as the invitation makes it, signed in through the test issuer. */
   async function makeSupplierUser(input: {
@@ -288,7 +288,7 @@ describe('SUP-H01 supplier portal end to end', () => {
     expect(refused.status).toBe(404);
   });
 
-  it('#1033 TC1 the seeded buyer imports a packing list for the supplier', async () => {
+  it('#1033 TC1 the seeded buyer imports a packing list and its expected receipt is submitted', async () => {
     const csv = packingListCsv('DOC-0002');
     const payload = { ...packingListPayload(), supplierId: openOrderSupplierId, replaces: null };
     const preview = await send('/v1/purchasing/packing-lists/preview', {

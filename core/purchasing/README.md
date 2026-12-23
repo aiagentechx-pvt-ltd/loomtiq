@@ -108,7 +108,7 @@ A purchase order is saved (draft, no number), then confirmed (number, version 2)
 | `GET open-order-lines/suppliers`, `GET open-order-lines?supplierId=`          | `purchasing.expected-receipt.save`   |
 | `GET packing-lists/template?supplierId=`                                      | `purchasing.expected-receipt.save`   |
 | `POST packing-lists/preview` (multipart `file`, `payload`)                    | `purchasing.expected-receipt.save`   |
-| `POST packing-lists` (multipart `file`, `payload`), which also needs `.edit`  | `purchasing.expected-receipt.save`   |
+| `POST packing-lists` (multipart `file`, `payload`)                            | `purchasing.expected-receipt.save`   |
 | `GET goods-receipts/:id`                                                      | `purchasing.goods-receipt.view`      |
 | `GET waiting-status`                                                          | `purchasing.expected-receipt.view`   |
 | `POST expected-receipts`                                                      | `purchasing.expected-receipt.save`   |

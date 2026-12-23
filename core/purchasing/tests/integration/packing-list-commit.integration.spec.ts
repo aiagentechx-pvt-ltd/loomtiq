@@ -356,19 +356,19 @@ describe('committing a packing list', () => {
     expect((await receipts())[0]).toMatchObject({ status: 'submitted', number: finished.number });
   });
 
-  it('#1033 TC2 refuses a user without the submit key before anything is saved', async () => {
+  it('#1033 TC2 refuses a user without the expected-receipt edit key before anything is saved', async () => {
     const first = await openLine();
-    const submitKey = permissionKey(expectedReceiptEdit);
+    const editKey = permissionKey(expectedReceiptEdit);
     await expect(
       commitOf({
-        document: 'PL-NO-SUBMIT',
+        document: 'PL-NO-EDIT',
         order: first.number,
         packages: [['P1', '10']],
-        granted: ALL_KEYS.filter((key) => key !== submitKey),
+        granted: ALL_KEYS.filter((key) => key !== editKey),
       }),
     ).rejects.toMatchObject({
       code: AuthErrorCode.missingPermission,
-      message: expect.stringContaining(submitKey),
+      message: expect.stringContaining(editKey),
     });
     expect(await receipts()).toEqual([]);
   });
