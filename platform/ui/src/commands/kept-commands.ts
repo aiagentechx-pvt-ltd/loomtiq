@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import { newCommandId } from './command-id';
 import type { CommandOwner } from './command-owner';
 
@@ -20,8 +20,11 @@ export const SEND_AGAIN_DAYS = 7;
  */
 export const FORGET_AFTER_DAYS = 14;
 
-/** What storage holds. Anybody can change it in the browser, so it is checked on every read. */
-const entrySchema = z.object({ sentAt: z.iso.datetime(), command: z.unknown().optional() });
+/**
+ * What storage holds. Anybody can change it in the browser, so it is checked on every read. The shell
+ * checks it at start-up, before sign-in, so this uses the small `zod/mini`.
+ */
+const entrySchema = z.object({ sentAt: z.iso.datetime(), command: z.optional(z.unknown()) });
 
 export interface KeptCommand<Command> {
   /** The storage key, or null when the browser could not store it. */
@@ -97,14 +100,14 @@ export function forgetOldCommands(now: Date): void {
  */
 export function readKeptCommand<Command>(
   placeKey: string,
-  schema: z.ZodType<Command>,
+  schema: z.core.$ZodType<Command>,
   now: Date,
 ): KeptCommand<Command> | null {
   try {
     const keptHere = pruneAndReadEntries(now)
       .filter((entry) => entry.entryKey.startsWith(placeKey))
       .sort((left, right) => left.sentAt.localeCompare(right.sentAt))
-      .map((entry) => ({ ...entry, command: schema.safeParse(entry.command).data ?? null }));
+      .map((entry) => ({ ...entry, command: z.safeParse(schema, entry.command).data ?? null }));
     return keptHere.find((kept) => kept.command !== null) ?? keptHere[0] ?? null;
   } catch {
     // Storage is blocked: the screen works, and nothing was kept.
