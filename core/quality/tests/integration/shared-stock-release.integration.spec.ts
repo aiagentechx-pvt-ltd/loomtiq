@@ -111,6 +111,12 @@ describe('releasing stock that two open requests hold', () => {
     });
   }
 
+  async function manualRequestMovedOnto(stockKeyId: string): Promise<string> {
+    const requestId = await manualRequest(uuidv7());
+    await moveOnto(requestId, stockKeyId);
+    return requestId;
+  }
+
   /** The release is refused on the field `action`, and the refusal names the other request. */
   async function expectRefusedNaming(attempt: Promise<unknown>, otherRequestId: string) {
     const refusal = await refusalBody(attempt);
@@ -217,12 +223,6 @@ describe('releasing stock that two open requests hold', () => {
     const { data: decided } = await release(onPassedUnit, { expectedRequestVersion: 2 });
     expect(decided.state).toBe('posted');
   });
-
-  async function manualRequestMovedOnto(stockKeyId: string): Promise<string> {
-    const requestId = await manualRequest(uuidv7());
-    await moveOnto(requestId, stockKeyId);
-    return requestId;
-  }
 
   it('#1151 TC2 refuses the release after a manual request was moved onto the key', async () => {
     const stockKeyId = uuidv7();

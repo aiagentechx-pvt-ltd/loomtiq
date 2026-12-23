@@ -3122,7 +3122,7 @@ export const en = {
   'quality.disposition.heldStockNotCovered':
     'More stock is on hold than the open requests cover, so nothing was changed. Check the difference first (on hold / requested): {value}',
   'quality.disposition.stockKeyUnderInspection':
-    'Request {value} holds the same stock and has not passed it, so nothing was released. Finish or reject that request first.',
+    'Request {value} holds the same stock and has not passed it, so nothing was released. Finish, move or reject that request first.',
   'quality.receipt.notFound': 'No request of this branch belongs to receipt {value}.',
   'quality.receipt.resultExists': 'This receipt already has a result ({value}).',
   'quality.receipt.alreadyReleased': 'A request of this receipt was already released ({value}).',
