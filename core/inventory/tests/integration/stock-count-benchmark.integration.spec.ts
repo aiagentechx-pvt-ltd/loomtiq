@@ -55,7 +55,8 @@ import {
  * `STOCK_COUNT_BENCHMARK=1` and is run by hand on a quiet machine. `STOCK_COUNT_BENCHMARK_RUNS`
  * (default 5) sets the counts per size and `STOCK_COUNT_BENCHMARK_WORKERS` (default 2) the places
  * that post meanwhile. The times are taken after autovacuum's first analyse of `stock_key`; a new
- * database is slower until then (#704).
+ * database is slower until then (#704). `movement` can still be without statistics during the first
+ * size, which slows that size's posts and not its opens.
  */
 
 const database = useTestDatabase();

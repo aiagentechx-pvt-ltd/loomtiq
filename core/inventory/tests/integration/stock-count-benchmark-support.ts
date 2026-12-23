@@ -90,7 +90,9 @@ export async function waitForStockKeyStatistics(database: TestDatabase): Promise
     }
     await sleep(STATISTICS_POLL_MS);
   }
-  throw new Error(`inventory.stock_key was not analysed within ${STATISTICS_WAIT_MS} ms.`);
+  throw new Error(
+    `inventory.stock_key was not analysed within ${STATISTICS_WAIT_MS} ms. Check that autovacuum is on.`,
+  );
 }
 
 export interface BackgroundPostings {
