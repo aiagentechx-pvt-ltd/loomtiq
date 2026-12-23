@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { vi } from 'vitest';
 import { UiKitProvider } from '@loomtiq/ui/shell';
 import { UserScreen, type UserAdminApi } from '@loomtiq/access/ui';
-import type { RoleData, UserData } from '@loomtiq/contracts';
+import type { ResetPasswordInput, RoleData, UserData } from '@loomtiq/contracts';
 import { allows, allowsScreen } from '../registry';
 import type { MenuResponse } from '../../session/menu';
 
@@ -182,6 +182,9 @@ function renderUsers(api: UserAdminApi, grants: typeof manageUsers, edit: string
     return (
       <UiKitProvider timeZone="Asia/Kolkata">
         <UserScreen api={api} grants={grants} edit={current} onEdit={setCurrent} />
+        <button type="button" onClick={() => setCurrent(edit)}>
+          Open again
+        </button>
       </UiKitProvider>
     );
   }
@@ -352,6 +355,7 @@ describe('user admin screen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Issue temporary password' }));
     await waitFor(() => {
       expect(api.resetPassword).toHaveBeenCalledWith(USER_ID, {
+        commandId: expect.any(String),
         identityCheck: expect.objectContaining({ checkedBy: 'Desk Dev', method: 'id-card-seen' }),
       });
     });
@@ -433,6 +437,82 @@ describe('user admin screen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     answer.arrive();
     await expectPasswordCloses();
+  });
+
+  function pressIssue() {
+    fireEvent.click(screen.getByRole('button', { name: 'Issue temporary password' }));
+  }
+
+  /** The bodies of the resets sent so far, in order. */
+  function resetsSent(api: UserAdminApi) {
+    return vi.mocked(api.resetPassword).mock.calls.map(([, body]) => body as ResetPasswordInput);
+  }
+
+  it('#1064 TC1 two fast presses send one command and show its password', async () => {
+    const answer = lateAnswer({ ok: true as const, ['data']: ISSUED });
+    const api = userApi();
+    api.resetPassword = vi.fn(() => answer.pending);
+    renderUsers(api, manageUsers, USER_ID);
+    await screen.findByRole('textbox', { name: 'Name' });
+    await fillIdentityCheck();
+    pressIssue();
+    pressIssue();
+    answer.arrive();
+    expect(await screen.findByText('ABCD-EFGH-JKLM')).toBeInTheDocument();
+    expect(resetsSent(api)).toHaveLength(1);
+  });
+
+  it('#1064 TC1 a press after a lost answer sends the same command again', async () => {
+    const api = userApi();
+    api.resetPassword = vi
+      .fn<UserAdminApi['resetPassword']>()
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce({ ok: true, ['data']: null })
+      .mockResolvedValueOnce({ ok: true, ['data']: ISSUED });
+    renderUsers(api, manageUsers, USER_ID);
+    await screen.findByRole('textbox', { name: 'Name' });
+    await fillIdentityCheck();
+    pressIssue();
+    expect(await screen.findByText(/No password came back/)).toBeInTheDocument();
+    pressIssue();
+    expect(await screen.findByText(/may already have been issued/)).toBeInTheDocument();
+    pressIssue();
+    expect(await screen.findByText('ABCD-EFGH-JKLM')).toBeInTheDocument();
+
+    const [lost, repeat, next] = resetsSent(api);
+    expect(repeat).toEqual(lost);
+    expect(next?.commandId).not.toBe(lost?.commandId);
+  });
+
+  it('#1064 says why a refused reset gave no password', async () => {
+    const api = userApi();
+    api.resetPassword = vi.fn(async () => ({
+      ok: false as const,
+      failure: { code: 'WRITE-001', message: 'The sign-in account was not found.' },
+    }));
+    renderUsers(api, manageUsers, USER_ID);
+    await screen.findByRole('textbox', { name: 'Name' });
+    await fillIdentityCheck();
+    pressIssue();
+    expect(await screen.findByText('The sign-in account was not found.')).toBeInTheDocument();
+  });
+
+  it('#1064 TC4 a press after the dialog is closed is a new command', async () => {
+    const api = userApi();
+    renderUsers(api, manageUsers, USER_ID);
+    await screen.findByRole('textbox', { name: 'Name' });
+    await fillIdentityCheck();
+    pressIssue();
+    await expectPasswordCloses();
+    fireEvent.click(screen.getByText('Open again'));
+    await screen.findByRole('textbox', { name: 'Name' });
+    await fillIdentityCheck();
+    pressIssue();
+    await expectPasswordCloses();
+
+    const [first, second] = resetsSent(api);
+    expect(second?.commandId).toEqual(expect.any(String));
+    expect(second?.commandId).not.toBe(first?.commandId);
   });
 
   it('saves an edited user and a changed role assignment', async () => {

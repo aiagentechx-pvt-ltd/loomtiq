@@ -48,6 +48,7 @@ export {
   createUserSchema,
   identityCheckMethods,
   identityCheckSchema,
+  resetPasswordResultSchema,
   resetPasswordSchema,
   roleActiveSchema,
   roleDataSchema,
