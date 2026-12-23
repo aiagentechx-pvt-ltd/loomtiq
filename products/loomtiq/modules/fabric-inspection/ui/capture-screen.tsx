@@ -1,38 +1,18 @@
 import { useState, type ReactNode } from 'react';
 import type { InspectionRun, InspectionStandard, InspectionUnitView } from '@loomtiq/contracts';
 import type { QualityInspectionApi } from '@loomtiq/quality/ui';
-import {
-  Button,
-  EmptyState,
-  ErrorState,
-  InlineAlert,
-  LoadingState,
-  MainAside,
-  Stack,
-} from '@loomtiq/ui/form';
-import {
-  PageFrame,
-  UiKitProvider,
-  useMessages,
-  type Crumb,
-  type PageFrameProps,
-} from '@loomtiq/ui/shell';
+import { Button, EmptyState, ErrorState, InlineAlert, LoadingState, Stack } from '@loomtiq/ui/form';
+import { PageFrame, UiKitProvider, useMessages, type Crumb } from '@loomtiq/ui/shell';
 import { AddDefectCard } from './add-defect-card';
 import { DefectsSoFarCard } from './defects-so-far-card';
 import { DefectsTable } from './defects-table';
 import { FinishLotButton, type FinishLotButtonProps } from './finish-lot-dialog';
 import { LotSoFarCard } from './lot-so-far-card';
-import { MeasurementsCard } from './measurements-card';
 import { TabletDefectPad } from './tablet-defect-pad';
-import { UnitPicker } from './unit-picker';
 import { UnitResultCard } from './unit-result-card';
 import { useCaptureCommands } from './use-capture-commands';
-import {
-  useInspectionRun,
-  useRecordReading,
-  type DefectCatalogue,
-  type Reading,
-} from './use-inspection-run';
+import { useInspectionRun, useRecordReading, type DefectCatalogue } from './use-inspection-run';
+import { WorkLayout } from './work-layout';
 
 export interface FourPointCaptureScreenProps {
   api: QualityInspectionApi;
@@ -76,20 +56,31 @@ interface UnitAsideProps {
   standard: InspectionStandard | null;
   canFinish: boolean;
   onFinish: () => void;
-  /** Shown between the unit's result and the lot; the tablet layout lists the defects here. */
-  beforeLot?: ReactNode;
+  /** Shown inside the unit's result card; the tablet layout lists the defects here. */
+  inResult?: ReactNode;
+  layout?: 'tablet';
   lot: Pick<FinishLotButtonProps, 'api' | 'refresh' | 'onFinished'>;
 }
 
 /** The unit's live result, the lot so far and the buttons that finish the unit and the lot. */
-function UnitAside({ run, unit, standard, canFinish, onFinish, beforeLot, lot }: UnitAsideProps) {
+function UnitAside({
+  run,
+  unit,
+  standard,
+  canFinish,
+  onFinish,
+  inResult,
+  layout,
+  lot,
+}: UnitAsideProps) {
   const t = useMessages();
   const { unitLabel } = run.standard;
   return (
     <Stack>
-      <UnitResultCard unit={unit} unitLabel={unitLabel} standard={standard} />
-      {beforeLot}
-      <LotSoFarCard run={run} />
+      <UnitResultCard unit={unit} unitLabel={unitLabel} standard={standard} layout={layout}>
+        {inResult}
+      </UnitResultCard>
+      <LotSoFarCard run={run} layout={layout} />
       <Button primary disabled={!canFinish || unit.state === 'finished'} onClick={onFinish}>
         {t('inspection.capture.finish', { unitLabel: unitLabel.toLowerCase() })}
       </Button>
@@ -143,53 +134,6 @@ function DefectsPanel({ unit, catalogue, alongUnit, canEdit, commands, touch }: 
   );
 }
 
-interface ReadingsPanelProps {
-  run: InspectionRun;
-  unit: InspectionUnitView;
-  index: number;
-  standard: InspectionStandard | null;
-  canRecord: boolean;
-  onRecord: (reading: Reading) => Promise<boolean>;
-  onSelect: (inspectionUnitId: string) => void;
-}
-
-/** Pick a unit, and record its readings. */
-function ReadingsPanel({
-  run,
-  unit,
-  index,
-  standard,
-  canRecord,
-  onRecord,
-  onSelect,
-}: ReadingsPanelProps) {
-  const t = useMessages();
-  const { unitLabel } = run.standard;
-  return (
-    <>
-      <UnitPicker
-        units={run.units}
-        selectedId={unit.inspectionUnitId}
-        unitLabel={unitLabel}
-        onSelect={onSelect}
-      />
-      <MeasurementsCard
-        key={unit.inspectionUnitId}
-        unit={unit}
-        heading={t('inspection.capture.unit.heading', {
-          unitLabel,
-          label: unit.label,
-          position: index + 1,
-          total: run.units.length,
-        })}
-        characteristics={standard?.characteristics ?? []}
-        canRecord={canRecord}
-        onRecord={onRecord}
-      />
-    </>
-  );
-}
-
 interface UnitWorkProps {
   api: QualityInspectionApi;
   run: InspectionRun;
@@ -229,41 +173,40 @@ function UnitWork({
     if (next !== undefined) onSelect(next.inspectionUnitId);
   }
 
+  const alert = problem === null ? null : <InlineAlert tone="error" title={problem} />;
+  const aside = (
+    <UnitAside
+      run={run}
+      unit={unit}
+      standard={standard}
+      canFinish={canEdit}
+      onFinish={() => void finishAndScanNext()}
+      layout={touch ? 'tablet' : undefined}
+      inResult={touch ? <DefectsSoFarCard unit={unit} catalogue={catalogue} /> : undefined}
+      lot={{ api, refresh, onFinished }}
+    />
+  );
+  const defects = (
+    <DefectsPanel
+      unit={unit}
+      catalogue={catalogue}
+      alongUnit={lengthUnitOf(standard)}
+      canEdit={canEdit}
+      commands={commands}
+      touch={touch}
+    />
+  );
   return (
-    <MainAside
-      main={
-        <Stack>
-          {problem === null ? null : <InlineAlert tone="error" title={problem} />}
-          <ReadingsPanel
-            run={run}
-            unit={unit}
-            index={index}
-            standard={standard}
-            canRecord={canEdit}
-            onRecord={reading.record}
-            onSelect={onSelect}
-          />
-          <DefectsPanel
-            unit={unit}
-            catalogue={catalogue}
-            alongUnit={lengthUnitOf(standard)}
-            canEdit={canEdit}
-            commands={commands}
-            touch={touch}
-          />
-        </Stack>
-      }
-      aside={
-        <UnitAside
-          run={run}
-          unit={unit}
-          standard={standard}
-          canFinish={canEdit}
-          onFinish={() => void finishAndScanNext()}
-          beforeLot={touch ? <DefectsSoFarCard unit={unit} catalogue={catalogue} /> : undefined}
-          lot={{ api, refresh, onFinished }}
-        />
-      }
+    <WorkLayout
+      run={run}
+      unit={unit}
+      index={index}
+      standard={standard}
+      readings={{ canRecord: canEdit, onRecord: reading.record, onSelect }}
+      touch={touch}
+      alert={alert}
+      defects={defects}
+      aside={aside}
     />
   );
 }
@@ -279,36 +222,6 @@ interface CaptureBodyProps {
   touch: boolean;
 }
 
-/** The title of the page: on a tablet it is the header bar, which names the unit being inspected and the standard. */
-function useCaptureTitle(
-  run: InspectionRun,
-  index: number,
-  touch: boolean,
-): Pick<PageFrameProps, 'titleKey' | 'titleVars' | 'subtitle'> {
-  const t = useMessages();
-  const { standard, units } = run;
-  if (!touch) {
-    return {
-      titleKey: 'inspection.capture.heading',
-      titleVars: { standard: standard.label },
-    };
-  }
-  return {
-    titleKey: 'inspection.capture.tablet.title',
-    titleVars: {
-      standard: standard.label,
-      unitLabel: standard.unitLabel,
-      label: units[index]?.label ?? '',
-      position: index + 1,
-      total: units.length,
-    },
-    subtitle: t('inspection.capture.tablet.subtitle', {
-      standard: standard.label,
-      version: standard.version,
-    }),
-  };
-}
-
 function CaptureBody({ run, ...work }: CaptureBodyProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const index = Math.max(
@@ -316,14 +229,18 @@ function CaptureBody({ run, ...work }: CaptureBodyProps) {
     run.units.findIndex((candidate) => candidate.inspectionUnitId === selectedId),
   );
   const unit = run.units[index];
-  const title = useCaptureTitle(run, index, work.touch);
+  if (unit === undefined) {
+    return <EmptyState kind="nothing-yet" titleKey="inspection.capture.none" />;
+  }
+  const body = <UnitWork run={run} unit={unit} index={index} onSelect={setSelectedId} {...work} />;
+  if (work.touch) return body;
   return (
-    <PageFrame crumbs={[...captureCrumbs, { label: run.standard.label }]} {...title}>
-      {unit === undefined ? (
-        <EmptyState kind="nothing-yet" titleKey="inspection.capture.none" />
-      ) : (
-        <UnitWork run={run} unit={unit} index={index} onSelect={setSelectedId} {...work} />
-      )}
+    <PageFrame
+      crumbs={[...captureCrumbs, { label: run.standard.label }]}
+      titleKey="inspection.capture.heading"
+      titleVars={{ standard: run.standard.label }}
+    >
+      {body}
     </PageFrame>
   );
 }

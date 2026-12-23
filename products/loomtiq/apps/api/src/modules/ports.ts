@@ -41,6 +41,7 @@ import {
 } from '@loomtiq/purchasing';
 import { fourPointMethod } from '@loomtiq/fabric-inspection';
 import {
+  confirmRelease,
   createInspectionRequestCommand,
   createScoringRegistry,
   inspectionMoveSave,
@@ -183,6 +184,7 @@ function inventoryPorts(setup: InventoryPortSetup): InventoryHttpPorts {
           `stock count ${count.stockCountId}`,
         ),
     }),
+    confirmRelease,
     unitCodes: readUnitCodes,
     unitDecimals: readUnitDecimals,
     companyOfBranch: companyIdOfBranch,
@@ -362,6 +364,8 @@ function qualityPorts(
           branchId: call.branchId,
           ports: inventory,
           quantitiesAlreadyChecked: true,
+          // Quality's decision is written in this same transaction, so it cannot be read back yet.
+          releaseAlreadyDecided: true,
         }),
         call.command,
       ),

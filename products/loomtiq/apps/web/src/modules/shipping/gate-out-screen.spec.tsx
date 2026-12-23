@@ -231,3 +231,102 @@ describe('gate-out screen with slow lookups', () => {
     expect(gateOut).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('gate-out screen parity', () => {
+  it('FGD-PARITY TC5 a ready dispatch shows the verified banner with what the system checked, and a shipped one does not', async () => {
+    renderScreen(sampleApi());
+
+    await scan('GP-00001');
+    expect(await screen.findByText('Gate pass GP-00001 verified')).toBeTruthy();
+    expect(screen.getByText('Pass or number matched')).toBeTruthy();
+    expect(screen.getByText('Ready for gate-out')).toBeTruthy();
+
+    await scan('DSP-00002');
+    await screen.findByText(/^Already through the gate at /);
+    expect(screen.queryByText(/verified/)).toBeNull();
+  });
+
+  it('FGD-PARITY TC6 a failed lookup offers Try again, which looks the code up again', async () => {
+    const memory = new MemoryShippingApi({ withSampleDispatches: true });
+    const lookupDispatch = vi
+      .fn<ShippingApi['lookupDispatch']>()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockImplementation((code) => memory.lookupDispatch(code));
+    renderScreen({ lookupDispatch, gateOut: (command) => memory.gateOut(command) });
+
+    await scan('GP-00001');
+    await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByRole('region', { name: 'Dispatch DSP-00001' })).toBeTruthy();
+    expect(lookupDispatch).toHaveBeenCalledTimes(2);
+  });
+
+  it('FGD-PARITY TC7 a lost answer offers Try again that sends the same command', async () => {
+    const memory = new MemoryShippingApi({ withSampleDispatches: true });
+    const sentCommands: Parameters<ShippingApi['gateOut']>[0][] = [];
+    renderScreen(
+      sampleApi((command) => {
+        sentCommands.push(command);
+        return sentCommands.length === 1
+          ? Promise.reject(new Error('offline'))
+          : memory.gateOut(command);
+      }),
+    );
+    await scan('GP-00001');
+    await userEvent.click(await screen.findByRole('button', { name: /Confirm gate-out/ }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByText(/^Shipped at /)).toBeTruthy();
+    expect(sentCommands[1]).toEqual(sentCommands[0]);
+  });
+
+  it('FGD-PARITY TC7 a coded refusal has no Try again', async () => {
+    renderScreen(
+      sampleApi(() =>
+        Promise.resolve(writeRefusal(dispatchErrors.dispatchStockGone, 'dispatchId')),
+      ),
+    );
+    await scan('GP-00001');
+
+    await userEvent.click(await screen.findByRole('button', { name: /Confirm gate-out/ }));
+
+    await screen.findByRole('alert');
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  });
+
+  it('#980 TC4 the pass of a cancelled dispatch is refused with its own words, and offers no gate-out', async () => {
+    const memory = new MemoryShippingApi({ withSampleDispatches: true });
+    await memory.cancelDispatch({
+      commandId: '0199b2a0-7c31-7abc-8def-000000000097',
+      businessDate: '2026-12-01',
+      dispatchId: shippingSampleIds.readyDispatch,
+      expectedVersion: 1,
+      reason: 'Wrong customer',
+    });
+    renderScreen({
+      lookupDispatch: (code) => memory.lookupDispatch(code),
+      gateOut: (command) => memory.gateOut(command),
+    });
+
+    await scan(shippingSamplePassCode);
+
+    expect(await screen.findByText(/This dispatch was cancelled/)).toBeTruthy();
+    expect(screen.getByText('Cancelled')).toBeTruthy();
+    expect(confirmButton()).toBeNull();
+    expect(screen.queryByText('Ready for gate-out')).toBeNull();
+  });
+
+  it('#980 TC4 a dispatch cancelled while its card is on show is refused at confirm, in the same words', async () => {
+    renderScreen(
+      sampleApi(() =>
+        Promise.resolve(writeRefusal(dispatchErrors.dispatchCancelled, 'dispatchId')),
+      ),
+    );
+    await scan('GP-00001');
+
+    await userEvent.click(await screen.findByRole('button', { name: /Confirm gate-out/ }));
+
+    expect(await screen.findByText(/This dispatch was cancelled/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  });
+});

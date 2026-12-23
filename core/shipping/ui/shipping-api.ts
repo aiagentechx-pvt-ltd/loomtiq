@@ -1,4 +1,6 @@
 import type {
+  CancelDispatchInput,
+  CancelDispatchResult,
   CreateDispatchInput,
   DispatchGateOutResult,
   DispatchList,
@@ -24,4 +26,6 @@ export interface ShippingApi {
   /** Null when no dispatch has this pass code, pass number or dispatch number. */
   lookupDispatch(code: string): Promise<DispatchSheet | null>;
   gateOut(command: RecordDispatchGateOutInput): Promise<ShippingWriteResult<DispatchGateOutResult>>;
+  /** Only a ready dispatch can be cancelled. */
+  cancelDispatch(command: CancelDispatchInput): Promise<ShippingWriteResult<CancelDispatchResult>>;
 }

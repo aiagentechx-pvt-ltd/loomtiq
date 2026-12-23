@@ -2,6 +2,7 @@ import type { DispatchSheet } from '@loomtiq/contracts';
 import {
   FactList,
   formatPlainDate,
+  InlineAlert,
   PrintDocument,
   quantityText,
   textOrDash,
@@ -39,6 +40,15 @@ export function ShippedAt({ sheet }: { sheet: DispatchSheet }) {
     return null;
   }
   return <p>{t('shipping.sheet.shippedAt', { at: clock.formatDateTime(sheet.shipped.at) })}</p>;
+}
+
+/** A clear band at the top of each document of a cancelled dispatch, so a printed copy cannot pass as valid. */
+export function CancelledBand({ sheet }: { sheet: DispatchSheet }) {
+  const t = useMessages();
+  if (sheet.status !== 'cancelled') {
+    return null;
+  }
+  return <InlineAlert tone="error" title={t('shipping.sheet.cancelledBand')} />;
 }
 
 function UnitLines({ group }: { group: LineGroup }) {
@@ -96,6 +106,7 @@ export function DispatchNote({ sheet }: { sheet: DispatchSheet }) {
   const title = t('shipping.sheet.note.titleWithNumber', { number: sheet.number });
   return (
     <PrintDocument ariaLabel={title}>
+      <CancelledBand sheet={sheet} />
       <header>
         <h2>{title}</h2>
       </header>

@@ -1,9 +1,12 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
 import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
 import { findStockKeysOfRequest, type RequestStockKey } from './request-stock-key-repository';
 import { dispositionLine } from './result-schema';
 import { disposition, inspectionRequest } from './schema';
+
+const RELEASE_ACTION = 'release';
+const PARTIAL_RELEASE_ACTION = 'partial_release';
 
 export interface RequestToDecide {
   readonly id: string;
@@ -22,9 +25,10 @@ export type NewDisposition = Omit<
   'createdAt' | 'createdBy' | 'updatedAt' | 'updatedBy' | 'version' | 'tenantId' | 'id'
 > & { id: string };
 
+/** The request must belong to the branch deciding it; the scope alone lets a user see several. */
 export async function findRequestToDecide(
   tx: AppDatabase,
-  requestId: string,
+  request: { requestId: string; branchId: string },
 ): Promise<RequestToDecide | null> {
   const rows = await tx
     .select({
@@ -37,7 +41,12 @@ export async function findRequestToDecide(
       lotUnit: inspectionRequest.lotUnit,
     })
     .from(inspectionRequest)
-    .where(eq(inspectionRequest.id, requestId))
+    .where(
+      and(
+        eq(inspectionRequest.id, request.requestId),
+        eq(inspectionRequest.branchId, request.branchId),
+      ),
+    )
     .limit(1);
   const found = rows[0];
   if (!found) {
@@ -78,6 +87,41 @@ export async function insertDispositionLines(
     .values(
       input.lines.map((line) => ({ ...line, dispositionId, branchId, ...stampInsert(stamp) })),
     );
+}
+
+/**
+ * The stock keys, of those asked, that a release or partial release of this disposition releases:
+ * one statement for the disposition's release lines, matched to the keys asked here without regard
+ * to letter case, because a stored id may be in either case. The keys come back as asked. A missing
+ * disposition, a reject or a key on a line that is not released gives none.
+ */
+export async function findReleasedStockKeyIds(
+  tx: AppDatabase,
+  wanted: { dispositionId: string; branchId: string; stockKeyIds: readonly string[] },
+): Promise<string[]> {
+  if (wanted.stockKeyIds.length === 0) {
+    return [];
+  }
+  const rows = await tx
+    .select({ stockKeyId: dispositionLine.stockKeyId })
+    .from(dispositionLine)
+    .innerJoin(
+      disposition,
+      and(
+        eq(disposition.tenantId, dispositionLine.tenantId),
+        eq(disposition.id, dispositionLine.dispositionId),
+      ),
+    )
+    .where(
+      and(
+        eq(disposition.id, wanted.dispositionId),
+        eq(disposition.branchId, wanted.branchId),
+        inArray(disposition.action, [RELEASE_ACTION, PARTIAL_RELEASE_ACTION]),
+        eq(dispositionLine.action, RELEASE_ACTION),
+      ),
+    );
+  const released = new Set(rows.map((row) => row.stockKeyId.toLowerCase()));
+  return wanted.stockKeyIds.filter((stockKeyId) => released.has(stockKeyId.toLowerCase()));
 }
 
 /** The stamp carries the new version. False when the stored version moved on. */

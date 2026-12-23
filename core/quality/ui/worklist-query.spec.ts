@@ -13,15 +13,16 @@ describe('worklist query', () => {
     ).toMatchObject({ search: 'LOT-7' });
   });
 
-  it('counts a chosen kind as a filter, and the cleared values as none', () => {
-    expect(hasFilter({ ...noWorklistFilters, kind: 'retest' })).toBe(true);
-    expect(hasFilter(noWorklistFilters)).toBe(false);
+  it('#1001 TC7 sends the chosen standard code, and none for All', () => {
+    expect(columnQuery('ready', noWorklistFilters, undefined)).not.toHaveProperty('standardCode');
+    expect(
+      columnQuery('ready', { ...noWorklistFilters, standardCode: 'standard_a' }, undefined),
+    ).toMatchObject({ standardCode: 'standard_a' });
   });
 
-  it('INS-U2 TC5 sends the Due by date, and no date when it is cleared', () => {
-    expect(
-      columnQuery('ready', { ...noWorklistFilters, dueTo: '2026-12-03' }, undefined),
-    ).toMatchObject({ dueTo: '2026-12-03' });
-    expect(columnQuery('ready', noWorklistFilters, undefined)).not.toHaveProperty('dueTo');
+  it('counts a chosen kind as a filter, and the cleared values as none', () => {
+    expect(hasFilter({ ...noWorklistFilters, kind: 'retest' })).toBe(true);
+    expect(hasFilter({ ...noWorklistFilters, standardCode: 'standard_a' })).toBe(true);
+    expect(hasFilter(noWorklistFilters)).toBe(false);
   });
 });

@@ -2,18 +2,17 @@ import { and, eq, sql } from 'drizzle-orm';
 import { dispatchErrors } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import { asUser, auditEntryProbe } from '@loomtiq/testing';
-import { deriveCommandId, executeCommand, WriteError, WriteErrorCode } from '@loomtiq/write';
-import { recordDispatchGateOutCommand, ShippingRefusal } from '../../index';
+import { deriveCommandId, WriteError, WriteErrorCode } from '@loomtiq/write';
+import { ShippingRefusal } from '../../index';
 import { dispatch } from '../../infra/schema';
+import { createSeries, FakeStock, HOST_BUSINESS_DATE } from './create-dispatch-fixture';
+import { database, home, insertDispatch } from './dispatch-fixture';
 import {
-  ALL_KEYS,
-  callerWith,
-  createSeries,
-  FakeStock,
-  HOST_BUSINESS_DATE,
-} from './create-dispatch-fixture';
-import { branchOf, database, home, insertDispatch } from './dispatch-fixture';
-import { businessDateOf, FakeShipping, readyDispatch } from './dispatch-gate-out-fixture';
+  FakeShipping,
+  gateOutWith,
+  readyDispatch,
+  refusalCodeOf,
+} from './dispatch-gate-out-fixture';
 
 /** Not the host's date, so a test sees which of the two is posted. */
 const BODY_BUSINESS_DATE = '2026-12-20';
@@ -36,31 +35,8 @@ const bodyOf = (dispatchId: string) => ({
   dispatchId,
 });
 
-async function gateOut(
-  body: object,
-  {
-    granted = ALL_KEYS,
-    branchId = branchOf(home()),
-  }: { granted?: string[]; branchId?: string } = {},
-) {
-  const command = recordDispatchGateOutCommand({
-    branchId,
-    ports: shipping.ports(),
-    businessDateOf,
-  });
-  return executeCommand(await callerWith(home().users.corporate, granted), command, body);
-}
-
-async function refusalCodeOf(attempt: Promise<unknown>): Promise<string> {
-  const refusal = await attempt.then(
-    () => null,
-    (error: unknown) => error,
-  );
-  if (!(refusal instanceof ShippingRefusal)) {
-    throw new Error(`expected a shipping refusal, got ${String(refusal)}`);
-  }
-  return refusal.toBody().code;
-}
+const gateOut = (body: object, options?: { granted?: string[]; branchId?: string }) =>
+  gateOutWith(shipping, body, options);
 
 async function stored(dispatchId: string) {
   const rows = await asUser(database, home().users.corporate, (tx) =>

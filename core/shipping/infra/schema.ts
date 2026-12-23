@@ -43,8 +43,9 @@ function inList(column: SQL, values: readonly string[]): SQL {
 }
 
 /**
- * A customer dispatch. Made `ready` with its gate pass, and changes once, at gate-out, when it
- * becomes `shipped` and the movement ids are set. The customer and vehicle details never change.
+ * A customer dispatch. Made `ready` with its gate pass, and changes once: at gate-out it becomes
+ * `shipped` and the movement ids are set, or it is cancelled before the gate and becomes `cancelled`.
+ * The customer and vehicle details never change.
  */
 export const dispatch = shipping.table(
   'dispatch',
@@ -107,7 +108,7 @@ export const dispatch = shipping.table(
     ),
     check(
       'dispatch_shipped_chk',
-      sql`(${table.status} = 'shipped' and ${table.shippedAt} is not null and ${table.shippedById} is not null and ${table.shippedByName} is not null and (${table.shipMovementId} is not null or ${table.shipUnitsMovementId} is not null)) or (${table.status} = 'ready' and ${table.shippedAt} is null and ${table.shippedById} is null and ${table.shippedByName} is null and ${table.shipMovementId} is null and ${table.shipUnitsMovementId} is null)`,
+      sql`(${table.status} = 'shipped' and ${table.shippedAt} is not null and ${table.shippedById} is not null and ${table.shippedByName} is not null and (${table.shipMovementId} is not null or ${table.shipUnitsMovementId} is not null)) or (${table.status} in ('ready', 'cancelled') and ${table.shippedAt} is null and ${table.shippedById} is null and ${table.shippedByName} is null and ${table.shipMovementId} is null and ${table.shipUnitsMovementId} is null)`,
     ),
   ],
 );

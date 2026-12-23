@@ -1,42 +1,44 @@
-import { useCallback, useState } from 'react';
-import {
-  Button,
-  EmptyState,
-  ErrorState,
-  LoadingState,
-  PlanTableCard,
-  Tabs,
-  usePagedLoad,
-} from '@loomtiq/ui/form';
+import { useState } from 'react';
+import { Button, MainAside } from '@loomtiq/ui/form';
 import { PageFrame, useMessages, type Crumb } from '@loomtiq/ui/shell';
-import { DispatchTable } from './dispatch-table';
-import {
-  dispatchTabOf,
-  dispatchTabs,
-  isDispatchTabKey,
-  type DispatchTabKey,
-} from './dispatch-tabs';
+import { matchesSearch, type DispatchRow } from './dispatch-filter';
+import { DispatchRegister } from './dispatch-register';
+import { DispatchSummaryTiles } from './dispatch-summary-tiles';
+import { dispatchTabOf, type DispatchTabKey } from './dispatch-tabs';
+import { SelectedDispatch } from './selected-dispatch';
 import type { ShippingApi } from './shipping-api';
+import type { CancelDispatchApi } from './use-cancel-dispatch';
+import { useDispatchReads } from './use-dispatch-reads';
 
 const dispatchCrumbs: Crumb[] = [{ labelKey: 'nav.inventory' }, { labelKey: 'shipping.title' }];
 
 export interface DispatchBoardProps {
   api: Pick<ShippingApi, 'dispatches'>;
+  /** Given only for a user who may cancel a ready dispatch. */
+  cancelApi?: CancelDispatchApi;
   onNew: () => void;
   onOpen: (dispatchId: string) => void;
 }
 
-/** The branch's dispatches by status. A number opens the dispatch; "New dispatch" starts one. */
-export function DispatchBoard({ api, onNew, onOpen }: DispatchBoardProps) {
+/** The selected row if it is still on show, else the first one; none when nothing shows. */
+function shownRow(rows: readonly DispatchRow[], selectedId: string | null): DispatchRow | null {
+  return rows.find((row) => row.dispatchId === selectedId) ?? rows[0] ?? null;
+}
+
+/**
+ * The branch's dispatches by status, with counts on top and the selected one beside the register.
+ * A number opens the dispatch; "New dispatch" starts one; Cancel asks for a reason first.
+ */
+export function DispatchBoard({ api, cancelApi, onNew, onOpen }: DispatchBoardProps) {
   const t = useMessages();
   const [tabKey, setTabKey] = useState<DispatchTabKey>('ready');
-  const tab = dispatchTabOf(tabKey);
-  // The list has no paging yet: it is the newest 100, so there is never a next page.
-  const fetchPage = useCallback(
-    async () => ({ rows: (await api.dispatches(tab.status)).rows, nextPageToken: null }),
-    [api, tab.status],
-  );
-  const { state, retry } = usePagedLoad(fetchPage);
+  const [search, setSearch] = useState('');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const { status } = dispatchTabOf(tabKey);
+  const { state, retry, tilesState, reload } = useDispatchReads(api, status);
+  const loaded = state.kind === 'ready' ? state.rows : [];
+  const shown = loaded.filter((row) => matchesSearch(row, search));
+  const selected = shownRow(shown, selectedId);
 
   return (
     <PageFrame
@@ -51,32 +53,33 @@ export function DispatchBoard({ api, onNew, onOpen }: DispatchBoardProps) {
         </div>
       }
     >
-      <PlanTableCard
-        label={t('shipping.title')}
-        toolbar={
-          <Tabs
-            aria-label={t('shipping.tab.label')}
-            active={tabKey}
-            onChange={(key) => {
-              if (isDispatchTabKey(key)) {
-                setTabKey(key);
-              }
-            }}
-            items={dispatchTabs.map((entry) => ({ key: entry.key, label: t(entry.labelKey) }))}
+      {tilesState.kind === 'ready' ? <DispatchSummaryTiles rows={tilesState.rows} /> : null}
+      <MainAside
+        main={
+          <DispatchRegister
+            state={state}
+            shown={shown}
+            tabKey={tabKey}
+            onTabChange={setTabKey}
+            search={search}
+            onSearch={setSearch}
+            onRetry={retry}
+            selectedId={selected?.dispatchId ?? null}
+            onSelect={setSelectedId}
+            onOpen={onOpen}
           />
         }
-      >
-        {state.kind === 'loading' ? <LoadingState /> : null}
-        {state.kind === 'failed' ? (
-          <ErrorState titleKey="shipping.error.load" onRetry={retry} />
-        ) : null}
-        {state.kind === 'ready' && state.rows.length === 0 ? (
-          <EmptyState kind="nothing-yet" titleKey={tab.emptyKey} />
-        ) : null}
-        {state.kind === 'ready' && state.rows.length > 0 ? (
-          <DispatchTable rows={state.rows} onOpen={onOpen} />
-        ) : null}
-      </PlanTableCard>
+        aside={
+          selected === null ? null : (
+            <SelectedDispatch
+              row={selected}
+              onOpen={onOpen}
+              cancelApi={cancelApi}
+              onCancelled={reload}
+            />
+          )
+        }
+      />
     </PageFrame>
   );
 }

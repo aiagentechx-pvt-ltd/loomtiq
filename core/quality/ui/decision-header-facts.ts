@@ -61,3 +61,22 @@ export function measureText(measure: Score['measures'][number]): string {
   const figure = formatDecimal(measure.value, DISPLAY_LOCALE, measure.decimals);
   return measure.unit === null ? figure : `${figure} ${unitSymbol(measure.unit)}`;
 }
+
+export interface UninspectedCounts {
+  /** Units inspected that the table does not list. */
+  moreInspected: number;
+  /** Units of the request that are not inspected yet. */
+  notInspected: number;
+}
+
+/** What the table leaves out: from the units listed, the run's inspected count and the request's unit count. */
+export function uninspectedCounts(
+  run: InspectionRun,
+  unitCount: number | undefined,
+): UninspectedCounts {
+  const inspected = unitsInspected(run);
+  return {
+    moreInspected: Math.max(inspected - run.units.length, 0),
+    notInspected: unitCount === undefined ? 0 : Math.max(unitCount - inspected, 0),
+  };
+}

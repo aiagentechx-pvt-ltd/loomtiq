@@ -1,4 +1,5 @@
-import { jsonb, pgSchema, text, uuid } from 'drizzle-orm/pg-core';
+import { pgSchema, text, uuid } from 'drizzle-orm/pg-core';
+import { probeJsonb } from './audit-jsonb';
 
 /**
  * A read-only view of `audit.audit_entry` for integration specs, so a spec can check the rows a
@@ -11,6 +12,6 @@ export const auditEntryProbe = pgSchema('audit').table('audit_entry', {
   entity: text('entity').notNull(),
   action: text('action').notNull(),
   fieldName: text('field_name').notNull(),
-  beforeValue: jsonb('before_value'),
-  afterValue: jsonb('after_value'),
+  beforeValue: probeJsonb('before_value'),
+  afterValue: probeJsonb('after_value'),
 });

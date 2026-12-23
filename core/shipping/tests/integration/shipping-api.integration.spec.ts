@@ -1,5 +1,6 @@
 import { PermissionCatalogue } from '@loomtiq/auth';
 import {
+  cancelDispatchResultSchema,
   dispatchErrors,
   dispatchGateOutResultSchema,
   dispatchResultSchema,
@@ -73,6 +74,14 @@ const gateOutBody = (dispatchId: string) => ({
   commandId: uuidv7(),
   businessDate: HOST_BUSINESS_DATE,
   dispatchId,
+});
+
+const cancelBody = (dispatchId: string, expectedVersion: number, reason = 'Wrong customer') => ({
+  commandId: uuidv7(),
+  businessDate: HOST_BUSINESS_DATE,
+  dispatchId,
+  expectedVersion,
+  reason,
 });
 
 async function createdId(lines: readonly object[]): Promise<string> {
@@ -198,5 +207,34 @@ describe('dispatch routes through the controller', () => {
   it('FGD-T09 TC4 reads a lookup by code, not as a dispatch id', async () => {
     const found = await controller.lookup(requestAtHome(), { code: 'GP-99999' });
     expect(found.data).toEqual({ dispatch: null });
+  });
+
+  it('#980 TC5 cancels through the cancel route, returns the stored result for a replay, and then refuses the gate pass', async () => {
+    const dispatchId = await createdId([looseLine(stock.addKey())]);
+    const { version } = (await controller.sheet(requestAtHome(), dispatchId)).data;
+    const body = cancelBody(dispatchId, version);
+
+    const cancelled = await controller.cancel(requestAtHome(), body);
+    expect(cancelDispatchResultSchema.parse(cancelled.data)).toMatchObject({
+      dispatchId,
+      version: version + 1,
+    });
+    expect(await controller.cancel(requestAtHome(), body)).toEqual(cancelled);
+    const changed = { ...body, reason: 'Another reason' };
+    const mapped = httpWriteFailure(await failureOf(controller.cancel(requestAtHome(), changed)));
+    expect(mapped.status).toBe(409);
+    expect(mapped.body).toMatchObject({ code: 'idempotency_conflict' });
+
+    expect((await controller.sheet(requestAtHome(), dispatchId)).data.status).toBe('cancelled');
+    await expectHttp422(
+      controller.gateOut(requestAtHome(), gateOutBody(dispatchId)),
+      dispatchErrors.dispatchCancelled.code,
+    );
+    const noBranch = requestOf(home().users.corporate, null);
+    await expect(
+      controller.cancel(noBranch, cancelBody(dispatchId, version)),
+    ).rejects.toMatchObject({
+      code: 'AUTH-006',
+    });
   });
 });

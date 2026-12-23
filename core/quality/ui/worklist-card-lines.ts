@@ -9,6 +9,19 @@ export interface WorklistCardLine {
   muted: boolean;
 }
 
+const WHOLE_PERCENT = 100;
+
+/** Whole percent of units finished, for the bar; 0 when the server sends no progress. */
+export function inspectionPercent(inspection: WorklistRow['inspection']): number {
+  if (inspection === undefined) {
+    return 0;
+  }
+  return Math.min(
+    WHOLE_PERCENT,
+    Math.floor((inspection.unitsFinished * WHOLE_PERCENT) / inspection.unitsTotal),
+  );
+}
+
 /** Units finished of units total; the server may not send it, and then the card says so. */
 function progressLine(inspection: WorklistRow['inspection']): WorklistCardLine {
   if (inspection === undefined) {
@@ -21,13 +34,16 @@ function progressLine(inspection: WorklistRow['inspection']): WorklistCardLine {
   };
 }
 
-/** The card's text lines in reading order, given the kind's word; a missing fact is left out. */
+/**
+ * The card's text lines in reading order. The first line leads with the standard's label once an
+ * inspection has started, and with the kind's word (`kindText`) before; a missing fact is left out.
+ */
 export function worklistCardLines(row: WorklistRow, kindText: string): WorklistCardLine[] {
   const lines: WorklistCardLine[] = [
     {
-      key: 'quality.card.kindLot',
+      key: 'quality.card.typeOrKindLot',
       values: {
-        kind: kindText,
+        lead: row.inspectionStandard?.label ?? kindText,
         lot: row.lot.code,
         quantity: quantityText(row.lot.quantity),
       },

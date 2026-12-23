@@ -1,4 +1,5 @@
 export { QualityModule, type QualityModuleOptions } from './api';
+export { confirmRelease } from './application/confirm-release';
 export {
   createInspectionRequestCommand,
   INSPECTION_REQUEST_NUMBER_TYPE,

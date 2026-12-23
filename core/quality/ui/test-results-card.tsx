@@ -11,8 +11,9 @@ import {
   type StatusChipProps,
 } from '@loomtiq/ui/form';
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
-import { measureText } from './decision-header-facts';
-import type { InspectionView } from './inspection-view';
+import { measureText, uninspectedCounts, type UninspectedCounts } from './decision-header-facts';
+import type { InspectionView, InspectionViewState } from './inspection-view';
+import { isFailedUnit } from './partial-release';
 
 type Verdict = NonNullable<InspectionUnitView['score']>['verdict'];
 
@@ -57,7 +58,7 @@ export function UnitVerdict({ unit }: { unit: InspectionUnitView }) {
 function UnitRow({ unit, view }: { unit: InspectionUnitView; view: InspectionView }) {
   const measures = unit.score?.measures ?? [];
   return (
-    <tr>
+    <tr className={isFailedUnit(unit) ? 'lq-row-failed' : undefined}>
       <td>
         <strong>{unit.label}</strong>
       </td>
@@ -76,16 +77,31 @@ function UnitRow({ unit, view }: { unit: InspectionUnitView; view: InspectionVie
   );
 }
 
+/** The units the table does not list: "+ 7 more inspected · 28 not inspected". */
+function UnitsFooter({ counts }: { counts: UninspectedCounts }) {
+  const t = useMessages();
+  const parts = [
+    counts.moreInspected > 0
+      ? t('quality.disposition.results.moreInspected', { count: counts.moreInspected })
+      : '',
+    counts.notInspected > 0
+      ? t('quality.disposition.results.notInspected', { count: counts.notInspected })
+      : '',
+  ].filter((part) => part !== '');
+  return parts.length === 0 ? null : <p className="lq-field-hint">{parts.join(' · ')}</p>;
+}
+
 export interface TestResultsCardProps {
-  /** Null while there is no inspection: the card then says there are no results and why. */
-  view: InspectionView | null;
-  /** The inspection could not be read; the card then says so above its empty message. */
-  failed: boolean;
+  /** Without a ready inspection the card says there are no results and why, and says so first when the read failed. */
+  inspection: InspectionViewState;
+  /** How many handling units the lot has; the footer's "not inspected" is left out when it is not known. */
+  unitCount: number | undefined;
 }
 
 /** The table of results per sample unit. */
-export function TestResultsCard({ view, failed }: TestResultsCardProps) {
+export function TestResultsCard({ inspection, unitCount }: TestResultsCardProps) {
   const t = useMessages();
+  const view = inspection.kind === 'ready' ? inspection.view : null;
   const legend: ChartLegendItem[] = [
     { label: t('quality.disposition.results.pass'), swatch: { tone: 'teal', fill: 'soft' } },
     { label: t('quality.disposition.results.flagged'), swatch: { tone: 'amber', fill: 'soft' } },
@@ -98,7 +114,7 @@ export function TestResultsCard({ view, failed }: TestResultsCardProps) {
     >
       {view === null ? (
         <>
-          {failed ? (
+          {inspection.kind === 'failed' ? (
             <InlineAlert tone="error" title={t('quality.disposition.results.failed')} />
           ) : null}
           <EmptyState kind="nothing-yet" titleKey="quality.disposition.results.empty" compact />
@@ -122,6 +138,7 @@ export function TestResultsCard({ view, failed }: TestResultsCardProps) {
           </tbody>
         </table>
       )}
+      {view === null ? null : <UnitsFooter counts={uninspectedCounts(view.run, unitCount)} />}
     </SectionCard>
   );
 }

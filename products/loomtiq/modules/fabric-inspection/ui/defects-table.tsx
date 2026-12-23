@@ -2,6 +2,7 @@ import type { InspectionUnitView } from '@loomtiq/contracts';
 import { Button, quantityText, SectionCard, textOrDash } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import type { DefectCatalogue } from './use-inspection-run';
+import { useZoneInitials } from './zone-initials';
 
 type DefectLine = InspectionUnitView['defects'][number];
 
@@ -29,11 +30,13 @@ interface DefectRowProps {
 
 function DefectRow({ line, catalogue, canVoid, onVoid }: DefectRowProps) {
   const t = useMessages();
+  const zoneInitials = useZoneInitials();
   const defect = labelOf(catalogue.defects, line.defectCode);
+  const zone = catalogue.zones.find((entry) => entry.code === line.zone);
   return (
     <tr>
       <td>{quantityText(line.along)}</td>
-      <td>{labelOf(catalogue.zones, line.zone)}</td>
+      <td>{zone === undefined ? labelOf(catalogue.zones, line.zone) : zoneInitials(zone)}</td>
       <td>{defect}</td>
       <td>{labelOf(catalogue.severityClasses, line.severityClass)}</td>
       <td>
@@ -79,9 +82,7 @@ export function DefectsTable({ unit, catalogue, canVoid, onVoid }: DefectsTableP
               <th scope="col">{t('inspection.capture.defect.column.zone')}</th>
               <th scope="col">{t('inspection.capture.defect.column.defect')}</th>
               <th scope="col">{t('inspection.capture.defect.column.severity')}</th>
-              <th scope="col">
-                <span className="lq-sr-only">{t('inspection.capture.defect.column.actions')}</span>
-              </th>
+              <th scope="col">{t('inspection.capture.defect.column.actions')}</th>
             </tr>
           </thead>
           <tbody>

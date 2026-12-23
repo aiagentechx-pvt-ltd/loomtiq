@@ -62,3 +62,53 @@ export function releaseBlock(run: InspectionRun | null): ReleaseBlock | null {
   if (run.lotResult?.verdict === 'fail') return 'lot_failed';
   return run.units.some((unit) => unit.score?.verdict === 'fail') ? 'unit_failed' : null;
 }
+
+export interface OutcomeFacts {
+  /** The lot's quantity as shown. */
+  quantity: string;
+  /** How many handling units the lot has; 0 while that is not known. */
+  unitTotal: number;
+  /** How many of them a partial release rejects. */
+  rejectedCount: number;
+}
+
+export interface OptionOutcome {
+  key: MessageKey;
+  values: { quantity: string; total: number; released: number; rejected: number };
+}
+
+/** The key of the sentence built from the lot's units, for the choices that can be made; one form when its count is 1. */
+function unitOutcomeKey(choice: DispositionChoice, facts: OutcomeFacts): MessageKey | null {
+  const { unitTotal, rejectedCount } = facts;
+  switch (choice) {
+    case 'release':
+      return unitTotal === 1
+        ? 'quality.disposition.option.release.outcome.one'
+        : 'quality.disposition.option.release.outcome';
+    case 'partial':
+      return unitTotal - rejectedCount === 1
+        ? 'quality.disposition.option.partial.outcome.one'
+        : 'quality.disposition.option.partial.outcome';
+    case 'reject':
+      return unitTotal === 1
+        ? 'quality.disposition.option.reject.outcome.one'
+        : 'quality.disposition.option.reject.outcome';
+    default:
+      return null;
+  }
+}
+
+/** The sentence under a choice: built from the units when they are known, else what the choice does in general. */
+export function optionOutcome(option: DispositionOption, facts: OutcomeFacts): OptionOutcome {
+  const { quantity, unitTotal, rejectedCount } = facts;
+  const unitKey = unitTotal > 0 ? unitOutcomeKey(option.choice, facts) : null;
+  return {
+    key: unitKey ?? option.descriptionKey,
+    values: {
+      quantity,
+      total: unitTotal,
+      released: unitTotal - rejectedCount,
+      rejected: rejectedCount,
+    },
+  };
+}

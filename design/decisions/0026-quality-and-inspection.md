@@ -92,7 +92,7 @@ Status: **Accepted by the owner and the CTO office, 21 Dec 2026**: D1 to D8 as w
 
 **D5. Words.** An industry's words (unit names, defect and zone names, severity classes, the standard's name) are pack data, referenced by message key. The host resolves them and serves them in the setup read. Neutral screen words ("Add defect", "Finish unit") are in the translation catalogue.
 
-**D6. A decision may split a lot.** One command takes lines of mixed actions, and the stored action for a mixed decision is `partial_release`. It runs one nested status change with one derived command id and one movement, and the header reason code is `quality_partial`. A request with no inspection keeps today's behaviour. For a request with a result, a release is refused when the lot result or any unit result failed. Concession, reopening and override stay with decision 8 and are not built.
+**D6. A decision may split a lot.** One command takes lines of mixed actions, and the stored action for a mixed decision is `partial_release`. It runs one nested status change with one derived command id and one movement, and the header reason code is `quality_partial`. A request with no inspection keeps today's behaviour. For a request with a result, the release rule follows the level that failed (amended by the owner, 23 Dec 2026): a failed package (unit) is never released, though the other units of its lot may be; a failed lot releases nothing of that lot; a failed receipt (the whole GRN or ASN) releases nothing of that receipt. Package and lot are built (#951, #952); the receipt level is a later task. Concession, reopening and override stay with decision 8 and are not built.
 
 **D7. No sampling and no tenant standards in Phase 1.** See D1 and D2.
 

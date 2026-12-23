@@ -1,9 +1,9 @@
 import type { WorklistRow } from '@loomtiq/contracts';
-import { BoardCard, Button, formatPlainDate, StatusChip } from '@loomtiq/ui/form';
+import { BoardCard, Button, formatPlainDate, StackedMeter, StatusChip } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import { RequestChips } from './request-chips';
 import { worklistCardActions, type WorklistCardAction } from './worklist-card-actions';
-import { worklistCardLines } from './worklist-card-lines';
+import { inspectionPercent, worklistCardLines } from './worklist-card-lines';
 
 export interface WorklistCardProps {
   row: WorklistRow;
@@ -64,6 +64,37 @@ function CardActionButton({
   );
 }
 
+/** The request's flags, then its due date, in the card's title row. */
+function CardFlags({ row }: { row: WorklistRow }) {
+  const t = useMessages();
+  return (
+    <>
+      <RequestChips row={row} />
+      {row.dueDate === null ? null : (
+        <StatusChip tone="neutral">
+          {t('quality.card.due', { date: formatPlainDate(row.dueDate) })}
+        </StatusChip>
+      )}
+    </>
+  );
+}
+
+/** How far the inspection has got, as a bar; the words are its accessible name. */
+function InspectionProgressBar({ row }: { row: WorklistRow }) {
+  const t = useMessages();
+  const { inspection } = row;
+  if (row.state !== 'in_progress' || inspection === undefined) {
+    return null;
+  }
+  const label = t('quality.card.inspected', {
+    finished: inspection.unitsFinished,
+    total: inspection.unitsTotal,
+  });
+  return (
+    <StackedMeter segments={[{ tone: 'blue', label, percent: inspectionPercent(inspection) }]} />
+  );
+}
+
 /** One request, with what the inspector needs to pick the next one. A missing value is left out. */
 export function WorklistCard({
   row,
@@ -87,16 +118,7 @@ export function WorklistCard({
       onOpen={() => {
         onOpenRequest(row);
       }}
-      flags={
-        <>
-          <RequestChips row={row} />
-          {row.dueDate === null ? null : (
-            <StatusChip tone="neutral">
-              {t('quality.card.due', { date: formatPlainDate(row.dueDate) })}
-            </StatusChip>
-          )}
-        </>
-      }
+      flags={<CardFlags row={row} />}
       lines={lines}
       actions={
         actions.length === 0 ? undefined : (
@@ -122,6 +144,8 @@ export function WorklistCard({
           </>
         )
       }
-    />
+    >
+      <InspectionProgressBar row={row} />
+    </BoardCard>
   );
 }

@@ -18,7 +18,8 @@ export interface WorklistCardAccess {
 }
 
 /**
- * The actions a card offers, in reading order. Start and Continue need the right to inspect.
+ * The actions a card offers, in reading order: Start when ready, Continue in progress, Decide when
+ * awaiting a decision. Start and Continue need the right to inspect.
  * Move needs a place to move from and is not offered for a request made of units.
  */
 export function worklistCardActions(
@@ -36,8 +37,8 @@ export function worklistCardActions(
   if (isMovable && access.canMove && row.place && row.unitCount === undefined) {
     actions.push({ kind: 'move', primary: false });
   }
-  if (access.canDecide && (row.state === 'ready' || row.state === 'awaiting_decision')) {
-    actions.push({ kind: 'decide', primary: row.state === 'awaiting_decision' });
+  if (access.canDecide && row.state === 'awaiting_decision') {
+    actions.push({ kind: 'decide', primary: true });
   }
   return actions;
 }

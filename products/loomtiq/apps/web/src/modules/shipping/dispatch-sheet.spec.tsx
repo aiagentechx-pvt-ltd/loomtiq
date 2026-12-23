@@ -111,3 +111,51 @@ describe('dispatch documents', () => {
     expect(screen.queryByText(/Shipped at/)).toBeNull();
   });
 });
+
+describe('gate pass parity', () => {
+  it('FGD-PARITY TC4 the gate pass has the dispatch band, who it goes to, an items table of its lines and the signature footer', async () => {
+    renderSheet(shippingSampleIds.readyDispatch);
+    await choose('Gate pass');
+
+    expect(screen.getByText('GATE PASS — MATERIAL DISPATCH')).toBeTruthy();
+    expect(screen.getByText('To: First Customer · Port')).toBeTruthy();
+    const items = screen.getByRole('table', { name: 'Items on this pass' });
+    const cells = within(within(items).getAllByRole('row')[1] as HTMLElement)
+      .getAllByRole('cell')
+      .map((cell) => cell.textContent);
+    expect(cells).toEqual(['1', 'item_a Item A', 'C1', '12 pcs']);
+    expect(screen.getByText('Prepared by: Clerk One')).toBeTruthy();
+    expect(screen.getByText('Approved by: ________')).toBeTruthy();
+  });
+
+  it('#980 TC4 every document of a cancelled dispatch carries the Cancelled band, and the gate pass has no QR', async () => {
+    const memory = new MemoryShippingApi({ withSampleDispatches: true });
+    await memory.cancelDispatch({
+      commandId: '0199b2a0-7c31-7abc-8def-000000000097',
+      businessDate: '2026-12-01',
+      dispatchId: shippingSampleIds.readyDispatch,
+      expectedVersion: 1,
+      reason: 'Wrong customer',
+    });
+    render(
+      <UiKitProvider timeZone="UTC" colorScheme="light">
+        <DispatchSheetView api={memory} dispatchId={shippingSampleIds.readyDispatch} />
+      </UiKitProvider>,
+    );
+
+    for (const name of ['Dispatch note', 'Gate pass', 'Picking list']) {
+      await choose(name);
+      expect(screen.getByText('CANCELLED — NOT VALID')).toBeTruthy();
+    }
+    await choose('Gate pass');
+    expect(screen.queryByRole('img', { name: shippingSamplePassCode })).toBeNull();
+    expect(screen.getByText('Cancelled', { selector: 'strong' })).toBeTruthy();
+  });
+
+  it('#980 TC4 a ready dispatch shows no Cancelled band', async () => {
+    renderSheet(shippingSampleIds.readyDispatch);
+    await screen.findByRole('region', { name: 'Unit C1' });
+
+    expect(screen.queryByText('CANCELLED — NOT VALID')).toBeNull();
+  });
+});

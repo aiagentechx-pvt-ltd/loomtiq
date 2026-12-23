@@ -28,19 +28,13 @@ describe('worklist card actions', () => {
       expected: ['start', 'move'],
     },
     { state: 'ready', canMove: true, canDecide: false, hasPlace: false, expected: ['start'] },
-    {
-      state: 'ready',
-      canMove: false,
-      canDecide: true,
-      hasPlace: true,
-      expected: ['start', 'decide'],
-    },
+    { state: 'ready', canMove: false, canDecide: true, hasPlace: true, expected: ['start'] },
     {
       state: 'ready',
       canMove: true,
       canDecide: true,
       hasPlace: true,
-      expected: ['start', 'move', 'decide'],
+      expected: ['start', 'move'],
     },
     {
       state: 'in_progress',
@@ -83,16 +77,17 @@ describe('worklist card actions', () => {
     },
   );
 
-  it('INS-U4 TC1 makes Decide primary only where no Start comes first', () => {
+  it('#956 TC1 offers Decide only on an awaiting-decision card, and leads with it there', () => {
     const access = { canMove: true, canDecide: true, canInspect: true };
 
     const ready = worklistCardActions({ state: 'ready', place }, access);
     const awaiting = worklistCardActions({ state: 'awaiting_decision', place }, access);
 
+    expect(ready.map((action) => action.kind)).not.toContain('decide');
     expect(ready.filter((action) => action.primary).map((action) => action.kind)).toEqual([
       'start',
     ]);
-    expect(awaiting.map((action) => action.primary)).toEqual([true]);
+    expect(awaiting).toEqual([{ kind: 'decide', primary: true }]);
   });
 
   it.each(['ready', 'in_progress'] as const)(

@@ -1,5 +1,5 @@
 import { findUserNames } from '@loomtiq/access';
-import { describeHandlingUnits, readLocationsByIds } from '@loomtiq/inventory';
+import { readHandlingUnitCodes, readLocationsByIds } from '@loomtiq/inventory';
 import type {
   IssueCodes,
   LabellingPorts,
@@ -29,12 +29,16 @@ function idsOfKind(subjects: readonly LabelSubjectRef[], kind: LabelSubjectRef['
 
 /**
  * Handling units, places and declared packages, each in one read in the caller's transaction (one
- * per kind, never one per subject). An id the owning module does not give back is left out, and so
- * is one of another branch. An `issued_code` is read by labelling itself.
+ * per kind, never one per subject). A unit is read by code only, never with its contents. An id
+ * the owning module does not give back is left out, and so is one of another branch. An
+ * `issued_code` is read by labelling itself.
  */
 function labelSubjects(purchasing: Pick<PurchasingPorts, 'lookupItems'>): LabelSubjects {
   return async (tx, branchId, subjects) => {
-    const units = await describeHandlingUnits(tx, idsOfKind(subjects, 'handling_unit'));
+    const units = await readHandlingUnitCodes(tx, {
+      handlingUnitIds: idsOfKind(subjects, 'handling_unit'),
+      branchIds: [branchId],
+    });
     const places = await readLocationsByIds(tx, idsOfKind(subjects, 'place'));
     const packages = await readDeclaredPackageSubjects(
       tx,
@@ -42,7 +46,7 @@ function labelSubjects(purchasing: Pick<PurchasingPorts, 'lookupItems'>): LabelS
       purchasing,
     );
     const found: LabelSubject[] = [
-      ...[...units.values()].map((unit): LabelSubject => ({
+      ...units.map((unit): LabelSubject => ({
         kind: 'handling_unit',
         id: unit.id,
         branchId: unit.branchId,

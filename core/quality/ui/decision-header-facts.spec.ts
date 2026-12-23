@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { decisionStateKey, decisionSubtitle } from './decision-header-facts';
+import type { InspectionRun } from '@loomtiq/contracts';
+import { decisionStateKey, decisionSubtitle, uninspectedCounts } from './decision-header-facts';
 import { readyRequestSample } from './quality-decision-sample';
 
 const text = {
@@ -47,5 +48,44 @@ describe('decision header facts', () => {
     expect(decisionStateKey('awaiting_decision')).toBe('quality.disposition.decisionNeeded');
     expect(decisionStateKey('decided')).toBe('quality.state.decided');
     expect(decisionStateKey('requested')).toBe('quality.state.requested');
+  });
+});
+
+describe('units the results table leaves out', () => {
+  const unit = (number: number): InspectionRun['units'][number] => ({
+    inspectionUnitId: `0199b2a0-7c31-7abc-8def-0a000000000${number}`,
+    stockKeyId: null,
+    label: `UNIT-${number}`,
+    quantity: null,
+    state: 'finished',
+    measurements: [],
+    defects: [],
+    score: null,
+    scoreIsLive: false,
+    missingCharacteristics: [],
+  });
+  const run = (unitsInspected: number): InspectionRun => ({
+    inspectionId: '0199b2a0-7c31-7abc-8def-0b0000000001',
+    requestId: readyRequestSample.requestId,
+    requestVersion: 1,
+    requestState: 'awaiting_decision',
+    state: 'finished',
+    standard: {
+      code: 'standard_a',
+      version: 1,
+      label: 'Standard A',
+      unitLabel: 'Unit',
+      minimumUnits: 4,
+    },
+    units: [unit(1), unit(2), unit(3), unit(4), unit(5)],
+    lotResult: { verdict: 'pass', grade: null, measures: [], unitsInspected },
+  });
+
+  it('#957 TC2 counts the inspected units not listed and the units not inspected', () => {
+    expect(uninspectedCounts(run(12), 40)).toEqual({ moreInspected: 7, notInspected: 28 });
+  });
+
+  it('#957 TC2 leaves "not inspected" out when the request has no unit count', () => {
+    expect(uninspectedCounts(run(5), undefined)).toEqual({ moreInspected: 0, notInspected: 0 });
   });
 });

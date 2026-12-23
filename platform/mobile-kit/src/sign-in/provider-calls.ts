@@ -3,7 +3,7 @@ import { READ_TIMEOUT_MS } from '../api/field-api';
 import { withTimeLimit } from '../time-limit';
 import { SignInError, SignInErrorCode } from './sign-in-error';
 
-export const httpUrl = z.string().refine((value) => {
+const httpUrl = z.string().refine((value) => {
   try {
     const url = new URL(value);
     return url.protocol === 'http:' || url.protocol === 'https:';

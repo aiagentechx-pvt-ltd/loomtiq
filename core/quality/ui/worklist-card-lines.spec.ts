@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { WorklistRow } from '@loomtiq/contracts';
 import { MemoryQualityReadApi } from './memory-quality-read-api';
-import { worklistCardLines } from './worklist-card-lines';
+import { inspectionPercent, worklistCardLines } from './worklist-card-lines';
 
 const SAMPLE_PAGE_SIZE = 100;
 
@@ -28,21 +28,33 @@ describe('worklist card lines', () => {
     const lines = worklistCardLines(row, 'Incoming');
 
     expect(lines.map((line) => line.key)).toEqual([
-      'quality.card.kindLot',
+      'quality.card.typeOrKindLot',
       'quality.card.item',
       'quality.card.supplier',
       'quality.place.at',
     ]);
-    expect(lines[0]?.values).toMatchObject({ kind: 'Incoming', lot: row.lot.code });
+    expect(lines[0]?.values).toMatchObject({ lead: 'Incoming', lot: row.lot.code });
     expect(lines[0]?.muted).toBe(false);
     expect(lines.slice(1).every((line) => line.muted)).toBe(true);
+  });
+
+  it('#1001 TC8 leads with the standard label once an inspection has started', async () => {
+    const started: WorklistRow = {
+      ...(await sampleRowIn('in_progress')),
+      inspectionStandard: { code: 'standard_a', label: 'Standard A' },
+    };
+
+    expect(worklistCardLines(started, 'Incoming')[0]?.values).toMatchObject({ lead: 'Standard A' });
+    expect(worklistCardLines(await sampleRowIn('ready'), 'Incoming')[0]?.values).toMatchObject({
+      lead: 'Incoming',
+    });
   });
 
   it('INS-U3 TC5 leaves out a missing supplier and a missing place', async () => {
     const row: WorklistRow = { ...(await sampleRowIn('ready')), supplier: null, place: null };
 
     expect(worklistCardLines(row, 'Incoming').map((line) => line.key)).toEqual([
-      'quality.card.kindLot',
+      'quality.card.typeOrKindLot',
       'quality.card.item',
     ]);
   });
@@ -97,5 +109,11 @@ describe('worklist card lines', () => {
       muted: true,
     });
     expect(lines.map((line) => line.key)).not.toContain('quality.card.progressNotRecorded');
+  });
+
+  it('#956 TC3 fills the bar by the share of units finished, and not at all without progress', () => {
+    expect(inspectionPercent({ unitsFinished: 3, unitsTotal: 40 })).toBe(7);
+    expect(inspectionPercent({ unitsFinished: 40, unitsTotal: 40 })).toBe(100);
+    expect(inspectionPercent(undefined)).toBe(0);
   });
 });

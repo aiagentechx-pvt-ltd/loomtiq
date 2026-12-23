@@ -19,6 +19,17 @@ export interface InventoryPorts {
    * finish commits. Best effort; never on a replay. Without it nobody is told.
    */
   readonly countAwaitingReview?: (count: CountAwaitingReview) => Promise<void>;
+  /**
+   * Which of the stock keys asked a quality disposition of this branch releases: the disposition
+   * exists, releases (all or part) and has a release line for the key. A direct status change out of
+   * `awaiting_qc` is refused for every key left out, and for a key that already left a movement with
+   * that disposition: quality applies every disposition itself, so with this port no hand release passes.
+   * Without it the change only needs a disposition id, as before; quality's own decision never asks.
+   */
+  readonly confirmRelease?: (
+    tx: AppDatabase,
+    release: { branchId: string; dispositionId: string; stockKeyIds: readonly string[] },
+  ) => Promise<readonly string[]>;
   /** Unit id to unit code, for the ids asked. An unknown id is absent. */
   readonly unitCodes: (
     tx: AppDatabase,

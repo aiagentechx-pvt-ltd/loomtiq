@@ -1,4 +1,5 @@
 import {
+  cancelDispatchResultSchema,
   dispatchGateOutResultSchema,
   dispatchListSchema,
   dispatchLookupSchema,
@@ -68,6 +69,12 @@ export function httpShippingApi(fetchImpl: typeof fetch = fetch): ShippingApi {
       const posted = await post(send, dispatchPaths.gateOut, command);
       return posted.ok
         ? { ok: true, result: dispatchGateOutResultSchema.parse(posted.payload) }
+        : posted;
+    },
+    async cancelDispatch(command) {
+      const posted = await post(send, dispatchPaths.cancel, command);
+      return posted.ok
+        ? { ok: true, result: cancelDispatchResultSchema.parse(posted.payload) }
         : posted;
     },
   };

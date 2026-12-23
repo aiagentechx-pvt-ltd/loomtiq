@@ -1,57 +1,63 @@
+import type { CSSProperties } from 'react';
 import type { InspectionUnitView } from '@loomtiq/contracts';
 import {
   Button,
-  ChoiceTiles,
+  ChoiceField,
   LookupSelect,
   QuantityField,
   SectionCard,
-  Stack,
   unitSymbol,
 } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import { ALONG_FIELD_NAME, useAddDefect, useDefectDraft, type DefectDraft } from './defect-draft';
 import type { DefectEntry } from './use-capture-commands';
 import type { DefectCatalogue } from './use-inspection-run';
+import { useZoneInitials } from './zone-initials';
 
-/** The severity classes the defect takes, as large tiles. */
-export function SeverityTiles({ draft, isOpen }: { draft: DefectDraft; isOpen: boolean }) {
-  const t = useMessages();
-  return (
-    <ChoiceTiles
-      aria-label={t('inspection.capture.defect.severity')}
-      size="large"
-      value={draft.severityClass}
-      items={draft.allowed.map(({ code, label, hint }) => ({
-        key: code,
-        title: label,
-        description: hint ?? undefined,
-        disabled: !isOpen,
-      }))}
-      onChange={draft.setSeverityPick}
-    />
-  );
-}
+const ROW_GAP = 16;
+const ALONG_WIDTH = 210;
 
-interface DefectTilesProps {
+const rowStyle: CSSProperties = {
+  display: 'flex',
+  flexWrap: 'wrap',
+  alignItems: 'flex-end',
+  gap: ROW_GAP,
+};
+
+interface DefectChoicesProps {
   draft: DefectDraft;
-  zones: DefectCatalogue['zones'];
+  catalogue: DefectCatalogue;
   isOpen: boolean;
 }
 
-/** The severity classes the defect takes and the zones, each as large tiles. */
-function DefectTiles({ draft, zones, isOpen }: DefectTilesProps) {
-  const t = useMessages();
+/** The zone across the width, the defect and its points. */
+function DefectChoices({ draft, catalogue, isOpen }: DefectChoicesProps) {
+  const zoneInitials = useZoneInitials();
   return (
     <>
-      <span className="lq-field-label">{t('inspection.capture.defect.severity')}</span>
-      <SeverityTiles draft={draft} isOpen={isOpen} />
-      <span className="lq-field-label">{t('inspection.capture.defect.zone')}</span>
-      <ChoiceTiles
-        aria-label={t('inspection.capture.defect.zone')}
-        size="large"
+      <ChoiceField
+        labelKey="inspection.capture.defect.position"
+        name="zone"
         value={draft.zoneCode}
-        items={zones.map(({ code, label }) => ({ key: code, title: label, disabled: !isOpen }))}
+        options={catalogue.zones.map((zone) => ({ value: zone.code, label: zoneInitials(zone) }))}
+        disabled={!isOpen}
         onChange={draft.setZoneCode}
+      />
+      <LookupSelect
+        labelKey="inspection.capture.defect.defect"
+        name="defect"
+        value={draft.defectCode}
+        options={catalogue.defects.map(({ code, label }) => ({ value: code, label }))}
+        disabled={!isOpen}
+        onChange={draft.setDefectChoice}
+      />
+      <ChoiceField
+        labelKey="inspection.capture.defect.points"
+        name="severity"
+        value={draft.severityClass}
+        options={draft.allowed.map(({ code, label }) => ({ value: code, label }))}
+        disabled={!isOpen}
+        onChange={draft.setSeverityPick}
       />
     </>
   );
@@ -67,7 +73,7 @@ export interface AddDefectCardProps {
   onAdd: (entry: DefectEntry) => Promise<boolean>;
 }
 
-/** The position, zone, defect and severity of one defect. Enter in the position field adds it. */
+/** One row for a defect: the meter, the zone across the width, the defect and its points. Enter in the meter field adds it. */
 export function AddDefectCard({ unit, catalogue, alongUnit, canAdd, onAdd }: AddDefectCardProps) {
   const t = useMessages();
   const draft = useDefectDraft(catalogue);
@@ -87,33 +93,25 @@ export function AddDefectCard({ unit, catalogue, alongUnit, canAdd, onAdd }: Add
         onSubmit={(event) => event.preventDefault()}
         onKeyDown={addOnEnter}
       >
-        <Stack gap="small">
+        <div style={rowStyle}>
           {alongUnit === null ? null : (
-            <QuantityField
-              labelKey="inspection.capture.defect.along"
-              name={ALONG_FIELD_NAME}
-              value={draft.alongText}
-              unitId={alongUnit}
-              units={[{ value: alongUnit, label: unitSymbol(alongUnit) }]}
-              readOnly={!isOpen}
-              onChange={draft.setAlongText}
-            />
+            <div style={{ width: ALONG_WIDTH }}>
+              <QuantityField
+                labelKey="inspection.capture.defect.atMeter"
+                name={ALONG_FIELD_NAME}
+                value={draft.alongText}
+                unitId={alongUnit}
+                units={[{ value: alongUnit, label: unitSymbol(alongUnit) }]}
+                readOnly={!isOpen}
+                onChange={draft.setAlongText}
+              />
+            </div>
           )}
-          <LookupSelect
-            labelKey="inspection.capture.defect.defect"
-            name="defect"
-            value={draft.defectCode}
-            options={catalogue.defects.map(({ code, label }) => ({ value: code, label }))}
-            disabled={!isOpen}
-            onChange={draft.setDefectChoice}
-          />
-          <DefectTiles draft={draft} zones={catalogue.zones} isOpen={isOpen} />
-          <div className="lq-page-actions">
-            <Button primary disabled={!isReady} onClick={() => void add()}>
-              {t('inspection.capture.defect.add')}
-            </Button>
-          </div>
-        </Stack>
+          <DefectChoices draft={draft} catalogue={catalogue} isOpen={isOpen} />
+          <Button primary disabled={!isReady} onClick={() => void add()}>
+            {t('inspection.capture.defect.add')}
+          </Button>
+        </div>
       </form>
     </SectionCard>
   );

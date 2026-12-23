@@ -1,10 +1,10 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { recordDefectSchema } from '@loomtiq/contracts';
+import { recordDefectSchema, type InspectionSetup } from '@loomtiq/contracts';
 import { UiKitProvider } from '@loomtiq/ui/shell';
 import { FourPointCaptureScreen } from './capture-screen';
-import { sampleRequestId, SampleCaptureApi } from './capture.sample';
+import { sampleRequestId, sampleSetup, SampleCaptureApi } from './capture.sample';
 
 afterEach(cleanup);
 
@@ -27,7 +27,12 @@ async function pickTile(group: string, label: string) {
   await userEvent.click(within(tiles).getByRole('radio', { name: label }));
 }
 
+async function openReadings() {
+  await userEvent.click(await screen.findByRole('button', { name: /^Actual length/ }));
+}
+
 async function measureRoll() {
+  await openReadings();
   for (const [field, value] of [
     [/^Actual length/, '91.0'],
     [/^Cuttable width/, '57'],
@@ -37,6 +42,7 @@ async function measureRoll() {
     await userEvent.tab();
   }
   await screen.findByText('Grade A · Pass');
+  await userEvent.keyboard('{Escape}');
 }
 
 describe('capture screen C: tablet layout', () => {
@@ -53,7 +59,7 @@ describe('capture screen C: tablet layout', () => {
     expect(screen.queryByRole('combobox', { name: 'Defect' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Undo last' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save defect' })).toBeInTheDocument();
-    expect(screen.getByText('Roll result (live)')).toBeInTheDocument();
+    expect(screen.getByText('This roll')).toBeInTheDocument();
     expect(screen.getByText('Defects so far')).toBeInTheDocument();
     expect(screen.getByText('Lot so far')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Finish roll and scan next' })).toBeInTheDocument();
@@ -87,7 +93,12 @@ describe('capture screen C: tablet layout', () => {
       zone: 'middle',
       along: { value: '47.5', unit: 'MTR' },
     });
-    expect(await screen.findByText('47.5 m · Slub')).toBeInTheDocument();
+    const resultCard = screen.getByRole('heading', { name: 'This roll' }).closest('section');
+    expect(resultCard).not.toBeNull();
+    expect(
+      within(resultCard as HTMLElement).getByRole('heading', { name: 'Defects so far' }),
+    ).toBeInTheDocument();
+    expect(await within(resultCard as HTMLElement).findByText('47.5 m · Slub')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Undo last' }));
     await vi.waitFor(() => expect(api.voids).toHaveLength(1));
     expect(api.voids[0]).toMatchObject({ lineKind: 'defect', reason: 'Entered by mistake' });
@@ -107,5 +118,53 @@ describe('capture screen C: tablet layout', () => {
     );
     expect(await screen.findByRole('combobox', { name: 'Defect' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Save defect' })).not.toBeInTheDocument();
+  });
+
+  it('#962 TC3 keeps the roll and the readings in chips in the header bar and edits them in a small dialog', async () => {
+    renderTablet(new SampleCaptureApi());
+    expect(await screen.findByRole('button', { name: 'Pick a roll' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Actual length: not measured' })).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: /^Actual length/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /^At position/ })).toBeInTheDocument();
+    await measureRoll();
+    expect(screen.getByRole('button', { name: /^Actual length: 91/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Cuttable width: 57/ })).toBeInTheDocument();
+  });
+
+  it('#962 TC3 leads This roll with the big figure and one line of points, length and width', async () => {
+    renderTablet(new SampleCaptureApi());
+    await measureRoll();
+    expect(
+      await screen.findByText('points per 100 sq yd · 14 points · 91 m × 57 in'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('8.9')).toBeInTheDocument();
+  });
+
+  it('#962 TC3 picks another roll from the Pick a roll dialog', async () => {
+    renderTablet(new SampleCaptureApi());
+    await userEvent.click(await screen.findByRole('button', { name: 'Pick a roll' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'R-0058' }));
+    expect(
+      await screen.findByRole('heading', { name: 'Woven four-point · Roll R-0058 (3 of 6)' }),
+    ).toBeInTheDocument();
+  });
+
+  it('#962 TC3 shows seven defects and a More tile when the catalogue is long, and More shows them all', async () => {
+    const api = new SampleCaptureApi();
+    const crowded: InspectionSetup = {
+      ...sampleSetup,
+      defects: Array.from({ length: 9 }, (_, index) => ({
+        code: `defect_${String(index)}`,
+        label: `Defect ${String(index)}`,
+        severityClasses: ['points_1'],
+      })),
+    };
+    api.setup = () => Promise.resolve(crowded);
+    renderTablet(api);
+    const tiles = await screen.findByRole('radiogroup', { name: 'Defect' });
+    expect(within(tiles).getAllByRole('radio')).toHaveLength(7);
+    await userEvent.click(within(tiles).getByRole('button', { name: 'More…' }));
+    expect(within(tiles).getAllByRole('radio')).toHaveLength(9);
+    expect(within(tiles).queryByRole('button', { name: 'More…' })).not.toBeInTheDocument();
   });
 });

@@ -57,7 +57,7 @@ interface DecisionColumnsProps {
   api: QualityDecisionApi;
   row: WorklistRow;
   canDecide: boolean;
-  choice: DecidableChoice;
+  choice: DecidableChoice | null;
   onChoiceChange: (choice: DecidableChoice) => void;
   /** Why Release is turned off, or null. */
   releaseBlockedWords: string | null;
@@ -117,6 +117,13 @@ function undecidedWords(row: WorklistRow): MessageKey {
     : 'quality.disposition.alreadyDecided';
 }
 
+/** What is chosen: the inspector's pick, else Release while the result allows it. A blocked choice is never picked for them. */
+function useChoice(block: ReleaseBlock | null) {
+  const [chosen, setChosen] = useState<DecidableChoice | null>(null);
+  const choice = chosen ?? (block === null ? 'release' : null);
+  return [choice, setChosen] as const;
+}
+
 function DispositionBody({
   api,
   row,
@@ -137,7 +144,7 @@ function DispositionBody({
   const releaseBlockedWords = block === null ? null : t(releaseBlockWords[block]);
   // A decision made on this page leaves the row as loaded, so the panel would describe a choice already made.
   const [decidedHere, setDecidedHere] = useState(false);
-  const [choice, setChoice] = useState<DecidableChoice>('release');
+  const [choice, setChoice] = useChoice(block);
   const partial = usePartialRelease(view?.run ?? null);
   const isDecidable = isDecisionNeeded(row.state);
   return (
@@ -150,7 +157,7 @@ function DispositionBody({
     >
       <Stack>
         <DecisionTiles view={view} unitCount={row.unitCount} />
-        <TestResultsCard view={view} failed={inspection.kind === 'failed'} />
+        <TestResultsCard inspection={inspection} unitCount={row.unitCount} />
         <ReceivingFindingsSection api={api} requestId={row.requestId} />
         {isDecidable ? null : <p role="status">{t(undecidedWords(row))}</p>}
         {isDecidable ? (

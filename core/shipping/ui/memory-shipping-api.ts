@@ -1,7 +1,10 @@
 import {
+  cancelDispatchSchema,
   createDispatchSchema,
   dispatchErrors,
   recordDispatchGateOutSchema,
+  type CancelDispatchInput,
+  type CancelDispatchResult,
   type CreateDispatchInput,
   type DispatchGateOutResult,
   type DispatchList,
@@ -9,7 +12,12 @@ import {
   type DispatchSheet,
   type RecordDispatchGateOutInput,
 } from '@loomtiq/contracts';
-import { writeRefusal, type WriteFailureBody } from '@loomtiq/write/envelope';
+import {
+  WriteErrorCode,
+  writeErrorMessage,
+  writeRefusal,
+  type WriteFailureBody,
+} from '@loomtiq/write/envelope';
 import type { DispatchStatus, ShippingApi, ShippingWriteResult } from './shipping-api';
 import { createShippingSample, shippingSampleIds } from './shipping-sample';
 
@@ -34,6 +42,32 @@ function sampleId(sequence: number): string {
   return `0199b2a0-7c31-7abc-8def-47${String(sequence).padStart(10, '0')}`;
 }
 
+/** What the server answers for a command id sent again: the stored result, or a conflict when the body differs. */
+function replayOf<Result>(
+  stored: Stored<Result> | undefined,
+  payloadKey: string,
+): Promise<ShippingWriteResult<Result>> | null {
+  if (!stored) {
+    return null;
+  }
+  return Promise.resolve(
+    stored.payloadKey === payloadKey
+      ? { ok: true, result: structuredClone(stored.result) }
+      : { ok: false, failure: idempotencyConflict },
+  );
+}
+
+/** What the server says of a dispatch that is shipped or cancelled; null for a ready one. */
+function notReadyRefusal(sheet: DispatchSheet) {
+  if (sheet.status === 'shipped') {
+    return writeRefusal(dispatchErrors.dispatchAlreadyShipped, 'dispatchId');
+  }
+  if (sheet.status === 'cancelled') {
+    return writeRefusal(dispatchErrors.dispatchCancelled, 'dispatchId');
+  }
+  return null;
+}
+
 function invalidRequest(error: { issues: readonly { message: string }[] }) {
   return writeRefusal({
     code: 'WRITE-001',
@@ -47,13 +81,14 @@ export interface MemoryShippingApiOptions {
 }
 
 /**
- * In-memory shipping API for the screens: idempotent create and gate-out, with the server's rules
+ * In-memory shipping API for the screens: idempotent create, gate-out and cancel, with the server's rules
  * for status changes. A created dispatch keeps no lines: only the server can read stock.
  */
 export class MemoryShippingApi implements ShippingApi {
   private readonly sheets = new Map<string, DispatchSheet>();
   private readonly created = new Map<string, Stored<DispatchResult>>();
   private readonly gatedOut = new Map<string, Stored<DispatchGateOutResult>>();
+  private readonly cancelled = new Map<string, Stored<CancelDispatchResult>>();
   private sequence = SEQUENCE_START;
 
   constructor(options: MemoryShippingApiOptions = {}) {
@@ -74,6 +109,7 @@ export class MemoryShippingApi implements ShippingApi {
         dispatchId: sheet.dispatchId,
         number: sheet.number,
         status: sheet.status,
+        version: sheet.version,
         businessDate: sheet.businessDate,
         customerName: sheet.customerName,
         customerReference: sheet.customerReference,
@@ -129,6 +165,7 @@ export class MemoryShippingApi implements ShippingApi {
       dispatchId: result.dispatchId,
       number: result.number,
       status: 'ready',
+      version: 1,
       businessDate,
       customerName: content.customerName,
       customerReference: content.customerReference,
@@ -156,26 +193,24 @@ export class MemoryShippingApi implements ShippingApi {
       return Promise.resolve(invalidRequest(parsed.error));
     }
     const { commandId, dispatchId } = parsed.data;
-    const replay = this.gatedOut.get(commandId);
+    const replay = replayOf(this.gatedOut.get(commandId), dispatchId);
     if (replay) {
-      return Promise.resolve(
-        replay.payloadKey === dispatchId
-          ? { ok: true, result: structuredClone(replay.result) }
-          : { ok: false, failure: idempotencyConflict },
-      );
+      return replay;
     }
     const sheet = this.sheets.get(dispatchId);
     if (!sheet) {
       return Promise.resolve(writeRefusal(dispatchErrors.dispatchNotFound, 'dispatchId'));
     }
-    if (sheet.status === 'shipped') {
-      return Promise.resolve(writeRefusal(dispatchErrors.dispatchAlreadyShipped, 'dispatchId'));
+    const notReady = notReadyRefusal(sheet);
+    if (notReady) {
+      return Promise.resolve(notReady);
     }
     const shippedAt = new Date().toISOString();
     const movementId = sampleId(this.sequence++);
     this.sheets.set(dispatchId, {
       ...sheet,
       status: 'shipped',
+      version: sheet.version + 1,
       shipped: {
         at: shippedAt,
         by: { id: shippingSampleIds.guard, name: 'Guard One' },
@@ -189,6 +224,41 @@ export class MemoryShippingApi implements ShippingApi {
       shippedAt,
     };
     this.gatedOut.set(commandId, { payloadKey: dispatchId, result });
+    return Promise.resolve({ ok: true, result: structuredClone(result) });
+  }
+
+  /** Like the server: the status is judged before the version, and a retry returns the stored result. */
+  cancelDispatch(command: CancelDispatchInput): Promise<ShippingWriteResult<CancelDispatchResult>> {
+    const parsed = cancelDispatchSchema.safeParse(command);
+    if (!parsed.success) {
+      return Promise.resolve(invalidRequest(parsed.error));
+    }
+    const { commandId, dispatchId, expectedVersion, reason } = parsed.data;
+    const payloadKey = JSON.stringify({ dispatchId, expectedVersion, reason });
+    const replay = replayOf(this.cancelled.get(commandId), payloadKey);
+    if (replay) {
+      return replay;
+    }
+    const sheet = this.sheets.get(dispatchId);
+    if (!sheet) {
+      return Promise.resolve(writeRefusal(dispatchErrors.dispatchNotFound, 'dispatchId'));
+    }
+    const notReady = notReadyRefusal(sheet);
+    if (notReady) {
+      return Promise.resolve(notReady);
+    }
+    if (sheet.version !== expectedVersion) {
+      return Promise.resolve({
+        ok: false,
+        failure: {
+          code: WriteErrorCode.conflict,
+          message: writeErrorMessage(WriteErrorCode.conflict),
+        },
+      });
+    }
+    const result: CancelDispatchResult = { commandId, dispatchId, version: sheet.version + 1 };
+    this.sheets.set(dispatchId, { ...sheet, status: 'cancelled', version: result.version });
+    this.cancelled.set(commandId, { payloadKey, result });
     return Promise.resolve({ ok: true, result: structuredClone(result) });
   }
 }

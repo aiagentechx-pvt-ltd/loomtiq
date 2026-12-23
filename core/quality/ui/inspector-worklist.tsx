@@ -11,6 +11,7 @@ import { noWorklistFilters, WorklistFilters, type WorklistFilterValues } from '.
 import { WorklistHeaderActions, type WorklistScope } from './worklist-header-actions';
 import { boardStates, hasFilter } from './worklist-query';
 import { countOf, tileFigure, type CountsByState } from './worklist-tile-figures';
+import { useStandardChoices, type StandardChoices } from './worklist-standards';
 import { WorklistTiles } from './worklist-tiles';
 
 export interface InspectorWorklistProps {
@@ -65,6 +66,18 @@ function useCardDialog(setCounts: (counts: CountsByState) => void) {
   };
 }
 
+/** The chosen filters; a new choice clears the counts, which the columns report again. */
+function useBoardFilters(setCounts: (counts: CountsByState) => void) {
+  const [filters, setFilters] = useState<WorklistFilterValues>(noWorklistFilters);
+  return {
+    filters,
+    change: (next: WorklistFilterValues) => {
+      setCounts([]);
+      setFilters(next);
+    },
+  };
+}
+
 interface DialogSlotProps {
   cardDialog: ReturnType<typeof useCardDialog>;
   api: QualityReadApi;
@@ -106,6 +119,7 @@ interface TeamBoardProps extends Pick<InspectorWorklistProps, 'api' | 'onOpenReq
   onOpenInspection: (row: WorklistRow) => void;
   filters: WorklistFilterValues;
   onFilters: (filters: WorklistFilterValues) => void;
+  standards: StandardChoices;
   counts: CountsByState;
   onCounts: (counts: CountsByState) => void;
   cardDialog: ReturnType<typeof useCardDialog>;
@@ -143,6 +157,7 @@ function TeamBoard({
   onOpenInspection,
   filters,
   onFilters,
+  standards,
   counts,
   onCounts,
   cardDialog,
@@ -153,7 +168,10 @@ function TeamBoard({
     counts.length > 0 && boardStates.every((state) => countOf(counts, state) === 0);
   return (
     <>
-      <WorklistFilters values={filters} onChange={onFilters} />
+      <WorklistFilters values={filters} onChange={onFilters} standards={standards.choices} />
+      {standards.failed ? (
+        <InlineAlert tone="error" title={t('quality.filter.standardsError')} />
+      ) : null}
       {noStandardCount > 0 ? (
         <InlineAlert tone="info" title={t('quality.noStandardAlert', { count: noStandardCount })} />
       ) : null}
@@ -199,14 +217,10 @@ export function InspectorWorklist({
 }: InspectorWorklistProps) {
   const t = useMessages();
   const [scope, setScope] = useState<WorklistScope>('team');
-  const [filters, setFilters] = useState<WorklistFilterValues>(noWorklistFilters);
   const [counts, setCounts] = useState<CountsByState>([]);
   const cardDialog = useCardDialog(setCounts);
-
-  function changeFilters(next: WorklistFilterValues) {
-    setCounts([]);
-    setFilters(next);
-  }
+  const board = useBoardFilters(setCounts);
+  const standards = useStandardChoices(inspectionApi);
 
   function changeScope(next: WorklistScope) {
     setCounts([]);
@@ -234,8 +248,9 @@ export function InspectorWorklist({
           canDecide={canDecide}
           canInspect={canInspect && inspectionApi !== undefined && onOpenInspection !== undefined}
           onOpenInspection={onOpenInspection ?? ignoreOpen}
-          filters={filters}
-          onFilters={changeFilters}
+          filters={board.filters}
+          onFilters={board.change}
+          standards={standards}
           counts={counts}
           onCounts={setCounts}
           cardDialog={cardDialog}

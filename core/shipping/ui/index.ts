@@ -7,3 +7,4 @@ export { DispatchForm, type DispatchFormProps } from './dispatch-form';
 export type { UnitReference } from './use-create-dispatch';
 export { DispatchSheetView, type DispatchSheetViewProps } from './dispatch-sheet';
 export { GateOutScreen, type GateOutScreenProps } from './gate-out-screen';
+export { useCancelDispatch } from './use-cancel-dispatch';

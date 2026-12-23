@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { userEvent, within } from 'storybook/test';
-import type { WorklistPage } from '@loomtiq/contracts';
+import type { WorklistPage, WorklistRow } from '@loomtiq/contracts';
+import { inspectionSetupSample } from './inspection-sample';
 import { MemoryInspectionApi } from './memory-inspection-api';
 import { MemoryQualityReadApi } from './memory-quality-read-api';
 import { InspectorWorklist } from './inspector-worklist';
@@ -11,6 +12,27 @@ class FailedWorklistApi extends MemoryQualityReadApi {
   override worklist(): Promise<WorklistPage> {
     return Promise.reject(new Error('The read failed.'));
   }
+}
+
+const SAMPLE_UNITS_TOTAL = 12;
+
+/** The standards of `MemoryInspectionApi`, which the started requests alternate between. */
+const sampleStandards = inspectionSetupSample.standards.map(({ code, label }) => ({ code, label }));
+
+/**
+ * In progress requests report how many units are inspected and which standard they use, as the
+ * server does once a run has started.
+ */
+function withInspectionProgress(row: WorklistRow, position: number): WorklistRow {
+  if (row.state !== 'in_progress') {
+    return row;
+  }
+  const inspectionStandard = sampleStandards[position % sampleStandards.length];
+  return {
+    ...row,
+    inspection: { unitsFinished: position % SAMPLE_UNITS_TOTAL, unitsTotal: SAMPLE_UNITS_TOTAL },
+    ...(inspectionStandard === undefined ? {} : { inspectionStandard }),
+  };
 }
 
 const meta = {
@@ -37,9 +59,13 @@ export const CanDecide: Story = {
   args: { canDecide: true },
 };
 
-/** The user may inspect: Ready cards lead with Start, In progress cards with Continue. */
+/**
+ * The user may inspect: Ready cards lead with Start, In progress cards show progress and Continue,
+ * and the standard chips filter the board; a started card leads with its standard's label.
+ */
 export const CanInspect: Story = {
   args: {
+    api: new MemoryQualityReadApi(qualitySample.map(withInspectionProgress)),
     canInspect: true,
     canDecide: true,
     inspectionApi: new MemoryInspectionApi(),

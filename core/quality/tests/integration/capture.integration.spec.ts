@@ -56,8 +56,7 @@ describe('capture a measurement or a defect on an open unit', () => {
     });
     const audited = await auditedFields('characteristic_result', lines[0]?.id ?? '');
     expect(audited).toMatchObject({ characteristic_code: 'length', unit: 'MTR' });
-    // The audit stores the string "12.5"; reading it through Drizzle's jsonb parses it again (#986).
-    expect(String(audited['value'])).toBe('12.5');
+    expect(audited['value']).toBe('12.5');
   });
 
   it('#947 TC2 stores a defect with its class, position along the unit and zone', async () => {

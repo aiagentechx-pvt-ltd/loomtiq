@@ -110,7 +110,7 @@ describe('capture screen A', () => {
     expect(
       await screen.findByRole('heading', { name: 'Bale R-0051 · 1 of 6' }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Pick a bale' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Scan the label')).toBeInTheDocument();
   });
 
   it('#959 TC6 shows the error state with Try again when the read fails, and loads on retry', async () => {
