@@ -17,7 +17,7 @@ import {
   Directory,
   home,
   leftBehind,
-  packingListCommandId,
+  otherBranch,
   readerFor,
   UnitList,
 } from './command-fixture';
@@ -196,15 +196,21 @@ describe('packing list preview', () => {
         }),
       ]),
     );
-    expect(preview.commandId).toBe(packingListCommandId({ supplierId, document: 'PL-100' }));
     expect(
       (await previewPackingList(reader, { payload: payloadOf(), fileBytes: clean })).commandId,
     ).toBe(preview.commandId);
     const replaces = '0199b2a0-7c31-7abc-8def-000000000099';
-    expect(
-      (await previewPackingList(reader, { payload: payloadOf({ replaces }), fileBytes: clean }))
-        .commandId,
-    ).toBe(packingListCommandId({ supplierId, document: 'PL-100', replaces }));
+    const replacement = await previewPackingList(reader, {
+      payload: payloadOf({ replaces }),
+      fileBytes: clean,
+    });
+    const atOtherBranch = await previewPackingList(
+      { ...reader, activeBranchId: otherBranch().branch.id },
+      { payload: payloadOf(), fileBytes: clean },
+    );
+    const commandIds = [preview, replacement, atOtherBranch].map((shown) => shown.commandId);
+    expect(commandIds).not.toContain(null);
+    expect(new Set(commandIds).size).toBe(3);
     expect(preview.rows[0]?.quantity?.unit).toBe('MTR');
   });
 
@@ -231,7 +237,7 @@ describe('packing list preview', () => {
         }),
       ]),
     });
-    expect(preview.commandId).toBe(packingListCommandId({ supplierId, document: 'PL-OTHER' }));
+    expect(preview.supplierDocumentNumber).toBe('PL-OTHER');
     expect(preview.rows[0]?.quantity).toEqual({ value: '10', unit: 'MTR' });
     expect(preview.rows[1]?.issues[0]?.code).toBe(packingListErrors.lineNotOpen.code);
   });
