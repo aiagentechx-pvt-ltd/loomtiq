@@ -1239,6 +1239,7 @@ export {
   qualityDecisionErrors,
   receiptMessages,
   receiptRefSchema,
+  receiptFailVerdict,
   receiptRejectedSchema,
   receiptResultRecordedSchema,
   receiptResultVerdicts,

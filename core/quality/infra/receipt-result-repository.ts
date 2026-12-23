@@ -1,4 +1,5 @@
 import { and, asc, eq, inArray, or } from 'drizzle-orm';
+import type { receiptResultVerdicts } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import { stampInsert, type WriteStamp } from '@loomtiq/write';
 import { receiptResult } from './result-schema';
@@ -13,6 +14,20 @@ export interface ReceiptRef {
   readonly id: string;
 }
 
+type ReceiptResultVerdict = (typeof receiptResultVerdicts)[number];
+
+/** The receipt a request came from, or null for a manual or import request. */
+export function receiptOf(request: {
+  sourceModule: string | null;
+  sourceType: string | null;
+  sourceId: string | null;
+}): ReceiptRef | null {
+  if (request.sourceModule === null || request.sourceType === null || request.sourceId === null) {
+    return null;
+  }
+  return { module: request.sourceModule, type: request.sourceType, id: request.sourceId };
+}
+
 export interface RequestOfReceipt {
   readonly id: string;
   readonly number: string;
@@ -20,8 +35,7 @@ export interface RequestOfReceipt {
 }
 
 export interface StoredReceiptResult {
-  readonly id: string;
-  readonly verdict: string;
+  readonly verdict: ReceiptResultVerdict;
   readonly reasonCode: string | null;
   readonly recordedAt: Date;
   readonly recordedBy: string;
@@ -33,7 +47,7 @@ export interface NewReceiptResult {
   readonly sourceModule: string;
   readonly sourceType: string;
   readonly sourceId: string;
-  readonly verdict: string;
+  readonly verdict: ReceiptResultVerdict;
   readonly reasonCode: string | null;
   readonly note: string | null;
   readonly recordedByName: string;
@@ -73,7 +87,6 @@ export async function findReceiptResult(
 ): Promise<StoredReceiptResult | null> {
   const [found] = await tx
     .select({
-      id: receiptResult.id,
       verdict: receiptResult.verdict,
       reasonCode: receiptResult.reasonCode,
       recordedAt: receiptResult.createdAt,
@@ -97,9 +110,6 @@ export async function findReleasedRequestNumber(
   tx: AppDatabase,
   requestIds: readonly string[],
 ): Promise<string | null> {
-  if (requestIds.length === 0) {
-    return null;
-  }
   const [found] = await tx
     .select({ number: inspectionRequest.number })
     .from(disposition)
@@ -123,30 +133,30 @@ export async function insertReceiptResult(
   await tx.insert(receiptResult).values({ ...input, ...stampInsert(stamp) });
 }
 
-function sourceKey(module: string, type: string, id: string): string {
-  return `${module}\0${type}\0${id}`;
+export function receiptResultKey(receipt: ReceiptRef): string {
+  return `${receipt.module}\0${receipt.type}\0${receipt.id}`;
 }
 
-/** One statement for every receipt named by the requests, keyed by source module, type and id. */
-export async function findReceiptResultsOfSources(
+/** One statement for every receipt listed, keyed by `receiptResultKey`. */
+export async function findReceiptResults(
   tx: AppDatabase,
   branchId: string,
-  sources: readonly ReceiptRef[],
+  receipts: readonly ReceiptRef[],
 ): Promise<ReadonlyMap<string, StoredReceiptResult>> {
-  if (sources.length === 0) {
+  if (receipts.length === 0) {
     return new Map();
   }
-  // Every line of one receipt names the same source: match each receipt once.
-  const receipts = new Map(sources.map((source) => [receiptResultKey(source), source]));
-  const matches = [...receipts.values()].map((source) =>
+  // Every line of one receipt names the same receipt: match each receipt once.
+  const distinctReceipts = new Map(receipts.map((receipt) => [receiptResultKey(receipt), receipt]));
+  const matches = [...distinctReceipts.values()].map((receipt) =>
     and(
-      eq(receiptResult.sourceModule, source.module),
-      eq(receiptResult.sourceType, source.type),
-      eq(receiptResult.sourceId, source.id),
+      eq(receiptResult.sourceModule, receipt.module),
+      eq(receiptResult.sourceType, receipt.type),
+      eq(receiptResult.sourceId, receipt.id),
     ),
   );
-  const sourceMatch = or(...matches);
-  if (!sourceMatch) {
+  const receiptMatches = or(...matches);
+  if (!receiptMatches) {
     return new Map();
   }
   const rows = await tx
@@ -154,19 +164,17 @@ export async function findReceiptResultsOfSources(
       sourceModule: receiptResult.sourceModule,
       sourceType: receiptResult.sourceType,
       sourceId: receiptResult.sourceId,
-      id: receiptResult.id,
       verdict: receiptResult.verdict,
       reasonCode: receiptResult.reasonCode,
       recordedAt: receiptResult.createdAt,
       recordedBy: receiptResult.recordedByName,
     })
     .from(receiptResult)
-    .where(and(eq(receiptResult.branchId, branchId), sourceMatch));
+    .where(and(eq(receiptResult.branchId, branchId), receiptMatches));
   return new Map(
     rows.map((row) => [
-      sourceKey(row.sourceModule, row.sourceType, row.sourceId),
+      receiptResultKey({ module: row.sourceModule, type: row.sourceType, id: row.sourceId }),
       {
-        id: row.id,
         verdict: row.verdict,
         reasonCode: row.reasonCode,
         recordedAt: row.recordedAt,
@@ -174,8 +182,4 @@ export async function findReceiptResultsOfSources(
       },
     ]),
   );
-}
-
-export function receiptResultKey(receipt: ReceiptRef): string {
-  return sourceKey(receipt.module, receipt.type, receipt.id);
 }

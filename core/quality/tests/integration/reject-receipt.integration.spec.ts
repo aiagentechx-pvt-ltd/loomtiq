@@ -135,6 +135,19 @@ describe('reject a whole receipt', () => {
     expect(status.calls).toHaveLength(3);
   });
 
+  it('QUA-RCV2 TC7 refuses a receipt whose every request is already decided and stores nothing', async () => {
+    await threeRequestsOfOneReceipt();
+    await reject(rejectBody());
+    const callsBefore = status.calls.length;
+    const refusal = await refusalBody(reject(rejectBody()));
+    expect(refusal).toMatchObject({
+      code: qualityDecisionErrors.receiptNothingToReject.code,
+      fields: [{ field: 'receipt', message: expect.stringContaining(RECEIPT.id) }],
+    });
+    expect(await storedReceiptDispositions()).toHaveLength(3);
+    expect(status.calls).toHaveLength(callsBefore);
+  });
+
   it('QUA-RCV2 TC4 stores nothing when inventory refuses one status change', async () => {
     const { first, second, third } = await threeRequestsOfOneReceipt();
     const refusing = fakeStatusPort();

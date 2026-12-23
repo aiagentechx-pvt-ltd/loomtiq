@@ -66,9 +66,11 @@ function conflict(): WriteError {
   return new WriteError(WriteErrorCode.conflict, writeErrorMessage(WriteErrorCode.conflict));
 }
 
-function requestNotReady(): WriteError {
+function requestNotReady(number: string): WriteError {
   return new WriteError(WriteErrorCode.invalid, writeErrorMessage(WriteErrorCode.invalid), {
-    fields: [{ field: 'requestId', message: qualityDecisionErrors.requestNotReady.message }],
+    fields: [
+      { field: 'receipt', message: `${qualityDecisionErrors.requestNotReady.message} ${number}` },
+    ],
   });
 }
 
@@ -134,7 +136,7 @@ async function refuseUnrejectable(
 ): Promise<readonly RequestOfReceipt[]> {
   const requests = await lockRequestsOfReceipt(tx, branchId, input.receipt);
   if (requests.length === 0) {
-    throw new DecisionRefusal(qualityDecisionErrors.receiptNotFound, 'receipt');
+    throw new DecisionRefusal(qualityDecisionErrors.receiptNotFound, 'receipt', [input.receipt.id]);
   }
   const releasedNumber = await findReleasedRequestNumber(
     tx,
@@ -148,12 +150,15 @@ async function refuseUnrejectable(
   return requests;
 }
 
-function loadDecidable(found: RequestToDecide | undefined): RequestToDecide {
+function loadDecidable(
+  found: RequestToDecide | undefined,
+  locked: RequestOfReceipt,
+): RequestToDecide {
   if (!found) {
     throw new WriteError(WriteErrorCode.notFound, writeErrorMessage(WriteErrorCode.notFound));
   }
   if (!DECIDABLE_STATES.includes(found.state)) {
-    throw requestNotReady();
+    throw requestNotReady(locked.number);
   }
   return found;
 }
@@ -206,16 +211,6 @@ async function rejectOne(
   };
 }
 
-function skippedAudit(branchId: string, skipped: SkippedRequest): AuditedRow {
-  return {
-    entity: 'inspection_request',
-    entityId: skipped.requestId,
-    action: 'update',
-    branchId,
-    fields: [{ field: 'state', before: 'decided', after: 'decided' }],
-  };
-}
-
 async function rejectUndecided(
   session: CommandSession<RejectReceiptInput>,
   factory: RejectReceiptFactoryInput,
@@ -240,26 +235,15 @@ async function rejectUndecided(
       skipped.push({ requestId: lockedRequest.id, number: lockedRequest.number });
       continue;
     }
-    const outcome = await rejectOne(session, factory, loadDecidable(byId.get(lockedRequest.id)));
+    const outcome = await rejectOne(
+      session,
+      factory,
+      loadDecidable(byId.get(lockedRequest.id), lockedRequest),
+    );
     rejected.push(outcome.rejected);
     auditedRows.push(...outcome.auditedRows);
   }
   return { rejected, skipped, auditedRows };
-}
-
-function auditWhenNothingRejected(
-  branchId: string,
-  skipped: readonly SkippedRequest[],
-  auditedRows: AuditedRow[],
-): readonly AuditedRow[] {
-  if (auditedRows.length > 0) {
-    return auditedRows;
-  }
-  const firstSkipped = skipped[0];
-  if (!firstSkipped) {
-    throw new DecisionRefusal(qualityDecisionErrors.receiptNotFound, 'receipt');
-  }
-  return [...auditedRows, skippedAudit(branchId, firstSkipped)];
 }
 
 /**
@@ -283,17 +267,18 @@ export function rejectReceiptCommand(
       }
       const locked = await refuseUnrejectable(tx, factory.branchId, input);
       const outcome = await rejectUndecided(session, factory, locked);
+      if (outcome.rejected.length === 0) {
+        throw new DecisionRefusal(qualityDecisionErrors.receiptNothingToReject, 'receipt', [
+          input.receipt.id,
+        ]);
+      }
       return {
         result: {
           commandId: input.commandId,
           rejected: outcome.rejected,
           skipped: outcome.skipped,
         },
-        auditedRows: auditWhenNothingRejected(
-          factory.branchId,
-          outcome.skipped,
-          outcome.auditedRows,
-        ),
+        auditedRows: outcome.auditedRows,
       };
     },
   };

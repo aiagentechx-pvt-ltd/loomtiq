@@ -1,6 +1,18 @@
 import { z } from 'zod';
 import { code, commandId, inventoryCommandLimits, reference } from './inventory-commands';
-import { qualityLimits, qualityMessages } from './quality-request';
+import {
+  inspectionSourceDocumentSchema,
+  qualityLimits,
+  qualityMessages,
+  receiptResultVerdicts,
+} from './quality-request';
+
+export {
+  receiptFailVerdict,
+  receiptResultVerdicts,
+  requestReceiptResultSchema,
+  type RequestReceiptResult,
+} from './quality-request';
 
 /** The slice has two actions. QA-T00d adds hold, rework and use_as_is. */
 export const dispositionActions = ['release', 'reject'] as const;
@@ -25,9 +37,6 @@ export const qualityCommandPaths = {
   receiptResults: '/v1/quality/receipt-results',
   receiptRejections: '/v1/quality/receipt-rejections',
 } as const;
-
-/** A receipt result is pass or fail. A lot result may also be within_tolerance. */
-export const receiptResultVerdicts = ['pass', 'fail'] as const;
 
 export const dispositionMessages = {
   rejectNeedsReason: 'Say why the lot is rejected.',
@@ -58,6 +67,10 @@ export const qualityDecisionErrors = {
   receiptNotFound: {
     code: 'receipt_not_found',
     message: 'No request of this branch belongs to that receipt.',
+  },
+  receiptNothingToReject: {
+    code: 'receipt_nothing_to_reject',
+    message: 'Every request of this receipt is already decided.',
   },
   receiptResultExists: {
     code: 'receipt_result_exists',
@@ -145,11 +158,7 @@ const receiptNote = z
   .default(null);
 
 /** The receipt is the request's source without the line: one GRN or ASN, not one line of it. */
-export const receiptRefSchema = z.object({
-  module: code,
-  type: code,
-  id: reference,
-});
+export const receiptRefSchema = inspectionSourceDocumentSchema.omit({ lineId: true });
 
 export const recordReceiptResultSchema = z
   .object({
@@ -175,17 +184,8 @@ export const receiptResultRecordedSchema = z.object({
   verdict: z.enum(receiptResultVerdicts),
 });
 
-export const requestReceiptResultSchema = z.object({
-  verdict: z.enum(receiptResultVerdicts),
-  reasonCode: code.nullable(),
-  recordedAt: z.iso.datetime(),
-  recordedBy: z.string(),
-});
-
 export type RecordReceiptResultInput = z.infer<typeof recordReceiptResultSchema>;
 export type ReceiptResultRecorded = z.infer<typeof receiptResultRecordedSchema>;
-export type RequestReceiptResult = z.infer<typeof requestReceiptResultSchema>;
-
 /** One command rejects every undecided request of a receipt. The branch comes from the signed-in scope. */
 export const rejectReceiptSchema = z.object({
   commandId,
