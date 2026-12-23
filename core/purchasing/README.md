@@ -104,6 +104,8 @@ A purchase order is saved (draft, no number), then confirmed (number, version 2)
 | `GET package-types`                                                           | `purchasing.expected-receipt.view`   |
 | `GET purchase-orders/import/template`                                         | `purchasing.purchase-order.save`     |
 | `POST purchase-orders/import/preview` (multipart `file`, `payload`)           | `purchasing.purchase-order.save`     |
+| `POST purchase-orders`                                                        | `purchasing.purchase-order.save`     |
+| `POST purchase-orders/:id/confirm`                                            | `purchasing.purchase-order.approve`  |
 | `GET purchase-orders`, `GET purchase-orders/:id`                              | `purchasing.purchase-order.view`     |
 | `GET open-order-lines/suppliers`, `GET open-order-lines?supplierId=`          | `purchasing.expected-receipt.save`   |
 | `GET packing-lists/template?supplierId=`                                      | `purchasing.expected-receipt.save`   |
@@ -151,7 +153,8 @@ The board lists submitted expected receipts. A stage is `expected` with no goods
 | A command fails with `series_not_found`                                                             | The number series for that document type was not created. The seed creates them with `saveSeries`                                                                   |
 | A supplier user's request is refused with `supplier_not_yours`                                      | The request names another supplier than the signed-in user's own. The supplier comes from the principal, never from the screen: send the user's own supplier id     |
 | A save is refused with `too_many_decimals`, such as "(12.5 H87, at most 0 decimals)"                | The quantity has more decimals than its unit allows. Enter a whole number for a count unit, or change the unit's decimals under Units                               |
-| An import is refused with `purchase_order_already_arrived`                                          | An order from this system with this number already exists, even from a draft or a lost reply with a new command id. Show that order; do not import again            |
+| A save or an import is refused with `purchase_order_already_arrived`                                | An order from this system with this number already exists, even from a draft or a lost reply with a new command id. Show that order; do not import again            |
+| Confirming a purchase order you can open says it was not found                                      | The order belongs to another branch than the active one. Switch to the order's branch, then confirm                                                                 |
 | A file commit is refused with `order_rows_refused`                                                  | Preview the file, fix the refused rows, and upload again. Nothing was written                                                                                       |
 | A save is refused with `unit_unknown`                                                               | The unit is not in the unit list: add it under Units                                                                                                                |
 | The open order lines read is refused with `unit_unknown`                                            | A line is ordered in a unit the list does not know or has retired; the message names the unit and the line. Add the unit under Units                                |

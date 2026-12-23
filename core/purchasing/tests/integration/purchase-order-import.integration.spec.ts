@@ -7,6 +7,7 @@ import {
   purchaseOrderApprove,
   purchaseOrderSave,
   purchaseOrderSourceCommandId,
+  type PurchasingCommandOptions,
 } from '../../index';
 import { permissionKey } from '@loomtiq/auth';
 import { purchaseOrder, purchaseOrderLine } from '../../infra/schema';
@@ -96,6 +97,41 @@ describe('importing one purchase order', () => {
       fields: [{ field: 'source.externalId', message: expect.stringContaining('4500001') }],
     });
     expect(await storedOrders()).toEqual(before);
+  });
+
+  it('#27 TC3 makes one order when two imports of one source race', async () => {
+    const options = optionsFor(home(), directory);
+    let waiting = 0;
+    let release: () => void = () => undefined;
+    const bothPastTheEarlyRead = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const optionsThatWait: PurchasingCommandOptions = {
+      ...options,
+      ports: {
+        ...options.ports,
+        lookupSuppliers: async (tx, ids) => {
+          waiting += 1;
+          if (waiting === 2) release();
+          await bothPastTheEarlyRead;
+          return options.ports.lookupSuppliers(tx, ids);
+        },
+      },
+    };
+    const caller = await callerWith(home().user);
+    const importOnce = () =>
+      executeCommand(
+        caller,
+        importPurchaseOrderCommand(optionsThatWait),
+        importBody({ commandId: uuidv7() }),
+      );
+    const outcomes = await Promise.allSettled([importOnce(), importOnce()]);
+    const refused = outcomes.filter((outcome) => outcome.status === 'rejected');
+    expect(refused).toHaveLength(1);
+    expect(refused[0]?.reason).toMatchObject({
+      refusalCode: orderImportErrors.alreadyArrived.code,
+    });
+    expect((await storedOrders()).orders).toHaveLength(1);
   });
 
   it('#286 TC4 refuses a caller without the approve permission and leaves no draft', async () => {

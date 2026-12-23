@@ -15,6 +15,7 @@ import {
 import { withScopedTransaction, type VerifiedAuthContext } from '@loomtiq/tenancy';
 import type { WriteCaller } from '@loomtiq/write';
 import type { NamedRecord, PurchasingCommandOptions, UnitRecord } from '../../index';
+import type { PurchasingRequest } from '../../api/request';
 import type { PurchasingReadCaller } from '../../application/read-support';
 import { permissions } from '../../index';
 import { fakePackagePorts } from '../fake-package-ports';
@@ -61,6 +62,22 @@ export async function callerWith(
     granted: new Set(granted),
     scope: await database.resolver.resolve(auth),
     actor: { type: 'user', id: user.id, label: user.email },
+  };
+}
+
+/** A request of the home user with these keys, at this active branch or none. */
+export function requestAt(
+  branchId: string | null,
+  granted: readonly string[] = ALL_KEYS,
+): PurchasingRequest {
+  const { user } = home();
+  return {
+    accessPrincipal: {
+      loginId: user.email,
+      permissions: new Set(granted),
+      auth: authOf(user),
+      activeBranchId: branchId,
+    },
   };
 }
 
