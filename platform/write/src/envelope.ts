@@ -10,6 +10,8 @@ export const WriteErrorCode = {
   idempotencyConflict: 'idempotency_conflict',
   /** The database aborted the write to let a concurrent one finish: send the same command again. */
   retryableConflict: 'write_conflict_retry',
+  /** The request body is over the server's limit. The same command is refused every time. */
+  commandTooLarge: 'command_too_large',
 } as const;
 
 export type WriteErrorCode = (typeof WriteErrorCode)[keyof typeof WriteErrorCode];
@@ -21,6 +23,7 @@ const STATUS: Record<WriteErrorCode, number> = {
   'WRITE-004': 409,
   idempotency_conflict: 409,
   write_conflict_retry: 409,
+  command_too_large: 413,
 };
 
 /** One dialog row. `key` is not shown. `label` is the only column. */
@@ -79,6 +82,7 @@ const MESSAGES: Record<WriteErrorCode, string> = {
   'WRITE-004': 'This record is still in use.',
   idempotency_conflict: 'This command id was already used with different content.',
   write_conflict_retry: 'Not saved: the same records were being changed at that moment. Try again.',
+  command_too_large: 'This document is too large to save. Split it into smaller documents.',
 };
 
 export function writeErrorMessage(code: WriteErrorCode): string {
@@ -182,6 +186,10 @@ export async function readWriteFailure(response: JsonBody): Promise<WriteFailure
  * looks for a receipt before it refuses, so no earlier send of the same body was applied. Two 409
  * codes are the exceptions: with `write_conflict_retry` an earlier send may still be running, and
  * `idempotency_conflict` says that an earlier send with this id was saved.
+ *
+ * `command_too_large` (413) is a refusal too. It comes before the receipt is read, but the server
+ * never lowers its limit, so no earlier send of the same body was applied either. Only its code
+ * counts: a proxy may answer 413 for reasons of its own.
  */
 const JUDGED_STATUSES: ReadonlySet<number> = new Set([400, 404, 409, 422]);
 /** Sign-in and permission are checked before the receipt is read. */
@@ -225,7 +233,10 @@ export async function readCommandRefusal(
   if (parsed.success && parsed.data.code === WriteErrorCode.idempotencyConflict) {
     throw new CommandNotJudgedError(status, parsed.data.message, 'alreadySaved');
   }
-  if (parsed.success && JUDGED_STATUSES.has(status)) {
+  if (
+    parsed.success &&
+    (JUDGED_STATUSES.has(status) || parsed.data.code === WriteErrorCode.commandTooLarge)
+  ) {
     return parsed.data;
   }
   throw new CommandNotJudgedError(

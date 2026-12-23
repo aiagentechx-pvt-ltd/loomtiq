@@ -28,7 +28,7 @@ The envelope schemas are also exported from `@loomtiq/write/envelope` so a web a
 | Retryable conflict | `write_conflict_retry` (409): the database rolled the write back to let a concurrent one finish. It is not a judged answer, so `readCommandRefusal` throws `CommandNotJudgedError` with outcome `notJudged` |
 | Id conflict | `idempotency_conflict` (409): the id has a receipt for another body. A client makes an id once per intent, so its first send was saved; a release that adds a field with a default makes the same body hash differently. `readCommandRefusal` throws `CommandNotJudgedError` with outcome `alreadySaved` |
 | Nested command | A command run through `executeNested` inside another command's transaction |
-| Judged answer | A coded 400, 404, 409 or 422, other than a retryable conflict or an id conflict: the server refused the command, so a browser may drop its id. `readCommandRefusal` returns it, and throws `CommandNotJudgedError` for every other error answer |
+| Judged answer | A coded 400, 404, 409 or 422, other than a retryable conflict or an id conflict, or `command_too_large` (413): the server refused the command, so a browser may drop its id. `readCommandRefusal` returns it, and throws `CommandNotJudgedError` for every other error answer |
 | Derived command id | `deriveCommandId(outerCommandId, purpose)`: a UUIDv7-shaped id that is the same on every retry, for a nested command |
 
 ## Troubleshooting
