@@ -125,9 +125,13 @@ input,select,textarea{font:inherit;font-size:13px;padding:8px 10px;border:1px so
 .arr{align-self:center;color:#7a8893;font-weight:800}
 .ptile{flex:1 1 180px;border:1px solid #dfe5ea;border-radius:8px;padding:12px;background:#fff;display:flex;flex-direction:column;gap:4px}
 .cq{container-type:inline-size;width:100%}
+.tgl{width:28px;height:28px;flex:none;padding:0;border:0;border-radius:6px;background:transparent;color:#44515c;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.tgl svg{width:16px;height:16px}.tgl[aria-expanded="true"] svg{transform:rotate(90deg)}
+tr.det td{background:#f4f7f7;white-space:normal}
 /* Tablet (both orientations): nav becomes a top bar, touch-size controls */
 @container (max-width: 1279px){
 .btn,input,select,.seg button{min-height:44px}
+.tgl{width:44px;height:44px}
 .tab{min-height:44px;padding:10px 16px}
 .chk{min-height:44px;font-size:14px}.chk input{width:22px;height:22px}
 td{padding:10px 10px}
@@ -165,9 +169,6 @@ h1{font-size:21px}
 .gsearch{order:5;flex-basis:100%;max-width:none}
 .gctx{max-width:200px;overflow:hidden;text-overflow:ellipsis}
 }
-.tgl{width:28px;height:28px;flex:none;padding:0;border:0;border-radius:6px;background:transparent;color:#44515c;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
-.tgl svg{width:16px;height:16px}.tgl[aria-expanded="true"] svg{transform:rotate(90deg)}
-tr.det td{background:#f4f7f7;white-space:normal}
 </style>
 </helmet>
 <div class="cq" style="width:834px">
