@@ -169,7 +169,7 @@ export function requestBody(overrides: Partial<CreateInspectionRequestInput> = {
 export async function create(
   user: SeededUser,
   body: unknown,
-  extraPorts: Pick<QualityPorts, 'inspectionRequested'> = {},
+  extraPorts: Partial<Pick<QualityPorts, 'inspectionRequested' | 'lookupStockLocationType'>> = {},
 ) {
   const branch = branchOf(home(), 0);
   const command = createInspectionRequestCommand({

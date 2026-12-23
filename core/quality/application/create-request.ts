@@ -24,11 +24,13 @@ import {
   type FieldError,
 } from '@loomtiq/write';
 import { requestSave } from '../domain/permissions';
+import { findOpenRequestNumberOnKeys } from '../infra/disposition-repository';
 import { insertInspectionRequest, type NewInspectionRequest } from '../infra/request-repository';
 import {
   insertRequestStockKeys,
   type RequestStockKey,
 } from '../infra/request-stock-key-repository';
+import { DecisionRefusal } from './decision-refusal';
 import type { NamedRecord, QualityPorts } from './ports';
 
 export const INSPECTION_REQUEST_NUMBER_TYPE = 'inspection_request';
@@ -118,6 +120,30 @@ function checkStockKeysAddUp(input: CreateInspectionRequestInput): void {
   const total = input.stockKeys.reduce((sum, key) => addDecimal(sum, key.quantity.value), '0');
   if (compareDecimal(total, input.lot.quantity.value) !== 0) {
     refuse([{ field: 'stockKeys', message: qualityStockKeyErrors.doNotAddUp.message }]);
+  }
+}
+
+/**
+ * Refuses a request without a source document on stock that an open request already holds: its
+ * release would free stock that the other request's result keeps on hold. Receipts of one item into
+ * one place share a stock key, so a request with a source document is never refused here.
+ *
+ * Call it after `allocate`: the number series row stays locked until the commit, so of two creates
+ * at once the second waits there, and then reads the request of the first.
+ */
+async function refuseStockUnderInspection(
+  { input, tx }: CommandSession<CreateInspectionRequestInput>,
+  branchId: string,
+): Promise<void> {
+  if (input.sourceDocument !== null) {
+    return;
+  }
+  const stockKeyIds =
+    input.stockKeyId === null ? input.stockKeys.map((key) => key.stockKeyId) : [input.stockKeyId];
+  const openRequestNumber = await findOpenRequestNumberOnKeys(tx, { branchId, stockKeyIds });
+  if (openRequestNumber !== null) {
+    const field = input.stockKeyId === null ? 'stockKeys' : 'stockKeyId';
+    throw new DecisionRefusal(qualityStockKeyErrors.underInspection, field, [openRequestNumber]);
   }
 }
 
@@ -244,6 +270,7 @@ export function createInspectionRequestCommand(
         companyId: factory.companyId,
         documentType: INSPECTION_REQUEST_NUMBER_TYPE,
       });
+      await refuseStockUnderInspection(session, factory.branchId);
       const row = requestRow(input, { id: uuidv7(), branchId: factory.branchId, number, state });
       await storeRequest(session, row, stockKeyRows(input));
       const tell = factory.ports.inspectionRequested;
