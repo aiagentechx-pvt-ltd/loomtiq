@@ -61,7 +61,7 @@ function weightUnitOf({ load }: WeightUnitsRead, pickedCode: string): WeightUnit
 function usePackageRules(
   api: PurchasingEntryApi,
   weightUnits: WeightUnitsRead,
-  pickedWeightUnit: string,
+  pickedWeightUnitCode: string,
 ) {
   const loadTypes = useCallback(
     async () => ({ rows: (await api.packageTypes()).rows, nextPageToken: null }),
@@ -69,7 +69,7 @@ function usePackageRules(
   );
   const packageTypes = usePagedLoad(loadTypes);
   const packageRules: PackageRules = {
-    weightUnit: weightUnitOf(weightUnits, pickedWeightUnit),
+    weightUnit: weightUnitOf(weightUnits, pickedWeightUnitCode),
     packageTypes: packageTypes.state.kind === 'ready' ? packageTypes.state.rows : [],
   };
   return { packageTypes, packageRules };

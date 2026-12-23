@@ -35,7 +35,7 @@ export function enteredValueOf(
   return Object.hasOwn(attributes, code) ? (attributes[code] ?? '') : '';
 }
 
-function typedValueOf(
+function trimmedValueOf(
   { attributes }: TypeDependentFields,
   { code }: Pick<PackageAttribute, 'code'>,
 ): string {
@@ -48,7 +48,7 @@ export function attributeProblem(
   draft: TypeDependentFields,
   t: ReturnType<typeof useMessages>,
 ): string | null {
-  const typed = typedValueOf(draft, attribute);
+  const typed = trimmedValueOf(draft, attribute);
   if (typed === '') {
     return attribute.required ? t('purchasing.newExpectedReceipt.error.attributeRequired') : null;
   }
@@ -72,17 +72,17 @@ export function withType<Draft extends TypeDependentFields>(
   to: PackageType,
 ): Draft {
   const filled = (from?.attributes ?? []).filter(
-    (attribute) => typedValueOf(draft, attribute) !== '',
+    (attribute) => trimmedValueOf(draft, attribute) !== '',
   );
   const isKept = (attribute: PackageAttribute) => {
     const next = to.attributes.find(({ code }) => code === attribute.code);
-    return next !== undefined && canKeep(typedValueOf(draft, attribute), next);
+    return next !== undefined && canKeep(trimmedValueOf(draft, attribute), next);
   };
   return {
     ...draft,
     typeKey: to.typeKey,
     attributes: Object.fromEntries(
-      filled.filter(isKept).map((attribute) => [attribute.code, typedValueOf(draft, attribute)]),
+      filled.filter(isKept).map((attribute) => [attribute.code, trimmedValueOf(draft, attribute)]),
     ),
     droppedAttributes: filled.filter((attribute) => !isKept(attribute)).map(({ label }) => label),
   };
@@ -94,7 +94,7 @@ export function suppliedAttributesOf(
   type: PackageType | undefined,
 ): SuppliedAttribute[] {
   return (type?.attributes ?? []).flatMap((attribute) => {
-    const value = typedValueOf(draft, attribute);
+    const value = trimmedValueOf(draft, attribute);
     if (value === '') {
       return [];
     }

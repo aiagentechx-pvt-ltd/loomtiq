@@ -112,7 +112,7 @@ function AttributesRow({ line, draft, index, form }: Omit<PackageRowProps, 'onRe
           }
           dropped={draft.droppedAttributes}
           onChange={(values) => form.changePackage(line, { ...draft, attributes: values })}
-          onDismissDropped={() => form.dismissDropped(line, draft.key)}
+          onDismissDropped={() => form.dismissDroppedAttributes(line, draft.key)}
         />
       </td>
     </tr>

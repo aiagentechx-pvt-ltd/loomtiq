@@ -65,7 +65,7 @@ function useLineEntries(onEdit: () => void) {
       );
     },
     /** Nothing that is sent changes, so the answers to the last press stay. */
-    dismissDropped: (line: OpenOrderLine, key: string) => {
+    dismissDroppedAttributes: (line: OpenOrderLine, key: string) => {
       updateEntry(line, (entry) => ({
         ...entry,
         packages: entry.packages.map((draft) =>
