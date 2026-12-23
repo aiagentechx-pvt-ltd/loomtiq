@@ -3491,6 +3491,9 @@ export const en = {
   'floor.signIn.off.tapRow': 'Tap-card sign-in is not switched on yet',
   'floor.signIn.off.recent': 'Recent people are not available on this device now',
   'floor.pin.signingInAs': 'Signing in as {name}',
+  'floor.codePin.label': 'Employee ID',
+  'floor.codePin.continue': 'Continue',
+  'floor.codePin.invalid': 'This is not an employee ID. Type it as it is on your badge.',
   'floor.pin.notFinished': 'The sign-in did not finish. Check the network, then try again.',
   'floor.enrol.wrongLength': 'The length of the PIN has changed. Choose a new PIN.',
   'floor.enrol.tooSimple':

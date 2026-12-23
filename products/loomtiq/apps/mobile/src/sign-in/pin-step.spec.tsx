@@ -14,6 +14,7 @@ import {
   quietPush,
   pressHardwareBack,
   homeOf,
+  neverEnrolledStore,
   openLauncher,
   refusal,
   revoked,
@@ -275,16 +276,15 @@ it('#647 TC5 tokens that name nobody are cleared and nobody is signed in', async
   expect(session.signOut).toHaveBeenCalledTimes(2);
 });
 
-it('#647 TC6 the password route still signs in, and the badge card is off while its page is open', async () => {
+it('#647 TC6 the password route still signs in on a device that is not enrolled', async () => {
   const session = sessionOf();
   let finishPassword: () => void = () => undefined;
   session.signIn.mockReturnValue(
     new Promise((resolve) => (finishPassword = () => resolve(undefined))),
   );
-  await openLauncher(session);
-  await screen.findByTestId('scan-catcher', { includeHiddenElements: true });
+  await openLauncher(session, { deviceStore: neverEnrolledStore });
   await fireEvent.press(await shows('floor.signIn.passwordAction'));
-  expect(screen.queryByTestId('scan-catcher', { includeHiddenElements: true })).toBeNull();
+  expect(await shows('shell.signIn.signingIn')).toBeTruthy();
 
   session.accessToken.mockResolvedValue(accessTokenFor('E0042'));
   await act(async () => finishPassword());

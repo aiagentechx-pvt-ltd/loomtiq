@@ -98,6 +98,9 @@ export const hi: Catalogue = {
   'floor.signIn.off.tapRow': 'कार्ड छूकर साइन-इन अभी चालू नहीं है',
   'floor.signIn.off.recent': 'इस डिवाइस पर अभी हाल के लोग नहीं दिखाए जा सकते',
   'floor.pin.signingInAs': '{name} के रूप में साइन-इन',
+  'floor.codePin.label': 'कर्मचारी आईडी',
+  'floor.codePin.continue': 'आगे बढ़ें',
+  'floor.codePin.invalid': 'यह कर्मचारी आईडी नहीं है। जैसा बैज पर है, वैसा ही लिखें।',
   'floor.pin.notFinished': 'साइन-इन पूरा नहीं हुआ। नेटवर्क देखें, फिर कोशिश करें।',
   'floor.enrol.wrongLength': 'पिन की लंबाई बदल गई है। नया पिन चुनें।',
   'floor.enrol.tooSimple':

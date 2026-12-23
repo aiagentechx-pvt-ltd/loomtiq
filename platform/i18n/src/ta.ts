@@ -103,6 +103,9 @@ export const ta: Catalogue = {
   'floor.signIn.off.tapRow': 'கார்டைத் தொட்டு உள்நுழைவு இன்னும் இயக்கப்படவில்லை',
   'floor.signIn.off.recent': 'இந்தச் சாதனத்தில் இப்போது சமீபத்தியவர்களைக் காட்ட முடியாது',
   'floor.pin.signingInAs': '{name} என உள்நுழைவு',
+  'floor.codePin.label': 'பணியாளர் ஐடி',
+  'floor.codePin.continue': 'தொடரவும்',
+  'floor.codePin.invalid': 'இது பணியாளர் ஐடி அல்ல. பேட்ஜில் உள்ளபடி உள்ளிடவும்.',
   'floor.pin.notFinished': 'உள்நுழைவு முடியவில்லை. நெட்வொர்க்கைச் சரிபார்த்து மீண்டும் முயலவும்.',
   'floor.enrol.wrongLength': 'பின்னின் நீளம் மாறியுள்ளது. புதிய பின்னைத் தேர்ந்தெடுக்கவும்.',
   'floor.enrol.tooSimple':

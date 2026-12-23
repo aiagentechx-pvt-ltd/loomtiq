@@ -12,7 +12,9 @@ export type Phase =
   | { name: 'checking' }
   | SignedOutPhase
   | { name: 'enrolling' }
-  /** A person is named and has to enter their PIN. `shownName` is set only when they pressed their name. */
+  /** A person types their employee ID, for the PIN step after it. */
+  | { name: 'typingCode' }
+  /** A person is named and has to enter their PIN. `shownName` is left out after a badge. */
   | { name: 'pin'; person: FloorPerson; shownName?: string }
   /** A temporary PIN was right: the person has to choose their own. */
   | { name: 'settingPin'; changeTicket: string }
