@@ -4,6 +4,8 @@ import type { FloorDeviceState } from '../enrolment/use-floor-device';
 
 export interface EnrolmentNoticeProps {
   enrolment: FloorDeviceState;
+  /** A password sign-in is running: enrolling now would be cut off when it ends. */
+  waiting: boolean;
   onEnrol: () => void;
   onReadAgain: () => void;
 }
@@ -14,7 +16,12 @@ const LOST_ENROLMENT: Record<'refused' | 'storeFailed', MessageKey> = {
 };
 
 /** What the launcher says about this device's enrolment, and the one thing to do about it. */
-export function EnrolmentNotice({ enrolment, onEnrol, onReadAgain }: EnrolmentNoticeProps) {
+export function EnrolmentNotice({
+  enrolment,
+  waiting,
+  onEnrol,
+  onReadAgain,
+}: EnrolmentNoticeProps) {
   if (enrolment.name === 'notEnrolled') {
     return (
       <>
@@ -23,7 +30,11 @@ export function EnrolmentNotice({ enrolment, onEnrol, onReadAgain }: EnrolmentNo
             <MessageText messageKey={LOST_ENROLMENT[enrolment.reason]} />
           </FieldCard>
         )}
-        <FieldButton labelKey="floor.device.enrol" onPress={onEnrol} />
+        <FieldButton
+          labelKey="floor.device.enrol"
+          onPress={onEnrol}
+          offReasonKey={waiting ? 'shell.signIn.signingIn' : undefined}
+        />
       </>
     );
   }

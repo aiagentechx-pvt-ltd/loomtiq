@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo } from 'react-native';
 import type { MessageKey } from '@loomtiq/i18n';
 import {
   SignInError,
   SignInErrorCode,
   readFloorDevice,
   type DeviceCredentialStore,
-  type FloorDevice,
   type Reachability,
 } from '@loomtiq/mobile-kit';
 import { FieldButton, FieldCard, FloorFrame, MessageText, useMobileUi } from '@loomtiq/mobile-ui';
@@ -18,8 +18,8 @@ export interface EnrolDeviceProps {
   issuer: string;
   unitCode: string;
   connection: Reachability;
-  /** The service accepted the credential and this device has stored it. */
-  onEnrolled: (credential: string, device: FloorDevice) => void;
+  /** The service accepted the device code and this device has stored it. */
+  onEnrolled: () => void;
   /** Back to the sign-in screen, enrolled or not. */
   onClose: () => void;
 }
@@ -41,19 +41,21 @@ function checkProblem(error: unknown): MessageKey {
 /** Checks a device code with the service, then stores it; a code that is not accepted is never stored. */
 function useEnrolment({ store, issuer, onEnrolled }: EnrolDeviceProps) {
   const [step, setStep] = useState<EnrolStep>({ name: 'asking' });
+  // A ref, not `step`: a second scan can arrive before the 'checking' step is drawn.
   const checking = useRef(false);
   const closed = useRef(false);
   useEffect(() => {
+    // Set again here: strict mode runs the clean-up once before the screen stays.
     closed.current = false;
     return () => {
       closed.current = true;
     };
   }, []);
 
-  const enrolWith = async (credential: string): Promise<EnrolStep> => {
+  const enrolWith = async (deviceCode: string): Promise<EnrolStep> => {
     let device;
     try {
-      device = await readFloorDevice({ issuer, deviceCredential: credential });
+      device = await readFloorDevice({ issuer, deviceCredential: deviceCode });
     } catch (error) {
       return { name: 'asking', problemKey: checkProblem(error) };
     }
@@ -62,27 +64,48 @@ function useEnrolment({ store, issuer, onEnrolled }: EnrolDeviceProps) {
       return { name: 'asking' };
     }
     try {
-      await store.write({ secret: credential });
+      await store.write({ secret: deviceCode });
     } catch {
       return { name: 'asking', problemKey: 'floor.device.codeNotSaved' };
     }
-    onEnrolled(credential, device);
+    onEnrolled();
     return { name: 'enrolled', locationLabel: device.locationLabel };
   };
 
-  const takeCode = async (credential: string) => {
+  const takeCode = async (deviceCode: string) => {
     if (checking.current) {
       return;
     }
     checking.current = true;
     setStep({ name: 'checking' });
-    setStep(await enrolWith(credential));
+    setStep(await enrolWith(deviceCode));
     checking.current = false;
   };
 
-  const showProblem = (problemKey: MessageKey) => setStep({ name: 'asking', problemKey });
+  const cameraRefused = () => {
+    if (!checking.current) {
+      setStep({ name: 'asking', problemKey: 'floor.dock.device.cameraRefused' });
+    }
+  };
 
-  return { step, takeCode, showProblem };
+  return { step, takeCode, cameraRefused };
+}
+
+function messageOf(step: EnrolStep): MessageKey | undefined {
+  if (step.name === 'asking') {
+    return step.problemKey;
+  }
+  return step.name === 'checking' ? 'floor.device.checking' : 'floor.device.enrolled';
+}
+
+/** Speaks a message that appears away from the field: a screen reader stays on the field. */
+function useAnnouncement(messageKey: MessageKey | undefined) {
+  const { t } = useMobileUi();
+  useEffect(() => {
+    if (messageKey !== undefined) {
+      AccessibilityInfo.announceForAccessibility(t(messageKey));
+    }
+  }, [messageKey, t]);
 }
 
 function EnrolledCard({
@@ -111,7 +134,8 @@ function EnrolledCard({
  */
 export function EnrolDevice(props: EnrolDeviceProps) {
   const { t } = useMobileUi();
-  const { step, takeCode, showProblem } = useEnrolment(props);
+  const { step, takeCode, cameraRefused } = useEnrolment(props);
+  useAnnouncement(messageOf(step));
   useBackPress(props.onClose);
   return (
     <FloorFrame
@@ -125,7 +149,7 @@ export function EnrolDevice(props: EnrolDeviceProps) {
             onScan={takeCode}
             lastCode={undefined}
             placeholderKey="floor.device.codeHint"
-            onCameraRefused={() => showProblem('floor.dock.device.cameraRefused')}
+            onCameraRefused={cameraRefused}
           />
         )
       }

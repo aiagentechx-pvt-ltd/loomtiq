@@ -107,7 +107,7 @@ export const bn: Catalogue = {
     'ডিভাইস কোডটি যাচাই করা যায়নি, তাই কিছু সংরক্ষণ হয়নি। আবার চেষ্টা করুন।',
   'floor.device.codeNeedsNetwork':
     'ডিভাইস কোড নেটওয়ার্কের মাধ্যমে যাচাই হয়। সংযোগ করে আবার লিখুন।',
-  'floor.device.codeNotSaved': 'এই ডিভাইস কোডটি সংরক্ষণ করতে পারেনি। আবার লিখুন।',
+  'floor.device.codeNotSaved': 'কোডটি এই ডিভাইসে সংরক্ষণ করা যায়নি। আবার লিখুন।',
   'floor.device.enrolled': 'এই ডিভাইসটি নিবন্ধিত হয়েছে',
   'floor.device.place': 'যেখানে রাখা হয়: {place}',
   'floor.device.done': 'সাইন ইনে যান',

@@ -106,7 +106,7 @@ export const hi: Catalogue = {
     'डिवाइस कोड जाँचा नहीं जा सका, इसलिए कुछ सहेजा नहीं गया। फिर कोशिश करें।',
   'floor.device.codeNeedsNetwork':
     'डिवाइस कोड नेटवर्क से जाँचा जाता है। कनेक्ट करके इसे फिर से लिखें।',
-  'floor.device.codeNotSaved': 'यह डिवाइस कोड सहेज नहीं सका। इसे फिर से लिखें।',
+  'floor.device.codeNotSaved': 'कोड इस डिवाइस पर सहेजा नहीं जा सका। इसे फिर से लिखें।',
   'floor.device.enrolled': 'यह डिवाइस पंजीकृत है',
   'floor.device.place': 'जहाँ रखा जाता है: {place}',
   'floor.device.done': 'साइन इन पर जाएँ',

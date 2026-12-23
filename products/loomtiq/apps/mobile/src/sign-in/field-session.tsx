@@ -21,6 +21,7 @@ import { useRouteStack, type RouteStack } from '../navigation/use-route-stack';
 import { routeForScreen } from '../push/open-screen';
 import { signedInPersonFrom, type SignedInPerson } from '../home/signed-in-person';
 import type { AppSettings } from '../settings';
+import { EnrolmentNotice } from './enrolment-notice';
 import { idleDeadline, isIdleDue, millisecondsUntilDue } from './idle-timer';
 import { Launcher } from './launcher';
 
@@ -213,9 +214,14 @@ function PhaseScreen({
     <Launcher
       device={settings}
       connection={connection}
-      enrolment={floorDevice.state}
-      onEnrol={onEnrol}
-      onReadAgain={floorDevice.readAgain}
+      enrolmentNotice={
+        <EnrolmentNotice
+          enrolment={floorDevice.state}
+          waiting={phase.waiting}
+          onEnrol={onEnrol}
+          onReadAgain={floorDevice.readAgain}
+        />
+      }
       onSignIn={onSignIn}
       waiting={phase.waiting}
       failed={phase.failed}

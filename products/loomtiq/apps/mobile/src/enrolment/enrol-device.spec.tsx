@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { BackHandler } from 'react-native';
+import { AccessibilityInfo, BackHandler } from 'react-native';
 import { translate } from '@loomtiq/i18n';
 import {
   SignInError,
@@ -8,6 +8,7 @@ import {
   type SignInSession,
 } from '@loomtiq/mobile-kit';
 import { MobileUiProvider } from '@loomtiq/mobile-ui';
+import { CONNECTION_CHECK_SECONDS } from '../connection/use-connection';
 import { FieldSession } from '../sign-in/field-session';
 
 const DEVICE_CODE = 'device-code-of-the-gate-handheld';
@@ -64,20 +65,20 @@ const refused = () => jsonAnswer(401, { code: 'INVALID_DEVICE' });
 
 /** The device read answers with `answerDeviceRead`; every other call is the strip's `/health`. */
 function deviceReadAnswers(answerDeviceRead: () => Response | Promise<Response>) {
-  const deviceRead = jest.fn(answerDeviceRead);
+  const deviceRead = jest.fn((_body: unknown) => answerDeviceRead());
   jest
     .spyOn(globalThis, 'fetch')
-    .mockImplementation(async (address) =>
-      String(address).endsWith('/floor/device') ? deviceRead() : jsonAnswer(200, {}),
+    .mockImplementation(async (address, init) =>
+      String(address).endsWith('/floor/device') ? deviceRead(init?.body) : jsonAnswer(200, {}),
     );
   return deviceRead;
 }
 
-async function openApp(store: DeviceCredentialStore) {
+async function openApp(store: DeviceCredentialStore, signInSession = session) {
   await render(
     <MobileUiProvider>
       <FieldSession
-        session={session}
+        session={signInSession}
         settings={settings}
         deviceStore={store}
         openPush={() => ({ start: async () => undefined, stop: async () => undefined })}
@@ -94,6 +95,9 @@ async function enterDeviceCode() {
   await fireEvent.press(screen.getByLabelText(translate('floor.dock.submit')));
 }
 
+/** What the service was asked with the device code. */
+const deviceCodeSent = JSON.stringify({ deviceCredential: DEVICE_CODE });
+
 afterEach(() => jest.restoreAllMocks());
 
 it('#645 TC1 a device that was never enrolled offers the password route and an enrol button', async () => {
@@ -105,7 +109,7 @@ it('#645 TC1 a device that was never enrolled offers the password route and an e
 });
 
 it('#645 TC2 an accepted device code is stored, and the launcher then no longer asks to enrol', async () => {
-  deviceReadAnswers(accepted);
+  const deviceRead = deviceReadAnswers(accepted);
   const store = storeHolding(null);
   await openApp(store);
   await enterDeviceCode();
@@ -113,6 +117,7 @@ it('#645 TC2 an accepted device code is stored, and the launcher then no longer 
   expect(
     screen.getByText(translate('floor.device.place', { place: 'Fabric store door' })),
   ).toBeTruthy();
+  expect(deviceRead).toHaveBeenCalledWith(deviceCodeSent);
   expect(store.write).toHaveBeenCalledWith({ secret: DEVICE_CODE });
 
   await fireEvent.press(screen.getByText(translate('floor.device.done')));
@@ -186,7 +191,7 @@ it('#645 TC4 a stored device code is read at start, so the device is still enrol
   await openApp(storeHolding({ secret: DEVICE_CODE }));
   expect(await screen.findByText(translate('floor.signIn.scanTitle'))).toBeTruthy();
   await act(async () => undefined);
-  expect(deviceRead).toHaveBeenCalledTimes(1);
+  expect(deviceRead.mock.calls).toEqual([[deviceCodeSent]]);
   expect(screen.queryByText(translate('floor.device.enrol'))).toBeNull();
 });
 
@@ -208,7 +213,7 @@ it('#645 TC4 a stored code that cannot be read says so and asks to enrol again',
 
 it('#645 TC4 with no answer at start the launcher offers Try again, not a new enrolment', async () => {
   let reachable = false;
-  deviceReadAnswers(() =>
+  const deviceRead = deviceReadAnswers(() =>
     reachable ? accepted() : Promise.reject(new TypeError('Network request failed')),
   );
   await openApp(storeHolding({ secret: DEVICE_CODE }));
@@ -218,4 +223,58 @@ it('#645 TC4 with no answer at start the launcher offers Try again, not a new en
   reachable = true;
   await fireEvent.press(screen.getByText(translate('floor.device.tryAgain')));
   expect(screen.queryByText(translate('floor.device.notRead'))).toBeNull();
+  expect(screen.queryByText(translate('floor.device.enrol'))).toBeNull();
+  expect(deviceRead).toHaveBeenCalledTimes(2);
+});
+
+it('#645 TC4 when the network returns, a device that was not read is read again by itself', async () => {
+  jest.useFakeTimers();
+  try {
+    let reachable = false;
+    const deviceRead = jest.fn(accepted);
+    jest.spyOn(globalThis, 'fetch').mockImplementation(async (address) => {
+      if (!reachable) {
+        throw new TypeError('Network request failed');
+      }
+      return String(address).endsWith('/floor/device') ? deviceRead() : jsonAnswer(200, {});
+    });
+    await openApp(storeHolding({ secret: DEVICE_CODE }));
+    expect(await screen.findByText(translate('floor.device.notRead'))).toBeTruthy();
+
+    reachable = true;
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(CONNECTION_CHECK_SECONDS * 1000);
+    });
+    expect(screen.queryByText(translate('floor.device.notRead'))).toBeNull();
+    expect(deviceRead).toHaveBeenCalledTimes(1);
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+it('#645 TC3 a fault at the service is not called a wrong device code', async () => {
+  deviceReadAnswers(() => jsonAnswer(500, {}));
+  const store = storeHolding(null);
+  await openApp(store);
+  await enterDeviceCode();
+  expect(await screen.findByText(translate('floor.device.codeNotChecked'))).toBeTruthy();
+  expect(store.write).not.toHaveBeenCalled();
+});
+
+it('#645 TC3 a screen reader hears that the device code was refused', async () => {
+  const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+  deviceReadAnswers(refused);
+  await openApp(storeHolding(null));
+  await enterDeviceCode();
+  await screen.findByText(translate('floor.device.codeRefused'));
+  expect(announce).toHaveBeenLastCalledWith(translate('floor.device.codeRefused'));
+});
+
+it('#645 TC1 the enrol button is off while a password sign-in is running', async () => {
+  deviceReadAnswers(accepted);
+  await openApp(storeHolding(null), { ...session, signIn: () => new Promise(() => undefined) });
+  await enrolButton();
+  await fireEvent.press(screen.getByText(translate('floor.signIn.passwordAction')));
+  await fireEvent.press(screen.getByText(translate('floor.device.enrol')));
+  expect(screen.queryByText(translate('floor.device.enrolHint'))).toBeNull();
 });

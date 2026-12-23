@@ -29,13 +29,13 @@ A shared handheld is enrolled once: an administrator makes a device code in the 
 
 `src/enrolment/use-floor-device.ts` holds the enrolment. The launcher reads it from the service each time it shows, and again when the network is back after a read that failed:
 
-| What the launcher finds                                   | What it shows                                            |
-| --------------------------------------------------------- | -------------------------------------------------------- |
-| No device code stored                                     | "Enrol this device"                                      |
-| The service refuses the stored code (revoked or replaced) | "This device is no longer enrolled" and the enrol button |
-| Secure storage cannot be read                             | "The saved device code could not be read" and the button |
-| No answer yet since the app started                       | "The sign-in settings could not be read" and Try again   |
-| No answer, after an earlier good one                      | Nothing new: the last good answer stays                  |
+| What the launcher finds                                   | What it shows                                                         |
+| --------------------------------------------------------- | --------------------------------------------------------------------- |
+| No device code stored                                     | "Enrol this device"                                                   |
+| The service refuses the stored code (revoked or replaced) | "This device is no longer enrolled" and the enrol button              |
+| Secure storage cannot be read                             | "The saved device code could not be read" and the button              |
+| No answer yet since the app started                       | "The sign-in settings of this device could not be read" and Try again |
+| No answer, after an earlier good one                      | Nothing new: the last good answer stays                               |
 
 The unit, gate and idle minutes still come from the build settings above, not from the enrolment.
 
@@ -167,7 +167,7 @@ First build, with the Gradle cache partly warm: Gradle took 6 minutes 56 seconds
 | Field app       | This Expo development build, Android only.                                                                                                              |
 | Redirect scheme | `com.loomtiq.field`, the custom scheme the native sign-in redirect uses.                                                                                |
 | Launcher        | The signed-out screen: header, language row, the typed sign-in button, and the badge card, tap row and recent heading, each turned off with its reason. |
-| Device code     | The secret an administrator makes for one handheld. The app stores it at enrolment and sends it with every floor sign-in.                               |
+| Device code     | The secret an administrator makes for one handheld. The app stores it at enrolment. The kit and the sign-in service call it the device credential.      |
 | Enrolled device | A handheld that holds a device code the sign-in service accepts.                                                                                        |
 | Slot            | A launcher prop drawn turned off with a reason until its feature fills it.                                                                              |
 | Route           | One place the app can show (`AppRoute`).                                                                                                                |
