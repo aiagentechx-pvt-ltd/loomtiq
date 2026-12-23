@@ -26,6 +26,7 @@ import {
   findPurchaseOrder,
   insertPurchaseOrder,
   PURCHASE_ORDER_NUMBER_INDEX,
+  PURCHASE_ORDER_LINE_PRIMARY_KEY,
   PURCHASE_ORDER_SOURCE_INDEX,
   type NewPurchaseOrderLine,
   type PurchaseOrderRecord,
@@ -33,6 +34,7 @@ import {
 import { assertBranchInScope, invalid, notFound, refuseWith, versionConflict } from './errors';
 import type { PurchasingCommandOptions } from './options';
 import { assertQuantityDecimals } from './quantity-decimals';
+import { refuseStoredLineId } from './stored-line-id';
 
 const DEFAULT_SOURCE_SYSTEM = 'loomtiq';
 const PURCHASE_ORDER_NUMBER = 'purchase_order';
@@ -45,7 +47,7 @@ export function refuseArrived(source: OrderSource): never {
   return refuseWith(orderImportErrors.alreadyArrived, SOURCE_FIELD, source.externalId);
 }
 
-/** Two saves of one source can race, so the unique index has the last word. */
+/** Two saves can race on one source or one line id, so the unique indexes have the last word. */
 async function insertOrderOrRefuse(
   tx: AppDatabase,
   source: OrderSource | null,
@@ -57,6 +59,7 @@ async function insertOrderOrRefuse(
     if (source !== null && isUniqueViolationOn(error, PURCHASE_ORDER_SOURCE_INDEX)) {
       refuseArrived(source);
     }
+    refuseStoredLineId(error, PURCHASE_ORDER_LINE_PRIMARY_KEY);
     throw error;
   }
 }

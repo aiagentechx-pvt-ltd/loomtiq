@@ -66,6 +66,9 @@ export interface NewGoodsReceiptLine extends GoodsReceiptLineRecord {
   discrepancies: readonly NewDiscrepancy[];
 }
 
+/** The primary key of a receipt line: a client may choose the id, so it can already be stored. */
+export const GOODS_RECEIPT_LINE_PRIMARY_KEY = 'goods_receipt_line_pkey';
+
 /** Writes lines, their discrepancies and the discrepancies' photo links, three statements however many rows. */
 async function insertLines(
   tx: AppDatabase,
