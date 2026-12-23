@@ -10,7 +10,7 @@ const database = useTestDatabase();
 
 const SAVE_PATH = '/v1/purchasing/expected-receipts';
 const FABRIC_CODE = 'FAB-WOV-01';
-/** The most packages one line may declare hold together what the order line has open. */
+/** 500 rolls (`declaredUnitsPerLineMax`) of 0.12 m make the 60 m the seeded order line has open. */
 const METRES_PER_ROLL = '0.12';
 const OPEN_METRES = '60';
 /** The framework's default, which the routes without a sign-in keep. */
