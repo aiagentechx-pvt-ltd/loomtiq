@@ -14,6 +14,10 @@ export interface RequestFilter {
   readonly standardCode?: string;
   /** No request has an inspector in the slice, so a filter by one matches nothing. */
   readonly byInspector?: boolean;
+  /** Only requests of one receipt: the three are given together (the contract checks that). */
+  readonly receiptModule?: string;
+  readonly receiptType?: string;
+  readonly receiptId?: string;
 }
 
 export interface RequestPageQuery extends RequestFilter {
@@ -54,6 +58,15 @@ function filterConditions(tx: AppDatabase, filter: RequestFilter): SQL[] {
   }
   if (filter.byInspector === true) {
     conditions.push(sql`false`);
+  }
+  if (filter.receiptModule !== undefined) {
+    conditions.push(eq(inspectionRequest.sourceModule, filter.receiptModule));
+  }
+  if (filter.receiptType !== undefined) {
+    conditions.push(eq(inspectionRequest.sourceType, filter.receiptType));
+  }
+  if (filter.receiptId !== undefined) {
+    conditions.push(eq(inspectionRequest.sourceId, filter.receiptId));
   }
   return conditions;
 }

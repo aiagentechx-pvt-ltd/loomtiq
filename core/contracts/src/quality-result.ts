@@ -1,16 +1,18 @@
 import { z } from 'zod';
 import { code, commandId, inventoryCommandLimits, reference } from './inventory-commands';
 import {
-  inspectionSourceDocumentSchema,
   qualityLimits,
   qualityMessages,
+  receiptRefSchema,
   receiptResultVerdicts,
 } from './quality-request';
 
 export {
   receiptFailVerdict,
+  receiptRefSchema,
   receiptResultVerdicts,
   requestReceiptResultSchema,
+  type ReceiptRef,
   type RequestReceiptResult,
 } from './quality-request';
 
@@ -156,9 +158,6 @@ const receiptNote = z
   .max(qualityLimits.reasonLength, qualityMessages.reasonTooLong)
   .nullable()
   .default(null);
-
-/** The receipt is the request's source without the line: one GRN or ASN, not one line of it. */
-export const receiptRefSchema = inspectionSourceDocumentSchema.omit({ lineId: true });
 
 export const recordReceiptResultSchema = z
   .object({

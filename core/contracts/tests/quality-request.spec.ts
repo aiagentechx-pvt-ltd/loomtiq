@@ -333,6 +333,25 @@ describe('several stock keys on a request', () => {
     );
   });
 
+  it('#1006 TC8 takes the receipt filter as all three of module, type and id, or none', () => {
+    const receipt = {
+      receiptModule: 'purchasing',
+      receiptType: 'goods_receipt',
+      receiptId: 'GR-1',
+    };
+    expect(worklistQuerySchema.safeParse(receipt).success).toBe(true);
+    expect(worklistQuerySchema.safeParse({}).success).toBe(true);
+    for (const missing of Object.keys(receipt)) {
+      const partial = Object.fromEntries(
+        Object.entries(receipt).filter(([key]) => key !== missing),
+      );
+      const result = worklistQuerySchema.safeParse(partial);
+      expect(result.success).toBe(false);
+      expect(issuePaths(result)).toContain('receiptId');
+    }
+    expect(worklistQuerySchema.safeParse({ ...receipt, receiptModule: '' }).success).toBe(false);
+  });
+
   it('#1001 TC1 takes an optional standard code on the worklist query and on a started request', () => {
     expect(worklistQuerySchema.parse({}).standardCode).toBeUndefined();
     expect(worklistQuerySchema.parse({ standardCode: 'standard_a' }).standardCode).toBe(

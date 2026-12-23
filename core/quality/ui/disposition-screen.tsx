@@ -1,9 +1,10 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { DispositionResult, InspectionUnitView, WorklistRow } from '@loomtiq/contracts';
 import {
   ColumnPair,
   EmptyState,
   ErrorState,
+  InlineAlert,
   LoadingState,
   Stack,
   StatusChip,
@@ -14,13 +15,15 @@ import { DecisionEffect } from './decision-effect';
 import { DecisionForm } from './decision-form';
 import { releaseBlock, type DecidableChoice, type ReleaseBlock } from './disposition-options';
 import { DecisionTiles } from './decision-tiles';
+import { ReceiptDecisionActions } from './receipt-decision-actions';
+import { receiptFailed } from './receipt-failed';
 import {
   decisionStateKey,
   decisionSubtitle,
   isDecisionNeeded,
   type DecisionSubtitleText,
 } from './decision-header-facts';
-import { useInspectionView, type InspectionReads } from './inspection-view';
+import { useInspectionView, type InspectionReads, type InspectionView } from './inspection-view';
 import { usePartialRelease, type PartialBlock } from './partial-release';
 import type { QualityDecisionApi } from './quality-read-api';
 import { ReceivingFindingsSection } from './receiving-findings';
@@ -118,10 +121,98 @@ function undecidedWords(row: WorklistRow): MessageKey {
 }
 
 /** What is chosen: the inspector's pick, else Release while the result allows it. A blocked choice is never picked for them. */
-function useChoice(block: ReleaseBlock | null) {
+function useChoice(block: ReleaseBlock | null, receiptBlocksRelease: boolean) {
   const [chosen, setChosen] = useState<DecidableChoice | null>(null);
-  const choice = chosen ?? (block === null ? 'release' : null);
+  const releaseAllowed = !receiptBlocksRelease && block === null;
+  const choice = chosen ?? (releaseAllowed ? 'release' : null);
   return [choice, setChosen] as const;
+}
+
+function partialBlockedMessage(
+  row: WorklistRow,
+  block: PartialBlock | null,
+  t: ReturnType<typeof useMessages>,
+): string | null {
+  if (receiptFailed(row)) {
+    return t('quality.disposition.release.blocked.receipt');
+  }
+  return block === null ? null : t(partialBlockWords[block]);
+}
+
+function releaseBlockedMessage(
+  row: WorklistRow,
+  block: ReleaseBlock | null,
+  t: ReturnType<typeof useMessages>,
+): string | null {
+  if (receiptFailed(row)) {
+    return t('quality.disposition.release.blocked.receipt');
+  }
+  if (block === null) {
+    return null;
+  }
+  return t(releaseBlockWords[block]);
+}
+
+interface DispositionStackProps {
+  api: QualityDecisionApi;
+  row: WorklistRow;
+  canDecide: boolean;
+  view: InspectionView | null;
+  inspection: ReturnType<typeof useInspectionView>;
+  choice: DecidableChoice | null;
+  onChoiceChange: (choice: DecidableChoice) => void;
+  releaseBlockedWords: string | null;
+  partialBlockedWords: string | null;
+  rejectedStockKeys: readonly string[];
+  onRejectToggle: (stockKeyId: string, isRejected: boolean) => void;
+  decidedHere: boolean;
+  onDecided: (result: DispositionResult) => void;
+  onReceiptChanged: () => void;
+  refreshFailed: boolean;
+}
+
+function DispositionStack({
+  view,
+  inspection,
+  partialBlockedWords,
+  ...props
+}: DispositionStackProps) {
+  const t = useMessages();
+  const units = view?.run.units ?? [];
+  const isDecidable = isDecisionNeeded(props.row.state);
+  return (
+    <Stack>
+      {props.refreshFailed ? (
+        <InlineAlert tone="error" title={t('quality.receipt.refresh.error')} />
+      ) : null}
+      <ReceiptDecisionActions
+        api={props.api}
+        row={props.row}
+        canDecide={props.canDecide}
+        onChanged={props.onReceiptChanged}
+      />
+      <DecisionTiles view={view} unitCount={props.row.unitCount} />
+      <TestResultsCard inspection={inspection} unitCount={props.row.unitCount} />
+      <ReceivingFindingsSection api={props.api} requestId={props.row.requestId} />
+      {isDecidable ? null : <p role="status">{t(undecidedWords(props.row))}</p>}
+      {isDecidable ? (
+        <DecisionColumns
+          api={props.api}
+          row={props.row}
+          canDecide={props.canDecide}
+          choice={props.choice}
+          onChoiceChange={props.onChoiceChange}
+          releaseBlockedWords={props.releaseBlockedWords}
+          partialBlockedWords={partialBlockedWords}
+          units={units}
+          rejectedStockKeys={props.rejectedStockKeys}
+          onRejectToggle={props.onRejectToggle}
+          isDecidedHere={props.decidedHere}
+          onDecided={props.onDecided}
+        />
+      ) : null}
+    </Stack>
+  );
 }
 
 function DispositionBody({
@@ -129,24 +220,27 @@ function DispositionBody({
   row,
   canDecide,
   onDecided,
+  onReceiptChanged,
+  refreshFailed,
   inspectionApi,
 }: {
   api: QualityDecisionApi;
   row: WorklistRow;
   canDecide: boolean;
   onDecided: (result: DispositionResult) => void;
+  onReceiptChanged: () => void;
+  refreshFailed: boolean;
   inspectionApi: InspectionReads | undefined;
 }) {
   const t = useMessages();
   const inspection = useInspectionView(inspectionApi, row.requestId);
   const view = inspection.kind === 'ready' ? inspection.view : null;
   const block = releaseBlock(view?.run ?? null);
-  const releaseBlockedWords = block === null ? null : t(releaseBlockWords[block]);
-  // A decision made on this page leaves the row as loaded, so the panel would describe a choice already made.
+  const releaseBlockedWords = releaseBlockedMessage(row, block, t);
+  // A decision made here keeps the form's result words, so What this changes is hidden.
   const [decidedHere, setDecidedHere] = useState(false);
-  const [choice, setChoice] = useChoice(block);
+  const [choice, setChoice] = useChoice(block, receiptFailed(row));
   const partial = usePartialRelease(view?.run ?? null);
-  const isDecidable = isDecisionNeeded(row.state);
   return (
     <PageFrame
       crumbs={[...dispositionCrumbs, { label: row.number }]}
@@ -155,34 +249,75 @@ function DispositionBody({
       subtitle={decisionSubtitle(row, subtitleText(t))}
       actions={<HeaderChips row={row} decidedHere={decidedHere} />}
     >
-      <Stack>
-        <DecisionTiles view={view} unitCount={row.unitCount} />
-        <TestResultsCard inspection={inspection} unitCount={row.unitCount} />
-        <ReceivingFindingsSection api={api} requestId={row.requestId} />
-        {isDecidable ? null : <p role="status">{t(undecidedWords(row))}</p>}
-        {isDecidable ? (
-          <DecisionColumns
-            api={api}
-            row={row}
-            canDecide={canDecide}
-            choice={choice}
-            onChoiceChange={setChoice}
-            releaseBlockedWords={releaseBlockedWords}
-            partialBlockedWords={
-              partial.block === null ? null : t(partialBlockWords[partial.block])
-            }
-            units={view?.run.units ?? []}
-            rejectedStockKeys={partial.rejectedStockKeys}
-            onRejectToggle={partial.toggleReject}
-            isDecidedHere={decidedHere}
-            onDecided={(result) => {
-              setDecidedHere(true);
-              onDecided(result);
-            }}
-          />
-        ) : null}
-      </Stack>
+      <DispositionStack
+        api={api}
+        row={row}
+        canDecide={canDecide}
+        view={view}
+        inspection={inspection}
+        choice={choice}
+        onChoiceChange={setChoice}
+        releaseBlockedWords={releaseBlockedWords}
+        partialBlockedWords={partialBlockedMessage(row, partial.block, t)}
+        rejectedStockKeys={partial.rejectedStockKeys}
+        onRejectToggle={partial.toggleReject}
+        decidedHere={decidedHere}
+        onReceiptChanged={onReceiptChanged}
+        refreshFailed={refreshFailed}
+        onDecided={(result) => {
+          setDecidedHere(true);
+          onDecided(result);
+        }}
+      />
     </PageFrame>
+  );
+}
+
+function RefreshedDispositionBody({
+  api,
+  requestId,
+  initialRow,
+  canDecide,
+  onDecided,
+  inspectionApi,
+}: {
+  api: QualityDecisionApi;
+  requestId: string;
+  initialRow: WorklistRow;
+  canDecide: boolean;
+  onDecided: (result: DispositionResult) => void;
+  inspectionApi: InspectionReads | undefined;
+}) {
+  const [row, setRow] = useState(initialRow);
+  const [refreshFailed, setRefreshFailed] = useState(false);
+  useEffect(() => {
+    setRow(initialRow);
+  }, [initialRow]);
+  const refreshRow = useCallback(() => {
+    void api.request(requestId).then(
+      (next) => {
+        if (next === null) {
+          setRefreshFailed(true);
+          return;
+        }
+        setRow(next);
+        setRefreshFailed(false);
+      },
+      () => {
+        setRefreshFailed(true);
+      },
+    );
+  }, [api, requestId]);
+  return (
+    <DispositionBody
+      api={api}
+      row={row}
+      canDecide={canDecide}
+      onDecided={onDecided}
+      onReceiptChanged={refreshRow}
+      refreshFailed={refreshFailed}
+      inspectionApi={inspectionApi}
+    />
   );
 }
 
@@ -219,9 +354,10 @@ export function DispositionScreen({
     );
   }
   return (
-    <DispositionBody
+    <RefreshedDispositionBody
       api={api}
-      row={row}
+      requestId={requestId}
+      initialRow={row}
       canDecide={canDecide}
       onDecided={onDecided}
       inspectionApi={inspectionApi}
