@@ -16,7 +16,7 @@ A settled cookie request from a staff user with one assignment (bootstrap off, n
 
 `grantedKeysOf(tx, userId)` and `bootstrapOwnersOf(tx)` are small host-facing readers (HOST-2): the demo seed builds its write context from the signed-in owner's real grants, and finds that owner after the first development sign-in.
 
-`GET /auth/context` also answers `businessDate`: the active branch's date from the `businessToday` port, `null` when the request has no branch (ACC-FA01). A client shows it and never works it out from an instant.
+`GET /auth/context` also answers `businessDate`: the active branch's date from the `businessToday` port, `null` when the request has no branch (ACC-FA01). A client shows it and never works it out from an instant. It answers `timeZone` too, the active branch's IANA zone, `null` when the branch has none or the request has no branch: a client shows instants in it, and dates a new document by it (#1042).
 
 Integration tests use `@loomtiq/testing` and `createTestIssuer()`. Tokens are checked with `createLocalJWKSet(issuer.jwks())`.
 
@@ -56,38 +56,38 @@ A supplier user (`user_kind` `supplier`) signs in like staff, through the same I
 
 `GET /auth/branches` reads names through the `branchNameList` option of `AccessModule.register` (`BranchNameListReader`, exported from `index.ts`): one call per distinct winning assignment, so a company-level assignment reaching five branches is one read. A branch reached by a branch-level and a company-level assignment is read under the branch-level one. Without the option nothing is listed. The `branchNames` option is read only for the branch label.
 
-| Symptom | Cause |
-| --- | --- |
+| Symptom                                                         | Cause                                                 |
+| --------------------------------------------------------------- | ----------------------------------------------------- |
 | `GET /auth/branches` fails with "gave no answer for branch ..." | The list reader left a requested id out of its answer |
 
 ## Glossary
 
-| Term | Meaning |
-| --- | --- |
-| preferences | The signed-in user's My Home arrangement, Quick access, pinned modules and start page (`GET`/`PATCH /auth/preferences`). One `user_preference` row per user; `shellLayout` is refused until ADR-0015 |
-| push device | One install of the field app that a person signed in on: `push_device`, keyed by `device_install_id`, holding the person's push token |
-| supplier user | A user whose `user_kind` is `supplier`: a person at a supplier who acts only for that supplier, named by `party_id` (ADR-0031 D1) |
-| user kind | `app_user.user_kind`, `staff` (the default) or `supplier`. A supplier row must carry a `party_id` and a staff row must not (`app_user_party_chk`) |
-| session supplier | The supplier the signed-in user acts for, read by `access.session_party_id()` from `app.tenant_id` and `app.user_id`. Null for staff and for a user id with no row (ADR-0031 D4) |
+| Term             | Meaning                                                                                                                                                                                              |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| preferences      | The signed-in user's My Home arrangement, Quick access, pinned modules and start page (`GET`/`PATCH /auth/preferences`). One `user_preference` row per user; `shellLayout` is refused until ADR-0015 |
+| push device      | One install of the field app that a person signed in on: `push_device`, keyed by `device_install_id`, holding the person's push token                                                                |
+| supplier user    | A user whose `user_kind` is `supplier`: a person at a supplier who acts only for that supplier, named by `party_id` (ADR-0031 D1)                                                                    |
+| user kind        | `app_user.user_kind`, `staff` (the default) or `supplier`. A supplier row must carry a `party_id` and a staff row must not (`app_user_party_chk`)                                                    |
+| session supplier | The supplier the signed-in user acts for, read by `access.session_party_id()` from `app.tenant_id` and `app.user_id`. Null for staff and for a user id with no row (ADR-0031 D4)                     |
 
 ## Troubleshooting
 
-| Symptom | Likely cause |
-| --- | --- |
-| 400 `party_not_active_supplier` on an invitation | The party is unknown, not a supplier, or inactive, or the tenant's plan lacks `portals`, or the host did not pass `suppliers` |
-| 400 `login_id_needs_supplier_code` | The login ID is not `<supplier code>.<name>` (for example `SUP-0001.asha`), or the name after the dot is empty |
-| 400 `login_id_is_employee_code` | Workforce has an employee with this code, active or not. Choose another login |
-| 400 `supplier_role_too_wide` | The role holds a key outside `supplierPortal.roleKeys`; the field names the first one. Without `supplierPortal` a supplier role may hold no key |
-| 403 `AUTH-006` on an invitation | A branch is outside the buyer's scope |
-| 400 on `employeeCode` or `loginId` on an invitation | The login ID is already in IAM or on another user |
-| 409 `ENT-001` on an invitation | No named-user seat is left in the plan |
-| My Home layout not saved | `PATCH /auth/preferences` failed (network or WRITE-001), or the API was still answering 404 before this table existed |
-| Push token not stored after sign-in | `POST /v1/access/push-devices` was refused (400 on `token` over 4096 characters, `deviceInstallId` not a UUID or `commandId` not a UUIDv7), or the user is a supplier user (403) |
-| Another person's token replaced mine | The same install id was registered by them: one row per install, and the last sign-in on the device owns it |
-| 403 for a supplier user on a staff route | The key is not in `supplierPortal.routeKeys`, or an `@Authenticated` route lacks `@PartyAllowed()`. The guard refuses it with a missing-permission error naming the key. Staff are not affected |
-| 429 `rate_limited` for a supplier user | More than 120 requests or 20 writes a minute for the user, or 600 a minute from one address (`request.ip`), counted per process. `Retry-After` gives the seconds left. Wait, then retry |
+| Symptom                                                           | Likely cause                                                                                                                                                                                                                               |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 400 `party_not_active_supplier` on an invitation                  | The party is unknown, not a supplier, or inactive, or the tenant's plan lacks `portals`, or the host did not pass `suppliers`                                                                                                              |
+| 400 `login_id_needs_supplier_code`                                | The login ID is not `<supplier code>.<name>` (for example `SUP-0001.asha`), or the name after the dot is empty                                                                                                                             |
+| 400 `login_id_is_employee_code`                                   | Workforce has an employee with this code, active or not. Choose another login                                                                                                                                                              |
+| 400 `supplier_role_too_wide`                                      | The role holds a key outside `supplierPortal.roleKeys`; the field names the first one. Without `supplierPortal` a supplier role may hold no key                                                                                            |
+| 403 `AUTH-006` on an invitation                                   | A branch is outside the buyer's scope                                                                                                                                                                                                      |
+| 400 on `employeeCode` or `loginId` on an invitation               | The login ID is already in IAM or on another user                                                                                                                                                                                          |
+| 409 `ENT-001` on an invitation                                    | No named-user seat is left in the plan                                                                                                                                                                                                     |
+| My Home layout not saved                                          | `PATCH /auth/preferences` failed (network or WRITE-001), or the API was still answering 404 before this table existed                                                                                                                      |
+| Push token not stored after sign-in                               | `POST /v1/access/push-devices` was refused (400 on `token` over 4096 characters, `deviceInstallId` not a UUID or `commandId` not a UUIDv7), or the user is a supplier user (403)                                                           |
+| Another person's token replaced mine                              | The same install id was registered by them: one row per install, and the last sign-in on the device owns it                                                                                                                                |
+| 403 for a supplier user on a staff route                          | The key is not in `supplierPortal.routeKeys`, or an `@Authenticated` route lacks `@PartyAllowed()`. The guard refuses it with a missing-permission error naming the key. Staff are not affected                                            |
+| 429 `rate_limited` for a supplier user                            | More than 120 requests or 20 writes a minute for the user, or 600 a minute from one address (`request.ip`), counted per process. `Retry-After` gives the seconds left. Wait, then retry                                                    |
 | Role list shows an old name or user count after a permission save | The save swaps the saved role into the list without reading it again; the list keeps that row's user count, since the save response has none. Create, deactivate and reactivate read the lists again, so reload the page for other changes |
-| User list shows an old email after a save | The save swaps the saved user into the list without reading it again. A change to the sorted column (name), a search, a filter, a create or a status change reads the list again. Reload the page for other changes |
+| User list shows an old email after a save                         | The save swaps the saved user into the list without reading it again. A change to the sorted column (name), a search, a filter, a create or a status change reads the list again. Reload the page for other changes                        |
 
 ## Floor devices
 
@@ -96,13 +96,13 @@ A corporate administrator lists, enrols and revokes floor devices (`access.devic
 - Enrolment answers the device credential once. A repeat with the same `commandId` returns the stored device with `deviceCredential: null` and makes no second device; the same id with other content is `idempotency_conflict`. Revoke with a stale `version` is `WRITE-003`.
 - The audit entity is `floor_device`. The row names the branch and label, never the credential.
 
-| Symptom | Cause |
-| --- | --- |
-| 404 `WRITE-002` on every `/access/devices` route | The host did not pass `floor` |
-| 403 `AUTH-006` on enrolment | The branch is outside the caller's scope |
-| An enrolment answered `deviceCredential: null` | That `commandId` was used before; the credential is shown once. Revoke the device and enrol again |
+| Symptom                                                                | Cause                                                                                                                                                             |
+| ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 404 `WRITE-002` on every `/access/devices` route                       | The host did not pass `floor`                                                                                                                                     |
+| 403 `AUTH-006` on enrolment                                            | The branch is outside the caller's scope                                                                                                                          |
+| An enrolment answered `deviceCredential: null`                         | That `commandId` was used before; the credential is shown once. Revoke the device and enrol again                                                                 |
 | The Devices screen says a device "was added earlier" and shows no code | The screen sent the same enrolment again after a lost answer and got `deviceCredential: null`. The code cannot be shown again: revoke the device and add it again |
-| A revoke says someone else changed the device | `WRITE-003`. The screen takes the device from `conflict.server` into the list. If it is still active, revoke again; if it is revoked, there is nothing left to do |
+| A revoke says someone else changed the device                          | `WRITE-003`. The screen takes the device from `conflict.server` into the list. If it is still active, revoke again; if it is revoked, there is nothing left to do |
 
 ## Floor badges
 
@@ -112,12 +112,12 @@ A corporate administrator issues and revokes a person's floor badge (`access.bad
 - The audit entity is `badge`, keyed by the person. An issue is an `insert` row (person, issue time, expiry). A second issue, when IAM says the person holds a badge (`readBadge`), first writes an `update` row that revokes the old badge. IAM keeps one badge per person.
 - A revoke of a person who holds no badge is `WRITE-002`.
 
-| Symptom | Cause |
-| --- | --- |
-| 404 `WRITE-002` on issue | The host did not pass `floor`, or the person is not a user of this customer |
+| Symptom                                | Cause                                                                                              |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| 404 `WRITE-002` on issue               | The host did not pass `floor`, or the person is not a user of this customer                        |
 | 400 `WRITE-001` on issue, field `user` | The person is inactive (reactivate the user first) or a supplier user (floor badges are for staff) |
-| 404 `WRITE-002` on revoke | The person holds no badge: none was issued, or it is already revoked |
-| An issue answered `qrPayload: null` | That `commandId` was used before; the QR text is shown once. Issue a new badge |
+| 404 `WRITE-002` on revoke              | The person holds no badge: none was issued, or it is already revoked                               |
+| An issue answered `qrPayload: null`    | That `commandId` was used before; the QR text is shown once. Issue a new badge                     |
 
 ## Temporary PINs
 
@@ -127,17 +127,17 @@ A corporate administrator issues a temporary floor PIN for a person (`access.pin
 - The audit entity is `pin_issue`, keyed by the person: who checked, the check method, the time and the expiry. It is the password-change activity in the security audit log.
 - A new issue for the same person replaces the earlier PIN: the last one works.
 
-| Symptom | Cause |
-| --- | --- |
-| 404 `WRITE-002` on issue | The host did not pass `floor`, or the person is not a user of this customer |
-| 400 `WRITE-001` on field `user` | The person is inactive (reactivate them first) or is a supplier user |
+| Symptom                                | Cause                                                                                                             |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| 404 `WRITE-002` on issue               | The host did not pass `floor`, or the person is not a user of this customer                                       |
+| 400 `WRITE-001` on field `user`        | The person is inactive (reactivate them first) or is a supplier user                                              |
 | An issue answered `temporaryPin: null` | That `commandId` was used before, or another call with it committed first; the PIN is shown once. Issue a new PIN |
 
 ## A person's floor state
 
 `GET /v1/access/people/:userId/floor` answers `{ badge, pin }` for one person: the badge they hold now (`userId`, `issuedAt`, `expiresAt`) or `null`, and the PIN state, `none`, `must-change` (a temporary PIN waiting for the person to change it) or `set`. A corporate administrator with `access.badges.save` or `access.pins.save` may read it. The answer never holds the QR text or the PIN.
 
-| Symptom | Cause |
-| --- | --- |
+| Symptom         | Cause                                                                                             |
+| --------------- | ------------------------------------------------------------------------------------------------- |
 | 404 `WRITE-002` | The host did not pass `floor`, the id is not a UUID, or the person is not a user of this customer |
-| 403 `AUTH-005` | The caller holds neither floor key, or is not at corporate scope |
+| 403 `AUTH-005`  | The caller holds neither floor key, or is not at corporate scope                                  |

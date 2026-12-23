@@ -80,7 +80,7 @@ function installFetch(input: {
   refused?: string[];
   branchLabels?: MenuResponse['branchLabels'];
   branches?: MenuResponse['branchOptions'];
-  /** The `data` of `GET /auth/context`; without it the read is refused. */
+  /** The `data` of `GET /auth/context`; without it a branch in UTC answers. */
   context?: WorkingContext;
   contextStatus?: number;
   /** `GET /auth/branch-access`; without it the read is refused. */
@@ -152,10 +152,10 @@ function installFetch(input: {
     if (path.endsWith('/auth/sessions/end-others') && input.endOthers) {
       return input.endOthers();
     }
-    if (path.endsWith('/auth/context') && input.context) {
+    if (path.endsWith('/auth/context')) {
       return input.contextStatus
         ? json({ code: 'SHELL-500', message: 'down' }, input.contextStatus)
-        : envelope(input.context);
+        : envelope(input.context ?? workingContext);
     }
     return json({ code: 'AUTH-001' }, 401);
   });
@@ -177,6 +177,7 @@ const workingContext: WorkingContext = {
   branch: { id: 'branch-a', code: 'RIV', name: 'Riverside plant' },
   employee: { code: '104382', name: 'Priya Nair' },
   lastSignInAt: '2026-11-17T12:34:00.000Z',
+  timeZone: 'UTC',
 };
 
 function storedLayout(): { config: { collapsed: boolean; theme: string } } | null {
@@ -612,7 +613,10 @@ describe('App shell', () => {
     }
 
     it('greets with the division, employee code and last sign-in', async () => {
-      vi.stubGlobal('fetch', installFetch({ menu: menu(), context: workingContext }));
+      vi.stubGlobal(
+        'fetch',
+        installFetch({ menu: menu(), context: { ...workingContext, timeZone: 'Asia/Dhaka' } }),
+      );
       renderAt('/', []);
       expect(
         await screen.findByRole('heading', {
@@ -620,10 +624,9 @@ describe('App shell', () => {
           name: /^Good (morning|afternoon|evening), Priya Nair$/,
         }),
       ).toBeTruthy();
-      // The web app gives the kit no time zone yet, so the instant shows in UTC.
       await waitFor(async () =>
         expect((await greetingLine()).textContent).toMatch(
-          /^Processing · 104382 · Last sign-in 17 Nov 2026, 12:34/,
+          /^Processing · 104382 · Last sign-in 17 Nov 2026, 18:34/,
         ),
       );
     });
@@ -976,9 +979,9 @@ describe('App shell', () => {
     const menus = callsTo(fetchMock, '/auth/menu');
     expect(sentBranch(menus.at(-1)?.[1])).toBe('branch-b');
     expect(sessionStorage.getItem('loomtiq.tab.branch')).toBe('branch-b');
-    expect(
-      (await screen.findByText('Now in Hillside plant')).closest('[role="status"]'),
-    ).not.toBe(null);
+    expect((await screen.findByText('Now in Hillside plant')).closest('[role="status"]')).not.toBe(
+      null,
+    );
     const form = document.querySelector('form');
     expect(form?.getAttribute('action')).toBe('/auth/logout');
     expect(form?.getAttribute('method')).toBe('post');
@@ -1043,9 +1046,7 @@ describe('App shell', () => {
     vi.stubGlobal('fetch', fetchMock);
     renderAt('/master-data/organisation', [route(async () => ({ default: Probe }))]);
     expect(await screen.findByText('mount-1')).toBeTruthy();
-    expect(screen.getByRole('button', { name: /^Branch: / })).toHaveTextContent(
-      'Hillside plant',
-    );
+    expect(screen.getByRole('button', { name: /^Branch: / })).toHaveTextContent('Hillside plant');
     // The branch leaves the user's scope; the next session check is refused for it.
     refused.push('branch-b');
     document.dispatchEvent(new Event('visibilitychange'));
@@ -1157,7 +1158,9 @@ describe('App shell', () => {
     refused.push('branch-b');
     document.dispatchEvent(new Event('visibilitychange'));
     await vi.waitFor(() =>
-      expect(screen.getByRole('button', { name: /^Branch: / })).toHaveTextContent('Riverside plant'),
+      expect(screen.getByRole('button', { name: /^Branch: / })).toHaveTextContent(
+        'Riverside plant',
+      ),
     );
     expect(screen.getByText('form-clean')).toBeTruthy();
   });
@@ -1427,9 +1430,7 @@ describe('Session states', () => {
     let replaced = false;
     fetchWith({
       '/auth/session': () =>
-        replaced
-          ? json({ code: 'AUTH-012', message: 'replaced' }, 401)
-          : envelope(activeSession),
+        replaced ? json({ code: 'AUTH-012', message: 'replaced' }, 401) : envelope(activeSession),
     });
     renderAt('/master-data/organisation', page());
     expect(await screen.findByText('loaded-page')).toBeTruthy();
@@ -1442,8 +1443,7 @@ describe('Session states', () => {
   it('goes to the sign-in page, timed out, when the session check says expired', async () => {
     let expired = false;
     fetchWith({
-      '/auth/session': () =>
-        envelope({ ...activeSession, state: expired ? 'expired' : 'active' }),
+      '/auth/session': () => envelope({ ...activeSession, state: expired ? 'expired' : 'active' }),
     });
     renderAt('/master-data/organisation', page());
     expect(await screen.findByText('loaded-page')).toBeTruthy();
@@ -1483,8 +1483,7 @@ describe('Session states', () => {
 
   it('keeps the warning at 0:00 while the server has not yet locked', async () => {
     fetchWith({
-      '/auth/session': () =>
-        envelope({ ...activeSession, warnAtSeconds: 0, idleLimitSeconds: 1 }),
+      '/auth/session': () => envelope({ ...activeSession, warnAtSeconds: 0, idleLimitSeconds: 1 }),
     });
     renderAt('/master-data/organisation', page());
     const dialog = await screen.findByRole('dialog', { name: 'Still there?' }, { timeout: 3000 });
@@ -1589,8 +1588,7 @@ describe('Session states', () => {
   it('shows the lock screen without a name after a reload while locked', async () => {
     fetchWith({
       '/auth/menu': () => json({ code: 'AUTH-011', message: 'locked' }, 403),
-      '/auth/session': () =>
-        envelope({ ...activeSession, idleLimitSeconds: 600, state: 'locked' }),
+      '/auth/session': () => envelope({ ...activeSession, idleLimitSeconds: 600, state: 'locked' }),
     });
     renderAt('/master-data/organisation', page());
     expect(
@@ -1895,9 +1893,7 @@ describe('All modules and pins', () => {
         .getAllByRole('link')
         .map((link) => link.textContent),
     ).toEqual(['Master data']);
-    fireEvent.click(
-      within(launcher).getByRole('button', { name: 'Unpin Master data from rail' }),
-    );
+    fireEvent.click(within(launcher).getByRole('button', { name: 'Unpin Master data from rail' }));
     await waitFor(() => expect(railNames()).toEqual(['My Home', 'More']));
     await waitFor(() => expect(savedPreferences()).toContainEqual({ pinnedModules: [] }));
     fireEvent.click(within(launcher).getByRole('button', { name: 'Pin Master data to rail' }));

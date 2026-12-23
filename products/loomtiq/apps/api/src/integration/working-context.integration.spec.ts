@@ -340,6 +340,7 @@ describe('working context: the branch per tab and GET /auth/context', () => {
         division: null,
         branch: { id: first.id, code: first.code, name: first.name },
         businessDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+        timeZone: null,
         employee: { code: 'CO-1', name: 'Name of CO-1' },
         lastSignInAt: null,
       });
@@ -398,6 +399,16 @@ describe('working context: the branch per tab and GET /auth/context', () => {
       expect(context.businessDate).not.toBe(plainDateIn(null, now));
     });
 
+    it('#1042 TC1 gives the time zone stored on the branch', async () => {
+      const [first, second] = branches();
+      await setZone(first.id, 'Asia/Dhaka');
+      const user = await makeUser('CO-13', [{ level: 'corporate' }]);
+      const bearer = await user.token();
+
+      expect((await contextOf(bearer, first.id)).timeZone).toBe('Asia/Dhaka');
+      expect((await contextOf(bearer, second.id)).timeZone).toBeNull();
+    });
+
     it('ACC-FA01 TC2 gives a null business date when the user has no branch', async () => {
       const [first] = branches();
       const { empty } = await seedDivisions(first.companyId, first.id);
@@ -407,6 +418,7 @@ describe('working context: the branch per tab and GET /auth/context', () => {
 
       expect(context.branch).toBeNull();
       expect(context.businessDate).toBeNull();
+      expect(context.timeZone).toBeNull();
     });
 
     it('is refused without a sign-in', async () => {

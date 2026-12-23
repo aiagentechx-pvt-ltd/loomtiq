@@ -14,7 +14,7 @@ import {
 import { plainDateIn } from './business-date';
 
 /**
- * The names and today's business date `GET /auth/context` shows for a branch.
+ * The names, today's business date and the time zone `GET /auth/context` shows for a branch.
  */
 export function orgBranchContext(businessToday: BusinessToday): BranchContextReader {
   return async (caller, branchId) => {
@@ -29,6 +29,7 @@ export function orgBranchContext(businessToday: BusinessToday): BranchContextRea
       division,
       branch: { id: branch.id, code: branch.code, name: branch.name },
       businessDate: today,
+      timeZone: branchTimeZone(branch),
     };
   };
 }

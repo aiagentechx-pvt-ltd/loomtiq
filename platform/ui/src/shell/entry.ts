@@ -1,5 +1,6 @@
 export { translate, formatMessage } from '../i18n/translate';
 export { en, type MessageKey, type MessageValues } from '../i18n/en';
+export { BranchTimeZoneProvider } from '../provider/branch-time-zone';
 export { UiKitProvider, readMedia, type UiKitProviderProps } from '../provider/ui-provider';
 export { useBranchClock, useMessages, useUiKit } from '../provider/use-ui';
 export { Breadcrumbs, PageHeader, type Crumb, type PageHeaderProps } from './page';
@@ -54,12 +55,7 @@ export {
 } from './shell';
 export { HelpdeskMenuButton, type HelpdeskMenuItem } from './header';
 export { greetingKey, MyHome, type HomeFact, type HomeGreeting, type MyHomeProps } from './my-home';
-export {
-  MyProfile,
-  type MyProfileProps,
-  type ProfileTheme,
-  type ProfileView,
-} from './my-profile';
+export { MyProfile, type MyProfileProps, type ProfileTheme, type ProfileView } from './my-profile';
 export { ScreensBody, WorkingContextBody } from './home/cards';
 export { QuickAccess, type QuickAccessItem } from './home/quick-access';
 export { RecentBody, type RecentBodyProps, type RecentRow } from './home/recent';

@@ -21,7 +21,7 @@ export async function readWorkingContext() {
   return reader.readWorkingContext();
 }
 
-/** `GET /auth/context` for the active branch: My Home's greeting. */
+/** `GET /auth/context` for the active branch: My Home's greeting and the zone every screen uses. */
 export function useWorkingContext() {
   const session = useSession();
   const ready = session.status === 'ready' && session.menu !== null;
@@ -39,7 +39,10 @@ function quickAccessWidget(routes: readonly WebRoute[]) {
     const session = useSession();
     const navigate = useNavigate();
     const menu = session.menu;
-    const prefs = usePreference(menu ? `${menu.user.tenantId}:${menu.user.id}` : null, 'quickAccess');
+    const prefs = usePreference(
+      menu ? `${menu.user.tenantId}:${menu.user.id}` : null,
+      'quickAccess',
+    );
     const available = useMemo(() => (menu ? quickAccessAvailable(menu, routes) : []), [menu]);
     if (!menu || prefs.value === undefined) {
       return null;
