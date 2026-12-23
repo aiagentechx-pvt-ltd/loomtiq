@@ -408,6 +408,9 @@ export const expectedReceiptDetailSchema = z.object({
   replaces: id.nullable(),
   /** The goods receipt draft open for this expected receipt; null when none. A confirmed or discarded goods receipt never shows here. */
   openGoodsReceiptId: id.nullable(),
+  /** The newest gate visit that names this expected receipt has no gate-out yet. */
+  vehicleOnSite: z.boolean(),
+  gatePassIssued: z.boolean(),
   lines: z.array(expectedReceiptLineSchema),
 });
 

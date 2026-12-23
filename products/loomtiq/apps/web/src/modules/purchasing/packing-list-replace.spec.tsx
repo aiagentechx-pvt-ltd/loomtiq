@@ -17,14 +17,22 @@ import {
   receivingSamplePeople,
   type PackingListPreviewRequest,
 } from '@loomtiq/purchasing/ui';
-import { chooseArrival, openUpload, renderBoard, uploadNamed } from './packing-list-fixtures';
+import {
+  ALREADY_ON,
+  chooseArrival,
+  openReplace,
+  openUpload,
+  previewLiveDocument,
+  renderBoard,
+  replaceDialog,
+  uploadNamed,
+} from './packing-list-fixtures';
 
 afterEach(() => {
   cleanup();
 });
 
 const REASON = 'The supplier sent a corrected list.';
-const ALREADY_ON = 'This document is already on ER-0001.';
 
 const OTHER_RECEIPT_ID = '0199b2a0-7c31-7abc-8def-120000000009';
 const previewRequest: PackingListPreviewRequest['request'] = {
@@ -39,32 +47,6 @@ const previewRequest: PackingListPreviewRequest['request'] = {
 };
 
 const newApi = () => new MemoryPurchasingApi({ currentUserId: receivingSamplePeople.counter.id });
-
-/** The upload with a file whose document is on the submitted receipt ER-0001. */
-async function previewLiveDocument(
-  api: MemoryPurchasingApi,
-  options: Parameters<typeof renderBoard>[1] = { replaceApi: api },
-) {
-  const view = renderBoard(api, options);
-  await openUpload();
-  await chooseArrival('2026-12-10');
-  await uploadNamed(packingListSampleFiles.liveReceipt);
-  await screen.findByText(ALREADY_ON);
-  return view;
-}
-
-/** In tests both open dialogs get the same title id, so the newest is found by its text. */
-async function replaceDialog() {
-  await screen.findByText('Replace ER-0001');
-  const dialog = screen.getAllByRole('dialog').at(-1);
-  if (!dialog) throw new Error('The replace dialog is not open.');
-  return dialog;
-}
-
-async function openReplace() {
-  await userEvent.click(screen.getByRole('button', { name: 'Replace it' }));
-  return replaceDialog();
-}
 
 async function confirmReplace() {
   const dialog = await openReplace();

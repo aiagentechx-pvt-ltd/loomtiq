@@ -4,6 +4,7 @@ import { expect, vi } from 'vitest';
 import {
   InboundBoard,
   MemoryPurchasingApi,
+  packingListSampleFiles,
   receivingSamplePeople,
   type ReplaceReceiptApi,
 } from '@loomtiq/purchasing/ui';
@@ -43,4 +44,32 @@ export async function uploadNamed(fileName: string) {
   const input = screen.getByLabelText('Packing list file');
   const file = new File(['sample'], fileName, { type: 'text/csv' });
   await userEvent.upload(input, file);
+}
+
+export const ALREADY_ON = 'This document is already on ER-0001.';
+
+/** The upload with a file whose document is on the submitted receipt ER-0001. */
+export async function previewLiveDocument(
+  api: MemoryPurchasingApi,
+  options: Parameters<typeof renderBoard>[1] = { replaceApi: api },
+) {
+  const view = renderBoard(api, options);
+  await openUpload();
+  await chooseArrival('2026-12-10');
+  await uploadNamed(packingListSampleFiles.liveReceipt);
+  await screen.findByText(ALREADY_ON);
+  return view;
+}
+
+/** In tests both open dialogs get the same title id, so the newest is found by its text. */
+export async function replaceDialog() {
+  await screen.findByText('Replace ER-0001');
+  const dialog = screen.getAllByRole('dialog').at(-1);
+  if (!dialog) throw new Error('The replace dialog is not open.');
+  return dialog;
+}
+
+export async function openReplace() {
+  await userEvent.click(screen.getByRole('button', { name: 'Replace it' }));
+  return replaceDialog();
 }

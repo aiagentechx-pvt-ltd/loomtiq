@@ -2777,6 +2777,10 @@ export const en = {
   'purchasing.packingListReplace.title': 'Replace {receipt}',
   'purchasing.packingListReplace.body':
     'This voids {receipt}, expected on {date}, and then imports this file in its place.',
+  'purchasing.packingListReplace.vehicleOnSite':
+    'The vehicle for {receipt} is on site. After the import, the gate must record it again on the new receipt.',
+  'purchasing.packingListReplace.gatePassIssued':
+    'The gate pass for {receipt} will no longer be valid. Issue a new one for the new receipt.',
   'purchasing.packingListReplace.reason': 'Reason for voiding',
   'purchasing.packingListReplace.confirm': 'Void and import',
   'purchasing.packingListReplace.notImported':

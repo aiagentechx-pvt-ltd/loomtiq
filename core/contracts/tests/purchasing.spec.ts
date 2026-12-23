@@ -589,6 +589,8 @@ describe('purchasing reads', () => {
       vehicleRef: null,
       replaces: null,
       openGoodsReceiptId: null,
+      vehicleOnSite: false,
+      gatePassIssued: false,
       lines: [],
     });
     expect(result.success).toBe(true);
@@ -606,6 +608,8 @@ describe('purchasing reads', () => {
       supplierDocumentRef: null,
       vehicleRef: null,
       replaces: null,
+      vehicleOnSite: false,
+      gatePassIssued: false,
       lines: [],
     };
     expect(

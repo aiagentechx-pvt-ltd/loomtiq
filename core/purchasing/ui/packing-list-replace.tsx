@@ -69,6 +69,33 @@ async function sendVoid(
   }
 }
 
+/** A void leaves the gate visit and the gate pass on the old receipt, so the person is told first. */
+function GateWarnings({
+  receipt,
+  receiptName,
+}: {
+  receipt: ExpectedReceiptDetail;
+  receiptName: string;
+}) {
+  const t = useMessages();
+  return (
+    <>
+      {receipt.vehicleOnSite ? (
+        <InlineAlert
+          tone="warning"
+          title={t('purchasing.packingListReplace.vehicleOnSite', { receipt: receiptName })}
+        />
+      ) : null}
+      {receipt.gatePassIssued ? (
+        <InlineAlert
+          tone="warning"
+          title={t('purchasing.packingListReplace.gatePassIssued', { receipt: receiptName })}
+        />
+      ) : null}
+    </>
+  );
+}
+
 function ReplaceDialog(props: ReplaceDialogProps) {
   const t = useMessages();
   const { receipt } = props;
@@ -113,6 +140,7 @@ function ReplaceDialog(props: ReplaceDialogProps) {
       }}
       afterClose={props.afterClose}
     >
+      <GateWarnings receipt={receipt} receiptName={receiptName} />
       <TextField
         name="replaceReason"
         labelKey="purchasing.packingListReplace.reason"
