@@ -74,12 +74,16 @@ async function assertNotVoided(tx: AppDatabase, expectedReceiptId: string | null
  * receipt, so the two cannot deadlock. A re-save that keeps its expected receipt, or is stale, is
  * not checked here: a stale one gets the version conflict.
  */
-async function assertNoOpenDraft(tx: AppDatabase, input: DraftInput): Promise<void> {
+async function assertNoOpenDraft(
+  tx: AppDatabase,
+  input: DraftInput,
+  branchId: string,
+): Promise<void> {
   if (input.expectedReceiptId === null) {
     return;
   }
   if (input.goodsReceiptId !== null) {
-    const current = await loadOpenDraft(tx, input.goodsReceiptId);
+    const current = await loadOpenDraft(tx, input.goodsReceiptId, branchId);
     const isStale = current.version !== input.expectedVersion;
     if (isStale || current.expectedReceiptId === input.expectedReceiptId) {
       return;
@@ -91,10 +95,14 @@ async function assertNoOpenDraft(tx: AppDatabase, input: DraftInput): Promise<vo
 }
 
 /** The refusals that need no line: units already scanned, a voided expected receipt, another open draft. */
-async function assertSaveAllowed(tx: AppDatabase, input: DraftInput): Promise<void> {
-  await assertExpectedReceiptKeptWithUnits(tx, input);
+async function assertSaveAllowed(
+  tx: AppDatabase,
+  input: DraftInput,
+  branchId: string,
+): Promise<void> {
+  await assertExpectedReceiptKeptWithUnits(tx, input, branchId);
   await assertNotVoided(tx, input.expectedReceiptId);
-  await assertNoOpenDraft(tx, input);
+  await assertNoOpenDraft(tx, input, branchId);
 }
 
 /** Checks the supplier, locations and order lines; returns the lines ready to store. */
@@ -175,7 +183,11 @@ async function persistDraft(
     await insertGoodsReceipt(tx, { receipt: { ...header, ...target }, lines, stamp });
     return 1;
   }
-  const current = await loadDraft(tx, target.id, input.expectedVersion);
+  const current = await loadDraft(tx, {
+    goodsReceiptId: target.id,
+    branchId: target.branchId,
+    expectedVersion: input.expectedVersion,
+  });
   const written = await replaceGoodsReceiptDraft(tx, { current, header, lines, stamp });
   if (written === 'conflict') {
     throw staleDraft(current);
@@ -209,7 +221,7 @@ export function saveGoodsReceiptDraftCommand(
     resultSchema: goodsReceiptResultSchema,
     handle: async ({ tx, input, scope, stamp, actor, auth }) => {
       assertBranchInScope(scope, options.branchId);
-      await assertSaveAllowed(tx, input);
+      await assertSaveAllowed(tx, input, options.branchId);
       const lines = await checkedLines(options, tx, input);
       const header = {
         supplierId: input.supplierId,
