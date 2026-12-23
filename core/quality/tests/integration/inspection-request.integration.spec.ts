@@ -256,7 +256,7 @@ describe('inspection request', () => {
     const decision = decideDispositionCommand({
       branchId: branch.id,
       companyId: branch.companyId,
-      ports: { changeStockStatus: fakeStatusPort().changeStockStatus },
+      ports: fakeStatusPort(),
     });
     const body = {
       commandId: uuidv7(),

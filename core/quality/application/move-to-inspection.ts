@@ -25,7 +25,9 @@ import {
   moveRequestStock,
   type RequestToMove,
 } from '../infra/request-repository';
+import type { HeldStock } from './disposition-support';
 import type { QualityPorts } from './ports';
+import { refuseUncoveredStock } from './uncovered-stock';
 
 const MOVE_PURPOSE = 'move-to-inspection';
 const INSPECTION_LOCATION_TYPE = 'quality';
@@ -33,7 +35,10 @@ const INSPECTION_LOCATION_TYPE = 'quality';
 export interface MoveToInspectionFactoryInput {
   /** The principal's active branch, never a body field. */
   readonly branchId: string;
-  readonly ports: Pick<QualityPorts, 'transferStock' | 'lookupStockLocationType'>;
+  readonly ports: Pick<
+    QualityPorts,
+    'transferStock' | 'lookupStockLocationType' | 'findUncoveredStock'
+  >;
 }
 
 type Movable = RequestToMove & { stockKeyId: string };
@@ -80,6 +85,15 @@ function transferBody(input: MoveToInspectionInput, request: Movable): TransferC
         toLocationId: input.toLocationId,
       },
     ],
+  };
+}
+
+/** The lot as it lay on its old stock key, named by its request number. */
+function heldLotOf(request: Movable): HeldStock {
+  return {
+    stockKeyId: request.stockKeyId,
+    handlingUnitCode: request.number,
+    quantity: { value: request.lotValue, unit: request.lotUnit },
   };
 }
 
@@ -163,6 +177,11 @@ export function moveToInspectionCommand(
       if (!stored) {
         throw conflict();
       }
+      await refuseUncoveredStock(tx, factory.ports, {
+        branchId: factory.branchId,
+        moved: [heldLotOf(request)],
+        field: 'requestId',
+      });
       return {
         result: {
           commandId: input.commandId,

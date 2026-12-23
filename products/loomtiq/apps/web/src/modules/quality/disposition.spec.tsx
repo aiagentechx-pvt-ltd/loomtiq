@@ -356,6 +356,25 @@ describe('disposition screen', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Release' })).toBeEnabled());
   });
 
+  it('#900 TC1 names the lot and both quantities when more stock is on hold than was asked for', async () => {
+    const api = new MemoryQualityApi();
+    const difference = 'LOT-7: 55 KGM on hold, 50 KGM requested';
+    const { code, message } = qualityDecisionErrors.heldStockNotCovered;
+    vi.spyOn(api, 'decide').mockResolvedValue({
+      ok: false,
+      failure: {
+        code,
+        message,
+        fields: [{ field: 'requestId', message: `${message} ${difference}` }],
+      },
+    });
+    renderScreen({ api });
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Release' }));
+    expect(
+      await screen.findByText(new RegExp(`Check the difference first. ${difference}`)),
+    ).toBeInTheDocument();
+  });
+
   it('#76 TC1 says the material is awaited for a requested request and shows no form', async () => {
     const api = new MemoryQualityApi([{ ...readyRequestSample, state: 'requested' }]);
     renderScreen({ api });

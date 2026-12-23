@@ -13,7 +13,7 @@ export async function decideWith(status: ReturnType<typeof fakeStatusPort>, body
   const command = decideDispositionCommand({
     branchId: branch.id,
     companyId: branch.companyId,
-    ports: { changeStockStatus: status.changeStockStatus },
+    ports: status,
   });
   return executeCommand(await callerOf(clerk()), command, body);
 }

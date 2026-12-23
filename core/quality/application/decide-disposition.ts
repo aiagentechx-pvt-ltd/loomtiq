@@ -32,6 +32,7 @@ import {
 import { DecisionRefusal } from './decision-refusal';
 import { auditedDecision, heldStock, type HeldStock } from './disposition-support';
 import type { QualityPorts } from './ports';
+import { refuseUncoveredStock } from './uncovered-stock';
 
 const DECIDABLE_STATES = ['ready', 'awaiting_decision'];
 const STATUS_CHANGE_PURPOSE = 'change-status';
@@ -44,7 +45,7 @@ export interface DecideDispositionFactoryInput {
   readonly companyId: string;
   /** The branch's business date. Without one, the date of the stamp in UTC. */
   readonly businessDate?: string;
-  readonly ports: Pick<QualityPorts, 'changeStockStatus'>;
+  readonly ports: Pick<QualityPorts, 'changeStockStatus' | 'findUncoveredStock'>;
 }
 
 /** What each action does to the held stock. */
@@ -203,6 +204,18 @@ async function postStock(
   return movementResultSchema.parse(result).movementId;
 }
 
+/** Marks the request decided, then refuses the decision if it left stock on hold nobody asks about. */
+async function closeRequest(
+  { tx, stamp }: CommandSession<DecideDispositionInput>,
+  { branchId, ports }: DecideDispositionFactoryInput,
+  { request, planned }: { request: RequestToDecide; planned: readonly PlannedStock[] },
+): Promise<void> {
+  if (!(await markRequestDecided(tx, request, { ...stamp, version: request.version + 1 }))) {
+    throw conflict();
+  }
+  await refuseUncoveredStock(tx, ports, { branchId, moved: planned, field: 'requestId' });
+}
+
 export function decideDispositionCommand(
   factory: DecideDispositionFactoryInput,
 ): CommandDefinition<DecideDispositionInput, DispositionResult> {
@@ -240,9 +253,7 @@ export function decideDispositionCommand(
         branchId: factory.branchId,
         lines: planned.map(dispositionLineOf),
       });
-      if (!(await markRequestDecided(tx, request, { ...stamp, version: request.version + 1 }))) {
-        throw conflict();
-      }
+      await closeRequest(session, factory, { request, planned });
       return {
         result: {
           commandId: input.commandId,

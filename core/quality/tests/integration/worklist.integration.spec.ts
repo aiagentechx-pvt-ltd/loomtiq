@@ -122,7 +122,7 @@ describe('inspection worklist', () => {
     const command = decideDispositionCommand({
       branchId: branchId(),
       companyId: branchOf(home(), 0).companyId,
-      ports: { changeStockStatus: status.changeStockStatus },
+      ports: status,
     });
     await executeCommand(await callerOf(clerk()), command, {
       commandId: uuidv7(),

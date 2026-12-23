@@ -38,6 +38,7 @@ describe('move a request lot to an inspection place', () => {
     transfer.calls.length = 0;
     transfer.behaviour.toStockKeyId = null;
     status.calls.length = 0;
+    status.behaviour.uncovered = [];
   });
 
   async function request(overrides: Parameters<typeof requestBody>[0] = {}) {
@@ -81,6 +82,7 @@ describe('move a request lot to an inspection place', () => {
       branchId: branchOf(home(), 0).id,
       ports: {
         lookupStockLocationType: ports.lookupStockLocationType,
+        findUncoveredStock: status.findUncoveredStock,
         ...(options.withTransferPort === false ? {} : { transferStock: transfer.transferStock }),
       },
     });
@@ -286,6 +288,29 @@ describe('move a request lot to an inspection place', () => {
     expect(await storedRequest(requestId)).toMatchObject({ version: 1 });
   });
 
+  it('#900 TC1 refuses a move that would leave stock on hold at the old place, naming the request, and stores nothing', async () => {
+    const requestId = await request({ stockKeyId: storageKeyId });
+    status.behaviour.uncovered = [
+      {
+        stockKeyId: storageKeyId,
+        held: { value: '125.5', unit: 'MTR' },
+        covered: { value: '120.5', unit: 'MTR' },
+      },
+    ];
+    const before = await storedRequest(requestId);
+    await expect(move(moveBody(requestId))).rejects.toMatchObject({
+      fields: [
+        {
+          field: 'requestId',
+          message: expect.stringContaining(
+            `${before?.number}: 125.5 MTR on hold, 120.5 MTR requested`,
+          ),
+        },
+      ],
+    });
+    expect(await storedRequest(requestId)).toEqual(before);
+  });
+
   it('INS-T05 TC6 decides a moved request on the stock where it now is', async () => {
     const requestId = await request({ stockKeyId: storageKeyId });
     const { data: moved } = await move(moveBody(requestId));
@@ -296,7 +321,7 @@ describe('move a request lot to an inspection place', () => {
       decideDispositionCommand({
         branchId: branch.id,
         companyId: branch.companyId,
-        ports: { changeStockStatus: status.changeStockStatus },
+        ports: status,
       }),
       {
         commandId: uuidv7(),
