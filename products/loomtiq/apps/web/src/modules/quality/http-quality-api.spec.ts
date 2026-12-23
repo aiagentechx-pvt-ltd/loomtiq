@@ -30,7 +30,7 @@ describe('http quality api', () => {
     const api = httpQualityApi(fetchImpl);
     expect((await api.worklist({ pageSize: 2, state: 'ready' })).rows).toHaveLength(2);
     expect((await api.request(readyRequestSample.requestId))?.number).toBe('INSP-00001');
-    expect(fetchImpl.mock.calls[0]?.[0]).toBe('/v1/quality/worklist?pageSize=2&state=ready');
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe('/v1/quality/worklist?state=ready&pageSize=2');
     expect(fetchImpl.mock.calls[1]?.[0]).toBe(
       `/v1/quality/requests/${readyRequestSample.requestId}`,
     );
@@ -164,6 +164,26 @@ describe('http quality api', () => {
     const api = httpQualityApi(fetchImpl);
     expect(await api.rejectReceipt(body)).toEqual({ ok: true, result });
     expect(fetchImpl.mock.calls[0]?.[0]).toBe('/v1/quality/receipt-rejections');
+  });
+
+  it('#1006 TC7 sends the receipt filter as query parameters', async () => {
+    const receipt = readyRequestSample.receipt;
+    if (receipt === undefined) {
+      throw new Error('The sample request needs a receipt.');
+    }
+    const query = {
+      pageSize: 2,
+      receiptModule: receipt.module,
+      receiptType: receipt.type,
+      receiptId: receipt.id,
+    };
+    const page = await new MemoryQualityReadApi().worklist(query);
+    const fetchImpl = vi.fn<typeof fetch>();
+    fetchImpl.mockResolvedValueOnce(reply({ ['data']: page }));
+    await httpQualityApi(fetchImpl).worklist(query);
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(
+      '/v1/quality/worklist?receiptModule=purchasing&receiptType=goods_receipt&receiptId=GR-SAMPLE-1&pageSize=2',
+    );
   });
 
   it('QA-T01b TC6 rejects a reply that fails the schema', async () => {

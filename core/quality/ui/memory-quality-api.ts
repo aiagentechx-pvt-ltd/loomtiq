@@ -1,7 +1,6 @@
 import {
   dispositionMessages,
   qualityDecisionErrors,
-  receiptFailVerdict,
   type DecideDispositionInput,
   type ReceivingFindings,
   type RecordReceiptResultInput,
@@ -11,6 +10,7 @@ import {
 import { newCommandId } from '@loomtiq/ui/form';
 import { isDecisionNeeded } from './decision-header-facts';
 import { MemoryQualityReadApi, NOT_FOUND, STALE_VERSION } from './memory-quality-read-api';
+import { receiptFailed } from './receipt-failed';
 import { sharesReceipt } from './receipt-ref-key';
 import {
   decidedRequestSample,
@@ -24,14 +24,38 @@ import type {
   ReceiptResultOutcome,
 } from './quality-read-api';
 
+const RELEASE_ACTIONS = ['release', 'partial_release'] as const;
+
+function receiptRefusal(
+  error: { code: string; message: string },
+  value: string,
+): ReceiptRejectOutcome {
+  return {
+    ok: false,
+    failure: {
+      ...error,
+      fields: [{ field: 'receipt', message: `${error.message} ${value}` }],
+    },
+  };
+}
+
 /** In-memory requests and decisions, for the screen tests and for building before the backend exists. */
 export class MemoryQualityApi extends MemoryQualityReadApi implements QualityDecisionApi {
   private readonly decisions = new Map<string, DecisionOutcome>();
   private readonly receiptResults = new Map<string, ReceiptResultOutcome>();
   private readonly receiptRejections = new Map<string, ReceiptRejectOutcome>();
+  private readonly decidedActions = new Map<
+    string,
+    DecideDispositionInput['action'] | 'partial_release'
+  >();
 
   constructor(sample: readonly WorklistRow[] = [readyRequestSample, decidedRequestSample]) {
     super(sample);
+    for (const row of sample) {
+      if (row.state === 'decided') {
+        this.decidedActions.set(row.requestId, 'reject');
+      }
+    }
   }
 
   request(requestId: string): Promise<WorklistRow | null> {
@@ -90,12 +114,7 @@ export class MemoryQualityApi extends MemoryQualityReadApi implements QualityDec
     if (row.state !== 'ready' && row.state !== 'awaiting_decision') {
       return { ok: false, failure: qualityDecisionErrors.requestNotReady };
     }
-    if (
-      command.action === 'release' &&
-      row.receiptResult !== undefined &&
-      row.receiptResult !== null &&
-      row.receiptResult.verdict === receiptFailVerdict
-    ) {
+    if (command.action === 'release' && receiptFailed(row)) {
       return { ok: false, failure: qualityDecisionErrors.receiptResultFailed };
     }
     const rejects =
@@ -106,6 +125,12 @@ export class MemoryQualityApi extends MemoryQualityReadApi implements QualityDec
         failure: { code: 'WRITE-001', message: dispositionMessages.rejectNeedsReason },
       };
     }
+    const storedAction =
+      command.unitActions.length > 0 &&
+      command.unitActions.some(({ action }) => action !== command.action)
+        ? 'partial_release'
+        : command.action;
+    this.decidedActions.set(row.requestId, storedAction);
     this.replaceRow({ ...row, state: 'decided', version: row.version + 1 });
     return {
       ok: true,
@@ -120,7 +145,7 @@ export class MemoryQualityApi extends MemoryQualityReadApi implements QualityDec
   }
 
   private findReceiptAnchor(receipt: RecordReceiptResultInput['receipt']): WorklistRow | undefined {
-    return this.rows.find(
+    return this.listRows().find(
       (row) =>
         row.receipt !== undefined &&
         row.receipt.module === receipt.module &&
@@ -143,10 +168,12 @@ export class MemoryQualityApi extends MemoryQualityReadApi implements QualityDec
       recordedAt: new Date().toISOString(),
       recordedBy: 'Inspector A',
     };
-    this.rows = this.rows.map((row) =>
-      row.receipt !== undefined && sharesReceipt(anchor, row)
-        ? { ...row, receiptResult: recorded }
-        : row,
+    this.setRows(
+      this.listRows().map((row) =>
+        row.receipt !== undefined && sharesReceipt(anchor, row)
+          ? { ...row, receiptResult: recorded }
+          : row,
+      ),
     );
     return {
       ok: true,
@@ -163,15 +190,30 @@ export class MemoryQualityApi extends MemoryQualityReadApi implements QualityDec
     if (anchor === undefined) {
       return { ok: false, failure: qualityDecisionErrors.receiptNotFound };
     }
-    const peers = this.rows.filter(
-      (row) => sharesReceipt(anchor, row) && isDecisionNeeded(row.state),
-    );
-    if (peers.length === 0) {
-      return { ok: false, failure: qualityDecisionErrors.receiptNothingToReject };
+    const ofReceipt = this.listRows().filter((row) => sharesReceipt(anchor, row));
+    const released = ofReceipt.find((row) => {
+      const action = this.decidedActions.get(row.requestId);
+      return action !== undefined && RELEASE_ACTIONS.some((release) => release === action);
+    });
+    if (released !== undefined) {
+      return receiptRefusal(qualityDecisionErrors.receiptAlreadyReleased, released.number);
     }
-    const rejected = peers.map((row) => {
-      const decided = { ...row, state: 'decided' as const, version: row.version + 1 };
-      this.replaceRow(decided);
+    const skipped = ofReceipt
+      .filter((row) => row.state === 'decided' || row.state === 'cancelled')
+      .map((row) => ({ requestId: row.requestId, number: row.number }));
+    const toDecide = ofReceipt.filter(
+      (row) => row.state !== 'decided' && row.state !== 'cancelled',
+    );
+    const blocker = toDecide.find((row) => !isDecisionNeeded(row.state));
+    if (blocker !== undefined) {
+      return receiptRefusal(qualityDecisionErrors.requestNotReady, blocker.number);
+    }
+    if (toDecide.length === 0) {
+      return receiptRefusal(qualityDecisionErrors.receiptNothingToReject, command.receipt.id);
+    }
+    const rejected = toDecide.map((row) => {
+      this.decidedActions.set(row.requestId, 'reject');
+      this.replaceRow({ ...row, state: 'decided', version: row.version + 1 });
       return {
         requestId: row.requestId,
         dispositionId: newCommandId(),
@@ -180,7 +222,7 @@ export class MemoryQualityApi extends MemoryQualityReadApi implements QualityDec
     });
     return {
       ok: true,
-      result: { commandId: command.commandId, rejected, skipped: [] },
+      result: { commandId: command.commandId, rejected, skipped },
     };
   }
 }

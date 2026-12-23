@@ -1,6 +1,6 @@
 import type { ReceivingFindings, WorklistRow } from '@loomtiq/contracts';
 
-export const sampleReceipt = {
+const sampleReceipt = {
   module: 'purchasing',
   type: 'goods_receipt',
   id: 'GR-SAMPLE-1',
@@ -32,6 +32,19 @@ export const siblingRequestSample: WorklistRow = {
   ...readyRequestSample,
   requestId: '0199b2a0-7c31-7abc-8def-010000000005',
   number: 'INSP-00005',
+};
+
+/** A receipt that passed, so the banner is neutral and Release stays available. */
+export const passedReceiptRequestSample: WorklistRow = {
+  ...readyRequestSample,
+  requestId: '0199b2a0-7c31-7abc-8def-010000000007',
+  number: 'INSP-00007',
+  receiptResult: {
+    verdict: 'pass',
+    reasonCode: null,
+    recordedAt: '2026-12-01T10:15:00.000Z',
+    recordedBy: 'Inspector A',
+  },
 };
 
 /** A receipt that failed, so release is turned off. */

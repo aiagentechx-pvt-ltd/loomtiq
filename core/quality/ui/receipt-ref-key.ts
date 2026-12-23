@@ -1,7 +1,7 @@
 import type { WorklistRow } from '@loomtiq/contracts';
 
 /** One text key for a receipt, so worklist rows of the same receipt can be grouped. */
-export function receiptKey(receipt: NonNullable<WorklistRow['receipt']>): string {
+function receiptKey(receipt: NonNullable<WorklistRow['receipt']>): string {
   return `${receipt.module}:${receipt.type}:${receipt.id}`;
 }
 

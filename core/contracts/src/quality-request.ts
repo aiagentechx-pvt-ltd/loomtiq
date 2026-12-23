@@ -25,6 +25,7 @@ export const qualityMessages = {
   stockKeyAndStockKeys: 'Name one stock key or a list of stock keys, not both.',
   stockKeysRepeat: 'A stock key appears once in a request.',
   stockKeyUnitDiffers: 'A stock key is in the unit of the lot.',
+  receiptFilterIncomplete: "Give the receipt's module, type and id together.",
 } as const;
 
 /** incoming: new material. retest: material inspected again. ad_hoc: someone asked. */
@@ -55,6 +56,9 @@ export const inspectionSourceDocumentSchema = z.object({
   id: reference,
   lineId: reference.nullable(),
 });
+
+/** The receipt is the request's source without the line: one GRN or ASN, not one line of it. */
+export const receiptRefSchema = inspectionSourceDocumentSchema.omit({ lineId: true });
 
 /** The request describes its own lot. */
 export const inspectionLotSchema = z.object({
@@ -167,21 +171,35 @@ export const inspectionRequestResultSchema = z.object({
   state: z.enum(inspectionRequestStates),
 });
 
-export const worklistQuerySchema = z.object({
-  state: z.enum(inspectionRequestStates).optional(),
-  kind: z.enum(inspectionKinds).optional(),
-  search: z.string().optional(),
-  dueTo: z.iso.date().optional(),
-  /**
-   * Only requests whose inspection uses this standard. A request with no inspection yet has no
-   * standard, so a filter by one leaves it out.
-   */
-  standardCode: code.optional(),
-  /** The person who started the inspection. */
-  inspectorId: id.optional(),
-  pageSize,
-  pageToken: pageToken.optional(),
-});
+export const worklistQuerySchema = z
+  .object({
+    state: z.enum(inspectionRequestStates).optional(),
+    kind: z.enum(inspectionKinds).optional(),
+    search: z.string().optional(),
+    dueTo: z.iso.date().optional(),
+    /**
+     * Only requests whose inspection uses this standard. A request with no inspection yet has no
+     * standard, so a filter by one leaves it out.
+     */
+    standardCode: code.optional(),
+    /** The person who started the inspection. */
+    inspectorId: id.optional(),
+    /** Only requests of one receipt (source module, type and id, without the line): all three or none. */
+    receiptModule: receiptRefSchema.shape.module.optional(),
+    receiptType: receiptRefSchema.shape.type.optional(),
+    receiptId: receiptRefSchema.shape.id.optional(),
+    pageSize,
+    pageToken: pageToken.optional(),
+  })
+  .refine(
+    (query) => {
+      const given = [query.receiptModule, query.receiptType, query.receiptId].filter(
+        (part) => part !== undefined,
+      );
+      return given.length === 0 || given.length === 3;
+    },
+    { message: qualityMessages.receiptFilterIncomplete, path: ['receiptId'] },
+  );
 
 /** A place that holds stock, as quality shows it. */
 export const inspectionPlaceSchema = z.object({
@@ -246,7 +264,7 @@ export const worklistRowSchema = z.object({
    */
   receiptResult: requestReceiptResultSchema.nullable().optional(),
   /** The receipt this request belongs to. Absent for a manual or import request. */
-  receipt: inspectionSourceDocumentSchema.omit({ lineId: true }).optional(),
+  receipt: receiptRefSchema.optional(),
 });
 
 export const worklistPageSchema = z.object({
@@ -266,3 +284,4 @@ export type WorklistQuery = z.infer<typeof worklistQuerySchema>;
 export type WorklistRow = z.infer<typeof worklistRowSchema>;
 export type InspectionPlace = z.infer<typeof inspectionPlaceSchema>;
 export type WorklistPage = z.infer<typeof worklistPageSchema>;
+export type ReceiptRef = z.infer<typeof receiptRefSchema>;

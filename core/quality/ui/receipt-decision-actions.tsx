@@ -1,8 +1,10 @@
 import { useState } from 'react';
-import { receiptFailVerdict, type WorklistRow } from '@loomtiq/contracts';
+import type { WorklistRow } from '@loomtiq/contracts';
 import { Button } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import { RecordReceiptResultDialog } from './record-receipt-result-dialog';
+import { receiptFailed } from './receipt-failed';
+import { ReceiptResultBanner } from './receipt-result-banner';
 import { RejectReceiptDialog } from './reject-receipt-dialog';
 import type { QualityDecisionApi } from './quality-read-api';
 
@@ -15,7 +17,7 @@ export interface ReceiptDecisionActionsProps {
 
 type OpenDialog = 'record' | 'reject' | null;
 
-/** Record the receipt result or reject every undecided request of a failed receipt. */
+/** The receipt banner, and Record receipt result or Reject whole receipt for a user who may save. */
 export function ReceiptDecisionActions({
   api,
   row,
@@ -24,18 +26,24 @@ export function ReceiptDecisionActions({
 }: ReceiptDecisionActionsProps) {
   const t = useMessages();
   const [open, setOpen] = useState<OpenDialog>(null);
-  if (!canDecide || row.receipt === undefined) {
-    return null;
-  }
-  const hasResult = row.receiptResult !== undefined && row.receiptResult !== null;
-  const failed = row.receiptResult?.verdict === receiptFailVerdict;
+  const result = row.receiptResult;
+  const hasResult = result !== undefined && result !== null;
+  const receipt = row.receipt;
+  const rejectAction =
+    canDecide && receipt !== undefined && receiptFailed(row)
+      ? {
+          label: t('quality.receipt.reject.action'),
+          onClick: () => setOpen('reject'),
+          button: true,
+        }
+      : undefined;
   return (
     <>
-      {hasResult ? null : (
-        <Button onClick={() => setOpen('record')}>{t('quality.receipt.record.action')}</Button>
-      )}
-      {failed ? (
-        <Button onClick={() => setOpen('reject')}>{t('quality.receipt.reject.action')}</Button>
+      {hasResult ? <ReceiptResultBanner result={result} action={rejectAction} /> : null}
+      {!hasResult && canDecide && receipt !== undefined ? (
+        <div className="lq-page-actions">
+          <Button onClick={() => setOpen('record')}>{t('quality.receipt.record.action')}</Button>
+        </div>
       ) : null}
       {open === 'record' ? (
         <RecordReceiptResultDialog
@@ -48,10 +56,10 @@ export function ReceiptDecisionActions({
           }}
         />
       ) : null}
-      {open === 'reject' ? (
+      {open === 'reject' && receipt !== undefined ? (
         <RejectReceiptDialog
           api={api}
-          row={row}
+          receipt={receipt}
           onClose={() => setOpen(null)}
           onRejected={() => {
             setOpen(null);

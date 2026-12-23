@@ -32,15 +32,18 @@ export interface RecordReceiptResultDialogProps {
 
 type VerdictChoice = RecordReceiptResultInput['verdict'];
 
-const verdictItems = (t: ReturnType<typeof useMessages>): ChoiceTileItem<VerdictChoice>[] => [
-  { key: 'pass', title: t('quality.receipt.record.verdict.pass') },
-  { key: 'fail', title: t('quality.receipt.record.verdict.fail') },
+const verdictItems = (
+  t: ReturnType<typeof useMessages>,
+  isLocked: boolean,
+): ChoiceTileItem<VerdictChoice>[] => [
+  { key: 'pass', title: t('quality.receipt.record.verdict.pass'), disabled: isLocked },
+  { key: 'fail', title: t('quality.receipt.record.verdict.fail'), disabled: isLocked },
 ];
 
 /** Records one pass or fail for the whole receipt. */
 function useRecordReceipt({ api, row, onRecorded }: RecordReceiptResultDialogProps) {
   const t = useMessages();
-  const [verdict, setVerdict] = useState<VerdictChoice>('pass');
+  const [verdict, setVerdict] = useState<VerdictChoice | null>(null);
   const [reasonCode, setReasonCode] = useState<DispositionReasonCode | ''>('');
   const [failure, setFailure] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
@@ -48,7 +51,7 @@ function useRecordReceipt({ api, row, onRecorded }: RecordReceiptResultDialogPro
   const { held, send, notJudgedWords } = useHeldCommand<RecordReceiptResultInput>();
 
   function draftCommand(): RecordReceiptResultInput | undefined {
-    if (row.receipt === undefined) {
+    if (row.receipt === undefined || verdict === null) {
       return undefined;
     }
     return recordReceiptResultSchema.safeParse({
@@ -101,12 +104,13 @@ export function RecordReceiptResultDialog(props: RecordReceiptResultDialogProps)
   const t = useMessages();
   const record = useRecordReceipt(props);
   const needsReason = record.verdict === receiptFailVerdict;
+  const confirmDisabled = record.verdict === null || (needsReason && record.reasonCode === '');
   return (
     <FormDialog
       open
       title={t('quality.receipt.record.title')}
       confirmLabel={t('quality.receipt.record.confirm')}
-      confirmDisabled={needsReason && record.reasonCode === ''}
+      confirmDisabled={confirmDisabled}
       busy={record.isBusy}
       onConfirm={() => void record.confirm()}
       onCancel={props.onClose}
@@ -114,7 +118,7 @@ export function RecordReceiptResultDialog(props: RecordReceiptResultDialogProps)
       {record.failure === null ? null : <InlineAlert tone="error" title={record.failure} />}
       <ChoiceTiles
         aria-label={t('quality.receipt.record.verdict.label')}
-        items={verdictItems(t)}
+        items={verdictItems(t, record.isLocked)}
         value={record.verdict}
         onChange={(next) => {
           if (record.isLocked) return;

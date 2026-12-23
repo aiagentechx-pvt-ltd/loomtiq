@@ -1,11 +1,17 @@
 import { useEffect, useState } from 'react';
-import { rejectReceiptSchema, type RejectReceiptInput, type WorklistRow } from '@loomtiq/contracts';
+import {
+  rejectReceiptSchema,
+  type ReceiptRef,
+  type RejectReceiptInput,
+  type WorklistRow,
+} from '@loomtiq/contracts';
 import {
   ConfirmDialog,
   InlineAlert,
   Select,
   useHeldCommand,
   useIntentCommandId,
+  type WhereUsedItem,
 } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import { isDecisionNeeded } from './decision-header-facts';
@@ -15,39 +21,69 @@ import {
   type DispositionReasonCode,
 } from './disposition-reason-options';
 import { receiptRefusalWords } from './receipt-refusal-words';
-import { receiptKey, sharesReceipt } from './receipt-ref-key';
 import type { QualityDecisionApi } from './quality-read-api';
 
 export interface RejectReceiptDialogProps {
   api: QualityDecisionApi;
-  row: WorklistRow;
+  receipt: ReceiptRef;
   onClose: () => void;
   onRejected: () => void;
 }
 
 type PeerLoad =
-  { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; peers: readonly WorklistRow[] };
+  | { kind: 'loading' }
+  | { kind: 'failed' }
+  | { kind: 'ready'; willReject: readonly WorklistRow[]; blockers: readonly WorklistRow[] };
+
+const RECEIPT_PAGE_SIZE = 50;
+
+/** Every request of this receipt, following the worklist until there is no next page. */
+async function loadReceiptRequests(
+  api: QualityDecisionApi,
+  receipt: ReceiptRef,
+): Promise<WorklistRow[]> {
+  const rows: WorklistRow[] = [];
+  let pageToken: string | undefined;
+  do {
+    const page = await api.worklist({
+      receiptModule: receipt.module,
+      receiptType: receipt.type,
+      receiptId: receipt.id,
+      pageSize: RECEIPT_PAGE_SIZE,
+      ...(pageToken === undefined ? {} : { pageToken }),
+    });
+    rows.push(...page.rows);
+    pageToken = page.nextPageToken ?? undefined;
+  } while (pageToken !== undefined);
+  return rows;
+}
+
+function hasNoDisposition(row: WorklistRow): boolean {
+  return row.state !== 'decided' && row.state !== 'cancelled';
+}
 
 /** The requests of this receipt that still need a disposition. */
-function useReceiptPeers(api: QualityDecisionApi, row: WorklistRow): PeerLoad {
+function useReceiptPeers(api: QualityDecisionApi, receipt: ReceiptRef): PeerLoad {
   const [load, setLoad] = useState<PeerLoad>({ kind: 'loading' });
-  const receiptKeyText = row.receipt === undefined ? '' : receiptKey(row.receipt);
+  const receiptModule = receipt.module;
+  const receiptType = receipt.type;
+  const receiptId = receipt.id;
 
   useEffect(() => {
     let isCurrent = true;
-    if (row.receipt === undefined) {
-      setLoad({ kind: 'ready', peers: [] });
-      return () => {
-        isCurrent = false;
-      };
-    }
-    void api.worklist({ pageSize: 100 }).then(
-      (page) => {
+    void loadReceiptRequests(api, {
+      module: receiptModule,
+      type: receiptType,
+      id: receiptId,
+    }).then(
+      (rows) => {
         if (!isCurrent) return;
-        const peers = page.rows.filter(
-          (candidate) => sharesReceipt(row, candidate) && isDecisionNeeded(candidate.state),
-        );
-        setLoad({ kind: 'ready', peers });
+        const open = rows.filter(hasNoDisposition);
+        setLoad({
+          kind: 'ready',
+          willReject: open.filter((row) => isDecisionNeeded(row.state)),
+          blockers: open.filter((row) => !isDecisionNeeded(row.state)),
+        });
       },
       () => {
         if (isCurrent) setLoad({ kind: 'failed' });
@@ -56,12 +92,12 @@ function useReceiptPeers(api: QualityDecisionApi, row: WorklistRow): PeerLoad {
     return () => {
       isCurrent = false;
     };
-  }, [api, row, receiptKeyText]);
+  }, [api, receiptModule, receiptType, receiptId]);
   return load;
 }
 
 /** One command rejects every undecided request of the receipt. */
-function useRejectReceipt({ api, row, onRejected }: RejectReceiptDialogProps) {
+function useRejectReceipt({ api, receipt, onRejected }: RejectReceiptDialogProps) {
   const t = useMessages();
   const [reasonCode, setReasonCode] = useState<DispositionReasonCode | ''>('quality_reject');
   const [failure, setFailure] = useState<string | null>(null);
@@ -70,12 +106,9 @@ function useRejectReceipt({ api, row, onRejected }: RejectReceiptDialogProps) {
   const { held, send, notJudgedWords } = useHeldCommand<RejectReceiptInput>();
 
   function draftCommand(): RejectReceiptInput | undefined {
-    if (row.receipt === undefined) {
-      return undefined;
-    }
     return rejectReceiptSchema.safeParse({
-      commandId: intent.commandIdFor(`receipt-reject:${row.receipt.id}:${reasonCode}`),
-      receipt: row.receipt,
+      commandId: intent.commandIdFor(`receipt-reject:${receipt.id}:${reasonCode}`),
+      receipt,
       reasonCode,
       note: null,
     }).data;
@@ -115,23 +148,45 @@ function useRejectReceipt({ api, row, onRejected }: RejectReceiptDialogProps) {
   };
 }
 
+function peerItems(
+  peers: Extract<PeerLoad, { kind: 'ready' }>,
+  t: ReturnType<typeof useMessages>,
+): WhereUsedItem[] {
+  return [
+    ...peers.willReject.map((row) => ({
+      key: row.requestId,
+      label: t('quality.receipt.reject.willReject', { number: row.number }),
+    })),
+    ...peers.blockers.map((row) => ({
+      key: row.requestId,
+      label: t('quality.receipt.reject.needsDecision', { number: row.number }),
+    })),
+  ];
+}
+
 /** Lists the undecided requests, then rejects the whole receipt. */
 export function RejectReceiptDialog(props: RejectReceiptDialogProps) {
   const t = useMessages();
-  const peers = useReceiptPeers(props.api, props.row);
+  const peers = useReceiptPeers(props.api, props.receipt);
   const reject = useRejectReceipt(props);
-  const list =
-    peers.kind === 'ready'
-      ? peers.peers.map((peer) => peer.number).join(', ')
-      : t('quality.receipt.reject.loading');
+  const canConfirm =
+    peers.kind === 'ready' &&
+    peers.willReject.length > 0 &&
+    peers.blockers.length === 0 &&
+    reject.reasonCode !== '';
   return (
     <ConfirmDialog
       open
       danger
       titleKey="quality.receipt.reject.title"
-      body={t('quality.receipt.reject.body', { requests: list })}
+      body={
+        peers.kind === 'ready'
+          ? t('quality.receipt.reject.body')
+          : t('quality.receipt.reject.loading')
+      }
+      whereUsed={peers.kind === 'ready' ? peerItems(peers, t) : []}
       confirmKey="quality.receipt.reject.confirm"
-      confirmDisabled={reject.reasonCode === '' || peers.kind !== 'ready'}
+      confirmDisabled={!canConfirm}
       busy={reject.isBusy}
       onConfirm={() => void reject.confirm()}
       onCancel={props.onClose}
@@ -140,16 +195,22 @@ export function RejectReceiptDialog(props: RejectReceiptDialogProps) {
         <InlineAlert tone="error" title={t('quality.receipt.reject.error.peers')} />
       ) : null}
       {reject.failure === null ? null : <InlineAlert tone="error" title={reject.failure} />}
-      <Select
-        aria-label={t('quality.receipt.reject.reason')}
-        value={reject.reasonCode}
-        disabled={reject.isLocked}
-        options={[
-          { value: '', label: t('quality.receipt.reject.reason.choose') },
-          ...reject.rejectReasons,
-        ]}
-        onChange={(value) => reject.setReasonCode(reasonChoiceOf(value))}
-      />
+      <div className="lq-field">
+        <label className="lq-field-label" htmlFor="receipt-reject-reason">
+          {t('quality.receipt.reject.reason')}
+        </label>
+        <Select
+          id="receipt-reject-reason"
+          aria-label={t('quality.receipt.reject.reason')}
+          value={reject.reasonCode}
+          disabled={reject.isLocked}
+          options={[
+            { value: '', label: t('quality.receipt.reject.reason.choose') },
+            ...reject.rejectReasons,
+          ]}
+          onChange={(value) => reject.setReasonCode(reasonChoiceOf(value))}
+        />
+      </div>
     </ConfirmDialog>
   );
 }

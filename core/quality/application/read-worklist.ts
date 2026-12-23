@@ -236,6 +236,9 @@ export async function readWorklist(
     ...(query.search === undefined ? {} : { search: query.search }),
     ...(query.dueTo === undefined ? {} : { dueTo: query.dueTo }),
     ...(query.standardCode === undefined ? {} : { standardCode: query.standardCode }),
+    ...(query.receiptModule === undefined ? {} : { receiptModule: query.receiptModule }),
+    ...(query.receiptType === undefined ? {} : { receiptType: query.receiptType }),
+    ...(query.receiptId === undefined ? {} : { receiptId: query.receiptId }),
     byInspector: query.inspectorId !== undefined,
   };
   return inTenantScope(reader, async (tx) => {

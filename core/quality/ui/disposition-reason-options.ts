@@ -21,7 +21,7 @@ export function dispositionReasonOption(
   return { value: code, label: t(reasonLabelKeys[code]) };
 }
 
-/** The catalogue label of a stored reason code, or the code when the pack no longer lists it. */
+/** The catalogue label of a stored reason code, or the code when the catalogue no longer lists it. */
 export function reasonCodeLabel(t: (key: MessageKey) => string, code: string): string {
   const choice = reasonChoiceOf(code);
   return choice === '' ? code : t(reasonLabelKeys[choice]);

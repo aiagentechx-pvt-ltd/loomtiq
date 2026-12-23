@@ -30,29 +30,40 @@ function matchesFilters(row: WorklistRow, query: WorklistQuery): boolean {
     isSearched(row, query.search ?? '') &&
     (query.kind === undefined || row.kind === query.kind) &&
     (query.standardCode === undefined || row.inspectionStandard?.code === query.standardCode) &&
-    (query.dueTo === undefined || (row.dueDate !== null && row.dueDate <= query.dueTo))
+    (query.dueTo === undefined || (row.dueDate !== null && row.dueDate <= query.dueTo)) &&
+    (query.receiptModule === undefined || row.receipt?.module === query.receiptModule) &&
+    (query.receiptType === undefined || row.receipt?.type === query.receiptType) &&
+    (query.receiptId === undefined || row.receipt?.id === query.receiptId)
   );
 }
 
 /** In-memory requests for the screen tests and for building screens before the backend exists. */
 export class MemoryQualityReadApi implements QualityReadApi {
-  protected rows: WorklistRow[];
+  #rows: WorklistRow[];
   private readonly moves = new Map<string, MoveOutcome>();
 
   constructor(rows: readonly WorklistRow[] = qualitySample) {
-    this.rows = [...rows];
+    this.#rows = [...rows];
   }
 
   protected findRow(requestId: string): WorklistRow | undefined {
-    return this.rows.find((row) => row.requestId === requestId);
+    return this.#rows.find((row) => row.requestId === requestId);
   }
 
   protected replaceRow(next: WorklistRow): void {
-    this.rows = this.rows.map((row) => (row.requestId === next.requestId ? next : row));
+    this.#rows = this.#rows.map((row) => (row.requestId === next.requestId ? next : row));
+  }
+
+  protected listRows(): readonly WorklistRow[] {
+    return this.#rows;
+  }
+
+  protected setRows(rows: readonly WorklistRow[]): void {
+    this.#rows = [...rows];
   }
 
   worklist(query: WorklistQuery): Promise<WorklistPage> {
-    const filtered = this.rows.filter((row) => matchesFilters(row, query));
+    const filtered = this.#rows.filter((row) => matchesFilters(row, query));
     const inState = filtered.filter(
       (row) => query.state === undefined || row.state === query.state,
     );

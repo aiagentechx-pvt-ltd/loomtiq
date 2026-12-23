@@ -9,6 +9,7 @@ import { MemoryQualityApi } from './memory-quality-api';
 import type { InspectionOutcome } from './quality-inspection-api';
 import {
   failedReceiptRequestSample,
+  passedReceiptRequestSample,
   readyRequestSample,
   siblingRequestSample,
 } from './quality-decision-sample';
@@ -163,11 +164,11 @@ export const PartialReleaseChosen: Story = {
   },
 };
 
-function ReceiptDispositionScreen(
-  props: Omit<DispositionScreenProps, 'api'> & { rows: readonly WorklistRow[] },
-) {
-  const [api] = useState(() => new MemoryQualityApi(props.rows));
-  const { rows: _rows, ...screenProps } = props;
+function ReceiptDispositionScreen({
+  sampleRows,
+  ...screenProps
+}: Omit<DispositionScreenProps, 'api'> & { sampleRows: readonly WorklistRow[] }) {
+  const [api] = useState(() => new MemoryQualityApi(sampleRows));
   return <DispositionScreen api={api} {...screenProps} />;
 }
 
@@ -176,8 +177,19 @@ export const ReceiptFailed: Story = {
   render: (args) => (
     <ReceiptDispositionScreen
       {...args}
-      rows={[failedReceiptRequestSample, siblingRequestSample]}
+      sampleRows={[failedReceiptRequestSample, siblingRequestSample]}
       requestId={failedReceiptRequestSample.requestId}
+    />
+  ),
+};
+
+/** The receipt passed: the banner is neutral and Release stays available. */
+export const ReceiptPassed: Story = {
+  render: (args) => (
+    <ReceiptDispositionScreen
+      {...args}
+      sampleRows={[passedReceiptRequestSample]}
+      requestId={passedReceiptRequestSample.requestId}
     />
   ),
 };
@@ -187,7 +199,7 @@ export const NoReceiptResult: Story = {
   render: (args) => (
     <ReceiptDispositionScreen
       {...args}
-      rows={[readyRequestSample]}
+      sampleRows={[readyRequestSample]}
       requestId={readyRequestSample.requestId}
     />
   ),
@@ -198,7 +210,7 @@ export const RecordReceiptDialogOpen: Story = {
   render: (args) => (
     <ReceiptDispositionScreen
       {...args}
-      rows={[readyRequestSample]}
+      sampleRows={[readyRequestSample]}
       requestId={readyRequestSample.requestId}
     />
   ),
@@ -213,7 +225,7 @@ export const RejectWholeReceiptDialogOpen: Story = {
   render: (args) => (
     <ReceiptDispositionScreen
       {...args}
-      rows={[failedReceiptRequestSample, siblingRequestSample]}
+      sampleRows={[failedReceiptRequestSample, siblingRequestSample]}
       requestId={failedReceiptRequestSample.requestId}
     />
   ),
