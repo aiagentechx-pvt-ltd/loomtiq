@@ -409,11 +409,13 @@ describe('inspector worklist', () => {
   it('INS-U2 TC2 #1017 TC1 offers All kinds, Incoming, Retest and Ad hoc in a select, not as chips', async () => {
     renderWorklist(new MemoryQualityReadApi());
     await boardLoaded();
+    expect(screen.getByText('All kinds')).toBeInTheDocument();
 
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Inspection kind' }));
 
     for (const label of ['All kinds', 'Incoming', 'Retest', 'Ad hoc']) {
       expect(await screen.findByTitle(label)).toBeInTheDocument();
+      expect(screen.queryByRole('tab', { name: label })).not.toBeInTheDocument();
     }
     expect(screen.queryByRole('tab', { name: 'All' })).not.toBeInTheDocument();
   });
@@ -435,7 +437,9 @@ describe('inspector worklist', () => {
       expect(screen.getAllByRole('region')).toHaveLength(boardColumns.length);
     });
     expect(screen.getByLabelText('Search item, lot code')).toHaveValue('');
-    expect(headingCounts()).toBe(countBeforeFilters);
+    await waitFor(() => {
+      expect(headingCounts()).toBe(countBeforeFilters);
+    });
   });
 
   it('QA-T09 TC7 INS-U3 TC6 opens a request from its number, once', async () => {

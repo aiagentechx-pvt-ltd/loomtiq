@@ -13,12 +13,16 @@ export interface WorklistFilterValues {
   standardCode: string;
 }
 
+function isInspectionKind(value: string): value is InspectionKind {
+  return inspectionKinds.some((kind) => kind === value);
+}
+
 export const noWorklistFilters: WorklistFilterValues = { search: '', kind: '', standardCode: '' };
 
 export interface WorklistFiltersProps {
   values: WorklistFilterValues;
   onChange: (values: WorklistFilterValues) => void;
-  /** The standards to offer as chips; none, and the row is left out. */
+  /** The standards to offer as chips; none, and the chips are left out. */
   standards: readonly StandardChoice[];
 }
 
@@ -65,7 +69,7 @@ export function WorklistFilters({ values, onChange, standards }: WorklistFilters
           value={values.kind}
           options={kindOptions}
           onChange={(chosen) => {
-            onChange({ ...values, kind: inspectionKinds.find((kind) => kind === chosen) ?? '' });
+            onChange({ ...values, kind: isInspectionKind(chosen) ? chosen : '' });
           }}
         />
       </div>

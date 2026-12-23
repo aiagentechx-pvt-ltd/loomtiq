@@ -22,19 +22,23 @@ export function inspectionPercent(inspection: WorklistRow['inspection']): number
   );
 }
 
-/** The states whose column does not say where the lot is; the later ones are in inspection. */
+/**
+ * The states before an inspection starts, when the place helps to find the lot. Later cards leave it
+ * out to stay within four lines; the decision page still shows it.
+ */
 const statesWithPlace: readonly WorklistRow['state'][] = ['needs_standard', 'requested', 'ready'];
 
 /** The item, with the supplier on the same line when there is one. */
 function itemLine({ item, supplier }: WorklistRow): WorklistCardLine {
   const values = { code: item.code, name: item.name };
-  return supplier === null
-    ? { key: 'quality.card.item', values, muted: true }
-    : {
-        key: 'quality.card.itemAndSupplier',
-        values: { ...values, supplier: supplier.name },
-        muted: true,
-      };
+  if (supplier === null) {
+    return { key: 'quality.card.item', values, muted: true };
+  }
+  return {
+    key: 'quality.card.itemAndSupplier',
+    values: { ...values, supplier: supplier.name },
+    muted: true,
+  };
 }
 
 /** Units finished of units total; the server may not send it, and then the card says so. */
@@ -49,7 +53,7 @@ function progressLine(inspection: WorklistRow['inspection']): WorklistCardLine {
   };
 }
 
-/** How far the inspection is, which also counts the units, and who does it. */
+/** Progress, then the inspector. No handling-unit line: the progress already gives the total. */
 function inspectionLines({ inspection, inspector }: WorklistRow): WorklistCardLine[] {
   const progress = progressLine(inspection);
   return inspector
@@ -57,7 +61,7 @@ function inspectionLines({ inspection, inspector }: WorklistRow): WorklistCardLi
     : [progress];
 }
 
-/** Where the lot is, while its column does not say so, and of how many handling units it is made. */
+/** The place before an inspection starts, then the handling-unit count. */
 function lotLines({ state, place, unitCount }: WorklistRow): WorklistCardLine[] {
   const lines: WorklistCardLine[] = [];
   if (place && statesWithPlace.includes(state)) {
