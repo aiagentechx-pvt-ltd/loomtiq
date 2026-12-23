@@ -4,6 +4,7 @@ import { InlineAlert, type SelectOption } from '@loomtiq/ui/form';
 import { PageFrame, useMessages, type Crumb } from '@loomtiq/ui/shell';
 import { InboundHeaderActions } from './inbound-header-actions';
 import { packageCountTotal } from './package-counts';
+import type { ReplaceReceiptApi } from './packing-list-replace';
 import { PackingListUpload } from './packing-list-upload';
 import type { PurchasingPackingListApi, PurchasingReadApi } from './purchasing-read-api';
 
@@ -23,6 +24,7 @@ async function packageCountFromBoard(
 
 interface PackingListImportProps {
   api: PurchasingPackingListApi;
+  replaceApi?: ReplaceReceiptApi;
   boardApi: PurchasingReadApi;
   suppliers: readonly SelectOption<string>[];
   open: boolean;
@@ -65,9 +67,11 @@ function PackingListImport(props: PackingListImportProps) {
       {props.open ? (
         <PackingListUpload
           api={props.api}
+          replaceApi={props.replaceApi}
           suppliers={props.suppliers}
           open={props.open}
           onClose={props.onClose}
+          onReceiptsChanged={props.onImported}
           onImported={(result) => {
             newestImportNumber.current += 1;
             const thisImportNumber = newestImportNumber.current;
@@ -95,6 +99,7 @@ const inboundCrumbs: Crumb[] = [
 interface InboundFrameProps {
   api: PurchasingReadApi;
   packingListApi?: PurchasingPackingListApi;
+  replaceApi?: ReplaceReceiptApi;
   suppliers: readonly SelectOption<string>[];
   onImported: () => void;
   onNewExpectedReceipt?: () => void;
@@ -105,6 +110,7 @@ interface InboundFrameProps {
 export function InboundFrame({
   api,
   packingListApi,
+  replaceApi,
   suppliers,
   onImported,
   onNewExpectedReceipt,
@@ -127,6 +133,7 @@ export function InboundFrame({
       {packingListApi ? (
         <PackingListImport
           api={packingListApi}
+          replaceApi={replaceApi}
           boardApi={api}
           suppliers={suppliers}
           open={uploadOpen}

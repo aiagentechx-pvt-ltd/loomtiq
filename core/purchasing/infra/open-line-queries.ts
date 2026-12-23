@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, inArray, notExists, sql, sum } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, ne, notExists, sql, sum } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
 import {
@@ -100,10 +100,14 @@ function confirmedReceiptsOf(tx: AppDatabase) {
     );
 }
 
-/** Quantity on live expected receipts (draft or submitted, none confirmed against) by order line, in one query. */
+/**
+ * Quantity on live expected receipts (draft or submitted, none confirmed against) by order line, in
+ * one query. `exceptReceiptId` leaves one receipt out.
+ */
 export async function sumDeclaredByOrderLine(
   tx: AppDatabase,
   orderLineIds: readonly string[],
+  exceptReceiptId: string | null = null,
 ): Promise<Map<string, string>> {
   const rows = await tx
     .select({
@@ -116,6 +120,7 @@ export async function sumDeclaredByOrderLine(
       and(
         inArray(expectedReceiptLine.purchaseOrderLineId, [...orderLineIds]),
         inArray(expectedReceipt.status, ['draft', 'submitted']),
+        exceptReceiptId === null ? undefined : ne(expectedReceipt.id, exceptReceiptId),
         notExists(confirmedReceiptsOf(tx)),
       ),
     )
