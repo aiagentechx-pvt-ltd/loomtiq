@@ -4431,7 +4431,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Printable document page: one A4 document, bordered on screen. Tokens only. */
+/* Printable document page: one A4 document in a frame, on screen and on paper. */
 .lq-print-document {
   box-sizing: border-box;
   width: 100%;
@@ -4687,16 +4687,20 @@
   /* Paper is white in every theme, so the ink is dark in every theme. */
   .lq-print-document {
     --lq-text: CanvasText;
-    --lq-text-secondary: CanvasText;
+    --lq-primary-soft: Canvas;
 
     max-width: none;
     color-scheme: light;
-    background: none;
+    background: Canvas;
+  }
+
+  /* Facts and alerts carry their theme's text colour inline or from the component library. */
+  .lq-print-document * {
+    color: CanvasText !important;
   }
 
   /* A browser leaves out the colour band when it prints, and white headings would go with it. */
   .lq-print-document .lq-plan-table thead th {
-    color: var(--lq-text);
     background: none;
     border-bottom: 2px solid currentcolor;
   }

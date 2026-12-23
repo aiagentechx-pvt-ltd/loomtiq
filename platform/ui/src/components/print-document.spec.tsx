@@ -8,6 +8,8 @@ import type { NavGroup } from '../shell/nav-types';
 import { PageFrame } from '../shell/page-frame';
 import { AppShell } from '../shell/shell';
 import { installViewport } from '../test/viewport';
+import { FactList } from './fact-list';
+import { InlineAlert } from './feedback';
 import { PrintDocument } from './print-document';
 
 afterEach(cleanup);
@@ -138,12 +140,17 @@ describe('printing a page of the app', () => {
 });
 
 describe('a printed document', () => {
+  const BLACK = 'rgb(0, 0, 0)';
+  const WHITE = 'rgb(255, 255, 255)';
+
   /** A plan table in a document, as the screen draws it or as the printer does. */
   function renderPass(media: 'screen' | 'print', colorScheme: 'light' | 'dark' = 'light') {
     render(
       <UiKitProvider colorScheme={colorScheme}>
         <style>{media === 'print' ? `${focusCss}\n${printRules()}` : focusCss}</style>
         <PrintDocument ariaLabel="Gate pass GP-00001">
+          <InlineAlert tone="error" title="Cancelled" />
+          <FactList entries={[{ key: 'vehicle', label: 'Vehicle', value: 'TRK-7781' }]} />
           <table className="lq-plan-table">
             <thead>
               <tr>
@@ -162,15 +169,17 @@ describe('a printed document', () => {
   it('#1123 TC1 prints table headings in the text colour with a line under them', () => {
     const { heading } = renderPass('print');
 
-    expect(heading.color).toBe('var(--lq-text)');
+    expect(heading.color).toBe(BLACK);
     expect(heading.borderBottomWidth).toBe('2px');
   });
 
-  it('#1123 TC1 prints dark ink on white in the dark theme too', () => {
+  it('#1123 TC1 prints facts, warnings and headings in dark ink on white in the dark theme too', () => {
     const { page } = renderPass('print', 'dark');
 
-    expect(page.getPropertyValue('--lq-text')).toBe('CanvasText');
-    expect(page.getPropertyValue('--lq-text-secondary')).toBe('CanvasText');
+    for (const text of ['Vehicle', 'TRK-7781', 'Cancelled', 'Item']) {
+      expect(getComputedStyle(screen.getByText(text)).color).toBe(BLACK);
+    }
+    expect(page.backgroundColor).toBe(WHITE);
     expect(page.colorScheme).toBe('light');
   });
 
