@@ -43,16 +43,16 @@ export interface NewDeclaredPackageAttribute {
   valueBool: boolean | null;
 }
 
-async function insertInSlices<Row>(
+async function insertInChunks<Row>(
   rows: readonly Row[],
-  insertSlice: (slice: Row[]) => Promise<unknown>,
+  insertChunk: (chunk: Row[]) => Promise<unknown>,
 ): Promise<void> {
   for (let start = 0; start < rows.length; start += MAX_ROWS_PER_INSERT) {
-    await insertSlice(rows.slice(start, start + MAX_ROWS_PER_INSERT));
+    await insertChunk(rows.slice(start, start + MAX_ROWS_PER_INSERT));
   }
 }
 
-/** Writes all the packages, then all their attributes, in slices of `MAX_ROWS_PER_INSERT` rows. */
+/** Writes all the packages, then all their attributes, in chunks of `MAX_ROWS_PER_INSERT` rows. */
 export async function insertDeclaredPackages(
   tx: AppDatabase,
   input: {
@@ -62,13 +62,13 @@ export async function insertDeclaredPackages(
   },
 ): Promise<void> {
   const stamp = stampInsert({ ...input.stamp, version: 1 });
-  await insertInSlices(input.packages, (slice) =>
-    tx.insert(expectedReceiptUnit).values(slice.map((row) => ({ ...stamp, ...row }))),
+  await insertInChunks(input.packages, (chunk) =>
+    tx.insert(expectedReceiptUnit).values(chunk.map((row) => ({ ...stamp, ...row }))),
   );
-  await insertInSlices(input.attributes, (slice) =>
+  await insertInChunks(input.attributes, (chunk) =>
     tx
       .insert(expectedReceiptUnitAttribute)
-      .values(slice.map((row) => ({ ...stamp, ...row, source: 'supplier' }))),
+      .values(chunk.map((row) => ({ ...stamp, ...row, source: 'supplier' }))),
   );
 }
 

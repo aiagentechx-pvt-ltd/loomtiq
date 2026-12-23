@@ -50,13 +50,17 @@ interface FabricOrder {
 
 /** A confirmed order with a line of fabric for each line of the large receipt. */
 async function confirmedFabricOrder(step: Step, shift: InspectionShift): Promise<FabricOrder> {
-  const readOrder = (purchaseOrderId: string | undefined) =>
+  const readOrder = (purchaseOrderId: string) =>
     step<FabricOrder>(shift, {
       method: 'GET',
       path: `${ORDERS_PATH}/${purchaseOrderId}`,
       bearer: shift.owner,
     });
-  const seeded = await readOrder(shift.seeded.purchaseOrderIds[0]);
+  const seededOrderId = shift.seeded.purchaseOrderIds[0];
+  if (!seededOrderId) {
+    throw new Error('The demo seeded no purchase order.');
+  }
+  const seeded = await readOrder(seededOrderId);
   const fabric = seeded.lines.find((line) => line.item.code === FABRIC_CODE);
   if (!fabric) {
     throw new Error(`The first seeded order has no ${FABRIC_CODE}.`);
@@ -120,14 +124,22 @@ describe('body limits of the host', () => {
     };
     expect(JSON.stringify(body).length).toBeGreaterThan(SMALL_LIMIT_BYTES);
 
-    const answer = await attempt(shift, {
+    const { expectedReceiptId } = await step<{ expectedReceiptId: string }>(shift, {
       method: 'POST',
       path: SAVE_PATH,
       bearer: shift.owner,
       body,
     });
 
-    expect(answer).toMatchObject({ status: 200, body: { ['data']: { version: 1 } } });
+    const saved = await step<{ lines: { units: unknown[] }[] }>(shift, {
+      method: 'GET',
+      path: `${SAVE_PATH}/${expectedReceiptId}`,
+      bearer: shift.owner,
+    });
+    const packages = saved.lines.flatMap((line) => line.units);
+    expect(packages).toHaveLength(purchasingLimits.labelsPerReceiptMax);
+    const lastRoll = declaredRoll(purchasingLimits.labelsPerReceiptMax);
+    expect(packages).toContainEqual(expect.objectContaining(lastRoll));
   });
 
   it('#1128 TC2 refuses a command over the limit with a code the screen can show', async () => {
