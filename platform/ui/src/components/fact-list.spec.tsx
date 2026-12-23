@@ -106,6 +106,24 @@ describe('FactList', () => {
     expect((pairs[1] as HTMLElement).style.gridColumn).toBe('1 / -1');
   });
 
+  it('#461 KIT TC1 sets a small label in capitals over a bold value, and leaves Not set light', () => {
+    wrap(
+      <FactList
+        entries={[
+          { key: 'vehicle', label: 'Vehicle', value: 'TRK-7781' },
+          { key: 'seal', label: 'Seal', value: null },
+        ]}
+      />,
+    );
+
+    expect(screen.getByText('Vehicle')).toHaveStyle({
+      fontSize: '12px',
+      textTransform: 'uppercase',
+    });
+    expect(screen.getByText('TRK-7781').style.fontWeight).toBe('var(--lq-font-weight-emphasis)');
+    expect(screen.getByText('Not set').style.fontWeight).toBe('normal');
+  });
+
   it.each(['light', 'dark'] as const)(
     '#250 TC6 has no axe violations in %s with Not set, an element and a wide entry',
     async (scheme) => {

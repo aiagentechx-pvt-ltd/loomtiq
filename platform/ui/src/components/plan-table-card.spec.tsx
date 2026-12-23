@@ -1,8 +1,12 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { cleanup, render, screen } from '@testing-library/react';
 import axe from 'axe-core';
 import { afterEach, describe, expect, it } from 'vitest';
 import { UiKitProvider } from '../provider/ui-provider';
 import { PlanTableCard } from './patterns';
+
+const focusCss = readFileSync(join(__dirname, '../theme/focus.css'), 'utf8');
 
 afterEach(cleanup);
 
@@ -82,5 +86,49 @@ describe('PlanTableCard', () => {
     const { container } = renderCard(scheme, { toolbar: true, footer: true });
     const results = await axe.run(container, { resultTypes: ['violations'] });
     expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+  });
+});
+
+/** One quantity column, with the figures' class on its header or not. */
+function renderQuantities(headerClass?: string) {
+  return render(
+    <UiKitProvider colorScheme="light">
+      <style>{focusCss}</style>
+      <table className="lq-plan-table">
+        <thead>
+          <tr>
+            <th scope="col">Item</th>
+            <th scope="col" className={headerClass}>
+              Quantity
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Item A</td>
+            <td className="lq-qty">
+              <input aria-label="Take" defaultValue="12" />
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </UiKitProvider>,
+  );
+}
+
+describe('figures in a plan table', () => {
+  it('#461 KIT TC2 aligns a quantity column to the end: its header, its cells and what is typed in them', () => {
+    renderQuantities('lq-qty');
+
+    expect(screen.getByRole('columnheader', { name: 'Quantity' })).toHaveStyle('text-align: end');
+    expect(screen.getByRole('cell', { name: /12/ })).toHaveStyle('text-align: end');
+    expect(screen.getByRole('textbox', { name: 'Take' })).toHaveStyle('text-align: end');
+    expect(screen.getByRole('cell', { name: 'Item A' })).toHaveStyle('text-align: start');
+  });
+
+  it('#461 KIT TC3 keeps figures at the start under a header without the class, so they stay in one line', () => {
+    renderQuantities();
+
+    expect(screen.getByRole('cell', { name: /12/ })).toHaveStyle('text-align: start');
   });
 });
