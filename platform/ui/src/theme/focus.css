@@ -4684,9 +4684,21 @@
     padding: 0 !important;
   }
 
+  /* Paper is white in every theme, so the ink is dark in every theme. */
   .lq-print-document {
+    --lq-text: CanvasText;
+    --lq-text-secondary: CanvasText;
+
     max-width: none;
-    padding: 0;
+    color-scheme: light;
+    background: none;
+  }
+
+  /* A browser leaves out the colour band when it prints, and white headings would go with it. */
+  .lq-print-document .lq-plan-table thead th {
+    color: var(--lq-text);
+    background: none;
+    border-bottom: 2px solid currentcolor;
   }
 }
 

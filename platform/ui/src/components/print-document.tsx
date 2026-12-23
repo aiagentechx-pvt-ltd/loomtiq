@@ -8,7 +8,7 @@ export interface PrintDocumentProps {
   width?: 'a4' | 'full';
 }
 
-/** One A4 document, bordered on screen; the print preview shows only it. */
+/** One A4 document in a frame, on screen and on paper; the print preview shows only it. */
 export function PrintDocument({ children, ariaLabel, width = 'a4' }: PrintDocumentProps) {
   return (
     <article

@@ -136,3 +136,54 @@ describe('printing a page of the app', () => {
     expect(screen.getByText('Gate pass', { selector: 'button' })).toBeVisible();
   });
 });
+
+describe('a printed document', () => {
+  /** A plan table in a document, as the screen draws it or as the printer does. */
+  function renderPass(media: 'screen' | 'print', colorScheme: 'light' | 'dark' = 'light') {
+    render(
+      <UiKitProvider colorScheme={colorScheme}>
+        <style>{media === 'print' ? `${focusCss}\n${printRules()}` : focusCss}</style>
+        <PrintDocument ariaLabel="Gate pass GP-00001">
+          <table className="lq-plan-table">
+            <thead>
+              <tr>
+                <th scope="col">Item</th>
+              </tr>
+            </thead>
+          </table>
+        </PrintDocument>
+      </UiKitProvider>,
+    );
+    const page = getComputedStyle(screen.getByRole('article'));
+    const heading = getComputedStyle(screen.getByRole('columnheader'));
+    return { page, heading };
+  }
+
+  it('#1123 TC1 prints table headings in the text colour with a line under them', () => {
+    const { heading } = renderPass('print');
+
+    expect(heading.color).toBe('var(--lq-text)');
+    expect(heading.borderBottomWidth).toBe('2px');
+  });
+
+  it('#1123 TC1 prints dark ink on white in the dark theme too', () => {
+    const { page } = renderPass('print', 'dark');
+
+    expect(page.getPropertyValue('--lq-text')).toBe('CanvasText');
+    expect(page.getPropertyValue('--lq-text-secondary')).toBe('CanvasText');
+    expect(page.colorScheme).toBe('light');
+  });
+
+  it('#1123 TC2 keeps the text of a printed document clear of its frame', () => {
+    const { page } = renderPass('print');
+
+    expect(page.padding).toBe('24px');
+  });
+
+  it('#1123 TC3 leaves the document on screen as it is', () => {
+    const { page, heading } = renderPass('screen');
+
+    expect(page.padding).toBe('24px');
+    expect(heading.color).toBe('var(--lq-table-header-text)');
+  });
+});
