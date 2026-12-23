@@ -65,29 +65,32 @@ const tableStatistics = pgSchema('pg_catalog').table('pg_stat_user_tables', {
 });
 
 const STATISTICS_POLL_MS = 1_000;
-/** Autovacuum looks at a database once a minute by default. */
+/** Autovacuum looks at a database once a minute by default; this allows three rounds. */
 const STATISTICS_WAIT_MS = 180_000;
 
 /**
- * Waits until autovacuum has analysed an inventory table. Without statistics the foreign-key check on
- * `stock_key` can read every key of the branch for each line it inserts, so the times would measure
- * a database in its first minute and not the size of the count (#704).
+ * Waits until autovacuum has analysed `stock_key`. Without statistics the foreign-key check on it
+ * can read every key of the branch for each inserted line, so the times would measure a database in
+ * its first minute and not the size of the count (#704).
  */
-export async function waitForStatistics(database: TestDatabase, tableName: string): Promise<void> {
+export async function waitForStockKeyStatistics(database: TestDatabase): Promise<void> {
   const deadline = performance.now() + STATISTICS_WAIT_MS;
   while (performance.now() < deadline) {
     const [statistics] = await database.app
       .select({ lastAutoAnalyze: tableStatistics.lastAutoAnalyze })
       .from(tableStatistics)
       .where(
-        and(eq(tableStatistics.schemaName, 'inventory'), eq(tableStatistics.tableName, tableName)),
+        and(
+          eq(tableStatistics.schemaName, 'inventory'),
+          eq(tableStatistics.tableName, 'stock_key'),
+        ),
       );
     if (statistics?.lastAutoAnalyze) {
       return;
     }
     await sleep(STATISTICS_POLL_MS);
   }
-  throw new Error(`inventory.${tableName} was not analysed within ${STATISTICS_WAIT_MS} ms.`);
+  throw new Error(`inventory.stock_key was not analysed within ${STATISTICS_WAIT_MS} ms.`);
 }
 
 export interface BackgroundPostings {
