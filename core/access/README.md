@@ -83,7 +83,7 @@ A supplier user (`user_kind` `supplier`) signs in like staff, through the same I
 | 400 on `employeeCode` or `loginId` on an invitation | The login ID is already in IAM or on another user |
 | 409 `ENT-001` on an invitation | No named-user seat is left in the plan |
 | My Home layout not saved | `PATCH /auth/preferences` failed (network or WRITE-001), or the API was still answering 404 before this table existed |
-| The log says a refresh token "could not be ended at IAM" | IAM did not answer within 3 seconds or failed. The ended session keeps the token and the session pass tries again every hour. After three failures in a row it leaves the tenant's others for the next hour |
+| The log says a refresh token "could not be ended at IAM" | IAM did not answer within 3 seconds or failed. The ended session keeps the token and the session pass tries again every hour. After three failures in a row it leaves the tenant's others for the next hour. One exception: the token of a refresh that answered after its session was given up is tried once, and otherwise runs out by itself |
 | The log says a refresh token "cannot be read" | The session was stored under an earlier `AUTH_SESSION_KEY`. The token stays valid at IAM until it runs out, 30 days after its last refresh. To end it sooner, end the person's sessions |
 | Push token not stored after sign-in | `POST /v1/access/push-devices` was refused (400 on `token` over 4096 characters, `deviceInstallId` not a UUID or `commandId` not a UUIDv7), or the user is a supplier user (403) |
 | Another person's token replaced mine | The same install id was registered by them: one row per install, and the last sign-in on the device owns it |

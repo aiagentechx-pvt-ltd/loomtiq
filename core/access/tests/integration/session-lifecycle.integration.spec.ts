@@ -106,6 +106,8 @@ describe('sessions: states, one per channel, unlock and audit', () => {
   let refreshAtIam: (refreshToken: string) => Promise<TokenSet>;
   /** What a refresh answers in place of the person's own access token. */
   let refreshedAccessToken: string | null = null;
+  /** True when the keys to check an access token with never arrive. */
+  let accessCheckHangs = false;
   /** Tenants whose policy IAM cannot read. */
   let unreadablePolicies: string[] = [];
   let reports: string[] = [];
@@ -260,7 +262,11 @@ describe('sessions: states, one per channel, unlock and audit', () => {
         },
         catalogue,
         resolver,
-        verifier,
+        verifier: {
+          ...verifier,
+          verifyAccessToken: (token) =>
+            accessCheckHangs ? new Promise(() => undefined) : verifier.verifyAccessToken(token),
+        },
         oidc,
         productKey: PRODUCT_KEY,
         businessToday: () => Promise.resolve('2026-11-23'),
@@ -310,6 +316,7 @@ describe('sessions: states, one per channel, unlock and audit', () => {
     endSessionUrlFails = false;
     refreshAnswer = null;
     refreshedAccessToken = null;
+    accessCheckHangs = false;
     unreadablePolicies = [];
     reports = [];
     livingTokens.clear();
@@ -1112,6 +1119,18 @@ describe('sessions: states, one per channel, unlock and audit', () => {
       await vi.waitFor(() => {
         expect([...livingTokens]).toEqual([]);
       });
+    });
+
+    it('#973 TC2 a refresh whose new access token is never checked ends both tokens', async () => {
+      const { user, cookie } = await signedInWithEndedAccess();
+      accessCheckHangs = true;
+
+      await expect(authenticate(cookie)).rejects.toMatchObject({ code: 'AUTH-007' });
+
+      expect(endedSignIns.map((ended) => ended.refreshTokens)).toEqual([
+        [tokenOf(user, 0), tokenOf(user, 1)],
+      ]);
+      expect(await rows(tenantA, user.id)).toEqual([]);
     });
 
     it('#973 TC2 the pass ends the new token of a failed refresh that IAM could not end', async () => {
