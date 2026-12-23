@@ -8,7 +8,7 @@ interface OrderRead {
   lines: { lineId: string; item: { id: string; code: string } }[];
 }
 
-export function readOrder(
+function readOrder(
   step: Step,
   shift: InspectionShift,
   purchaseOrderId: string,

@@ -839,7 +839,7 @@ describe('PUR-T00f declared packages', () => {
     expect(issuePaths(result)).toEqual(['lines.1.units.0.label']);
   });
 
-  /** Lines of 500 packages each, then one with the rest, all with their own package numbers. */
+  /** Full lines, then one with the rest, all with their own package numbers. */
   function receiptOf(packageCount: number) {
     const [line] = newExpectedReceipt.lines;
     const perLine = purchasingLimits.declaredUnitsPerLineMax;
@@ -866,6 +866,23 @@ describe('PUR-T00f declared packages', () => {
     expect(issuePaths(beyond)).toEqual(['lines']);
     expect(beyond.error?.issues[0]?.message).toBe(
       'A receipt declares at most 2000 packages. Split it into smaller receipts.',
+    );
+  });
+
+  it('#1189 TC1 names the limit of one line when a line declares too many packages', () => {
+    const units = Array.from(
+      { length: purchasingLimits.declaredUnitsPerLineMax + 1 },
+      (_, index) => ({
+        ...declaredUnit,
+        label: `P-${index}`,
+      }),
+    );
+
+    const result = saveExpectedReceiptSchema.safeParse(withUnits(units));
+
+    expect(issuePaths(result)).toEqual(['lines.0.units']);
+    expect(result.error?.issues[0]?.message).toBe(
+      'An order line declares at most 500 packages in one receipt.',
     );
   });
 

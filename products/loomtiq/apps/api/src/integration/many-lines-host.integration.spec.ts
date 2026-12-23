@@ -70,7 +70,10 @@ describe('documents with more lines than one item lookup answers', () => {
     });
     expect(order.lines.map((line) => line.item.id)).toEqual(itemIds);
 
-    const { expectedReceiptId } = await step<{ expectedReceiptId: string }>(shift, {
+    const { expectedReceiptId, version } = await step<{
+      expectedReceiptId: string;
+      version: number;
+    }>(shift, {
       method: 'POST',
       path: RECEIPTS_PATH,
       bearer: shift.owner,
@@ -103,13 +106,19 @@ describe('documents with more lines than one item lookup answers', () => {
       },
     });
     const receiptPath = `${RECEIPTS_PATH}/${expectedReceiptId}`;
+    await step(shift, {
+      method: 'POST',
+      path: `${receiptPath}/submit`,
+      bearer: shift.owner,
+      body: { commandId: uuidv7(), expectedReceiptId, expectedVersion: version },
+    });
     const receipt = await read<{ lines: unknown[] }>(shift, receiptPath);
     const sheet = await read<{ labels: unknown[] }>(shift, `${receiptPath}/package-labels`);
     const pass = await read<{ lines: unknown[] }>(shift, `${receiptPath}/gate-pass`);
     const draft = await saveDraftReceipt(shift, {
       bearer: shift.owner,
       supplierId: supplier.id,
-      expectedReceiptId: null,
+      expectedReceiptId,
       lines: order.lines.map((line) => ({
         lineId: null,
         purchaseOrderLineId: line.lineId,
@@ -120,14 +129,14 @@ describe('documents with more lines than one item lookup answers', () => {
         discrepancies: [],
       })),
     });
-    const goodsReceipt = await read<{ lines: unknown[] }>(
-      shift,
-      `/v1/purchasing/goods-receipts/${draft.goodsReceiptId}`,
-    );
+    const goodsReceiptPath = `/v1/purchasing/goods-receipts/${draft.goodsReceiptId}`;
+    const goodsReceipt = await read<{ lines: unknown[] }>(shift, goodsReceiptPath);
+    const packages = await read<{ rows: unknown[] }>(shift, `${goodsReceiptPath}/packages`);
 
     expect(receipt.lines).toHaveLength(LINE_COUNT);
     expect(sheet.labels).toHaveLength(LINE_COUNT);
     expect(pass.lines).toHaveLength(LINE_COUNT);
     expect(goodsReceipt.lines).toHaveLength(LINE_COUNT);
+    expect(packages.rows).toHaveLength(LINE_COUNT);
   });
 });
