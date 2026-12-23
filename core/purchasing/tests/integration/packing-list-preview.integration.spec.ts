@@ -10,10 +10,17 @@ import {
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { writeXlsx } from '@loomtiq/migration';
 import { asUser } from '@loomtiq/testing';
-import { deriveCommandId } from '@loomtiq/write';
 import { previewPackingList } from '../../application/packing-list-preview';
 import { expectedReceipt, expectedReceiptLine } from '../../infra/schema';
-import { database, Directory, home, leftBehind, readerFor, UnitList } from './command-fixture';
+import {
+  database,
+  Directory,
+  home,
+  leftBehind,
+  packingListCommandId,
+  readerFor,
+  UnitList,
+} from './command-fixture';
 import { insertExpectedReceipt, insertOrder, insertOrderLine } from './purchasing-fixtures';
 
 const directory = new Directory();
@@ -189,7 +196,7 @@ describe('packing list preview', () => {
         }),
       ]),
     );
-    expect(preview.commandId).toBe(deriveCommandId(supplierId, 'supplier_document:PL-100'));
+    expect(preview.commandId).toBe(packingListCommandId({ supplierId, document: 'PL-100' }));
     expect(
       (await previewPackingList(reader, { payload: payloadOf(), fileBytes: clean })).commandId,
     ).toBe(preview.commandId);
@@ -197,7 +204,7 @@ describe('packing list preview', () => {
     expect(
       (await previewPackingList(reader, { payload: payloadOf({ replaces }), fileBytes: clean }))
         .commandId,
-    ).toBe(deriveCommandId(supplierId, `supplier_document:PL-100:replaces:${replaces}`));
+    ).toBe(packingListCommandId({ supplierId, document: 'PL-100', replaces }));
     expect(preview.rows[0]?.quantity?.unit).toBe('MTR');
   });
 
@@ -224,7 +231,7 @@ describe('packing list preview', () => {
         }),
       ]),
     });
-    expect(preview.commandId).toBe(deriveCommandId(supplierId, 'supplier_document:PL-OTHER'));
+    expect(preview.commandId).toBe(packingListCommandId({ supplierId, document: 'PL-OTHER' }));
     expect(preview.rows[0]?.quantity).toEqual({ value: '10', unit: 'MTR' });
     expect(preview.rows[1]?.issues[0]?.code).toBe(packingListErrors.lineNotOpen.code);
   });

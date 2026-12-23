@@ -121,7 +121,7 @@ export const packingListRowSchema = z.object({
 export const packingListPreviewSchema = z.object({
   /** Null when the rows carry none or more than one. */
   supplierDocumentNumber: z.string().nullable(),
-  /** Derived from the supplier, the document number and `replaces`; the commit sends it back. */
+  /** Derived from the branch, supplier, document number and `replaces`; the commit sends it back. */
   commandId: commandId.nullable(),
   /** A live expected receipt of this supplier that already carries this document number. */
   liveReceipt: z
