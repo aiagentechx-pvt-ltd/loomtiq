@@ -34,6 +34,8 @@
     "packs:test": "node --test tools/packs/check-packs.test.mjs",
     "licenses:check": "node tools/licenses/check-licenses.mjs",
     "licenses:test": "node --test tools/licenses/check-licenses.test.mjs",
+    "bundle:check": "node tools/bundle-budget/check-bundle-budget.mjs",
+    "bundle:test": "node --test tools/bundle-budget/check-bundle-budget.test.mjs",
     "antd": "node tools/antd/run.mjs",
     "antd:test": "node --test tools/antd/run.test.mjs",
     "prepare": "node -e \"try{require('child_process').execFileSync('git',['config','core.hooksPath','.githooks'],{stdio:'ignore'})}catch{}\"",

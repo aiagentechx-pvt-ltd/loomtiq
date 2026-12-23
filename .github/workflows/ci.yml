@@ -155,6 +155,15 @@ jobs:
           pnpm exec nx affected -t lint typecheck build --base="${NX_BASE}" --head="${NX_HEAD}"
           pnpm exec nx affected -t test --parallel=2 --base="${NX_BASE}" --head="${NX_HEAD}"
 
+      # The build above skips the web app when the change does not affect it, so build it by name
+      # here; Nx takes it from the cache when it was just built.
+      - name: Sign-in bundle budget
+        run: |
+          set -euo pipefail
+          pnpm bundle:test
+          pnpm exec nx run loomtiq-web:build
+          pnpm bundle:check
+
       # Shared runners are slower than the reference machine the grid budgets are set for, so CI
       # allows three times the budget and still blocks a large slowdown. It runs alone, so other
       # tests do not skew the timing. The strict budget is held on the reference machine in the
