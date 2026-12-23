@@ -155,6 +155,8 @@ export class MemoryExpectedReceipts extends MemoryPackageWeights implements Purc
         vehicleRef: input.vehicleRef,
         replaces: input.replaces,
         openGoodsReceiptId: null,
+        vehicleOnSite: false,
+        gatePassIssued: false,
         lines: input.lines.map(detailLineOf),
       };
     });

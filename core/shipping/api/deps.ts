@@ -13,4 +13,6 @@ export interface ShippingDeps {
   readonly businessDateOf: (branchId: string) => Promise<string>;
   /** User id to display name, for the sheets. */
   readonly personNames: ShippingReader['personNames'];
+  /** Branch id to name, for the sheets. */
+  readonly branchNames: ShippingReader['branchNames'];
 }

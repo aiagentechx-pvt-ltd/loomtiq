@@ -140,6 +140,14 @@ describe('shipping dispatch tables', () => {
       run: (tx) => insertDispatch(tx, home(), { deliveryNoteRef: 'D'.repeat(101) }),
     },
     {
+      name: '#463 TC3 an empty lot',
+      sqlState: '23514',
+      run: async (tx) => {
+        const dispatchId = await insertDispatch(tx, home());
+        return insertLine(tx, home(), { dispatchId, lotCode: '' });
+      },
+    },
+    {
       name: 'a pass code without dp-',
       sqlState: '23514',
       run: (tx) => insertDispatch(tx, home(), { passCode: `gp-${uuidv7()}` }),

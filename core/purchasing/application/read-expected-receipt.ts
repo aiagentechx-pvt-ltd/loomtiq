@@ -1,4 +1,5 @@
 import { expectedReceiptDetailSchema, type ExpectedReceiptDetail } from '@loomtiq/contracts';
+import { findGatePassByExpectedReceipt } from '../infra/gate-pass-queries';
 import { findOpenDraftId } from '../infra/goods-receipt-repository';
 import { expectedReceiptParts } from './expected-receipt-parts';
 import { stockAttributeOf } from './package-attribute-check';
@@ -63,6 +64,7 @@ export async function readExpectedReceipt(
       heads.map((head) => head.itemId),
     );
     const suppliers = await caller.ports.lookupSuppliers(tx, [receipt.supplierId]);
+    const newestVisit = (await caller.ports.findGateArrivals(tx, [id])).get(id);
     return expectedReceiptDetailSchema.parse({
       id: receipt.id,
       number: receipt.number,
@@ -75,6 +77,9 @@ export async function readExpectedReceipt(
       vehicleRef: receipt.vehicleRef,
       replaces: null,
       openGoodsReceiptId: await findOpenDraftId(tx, id),
+      // No visit gives undefined, not null, so a receipt without one is not on site.
+      vehicleOnSite: newestVisit?.gateOutAt === null,
+      gatePassIssued: (await findGatePassByExpectedReceipt(tx, id)) !== null,
       lines: lines.map((line) => {
         const head = heads.find((entry) => entry.id === line.purchaseOrderLineId);
         if (!head) {

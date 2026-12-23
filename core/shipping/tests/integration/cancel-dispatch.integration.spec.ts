@@ -263,6 +263,8 @@ describe('cancel a ready dispatch', () => {
         auth: { tenantId: user.tenantId, userId: user.id, assignment: user.assignment },
         resolver: database.resolver,
         personNames: (_tx, ids) => Promise.resolve(new Map(ids.map((id) => [id, 'Clerk A']))),
+        branchNames: (_tx, ids) =>
+          Promise.resolve(new Map(ids.map((id) => [id, 'Riverside plant']))),
       },
       { code: number },
     );

@@ -29,6 +29,13 @@
       "when": 1798042932853,
       "tag": "0003_delivery_note_ref",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798044028251,
+      "tag": "0004_dispatch_line_lot_code",
+      "breakpoints": true
     }
   ]
 }

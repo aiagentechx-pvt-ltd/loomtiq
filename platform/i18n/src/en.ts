@@ -2778,6 +2778,10 @@ export const en = {
   'purchasing.packingListReplace.title': 'Replace {receipt}',
   'purchasing.packingListReplace.body':
     'This voids {receipt}, expected on {date}, and then imports this file in its place.',
+  'purchasing.packingListReplace.vehicleOnSite':
+    'The vehicle for {receipt} is on site. After the import, the gate must record it again on the new receipt.',
+  'purchasing.packingListReplace.gatePassIssued':
+    'The gate pass for {receipt} will no longer be valid. Issue a new one for the new receipt.',
   'purchasing.packingListReplace.reason': 'Reason for voiding',
   'purchasing.packingListReplace.confirm': 'Void and import',
   'purchasing.packingListReplace.notImported':
@@ -3995,6 +3999,7 @@ export const en = {
   'shipping.gateOut.cancelled':
     'This dispatch was cancelled. Do not let the vehicle through on this pass.',
   'shipping.gateOut.verified': 'Gate pass {number} verified',
+  'shipping.gateOut.verifiedLoad': '{customer} · {vehicle} · Units: {count}',
   'shipping.gateOut.check.matched': 'Pass or number matched',
   'shipping.gateOut.check.open': 'Ready for gate-out',
   'shipping.gateOut.retry': 'Try again',
@@ -4023,10 +4028,11 @@ export const en = {
   'shipping.cancel.error.cancelled': 'This dispatch was already cancelled.',
   'shipping.empty.search': 'No dispatch matches this search.',
   'shipping.sheet.pass.band': 'GATE PASS — MATERIAL DISPATCH',
-  'shipping.sheet.pass.to': 'To: {customer}',
-  'shipping.sheet.pass.toPlace': 'To: {customer} · {destination}',
+  'shipping.sheet.pass.route': '{branch} → {customer}',
+  'shipping.sheet.pass.routeToPlace': '{branch} → {customer} · {destination}',
   'shipping.sheet.pass.items': 'Items on this pass',
   'shipping.sheet.pass.column.line': 'Line',
+  'shipping.sheet.pass.column.lot': 'Lot',
   'shipping.sheet.pass.column.unit': 'Unit',
   'shipping.sheet.pass.preparedBy': 'Prepared by: {name}',
   'shipping.sheet.pass.approvedBy': 'Approved by: ________',

@@ -1,5 +1,10 @@
 import { AuthErrorCode, permissionKey } from '@loomtiq/auth';
-import { packingListErrors, purchasingCommandErrors } from '@loomtiq/contracts';
+import {
+  packingListErrors,
+  purchasingCommandErrors,
+  purchasingLimits,
+  purchasingMessages,
+} from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { writeXlsx } from '@loomtiq/migration';
 import { asUser } from '@loomtiq/testing';
@@ -73,6 +78,28 @@ async function openLine(orderedValue = '100', orderHome = home()) {
   });
 }
 
+/** A confirmed order of lines numbered from 1, each with 1,000 m of the item; returns its number. */
+async function orderOfLines(lineCount: number): Promise<string> {
+  const number = `PO-${(orderCount += 1)}`;
+  await asUser(database, home().user, async (tx: AppDatabase) => {
+    const purchaseOrderId = await insertOrder(tx, at(), {
+      supplierId,
+      number,
+      status: 'confirmed',
+    });
+    for (let lineNumber = 1; lineNumber <= lineCount; lineNumber += 1) {
+      await insertOrderLine(tx, at(), {
+        purchaseOrderId,
+        itemId: itemA,
+        lineNumber,
+        orderedValue: '1000',
+        orderedUnit: 'MTR',
+      });
+    }
+  });
+  return number;
+}
+
 interface PackingListFile {
   document: string;
   order: string;
@@ -81,6 +108,8 @@ interface PackingListFile {
   replaces?: string | null;
   supplierId?: string;
   importHome?: Home;
+  /** The order line of the package at this place in the list; line 1 when left out. */
+  orderLineOf?: (index: number) => string;
 }
 
 function readerOf(file: PackingListFile) {
@@ -116,9 +145,9 @@ function fileBytesOf(file: PackingListFile) {
         ['Document date', '2026-12-01'],
       ],
       headers,
-      rows: file.packages.map(([name, qty]) => [
+      rows: file.packages.map(([name, qty], index) => [
         file.order,
-        '1',
+        file.orderLineOf?.(index) ?? '1',
         'ITEM-A',
         name,
         'box',
@@ -235,6 +264,26 @@ describe('committing a packing list', () => {
     await database.reset();
     await createSeries(home());
     orderCount = 0;
+  });
+
+  it('#1189 TC2 refuses a list of more packages than one receipt may declare, and stores nothing', async () => {
+    const packageCount = purchasingLimits.labelsPerReceiptMax + 1;
+    const order = await orderOfLines(
+      Math.ceil(packageCount / purchasingLimits.declaredUnitsPerLineMax),
+    );
+
+    const attempt = commitOf({
+      document: 'PL-LARGE',
+      order,
+      packages: Array.from({ length: packageCount }, (_, index) => [`P${index}`, '1']),
+      orderLineOf: (index) =>
+        String(Math.floor(index / purchasingLimits.declaredUnitsPerLineMax) + 1),
+    });
+
+    await expect(attempt).rejects.toMatchObject({
+      fields: [{ field: 'lines', message: purchasingMessages.tooManyPackages }],
+    });
+    expect(await receipts()).toEqual([]);
   });
 
   it('#45 TC1 saves and submits one expected receipt with every package on the board', async () => {

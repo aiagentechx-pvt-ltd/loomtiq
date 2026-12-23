@@ -1,5 +1,5 @@
 import type { DispatchSheet } from '@loomtiq/contracts';
-import { quantityText } from '@loomtiq/ui/form';
+import { quantityText, textOrDash } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 
 /** What the guard counts on the truck: one row per dispatch line, with the unit it sits in. */
@@ -11,6 +11,7 @@ export function GatePassItems({ lines }: { lines: DispatchSheet['lines'] }) {
         <tr>
           <th scope="col">{t('shipping.sheet.pass.column.line')}</th>
           <th scope="col">{t('shipping.sheet.column.item')}</th>
+          <th scope="col">{t('shipping.sheet.pass.column.lot')}</th>
           <th scope="col">{t('shipping.sheet.pass.column.unit')}</th>
           <th scope="col" className="lq-qty">
             {t('shipping.sheet.column.quantity')}
@@ -25,6 +26,7 @@ export function GatePassItems({ lines }: { lines: DispatchSheet['lines'] }) {
               {line.item.code} {line.item.name}
               {line.variant === null ? null : ` ${line.variant.label}`}
             </td>
+            <td>{textOrDash(line.lotCode)}</td>
             <td>{line.namedUnit?.code ?? t('shipping.sheet.loose')}</td>
             <td className="lq-qty">{quantityText(line.quantity)}</td>
           </tr>
