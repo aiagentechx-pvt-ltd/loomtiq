@@ -21,6 +21,7 @@ import {
 } from './packing-list-package-rows';
 import { incompleteMappingResult } from './packing-list-incomplete-mapping';
 import { documentFromPreamble, parseAndMap } from './packing-list-parse';
+import { lookupNamedByCodesInChunks } from './purchase-order-import-preview';
 import { openOf } from './read-purchase-order';
 import { named, quantityOf, readInScope, type PurchasingReadCaller } from './read-support';
 
@@ -302,7 +303,7 @@ export async function previewPackingListForCommit(
   const itemCodes = distinctValues(mapped, 'itemCode');
   const unitCodes = distinctValues(mapped, 'unit');
   const itemsByCode = await readInScope(caller, (tx) =>
-    caller.ports.lookupItemsByCode(tx, itemCodes),
+    lookupNamedByCodesInChunks(caller.ports.lookupItemsByCode, tx, itemCodes),
   );
   const packageUnits = packageCheckUnitCodes(mapped, caller.ports.packageTypes());
   const units = await readInScope(caller, (tx) =>

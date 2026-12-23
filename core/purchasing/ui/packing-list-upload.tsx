@@ -19,6 +19,7 @@ import {
   type SelectOption,
 } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
+import { refusalSentence } from '@loomtiq/write/envelope';
 import {
   canImport,
   canPreview,
@@ -256,7 +257,7 @@ async function commitPreview(args: {
     },
     file: args.file,
   });
-  if (!outcome.ok) return { failure: outcome.failure.message };
+  if (!outcome.ok) return { failure: refusalSentence(outcome.failure) };
   return { result: outcome.result };
 }
 

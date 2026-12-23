@@ -2,6 +2,7 @@ import ExcelJS from 'exceljs';
 import { eq } from 'drizzle-orm';
 import {
   inventoryCommandMessages,
+  masterPartyLimits,
   packingListErrors,
   packingListLimits,
   purchasingCommandErrors,
@@ -199,6 +200,35 @@ describe('packing list preview', () => {
         .commandId,
     ).toBe(deriveCommandId(supplierId, `supplier_document:PL-100:replaces:${replaces}`));
     expect(preview.rows[0]?.quantity?.unit).toBe('MTR');
+  });
+
+  it('#1189 TC3 asks master data for the item codes of a long list in chunks', async () => {
+    const itemCount = masterPartyLimits.lookupIdsMax + 1;
+    const base = readerFor(home().user, directory);
+    const lookupItemsByCode = vi.fn(base.ports.lookupItemsByCode);
+
+    await previewPackingList(
+      { ...base, ports: { ...base.ports, lookupItemsByCode } },
+      {
+        payload: payloadOf(),
+        fileBytes: await workbook(
+          'PL-CODES',
+          Array.from({ length: itemCount }, (_, index) =>
+            pkg({
+              order: 'PO-1',
+              line: '1',
+              item: `ITEM-${index}`,
+              name: `P${index}`,
+              qty: '1',
+              unit: 'MTR',
+            }),
+          ),
+        ),
+      },
+    );
+
+    const codesPerCall = lookupItemsByCode.mock.calls.map(([, codes]) => codes.length);
+    expect(codesPerCall).toEqual([masterPartyLimits.lookupIdsMax, 1]);
   });
 
   it('PUR-T10b TC2 uses another document number and refuses another supplier’s open lines', async () => {

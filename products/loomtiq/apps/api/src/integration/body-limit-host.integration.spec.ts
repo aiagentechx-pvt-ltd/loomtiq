@@ -4,10 +4,10 @@ import { uuidv7 } from '@loomtiq/db';
 import { useTestDatabase } from '@loomtiq/testing';
 import { COMMAND_BODY_LIMIT_BYTES } from '../body-limit';
 import { useInspectionHost, type InspectionShift, type Step } from './inspection-host-support';
+import { confirmedOrder, firstSeededOrder } from './purchase-order-steps';
 
 const database = useTestDatabase();
 
-const ORDERS_PATH = '/v1/purchasing/purchase-orders';
 const SAVE_PATH = '/v1/purchasing/expected-receipts';
 const FABRIC_CODE = 'FAB-WOV-01';
 /** The most packages one receipt prints labels for, 500 to a line (`declaredUnitsPerLineMax`). */
@@ -43,60 +43,18 @@ function declaredRolls(lineIndex: number) {
   );
 }
 
-interface FabricOrder {
-  supplier: { id: string };
-  lines: { lineId: string; item: { id: string; code: string } }[];
-}
-
 /** A confirmed order with a line of fabric for each line of the large receipt. */
-async function confirmedFabricOrder(step: Step, shift: InspectionShift): Promise<FabricOrder> {
-  const readOrder = (purchaseOrderId: string) =>
-    step<FabricOrder>(shift, {
-      method: 'GET',
-      path: `${ORDERS_PATH}/${purchaseOrderId}`,
-      bearer: shift.owner,
-    });
-  const seededOrderId = shift.seeded.purchaseOrderIds[0];
-  if (!seededOrderId) {
-    throw new Error('The demo seeded no purchase order.');
-  }
-  const seeded = await readOrder(seededOrderId);
+async function confirmedFabricOrder(step: Step, shift: InspectionShift) {
+  const seeded = await firstSeededOrder(step, shift);
   const fabric = seeded.lines.find((line) => line.item.code === FABRIC_CODE);
   if (!fabric) {
     throw new Error(`The first seeded order has no ${FABRIC_CODE}.`);
   }
-  const { purchaseOrderId } = await step<{ purchaseOrderId: string }>(shift, {
-    method: 'POST',
-    path: ORDERS_PATH,
-    bearer: shift.owner,
-    body: {
-      commandId: uuidv7(),
-      purchaseOrderId: null,
-      expectedVersion: null,
-      supplierId: seeded.supplier.id,
-      orderDate: shift.seeded.businessDate,
-      note: null,
-      lines: Array.from({ length: LINE_COUNT }, () => ({
-        lineId: null,
-        itemId: fabric.item.id,
-        variantId: null,
-        orderedQuantity: METRES_PER_LINE,
-        expectedDate: null,
-        note: null,
-      })),
-    },
+  return confirmedOrder(step, shift, {
+    supplierId: seeded.supplier.id,
+    itemIds: Array.from({ length: LINE_COUNT }, () => fabric.item.id),
+    quantityPerLine: METRES_PER_LINE,
   });
-  await step(shift, {
-    method: 'POST',
-    path: `${ORDERS_PATH}/${purchaseOrderId}/confirm`,
-    bearer: shift.approver,
-    body: {
-      commandId: uuidv7(),
-      purchaseOrderId,
-      expectedVersion: 1,
-    },
-  });
-  return readOrder(purchaseOrderId);
 }
 
 describe('body limits of the host', () => {

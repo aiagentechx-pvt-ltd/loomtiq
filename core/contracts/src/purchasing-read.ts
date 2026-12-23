@@ -51,6 +51,7 @@ export const purchasingMessages = {
   priceCurrency: 'A line price is in the currency of the order. Set the order currency.',
   priceUnit: 'A line price is per the unit the line is ordered in.',
   packageNumberRepeated: 'A package number appears twice.',
+  tooManyPackages: `A receipt declares at most ${purchasingLimits.labelsPerReceiptMax} packages. Split it into smaller receipts.`,
   weightUnitsDiffer: 'Give the net and gross weight in the same unit.',
   allowedValuesForEnumerated:
     'An enumerated attribute lists its allowed values; no other type does.',

@@ -306,6 +306,12 @@ export const saveExpectedReceiptSchema = z
       new Set(command.lines.map((line) => line.purchaseOrderLineId)).size === command.lines.length,
     { message: purchasingMessages.duplicateLine, path: ['lines'] },
   )
+  .refine(
+    (command) =>
+      command.lines.reduce((total, line) => total + line.units.length, 0) <=
+      purchasingLimits.labelsPerReceiptMax,
+    { message: purchasingMessages.tooManyPackages, path: ['lines'] },
+  )
   .superRefine(checkPackageNumbers);
 
 export const submitExpectedReceiptSchema = z.object({
