@@ -3,16 +3,18 @@ import { purchasingLimits } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import { useTestDatabase } from '@loomtiq/testing';
 import { COMMAND_BODY_LIMIT_BYTES } from '../body-limit';
-import { demoPurchaseOrders } from '../demo/seed-data';
 import { useInspectionHost, type InspectionShift, type Step } from './inspection-host-support';
 
 const database = useTestDatabase();
 
+const ORDERS_PATH = '/v1/purchasing/purchase-orders';
 const SAVE_PATH = '/v1/purchasing/expected-receipts';
 const FABRIC_CODE = 'FAB-WOV-01';
-/** 500 rolls (`declaredUnitsPerLineMax`) of 0.12 m make the 60 m the seeded order line has open. */
+/** The most packages one receipt prints labels for, 500 to a line (`declaredUnitsPerLineMax`). */
+const LINE_COUNT = purchasingLimits.labelsPerReceiptMax / purchasingLimits.declaredUnitsPerLineMax;
+/** 500 rolls of 0.12 m make a line of 60 m. */
 const METRES_PER_ROLL = '0.12';
-const OPEN_METRES = '60';
+const METRES_PER_LINE = { value: '60', unit: 'MTR' };
 /** The framework's default, which the routes without a sign-in keep. */
 const SMALL_LIMIT_BYTES = 100 * 1024;
 
@@ -33,52 +35,88 @@ function declaredRoll(number: number) {
   };
 }
 
-const declaredRolls = (count: number) =>
-  Array.from({ length: count }, (_, index) => declaredRoll(index + 1));
+/** The rolls of one line, numbered on from the line before. */
+function declaredRolls(lineIndex: number) {
+  const { declaredUnitsPerLineMax } = purchasingLimits;
+  return Array.from({ length: declaredUnitsPerLineMax }, (_, index) =>
+    declaredRoll(lineIndex * declaredUnitsPerLineMax + index + 1),
+  );
+}
 
-/** The seeded order that is not announced yet: its supplier and its fabric line. */
-async function openFabricOrder(step: Step, shift: InspectionShift) {
-  // The seed places the open order right after the announced ones.
-  const openOrderId = shift.seeded.purchaseOrderIds[demoPurchaseOrders.length];
-  const order = await step<{
-    supplier: { id: string };
-    lines: { lineId: string; item: { code: string } }[];
-  }>(shift, {
-    method: 'GET',
-    path: `/v1/purchasing/purchase-orders/${openOrderId}`,
-    bearer: shift.owner,
-  });
-  const fabric = order.lines.find((line) => line.item.code === FABRIC_CODE);
+interface FabricOrder {
+  supplier: { id: string };
+  lines: { lineId: string; item: { id: string; code: string } }[];
+}
+
+/** A confirmed order with a line of fabric for each line of the large receipt. */
+async function confirmedFabricOrder(step: Step, shift: InspectionShift): Promise<FabricOrder> {
+  const readOrder = (purchaseOrderId: string | undefined) =>
+    step<FabricOrder>(shift, {
+      method: 'GET',
+      path: `${ORDERS_PATH}/${purchaseOrderId}`,
+      bearer: shift.owner,
+    });
+  const seeded = await readOrder(shift.seeded.purchaseOrderIds[0]);
+  const fabric = seeded.lines.find((line) => line.item.code === FABRIC_CODE);
   if (!fabric) {
-    throw new Error(`The seeded open order has no ${FABRIC_CODE}.`);
+    throw new Error(`The first seeded order has no ${FABRIC_CODE}.`);
   }
-  return { supplierId: order.supplier.id, purchaseOrderLineId: fabric.lineId };
+  const { purchaseOrderId } = await step<{ purchaseOrderId: string }>(shift, {
+    method: 'POST',
+    path: ORDERS_PATH,
+    bearer: shift.owner,
+    body: {
+      commandId: uuidv7(),
+      purchaseOrderId: null,
+      expectedVersion: null,
+      supplierId: seeded.supplier.id,
+      orderDate: shift.seeded.businessDate,
+      note: null,
+      lines: Array.from({ length: LINE_COUNT }, () => ({
+        lineId: null,
+        itemId: fabric.item.id,
+        variantId: null,
+        orderedQuantity: METRES_PER_LINE,
+        expectedDate: null,
+        note: null,
+      })),
+    },
+  });
+  await step(shift, {
+    method: 'POST',
+    path: `${ORDERS_PATH}/${purchaseOrderId}/confirm`,
+    bearer: shift.approver,
+    body: {
+      commandId: uuidv7(),
+      purchaseOrderId,
+      expectedVersion: 1,
+    },
+  });
+  return readOrder(purchaseOrderId);
 }
 
 describe('body limits of the host', () => {
   const { attempt, step, startShift } = useInspectionHost(database);
 
-  it('#1128 TC1 saves an expected receipt of 500 packages with lots, weights and attributes', async () => {
+  it('#1128 TC1 saves an expected receipt of 2,000 packages with lots, weights and attributes', async () => {
     const shift = await startShift();
-    const { supplierId, purchaseOrderLineId } = await openFabricOrder(step, shift);
+    const order = await confirmedFabricOrder(step, shift);
     const body = {
       commandId: uuidv7(),
       expectedReceiptId: null,
       expectedVersion: null,
-      supplierId,
+      supplierId: order.supplier.id,
       expectedArrivalDate: shift.seeded.businessDate,
       supplierDocumentRef: null,
       vehicleRef: null,
       replaces: null,
       source: null,
-      lines: [
-        {
-          purchaseOrderLineId,
-          quantity: { value: OPEN_METRES, unit: 'MTR' },
-          supplierLotCode: null,
-          units: declaredRolls(purchasingLimits.declaredUnitsPerLineMax),
-        },
-      ],
+      lines: order.lines.map((line, lineIndex) => ({
+        purchaseOrderLineId: line.lineId,
+        quantity: METRES_PER_LINE,
+        supplierLotCode: null,
+        units: declaredRolls(lineIndex),
+      })),
     };
     expect(JSON.stringify(body).length).toBeGreaterThan(SMALL_LIMIT_BYTES);
 
@@ -122,11 +160,5 @@ describe('body limits of the host', () => {
     });
 
     expect(answer.status).toBe(413);
-  });
-
-  it('#1128 TC1 the limit holds the most packages one receipt prints labels for', () => {
-    expect(JSON.stringify(declaredRolls(purchasingLimits.labelsPerReceiptMax)).length).toBeLessThan(
-      COMMAND_BODY_LIMIT_BYTES,
-    );
   });
 });

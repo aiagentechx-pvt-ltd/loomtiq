@@ -4,6 +4,9 @@ import { stampInsert, type WriteStamp } from '@loomtiq/write';
 import { expectedReceiptUnit, expectedReceiptUnitAttribute } from './declared-package-schema';
 import { expectedReceiptLine, purchaseOrderLine } from './schema';
 
+/** PostgreSQL takes at most 65,535 parameters in one statement; a package row uses 20 of them. */
+const MAX_ROWS_PER_INSERT = 1000;
+
 type PackageRow = typeof expectedReceiptUnit.$inferSelect;
 type AttributeRow = typeof expectedReceiptUnitAttribute.$inferSelect;
 
@@ -40,7 +43,16 @@ export interface NewDeclaredPackageAttribute {
   valueBool: boolean | null;
 }
 
-/** Writes all the packages in one insert and all their attributes in another. */
+async function insertInSlices<Row>(
+  rows: readonly Row[],
+  insertSlice: (slice: Row[]) => Promise<unknown>,
+): Promise<void> {
+  for (let start = 0; start < rows.length; start += MAX_ROWS_PER_INSERT) {
+    await insertSlice(rows.slice(start, start + MAX_ROWS_PER_INSERT));
+  }
+}
+
+/** Writes all the packages, then all their attributes, in slices of `MAX_ROWS_PER_INSERT` rows. */
 export async function insertDeclaredPackages(
   tx: AppDatabase,
   input: {
@@ -50,16 +62,14 @@ export async function insertDeclaredPackages(
   },
 ): Promise<void> {
   const stamp = stampInsert({ ...input.stamp, version: 1 });
-  if (input.packages.length > 0) {
-    await tx
-      .insert(expectedReceiptUnit)
-      .values(input.packages.map((row) => ({ ...stamp, ...row })));
-  }
-  if (input.attributes.length > 0) {
-    await tx
+  await insertInSlices(input.packages, (slice) =>
+    tx.insert(expectedReceiptUnit).values(slice.map((row) => ({ ...stamp, ...row }))),
+  );
+  await insertInSlices(input.attributes, (slice) =>
+    tx
       .insert(expectedReceiptUnitAttribute)
-      .values(input.attributes.map((row) => ({ ...stamp, ...row, source: 'supplier' })));
-  }
+      .values(slice.map((row) => ({ ...stamp, ...row, source: 'supplier' }))),
+  );
 }
 
 /** The packages and attributes of these expected receipts that the caller's scope shows, in one query each. */
