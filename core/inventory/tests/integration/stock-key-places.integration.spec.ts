@@ -54,6 +54,35 @@ describe('stock key places', () => {
     });
   });
 
+  it('#899 TC1 finds every known key among 70,000 ids', async () => {
+    const { rackA, holding, firstKeyId, secondKeyId } = await twoKeys();
+    const unknownKeyIds = Array.from({ length: 69_998 }, () => uuidv7());
+
+    const places = await asUser(database, clerk(), (tx) =>
+      readStockKeyPlaces(tx, [firstKeyId, ...unknownKeyIds, secondKeyId]),
+    );
+
+    expect([...places].map(([stockKeyId, place]) => [stockKeyId, place.locationId])).toEqual([
+      [firstKeyId, rackA],
+      [secondKeyId, holding],
+    ]);
+  });
+
+  it.each([
+    [10_000, 1],
+    [10_001, 2],
+  ])('#899 TC2 reads %i ids in %i statement(s)', async (idCount, statementCount) => {
+    const stockKeyIds = Array.from({ length: idCount }, () => uuidv7());
+
+    await asUser(database, clerk(), async (tx) => {
+      const selectSpy = vi.spyOn(tx, 'select');
+      await readStockKeyPlaces(tx, stockKeyIds);
+
+      expect(selectSpy).toHaveBeenCalledTimes(statementCount);
+      selectSpy.mockRestore();
+    });
+  });
+
   it('INS-T01 TC5 sends no statement for an empty list', async () => {
     await asUser(database, clerk(), async (tx) => {
       const selectSpy = vi.spyOn(tx, 'select');

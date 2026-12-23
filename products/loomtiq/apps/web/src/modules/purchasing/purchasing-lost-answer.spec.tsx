@@ -18,6 +18,7 @@ import {
   bodyOf,
   busyGateway,
   cleanUpAndRestoreClock,
+  isLeaveWarned,
   refusalAt,
   startJustBeforeMidnight,
   unknownWords,
@@ -43,16 +44,22 @@ const gatePassClients = [
   { client: 'supplier portal', httpApi: httpSupplierPortalApi },
 ];
 
-async function openGatePass(
+const openSheet = sampleGatePassSheet(receiptId, { issued: false });
+const draftSheet = {
+  ...openSheet,
+  expectedReceipt: { ...openSheet.expectedReceipt, status: 'draft' as const },
+};
+
+function renderGatePass(
   issueGatePass: ReturnType<typeof httpPurchasingApi>['issueGatePass'],
-  personId?: string,
+  { personId, sheet = openSheet }: { personId?: string; sheet?: typeof openSheet } = {},
 ) {
   cleanup();
   render(
     <SignedIn personId={personId}>
       <GatePassSheet
         api={{
-          gatePassSheet: () => Promise.resolve(sampleGatePassSheet(receiptId, { issued: false })),
+          gatePassSheet: () => Promise.resolve(sheet),
           gatePassByCode: () => Promise.resolve(null),
           issueGatePass,
         }}
@@ -61,6 +68,13 @@ async function openGatePass(
       />
     </SignedIn>,
   );
+}
+
+async function openGatePass(
+  issueGatePass: ReturnType<typeof httpPurchasingApi>['issueGatePass'],
+  personId?: string,
+) {
+  renderGatePass(issueGatePass, { personId });
   await screen.findByRole('button', { name: 'Issue gate pass' });
 }
 
@@ -104,6 +118,22 @@ describe('a gate pass whose answer is lost', () => {
     expect(screen.getByText(/^VEH-0001/)).toBeInTheDocument();
     fireEvent.click(await sendAgainButton());
     await expectSentTwiceAlike(fetchImpl);
+  });
+
+  it('#1077 TC2 a receipt that is no longer submitted offers nothing and lets the page go', async () => {
+    const { issueGatePass } = httpPurchasingApi(lostAnswers());
+    await openGatePass(issueGatePass);
+    await issueWithLostAnswer();
+    expect(isLeaveWarned()).toBe(true);
+
+    renderGatePass(issueGatePass, { sheet: draftSheet });
+
+    expect(
+      await screen.findByText(
+        'This expected receipt is not submitted yet, so no gate pass can be issued.',
+      ),
+    ).toBeInTheDocument();
+    expect(isLeaveWarned()).toBe(false);
   });
 });
 

@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { dispatchErrors } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import { asUser, auditEntryProbe } from '@loomtiq/testing';
@@ -72,7 +72,7 @@ function storedLines(dispatchId: string) {
 }
 
 /**
- * The audited after-values of what a cancel changes, as `field=value`. Read as text to stay exact.
+ * The audited after-values of what a cancel changes, as `field=value`.
  * The write path's own `write_outcome` row is left out: the test is about the cancel's fields.
  */
 const CANCEL_FIELDS = ['status', 'cancel_reason'];
@@ -82,7 +82,7 @@ function auditedDispatchUpdates() {
     const rows = await tx
       .select({
         field: auditEntryProbe.fieldName,
-        after: sql<string | null>`${auditEntryProbe.afterValue} #>> '{}'`,
+        after: auditEntryProbe.afterValue,
       })
       .from(auditEntryProbe)
       .where(
@@ -263,6 +263,8 @@ describe('cancel a ready dispatch', () => {
         auth: { tenantId: user.tenantId, userId: user.id, assignment: user.assignment },
         resolver: database.resolver,
         personNames: (_tx, ids) => Promise.resolve(new Map(ids.map((id) => [id, 'Clerk A']))),
+        branchNames: (_tx, ids) =>
+          Promise.resolve(new Map(ids.map((id) => [id, 'Riverside plant']))),
       },
       { code: number },
     );

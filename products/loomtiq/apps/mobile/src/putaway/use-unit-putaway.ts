@@ -11,6 +11,7 @@ import type { Reachability } from '@loomtiq/mobile-kit';
 import { newUuidV7 } from '@loomtiq/mobile-kit/device';
 import { scanAccepted, scanRefused } from '@loomtiq/mobile-ui';
 import { useFieldApi } from '../api/field-api-context';
+import type { LastPutAway } from './putaway-frame';
 import {
   scanFailureNotice,
   scanRefusalNotice,
@@ -52,7 +53,7 @@ interface UnitPutawayInput {
   connection: Reachability;
   businessDate: BusinessDateLoad;
   unanswered: UnansweredSends;
-  onPutAway: (code: string) => void;
+  onPutAway: (unit: LastPutAway) => void;
 }
 
 /** What decides whether a scan may start and whether its answer still counts. */
@@ -178,10 +179,15 @@ export function useUnitPutaway(input: UnitPutawayInput) {
     try {
       await api.send(handlingUnitPaths.putAway, command, moveHandlingUnitsResultSchema);
       unanswered.delete(unitId);
-      onPutAway(unit.handlingUnit.code);
+      onPutAway({ code: unit.handlingUnit.code, wasAlreadySaved: false });
     } catch (error) {
       const failure = sendFailure(error);
       if (failure.outcome === 'refused') unanswered.delete(unitId);
+      if (failure.outcome === 'alreadySaved') {
+        unanswered.delete(unitId);
+        onPutAway({ code: unit.handlingUnit.code, wasAlreadySaved: true });
+        return;
+      }
       if (failure.outcome === 'unknown') unanswered.set(unitId, { command, progress });
       if (here.current) setNotice(failure.notice);
     } finally {

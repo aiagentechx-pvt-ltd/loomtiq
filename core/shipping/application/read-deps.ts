@@ -17,6 +17,11 @@ export interface ShippingReader {
     tx: AppDatabase,
     userIds: readonly string[],
   ) => Promise<ReadonlyMap<string, string>>;
+  /** Branch id to its name today, for the ids asked. The host wires it, as it does `personNames`. */
+  readonly branchNames: (
+    tx: AppDatabase,
+    branchIds: readonly string[],
+  ) => Promise<ReadonlyMap<string, string>>;
 }
 
 /** Runs a read in the caller's scope: tenant and branch rules apply to every query inside. */

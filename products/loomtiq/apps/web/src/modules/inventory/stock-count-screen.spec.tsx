@@ -296,24 +296,64 @@ describe('StockCountScreen', () => {
     unmount();
   });
 
-  it('#975 TC3 a save whose counts were already saved goes out under a new command id', async () => {
-    const api = new MemoryStockCountApi();
-    const record = vi.spyOn(api, 'record');
-    record.mockRejectedValueOnce(new CommandNotJudgedError(409, 'Other body.', 'alreadySaved'));
-    if (counting === undefined) {
-      throw new Error('The sample has no counting sheet.');
+  describe('a save of more lines than one command takes', () => {
+    const large = sheetWithLines(inventoryCommandLimits.linesMax + 1);
+    const alreadySaved = new CommandNotJudgedError(409, 'Other body.', 'alreadySaved');
+
+    function typeEveryLine() {
+      const api = new MemoryStockCountApi();
+      const record = vi.spyOn(api, 'record');
+      const onSaved = vi.fn();
+      const { result } = renderHook(() =>
+        useRecordCounts({ api, sheet: large, canRecord: true, onSaved }),
+      );
+      for (const line of large.lines) {
+        act(() => result.current.setQuantity(line.countLineId, '9'));
+      }
+      return { record, onSaved, result, save: () => act(() => result.current.save()) };
     }
-    const { result } = renderHook(() =>
-      useRecordCounts({ api, sheet: counting, canRecord: true, onSaved: vi.fn() }),
-    );
-    act(() => result.current.setQuantity(counting.lines[0].countLineId, '9'));
 
-    await act(() => result.current.save());
-    await act(() => result.current.save());
+    const savedGroup = {
+      commandId: '00000000-0000-7000-8000-00000000c0de',
+      stockCountId: large.stockCountId,
+      lineCount: 1,
+      version: 3,
+    };
 
-    const [first, second] = record.mock.calls.map(([command]) => command);
-    expect(second?.lines).toEqual(first?.lines);
-    expect(second?.commandId).not.toBe(first?.commandId);
+    it('#1077 TC4 a group that was already saved counts as saved and the next one goes out in the same press', async () => {
+      const { record, onSaved, result, save } = typeEveryLine();
+      record.mockRejectedValueOnce(alreadySaved).mockResolvedValueOnce(savedGroup);
+
+      await save();
+
+      expect(record).toHaveBeenCalledTimes(2);
+      expect(onSaved).toHaveBeenCalledOnce();
+      expect(result.current.failure).toBeNull();
+    });
+
+    it('#1077 TC4 a save whose last group was already saved is saved', async () => {
+      const { record, onSaved, result, save } = typeEveryLine();
+      record.mockResolvedValueOnce(savedGroup).mockRejectedValueOnce(alreadySaved);
+
+      await save();
+
+      expect(onSaved).toHaveBeenCalledOnce();
+      expect(result.current.failure).toBeNull();
+    });
+
+    it('#1077 TC4 a refusal after a group that was already saved is shown, and nothing counts as saved', async () => {
+      const { record, onSaved, result, save } = typeEveryLine();
+      record
+        .mockRejectedValueOnce(alreadySaved)
+        .mockRejectedValueOnce(
+          new InventoryCommandFailure({ code: 'WRITE-001', message: 'Server words.' }),
+        );
+
+      await save();
+
+      expect(onSaved).not.toHaveBeenCalled();
+      expect(result.current.failure).toBe('Server words.');
+    });
   });
 
   it('CNT-T10 finish reuses the command id when the first attempt fails', async () => {

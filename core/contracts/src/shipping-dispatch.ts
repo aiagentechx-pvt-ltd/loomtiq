@@ -132,6 +132,8 @@ export const dispatchLineSchema = z.object({
   item: namedRef,
   variant: variantRef.nullable(),
   place: z.object({ id, code: z.string() }),
+  /** Null for stock without a lot, and on dispatches made before lots were kept. */
+  lotCode: z.string().nullable(),
   quantity: quantitySchema,
   handlingUnit: unitRef.nullable(),
   namedUnit: z.object({ id, code: z.string() }).nullable(),
@@ -143,6 +145,8 @@ export const dispatchSheetSchema = z.object({
   status: z.enum(dispatchStatuses),
   /** Changes with the status; send it back as `expectedVersion` to cancel. */
   version: z.number().int().min(1),
+  /** The branch the goods leave from, by its name today. */
+  branchName: z.string(),
   businessDate: date,
   customerName: z.string(),
   customerReference: z.string(),

@@ -67,6 +67,9 @@ const closedPallet = (palletCode: string, unitCount: number) => () =>
 const refused = (code: string, message: string) => () =>
   answer(422, { code, message, fields: [{ field: 'pallet', message }] });
 
+/** The server saved an earlier send with this id. */
+const alreadySaved = () => answer(409, { code: 'idempotency_conflict', message: 'Used already.' });
+
 /** A receipt of 74 rolls, a pack whose pallet holds rolls, and whatever else the case sets. */
 function recordingServer(server: Partial<Server> = {}) {
   return serverAnswers({
@@ -133,6 +136,38 @@ it('APP-FA10 TC1 a second scan of the same package makes a new command only afte
   expect(await screen.findByText('Already.')).toBeTruthy();
   const [first, second] = postsTo(calls).map(bodyOf);
   expect(second?.['commandId']).not.toBe(first?.['commandId']);
+});
+
+it('#1077 TC7 a scan that was already saved says so, and the next scan is a new command', async () => {
+  const calls = recordingServer({ posts: [networkFailure, alreadySaved, recorded] });
+  await renderWithPallet();
+  await scanCode('R-0001');
+  await press('floor.receive.sendAgain');
+  expect(await screen.findByText(translate('floor.send.alreadySaved'))).toBeTruthy();
+  expect(postsTo(calls)).toHaveLength(2);
+  expect(screen.getByText(inHandText('PAL-1'))).toBeTruthy();
+
+  await scanCode('R-0002');
+  await waitFor(() => expect(postsTo(calls)).toHaveLength(3));
+  const [first, , third] = postsTo(calls).map(bodyOf);
+  expect(third?.['commandId']).not.toBe(first?.['commandId']);
+});
+
+it('#1077 TC7 a pallet whose close was already saved is put down', async () => {
+  const calls = recordingServer({
+    units: [unitsReply([], [palletOf('PAL-1', 3)])],
+    posts: [alreadySaved],
+  });
+  await renderReceive();
+  await waitFor(() => expect(reasonOf('floor.receive.scanPallet')).toBeTruthy());
+  await scanCode('PAL-1');
+  await screen.findByText(translate('floor.receive.palletCount', { count: 3 }));
+  await press('floor.receive.closePallet');
+  await press('floor.receive.closeYes');
+
+  expect(await screen.findByText(translate('floor.send.alreadySaved'))).toBeTruthy();
+  expect(screen.queryByText(inHandText('PAL-1'))).toBeNull();
+  expect(postsTo(calls)).toHaveLength(1);
 });
 
 it('APP-FA10 TC2 a package scanned with no pallet in hand is not recorded and a pallet label is asked for', async () => {

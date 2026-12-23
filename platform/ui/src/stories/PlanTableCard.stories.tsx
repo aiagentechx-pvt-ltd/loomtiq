@@ -11,6 +11,7 @@ const columns = [
   'Stage',
   'Inspection',
 ];
+const NUMBER_COLUMN = 'Packages';
 
 function SampleTable() {
   return (
@@ -22,6 +23,9 @@ function SampleTable() {
               {column}
             </th>
           ))}
+          <th scope="col" className="lq-qty">
+            {NUMBER_COLUMN}
+          </th>
         </tr>
       </thead>
       <tbody>
@@ -34,6 +38,7 @@ function SampleTable() {
           <td>{'4 Dec 2026, 09:00'}</td>
           <td>{'Unloading'}</td>
           <td>{'Not set up yet'}</td>
+          <td className="lq-qty">{'12'}</td>
         </tr>
       </tbody>
     </table>

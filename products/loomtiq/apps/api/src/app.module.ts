@@ -35,6 +35,7 @@ import { ReferenceModule } from '@loomtiq/reference';
 import {
   assignableScopeUnits,
   describeScopeUnits,
+  findBranchNames,
   OrgModule,
   orgScopeResolver,
   type SiteLedger,
@@ -296,6 +297,7 @@ export class AppModule implements NestModule {
           ports: modulePorts.shipping,
           businessDateOf,
           personNames: findUserNames,
+          branchNames: findBranchNames,
         }),
         LabellingModule.register({ ...operations, ports: modulePorts.labelling }),
       ],

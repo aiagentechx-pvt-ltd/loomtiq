@@ -28,13 +28,21 @@ export function PutawayFrame({ back, connection, device, place, dock, children }
   );
 }
 
+export interface LastPutAway {
+  code: string;
+  /** The answer said only that an earlier send was saved, so the worker is told to check it. */
+  wasAlreadySaved: boolean;
+}
+
 /** The unit put away last, shown above the next one. */
-export function DoneCard({ code }: { code: string | undefined }) {
-  if (code === undefined) return null;
+export function DoneCard({ unit }: { unit: LastPutAway | undefined }) {
+  if (unit === undefined) return null;
   return (
-    <FieldCard tone="ok">
-      <MessageText messageKey="floor.putaway.done" />
-      <BigReadout text={code} />
+    <FieldCard tone={unit.wasAlreadySaved ? 'warning' : 'ok'}>
+      <MessageText
+        messageKey={unit.wasAlreadySaved ? 'floor.send.alreadySaved' : 'floor.putaway.done'}
+      />
+      <BigReadout text={unit.code} />
     </FieldCard>
   );
 }

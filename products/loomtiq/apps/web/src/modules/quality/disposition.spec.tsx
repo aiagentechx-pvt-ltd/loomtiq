@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   dispositionMessages,
   qualityDecisionErrors,
+  qualityStockKeyErrors,
   qualityLimits,
   qualityMessages,
 } from '@loomtiq/contracts';
@@ -384,6 +385,20 @@ describe('disposition screen', () => {
     await userEvent.setup().click(await screen.findByRole('button', { name: 'Release' }));
     expect(
       await screen.findByText(`(on hold / requested): ${difference}`, { exact: false }),
+    ).toBeInTheDocument();
+  });
+
+  it('#1151 TC1 names the other request that holds the same stock', async () => {
+    const api = new MemoryQualityApi();
+    const { code, message } = qualityStockKeyErrors.underInspection;
+    vi.spyOn(api, 'decide').mockResolvedValue({
+      ok: false,
+      failure: { code, message, fields: [{ field: 'action', message: `${message} INSP-00001` }] },
+    });
+    renderScreen({ api });
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Release' }));
+    expect(
+      await screen.findByText('Request INSP-00001 holds the same stock', { exact: false }),
     ).toBeInTheDocument();
   });
 

@@ -26,6 +26,7 @@ import {
 import { incompleteMappingResult } from './packing-list-incomplete-mapping';
 import { documentFromPreamble, parseAndMap } from './packing-list-parse';
 import { openOf } from './read-purchase-order';
+import { lookupNamedByCodesInChunks } from './purchase-order-import-preview';
 import { named, quantityOf, readInScope, type PurchasingReadCaller } from './read-support';
 
 type PackingListIssue = PackingListRow['issues'][number];
@@ -252,7 +253,7 @@ async function lookupItemsAndUnits(caller: PurchasingReadCaller, mapped: readonl
   const itemCodes = distinctValues(mapped, 'itemCode');
   const unitCodes = distinctValues(mapped, 'unit');
   const itemsByCode = await readInScope(caller, (tx) =>
-    caller.ports.lookupItemsByCode(tx, itemCodes),
+    lookupNamedByCodesInChunks(caller.ports.lookupItemsByCode, tx, itemCodes),
   );
   const packageUnits = packageCheckUnitCodes(mapped, caller.ports.packageTypes());
   const units = await readInScope(caller, (tx) =>

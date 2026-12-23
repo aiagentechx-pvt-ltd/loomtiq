@@ -6,6 +6,7 @@ import {
   type InspectionSetup,
   type InspectionStandard,
   type RecordCharacteristicResultInput,
+  type VoidResultLineInput,
 } from '@loomtiq/contracts';
 import type { QualityInspectionApi } from '@loomtiq/quality/ui';
 import { branchPlainDate, useIntentCommandId } from '@loomtiq/ui/form';
@@ -81,6 +82,20 @@ function sendProblemKey(error: unknown) {
   return isAlreadySaved(error) ? 'form.held.alreadySaved' : 'inspection.capture.error.send';
 }
 
+/** The refusal of a void, or null when the line is voided, by this send or by an earlier one. */
+async function voidUnlessVoided(
+  api: QualityInspectionApi,
+  command: VoidResultLineInput,
+): Promise<string | null> {
+  try {
+    const outcome = await api.voidLine(command);
+    return outcome.ok ? null : refusalSentence(outcome.failure);
+  } catch (error) {
+    if (isAlreadySaved(error)) return null;
+    throw error;
+  }
+}
+
 /**
  * Records a reading. A correction voids the old line first and then records the new one, each
  * with its own command id that a retry of the same step reuses. The run is read again after every
@@ -103,10 +118,9 @@ export function useRecordReading(api: QualityInspectionApi, refresh: () => Promi
       reason: t('inspection.capture.voidReason'),
     }).data;
     if (command === undefined) return t('inspection.capture.error.invalid');
-    const outcome = await api.voidLine(command);
-    if (!outcome.ok) return refusalSentence(outcome.failure);
-    ids.finish();
-    return null;
+    const refusal = await voidUnlessVoided(api, command);
+    if (refusal === null) ids.finish();
+    return refusal;
   }
 
   async function recordNewLine(reading: Reading): Promise<string | null> {

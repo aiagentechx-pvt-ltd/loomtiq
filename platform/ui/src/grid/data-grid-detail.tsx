@@ -20,6 +20,7 @@ import type { CustomCellRendererProps } from 'ag-grid-react';
 import { translate } from '../i18n/translate';
 import { useMessages } from '../provider/use-ui';
 import { IconChevronRight } from '../shell/glyphs';
+import { HiddenHeader } from './hidden-header';
 
 /** A detail row is as tall as this many body rows unless the grid is given `detailHeight`. */
 const detailRowSpan = 4;
@@ -94,12 +95,6 @@ function RowToggle(cell: Pick<CustomCellRendererProps, 'data' | 'node' | 'eGridC
       <IconChevronRight />
     </button>
   );
-}
-
-/** The header says what the column is to a screen reader and draws nothing in the narrow column. */
-function ToggleHeader() {
-  const t = useMessages();
-  return <span className="lq-sr-only">{t('grid.expandColumn')}</span>;
 }
 
 function RowDetail(cell: Pick<CustomCellRendererProps, 'data' | 'node'>) {
@@ -188,7 +183,7 @@ function withToggleColumn<T>(columns: Column<T>[] | null | undefined) {
     resizable: false,
     suppressHeaderMenuButton: true,
     suppressKeyboardEvent: isToggleKeyEvent,
-    headerComponent: ToggleHeader,
+    headerComponent: HiddenHeader,
     cellClass: 'lq-grid-toggle-cell',
     cellRenderer: RowToggle,
   };

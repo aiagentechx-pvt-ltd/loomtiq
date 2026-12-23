@@ -540,7 +540,7 @@ export const en = {
     'What was sent on {time} had no known result and can no longer be sent again',
   'form.held.checkFirst': 'Check whether it was saved before you enter it again.',
   'form.held.alreadySaved':
-    'This was already saved the first time it was sent. Check it before you enter it again.',
+    'This was already saved the first time it was sent. Check it. To enter the same again on purpose, reload the page first.',
   'form.held.signedOut':
     'Your sign-in has ended, and it is not known whether this was saved. Sign in again and open this screen: you can then send it again safely.',
   'form.inherited.fromSection': 'From the section',
@@ -2779,6 +2779,10 @@ export const en = {
   'purchasing.packingListReplace.title': 'Replace {receipt}',
   'purchasing.packingListReplace.body':
     'This voids {receipt}, expected on {date}, and then imports this file in its place.',
+  'purchasing.packingListReplace.vehicleOnSite':
+    'The vehicle for {receipt} is on site. After the import, the gate must record it again on the new receipt.',
+  'purchasing.packingListReplace.gatePassIssued':
+    'The gate pass for {receipt} will no longer be valid. Issue a new one for the new receipt.',
   'purchasing.packingListReplace.reason': 'Reason for voiding',
   'purchasing.packingListReplace.confirm': 'Void and import',
   'purchasing.packingListReplace.notImported':
@@ -3101,6 +3105,8 @@ export const en = {
   'gate.photos.add': 'Add photos (seal, vehicle)',
   'gate.photos.uploading': 'Wait for the photos to finish uploading',
   'gate.photos.noUpload': 'Photos cannot be added yet: no photo storage is connected.',
+  'gate.resendNote':
+    'If it was not saved the first time, the time recorded will be the time you send it again.',
   'gate.in.submit': 'Gate in',
   'gate.out.submit': 'Gate out',
   'gate.direction.label': 'Direction',
@@ -3196,7 +3202,8 @@ export const en = {
   'quality.title': 'Inspection worklist',
   'quality.subtitle': 'Every inspection request in one queue, by where it is.',
   'quality.filter.search': 'Search item, lot code',
-  'quality.filter.kindTabs': 'Inspection kind',
+  'quality.filter.kind': 'Inspection kind',
+  'quality.filter.allKinds': 'All kinds',
   'quality.filter.standardTabs': 'Test type',
   'quality.filter.all': 'All',
   'quality.filter.standardsError': 'The test types could not be loaded.',
@@ -3218,7 +3225,7 @@ export const en = {
   'quality.card.due': 'Due {date}',
   'quality.card.typeOrKindLot': '{lead} · {lot} {quantity}',
   'quality.card.item': '{code} {name}',
-  'quality.card.supplier': '{name}',
+  'quality.card.itemAndSupplier': '{code} {name} · {supplier}',
   'quality.card.units': 'Handling units: {count}',
   'quality.card.inspector': 'Inspector {name}',
   'quality.card.progressNotRecorded': 'Progress is not recorded yet',
@@ -3282,6 +3289,8 @@ export const en = {
   'quality.disposition.release.blocked.receipt': 'This receipt failed, so it cannot be released.',
   'quality.disposition.heldStockNotCovered':
     'More stock is on hold than the open requests cover, so nothing was changed. Check the difference first (on hold / requested): {value}',
+  'quality.disposition.stockKeyUnderInspection':
+    'Request {value} holds the same stock and has not passed it, so nothing was released. Finish, move or reject that request first.',
   'quality.disposition.heldStockShort':
     'Another open request would be left with less stock than it asks for, so nothing was changed. Put the missing stock back first (on hold / requested): {value}',
   'quality.receipt.notFound': 'No request of this branch belongs to receipt {value}.',
@@ -3815,6 +3824,8 @@ export const en = {
   'floor.receive.off.sending': 'Sending: wait for the answer',
   'floor.receive.off.notUnloading': 'This delivery is not being unloaded now',
   'floor.receive.action.forbidden': 'You may not pause or resume unloading',
+  'floor.send.alreadySaved':
+    'This was already saved the first time it was sent. Check it before you do it again.',
   'floor.receive.action.signedOut': 'Your sign-in has ended. Sign in again, then try again.',
   'floor.receive.action.signedOutUnknown':
     'Your sign-in has ended, and it is not known whether this was saved. Sign in again and check it before you repeat it.',
@@ -3994,6 +4005,7 @@ export const en = {
   'shipping.gateOut.cancelled':
     'This dispatch was cancelled. Do not let the vehicle through on this pass.',
   'shipping.gateOut.verified': 'Gate pass {number} verified',
+  'shipping.gateOut.verifiedLoad': '{customer} · {vehicle} · Units: {count}',
   'shipping.gateOut.check.matched': 'Pass or number matched',
   'shipping.gateOut.check.open': 'Ready for gate-out',
   'shipping.gateOut.retry': 'Try again',
@@ -4005,12 +4017,16 @@ export const en = {
   'shipping.detail.title': '{number} · {customer}',
   'shipping.detail.lines': 'Lines',
   'shipping.detail.shippedAt': 'Gone through the gate',
+  'shipping.detail.items': 'Items on this dispatch',
+  'shipping.detail.loadFailed': 'The rest of this dispatch could not be loaded.',
+  'shipping.detail.retry': 'Try again',
   'shipping.detail.open': 'Open dispatch',
   'shipping.cancel.action': 'Cancel dispatch',
   'shipping.cancel.title': 'Cancel dispatch {number}',
   'shipping.cancel.body':
     'Its gate pass stops working at the gate and its stock is free for another dispatch. Its number is not used again.',
   'shipping.cancel.reason': 'Reason',
+  'shipping.cancel.refusedNumber': 'Dispatch {number}',
   'shipping.cancel.confirm': 'Cancel dispatch',
   'shipping.cancel.keep': 'Keep dispatch',
   'shipping.cancel.error.alreadyShipped':
@@ -4018,10 +4034,11 @@ export const en = {
   'shipping.cancel.error.cancelled': 'This dispatch was already cancelled.',
   'shipping.empty.search': 'No dispatch matches this search.',
   'shipping.sheet.pass.band': 'GATE PASS — MATERIAL DISPATCH',
-  'shipping.sheet.pass.to': 'To: {customer}',
-  'shipping.sheet.pass.toPlace': 'To: {customer} · {destination}',
+  'shipping.sheet.pass.route': '{branch} → {customer}',
+  'shipping.sheet.pass.routeToPlace': '{branch} → {customer} · {destination}',
   'shipping.sheet.pass.items': 'Items on this pass',
   'shipping.sheet.pass.column.line': 'Line',
+  'shipping.sheet.pass.column.lot': 'Lot',
   'shipping.sheet.pass.column.unit': 'Unit',
   'shipping.sheet.pass.preparedBy': 'Prepared by: {name}',
   'shipping.sheet.pass.approvedBy': 'Approved by: ________',

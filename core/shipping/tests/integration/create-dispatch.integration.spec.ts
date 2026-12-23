@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { dispatchErrors } from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { asUser, auditEntryProbe, countingDatabase, type CountingDatabase } from '@loomtiq/testing';
@@ -85,14 +85,14 @@ function storedLines(dispatchId: string) {
   );
 }
 
-/** What an audit row says a field became. Read as text so a decimal string stays a string. */
+/** What an audit row says a field became. */
 function auditedValues(entityId: string, fieldName: string) {
   return asUser(database, home().users.corporate, async (tx) => {
     const rows = await tx
-      .select({ after: sql<string | null>`${auditEntryProbe.afterValue}::text` })
+      .select({ after: auditEntryProbe.afterValue })
       .from(auditEntryProbe)
       .where(and(eq(auditEntryProbe.entityId, entityId), eq(auditEntryProbe.fieldName, fieldName)));
-    return rows.map((row): unknown => (row.after === null ? null : JSON.parse(row.after)));
+    return rows.map((row) => row.after);
   });
 }
 
@@ -168,6 +168,23 @@ describe('create dispatch', () => {
     expect(await auditedValues(created.data.dispatchId, 'number')).toEqual(['DSP-00001']);
     expect(await auditedValues(created.data.dispatchId, 'line_count')).toEqual([2]);
     expect(await auditedValues(created.data.dispatchId, 'unit_count')).toEqual([1]);
+  });
+
+  it('#463 TC3 keeps the lot of loose stock and of stock in a unit, and none for stock without one', async () => {
+    const looseKey = stock.addKey({ lotCode: 'L-2190' });
+    const unitKey = stock.addKey({ lotCode: 'L-2191' });
+    const unitId = stock.addUnit([unitKey]);
+    const keyWithoutLot = stock.addKey();
+
+    const created = await create(
+      bodyOf([loose(looseKey, '10'), whole(unitId), loose(keyWithoutLot, '5')]),
+    );
+
+    const lines = await storedLines(created.data.dispatchId);
+    const lotOf = new Map(lines.map((line) => [line.stockKeyId, line.lotCode]));
+    expect(lotOf.get(looseKey)).toBe('L-2190');
+    expect(lotOf.get(unitKey)).toBe('L-2191');
+    expect(lotOf.get(keyWithoutLot)).toBeNull();
   });
 
   it('FGD-T06 TC2 refuses stock that ready dispatches already take, and lets 20 pass', async () => {

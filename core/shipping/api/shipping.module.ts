@@ -22,6 +22,7 @@ export interface ShippingModuleOptions {
   ports: ShippingPorts;
   businessDateOf: ShippingDeps['businessDateOf'];
   personNames: ShippingDeps['personNames'];
+  branchNames: ShippingDeps['branchNames'];
   db?: AppDatabase;
   pool?: Pool;
 }
@@ -38,6 +39,7 @@ export class ShippingModule {
       ports: options.ports,
       businessDateOf: options.businessDateOf,
       personNames: options.personNames,
+      branchNames: options.branchNames,
     };
     return {
       module: ShippingModule,
