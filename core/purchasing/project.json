@@ -54,6 +54,9 @@
       "options": {
         "cwd": "core/purchasing"
       }
+    },
+    "test": {
+      "inputs": ["...", "{workspaceRoot}/core/purchasing/ui/**/*"]
     }
   }
 }
