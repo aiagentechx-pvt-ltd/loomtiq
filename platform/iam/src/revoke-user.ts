@@ -301,8 +301,10 @@ export interface EndSignInsInput {
 }
 
 /**
- * Ends the named refresh tokens of the user and the access tokens issued from them. IAM sessions
- * stay: a browser may share one with its newer sign-in. A user of another organisation is left alone.
+ * Ends the sign-ins that the named refresh tokens of the user belong to: every refresh token of the
+ * same authorization code, and the access tokens issued from them. So a token that IAM rotated and
+ * whose answer never arrived ends too, though the caller cannot name it. IAM sessions stay: a browser
+ * may share one with its newer sign-in. A user of another organisation is left alone.
  */
 export async function endSignIns(iam: { db: IamDatabase }, input: EndSignInsInput): Promise<void> {
   if (input.refreshTokens.length === 0 || !(await isMember(iam.db, input))) {
@@ -310,15 +312,26 @@ export async function endSignIns(iam: { db: IamDatabase }, input: EndSignInsInpu
   }
   const stored = input.refreshTokens.map(storedRefreshToken);
   await iam.db.transaction(async (tx) => {
-    const named = await tx
+    const isNamed = and(
+      eq(oauthRefreshToken.userId, input.userId),
+      inArray(oauthRefreshToken.token, stored),
+    );
+    const namedCodes = tx
+      .select({ id: oauthRefreshToken.authorizationCodeId })
+      .from(oauthRefreshToken)
+      .where(isNamed);
+    // A token without a code matches by its name alone.
+    const isOfNamedSignIn = and(
+      eq(oauthRefreshToken.userId, input.userId),
+      inArray(oauthRefreshToken.authorizationCodeId, namedCodes),
+    );
+    const ended = await tx
       .select({ id: oauthRefreshToken.id })
       .from(oauthRefreshToken)
-      .where(
-        and(eq(oauthRefreshToken.userId, input.userId), inArray(oauthRefreshToken.token, stored)),
-      );
+      .where(or(isNamed, isOfNamedSignIn));
     await deleteRefreshTokens(
       tx,
-      named.map((row) => row.id),
+      ended.map((row) => row.id),
     );
   });
 }

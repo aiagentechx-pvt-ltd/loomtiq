@@ -82,7 +82,11 @@ describe('the profile reads: password changed and other sessions (integration)',
   async function signIn(
     userId: string,
     raw: string,
-    token: { expiresAt?: Date | null; revoked?: Date | null } = {},
+    token: {
+      expiresAt?: Date | null;
+      revoked?: Date | null;
+      authorizationCodeId?: string;
+    } = {},
   ): Promise<string> {
     const ctx = await running.auth.$context;
     const created = await ctx.internalAdapter.createSession(userId);
@@ -95,6 +99,7 @@ describe('the profile reads: password changed and other sessions (integration)',
       createdAt: new Date(),
       expiresAt: token.expiresAt === undefined ? new Date(Date.now() + 3_600_000) : token.expiresAt,
       revoked: token.revoked ?? null,
+      authorizationCodeId: token.authorizationCodeId,
     });
     return created.id;
   }
@@ -258,6 +263,27 @@ describe('the profile reads: password changed and other sessions (integration)',
         .from(session)
         .where(eq(session.userId, userId));
       expect(sessions.map((row) => row.id).sort()).toEqual([...sessionIds].sort());
+    });
+
+    it('#973 TC2 ends the token that replaced the named one, and no other sign-in', async () => {
+      const organizationId = await makeCustomer();
+      const userId = await makeUser(organizationId);
+      const code = `code-${stamp}`;
+      await signIn(userId, `used-${stamp}`, { revoked: new Date(), authorizationCodeId: code });
+      await signIn(userId, `unseen-${stamp}`, { authorizationCodeId: code });
+      await signIn(userId, `elsewhere-${stamp}`, { authorizationCodeId: `other-${code}` });
+      await issueAccessToken(userId, `unseen-${stamp}`);
+
+      await endSignIns(iam, { organizationId, userId, refreshTokens: [`used-${stamp}`] });
+
+      const refresh = await running.db
+        .select({ token: oauthRefreshToken.token })
+        .from(oauthRefreshToken)
+        .where(eq(oauthRefreshToken.userId, userId));
+      expect(refresh.map((row) => row.token)).toEqual([stored(`elsewhere-${stamp}`)]);
+      expect(
+        await running.db.select().from(oauthAccessToken).where(eq(oauthAccessToken.userId, userId)),
+      ).toEqual([]);
     });
 
     it('#146 TC2 leaves a user of another organisation alone', async () => {

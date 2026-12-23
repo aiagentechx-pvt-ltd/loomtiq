@@ -4,11 +4,13 @@ import {
   count,
   desc,
   eq,
+  gt,
   ilike,
   inArray,
   isNotNull,
   isNull,
   lt,
+  lte,
   ne,
   or,
   sql,
@@ -20,6 +22,7 @@ import { permissionKey, type PermissionCatalogue } from '@loomtiq/auth';
 import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
 import { userKinds, type UpdatePreferencesInput, type UserKind } from '@loomtiq/contracts';
 import type { ActiveFocus, AssignmentRow } from '../domain/selection';
+import type { StoredSessionEnd } from '../domain/session-state';
 import {
   appUser,
   branchAccessRequest,
@@ -345,12 +348,15 @@ export async function lockUserRow(tx: AppDatabase, userId: string): Promise<void
   await tx.select({ id: appUser.id }).from(appUser).where(eq(appUser.id, userId)).for('update');
 }
 
-/** The sessions of the user and channel that have not ended. */
+/**
+ * Ends the open sessions of the user and channel. Lock them first (`lockOpenSessionsOfChannel`), to
+ * read the refresh tokens they hold.
+ */
 export async function endLiveSessionsOfChannel(
   tx: AppDatabase,
-  input: { userId: string; channel: string; reason: SessionEndReason; at: Date },
-): Promise<string[]> {
-  const rows = await tx
+  input: { userId: string; channel: string; reason: StoredSessionEnd; at: Date },
+): Promise<void> {
+  await tx
     .update(browserSession)
     .set(endedValues(input.reason, input.at))
     .where(
@@ -359,29 +365,104 @@ export async function endLiveSessionsOfChannel(
         eq(browserSession.channel, input.channel),
         isNull(browserSession.endedAt),
       ),
-    )
-    .returning({ id: browserSession.id });
-  return rows.map((row) => row.id);
+    );
 }
 
-export type SessionEndReason = 'replaced' | 'idle' | 'absolute';
-
-/** An ended session keeps its row, so its next call can be told why. Its tokens are emptied. */
-function endedValues(reason: SessionEndReason, at: Date) {
+/**
+ * An ended session keeps its row, so its next call can be told why. It also keeps the sealed refresh
+ * token until IAM has ended that token (`forgetEndedTokens`): if IAM fails or the server stops in
+ * between, the session pass finds the token here.
+ */
+function endedValues(reason: StoredSessionEnd, at: Date) {
   return {
     endedAt: at,
     endedReason: reason,
-    refreshTokenSeal: '',
     idTokenSeal: '',
     updatedAt: at,
   };
+}
+
+/** The reasons whose row is only kept for its token: these people know why their session ended. */
+const REASONS_NOT_KEPT = ['signed-out', 'refresh-failed'] as const satisfies StoredSessionEnd[];
+
+/**
+ * The rows of these ended sessions no longer hold their refresh tokens: IAM has ended them, or their
+ * seals cannot be read.
+ */
+export async function forgetEndedTokens(
+  tx: AppDatabase,
+  sessionIds: readonly string[],
+): Promise<void> {
+  const isEndedOne = and(
+    inArray(browserSession.id, [...sessionIds]),
+    isNotNull(browserSession.endedAt),
+  );
+  await tx
+    .delete(browserSession)
+    .where(and(isEndedOne, inArray(browserSession.endedReason, [...REASONS_NOT_KEPT])));
+  await tx.update(browserSession).set({ refreshTokenSeal: '' }).where(isEndedOne);
+}
+
+/** Ended sessions whose refresh token IAM may not have ended yet, by id, after `afterId`. */
+export async function listEndedHoldingToken(
+  tx: AppDatabase,
+  page: SessionPage,
+): Promise<SessionRecord[]> {
+  const rows = await tx
+    .select()
+    .from(browserSession)
+    .where(
+      and(
+        isNotNull(browserSession.endedAt),
+        ne(browserSession.refreshTokenSeal, ''),
+        afterCursor(page),
+      ),
+    )
+    .orderBy(browserSession.id)
+    .limit(page.limit);
+  return rows.map(toSession);
+}
+
+/** Sessions begun at or before `startedBy` that nobody has ended, with the person's code, by id. */
+export async function listOpenStartedBy(
+  tx: AppDatabase,
+  startedBy: Date,
+  page: SessionPage,
+): Promise<{ session: SessionRecord; employeeCode: string }[]> {
+  const rows = await tx
+    .select({ session: browserSession, employeeCode: appUser.employeeCode })
+    .from(browserSession)
+    .innerJoin(appUser, eq(appUser.id, browserSession.userId))
+    .where(
+      and(
+        isNull(browserSession.endedAt),
+        lte(browserSession.createdAt, startedBy),
+        afterCursor(page),
+      ),
+    )
+    .orderBy(browserSession.id)
+    .limit(page.limit);
+  return rows.map((row) => ({
+    session: toSession(row.session),
+    employeeCode: row.employeeCode,
+  }));
+}
+
+/** One page of sessions in id order. `afterId` is null for the first. */
+export interface SessionPage {
+  afterId: string | null;
+  limit: number;
+}
+
+function afterCursor(page: SessionPage) {
+  return page.afterId === null ? undefined : gt(browserSession.id, page.afterId);
 }
 
 /** True when this call ended it. False when it had ended already, so only one caller records the end. */
 export async function endSession(
   tx: AppDatabase,
   sessionId: string,
-  reason: SessionEndReason,
+  reason: StoredSessionEnd,
   at: Date,
 ): Promise<boolean> {
   const rows = await tx
@@ -390,6 +471,25 @@ export async function endSession(
     .where(and(eq(browserSession.id, sessionId), isNull(browserSession.endedAt)))
     .returning({ id: browserSession.id });
   return rows.length > 0;
+}
+
+/**
+ * Ends a session whose refresh failed, holding the token to end at IAM. The caller has locked the row.
+ * Keep it one update: a second one in the same transaction repeats the foreign-key check on the
+ * user's row, and a sign-in that holds that row while it waits for this session would deadlock.
+ */
+export async function endUnrefreshedSession(
+  tx: AppDatabase,
+  sessionId: string,
+  input: { refreshTokenSeal: string; at: Date },
+): Promise<void> {
+  await tx
+    .update(browserSession)
+    .set({
+      ...endedValues('refresh-failed', input.at),
+      refreshTokenSeal: input.refreshTokenSeal,
+    })
+    .where(eq(browserSession.id, sessionId));
 }
 
 /** True when this call locked it. */
@@ -459,7 +559,10 @@ export async function touchSession(
     );
 }
 
-/** Removes ended sessions nobody can still present: their cookie has expired. */
+/**
+ * Removes ended sessions nobody can still present: their cookie has expired. A refresh token that such
+ * a row still holds has run out by then too: IAM gives it no longer life than the cookie.
+ */
 export async function deleteEndedSessionsBefore(tx: AppDatabase, before: Date): Promise<void> {
   await tx
     .delete(browserSession)
@@ -514,8 +617,17 @@ export async function updateSession(
     .where(eq(browserSession.id, session.id));
 }
 
-export async function deleteSession(tx: AppDatabase, sessionId: string): Promise<void> {
-  await tx.delete(browserSession).where(eq(browserSession.id, sessionId));
+/** Removes an ended session whose refresh token IAM has ended. One that still holds its token stays. */
+export async function deleteSettledSession(tx: AppDatabase, sessionId: string): Promise<void> {
+  await tx
+    .delete(browserSession)
+    .where(
+      and(
+        eq(browserSession.id, sessionId),
+        isNotNull(browserSession.endedAt),
+        eq(browserSession.refreshTokenSeal, ''),
+      ),
+    );
 }
 
 /** The user's browser sessions that have not been marked ended. */
@@ -524,6 +636,30 @@ export async function listOpenSessions(tx: AppDatabase, userId: string): Promise
     .select()
     .from(browserSession)
     .where(and(eq(browserSession.userId, userId), isNull(browserSession.endedAt)));
+  return rows.map(toSession);
+}
+
+/**
+ * Holds the open sessions of the user and channel until the transaction ends. A refresh in flight
+ * holds its row until it has stored the new token, so the tokens read here are the newest.
+ */
+export async function lockOpenSessionsOfChannel(
+  tx: AppDatabase,
+  userId: string,
+  channel: string,
+): Promise<SessionRecord[]> {
+  const rows = await tx
+    .select()
+    .from(browserSession)
+    .where(
+      and(
+        eq(browserSession.userId, userId),
+        eq(browserSession.channel, channel),
+        isNull(browserSession.endedAt),
+      ),
+    )
+    .orderBy(browserSession.id)
+    .for('update');
   return rows.map(toSession);
 }
 

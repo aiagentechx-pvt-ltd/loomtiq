@@ -3,15 +3,24 @@ import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { executeWrite } from '@loomtiq/write';
 import type { EndSignInsRequest, IdentityDirectory } from '../application/identity';
 import { recordExpiry, recordLogout } from '../application/session-lifecycle';
-import { deleteSession, endSession, lockSession, type SessionRecord } from '../infra/repository';
+import {
+  forgetEndedTokens,
+  endSession,
+  lockSession,
+  type SessionRecord,
+} from '../infra/repository';
 
 vi.mock('@loomtiq/write', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@loomtiq/write')>()),
   executeWrite: vi.fn(),
 }));
+vi.mock('../infra/transaction', () => ({
+  // The fourth argument is the work to do in the transaction.
+  withAccessTransaction: (...call: [unknown, unknown, unknown, () => unknown]) => call[3](),
+}));
 vi.mock('../infra/repository', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../infra/repository')>()),
-  deleteSession: vi.fn(),
+  forgetEndedTokens: vi.fn(),
   endSession: vi.fn(),
   lockSession: vi.fn(),
 }));
@@ -76,7 +85,7 @@ describe('the refresh token of a session that ends', () => {
       steps.push('commit');
       return { ['data']: null };
     });
-    vi.mocked(deleteSession).mockResolvedValue(undefined);
+    vi.mocked(forgetEndedTokens).mockReset();
     vi.mocked(endSession).mockResolvedValue(true);
   });
 
@@ -143,6 +152,6 @@ describe('the refresh token of a session that ends', () => {
     vi.mocked(lockSession).mockResolvedValue(null);
     await recordLogout(deps, who, sessionHolding('token'));
     expect(steps).toEqual([]);
-    expect(deleteSession).not.toHaveBeenCalled();
+    expect(forgetEndedTokens).not.toHaveBeenCalled();
   });
 });

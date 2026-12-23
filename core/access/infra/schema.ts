@@ -231,7 +231,7 @@ export const browserSession = access.table(
       .defaultNow(),
     /** Set when idle time locked the session. Only a password unlocks it. */
     lockedAt: timestamp('locked_at', { withTimezone: true, mode: 'date' }),
-    /** Set when the session ended but its row is kept, so the next call can say why. The sealed tokens are emptied. */
+    /** Set when the session ended but its row is kept, so the next call can say why. The sealed refresh token stays until IAM has ended it. */
     endedAt: timestamp('ended_at', { withTimezone: true, mode: 'date' }),
     endedReason: text('ended_reason'),
   },
@@ -240,7 +240,7 @@ export const browserSession = access.table(
     check(
       'browser_session_ended_reason',
       sql`(${table.endedAt} is null) = (${table.endedReason} is null)
-        and (${table.endedReason} is null or ${table.endedReason} in ('replaced', 'idle', 'absolute'))`,
+        and (${table.endedReason} is null or ${table.endedReason} in ('replaced', 'idle', 'absolute', 'signed-out', 'refresh-failed'))`,
     ),
   ],
 );

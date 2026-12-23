@@ -28,7 +28,11 @@ export interface SessionClock {
   keepSignedIn: boolean;
 }
 
+/** How time or another sign-in ended a session: what its next call is told. */
 export type SessionEnd = 'replaced' | 'idle' | 'absolute';
+
+/** Every reason a session is stored as ended with. */
+export type StoredSessionEnd = SessionEnd | 'signed-out' | 'refresh-failed';
 
 /**
  * Where a session stands at `now`. `lock` and `end` say what changed since it was stored, so the

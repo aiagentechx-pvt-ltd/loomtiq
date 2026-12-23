@@ -74,6 +74,8 @@ The library never checks the session at a refresh, and it keeps `offline_access`
 
 An access token that was already issued stays valid until it expires (15 minutes).
 
+`endSignIns` ends every refresh token of the named token's sign-in (its authorization code), so it also ends a new token whose answer was lost.
+
 ## Refresh token reuse
 
 A refresh token works once. For the native client only, a rotated token sent again within `NATIVE_REFRESH_REUSE_SECONDS` (60) gets the same tokens again, so an answer lost on the way does not sign the person out (ADR-0023 A2, accepted by the owner on 21 Dec 2026). After that, and for every other client at once, the old token is refused and all of the person's tokens for that client are deleted.

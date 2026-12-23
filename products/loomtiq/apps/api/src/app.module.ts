@@ -70,6 +70,7 @@ import {
 import { cachedTenantList, TENANT_LIST_REFRESH_MS } from './system/cached-tenants';
 import { productTenants } from './system/product-tenants';
 import { receiptPruneProviders } from './system/receipt-prune-providers';
+import { sessionEndProviders } from './system/session-end-providers';
 import {
   SIGN_IN_EVENT_ACTOR_ID,
   SIGN_IN_EVENT_POLL_MS,
@@ -312,6 +313,9 @@ export class AppModule implements NestModule {
             )
           : []),
         ...(workersOn && tenants ? receiptPruneProviders(env, tenants, WORKER_POOL_MAX) : []),
+        ...(workersOn && tenants
+          ? sessionEndProviders(env, { catalogue, identity: iam.directory, tenants })
+          : []),
         ...(workersOn &&
         (options.signInEvents || !options.access?.identity) &&
         (options.signInEvents?.tenants ?? tenants)

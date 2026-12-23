@@ -2,6 +2,7 @@ import type { DynamicModule } from '@nestjs/common';
 import { AppModule, EMPLOYMENT_EXIT_WORKER, SIGN_IN_EVENT_WORKER } from './app.module';
 import { loadEnv } from './env';
 import { RECEIPT_PRUNE_WORKER } from './system/receipt-prune-providers';
+import { SESSION_END_WORKER } from './system/session-end-providers';
 
 const settings = {
   DATABASE_URL: 'postgresql://loomtiq:loomtiq@localhost:5432/loomtiq',
@@ -36,5 +37,14 @@ describe('AppModule background workers', () => {
     expect(off).not.toContain(EMPLOYMENT_EXIT_WORKER);
     expect(off).not.toContain(SIGN_IN_EVENT_WORKER);
     expect(off).not.toContain(RECEIPT_PRUNE_WORKER);
+  });
+
+  it('#973 TC3 starts the session pass unless BACKGROUND_WORKERS is off', () => {
+    const on = providerKeys(AppModule.register(loadEnv(settings)));
+    const off = providerKeys(
+      AppModule.register(loadEnv({ ...settings, BACKGROUND_WORKERS: 'off' })),
+    );
+    expect(on).toContain(SESSION_END_WORKER);
+    expect(off).not.toContain(SESSION_END_WORKER);
   });
 });
