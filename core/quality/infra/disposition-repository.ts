@@ -1,4 +1,5 @@
 import { and, eq, inArray } from 'drizzle-orm';
+import type { inspectionRequestStates } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
 import {
@@ -12,7 +13,13 @@ import { disposition, inspectionRequest } from './schema';
 const RELEASE_ACTION = 'release';
 const PARTIAL_RELEASE_ACTION = 'partial_release';
 /** Until it is decided or cancelled, a request waits for its stock. */
-const WAITING_STATES = ['needs_standard', 'requested', 'ready', 'in_progress', 'awaiting_decision'];
+const WAITING_STATES: readonly (typeof inspectionRequestStates)[number][] = [
+  'needs_standard',
+  'requested',
+  'ready',
+  'in_progress',
+  'awaiting_decision',
+];
 
 export interface RequestToDecide {
   readonly id: string;
@@ -141,7 +148,7 @@ export async function findWaitingQuantities(
       and(
         eq(inspectionRequest.branchId, wanted.branchId),
         inArray(inspectionRequest.stockKeyId, [...wanted.stockKeyIds]),
-        inArray(inspectionRequest.state, WAITING_STATES),
+        inArray(inspectionRequest.state, [...WAITING_STATES]),
       ),
     );
   return rows.flatMap(({ stockKeyId, ...quantity }) =>

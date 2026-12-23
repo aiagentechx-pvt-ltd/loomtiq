@@ -21,7 +21,7 @@ export interface NestedCall {
 }
 
 /** A stock key a decision or a move took stock from, with what other open requests wait for on it. */
-export interface DecidedStockKey {
+export interface MovedStockKey {
   readonly stockKeyId: string;
   readonly moved: readonly Quantity[];
   readonly waiting: readonly Quantity[];
@@ -78,7 +78,7 @@ export interface QualityPorts {
   readonly findUncoveredStock: (
     tx: AppDatabase,
     branchId: string,
-    decided: readonly DecidedStockKey[],
+    movedKeys: readonly MovedStockKey[],
   ) => Promise<readonly UncoveredStockKey[]>;
   /**
    * Moves stock through inventory's transfer (INS-T05). Without it, moving a lot to an inspection

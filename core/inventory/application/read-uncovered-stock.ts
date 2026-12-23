@@ -9,8 +9,8 @@ import { quantityIn } from './read-quantities';
 
 const ZERO_QUANTITY = '0';
 
-/** A stock key a decision took stock from, and what may still wait on it. */
-export interface DecidedStockKey {
+/** A stock key stock was just moved off, and what may still wait on it. */
+export interface MovedStockKey {
   readonly stockKeyId: string;
   /** What this transaction already took off the key. */
   readonly moved: readonly Quantity[];
@@ -50,9 +50,9 @@ function baseTotalOf(
 export async function readUncoveredStock(
   tx: AppDatabase,
   { branchId, ports }: { branchId: string; ports: InventoryPorts },
-  decided: readonly DecidedStockKey[],
+  movedKeys: readonly MovedStockKey[],
 ): Promise<UncoveredStockKey[]> {
-  const stockKeyIds = decided.map(({ stockKeyId }) => stockKeyId);
+  const stockKeyIds = movedKeys.map(({ stockKeyId }) => stockKeyId);
   const balances = new Map(
     (await readBalances(tx, stockKeyIds)).map((balance) => [balance.stockKeyId, balance]),
   );
@@ -61,19 +61,25 @@ export async function readUncoveredStock(
     itemIds: [],
     locationIds: [],
   });
-  return decided.flatMap(({ stockKeyId, moved, waiting }, index) => {
+  return movedKeys.flatMap(({ stockKeyId, moved, waiting }, index) => {
     const balance = balances.get(stockKeyId);
     if (balance === undefined) {
       return [];
     }
-    const key = { branchId, stockKeyId, field: `decided.${index}` };
+    const key = { branchId, stockKeyId, field: `movedKeys.${index}` };
     const waitingBase = baseTotalOf(lookups, key, waiting);
     if (compareDecimal(balance.onHand, waitingBase) <= 0) {
       return [];
     }
     const movedBase = baseTotalOf(lookups, key, moved);
-    const inBaseUnit = (value: string) =>
+    const withMovedAddedBack = (value: string) =>
       quantityIn(lookups.unitCodes, balance.baseUnitId, addDecimal(value, movedBase));
-    return [{ stockKeyId, held: inBaseUnit(balance.onHand), covered: inBaseUnit(waitingBase) }];
+    return [
+      {
+        stockKeyId,
+        held: withMovedAddedBack(balance.onHand),
+        covered: withMovedAddedBack(waitingBase),
+      },
+    ];
   });
 }

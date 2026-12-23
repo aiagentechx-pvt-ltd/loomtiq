@@ -46,6 +46,6 @@ export async function refuseUncoveredStock(
     (line) => line.stockKeyId === uncovered.stockKeyId,
   )?.handlingUnitCode;
   throw new DecisionRefusal(qualityDecisionErrors.heldStockNotCovered, field, [
-    `${unitOrLotCode ?? uncovered.stockKeyId}: ${held.value} ${held.unit} on hold, ${covered.value} ${covered.unit} requested`,
+    `${unitOrLotCode ?? uncovered.stockKeyId}: ${held.value} ${held.unit} / ${covered.value} ${covered.unit}`,
   ]);
 }

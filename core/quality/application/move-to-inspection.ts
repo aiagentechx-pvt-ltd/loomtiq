@@ -88,11 +88,11 @@ function transferBody(input: MoveToInspectionInput, request: Movable): TransferC
   };
 }
 
-/** The lot as it lay on its old stock key, named by its request number. */
+/** The lot as it lay on its old stock key. */
 function heldLotOf(request: Movable): HeldStock {
   return {
     stockKeyId: request.stockKeyId,
-    handlingUnitCode: request.number,
+    handlingUnitCode: request.lotCode,
     quantity: { value: request.lotValue, unit: request.lotUnit },
   };
 }

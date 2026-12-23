@@ -38,6 +38,7 @@ describe('move a request lot to an inspection place', () => {
     transfer.calls.length = 0;
     transfer.behaviour.toStockKeyId = null;
     status.calls.length = 0;
+    status.checkedKeys.length = 0;
     status.behaviour.uncovered = [];
   });
 
@@ -288,7 +289,7 @@ describe('move a request lot to an inspection place', () => {
     expect(await storedRequest(requestId)).toMatchObject({ version: 1 });
   });
 
-  it('#900 TC1 refuses a move that would leave stock on hold at the old place, naming the request, and stores nothing', async () => {
+  it('#900 TC1 refuses a move that would leave stock on hold at the old place, naming the lot, and stores nothing', async () => {
     const requestId = await request({ stockKeyId: storageKeyId });
     status.behaviour.uncovered = [
       {
@@ -302,13 +303,21 @@ describe('move a request lot to an inspection place', () => {
       fields: [
         {
           field: 'requestId',
-          message: expect.stringContaining(
-            `${before?.number}: 125.5 MTR on hold, 120.5 MTR requested`,
-          ),
+          message: expect.stringContaining('LOT-1: 125.5 MTR / 120.5 MTR'),
         },
       ],
     });
     expect(await storedRequest(requestId)).toEqual(before);
+  });
+
+  it('#900 TC2 moves one of two lots on a stock key, counting only the other lot as waiting there', async () => {
+    const moving = await request({ stockKeyId: storageKeyId });
+    await request({ stockKeyId: storageKeyId });
+    await move(moveBody(moving));
+    const lot = { value: '120.5', unit: 'MTR' };
+    expect(status.checkedKeys).toEqual([
+      { stockKeyId: storageKeyId, moved: [lot], waiting: [lot] },
+    ]);
   });
 
   it('INS-T05 TC6 decides a moved request on the stock where it now is', async () => {

@@ -40,6 +40,9 @@ describe('#900 stock added to a held key, through the host', () => {
 
   async function adjustHeldFabric(shift: InspectionShift, value: string): Promise<void> {
     const held = await fabricIn(shift, 'quality_hold');
+    if (!held) {
+      throw new Error(`No ${FABRIC_CODE} on hold at QUA-01 to adjust.`);
+    }
     await step(shift, {
       method: 'POST',
       path: inventoryMovementPaths.adjustment,
@@ -48,7 +51,7 @@ describe('#900 stock added to a held key, through the host', () => {
         commandId: uuidv7(),
         businessDate: shift.seeded.businessDate,
         reasonCode: 'correction',
-        lines: [{ stockKeyId: held?.stockKeyId, quantity: { value, unit: 'MTR' } }],
+        lines: [{ stockKeyId: held.stockKeyId, quantity: { value, unit: 'MTR' } }],
       },
     });
   }
@@ -78,7 +81,7 @@ describe('#900 stock added to a held key, through the host', () => {
 
     expect(refused.body).toMatchObject({
       code: qualityDecisionErrors.heldStockNotCovered.code,
-      fields: [{ message: expect.stringContaining('105 MTR on hold, 100 MTR requested') }],
+      fields: [{ message: expect.stringContaining('105 MTR / 100 MTR') }],
     });
     expect((await fabricIn(shift, 'quality_hold'))?.onHand.value).toBe('105');
     expect(await fabricIn(shift, 'available')).toBeUndefined();

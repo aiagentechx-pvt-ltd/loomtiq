@@ -1,6 +1,6 @@
 import { uuidv7 } from '@loomtiq/db';
 import { asUser, useTestDatabase } from '@loomtiq/testing';
-import { readUncoveredStock, type DecidedStockKey } from '../../index';
+import { readUncoveredStock, type MovedStockKey } from '../../index';
 import {
   branchId,
   clerk,
@@ -25,12 +25,16 @@ describe('stock beyond what requests cover', () => {
     const itemId = await seedItem({ unit: 'KGM' });
     const holding = await seedLocation('quality');
     const received = await receiveStockAt(itemId, holding, qty('55', 'KGM'));
-    return received.data.lines[0]?.toStockKeyId ?? '';
+    const stockKeyId = received.data.lines[0]?.toStockKeyId;
+    if (!stockKeyId) {
+      throw new Error('The receipt of 55 KGM returned no stock key.');
+    }
+    return stockKeyId;
   }
 
-  function uncovered(decided: readonly DecidedStockKey[]) {
+  function uncovered(movedKeys: readonly MovedStockKey[]) {
     return asUser(database, clerk(), (tx) =>
-      readUncoveredStock(tx, { branchId: branchId(), ports }, decided),
+      readUncoveredStock(tx, { branchId: branchId(), ports }, movedKeys),
     );
   }
 

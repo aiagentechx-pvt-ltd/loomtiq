@@ -3112,7 +3112,7 @@ export const en = {
     'A unit that failed its inspection cannot be released.',
   'quality.disposition.release.blocked.receipt': 'This receipt failed, so it cannot be released.',
   'quality.disposition.heldStockNotCovered':
-    'More stock is on hold than the open requests cover, so nothing was changed. Check the difference first. {value}',
+    'More stock is on hold than the open requests cover, so nothing was changed. Check the difference first (on hold / requested): {value}',
   'quality.receipt.notFound': 'No request of this branch belongs to receipt {value}.',
   'quality.receipt.resultExists': 'This receipt already has a result ({value}).',
   'quality.receipt.alreadyReleased': 'A request of this receipt was already released ({value}).',

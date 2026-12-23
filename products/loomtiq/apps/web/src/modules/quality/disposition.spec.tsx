@@ -358,7 +358,7 @@ describe('disposition screen', () => {
 
   it('#900 TC1 names the lot and both quantities when more stock is on hold than was asked for', async () => {
     const api = new MemoryQualityApi();
-    const difference = 'LOT-7: 55 KGM on hold, 50 KGM requested';
+    const difference = 'LOT-7: 55 KGM / 50 KGM';
     const { code, message } = qualityDecisionErrors.heldStockNotCovered;
     vi.spyOn(api, 'decide').mockResolvedValue({
       ok: false,
@@ -371,7 +371,7 @@ describe('disposition screen', () => {
     renderScreen({ api });
     await userEvent.setup().click(await screen.findByRole('button', { name: 'Release' }));
     expect(
-      await screen.findByText(new RegExp(`Check the difference first. ${difference}`)),
+      await screen.findByText(`(on hold / requested): ${difference}`, { exact: false }),
     ).toBeInTheDocument();
   });
 

@@ -22,7 +22,7 @@ import {
   type NamedRecord,
   type QualityPorts,
 } from '../../index';
-import type { DecidedStockKey, UncoveredStockKey } from '../../application/ports';
+import type { MovedStockKey, UncoveredStockKey } from '../../application/ports';
 
 export const database = useTestDatabase();
 export const catalogue = new PermissionCatalogue();
@@ -213,7 +213,7 @@ export function fakeStatusPort() {
     refuse: false,
     uncovered: [],
   };
-  const checkedKeys: DecidedStockKey[] = [];
+  const checkedKeys: MovedStockKey[] = [];
   const inner: CommandDefinition<ChangeStatusCommand, MovementResult> = {
     module: 'inventory',
     name: 'change_status',
@@ -246,9 +246,9 @@ export function fakeStatusPort() {
   const findUncoveredStock: QualityPorts['findUncoveredStock'] = async (
     _tx,
     _branchId,
-    decided,
+    movedKeys,
   ) => {
-    checkedKeys.push(...decided);
+    checkedKeys.push(...movedKeys);
     return behaviour.uncovered;
   };
   return { calls, checkedKeys, behaviour, changeStockStatus, findUncoveredStock };

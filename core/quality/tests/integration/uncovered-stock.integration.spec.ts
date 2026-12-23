@@ -70,7 +70,7 @@ describe('stock on hold that no request covers', () => {
         fields: [
           {
             field: 'requestId',
-            message: expect.stringContaining('LOT-1: 125.5 MTR on hold, 120.5 MTR requested'),
+            message: expect.stringContaining('LOT-1: 125.5 MTR / 120.5 MTR'),
           },
         ],
       });
@@ -88,7 +88,7 @@ describe('stock on hold that no request covers', () => {
     raiseHeldStock(raised?.stockKeyId ?? '');
     const refusal = await refusalBody(decideWith(status, decisionBody(requestId)));
     expect(refusal).toMatchObject({
-      fields: [{ message: expect.stringContaining('ROLL-2: 125.5 MTR on hold') }],
+      fields: [{ message: expect.stringContaining('ROLL-2: 125.5 MTR / 120.5 MTR') }],
     });
   });
 

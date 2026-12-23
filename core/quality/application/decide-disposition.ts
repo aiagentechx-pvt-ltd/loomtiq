@@ -205,7 +205,7 @@ async function postStock(
 }
 
 /** Marks the request decided, then refuses the decision if it left stock on hold nobody asks about. */
-async function closeRequest(
+async function markDecidedAndRefuseUncovered(
   { tx, stamp }: CommandSession<DecideDispositionInput>,
   { branchId, ports }: DecideDispositionFactoryInput,
   { request, planned }: { request: RequestToDecide; planned: readonly PlannedStock[] },
@@ -253,7 +253,7 @@ export function decideDispositionCommand(
         branchId: factory.branchId,
         lines: planned.map(dispositionLineOf),
       });
-      await closeRequest(session, factory, { request, planned });
+      await markDecidedAndRefuseUncovered(session, factory, { request, planned });
       return {
         result: {
           commandId: input.commandId,
