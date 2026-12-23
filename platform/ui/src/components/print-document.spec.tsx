@@ -8,6 +8,8 @@ import type { NavGroup } from '../shell/nav-types';
 import { PageFrame } from '../shell/page-frame';
 import { AppShell } from '../shell/shell';
 import { installViewport } from '../test/viewport';
+import { FactList } from './fact-list';
+import { InlineAlert } from './feedback';
 import { PrintDocument } from './print-document';
 
 afterEach(cleanup);
@@ -134,5 +136,64 @@ describe('printing a page of the app', () => {
 
     expect(screen.getByText('TRK-7781')).toBeVisible();
     expect(screen.getByText('Gate pass', { selector: 'button' })).toBeVisible();
+  });
+});
+
+describe('a printed document', () => {
+  const BLACK = 'rgb(0, 0, 0)';
+  const WHITE = 'rgb(255, 255, 255)';
+
+  /** A document with an alert, a fact and a plan table, as the screen draws it or as the printer does. */
+  function renderPass(media: 'screen' | 'print', colorScheme: 'light' | 'dark' = 'light') {
+    render(
+      <UiKitProvider colorScheme={colorScheme}>
+        <style>{media === 'print' ? `${focusCss}\n${printRules()}` : focusCss}</style>
+        <PrintDocument ariaLabel="Gate pass GP-00001">
+          <InlineAlert tone="error" title="Cancelled" />
+          <FactList entries={[{ key: 'vehicle', label: 'Vehicle', value: 'TRK-7781' }]} />
+          <table className="lq-plan-table">
+            <thead>
+              <tr>
+                <th scope="col">Item</th>
+              </tr>
+            </thead>
+          </table>
+        </PrintDocument>
+      </UiKitProvider>,
+    );
+    const page = getComputedStyle(screen.getByRole('article'));
+    const heading = getComputedStyle(screen.getByRole('columnheader'));
+    return { page, heading };
+  }
+
+  it('#1123 TC1 prints table headings in the text colour with a line under them', () => {
+    const { heading } = renderPass('print');
+
+    expect(heading.color).toBe(BLACK);
+    expect(heading.borderBottomWidth).toBe('2px');
+  });
+
+  it('#1123 TC1 prints facts, warnings and headings in dark ink on white in the dark theme too', () => {
+    const { page } = renderPass('print', 'dark');
+
+    for (const text of ['Vehicle', 'TRK-7781', 'Cancelled', 'Item']) {
+      expect(getComputedStyle(screen.getByText(text)).color).toBe(BLACK);
+    }
+    expect(page.backgroundColor).toBe(WHITE);
+    expect(page.colorScheme).toBe('light');
+    expect(getComputedStyle(screen.getByRole('alert')).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+  });
+
+  it('#1123 TC2 keeps the text of a printed document clear of its frame', () => {
+    const { page } = renderPass('print');
+
+    expect(page.padding).toBe('24px');
+  });
+
+  it('#1123 TC3 leaves the document on screen as it is', () => {
+    const { page, heading } = renderPass('screen');
+
+    expect(page.padding).toBe('24px');
+    expect(heading.color).toBe('var(--lq-table-header-text)');
   });
 });

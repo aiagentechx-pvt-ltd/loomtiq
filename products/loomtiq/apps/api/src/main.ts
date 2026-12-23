@@ -3,6 +3,7 @@ import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
 import { applyApiVersionPrefix } from './api-prefix';
+import { applyBodyLimits } from './body-limit';
 import { type AppEnv, EnvironmentSettingsError, loadDotEnv, loadEnv } from './env';
 import { createLogger, PinoNestLogger } from './observability/logger';
 import { requestLogging } from './observability/request-logging';
@@ -26,6 +27,7 @@ async function bootstrap(): Promise<void> {
   });
   app.useLogger(new PinoNestLogger(logger));
   app.use(requestLogging(logger));
+  applyBodyLimits(app);
   // So OnModuleDestroy classes (pool close, the exit worker's in-flight wait, the ops pool) run when the container is stopped.
   app.enableShutdownHooks();
   applyApiVersionPrefix(app);

@@ -68,13 +68,25 @@ export function finishPorts(
 interface RunUnit {
   readonly id: string;
   readonly label: string;
+  readonly stockKeyId: string;
+}
+
+interface StartedRun {
+  readonly requestId: string;
+  readonly units: readonly RunUnit[];
 }
 
 /** Makes a request of three units and starts its inspection with the fake method; units are in label order. */
-export async function startRun(
-  options: { minimumUnits?: number } = {},
-): Promise<{ requestId: string; units: readonly RunUnit[] }> {
+export async function startRun(options: { minimumUnits?: number } = {}): Promise<StartedRun> {
   const { requestId } = await createUnitRequest(clerk());
+  return startRunOf(requestId, options);
+}
+
+/** Starts the inspection of a ready request at version 1 with the fake method. */
+export async function startRunOf(
+  requestId: string,
+  options: { minimumUnits?: number } = {},
+): Promise<StartedRun> {
   await executeCommand(
     await callerOf(clerk(), STARTER_GRANTED),
     startInspectionCommand({ branchId: branchOf(home(), 0).id, ports: finishPorts(options) }),
@@ -88,7 +100,11 @@ export async function startRun(
   );
   const units = await asUser(database, clerk(), (tx) =>
     tx
-      .select({ id: inspectionUnit.id, label: inspectionUnit.label })
+      .select({
+        id: inspectionUnit.id,
+        label: inspectionUnit.label,
+        stockKeyId: inspectionUnit.stockKeyId,
+      })
       .from(inspectionUnit)
       .where(eq(inspectionUnit.requestId, requestId))
       .orderBy(asc(inspectionUnit.position)),

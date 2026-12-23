@@ -10,18 +10,20 @@ export interface DispatchCancelDialogProps {
   api: CancelDispatchApi;
   target: CancelTarget & { number: string };
   onCancelled: () => void;
+  onMovedOn: (words: string) => void;
   onClose: () => void;
 }
 
-/** Asks for the reason, then cancels the ready dispatch. A refusal stays in the dialog. */
+/** Asks for the reason, then cancels the ready dispatch. A refusal stays in the dialog, unless the dispatch is no longer ready. */
 export function DispatchCancelDialog({
   api,
   target,
   onCancelled,
+  onMovedOn,
   onClose,
 }: DispatchCancelDialogProps) {
   const t = useMessages();
-  const cancel = useCancelDispatch({ api, target, onCancelled });
+  const cancel = useCancelDispatch({ api, target, onCancelled, onMovedOn });
   return (
     <FormDialog
       open

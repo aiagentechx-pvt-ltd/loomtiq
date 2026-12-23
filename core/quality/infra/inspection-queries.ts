@@ -184,7 +184,7 @@ export async function findStandardCodesOfRequests(
   return new Map(rows.map((row) => [row.requestId, row.standardCode]));
 }
 
-const FAIL_VERDICT = 'fail';
+export const FAIL_VERDICT = 'fail';
 
 /** What the stored results of a request say about releasing it. */
 export interface RequestVerdicts {

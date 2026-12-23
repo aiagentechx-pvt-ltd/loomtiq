@@ -2,11 +2,11 @@
 
 Work only in this module. Domain code does not import Nest, Drizzle, or another module's internals. The public surface is `index.ts`. Postgres schema `quality` is configured in `infra/`. Add tables with a reviewed migration.
 
-Quality imports no peer module (`@loomtiq/purchasing`, `@loomtiq/inventory`, `@loomtiq/master-data`). Items, suppliers and stock-status changes arrive through `QualityPorts`, wired by the host. A request number is allocated after validation, never before.
+Quality imports no peer module (`@loomtiq/purchasing`, `@loomtiq/inventory`, `@loomtiq/master-data`). Items, suppliers and stock-status changes arrive through `QualityPorts`, wired by the host. A request number is allocated after validation, never before. The one exception is the check that a request without a source document names no stock under inspection (`refuseStockUnderInspection`): it runs after `allocate`, because the lock on the number series makes two creates at once wait for each other.
 
 Moving a lot to an inspection place and reading where lots sit need two optional ports: `transferStock` (inventory's transfer as a nested call; the move throws without it) and `lookupStockPlaces` (a stock key to its place; the worklist leaves `place` out without it). Both are wired by the host.
 
-A command that takes held stock off a stock key (a decision, a receipt rejection, a move to inspection) ends with `refuseUncoveredStock` (`application/uncovered-stock.ts`), after its requests are marked decided or moved. It needs the required port `findUncoveredStock`.
+A command that takes held stock off a stock key (a decision, a receipt rejection, a move to inspection) ends with `refuseUncoveredStock` (`application/uncovered-stock.ts`), after its requests are marked decided or moved. It needs the required port `findUncoveredStock`. A decision first runs `refuseReleaseOfSharedStock` (`application/shared-stock.ts`) at the same point; it must stay after the stock change, or a move onto the key at the same moment is missed. A release and a move also call `refuseShortStock` (`application/uncovered-stock.ts`, required port `findShortStock`), so that they take nothing another open request still waits for.
 
 The create command needs `lookupStockPlaces` for a request made from handling units (`stockKeys`) and throws naming the port without it. Its `inspection_request_stock_key` table is append-only (listed in `infra/migration.json`); only `infra/request-stock-key-repository.ts` writes it.
 
