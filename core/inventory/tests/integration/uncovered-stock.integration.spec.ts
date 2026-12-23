@@ -1,6 +1,6 @@
 import { uuidv7 } from '@loomtiq/db';
 import { asUser, useTestDatabase } from '@loomtiq/testing';
-import { readUncoveredStock, type MovedStockKey } from '../../index';
+import { readShortStock, readUncoveredStock, type MovedStockKey } from '../../index';
 import {
   branchId,
   clerk,
@@ -37,6 +37,28 @@ describe('stock beyond what requests cover', () => {
       readUncoveredStock(tx, { branchId: branchId(), ports }, movedKeys),
     );
   }
+
+  function short(movedKeys: readonly MovedStockKey[]) {
+    return asUser(database, clerk(), (tx) =>
+      readShortStock(tx, { branchId: branchId(), ports }, movedKeys),
+    );
+  }
+
+  it('#1185 TC1 names a key left with less than others wait for, with both totals before the move', async () => {
+    const stockKeyId = await keyHolding55();
+    expect(
+      await short([{ stockKeyId, moved: [qty('100', 'KGM')], waiting: [qty('60', 'KGM')] }]),
+    ).toEqual([{ stockKeyId, held: qty('155', 'KGM'), covered: qty('160', 'KGM') }]);
+  });
+
+  it('#1185 TC2 leaves out a key that still holds all others wait for, also when they count in another unit', async () => {
+    const stockKeyId = await keyHolding55();
+    const moved = [qty('100', 'KGM')];
+    expect(await short([{ stockKeyId, moved, waiting: [qty('50', 'KGM')] }])).toEqual([]);
+    expect(
+      await short([{ stockKeyId, moved, waiting: [qty('50', 'KGM'), qty('5000', 'GRM')] }]),
+    ).toEqual([]);
+  });
 
   it('#900 TC1 names a key that still holds more than others wait for, with both totals before the move', async () => {
     const stockKeyId = await keyHolding55();
