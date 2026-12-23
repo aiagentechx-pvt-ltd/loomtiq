@@ -37,6 +37,8 @@ Made by the seed (`products/loomtiq/apps/api/src/demo/seed-data.ts`):
 | Quality inspector (`quality-inspector`) | S, C, F, D        | inspection view and save, disposition save, status change save |
 | Storekeeper (`storekeeper`)             | V                 | stock and ledger view                                          |
 
+**Since #1035** the seed receives three rolls of `FAB-TWL-01` into the inspection area, so a new run can skip P1 to P4 and R1 and start at R2 with that request (273 m at `INS-01`). The rest of this section describes the run of 23 Dec 2026, before that change.
+
 **The seed gives no fabric in rolls, and the web app can't record rolls on a receipt.** `FAB-WOV-01` has opening stock, so inventory refuses to start keeping it in units. The walk therefore uses `THR-POLY-01`, which has no stock, as the item on the rolls. The preparation:
 
 | Step | Do                                                                                                                                                      | Built today                                                                                                                                              |
