@@ -15,7 +15,7 @@ const deviceAnswer = {
 const answer = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
 
 function readWith(fetchImpl: typeof fetch) {
-  return readFloorDevice({ issuer: `${issuer}/`, deviceCredential, fetchImpl });
+  return readFloorDevice({ issuer, deviceCredential, fetchImpl });
 }
 
 /** The error of a read that must fail. */
@@ -39,8 +39,25 @@ describe('floor device read', () => {
 
     const [url, init] = fetchImpl.mock.calls[0] ?? [];
     expect(url).toBe(`${issuer}/floor/device`);
-    expect(init).toMatchObject({ method: 'POST', credentials: 'omit' });
+    expect(init).toMatchObject({ method: 'POST', credentials: 'omit', redirect: 'manual' });
     expect(init?.body).toBe(JSON.stringify({ deviceCredential }));
+  });
+
+  it('#644 TC1 an issuer with a trailing slash reads the same address', async () => {
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(answer(200, deviceAnswer));
+
+    await readFloorDevice({ issuer: `${issuer}/`, deviceCredential, fetchImpl });
+
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(`${issuer}/floor/device`);
+  });
+
+  it('#644 TC2 an issuer that is not https is refused before the credential is sent', async () => {
+    const fetchImpl = vi.fn<typeof fetch>();
+
+    await expect(
+      readFloorDevice({ issuer: 'http://iam.example/api/auth', deviceCredential, fetchImpl }),
+    ).rejects.toMatchObject({ code: SignInErrorCode.invalidSettings });
+    expect(fetchImpl).not.toHaveBeenCalled();
   });
 
   it('#644 TC1 an answer with a field this app does not know yet is still read', async () => {
@@ -66,13 +83,26 @@ describe('floor device read', () => {
 
   it.each([
     ['a 401 that is not about the device', answer(401, { code: 'PROXY_LOGIN' })],
-    ['too many reads', answer(429, { code: 'RATE_LIMITED' })],
+    ['a redirect', new Response(null, { status: 308, headers: { location: 'http://other' } })],
     ['a server error', new Response('<html>', { status: 502 })],
   ])('#644 TC3 %s does not say the device is refused', async (_name, response) => {
     const failure = await failureOf(() => Promise.resolve(response));
 
     expect(failure.code).toBe(SignInErrorCode.providerFailed);
     expect(failure.message).toContain(String(response.status));
+  });
+
+  it('#644 TC3 too many reads say to wait, not that the device is refused', async () => {
+    const failure = await failureOf(() => Promise.resolve(answer(429, { code: 'RATE_LIMITED' })));
+
+    expect(failure.code).toBe(SignInErrorCode.throttled);
+  });
+
+  it('#644 TC4 a connection lost while the answer is read is unreachable', async () => {
+    const cutOff = answer(200, deviceAnswer);
+    vi.spyOn(cutOff, 'text').mockRejectedValue(new TypeError('Network request failed'));
+
+    expect((await failureOf(() => Promise.resolve(cutOff))).code).toBe(SignInErrorCode.unreachable);
   });
 
   it('#644 TC4 no network says the server is unreachable', async () => {
