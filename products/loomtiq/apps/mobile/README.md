@@ -39,6 +39,18 @@ A shared handheld is enrolled once: an administrator makes a device code in the 
 
 The unit, gate and idle minutes still come from the build settings above, not from the enrolment.
 
+## Badge scan
+
+`src/sign-in/badge-scan-card.tsx` is the "Scan your ID badge" card. The camera (QR only) or a hand scanner reads the badge, and the card hands on who it names, once, for the PIN step. It is not on the launcher yet: it comes with the PIN step (#647), because a badge read with no PIN step leads nowhere. `src/sign-in/badge-code.ts` decides what a code is:
+
+| Code                                     | What happens                                                                                                                       |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Starts with `lq1.` and is well formed    | An issued badge. The whole code is a secret: it is never shown or logged.                                                          |
+| Has the shape of an employee code        | The person with that employee code, where the device's policy takes employee codes. Elsewhere the card says to ask the supervisor. |
+| Anything else, also a broken `lq1.` code | Ignored without a word, so a stranger learns nothing from the screen.                                                              |
+
+With the camera refused, the card says so and the hand scanner still works.
+
 ## Home
 
 `src/home/home.tsx` draws `MOB-Home`: the greeting with the person's name (`GET /auth/context`, `employee.name`; until it answers, or if it fails, the employee code from the access token's `login_id` claim), the gate under it, the queue card, the gate pass inbox button, Receive, Putaway, Stock lookup, RFID sweep, the "Scan anything" card and the scan dock. The menu button (first in the header) opens a sheet over the screen with the employee code and Sign out; sign-out still stops push before it clears the session. Role and shift are not drawn: nothing provides them. A failed scan says "Needs the network" only when the server was unreachable, "You may not look up stock" on a refusal of rights, and "The scan could not be checked" otherwise. The status strip clock changes on the minute.
