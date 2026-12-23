@@ -1,6 +1,5 @@
 import {
   expectedReceiptDetailSchema,
-  expectedReceiptResultSchema,
   gatePassPaths,
   gatePassResultSchema,
   gatePassSheetSchema,
@@ -8,8 +7,6 @@ import {
   goodsReceiptResultSchema,
   inboundBoardPageSchema,
   inboundSummarySchema,
-  openOrderLinePageSchema,
-  openOrderSuppliersSchema,
   packageLabelsSchema,
   orderImportCommitResultSchema,
   orderImportPaths,
@@ -32,7 +29,6 @@ import {
   type DiscardGoodsReceiptDraftInput,
   type InboundBoardQuery,
   type IssueGatePassInput,
-  type OpenOrderLinesQuery,
   type PackingListTemplateQuery,
   type PurchaseOrderListQuery,
   type RecordPackageWeightInput,
@@ -41,6 +37,7 @@ import {
 } from '@loomtiq/contracts';
 import type { z } from 'zod';
 import { readWriteFailure, readWriteSuccessData, withPathId } from '@loomtiq/write/envelope';
+import { httpEntryMethods } from './http-entry-methods';
 import { postHeldCommand } from './post-held-command';
 import { uploadPhoto } from './upload-photo';
 import type {
@@ -57,16 +54,13 @@ import type {
   PackageWeightWriteResult,
   PackingListTemplateOutcome,
   PurchasingApi,
-  PurchasingEntryApi,
   PurchasingWriteResult,
   UnloadingWriteResult,
 } from './purchasing-read-api';
 
 type Send = (path: string, init?: RequestInit) => Promise<Response>;
 
-function queryString(
-  query: InboundBoardQuery | PurchaseOrderListQuery | OpenOrderLinesQuery,
-): string {
+function queryString(query: InboundBoardQuery | PurchaseOrderListQuery): string {
   const params = new URLSearchParams();
   for (const [name, value] of Object.entries(query)) {
     if (value === undefined) {
@@ -317,45 +311,6 @@ function packageWeightMethods(send: Send) {
     receivedPackages: (id: string) => receivedPackages(send, id),
     packageWeightReasons: () => packageWeightReasons(send),
     recordPackageWeight: (command: RecordPackageWeightInput) => recordPackageWeight(send, command),
-  };
-}
-
-async function openOrderSuppliers(send: Send) {
-  const response = await send(purchasingReadPaths.openOrderSuppliers);
-  if (!response.ok) {
-    throw new Error('The suppliers with open order lines could not be loaded.');
-  }
-  return openOrderSuppliersSchema.parse(await readWriteSuccessData(response));
-}
-
-async function openOrderLines(send: Send, query: OpenOrderLinesQuery) {
-  const response = await send(`${purchasingReadPaths.openOrderLines}?${queryString(query)}`);
-  if (!response.ok) {
-    throw new Error('The open order lines could not be loaded.');
-  }
-  return openOrderLinePageSchema.parse(await readWriteSuccessData(response));
-}
-
-function httpEntryMethods(send: Send): PurchasingEntryApi {
-  const resultSchema = expectedReceiptResultSchema;
-  const receiptPath = (path: string, id: string) => withPathId(path, '{expectedReceiptId}', id);
-  return {
-    openOrderSuppliers: () => openOrderSuppliers(send),
-    openOrderLines: (query) => openOrderLines(send, query),
-    saveExpectedReceipt: (command) =>
-      postHeldCommand(send, purchasingCommandPaths.expectedReceipt, { command, resultSchema }),
-    submitExpectedReceipt: (command) =>
-      postHeldCommand(
-        send,
-        receiptPath(purchasingCommandPaths.submitExpectedReceipt, command.expectedReceiptId),
-        { command, resultSchema },
-      ),
-    voidExpectedReceipt: (command) =>
-      postCommand(
-        send,
-        receiptPath(purchasingCommandPaths.voidExpectedReceipt, command.expectedReceiptId),
-        { command, resultSchema },
-      ),
   };
 }
 
