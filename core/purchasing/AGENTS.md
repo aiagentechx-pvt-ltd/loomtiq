@@ -10,7 +10,7 @@ Confirming a goods receipt calls the inventory and quality ports with `executeNe
 
 Routes are in `api/purchasing.controller.ts`; the gate pass, package weight and received-package routes are in `api/receiving-depth.controller.ts`, and every controller binds `WriteErrorFilter` itself. Reads (`application/read-*.ts`) run in the caller's scope, so a branch user sees only that branch. A command runs at the principal's active branch and refuses with AUTH-006 when none is chosen. The host registers the module with `PurchasingModule.register` and the ports. `readDeclaredPackageSubjects(tx, packageIds, ports)` is a read for another module's port (labelling's `LabelSubjects`): it runs in the caller's transaction, makes one query and one `lookupItems` call whatever the number of ids, and leaves out an id outside the caller's scope.
 
-`commitPackingList` re-runs the preview, then calls `saveExpectedReceiptCommand` and `submitExpectedReceiptCommand` as separate `executeCommand` calls (two transactions) with ids from `deriveCommandId`. Replace and one-live-document rules are PUR-T10d2.
+`commitPackingList` re-runs the preview, then calls `saveExpectedReceiptCommand` and `submitExpectedReceiptCommand` as separate `executeCommand` calls (two transactions) with ids from `deriveCommandId`. It checks the submit command's key before the save, so a refused user leaves no draft. Replace and one-live-document rules are PUR-T10d2.
 
 `commitPurchaseOrderImport` re-runs the preview; any refused row refuses the file with `order_rows_refused`. Otherwise it runs `importPurchaseOrderCommand` once per order with `purchaseOrderSourceCommandId`, so a repeat is replayed and a race on one order refuses only that order while the others arrive.
 

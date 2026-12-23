@@ -24,7 +24,6 @@ import type { HandlingUnitApi } from './http-handling-unit-api';
 import type { InventoryCommandApi } from './http-inventory-command-api';
 import type { PlaceRuleApi } from './http-place-rule-api';
 import type { InventoryReadApi } from './inventory-read-api';
-import type { ChosenPlace } from './put-away-change-cell';
 import { PutAwayHeaderActions } from './put-away-header-actions';
 import { PutAwayQueueTable, type PutAwayQueueTableProps } from './put-away-queue-table';
 import { PutAwaySideColumn } from './put-away-side-column';
@@ -92,6 +91,7 @@ function Results(props: ResultsProps) {
       refusal={props.refusal}
       onToggle={props.onToggle}
       onChoosePlace={props.onChoosePlace}
+      onPickerOpened={props.onPickerOpened}
     />
   );
 }
@@ -227,7 +227,7 @@ function QueueCard(props: {
   putAway: ReturnType<typeof usePutAway>;
   canPick: boolean;
   suggestions: PutAwaySuggestions | null;
-  onChoosePlace: (rowKey: string, place: ChosenPlace) => void;
+  onPickerOpened: (rowKey: string) => void;
 }) {
   const t = useMessages();
   const { screen, queue, putAway } = props;
@@ -272,7 +272,8 @@ function QueueCard(props: {
           suggestions={props.suggestions}
           refusal={putAway.rowRefusal}
           onToggle={putAway.toggle}
-          onChoosePlace={props.onChoosePlace}
+          onChoosePlace={putAway.choosePlace}
+          onPickerOpened={props.onPickerOpened}
           onRetry={queue.reload}
         />
       </PlanTableCard>
@@ -329,10 +330,7 @@ export function PutAwayScreen(props: PutAwayScreenProps) {
             putAway={putAway}
             canPick={canPick}
             suggestions={suggestions}
-            onChoosePlace={(rowKey, place) => {
-              setRackRowKey(rowKey);
-              putAway.choosePlace(rowKey, place);
-            }}
+            onPickerOpened={setRackRowKey}
           />
         }
         aside={

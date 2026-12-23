@@ -1,7 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { userEvent, within } from 'storybook/test';
 import { MemoryPlaceRuleApi } from './memory-place-rule-api';
-import { placeRuleSampleUse, placeRuleSampleZones } from './place-rule-sample';
+import {
+  placeRuleSampleReads,
+  placeRuleSampleUse,
+  placeRuleSampleZones,
+} from './place-rule-sample';
 import { PlaceRulesScreen } from './place-rules-screen';
 
 const meta = {
@@ -28,6 +32,18 @@ export const EditDialog: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(await canvas.findByRole('button', { name: 'Edit STO-A1' }));
+  },
+};
+
+/** A place with no rule of its own opens on the values it takes from the place above. */
+export const FirstRuleDialog: Story = {
+  args: {
+    placeReads: placeRuleSampleReads,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('combobox', { name: 'Set the zone of a place' }));
+    await userEvent.click(await within(document.body).findByTitle('STO/A1/01'));
   },
 };
 

@@ -27,15 +27,17 @@ A script a person follows in the browser on a seeded demo. It is a **test run, n
 Made by the seed (`products/loomtiq/apps/api/src/demo/seed-data.ts`):
 
 - **Places:** Quarantine bay (`QUA-01`) and Inspection area (`INS-01`), both type quality.
-- **Items that need inspection:** `FAB-WOV-01` and `THR-POLY-01`. Neither is kept in handling units; only `BAG-POLY-01` and `TEE-CREW-01` are (`demoItemsKeptInUnits`).
+- **Items that need inspection:** `FAB-WOV-01`, `THR-POLY-01` and, since #1035, `FAB-TWL-01`. Of these only `FAB-TWL-01` is kept in handling units (`demoItemsKeptInUnits`).
 - **The default standard:** "4-point, woven fabric" (`four_point_woven` in `packs/industry/apparel/quality/standards.json`): grade A up to 15 points per 100 square yards, B up to 20, C above that fails; the lot average may be at most 16; at least 1 roll.
 
 | Role (code)                             | Sign in as it for | Keys that matter here                                          |
 | --------------------------------------- | ----------------- | -------------------------------------------------------------- |
-| Buyer (`buyer`)                         | P1                | purchase order save, expected receipt view and save            |
+| Buyer (`buyer`)                         | P1                | purchase order save, expected receipt view, save and edit      |
 | Receiving clerk (`receiving-clerk`)     | P4, R1, S4        | goods receipt save, inspection request view                    |
 | Quality inspector (`quality-inspector`) | S, C, F, D        | inspection view and save, disposition save, status change save |
 | Storekeeper (`storekeeper`)             | V                 | stock and ledger view                                          |
+
+**Since #1035** the seed receives three rolls of `FAB-TWL-01` into the inspection area, so a new run can skip P1 to P4 and R1 and start at R2 with that request. In R2 and V1 read `INS-01` for `QUA-01`, and 273 m for 273 pcs. The rest of this section describes the run of 23 Dec 2026, before that change.
 
 **The seed gives no fabric in rolls, and the web app can't record rolls on a receipt.** `FAB-WOV-01` has opening stock, so inventory refuses to start keeping it in units. The walk therefore uses `THR-POLY-01`, which has no stock, as the item on the rolls. The preparation:
 
@@ -44,7 +46,7 @@ Made by the seed (`products/loomtiq/apps/api/src/demo/seed-data.ts`):
 | P0   | As the owner, make the four users on **Administration → Users**                                                                                         | **Partly.** The user is saved, but the temporary password never appears (finding 2 in §6)                                                                |
 | P1   | As the buyer, upload a purchase order for `SUP-BG-01`: `THR-POLY-01`, 273 pieces (**Purchase orders → Upload purchase orders**)                         | **Yes.** `order-import-upload.tsx` in `core/purchasing/ui`                                                                                               |
 | P2   | As the owner, turn on handling units for `THR-POLY-01`                                                                                                  | **No screen.** `POST /v1/inventory/tracking-policy/dimensions` with `handlingUnitTracked: true`                                                          |
-| P3   | Upload a packing list with three packages of type `roll`, 91 pieces and an actual length of 91 m each (**Inbound control tower → Upload packing list**) | **Partly.** `packing-list-upload.tsx`. The seeded buyer is refused, so the owner imports it (finding 3 in §6)                                            |
+| P3   | Upload a packing list with three packages of type `roll`, 91 pieces and an actual length of 91 m each (**Inbound control tower → Upload packing list**) | **Partly.** `packing-list-upload.tsx`. On a demo seeded before #1033 the buyer is refused (finding 3 in §6)                                              |
 | P4   | As the clerk, open the receipt, count 273 at `QUA-01`, press **Save draft**, then record the three rolls on a pallet                                    | **Partly.** The web screen says "Pallets are not tracked yet". The field app records a roll with `POST /v1/purchasing/goods-receipts/:id/received-units` |
 
 **Without P2 to P4** a person can still walk S to F on the screens alone, with one roll: receive the seeded `ER-00001` into `QUA-01`. The 100 m of `FAB-WOV-01` become one request, and the capture screen shows the lot as "Roll GRN-…-1 · 1 of 1". Step D2 needs more than one roll.

@@ -22,6 +22,7 @@ import { commandCaller, freshCatalogue, orgDeps, type SeedActor } from './seed-c
 import { demoBusinessDate, seedNumberSeries, seedOrdersAndReceipts } from './seed-documents';
 import { keepDemoItemsInUnits, seedFinishedGoods } from './seed-finished-goods';
 import { seedOpeningStockAndRequests } from './seed-issue';
+import { seedReceivedRolls, type ReceivedRollsSeedInput } from './seed-received-rolls';
 import { seedPlaceRules, seedUnitsAndItems } from './seed-masters';
 import { seedRoles } from './seed-roles';
 
@@ -63,6 +64,7 @@ export interface SeedDemoResult {
   /** The business date at the branch that the seeded document dates count from. */
   readonly businessDate: string;
   readonly purchaseOrderIds: readonly string[];
+  /** The deliveries still to receive; the one the seed received itself is not among them. */
   readonly expectedReceiptIds: readonly string[];
   readonly materialRequestIds: readonly string[];
 }
@@ -105,14 +107,13 @@ export async function seedDemo(input: SeedDemoInput): Promise<SeedDemoResult> {
   };
   const issueDemo = await seedOpeningStockAndRequests(stockSeedInput);
   await seedFinishedGoods({ ...stockSeedInput, actor });
-  const documents = await seedOrdersAndReceipts({
+  const documents = await seedDocuments({
     actor,
     ports,
     caller,
     branchId: branch.data.id,
     companyId: company.data.id,
-    itemIds: masters.itemIds,
-    supplierIds: masters.supplierIds,
+    ...masters,
     today: businessDate,
   });
 
@@ -130,6 +131,13 @@ export async function seedDemo(input: SeedDemoInput): Promise<SeedDemoResult> {
     expectedReceiptIds: documents.expectedReceiptIds,
     materialRequestIds: issueDemo.materialRequestIds,
   };
+}
+
+/** The deliveries still to receive first, then the one the seed receives itself. */
+async function seedDocuments(input: ReceivedRollsSeedInput) {
+  const { purchaseOrderIds, expectedReceiptIds } = await seedOrdersAndReceipts(input);
+  const rollOrderId = await seedReceivedRolls(input);
+  return { purchaseOrderIds: [...purchaseOrderIds, rollOrderId], expectedReceiptIds };
 }
 
 /**

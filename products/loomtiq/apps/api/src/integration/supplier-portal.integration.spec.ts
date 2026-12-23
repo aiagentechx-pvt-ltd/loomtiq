@@ -65,6 +65,7 @@ describe('SUP-H01 supplier portal end to end', () => {
   let asOpenOrder: { bearer: string; branch: string };
   let asOwnReceipts: { bearer: string; branch: string };
   let asBuyer: { bearer: string; branch: string };
+  let openOrderSupplierId: string;
   // Set by the steps that make them; later steps read them, so the cases keep their order.
   let orderNumber = '';
   let expectedReceiptId = '';
@@ -120,6 +121,28 @@ describe('SUP-H01 supplier portal end to end', () => {
     return form;
   }
 
+  /** A packing list with one package of the open order. */
+  function packingListCsv(documentNumber: string): string {
+    const packageType = buildModulePorts({ db: database.app, resolver: scope })
+      .purchasing.packageTypes()
+      .find((type) => type.attributes.every((attribute) => !attribute.required));
+    return [
+      'Document,Order,Item,Package,Type,Quantity,Unit',
+      `${documentNumber},${orderNumber},${ITEM_CODE},PKG-0001,${packageType?.typeKey},10,${ITEM_UNIT}`,
+    ].join('\n');
+  }
+
+  function packingListPayload() {
+    return {
+      expectedArrivalDate: businessDate,
+      vehicleRef: null,
+      fileFormat: 'csv',
+      decimalSeparator: '.',
+      dateFormat: 'YYYY-MM-DD',
+      mapping: packingListMapping,
+    };
+  }
+
   function sheetPath(): string {
     return supplierPortalPaths.gatePassSheet.replace('{expectedReceiptId}', expectedReceiptId);
   }
@@ -150,10 +173,11 @@ describe('SUP-H01 supplier portal end to end', () => {
       }
       return id;
     };
+    openOrderSupplierId = supplierId(SUPPLIER_WITH_OPEN_ORDER);
     asOpenOrder = {
       bearer: await makeSupplierUser({
         tenantId: owner.tenantId,
-        supplierId: supplierId(SUPPLIER_WITH_OPEN_ORDER),
+        supplierId: openOrderSupplierId,
         supplierCode: SUPPLIER_WITH_OPEN_ORDER,
       }),
       branch,
@@ -184,21 +208,8 @@ describe('SUP-H01 supplier portal end to end', () => {
   });
 
   it('SUP-H01 TC2 preview then commit make an expected receipt submitted by the supplier', async () => {
-    const packageType = buildModulePorts({ db: database.app, resolver: scope })
-      .purchasing.packageTypes()
-      .find((type) => type.attributes.every((attribute) => !attribute.required));
-    const csv = [
-      'Document,Order,Item,Package,Type,Quantity,Unit',
-      `DOC-0001,${orderNumber},${ITEM_CODE},PKG-0001,${packageType?.typeKey},10,${ITEM_UNIT}`,
-    ].join('\n');
-    const payload = {
-      expectedArrivalDate: businessDate,
-      vehicleRef: null,
-      fileFormat: 'csv',
-      decimalSeparator: '.',
-      dateFormat: 'YYYY-MM-DD',
-      mapping: packingListMapping,
-    };
+    const csv = packingListCsv('DOC-0001');
+    const payload = packingListPayload();
     const preview = await send(supplierPortalPaths.packingListPreview, {
       ...asOpenOrder,
       method: 'POST',
@@ -275,5 +286,26 @@ describe('SUP-H01 supplier portal end to end', () => {
       },
     });
     expect(refused.status).toBe(404);
+  });
+
+  it('#1033 TC1 the seeded buyer imports a packing list and its expected receipt is submitted', async () => {
+    const csv = packingListCsv('DOC-0002');
+    const payload = { ...packingListPayload(), supplierId: openOrderSupplierId, replaces: null };
+    const preview = await send('/v1/purchasing/packing-lists/preview', {
+      ...asBuyer,
+      method: 'POST',
+      body: uploadOf(csv, payload),
+    });
+    expect(preview.status).toBe(200);
+    const { commandId } = previewSchema.parse(preview.payload);
+    const committed = await send('/v1/purchasing/packing-lists', {
+      ...asBuyer,
+      method: 'POST',
+      body: uploadOf(csv, { ...payload, commandId }),
+    });
+    expect(committed.status).toBe(200);
+    const receiptId = committedSchema.parse(committed.payload).expectedReceiptId;
+    const detail = await send(`/v1/purchasing/expected-receipts/${receiptId}`, asBuyer);
+    expect(detail.payload).toMatchObject({ status: 'submitted', submittedBy: 'buyer' });
   });
 });
