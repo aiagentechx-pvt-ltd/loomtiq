@@ -163,7 +163,7 @@ Nothing was fixed here (#965 leaves fixes to new issues).
 1. **Finishing the lot looks like a failure.** The server finishes it, but the web client refuses the answer's shape and says "Not saved" ([#1031](https://github.com/aiagentechx-pvt-ltd/loomtiq/issues/1031)).
 2. **The temporary password never shows** after a user is made or a password is reset, so a new user can't sign in ([#1027](https://github.com/aiagentechx-pvt-ltd/loomtiq/issues/1027)).
 3. **The seeded buyer can't import a packing list**, and the refused import leaves a hidden draft that uses up the order's open quantity ([#1033](https://github.com/aiagentechx-pvt-ltd/loomtiq/issues/1033)).
-4. **`pnpm serve:web` misses four aliases, and `pnpm db:up` fails on a new volume** with the `postgres:18` image ([#1034](https://github.com/aiagentechx-pvt-ltd/loomtiq/issues/1034)).
+4. **`pnpm serve:web` misses four aliases** ([#1026](https://github.com/aiagentechx-pvt-ltd/loomtiq/pull/1026) adds them), **and `pnpm db:up` fails on a new volume** with the `postgres:18` image ([#1034](https://github.com/aiagentechx-pvt-ltd/loomtiq/issues/1034)).
 5. **Rolls can't be received on the web app,** and the seed has no item to put on them ([#1035](https://github.com/aiagentechx-pvt-ltd/loomtiq/issues/1035)).
 
 ## 7. Checks for whoever updates this script
