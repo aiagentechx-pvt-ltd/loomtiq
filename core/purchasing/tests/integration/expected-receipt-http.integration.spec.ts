@@ -54,6 +54,15 @@ function requestOf(user: SeededUser, branchId: string | null): PurchasingRequest
 
 const requestAtHome = () => requestOf(home().user, home().branch.id);
 
+/** The same person working at their other branch. */
+function requestAtOtherBranch(): PurchasingRequest {
+  const branch = home().tenant.branches.find((candidate) => candidate.id !== home().branch.id);
+  if (!branch) {
+    throw new Error('the fixture needs a second branch');
+  }
+  return requestOf(home().user, branch.id);
+}
+
 function saveBody(firstLineId: string, secondLineId: string, overrides = {}) {
   const line = (purchaseOrderLineId: string, value: string, unit: string) => ({
     purchaseOrderLineId,
@@ -340,6 +349,23 @@ describe('expected receipt routes through the controller', () => {
     await expect(
       controller.submitExpectedReceipt(requestAtHome(), id, submitBody(id, 2)),
     ).rejects.toMatchObject(voidedRefusal);
+  });
+
+  it('#1111 TC1 does not find a draft of another branch on submit, and gives it no number', async () => {
+    const { id } = await expectedReceiptOf(false);
+    await expect(
+      controller.submitExpectedReceipt(requestAtOtherBranch(), id, submitBody(id)),
+    ).rejects.toMatchObject({ code: 'WRITE-002' });
+    expect(await storedReceipt(id)).toMatchObject({ status: 'draft', number: null, version: 1 });
+  });
+
+  it('#1111 TC2 does not find a receipt of another branch on void, and leaves it unchanged', async () => {
+    const { id } = await expectedReceiptOf(true);
+    const before = await storedReceipt(id);
+    await expect(
+      controller.voidExpectedReceipt(requestAtOtherBranch(), id, voidBody(id, 2)),
+    ).rejects.toMatchObject({ code: 'WRITE-002' });
+    expect(await storedReceipt(id)).toEqual(before);
   });
 
   it('PUR-T08a TC8 does not find the receipt of another tenant', async () => {
