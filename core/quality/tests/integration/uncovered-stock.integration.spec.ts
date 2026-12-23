@@ -36,7 +36,9 @@ describe('stock on hold that no request covers', () => {
     await createSeries(clerk(), branchOf(home(), 0).companyId);
     status.calls.length = 0;
     status.checkedKeys.length = 0;
+    status.shortCheckedKeys.length = 0;
     status.behaviour.uncovered = [];
+    status.behaviour.short = [];
   });
 
   async function requestOn(stockKeyId: string, lineId: string) {
@@ -148,6 +150,82 @@ describe('stock on hold that no request covers', () => {
       { stockKeyId: sharedKeyId, moved: [LOT_QUANTITY], waiting: [] },
     ]);
     expect(await storedInspectionRequest(second)).toMatchObject({ state: 'decided' });
+  });
+
+  /** Inventory finds 20.5 MTR less on the key than the other open requests wait for. */
+  function takeHeldStockAway(stockKeyId: string) {
+    status.behaviour.short = [
+      {
+        stockKeyId,
+        held: { value: '220.5', unit: 'MTR' },
+        covered: { value: '241', unit: 'MTR' },
+      },
+    ];
+  }
+
+  it('#1185 TC1 refuses a release that would leave another open request short, naming the lot and both quantities, and stores nothing', async () => {
+    const sharedKeyId = uuidv7();
+    await requestOn(sharedKeyId, 'L-1');
+    const second = await requestOn(sharedKeyId, 'L-2');
+    takeHeldStockAway(sharedKeyId);
+
+    const refusal = await refusalBody(decideWith(status, decisionBody(second)));
+
+    expect(refusal).toMatchObject({
+      code: qualityDecisionErrors.heldStockShort.code,
+      fields: [
+        { field: 'requestId', message: expect.stringContaining('LOT-1: 220.5 MTR / 241 MTR') },
+      ],
+    });
+    expect(await storedDispositions(second)).toEqual([]);
+    expect(await storedInspectionRequest(second)).toMatchObject({ state: 'ready', version: 1 });
+  });
+
+  it("#1185 TC4 does not count another branch's request on the stock key as waiting", async () => {
+    const sharedKeyId = uuidv7();
+    const released = await requestOn(sharedKeyId, 'L-1');
+    const elsewhere = await requestOn(sharedKeyId, 'L-2');
+    await asUser(database, clerk(), (tx) =>
+      tx
+        .update(inspectionRequest)
+        .set({ branchId: branchOf(home(), 1).id })
+        .where(eq(inspectionRequest.id, elsewhere)),
+    );
+
+    await decideWith(status, decisionBody(released));
+
+    expect(status.shortCheckedKeys).toEqual([
+      { stockKeyId: sharedKeyId, moved: [LOT_QUANTITY], waiting: [] },
+    ]);
+  });
+
+  it('#1185 TC3 rejects a lot on a stock key that is short', async () => {
+    const stockKeyId = uuidv7();
+    const requestId = await requestOn(stockKeyId, 'L-1');
+    takeHeldStockAway(stockKeyId);
+
+    await decideWith(status, decisionBody(requestId, { action: 'reject', reason: 'Torn' }));
+
+    expect(await storedInspectionRequest(requestId)).toMatchObject({ state: 'decided' });
+  });
+
+  it('#1185 TC3 rejects the unit on a short stock key and releases the rest', async () => {
+    const { requestId, stockKeys } = await createUnitRequest(clerk());
+    const [rejected] = stockKeys;
+    if (!rejected) {
+      throw new Error('The unit request has no units.');
+    }
+    takeHeldStockAway(rejected.stockKeyId);
+
+    await decideWith(
+      status,
+      decisionBody(requestId, {
+        reason: 'Torn',
+        unitActions: [{ stockKeyId: rejected.stockKeyId, action: 'reject' }],
+      }),
+    );
+
+    expect(await storedDispositions(requestId)).toMatchObject([{ action: 'partial_release' }]);
   });
 
   it.each([
