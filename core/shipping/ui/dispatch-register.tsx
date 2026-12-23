@@ -39,6 +39,9 @@ const toolbarStyle: CSSProperties = {
 /** The strip takes the room left over: at its own width it would clip the last tab's focus ring. */
 const tabsStyle: CSSProperties = { flex: '1 1 auto' };
 
+/** FilterBar grows to fill a row; at a set width it stays at the end and shows its whole hint. */
+const searchStyle: CSSProperties = { flex: '0 1 400px' };
+
 /** The tabs and search above the table of dispatches, and its loading, failed and empty words. */
 export function DispatchRegister({
   state,
@@ -69,8 +72,7 @@ export function DispatchRegister({
               items={dispatchTabs.map((entry) => ({ key: entry.key, label: t(entry.labelKey) }))}
             />
           </div>
-          {/* FilterBar grows to fill a row; the wrapper keeps it at the end. */}
-          <div>
+          <div style={searchStyle}>
             <FilterBar
               value={search}
               placeholderKey="shipping.search.placeholder"
