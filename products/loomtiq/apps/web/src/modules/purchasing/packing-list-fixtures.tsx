@@ -1,6 +1,6 @@
-import { fireEvent, render, screen, type RenderResult } from '@testing-library/react';
+import { fireEvent, render, screen, within, type RenderResult } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { expect, vi } from 'vitest';
+import { vi } from 'vitest';
 import {
   InboundBoard,
   MemoryPurchasingApi,
@@ -8,6 +8,7 @@ import {
   type ReplaceReceiptApi,
 } from '@loomtiq/purchasing/ui';
 import { UiKitProvider, type UiKitProviderProps } from '@loomtiq/ui/shell';
+import { pickOption } from './new-expected-receipt-fixtures';
 
 /** The inbound board with the upload; `replaceApi` is given only to a person who may void. */
 export function renderBoard(
@@ -26,10 +27,17 @@ export function renderBoard(
   );
 }
 
+/** Opens the upload and picks a supplier, as every import starts. */
 export async function openUpload() {
   await screen.findByRole('table', { name: 'Inbound' });
   await userEvent.click(screen.getByRole('button', { name: 'Upload packing list (Excel)' }));
-  expect(await screen.findByRole('dialog', { name: 'Upload packing list' })).toBeInTheDocument();
+  await pickUploadSupplier();
+}
+
+/** Picks a supplier in the upload dialog, not in the filter of the board under it. */
+export async function pickUploadSupplier(name = 'SUP-002 Second Supplier') {
+  const dialog = await screen.findByRole('dialog', { name: 'Upload packing list' });
+  await pickOption(within(dialog).getByRole('combobox', { name: /^Supplier/ }), name);
 }
 
 /** PlainDateField: open the picker and pick the day by its YYYY-MM-DD title. */

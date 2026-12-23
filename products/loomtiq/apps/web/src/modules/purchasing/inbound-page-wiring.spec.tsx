@@ -268,4 +268,15 @@ describe('inbound page wiring', () => {
       expect(screen.queryAllByRole('button', { name: 'Replace it' })).toHaveLength(buttons);
     },
   );
+
+  it('#1192 TC1 offers no upload to a person who may not enter expected receipts', async () => {
+    wiring.grants = [viewRight];
+    wiring.purchasing = new MemoryPurchasingReadApi();
+    renderInbound();
+
+    await screen.findByRole('table', { name: 'Inbound' });
+    expect(
+      screen.queryByRole('button', { name: 'Upload packing list (Excel)' }),
+    ).not.toBeInTheDocument();
+  });
 });

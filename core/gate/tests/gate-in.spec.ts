@@ -6,7 +6,10 @@ import type { ExpectedReceiptRecord, GatePorts } from '../application/ports';
 import { insertGateVisit } from '../infra/gate-visit-repository';
 import { EXPECTED_RECEIPT_ON_SITE_INDEX } from '../infra/schema';
 
-vi.mock('../infra/gate-visit-repository', () => ({ insertGateVisit: vi.fn() }));
+vi.mock('../infra/gate-visit-repository', () => ({
+  insertGateVisit: vi.fn(),
+  findOnSiteReceiptLinksOfVehicle: vi.fn(() => Promise.resolve([])),
+}));
 
 const branchId = '0199b2a0-7c31-7abc-8def-0000000000b1';
 const otherBranchId = '0199b2a0-7c31-7abc-8def-0000000000b2';

@@ -231,6 +231,33 @@ export function findReceiptLinks(
     .orderBy(gateVisitExpectedReceipt.id);
 }
 
+/** The expected receipts of every visit this vehicle has on site at the branch. One query. */
+export function findOnSiteReceiptLinksOfVehicle(
+  tx: AppDatabase,
+  vehicle: { branchId: string; vehicleRef: string },
+): Promise<ReceiptLinkRow[]> {
+  return tx
+    .select({
+      gateVisitId: gateVisitExpectedReceipt.gateVisitId,
+      expectedReceiptId: gateVisitExpectedReceipt.expectedReceiptId,
+    })
+    .from(gateVisit)
+    .innerJoin(
+      gateVisitExpectedReceipt,
+      and(
+        eq(gateVisitExpectedReceipt.tenantId, gateVisit.tenantId),
+        eq(gateVisitExpectedReceipt.gateVisitId, gateVisit.id),
+      ),
+    )
+    .where(
+      and(
+        eq(gateVisit.branchId, vehicle.branchId),
+        eq(gateVisit.vehicleRef, vehicle.vehicleRef),
+        isNull(gateVisit.gateOutAt),
+      ),
+    );
+}
+
 /** The checks of these visits, in the order they were sent. One query. */
 export function findVisitChecks(
   tx: AppDatabase,
@@ -260,32 +287,37 @@ export function findVisitPhotos(
 }
 
 /**
- * Sets the gate-out of a visit of this branch that is still on site, and frees its expected
- * receipts for a new visit. The state is the guard: returns the gate-in, or undefined when no
- * such visit is on site.
+ * Sets the gate-out of the visits of this branch that are still on site, and frees their expected
+ * receipts for a new visit. The state is the guard: returns only the visits that left now, each
+ * with its gate-in.
  */
-export async function recordVisitGateOut(
+export async function recordVisitsGateOut(
   tx: AppDatabase,
-  target: { gateVisitId: string; branchId: string; stamp: WriteStamp },
-): Promise<{ gateInAt: Date } | undefined> {
+  target: { gateVisitIds: readonly string[]; branchId: string; stamp: WriteStamp },
+): Promise<{ gateVisitId: string; gateInAt: Date }[]> {
   const stamp = stampUpdate(target.stamp);
-  const [left] = await tx
+  const left = await tx
     .update(gateVisit)
     .set({ ...stamp, gateOutAt: target.stamp.at, version: sql`${gateVisit.version} + 1` })
     .where(
       and(
-        eq(gateVisit.id, target.gateVisitId),
+        inArray(gateVisit.id, [...target.gateVisitIds]),
         eq(gateVisit.branchId, target.branchId),
         isNull(gateVisit.gateOutAt),
       ),
     )
-    .returning({ gateInAt: gateVisit.gateInAt });
-  if (!left) {
-    return undefined;
+    .returning({ gateVisitId: gateVisit.id, gateInAt: gateVisit.gateInAt });
+  if (left.length === 0) {
+    return [];
   }
   await tx
     .update(gateVisitExpectedReceipt)
     .set({ ...stamp, onSite: false, version: sql`${gateVisitExpectedReceipt.version} + 1` })
-    .where(eq(gateVisitExpectedReceipt.gateVisitId, target.gateVisitId));
+    .where(
+      inArray(
+        gateVisitExpectedReceipt.gateVisitId,
+        left.map((visit) => visit.gateVisitId),
+      ),
+    );
   return left;
 }

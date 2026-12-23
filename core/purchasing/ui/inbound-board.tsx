@@ -34,7 +34,7 @@ import {
 } from './inbound-tabs';
 import { InboundFrame } from './inbound-frame';
 import type { ReplaceReceiptApi } from './packing-list-replace';
-import type { PurchasingPackingListApi, PurchasingReadApi } from './purchasing-read-api';
+import type { InboundPackingListApi, PurchasingReadApi } from './purchasing-read-api';
 import {
   useInboundSummary,
   inboundTabCount,
@@ -256,7 +256,7 @@ function useInboundBoardControls(api: PurchasingReadApi) {
 export interface InboundBoardProps extends InboundTileProps {
   api: PurchasingReadApi;
   /** When set, the board offers "Upload packing list (Excel)". */
-  packingListApi?: PurchasingPackingListApi;
+  packingListApi?: InboundPackingListApi;
   /** Lets an upload replace the receipt its document is on; leave it out when the user may not void. */
   replaceApi?: ReplaceReceiptApi;
   /** Opens the entry of a new expected receipt; leave it out when the user may not make one. */
@@ -312,7 +312,6 @@ export function InboundBoard({
       api={api}
       packingListApi={packingListApi}
       replaceApi={replaceApi}
-      suppliers={suppliers}
       onImported={controls.refresh}
       onNewExpectedReceipt={onNewExpectedReceipt}
     >

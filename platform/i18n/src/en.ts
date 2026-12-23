@@ -2740,6 +2740,7 @@ export const en = {
   'purchasing.packingListUpload.open': 'Upload packing list (Excel)',
   'purchasing.packingListUpload.title': 'Upload packing list',
   'purchasing.packingListUpload.supplier': 'Supplier',
+  'purchasing.packingListUpload.suppliersFailed': 'The suppliers could not be loaded.',
   'purchasing.packingListUpload.arrival': 'Expected arrival',
   'purchasing.packingListUpload.vehicle': 'Vehicle',
   'purchasing.packingListUpload.downloadTemplate': 'Download template',
@@ -3280,6 +3281,10 @@ export const en = {
   'quality.disposition.release.blocked.receipt': 'This receipt failed, so it cannot be released.',
   'quality.disposition.heldStockNotCovered':
     'More stock is on hold than the open requests cover, so nothing was changed. Check the difference first (on hold / requested): {value}',
+  'quality.disposition.stockKeyUnderInspection':
+    'Request {value} holds the same stock and has not passed it, so nothing was released. Finish, move or reject that request first.',
+  'quality.disposition.heldStockShort':
+    'Another open request would be left with less stock than it asks for, so nothing was changed. Put the missing stock back first (on hold / requested): {value}',
   'quality.receipt.notFound': 'No request of this branch belongs to receipt {value}.',
   'quality.receipt.resultExists': 'This receipt already has a result ({value}).',
   'quality.receipt.alreadyReleased': 'A request of this receipt was already released ({value}).',
@@ -4001,12 +4006,16 @@ export const en = {
   'shipping.detail.title': '{number} · {customer}',
   'shipping.detail.lines': 'Lines',
   'shipping.detail.shippedAt': 'Gone through the gate',
+  'shipping.detail.items': 'Items on this dispatch',
+  'shipping.detail.loadFailed': 'The rest of this dispatch could not be loaded.',
+  'shipping.detail.retry': 'Try again',
   'shipping.detail.open': 'Open dispatch',
   'shipping.cancel.action': 'Cancel dispatch',
   'shipping.cancel.title': 'Cancel dispatch {number}',
   'shipping.cancel.body':
     'Its gate pass stops working at the gate and its stock is free for another dispatch. Its number is not used again.',
   'shipping.cancel.reason': 'Reason',
+  'shipping.cancel.refusedNumber': 'Dispatch {number}',
   'shipping.cancel.confirm': 'Cancel dispatch',
   'shipping.cancel.keep': 'Keep dispatch',
   'shipping.cancel.error.alreadyShipped':

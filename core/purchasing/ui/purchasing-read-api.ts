@@ -149,6 +149,10 @@ export interface PurchasingPackingListApi {
   commitPackingList(request: PackingListCommitRequest): Promise<PackingListCommitOutcome>;
 }
 
+/** Importing a packing list from the inbound board, where the clerk picks the supplier. */
+export type InboundPackingListApi = PurchasingPackingListApi &
+  Pick<PurchasingEntryApi, 'openOrderSuppliers'>;
+
 export type OrderImportTemplateOutcome =
   { ok: true; bytes: ArrayBuffer } | { ok: false; failure: WriteFailureBody };
 
