@@ -13,6 +13,7 @@ import { ConfirmDialog, WhereUsedDialog, type WhereUsedItem } from '../component
 import { Stack } from '../components/patterns';
 import { EmptyState, ErrorState, LoadingState } from '../components/states';
 import { DataGrid } from '../grid/data-grid';
+import { HiddenHeader } from '../grid/hidden-header';
 import type { MessageKey } from '../i18n/en';
 import { canEditRow, type ScreenActions } from '../patterns/actions';
 import {
@@ -407,7 +408,8 @@ export function ListPage<T extends { id: string }>({
     }),
     {
       colId: 'actions',
-      headerName: '',
+      headerName: t('list.rowMenu'),
+      headerComponent: HiddenHeader,
       sortable: false,
       filter: false,
       pinned: 'right',
