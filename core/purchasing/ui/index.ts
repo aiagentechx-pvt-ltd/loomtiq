@@ -10,6 +10,7 @@ export {
 } from './package-label-sheet';
 export { samplePackageLabels } from './package-labels-sample';
 export { PurchaseOrderList, type PurchaseOrderListProps } from './purchase-order-list';
+export { NewExpectedReceipt, type NewExpectedReceiptProps } from './new-expected-receipt';
 export { PackingListUpload, type PackingListUploadProps } from './packing-list-upload';
 export {
   PackingListPreviewTable,

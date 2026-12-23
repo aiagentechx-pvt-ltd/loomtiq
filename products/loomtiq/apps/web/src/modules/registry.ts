@@ -4,6 +4,7 @@ import type { MenuResponse, ScopeAssignment } from '../session/menu';
 import { trailingRoutes } from './floor-routes';
 import { movementRoutes } from './inventory-routes';
 import { labellingRoutes } from './labelling-routes';
+import { newExpectedReceiptRoute } from './purchasing-routes';
 import { inspectionRoutes } from './quality-routes';
 import { gateOutRoutes, shippingRoutes } from './shipping-routes';
 
@@ -139,6 +140,7 @@ export const webRoutes: readonly WebRoute[] = [
     ownsFrame: true,
     lazy: () => import('./purchasing/inbound-page'),
   },
+  newExpectedReceiptRoute,
   {
     path: 'purchasing/receiving/*',
     href: 'purchasing/receiving',

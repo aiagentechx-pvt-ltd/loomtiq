@@ -97,6 +97,7 @@ interface InboundFrameProps {
   packingListApi?: PurchasingPackingListApi;
   suppliers: readonly SelectOption<string>[];
   onImported: () => void;
+  onNewExpectedReceipt?: () => void;
   children: ReactNode;
 }
 
@@ -106,6 +107,7 @@ export function InboundFrame({
   packingListApi,
   suppliers,
   onImported,
+  onNewExpectedReceipt,
   children,
 }: InboundFrameProps) {
   const t = useMessages();
@@ -118,6 +120,7 @@ export function InboundFrame({
       actions={
         <InboundHeaderActions
           onUploadPackingList={packingListApi ? () => setUploadOpen(true) : undefined}
+          onNewExpectedReceipt={onNewExpectedReceipt}
         />
       }
     >

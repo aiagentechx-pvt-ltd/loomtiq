@@ -343,9 +343,9 @@ function httpEntryMethods(send: Send): PurchasingEntryApi {
     openOrderSuppliers: () => openOrderSuppliers(send),
     openOrderLines: (query) => openOrderLines(send, query),
     saveExpectedReceipt: (command) =>
-      postCommand(send, purchasingCommandPaths.expectedReceipt, { command, resultSchema }),
+      postHeldCommand(send, purchasingCommandPaths.expectedReceipt, { command, resultSchema }),
     submitExpectedReceipt: (command) =>
-      postCommand(
+      postHeldCommand(
         send,
         receiptPath(purchasingCommandPaths.submitExpectedReceipt, command.expectedReceiptId),
         { command, resultSchema },
