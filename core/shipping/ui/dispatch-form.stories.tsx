@@ -46,6 +46,7 @@ const sampleUnit: HandlingUnitView = {
   attributes: [],
   children: [],
   contents: [stockLine(11, '12.000000'), stockLine(12, '8.000000')],
+  nestedContents: [],
 };
 
 const placeLabel = 'Finished goods place';
