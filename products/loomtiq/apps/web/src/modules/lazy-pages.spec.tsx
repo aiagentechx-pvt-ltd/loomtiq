@@ -108,21 +108,23 @@ function openRoute(page: WebRoute) {
   return render(<App router={router} />);
 }
 
-/** Draws the app once, however long that takes on a busy machine, and takes it away again. */
+/** Draws the app once and takes it away again, with everything it stored. */
 async function drawAppOnce() {
   answerAs('active');
-  await new Promise<void>((resolve) => {
-    openRoute(route(async () => ({ default: () => <p ref={() => resolve()}>loaded-page</p> })));
-  });
+  openRoute(route(async () => ({ default: () => <p>loaded-page</p> })));
+  await screen.findByText('loaded-page');
   cleanup();
-  queryClient.clear();
   vi.unstubAllGlobals();
+  queryClient.clear();
+  localStorage.clear();
+  sessionStorage.clear();
 }
 
 describe('Pages that load when a person moves to them', () => {
   let reload: MockInstance<() => void>;
 
-  // The first drawing of the shell takes most of the second that `vi.waitFor` allows.
+  // The first drawing of the shell takes most of the second that `vi.waitFor` allows. It happens
+  // here, so that no test's own wait carries it.
   beforeAll(drawAppOnce);
   beforeEach(() => {
     reload = vi.spyOn(reloadSeam, 'reload').mockImplementation(() => undefined);
