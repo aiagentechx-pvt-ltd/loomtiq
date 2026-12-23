@@ -130,7 +130,7 @@ function useGateOut(api: GateApi, gateVisitId: string, onChanged: () => void) {
   const [failure, setFailure] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
 
-  async function gateOut() {
+  async function record() {
     if (isBusy) return;
     const command = held ?? {
       commandId: ids.commandIdFor(gateVisitId),
@@ -159,16 +159,16 @@ function useGateOut(api: GateApi, gateVisitId: string, onChanged: () => void) {
     setFailure(null);
   }
 
-  return { failure, isBusy, offer, gateOut, drop };
+  return { failure, isBusy, offer, record, drop };
 }
 
 type GateOut = ReturnType<typeof useGateOut>;
 
-function GateOutCell({ failure, isBusy, gateOut }: GateOut) {
+function GateOutCell({ failure, isBusy, record }: GateOut) {
   const t = useMessages();
   return (
     <>
-      <Button busy={isBusy} disabled={isBusy} onClick={() => void gateOut()}>
+      <Button busy={isBusy} disabled={isBusy} onClick={() => void record()}>
         {t('gate.out.submit')}
       </Button>
       {failure === null ? null : (
@@ -192,7 +192,7 @@ function GateOutOfferRow({ gateOut, vehicleRef }: { gateOut: GateOut; vehicleRef
           offer={gateOut.offer}
           subject={vehicleRef}
           isBusy={gateOut.isBusy}
-          onSendAgain={() => void gateOut.gateOut()}
+          onSendAgain={() => void gateOut.record()}
           onDrop={gateOut.drop}
         />
       </td>

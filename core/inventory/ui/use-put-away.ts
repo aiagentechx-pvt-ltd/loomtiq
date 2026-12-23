@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { PutAwayQueueRow } from '@loomtiq/contracts';
 import { branchPlainDate, useHeldCommand, useIntentCommandId } from '@loomtiq/ui/form';
 import { useBranchClock, useMessages } from '@loomtiq/ui/shell';
+import { CommandNotJudgedError } from '@loomtiq/write/envelope';
 import { InventoryCommandFailure } from './http-inventory-command-api';
 import type { ChosenPlace } from './put-away-change-cell';
 import {
@@ -131,6 +132,17 @@ function toggled(keys: ReadonlySet<string>, key: string): ReadonlySet<string> {
   return next;
 }
 
+/** An earlier send that was saved is done, so the attempt goes on to its other command. */
+async function sendUnlessSaved(apis: PutAwayApis, next: PutAwaySend): Promise<void> {
+  try {
+    await sendPutAway(apis, next);
+  } catch (error) {
+    if (!(error instanceof CommandNotJudgedError && error.outcome === 'alreadySaved')) {
+      throw error;
+    }
+  }
+}
+
 /** Runs one attempt at a time and keeps it, with its command ids, while its result is not known. */
 function useAttempt(apis: PutAwayApis) {
   const { timeZone } = useBranchClock();
@@ -159,7 +171,7 @@ function useAttempt(apis: PutAwayApis) {
   async function run(attempt: PutAwayAttempt, onSent: () => void) {
     await send(attempt, async ({ sends }) => {
       for (const next of sends) {
-        await sendPutAway(apis, next);
+        await sendUnlessSaved(apis, next);
         onSent();
       }
     });

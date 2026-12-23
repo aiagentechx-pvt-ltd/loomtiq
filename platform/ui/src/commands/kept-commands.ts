@@ -66,7 +66,7 @@ function keptKeys(): string[] {
  * Deletes every broken entry and every one past `FORGET_AFTER_DAYS`, and returns the others. One
  * past `SEND_AGAIN_DAYS` keeps only the instant of its first send.
  */
-function readEntries(now: Date) {
+function pruneAndReadEntries(now: Date) {
   return keptKeys().flatMap((entryKey) => {
     const entry = parseEntry(localStorage.getItem(entryKey));
     if (entry === undefined || daysFrom(entry.sentAt, now) > FORGET_AFTER_DAYS) {
@@ -85,7 +85,7 @@ function readEntries(now: Date) {
 /** The shell calls it when it starts, so a body goes on time also when nobody opens its screen. */
 export function forgetOldCommands(now: Date): void {
   try {
-    readEntries(now);
+    pruneAndReadEntries(now);
   } catch {
     // Storage is blocked, so nothing was kept.
   }
@@ -101,7 +101,7 @@ export function readKeptCommand<Command>(
   now: Date,
 ): KeptCommand<Command> | null {
   try {
-    const keptHere = readEntries(now)
+    const keptHere = pruneAndReadEntries(now)
       .filter((entry) => entry.entryKey.startsWith(placeKey))
       .sort((left, right) => left.sentAt.localeCompare(right.sentAt))
       .map((entry) => ({ ...entry, command: schema.safeParse(entry.command).data ?? null }));

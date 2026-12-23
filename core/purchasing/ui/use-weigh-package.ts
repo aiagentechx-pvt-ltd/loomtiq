@@ -128,5 +128,12 @@ export function useWeighPackage(args: WeighPackageArgs): WeighPackage {
     });
   }
 
-  return { ...weighing, weigh, sendHeld: async () => held !== null && sendIntent(held) };
+  async function sendHeld() {
+    if (held === null) {
+      return false;
+    }
+    return sendIntent(held);
+  }
+
+  return { ...weighing, weigh, sendHeld };
 }

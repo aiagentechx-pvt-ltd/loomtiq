@@ -7,24 +7,24 @@ import { LockedFields } from './locked-fields';
 afterEach(cleanup);
 
 describe('locked fields', () => {
-  it.each([true, false])(
-    '#975 TC3 turns every control inside off when locked is %s',
-    (isLocked) => {
-      render(
-        <LockedFields isLocked={isLocked}>
-          <TextField labelKey="form.field.name" name="name" value="" />
-          <Checkbox checked={false}>{'Seal checked'}</Checkbox>
-          <Select aria-label="Unit" options={[{ value: 'KGM', label: 'kg' }]} />
-        </LockedFields>,
-      );
+  it.each([
+    ['turns every control inside off when locked', true],
+    ['leaves every control inside on when not locked', false],
+  ])('#975 TC3 %s', (_, isLocked) => {
+    render(
+      <LockedFields isLocked={isLocked}>
+        <TextField labelKey="form.field.name" name="name" value="" />
+        <Checkbox checked={false}>{'Seal checked'}</Checkbox>
+        <Select aria-label="Unit" options={[{ value: 'KGM', label: 'kg' }]} />
+      </LockedFields>,
+    );
 
-      for (const control of [
-        screen.getByRole('textbox'),
-        screen.getByRole('checkbox'),
-        screen.getByRole('combobox', { name: 'Unit' }),
-      ]) {
-        expect(control.matches(':disabled')).toBe(isLocked);
-      }
-    },
-  );
+    for (const control of [
+      screen.getByRole('textbox'),
+      screen.getByRole('checkbox'),
+      screen.getByRole('combobox', { name: 'Unit' }),
+    ]) {
+      expect(control.matches(':disabled')).toBe(isLocked);
+    }
+  });
 });

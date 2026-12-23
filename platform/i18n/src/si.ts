@@ -269,8 +269,8 @@ export const si: Catalogue = {
   'form.held.detail': 'අවසන් කිරීමට නැවත යවන්න. පළමු වර සුරැකී තිබුණේ නම්, දෙවරක් සුරැකෙන්නේ නැත.',
   'form.held.sendAgain': 'නැවත යවන්න',
   'form.held.drop': 'යවන්න එපා',
-  'form.held.tooOld.title':
-    '{time} දින යැවූ දෙයෙහි ප්‍රතිඵලය දැනගත නොහැකි විය; දැන් එය නැවත යැවීමට කල් ඉකුත් වී ඇත',
+  'form.held.cannotSend.title':
+    '{time} දින යැවූ දෙයෙහි ප්‍රතිඵලය දැනගත නොහැකි විය; දැන් එය නැවත යැවිය නොහැක',
   'form.held.checkFirst': 'නැවත ඇතුළත් කිරීමට පෙර එය සුරැකුණේ දැයි බලන්න.',
   'form.held.alreadySaved': 'මෙය පළමු වරට යැවූ විට ම සුරැකී ඇත. නැවත ඇතුළත් කිරීමට පෙර එය බලන්න.',
   'form.held.signedOut':

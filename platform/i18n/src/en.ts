@@ -549,8 +549,8 @@ export const en = {
     'Send it again to finish it. If it was saved the first time, it is not saved twice.',
   'form.held.sendAgain': 'Send it again',
   'form.held.drop': 'Do not send it',
-  'form.held.tooOld.title':
-    'What was sent on {time} had no known result and is too old to send again',
+  'form.held.cannotSend.title':
+    'What was sent on {time} had no known result and can no longer be sent again',
   'form.held.checkFirst': 'Check whether it was saved before you enter it again.',
   'form.held.alreadySaved':
     'This was already saved the first time it was sent. Check it before you enter it again.',

@@ -277,6 +277,29 @@ describe('an inventory command kept over a new sign-in', () => {
     noOffer();
   });
 
+  it('#975 TC1 put-away: a pallet that was already saved does not keep the loose line from being sent', async () => {
+    const putAway = vi.fn<InventoryCommandApi['putAway']>().mockResolvedValue(placeResult);
+    const alreadySaved = new CommandNotJudgedError(409, 'Used with another body.', 'alreadySaved');
+    reopen(
+      <PutAwayScreen
+        api={readApiOver(() => [unitRow, looseRow])}
+        commands={{ putAway }}
+        unitCommands={{ putAwayUnits: () => Promise.reject(alreadySaved) }}
+        findPlaces={findSamplePlaces}
+        canSave
+      />,
+    );
+    await putAwayTable();
+    pick(palletName);
+    pick(looseName);
+    await changeTo(palletName, 'S-01');
+    await changeTo(looseName, 'S-02');
+    fireEvent.click(screen.getByRole('button', { name: 'Put away selected (2)' }));
+
+    expect(await screen.findByText('Put-away complete (2 selected).')).toBeInTheDocument();
+    expect(putAway).toHaveBeenCalledTimes(1);
+  });
+
   it('#975 TC2 a locked put-away announces its tabs as unavailable and stays on the open one', async () => {
     const putAway = vi.fn<InventoryCommandApi['putAway']>(() => Promise.reject(gatewayTimeout()));
     reopen(

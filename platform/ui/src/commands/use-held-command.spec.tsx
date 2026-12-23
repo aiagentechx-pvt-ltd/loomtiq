@@ -262,10 +262,10 @@ describe('useHeldCommand with a place in the browser', () => {
     before.unmount();
     vi.setSystemTime(new Date('2026-12-22T00:00:00.000Z'));
     const after = openScreen();
-    expect(after.result.current).toMatchObject({ held: null, offer: { kind: 'tooOld' } });
+    expect(after.result.current).toMatchObject({ held: null, offer: { kind: 'cannotSend' } });
 
     await after.sendTo(() => Promise.resolve('saved'), { ...command, commandId: 'id-2' });
-    expect(after.result.current.offer?.kind).toBe('tooOld');
+    expect(after.result.current.offer?.kind).toBe('cannotSend');
     act(() => after.result.current.dropOffer());
     after.unmount();
 

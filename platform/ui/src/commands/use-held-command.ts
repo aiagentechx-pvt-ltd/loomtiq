@@ -41,11 +41,11 @@ export interface CommandPlace<Command> {
 }
 
 /**
- * A command found in the browser when the screen opened: its result was never known. `tooOld` can
- * no longer be sent, so the person has to check whether it was saved.
+ * A command found in the browser, and its result was never known. `cannotSend` is too old, or the
+ * screen no longer accepts its body, so the person has to check whether it was saved.
  */
 export interface HeldCommandOffer {
-  kind: 'sendAgain' | 'tooOld';
+  kind: 'sendAgain' | 'cannotSend';
   /** The instant it was first sent. */
   sentAt: string;
 }
@@ -54,7 +54,7 @@ interface HeldState<Command> {
   /** Null when nothing is kept in the browser: the screen named no place, or nobody is signed in. */
   placeKey: string | null;
   held: KeptCommand<Command> | null;
-  /** What the browser had kept when the screen opened. */
+  /** What the browser had kept when the place was last read. */
   found: KeptCommand<Command> | null;
 }
 
@@ -72,7 +72,7 @@ function openPlace<Command>(
 function offerOf(found: KeptCommand<unknown> | null): HeldCommandOffer | null {
   return found === null
     ? null
-    : { kind: found.command === null ? 'tooOld' : 'sendAgain', sentAt: found.sentAt };
+    : { kind: found.command === null ? 'cannotSend' : 'sendAgain', sentAt: found.sentAt };
 }
 
 /** The sign-in page replaces the screen, so the words depend on what the browser could keep. */

@@ -17,7 +17,7 @@ export interface HeldCommandNoticeProps {
 
 /**
  * Offers the command a person sent earlier on this screen without learning its result: after a
- * reload, a reopened tab or a new sign-in. One too old to send again is only named, so that the
+ * reload, a reopened tab or a new sign-in. One that can no longer be sent is only named, so that the
  * person checks whether it was saved.
  */
 export function HeldCommandNotice(props: HeldCommandNoticeProps) {
@@ -28,11 +28,11 @@ export function HeldCommandNotice(props: HeldCommandNoticeProps) {
     return null;
   }
   const time = formatDateTime(offer.sentAt);
-  if (offer.kind === 'tooOld') {
+  if (offer.kind === 'cannotSend') {
     return (
       <InlineAlert
         tone="warning"
-        title={t('form.held.tooOld.title', { time })}
+        title={t('form.held.cannotSend.title', { time })}
         description={t('form.held.checkFirst')}
         onDismiss={props.onDrop}
       />

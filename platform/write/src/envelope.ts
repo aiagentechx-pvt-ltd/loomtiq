@@ -188,12 +188,12 @@ const JUDGED_STATUSES: ReadonlySet<number> = new Set([400, 404, 409, 422]);
 const TURNED_AWAY_STATUSES: ReadonlySet<number> = new Set([401, 403]);
 
 /**
- * An error answer that does not judge the command, so its id must be kept:
+ * An error answer that is not a refusal. The id must be kept, except after `alreadySaved`:
  * - `notJudged`: turned away before it was judged, or rolled back by a retryable conflict; an
  *   earlier send may still have been applied;
  * - `unknown`: this send may have been applied;
  * - `alreadySaved`: the id has a receipt for another body. The client makes an id once, so its first
- *   send was saved, and a release has since changed how the server reads the same body.
+ *   send was saved, and a release has since changed how the server reads the same body. Sending it again cannot help.
  */
 export class CommandNotJudgedError extends Error {
   constructor(

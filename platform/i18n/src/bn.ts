@@ -273,8 +273,8 @@ export const bn: Catalogue = {
   'form.held.detail': 'শেষ করতে আবার পাঠান। প্রথমবারেই সংরক্ষিত হয়ে থাকলে দুবার সংরক্ষিত হবে না।',
   'form.held.sendAgain': 'আবার পাঠান',
   'form.held.drop': 'পাঠাবেন না',
-  'form.held.tooOld.title':
-    '{time}-এ যা পাঠানো হয়েছিল তার ফল জানা যায়নি, এবং তা আবার পাঠানোর সময় পেরিয়ে গেছে',
+  'form.held.cannotSend.title':
+    '{time}-এ যা পাঠানো হয়েছিল তার ফল জানা যায়নি, এবং তা আর আবার পাঠানো যাবে না',
   'form.held.checkFirst': 'আবার লেখার আগে দেখুন তা সংরক্ষিত হয়েছিল কি না।',
   'form.held.alreadySaved': 'এটি প্রথমবার পাঠানোর সময়ই সংরক্ষিত হয়েছে। আবার লেখার আগে দেখে নিন।',
   'form.held.signedOut':

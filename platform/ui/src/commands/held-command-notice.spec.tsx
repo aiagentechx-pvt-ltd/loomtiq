@@ -50,7 +50,7 @@ describe('held command notice', () => {
   });
 
   it('#975 TC1 tells the person to check one that is too old, with no way to send it', () => {
-    show({ offer: { kind: 'tooOld', sentAt } });
+    show({ offer: { kind: 'cannotSend', sentAt } });
 
     expect(screen.getByRole('status')).toHaveTextContent(
       'Check whether it was saved before you enter it again.',
