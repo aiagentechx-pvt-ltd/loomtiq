@@ -15,8 +15,9 @@ import {
   useMobileUi,
 } from '@loomtiq/mobile-ui';
 import type { AppSettings } from '../settings';
+import { EnrolmentNotice, type EnrolmentNoticeProps } from './enrolment-notice';
 
-export interface LauncherProps {
+export interface LauncherProps extends EnrolmentNoticeProps {
   device: Pick<AppSettings, 'deviceUnitCode' | 'deviceGateName' | 'deviceIdleMinutes'>;
   connection: Reachability;
   onSignIn: () => void;
@@ -44,6 +45,9 @@ export function Launcher({
   waiting,
   failed,
   idleSignedOutMinutes,
+  enrolment,
+  onEnrol,
+  onReadAgain,
   signInCard,
   tapCardRow,
   recentUsers,
@@ -78,6 +82,7 @@ export function Launcher({
       {idleSignedOutMinutes !== undefined && (
         <MessageText messageKey="floor.idle.signedOut" values={{ minutes: idleSignedOutMinutes }} />
       )}
+      <EnrolmentNotice enrolment={enrolment} onEnrol={onEnrol} onReadAgain={onReadAgain} />
       <LauncherCard>
         {signInCard ?? <ViewfinderCard offReasonKey="floor.signIn.off.badgeCard" />}
       </LauncherCard>

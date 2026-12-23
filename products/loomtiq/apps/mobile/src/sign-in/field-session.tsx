@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
-import type { PushRegistration, Reachability, SignInSession } from '@loomtiq/mobile-kit';
+import type {
+  DeviceCredentialStore,
+  PushRegistration,
+  Reachability,
+  SignInSession,
+} from '@loomtiq/mobile-kit';
 import { FloorFrame } from '@loomtiq/mobile-ui';
 import { FieldApiProvider } from '../api/field-api-context';
 import {
@@ -8,6 +13,9 @@ import {
   useConnection,
   type ConnectionReport,
 } from '../connection/use-connection';
+import { useWhenConnectionReturns } from '../connection/use-when-connection-returns';
+import { EnrolDevice } from '../enrolment/enrol-device';
+import { useFloorDevice, type UseFloorDeviceInput } from '../enrolment/use-floor-device';
 import { screenFor, type AppRoute } from '../navigation/routes';
 import { useRouteStack, type RouteStack } from '../navigation/use-route-stack';
 import { routeForScreen } from '../push/open-screen';
@@ -23,7 +31,11 @@ type SignedOutPhase = {
   idleMinutes?: number;
 };
 
-type Phase = { name: 'checking' } | SignedOutPhase | { name: 'signedIn'; person: SignedInPerson };
+type Phase =
+  | { name: 'checking' }
+  | SignedOutPhase
+  | { name: 'enrolling' }
+  | { name: 'signedIn'; person: SignedInPerson };
 
 const signedOutIdle: SignedOutPhase = { name: 'signedOut', waiting: false, failed: false };
 
@@ -118,6 +130,7 @@ async function currentPerson(session: SignInSession): Promise<SignedInPerson> {
 interface FieldSessionProps {
   session: SignInSession;
   settings: AppSettings;
+  deviceStore: DeviceCredentialStore;
   /** Makes the push registration; `openScreen` is called with the screen a tapped notification names. */
   openPush: (openScreen: (screen: string | undefined) => void) => PushRegistration;
 }
@@ -146,18 +159,26 @@ interface PhaseScreenProps {
   routes: Pick<RouteStack, 'push' | 'back'>;
   settings: AppSettings;
   connection: Reachability;
+  deviceStore: DeviceCredentialStore;
+  floorDevice: ReturnType<typeof useFloorDevice>;
   onSignIn: () => void;
+  onEnrol: () => void;
+  onEnrolClosed: () => void;
   onSignOut: () => void;
 }
 
-/** The screen for the phase: the checking frame, the route's screen, or the launcher. */
+/** The screen for the phase: the checking frame, the route's screen, the enrolment, or the launcher. */
 function PhaseScreen({
   phase,
   route,
   routes,
   settings,
   connection,
+  deviceStore,
+  floorDevice,
   onSignIn,
+  onEnrol,
+  onEnrolClosed,
   onSignOut,
 }: PhaseScreenProps) {
   if (phase.name === 'checking') {
@@ -176,10 +197,25 @@ function PhaseScreen({
       />
     );
   }
+  if (phase.name === 'enrolling') {
+    return (
+      <EnrolDevice
+        store={deviceStore}
+        issuer={settings.iamIssuer}
+        unitCode={settings.deviceUnitCode}
+        connection={connection}
+        onEnrolled={floorDevice.keepEnrolment}
+        onClose={onEnrolClosed}
+      />
+    );
+  }
   return (
     <Launcher
       device={settings}
       connection={connection}
+      enrolment={floorDevice.state}
+      onEnrol={onEnrol}
+      onReadAgain={floorDevice.readAgain}
       onSignIn={onSignIn}
       waiting={phase.waiting}
       failed={phase.failed}
@@ -277,30 +313,38 @@ function useSessionExit(options: SessionExitOptions) {
   return { signOut, touch, sessionStarted };
 }
 
-function SessionScreens({
-  session,
-  settings,
-  openPush,
-  connection,
-  report,
-}: FieldSessionProps & { connection: Reachability; report: ConnectionReport }) {
-  const { route, push: openRoute, back: backRoute, reset: resetRoutes } = useRouteStack();
-  const { phase, changePhase, push } = useSessionPhase(session, openPush, {
-    push: openRoute,
-    reset: resetRoutes,
+/** This device's enrolment, read each time the launcher shows, and when the network is back after a read that failed. */
+function useLauncherDevice(
+  onLauncher: boolean,
+  connection: Reachability,
+  input: UseFloorDeviceInput,
+) {
+  const floorDevice = useFloorDevice(input);
+  const { state, readAgain } = floorDevice;
+  useEffect(() => {
+    if (onLauncher) {
+      void readAgain();
+    }
+  }, [onLauncher, readAgain]);
+  useWhenConnectionReturns(connection, () => {
+    if (onLauncher && state.name === 'notRead') {
+      void readAgain();
+    }
   });
+  return floorDevice;
+}
 
-  const { signOut, touch, sessionStarted } = useSessionExit({
-    push,
-    session,
-    report,
-    resetRoutes,
-    changePhase,
-    signedIn: phase.name === 'signedIn',
-    idleMinutes: settings.deviceIdleMinutes,
-  });
+interface PasswordSignInOptions {
+  session: SignInSession;
+  changePhase: (next: Phase) => void;
+  sessionStarted: () => void;
+  resetRoutes: () => void;
+}
 
-  const signIn = () => {
+/** The password route: the identity provider's page in the browser, then the home. */
+function usePasswordSignIn(options: PasswordSignInOptions) {
+  const { session, changePhase, sessionStarted, resetRoutes } = options;
+  return () => {
     changePhase({ name: 'signedOut', waiting: true, failed: false });
     session
       .signIn()
@@ -314,6 +358,38 @@ function SessionScreens({
         () => changePhase({ name: 'signedOut', waiting: false, failed: true }),
       );
   };
+}
+
+function SessionScreens({
+  session,
+  settings,
+  deviceStore,
+  openPush,
+  connection,
+  report,
+}: FieldSessionProps & { connection: Reachability; report: ConnectionReport }) {
+  const { route, push: openRoute, back: backRoute, reset: resetRoutes } = useRouteStack();
+  const { phase, changePhase, push } = useSessionPhase(session, openPush, {
+    push: openRoute,
+    reset: resetRoutes,
+  });
+
+  const floorDevice = useLauncherDevice(phase.name === 'signedOut', connection, {
+    store: deviceStore,
+    issuer: settings.iamIssuer,
+  });
+
+  const { signOut, touch, sessionStarted } = useSessionExit({
+    push,
+    session,
+    report,
+    resetRoutes,
+    changePhase,
+    signedIn: phase.name === 'signedIn',
+    idleMinutes: settings.deviceIdleMinutes,
+  });
+
+  const signIn = usePasswordSignIn({ session, changePhase, sessionStarted, resetRoutes });
 
   return (
     <View
@@ -330,7 +406,11 @@ function SessionScreens({
         routes={{ push: openRoute, back: backRoute }}
         settings={settings}
         connection={connection}
+        deviceStore={deviceStore}
+        floorDevice={floorDevice}
         onSignIn={signIn}
+        onEnrol={() => changePhase({ name: 'enrolling' })}
+        onEnrolClosed={() => changePhase(signedOutIdle)}
         onSignOut={signOut}
       />
     </View>

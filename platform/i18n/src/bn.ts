@@ -97,6 +97,25 @@ export const bn: Catalogue = {
   'floor.signIn.off.tapRow': 'কার্ড ছুঁয়ে সাইন ইন এখনও চালু হয়নি',
   'floor.signIn.off.recent':
     'ব্যাজ বা পিন দিয়ে সাইন ইন চালু না হওয়া পর্যন্ত সাম্প্রতিক ব্যক্তিদের দেখানো হবে না',
+  'floor.device.enrol': 'এই ডিভাইসটি নিবন্ধন করুন',
+  'floor.device.enrolHint':
+    'প্রশাসক এই ডিভাইসের জন্য যে ডিভাইস কোড তৈরি করেছেন তা স্ক্যান করুন বা লিখুন। এখানে গ্রহণ হলেই এটি কাজ করবে।',
+  'floor.device.codeHint': 'ডিভাইস কোড স্ক্যান করুন বা লিখুন',
+  'floor.device.checking': 'ডিভাইস কোড যাচাই হচ্ছে',
+  'floor.device.codeRefused': 'এই ডিভাইস কোডটি সঠিক নয়। প্রশাসকের কাছে নতুন কোড চান।',
+  'floor.device.codeNotChecked':
+    'ডিভাইস কোডটি যাচাই করা যায়নি, তাই কিছু সংরক্ষণ হয়নি। আবার চেষ্টা করুন।',
+  'floor.device.codeNeedsNetwork':
+    'ডিভাইস কোড নেটওয়ার্কের মাধ্যমে যাচাই হয়। সংযোগ করে আবার লিখুন।',
+  'floor.device.codeNotSaved': 'এই ডিভাইস কোডটি সংরক্ষণ করতে পারেনি। আবার লিখুন।',
+  'floor.device.enrolled': 'এই ডিভাইসটি নিবন্ধিত হয়েছে',
+  'floor.device.place': 'যেখানে রাখা হয়: {place}',
+  'floor.device.done': 'সাইন ইনে যান',
+  'floor.device.noLongerEnrolled':
+    'এই ডিভাইসটি আর নিবন্ধিত নয়। প্রশাসকের কাছে নতুন ডিভাইস কোড চান।',
+  'floor.device.storeFailed': 'সংরক্ষিত ডিভাইস কোডটি পড়া যায়নি। ডিভাইসটি আবার নিবন্ধন করুন।',
+  'floor.device.notRead': 'এই ডিভাইসের সাইন ইন সেটিংস পড়া যায়নি।',
+  'floor.device.tryAgain': 'আবার চেষ্টা করুন',
   'floor.lookup.title': 'স্টক খোঁজা',
   'floor.lookup.hint': 'ইউনিট বা বিন স্ক্যান করুন',
   'floor.lookup.status.available': 'উপলব্ধ',

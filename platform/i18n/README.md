@@ -11,7 +11,7 @@ pnpm exec nx test platform-i18n
 `bn.ts` (Bengali for Bangladesh), `hi.ts` (Hindi), `ta.ts` (Tamil) and `si.ts` (Sinhala) hold the words the field app uses today, typed `Catalogue` (a `Partial` of the English keys), so a key English does not have fails typecheck. A native reader signs each language off before go-live. Until then every key below, in each of the four languages, is machine-drafted and needs native review. `loomtiq` and `Loomtiq Floor` are the product name and stay in Latin letters.
 
 | Needs native review (all four languages) | Keys                                     |
-| ---------------------------------------- | ---------------------------------------- |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | bn, hi, ta, si                           | `floor.brand`                            |
 | bn, hi, ta, si                           | `floor.enrol.title`                      |
 | bn, hi, ta, si                           | `floor.enrol.hint`                       |
@@ -162,13 +162,28 @@ pnpm exec nx test platform-i18n
 | bn, hi, ta, si                           | `floor.receive.pauseReason.send`         |
 | bn, hi, ta, si                           | `floor.receive.pauseReason.empty`        |
 | bn, hi, ta, si                           | `floor.textField.count`                  |
+| bn, hi, ta, si                           | `floor.device.enrol`                     |
+| bn, hi, ta, si                           | `floor.device.enrolHint`                 |
+| bn, hi, ta, si                           | `floor.device.codeHint`                  |
+| bn, hi, ta, si                           | `floor.device.checking`                  |
+| bn, hi, ta, si                           | `floor.device.codeRefused`               |
+| bn, hi, ta, si                           | `floor.device.codeNotChecked`            |
+| bn, hi, ta, si                           | `floor.device.codeNeedsNetwork`          |
+| bn, hi, ta, si                           | `floor.device.codeNotSaved`              |
+| bn, hi, ta, si                           | `floor.device.enrolled`                  |
+| bn, hi, ta, si                           | `floor.device.place`                     |
+| bn, hi, ta, si                           | `floor.device.done`                      |
+| bn, hi, ta, si                           | `floor.device.noLongerEnrolled`          |
+| bn, hi, ta, si                           | `floor.device.storeFailed`               |
+| bn, hi, ta, si                           | `floor.device.notRead`                   |
+| bn, hi, ta, si                           | `floor.device.tryAgain`                  |
 
 A new key the field app starts to use is added to all four files; the field-app language spec fails until it is.
 
 ## Glossary
 
 | Term      | Meaning                                                              |
-| --------- | -------------------------------------------------------------------- |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | Catalogue | The messages of one language, keyed by the English catalogue's keys. |
 | Fallback  | A key a language lacks reads in English.                             |
 

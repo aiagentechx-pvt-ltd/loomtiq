@@ -97,6 +97,25 @@ export const si: Catalogue = {
   'floor.signIn.off.badgeCard': 'බැජ් මගින් පිවිසීම තවම සක්‍රිය කර නැත',
   'floor.signIn.off.tapRow': 'කාඩ්පත ස්පර්ශයෙන් පිවිසීම තවම සක්‍රිය කර නැත',
   'floor.signIn.off.recent': 'බැජ් හෝ PIN මගින් පිවිසීම සක්‍රිය කරන තෙක් මෑත අය පෙන්වන්නේ නැත',
+  'floor.device.enrol': 'මෙම උපාංගය ලියාපදිංචි කරන්න',
+  'floor.device.enrolHint':
+    'පරිපාලක මෙම උපාංගය සඳහා සෑදූ උපාංග කේතය ස්කෑන් කරන්න හෝ ටයිප් කරන්න. මෙහි පිළිගත් පසු එය ක්‍රියා කරයි.',
+  'floor.device.codeHint': 'උපාංග කේතය ස්කෑන් කරන්න හෝ ටයිප් කරන්න',
+  'floor.device.checking': 'උපාංග කේතය පරීක්ෂා කරමින්',
+  'floor.device.codeRefused': 'මෙම උපාංග කේතය වලංගු නැහැ. පරිපාලකගෙන් අලුත් එකක් ඉල්ලන්න.',
+  'floor.device.codeNotChecked':
+    'උපාංග කේතය පරීක්ෂා කළ නොහැකි විය, එබැවින් කිසිවක් සුරැකුණේ නැහැ. නැවත උත්සාහ කරන්න.',
+  'floor.device.codeNeedsNetwork':
+    'උපාංග කේතය ජාලය හරහා පරීක්ෂා කෙරේ. සම්බන්ධ වී එය නැවත ඇතුළත් කරන්න.',
+  'floor.device.codeNotSaved': 'මෙම උපාංගයට කේතය සුරැකීමට නොහැකි විය. එය නැවත ඇතුළත් කරන්න.',
+  'floor.device.enrolled': 'මෙම උපාංගය ලියාපදිංචි කර ඇත',
+  'floor.device.place': 'තබා ඇති ස්ථානය: {place}',
+  'floor.device.done': 'පිවිසීමට යන්න',
+  'floor.device.noLongerEnrolled':
+    'මෙම උපාංගය තවදුරටත් ලියාපදිංචි නැහැ. පරිපාලකගෙන් අලුත් උපාංග කේතයක් ඉල්ලන්න.',
+  'floor.device.storeFailed': 'සුරැකි උපාංග කේතය කියවිය නොහැකි විය. උපාංගය නැවත ලියාපදිංචි කරන්න.',
+  'floor.device.notRead': 'මෙම උපාංගයේ පිවිසුම් සැකසුම් කියවිය නොහැකි විය.',
+  'floor.device.tryAgain': 'නැවත උත්සාහ කරන්න',
   'floor.lookup.title': 'තොග සෙවීම',
   'floor.lookup.hint': 'ඒකකයක් හෝ බින් එකක් ස්කෑන් කරන්න',
   'floor.lookup.status.available': 'ලබාගත හැකි',

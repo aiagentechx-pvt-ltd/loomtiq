@@ -96,6 +96,26 @@ export const hi: Catalogue = {
   'floor.signIn.off.badgeCard': 'बैज से साइन-इन अभी चालू नहीं है',
   'floor.signIn.off.tapRow': 'कार्ड छूकर साइन-इन अभी चालू नहीं है',
   'floor.signIn.off.recent': 'बैज या पिन से साइन-इन चालू होने तक हाल के लोग नहीं दिखाए जाएँगे',
+  'floor.device.enrol': 'इस डिवाइस को पंजीकृत करें',
+  'floor.device.enrolHint':
+    'व्यवस्थापक ने इस डिवाइस के लिए जो डिवाइस कोड बनाया है, उसे स्कैन करें या लिखें। यहाँ स्वीकार होते ही यह काम करेगा।',
+  'floor.device.codeHint': 'डिवाइस कोड स्कैन करें या लिखें',
+  'floor.device.checking': 'डिवाइस कोड जाँचा जा रहा है',
+  'floor.device.codeRefused': 'यह डिवाइस कोड मान्य नहीं है। व्यवस्थापक से नया कोड माँगें।',
+  'floor.device.codeNotChecked':
+    'डिवाइस कोड जाँचा नहीं जा सका, इसलिए कुछ सहेजा नहीं गया। फिर कोशिश करें।',
+  'floor.device.codeNeedsNetwork':
+    'डिवाइस कोड नेटवर्क से जाँचा जाता है। कनेक्ट करके इसे फिर से लिखें।',
+  'floor.device.codeNotSaved': 'यह डिवाइस कोड सहेज नहीं सका। इसे फिर से लिखें।',
+  'floor.device.enrolled': 'यह डिवाइस पंजीकृत है',
+  'floor.device.place': 'जहाँ रखा जाता है: {place}',
+  'floor.device.done': 'साइन इन पर जाएँ',
+  'floor.device.noLongerEnrolled':
+    'यह डिवाइस अब पंजीकृत नहीं है। व्यवस्थापक से नया डिवाइस कोड माँगें।',
+  'floor.device.storeFailed':
+    'सहेजा हुआ डिवाइस कोड पढ़ा नहीं जा सका। डिवाइस को फिर से पंजीकृत करें।',
+  'floor.device.notRead': 'इस डिवाइस की साइन इन सेटिंग पढ़ी नहीं जा सकी।',
+  'floor.device.tryAgain': 'फिर कोशिश करें',
   'floor.lookup.title': 'स्टॉक खोज',
   'floor.lookup.hint': 'यूनिट या बिन स्कैन करें',
   'floor.lookup.status.available': 'उपलब्ध',
