@@ -330,3 +330,65 @@ describe('gate-out screen parity', () => {
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
   });
 });
+
+describe('gate-out screen layout', () => {
+  const offline = () => Promise.reject(new Error('offline'));
+
+  it('#464 TC1 a failed gate-out is told above the scan box and brought into view, and focus stays where it was', async () => {
+    const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView');
+    renderScreen(sampleApi(offline));
+    await scan('GP-00001');
+    const confirm = await screen.findByRole('button', { name: /Confirm gate-out/ });
+
+    await userEvent.click(confirm);
+    const alert = await screen.findByRole('alert');
+
+    expect(alert.compareDocumentPosition(scanBox())).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(scrollIntoView.mock.instances.some((shown) => (shown as Element).contains(alert))).toBe(
+      true,
+    );
+    expect(document.activeElement).toBe(confirm);
+    scrollIntoView.mockRestore();
+  });
+
+  it('#464 TC2 the same failure a second time is announced again, and focus stays on Try again', async () => {
+    renderScreen(sampleApi(offline));
+    await scan('GP-00001');
+    await userEvent.click(await screen.findByRole('button', { name: /Confirm gate-out/ }));
+    const firstWords = await screen.findByText(/Press again/);
+    const retry = screen.getByRole('button', { name: 'Try again' });
+
+    await userEvent.click(retry);
+
+    // A screen reader speaks an alert again only when its words are added anew.
+    await vi.waitFor(() => expect(screen.getByText(/Press again/)).not.toBe(firstWords));
+    expect(document.activeElement).toBe(retry);
+  });
+
+  it('#464 TC3 a failed lookup is told above the scan box', async () => {
+    renderScreen({ lookupDispatch: offline, gateOut: vi.fn<ShippingApi['gateOut']>() });
+
+    await scan('GP-00001');
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.compareDocumentPosition(scanBox())).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it('#464 TC4 the verified banner names the customer, the vehicle and the units', async () => {
+    renderScreen(sampleApi());
+
+    await scan('GP-00001');
+
+    expect(await screen.findByText('First Customer · TRK-7781 · Units: 1')).toBeTruthy();
+  });
+
+  it('#464 TC5 the card shows where the goods go and the delivery note', async () => {
+    renderScreen(sampleApi());
+
+    await scan('GP-00001');
+
+    await screen.findByRole('region', { name: 'Dispatch DSP-00001' });
+    expect(screen.getByText('Destination').nextElementSibling?.textContent).toBe('Port');
+    expect(screen.getByText('Delivery note').nextElementSibling?.textContent).toBe('DN-1140');
+  });
+});

@@ -76,6 +76,13 @@ function recordedAt(scanned: Scanned, recorded: Recorded | null): string | null 
     : null;
 }
 
+/** Why the last gate-out did not go through. */
+export interface GateFailure {
+  words: string;
+  /** Grows with each failure, so the same words a second time still count as news. */
+  sequence: number;
+}
+
 type Messages = ReturnType<typeof useMessages>;
 
 /** The words for a refusal: ours for the ones the guard can act on, the server's for the rest. */
@@ -96,11 +103,14 @@ export function useGateOut(api: GateOutApi) {
   const { held, send, notJudgedWords } = useHeldCommand<RecordDispatchGateOutInput>();
   const [recorded, setRecorded] = useState<Recorded | null>(null);
   const [focusKey, setFocusKey] = useState(0);
-  const [failure, setFailure] = useState<string | null>(null);
+  const [failure, setFailure] = useState<GateFailure | null>(null);
   const [pendingText, setPendingText] = useState('');
   const [isBusy, setIsBusy] = useState(false);
   const isLocked = isBusy || held !== null;
   const { scanned, scan } = useScanned(api, isLocked, () => setFailure(null));
+
+  const fail = (words: string) =>
+    setFailure((last) => ({ words, sequence: (last?.sequence ?? 0) + 1 }));
 
   const commandFor = (dispatchId: string) => ({
     commandId: ids.commandIdFor(dispatchId),
@@ -114,7 +124,7 @@ export function useGateOut(api: GateOutApi) {
     }
     // Text typed in the scan box without Enter is not a code: a half-read scan must not go on.
     if (pendingText !== '') {
-      setFailure(t('shipping.gateOut.error.notEntered', { code: pendingText }));
+      fail(t('shipping.gateOut.error.notEntered', { code: pendingText }));
       return;
     }
     const command = held ?? commandFor(scanned.sheet.dispatchId);
@@ -129,9 +139,9 @@ export function useGateOut(api: GateOutApi) {
         setFocusKey((key) => key + 1);
         return;
       }
-      setFailure(refusalText(outcome.failure, t));
+      fail(refusalText(outcome.failure, t));
     } catch (error) {
-      setFailure(notJudgedWords(error));
+      fail(notJudgedWords(error));
     } finally {
       setIsBusy(false);
     }

@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { userEvent, within } from 'storybook/test';
-import { GateOutScreen } from './gate-out-screen';
+import { GateOutScreen, type GateOutScreenProps } from './gate-out-screen';
 import { MemoryShippingApi } from './memory-shipping-api';
 
 const scanLabel = 'Scan the gate pass, or type the pass or dispatch number';
@@ -10,6 +10,13 @@ async function scan(canvasElement: HTMLElement, code: string): Promise<void> {
   const box = await within(canvasElement).findByRole('textbox', { name: scanLabel });
   await userEvent.type(box, `${code}{Enter}`);
 }
+
+const sample = new MemoryShippingApi({ withSampleDispatches: true });
+
+const lostAnswerApi: GateOutScreenProps['api'] = {
+  lookupDispatch: (code) => sample.lookupDispatch(code),
+  gateOut: () => Promise.reject(new Error('offline')),
+};
 
 const meta = {
   title: 'Shipping/Gate-out screen',
@@ -33,6 +40,17 @@ export const ReadyDispatchScanned: Story = {
 export const ShippedDispatchScanned: Story = {
   play: async ({ canvasElement }) => {
     await scan(canvasElement, 'DSP-00002');
+  },
+};
+
+/** The answer to a gate-out is lost: the alert on top offers to send it again. */
+export const LostAnswer: Story = {
+  args: { api: lostAnswerApi },
+  play: async ({ canvasElement }) => {
+    const screen = within(canvasElement);
+    await scan(canvasElement, 'DSP-00001');
+    await userEvent.click(await screen.findByRole('button', { name: /Confirm gate-out/ }));
+    await screen.findByRole('button', { name: 'Try again' });
   },
 };
 

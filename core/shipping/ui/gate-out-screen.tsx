@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import type { DispatchSheet } from '@loomtiq/contracts';
 import {
   Button,
@@ -10,7 +11,7 @@ import {
 } from '@loomtiq/ui/form';
 import { PageFrame, useBranchClock, useMessages, type Crumb } from '@loomtiq/ui/shell';
 import { statusLooks } from './dispatch-table';
-import { useGateOut, type GateOutApi } from './use-gate-out';
+import { useGateOut, type GateFailure, type GateOutApi } from './use-gate-out';
 
 const gateOutCrumbs: Crumb[] = [
   { labelKey: 'nav.purchasing' },
@@ -36,6 +37,11 @@ function VerifiedBanner({ sheet }: { sheet: DispatchSheet }) {
     <InlineAlert
       tone="success"
       title={t('shipping.gateOut.verified', { number: sheet.passNumber })}
+      description={t('shipping.gateOut.verifiedLoad', {
+        customer: sheet.customerName,
+        vehicle: sheet.vehicleRef,
+        count: String(sheet.unitCount),
+      })}
       end={
         <span style={{ display: 'inline-flex', gap: 8 }}>
           <StatusChip tone="success">{t('shipping.gateOut.check.matched')}</StatusChip>
@@ -56,9 +62,11 @@ function GateAction({ sheet, shippedAt, isBusy, onConfirm }: DispatchCardProps) 
   }
   if (goneAt === null) {
     return (
-      <Button primary busy={isBusy} onClick={onConfirm}>
-        {t('shipping.gateOut.confirm')}
-      </Button>
+      <div className="lq-row-actions">
+        <Button primary busy={isBusy} onClick={onConfirm}>
+          {t('shipping.gateOut.confirm')}
+        </Button>
+      </div>
     );
   }
   return (
@@ -103,9 +111,19 @@ function DispatchCard(props: DispatchCardProps) {
         entries={[
           { key: 'pass', label: t('shipping.gateOut.passNumber'), value: sheet.passNumber },
           { key: 'customer', label: t('shipping.column.customer'), value: sheet.customerName },
+          {
+            key: 'destination',
+            label: t('shipping.form.destination'),
+            value: textOrDash(sheet.destination),
+          },
           { key: 'vehicle', label: t('shipping.form.vehicle'), value: sheet.vehicleRef },
           { key: 'driver', label: t('shipping.form.driver'), value: sheet.driverName },
           { key: 'seal', label: t('shipping.form.seal'), value: textOrDash(sheet.sealRef) },
+          {
+            key: 'deliveryNote',
+            label: t('shipping.form.deliveryNote'),
+            value: textOrDash(sheet.deliveryNoteRef),
+          },
           { key: 'units', label: t('shipping.column.units'), value: String(sheet.unitCount) },
           { key: 'lines', label: t('shipping.gateOut.lines'), value: String(sheet.lines.length) },
         ]}
@@ -113,6 +131,61 @@ function DispatchCard(props: DispatchCardProps) {
       <GateAction {...props} />
     </SectionCard>
   );
+}
+
+/** Shows a problem at the top of the page and scrolls to it. The focus stays where the guard works. */
+function ProblemAlert({ failure, onRetry }: { failure: GateFailure; onRetry?: () => void }) {
+  const t = useMessages();
+  const place = useRef<HTMLDivElement>(null);
+  const { words, sequence } = failure;
+  useEffect(() => {
+    place.current?.scrollIntoView({ block: 'nearest' });
+  }, [sequence]);
+  return (
+    <div ref={place}>
+      <InlineAlert
+        tone="error"
+        // A screen reader speaks the alert again only when its words are added anew.
+        title={<span key={sequence}>{words}</span>}
+        action={
+          onRetry === undefined
+            ? undefined
+            : { label: t('shipping.gateOut.retry'), button: true, onClick: onRetry }
+        }
+      />
+    </div>
+  );
+}
+
+/** What went wrong with the last scan or gate-out; nothing while all is well. */
+function GateProblem({ gate }: { gate: ReturnType<typeof useGateOut> }) {
+  const t = useMessages();
+  const { scanned, failure } = gate;
+  if (failure !== null) {
+    return (
+      <ProblemAlert
+        failure={failure}
+        onRetry={gate.canRetry ? () => void gate.confirm() : undefined}
+      />
+    );
+  }
+  if (scanned.kind === 'missing') {
+    return <InlineAlert tone="error" title={t('shipping.gateOut.noMatch')} />;
+  }
+  if (scanned.kind === 'lookupFailed') {
+    return (
+      <InlineAlert
+        tone="error"
+        title={t('shipping.gateOut.lookupFailed', { code: scanned.code })}
+        action={{
+          label: t('shipping.gateOut.retry'),
+          button: true,
+          onClick: () => void gate.scan(scanned.code),
+        }}
+      />
+    );
+  }
+  return null;
 }
 
 /** The guard scans the outbound pass (or types its number), checks the vehicle and records gate-out. */
@@ -126,6 +199,7 @@ export function GateOutScreen({ api }: GateOutScreenProps) {
       titleKey="shipping.gateOut.title"
       subtitle={t('shipping.gateOut.subtitle')}
     >
+      <GateProblem gate={gate} />
       <ScanField
         key={gate.focusKey}
         labelKey="shipping.gateOut.scan"
@@ -134,20 +208,6 @@ export function GateOutScreen({ api }: GateOutScreenProps) {
         onScan={(code) => void gate.scan(code)}
         onPendingText={gate.setPendingText}
       />
-      {scanned.kind === 'missing' ? (
-        <InlineAlert tone="error" title={t('shipping.gateOut.noMatch')} />
-      ) : null}
-      {scanned.kind === 'lookupFailed' ? (
-        <InlineAlert
-          tone="error"
-          title={t('shipping.gateOut.lookupFailed', { code: scanned.code })}
-          action={{
-            label: t('shipping.gateOut.retry'),
-            button: true,
-            onClick: () => void gate.scan(scanned.code),
-          }}
-        />
-      ) : null}
       {scanned.kind === 'found' ? (
         <DispatchCard
           sheet={scanned.sheet}
@@ -156,21 +216,6 @@ export function GateOutScreen({ api }: GateOutScreenProps) {
           onConfirm={() => void gate.confirm()}
         />
       ) : null}
-      {gate.failure === null ? null : (
-        <InlineAlert
-          tone="error"
-          title={gate.failure}
-          action={
-            gate.canRetry
-              ? {
-                  label: t('shipping.gateOut.retry'),
-                  button: true,
-                  onClick: () => void gate.confirm(),
-                }
-              : undefined
-          }
-        />
-      )}
       <p className="lq-field-hint">{t('shipping.gateOut.footnote')}</p>
     </PageFrame>
   );

@@ -3831,6 +3831,7 @@ export const en = {
   'shipping.gateOut.cancelled':
     'This dispatch was cancelled. Do not let the vehicle through on this pass.',
   'shipping.gateOut.verified': 'Gate pass {number} verified',
+  'shipping.gateOut.verifiedLoad': '{customer} · {vehicle} · Units: {count}',
   'shipping.gateOut.check.matched': 'Pass or number matched',
   'shipping.gateOut.check.open': 'Ready for gate-out',
   'shipping.gateOut.retry': 'Try again',
