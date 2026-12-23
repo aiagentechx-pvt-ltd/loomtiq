@@ -3,6 +3,7 @@ import type {
   ConfirmGoodsReceiptInput,
   DiscardGoodsReceiptDraftInput,
   ExpectedReceiptDetail,
+  ExpectedReceiptResult,
   GatePassResult,
   GatePassSheet,
   GoodsReceiptDetail,
@@ -11,6 +12,9 @@ import type {
   InboundBoardQuery,
   InboundSummary,
   IssueGatePassInput,
+  OpenOrderLinePage,
+  OpenOrderLinesQuery,
+  OpenOrderSuppliers,
   PackageLabels,
   PackageWeightReasons,
   PackageWeightResult,
@@ -27,8 +31,11 @@ import type {
   ReceivedPackages,
   RecordPackageWeightInput,
   RecordUnloadingInput,
+  SaveExpectedReceiptInput,
   SaveGoodsReceiptDraftInput,
+  SubmitExpectedReceiptInput,
   UnloadingResult,
+  VoidExpectedReceiptInput,
   WaitingStatusPage,
 } from '@loomtiq/contracts';
 import type { WriteFailureBody } from '@loomtiq/write/envelope';
@@ -96,6 +103,19 @@ export interface PurchasingReceivingApi {
   recordPackageWeight(command: RecordPackageWeightInput): Promise<PackageWeightWriteResult>;
 }
 
+export type ExpectedReceiptWriteResult =
+  { ok: true; result: ExpectedReceiptResult } | { ok: false; failure: WriteFailureBody };
+
+/** Entering an expected receipt by hand: the open order lines to pick from, and its commands. */
+export interface PurchasingEntryApi {
+  /** Active suppliers with an open order line at the active branch, by name. */
+  openOrderSuppliers(): Promise<OpenOrderSuppliers>;
+  openOrderLines(query: OpenOrderLinesQuery): Promise<OpenOrderLinePage>;
+  saveExpectedReceipt(command: SaveExpectedReceiptInput): Promise<ExpectedReceiptWriteResult>;
+  submitExpectedReceipt(command: SubmitExpectedReceiptInput): Promise<ExpectedReceiptWriteResult>;
+  voidExpectedReceipt(command: VoidExpectedReceiptInput): Promise<ExpectedReceiptWriteResult>;
+}
+
 export type PackingListTemplateOutcome =
   { ok: true; bytes: ArrayBuffer } | { ok: false; failure: WriteFailureBody };
 
@@ -143,11 +163,12 @@ export interface PurchasingOrderImportApi {
   commitOrderImport(request: OrderImportFileRequest): Promise<OrderImportCommitOutcome>;
 }
 
-/** Board reads plus package labels, the purchase-order list, receiving, packing list, and order import. */
+/** Board reads plus package labels, the purchase-order list, receiving, expected receipt entry, packing list, and order import. */
 export type PurchasingApi = PurchasingReadApi &
   PackageLabelsApi &
   PurchaseOrderListApi &
   PurchasingReceivingApi &
+  PurchasingEntryApi &
   PurchasingPackingListApi &
   PurchasingOrderImportApi &
   GatePassApi;

@@ -1,7 +1,15 @@
-import { inboundStages, type InboundBoardRow, type PurchaseOrderRow } from '@loomtiq/contracts';
+import {
+  inboundStages,
+  type InboundBoardRow,
+  type OpenOrderLine,
+  type PurchaseOrderRow,
+} from '@loomtiq/contracts';
 
 /** 75 rows give 56 open (Active) rows so the Active tab needs Load more. */
 const SAMPLE_ROW_COUNT = 75;
+
+/** The highest ER number on the sample board; a receipt submitted in memory is numbered after it. */
+export const LAST_SAMPLE_RECEIPT_NUMBER = SAMPLE_ROW_COUNT;
 
 const idKind = { expectedReceipt: 1, goodsReceipt: 2, supplier: 3 } as const;
 
@@ -31,7 +39,7 @@ const suppliers = [
   { code: 'SUP-003', name: 'Third Supplier' },
 ] as const;
 
-function numberText(prefix: string, index: number): string {
+export function numberText(prefix: string, index: number): string {
   return `${prefix}-${String(index).padStart(4, '0')}`;
 }
 
@@ -122,3 +130,61 @@ export const purchaseOrderSample: readonly PurchaseOrderRow[] = Array.from(
   { length: 60 },
   (_, index) => purchaseOrderRow(index + 1),
 );
+
+export interface SampleOpenOrderLine {
+  supplier: PurchaseOrderRow['supplier'];
+  line: OpenOrderLine;
+}
+
+type OpenLineFigures = Pick<OpenOrderLine, 'openQuantity' | 'unitDecimals' | 'expectedDate'> & {
+  declaredElsewhere: string;
+};
+
+/** The open lines of one sample order, numbered from 1. */
+function openLinesOf(
+  orderIndex: number,
+  figures: readonly OpenLineFigures[],
+): SampleOpenOrderLine[] {
+  const { id, supplier } = purchaseOrderRow(orderIndex);
+  return figures.map(({ declaredElsewhere, ...line }, position) => ({
+    supplier,
+    line: {
+      ...line,
+      purchaseOrder: { id, number: numberText('PO', orderIndex) },
+      purchaseOrderLineId: sampleId(41, orderIndex * 10 + position),
+      lineNumber: position + 1,
+      item: {
+        id: sampleId(42, position + 1),
+        code: numberText('ITEM', position + 1),
+        name: `Sample item ${position + 1}`,
+      },
+      declaredOnOtherExpectedReceipts: { value: declaredElsewhere, unit: line.openQuantity.unit },
+    },
+  }));
+}
+
+/** Open lines of two confirmed sample orders: a unit counted whole, and a length to six decimals. */
+export const openOrderLineSample: readonly SampleOpenOrderLine[] = [
+  ...openLinesOf(13, [
+    {
+      openQuantity: { value: '120', unit: 'H87' },
+      unitDecimals: 0,
+      expectedDate: '2026-12-10',
+      declaredElsewhere: '20',
+    },
+    {
+      openQuantity: { value: '250.5', unit: 'MTR' },
+      unitDecimals: 6,
+      expectedDate: null,
+      declaredElsewhere: '0',
+    },
+  ]),
+  ...openLinesOf(9, [
+    {
+      openQuantity: { value: '40', unit: 'H87' },
+      unitDecimals: 0,
+      expectedDate: '2026-12-12',
+      declaredElsewhere: '0',
+    },
+  ]),
+];

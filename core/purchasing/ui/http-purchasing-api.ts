@@ -1,5 +1,6 @@
 import {
   expectedReceiptDetailSchema,
+  expectedReceiptResultSchema,
   gatePassPaths,
   gatePassResultSchema,
   gatePassSheetSchema,
@@ -7,6 +8,8 @@ import {
   goodsReceiptResultSchema,
   inboundBoardPageSchema,
   inboundSummarySchema,
+  openOrderLinePageSchema,
+  openOrderSuppliersSchema,
   packageLabelsSchema,
   orderImportCommitResultSchema,
   orderImportPaths,
@@ -29,12 +32,14 @@ import {
   type DiscardGoodsReceiptDraftInput,
   type InboundBoardQuery,
   type IssueGatePassInput,
+  type OpenOrderLinesQuery,
   type PackingListTemplateQuery,
   type PurchaseOrderListQuery,
   type RecordPackageWeightInput,
   type RecordUnloadingInput,
   type SaveGoodsReceiptDraftInput,
 } from '@loomtiq/contracts';
+import type { z } from 'zod';
 import { readWriteFailure, readWriteSuccessData, withPathId } from '@loomtiq/write/envelope';
 import { uploadPhoto } from './upload-photo';
 import type {
@@ -51,13 +56,16 @@ import type {
   PackageWeightWriteResult,
   PackingListTemplateOutcome,
   PurchasingApi,
+  PurchasingEntryApi,
   PurchasingWriteResult,
   UnloadingWriteResult,
 } from './purchasing-read-api';
 
 type Send = (path: string, init?: RequestInit) => Promise<Response>;
 
-function queryString(query: InboundBoardQuery | PurchaseOrderListQuery): string {
+function queryString(
+  query: InboundBoardQuery | PurchaseOrderListQuery | OpenOrderLinesQuery,
+): string {
   const params = new URLSearchParams();
   for (const [name, value] of Object.entries(query)) {
     if (value === undefined) {
@@ -77,24 +85,33 @@ async function post(send: Send, path: string, command: unknown) {
   return { ok: true, payload: await readWriteSuccessData(response) } as const;
 }
 
-async function postCommand(
+async function postCommand<Result>(
+  send: Send,
+  path: string,
+  { command, resultSchema }: { command: unknown; resultSchema: z.ZodType<Result> },
+) {
+  const posted = await post(send, path, command);
+  return posted.ok ? ({ ok: true, result: resultSchema.parse(posted.payload) } as const) : posted;
+}
+
+function goodsReceiptPath(path: string, goodsReceiptId: string): string {
+  return withPathId(path, '{goodsReceiptId}', goodsReceiptId);
+}
+
+async function postGoodsReceipt(
   send: Send,
   path: string,
   command: unknown,
 ): Promise<PurchasingWriteResult> {
-  const posted = await post(send, path, command);
-  return posted.ok ? { ok: true, receipt: goodsReceiptResultSchema.parse(posted.payload) } : posted;
+  const posted = await postCommand(send, path, { command, resultSchema: goodsReceiptResultSchema });
+  return posted.ok ? { ok: true, receipt: posted.result } : posted;
 }
 
 async function postUnloading(
   send: Send,
   command: RecordUnloadingInput,
 ): Promise<UnloadingWriteResult> {
-  const path = withPathId(
-    purchasingCommandPaths.recordUnloading,
-    '{goodsReceiptId}',
-    command.goodsReceiptId,
-  );
+  const path = goodsReceiptPath(purchasingCommandPaths.recordUnloading, command.goodsReceiptId);
   const posted = await post(send, path, command);
   return posted.ok ? { ok: true, unloading: unloadingResultSchema.parse(posted.payload) } : posted;
 }
@@ -299,6 +316,45 @@ function packageWeightMethods(send: Send) {
   };
 }
 
+async function openOrderSuppliers(send: Send) {
+  const response = await send(purchasingReadPaths.openOrderSuppliers);
+  if (!response.ok) {
+    throw new Error('The suppliers with open order lines could not be loaded.');
+  }
+  return openOrderSuppliersSchema.parse(await readWriteSuccessData(response));
+}
+
+async function openOrderLines(send: Send, query: OpenOrderLinesQuery) {
+  const response = await send(`${purchasingReadPaths.openOrderLines}?${queryString(query)}`);
+  if (!response.ok) {
+    throw new Error('The open order lines could not be loaded.');
+  }
+  return openOrderLinePageSchema.parse(await readWriteSuccessData(response));
+}
+
+function httpEntryMethods(send: Send): PurchasingEntryApi {
+  const resultSchema = expectedReceiptResultSchema;
+  const receiptPath = (path: string, id: string) => withPathId(path, '{expectedReceiptId}', id);
+  return {
+    openOrderSuppliers: () => openOrderSuppliers(send),
+    openOrderLines: (query) => openOrderLines(send, query),
+    saveExpectedReceipt: (command) =>
+      postCommand(send, purchasingCommandPaths.expectedReceipt, { command, resultSchema }),
+    submitExpectedReceipt: (command) =>
+      postCommand(
+        send,
+        receiptPath(purchasingCommandPaths.submitExpectedReceipt, command.expectedReceiptId),
+        { command, resultSchema },
+      ),
+    voidExpectedReceipt: (command) =>
+      postCommand(
+        send,
+        receiptPath(purchasingCommandPaths.voidExpectedReceipt, command.expectedReceiptId),
+        { command, resultSchema },
+      ),
+  };
+}
+
 function httpPurchasingMethods(send: Send, fetchImpl: typeof fetch): PurchasingApi {
   return {
     inboundBoard: (query) => inboundBoard(send, query),
@@ -327,26 +383,19 @@ function httpPurchasingMethods(send: Send, fetchImpl: typeof fetch): PurchasingA
     waitingStatus: (expectedReceiptIds) => waitingStatus(send, expectedReceiptIds),
     ...httpGatePassMethods(send),
     ...packageWeightMethods(send),
+    ...httpEntryMethods(send),
     saveGoodsReceiptDraft: (command: SaveGoodsReceiptDraftInput) =>
-      postCommand(send, purchasingCommandPaths.goodsReceiptDraft, command),
+      postGoodsReceipt(send, purchasingCommandPaths.goodsReceiptDraft, command),
     confirmGoodsReceipt: (command: ConfirmGoodsReceiptInput) =>
-      postCommand(
+      postGoodsReceipt(
         send,
-        withPathId(
-          purchasingCommandPaths.confirmGoodsReceipt,
-          '{goodsReceiptId}',
-          command.goodsReceiptId,
-        ),
+        goodsReceiptPath(purchasingCommandPaths.confirmGoodsReceipt, command.goodsReceiptId),
         command,
       ),
     discardGoodsReceiptDraft: (command: DiscardGoodsReceiptDraftInput) =>
-      postCommand(
+      postGoodsReceipt(
         send,
-        withPathId(
-          purchasingCommandPaths.discardGoodsReceiptDraft,
-          '{goodsReceiptId}',
-          command.goodsReceiptId,
-        ),
+        goodsReceiptPath(purchasingCommandPaths.discardGoodsReceiptDraft, command.goodsReceiptId),
         command,
       ),
     recordUnloading: (command: RecordUnloadingInput) => postUnloading(send, command),
