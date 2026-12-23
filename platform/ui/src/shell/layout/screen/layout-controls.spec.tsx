@@ -4,7 +4,7 @@ import { theme } from 'antd';
 import type { GlobalToken } from 'antd/es/theme/interface';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { en, type MessageKey } from '../../../i18n/en';
 import { contrastRatio } from '../../../theme/contrast';
 import { extraTokens } from '../../../theme/extra';
@@ -57,10 +57,12 @@ function setup(initialLayout?: LayoutPatch, densities?: readonly Density[]) {
   return { api, draft: () => api().draft, storage, user: userEvent.setup({ delay: null }) };
 }
 
-// The first render of the kit is slow. Pay for it as the file loads, so neither a test's
-// timeout nor a hook's carries it.
-setup();
-cleanup();
+// The first render of the kit is slow. Pay for it here, under the hook's timeout, so no test's own
+// timeout carries it.
+beforeAll(() => {
+  setup();
+  cleanup();
+});
 
 afterEach(cleanup);
 
