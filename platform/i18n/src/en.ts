@@ -3259,6 +3259,8 @@ export const en = {
   'quality.disposition.release.blocked.receipt': 'This receipt failed, so it cannot be released.',
   'quality.disposition.heldStockNotCovered':
     'More stock is on hold than the open requests cover, so nothing was changed. Check the difference first (on hold / requested): {value}',
+  'quality.disposition.stockKeyUnderInspection':
+    'Request {value} holds the same stock and has not passed it, so nothing was released. Finish, move or reject that request first.',
   'quality.disposition.heldStockShort':
     'Another open request would be left with less stock than it asks for, so nothing was changed. Put the missing stock back first (on hold / requested): {value}',
   'quality.receipt.notFound': 'No request of this branch belongs to receipt {value}.',
