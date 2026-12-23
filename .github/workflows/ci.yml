@@ -164,7 +164,7 @@ jobs:
           pnpm exec nx affected -t test --parallel=2 --base="${NX_BASE}" --head="${NX_HEAD}"
 
       # The build above skips the web app when the change does not affect it, so build it by name
-      # here. No cache: a change to the app's vite.config.ts does not change its Nx cache key.
+      # here. No cache: the budget measures files this run built.
       - name: Sign-in bundle budget
         run: |
           set -euo pipefail
