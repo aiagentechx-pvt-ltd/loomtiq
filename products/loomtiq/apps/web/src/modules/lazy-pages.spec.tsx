@@ -108,19 +108,36 @@ function openRoute(page: WebRoute) {
   return render(<App router={router} />);
 }
 
+/** Leaves nothing for the next test: no stubbed globals, cached reads or stored choices. */
+function clearTestState() {
+  vi.unstubAllGlobals();
+  queryClient.clear();
+  localStorage.clear();
+  sessionStorage.clear();
+}
+
+const loadedPage = route(async () => ({ default: () => <p>loaded-page</p> }));
+
 describe('Pages that load when a person moves to them', () => {
   let reload: MockInstance<() => void>;
 
+  // The first render of the whole app is slow. Pay for it here, where `findByText` waits five
+  // seconds (`test/setup.ts`), so the one-second `vi.waitFor` of a test does not carry it.
+  beforeAll(async () => {
+    answerAs('active');
+    openRoute(loadedPage);
+    await screen.findByText('loaded-page');
+    cleanup();
+    clearTestState();
+  });
   beforeEach(() => {
     reload = vi.spyOn(reloadSeam, 'reload').mockImplementation(() => undefined);
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     answerAs('active');
   });
   afterEach(() => {
-    vi.unstubAllGlobals();
     vi.restoreAllMocks();
-    queryClient.clear();
-    localStorage.clear();
+    clearTestState();
   });
 
   it('#126 TC1 reloads the tab once for a missing page file and shows no error panel', async () => {
@@ -145,7 +162,7 @@ describe('Pages that load when a person moves to them', () => {
 
   it('#126 TC3 shows the error page when the lock screen file fails', async () => {
     answerAs('locked');
-    openRoute(route(async () => ({ default: () => <p>loaded-page</p> })));
+    openRoute(loadedPage);
     expect(await screen.findByRole('heading', { name: 'Something went wrong.' })).toBeTruthy();
     expect(screen.getByText('Code SHELL-001')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Reload' })).toBeTruthy();

@@ -49,6 +49,7 @@ import {
   insertUnit,
   setUnitInactiveFrom,
 } from '../../infra/unit-repository';
+import { seedLargeHierarchy } from './hierarchy-benchmark.sql-escape';
 
 const database = useTestDatabase();
 const catalogue = new PermissionCatalogue();
@@ -65,9 +66,11 @@ catalogue.register([
 /** Paged parent options: units are active from this date and read on the next one. */
 const PAGED_FROM = '2024-04-01';
 const PAGED_ON = '2025-01-01';
+/** The role's own limit is 15 seconds. A list of about 120 units answers well inside this one. */
+const SHORT_STATEMENT_LIMIT_MS = 1_000;
 /**
  * Beyond the scope read, a zone page under a company filter takes 6 statements: 1 for the page
- * (the company filter is nested subqueries inside it), 1 for the page's units and 4 walking up to
+ * (the company filter is scalar subqueries inside it), 1 for the page's units and 4 walking up to
  * the company.
  */
 const PAGED_STATEMENTS = 6;
@@ -1405,6 +1408,42 @@ describe('organisation hierarchy', () => {
     const everyone = await readAllPages(head, { pageSize: 50 });
     expect(everyone.map((page) => page.rows.length)).toEqual([50, 50, 20]);
   });
+
+  it.each([
+    { statistics: 'not taken since the rows were written', prepare: () => Promise.resolve() },
+    {
+      statistics: 'taken when only another tenant had units',
+      // Fills the other tenant with 5,000 units, then takes the statistics.
+      prepare: () => seedLargeHierarchy(database.adminUrl, away().id, away().users.corporate.id),
+    },
+  ])(
+    '#1179 TC1 the company filter lists its zones, each statement within a second, with statistics $statistics',
+    async ({ prepare }) => {
+      await prepare();
+      const tenant = home();
+      const head = tenant.users.corporate;
+      const [companyA, companyB] = tenant.companies;
+      if (!companyA || !companyB) {
+        throw new Error('the fixture needs two companies');
+      }
+      await addZones(head, await addRegion(head, companyA.id, 'a'), zoneCodes(60, 1, 2));
+      await addZones(head, await addRegion(head, companyB.id, 'b'), zoneCodes(60, 2, 2));
+      const limitedUrl = new URL(database.appUrl);
+      limitedUrl.searchParams.set('statement_timeout', String(SHORT_STATEMENT_LIMIT_MS));
+      const limited = countingDatabase(limitedUrl.toString(), 1);
+      try {
+        const page = await listUnitParentOptions(
+          { db: limited.db, auth: authOf(head), resolver: orgScopeResolver(limited.db) },
+          { level: 'branch', asOf: PAGED_ON, companyId: companyA.id, pageSize: 100 },
+        );
+        expect(page.rows.map((row) => row.code)).toEqual(
+          zoneCodes(60, 1, 2).map((zone) => zone.code),
+        );
+      } finally {
+        await limited.end();
+      }
+    },
+  );
 
   it('PICK-06 TC5 each path equals the one unitPathAsOf returns, hidden levels skipped', async () => {
     const tenant = home();
