@@ -47,6 +47,7 @@ import {
   createInspectionRequestCommand,
   createScoringRegistry,
   inspectionMoveSave,
+  readReceiptReleases,
   type InspectionRequested,
   type QualityPorts,
   type ScoringRegistry,
@@ -282,6 +283,7 @@ function purchasingPorts(
       return (await readBranch(caller, branchId)).companyId;
     },
     findGateArrivals,
+    findReceiptReleases: readReceiptReleases,
     itemsKeptInUnits: readItemsKeptInUnits,
     receiveStock: (call) =>
       call.executeNested(
