@@ -363,7 +363,7 @@ export class PurchasingController {
   @HttpCode(HttpStatus.OK)
   @RequirePermission(permissionKey(goodsReceiptSave))
   async saveDraft(@Req() request: PurchasingRequest, @Body() body: unknown) {
-    return this.runDatedCommand(request, saveGoodsReceiptDraftCommand, body);
+    return this.runDatedCommand(request, body, saveGoodsReceiptDraftCommand);
   }
 
   @Post('goods-receipts/:id/confirm')
@@ -371,7 +371,7 @@ export class PurchasingController {
   @RequirePermission(permissionKey(goodsReceiptSave))
   async confirm(@Req() request: PurchasingRequest, @Param('id') id: string, @Body() body: unknown) {
     assertSameDocument(id, body, 'goodsReceiptId');
-    return this.runDatedCommand(request, confirmGoodsReceiptCommand, body);
+    return this.runDatedCommand(request, body, confirmGoodsReceiptCommand);
   }
 
   @Post('goods-receipts/:id/discard')
@@ -379,7 +379,7 @@ export class PurchasingController {
   @RequirePermission(permissionKey(goodsReceiptCancel))
   async discard(@Req() request: PurchasingRequest, @Param('id') id: string, @Body() body: unknown) {
     assertSameDocument(id, body, 'goodsReceiptId');
-    return this.runDatedCommand(request, discardGoodsReceiptDraftCommand, body);
+    return this.runDatedCommand(request, body, discardGoodsReceiptDraftCommand);
   }
 
   @Post('goods-receipts/:id/unloading')
@@ -417,8 +417,8 @@ export class PurchasingController {
   /** Runs a command that stamps the business date, which is read before the command starts. */
   private async runDatedCommand<TInput, TResult>(
     request: PurchasingRequest,
-    command: (options: DatedCommandOptions) => CommandDefinition<TInput, TResult>,
     body: unknown,
+    command: (options: DatedCommandOptions) => CommandDefinition<TInput, TResult>,
   ) {
     const principal = signedIn(request);
     const options = await datedCommandOptions(principal, this.deps);

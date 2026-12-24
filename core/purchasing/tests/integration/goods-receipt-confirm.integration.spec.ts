@@ -345,7 +345,7 @@ describe('purchasing goods receipt confirm', () => {
     expect(await auditedValues(home().user, id, 'confirmed_on')).toEqual([DAY_AFTER_SAVE]);
   });
 
-  it("#1272 TC2 stores the branch's date when it differs from the UTC date of the confirmation", async () => {
+  it('#1272 TC2 stores the business date it is given, not the UTC date of the confirmation', async () => {
     const id = await saveDraft(await placeOrder(directory, parties));
     await confirm(id, inventory, { businessDate: DAY_AFTER_SAVE });
     const { receipt } = await storedReceipt(id);

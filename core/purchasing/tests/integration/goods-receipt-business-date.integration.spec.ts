@@ -28,16 +28,15 @@ const parties: Parties = {
 const catalogue = new PermissionCatalogue();
 catalogue.register(permissions);
 
-interface Receipts {
+interface DraftsToSend {
   /** A stored draft, for the routes that finish one. */
   readonly draftId: string;
   /** The body of a draft that is not saved yet. */
-  readonly newDraft: ReturnType<typeof draftBody>;
+  readonly newDraftBody: ReturnType<typeof draftBody>;
 }
 
 const finishBody = (goodsReceiptId: string) => ({
   commandId: uuidv7(),
-  businessDate: HOST_BUSINESS_DATE,
   goodsReceiptId,
   expectedVersion: 1,
 });
@@ -48,17 +47,20 @@ const requestAtHome = () => requestAt(home().branch.id);
 const stampingRoutes = [
   {
     name: 'save',
-    send: (controller: PurchasingController, { newDraft }: Receipts) =>
-      controller.saveDraft(requestAtHome(), newDraft),
+    send: (controller: PurchasingController, { newDraftBody }: DraftsToSend) =>
+      controller.saveDraft(requestAtHome(), newDraftBody),
   },
   {
     name: 'confirm',
-    send: (controller: PurchasingController, { draftId }: Receipts) =>
-      controller.confirm(requestAtHome(), draftId, finishBody(draftId)),
+    send: (controller: PurchasingController, { draftId }: DraftsToSend) =>
+      controller.confirm(requestAtHome(), draftId, {
+        ...finishBody(draftId),
+        businessDate: HOST_BUSINESS_DATE,
+      }),
   },
   {
     name: 'discard',
-    send: (controller: PurchasingController, { draftId }: Receipts) =>
+    send: (controller: PurchasingController, { draftId }: DraftsToSend) =>
       controller.discard(requestAtHome(), draftId, {
         ...finishBody(draftId),
         reason: 'Counted twice',
@@ -88,18 +90,18 @@ describe('the business date of a goods receipt command', () => {
     });
   }
 
-  async function twoReceipts(): Promise<Receipts> {
+  async function storedAndNewDraft(): Promise<DraftsToSend> {
     const controller = controllerWith({ businessDateOf: async () => HOST_BUSINESS_DATE });
     const stored = draftBody(parties, await placeOrder(directory, parties));
     const saved = await controller.saveDraft(requestAtHome(), stored);
-    const newDraft = draftBody(parties, await placeOrder(directory, parties));
-    return { draftId: saved.data.goodsReceiptId, newDraft };
+    const newDraftBody = draftBody(parties, await placeOrder(directory, parties));
+    return { draftId: saved.data.goodsReceiptId, newDraftBody };
   }
 
   it.each(stampingRoutes)(
     "#1341 TC1 and #1272 TC2 $name asks for the active branch's date before its transaction starts",
     async ({ send }) => {
-      const receipts = await twoReceipts();
+      const drafts = await storedAndNewDraft();
       const counting = countingDatabase(database.appUrl, 1);
       const asked: { branchId: string; statementsBefore: number }[] = [];
       const controller = controllerWith({
@@ -110,7 +112,7 @@ describe('the business date of a goods receipt command', () => {
         },
       });
 
-      await send(controller, receipts).finally(() => counting.end());
+      await send(controller, drafts).finally(() => counting.end());
 
       expect(asked).toEqual([{ branchId: home().branch.id, statementsBefore: 0 }]);
     },
@@ -119,16 +121,16 @@ describe('the business date of a goods receipt command', () => {
   it.each(stampingRoutes)(
     '#1341 TC3, #20 TC3 and #1272 TC5 $name is refused and stores nothing when the host gives no date',
     async ({ send }) => {
-      const receipts = await twoReceipts();
+      const drafts = await storedAndNewDraft();
       const before = await leftBehind(home().user);
 
-      await expect(send(controllerWith({}), receipts)).rejects.toMatchObject({
+      await expect(send(controllerWith({}), drafts)).rejects.toMatchObject({
         code: 'WRITE-001',
         fields: [{ field: 'businessDate' }],
       });
 
       expect(inventory.receiveCalls).toHaveLength(0);
-      expect((await storedReceipt(receipts.draftId)).receipt).toMatchObject({
+      expect((await storedReceipt(drafts.draftId)).receipt).toMatchObject({
         status: 'draft',
         number: null,
       });
