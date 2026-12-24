@@ -74,7 +74,7 @@ describe('a stock check', () => {
   const check = (totals: readonly StockTotal[], as: As = {}) =>
     run(runStockCheckCommand(stockPort(totals)), { commandId: uuidv7(), connectionId }, as);
 
-  const checkedRows = async (totals: readonly StockTotal[]) => {
+  const storedCheck = async (totals: readonly StockTotal[]) => {
     const { checkId } = await check(totals);
     return stockCheckSchema.parse(await readStockCheck(reader(), checkId));
   };
@@ -87,7 +87,7 @@ describe('a stock check', () => {
       { itemCode: 'item_same', quantityValue: '4' },
     ]);
 
-    const checked = await checkedRows([
+    const checked = await storedCheck([
       total('item_a', '10'),
       total('item_here', '2'),
       total('item_moved', '6', { lastChangedAt: savedAt }),
@@ -171,18 +171,18 @@ describe('a stock check', () => {
   ])('#499 TC3 stores $name', async ({ here, row }) => {
     await storeFile([{ itemCode: 'item_a', quantityValue: '9.5' }]);
 
-    expect((await checkedRows([here])).rows).toMatchObject([row]);
+    expect((await storedCheck([here])).rows).toMatchObject([row]);
   });
 
   it('#499 TC3 compares the file that was imported last', async () => {
     const latest = await storeFile([], new Date(savedAt.getTime() + MINUTE_MS));
     await storeFile([]);
 
-    expect((await checkedRows([])).snapshot.id).toBe(latest);
+    expect((await storedCheck([])).snapshot.id).toBe(latest);
   });
 
-  it('#499 TC3 stores a finished run and an audit row', async () => {
-    const snapshotId = await storeFile([]);
+  it('#499 TC3 stores a finished run', async () => {
+    await storeFile([]);
     const { checkId } = await check([]);
 
     const { checkedAt } = await readStockCheck(reader(), checkId);
@@ -192,23 +192,49 @@ describe('a stock check', () => {
     expect(runs).toMatchObject([
       { kind: 'stock_check', finishedAt: new Date(checkedAt), leaseUntil: null },
     ]);
+  });
+
+  it('#499 TC3 audits which stock file it compared', async () => {
+    const snapshotId = await storeFile([]);
+    const { checkId } = await check([]);
+
     expect(await auditedChanges(checkId)).toEqual(
       expect.arrayContaining([{ field: 'snapshot_id', before: null, after: snapshotId }]),
     );
   });
 
-  it('#499 TC3 a second check leaves the first as it was, and is the latest', async () => {
+  it('#499 TC3 a second check leaves the first as it was', async () => {
     await storeFile([{ itemCode: 'item_a', quantityValue: '9.5' }]);
-    const first = await checkedRows([total('item_a', '10')]);
+    const first = await storedCheck([total('item_a', '10')]);
 
-    const { checkId } = await check([total('item_a', '9.5')]);
+    await check([total('item_a', '9.5')]);
 
     expect(await readStockCheck(reader(), first.checkId)).toEqual(first);
-    expect(await readLatestStockCheck(reader(), connectionId)).toMatchObject({
-      checkId,
-      rows: [],
-      totals: { matched: 1 },
+  });
+
+  it('#499 TC3 the latest check is the one that ran last', async () => {
+    await storeFile([]);
+    await check([]);
+    const { checkId } = await check([]);
+
+    expect(await readLatestStockCheck(reader(), connectionId)).toMatchObject({ checkId });
+  });
+
+  // Needs a UTF-8 locale, as the database image has: with the locale C the two codes stay apart.
+  it('#499 TC3 names a code that only the database reads as the same as one here', async () => {
+    await storeFile([{ itemCode: '\u0130TEM-1', quantityValue: '5' }]);
+
+    expect(await refusalOf(check([total('ITEM-1', '5')]))).toMatchObject({
+      code: 'stock_snapshot_row_repeated',
     });
+  });
+
+  it('#499 TC3 a repeated command answers the same check', async () => {
+    await storeFile([]);
+    const command = { commandId: uuidv7(), connectionId };
+    const first = await run(runStockCheckCommand(stockPort([])), command);
+
+    expect(await run(runStockCheckCommand(stockPort([])), command)).toEqual(first);
   });
 
   it('#499 TC4 refuses a connection without a stock file', async () => {

@@ -66,14 +66,14 @@ export async function insertStockCheck(
 export async function findLatestStockCheckId(
   tx: AppDatabase,
   connectionId: string,
-): Promise<string | null> {
+): Promise<string | undefined> {
   const [latest] = await tx
     .select({ id: stockCheck.id })
     .from(stockCheck)
     .where(eq(stockCheck.connectionId, connectionId))
     .orderBy(desc(stockCheck.checkedAt), desc(stockCheck.id))
     .limit(1);
-  return latest?.id ?? null;
+  return latest?.id;
 }
 
 /** A check with the stock file it compared. */
@@ -95,7 +95,7 @@ export function findStockCheckLines(tx: AppDatabase, checkId: string) {
 }
 
 /** The connections with a stock file and no check after `checkedAfter`. */
-export async function findConnectionIdsWithoutCheck(
+export async function findConnectionIdsDueForStockCheck(
   tx: AppDatabase,
   checkedAfter: Date,
 ): Promise<string[]> {

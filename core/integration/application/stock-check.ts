@@ -5,12 +5,13 @@ import {
   type StockCheck,
 } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
-import type { CommandDefinition } from '@loomtiq/write';
+import { refuseUniqueViolation, type CommandDefinition } from '@loomtiq/write';
 import { z } from 'zod';
 import { reconciliationSave, stockCheckSave } from '../domain/permissions';
 import { compareStock } from '../domain/stock-comparison';
 import { findConnection } from '../infra/connection-queries';
 import type { ConnectionRow } from '../infra/connection-repository';
+import { CHECK_ITEM_LOCATION_INDEX } from '../infra/reconciliation-schema';
 import { insertStockCheck, type NewStockCheck } from '../infra/stock-check-repository';
 import {
   findLatestStockSnapshot,
@@ -36,7 +37,10 @@ type StockCheckCommand = CommandDefinition<
 type StockCheckRow = StockCheck['rows'][number];
 type StockCheckPorts = Pick<IntegrationPorts, 'stockTotals'>;
 
-/** As the check is stored: a side without stock is empty, and one unit has one spelling. */
+/**
+ * The database checks of `stock_check_line` want no quantity here on an `only_there` line, and one
+ * spelling of the unit on a line with a difference. The comparison ignores its case.
+ */
 function listedRow(row: StockCheckRow): StockCheckRow {
   if (row.result === 'only_there') return { ...row, here: null, difference: null };
   const { there, difference } = row;
@@ -65,6 +69,13 @@ async function compareLatestFile(
   return { snapshotId: file.id, totals, rows: rows.map(listedRow) };
 }
 
+/** The database can see two codes as one where the comparison does not, as in an import. */
+function refuseCodesReadAsOne({ name }: ConnectionRow): never {
+  throw new IntegrationRefusal(integrationOperationErrors.snapshotRowRepeated, [
+    { field: 'connectionId', detail: `${name}: two codes differ only in one letter's form` },
+  ]);
+}
+
 function stockCheckCommand(
   ports: StockCheckPorts,
   {
@@ -88,15 +99,19 @@ function stockCheckCommand(
       const connection = await findConnection(tx, connectionId);
       if (!connection) throw connectionNotFound(connectionId);
       const { branchId } = connection;
-      const compared = await compareLatestFile(tx, { ports, connection });
-      const { snapshotId, totals } = compared;
+      const comparison = await compareLatestFile(tx, { ports, connection });
+      const { snapshotId, totals } = comparison;
 
-      const checkId = await insertStockCheck(tx, {
+      const insert = insertStockCheck(tx, {
         branchId,
         connectionId,
         trigger,
         stamp,
-        ...compared,
+        ...comparison,
+      });
+      const checkId = await refuseUniqueViolation(insert, {
+        constraint: CHECK_ITEM_LOCATION_INDEX,
+        refuse: () => refuseCodesReadAsOne(connection),
       });
       return {
         result: { commandId, checkId },

@@ -2,7 +2,7 @@ import type { StockCheck } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import { withScopedTransaction } from '@loomtiq/tenancy';
 import {
-  findConnectionIdsWithoutCheck,
+  findConnectionIdsDueForStockCheck,
   findLatestStockCheckId,
   findStockCheck,
   findStockCheckLines,
@@ -59,7 +59,7 @@ export function readLatestStockCheck(
   return withScopedTransaction(caller.db, caller.auth, caller.resolver, async (tx) => {
     await connectionInScope(tx, connectionId);
     const checkId = await findLatestStockCheckId(tx, connectionId);
-    return checkId === null ? null : stockCheckById(tx, checkId);
+    return checkId === undefined ? null : stockCheckById(tx, checkId);
   });
 }
 
@@ -69,6 +69,6 @@ export function readConnectionsDueForStockCheck(
   now: Date,
 ): Promise<string[]> {
   return withScopedTransaction(caller.db, caller.auth, caller.resolver, (tx) =>
-    findConnectionIdsWithoutCheck(tx, new Date(now.getTime() - DAY_MS)),
+    findConnectionIdsDueForStockCheck(tx, new Date(now.getTime() - DAY_MS)),
   );
 }

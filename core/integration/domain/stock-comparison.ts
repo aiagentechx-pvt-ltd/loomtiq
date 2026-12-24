@@ -98,7 +98,7 @@ function rowsByKey(rows: readonly StockFileRow[]): Map<string, StockFileRow> {
 
 /**
  * The counts of design/integration-design.md section 15. In flight comes before only here and only
- * there: stock that came or went after the file was read is not a difference yet.
+ * there: stock that came or went after `inFlightAfter` is not a difference yet.
  */
 function resultOf(
   here: StockTotal | undefined,

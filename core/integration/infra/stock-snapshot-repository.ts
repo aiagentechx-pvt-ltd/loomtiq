@@ -62,7 +62,7 @@ export async function findLatestStockSnapshot(tx: AppDatabase, connectionId: str
     .where(eq(stockSnapshot.connectionId, connectionId))
     .orderBy(desc(stockSnapshot.importedAt), desc(stockSnapshot.id))
     .limit(1);
-  return latest ?? null;
+  return latest;
 }
 
 export function findStockSnapshotLines(tx: AppDatabase, snapshotId: string) {
