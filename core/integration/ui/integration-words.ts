@@ -36,10 +36,16 @@ function isMessageKey(key: string): key is MessageKey {
   return Object.hasOwn(en, key);
 }
 
+type Translate = ReturnType<typeof useMessages>;
+
+/** The text of a key that came from an adapter, or `fallback` when the catalogue does not have it. */
+export function catalogueText(key: string, t: Translate, fallback: string = key): string {
+  return isMessageKey(key) ? t(key) : fallback;
+}
+
 /** An adapter's name: the text its module added to the catalogue, or its own key when there is none. */
-export function adapterName(adapterKey: string, t: ReturnType<typeof useMessages>): string {
-  const labelKey = `integration.adapter.${adapterKey}.label`;
-  return isMessageKey(labelKey) ? t(labelKey) : adapterKey;
+export function adapterName(adapterKey: string, t: Translate): string {
+  return catalogueText(`integration.adapter.${adapterKey}.label`, t, adapterKey);
 }
 
 /** A count with its thousands grouped: 1,204. */

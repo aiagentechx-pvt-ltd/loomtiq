@@ -88,7 +88,15 @@ A role can hold `integration.connection`, `integration.mapping`, `integration.de
 The screens are in `ui/` and talk to the server through one port, `IntegrationApi`: `httpIntegrationApi` for the real routes, `MemoryIntegrationApi` with sample connections for tests and stories. The web app and the tests import them from `@loomtiq/integration/ui`.
 
 - `HubScreen` is the connector hub: a card for each connection (its state, documents sent in the last 24 hours, open errors, last success), then a table of the outward flows with the health of each. A caller passes `onConnect`, `onOpenSettings` and `onOpenErrors` only when the user holds the permission; without one, its button is not shown.
-- An adapter's name comes from the catalogue key `integration.adapter.<adapter key>.label`. An adapter without that text shows its key.
+- `SetupScreen` sets up one connection: adapter, settings, test, flows, retries, pause and resume. `connectionId` is null for a new one. Commands go one at a time. While the result of one is not known, the page is locked and offers to send the same command again. A flow switch or a pause keeps what is typed; the changes stay on the version they started from when someone else changed the connection too, so saving them is refused.
+- An adapter's name comes from the catalogue key `integration.adapter.<adapter key>.label`. An adapter without that text shows its key. Its settings use the keys the adapter gives, and its test steps `integration.test.step.<step key>`.
+
+### Sync rules
+
+- Loomtiq owns every outward flow: its value is the one that counts.
+- A reversal goes after the document it reverses. Other documents do not wait for each other: an issue can go before its goods receipt.
+- Each document carries one id, so a retry never makes a second document in the external system.
+- Stock posted while a flow is off is never sent. Stock posted while it is paused waits and is sent later.
 
 ## Troubleshooting
 
