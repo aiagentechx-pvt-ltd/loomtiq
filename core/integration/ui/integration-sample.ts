@@ -1,4 +1,10 @@
-import type { Connection, ConnectionTest, Health, OutboundRecordKind } from '@loomtiq/contracts';
+import type {
+  Connection,
+  ConnectionTest,
+  Health,
+  OutboundRecordKind,
+  UnitMappings,
+} from '@loomtiq/contracts';
 import type { Adapter } from './integration-api';
 
 function sampleId(kind: number, index: number): string {
@@ -11,6 +17,7 @@ export const integrationSampleIds = {
   newConnection: sampleId(50, 3),
   firstBranch: sampleId(51, 1),
   secondBranch: sampleId(51, 2),
+  person: sampleId(52, 1),
 } as const;
 
 type SampleRow = Health['rows'][number];
@@ -161,6 +168,21 @@ export const connectionSamples: readonly Connection[] = [
     flows: sampleFlows({ goods_receipt: 'on', production_issue: 'paused' }),
   },
 ];
+
+export const samplePerson = { id: integrationSampleIds.person, name: 'Sample person' };
+
+/** The set of the first sample connection: its version is that connection's `unitMappingsVersion`. */
+export const unitMappingsSample: UnitMappings = {
+  connectionId: integrationSampleIds.healthyConnection,
+  version: 2,
+  savedBy: samplePerson,
+  savedAt: '2026-11-20T09:30:00.000Z',
+  rows: [
+    { unit: 'KGM', externalUnitCode: 'KG', decimals: 2 },
+    { unit: 'MTR', externalUnitCode: 'M', decimals: 2 },
+    { unit: 'H87', externalUnitCode: 'PCS', decimals: 0 },
+  ],
+};
 
 export const connectionTestSample: ConnectionTest = {
   testedAt: '2026-12-01T10:20:00.000Z',

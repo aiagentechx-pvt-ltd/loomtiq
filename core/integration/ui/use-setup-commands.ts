@@ -1,5 +1,9 @@
 import { useState } from 'react';
-import type { SetConnectionStateInput, SwitchFlowInput } from '@loomtiq/contracts';
+import type {
+  SaveUnitMappingsInput,
+  SetConnectionStateInput,
+  SwitchFlowInput,
+} from '@loomtiq/contracts';
 import { useHeldCommand } from '@loomtiq/ui/form';
 import type { WriteFailureBody } from '@loomtiq/write/envelope';
 import type { SaveCommand } from './connection-draft';
@@ -8,7 +12,8 @@ import type { ConnectionResult, IntegrationApi } from './integration-api';
 export type SetupCommand =
   | SaveCommand
   | { kind: 'state'; input: SetConnectionStateInput }
-  | { kind: 'flow'; input: SwitchFlowInput };
+  | { kind: 'flow'; input: SwitchFlowInput }
+  | { kind: 'unitMappings'; input: SaveUnitMappingsInput };
 
 /** Why the last command did not go through. */
 export type CommandProblem =
@@ -24,6 +29,8 @@ function post(api: IntegrationApi, command: SetupCommand) {
       return api.setConnectionState(command.input);
     case 'flow':
       return api.switchFlow(command.input);
+    case 'unitMappings':
+      return api.saveUnitMappings(command.input);
   }
 }
 

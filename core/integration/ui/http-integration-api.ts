@@ -6,6 +6,7 @@ import {
   healthSchema,
   integrationOperationsPaths,
   integrationSetupPaths,
+  unitMappingsSchema,
 } from '@loomtiq/contracts';
 import { createScreenHttp } from '@loomtiq/ui/form';
 import { withPathId } from '@loomtiq/write/envelope';
@@ -16,6 +17,13 @@ const CONNECTION_ID = '{connectionId}';
 /** Browser client for the integration routes. The shell proxies `/v1` to the api. */
 export function httpIntegrationApi(fetchImpl: typeof fetch = fetch): IntegrationApi {
   const http = createScreenHttp(fetchImpl);
+  /** Posts a command on one connection. Each answers with the connection and its version. */
+  const changeConnection = (path: string, command: { connectionId: string }) =>
+    http.command(
+      withPathId(path, CONNECTION_ID, command.connectionId),
+      command,
+      connectionResultSchema,
+    );
   return {
     health: () =>
       http.read(integrationOperationsPaths.health, {
@@ -34,28 +42,20 @@ export function httpIntegrationApi(fetchImpl: typeof fetch = fetch): Integration
       }),
     createConnection: (command) =>
       http.command(integrationSetupPaths.connections, command, connectionResultSchema),
-    editConnection: (command) =>
-      http.command(
-        withPathId(integrationSetupPaths.connection, CONNECTION_ID, command.connectionId),
-        command,
-        connectionResultSchema,
-      ),
+    editConnection: (command) => changeConnection(integrationSetupPaths.connection, command),
     setConnectionState: (command) =>
-      http.command(
-        withPathId(integrationSetupPaths.connectionState, CONNECTION_ID, command.connectionId),
-        command,
-        connectionResultSchema,
-      ),
+      changeConnection(integrationSetupPaths.connectionState, command),
     switchFlow: (command) =>
-      http.command(
-        withPathId(
-          withPathId(integrationSetupPaths.flow, CONNECTION_ID, command.connectionId),
-          '{flowKey}',
-          command.flowKey,
-        ),
+      changeConnection(
+        withPathId(integrationSetupPaths.flow, '{flowKey}', command.flowKey),
         command,
-        connectionResultSchema,
       ),
+    unitMappings: (connectionId) =>
+      http.read(withPathId(integrationSetupPaths.unitMappings, CONNECTION_ID, connectionId), {
+        schema: unitMappingsSchema,
+        failureMessage: 'The unit mappings could not be loaded.',
+      }),
+    saveUnitMappings: (command) => changeConnection(integrationSetupPaths.unitMappings, command),
     testConnection: (connectionId) =>
       http.command(
         withPathId(integrationSetupPaths.test, CONNECTION_ID, connectionId),

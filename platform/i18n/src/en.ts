@@ -4325,6 +4325,8 @@ export const en = {
   'integration.setup.flows.when': 'When',
   'integration.setup.flows.on': 'On',
   'integration.setup.flows.mapData': 'Map data',
+  'integration.setup.flows.mapFirst':
+    'No unit is mapped yet. A document in a unit that is not mapped is refused, so map the units before you switch a flow on.',
   'integration.setup.flows.notSupported': 'this adapter cannot send it',
   'integration.setup.flows.saveFirst': 'Save the connection, then switch its flows on.',
   'integration.setup.flows.offNote':
