@@ -2,6 +2,8 @@ import { eq } from 'drizzle-orm';
 import { parseDecimal, plainString } from '@loomtiq/decimal';
 import { asUser, type SeededUser, type TestDatabase } from '@loomtiq/testing';
 import { virtualLocationTypes } from '../../../domain/location-type';
+import { inventoryEventNames } from '@loomtiq/contracts';
+import { outboxEvent } from '../../../infra/outbox-schema';
 import { balance, location, movement, movementLine, stockKey } from '../../../infra/schema';
 
 const virtualTypes = new Set<string>(virtualLocationTypes);
@@ -77,7 +79,10 @@ export function assertI1(keys: readonly KeyRow[], lines: readonly LineRow[]): vo
   }
   for (const [group, total] of totals) {
     if (!total.isZero()) {
-      throw new InvariantBreach('I1', `item/variant ${group} net ${plainString(total)} (expected 0)`);
+      throw new InvariantBreach(
+        'I1',
+        `item/variant ${group} net ${plainString(total)} (expected 0)`,
+      );
     }
   }
 }
@@ -185,11 +190,26 @@ export function assertI5(movements: readonly MovementRow[], lines: readonly Line
   }
 }
 
+/** INV-T34 decision 4: every movement has exactly one `stock_moved` event. */
+export function assertOneStockMovedEach(
+  movements: readonly Pick<MovementRow, 'id'>[],
+  stockMovedMovementIds: readonly string[],
+): void {
+  for (const { id } of movements) {
+    const total = stockMovedMovementIds.filter((movementId) => movementId === id).length;
+    if (total !== 1) {
+      throw new Error(`Movement ${id} has ${total} stock_moved events (expected 1)`);
+    }
+  }
+}
+
 export interface InvariantSnapshot {
   readonly keys: KeyRow[];
   readonly stripes: BalanceStripe[];
   readonly lines: LineRow[];
   readonly movements: MovementRow[];
+  /** The movement id of each `stock_moved` event. */
+  readonly stockMovedMovementIds: string[];
 }
 
 /** Loads ledger, keys and balances as the corporate clerk (no `sql` template). */
@@ -224,10 +244,16 @@ async function loadInvariantRows(
       })
       .from(movementLine),
     movements: await tx.select({ id: movement.id, reversalOf: movement.reversalOf }).from(movement),
+    stockMovedMovementIds: (
+      await tx
+        .select({ movementId: outboxEvent.movementId })
+        .from(outboxEvent)
+        .where(eq(outboxEvent.eventName, inventoryEventNames.stockMoved))
+    ).map((event) => event.movementId),
   }));
 }
 
-/** Checks I1, I2, I3 and I5 against the current database. */
+/** Checks I1, I2, I3, I5 and the events against the current database. */
 export async function checkAllInvariants(
   database: TestDatabase,
   clerk: SeededUser,
@@ -237,6 +263,7 @@ export async function checkAllInvariants(
   assertI2(rows.keys, rows.stripes, rows.lines);
   assertI3(rows.stripes);
   assertI5(rows.movements, rows.lines);
+  assertOneStockMovedEach(rows.movements, rows.stockMovedMovementIds);
   return rows;
 }
 
@@ -247,9 +274,7 @@ export function assertBalanceMapUnchanged(
   label: string,
 ): void {
   if (before.size !== after.size) {
-    throw new Error(
-      `I7 ${label} balance key count changed from ${before.size} to ${after.size}`,
-    );
+    throw new Error(`I7 ${label} balance key count changed from ${before.size} to ${after.size}`);
   }
   for (const [stockKeyId, beforeQty] of before) {
     const afterQty = after.get(stockKeyId);
