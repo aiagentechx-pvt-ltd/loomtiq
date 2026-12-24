@@ -69,6 +69,8 @@ pnpm does not report an exception that is no longer needed, so remove it in the 
 
 `pnpm.overrides` in `package.json` moves a package that comes in through another one to a fixed version. `plist` is forced two major versions up for `simple-plist`, part of Expo's native build configuration. Before you change that line, run `expo config`, `expo prebuild`, a `simple-plist` read and write, and the Android build.
 
+`rolldown>@rolldown/binding-wasm32-wasi` is set to `-`, which drops that optional dependency of `rolldown`: a build for WebAssembly machines that nothing here uses. It shares `@emnapi/wasi-threads` with `@gorules/zen-engine-wasm32-wasip1`. With both in the lockfile, an install into an empty pnpm store leaves the shared package out, and `pnpm licenses:check` fails. When `rolldown` or `@gorules/zen-engine` moves, try without the line: run `pnpm install` into an empty store, then `pnpm licenses:check`.
+
 ## Worktrees
 
 `pnpm worktree:link`, run in a new worktree, links the `node_modules` folders of the main checkout, so lint, type checks, tests and builds run without `pnpm install`. It refuses when that install was made from another `pnpm-lock.yaml`. `pnpm worktree:unlink` removes the links, and `pnpm worktree:remove <path>` removes a worktree that has none.
