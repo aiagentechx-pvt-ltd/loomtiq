@@ -35,7 +35,7 @@ describe('#1222 the limits a tenant sets for a standard', () => {
 
   function saveRequest(shift: InspectionShift, change: object) {
     return {
-      method: 'PUT' as const,
+      method: 'POST' as const,
       path: LIMITS_PATH,
       bearer: shift.owner,
       body: { commandId: uuidv7(), limits: STRICT_LIMITS, version: null, ...change },
@@ -44,7 +44,7 @@ describe('#1222 the limits a tenant sets for a standard', () => {
 
   function generalSaveRequest(scope: string) {
     return {
-      method: 'PUT' as const,
+      method: 'POST' as const,
       path: `/v1/settings/inspection_standard_limits/limits/${scope}`,
       body: {
         commandId: uuidv7(),

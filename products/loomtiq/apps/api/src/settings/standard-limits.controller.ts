@@ -7,7 +7,6 @@ import {
   Inject,
   Param,
   Post,
-  Put,
   Req,
   UseFilters,
 } from '@nestjs/common';
@@ -88,7 +87,7 @@ export class StandardLimitsController {
     };
   }
 
-  @Put(':standardCode')
+  @Post(':standardCode')
   @HttpCode(HttpStatus.OK)
   @RequirePermission(EDIT)
   async set(
