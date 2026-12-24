@@ -66,10 +66,11 @@ export async function findReceiptReleases(
   if (receipts.ids.length === 0) {
     return new Map();
   }
-  // A request has at most one disposition, so the join repeats no request. Its state is not asked:
-  // a lot with no stock key to move is released too, as `recorded` instead of `posted`.
+  // A request has at most one disposition, so the join repeats no request. The disposition's state
+  // is not filtered: a lot with no stock key to move is released too, as `recorded`, not `posted`.
   const rows = await tx
     .select({
+      // Never null here: the filter matches it to the ids asked.
       receiptId: sql<string>`${inspectionRequest.sourceId}`,
       openRequests: countWhere(inArray(inspectionRequest.state, [...WAITING_STATES])),
       lastReleasedAt: max(disposition.createdAt),

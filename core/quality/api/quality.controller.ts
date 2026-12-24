@@ -56,25 +56,19 @@ export class QualityController {
   @Get('worklist')
   @RequirePermission(permissionKey(requestView))
   async worklist(@Req() request: QualityRequest, @Query() query: unknown) {
-    return {
-      ['data']: await readWorklist(this.reader(request), query),
-    };
+    return { ['data']: await readWorklist(this.reader(request), query) };
   }
 
   @Get('requests/:requestId')
   @RequirePermission(permissionKey(requestView))
   async request(@Req() request: QualityRequest, @Param('requestId') requestId: string) {
-    return {
-      ['data']: await readRequest(this.reader(request), requestId),
-    };
+    return { ['data']: await readRequest(this.reader(request), requestId) };
   }
 
   @Get('requests/:requestId/findings')
   @RequirePermission(permissionKey(requestView))
   async findings(@Req() request: QualityRequest, @Param('requestId') requestId: string) {
-    return {
-      ['data']: await readRequestFindings(this.reader(request), requestId),
-    };
+    return { ['data']: await readRequestFindings(this.reader(request), requestId) };
   }
 
   @Post('requests/:requestId/disposition')
@@ -168,9 +162,7 @@ export class QualityController {
   @Get('requests/:requestId/inspection')
   @RequirePermission(permissionKey(inspectionView))
   async inspectionRun(@Req() request: QualityRequest, @Param('requestId') requestId: string) {
-    return {
-      ['data']: await readInspectionRun(this.reader(request), requestId),
-    };
+    return { ['data']: await readInspectionRun(this.reader(request), requestId) };
   }
 
   @Post('requests/:requestId/inspection/start')

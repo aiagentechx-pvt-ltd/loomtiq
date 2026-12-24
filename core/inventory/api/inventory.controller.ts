@@ -5,7 +5,6 @@ import {
   HttpCode,
   HttpStatus,
   Inject,
-  InternalServerErrorException,
   NotFoundException,
   Param,
   Post,
@@ -45,13 +44,11 @@ import {
   trackingPolicySave,
 } from '../domain/permissions';
 import type { InventoryDeps } from './deps';
+import { businessDateOf } from './read-session';
 import { routeOf, signedInWithBranch, type InventoryRequest } from './request';
 import { INVENTORY_DEPS } from './tokens';
 import { writeCaller, writePorts } from './write-session';
 import { WriteErrorFilter } from './write-error.filter';
-
-const NO_BUSINESS_DATE =
-  'The host gave inventory no businessDateOf, so a scan cannot be read against the branch date.';
 
 /** Nest names a path parameter with a colon; the contract names it in braces. */
 const HANDLING_UNIT_ROUTE = routeOf(inventoryReadPaths.handlingUnit).replace(
@@ -239,12 +236,7 @@ export class InventoryController {
   @Get(routeOf(inventoryReadPaths.scan))
   @RequirePermission(permissionKey(stockView))
   async scan(@Req() request: InventoryRequest, @Query() query: unknown) {
-    const { businessDateOf } = this.deps;
-    if (businessDateOf === undefined) {
-      throw new InternalServerErrorException(NO_BUSINESS_DATE);
-    }
-    const principal = signedInWithBranch(request);
-    const businessDate = await businessDateOf(principal.branchId);
+    const businessDate = await businessDateOf(signedInWithBranch(request), this.deps);
     return { ['data']: await readScan(reader(request, this.deps), query, businessDate) };
   }
 

@@ -1,6 +1,7 @@
 import type { StockCheck } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import { withScopedTransaction } from '@loomtiq/tenancy';
+import { DAY_MS } from '../domain/day';
 import {
   findConnectionIdsDueForStockCheck,
   findLatestStockCheckId,
@@ -10,8 +11,6 @@ import {
 import { connectionInScope, type IntegrationReadCaller } from './read-connections';
 
 type StockCheckReader = Omit<IntegrationReadCaller, 'ports'>;
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 const quantityOf = (value: string | null, unit: string | null) =>
   value === null || unit === null ? null : { value, unit };
