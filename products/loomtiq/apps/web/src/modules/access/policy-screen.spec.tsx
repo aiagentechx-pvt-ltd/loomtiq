@@ -116,6 +116,13 @@ describe('Security settings screen', () => {
     expect(numberInput('Sign out after no activity for').value).toBe('30');
   });
 
+  it('#647 TC14 shows how many floor sign-ins one network address may start', async () => {
+    renderScreen(makeApi());
+    await ready();
+    expect(numberInput('Floor sign-ins from one network address').value).toBe('30');
+    expect(within(row('floor.signInsPerAddress')).getByText('every 10 seconds')).toBeTruthy();
+  });
+
   it('ACC-P01 TC1 shows the floor sign-in values with their ranges and sources', async () => {
     renderScreen(makeApi());
     await ready();
@@ -126,8 +133,6 @@ describe('Security settings screen', () => {
     expect(within(row('pin.length')).getByText('Default')).toBeTruthy();
     expect(numberInput('Recent people shown').value).toBe('3');
     expect(within(row('floor.recentCount')).getByText('people')).toBeTruthy();
-    expect(numberInput('Floor sign-ins from one network address').value).toBe('30');
-    expect(within(row('floor.signInsPerAddress')).getByText('every 10 seconds')).toBeTruthy();
     expect(numberInput('A badge works for').value).toBe('365');
     expect(within(row('badge.lifetimeDays')).getByText('days')).toBeTruthy();
     expect(within(row('badge.lifetimeDays')).getByText('Set for all applications')).toBeTruthy();

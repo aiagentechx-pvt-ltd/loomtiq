@@ -143,6 +143,13 @@ describe('how many floor sign-ins may start (integration)', () => {
   }
 
   /** A sign-in with a tile that is not on the device's list: refused with a 401 and no PIN check. */
+  const floorBody = (deviceCredential: string, query = oauthQuery) => ({
+    deviceCredential,
+    userId: randomUUID(),
+    pin: '0000',
+    oauth_query: query,
+  });
+
   const signIn = (deviceCredential: string, address: string, query = oauthQuery) =>
     auth.handler(
       new Request(`${issuerOrigin}/api/auth/sign-in/floor`, {
@@ -152,12 +159,7 @@ describe('how many floor sign-ins may start (integration)', () => {
           origin: issuerOrigin,
           [PEER_HEADER]: address,
         },
-        body: JSON.stringify({
-          deviceCredential,
-          userId: randomUUID(),
-          pin: '0000',
-          oauth_query: query,
-        }),
+        body: JSON.stringify(floorBody(deviceCredential, query)),
       }),
     );
 
@@ -265,7 +267,7 @@ describe('how many floor sign-ins may start (integration)', () => {
     expect(limited.headers.get('cache-control')).toBe('no-store');
   });
 
-  describe('the address the library counts, over HTTP', () => {
+  describe('the address of the caller, over HTTP', () => {
     let server: Server;
 
     async function listenBehind(proxies: number): Promise<void> {
@@ -283,8 +285,11 @@ describe('how many floor sign-ins may start (integration)', () => {
 
     afterEach(() => new Promise((resolve) => server.close(resolve)));
 
-    /** The status of a password sign-in, one of the routes that keep the library's limit. */
-    function passwordSignIn(headers: Record<string, string>): Promise<number | undefined> {
+    function statusOf(
+      path: string,
+      headers: Record<string, string>,
+      body: Record<string, unknown>,
+    ): Promise<number | undefined> {
       const bound = server.address();
       if (typeof bound !== 'object' || bound === null) {
         throw new Error('The server is not listening.');
@@ -295,7 +300,7 @@ describe('how many floor sign-ins may start (integration)', () => {
             host: '127.0.0.1',
             port: bound.port,
             method: 'POST',
-            path: '/api/auth/sign-in/employee-code',
+            path: `/api/auth${path}`,
             headers: { 'content-type': 'application/json', origin: issuerOrigin, ...headers },
           },
           (answer) => {
@@ -304,9 +309,13 @@ describe('how many floor sign-ins may start (integration)', () => {
           },
         );
         sent.on('error', reject);
-        sent.end('{}');
+        sent.end(JSON.stringify(body));
       });
     }
+
+    /** A password sign-in, one of the routes that keep the library's limit. */
+    const passwordSignIn = (headers: Record<string, string>) =>
+      statusOf('/sign-in/employee-code', headers, {});
 
     /** Whether a caller is refused after others have used up the limit. */
     async function isLimitedAfter(
@@ -335,6 +344,43 @@ describe('how many floor sign-ins may start (integration)', () => {
         expect(await passwordSignIn(from(first))).toBe(TOO_MANY);
       },
     );
+
+    it('#647 TC13 behind two proxies the floor sign-in counts the caller too, whatever it writes itself', async () => {
+      await listenBehind(2);
+      const signInsPerAddress = 3;
+      const devices = await newDevices(await newCustomer(signInsPerAddress), 5);
+      const [site, otherSite] = [nextAddress(), nextAddress()];
+      const statuses: (number | undefined)[] = [];
+      for (const [index, credential] of devices.entries()) {
+        const address = index === devices.length - 1 ? otherSite : site;
+        statuses.push(
+          await statusOf(
+            '/sign-in/floor',
+            { 'x-forwarded-for': `192.0.2.${index}, ${address}, 198.51.100.250` },
+            floorBody(credential),
+          ),
+        );
+      }
+
+      expect(statuses).toEqual([...refusedAsWrong(signInsPerAddress), TOO_MANY, 401]);
+    });
+
+    it('#647 TC13 behind two proxies a flood is refused for the address it comes from', async () => {
+      await listenBehind(2);
+      const [flooding, quiet] = [nextAddress(), nextAddress()];
+      const forgedRequest = (address: string) =>
+        statusOf(
+          '/sign-in/floor',
+          { 'x-forwarded-for': `${address}, 198.51.100.250` },
+          floorBody('unknown', 'sig=forged'),
+        );
+      for (let sent = 0; sent < HIGHEST_PER_ADDRESS; sent += 1) {
+        expect(await forgedRequest(flooding)).toBe(400);
+      }
+
+      expect(await forgedRequest(flooding)).toBe(TOO_MANY);
+      expect(await forgedRequest(quiet)).toBe(400);
+    });
 
     it('#647 TC13 a caller cannot get a new count with addresses it writes itself', async () => {
       await listenBehind(1);

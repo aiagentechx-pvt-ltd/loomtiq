@@ -16,7 +16,7 @@ const REQUESTS_PER_WINDOW = 60;
 const WINDOW_MS = 60_000;
 const MAX_ADDRESSES = 10_000;
 
-/** A limit per client address: `createRequestCounter` with one limit for every key. */
+/** Whether a key, such as a client address, is still within its limit; it counts as `createRequestCounter` does. */
 export function createRequestLimiter(
   options: { limit?: number; windowMs?: number; maxKeys?: number } = {},
 ): (key: string, now?: number) => boolean {

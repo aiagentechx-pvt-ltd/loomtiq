@@ -8,6 +8,7 @@ import { createRequestCounter, createRequestLimiter } from './public-sign-in.js'
 
 export const FLOOR_SIGN_IN_PATH = '/sign-in/floor';
 
+/** The policy screen says "every 10 seconds" (`access.policy.unit.everyTenSeconds`): change both together. */
 const WINDOW_SECONDS = 10;
 const WINDOW_MS = WINDOW_SECONDS * 1000;
 /** One person signs in at a time on a device; the library allows as many on its own sign-in routes. */
@@ -54,8 +55,7 @@ export function createFloorSignInLimit(db: IamDatabase, options: { trustedProxyH
      * provider judges the `oauth_query`, whose refusals never reach the handler.
      */
     refuseFlood(request: Request): { response: Response } | undefined {
-      const path = new URL(request.url).pathname.replace(/\/+$/, '');
-      if (!path.endsWith(FLOOR_SIGN_IN_PATH)) {
+      if (!new URL(request.url).pathname.endsWith(FLOOR_SIGN_IN_PATH)) {
         return undefined;
       }
       const address = clientAddress({
@@ -76,15 +76,20 @@ export function createFloorSignInLimit(db: IamDatabase, options: { trustedProxyH
     async check({ device, address }: FloorCaller): Promise<void> {
       const addressKey = address ?? NO_ADDRESS_KEY;
       if (!device || device.revokedAt !== null) {
-        return allowUnknownDevice(addressKey) ? undefined : refuseTooMany();
+        if (!allowUnknownDevice(addressKey)) {
+          refuseTooMany();
+        }
+        return;
       }
       if (!allowDevice(device.id)) {
-        return refuseTooMany();
+        refuseTooMany();
       }
       const { floor } = (await resolvePolicy(db, device.organizationId, 'mobile')).values;
       // Per customer, so one customer's handhelds never use up the count of another behind the same address.
       const started = countAtCustomer(`${device.organizationId} ${addressKey}`);
-      return started <= floor.signInsPerAddress ? undefined : refuseTooMany();
+      if (started > floor.signInsPerAddress) {
+        refuseTooMany();
+      }
     },
   };
 }
