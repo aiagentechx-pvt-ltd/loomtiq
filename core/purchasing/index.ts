@@ -22,7 +22,7 @@ export { discardGoodsReceiptDraftCommand } from './application/goods-receipt-dis
 export { saveGoodsReceiptDraftCommand } from './application/goods-receipt-draft';
 export { recordUnloadingCommand } from './application/goods-receipt-unloading';
 export { saveSupplierWaitingTermsCommand } from './application/supplier-waiting-terms';
-export type { PurchasingCommandOptions } from './application/options';
+export type { DatedCommandOptions, PurchasingCommandOptions } from './application/options';
 export type {
   CrossModuleCall,
   GateArrival,

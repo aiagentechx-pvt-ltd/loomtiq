@@ -280,24 +280,26 @@ export async function sumReceivedByOrderLine(
 
 export const GOODS_RECEIPT_NUMBER_INDEX = 'goods_receipt_tenant_number_uidx';
 
+/** What a draft becomes. Only a confirm carries a number, a posting and its own business date. */
+type GoodsReceiptChange =
+  | { status: 'confirmed'; number: string; movementId: string | null; confirmedOn: string }
+  | { status: 'discarded' };
+
 /** Moves a draft to its next status, only if the stored version is still the one read. */
 export async function moveGoodsReceipt(
   tx: AppDatabase,
   input: {
     current: { id: string; version: number };
-    change: { status: 'confirmed' | 'discarded'; number?: string; movementId?: string | null };
+    change: GoodsReceiptChange;
     stamp: WriteStamp;
   },
 ): Promise<'conflict' | 'ok'> {
   const { change } = input;
-  const confirming = change.status === 'confirmed';
   const updated = await tx
     .update(goodsReceipt)
     .set({
-      status: change.status,
-      ...(confirming
-        ? { number: change.number, confirmedAt: input.stamp.at, movementId: change.movementId }
-        : {}),
+      ...change,
+      ...(change.status === 'confirmed' ? { confirmedAt: input.stamp.at } : {}),
       ...stampUpdate({ ...input.stamp, version: input.current.version + 1 }),
     })
     .where(

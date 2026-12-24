@@ -3530,6 +3530,7 @@ export const en = {
   'purchasing.history.field.order_date': 'Order date',
   'purchasing.history.field.expected_arrival_date': 'Expected arrival date',
   'purchasing.history.field.business_date': 'Business date',
+  'purchasing.history.field.confirmed_on': 'Confirmed on',
   'purchasing.history.field.status': 'Status',
   'purchasing.history.field.line_count': 'Number of lines',
   'purchasing.history.field.number': 'Number',
