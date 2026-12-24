@@ -18,6 +18,7 @@ const branchTables = [
   'inventory.material_request_line',
   'inventory.movement',
   'inventory.movement_line',
+  'inventory.outbox_event',
   'inventory.place_rule',
   'inventory.reservation',
   'inventory.stock_count',
