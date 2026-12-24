@@ -89,7 +89,7 @@ export const PlainWithLinks: Story = {
     title: 'Needs a decision',
     variant: 'plain',
     headerEnd: (
-      <nav aria-label="Full lists">
+      <nav aria-label={'Full lists'}>
         <Button kind="link" size="small">
           {'Inbound'}
         </Button>
