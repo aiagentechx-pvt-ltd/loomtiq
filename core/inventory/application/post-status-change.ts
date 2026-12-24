@@ -50,7 +50,7 @@ function statusChangeType(): MovementType {
 }
 
 /** The dimensions that identify a stock key, with the new status in place of the old. */
-function dimensionsWith(key: StockKeyRecord, line: StatusLine) {
+export function dimensionsWithStatus(key: StockKeyRecord, line: StatusLine) {
   return {
     branchId: key.branchId,
     itemId: key.itemId,
@@ -163,7 +163,7 @@ function prepareChange(
     quantity: line.quantity,
     base,
     fromStockKeyId: key.id,
-    toDimensions: dimensionsWith(key, line),
+    toDimensions: dimensionsWithStatus(key, line),
   };
 }
 

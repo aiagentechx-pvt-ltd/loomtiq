@@ -3,6 +3,7 @@ import {
   describeHandlingUnits,
   describeStockLines,
   InventoryRefusal,
+  lockStockToShip,
   shipCommand,
   shipHandlingUnitsCommand,
   type InventoryHttpPorts,
@@ -43,6 +44,7 @@ export function shippingPorts(inventory: InventoryHttpPorts): ShippingPorts {
     describeStockLines: (tx, stockKeyIds) => describeStockLines(tx, inventory, stockKeyIds),
     describeHandlingUnits,
     ...(inventory.unitDecimals ? { unitDecimals: inventory.unitDecimals } : {}),
+    lockStockToShip,
     shipStock: (call) =>
       call
         .executeNested(shipCommand({ branchId: call.branchId, ports: inventory }), call.command)

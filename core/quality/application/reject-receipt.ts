@@ -51,7 +51,10 @@ export interface RejectReceiptFactoryInput {
   readonly branchId: string;
   /** The branch's business date. Without one, the date of the stamp in UTC. */
   readonly businessDate?: string;
-  readonly ports: Pick<QualityPorts, 'changeStockStatus' | 'findUncoveredStock'>;
+  readonly ports: Pick<
+    QualityPorts,
+    'changeStockStatus' | 'findUncoveredStock' | 'lockStockToReject'
+  >;
 }
 
 interface RejectedRequest {
@@ -79,6 +82,15 @@ function dispositionLineOf(line: HeldStock): NewDispositionLine {
   };
 }
 
+function statusLinesOf(planned: readonly HeldStock[]): ChangeStatusCommand['lines'] {
+  return planned.map((line) => ({
+    stockKeyId: line.stockKeyId,
+    quantity: line.quantity,
+    toStatus: REJECT_STATUS,
+    toStatusReason: REJECT_STATUS_REASON,
+  }));
+}
+
 function statusChangeBody(
   command: { commandId: string; requestId: string },
   planned: readonly HeldStock[],
@@ -89,12 +101,7 @@ function statusChangeBody(
     businessDate: context.businessDate,
     reasonCode: REJECT_REASON_CODE,
     dispositionId: context.dispositionId,
-    lines: planned.map((line) => ({
-      stockKeyId: line.stockKeyId,
-      quantity: line.quantity,
-      toStatus: REJECT_STATUS,
-      toStatusReason: REJECT_STATUS_REASON,
-    })),
+    lines: statusLinesOf(planned),
   };
 }
 
@@ -235,11 +242,14 @@ async function rejectUndecided(
   refuseNotReady(toDecide);
   const rejected: RejectedRequest[] = [];
   const auditedRows: AuditedRow[] = [];
-  const moved: HeldStock[] = [];
-  for (const lockedRequest of toDecide) {
-    const request = loadDecidable(byId.get(lockedRequest.id));
+  const requestsToReject = toDecide.map(({ id }) => loadDecidable(byId.get(id)));
+  const moved = requestsToReject.flatMap(heldStock);
+  const movementCount = requestsToReject.filter((request) => heldStock(request).length > 0).length;
+  if (movementCount > 1) {
+    await factory.ports.lockStockToReject(session, factory.branchId, statusLinesOf(moved));
+  }
+  for (const request of requestsToReject) {
     const outcome = await rejectOne(session, factory, request);
-    moved.push(...heldStock(request));
     rejected.push(outcome.rejected);
     auditedRows.push(...outcome.auditedRows);
   }

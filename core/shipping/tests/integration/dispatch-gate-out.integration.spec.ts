@@ -6,7 +6,7 @@ import { deriveCommandId, WriteError, WriteErrorCode } from '@loomtiq/write';
 import { ShippingRefusal } from '../../index';
 import { dispatch } from '../../infra/schema';
 import { createSeries, FakeStock, HOST_BUSINESS_DATE } from './create-dispatch-fixture';
-import { database, home, insertDispatch } from './dispatch-fixture';
+import { branchOf, database, home, insertDispatch } from './dispatch-fixture';
 import {
   FakeShipping,
   gateOutWith,
@@ -197,12 +197,40 @@ describe('dispatch gate-out', () => {
     await expectStillReady(dispatchId);
   });
 
+  it('#1233 TC3 locks the units and all their stock with the loose stock, once', async () => {
+    const { dispatchId, looseKey, unitKeys, unitId } = await dispatchOfBothKinds();
+
+    await gateOut(bodyOf(dispatchId));
+
+    expect(shipping.lockedStock).toHaveLength(1);
+    expect(shipping.lockedStock[0]).toMatchObject({
+      branchId: branchOf(home()),
+      handlingUnitIds: [unitId],
+    });
+    expect([...(shipping.lockedStock[0]?.stockKeyIds ?? [])].sort()).toEqual(
+      [looseKey, ...unitKeys].sort(),
+    );
+  });
+
+  it('#1233 TC3 posts nothing and names the unit when it changed before the locks were taken', async () => {
+    const { dispatchId } = await dispatchOfBothKinds();
+    shipping.lockRefusal = emptyUnitRefusal();
+
+    const code = await refusalCodeOf(gateOut(bodyOf(dispatchId)));
+
+    expect(code).toBe(dispatchErrors.dispatchUnitChanged.code);
+    expect(shipping.unitCommands).toHaveLength(0);
+    expect(shipping.stockCommands).toHaveLength(0);
+    await expectStillReady(dispatchId);
+  });
+
   it('FGD-T07 TC2 posts one movement for a dispatch of whole units only', async () => {
     const unitId = stock.addUnit([stock.addKey({ onHand: '30' })]);
     const { dispatchId } = await readyDispatch(stock, [{ kind: 'unit', handlingUnitId: unitId }]);
 
     const gatedOut = await gateOut(bodyOf(dispatchId));
 
+    expect(shipping.lockedStock).toHaveLength(0);
     expect(shipping.stockCommands).toHaveLength(0);
     expect(gatedOut.data.shipMovementIds).toEqual(shipping.movementIds);
     expect(shipping.movementIds).toHaveLength(1);
@@ -220,6 +248,7 @@ describe('dispatch gate-out', () => {
 
     await gateOut(bodyOf(dispatchId));
 
+    expect(shipping.lockedStock).toHaveLength(0);
     expect(shipping.unitCommands).toHaveLength(0);
     expect(await stored(dispatchId)).toMatchObject({
       status: 'shipped',

@@ -1,7 +1,12 @@
-import type { InspectionSetup, InspectionStandard, ReceivingFinding } from '@loomtiq/contracts';
+import type {
+  ChangeStatusCommand,
+  InspectionSetup,
+  InspectionStandard,
+  ReceivingFinding,
+} from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import type { Quantity } from '@loomtiq/quantity';
-import type { CommandSession } from '@loomtiq/write';
+import type { CommandSession, WriteStamp } from '@loomtiq/write';
 import type { ScoringLimits, ScoringParameters } from '../domain/scoring/method';
 import type { ScoringRegistry } from '../domain/scoring/registry';
 
@@ -71,6 +76,15 @@ export interface QualityPorts {
   readonly lookupStockLocationType: (tx: AppDatabase, stockKeyId: string) => Promise<string | null>;
   /** Changes a stock status through inventory (QA-T03). */
   readonly changeStockStatus: (call: NestedCall) => Promise<unknown>;
+  /**
+   * Locks the stock of several status changes before the first of them. A later one that locked its
+   * own stock could deadlock with someone moving the same stock.
+   */
+  readonly lockStockToReject: (
+    session: { readonly tx: AppDatabase; readonly stamp: WriteStamp },
+    branchId: string,
+    lines: ChangeStatusCommand['lines'],
+  ) => Promise<void>;
   /**
    * Of the stock keys a decision or a move to inspection just took stock from, those that still
    * hold more than the other open requests wait for. Runs in its transaction, after the movement.

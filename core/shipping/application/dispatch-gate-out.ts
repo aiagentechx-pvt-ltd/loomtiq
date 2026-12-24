@@ -128,6 +128,15 @@ async function shipLines(
   };
   const looseLines = lines.filter((line) => line.namedUnitId === null);
   const unitLines = unitLinesOf(lines);
+  if (looseLines.length > 0 && unitLines.length > 0) {
+    await ports
+      .lockStockToShip(session, {
+        branchId,
+        stockKeyIds: lines.map((line) => line.stockKeyId),
+        handlingUnitIds: unitLines.map((line) => line.handlingUnitId),
+      })
+      .catch((error: unknown) => rethrowUnitRefusal(number, error));
+  }
   let shipMovementId: string | null = null;
   let shipUnitsMovementId: string | null = null;
   if (unitLines.length > 0) {

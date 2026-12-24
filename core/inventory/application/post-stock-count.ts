@@ -30,8 +30,10 @@ import {
 } from '../infra/stock-count-repository';
 import { assertBranchInScope } from './create-stock';
 import { refuseWith } from './line-support';
+import { lockStockToAdjust } from './lock-stock-first';
 import type { InventoryPorts } from './ports';
-import { postSinkMovement, type SinkCommand } from './post-sink';
+import { postSinkLines, type SinkCommand } from './post-sink';
+import { loadPostingLookups, type PostingLookups } from './posting-lookups';
 import { lockedStockCountOf, stockCountVersionConflict } from './stock-count-lock';
 
 const POSTED_STATE = 'posted' as const;
@@ -130,19 +132,48 @@ function sinkCommandOf(
   };
 }
 
+/**
+ * Several batches lock their stock together first. Their balances are in key order already, but a later
+ * batch would lock its units and make its adjustment keys after the balances of the first.
+ */
+async function lockVariances(
+  session: Session,
+  branchId: string,
+  counted: { readonly variances: readonly VarianceLine[]; readonly lookups: PostingLookups },
+): Promise<void> {
+  await lockStockToAdjust(
+    session,
+    branchId,
+    counted.variances.flatMap(({ stockKeyId, varianceBase }) => {
+      const key = counted.lookups.stockKey(stockKeyId);
+      const gainsStock = compareDecimal(varianceBase, ZERO_QUANTITY) > 0;
+      return key === undefined ? [] : [{ key, gainsStock }];
+    }),
+  );
+}
+
 async function postVarianceBatches(
   session: Session,
   factory: PostStockCountFactoryInput,
-  batches: readonly (readonly VarianceLine[])[],
+  variances: readonly VarianceLine[],
 ): Promise<{ movementIds: string[]; auditedRows: AuditedRow[] }> {
+  const batches = splitIntoBatches(variances, stockCountLimits.adjustmentLinesMax);
+  const lookups = await loadPostingLookups(session.tx, factory.ports, {
+    stockKeyIds: variances.map((variance) => variance.stockKeyId),
+    itemIds: [],
+    locationIds: [],
+  });
+  if (batches.length > 1) {
+    await lockVariances(session, factory.branchId, { variances, lookups });
+  }
   const movementIds: string[] = [];
   const auditedRows: AuditedRow[] = [];
   for (const [batchIndex, batch] of batches.entries()) {
     const command = sinkCommandOf(session.input, batch, batchIndex + FIRST_BATCH_NUMBER);
-    const posted = await postSinkMovement(
+    const posted = await postSinkLines(
       { tx: session.tx, stamp: session.stamp, actor: session.actor, input: command },
       factory,
-      { type: ADJUSTMENT_TYPE, command },
+      { type: ADJUSTMENT_TYPE, command, lookups },
     );
     movementIds.push(posted.movementId);
     auditedRows.push({
@@ -200,8 +231,7 @@ async function postCount(session: Session, factory: PostStockCountFactoryInput) 
     throw stockCountVersionConflict(count);
   }
   await releaseCountFreeze(tx, { stockCountId: count.id, stamp });
-  const batches = splitIntoBatches(variances, stockCountLimits.adjustmentLinesMax);
-  const posted = await postVarianceBatches(session, factory, batches);
+  const posted = await postVarianceBatches(session, factory, variances);
   await setPostedMovements(tx, {
     stockCountId: count.id,
     stamp,
