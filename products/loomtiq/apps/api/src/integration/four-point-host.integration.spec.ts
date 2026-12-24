@@ -13,8 +13,11 @@ const ROLL_LENGTH = { value: '91.0', unit: 'MTR' };
 const ROLL_WIDTH = { value: '57', unit: 'INH' };
 /** Three 4-point holes and one 2-point slub make 14 points on a roll. */
 const FOURTEEN_POINTS = ['hole', 'hole', 'hole', 'slub'] as const;
-/** Nine 4-point holes make 36 points, which is over the limit of the default standard. */
-const OVER_THE_LIMIT = Array.from({ length: 9 }, () => 'hole' as const);
+/**
+ * Sixteen 4-point holes make 64 points: 40.6 per 100 square yards, over the roll limit of 40. With
+ * two rolls of 14 points the lot average is 19.5, still within its limit of 20.
+ */
+const OVER_THE_LIMIT = Array.from({ length: 16 }, () => 'hole' as const);
 const [{ itemCode: SEEDED_FABRIC }] = demoReceivedRollOrder.lines;
 /** The seeded delivery of rolls that is still expected. */
 const ROLL_RECEIPT_INDEX = 3;

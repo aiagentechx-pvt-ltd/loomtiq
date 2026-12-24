@@ -2,7 +2,7 @@
   "standards": [
     {
       "code": "four_point_woven",
-      "version": 1,
+      "version": 2,
       "labelKey": "pack.apparel.standard.four_point_woven",
       "unitLabelKey": "pack.apparel.standard.unit.roll",
       "isDefault": true,
@@ -42,11 +42,11 @@
       "parameters": {
         "classPoints": { "points_1": 1, "points_2": 2, "points_3": 3, "points_4": 4 },
         "unitBands": [
-          { "grade": "a", "upTo": "15", "verdict": "pass" },
-          { "grade": "b", "upTo": "20", "verdict": "within_tolerance" },
+          { "grade": "a", "upTo": "28", "verdict": "pass" },
+          { "grade": "b", "upTo": "40", "verdict": "within_tolerance" },
           { "grade": "c", "upTo": "999999", "verdict": "fail" }
         ],
-        "lotAverageLimit": "16",
+        "lotAverageLimit": "20",
         "areaBasis": { "per": "100", "lengthUnit": "YRD" },
         "lengthCharacteristic": "actual_length",
         "widthCharacteristic": "cuttable_width",
