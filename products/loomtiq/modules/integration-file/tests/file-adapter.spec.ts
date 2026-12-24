@@ -1,0 +1,309 @@
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rename,
+  rm,
+  symlink,
+  unlink,
+  writeFile,
+} from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { outboundRecordKinds, outboundRecordSchema } from '@loomtiq/contracts';
+import type { OutboundDocument } from '../application/adapter-port-draft';
+import { adapterOnNewRoot, filesIn, TENANT } from './file-adapter-fixture';
+import {
+  documentOf,
+  goodsReceipt,
+  ORIGINAL_REFERENCE,
+  recordHeader,
+  REFERENCE,
+  reversalOf,
+} from './record-fixture';
+
+const FILE = `goods_receipt-${REFERENCE}.json`;
+const sent = {
+  kind: 'sent',
+  externalReference: { system: 'file', documentNumber: null, year: null, lines: [] },
+};
+const noTimeLimit = () => new AbortController().signal;
+
+type Setup = Awaited<ReturnType<typeof adapterOnNewRoot>>;
+
+describe('file adapter', () => {
+  let setup: Setup;
+  let elsewhere: string;
+  const readSent = async () =>
+    JSON.parse(await readFile(join(setup.folder, FILE), 'utf8')) as Record<string, unknown>;
+  const send = (document: OutboundDocument = documentOf(), signal = noTimeLimit()) =>
+    setup.adapter.send(setup.target, document, signal);
+  const lookUp = () => setup.adapter.findByReference(setup.target, documentOf());
+
+  beforeEach(async () => {
+    setup = await adapterOnNewRoot();
+    elsewhere = await mkdtemp(join(tmpdir(), 'elsewhere-'));
+  });
+  afterEach(async () => {
+    await setup.remove();
+    await rm(elsewhere, { recursive: true });
+  });
+
+  it('#500 TC1 sends a goods receipt as one JSON file that reads back to the record', async () => {
+    expect(await send()).toEqual(sent);
+
+    expect(await filesIn(setup.folder)).toEqual([FILE]);
+    const file = await readSent();
+    expect(file).toEqual({ reference: REFERENCE, original: null, record: goodsReceipt });
+    expect(outboundRecordSchema.parse(file['record'])).toEqual(goodsReceipt);
+    expect(await readdir(join(setup.folder, '.work'))).toEqual([REFERENCE]);
+  });
+
+  it('#500 TC1 a reversal names the document it reverses', async () => {
+    await send(reversalOf(goodsReceipt));
+
+    expect(await readSent()).toMatchObject({
+      original: { reference: ORIGINAL_REFERENCE, documentNumber: '4711', year: '2026' },
+    });
+  });
+
+  it('#500 TC2 a code that cannot go into a CSV file is a data failure', async () => {
+    const target = { ...setup.target, settings: { folder: 'stock/out', format: 'csv' } };
+    const record = { ...goodsReceipt, branch: { ...recordHeader.branch, code: '=A1' } };
+
+    expect(await setup.adapter.send(target, documentOf(record), noTimeLimit())).toMatchObject({
+      kind: 'failed',
+      errorClass: 'data',
+    });
+    expect(await filesIn(setup.folder)).toEqual([]);
+  });
+
+  it('#500 TC3 the look-up cannot tell before any send, and finds the document after it', async () => {
+    expect(await lookUp()).toEqual({ kind: 'cannot_tell' });
+    await send();
+    expect(await lookUp()).toEqual({ ...sent, kind: 'found' });
+  });
+
+  it('#500 TC3 a second send leaves the sent file as it is', async () => {
+    await send();
+    const before = await readSent();
+
+    expect(await send(documentOf({ ...goodsReceipt, businessDate: '2026-12-25' }))).toEqual(sent);
+
+    expect(await readSent()).toEqual(before);
+  });
+
+  it('#500 TC3 a file the other system took away is still found and is not sent again', async () => {
+    await send();
+    await unlink(join(setup.folder, FILE));
+
+    expect(await lookUp()).toEqual({ ...sent, kind: 'found' });
+    expect(await send()).toEqual(sent);
+    expect(await filesIn(setup.folder)).toEqual([]);
+  });
+
+  it('#500 TC3 a send past its time limit releases nothing, and the retry sends one file', async () => {
+    expect(await send(documentOf(), AbortSignal.abort())).toMatchObject({
+      kind: 'failed',
+      errorClass: 'system_down',
+    });
+    expect(await filesIn(setup.folder)).toEqual([]);
+    expect(await lookUp()).toEqual({ kind: 'absent' });
+
+    expect(await send()).toEqual(sent);
+    expect(await filesIn(setup.folder)).toEqual([FILE]);
+  });
+
+  it('#500 TC3 sends that overlap release the document once, even while the other system takes it', async () => {
+    let takes = 0;
+    const takeFile = async () => {
+      if (!(await filesIn(setup.folder)).includes(FILE)) return;
+      takes += 1;
+      await rename(join(setup.folder, FILE), join(elsewhere, `${takes}`));
+    };
+    const answers = await Promise.all(
+      Array.from({ length: 8 }, async () => {
+        const answer = await send();
+        await takeFile().catch((error: unknown) => {
+          expect(error).toMatchObject({ code: 'ENOENT' });
+        });
+        return answer;
+      }),
+    );
+
+    expect(answers).toEqual(answers.map(() => sent));
+    expect(await filesIn(setup.folder)).toEqual([]);
+    expect(await filesIn(elsewhere)).toHaveLength(1);
+    expect(await readdir(join(setup.folder, '.work'))).toEqual([REFERENCE]);
+  });
+
+  it('#500 TC3 a file the share left beside the document is never taken for it', async () => {
+    await send(documentOf(), AbortSignal.abort());
+    await writeFile(join(setup.folder, '.work', REFERENCE, '.DS_Store'), '');
+
+    expect(await send()).toEqual(sent);
+
+    expect(await filesIn(setup.folder)).toEqual([FILE]);
+    expect(await lookUp()).toEqual({ ...sent, kind: 'found' });
+  });
+
+  it('#500 TC3 a document that waits in the old format is not reported as sent', async () => {
+    await send(documentOf(), AbortSignal.abort());
+    const target = { ...setup.target, settings: { folder: 'stock/out', format: 'csv' } };
+
+    expect(await setup.adapter.send(target, documentOf(), noTimeLimit())).toMatchObject({
+      kind: 'failed',
+      errorClass: 'data',
+      message: expect.stringContaining(FILE) as string,
+    });
+    expect(await filesIn(setup.folder)).toEqual([]);
+  });
+
+  it('#500 TC3 a release the disk refuses is an unknown outcome, and the document stays ready', async () => {
+    await mkdir(join(setup.folder, FILE));
+
+    expect(await send()).toMatchObject({ kind: 'failed', errorClass: 'unknown_outcome' });
+    expect(await lookUp()).toEqual({ kind: 'absent' });
+  });
+
+  it.each(['../x', '/abs', 'a\\b', 'a/b/c/d/e', '', 'a//b', 'x/sandbox', '.work'])(
+    '#500 TC4 refuses the folder "%s"',
+    (folder) => {
+      expect(setup.adapter.checkSettings({ folder, format: 'json' })).toEqual([
+        { key: 'folder', message: expect.any(String) as string },
+      ]);
+    },
+  );
+
+  it('#500 TC4 names a missing setting', () => {
+    expect(setup.adapter.checkSettings({ folder: 'a' }).map(({ key }) => key)).toEqual(['format']);
+  });
+
+  it('#500 TC4 names a setting it does not have', () => {
+    const settings = { folder: 'a', format: 'csv', password: 'x' };
+    expect(setup.adapter.checkSettings(settings).map(({ key }) => key)).toEqual(['password']);
+  });
+
+  it('#500 TC4 takes a folder of four names', () => {
+    expect(setup.adapter.checkSettings({ folder: 'a/b-1/c_2/d', format: 'csv' })).toEqual([]);
+  });
+
+  it('#500 TC4 the test leaves no file behind', async () => {
+    expect(await setup.adapter.test(setup.target)).toEqual([
+      { key: 'folder', result: 'ok', message: null },
+      { key: 'write', result: 'ok', message: null },
+    ]);
+    expect(await readdir(setup.folder)).toEqual(['.work', 'sandbox']);
+    expect(await readdir(join(setup.folder, '.work'))).toEqual([]);
+  });
+
+  it('#500 TC4 the test says when it had to make the folder', async () => {
+    await rm(setup.folder, { recursive: true });
+
+    expect(await setup.adapter.test(setup.target)).toMatchObject([
+      { key: 'folder', result: 'ok', message: expect.stringContaining('mounted') as string },
+      { key: 'write', result: 'ok' },
+    ]);
+  });
+
+  it('#500 TC4 a root that is not there fails the test and the send, and is not made', async () => {
+    await rm(setup.rootPath, { recursive: true });
+
+    expect(await setup.adapter.test(setup.target)).toEqual([
+      { key: 'folder', result: 'failed', message: expect.stringContaining('stock/out') as string },
+    ]);
+    expect(await send()).toMatchObject({ kind: 'failed', errorClass: 'system_down' });
+    expect(await lookUp()).toEqual({ kind: 'cannot_tell' });
+    await expect(readdir(setup.rootPath)).rejects.toThrow('ENOENT');
+  });
+
+  it('#500 TC4 a connection folder that is not there is not made by a send', async () => {
+    await rm(setup.folder, { recursive: true });
+
+    expect(await send()).toMatchObject({ kind: 'failed', errorClass: 'system_down' });
+    await expect(readdir(setup.folder)).rejects.toThrow('ENOENT');
+  });
+
+  it("#500 TC4 refuses a link out of the tenant's folder", async () => {
+    await mkdir(join(elsewhere, '.work'));
+    await rm(setup.folder, { recursive: true });
+    await symlink(elsewhere, setup.folder);
+
+    expect(await send()).toMatchObject({ kind: 'failed', errorClass: 'system_down' });
+    expect(await setup.adapter.test(setup.target)).toMatchObject([{ result: 'failed' }]);
+    expect(await readdir(elsewhere)).toEqual(['.work']);
+  });
+
+  it('#500 TC4 refuses a work folder that is a link', async () => {
+    await rm(join(setup.folder, '.work'), { recursive: true });
+    await symlink(elsewhere, join(setup.folder, '.work'));
+
+    expect(await send()).toMatchObject({ kind: 'failed', errorClass: 'system_down' });
+    expect(await readdir(elsewhere)).toEqual([]);
+  });
+
+  it('#500 TC4 refuses a sandbox folder that is a link to the live folder', async () => {
+    await rm(join(setup.folder, 'sandbox'), { recursive: true });
+    await symlink(setup.folder, join(setup.folder, 'sandbox'));
+    const target = { ...setup.target, sandbox: true };
+
+    expect(await setup.adapter.send(target, documentOf(), noTimeLimit())).toMatchObject({
+      kind: 'failed',
+      errorClass: 'system_down',
+    });
+    expect(await filesIn(setup.folder)).toEqual([]);
+  });
+
+  it("#500 TC4 refuses a document's work folder that is a link", async () => {
+    await writeFile(join(elsewhere, FILE), 'of another tenant');
+    await symlink(elsewhere, join(setup.folder, '.work', REFERENCE));
+
+    expect(await send()).toMatchObject({ kind: 'failed', errorClass: 'system_down' });
+    expect(await filesIn(setup.folder)).toEqual([]);
+  });
+
+  it('#500 TC4 a work folder that is no folder is the other system being down', async () => {
+    await rm(join(setup.folder, '.work'), { recursive: true });
+    await writeFile(join(setup.folder, '.work'), '');
+
+    expect(await send()).toMatchObject({ kind: 'failed', errorClass: 'system_down' });
+  });
+
+  it('#500 TC5 a sandbox send goes under sandbox/ only', async () => {
+    const target = { ...setup.target, sandbox: true };
+
+    expect(await setup.adapter.send(target, documentOf(), noTimeLimit())).toEqual(sent);
+
+    expect(await filesIn(join(setup.folder, 'sandbox'))).toEqual([FILE]);
+    expect(await filesIn(setup.folder)).toEqual([]);
+    expect(await lookUp()).toEqual({ kind: 'cannot_tell' });
+  });
+
+  it('#500 TC6 states what it can do', () => {
+    expect(setup.adapter.key).toBe('file');
+    expect(setup.adapter.capabilities).toEqual({
+      documentScope: 'whole_document',
+      lookupByReference: true,
+      returnsDocumentNumber: false,
+      reverses: true,
+      transferAsPurchaseOrder: false,
+      dryRun: false,
+      flows: [...outboundRecordKinds],
+    });
+    expect(
+      setup.adapter.settingFields.map(({ key, kind, choices }) => [key, kind, choices]),
+    ).toEqual([
+      ['folder', 'text', []],
+      ['format', 'choice', ['json', 'csv']],
+    ]);
+  });
+
+  it('#500 a tenant id or a reference that is not an id is a programming error', async () => {
+    await expect(
+      setup.adapter.send({ ...setup.target, tenantId: '..' }, documentOf(), noTimeLimit()),
+    ).rejects.toThrow('tenant');
+    await expect(send({ ...documentOf(), reference: '../x' })).rejects.toThrow('reference');
+    expect(await readdir(setup.rootPath)).toEqual([TENANT]);
+  });
+});
