@@ -41,6 +41,9 @@ export interface OpenDispatchTargets {
   readonly namedUnitIds: ReadonlySet<string>;
 }
 
+export const DISPATCH_NUMBER_INDEX = 'dispatch_tenant_number_uidx';
+export const DISPATCH_PASS_NUMBER_INDEX = 'dispatch_tenant_pass_number_uidx';
+
 /** Writes one `ready` dispatch and returns its id. */
 export async function insertDispatch(tx: AppDatabase, row: NewDispatch): Promise<string> {
   const { stamp, ...columns } = row;

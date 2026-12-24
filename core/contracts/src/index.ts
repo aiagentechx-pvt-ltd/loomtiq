@@ -1493,6 +1493,8 @@ export {
   type DocumentHistoryRow,
   type StoredHistoryEntry,
 } from './document-history';
+
+export { documentNumberErrors } from './document-number';
 export {
   inviteSupplierUserResultSchema,
   inviteSupplierUserSchema,

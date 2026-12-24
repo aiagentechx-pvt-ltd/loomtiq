@@ -1,5 +1,6 @@
 import {
   allocationErrors,
+  documentNumberErrors,
   handlingUnitErrors,
   inventoryCommandErrors,
   materialRequestErrors,
@@ -30,6 +31,19 @@ const handlingUnitCodes = [
 ] as const;
 
 describe('httpWriteFailure', () => {
+  it('#370 TC3 sends a taken document number as 422 with its own code and message', () => {
+    const { code, message } = documentNumberErrors.numberTaken;
+    const refusal = new InventoryRefusal(code, 'number', message, 'stock_count CNT-00001');
+    expect(httpWriteFailure(refusal)).toMatchObject({
+      status: 422,
+      body: {
+        code,
+        message,
+        fields: [{ field: 'number', message: `${message} (stock_count CNT-00001)` }],
+      },
+    });
+  });
+
   it.each(handlingUnitCodes)(
     'INV-M2-T22 TC5 maps InventoryRefusal $code to 422 with the contract message',
     (entry) => {

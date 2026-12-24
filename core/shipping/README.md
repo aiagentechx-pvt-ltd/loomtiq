@@ -69,6 +69,7 @@ Permission keys: `shipping.dispatch.view`, `shipping.dispatch.save`, `shipping.g
 | Create refused with `stock_on_other_dispatches`            | Free stock (on-hand less reserved less ready dispatches) is below the quantity, or the unit is already on a ready dispatch             |
 | Create refused with `quantity_too_precise`                 | The loose quantity has more decimals than its unit allows (trailing zeros do not count; all of an old fractional balance may still go) |
 | Create refused with `dispatch_too_many_keys`               | The loose lines and the keys inside the named units together pass 500: make two dispatches                                             |
+| Create refused with `number_taken` | Another dispatch has this dispatch or gate pass number, because two companies' series print the same numbers. Save this company's series with other fixed text in its template |
 | Create refused with `WRITE-001` naming a document type     | The company has no `dispatch` or `gate_pass` number series                                                                             |
 | Sheet or lookup fails with "has no name to show"           | The host's `branchNames` port gave no name for the branch: org leaves out one the caller cannot see                                    |
 | Gate-out refused with `dispatch_not_found`                 | The id is unknown, or the dispatch belongs to another branch                                                                           |

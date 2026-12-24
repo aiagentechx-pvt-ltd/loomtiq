@@ -1,4 +1,5 @@
 import {
+  documentNumberErrors,
   itemMasterMessages,
   materialRequestMessages,
   raiseMaterialRequestCommandSchema,
@@ -9,16 +10,28 @@ import {
 import { permissionKey } from '@loomtiq/auth';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { allocate, NumberingError } from '@loomtiq/numbering';
-import type { AuditedRow, CommandDefinition, CommandSession } from '@loomtiq/write';
+import {
+  refuseUniqueViolation,
+  type AuditedRow,
+  type CommandDefinition,
+  type CommandSession,
+} from '@loomtiq/write';
 import { materialRequestSave } from '../domain/permissions';
 import { findItemCopy, findItemVariantCopy } from '../infra/item-copy-repository';
 import { findLocation } from '../infra/location-repository';
 import {
   insertMaterialRequest,
+  MATERIAL_REQUEST_NUMBER_INDEX,
   type NewMaterialRequest,
   type NewMaterialRequestLine,
 } from '../infra/material-request-repository';
-import { baseQuantityOf, newQuantities, refuse, refuseTooManyDecimals } from './line-support';
+import {
+  baseQuantityOf,
+  newQuantities,
+  refuse,
+  refuseTooManyDecimals,
+  refuseWith,
+} from './line-support';
 import type { InventoryPorts } from './ports';
 
 const MATERIAL_REQUEST_NUMBER_TYPE = 'material_request';
@@ -177,7 +190,18 @@ export function raiseMaterialRequestCommand(
         branchId: factory.branchId,
         number,
       });
-      await insertMaterialRequest(tx, { stamp: session.stamp, request, lines });
+      await refuseUniqueViolation(
+        insertMaterialRequest(tx, { stamp: session.stamp, request, lines }),
+        {
+          constraint: MATERIAL_REQUEST_NUMBER_INDEX,
+          refuse: () =>
+            refuseWith(
+              documentNumberErrors.numberTaken,
+              'number',
+              `${MATERIAL_REQUEST_NUMBER_TYPE} ${number}`,
+            ),
+        },
+      );
       return {
         result: {
           commandId: input.commandId,

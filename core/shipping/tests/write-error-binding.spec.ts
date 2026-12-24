@@ -1,15 +1,15 @@
 import 'reflect-metadata';
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { dispatchErrors } from '@loomtiq/contracts';
+import { dispatchErrors, documentNumberErrors } from '@loomtiq/contracts';
 import { WriteError, WriteErrorCode } from '@loomtiq/write';
 import { ShippingController } from '../api/shipping.controller';
 import { httpWriteFailure, WriteErrorFilter } from '../api/write-error.filter';
-import { refuseWith } from '../application/refusal';
+import { refuseWith, type DispatchError } from '../application/refusal';
 
 const controllers = [ShippingController];
 
-function refusalOf(error: (typeof dispatchErrors)[keyof typeof dispatchErrors]): WriteError {
+function refusalOf(error: DispatchError): WriteError {
   try {
     return refuseWith(error, 'dispatchId', 'DSP-00001');
   } catch (caught) {
@@ -33,7 +33,7 @@ describe('shipping controllers answer their own refusals', () => {
     expect(filters.some((filter) => filter instanceof WriteErrorFilter)).toBe(true);
   });
 
-  it.each(Object.values(dispatchErrors))(
+  it.each([...Object.values(dispatchErrors), documentNumberErrors.numberTaken])(
     'FGD-T09 TC3 sends the refusal $code as 422 with its own code',
     (error) => {
       const mapped = httpWriteFailure(refusalOf(error));

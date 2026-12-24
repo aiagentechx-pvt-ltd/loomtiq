@@ -42,5 +42,5 @@ The envelope schemas are also exported from `@loomtiq/write/envelope` so a web a
 | `write_conflict_retry` keeps coming back for one pair of commands | They lock the same rows in opposite order. The error's `cause` is the driver error; take the locks in one sorted order in the module |
 | `AUTH-005` on a known id | Permission is checked before replay, so a result is never leaked |
 | A nested command fails with `idempotency_conflict` | The inner `commandId` was already used with other content |
-| A unique violation is not recognised as your constraint | Check the constraint name in `schema.ts`; `isUniqueViolationOn` matches that name on the driver error, not the English message |
+| A unique violation is not recognised as your constraint | Check the constraint name in `schema.ts`; `isUniqueViolationOn` matches that name on the driver error, not the English message. `refuseUniqueViolation` wraps a write and calls your refusal for that constraint |
 

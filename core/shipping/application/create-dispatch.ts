@@ -3,6 +3,7 @@ import { AuthError, AuthErrorCode, permissionKey } from '@loomtiq/auth';
 import {
   createDispatchSchema,
   dispatchResultSchema,
+  documentNumberErrors,
   type CreateDispatchInput,
   type DispatchResult,
 } from '@loomtiq/contracts';
@@ -10,6 +11,7 @@ import type { AppDatabase } from '@loomtiq/db';
 import { allocate, NumberingError } from '@loomtiq/numbering';
 import type { ResolvedScope } from '@loomtiq/tenancy';
 import {
+  isUniqueViolationOn,
   WriteError,
   WriteErrorCode,
   writeErrorMessage,
@@ -18,9 +20,12 @@ import {
 } from '@loomtiq/write';
 import { dispatchSave } from '../domain/permissions';
 import {
+  DISPATCH_NUMBER_INDEX,
+  DISPATCH_PASS_NUMBER_INDEX,
   findOpenDispatchTargets,
   insertDispatch,
   insertDispatchLines,
+  type NewDispatch,
 } from '../infra/dispatch-repository';
 import {
   assertKeyCount,
@@ -31,6 +36,7 @@ import {
   snapshotRows,
 } from './dispatch-lines';
 import type { ShippingPorts } from './ports';
+import { refuseWith } from './refusal';
 
 const DISPATCH_NUMBER = 'dispatch';
 const GATE_PASS_NUMBER = 'gate_pass';
@@ -67,6 +73,25 @@ async function allocateNumber(
       throw new WriteError(WriteErrorCode.invalid, writeErrorMessage(WriteErrorCode.invalid), {
         fields: [{ field: 'number', message: `${NO_NUMBER_SERIES} (${ask.documentType})` }],
       });
+    }
+    throw error;
+  }
+}
+
+/** Two number series can print one number, so a number another dispatch holds is refused by name. */
+async function insertDispatchOrRefuse(tx: AppDatabase, row: NewDispatch): Promise<string> {
+  try {
+    return await insertDispatch(tx, row);
+  } catch (error) {
+    if (isUniqueViolationOn(error, DISPATCH_NUMBER_INDEX)) {
+      refuseWith(documentNumberErrors.numberTaken, 'number', `${DISPATCH_NUMBER} ${row.number}`);
+    }
+    if (isUniqueViolationOn(error, DISPATCH_PASS_NUMBER_INDEX)) {
+      refuseWith(
+        documentNumberErrors.numberTaken,
+        'number',
+        `${GATE_PASS_NUMBER} ${row.passNumber}`,
+      );
     }
     throw error;
   }
@@ -116,7 +141,7 @@ export function createDispatchCommand(
       const number = await allocateNumber(tx, { companyId, documentType: DISPATCH_NUMBER });
       const passNumber = await allocateNumber(tx, { companyId, documentType: GATE_PASS_NUMBER });
       const passCode = `${PASS_CODE_PREFIX}${randomUUID()}`;
-      const dispatchId = await insertDispatch(tx, {
+      const dispatchId = await insertDispatchOrRefuse(tx, {
         branchId,
         number,
         businessDate,

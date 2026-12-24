@@ -1,4 +1,5 @@
 import { eq } from 'drizzle-orm';
+import { documentNumberErrors } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import { asUser, useTestDatabase } from '@loomtiq/testing';
 import { executeCommand, type CommandDefinition } from '@loomtiq/write';
@@ -74,6 +75,27 @@ async function storedRequest(id: string) {
     tx.select().from(materialRequest).where(eq(materialRequest.id, id)),
   );
   return rows[0];
+}
+
+async function insertRequestNumbered(number: string, toLocationId: string): Promise<string> {
+  const user = clerk();
+  const id = uuidv7();
+  await asUser(database, user, (tx) =>
+    tx.insert(materialRequest).values({
+      id,
+      tenantId: user.tenantId,
+      branchId: branchId(),
+      createdBy: user.id,
+      updatedBy: user.id,
+      number,
+      state: 'open',
+      neededBy: '2026-12-15',
+      raisedOn: '2026-12-10',
+      toLocationId,
+      raisedByName: user.email,
+    }),
+  );
+  return id;
 }
 
 async function raiseOne() {
@@ -247,5 +269,26 @@ describe('MRI-T05 raise and cancel a material request', () => {
       ),
     ).rejects.toMatchObject({ code: 'WRITE-002' });
     expect((await storedRequest(id))?.state).toBe('open');
+  });
+});
+
+describe('a material request number another request holds', () => {
+  beforeEach(async () => {
+    await database.reset();
+    await seedMaterialRequestSeries();
+  });
+
+  it('#370 TC3 is refused naming the number, and stores no request', async () => {
+    const toLocationId = await seedLocation('production');
+    const itemId = await seedItem({ unit: 'KGM' });
+    const holderId = await insertRequestNumbered('MR-00001', toLocationId);
+
+    await expect(run(raise(), raiseBody(toLocationId, [line(itemId)]))).rejects.toMatchObject({
+      refusalCode: documentNumberErrors.numberTaken.code,
+      fields: [{ field: 'number', message: expect.stringContaining('material_request MR-00001') }],
+    });
+
+    const stored = await asUser(database, clerk(), (tx) => tx.select().from(materialRequest));
+    expect(stored.map((request) => request.id)).toEqual([holderId]);
   });
 });

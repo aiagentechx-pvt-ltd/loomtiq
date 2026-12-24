@@ -278,6 +278,8 @@ export async function sumReceivedByOrderLine(
   return new Map(rows.map((row) => [row.orderLineId, row.received ?? '0']));
 }
 
+export const GOODS_RECEIPT_NUMBER_INDEX = 'goods_receipt_tenant_number_uidx';
+
 /** Moves a draft to its next status, only if the stored version is still the one read. */
 export async function moveGoodsReceipt(
   tx: AppDatabase,

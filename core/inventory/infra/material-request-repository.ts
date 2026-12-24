@@ -37,6 +37,8 @@ export interface NewMaterialRequestLine {
   requestedBase: string;
 }
 
+export const MATERIAL_REQUEST_NUMBER_INDEX = 'material_request_tenant_number_uidx';
+
 export async function insertMaterialRequest(
   tx: AppDatabase,
   input: {
