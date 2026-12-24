@@ -41,6 +41,7 @@ export {
   resolvePlaceRule,
   suggestPlaces,
   zoneTakesStatuses,
+  outboxEventSave,
   permissions,
   postgresSchema,
   receiptSave,
@@ -166,6 +167,11 @@ export {
   readOutboxEventsByIds,
   type OutboxEvent,
 } from './application/read-outbox-events';
+export {
+  pruneOutboxEvents,
+  type ExpiredOutboxEvent,
+  type OutboxPruningResult,
+} from './application/prune-outbox-events';
 export { readMovements } from './application/read-movements';
 export {
   readMaterialRequest,

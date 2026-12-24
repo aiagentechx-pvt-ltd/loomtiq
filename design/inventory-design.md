@@ -508,7 +508,7 @@ Checked by tests and by a nightly production job:
 - **Runbooks:**
   - reverse a wrong posting;
   - rebuild balances for a branch;
-  - replay the outbox from a point;
+  - replay the outbox from a point (events older than the days kept are deleted, #1337);
   - close a period;
   - add ledger partitions ahead;
   - investigate a drift alert.
