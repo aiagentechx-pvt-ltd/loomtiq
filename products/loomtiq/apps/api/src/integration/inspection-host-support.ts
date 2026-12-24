@@ -174,7 +174,11 @@ function receiptSteps(step: Step) {
  */
 export function useInspectionHost(
   database: TestDatabase,
-  host: { printNetworks?: string; printerSender?: PrinterSender } = {},
+  host: {
+    printNetworks?: string;
+    printerSender?: PrinterSender;
+    integrationFileRoot?: string;
+  } = {},
 ) {
   let app: INestApplication;
   let baseUrl: string;
@@ -202,6 +206,8 @@ export function useInspectionHost(
   return {
     /** The token issuer of this host, for a spec that makes users of its own roles. */
     issuer: () => issuer,
+    /** For a request that is not JSON, such as an upload. */
+    baseUrl: () => baseUrl,
     attempt,
     step,
     startShift: shiftStarter(database, () => issuer),

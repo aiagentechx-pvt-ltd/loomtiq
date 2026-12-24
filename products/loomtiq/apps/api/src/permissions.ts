@@ -1,5 +1,6 @@
 import { permissions as accessPermissions } from '@loomtiq/access';
 import { permissions as gatePermissions } from '@loomtiq/gate';
+import { permissions as integrationPermissions } from '@loomtiq/integration';
 import { permissions as inventoryPermissions } from '@loomtiq/inventory';
 import { permissions as labellingPermissions } from '@loomtiq/labelling';
 import { permissions as workforcePermissions } from '@loomtiq/workforce';
@@ -25,4 +26,5 @@ export const registeredPermissions = [
   ...gatePermissions,
   ...shippingPermissions,
   ...labellingPermissions,
+  ...integrationPermissions,
 ];

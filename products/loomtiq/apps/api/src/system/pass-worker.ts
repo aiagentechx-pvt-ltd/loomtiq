@@ -9,6 +9,7 @@ export interface PassJob {
 export interface PassWorkerOptions {
   /** The name in the log. */
   name: string;
+  /** 0 starts no timer: only a test that runs the passes itself asks for that. */
   intervalMs: number;
   /** Runs after the last pass, such as closing the job's pool. */
   onStop: () => Promise<void>;
@@ -28,6 +29,9 @@ export class PassWorker implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   onApplicationBootstrap(): void {
+    if (this.options.intervalMs <= 0) {
+      return;
+    }
     this.timer = setInterval(() => {
       this.tick();
     }, this.options.intervalMs);
