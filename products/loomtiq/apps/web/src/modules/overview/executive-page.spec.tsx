@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import type { InboundSummary, WorklistRow } from '@loomtiq/contracts';
-import { connectionSamples, MemoryIntegrationApi } from '@loomtiq/integration/ui';
+import { integrationSampleIds, MemoryIntegrationApi } from '@loomtiq/integration/ui';
 import { MemoryInventoryMeasuresApi, MemoryInventoryReadApi } from '@loomtiq/inventory/ui';
 import { MemoryPurchasingMeasuresApi, MemoryPurchasingReadApi } from '@loomtiq/purchasing/ui';
 import { MemoryQualityReadApi, readyRequestSample } from '@loomtiq/quality/ui';
@@ -69,8 +69,6 @@ const stockRight = { module: 'inventory', menu: 'stock', actions: ['view'] };
 const decideRight = { module: 'quality', menu: 'disposition', actions: ['save'] };
 const postingsRight = { module: 'integration', menu: 'delivery', actions: ['view'] };
 const allRights = [arrivalsRight, inspectionRight, stockRight, decideRight, postingsRight];
-
-const [firstConnection] = connectionSamples;
 
 const summary: InboundSummary = {
   businessDate: '2026-12-23',
@@ -165,10 +163,13 @@ function cardNames() {
   return screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent);
 }
 
+beforeEach(() => {
+  session.activeBranchId = integrationSampleIds.firstBranch;
+});
+
 afterEach(() => {
   cleanup();
   session.grants = [];
-  session.activeBranchId = connectionSamples[0]?.branch.id ?? null;
 });
 
 describe('executive page', () => {
@@ -352,10 +353,14 @@ describe('executive page', () => {
     usePorts();
     renderPage();
 
-    await userEvent.setup().click(await screen.findByRole('button', { name: /^ERP postings/ }));
+    await screen.findByText('ERP postings pending / failed: loaded');
+
+    await userEvent.setup().click(screen.getByRole('button', { name: /^ERP postings/ }));
 
     expect(
-      screen.getByText(`Opened /connectors/runs?connection=${firstConnection.id}`),
+      screen.getByText(
+        `Opened /connectors/runs?connection=${integrationSampleIds.healthyConnection}`,
+      ),
     ).toBeInTheDocument();
   });
 

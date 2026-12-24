@@ -60,18 +60,18 @@ export function PostingsTile({ api, branchId, onOpen }: PostingsTileProps) {
     return null;
   }
   // When the connections did not load, the figures still show: the backlog has its own answer.
-  const connected =
+  const branchHealth =
     connections.kind === 'ready'
       ? connections.value.rows.find(({ branch }) => branch.id === branchId)
       : undefined;
-  if (connections.kind === 'ready' && connected === undefined) {
+  if (connections.kind === 'ready' && branchHealth === undefined) {
     return null;
   }
   return (
     <BacklogTile
       api={api}
       onOpen={() => {
-        onOpen(connected?.connection.id);
+        onOpen(branchHealth?.connection.id);
       }}
     />
   );

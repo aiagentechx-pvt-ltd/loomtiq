@@ -322,8 +322,8 @@ export default function ExecutivePage() {
   const rights = useExecutiveRights();
   const branchId = useSession().menu?.activeBranchId;
   const [period, setPeriod] = useState<ReportPeriod>('last_30_days');
-  const hasTiles = rights.canSeeArrivals || rights.canSeeStock || rights.canSeePostings;
-  if (!hasTiles && !rights.canSeeInspections) {
+  const canSeeTiles = rights.canSeeArrivals || rights.canSeeStock || rights.canSeePostings;
+  if (!canSeeTiles && !rights.canSeeInspections) {
     return <AccessDenied code="AUTH-005" />;
   }
   const openPath = (path: string) => {
@@ -338,7 +338,7 @@ export default function ExecutivePage() {
         rights.canSeeArrivals ? <PeriodFilter period={period} onChange={setPeriod} /> : undefined
       }
     >
-      {hasTiles ? (
+      {canSeeTiles ? (
         <ExecutiveTiles
           period={period}
           receivingApi={rights.canSeeArrivals ? apis.receivingMeasures : undefined}

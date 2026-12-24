@@ -8,14 +8,18 @@ import { PostingsTile } from './postings-tile';
 /** A branch with a connection, and the backlog the server counts there. */
 async function connectedBranch(backlog: Partial<IntegrationBacklog> = {}) {
   const api = new MemoryIntegrationApi({ withSampleConnections: true });
-  api.backlog = vi.fn(() =>
+  const countBacklog = vi.fn(() =>
     Promise.resolve({ pending: 0, failed: 0, olderThanOneDay: 0, ...backlog }),
   );
   const [row] = (await api.health()).rows;
   if (row === undefined) {
     throw new Error('The sample store has no connection.');
   }
-  return { api, branchId: row.branch.id, connectionId: row.connection.id };
+  return {
+    api: Object.assign(api, { backlog: countBacklog }),
+    branchId: row.branch.id,
+    connectionId: row.connection.id,
+  };
 }
 
 function renderTile({
@@ -46,6 +50,26 @@ describe('the postings tile', () => {
     );
   });
 
+  it.each([
+    { counted: { pending: 1, failed: 1 }, isBad: true },
+    { counted: { pending: 1, olderThanOneDay: 1 }, isBad: true },
+    { counted: { pending: 1 }, isBad: false },
+  ])(
+    '#1283 TC1 draws the detail of $counted in the bad tone: $isBad',
+    async ({ counted, isBad }) => {
+      const { api, branchId } = await connectedBranch(counted);
+      // A failed read is always drawn in the bad tone, so its colour is the one to compare with.
+      api.backlog.mockRejectedValueOnce(new Error('The count is not there.'));
+      renderTile({ api, branchId });
+      const badColour = (await screen.findByText('Did not load. Try again')).style.color;
+
+      await userEvent.setup().click(screen.getByRole('button'));
+
+      const detail = await screen.findByText(/older than 24 h$/);
+      expect(detail.style.color === badColour).toBe(isBad);
+    },
+  );
+
   it('#1283 TC1 shows zeros at a connected branch where everything was posted', async () => {
     renderTile(await connectedBranch());
 
@@ -54,6 +78,17 @@ describe('the postings tile', () => {
     expect(screen.getByRole('button')).toHaveTextContent(
       'ERP postings pending / failed00 failed, 0 older than 24 h',
     );
+  });
+
+  it('#1283 TC1 says when the count did not load, and reads again when it is pressed', async () => {
+    const { api, branchId } = await connectedBranch({ pending: 2 });
+    api.backlog.mockRejectedValueOnce(new Error('The count is not there.'));
+    const onOpen = renderTile({ api, branchId });
+
+    await userEvent.setup().click(await screen.findByRole('button', { name: /Did not load/ }));
+
+    expect(await screen.findByText('0 failed, 0 older than 24 h')).toBeVisible();
+    expect(onOpen).not.toHaveBeenCalled();
   });
 
   it('#1283 TC2 is not drawn, and does not count, at a branch without a connection', async () => {
