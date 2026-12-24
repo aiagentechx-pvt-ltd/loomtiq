@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { useNavigate } from 'react-router';
 import type { InboundSummary, ReportPeriod, WorklistPage, WorklistRow } from '@loomtiq/contracts';
+import { httpIntegrationApi } from '@loomtiq/integration/ui';
 import {
   httpInventoryMeasuresApi,
   httpInventoryReadApi,
@@ -23,6 +24,7 @@ import {
 } from '@loomtiq/ui/form';
 import { AccessDenied, PageFrame, useMessages, type Crumb } from '@loomtiq/ui/shell';
 import { useSession } from '../../session/session';
+import { runsAddress } from '../integration/connector-addresses';
 import { allows } from '../registry';
 import { ExecutiveTiles } from './executive-tiles';
 import { LoadedCard, useRetry } from './loaded-card';
@@ -189,7 +191,8 @@ function useExecutiveApis() {
   const [inventory] = useState(() => httpInventoryReadApi());
   const [receivingMeasures] = useState(() => httpPurchasingMeasuresApi());
   const [stockMeasures] = useState(() => httpInventoryMeasuresApi());
-  return { purchasing, quality, inventory, receivingMeasures, stockMeasures };
+  const [integration] = useState(() => httpIntegrationApi());
+  return { purchasing, quality, inventory, receivingMeasures, stockMeasures, integration };
 }
 
 interface ExecutiveRights {
@@ -197,6 +200,7 @@ interface ExecutiveRights {
   canSeeInspections: boolean;
   canSeeStock: boolean;
   canDecide: boolean;
+  canSeePostings: boolean;
 }
 
 /** The reads need the exact view action the server checks; any action on the screen is not enough. */
@@ -207,6 +211,7 @@ function useExecutiveRights(): ExecutiveRights {
     canSeeInspections: allows(menu, 'quality.request.view'),
     canSeeStock: allows(menu, 'inventory.stock.view'),
     canDecide: allows(menu, 'quality.disposition.save'),
+    canSeePostings: allows(menu, 'integration.delivery.view'),
   };
 }
 
@@ -258,8 +263,10 @@ export default function ExecutivePage() {
   const navigate = useNavigate();
   const apis = useExecutiveApis();
   const rights = useExecutiveRights();
+  const branchId = useSession().menu?.activeBranchId;
   const [period, setPeriod] = useState<ReportPeriod>('last_30_days');
-  if (!rights.canSeeArrivals && !rights.canSeeInspections && !rights.canSeeStock) {
+  const canSeeTiles = rights.canSeeArrivals || rights.canSeeStock || rights.canSeePostings;
+  if (!canSeeTiles && !rights.canSeeInspections) {
     return <AccessDenied code="AUTH-005" />;
   }
   const openPath = (path: string) => {
@@ -274,11 +281,22 @@ export default function ExecutivePage() {
         rights.canSeeArrivals ? <PeriodFilter period={period} onChange={setPeriod} /> : undefined
       }
     >
-      {rights.canSeeArrivals || rights.canSeeStock ? (
+      {canSeeTiles ? (
         <ExecutiveTiles
           period={period}
           receivingApi={rights.canSeeArrivals ? apis.receivingMeasures : undefined}
           stockApi={rights.canSeeStock ? apis.stockMeasures : undefined}
+          postings={
+            rights.canSeePostings && branchId
+              ? {
+                  api: apis.integration,
+                  branchId,
+                  onOpen: (connectionId) => {
+                    openPath(runsAddress(connectionId));
+                  },
+                }
+              : undefined
+          }
           onOpenInbound={() => {
             openPath(INBOUND_PATH);
           }}

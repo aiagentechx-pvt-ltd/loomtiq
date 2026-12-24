@@ -3,7 +3,10 @@ import { KpiTile, textOrDash, useLoaded } from '@loomtiq/ui/form';
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
 
 export type Translate = ReturnType<typeof useMessages>;
-export type TileFigures = Pick<ComponentProps<typeof KpiTile>, 'value' | 'delta' | 'detail'>;
+export type TileFigures = Pick<
+  ComponentProps<typeof KpiTile>,
+  'value' | 'delta' | 'detail' | 'detailTone'
+>;
 
 /**
  * One read of the tiles, and a way to run it again. Wrap `load` in `useCallback`, as `useLoaded` asks.
