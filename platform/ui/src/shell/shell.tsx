@@ -386,8 +386,8 @@ function ModulesLauncherControls({
   launchable,
   selectedKey,
   launcherOpen,
-  setLauncherOpen,
-  launcherButton,
+  opener,
+  onToggle,
   closeLauncher,
   onNavigate,
 }: {
@@ -396,8 +396,8 @@ function ModulesLauncherControls({
   launchable: ReturnType<typeof deriveNav>['modules'];
   selectedKey?: string;
   launcherOpen: boolean;
-  setLauncherOpen: (value: boolean | ((was: boolean) => boolean)) => void;
-  launcherButton: RefObject<HTMLButtonElement | null>;
+  opener: RefObject<HTMLElement | null>;
+  onToggle: (opener: HTMLElement) => void;
   closeLauncher: () => void;
   onNavigate?: (key: string) => void;
 }) {
@@ -406,24 +406,23 @@ function ModulesLauncherControls({
   return (
     <>
       <Button
-        ref={launcherButton}
         type="text"
         aria-label={t('shell.modules.title')}
         aria-haspopup="dialog"
         aria-expanded={launcherOpen}
         className={triggerClass}
         icon={<IconGrid />}
-        onClick={() => setLauncherOpen((was) => !was)}
+        onClick={(event) => onToggle(event.currentTarget)}
       />
       <ModulesLauncherPanel
         open={launcherOpen}
-        opener={launcherButton}
+        opener={opener}
         modules={launchable}
         selectedKey={selectedKey}
         pinned={pins}
         onClose={closeLauncher}
         onOpen={(screenKey) => {
-          setLauncherOpen(false);
+          closeLauncher();
           onNavigate?.(screenKey);
         }}
         onPin={(key, pin) =>
@@ -558,7 +557,12 @@ export function AppShell({
   const scopeChange = useScopeChange(scope, inKit);
   const openScreens = useOpenScreens(navigation, flags, selectedKey, onNavigate);
   const [launcherOpen, setLauncherOpen] = useState(false);
-  const launcherButton = useRef<HTMLButtonElement>(null);
+  // The header's All modules button or the rail's More, whichever was pressed last.
+  const launcherOpener = useRef<HTMLElement>(null);
+  const toggleLauncher = (opener: HTMLElement) => {
+    launcherOpener.current = opener;
+    setLauncherOpen((was) => !was);
+  };
   const closeLauncher = useCallback(() => setLauncherOpen(false), []);
   // The modules the user may open, besides fixed ones (My Home), and the ones on the rail.
   const launchable = useMemo(
@@ -607,8 +611,8 @@ export function AppShell({
           launchable={launchable}
           selectedKey={selectedKey}
           launcherOpen={launcherOpen}
-          setLauncherOpen={setLauncherOpen}
-          launcherButton={launcherButton}
+          opener={launcherOpener}
+          onToggle={toggleLauncher}
           closeLauncher={closeLauncher}
           onNavigate={onNavigate}
         />
@@ -652,7 +656,7 @@ export function AppShell({
         statusBar={statusBar ? <StatusBarContent {...statusBar} /> : undefined}
         railKeys={pins}
         railFoot={railFoot}
-        onMore={modules ? () => setLauncherOpen(true) : undefined}
+        onMore={modules ? toggleLauncher : undefined}
       >
         <ShellPageBody
           switching={scope.switching}

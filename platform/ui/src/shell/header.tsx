@@ -324,7 +324,7 @@ function BranchLabel({
       />
       <span className="lq-header-text">{branch}</span>
       {owner ? <span className="lq-header-text lq-branch-owner">{`· ${owner}`}</span> : null}
-      {corporate ? <span className="lq-branch-owner">{t('shell.scope.corporate')}</span> : null}
+      {corporate ? <span className="lq-branch-corporate">{t('shell.scope.corporate')}</span> : null}
     </span>
   );
 }
@@ -565,7 +565,7 @@ export function UserMenu({
         aria-label={t('shell.user.menu')}
         aria-haspopup="menu"
         aria-expanded={open}
-        icon={avatar(shellMetrics.avatar, shellMetrics.keyHintFontSize)}
+        icon={avatar(shellMetrics.avatar, shellMetrics.avatarFontSize)}
       />
     </Dropdown>
   );
@@ -577,6 +577,7 @@ export function Brand({ logoUrl }: { logoUrl?: string }) {
   const { token } = theme.useToken();
   return (
     <Flex
+      className="lq-brand"
       align="center"
       gap={token.sizeXS}
       style={{ flex: 'none', lineHeight: token.lineHeightLG }}
@@ -586,7 +587,7 @@ export function Brand({ logoUrl }: { logoUrl?: string }) {
         className="lq-wordmark"
         style={{
           fontSize: token.fontSizeLG,
-          fontWeight: token.fontWeightStrong,
+          fontWeight: 'var(--lq-font-weight-heading)',
           color: token.colorTextHeading,
         }}
       >
@@ -1374,7 +1375,7 @@ export function HeaderActions({
   const t = useMessages();
   const { token } = theme.useToken();
   return (
-    <Flex align="center" gap={token.sizeXXS} style={{ flex: 'none' }}>
+    <Flex align="center" gap={token.sizeXS} style={{ flex: 'none' }}>
       {onCreate ? (
         <Button aria-label={t('shell.create')} icon={<IconPlus />} onClick={onCreate} />
       ) : null}

@@ -9,8 +9,7 @@ import {
 } from 'react';
 import { UiKitProvider } from '../../../provider/ui-provider';
 import { shellMetrics } from '../../../theme/shell-metrics';
-import { BrandMark } from '../../glyphs';
-import { SearchTrigger } from '../../header';
+import { Brand, SearchTrigger } from '../../header';
 import { ShellFrame } from '../../shell-frame';
 import type { LayoutConfig } from '../config';
 import { useSchemeOf } from '../layout-provider';
@@ -171,7 +170,7 @@ export function LayoutPreview({
             onNavigate={() => undefined}
             onConfigChange={() => undefined}
             openScreens={sampleOpenScreens}
-            header={<BrandMark />}
+            header={<Brand />}
             headerEnd={<SampleHeaderEnd />}
             railFoot={sampleFoot(scheme === 'dark', config.density === 'floor')}
           >

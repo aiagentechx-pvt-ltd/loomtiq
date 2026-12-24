@@ -43,9 +43,13 @@ function RailBody(props: NavPartProps & { onPage: boolean }) {
   const itemMinHeight = chrome?.railItemMinHeight ?? shellMetrics.railItemMinHeight;
   const markerWidth = chrome?.railMarkerWidth ?? shellMetrics.railMarkerWidth;
 
+  const railColumn: CSSProperties & Record<'--lq-rail-glyph', string> = {
+    flex: 'none',
+    '--lq-rail-glyph': `${chrome?.railGlyphSize ?? shellMetrics.glyphSize}px`,
+  };
   const surface = railSurface({ side, inDrawer, onPage, colour, colorScheme, token });
   return (
-    <Flex vertical style={{ flex: 'none' }}>
+    <Flex vertical className="lq-rail-column" style={railColumn}>
       <Flex
         component="nav"
         aria-label={t('shell.nav.label')}

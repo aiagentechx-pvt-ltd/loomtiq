@@ -94,6 +94,14 @@ function appendSchemeExtras(
   vars['--lq-avatar-text'] = c.onAvatar;
 }
 
+/** Variables the shell sets where they apply. These are the values outside it. */
+const shellPlaceVariables = {
+  '--lq-rail-width': `${shellMetrics.railIconsWidth}px`,
+  '--lq-rail-glyph': `${shellMetrics.glyphSize}px`,
+  '--lq-page-inset-block': '0px',
+  '--lq-page-inset-inline': '0px',
+};
+
 export function extraCssVariables(scheme: ColorScheme, density: Density): CSSProperties {
   const c = loomtiqTheme[scheme];
   const t = extraTokens(scheme, density);
@@ -139,6 +147,7 @@ export function extraCssVariables(scheme: ColorScheme, density: Density): CSSPro
     '--lq-font-weight-figure': t.fontWeightFigure,
     '--lq-font-weight-heading': t.fontWeightHeading,
     '--lq-sider-collapsed-width': t.siderCollapsedWidth,
+    ...shellPlaceVariables,
     '--lq-page-title-size': t.pageTitleSize,
     '--lq-header-height': t.headerHeight,
     '--lq-grid-row-height': t.gridRowHeight,

@@ -1,7 +1,13 @@
+/* The breadcrumb stands in a bar of its own, over the full width of the page. The region that holds the
+   page gives its padding, which the bar crosses; outside the shell there is none. */
 .lq-breadcrumb {
   display: flex;
   align-items: center;
-  min-height: 32px;
+  min-height: 44px;
+  margin: calc(-1 * var(--lq-page-inset-block)) calc(-1 * var(--lq-page-inset-inline)) 20px;
+  padding: 0 var(--lq-page-inset-inline);
+  background: var(--lq-surface);
+  border-bottom: 1px solid var(--lq-border);
 }
 
 /* The heading text asks for this much room; when the actions would squeeze it below that, they wrap under it. */
@@ -292,7 +298,8 @@
   pointer-events: none;
 }
 
-/* Shell frame regions (ShellFrame). DOM order follows the visual order for both navigation sides. */
+/* Shell frame regions (ShellFrame). DOM order follows the visual order for both navigation sides, apart
+   from the full-height rail below, which comes after the header. */
 .lq-frame {
   display: flex;
   flex-direction: column;
@@ -303,6 +310,38 @@
   position: relative;
   flex: 1;
   min-height: 0;
+}
+
+/* Not inline, because the full-height rail hides the header's. */
+.lq-brand-mark {
+  display: block;
+  flex: none;
+}
+
+/* The rail of the design's shell stands beside the header. The rail keeps its place in the page, so a
+   change of width or layout never remounts it, and it is moved up over the header's free edge. Its mark
+   and its More button take the place of the header's. */
+.lq-frame[data-rail-full='true'] .lq-frame-header-band {
+  margin-inline-start: var(--lq-rail-width);
+}
+
+.lq-frame[data-rail-full='true'][data-nav-side='end'] .lq-frame-header-band {
+  margin-inline: 0 var(--lq-rail-width);
+}
+
+.lq-frame[data-rail-full='true'] .lq-rail-column {
+  margin-top: calc(-1 * var(--lq-header-height));
+}
+
+.lq-frame[data-rail-full='true'] .lq-frame-header .lq-launcher-trigger,
+.lq-frame[data-rail-full='true'] .lq-frame-header .lq-brand-mark {
+  display: none;
+}
+
+/* The same glyphs are 18px elsewhere; the layout's row sets their size on the rail. */
+.lq-rail-column button svg:not(.lq-brand-mark) {
+  width: var(--lq-rail-glyph);
+  height: var(--lq-rail-glyph);
 }
 
 .lq-frame-column {
@@ -1133,13 +1172,13 @@ a.lq-home-row:hover {
   align-items: center;
   gap: 8px;
   min-width: 0;
-  font-weight: var(--lq-font-weight-label);
+  font-weight: var(--lq-font-weight-heading);
 }
 
 .lq-branch {
   box-sizing: border-box;
   max-width: 100%;
-  height: 36px;
+  height: 40px;
   padding: 0 12px;
   border-radius: 8px;
   color: var(--lq-chrome-text-active);
@@ -1149,7 +1188,8 @@ a.lq-home-row:hover {
 
 /* The owner gives way before the branch. The number is this high because a branch that loses even a
    tenth of a pixel is drawn with an ellipsis. */
-.lq-branch-owner {
+.lq-branch-owner,
+.lq-branch-corporate {
   flex-shrink: 100000;
   color: var(--lq-chrome-text);
 }
@@ -1177,7 +1217,7 @@ a.lq-home-row:hover {
 .lq-search-trigger {
   flex: 0 4 560px;
   min-width: 0;
-  height: 36px;
+  height: 40px;
   margin: 0;
   margin-inline-end: auto;
   padding: 0 6px 0 10px;
@@ -1433,13 +1473,28 @@ a.lq-home-row:hover {
   }
 }
 
+/* On a phone the branch needs the logo's room to be read. The layout preview is a wide stage, whatever
+   the window. */
+@media (max-width: 575px) {
+  .lq-frame:not([data-preview='true']) .lq-brand {
+    display: none;
+  }
+}
+
+/* Below 992px the box leaves out the organisation, because the menu button joins the header. */
+@media (max-width: 991px) {
+  .lq-branch-owner {
+    display: none;
+  }
+}
+
 /* Below 992px the menu button joins the header, and the branch name needs the room: an icon button.
    Only the button: the layout preview's search is a span on a wide stage, whatever the window. The module
    launcher's Esc hint shares the key class and stays. */
 @media (max-width: 991px) {
   button.lq-search-trigger {
     flex: none;
-    width: 36px;
+    width: 40px;
     margin: 0 0 0 auto;
     padding: 0;
     justify-content: center;
