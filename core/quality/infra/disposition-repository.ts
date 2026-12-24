@@ -24,7 +24,7 @@ export const RELEASE_ACTIONS = [RELEASE_ACTION, 'partial_release'] as const;
 /** Its inspection is finished: the lot has a result, and so does each unit that was inspected. */
 export const JUDGED_STATE = 'awaiting_decision';
 /** Until it is decided or cancelled, a request waits for its stock. */
-const WAITING_STATES: readonly (typeof inspectionRequestStates)[number][] = [
+export const WAITING_STATES: readonly (typeof inspectionRequestStates)[number][] = [
   'needs_standard',
   'requested',
   'ready',

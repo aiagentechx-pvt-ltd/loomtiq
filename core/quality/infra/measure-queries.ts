@@ -1,21 +1,8 @@
-import {
-  and,
-  between,
-  eq,
-  inArray,
-  isNotNull,
-  isNull,
-  max,
-  notInArray,
-  sql,
-  type SQL,
-} from 'drizzle-orm';
+import { and, between, eq, inArray, isNotNull, isNull, max, sql, type SQL } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
 import type { DateWindow, ReportWindows } from '@loomtiq/periods';
-import { RELEASE_ACTION, RELEASE_ACTIONS } from './disposition-repository';
+import { RELEASE_ACTION, RELEASE_ACTIONS, WAITING_STATES } from './disposition-repository';
 import { disposition, inspectionRequest } from './schema';
-
-const CLOSED_STATES = ['decided', 'cancelled'];
 
 const countWhere = (condition: SQL | undefined) =>
   sql<number>`(count(*) filter (where ${condition}))::int`.mapWith(Number);
@@ -79,11 +66,12 @@ export async function findReceiptReleases(
   if (receipts.ids.length === 0) {
     return new Map();
   }
-  // A request has at most one disposition, so the join repeats no request.
+  // A request has at most one disposition, so the join repeats no request. Its state is not asked:
+  // a lot with no stock key to move is released too, as `recorded` instead of `posted`.
   const rows = await tx
     .select({
       receiptId: sql<string>`${inspectionRequest.sourceId}`,
-      openRequests: countWhere(notInArray(inspectionRequest.state, CLOSED_STATES)),
+      openRequests: countWhere(inArray(inspectionRequest.state, [...WAITING_STATES])),
       lastReleasedAt: max(disposition.createdAt),
     })
     .from(inspectionRequest)

@@ -52,6 +52,10 @@ describe('quality routes check their own action', () => {
   });
 
   it('#1274 TC6 the measures are read behind the request view permission', () => {
+    expect(Object.getOwnPropertyNames(MeasuresController.prototype)).toEqual([
+      'constructor',
+      'measures',
+    ]);
     expect(Reflect.getMetadata(REQUIRED_PERMISSION, MeasuresController.prototype.measures)).toBe(
       'quality.request.view',
     );
@@ -59,7 +63,7 @@ describe('quality routes check their own action', () => {
 
   it('QA-T03 TC9 every handler has a permission', () => {
     const handlers = Object.getOwnPropertyNames(QualityController.prototype).filter(
-      (name) => name !== 'constructor' && name !== 'callerOf',
+      (name) => name !== 'constructor' && name !== 'reader' && name !== 'callerOf',
     );
     expect(handlers.sort()).toEqual([
       'decide',

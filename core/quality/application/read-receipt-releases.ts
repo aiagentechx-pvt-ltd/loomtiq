@@ -10,11 +10,11 @@ const GOODS_RECEIPT = { module: 'purchasing', type: 'goods_receipt' } as const;
  */
 export function readReceiptReleases(
   tx: AppDatabase,
-  ask: { branchId: string; goodsReceiptIds: readonly string[] },
+  wanted: { branchId: string; goodsReceiptIds: readonly string[] },
 ): Promise<ReadonlyMap<string, ReceiptRelease>> {
   return findReceiptReleases(tx, {
     ...GOODS_RECEIPT,
-    branchId: ask.branchId,
-    ids: ask.goodsReceiptIds,
+    branchId: wanted.branchId,
+    ids: wanted.goodsReceiptIds,
   });
 }

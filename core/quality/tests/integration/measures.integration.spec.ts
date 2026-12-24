@@ -2,7 +2,12 @@ import { eq } from 'drizzle-orm';
 import { AuthError } from '@loomtiq/auth';
 import { worklistPageSchema, type QualityMeasures } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
-import { asUser, countingDatabase, type SeededTenant } from '@loomtiq/testing';
+import {
+  asUser,
+  countingDatabase,
+  type CountingDatabase,
+  type SeededTenant,
+} from '@loomtiq/testing';
 import { WriteErrorCode } from '@loomtiq/write';
 import { MeasuresController } from '../../api/measures.controller';
 import type { QualityDeps } from '../../api/deps';
@@ -50,6 +55,8 @@ interface Lot {
   readonly action?: 'release' | 'partial_release' | 'reject';
   readonly decidedOn?: string | null;
   readonly decidedAt?: Date;
+  /** `recorded` when the lot had no stock key to move. */
+  readonly decisionState?: 'posted' | 'recorded';
   readonly state?: 'ready' | 'awaiting_decision' | 'cancelled';
   readonly kind?: 'incoming' | 'retest';
   readonly previousRequestId?: string;
@@ -91,7 +98,7 @@ async function addLot(lot: Lot, tenant: SeededTenant = home()): Promise<string> 
         branchId,
         requestId,
         action: lot.action,
-        state: 'posted',
+        state: lot.decisionState ?? 'posted',
         decidedByName: 'Inspector A',
         decidedOn: lot.decidedOn === undefined ? IN_WINDOW : lot.decidedOn,
       },
@@ -100,6 +107,7 @@ async function addLot(lot: Lot, tenant: SeededTenant = home()): Promise<string> 
   return requestId;
 }
 
+/** The branch is always the home tenant's, so a reader of another tenant asks for one that is not its own. */
 function readerOn(onBranch: 0 | 1 = 0, tenant: SeededTenant = home()): QualityReader {
   const { tenantId, id: userId, assignment } = tenant.users.corporate;
   return {
@@ -129,10 +137,11 @@ describe('quality measures', () => {
   beforeEach(() => database.reset());
 
   it('#1274 TC1 passes only the lots released whole at their first decision', async () => {
-    for (let released = 0; released < 4; released += 1) {
+    for (let released = 0; released < 3; released += 1) {
       await addLot({ action: 'release' });
     }
-    await addLot({ action: 'partial_release' });
+    await addLot({ action: 'release', decisionState: 'recorded' });
+    await addLot({ action: 'partial_release', decisionState: 'recorded' });
     await addLot({ action: 'reject' });
     await addLot({});
 
@@ -230,14 +239,22 @@ describe('when the lots of a receipt were released', () => {
   });
 
   it('#1274 TC4 takes the newest release, whole or in part, and never a rejection', async () => {
-    const [released, rejected, cancelled] = [uuidv7(), uuidv7(), uuidv7()];
-    await addLot({ receiptId: released, action: 'partial_release', decidedAt: EARLIER });
+    const [twice, released, rejected, cancelled] = [uuidv7(), uuidv7(), uuidv7(), uuidv7()];
+    await addLot({ receiptId: twice, action: 'partial_release', decidedAt: LATER });
+    await addLot({ receiptId: twice, action: 'release', decidedAt: EARLIER });
+    await addLot({
+      receiptId: released,
+      action: 'partial_release',
+      decidedAt: EARLIER,
+      decisionState: 'recorded',
+    });
     await addLot({ receiptId: released, action: 'reject', decidedAt: LATER });
     await addLot({ receiptId: rejected, action: 'reject', decidedAt: LATER });
     await addLot({ receiptId: cancelled, state: 'cancelled' });
 
-    expect(await releasesOf([released, rejected, cancelled, uuidv7()])).toEqual(
+    expect(await releasesOf([twice, released, rejected, cancelled, uuidv7()])).toEqual(
       new Map([
+        [twice, { openRequests: 0, lastReleasedAt: LATER }],
         [released, { openRequests: 0, lastReleasedAt: EARLIER }],
         [rejected, { openRequests: 0, lastReleasedAt: null }],
         [cancelled, { openRequests: 0, lastReleasedAt: null }],
@@ -289,35 +306,44 @@ describe('how long a decision has waited', () => {
   });
 });
 
-describe('the statements of one row and of twenty', () => {
+describe('the statements the reads take', () => {
   const MANY = 20;
+  let counting: CountingDatabase;
+  let receiptIds: string[];
 
-  beforeEach(() => database.reset());
+  beforeAll(() => {
+    counting = countingDatabase(database.appUrl, 2);
+  });
 
-  it('#1274 TC5 are as many, for the receipts asked and for the lots that wait', async () => {
-    const receiptIds = Array.from({ length: MANY }, () => uuidv7());
+  afterAll(() => counting.end());
+
+  beforeEach(async () => {
+    await database.reset();
+    receiptIds = Array.from({ length: MANY }, () => uuidv7());
     for (const receiptId of receiptIds) {
       await addLot({ receiptId, state: 'awaiting_decision' });
     }
-    const counting = countingDatabase(database.appUrl, 2);
-    const reader = { ...readerOn(), db: counting.db };
-    async function statementsOf(run: () => Promise<unknown>) {
-      counting.reset();
-      await run();
-      return counting.statements();
-    }
-    const releases = (goodsReceiptIds: readonly string[]) => () =>
+  });
+
+  async function statementsOf(read: (reader: QualityReader) => Promise<unknown>) {
+    counting.reset();
+    await read({ ...readerOn(), db: counting.db });
+    return counting.statements();
+  }
+
+  it('#1274 TC4 reads the releases of twenty receipts in as many statements as of one', async () => {
+    const releases = (goodsReceiptIds: readonly string[]) => (reader: QualityReader) =>
       inTenantScope(reader, (tx) =>
         readReceiptReleases(tx, { branchId: reader.branchId, goodsReceiptIds }),
       );
-    const page = (pageSize: number) => () => readWorklist(reader, { pageSize });
-    try {
-      expect(await statementsOf(releases(receiptIds))).toBe(
-        await statementsOf(releases(receiptIds.slice(0, 1))),
-      );
-      expect(await statementsOf(page(MANY))).toBe(await statementsOf(page(1)));
-    } finally {
-      await counting.end();
-    }
+    expect(await statementsOf(releases(receiptIds))).toBe(
+      await statementsOf(releases(receiptIds.slice(0, 1))),
+    );
+  });
+
+  it('#1274 TC5 reads a page of twenty waiting lots in as many statements as a page of one', async () => {
+    const page = (pageSize: number) => (reader: QualityReader) =>
+      readWorklist(reader, { pageSize });
+    expect(await statementsOf(page(MANY))).toBe(await statementsOf(page(1)));
   });
 });

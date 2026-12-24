@@ -32,7 +32,7 @@ import { rejectReceiptCommand } from '../application/reject-receipt';
 import { recordResultCommand } from '../application/record-result';
 import { readRequest } from '../application/read-request';
 import { readRequestFindings } from '../application/read-request-findings';
-import { readWorklist } from '../application/read-worklist';
+import { readWorklist, type QualityReader } from '../application/read-worklist';
 import { startInspectionCommand } from '../application/start-inspection';
 import { voidResultLineCommand } from '../application/void-result-line';
 import {
@@ -57,7 +57,7 @@ export class QualityController {
   @RequirePermission(permissionKey(requestView))
   async worklist(@Req() request: QualityRequest, @Query() query: unknown) {
     return {
-      ['data']: await readWorklist(readerOf(signedInWithBranch(request), this.deps), query),
+      ['data']: await readWorklist(this.reader(request), query),
     };
   }
 
@@ -65,7 +65,7 @@ export class QualityController {
   @RequirePermission(permissionKey(requestView))
   async request(@Req() request: QualityRequest, @Param('requestId') requestId: string) {
     return {
-      ['data']: await readRequest(readerOf(signedInWithBranch(request), this.deps), requestId),
+      ['data']: await readRequest(this.reader(request), requestId),
     };
   }
 
@@ -73,10 +73,7 @@ export class QualityController {
   @RequirePermission(permissionKey(requestView))
   async findings(@Req() request: QualityRequest, @Param('requestId') requestId: string) {
     return {
-      ['data']: await readRequestFindings(
-        readerOf(signedInWithBranch(request), this.deps),
-        requestId,
-      ),
+      ['data']: await readRequestFindings(this.reader(request), requestId),
     };
   }
 
@@ -172,10 +169,7 @@ export class QualityController {
   @RequirePermission(permissionKey(inspectionView))
   async inspectionRun(@Req() request: QualityRequest, @Param('requestId') requestId: string) {
     return {
-      ['data']: await readInspectionRun(
-        readerOf(signedInWithBranch(request), this.deps),
-        requestId,
-      ),
+      ['data']: await readInspectionRun(this.reader(request), requestId),
     };
   }
 
@@ -292,6 +286,10 @@ export class QualityController {
       scope: await resolver.resolve(principal.auth),
       actor: { type: 'user', id: principal.auth.userId, label: principal.loginId },
     };
+  }
+
+  private reader(request: QualityRequest): QualityReader {
+    return readerOf(signedInWithBranch(request), this.deps);
   }
 }
 
