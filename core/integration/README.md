@@ -102,7 +102,7 @@ A connected branch therefore refuses every unit until its mappings are saved, al
 - It starts 10 minutes before the cursor, because a posting that commits late has an earlier instant than ones already read. An event that has a delivery on its flow already is left alone. It never reads from before the first flow was switched on.
 - It reads pages of 100 events. Each page is read first, and then stored with the cursor in one command. A pass stops after about 1,000 new events, and the next one goes on from there. A pass that finds nothing new writes nothing, unless there is no cursor yet or the last event it read is more than a minute past it.
 - When someone changes the connection, its unit mappings or a flow before a page is stored, the pass is refused with `connection_changed`. The pages before it stay stored, and the next pass reads the rest.
-- The answer counts events of an unknown type (`notRouted`) once, in the pass that moves the cursor past them. It misses one that commits late, one read by a pass that failed on a later page, and one posted at the very instant where the pass before stopped.
+- The answer counts events of an unknown type (`notRouted`) once, in the pass that moves the cursor past them. It misses one that commits late, one read by a pass that failed on a later page, one posted at the very instant where the pass before stopped, and those of a pass that then finds another worker's run or is told to stop.
 - A flow that is on or paused takes the events posted since it was last switched on. What was posted while it was off is never sent, also after it is switched on again.
 - A reversal is taken only when its original has a delivery on this connection.
 - An event whose record cannot be built becomes a delivery with status `error` and no record, so one bad document does not stop the others.
@@ -127,11 +127,12 @@ A connected branch therefore refuses every unit until its mappings are saved, al
 
 - A delivery that was tried before is looked up by its reference first. Found: it is `delivered`, and nothing is sent.
 - When the last outcome is unknown and the adapter cannot tell either, it is `held` for a person.
-- An error, no answer within the adapter timeout, or an answer that does not fit its shape is an unknown outcome.
+- When it was asked to send, an error, no answer within the adapter timeout, or an answer that cannot be stored is an unknown outcome.
+- When only the look-up fails, nothing was sent. An unknown outcome stays unknown, and a known one counts as `system_down`.
 
-**The record** (`recordAnswerCommand`) stores the attempt and the next status by the retry plan. The answer counts while the delivery has the version the claim gave it. A late answer that the document arrived also settles a delivery that is queued, waiting, held or in error. Any other late answer is dropped, because the worker that took over looks the document up.
+**The record** (`recordAnswerCommand`) stores the attempt and the next status by the retry plan. The answer counts while the delivery has the version the claim gave it. A late answer that the document arrived, which is not in the counts of its closed run, also settles a delivery that is queued, waiting, held or in error. Any other late answer is dropped, because the worker that took over looks the document up.
 
-`runConnection(caller, ports, { connectionId, stop })` is the whole pass: intake, then rounds until nothing is due, the external system is in trouble, 5 minutes have passed, or `stop` is given. A pass that finds nothing makes no run. After an error the run stays open until its lease ends, so a fault is not repeated every few seconds.
+`runConnection(caller, ports, { connectionId, stop })` is the whole pass: intake, then rounds until nothing is due, the external system is in trouble, 5 minutes have passed, or `stop` is given. A pass that finds nothing makes no run. While another worker's run is open, a pass does nothing, intake included. After an error the run stays open until its lease ends, so a fault is not repeated every few seconds.
 
 ## Permissions
 

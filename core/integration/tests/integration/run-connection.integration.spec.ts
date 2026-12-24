@@ -9,6 +9,7 @@ import type {
   SendResult,
 } from '../../index';
 import { eventOf, masters } from '../event-fixture';
+import { transferRecord } from '../transfer-record';
 import { auditedChanges } from './connection-fixture';
 import {
   changeConnection,
@@ -50,12 +51,14 @@ const failure = (
 class ScriptedSystem {
   readonly sent: { readonly document: OutboundDocument; readonly sandbox: boolean }[] = [];
   readonly lookedUp: { readonly reference: string; readonly sandbox: boolean }[] = [];
+  readonly folders: (string | undefined)[] = [];
   sendAnswer: () => Promise<SendResult> = () => Promise.resolve(SENT);
   findAnswer: () => Promise<FindResult> = () => Promise.resolve({ kind: 'absent' });
 
   readonly adapter: IntegrationAdapter = testAdapter({
     send: (target, document) => {
       this.sent.push({ document, sandbox: target.sandbox });
+      this.folders.push(target.settings['folder']);
       return this.sendAnswer();
     },
     findByReference: (target, { reference }) => {
@@ -73,6 +76,7 @@ describe('one pass for a connection', () => {
   let system: ScriptedSystem;
   let events: OutboxEvent[];
   let outboxEvents: () => Promise<OutboxEvent[]>;
+  let outboxEventsById: () => Promise<OutboxEvent[]>;
 
   const pass = async (connectionId: string, stop = new AbortController().signal) =>
     runConnection(
@@ -80,7 +84,7 @@ describe('one pass for a connection', () => {
       {
         adapters: [system.adapter],
         outboxEvents: () => outboxEvents(),
-        outboxEventsById: () => Promise.resolve(events),
+        outboxEventsById: () => outboxEventsById(),
         masters: () => Promise.resolve(masters),
         goodsReceipts: () => Promise.resolve(new Map()),
       },
@@ -102,6 +106,7 @@ describe('one pass for a connection', () => {
     system = new ScriptedSystem();
     events = [];
     outboxEvents = () => Promise.resolve(events);
+    outboxEventsById = () => Promise.resolve(events);
   });
 
   it('#497 TC1 takes in an event, sends it and stores the answer', async () => {
@@ -193,30 +198,36 @@ describe('one pass for a connection', () => {
   });
 
   it.each([
-    { answer: failure('throttled', 120), status: 'waiting', waitsFrom: 119, waitsTo: 121 },
-    { answer: failure('system_down'), status: 'waiting', waitsFrom: 47, waitsTo: 73 },
-    { answer: failure('period_closed'), status: 'held', waitsFrom: null, waitsTo: null },
-  ])(
-    '#497 TC4 follows the retry plan after $answer.errorClass',
-    async ({ answer, status, waitsFrom, waitsTo }) => {
-      const connectionId = await connectedToSend({ retryWaitsMinutes: [1, 5] });
-      const deliveryId = await queueTransfer(connectionId);
-      system.sendAnswer = () => Promise.resolve(answer);
+    { answer: failure('throttled', 120), waitsSeconds: { from: 119, to: 121 } },
+    // The first wait of one minute, 20% more or less.
+    { answer: failure('system_down'), waitsSeconds: { from: 47, to: 73 } },
+  ])('#497 TC4 waits by the retry plan after $answer.errorClass', async (planned) => {
+    const connectionId = await connectedToSend({ retryWaitsMinutes: [1, 5] });
+    const deliveryId = await queueTransfer(connectionId);
+    system.sendAnswer = () => Promise.resolve(planned.answer);
 
-      await pass(connectionId);
+    await pass(connectionId);
 
-      const stored = await deliveryOf(deliveryId);
-      expect(stored).toMatchObject({ status, dataTries: 0 });
-      if (waitsFrom === null) {
-        expect(stored?.nextAttemptAt).toBeNull();
-      } else {
-        const waitSeconds =
-          ((stored?.nextAttemptAt?.getTime() ?? 0) - (stored?.updatedAt.getTime() ?? 0)) / 1_000;
-        expect(waitSeconds).toBeGreaterThanOrEqual(waitsFrom);
-        expect(waitSeconds).toBeLessThanOrEqual(waitsTo);
-      }
-    },
-  );
+    const stored = await deliveryOf(deliveryId);
+    expect(stored).toMatchObject({ status: 'waiting', dataTries: 0 });
+    const waitMs = (stored?.nextAttemptAt?.getTime() ?? 0) - (stored?.updatedAt.getTime() ?? 0);
+    expect(waitMs / 1_000).toBeGreaterThanOrEqual(planned.waitsSeconds.from);
+    expect(waitMs / 1_000).toBeLessThanOrEqual(planned.waitsSeconds.to);
+  });
+
+  it('#497 TC4 holds a document for a person when the period is closed', async () => {
+    const connectionId = await connectedToSend();
+    const deliveryId = await queueTransfer(connectionId);
+    system.sendAnswer = () => Promise.resolve(failure('period_closed'));
+
+    await pass(connectionId);
+
+    expect(await deliveryOf(deliveryId)).toMatchObject({
+      status: 'held',
+      dataTries: 0,
+      nextAttemptAt: null,
+    });
+  });
 
   it('#497 TC4 ends the run when the external system is down, and leaves the rest queued', async () => {
     const connectionId = await connectedToSend();
@@ -303,6 +314,19 @@ describe('one pass for a connection', () => {
       });
     });
 
+    it('#497 TC5 is still only looked up where it went when the sandbox switch moves after a failed look-up', async () => {
+      const { connectionId } = await unsureDelivery();
+      system.findAnswer = () => Promise.reject(new Error('Still no line.'));
+      await pass(connectionId);
+      await letWaitsPass();
+      await changeConnection({ sandbox: true });
+
+      await pass(connectionId);
+
+      expect(system.lookedUp.map(({ sandbox }) => sandbox)).toEqual([false, false]);
+      expect(system.sent).toHaveLength(1);
+    });
+
     it('#497 TC5 looks where it went, and only then sends to the target of today', async () => {
       const { connectionId } = await unsureDelivery();
       await changeConnection({ sandbox: true });
@@ -369,12 +393,17 @@ describe('one pass for a connection', () => {
   });
 
   it('#497 TC7 never calls the adapter for a quantity with too many decimals', async () => {
-    const connectionId = await connectedToSend({ unitMappingsVersion: 2 });
-    await queueTransfer(connectionId);
+    const connectionId = await connectedToSend();
+    const record = transferRecord('1.2355');
+    const deliveryId = await queueTransfer(connectionId, { record });
 
     await pass(connectionId);
 
     expect(system.sent).toEqual([]);
+    expect(await deliveryOf(deliveryId)).toMatchObject({
+      status: 'error',
+      errorMessage: expect.stringContaining('more decimals'),
+    });
     expect(await storedRuns()).toEqual([expect.objectContaining({ sent: 0, failed: 1 })]);
   });
 
@@ -443,5 +472,86 @@ describe('one pass for a connection', () => {
     await expect(pass(connectionId)).rejects.toThrow('The outbox cannot be read.');
 
     expect(system.sentIds).toEqual([deliveryId]);
+  });
+
+  it('#497 TC5 drops a late answer that did not arrive, after another worker took over', async () => {
+    const connectionId = await connectedToSend();
+    const deliveryId = await queueTransfer(connectionId);
+    system.sendAnswer = async () => {
+      await changeDeliveries({ id: deliveryId }, { leaseUntil: longAgo });
+      await expireRuns();
+      system.sendAnswer = () => Promise.resolve(SENT);
+      await pass(connectionId);
+      return failure('data');
+    };
+
+    await pass(connectionId);
+
+    expect(await deliveryOf(deliveryId)).toMatchObject({ status: 'delivered', errorClass: null });
+  });
+
+  it.each([
+    ['a character that is not text', '50\u000000'],
+    ['more than it can hold', '5'.repeat(9_000)],
+  ])('#497 TC5 is unsure when the document number has %s', async (_fault, documentNumber) => {
+    const connectionId = await connectedToSend();
+    const deliveryId = await queueTransfer(connectionId);
+    system.sendAnswer = () =>
+      Promise.resolve({ kind: 'sent', externalReference: numbered(documentNumber) });
+
+    await pass(connectionId);
+
+    expect(await deliveryOf(deliveryId)).toMatchObject({
+      status: 'waiting',
+      errorClass: 'unknown_outcome',
+      errorMessage: expect.stringContaining('cannot be stored'),
+    });
+  });
+
+  it('#497 TC8 uses the settings a person saved while the run was going on', async () => {
+    const connectionId = await connectedToSend();
+    await queueTransfer(connectionId);
+    await queueTransfer(connectionId);
+    system.sendAnswer = async () => {
+      await changeConnection({ settings: { folder: 'moved' } });
+      return SENT;
+    };
+
+    await pass(connectionId);
+
+    expect(system.folders).toEqual(['outbound', 'moved']);
+  });
+
+  it('#497 TC9 takes in nothing while another worker has the run', async () => {
+    const connectionId = await connectedToSend();
+    await queueTransfer(connectionId);
+    let reads = 0;
+    system.sendAnswer = async () => {
+      outboxEvents = () => {
+        reads += 1;
+        return Promise.resolve([]);
+      };
+      await pass(connectionId);
+      return SENT;
+    };
+
+    await pass(connectionId);
+
+    expect(reads).toBe(0);
+    expect(await storedRuns()).toHaveLength(1);
+  });
+
+  it('#497 TC9 leaves the run open after a fault, and closes it once its lease has ended', async () => {
+    const connectionId = await connectedToSend();
+    await queueTransfer(connectionId, { record: null });
+    outboxEventsById = () => Promise.reject(new Error('The outbox cannot be read.'));
+    await expect(pass(connectionId)).rejects.toThrow('The outbox cannot be read.');
+    expect(await storedRuns()).toEqual([expect.objectContaining({ finishedAt: null })]);
+
+    outboxEventsById = () => Promise.resolve([]);
+    await expireRuns();
+    await pass(connectionId);
+
+    expect((await storedRuns()).map(({ finishedAt }) => finishedAt !== null)).toEqual([true, true]);
   });
 });

@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
+import { movementKey } from '../domain/intake-plan';
 import { delivery } from './delivery-schema';
 
 export type DeliveryRow = typeof delivery.$inferSelect;
@@ -91,6 +92,12 @@ export function findDeliveriesByOrderingKey(
       ),
     );
 }
+
+/** Finds the delivery of a movement among these: `movementKey` of its event name and id. */
+export const deliveriesByMovement = (
+  deliveries: readonly DeliveryOfKey[],
+): ReadonlyMap<string, DeliveryOfKey> =>
+  new Map(deliveries.map((row) => [movementKey(row.sourceEventName, row.sourceMovementId), row]));
 
 /** These deliveries of a connection, oldest first. */
 export function findDeliveries(

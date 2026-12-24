@@ -128,9 +128,10 @@ type DeliveryValues = Pick<
   | 'externalSystem'
   | 'externalDocumentNumber'
   | 'externalYear'
+  | 'externalLines'
 >;
 
-/** The record goes in as its hash: it can be larger than one audit value may be. */
+/** The record and the external lines go in as hashes: they can be larger than one audit value may be. */
 function deliveryFields(values: DeliveryValues) {
   return {
     record_hash: values.record && payloadHash(values.record),
@@ -146,6 +147,7 @@ function deliveryFields(values: DeliveryValues) {
     external_system: values.externalSystem,
     external_document_number: values.externalDocumentNumber,
     external_year: values.externalYear,
+    external_lines_hash: values.externalLines && payloadHash(values.externalLines),
   };
 }
 

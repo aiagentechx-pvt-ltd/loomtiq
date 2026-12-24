@@ -12,9 +12,23 @@ import type {
   OutboundDocument,
   SendResult,
 } from './adapter-port';
+import { isStorable } from './stored-message';
 import { withinTimeLimit } from './time-limit';
 
 const RETRY_AFTER_SECONDS_MAX = integrationLimits.retryWaitMinutesMax * 60;
+
+/** Far more than a document number or line needs. An audit value takes no more than 8 KiB. */
+const REFERENCE_LENGTH_MAX = 1_000;
+
+const adapterReferenceSchema = externalReferenceSchema
+  .omit({ unitMappingsVersion: true, sandbox: true })
+  .refine(
+    ({ system, documentNumber, year, lines }) =>
+      [system, documentNumber ?? '', year ?? '', ...lines.map((line) => line.externalLine)].every(
+        (text) => text.length <= REFERENCE_LENGTH_MAX && isStorable(text),
+      ),
+    `The external reference has text that cannot be stored: more than ${REFERENCE_LENGTH_MAX} characters, or a character that is not text.`,
+  );
 
 /** What one try came to. It is stored through a command, so it is checked like any input. */
 export const tryAnswerSchema = z.discriminatedUnion('kind', [
@@ -22,7 +36,7 @@ export const tryAnswerSchema = z.discriminatedUnion('kind', [
     kind: z.literal('arrived'),
     /** Found by its reference, so nothing was sent this time. */
     found: z.boolean(),
-    externalReference: externalReferenceSchema.omit({ unitMappingsVersion: true, sandbox: true }),
+    externalReference: adapterReferenceSchema,
   }),
   /** Looked up only, and not there: it can be sent as things are now. */
   z.object({ kind: z.literal('absent') }),
@@ -149,6 +163,7 @@ export async function askAdapter(call: AdapterCall, claimed: ClaimedDocument): P
         return tryAnswerSchema.parse(answer);
       }
     } catch (error) {
+      // Nothing was sent now, so an outcome that was known stays known.
       return failed(outcomeUnknown ? 'unknown_outcome' : 'system_down', messageOf(error));
     }
   }

@@ -1,3 +1,4 @@
+import type { ErrorClass } from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { withScopedTransaction } from '@loomtiq/tenancy';
 import { deriveCommandId, executeCommand, type WriteCaller } from '@loomtiq/write';
@@ -13,31 +14,37 @@ import { takeOutboxEvents, type IntakeCounts } from './intake';
 import type { IntegrationPorts } from './ports';
 import { connectionInScope } from './read-connections';
 import { sendClaimed, type SendingRun } from './send-claimed';
+import { throwRejected } from './settled';
 import { closeRunCommand, openRunCommand, RunTakenError, sendingFlowKeys } from './send-run';
 
 /** After this a run takes no new round, so that the connections of other companies get their turn. */
 const RUN_MS = 5 * MS_PER_MINUTE;
 
+const NOTHING_READ: IntakeCounts = { read: 0, notRouted: 0, deliveriesMade: 0 };
+
 type RunPorts = ClaimPorts & Pick<IntegrationPorts, 'outboxEvents'>;
 
-/** The connection, and whether a run would find anything to send, take over or close. */
-async function findWork(
-  tx: AppDatabase,
-  connectionId: string,
-): Promise<{ connection: ConnectionRow; hasWork: boolean }> {
-  const connection = await connectionInScope(tx, connectionId);
-  const flowKeys = sendingFlowKeys(connection, await findFlows(tx, [connectionId]));
-  const at = new Date();
+/** Whether another worker is sending for the connection, or stopped only a moment ago. */
+async function hasLiveRun(tx: AppDatabase, connectionId: string): Promise<boolean> {
   const open = await findOpenRun(tx, connectionId);
-  const hasStoppedRun = open?.leaseUntil != null && open.leaseUntil <= at;
-  const hasWork = hasStoppedRun || (await hasDueDelivery(tx, { connectionId, flowKeys, at }));
-  return { connection, hasWork };
+  return open?.leaseUntil != null && open.leaseUntil > new Date();
 }
 
-/** The external system is down, asks us to wait, or did not answer: more documents would not help it. */
+/** Whether a run would find anything to send or take over, or a run to close. */
+async function hasWork(tx: AppDatabase, connection: ConnectionRow): Promise<boolean> {
+  const connectionId = connection.id;
+  const flowKeys = sendingFlowKeys(connection, await findFlows(tx, [connectionId]));
+  return (
+    (await findOpenRun(tx, connectionId)) !== undefined ||
+    (await hasDueDelivery(tx, { connectionId, flowKeys, at: new Date() }))
+  );
+}
+
+/** More documents would not help a system that is down, asks us to wait, or does not answer. */
+const troubleClasses: readonly ErrorClass[] = ['system_down', 'throttled', 'unknown_outcome'];
+
 const isTroubled = (answer: TryAnswer): boolean =>
-  answer.kind === 'failed' &&
-  ['system_down', 'throttled', 'unknown_outcome'].includes(answer.errorClass);
+  answer.kind === 'failed' && troubleClasses.includes(answer.errorClass);
 
 /** Claims, sends and records, round after round, until nothing is due. */
 async function sendRounds(
@@ -45,16 +52,14 @@ async function sendRounds(
   ports: ClaimPorts,
   { stop, ...run }: SendingRun & { readonly stop: AbortSignal },
 ): Promise<void> {
-  const { runId, connection } = run;
+  const { runId, connectionId } = run;
   const endsAt = Date.now() + RUN_MS;
   for (let round = 1; !stop.aborted && Date.now() < endsAt; round += 1) {
-    const commandId = deriveCommandId(runId, `claim ${round}`);
-    const body = { commandId, connectionId: connection.id, runId };
+    const body = { commandId: deriveCommandId(runId, `claim ${round}`), connectionId, runId };
     const claim = await executeCommand(caller, claimDeliveriesCommand(ports), body);
+    const answers = await sendClaimed(caller, run, claim.data);
     const { claimed, settled } = claim.data;
-    const answers = await sendClaimed(caller, run, claimed);
-    const nothingWasDue = claimed.length + settled === 0;
-    if (nothingWasDue || answers.some(isTroubled)) {
+    if (claimed.length + settled === 0 || answers.some(isTroubled)) {
       return;
     }
   }
@@ -67,18 +72,13 @@ async function sendInRun(
   pass: { connection: ConnectionRow; counts: IntakeCounts; stop: AbortSignal },
 ): Promise<void> {
   const { connection, counts, stop } = pass;
-  const connectionId = connection.id;
-  const adapter = installedAdapter(ports, connection.adapterKey);
+  const { id: connectionId, adapterKey } = connection;
+  const adapter = installedAdapter(ports, adapterKey);
   const { read, notRouted } = counts;
   try {
-    const opened = await executeCommand(caller, openRunCommand(), {
-      commandId: uuidv7(),
-      connectionId,
-      read,
-      notRouted,
-    });
-    const { runId } = opened.data;
-    await sendRounds(caller, ports, { runId, connection, adapter, stop });
+    const body = { commandId: uuidv7(), connectionId, read, notRouted };
+    const { runId } = (await executeCommand(caller, openRunCommand(), body)).data;
+    await sendRounds(caller, ports, { runId, connectionId, adapter, stop });
     const commandId = deriveCommandId(runId, 'close');
     await executeCommand(caller, closeRunCommand(), { commandId, connectionId, runId });
   } catch (error) {
@@ -89,29 +89,49 @@ async function sendInRun(
   }
 }
 
+/** Sends what is due, in a run. When intake read nothing and nothing is due, there is no run. */
+async function sendDue(
+  caller: WriteCaller,
+  ports: ClaimPorts,
+  pass: { connectionId: string; counts: IntakeCounts; stop: AbortSignal },
+): Promise<void> {
+  const { connectionId, counts, stop } = pass;
+  const { connection, needsRun } = await withScopedTransaction(
+    caller.db,
+    caller.auth,
+    caller.resolver,
+    async (tx) => {
+      const found = await connectionInScope(tx, connectionId);
+      return { connection: found, needsRun: counts.read > 0 || (await hasWork(tx, found)) };
+    },
+  );
+  if (needsRun) {
+    await sendInRun(caller, ports, { connection, counts, stop });
+  }
+}
+
 /**
  * One pass of the worker for a connection: takes in new events, then sends what is due. When intake
  * fails, what is due is still sent, and the error is thrown at the end. A pass that finds nothing
- * writes nothing. After `stop` it finishes the documents it is sending and takes no more.
+ * writes nothing, and neither does one that finds another worker's run. After `stop` it finishes
+ * the documents it is sending and takes no more.
  */
 export async function runConnection(
   caller: WriteCaller,
   ports: RunPorts,
   { connectionId, stop }: { readonly connectionId: string; readonly stop: AbortSignal },
 ): Promise<void> {
-  const [intake] = await Promise.allSettled([takeOutboxEvents(caller, ports, connectionId)]);
-  const counts =
-    intake.status === 'fulfilled' ? intake.value : { read: 0, notRouted: 0, deliveriesMade: 0 };
-  const { connection, hasWork } = await withScopedTransaction(
-    caller.db,
-    caller.auth,
-    caller.resolver,
-    (tx) => findWork(tx, connectionId),
+  // Before intake: what it counts would be lost, because only a run of our own can keep it.
+  const isTaken = await withScopedTransaction(caller.db, caller.auth, caller.resolver, (tx) =>
+    hasLiveRun(tx, connectionId),
   );
-  if (!stop.aborted && (hasWork || counts.read > 0)) {
-    await sendInRun(caller, ports, { connection, counts, stop });
+  if (isTaken || stop.aborted) {
+    return;
   }
-  if (intake.status === 'rejected') {
-    throw intake.reason;
-  }
+  const [intake] = await Promise.allSettled([takeOutboxEvents(caller, ports, connectionId)]);
+  const counts = intake.status === 'fulfilled' ? intake.value : NOTHING_READ;
+  const [sending] = await Promise.allSettled([
+    sendDue(caller, ports, { connectionId, counts, stop }),
+  ]);
+  throwRejected([intake, sending], `Intake and sending of connection ${connectionId} both failed.`);
 }
