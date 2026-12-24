@@ -22,7 +22,10 @@
             "platform-quantity",
             "platform-tenancy",
             "platform-auth",
-            "core-contracts"
+            "platform-audit",
+            "platform-write",
+            "core-contracts",
+            "platform-decimal"
           ],
           "target": "build"
         }
