@@ -8,7 +8,7 @@ import {
 } from '@loomtiq/contracts';
 import { parseDecimal, plainString } from '@loomtiq/decimal';
 import type { MappedRow } from '@loomtiq/migration';
-import { executeCommand, type WriteCaller } from '@loomtiq/write';
+import { executeCommand, WriteError, WriteErrorCode, type WriteCaller } from '@loomtiq/write';
 import { PurchasingRefusal } from './errors';
 import type { PurchasingCommandOptions } from './options';
 import type { NamedRecord } from './ports';
@@ -94,6 +94,17 @@ function arrivedIssue(orderNumber: string): OrderImportCommitResult['orders'][nu
   };
 }
 
+/**
+ * The order was imported before: its source is taken, or its command id was used with other contents
+ * because the order changed since.
+ */
+function isAlreadyArrived(error: unknown): boolean {
+  if (error instanceof PurchasingRefusal) {
+    return error.refusalCode === orderImportErrors.alreadyArrived.code;
+  }
+  return error instanceof WriteError && error.code === WriteErrorCode.idempotencyConflict;
+}
+
 async function importOneOrder(args: {
   readonly writer: WriteCaller;
   readonly options: PurchasingCommandOptions;
@@ -117,10 +128,7 @@ async function importOneOrder(args: {
       issue: null,
     };
   } catch (error) {
-    if (
-      error instanceof PurchasingRefusal &&
-      error.refusalCode === orderImportErrors.alreadyArrived.code
-    ) {
+    if (isAlreadyArrived(error)) {
       return {
         orderNumber: args.order.orderNumber,
         outcome: 'refused',
