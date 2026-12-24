@@ -61,8 +61,11 @@ class Sources {
 }
 
 /** The worker: a system actor that holds only the internal key. */
-async function worker(): Promise<WriteCaller> {
-  const caller = await callerWith(administrator(), [permissionKey(deliverySendSave)]);
+async function worker({
+  granted = [permissionKey(deliverySendSave)],
+  db = database.app,
+} = {}): Promise<WriteCaller> {
+  const caller = await callerWith(administrator(), { granted, db });
   return { ...caller, actor: { type: 'system', id: uuidv7(), label: 'system: sending' } };
 }
 
@@ -217,7 +220,7 @@ describe('one pass of intake', () => {
   it('#496 TC7 needs as many statements for 30 events as for 3', async () => {
     const connectionId = await connected('transfer');
     const counting = countingDatabase(database.appUrl, 2);
-    const caller = { ...(await worker()), db: counting.db };
+    const caller = await worker({ db: counting.db });
     const statementsFor = async (count: number, minute: number) => {
       Array.from({ length: count }, () =>
         sources.post(eventOf('transfer'), { occurredAt: minutesAfterSwitch(minute) }),
@@ -322,7 +325,7 @@ describe('one pass of intake', () => {
     const connectionId = await connected('transfer');
     sources.post(eventOf('transfer'));
 
-    await expect(pass(connectionId, await callerWith(administrator(), []))).rejects.toMatchObject({
+    await expect(pass(connectionId, await worker({ granted: [] }))).rejects.toMatchObject({
       code: AuthErrorCode.missingPermission,
     });
 

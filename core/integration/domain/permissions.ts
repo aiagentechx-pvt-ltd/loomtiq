@@ -72,7 +72,7 @@ const reconciliationView = {
   moduleLabel: MODULE_LABEL,
 } as const satisfies PermissionDefinition;
 
-const reconciliationSave = {
+export const reconciliationSave = {
   module: 'integration',
   menu: 'reconciliation',
   action: 'save',
