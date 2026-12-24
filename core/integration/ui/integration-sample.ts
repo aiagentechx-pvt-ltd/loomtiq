@@ -1,4 +1,4 @@
-import type { Connection, ConnectionTest, Health } from '@loomtiq/contracts';
+import type { Connection, ConnectionTest, Health, OutboundRecordKind } from '@loomtiq/contracts';
 import type { Adapter } from './integration-api';
 
 function sampleId(kind: number, index: number): string {
@@ -110,7 +110,16 @@ export const sampleAdapter: Adapter = {
   ],
 };
 
-const sampleSetup = {
+const sampleSetup: Pick<
+  Connection,
+  | 'version'
+  | 'adapterKey'
+  | 'state'
+  | 'sandbox'
+  | 'retryWaitsMinutes'
+  | 'sendsInParallelMax'
+  | 'adapterTimeoutSeconds'
+> = {
   version: 3,
   adapterKey: 'file',
   state: 'active',
@@ -118,10 +127,12 @@ const sampleSetup = {
   retryWaitsMinutes: [5, 15, 60],
   sendsInParallelMax: 1,
   adapterTimeoutSeconds: 90,
-} as const;
+};
 
 /** Every flow the sample adapter takes, each with the state given; the rest are off. */
-function sampleFlows(states: Partial<Record<string, 'on' | 'paused'>>): Connection['flows'] {
+export function sampleFlows(
+  states: Partial<Record<OutboundRecordKind, 'on' | 'paused'>>,
+): Connection['flows'] {
   return sampleAdapter.capabilities.flows.map((flowKey) => ({
     flowKey,
     state: states[flowKey] ?? 'off',
@@ -137,7 +148,6 @@ export const connectionSamples: readonly Connection[] = [
     name: 'First system',
     branch: healthyRow.branch,
     settings: { folder: 'first/outbound', format: 'json' },
-    retryWaitsMinutes: [...sampleSetup.retryWaitsMinutes],
     unitMappingsVersion: 2,
     flows: sampleFlows({ goods_receipt: 'on', transfer: 'on' }),
   },
@@ -147,7 +157,6 @@ export const connectionSamples: readonly Connection[] = [
     name: 'Second system',
     branch: failingRow.branch,
     settings: { folder: 'second/outbound', format: 'csv' },
-    retryWaitsMinutes: [...sampleSetup.retryWaitsMinutes],
     unitMappingsVersion: 0,
     flows: sampleFlows({ goods_receipt: 'on', production_issue: 'paused' }),
   },

@@ -3,12 +3,11 @@ import { createConnectionSchema, integrationSetupErrors } from '@loomtiq/contrac
 import { integrationSampleIds, MemoryIntegrationApi } from '@loomtiq/integration/ui';
 
 const commandId = '0199b2a0-7c31-7abc-8def-000000000090';
-const secondCommandId = '0199b2a0-7c31-7abc-8def-000000000091';
 const connectionId = integrationSampleIds.healthyConnection;
 
-const newConnection = (folder: string, id = commandId) =>
+const newConnection = (folder: string) =>
   createConnectionSchema.parse({
-    commandId: id,
+    commandId,
     name: 'Branch system',
     adapterKey: 'file',
     settings: { folder, format: 'json' },
@@ -16,7 +15,17 @@ const newConnection = (folder: string, id = commandId) =>
   });
 
 describe('memory integration api', () => {
-  it('#503 TC1 a new connection starts with every flow off, and the same command answers the same', async () => {
+  it('#503 TC1 a new connection starts with every flow off', async () => {
+    const api = new MemoryIntegrationApi();
+
+    await api.createConnection(newConnection('stock'));
+
+    const { rows } = await api.connections();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.flows.map((flow) => flow.state)).toEqual(['off', 'off', 'off', 'off']);
+  });
+
+  it('#503 TC1 the same command answers the same, and another body with its id is refused', async () => {
     const api = new MemoryIntegrationApi();
 
     const created = await api.createConnection(newConnection('stock'));
@@ -25,9 +34,6 @@ describe('memory integration api', () => {
 
     expect(sentAgain).toEqual(created);
     expect(otherBody.ok ? null : otherBody.failure.code).toBe('idempotency_conflict');
-    const { rows } = await api.connections();
-    expect(rows).toHaveLength(1);
-    expect(rows[0]?.flows.map((flow) => flow.state)).toEqual(['off', 'off', 'off', 'off']);
   });
 
   it('#503 TC2 refuses a folder that leaves the root, naming the setting', async () => {
@@ -41,7 +47,7 @@ describe('memory integration api', () => {
     });
   });
 
-  it('#503 TC5 refuses a stale version and raises it with every change', async () => {
+  it('#503 TC3 a flow switch raises the version', async () => {
     const api = new MemoryIntegrationApi({ withSampleConnections: true });
 
     const switched = await api.switchFlow({
@@ -50,14 +56,20 @@ describe('memory integration api', () => {
       flowKey: 'adjustment',
       state: 'on',
     });
+
+    expect(switched.ok && switched.result.version).toBe(4);
+  });
+
+  it('#503 TC5 refuses a pause on a stale version', async () => {
+    const api = new MemoryIntegrationApi({ withSampleConnections: true });
+
     const paused = await api.setConnectionState({
-      commandId: secondCommandId,
+      commandId,
       connectionId,
-      version: 3,
+      version: 2,
       state: 'paused',
     });
 
-    expect(switched.ok && switched.result.version).toBe(4);
     expect(paused.ok ? null : paused.failure.code).toBe(
       integrationSetupErrors.connectionChanged.code,
     );

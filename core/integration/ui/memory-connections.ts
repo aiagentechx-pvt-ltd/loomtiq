@@ -8,7 +8,7 @@ import {
 } from '@loomtiq/contracts';
 import { writeRefusal } from '@loomtiq/write/envelope';
 import type { ConnectionResult, IntegrationWriteResult } from './integration-api';
-import { integrationSampleIds, sampleAdapter } from './integration-sample';
+import { integrationSampleIds, sampleFlows } from './integration-sample';
 import { MemoryReceipts } from './memory-receipts';
 
 /** The sample adapter's own rule for its folder: a relative path in small letters. */
@@ -23,11 +23,8 @@ interface ChangeCommand {
   version?: number;
 }
 
-/** What the server says of settings or a name that do not fit; null when they do. */
-function setupRefusal(connection: Connection, others: readonly Connection[]) {
-  if (others.some((other) => other.name === connection.name)) {
-    return writeRefusal(integrationSetupErrors.connectionNameTaken, 'name');
-  }
+/** What the server says of a folder that does not fit; null when it does. */
+function folderRefusal(connection: Connection) {
   return RELATIVE_FOLDER.test(connection.settings['folder'] ?? '')
     ? null
     : writeRefusal(integrationSetupErrors.settingsInvalid, 'settings.folder');
@@ -60,11 +57,7 @@ export class MemoryConnections {
         branch: { id: integrationSampleIds.firstBranch, code: 'B-01' },
         state: 'active',
         unitMappingsVersion: 0,
-        flows: sampleAdapter.capabilities.flows.map((flowKey) => ({
-          flowKey,
-          state: 'off',
-          switchedOnAt: null,
-        })),
+        flows: sampleFlows({}),
       });
     });
   }
@@ -112,8 +105,7 @@ export class MemoryConnections {
     connection: Connection,
   ): IntegrationWriteResult<ConnectionResult> {
     const { connectionId, version } = connection;
-    const others = this.rows().filter((other) => other.connectionId !== connectionId);
-    const refusal = setupRefusal(connection, others);
+    const refusal = folderRefusal(connection);
     if (refusal !== null) {
       return refusal;
     }
