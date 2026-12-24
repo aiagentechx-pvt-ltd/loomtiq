@@ -1,6 +1,7 @@
 import {
   allocationErrors,
   documentNumberErrors,
+  entryDecimalsErrors,
   handlingUnitErrors,
   inventoryCommandErrors,
   materialRequestErrors,
@@ -42,6 +43,13 @@ describe('httpWriteFailure', () => {
         fields: [{ field: 'number', message: `${message} (stock_count CNT-00001)` }],
       },
     });
+  });
+
+  it('#1293 TC2 sends a unit that is not mapped as 422 with its own code and message', () => {
+    const { code, message } = entryDecimalsErrors.unitNotMapped;
+    const refusal = new InventoryRefusal(code, 'lines.0.quantity', message, 'KGM');
+
+    expect(httpWriteFailure(refusal)).toMatchObject({ status: 422, body: { code, message } });
   });
 
   it.each(handlingUnitCodes)(
