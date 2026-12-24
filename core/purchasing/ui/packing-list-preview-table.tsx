@@ -1,6 +1,7 @@
 import type { PackingListPreview, PackingListRow } from '@loomtiq/contracts';
 import { PlanTableCard, quantityText, Stack, StatusChip, textOrDash } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
+import { MissingValuesNotice } from './missing-values-notice';
 import { purchasingErrorText } from './purchasing-error-messages';
 
 /** Shared issue list for packing-list and order-import preview rows. */
@@ -117,6 +118,7 @@ export interface PackingListPreviewTableProps {
 export function PackingListPreviewTable({ preview }: PackingListPreviewTableProps) {
   return (
     <Stack>
+      <MissingValuesNotice missingValues={preview.missingValues} />
       <PreviewRows rows={preview.rows} />
       <PreviewLines lines={preview.lines} />
     </Stack>
