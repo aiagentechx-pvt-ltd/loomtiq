@@ -81,3 +81,13 @@ export function lockInterrupted(
     .orderBy(asc(delivery.createdAt), asc(delivery.id))
     .for('update', { skipLocked: true });
 }
+
+/** Whether a round would find anything to do. */
+export async function hasDueDelivery(tx: AppDatabase, filter: DueFilter): Promise<boolean> {
+  const found = await tx
+    .select({ id: delivery.id })
+    .from(delivery)
+    .where(or(isInterrupted(filter), isDueHead(tx, filter)))
+    .limit(1);
+  return found.length > 0;
+}

@@ -42,7 +42,7 @@ export const mappingSave = {
   moduleLabel: MODULE_LABEL,
 } as const satisfies PermissionDefinition;
 
-const deliveryView = {
+export const deliveryView = {
   module: 'integration',
   menu: 'delivery',
   action: 'view',
@@ -52,7 +52,7 @@ const deliveryView = {
   moduleLabel: MODULE_LABEL,
 } as const satisfies PermissionDefinition;
 
-const deliverySave = {
+export const deliverySave = {
   module: 'integration',
   menu: 'delivery',
   action: 'save',
