@@ -1,0 +1,17 @@
+{
+  "name": "loomtiq-e2e",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "sourceRoot": "products/loomtiq/e2e/src",
+  "tags": ["tier:product", "product:loomtiq", "module:e2e", "type:app", "runtime:server"],
+  "targets": {
+    "e2e": {
+      "command": "node ../../../node_modules/@playwright/test/cli.js test",
+      "dependsOn": [{ "projects": ["iam", "loomtiq-api", "loomtiq-web"], "target": "build" }],
+      "cache": false,
+      "options": {
+        "cwd": "products/loomtiq/e2e"
+      }
+    }
+  }
+}

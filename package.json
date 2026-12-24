@@ -28,6 +28,7 @@
     "db:rls:check": "nx run platform-tenancy:rls-check",
     "integration-test": "nx run-many -t integration-test",
     "serve:iam": "nx serve iam",
+    "e2e": "nx run loomtiq-e2e:e2e",
     "demo:seed": "nx run loomtiq-api:demo-seed --",
     "demo:reset": "pnpm db:reset:native && pnpm db:migrate && node -e \"console.log('Next: pnpm serve:iam, then pnpm serve:api, sign in once as the demo user, pnpm demo:seed -- --yes, sign in again.')\"",
     "storybook": "nx storybook ui",
