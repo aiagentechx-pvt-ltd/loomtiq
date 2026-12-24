@@ -24,6 +24,11 @@ function limitOf({ limit }: ScoringParameters): string | null {
   return typeof limit === 'string' ? limit : null;
 }
 
+function limitShown(parameters: ScoringParameters): { limit?: string } {
+  const limit = limitOf(parameters);
+  return limit === null ? {} : { limit };
+}
+
 /**
  * A fake method: a unit's figure is its count of current defects and its grade names the limit it
  * was judged by. A lot's figure is the count of units it covers, and its grade lists that limit, if
@@ -35,12 +40,16 @@ function fakeMethod(version: number, lotVerdict: 'pass' | 'fail'): ScoringMethod
     version,
     parametersSchema: z.custom<ScoringParameters>(),
     scoreUnit: ({ parameters, defects }) => ({
-      measures: [{ code: 'score', value: `${defects.length}${FIGURE_SUFFIX}` }],
+      measures: [
+        { code: 'score', value: `${defects.length}${FIGURE_SUFFIX}`, ...limitShown(parameters) },
+      ],
       grade: limitOf(parameters),
       verdict: defects.length > 0 ? 'fail' : 'pass',
     }),
     scoreLot: ({ parameters, unitScores }) => ({
-      measures: [{ code: 'score', value: `${unitScores.length}${FIGURE_SUFFIX}` }],
+      measures: [
+        { code: 'score', value: `${unitScores.length}${FIGURE_SUFFIX}`, ...limitShown(parameters) },
+      ],
       grade: [limitOf(parameters), ...unitScores.map((score) => score.measures[0]?.value)]
         .filter(Boolean)
         .join('|'),

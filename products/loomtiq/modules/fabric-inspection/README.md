@@ -12,6 +12,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 - **Band:** a range of unit points that ends at `upTo` and carries a grade and a verdict. Bands ascend strictly.
 - **Grade:** the code of the band a unit's figure falls in.
 - **Points per area:** a unit's total points × `per` × f² ÷ (length × width in metres), where f is the exact metre factor of `areaBasis.lengthUnit` from the unit table. Computed with exact decimals and rounded once, half-up, to `resultDecimals`. The rounded figure is the one shown and compared: at or below a band's `upTo` falls in that band.
+- **Limits a tenant may set** (`fourPointLimits`): `unit_pass` (the edge of the last passing band), `unit_tolerance` (the edge of the last band within tolerance) and `lot_average`. One left out keeps the pack's value, and the bands must still rise. A unit's figure shows `unit_tolerance` as its limit, because above it the unit fails; the lot figure shows `lot_average`.
 - **Lot figure:** the plain mean of the finished units' stored, rounded figures, rounded once. Above `lotAverageLimit` the lot fails; otherwise it is `within_tolerance` when any unit is not `pass`.
 
 ## The four_point method

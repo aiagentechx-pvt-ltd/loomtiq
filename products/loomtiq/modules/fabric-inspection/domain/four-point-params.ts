@@ -50,7 +50,7 @@ export const fourPointParamsSchema = z
   .object({
     classPoints: z.record(codeSchema, z.number().int().positive()),
     unitBands: z.array(unitBandSchema).min(1, 'Unit bands must list at least one band.'),
-    lotAverageLimit: decimalSchema,
+    lotAverageLimit: positiveDecimalSchema,
     areaBasis: z.object({ per: positiveDecimalSchema, lengthUnit: lengthUnitSchema }),
     lengthCharacteristic: codeSchema,
     widthCharacteristic: codeSchema,

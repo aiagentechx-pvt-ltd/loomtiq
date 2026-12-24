@@ -1,4 +1,4 @@
-import { formatDecimal } from '@loomtiq/decimal';
+import { formatDecimal, parseDecimal, plainString } from '@loomtiq/decimal';
 import type { Score } from '@loomtiq/contracts';
 
 /** The figures the four-point method returns for a unit. */
@@ -16,4 +16,9 @@ export function measureOf(score: Score | null, code: string): ScoreMeasure | und
 /** The figure with the decimals the standard shows it in. */
 export function measureText(measure: ScoreMeasure): string {
   return formatDecimal(measure.value, DISPLAY_LOCALE, measure.decimals);
+}
+
+/** A limit as it was set, without the zeros the store adds: 40, or 28.5. */
+export function limitText(limit: string): string {
+  return plainString(parseDecimal(limit));
 }

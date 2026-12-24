@@ -1,4 +1,4 @@
-import { formatDecimal } from '@loomtiq/decimal';
+import { formatDecimal, parseDecimal, plainString } from '@loomtiq/decimal';
 import type { InspectionRun, InspectionUnitView, Score, WorklistRow } from '@loomtiq/contracts';
 import { formatPlainDate, quantityText, unitSymbol } from '@loomtiq/ui/form';
 import type { MessageKey } from '@loomtiq/ui/shell';
@@ -60,6 +60,11 @@ export function unitsInspected(run: InspectionRun): number {
 export function measureText(measure: Score['measures'][number]): string {
   const figure = formatDecimal(measure.value, DISPLAY_LOCALE, measure.decimals);
   return measure.unit === null ? figure : `${figure} ${unitSymbol(measure.unit)}`;
+}
+
+/** A limit as it was set, without the zeros the store adds: 40, or 28.5. */
+export function limitText(limit: string): string {
+  return plainString(parseDecimal(limit));
 }
 
 export interface UninspectedCounts {
