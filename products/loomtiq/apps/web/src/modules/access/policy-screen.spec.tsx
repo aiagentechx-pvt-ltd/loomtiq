@@ -36,6 +36,7 @@ function view(
       'floor.recentShown': { value: true, source: 'default' },
       'floor.recentCount': { value: 3, source: 'default' },
       'floor.codePinAllowed': { value: true, source: 'default' },
+      'floor.signInsPerAddress': { value: 30, source: 'default' },
       'badge.lifetimeDays': { value: 365, source: 'customer' },
       ...overrides,
     },
@@ -115,11 +116,18 @@ describe('Security settings screen', () => {
     expect(numberInput('Sign out after no activity for').value).toBe('30');
   });
 
-  it('ACC-P01 TC1 shows the five floor sign-in values with their ranges and sources', async () => {
+  it('#647 TC14 shows how many floor sign-ins one network address may start', async () => {
+    renderScreen(makeApi());
+    await ready();
+    expect(numberInput('Floor sign-ins from one network address').value).toBe('30');
+    expect(within(row('floor.signInsPerAddress')).getByText('every 10 seconds')).toBeTruthy();
+  });
+
+  it('ACC-P01 TC1 shows the floor sign-in values with their ranges and sources', async () => {
     renderScreen(makeApi());
     await ready();
     const group = within(screen.getByRole('group', { name: 'Floor sign-in' }));
-    expect(group.getAllByRole('group')).toHaveLength(5);
+    expect(group.getAllByRole('group')).toHaveLength(6);
     expect(numberInput('PIN length').value).toBe('4');
     expect(within(row('pin.length')).getByText('digits')).toBeTruthy();
     expect(within(row('pin.length')).getByText('Default')).toBeTruthy();

@@ -37,7 +37,12 @@ describe('#613 floor sign-in policy defaults', () => {
     expect(resolved['badge.lifetimeDays']).toEqual({ value: 365, source: 'default' });
     const values = policyValuesOf(resolved);
     expect(values.pin).toEqual({ length: 4 });
-    expect(values.floor).toEqual({ recentShown: true, recentCount: 3, codePinAllowed: true });
+    expect(values.floor).toEqual({
+      recentShown: true,
+      recentCount: 3,
+      codePinAllowed: true,
+      signInsPerAddress: 30,
+    });
     expect(values.badge).toEqual({ lifetimeDays: 365 });
   });
 
@@ -50,6 +55,22 @@ describe('#613 floor sign-in policy defaults', () => {
     ]);
     expect(checkPolicyPatch({ 'pin.length': 4 })).toEqual([]);
     expect(checkPolicyPatch({ 'pin.length': 6 })).toEqual([]);
+  });
+});
+
+describe('#647 floor sign-ins from one address', () => {
+  it('#647 TC14 allows 30 unless a customer sets 3 to 100', () => {
+    expect(layerPolicy({}, null)['floor.signInsPerAddress']).toEqual({
+      value: 30,
+      source: 'default',
+    });
+    expect(checkPolicyPatch({ 'floor.signInsPerAddress': 3 })).toEqual([]);
+    expect(checkPolicyPatch({ 'floor.signInsPerAddress': 100 })).toEqual([]);
+    for (const outside of [2, 101]) {
+      expect(checkPolicyPatch({ 'floor.signInsPerAddress': outside })).toEqual([
+        { field: 'floor.signInsPerAddress', message: 'Enter a whole number from 3 to 100.' },
+      ]);
+    }
   });
 });
 
