@@ -17,11 +17,17 @@ import {
   setConnectionStateCommand,
 } from '../application/connections';
 import { testConnection } from '../application/connection-test';
-import { readConnections, type IntegrationReadCaller } from '../application/read-connections';
+import { readConnections } from '../application/read-connections';
 import { switchFlowCommand } from '../application/switch-flow';
 import { connectionSave, connectionView } from '../domain/permissions';
 import type { IntegrationDeps } from './deps';
-import { activeBranch, assertSameIds, signedIn, type IntegrationRequest } from './request';
+import {
+  activeBranch,
+  assertSameIds,
+  readerOf,
+  signedIn,
+  type IntegrationRequest,
+} from './request';
 import { runCommand } from './run-command';
 import { INTEGRATION_DEPS } from './tokens';
 import { WriteErrorFilter } from './write-error.filter';
@@ -35,7 +41,7 @@ export class ConnectionController {
   @Get()
   @RequirePermission(permissionKey(connectionView))
   async list(@Req() request: IntegrationRequest) {
-    return { ['data']: await readConnections(this.reader(request)) };
+    return { ['data']: await readConnections(readerOf(this.deps, request)) };
   }
 
   @Post()
@@ -99,11 +105,6 @@ export class ConnectionController {
   @HttpCode(HttpStatus.OK)
   @RequirePermission(permissionKey(connectionSave))
   async test(@Req() request: IntegrationRequest, @Param('connectionId') connectionId: string) {
-    return { ['data']: await testConnection(this.reader(request), connectionId) };
-  }
-
-  private reader(request: IntegrationRequest): IntegrationReadCaller {
-    const { db, resolver, ports } = this.deps;
-    return { db, resolver, ports, auth: signedIn(request).auth };
+    return { ['data']: await testConnection(readerOf(this.deps, request), connectionId) };
   }
 }

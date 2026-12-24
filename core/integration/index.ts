@@ -8,6 +8,7 @@ export type {
   SendResult,
   SettingProblem,
 } from './application/adapter-port';
+export { entryDecimalsLimits, type EntryDecimalsLimit } from './application/entry-decimals';
 export type { IntegrationPorts, LoomtiqUnit, MasterIds, OutboxEvent } from './application/ports';
 export { moduleName, permissions, postgresSchema } from './domain';
 export { integration } from './infra';

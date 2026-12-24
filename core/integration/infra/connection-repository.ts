@@ -83,7 +83,7 @@ export async function updateConnection(
   tx: AppDatabase,
   locked: ConnectionRow,
   change: {
-    readonly values: Partial<ConnectionSetup & Pick<Connection, 'state'>>;
+    readonly values: Partial<ConnectionSetup & Pick<Connection, 'state' | 'unitMappingsVersion'>>;
     readonly stamp: WriteStamp;
   },
 ): Promise<number> {
