@@ -239,6 +239,13 @@
       "when": 1798105634416,
       "tag": "0033_outbox_append_only",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1798123000315,
+      "tag": "0034_outbox_prunable",
+      "breakpoints": true
     }
   ]
 }

@@ -1,3 +1,4 @@
+import { and, inArray, lt } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
 import { stampInsert, type WriteStamp } from '@loomtiq/write';
 import { outboxEvent } from './outbox-schema';
@@ -19,4 +20,16 @@ export async function insertOutboxEvents(
   events: readonly NewOutboxEvent[],
 ): Promise<void> {
   await tx.insert(outboxEvent).values(events.map((event) => ({ ...event, ...stampInsert(stamp) })));
+}
+
+/** Deletes these events, but none posted at or after `postedBefore`. Returns the posted instants of those that went. */
+export async function deleteOutboxEvents(
+  tx: AppDatabase,
+  { eventIds, postedBefore }: { readonly eventIds: readonly string[]; readonly postedBefore: Date },
+): Promise<Date[]> {
+  const deleted = await tx
+    .delete(outboxEvent)
+    .where(and(inArray(outboxEvent.id, [...eventIds]), lt(outboxEvent.createdAt, postedBefore)))
+    .returning({ createdAt: outboxEvent.createdAt });
+  return deleted.map(({ createdAt }) => createdAt);
 }

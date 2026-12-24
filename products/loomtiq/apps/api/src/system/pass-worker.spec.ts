@@ -54,4 +54,20 @@ describe('a job that runs in passes', () => {
 
     expect(steps).toEqual(['pass done', 'closed']);
   });
+
+  it('#501 TC6 never runs by itself when its interval is 0', async () => {
+    const runOnce = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
+    const onStop = vi.fn(() => Promise.resolve());
+    const worker = new PassWorker(
+      { runOnce, stop: vi.fn() },
+      { name: 'test', intervalMs: 0, onStop },
+    );
+
+    worker.onApplicationBootstrap();
+    await vi.advanceTimersByTimeAsync(HOUR);
+    await worker.onModuleDestroy();
+
+    expect(runOnce).not.toHaveBeenCalled();
+    expect(onStop).toHaveBeenCalledTimes(1);
+  });
 });

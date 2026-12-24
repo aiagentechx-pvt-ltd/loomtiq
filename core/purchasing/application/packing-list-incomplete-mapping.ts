@@ -49,6 +49,7 @@ function incompleteMappingPreview(parsed: {
     suggestedMapping: parsed.suggestedMapping,
     rows,
     missingValues: [],
+    unusedHeaders: [],
     readyCount: 0,
     refusedCount: rows.length,
     lines: [],

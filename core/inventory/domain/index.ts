@@ -50,7 +50,7 @@ export {
   type SuggestionPlace,
   type SuggestionUnit,
 } from './suggest-place';
-export { permissions, receiptSave, stockCountApprove } from './permissions';
+export { permissions, outboxEventSave, receiptSave, stockCountApprove } from './permissions';
 export { stockCountPackSchema, type StockCountPack } from './stock-count-pack';
 export {
   countablePlaceTypes,

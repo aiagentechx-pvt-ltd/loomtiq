@@ -321,6 +321,13 @@ const IconSliders = glyph(
   </>,
 );
 
+const IconPlug = glyph(
+  <>
+    <path d="M9 3v4M15 3v4" />
+    <path d="M6.5 7h11v3.5a5.5 5.5 0 0 1-11 0zM12 16v5" />
+  </>,
+);
+
 /** Module rail icons by `NavGroup.iconKey`; a module without one shows a monogram. */
 export const moduleIcons: Readonly<Record<string, ComponentType>> = {
   home: IconHome,
@@ -337,6 +344,7 @@ export const moduleIcons: Readonly<Record<string, ComponentType>> = {
   quality: IconShieldCheck,
   workforce: IconUsers,
   reporting: IconChart,
+  connectors: IconPlug,
   administration: IconSliders,
   more: IconGrid,
 };

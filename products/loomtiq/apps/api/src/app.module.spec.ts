@@ -1,9 +1,12 @@
-import type { DynamicModule } from '@nestjs/common';
-import { AppModule, EMPLOYMENT_EXIT_WORKER, SIGN_IN_EVENT_WORKER } from './app.module';
+import { Logger, type DynamicModule } from '@nestjs/common';
+import { AppModule, EMPLOYMENT_EXIT_WORKER } from './app.module';
 import { loadEnv } from './env';
 import { TracingShutdown } from './observability/tracing-shutdown';
+import { INTEGRATION_DISPATCH_WORKER, STOCK_CHECK_WORKER } from './system/integration-providers';
+import { OUTBOX_PRUNE_WORKER } from './system/outbox-prune-providers';
 import { RECEIPT_PRUNE_WORKER } from './system/receipt-prune-providers';
 import { SESSION_END_WORKER } from './system/session-end-providers';
+import { SIGN_IN_EVENT_WORKER } from './system/sign-in-event-providers';
 
 const settings = {
   DATABASE_URL: 'postgresql://loomtiq:loomtiq@localhost:5432/loomtiq',
@@ -47,6 +50,49 @@ describe('AppModule background workers', () => {
     );
     expect(on).toContain(SESSION_END_WORKER);
     expect(off).not.toContain(SESSION_END_WORKER);
+  });
+});
+
+describe('AppModule outbox pruning', () => {
+  it('#1337 TC10 runs without a file root, and not when BACKGROUND_WORKERS is off', () => {
+    const on = providerKeys(AppModule.register(loadEnv(settings)));
+    const off = providerKeys(
+      AppModule.register(loadEnv({ ...settings, BACKGROUND_WORKERS: 'off' })),
+    );
+    expect(on).toContain(OUTBOX_PRUNE_WORKER);
+    expect(off).not.toContain(OUTBOX_PRUNE_WORKER);
+  });
+});
+
+describe('AppModule file exchange workers', () => {
+  const workersWith = (changes: NodeJS.ProcessEnv) => {
+    const keys = providerKeys(AppModule.register(loadEnv({ ...settings, ...changes })));
+    return keys.filter((key) => key === INTEGRATION_DISPATCH_WORKER || key === STOCK_CHECK_WORKER);
+  };
+
+  it('#501 TC6 sends and checks stock when a file root is set', () => {
+    expect(workersWith({ INTEGRATION_FILE_ROOT: '/srv/files' })).toEqual([
+      INTEGRATION_DISPATCH_WORKER,
+      STOCK_CHECK_WORKER,
+    ]);
+  });
+
+  it('#501 TC6 only checks stock without a file root, and says so once', () => {
+    const log = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+
+    expect(workersWith({})).toEqual([STOCK_CHECK_WORKER]);
+
+    const said = log.mock.calls.filter(([message]) =>
+      String(message).includes('INTEGRATION_FILE_ROOT is not set'),
+    );
+    expect(said).toHaveLength(1);
+    log.mockRestore();
+  });
+
+  it('#501 TC6 runs neither worker when BACKGROUND_WORKERS is off', () => {
+    expect(workersWith({ INTEGRATION_FILE_ROOT: '/srv/files', BACKGROUND_WORKERS: 'off' })).toEqual(
+      [],
+    );
   });
 });
 

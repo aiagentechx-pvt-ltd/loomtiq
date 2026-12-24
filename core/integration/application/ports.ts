@@ -75,3 +75,6 @@ export interface IntegrationPorts {
     branchIds: readonly string[],
   ) => Promise<ReadonlyMap<string, string>>;
 }
+
+/** What the routes need. Only the host's worker reads goods receipts, as its own system caller. */
+export type IntegrationHttpPorts = Omit<IntegrationPorts, 'goodsReceipts'>;

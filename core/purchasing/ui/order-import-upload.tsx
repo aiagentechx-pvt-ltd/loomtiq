@@ -11,6 +11,7 @@ import {
   TextField,
 } from '@loomtiq/ui/form';
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
+import { refusalSentence } from '@loomtiq/write/envelope';
 import { ImportFileField } from './import-file-field';
 import { NamedSelect } from './named-select';
 import { OrderImportPreviewTable } from './order-import-preview-table';
@@ -153,7 +154,7 @@ async function runPreview(
     request: orderImportRequestOf(draft, format),
     file,
   });
-  if (!outcome.ok) return { preview: null, failure: outcome.failure.message };
+  if (!outcome.ok) return { preview: null, failure: refusalSentence(outcome.failure) };
   return { preview: outcome.preview, failure: null };
 }
 

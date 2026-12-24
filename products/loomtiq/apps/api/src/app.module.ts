@@ -1,5 +1,4 @@
 import {
-  Logger,
   Module,
   type DynamicModule,
   type MiddlewareConsumer,
@@ -23,6 +22,7 @@ import {
   type UserDeactivatedHook,
 } from '@loomtiq/access';
 import { GateModule } from '@loomtiq/gate';
+import { IntegrationModule } from '@loomtiq/integration';
 import { InventoryModule } from '@loomtiq/inventory';
 import { LabellingModule, type PrinterSender } from '@loomtiq/labelling';
 import { WorkforceModule } from '@loomtiq/workforce';
@@ -47,6 +47,7 @@ import { orgBranchContext, orgBranchName, orgBranchNameList } from './branch-con
 import { bootstrapOwnerEnabled, type AppEnv } from './env';
 import { FilesModule } from './files/files.module';
 import { storageFromEnv, type FileStorage } from './files/storage';
+import { integrationPorts } from './modules/integration-ports';
 import { buildModulePorts } from './modules/ports';
 import { supplierDirectory } from './modules/supplier-directory';
 import { SettingsModule } from './settings/settings.module';
@@ -69,27 +70,22 @@ import {
   OpsPoolShutdown,
 } from './pool-shutdown';
 import { cachedTenantList, TENANT_LIST_REFRESH_MS } from './system/cached-tenants';
-import { productTenants } from './system/product-tenants';
 import { TracingShutdown } from './observability/tracing-shutdown';
+import { integrationProviders, type IntegrationIntervals } from './system/integration-providers';
+import { outboxPruneProviders } from './system/outbox-prune-providers';
 import { receiptPruneProviders } from './system/receipt-prune-providers';
 import { sessionEndProviders } from './system/session-end-providers';
-import {
-  SIGN_IN_EVENT_ACTOR_ID,
-  SIGN_IN_EVENT_POLL_MS,
-  SignInEventDrain,
-  SignInEventWorker,
-} from './system/sign-in-events';
+import { signInEventProviders } from './system/sign-in-event-providers';
+import { SIGN_IN_EVENT_POLL_MS } from './system/sign-in-events';
 
 /**
- * The exit pass holds its claim transaction and borrows one more connection for each scope read;
- * the sign-in pass uses one. Two is exactly enough: never set it lower.
+ * The exit pass holds its claim transaction and borrows one more connection for each scope read.
+ * Two is exactly enough: never set it lower.
  */
 const WORKER_POOL_MAX = 2;
 
 export const EMPLOYMENT_EXIT_WORKER = Symbol('EMPLOYMENT_EXIT_WORKER');
 export const EMPLOYMENT_EXIT_CONSUMER = Symbol('EMPLOYMENT_EXIT_CONSUMER');
-export const SIGN_IN_EVENT_DRAIN = Symbol('SIGN_IN_EVENT_DRAIN');
-export const SIGN_IN_EVENT_WORKER = Symbol('SIGN_IN_EVENT_WORKER');
 
 /** A named-user seat is given back in the deactivation's own transaction, then the caller's hook runs. */
 function withSeatRelease(extra: UserDeactivatedHook | undefined): UserDeactivatedHook {
@@ -120,7 +116,7 @@ export interface AppModuleOptions {
    * The consumer that blocks ERP access when Workforce makes an employee inactive. It needs the
    * tenant ids, which come from IAM when the API opens IAM itself. A test that injects
    * its own identity gives `tenants`, or gets no consumer. `intervalMs: 0` creates the
-   * consumer without its timer; the receipt and session passes still run when the API starts.
+   * consumer without its timer; the other workers' passes still run when the API starts.
    */
   employmentExit?: {
     tenants?: () => Promise<readonly string[]>;
@@ -137,9 +133,11 @@ export interface AppModuleOptions {
   /**
    * The writer that moves IAM's sign-in events into the security audit log. It runs when the API
    * opens IAM itself. A test that injects its own identity gets none unless it gives this;
-   * `intervalMs: 0` creates the drain without the timer, for a test that calls `runOnce` itself.
+   * `intervalMs: 0` creates the worker without the timer.
    */
   signInEvents?: { intervalMs?: number; tenants?: () => Promise<readonly string[]> };
+  /** How often the file exchange's two workers run, where the workers above run. 0: no timer. */
+  integration?: IntegrationIntervals;
   /** The apparel pack folder. A test points it at a pack without an allocation policy. */
   apparelPackRoot?: string;
   /** A test passes a fake sender so no socket opens; the host otherwise uses the guarded sender. */
@@ -175,6 +173,10 @@ export class AppModule implements NestModule {
         ...(options.printerSender ? { sender: options.printerSender } : {}),
       },
       ...(options.apparelPackRoot ? { apparelPackRoot: options.apparelPackRoot } : {}),
+    });
+    const integration = integrationPorts({
+      inventory: modulePorts.inventory,
+      fileRoot: env.INTEGRATION_FILE_ROOT,
     });
     const operations = {
       databaseUrl: env.DATABASE_URL,
@@ -303,6 +305,7 @@ export class AppModule implements NestModule {
           branchNames: findBranchNames,
         }),
         LabellingModule.register({ ...operations, ports: modulePorts.labelling }),
+        IntegrationModule.register({ ...operations, ports: integration }),
       ],
       controllers: [HealthController],
       providers: [
@@ -318,22 +321,30 @@ export class AppModule implements NestModule {
             )
           : []),
         ...(workersOn && tenants ? receiptPruneProviders(env, tenants, WORKER_POOL_MAX) : []),
+        ...(workersOn && tenants ? outboxPruneProviders(env, { catalogue, tenants }) : []),
         ...(workersOn && tenants
           ? sessionEndProviders(env, { catalogue, identity: iam.directory, tenants })
+          : []),
+        ...(workersOn && organisations
+          ? integrationProviders(env, {
+              catalogue,
+              organisations,
+              ports: { integration, purchasing: modulePorts.purchasing },
+              intervals: options.integration,
+            })
           : []),
         ...(workersOn &&
         (options.signInEvents || !options.access?.identity) &&
         (options.signInEvents?.tenants ?? tenants)
-          ? signInEventProviders(
-              env,
+          ? signInEventProviders(env, {
               catalogue,
-              options.access?.resolver,
-              iam.directory,
-              options.signInEvents?.tenants ?? {
+              injectedResolver: options.access?.resolver,
+              identity: iam.directory,
+              tenantSource: options.signInEvents?.tenants ?? {
                 organisations: organisations as () => Promise<readonly string[]>,
               },
-              options.signInEvents?.intervalMs ?? SIGN_IN_EVENT_POLL_MS,
-            )
+              intervalMs: options.signInEvents?.intervalMs ?? SIGN_IN_EVENT_POLL_MS,
+            })
           : []),
         { provide: HEALTH_POOL, useValue: createProbePool(env.DATABASE_URL) },
         { provide: IAM_POOL, useValue: iam.pool },
@@ -420,46 +431,3 @@ function exitProviders(
     { provide: EMPLOYMENT_EXIT_WORKER, useValue: worker },
   ];
 }
-
-/** The sign-in event drain has its own small pool, closed by its worker after the last pass. */
-function signInEventProviders(
-  env: AppEnv,
-  catalogue: PermissionCatalogue,
-  injectedResolver: ScopeResolver | undefined,
-  identity: IdentityDirectory,
-  /**
-   * Either the tenants themselves (a test names them), or IAM's organisations, of which only those
-   * with a loomtiq user are tenants: IAM serves other products too.
-   */
-  tenantSource:
-    (() => Promise<readonly string[]>) | { organisations: () => Promise<readonly string[]> },
-  intervalMs: number,
-): Provider[] {
-  const pool = createPool(env.DATABASE_URL, WORKER_POOL_MAX);
-  const db = createDatabase(pool);
-  const tenants =
-    typeof tenantSource === 'function'
-      ? tenantSource
-      : cachedTenantList(
-          productTenants(db, SIGN_IN_EVENT_ACTOR_ID, tenantSource.organisations),
-          TENANT_LIST_REFRESH_MS,
-          Date.now,
-        );
-  const drain = new SignInEventDrain(
-    { db, catalogue, resolver: injectedResolver ?? orgScopeResolver(db) },
-    identity,
-    tenants,
-    (message, error) => {
-      signInEventLogger.error(
-        `${message} ${error instanceof Error ? error.message : String(error)}`,
-      );
-    },
-  );
-  const worker = new SignInEventWorker(drain, intervalMs, () => pool.end());
-  return [
-    { provide: SIGN_IN_EVENT_DRAIN, useValue: drain },
-    { provide: SIGN_IN_EVENT_WORKER, useValue: worker },
-  ];
-}
-
-const signInEventLogger = new Logger('sign-in-events');

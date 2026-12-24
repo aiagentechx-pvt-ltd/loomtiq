@@ -6,7 +6,7 @@ import {
 } from '@loomtiq/contracts';
 import { downloadFile, type SelectOption } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
-import type { WriteFailureBody } from '@loomtiq/write/envelope';
+import { refusalSentence, type WriteFailureBody } from '@loomtiq/write/envelope';
 import {
   canImportInPlace,
   canPreview,
@@ -44,7 +44,7 @@ async function runPreview(
     file,
   });
   if (!outcome.ok) {
-    return { preview: null, failure: outcome.failure.message };
+    return { preview: null, failure: refusalSentence(outcome.failure) };
   }
   return { preview: outcome.preview, failure: null };
 }

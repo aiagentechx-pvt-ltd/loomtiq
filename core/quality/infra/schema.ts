@@ -101,8 +101,13 @@ export const disposition = quality.table(
     reason: text('reason'),
     movementId: uuid('movement_id'),
     decidedByName: text('decided_by_name').notNull(),
+    /** The branch's business date of the decision; null on decisions made before it was kept, or when the host gave none. */
+    decidedOn: date('decided_on', { mode: 'string' }),
   },
   (table) => [
+    index('disposition_decided_on_idx')
+      .on(table.tenantId, table.branchId, table.decidedOn)
+      .where(sql`${table.decidedOn} is not null`),
     unique('disposition_tenant_id_uk').on(table.tenantId, table.id),
     unique('disposition_tenant_branch_id_uk').on(table.tenantId, table.branchId, table.id),
     unique('disposition_tenant_request_uk').on(table.tenantId, table.requestId),

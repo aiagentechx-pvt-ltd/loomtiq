@@ -114,23 +114,19 @@ describe('outbox event table', () => {
     );
   });
 
-  it('#489 INT-T05 TC3 refuses an update and a delete by the application and by the admin', async () => {
+  it('#489 INT-T05 TC3 refuses an update by the application and by the admin', async () => {
     const { eventId } = await asUser(database, corporate(), (tx) =>
       insertPostedEvent(tx, corporate(), { branchId: branch(0) }),
     );
-    const deleteEvent = (db: AppDatabase) =>
-      db.delete(outboxEvent).where(eq(outboxEvent.id, eventId));
 
     await expectPostgres('42501', () =>
       asUser(database, corporate(), (tx) => setOrderingKey(tx, eventId)),
     );
-    await expectPostgres('42501', () => asUser(database, corporate(), deleteEvent));
 
     const adminPool = createPool(database.adminUrl);
     try {
       const admin = createDatabase(adminPool);
       await expectPostgres('55000', () => setOrderingKey(admin, eventId));
-      await expectPostgres('55000', () => deleteEvent(admin));
     } finally {
       await adminPool.end();
     }

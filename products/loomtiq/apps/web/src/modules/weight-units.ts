@@ -1,13 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { z } from 'zod';
-import { unitLookupSchema } from '@loomtiq/contracts';
 import { BASE_UNITS } from '@loomtiq/quantity';
+import { readUnitPage } from './unit-lookup';
 
-const UNIT_LOOKUP_PATH = '/master-data/reference/lookups/units';
-const UNIT_LOOKUP_PAGE_SIZE = 100;
 const WEIGHT_DIMENSION = 'mass';
-
-const unitLookupEnvelope = z.object({ ['data']: unitLookupSchema });
 
 /** The mass base unit leads, because the weight fields default to the first unit; the rest keep the catalogue's order. */
 function baseUnitFirst<Unit extends { standardCode: string }>(units: readonly Unit[]): Unit[] {
@@ -41,25 +36,14 @@ export function useWeightUnits(): { load: WeightUnitsLoad; retry: () => void } {
 
   useEffect(() => {
     let cancelled = false;
-    const query = new URLSearchParams({
-      dimension: WEIGHT_DIMENSION,
-      pageSize: String(UNIT_LOOKUP_PAGE_SIZE),
-    });
-    void fetch(`${UNIT_LOOKUP_PATH}?${query.toString()}`, { credentials: 'same-origin' })
-      .then((response) => {
-        if (!response.ok) {
-          throw new Error(`GET ${UNIT_LOOKUP_PATH} answered ${String(response.status)}`);
-        }
-        return response.json();
-      })
-      .then((body) => {
+    void readUnitPage({ dimension: WEIGHT_DIMENSION })
+      .then(({ rows }) => {
         if (cancelled) return;
-        const lookup = unitLookupEnvelope.parse(body);
         setLoad({
           kind: 'ready',
-          units: baseUnitFirst(
-            lookup['data'].rows.filter((unit) => unit.dimension === WEIGHT_DIMENSION),
-          ).map(({ code, name, decimals }) => ({ code, name, decimals })),
+          units: baseUnitFirst(rows.filter((unit) => unit.dimension === WEIGHT_DIMENSION)).map(
+            ({ code, name, decimals }) => ({ code, name, decimals }),
+          ),
         });
       })
       // Weights are optional on every screen that asks for them, so a failed read leaves the fields off.

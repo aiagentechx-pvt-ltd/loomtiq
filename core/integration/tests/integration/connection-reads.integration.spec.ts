@@ -2,7 +2,11 @@ import { adaptersSchema, connectionsSchema } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import { asUser, auditEntryProbe } from '@loomtiq/testing';
 import { testConnection } from '../../application/connection-test';
-import { readAdapters, readConnections } from '../../application/read-connections';
+import {
+  readAdapters,
+  readConnectionIds,
+  readConnections,
+} from '../../application/read-connections';
 import {
   administrator,
   connectBranch,
@@ -49,6 +53,14 @@ describe('reading connections', () => {
     const { rows } = await readConnections(reader(home().users.branch[0]));
 
     expect(rows.map(({ branch }) => branch.id)).toEqual([branchOf(home())]);
+  });
+
+  it('#501 TC2 gives the worker the connections of the branches it sees, and no other', async () => {
+    const first = await connectBranch();
+    const second = await connectBranch({ name: 'Connection B' }, branchOf(home(), 1));
+
+    expect(await readConnectionIds(reader())).toEqual([first.connectionId, second.connectionId]);
+    expect(await readConnectionIds(reader(home().users.branch[0]))).toEqual([first.connectionId]);
   });
 
   it('#494 TC7 lists the installed adapters with their forms', () => {

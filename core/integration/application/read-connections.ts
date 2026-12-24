@@ -90,6 +90,15 @@ function connectionOf(
   };
 }
 
+/** For the host's worker: the connections of the caller's branches. */
+export function readConnectionIds(
+  caller: Omit<IntegrationReadCaller, 'ports'>,
+): Promise<readonly string[]> {
+  return withScopedTransaction(caller.db, caller.auth, caller.resolver, async (tx) =>
+    (await findConnections(tx)).map(({ id }) => id),
+  );
+}
+
 /** The connections of the caller's branches, by name, each with its flows. */
 export function readConnections(
   caller: IntegrationReadCaller,

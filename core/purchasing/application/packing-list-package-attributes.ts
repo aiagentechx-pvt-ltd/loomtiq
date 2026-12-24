@@ -13,6 +13,7 @@ import {
   type RawTable,
 } from '@loomtiq/migration';
 import { PurchasingRefusal } from './errors';
+import { chosenOrTemplateHeader } from './import-headers';
 import { assertPackageAttributes } from './package-attribute-check';
 import { issueOf } from './packing-list-matching';
 import { packingListAttributeHeader } from './packing-list-template';
@@ -53,16 +54,27 @@ export function attributeHeadersOf(
 ): AttributeColumn[] {
   const columns: AttributeColumn[] = [];
   for (const [code, definition] of attributeDefinitions(types)) {
-    const chosen = mapping.attributes[code];
-    if (chosen !== undefined && headers.includes(chosen)) {
-      columns.push({ code, header: chosen, definition });
-      continue;
-    }
-    const fromTemplate = packingListAttributeHeader(definition);
-    if (!headers.includes(fromTemplate)) continue;
-    columns.push({ code, header: fromTemplate, definition });
+    const header = chosenOrTemplateHeader(
+      headers,
+      mapping.attributes[code],
+      packingListAttributeHeader(definition),
+    );
+    if (header !== undefined) columns.push({ code, header, definition });
   }
   return columns;
+}
+
+/** The headers that fill no field and no attribute, so a misspelt one is seen before the import. */
+export function unusedPackingListHeaders(
+  types: readonly PackageType[],
+  mapping: PackingListMapping,
+  headers: readonly string[],
+): string[] {
+  const used = new Set([
+    ...Object.values(mapping.fields),
+    ...attributeHeadersOf(types, mapping, headers).map(({ header }) => header),
+  ]);
+  return headers.filter((header) => !used.has(header));
 }
 
 function cellAt(table: RawTable, rowNumber: number, header: string): Cell {
