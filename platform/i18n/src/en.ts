@@ -2021,7 +2021,9 @@ export const en = {
   'overview.executive.tiles.failed': '{subject}: did not load',
   'overview.executive.tile.dockToStock': 'Dock-to-stock (median)',
   'overview.executive.tile.sameDay': 'Receipts confirmed same day',
+  'overview.executive.tile.firstPass': 'First-pass inspection yield',
   'overview.executive.tile.stockOnHold': 'Stock on hold',
+  'overview.executive.tile.recordAccuracy': 'Record accuracy',
   'overview.executive.tile.hours': '{figure} h',
   'overview.executive.tile.percent': '{figure}%',
   'overview.executive.tile.hoursChange': '{figure} h vs the period before',
@@ -2044,8 +2046,7 @@ export const en = {
   'overview.executive.decisions.due': 'Due date',
   'overview.executive.decisions.openWorklist': 'Open worklist',
   'overview.executive.decisions.empty': 'Nothing waits for a decision.',
-  'overview.executive.missing':
-    'Not measured yet: first-pass yield, record accuracy and posting status.',
+  'overview.executive.missing': 'Not measured yet: posting status.',
 
   'inventory.title': 'Stock',
   'inventory.subtitle': 'Every stock line with one clear state. Select a line to see its history.',
