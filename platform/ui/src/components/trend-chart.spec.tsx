@@ -113,7 +113,7 @@ describe('TrendChart', () => {
     const marksOf = (container: HTMLElement) =>
       [...container.querySelectorAll('svg title')].map((title) => title.textContent);
     const linePartsOf = (container: HTMLElement) =>
-      container.querySelector('.visx-linepath')?.getAttribute('d')?.match(/M/g);
+      container.querySelector('.visx-linepath')?.getAttribute('d')?.match(/M/g) ?? [];
 
     it('#1286 TC1 breaks the line in two parts and draws no marker', () => {
       const container = drawingOf('line', fifthMissing);
@@ -164,7 +164,7 @@ describe('TrendChart', () => {
 
         expect(container.querySelector('.visx-axis-bottom')).toHaveTextContent('W1');
         expect(marksOf(container)).toEqual([]);
-        expect(linePartsOf(container)).toBeUndefined();
+        expect(linePartsOf(container)).toEqual([]);
       },
     );
 
