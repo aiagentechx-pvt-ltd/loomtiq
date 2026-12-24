@@ -14,7 +14,7 @@ import { assertOwnSupplier } from './supplier-party';
 export const packingListTemplateContentType =
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
-const documentDateHeader = 'Document date';
+export const documentDateHeader = 'Document date';
 const openLinePageSize = 500;
 /** Neutral row fields; the document number sits in the header block (Q24). */
 const packageRowFields = packingListFields.filter((f) => f !== 'supplierDocumentNumber');

@@ -289,6 +289,11 @@ export const saveExpectedReceiptSchema = z
     supplierId: id,
     expectedArrivalDate: z.iso.date(),
     supplierDocumentRef: reference.nullable(),
+    /**
+     * The document's own date. It decides the year the number belongs to. Optional, because a receipt
+     * typed by hand has none: then the arrival date decides.
+     */
+    supplierDocumentDate: z.iso.date().optional(),
     vehicleRef: reference.nullable(),
     /** The expected receipt this one corrects. The server voids nothing by itself. */
     replaces: id.nullable(),
