@@ -287,6 +287,14 @@ export function readAs<T>(user: SeededUser, run: (tx: AppDatabase) => Promise<T>
   return withScopedTransaction(database.app, authOf(user), database.resolver, run);
 }
 
+/** One line of an expected receipt that declares no packages. */
+export const receiptLine = (purchaseOrderLineId: string, value: string, unit: string) => ({
+  purchaseOrderLineId,
+  quantity: { value, unit },
+  supplierLotCode: null,
+  units: [],
+});
+
 /** One order line body for an item. */
 export function orderLineOf(itemId: string, value: string, unit: string) {
   return {

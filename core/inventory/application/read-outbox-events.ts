@@ -5,7 +5,11 @@ import {
   stockMovedEventSchema,
 } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
-import { findOutboxEvents, type OutboxEventRow } from '../infra/outbox-queries';
+import {
+  findOutboxEvents,
+  findOutboxEventsByIds,
+  type OutboxEventRow,
+} from '../infra/outbox-queries';
 
 const OUTBOX_READ_MAX = 500;
 
@@ -45,6 +49,19 @@ export async function readOutboxEvents(
     );
   }
   const rows = await findOutboxEvents(tx, range);
+  return rows.map(outboxEventOf);
+}
+
+/**
+ * The events with these ids in the caller's branches, in no set order. An id that is unknown or
+ * belongs to another branch is left out. Throws when a stored event does not fit its schema.
+ * The caller bounds the number of ids.
+ */
+export async function readOutboxEventsByIds(
+  tx: AppDatabase,
+  eventIds: readonly string[],
+): Promise<OutboxEvent[]> {
+  const rows = await findOutboxEventsByIds(tx, eventIds);
   return rows.map(outboxEventOf);
 }
 
