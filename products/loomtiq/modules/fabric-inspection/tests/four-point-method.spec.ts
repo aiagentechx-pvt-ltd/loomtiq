@@ -59,7 +59,7 @@ describe('#954 the four_point scoring method', () => {
     expect(inInches).toEqual({
       measures: [
         { code: 'points_total', value: '14' },
-        { code: 'points_per_area', value: '8.9' },
+        { code: 'points_per_area', value: '8.9', limit: '20' },
       ],
       grade: 'a',
       verdict: 'pass',
@@ -105,7 +105,7 @@ describe('#954 the four_point scoring method', () => {
     expect(result).toEqual({
       measures: [
         { code: 'points_total', value: '0' },
-        { code: 'points_per_area', value: '0.0' },
+        { code: 'points_per_area', value: '0.0', limit: '20' },
       ],
       grade: 'a',
       verdict: 'pass',
@@ -148,7 +148,7 @@ describe('#954 the four_point scoring method', () => {
     });
 
     expect(oneFlagged).toEqual({
-      measures: [{ code: 'average_points_per_area', value: '11.3' }],
+      measures: [{ code: 'average_points_per_area', value: '11.3', limit: '16' }],
       grade: null,
       verdict: 'within_tolerance',
     });

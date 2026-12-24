@@ -2,7 +2,7 @@ import type { InspectionSetup, InspectionStandard, ReceivingFinding } from '@loo
 import type { AppDatabase } from '@loomtiq/db';
 import type { Quantity } from '@loomtiq/quantity';
 import type { CommandSession } from '@loomtiq/write';
-import type { ScoringParameters } from '../domain/scoring/method';
+import type { ScoringLimits, ScoringParameters } from '../domain/scoring/method';
 import type { ScoringRegistry } from '../domain/scoring/registry';
 
 /** A master record the request names. Quality never imports master-data; the host looks it up. */
@@ -120,6 +120,14 @@ export interface QualityPorts {
     readonly standard: InspectionStandard;
     readonly parameters: ScoringParameters;
   }[];
+  /**
+   * The limits the tenant set for a standard, as they apply at the branch on its business date. Runs
+   * in the command that starts an inspection. Without it, or for a limit left out, the pack's stands.
+   */
+  readonly tenantLimits?: (
+    tx: AppDatabase,
+    scope: { tenantId: string; branchId: string; standardCode: string; at: Date },
+  ) => Promise<ScoringLimits>;
   /** The severity classes, zones and defects the pack lists, with the words resolved. */
   readonly defectCatalogue?: () => Pick<InspectionSetup, 'severityClasses' | 'zones' | 'defects'>;
   /** The scoring methods the host registered. Without it, nothing can be scored. */

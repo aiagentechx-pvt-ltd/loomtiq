@@ -132,7 +132,11 @@ describe('#937 the default 4-point limits of the apparel pack', () => {
     ({ points, figure, grade, verdict }) => {
       const score = scoreLargeRoll(points);
 
-      expect(score.measures).toContainEqual({ code: 'points_per_area', value: figure });
+      expect(score.measures).toContainEqual({
+        code: 'points_per_area',
+        value: figure,
+        limit: '40',
+      });
       expect(score).toMatchObject({ grade, verdict });
     },
   );
