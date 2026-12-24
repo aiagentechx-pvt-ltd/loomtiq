@@ -72,6 +72,7 @@ import {
 import { cachedTenantList, TENANT_LIST_REFRESH_MS } from './system/cached-tenants';
 import { TracingShutdown } from './observability/tracing-shutdown';
 import { integrationProviders, type IntegrationIntervals } from './system/integration-providers';
+import { outboxPruneProviders } from './system/outbox-prune-providers';
 import { receiptPruneProviders } from './system/receipt-prune-providers';
 import { sessionEndProviders } from './system/session-end-providers';
 import { signInEventProviders } from './system/sign-in-event-providers';
@@ -320,6 +321,7 @@ export class AppModule implements NestModule {
             )
           : []),
         ...(workersOn && tenants ? receiptPruneProviders(env, tenants, WORKER_POOL_MAX) : []),
+        ...(workersOn && tenants ? outboxPruneProviders(env, { catalogue, tenants }) : []),
         ...(workersOn && tenants
           ? sessionEndProviders(env, { catalogue, identity: iam.directory, tenants })
           : []),

@@ -3,7 +3,7 @@ import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { withScopedTransaction } from '@loomtiq/tenancy';
 import { executeCommand, type CommandDefinition, type WriteCaller } from '@loomtiq/write';
 import { z } from 'zod';
-import { orderingKeyOf, planIntake } from '../domain/intake-plan';
+import { intakeStartMs, orderingKeyOf, planIntake } from '../domain/intake-plan';
 import { deliverySendSave } from '../domain/permissions';
 import { MS_PER_MINUTE } from '../domain/retry-plan';
 import { findFlows } from '../infra/connection-queries';
@@ -24,8 +24,6 @@ import { draftDeliveries, type RecordPorts } from './delivery-drafts';
 import type { IntegrationPorts, OutboxEvent } from './ports';
 import { connectionInScope } from './read-connections';
 
-/** A posting that commits late has an earlier instant than ones already read, so each pass looks back. */
-const OVERLAP_MS = 10 * MS_PER_MINUTE;
 /** An event of 500 lines is about 430 KB, so a page stays small. */
 const PAGE_EVENTS = 100;
 /** The most events the outbox gives at once. One instant has to hold fewer. */
@@ -68,23 +66,14 @@ interface IntakePage {
   readonly next: PassProgress | null;
 }
 
-/** Where a pass starts: some minutes before the cursor, but never before the first flow was switched on. */
+/** Null when no flow takes events. */
 function startOfPass(
   flows: readonly FlowRow[],
   cursor: IntakeCursorRow | undefined,
 ): PassProgress | null {
-  const switchedOn = flows.flatMap(({ state, switchedOnAt }) =>
-    state === 'off' || switchedOnAt === null ? [] : [switchedOnAt.getTime()],
-  );
-  if (switchedOn.length === 0) {
-    return null;
-  }
-  const overlap = cursor ? cursor.readUpTo.getTime() - OVERLAP_MS : 0;
-  return {
-    since: new Date(Math.max(overlap, Math.min(...switchedOn))),
-    newAfter: cursor?.readUpTo ?? null,
-    seen: new Set(),
-  };
+  const newAfter = cursor?.readUpTo ?? null;
+  const startMs = intakeStartMs(flows, newAfter);
+  return startMs === null ? null : { since: new Date(startMs), newAfter, seen: new Set() };
 }
 
 /** Pages overlap by one instant, so a page that holds nothing else would come back for ever. */
