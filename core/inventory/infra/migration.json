@@ -1,11 +1,6 @@
 {
   "module": "inventory",
   "schema": "inventory",
-  "appendOnlyTables": [
-    "movement",
-    "movement_line",
-    "stock_count_item",
-    "attribute_value",
-    "outbox_event"
-  ]
+  "appendOnlyTables": ["movement", "movement_line", "stock_count_item", "attribute_value"],
+  "prunableTables": ["outbox_event"]
 }
