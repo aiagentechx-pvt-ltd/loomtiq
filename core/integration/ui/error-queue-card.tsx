@@ -22,14 +22,14 @@ export interface ErrorQueueCardProps {
   commands: DeliveryCommands;
   /** Without it the queue only shows the documents. */
   canAct: boolean;
-  onClose: (closing: ClosingDelivery) => void;
+  onAskToClose: (closing: ClosingDelivery) => void;
 }
 
 function QueueActions({
   picked,
   commands,
-  onClose,
-}: Pick<ErrorQueueCardProps, 'commands' | 'onClose'> & { picked: readonly DeliveryRow[] }) {
+  onAskToClose,
+}: Pick<ErrorQueueCardProps, 'commands' | 'onAskToClose'> & { picked: readonly DeliveryRow[] }) {
   const t = useMessages();
   const hintId = useId();
   const hint = pickHintOf(picked.length);
@@ -43,7 +43,7 @@ function QueueActions({
         aria-describedby={describedBy}
         onClick={() => {
           if (onlyPicked !== undefined) {
-            onClose({ kind, delivery: onlyPicked });
+            onAskToClose({ kind, delivery: onlyPicked });
           }
         }}
       >
@@ -74,7 +74,7 @@ function QueueActions({
 }
 
 /** What stopped, or waits for a person, with the actions on the documents picked. */
-export function ErrorQueueCard({ queue, commands, canAct, onClose }: ErrorQueueCardProps) {
+export function ErrorQueueCard({ queue, commands, canAct, onAskToClose }: ErrorQueueCardProps) {
   const t = useMessages();
   const { state, openCount } = queue;
   const rows = state.kind === 'ready' ? state.rows : [];
@@ -87,7 +87,7 @@ export function ErrorQueueCard({ queue, commands, canAct, onClose }: ErrorQueueC
       }
       headerEnd={
         canAct && rows.length > 0 ? (
-          <QueueActions picked={queue.picked} commands={commands} onClose={onClose} />
+          <QueueActions picked={queue.picked} commands={commands} onAskToClose={onAskToClose} />
         ) : undefined
       }
     >

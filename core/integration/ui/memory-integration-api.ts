@@ -42,12 +42,12 @@ export class MemoryIntegrationApi implements IntegrationApi {
   private readonly healthRows: Health['rows'];
   private readonly setup: MemoryConnections;
   private readonly mappings: MemoryUnitMappings;
-  private readonly sent: MemoryDeliveries;
+  private readonly deliveryStore: MemoryDeliveries;
 
   constructor(options: MemoryIntegrationApiOptions = {}) {
     this.healthRows = options.withSampleConnections ? healthSample.rows : [];
     this.setup = new MemoryConnections(options.withSampleConnections ? connectionSamples : []);
-    this.sent = new MemoryDeliveries(options.withSampleConnections ? deliverySamples : []);
+    this.deliveryStore = new MemoryDeliveries(options.withSampleConnections ? deliverySamples : []);
     this.mappings = new MemoryUnitMappings(
       this.setup,
       options.withSampleConnections ? [unitMappingsSample] : [],
@@ -55,23 +55,25 @@ export class MemoryIntegrationApi implements IntegrationApi {
   }
 
   health(): Promise<Health> {
-    return Promise.resolve({ rows: this.sent.counted(structuredClone(this.healthRows)) });
+    return Promise.resolve({
+      rows: this.deliveryStore.withOpenErrorCounts(structuredClone(this.healthRows)),
+    });
   }
 
   deliveries(request: DeliveriesRequest) {
-    return this.sent.queue(request);
+    return this.deliveryStore.queue(request);
   }
 
   retryDeliveries(command: RetryDeliveries) {
-    return this.sent.retry(command);
+    return this.deliveryStore.retry(command);
   }
 
   ignoreDelivery(command: IgnoreDelivery) {
-    return this.sent.ignore(command);
+    return this.deliveryStore.ignore(command);
   }
 
   markPostedManually(command: MarkPostedManually) {
-    return this.sent.markPosted(command);
+    return this.deliveryStore.markPosted(command);
   }
 
   adapters(): Promise<Adapters> {

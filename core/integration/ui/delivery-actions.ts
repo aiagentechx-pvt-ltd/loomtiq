@@ -108,9 +108,10 @@ export function refusalText(
   { documents }: DeliveryCommand,
   t: Translate,
 ): string {
-  const placeOfField = new Map(documents.map((_, place) => [`deliveryIds.${place}`, place]));
-  placeOfField.set('deliveryId', 0);
-  const refused = fields.flatMap(({ field }) => documents[placeOfField.get(field) ?? -1] ?? []);
+  // A retry names a document by its place; the other commands have only one.
+  const refused = documents.filter((_, place) =>
+    fields.some(({ field }) => field === 'deliveryId' || field === `deliveryIds.${place}`),
+  );
   return refused.length === 0
     ? message
     : t('integration.runs.refused', { documents: refused.join(', '), message });

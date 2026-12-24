@@ -183,6 +183,50 @@ describe('error queue', () => {
     expect(ignore.mock.calls[1]?.[0]).toEqual(ignore.mock.calls[0]?.[0]);
   });
 
+  it('#505 TC2 a lost answer stays on the page after Cancel', async () => {
+    const { api } = renderRuns();
+    const ignore = vi.spyOn(api, 'ignoreDelivery').mockRejectedValueOnce(new Error('No answer'));
+    await pick('GR-00001');
+    await press('Ignore');
+    await userEvent.type(screen.getByRole('textbox', { name: /^Reason/ }), 'Sent on paper');
+    await confirmDialog('Ignore');
+    await screen.findByRole('button', { name: 'Send it again' });
+
+    await confirmDialog('Cancel');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await press('Send it again');
+
+    await queueHeading(13);
+    expect(ignore.mock.calls[1]?.[0]).toEqual(ignore.mock.calls[0]?.[0]);
+  });
+
+  it('#505 TC4 a refusal that comes after the dialog was closed shows on the page', async () => {
+    const { api } = renderRuns();
+    let refuse = () => {};
+    vi.spyOn(api, 'ignoreDelivery').mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          refuse = () =>
+            resolve({
+              ok: false,
+              failure: {
+                ...integrationOperationErrors.deliveryNotOpen,
+                fields: [{ field: 'deliveryId', message: notOpen }],
+              },
+            });
+        }),
+    );
+    await pick('GR-00001');
+    await press('Ignore');
+    await userEvent.type(screen.getByRole('textbox', { name: /^Reason/ }), 'Sent on paper');
+    await confirmDialog('Ignore');
+    await confirmDialog('Cancel');
+
+    refuse();
+
+    expect(await screen.findByText(`GR-00001: ${notOpen}`)).toBeInTheDocument();
+  });
+
   it('#505 TC4 names the document that is no longer open, and sends none', async () => {
     const { api } = renderRuns();
     await pick('GR-00001');

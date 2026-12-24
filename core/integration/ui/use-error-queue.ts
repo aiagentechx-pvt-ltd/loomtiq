@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { usePagedLoad } from '@loomtiq/ui/form';
 import type { IntegrationApi } from './integration-api';
 
@@ -9,12 +9,17 @@ export function useErrorQueue(
   api: Pick<IntegrationApi, 'deliveries'>,
   connectionId: string | undefined,
 ) {
-  const [counted, setCounted] = useState<{ connectionId?: string; openCount: number } | null>(null);
+  const [openCount, setOpenCount] = useState(0);
+  const latestRead = useRef(0);
   const [pickedIds, setPickedIds] = useState(NOTHING_PICKED);
   const fetchPage = useCallback(
     async (pageToken: string | undefined) => {
+      latestRead.current += 1;
+      const thisRead = latestRead.current;
       const page = await api.deliveries({ connectionId, pageToken });
-      setCounted({ connectionId, openCount: page.openCount });
+      if (thisRead === latestRead.current) {
+        setOpenCount(page.openCount);
+      }
       return page;
     },
     [api, connectionId],
@@ -26,8 +31,8 @@ export function useErrorQueue(
     state,
     loadMore,
     reload: retry,
-    /** Null until the queue of this connection was read: a late answer for another is not shown. */
-    openCount: counted?.connectionId === connectionId ? (counted?.openCount ?? null) : null,
+    /** Null while the queue is not shown. */
+    openCount: state.kind === 'ready' ? openCount : null,
     /** Only rows on screen: what a person cannot see is never sent. */
     picked: rows.filter(({ deliveryId }) => pickedIds.has(deliveryId)),
     pick: (deliveryId: string, isPicked: boolean) => {
