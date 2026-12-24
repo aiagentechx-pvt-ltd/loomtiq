@@ -5,7 +5,16 @@ import { rowLevelSecuritySql } from '@loomtiq/tenancy';
 
 const folder = join(process.cwd(), 'infra/migrations');
 const migrationSchema = z.object({ appendOnlyTables: z.array(z.string()) });
-const branchTables = ['connection', 'flow', 'unit_mapping', 'intake_cursor'];
+const schemaFiles = ['schema.ts', 'delivery-schema.ts'];
+const branchTables = [
+  'connection',
+  'flow',
+  'unit_mapping',
+  'intake_cursor',
+  'run',
+  'delivery',
+  'delivery_attempt',
+];
 
 describe('integration row level security', () => {
   it('#491 TC4 embeds the branch policy from platform/tenancy for every table', () => {
@@ -21,20 +30,19 @@ describe('integration row level security', () => {
   });
 
   it('#491 TC4 lists every table the schema declares', () => {
-    const declared = [
-      ...readFileSync(join(process.cwd(), 'infra/schema.ts'), 'utf8').matchAll(
-        /integration\s*\.table\(\s*'([a-z_0-9]+)'/g,
-      ),
-    ]
+    const source = schemaFiles
+      .map((file) => readFileSync(join(process.cwd(), 'infra', file), 'utf8'))
+      .join('\n');
+    const declared = [...source.matchAll(/integration\s*\.table\(\s*'([a-z_0-9]+)'/g)]
       .map((match) => match[1])
       .sort();
     expect(declared).toEqual([...branchTables].sort());
   });
 
-  it('#491 TC4 lists only the unit mappings as append-only', () => {
+  it('#491 TC4 lists only the unit mappings and the attempts as append-only', () => {
     const migration = migrationSchema.parse(
       JSON.parse(readFileSync(join(process.cwd(), 'infra/migration.json'), 'utf8')),
     );
-    expect(migration.appendOnlyTables).toEqual(['unit_mapping']);
+    expect(migration.appendOnlyTables).toEqual(['unit_mapping', 'delivery_attempt']);
   });
 });
