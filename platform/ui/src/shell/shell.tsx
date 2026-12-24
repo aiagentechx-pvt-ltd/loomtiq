@@ -31,8 +31,8 @@ import {
   type StatusBarProps,
 } from './header';
 import { IconMenu } from './icons';
-import { defaultLayout, mergeLayout, type LayoutConfig, type LayoutPatch } from './layout/config';
-import { useOptionalLayout } from './layout/layout-provider';
+import { defaultLayout, mergeLayout, type LayoutPatch } from './layout/config';
+import { useOptionalLayout, type LayoutApi } from './layout/layout-provider';
 import { deriveNav, moduleScreens } from './layout/nav-model';
 import { searchScreens } from './layout/screen-search';
 import type { OpenScreen } from './layout/tabs-bar';
@@ -52,6 +52,8 @@ import {
   type ShellConnectionState,
 } from './connection-state';
 import { NotificationMenu, type NotificationMenuProps } from './notification-menu';
+import type { HelpMenu } from './help-menu';
+import type { RailFootActions } from './layout/parts/types';
 import { ShellFrame } from './shell-frame';
 import './shell.css';
 
@@ -172,6 +174,11 @@ function isTypingTarget(target: EventTarget | null): boolean {
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
 }
 
+/** A button with a menu says that it is open. The menu closes on Escape itself, with focus on its button. */
+function isMenuOpen(): boolean {
+  return document.querySelector('[aria-haspopup="menu"][aria-expanded="true"]') !== null;
+}
+
 function useShellHotkeys(options: {
   globalSearch?: boolean;
   searchRef: RefObject<GlobalSearchApi | null>;
@@ -182,6 +189,11 @@ function useShellHotkeys(options: {
 }) {
   const { globalSearch, searchRef, onSearch, onSave, shortcutsOpen, onOpenShortcuts } = options;
   useEffect(() => {
+    // Asked before the menu hears the key too, because it may have closed when `onKey` runs.
+    let escapeIsForMenu = false;
+    const beforeMenus = () => {
+      escapeIsForMenu = isMenuOpen();
+    };
     const onKey = (event: KeyboardEvent) => {
       const chord = event.ctrlKey || event.metaKey;
       if (chord && event.key.toLowerCase() === 'k' && globalSearch && searchRef.current) {
@@ -207,17 +219,21 @@ function useShellHotkeys(options: {
         onOpenShortcuts();
         return;
       }
-      if (event.key === 'Escape' && !shortcutsOpen) {
+      if (event.key === 'Escape' && !shortcutsOpen && !escapeIsForMenu) {
         document.getElementById('main')?.focus();
       }
     };
+    window.addEventListener('keydown', beforeMenus, true);
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', beforeMenus, true);
+      window.removeEventListener('keydown', onKey);
+    };
   }, [globalSearch, onOpenShortcuts, onSave, onSearch, searchRef, shortcutsOpen]);
 }
 
 /** The provider's layout, or one kept for this mount when the shell is used without a provider. */
-function useShellLayout(): { config: LayoutConfig; update(patch: LayoutPatch): void } {
+function useShellLayout(): LayoutApi {
   const provided = useOptionalLayout();
   const [local, setLocal] = useState(defaultLayout);
   const updateLocal = useCallback((patch: LayoutPatch) => {
@@ -353,6 +369,8 @@ export interface AppShellProps {
   onCreate?: () => void;
   /** The status bar's environment, business date, version, and Helpdesk and Help buttons. */
   statusBar?: StatusBarProps;
+  /** The helpdesk entries of the side menu's Help. Without them Help opens the shortcuts. */
+  help?: HelpMenu;
   /** The All modules launcher and the user's pins. Without it the rail shows every module. */
   modules?: ModulesLauncherProps;
   /** Offline state and queued changes for the header chip and offline banner. */
@@ -456,7 +474,13 @@ function ShortcutsModal({
 }) {
   const t = useMessages();
   return (
-    <Modal open={open} title={t('shell.shortcuts.title')} onCancel={onClose} footer={null} modalRender={inKit}>
+    <Modal
+      open={open}
+      title={t('shell.shortcuts.title')}
+      onCancel={onClose}
+      footer={null}
+      modalRender={inKit}
+    >
       <ul>
         <li>{t('shell.shortcuts.skip')}</li>
         <li>{t('shell.shortcuts.arrows')}</li>
@@ -468,6 +492,34 @@ function ShortcutsModal({
       </ul>
     </Modal>
   );
+}
+
+/** The buttons at the foot of the rail. The theme and the density are kept with the layout. */
+function useRailFoot(
+  { config, update }: LayoutApi,
+  help: HelpMenu | undefined,
+  onShortcuts: () => void,
+): RailFootActions {
+  const { colorScheme } = useUiKit();
+  const dark = colorScheme === 'dark';
+  const floorView = config.density === 'floor';
+  // Forgotten on reload, so a floor view kept from an earlier visit ends in the default density.
+  const [densityBeforeFloor, setDensityBeforeFloor] = useState(defaultLayout.density);
+  return {
+    dark,
+    onToggleTheme: () => update({ theme: dark ? 'light' : 'dark' }),
+    floorView,
+    onToggleFloorView: () => {
+      if (floorView) {
+        update({ density: densityBeforeFloor });
+        return;
+      }
+      setDensityBeforeFloor(config.density);
+      update({ density: 'floor' });
+    },
+    help,
+    onShortcuts,
+  };
 }
 
 /** The application shell: the header, keyboard shortcuts and title, around a `ShellFrame`. */
@@ -496,6 +548,7 @@ export function AppShell({
   documentSearch,
   onCreate,
   statusBar,
+  help,
   modules,
   connection,
 }: AppShellProps) {
@@ -517,6 +570,7 @@ export function AppShell({
   );
   const pins = modules ? (modules.pinned ?? launchable.map((module) => module.key)) : undefined;
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const openShortcuts = () => setShortcutsOpen(true);
   // Header menus portal here, inside the kit root, so they keep its variables and focus ring.
   const searchRef = useRef<GlobalSearchApi>(null);
   const [chromeLayer, setChromeLayer] = useState<HTMLDivElement | null>(null);
@@ -530,8 +584,10 @@ export function AppShell({
     onSearch,
     onSave,
     shortcutsOpen,
-    onOpenShortcuts: () => setShortcutsOpen(true),
+    onOpenShortcuts: openShortcuts,
   });
+
+  const railFoot = useRailFoot(layout, help, openShortcuts);
 
   // The navigation's header part, where a layout has one, sits between these two.
   const search = useGlobalSearch({
@@ -573,7 +629,7 @@ export function AppShell({
           code={userCode}
           onProfile={onOpenProfile}
           signOutForm={signOutForm}
-          onShortcuts={() => setShortcutsOpen(true)}
+          onShortcuts={openShortcuts}
           onLayout={onOpenLayout}
           onChangePassword={onChangePassword}
         />
@@ -595,6 +651,7 @@ export function AppShell({
         headerEnd={headerEnd}
         statusBar={statusBar ? <StatusBarContent {...statusBar} /> : undefined}
         railKeys={pins}
+        railFoot={railFoot}
         onMore={modules ? () => setLauncherOpen(true) : undefined}
       >
         <ShellPageBody

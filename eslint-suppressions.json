@@ -2264,7 +2264,7 @@
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 5
+      "count": 4
     }
   },
   "platform/ui/src/shell/home/add-widget-panel.tsx": {
@@ -2814,11 +2814,6 @@
   },
   "products/loomtiq/apps/web/src/shell/helpdesk.spec.tsx": {
     "id-denylist": {
-      "count": 1
-    }
-  },
-  "products/loomtiq/apps/web/src/shell/helpdesk.tsx": {
-    "max-lines-per-function": {
       "count": 1
     }
   },

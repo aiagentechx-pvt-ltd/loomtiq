@@ -19,7 +19,7 @@ const base = {
   timeZone: 'Asia/Kolkata',
 };
 export const Corporate: Story = {
-  args: { ...base, corporate: true, wide: true },
+  args: { ...base, corporate: true },
 };
 export const OneBranch: Story = {
   args: {

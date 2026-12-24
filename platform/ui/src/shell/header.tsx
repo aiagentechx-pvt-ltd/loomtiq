@@ -27,6 +27,7 @@ import type { MessageKey } from '../i18n/en';
 import type { MessageValues } from '../i18n/translate';
 import { useMessages } from '../provider/use-ui';
 import { shellMetrics } from '../theme/shell-metrics';
+import { helpdeskMenuItems, useHelpMenu, type HelpMenu } from './help-menu';
 import type { ScreenMatch } from './layout/screen-search';
 import {
   BrandMark,
@@ -52,6 +53,7 @@ export interface ProductOption {
 /** The "All modules" button: a grid icon that opens the product list. */
 export function ProductSwitcher({ products }: { products: ProductOption[] }) {
   const t = useMessages();
+  const [open, setOpen] = useState(false);
   const current = products.find((product) => product.current) ?? products[0];
   if (!current) {
     return null;
@@ -62,6 +64,7 @@ export function ProductSwitcher({ products }: { products: ProductOption[] }) {
   return (
     <Dropdown
       trigger={['click']}
+      onOpenChange={setOpen}
       menu={{
         items: products.map((product) => ({
           key: product.id,
@@ -74,7 +77,13 @@ export function ProductSwitcher({ products }: { products: ProductOption[] }) {
         })),
       }}
     >
-      <Button type="text" aria-label={t('shell.product.switch')} icon={<IconGrid />} />
+      <Button
+        type="text"
+        aria-label={t('shell.product.switch')}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        icon={<IconGrid />}
+      />
     </Dropdown>
   );
 }
@@ -96,7 +105,6 @@ export interface ScopeSwitcherProps {
   activeBranchId?: string | null;
   corporate?: boolean;
   timeZone?: string;
-  wide?: boolean;
   dirty?: boolean;
   /** Saves the dirty form; resolves `true` once saved. Adds "Save and switch" to the guard. */
   onSaveDirty?: () => Promise<boolean>;
@@ -294,7 +302,34 @@ function BranchMenuPanel({
   );
 }
 
-/** The branch button: the company, then the branch in the secondary colour, and a chevron. */
+/** The branch a person works in: a dot, its name, then who owns it. */
+function BranchLabel({
+  branch,
+  owner,
+  corporate,
+}: {
+  branch: string;
+  owner?: string;
+  corporate?: boolean;
+}) {
+  const t = useMessages();
+  const { token } = theme.useToken();
+  // Cut with an ellipsis once the search has given way, the owner before the branch (shell.css).
+  return (
+    <span className="lq-branch-label">
+      <span
+        aria-hidden="true"
+        className="lq-branch-dot"
+        style={{ background: token.colorSuccess }}
+      />
+      <span className="lq-header-text">{branch}</span>
+      {owner ? <span className="lq-header-text lq-branch-owner">{`· ${owner}`}</span> : null}
+      {corporate ? <span className="lq-branch-owner">{t('shell.scope.corporate')}</span> : null}
+    </span>
+  );
+}
+
+/** The branch button: the branch in a bordered box, with a chevron when there is one to choose. */
 export function ScopeMenu({
   organisation,
   company,
@@ -303,7 +338,6 @@ export function ScopeMenu({
   activeBranchId,
   corporate,
   timeZone,
-  wide,
   switching,
   choose,
   trigger,
@@ -315,9 +349,9 @@ export function ScopeMenu({
   const { token } = theme.useToken();
   const [open, setOpen] = useState(false);
   const branchLabel = branch || t('shell.scope.selectBranch');
-  const owner = wide && organisation && company ? `${organisation}, ${company}` : company;
-  const name = company
-    ? t('shell.scope.button', { company, branch: branchLabel })
+  const owner = organisation ?? company;
+  const name = owner
+    ? t('shell.scope.button', { company: owner, branch: branchLabel })
     : t('shell.scope.buttonBranch', { branch: branchLabel });
   const options = branches ?? [];
   const zone = timeZone ? (
@@ -325,27 +359,23 @@ export function ScopeMenu({
       {t('shell.scope.timesIn', { zone: timeZone })}
     </span>
   ) : null;
-  const secondary = { color: token.colorTextSecondary };
-  // The label gives way first on a narrow header, cut with an ellipsis, so the header keeps one row.
-  const text = (
-    <Flex component="span" align="center" gap={token.sizeXS} style={{ minWidth: 0 }}>
-      {owner ? <span className="lq-header-text">{owner}</span> : null}
-      <span className="lq-header-text" style={owner ? secondary : undefined}>
-        {branchLabel}
-      </span>
-      {corporate ? <span style={secondary}>{t('shell.scope.corporate')}</span> : null}
-    </Flex>
-  );
+  const text = <BranchLabel branch={branchLabel} owner={owner} corporate={corporate} />;
   const row = {
     display: 'inline-flex',
     alignItems: 'center',
     gap: token.sizeXS,
     minWidth: 0,
   } as const;
+  const box = {
+    background: token.colorFillTertiary,
+    border: `${token.lineWidth}px solid ${token.colorBorder}`,
+  };
   if (options.length < 2) {
     return (
       <span className="lq-header-scope" aria-label={name} style={row}>
-        {text}
+        <span className="lq-branch" style={box}>
+          {text}
+        </span>
         {zone}
       </span>
     );
@@ -382,15 +412,8 @@ export function ScopeMenu({
           aria-busy={switching || undefined}
           iconPlacement="end"
           icon={switching ? <Spin size="small" /> : <IconChevronDown />}
-          // A hairline on the start edge divides the button from the logo.
-          style={{
-            marginInlineStart: token.sizeXXS,
-            borderInlineStart: `${token.lineWidth}px solid ${token.colorSplit}`,
-            borderRadius: 0,
-            fontWeight: 400,
-            minWidth: 0,
-            maxWidth: '100%',
-          }}
+          className="lq-branch"
+          style={box}
         >
           {text}
         </Button>
@@ -440,6 +463,7 @@ export function UserMenu({
 }) {
   const t = useMessages();
   const { token } = theme.useToken();
+  const [open, setOpen] = useState(false);
   const avatar = (size: number, fontSize: number) => (
     <Avatar
       size={size}
@@ -477,6 +501,7 @@ export function UserMenu({
   return (
     <Dropdown
       trigger={['click']}
+      onOpenChange={setOpen}
       menu={{
         style: { minWidth: 264 },
         items: [
@@ -538,6 +563,8 @@ export function UserMenu({
         type="text"
         className="lq-header-user"
         aria-label={t('shell.user.menu')}
+        aria-haspopup="menu"
+        aria-expanded={open}
         icon={avatar(shellMetrics.avatar, shellMetrics.keyHintFontSize)}
       />
     </Dropdown>
@@ -914,9 +941,7 @@ function GlobalSearchResults({
   documentStatus: string | null;
 }) {
   if (nothing) {
-    return (
-      <EmptySearchResults documents={documents} scope={scope} needle={needle} clear={clear} />
-    );
+    return <EmptySearchResults documents={documents} scope={scope} needle={needle} clear={clear} />;
   }
   return (
     <FilledSearchResults
@@ -954,7 +979,7 @@ function KeyCap({ children }: { children: ReactNode }) {
 }
 
 /**
- * The header's search button: a search icon, "Search" and the `Ctrl K` key, on the chrome set's
+ * The header's search box: a search icon, what it finds and the `Ctrl K` key, on the chrome set's
  * field fill and border (the theme tokens where it is rendered). Without `onClick` it is a picture
  * of the button, for the layout preview.
  */
@@ -973,7 +998,7 @@ export function SearchTrigger({
   const content = (
     <>
       <IconSearch />
-      <span className="lq-search-trigger-text">{t('shell.search.trigger')}</span>
+      <span className="lq-search-trigger-text">{label ?? t('shell.search.placeholder')}</span>
       <kbd
         className="lq-search-trigger-key"
         style={{ fontSize: shellMetrics.keyHintFontSize, border: edge }}
@@ -1363,76 +1388,27 @@ export interface StatusBarProps {
   businessDate?: string;
   version?: string;
   onHelpdesk?: () => void;
-  /** Drawn in place of the plain Helpdesk button, such as a `HelpdeskMenuButton` and its panel. */
+  /** Drawn in place of the plain Helpdesk button, such as a `HelpdeskMenuButton`. */
   helpdesk?: ReactNode;
   onHelp?: () => void;
 }
 
-export interface HelpdeskMenuItem {
-  key: string;
-  label: string;
-  /** A number shown after the label, such as open tickets. Left out while unknown. */
-  count?: number;
-  /** What the count means, for a screen reader: "3 open". */
-  countLabel?: string;
-}
-
 /**
  * The footer's Helpdesk button as a menu. The arrow keys move through it, and Escape or a choice
- * closes it with focus back on the button. `buttonRef` lets the host return focus there after a
- * panel the menu opened closes.
+ * closes it with focus back on the button.
  */
-export function HelpdeskMenuButton({
-  items,
-  onChoose,
-  onOpenChange,
-  buttonRef,
-}: {
-  items: readonly HelpdeskMenuItem[];
-  onChoose: (key: string) => void;
-  onOpenChange?: (open: boolean) => void;
-  buttonRef?: RefObject<HTMLButtonElement | null>;
-}) {
+export function HelpdeskMenuButton({ items, onChoose, onOpenChange }: HelpMenu) {
   const t = useMessages();
-  const { token } = theme.useToken();
-  const [open, setOpen] = useState(false);
-  const own = useRef<HTMLButtonElement>(null);
-  const button = buttonRef ?? own;
+  const { open, changeOpen, button, choose } = useHelpMenu({ onChoose, onOpenChange });
   return (
     <Dropdown
       trigger={['click']}
       open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        onOpenChange?.(next);
-      }}
+      onOpenChange={changeOpen}
       menu={{
         'aria-label': t('shell.status.helpdeskMenu'),
-        items: items.map((item) => ({
-          key: item.key,
-          label: (
-            <Flex align="center" justify="space-between" gap={token.sizeSM}>
-              <span>{item.label}</span>
-              {item.count === undefined ? null : (
-                <>
-                  <Badge
-                    aria-hidden="true"
-                    count={item.count}
-                    showZero
-                    color={token.colorFillSecondary}
-                    style={{ color: token.colorText }}
-                  />
-                  {item.countLabel ? <span className="lq-frame-sr">{item.countLabel}</span> : null}
-                </>
-              )}
-            </Flex>
-          ),
-        })),
-        onClick: ({ key }) => {
-          setOpen(false);
-          onOpenChange?.(false);
-          onChoose(key);
-        },
+        items: helpdeskMenuItems(items),
+        onClick: ({ key }) => choose(key),
       }}
     >
       <Button
