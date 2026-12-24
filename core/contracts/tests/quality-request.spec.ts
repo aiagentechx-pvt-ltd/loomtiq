@@ -165,6 +165,18 @@ describe('inspection progress on a worklist row', () => {
     inspector: null,
   };
 
+  it('#1270 TC4 reads a row with and without the time its decision has waited since', () => {
+    const inProgress = { ...row, decisionWaitingSince: null };
+    const waiting = {
+      ...row,
+      state: 'awaiting_decision',
+      decisionWaitingSince: '2026-12-10T09:30:00.000Z',
+    };
+    expect(worklistRowSchema.parse(row)).toEqual(row);
+    expect(worklistRowSchema.parse(inProgress)).toEqual(inProgress);
+    expect(worklistRowSchema.parse(waiting)).toEqual(waiting);
+  });
+
   it('FPI-03 TC3 parses rows with and without inspection and refuses units total 0', () => {
     const withProgress = { ...row, inspection: { unitsFinished: 0, unitsTotal: 4 } };
     const noUnits = { ...row, inspection: { unitsFinished: 0, unitsTotal: 0 } };
