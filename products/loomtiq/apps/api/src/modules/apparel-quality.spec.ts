@@ -114,7 +114,7 @@ describe('#937 the default 4-point limits of the apparel pack', () => {
     });
   }
 
-  function lotVerdict(rollPoints: readonly number[]) {
+  function scoreLotOfLargeRolls(rollPoints: readonly number[]) {
     const { measures, verdict } = fourPointMethod.scoreLot({
       parameters: defaultParameters(),
       unitScores: rollPoints.map(scoreLargeRoll),
@@ -138,12 +138,12 @@ describe('#937 the default 4-point limits of the apparel pack', () => {
   );
 
   it('#937 TC2 a lot passes up to an average of 20.0 and fails at 20.1', () => {
-    expect(lotVerdict([200, 200])).toEqual({ average: '20.0', verdict: 'pass' });
-    expect(lotVerdict([201, 201])).toEqual({ average: '20.1', verdict: 'fail' });
+    expect(scoreLotOfLargeRolls([200, 200])).toEqual({ average: '20.0', verdict: 'pass' });
+    expect(scoreLotOfLargeRolls([201, 201])).toEqual({ average: '20.1', verdict: 'fail' });
   });
 
   it('#937 TC3 a lot fails on its average even when each of its rolls passes', () => {
     expect(scoreLargeRoll(250).verdict).toBe('pass');
-    expect(lotVerdict([250, 250, 250])).toEqual({ average: '25.0', verdict: 'fail' });
+    expect(scoreLotOfLargeRolls([250, 250, 250])).toEqual({ average: '25.0', verdict: 'fail' });
   });
 });

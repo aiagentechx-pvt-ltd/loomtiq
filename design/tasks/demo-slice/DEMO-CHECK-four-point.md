@@ -138,7 +138,7 @@ Reply with this table, filled in, plus the screenshots. Never put a password in 
 
 ### Run of 23 Dec 2026
 
-**This run used the old limits** (roll 15 and 20, lot 16), so its figures differ from the steps above: roll 3 had nine holes, 22.8.
+**This run used the old limits** (roll 15 and 20, lot 16), so its figures differ from the steps above: roll 3 had nine holes (22.8) and the lot average was 13.5. The new figures are worked out; the walk has not been repeated.
 
 On `main` at `2e9d5fab`, on a fresh local database, with the production build of the web app in Chromium, driven by a script that clicked the screens. P2, and the rolls of P4, went through the API, because no web screen does them. The passwords of P0 were read from the server's answer, because the screen doesn't show them. The field app was not run.
 
