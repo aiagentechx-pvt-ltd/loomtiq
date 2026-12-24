@@ -280,7 +280,7 @@ export async function sumReceivedByOrderLine(
 
 export const GOODS_RECEIPT_NUMBER_INDEX = 'goods_receipt_tenant_number_uidx';
 
-/** What a draft becomes. Only a confirm carries a number, a posting and the date it was made on. */
+/** What a draft becomes. Only a confirm carries a number, a posting and its own business date. */
 type GoodsReceiptChange =
   | { status: 'confirmed'; number: string; movementId: string | null; confirmedOn: string }
   | { status: 'discarded' };

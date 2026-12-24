@@ -96,7 +96,7 @@ function confirmBody(id: string, commandId = uuidv7(), expectedVersion = 1) {
 async function confirm(
   id: string,
   inventory: FakeInventory,
-  who: {
+  overrides: {
     user?: ReturnType<typeof home>['user'];
     granted?: readonly string[];
     version?: number;
@@ -106,14 +106,14 @@ async function confirm(
   } = {},
 ) {
   const at = home();
-  const granted = who.granted ?? ALL_KEYS;
+  const granted = overrides.granted ?? ALL_KEYS;
   const options = optionsFor(at, directory, { granted, inventory });
   return executeCommand(
-    await callerWith(who.user ?? at.user, granted),
+    await callerWith(overrides.user ?? at.user, granted),
     confirmGoodsReceiptCommand(
-      who.businessDateOf ? { ...options, businessDateOf: who.businessDateOf } : options,
+      overrides.businessDateOf ? { ...options, businessDateOf: overrides.businessDateOf } : options,
     ),
-    confirmBody(id, who.commandId, who.version),
+    confirmBody(id, overrides.commandId, overrides.version),
   );
 }
 
@@ -351,6 +351,8 @@ describe('purchasing goods receipt confirm', () => {
       businessDateOf: (branchId) => Promise.resolve(dates.get(branchId) ?? HOST_BUSINESS_DATE),
     });
     const { receipt } = await storedReceipt(id);
+    // The instant comes from the real clock, so its UTC date is never the fixed date in the past.
+    expect(receipt?.confirmedAt).toBeInstanceOf(Date);
     expect(receipt?.confirmedAt?.toISOString().slice(0, 10)).not.toBe(DAY_AFTER_SAVE);
     expect(receipt?.confirmedOn).toBe(DAY_AFTER_SAVE);
   });
