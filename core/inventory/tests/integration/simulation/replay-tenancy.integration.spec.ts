@@ -84,6 +84,10 @@ function assertTenantASeesNoneOfB(
   if (leakedLineMovement !== undefined) {
     throw new Error(`I7 tenant A saw foreign movement ${leakedLineMovement} on a movement line`);
   }
+  const leakedEvent = idsOverlap(visible.eventMovementIds, seed.movementIds);
+  if (leakedEvent !== undefined) {
+    throw new Error(`I7 tenant A saw an event of foreign movement ${leakedEvent}`);
+  }
   const leakedKey = idsOverlap(visible.stockKeys, seed.stockKeyIds);
   if (leakedKey !== undefined) {
     throw new Error(`I7 tenant A saw foreign stock key ${leakedKey}`);

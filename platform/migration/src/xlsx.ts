@@ -27,6 +27,18 @@ function readCell({ master }: SheetCell, formulaValueType: SheetCell['type']): C
   return plain(master.type === formulaValueType ? master.result : master.value);
 }
 
+/** What exceljs makes of a 0 in a cell with a date format, in the 1900 and in the 1904 date system. */
+const ZERO_IN_1900_SYSTEM = Date.UTC(1899, 11, 30);
+const ZERO_IN_1904_SYSTEM = Date.UTC(1904, 0, 1);
+
+/**
+ * Gives a 0 of the 1904 system, or less, as the 1900 system gives a 0, so that every field refuses it.
+ * A formula on an empty cell gives 0. A real 1 Jan 1904 is stored as the same 0, so it is refused too.
+ */
+function withZeroAsIn1900System(cell: Cell): Cell {
+  return cell instanceof Date && cell.getTime() <= ZERO_IN_1904_SYSTEM ? new Date(ZERO_IN_1900_SYSTEM) : cell;
+}
+
 function withoutTrailingBlanks(cells: Cell[]): Cell[] {
   let end = cells.length;
   while (end > 0 && (cells[end - 1] === null || cells[end - 1] === '')) end -= 1;
@@ -61,7 +73,8 @@ export function createXlsxParser(): SheetParser {
       sheet.eachRow({ includeEmpty: false }, (row, rowNumber) => {
         const cells: Cell[] = [];
         for (let c = 1; c <= sheet.columnCount; c += 1) {
-          cells.push(readCell(row.getCell(c), ExcelJS.ValueType.Formula));
+          const cell = readCell(row.getCell(c), ExcelJS.ValueType.Formula);
+          cells.push(workbook.properties.date1904 ? withZeroAsIn1900System(cell) : cell);
         }
         if (cells.some((c) => c !== null && c !== '')) records.push({ rowNumber, cells });
       });
