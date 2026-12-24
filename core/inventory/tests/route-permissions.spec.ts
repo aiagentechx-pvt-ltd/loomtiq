@@ -112,6 +112,12 @@ describe('inventory routes check their own action', () => {
     expect(requiredKey(MeasuresController.prototype, 'stockMeasures')).toBe('inventory.stock.view');
   });
 
+  it('#1278 TC5 the count measures are read behind the stock count view permission', () => {
+    expect(requiredKey(MeasuresController.prototype, 'countMeasures')).toBe(
+      'inventory.stock-count.view',
+    );
+  });
+
   it('INS-T03 TC4 a request history is read behind the request view permission', () => {
     expect(requiredKey(MaterialRequestController.prototype, 'history')).toBe(
       'inventory.material-request.view',
