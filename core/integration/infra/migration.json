@@ -1,5 +1,5 @@
 {
   "module": "integration",
   "schema": "integration",
-  "appendOnlyTables": ["unit_mapping"]
+  "appendOnlyTables": ["unit_mapping", "delivery_attempt"]
 }
