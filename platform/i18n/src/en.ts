@@ -4306,6 +4306,7 @@ export const en = {
   'integration.mapping.column.unit': 'Loomtiq unit',
   'integration.mapping.column.externalUnit': 'Code in the connected system',
   'integration.mapping.column.decimals': 'Decimals',
+  'integration.mapping.problem.tooMany': 'A connection can have at most {limit} mapped units.',
   'integration.mapping.problem.unit': 'Choose a unit.',
   'integration.mapping.problem.repeated': 'This unit is mapped twice.',
   'integration.mapping.problem.externalUnit': 'Enter a code of 1 to 20 characters.',

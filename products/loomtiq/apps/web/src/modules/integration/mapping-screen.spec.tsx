@@ -104,7 +104,6 @@ describe('unit mapping', () => {
     const { api } = renderMapping({ connectionId: integrationSampleIds.failingConnection });
     const save = vi.spyOn(api, 'saveUnitMappings');
     expect(await screen.findByText('No unit is mapped yet.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
 
     await press('+ Add unit');
     await choose('Loomtiq unit', 1, 'Metre');
@@ -114,6 +113,25 @@ describe('unit mapping', () => {
 
     await screen.findByText(/^Version 1 · saved by/);
     expect(save.mock.calls[0]?.[0].basedOnVersion).toBe(0);
+  });
+
+  it('#504 TC2 an empty first set cannot be saved', async () => {
+    renderMapping({ connectionId: integrationSampleIds.failingConnection });
+    await screen.findByText('No unit is mapped yet.');
+
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+  });
+
+  it('#504 TC4 removing the only row also removes its correction', async () => {
+    renderMapping({ connectionId: integrationSampleIds.failingConnection });
+    await screen.findByText('No unit is mapped yet.');
+    await press('+ Add unit');
+    await press('Save changes');
+    expect(screen.getByText('Some fields need a correction.')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: /^Remove/ }));
+
+    expect(screen.queryByText('Some fields need a correction.')).not.toBeInTheDocument();
   });
 
   it('#504 TC2 a set saved by someone else meanwhile is not replaced, and Reload shows it', async () => {

@@ -15,7 +15,7 @@ export type MappingRow = {
   decimals: string;
 };
 
-/** The problem of each cell that does not fit, by `<row key>/<column>`. */
+/** The problem of each cell that does not fit, by `<row key>/<column>`, and of the whole list, by `rows`. */
 export type CellProblems = Record<string, MessageKey>;
 
 const problemOfColumn = {
@@ -88,6 +88,9 @@ export function saveMappingsCommandOf(
   const problems: CellProblems = {};
   for (const { path } of parsed.error.issues) {
     const [, rowIndex, column] = path;
+    if (rowIndex === undefined) {
+      problems.rows = 'integration.mapping.problem.tooMany';
+    }
     const row = rows[Number(rowIndex)];
     if (row !== undefined && isMappingColumn(column)) {
       problems[`${row.key}/${column}`] = problemOfColumn[column];

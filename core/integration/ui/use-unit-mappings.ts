@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { Connection, UnitMappings } from '@loomtiq/contracts';
+import { integrationLimits, type Connection, type UnitMappings } from '@loomtiq/contracts';
 import { mapWriteFailure } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import type { IntegrationApi } from './integration-api';
@@ -86,9 +86,12 @@ function correctionsOf({
     return { errors: {}, summary: null };
   }
   const errors = Object.fromEntries(
-    Object.entries(draftProblems).map(([cell, textKey]) => [cell, t(textKey)]),
+    Object.entries(draftProblems).map(([cell, textKey]) => [
+      cell,
+      t(textKey, { limit: integrationLimits.unitMappingsMax }),
+    ]),
   );
-  return { errors, summary: general };
+  return { errors, summary: errors.rows ?? general };
 }
 
 /** The unit mapping of one connection: its rows, and the one save at a time. */
@@ -100,6 +103,11 @@ export function useUnitMappings(api: IntegrationApi, connectionId: string) {
   /** The server names a refused row by its place in what was sent; rows may move after that. */
   const [sentKeys, setSentKeys] = useState<readonly string[]>([]);
   const commands = useSetupCommands(api, read);
+
+  function clearProblems() {
+    setDraftProblems(null);
+    commands.clearProblem();
+  }
 
   function save({ rows, saved }: ReadyMappings) {
     const made = saveMappingsCommandOf(rows, saved);
@@ -126,11 +134,16 @@ export function useUnitMappings(api: IntegrationApi, connectionId: string) {
     errors,
     summary,
     isLocked: commands.isBusy || commands.sendAgain !== null,
-    changeRows,
+    changeRows: (rows: readonly MappingRow[]) => {
+      if (rows.length === 0) {
+        // No row is left to correct.
+        clearProblems();
+      }
+      changeRows(rows);
+    },
     save,
     dropChanges: () => {
-      setDraftProblems(null);
-      commands.clearProblem();
+      clearProblems();
       reload();
     },
   };
