@@ -300,10 +300,10 @@ describe('a new connection', () => {
 });
 
 describe('the units of the mapping page', () => {
-  it('#507 TC3 come from every page of the unit catalogue', async () => {
+  it('#507 TC3 come from every page of the unit catalogue, in the order of their names', async () => {
     const pages = [
-      { rows: [unitRow('KGM', 'Kilogram')], total: 2, page: 1, pageSize: 1 },
-      { rows: [unitRow('MTR', 'Metre')], total: 2, page: 2, pageSize: 1 },
+      { rows: [unitRow('CEL', 'Degree Celsius')], total: 2, page: 1, pageSize: 1 },
+      { rows: [unitRow('CMT', 'Centimetre')], total: 2, page: 2, pageSize: 1 },
     ];
     const read = vi.fn((input: RequestInfo | URL) => {
       const page = Number(new URL(String(input), 'http://localhost').searchParams.get('page'));
@@ -314,7 +314,14 @@ describe('the units of the mapping page', () => {
     await openAddress(`/connectors/mapping/${healthyConnection}`);
     await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(2));
 
-    expect(await screen.findAllByTitle('Metre')).not.toHaveLength(0);
+    await press('+ Add unit');
+    const newRow = screen.getAllByRole('combobox', { name: /^Loomtiq unit, row/ }).at(-1);
+    if (!newRow) {
+      throw new Error('The new row has no unit field.');
+    }
+    await userEvent.click(newRow);
+    const options = await screen.findAllByRole('option');
+    expect(options.map((option) => option.textContent)).toEqual(['CMT', 'CEL']);
   });
 
   it('#507 TC3 can be read again after a failed read', async () => {

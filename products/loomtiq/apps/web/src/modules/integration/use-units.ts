@@ -3,7 +3,7 @@ import type { MappingScreenProps } from '@loomtiq/integration/ui';
 import { usePagedLoad } from '@loomtiq/ui/form';
 import { readUnitPage } from '../unit-lookup';
 
-/** Every active unit of the catalogue, of all its pages. */
+/** Every active unit of the catalogue, of all its pages, by name: the list shows no codes. */
 async function readAllUnits() {
   const rows: UnitOption[] = [];
   let page = 1;
@@ -15,6 +15,7 @@ async function readAllUnits() {
     hasMore = units.rows.length > 0 && rows.length < units.total;
     page += 1;
   }
+  rows.sort((first, second) => first.name.localeCompare(second.name));
   return { rows, nextPageToken: null };
 }
 
