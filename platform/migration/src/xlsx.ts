@@ -1,3 +1,4 @@
+import type { Cell as SheetCell } from 'exceljs';
 import { buildTable } from './table';
 import { ImportParseError, type Cell, type RawTable } from './types';
 
@@ -12,10 +13,15 @@ function plain(value: unknown): Cell {
   if (value instanceof Date) return value;
   const v = value as Record<string, unknown>;
   if (Array.isArray(v['richText'])) return (v['richText'] as { text: string }[]).map((p) => p.text).join('');
-  if ('result' in v) return plain(v['result']); // formula: keep the computed value
-  if (typeof v['text'] === 'string') return v['text']; // hyperlink
+  if ('hyperlink' in v) return plain(v['text']); // a rich text, or the result of a linked formula
   if (typeof v['error'] === 'string') return v['error'];
   return String(value);
+}
+
+/** The value a cell shows. A merged cell shows its master's. */
+function readCell({ master }: SheetCell, formulaType: SheetCell['type']): Cell {
+  // `value` leaves out a result of 0 or false; `result` has it, and nothing when none was saved.
+  return plain(master.type === formulaType ? master.result : master.value);
 }
 
 function withoutTrailingBlanks(cells: Cell[]): Cell[] {
@@ -51,7 +57,9 @@ export function createXlsxParser(): SheetParser {
       const records: { rowNumber: number; cells: Cell[] }[] = [];
       sheet.eachRow({ includeEmpty: false }, (row, rowNumber) => {
         const cells: Cell[] = [];
-        for (let c = 1; c <= sheet.columnCount; c += 1) cells.push(plain(row.getCell(c).value));
+        for (let c = 1; c <= sheet.columnCount; c += 1) {
+          cells.push(readCell(row.getCell(c), ExcelJS.ValueType.Formula));
+        }
         if (cells.some((c) => c !== null && c !== '')) records.push({ rowNumber, cells });
       });
       // A header row the caller names must exist and hold the headers. Without one, the first
