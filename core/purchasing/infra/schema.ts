@@ -208,6 +208,8 @@ export const goodsReceipt = purchasing.table(
     vehicleRef: text('vehicle_ref'),
     startedAt: timestamp('started_at', { withTimezone: true, mode: 'date' }).notNull(),
     confirmedAt: timestamp('confirmed_at', { withTimezone: true, mode: 'date' }),
+    /** The branch's business date of the confirmation; null on receipts confirmed before it was kept. */
+    confirmedOn: date('confirmed_on', { mode: 'string' }),
     /** Names kept as text so the screen shows them without a lookup. */
     createdByName: text('created_by_name').notNull(),
     lastSavedByName: text('last_saved_by_name').notNull(),
@@ -220,6 +222,9 @@ export const goodsReceipt = purchasing.table(
     uniqueIndex('goods_receipt_tenant_number_uidx')
       .on(table.tenantId, table.number)
       .where(sql`${table.number} is not null`),
+    index('goods_receipt_confirmed_on_idx')
+      .on(table.tenantId, table.branchId, table.confirmedOn)
+      .where(sql`${table.confirmedOn} is not null`),
     index('goods_receipt_expected_receipt_idx').on(table.tenantId, table.expectedReceiptId),
     foreignKey({
       name: 'goods_receipt_expected_receipt_fk',

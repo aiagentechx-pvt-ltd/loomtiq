@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { REQUIRED_PERMISSION, permissionKey } from '@loomtiq/auth';
 import { permissions } from '../domain/permissions';
+import { MeasuresController } from '../api/measures.controller';
 import { PurchaseOrderController } from '../api/purchase-order.controller';
 import { PurchasingController } from '../api/purchasing.controller';
 import { ReceivingDepthController } from '../api/receiving-depth.controller';
@@ -78,6 +79,15 @@ describe('purchase order command routes check their own action', () => {
     ['confirmPurchaseOrder', 'purchasing.purchase-order.approve'],
   ] as const)('#27 TC4 %s requires %s, a registered key', (method, key) => {
     const handler = PurchaseOrderController.prototype[method];
+    expect(Reflect.getMetadata(REQUIRED_PERMISSION, handler)).toBe(key);
+    expect(permissions.map(permissionKey)).toContain(key);
+  });
+});
+
+describe('measure routes check the view key of the board', () => {
+  it('#1275 TC8 receivingMeasures requires purchasing.expected-receipt.view, a registered key', () => {
+    const handler = MeasuresController.prototype.receivingMeasures;
+    const key = 'purchasing.expected-receipt.view';
     expect(Reflect.getMetadata(REQUIRED_PERMISSION, handler)).toBe(key);
     expect(permissions.map(permissionKey)).toContain(key);
   });

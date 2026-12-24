@@ -60,6 +60,9 @@ export { httpPurchasingApi } from './http-purchasing-api';
 export type { DocumentHistoryApi, DocumentHistoryTarget } from './document-history-api';
 export { httpDocumentHistoryApi } from './http-document-history-api';
 export { MemoryDocumentHistoryApi } from './memory-document-history-api';
+export type { PurchasingMeasuresApi } from './measures-api';
+export { httpPurchasingMeasuresApi } from './http-measures-api';
+export { MemoryPurchasingMeasuresApi } from './memory-measures-api';
 export { PackageWeightsSection, type PackageWeightsSectionProps } from './package-weights-section';
 export { useReceivedPackages, type ReceivedPackagesView } from './use-received-packages';
 export {

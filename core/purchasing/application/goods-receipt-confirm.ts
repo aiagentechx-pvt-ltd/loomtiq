@@ -41,6 +41,7 @@ import { findWeighingsOfReceipt } from '../infra/package-weight-queries';
 import { findUnloadingEvents, lockGoodsReceipt } from '../infra/unloading-repository';
 import { findOrderLines, type OrderLineRecord } from '../infra/purchase-order-repository';
 import { acceptedLines, type AcceptedLine } from './accepted-lines';
+import { commandBusinessDate } from './command-business-date';
 import { heldLinesOf, type HeldLine } from './held-lines';
 import { assertBranchInScope, invalid, refuseWith } from './errors';
 import { loadDraft, staleDraft } from './goods-receipt-load';
@@ -284,11 +285,14 @@ async function receivedUnitsToPost(
   });
 }
 
-function confirmedAudit(
-  receipt: GoodsReceiptRecord,
-  number: string,
-  movementId: string | null,
-): AuditedRow {
+interface Confirmation {
+  readonly number: string;
+  readonly movementId: string | null;
+  readonly confirmedOn: string;
+}
+
+function confirmedAudit(receipt: GoodsReceiptRecord, confirmation: Confirmation): AuditedRow {
+  const { number, movementId, confirmedOn } = confirmation;
   return {
     entity: 'goods_receipt',
     entityId: receipt.id,
@@ -298,27 +302,27 @@ function confirmedAudit(
       { field: 'status', before: receipt.status, after: 'confirmed' },
       { field: 'number', before: null, after: number },
       { field: 'movement_id', before: null, after: movementId },
+      { field: 'confirmed_on', before: null, after: confirmedOn },
     ],
   };
 }
 
 async function storeConfirmation(
   tx: AppDatabase,
-  confirmation: {
-    receipt: GoodsReceiptRecord;
-    number: string;
-    movementId: string | null;
-    stamp: WriteStamp;
-  },
+  input: { receipt: GoodsReceiptRecord; confirmation: Confirmation; stamp: WriteStamp },
 ): Promise<void> {
-  const { receipt, number, movementId, stamp } = confirmation;
-  const change = { status: 'confirmed', number, movementId } as const;
+  const { receipt, confirmation, stamp } = input;
+  const change = { status: 'confirmed', ...confirmation } as const;
   const written = await refuseUniqueViolation(
     moveGoodsReceipt(tx, { current: receipt, change, stamp }),
     {
       constraint: GOODS_RECEIPT_NUMBER_INDEX,
       refuse: () =>
-        refuseWith(documentNumberErrors.numberTaken, 'number', `${GOODS_RECEIPT_NUMBER} ${number}`),
+        refuseWith(
+          documentNumberErrors.numberTaken,
+          'number',
+          `${GOODS_RECEIPT_NUMBER} ${confirmation.number}`,
+        ),
     },
   );
   if (written === 'conflict') {
@@ -338,6 +342,7 @@ export function confirmGoodsReceiptCommand(
     resultSchema: goodsReceiptResultSchema,
     handle: async ({ tx, input, scope, stamp, actor, executeNested }) => {
       assertBranchInScope(scope, options.branchId);
+      const confirmedOn = await commandBusinessDate(options);
       const { receipt, lines, orderLines, units } = await confirmableDraft(tx, input, {
         branchId: options.branchId,
         confirmer: { granted: options.granted, actorId: actor.id },
@@ -358,7 +363,8 @@ export function confirmGoodsReceiptCommand(
         number,
         toPost,
       });
-      await storeConfirmation(tx, { receipt, number, movementId, stamp });
+      const confirmation = { number, movementId, confirmedOn };
+      await storeConfirmation(tx, { receipt, confirmation, stamp });
       const chargeAudit = await recordWaitingCharge(options, tx, { receipt, stamp });
       return {
         result: {
@@ -368,7 +374,7 @@ export function confirmGoodsReceiptCommand(
           status: 'confirmed',
           movementId,
         },
-        auditedRows: [confirmedAudit(receipt, number, movementId), ...chargeAudit],
+        auditedRows: [confirmedAudit(receipt, confirmation), ...chargeAudit],
       };
     },
   };
