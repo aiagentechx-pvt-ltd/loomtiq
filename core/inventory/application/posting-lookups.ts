@@ -44,7 +44,10 @@ export class PostingLookups {
     return this.found.keys.get(stockKeyId);
   }
 
-  /** The contract allows ids in any case; the database gives them in lower case. */
+  /**
+   * The item copy, if there is one. The contract allows ids in any case and the database gives them in
+   * lower case. `activeItem` still takes the id only as the database gives it.
+   */
   itemOf(itemId: string): ItemCopyRecord | undefined {
     return this.found.items.get(itemId.toLowerCase());
   }

@@ -160,7 +160,7 @@ describe('a quantity entered in a branch connected to an external system', () =>
     ).rejects.toMatchObject(tooFine('lines.0.quantity'));
   });
 
-  it('#1293 TC1 refuses part of a hold issued against a request and lets the whole hold go', async () => {
+  it('#1293 TC1 and TC2 refuse part of a hold and an unmapped unit issued against a request, and let the whole hold go', async () => {
     await seedMaterialRequestSeries();
     const stock = await stockOfTen('KGM');
     const raised = await raise([{ itemId: stock.itemId, value: '2.345' }]);
@@ -250,7 +250,7 @@ describe('old stock finer than the limit of a connected branch', () => {
     expect(await balanceOf(stock.keyId)).toBe('0.000000');
   });
 
-  it('#1293 TC4 is counted', async () => {
+  it('#1293 TC2 and TC4 is counted, but not while its unit is not mapped', async () => {
     const stock = await oldFineStock();
     await seedStockCountSeries(database);
     const { data: opened } = await executeCommand(

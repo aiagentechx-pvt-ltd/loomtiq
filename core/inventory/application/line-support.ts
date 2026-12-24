@@ -217,7 +217,7 @@ function decimalsOf(answers: EntryAnswers): AllowedDecimals {
  * (ADR-0012). In a connected branch the quantity in the base unit is held to the same rule. A
  * quantity that takes the whole rest of an existing balance (or its hold) may have more decimals, so
  * stock that already holds a fraction is never stranded. The balances are read only when a quantity
- * is too precise, once for all of them.
+ * is too precise: at most once for the entered quantities and once for the converted ones.
  */
 export async function refuseTooManyDecimals(
   session: Pick<CommandSession<unknown>, 'tx' | 'scope'>,

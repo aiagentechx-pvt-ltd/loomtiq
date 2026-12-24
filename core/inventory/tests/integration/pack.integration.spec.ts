@@ -639,36 +639,55 @@ describe('#968 pack and unpack typed quantities', () => {
     expect(packed.handlingUnitId).toBe((await storedUnit('CR-WHOLE')).id);
   });
 
-  it('#1293 TC1 and TC2 hold pack and unpack to the limit of a connected branch', async () => {
-    const itemId = await seedItem({ unit: 'KGM' });
-    const placeId = await seedLocation('storage');
-    const received = await receiveStockAt(itemId, placeId, { value: '10', unit: 'KGM' });
-    const enteredAt = (value: string, mapped: Readonly<Record<string, number>>) => ({
-      factory: {
-        branchId: branchId(),
-        ports: { ...packPorts, entryDecimals: connectedDecimals(mapped) },
-      },
-      lines: [{ stockKeyId: firstKeyOf(received.data), quantity: { value, unit: 'KGM' } }],
-    });
-    const packAt = ({ factory, lines }: ReturnType<typeof enteredAt>) =>
-      run(packCommand(factory), {
-        commandId: uuidv7(),
-        businessDate: DAY,
-        handlingUnit: { kind: 'new', code: 'CR-LIMIT', typeKey: 'type_crate' },
-        lines,
-      });
-    const unpackAt = ({ factory, lines }: ReturnType<typeof enteredAt>) =>
-      run(unpackCommand(factory), { commandId: uuidv7(), businessDate: DAY, lines });
-    const unitNotMapped = {
-      refusalCode: entryDecimalsErrors.unitNotMapped.code,
-      fields: [{ field: 'lines.0.quantity' }],
-    };
+  /** A quantity of loose stock entered in a branch whose external system keeps `mapped` decimals. */
+  interface ConnectedEntry {
+    readonly stockKeyId: string;
+    readonly value: string;
+    readonly mapped: Readonly<Record<string, number>>;
+  }
+  const connectedFactory = ({ mapped }: ConnectedEntry) => ({
+    branchId: branchId(),
+    ports: { ...packPorts, entryDecimals: connectedDecimals(mapped) },
+  });
+  const kilogramsOf = ({ stockKeyId, value }: ConnectedEntry) => [
+    { stockKeyId, quantity: { value, unit: 'KGM' } },
+  ];
 
-    for (const enter of [packAt, unpackAt]) {
-      await expect(enter(enteredAt('1.235', { KGM: 2 }))).rejects.toMatchObject(
+  it.each([
+    {
+      name: 'pack',
+      enter: (entry: ConnectedEntry): Promise<unknown> =>
+        run(packCommand(connectedFactory(entry)), {
+          commandId: uuidv7(),
+          businessDate: DAY,
+          handlingUnit: { kind: 'new', code: 'CR-LIMIT', typeKey: 'type_crate' },
+          lines: kilogramsOf(entry),
+        }),
+    },
+    {
+      name: 'unpack',
+      enter: (entry: ConnectedEntry): Promise<unknown> =>
+        run(unpackCommand(connectedFactory(entry)), {
+          commandId: uuidv7(),
+          businessDate: DAY,
+          lines: kilogramsOf(entry),
+        }),
+    },
+  ])(
+    '#1293 TC1 and TC2 refuse too many decimals and an unmapped unit on $name in a connected branch',
+    async ({ enter }) => {
+      const itemId = await seedItem({ unit: 'KGM' });
+      const placeId = await seedLocation('storage');
+      const received = await receiveStockAt(itemId, placeId, { value: '10', unit: 'KGM' });
+      const stockKeyId = firstKeyOf(received.data);
+
+      await expect(enter({ stockKeyId, value: '1.235', mapped: { KGM: 2 } })).rejects.toMatchObject(
         tooPrecise('lines.0.quantity'),
       );
-      await expect(enter(enteredAt('1', {}))).rejects.toMatchObject(unitNotMapped);
-    }
-  });
+      await expect(enter({ stockKeyId, value: '1', mapped: {} })).rejects.toMatchObject({
+        refusalCode: entryDecimalsErrors.unitNotMapped.code,
+        fields: [{ field: 'lines.0.quantity' }],
+      });
+    },
+  );
 });
