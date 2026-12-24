@@ -33,6 +33,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 - **Move to inspection:** the store's action that moves a request's whole lot to an inspection place. The request follows its stock to the new stock key.
 - **Unit result, lot result:** the verdict and grade of one finished unit and of the whole inspection, each stored once and never changed. Their measures are rows of `result_measure`, each with its decimals and the limit it was judged against.
 - **Decided on:** the branch's business date of a decision (`disposition.decided_on`), the same date its stock movement carries. It is null when the host gave no business date (the movement then falls back to the UTC date, the decision does not) and on decisions made before the column was added, and is never worked out from an instant.
+- **First-pass yield:** of the incoming lots decided for the first time in a period, the share released whole. A partial release or a rejection has not passed. A request that names a previous one is not a first decision.
 - **Partial release:** the stored action of a decision that gives different actions to different stock keys; its `disposition_line` rows hold each key's action and quantity.
 - **Concession:** a decision to use material that failed its standard, which needs a second person's approval.
 - **Receipt:** the goods receipt or ASN a request came from: its `source_module`, `source_type` and `source_id`, without the line. A request with no source document has no receipt.
@@ -158,6 +159,7 @@ The routes are `POST quality/inspection-units/:inspectionUnitId/results`, `/defe
 | A start fails with `standard_limits_do_not_fit`                      | The tenant's limits no longer fit the standard, for example after a new pack version. The message names each limit: correct those, then start again                                 |
 | A record fails with `characteristic_already_recorded`                | The unit already has a current measurement of it; void that line with a reason, then record again                                                                                   |
 | A capture fails with `inspection_unit_finished`                      | The unit is finished and changes nothing; a finished unit cannot be corrected from here                                                                                             |
+| The first-pass yield counts fewer decisions than were made           | It leaves out decisions stored before `decided_on` was kept, later requests of a lot (they name a previous request) and lots that did not come in from a supplier                   |
 
 ## Finishing a unit and an inspection
 
@@ -166,6 +168,14 @@ The routes are `POST quality/inspection-units/:inspectionUnitId/results`, `/defe
 **Finish a unit.** The unit row is locked first and must be open (`inspection_unit_finished`, `inspection_not_open`). Every required characteristic of the standard needs a current measurement, or the finish is `unit_measurements_missing` and the field message lists the codes; a method that reports missing characteristics gets the same refusal. The unit is scored from its current lines (voided lines left out). One `unit_result` row holds the verdict and grade, one `result_measure` row each figure, stored exactly as the method returned it and read back with six decimals; `decimals` comes from the standard's measure of that code (a code the standard does not list is an `Error`), `limit_value` is the limit the method says it judged the figure against (null when it names none), and `unit` stays null because a score carries none. The unit becomes `finished`. The answer's `lineId` is the unit result's id. Audit: the `unit_result` insert, with each figure as a `measure_<code>` field, and the unit's state.
 
 **Finish the inspection.** The request row is locked, its version checked (conflict), then the inspection row, which must be open (`inspection_not_open`). A unit that has current lines and is not finished stops it with `inspection_unit_not_finished`, the field message naming each label. The finished units must number at least the stored `minimum_units` (`too_few_units_inspected`). The lot is scored from the finished units' stored figures, not from their lines. One `lot_result` row holds the verdict, grade and `units_inspected`, with its measures; the inspection becomes `finished` and the request `awaiting_decision` at its version plus one. Units never started stay open and have no result. The answer has the request's new version. Audit: the `lot_result` insert, the inspection's state and the request's state.
+
+## Measures for the dashboard
+
+`GET quality/measures?period=` (`quality.request.view`, `readMeasures`) returns the first-pass yield of the active branch: how many lots were decided and how many passed, in the period asked for and in the one before (`reportWindowsOf` of `@loomtiq/periods`). A decision counts by its `decided_on`; one without a stored date counts nowhere. The host must wire `businessDateOf`; the route throws without it.
+
+`readReceiptReleases(tx, { branchId, goodsReceiptIds })` tells purchasing's host port, for each goods receipt that has requests, how many are still open and when its lots were last released, whole or in part. It is one statement for all the receipts. It reads only requests that name a receipt line, as a goods receipt always does; a request made without a line would be missed.
+
+A worklist row in `awaiting_decision` carries `decisionWaitingSince`, the instant its lot result was stored, read for the whole page in one statement; it is null in every other state.
 
 ## Reading a run and its progress
 

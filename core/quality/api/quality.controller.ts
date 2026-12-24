@@ -43,6 +43,7 @@ import {
   requestView,
 } from '../domain/permissions';
 import type { QualityDeps } from './deps';
+import { readerOf } from './read-session';
 import { signedInWithBranch, type QualityRequest, type SignedIn } from './request';
 import { QUALITY_DEPS } from './tokens';
 import { WriteErrorFilter } from './write-error.filter';
@@ -280,14 +281,7 @@ export class QualityController {
   }
 
   private reader(request: QualityRequest): QualityReader {
-    const principal = signedInWithBranch(request);
-    return {
-      db: this.deps.db,
-      auth: principal.auth,
-      resolver: this.deps.resolver,
-      branchId: principal.branchId,
-      ports: this.deps.ports,
-    };
+    return readerOf(signedInWithBranch(request), this.deps);
   }
 }
 
