@@ -12,7 +12,7 @@ const connectionView = {
   moduleLabel: MODULE_LABEL,
 } as const satisfies PermissionDefinition;
 
-const connectionSave = {
+export const connectionSave = {
   module: 'integration',
   menu: 'connection',
   action: 'save',
