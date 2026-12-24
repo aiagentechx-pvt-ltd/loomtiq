@@ -18,7 +18,11 @@ import type {
   MarkPostedManually,
   RetryDeliveries,
   SaveUnitMappingsInput,
+  RunStockCheck,
   SetConnectionStateInput,
+  StockCheck,
+  StockSnapshotPreview,
+  StockSnapshotResult,
   SwitchFlowInput,
   UnitMappings,
 } from '@loomtiq/contracts';
@@ -35,6 +39,15 @@ export type ConnectionResult = z.infer<typeof connectionResultSchema>;
 
 /** One page of the error queue, of one connection or of all. */
 export type DeliveriesRequest = Partial<Pick<DeliveriesQuery, 'connectionId' | 'pageToken'>>;
+
+/** The external system's stock file, with the instant its stock was read. */
+interface StockFileUpload {
+  connectionId: string;
+  takenAt: string;
+  file: File;
+}
+export type ImportStockSnapshot = StockFileUpload & { commandId: string };
+export type StockCheckRequest = RunStockCheck & { connectionId: string };
 
 /** The connector screens talk to this port. The HTTP client and the sample store both fit. */
 export interface IntegrationApi {
@@ -54,6 +67,18 @@ export interface IntegrationApi {
   markPostedManually(
     command: MarkPostedManually,
   ): Promise<IntegrationWriteResult<DeliveryActionResult>>;
+  /** The last stock check of a connection, or null when none ran yet. */
+  latestStockCheck(connectionId: string): Promise<StockCheck | null>;
+  /** Reads a stock file and names its problems. It stores nothing. */
+  previewStockSnapshot(
+    upload: StockFileUpload,
+  ): Promise<IntegrationWriteResult<StockSnapshotPreview>>;
+  /** Stores a stock file whole, or not at all when a row has a problem. */
+  importStockSnapshot(
+    command: ImportStockSnapshot,
+  ): Promise<IntegrationWriteResult<StockSnapshotResult>>;
+  /** Compares the stock here with the newest stock file. */
+  runStockCheck(command: StockCheckRequest): Promise<IntegrationWriteResult<StockCheck>>;
   /** The adapters installed on the server, each with its settings form. */
   adapters(): Promise<Adapters>;
   connections(): Promise<Connections>;

@@ -181,4 +181,70 @@ describe('http integration api', () => {
       `/v1/integration/runs?since=${encodeURIComponent(since)}`,
     );
   });
+
+  it('#506 TC2 sends a stock file as a form, without a content type of its own', async () => {
+    const file = new File(['Item code'], 'stock.csv');
+    const takenAt = '2026-12-01T18:30:00.000Z';
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(reply({ ['data']: { rowCount: 1, issueCount: 0, issues: [] } }))
+      .mockResolvedValueOnce(
+        reply({ ['data']: { commandId, snapshotId: commandId, rowCount: 1 } }, 201),
+      );
+    const api = httpIntegrationApi(fetchImpl);
+
+    await api.previewStockSnapshot({ connectionId, takenAt, file });
+    await api.importStockSnapshot({ commandId, connectionId, takenAt, file });
+
+    const [preview, imported] = fetchImpl.mock.calls.map(([path, request]) => {
+      const { body, headers } = request ?? {};
+      if (!(body instanceof FormData)) {
+        throw new Error('The request has no form.');
+      }
+      return { path, headerNames: Object.keys(headers ?? {}), parts: Object.fromEntries(body) };
+    });
+    expect(preview).toEqual({
+      path: `/v1/integration/connections/${connectionId}/stock-snapshots/preview`,
+      headerNames: ['X-Request-Id'],
+      parts: { takenAt, file },
+    });
+    expect(imported?.path).toBe(`/v1/integration/connections/${connectionId}/stock-snapshots`);
+    expect(imported?.parts).toEqual({ commandId, takenAt, file });
+  });
+
+  it('#506 TC1 a refused stock file answers with the reason of the server', async () => {
+    const refusal = { code: 'VALIDATION', message: 'Save the file as UTF-8.' };
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(reply(refusal, 422));
+
+    const answer = await httpIntegrationApi(fetchImpl).previewStockSnapshot({
+      connectionId,
+      takenAt: '2026-12-01T18:30:00.000Z',
+      file: new File(['Item code'], 'stock.csv'),
+    });
+
+    expect(answer).toMatchObject({ ok: false, failure: { message: 'Save the file as UTF-8.' } });
+  });
+
+  it('#506 TC4 reads the last check, runs another, and knows when none ran', async () => {
+    const memory = new MemoryIntegrationApi({ withSampleConnections: true });
+    const check = await memory.latestStockCheck(connectionId);
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(reply({ ['data']: check }))
+      .mockResolvedValueOnce(reply({ ['data']: null }))
+      .mockResolvedValueOnce(reply({ ['data']: check }, 201));
+    const api = httpIntegrationApi(fetchImpl);
+
+    expect(await api.latestStockCheck(connectionId)).toEqual(check);
+    expect(await api.latestStockCheck(connectionId)).toBeNull();
+    expect(await api.runStockCheck({ commandId, connectionId })).toEqual({
+      ok: true,
+      result: check,
+    });
+    expect(fetchImpl.mock.calls.map(([path]) => path)).toEqual([
+      `/v1/integration/connections/${connectionId}/stock-checks/latest`,
+      `/v1/integration/connections/${connectionId}/stock-checks/latest`,
+      `/v1/integration/connections/${connectionId}/stock-checks`,
+    ]);
+  });
 });
