@@ -17,13 +17,18 @@ export async function businessDateFor(caller: PurchasingReadCaller): Promise<str
   if (!caller.businessDateOf) {
     throw invalid('businessDate', 'The host gave no business date, so this cannot be worked out.');
   }
+  return caller.businessDateOf(activeBranchOf(caller));
+}
+
+/** The caller's active branch; refused as outside scope when there is none. */
+export function activeBranchOf(caller: PurchasingReadCaller): string {
   if (!caller.activeBranchId) {
     throw new AuthError(
       AuthErrorCode.outsideScope,
-      'Choose a branch before you read the inbound board.',
+      'Choose a branch before you read its receipts.',
     );
   }
-  return caller.businessDateOf(caller.activeBranchId);
+  return caller.activeBranchId;
 }
 
 /** The date bounds of a window. `overdue` has no lower bound and ends before the business date. */

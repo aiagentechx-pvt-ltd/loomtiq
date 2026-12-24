@@ -3,12 +3,13 @@ import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import type { InboundSummary, WorklistRow } from '@loomtiq/contracts';
-import { MemoryInventoryReadApi } from '@loomtiq/inventory/ui';
-import { MemoryPurchasingReadApi } from '@loomtiq/purchasing/ui';
+import { MemoryInventoryMeasuresApi, MemoryInventoryReadApi } from '@loomtiq/inventory/ui';
+import { MemoryPurchasingMeasuresApi, MemoryPurchasingReadApi } from '@loomtiq/purchasing/ui';
 import { MemoryQualityReadApi, readyRequestSample } from '@loomtiq/quality/ui';
 import { UiKitProvider, type UiKitProviderProps } from '@loomtiq/ui/shell';
 import type { MenuResponse } from '../../session/menu';
 import ExecutivePage from './executive-page';
+import { receivingSample } from './receiving-sample';
 
 const session = vi.hoisted((): { grants: MenuResponse['menus'] } => ({ grants: [] }));
 const ports = vi.hoisted(
@@ -16,12 +17,21 @@ const ports = vi.hoisted(
     purchasing: MemoryPurchasingReadApi | null;
     quality: MemoryQualityReadApi | null;
     inventory: MemoryInventoryReadApi | null;
-  } => ({ purchasing: null, quality: null, inventory: null }),
+    receivingMeasures: MemoryPurchasingMeasuresApi | null;
+    stockMeasures: MemoryInventoryMeasuresApi | null;
+  } => ({
+    purchasing: null,
+    quality: null,
+    inventory: null,
+    receivingMeasures: null,
+    stockMeasures: null,
+  }),
 );
 
 vi.mock('@loomtiq/purchasing/ui', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@loomtiq/purchasing/ui')>()),
   httpPurchasingApi: () => ports.purchasing,
+  httpPurchasingMeasuresApi: () => ports.receivingMeasures,
 }));
 vi.mock('@loomtiq/quality/ui', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@loomtiq/quality/ui')>()),
@@ -30,6 +40,7 @@ vi.mock('@loomtiq/quality/ui', async (importOriginal) => ({
 vi.mock('@loomtiq/inventory/ui', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@loomtiq/inventory/ui')>()),
   httpInventoryReadApi: () => ports.inventory,
+  httpInventoryMeasuresApi: () => ports.stockMeasures,
 }));
 vi.mock('../../session/session', () => ({
   useSession: () => ({ menu: { menus: session.grants } satisfies Pick<MenuResponse, 'menus'> }),
@@ -83,8 +94,20 @@ function usePorts(rows: readonly WorklistRow[] = sixToDecide) {
   purchasing.inboundSummary = vi.fn(() => Promise.resolve(summary));
   const quality = new MemoryQualityReadApi(rows);
   const inventory = new MemoryInventoryReadApi();
-  Object.assign(ports, { purchasing, quality, inventory });
-  return { purchasing, quality, inventory };
+  const receivingMeasures = new MemoryPurchasingMeasuresApi({
+    last_30_days: receivingSample,
+    this_week: receivingSample,
+    quarter_to_date: {
+      ...receivingSample,
+      dockToStock: {
+        ...receivingSample.dockToStock,
+        current: receivingSample.dockToStock.previous,
+      },
+    },
+  });
+  const stockMeasures = new MemoryInventoryMeasuresApi();
+  Object.assign(ports, { purchasing, quality, inventory, receivingMeasures, stockMeasures });
+  return { purchasing, quality, inventory, receivingMeasures, stockMeasures };
 }
 
 function OpenedPath() {
@@ -161,7 +184,9 @@ describe('executive page', () => {
       'IR-5',
     ]);
     expect(card('Needs a decision').getAllByText('24 Dec 2026')).toHaveLength(5);
-    expect(screen.getByText(/^Not measured yet: dock-to-stock time/)).toBeVisible();
+    expect(
+      screen.getByText('Not measured yet: first-pass yield, record accuracy and posting status.'),
+    ).toBeVisible();
   });
 
   it('#86 TC2 shows only the inspection and decision cards with only the inspection grant', async () => {
@@ -183,6 +208,49 @@ describe('executive page', () => {
     renderPage();
 
     expect(screen.getByText('Code AUTH-005')).toBeVisible();
+  });
+
+  it('#1281 TC2 reads the period measures again for another period, and the stock measures once', async () => {
+    session.grants = allRights;
+    const { receivingMeasures, stockMeasures } = usePorts();
+    const readReceiving = vi.spyOn(receivingMeasures, 'receivingMeasures');
+    const readStock = vi.spyOn(stockMeasures, 'stockMeasures');
+    renderPage();
+    const user = userEvent.setup();
+    await screen.findByRole('button', { name: /^Dock-to-stock \(median\) 31\.5 h/ });
+
+    await user.click(screen.getByRole('combobox', { name: 'Period' }));
+    await user.click(await screen.findByTitle('Quarter to date'));
+
+    expect(
+      await screen.findByRole('button', { name: /^Dock-to-stock \(median\) 27\.3 h/ }),
+    ).toBeVisible();
+    expect(readReceiving.mock.calls).toEqual([['last_30_days'], ['quarter_to_date']]);
+    expect(readStock).toHaveBeenCalledTimes(1);
+  });
+
+  it('#1281 TC5 shows only the hold tile and no period with only the stock grant', async () => {
+    session.grants = [stockRight];
+    const { receivingMeasures } = usePorts();
+    const readReceiving = vi.spyOn(receivingMeasures, 'receivingMeasures');
+    renderPage();
+
+    expect(await screen.findByRole('button', { name: /^Stock on hold 2\.5%/ })).toBeVisible();
+    expect(screen.queryByRole('button', { name: /^Dock-to-stock/ })).toBeNull();
+    expect(screen.queryByRole('combobox', { name: 'Period' })).toBeNull();
+    expect(readReceiving).not.toHaveBeenCalled();
+  });
+
+  it('#1281 TC5 shows the receiving tiles and the period, without the hold tile, with only the arrivals grant', async () => {
+    session.grants = [arrivalsRight];
+    const { stockMeasures } = usePorts();
+    const readStock = vi.spyOn(stockMeasures, 'stockMeasures');
+    renderPage();
+
+    expect(await screen.findByRole('button', { name: /78\.0%/ })).toBeVisible();
+    expect(screen.getByRole('combobox', { name: 'Period' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: /^Stock on hold/ })).toBeNull();
+    expect(readStock).not.toHaveBeenCalled();
   });
 
   it('#86 TC3 shows Try again only on the card whose read failed and reads that card again', async () => {
@@ -242,6 +310,20 @@ describe('executive page', () => {
     expect(screen.getByText(`Opened ${path}`)).toBeInTheDocument();
   });
 
+  it.each([
+    { tile: /^Dock-to-stock \(median\) 31\.5 h/, path: '/purchasing/inbound' },
+    { tile: /^Receipts confirmed same day 78\.0%/, path: '/purchasing/inbound' },
+    { tile: /^Stock on hold 2\.5%/, path: '/inventory/stock' },
+  ])('#1281 TC1 opens $path from the tile $tile', async ({ tile, path }) => {
+    session.grants = allRights;
+    usePorts();
+    renderPage();
+
+    await userEvent.setup().click(await screen.findByRole('button', { name: tile }));
+
+    expect(screen.getByText(`Opened ${path}`)).toBeInTheDocument();
+  });
+
   it('#86 TC5 shows the numbers as text to a person who may not decide', async () => {
     session.grants = [inspectionRight];
     usePorts();
@@ -275,6 +357,8 @@ describe('executive page', () => {
     await screen.findByRole('button', { name: 'Open Quality pending' });
     await figuresOf('Arrivals now');
     await figuresOf('Inspection');
+    await screen.findByText('Receiving measures: loaded');
+    await screen.findByText('Stock on hold: loaded');
 
     const results = await axe.run(container, { resultTypes: ['violations'] });
 

@@ -20,6 +20,7 @@ import { expectedReceiptUnit } from '../../infra/declared-package-schema';
 import { goodsReceipt, purchaseOrderLine } from '../../infra/schema';
 import {
   ALL_KEYS,
+  auditedValues,
   callerWith,
   createSeries,
   database,
@@ -51,6 +52,9 @@ const parties: Parties = {
   itemId: directory.add('ITEM-1'),
   locationId: directory.add('RECV-1'),
 };
+
+/** One day after `HOST_BUSINESS_DATE`, the date the drafts are saved on. */
+const DAY_AFTER_SAVE = '2026-12-03';
 
 /** Someone other than the saver, for counts beyond tolerance. */
 function approver() {
@@ -92,18 +96,24 @@ function confirmBody(id: string, commandId = uuidv7(), expectedVersion = 1) {
 async function confirm(
   id: string,
   inventory: FakeInventory,
-  who: {
+  overrides: {
     user?: ReturnType<typeof home>['user'];
     granted?: readonly string[];
     version?: number;
+    commandId?: string;
+    /** The host's date while the receipt is confirmed; the fixture's date when left out. */
+    businessDateOf?: (branchId: string) => Promise<string>;
   } = {},
 ) {
   const at = home();
-  const granted = who.granted ?? ALL_KEYS;
+  const granted = overrides.granted ?? ALL_KEYS;
+  const options = optionsFor(at, directory, { granted, inventory });
   return executeCommand(
-    await callerWith(who.user ?? at.user, granted),
-    confirmGoodsReceiptCommand(optionsFor(at, directory, { granted, inventory })),
-    confirmBody(id, uuidv7(), who.version),
+    await callerWith(overrides.user ?? at.user, granted),
+    confirmGoodsReceiptCommand(
+      overrides.businessDateOf ? { ...options, businessDateOf: overrides.businessDateOf } : options,
+    ),
+    confirmBody(id, overrides.commandId, overrides.version),
   );
 }
 
@@ -321,6 +331,72 @@ describe('purchasing goods receipt confirm', () => {
     await expect(
       executeCommand(caller, command, { ...body, businessDate: '2026-12-03' }),
     ).rejects.toMatchObject({ code: 'idempotency_conflict' });
+  });
+
+  it('#1272 TC1 stores and audits the date a receipt is confirmed on, and keeps the date its draft was saved', async () => {
+    const id = await saveDraft(await placeOrder(directory, parties));
+    await confirm(id, inventory, { businessDateOf: () => Promise.resolve(DAY_AFTER_SAVE) });
+    expect((await storedReceipt(id)).receipt).toMatchObject({
+      confirmedOn: DAY_AFTER_SAVE,
+      businessDate: HOST_BUSINESS_DATE,
+    });
+    expect(inventory.receiveCalls[0]?.businessDate).toBe(HOST_BUSINESS_DATE);
+    expect(await auditedValues(home().user, id, 'confirmed_on')).toEqual([DAY_AFTER_SAVE]);
+  });
+
+  it("#1272 TC2 stores the branch's date when it differs from the UTC date of the confirmation", async () => {
+    const id = await saveDraft(await placeOrder(directory, parties));
+    const dates = new Map([[home().branch.id, DAY_AFTER_SAVE]]);
+    await confirm(id, inventory, {
+      businessDateOf: (branchId) => Promise.resolve(dates.get(branchId) ?? HOST_BUSINESS_DATE),
+    });
+    const { receipt } = await storedReceipt(id);
+    // The instant comes from the real clock, so its UTC date is never the fixed date in the past.
+    expect(receipt?.confirmedAt).toBeInstanceOf(Date);
+    expect(receipt?.confirmedAt?.toISOString().slice(0, 10)).not.toBe(DAY_AFTER_SAVE);
+    expect(receipt?.confirmedOn).toBe(DAY_AFTER_SAVE);
+  });
+
+  it('#1272 TC3 stores no confirmation date on a discarded draft', async () => {
+    const id = await saveDraft(await placeOrder(directory, parties));
+    const at = home();
+    await executeCommand(
+      await callerWith(at.user),
+      discardGoodsReceiptDraftCommand(optionsFor(at, directory)),
+      { commandId: uuidv7(), goodsReceiptId: id, expectedVersion: 1, reason: 'Counted twice' },
+    );
+    expect((await storedReceipt(id)).receipt).toMatchObject({
+      status: 'discarded',
+      confirmedOn: null,
+    });
+  });
+
+  it('#1272 TC4 keeps the stored date when the same confirm is sent again on a later day', async () => {
+    const id = await saveDraft(await placeOrder(directory, parties));
+    const commandId = uuidv7();
+    await confirm(id, inventory, { commandId });
+    await confirm(id, inventory, {
+      commandId,
+      businessDateOf: () => Promise.resolve(DAY_AFTER_SAVE),
+    });
+    expect((await storedReceipt(id)).receipt?.confirmedOn).toBe(HOST_BUSINESS_DATE);
+  });
+
+  it('#1272 TC5 refuses a confirm when the host gives no business date, and leaves the receipt a draft', async () => {
+    const id = await saveDraft(await placeOrder(directory, parties));
+    const before = await leftBehind(home().user);
+    const at = home();
+    const { businessDateOf: _none, ...withoutDate } = optionsFor(at, directory, { inventory });
+    await expect(
+      executeCommand(
+        await callerWith(at.user),
+        confirmGoodsReceiptCommand(withoutDate),
+        confirmBody(id),
+      ),
+    ).rejects.toMatchObject({ fields: [{ field: 'businessDate' }] });
+    expect(inventory.receiveCalls).toHaveLength(0);
+    expect(await leftBehind(at.user)).toEqual(before);
+    expect((await storedReceipt(id)).receipt).toMatchObject({ status: 'draft', number: null });
   });
 
   it('PUR-T04 TC11 asks for approval beyond tolerance, from someone other than the saver', async () => {

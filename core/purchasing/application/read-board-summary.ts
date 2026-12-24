@@ -1,9 +1,8 @@
 import { inboundSummarySchema, type InboundSummary } from '@loomtiq/contracts';
+import { MILLISECONDS_PER_MINUTE } from '../domain/dock-to-stock';
 import { countBoardTiles, findUnloadingStarts } from '../infra/read-queries';
 import { boundsOf, businessDateFor } from './arrival-window';
 import { readInScope, type PurchasingReadCaller } from './read-support';
-
-const MILLISECONDS_PER_MINUTE = 60_000;
 
 /**
  * Whole minutes, rounded down, that these goods receipts have been unloading on average at `now`;
