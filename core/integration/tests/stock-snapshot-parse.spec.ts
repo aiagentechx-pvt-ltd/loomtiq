@@ -183,7 +183,7 @@ describe('parseStockFile', () => {
     ]);
   });
 
-  it.each<{ name: string; code: CellValue; reason: string; value: string }>([
+  it.each<{ name: string; code: CellValue; reason: string; value: string | null }>([
     {
       name: 'a date',
       code: new Date('2026-12-01T00:00:00Z'),
@@ -205,8 +205,8 @@ describe('parseStockFile', () => {
     {
       name: 'a formula with an empty result',
       code: { formula: '""', result: '' },
-      reason: 'formula that gives no code',
-      value: '[object Object]',
+      reason: 'Item code is required',
+      value: null,
     },
   ])(
     '#499 TC1 names an item code that is $name in the workbook',
