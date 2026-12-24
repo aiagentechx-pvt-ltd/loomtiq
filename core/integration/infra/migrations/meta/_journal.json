@@ -43,6 +43,13 @@
       "when": 1798107281308,
       "tag": "0005_stock_reconciliation_row_level_security",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798117263750,
+      "tag": "0006_read_indexes",
+      "breakpoints": true
     }
   ]
 }
