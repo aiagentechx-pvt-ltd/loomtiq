@@ -166,6 +166,37 @@ describe('createXlsxParser', () => {
     expect(row?.values).toEqual({});
   });
 
+  describe('in a workbook with the 1904 date system', () => {
+    const openedOnOf = async (value: ExcelJS.CellValue) => {
+      const table = await parseSheetWithRow([value, 'Yarn'], (sheet) => {
+        sheet.workbook.properties.date1904 = true;
+        sheet.getCell('A2').numFmt = 'yyyy-mm-dd';
+      });
+      const [row] = applyMapping(
+        table,
+        { sourceSystem: 'sheet', entity: 'item', columns: [{ source: 'A', target: 'openedOn' }] },
+        [{ name: 'openedOn', type: 'date' }],
+        isoSpec,
+      );
+      return row;
+    };
+
+    it.each<{ kind: string; value: ExcelJS.CellValue }>([
+      { kind: 'the number 0', value: 0 },
+      { kind: 'a formula that gives 0', value: { formula: 'C2', result: 0 } },
+      { kind: 'a formula that gives false', value: { formula: 'FALSE()', result: false } },
+    ])('#1316 TC1 refuses $kind in a cell with a date format', async ({ value }) => {
+      const row = await openedOnOf(value);
+      expect(row?.issues).toMatchObject([{ field: 'openedOn', code: 'invalid' }]);
+      expect(row?.values).toEqual({});
+    });
+
+    it('#1316 TC2 reads a real date', async () => {
+      const row = await openedOnOf(new Date(Date.UTC(2025, 3, 1)));
+      expect(row).toMatchObject({ values: { openedOn: '2025-04-01' }, issues: [] });
+    });
+  });
+
   it('rejects a file that is not a workbook and a missing sheet', async () => {
     await expect(createXlsxParser().parse(Buffer.from('not a zip'))).rejects.toThrow(ImportParseError);
     const wb = new ExcelJS.Workbook();

@@ -27,6 +27,14 @@ function readCell({ master }: SheetCell, formulaValueType: SheetCell['type']): C
   return plain(master.type === formulaValueType ? master.result : master.value);
 }
 
+/** What exceljs makes of a 0 in a cell with a date format, when the workbook has the 1904 date system. */
+const ZERO_IN_1904_SYSTEM = Date.UTC(1904, 0, 1);
+
+/** Gives the 0 back, so a date field refuses it. A formula on an empty cell gives 0. */
+function withZeroRestored(cell: Cell): Cell {
+  return cell instanceof Date && cell.getTime() === ZERO_IN_1904_SYSTEM ? 0 : cell;
+}
+
 function withoutTrailingBlanks(cells: Cell[]): Cell[] {
   let end = cells.length;
   while (end > 0 && (cells[end - 1] === null || cells[end - 1] === '')) end -= 1;
@@ -61,7 +69,8 @@ export function createXlsxParser(): SheetParser {
       sheet.eachRow({ includeEmpty: false }, (row, rowNumber) => {
         const cells: Cell[] = [];
         for (let c = 1; c <= sheet.columnCount; c += 1) {
-          cells.push(readCell(row.getCell(c), ExcelJS.ValueType.Formula));
+          const cell = readCell(row.getCell(c), ExcelJS.ValueType.Formula);
+          cells.push(workbook.properties.date1904 ? withZeroRestored(cell) : cell);
         }
         if (cells.some((c) => c !== null && c !== '')) records.push({ rowNumber, cells });
       });
