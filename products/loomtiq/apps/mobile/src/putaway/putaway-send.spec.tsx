@@ -37,6 +37,10 @@ const text = (key: Parameters<typeof translate>[0]) => translate(key);
 const reasonOf = (key: Parameters<typeof translate>[0]) =>
   screen.queryByText(translate(key), { includeHiddenElements: true });
 
+/** The server saved an earlier send with this id. */
+const alreadySaved = () =>
+  Promise.resolve(answer(409, { code: 'idempotency_conflict', message: 'Used already.' }));
+
 /** Opens the screen on the first unit, with the unit and the bin scanned. */
 async function readyToConfirm(server: Parameters<typeof serverAnswers>[0]) {
   const calls = serverAnswers(server);
@@ -186,10 +190,37 @@ it('APP-FA07 TC5 a 422 route_not_allowed shows its message and keeps the steps',
 it('APP-FA07 TC5 a 409 shows its message too', async () => {
   await readyToConfirm({
     queues: [page([firstUnit])],
-    posts: [() => Promise.resolve(answer(409, { code: 'idempotency_conflict', message: REFUSAL }))],
+    posts: [() => Promise.resolve(answer(409, { code: 'WRITE-003', message: REFUSAL }))],
   });
   await pressConfirm();
   expect(await screen.findByText(REFUSAL)).toBeTruthy();
+});
+
+it('#1077 TC7 a put-away that was already saved moves on to the next unit, says so and sends nothing more', async () => {
+  const { calls } = await readyToConfirm({
+    queues: [page([firstUnit, secondUnit]), page([secondUnit])],
+    posts: [networkFailure, alreadySaved],
+  });
+  await pressConfirm();
+  await screen.findByText(text('floor.putaway.sendFailed'));
+
+  await pressConfirm();
+
+  expect(await screen.findByText('PAL-0189')).toBeTruthy();
+  expect(screen.getByText(text('floor.send.alreadySaved'))).toBeTruthy();
+  expect(screen.queryByText(text('floor.putaway.done'))).toBeNull();
+  expect(postsTo(calls)).toHaveLength(2);
+});
+
+it('#1077 TC7 a unit still in the queue after its put-away was already saved starts again with clean steps', async () => {
+  await readyToConfirm({ queues: [page([firstUnit])], posts: [networkFailure, alreadySaved] });
+  await pressConfirm();
+  await screen.findByText(text('floor.putaway.sendFailed'));
+
+  await pressConfirm();
+
+  expect(await screen.findByText(text('floor.send.alreadySaved'))).toBeTruthy();
+  expect(screen.queryByText(scannedText('F-B07-03'))).toBeNull();
 });
 
 it('APP-FA07 TC5 a 400 shows the sentence of its first field, not the general text', async () => {

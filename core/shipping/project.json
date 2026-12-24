@@ -50,6 +50,9 @@
       "options": {
         "cwd": "core/shipping"
       }
+    },
+    "test": {
+      "inputs": ["...", "{workspaceRoot}/core/shipping/ui/**/*"]
     }
   }
 }

@@ -166,6 +166,76 @@ describe('packing list upload', () => {
     expect(screen.getByRole('button', { name: 'Import' })).toBeEnabled();
   });
 
+  it.each(['Decimal separator', 'Date format'])(
+    '#1209 TC1 shows the name of the %s field, and its box has the same name',
+    async (name) => {
+      renderBoard();
+      await openUpload();
+
+      const label = screen.getByText(name, { selector: 'label' });
+      expect(label).toHaveAttribute('for', screen.getByRole('combobox', { name }).id);
+    },
+  );
+
+  it('#1209 TC2 shows the name of the chosen file once, without the box of the browser', async () => {
+    renderBoard();
+    await openUpload();
+    await chooseArrival('2026-12-10');
+    const input = screen.getByLabelText('Packing list file');
+    const opened = vi.spyOn(input, 'click');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Choose file' }));
+    await uploadNamed(packingListSampleFiles.clean);
+
+    expect(opened).toHaveBeenCalledOnce();
+    expect(input).toHaveAttribute('hidden');
+    expect(await screen.findAllByText(packingListSampleFiles.clean)).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Choose file' })).toHaveAccessibleDescription(
+      `Packing list file ${packingListSampleFiles.clean}`,
+    );
+  });
+
+  it('#1209 TC2 previews the same file again when it is chosen again', async () => {
+    const api = new MemoryPurchasingApi({ currentUserId: receivingSamplePeople.counter.id });
+    const preview = vi.spyOn(api, 'previewPackingList');
+    renderBoard(api);
+    await openUpload();
+    await chooseArrival('2026-12-10');
+    const file = new File(['sample'], packingListSampleFiles.clean, { type: 'text/csv' });
+
+    await userEvent.upload(screen.getByLabelText('Packing list file'), file);
+    await screen.findByRole('table', { name: 'Package rows' });
+    await userEvent.upload(screen.getByLabelText('Packing list file'), file);
+
+    await waitFor(() => {
+      expect(preview).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it.each([
+    { table: 'Package rows', numbers: ['Row', 'Quantity'] },
+    { table: 'Order lines', numbers: ['Line', 'Line sum', 'Open', 'Already declared'] },
+  ])(
+    '#1209 TC3 draws $table as a kit table with its numbers at the end of the cell',
+    async ({ table: name, numbers }) => {
+      renderBoard();
+      await openUpload();
+      await chooseArrival('2026-12-10');
+      await uploadNamed(packingListSampleFiles.clean);
+
+      const table = await screen.findByRole('table', { name });
+
+      expect(table).toHaveClass('lq-plan-table');
+      expect(within(screen.getByRole('region', { name })).getByRole('table')).toBe(table);
+      const headings = within(table).getAllByRole('columnheader');
+      const isAtTheEnd = (cell: Element) => cell.classList.contains('lq-qty');
+      expect(headings.filter(isAtTheEnd).map((heading) => heading.textContent)).toEqual(numbers);
+      const [firstRow] = within(table).getAllByRole('row').slice(1);
+      const cells = [...(firstRow?.children ?? [])];
+      expect(cells.map(isAtTheEnd)).toEqual(headings.map(isAtTheEnd));
+    },
+  );
+
   it.each(['light', 'dark'] as const)(
     'PUR-T10f TC9 has no axe violations in %s',
     async (scheme) => {
@@ -178,6 +248,22 @@ describe('packing list upload', () => {
       await uploadNamed(packingListSampleFiles.clean);
       await screen.findByRole('table', { name: 'Package rows' });
       const results = await axe.run(container, { resultTypes: ['violations'] });
+      expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+    },
+  );
+
+  it.each(['light', 'dark'] as const)(
+    '#1209 TC3 has no axe violations in the open dialog in %s',
+    async (colorScheme) => {
+      renderBoard(undefined, { colorScheme });
+      await openUpload();
+      await chooseArrival('2026-12-10');
+      await uploadNamed(packingListSampleFiles.clean);
+      await screen.findByRole('table', { name: 'Package rows' });
+
+      const dialog = screen.getByRole('dialog', { name: 'Upload packing list' });
+      const results = await axe.run(dialog, { resultTypes: ['violations'] });
+
       expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
     },
   );

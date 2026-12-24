@@ -268,6 +268,7 @@ export const hi: Catalogue = {
   'floor.receive.off.sending': 'भेजा जा रहा है: जवाब का इंतज़ार करें',
   'floor.receive.off.notUnloading': 'इस डिलीवरी को अभी उतारा नहीं जा रहा है',
   'floor.receive.action.forbidden': 'आप उतारना रोक या फिर शुरू नहीं कर सकते',
+  'floor.send.alreadySaved': 'यह पहली बार भेजने पर ही सेव हो गया था। दोबारा करने से पहले जाँच लें।',
   'floor.receive.action.signedOut':
     'आपका साइन-इन खत्म हो गया है। फिर से साइन इन करें, फिर कोशिश करें।',
   'floor.receive.action.signedOutUnknown':

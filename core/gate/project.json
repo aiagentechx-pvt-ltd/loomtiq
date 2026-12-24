@@ -49,6 +49,9 @@
       "options": {
         "cwd": "core/gate"
       }
+    },
+    "test": {
+      "inputs": ["...", "{workspaceRoot}/core/gate/ui/**/*"]
     }
   }
 }

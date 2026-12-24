@@ -4,7 +4,8 @@
   "projectType": "library",
   "sourceRoot": "platform/schema/core/src",
   "tags": [
-    "tier:platform", "product:platform",
+    "tier:platform",
+    "product:platform",
     "module:schema",
     "type:library",
     "runtime:universal"
@@ -14,11 +15,7 @@
       "command": "tsc -p tsconfig.build.json",
       "dependsOn": [
         {
-          "projects": [
-            "platform-money",
-            "platform-decimal",
-            "platform-quantity"
-          ],
+          "projects": ["platform-money", "platform-decimal", "platform-quantity"],
           "target": "build"
         }
       ],
@@ -26,9 +23,7 @@
       "options": {
         "cwd": "platform/schema/core"
       },
-      "outputs": [
-        "{projectRoot}/dist"
-      ]
+      "outputs": ["{projectRoot}/dist"]
     },
     "format-reference": {
       "command": "node ../scripts/write-format-reference.mjs",
@@ -36,6 +31,12 @@
       "options": {
         "cwd": "platform/schema/core"
       }
+    },
+    "test": {
+      "inputs": ["...", "{workspaceRoot}/platform/schema/scripts/**/*"]
+    },
+    "typecheck": {
+      "inputs": ["...", "{workspaceRoot}/platform/schema/scripts/**/*"]
     }
   }
 }

@@ -278,6 +278,8 @@ export const ta: Catalogue = {
   'floor.receive.off.sending': 'அனுப்பப்படுகிறது: பதிலுக்குக் காத்திருக்கவும்',
   'floor.receive.off.notUnloading': 'இந்த விநியோகம் இப்போது இறக்கப்படவில்லை',
   'floor.receive.action.forbidden': 'இறக்குவதை இடைநிறுத்தவோ தொடரவோ உங்களுக்கு அனுமதி இல்லை',
+  'floor.send.alreadySaved':
+    'முதல் முறை அனுப்பியபோதே இது சேமிக்கப்பட்டது. மறுபடி செய்யும் முன் சரிபார்க்கவும்.',
   'floor.receive.action.signedOut':
     'உங்கள் உள்நுழைவு முடிந்துவிட்டது. மீண்டும் உள்நுழைந்து, பிறகு முயலவும்.',
   'floor.receive.action.signedOutUnknown':

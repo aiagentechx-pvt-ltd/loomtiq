@@ -169,4 +169,18 @@ describe('capture screen B', () => {
     await enter(/^Actual length/, '91.0');
     expect(await screen.findByText(alreadySavedWords)).toBeInTheDocument();
   });
+
+  it('#1077 TC5 a corrected reading is recorded in the same press when its old line was already voided', async () => {
+    const api = new SampleCaptureApi();
+    renderScreen(api);
+    await measureRoll();
+    const voidLine = vi.spyOn(api, 'voidLine').mockRejectedValueOnce(alreadySaved);
+
+    await enter(/^Actual length/, '92.5');
+
+    await vi.waitFor(() => expect(api.results).toHaveLength(3));
+    expect(api.results[2]?.value).toEqual({ value: '92.5', unit: 'MTR' });
+    expect(api.results[2]?.commandId).not.toBe(voidLine.mock.calls[0]?.[0].commandId);
+    expect(screen.queryByText(alreadySavedWords)).not.toBeInTheDocument();
+  });
 });

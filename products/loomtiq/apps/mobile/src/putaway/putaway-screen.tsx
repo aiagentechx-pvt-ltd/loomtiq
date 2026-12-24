@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { FieldButton, FieldCard, MessageText } from '@loomtiq/mobile-ui';
 import { useWhenConnectionReturns } from '../connection/use-when-connection-returns';
 import type { ScreenProps } from '../navigation/routes';
-import { DoneCard, LooseLines, PutawayFrame } from './putaway-frame';
+import { DoneCard, LooseLines, PutawayFrame, type LastPutAway } from './putaway-frame';
 import { useBusinessDate, useQueue, type QueueLoad } from './putaway-queue';
 import { skipUnit, splitQueue, unitToTake } from './putaway-steps';
 import { UnitPutaway } from './unit-putaway';
@@ -19,12 +19,12 @@ function QueueNotReady({
 }: {
   frame: Frame;
   load: Exclude<QueueLoad, { kind: 'ready' }>;
-  lastPutAway: string | undefined;
+  lastPutAway: LastPutAway | undefined;
   onTryAgain: () => void;
 }) {
   return (
     <PutawayFrame {...frame}>
-      <DoneCard code={lastPutAway} />
+      <DoneCard unit={lastPutAway} />
       {load.kind === 'loading' ? (
         <MessageText messageKey="floor.putaway.loading" />
       ) : (
@@ -44,11 +44,11 @@ function NothingWaits({
 }: {
   frame: Frame;
   looseLines: number;
-  lastPutAway: string | undefined;
+  lastPutAway: LastPutAway | undefined;
 }) {
   return (
     <PutawayFrame {...frame}>
-      <DoneCard code={lastPutAway} />
+      <DoneCard unit={lastPutAway} />
       <FieldCard>
         <MessageText messageKey="floor.putaway.empty" />
       </FieldCard>
@@ -62,7 +62,7 @@ export function PutawayScreen({ back, connection, device }: ScreenProps) {
   const [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set());
   /** Counts the skips: a skipped unit shown again (it is the only one) starts with clean steps. */
   const [skips, setSkips] = useState(0);
-  const [lastPutAway, setLastPutAway] = useState<string>();
+  const [lastPutAway, setLastPutAway] = useState<LastPutAway>();
   const unanswered = useRef<UnansweredSends>(new Map());
   const { load, round, reread, restart } = useQueue();
   const businessDate = useBusinessDate(round);
@@ -94,8 +94,8 @@ export function PutawayScreen({ back, connection, device }: ScreenProps) {
       lastPutAway={lastPutAway}
       businessDate={businessDate}
       unanswered={unanswered.current}
-      onPutAway={(code) => {
-        setLastPutAway(code);
+      onPutAway={(unit) => {
+        setLastPutAway(unit);
         restart();
       }}
       onSkip={() => {

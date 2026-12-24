@@ -16,7 +16,7 @@ import {
 import { NoticeCard } from '../commands/notice-card';
 import type { ScreenProps } from '../navigation/routes';
 import { FieldScanDock } from '../scan/scan-handling';
-import { DoneCard, LooseLines, PutawayFrame } from './putaway-frame';
+import { DoneCard, LooseLines, PutawayFrame, type LastPutAway } from './putaway-frame';
 import { wordsNotice } from './putaway-notices';
 import type { BusinessDateLoad } from './putaway-queue';
 import {
@@ -214,10 +214,10 @@ interface UnitPutawayProps extends Pick<ScreenProps, 'back' | 'connection' | 'de
   position: number;
   total: number;
   looseLines: number;
-  lastPutAway: string | undefined;
+  lastPutAway: LastPutAway | undefined;
   businessDate: BusinessDateLoad;
   unanswered: UnansweredSends;
-  onPutAway: (code: string) => void;
+  onPutAway: (unit: LastPutAway) => void;
   onSkip: () => void;
   onRetryDate: () => void;
 }
@@ -249,7 +249,7 @@ export function UnitPutaway(props: UnitPutawayProps) {
         />
       }
     >
-      <DoneCard code={props.lastPutAway} />
+      <DoneCard unit={props.lastPutAway} />
       <FieldCard labelKey="floor.putaway.take">
         <BigReadout text={unit.handlingUnit.code} />
         <DataText text={takeDetail(unit, t)} />
