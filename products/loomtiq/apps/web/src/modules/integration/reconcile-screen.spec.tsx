@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -306,8 +306,10 @@ describe('stock file choices', () => {
 
     chooseFile(stockFile);
     await screen.findByText('2,310 rows, no problems');
-    resolve(new ArrayBuffer(3));
-    await promise;
+    await act(async () => {
+      resolve(new ArrayBuffer(3));
+      await promise;
+    });
 
     expect(await screen.findByText('stock.csv')).toBeInTheDocument();
     expect(screen.queryByText('slow.csv')).not.toBeInTheDocument();
@@ -441,8 +443,10 @@ describe('reconciliation page', () => {
 
     await chooseConnection('Second system');
     await screen.findByText('No check yet');
-    resolve(check);
-    await promise;
+    await act(async () => {
+      resolve(check);
+      await promise;
+    });
 
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
     expect(screen.getByText('No check yet')).toBeVisible();

@@ -78,8 +78,8 @@ function useTakenAt() {
   return {
     draft,
     setDraft,
-    /** While a time is being typed, it is not wrong yet. */
-    leaveTime: () => setHasLeftTime(true),
+    /** A time is not called wrong before its field was left with something in it. */
+    leaveTime: () => setHasLeftTime(draft.time !== ''),
     takenAt,
     timeZone: clock.timeZone,
     timeProblem: timeProblem(),
@@ -94,6 +94,7 @@ function previewStateOf(state: PagedState<PreviewAnswer>, isComplete: boolean): 
     return { kind: state.kind };
   }
   const [answer] = state.rows;
+  // The empty page is from before the values were complete. Their own read is about to start.
   if (answer === undefined) {
     return { kind: 'loading' };
   }
