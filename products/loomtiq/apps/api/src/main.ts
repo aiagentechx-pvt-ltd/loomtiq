@@ -1,17 +1,18 @@
+// First: it patches `http` and `pg`, which the imports below load.
+import './observability/start-tracing';
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
 import { applyApiVersionPrefix } from './api-prefix';
 import { applyBodyLimits } from './body-limit';
-import { type AppEnv, EnvironmentSettingsError, loadDotEnv, loadEnv } from './env';
+import { type AppEnv, EnvironmentSettingsError, loadEnv } from './env';
 import { createLogger, PinoNestLogger } from './observability/logger';
 import { requestLogging } from './observability/request-logging';
 
 const logger = createLogger();
 
 async function bootstrap(): Promise<void> {
-  loadDotEnv();
   let env: AppEnv;
   try {
     env = loadEnv();

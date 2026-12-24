@@ -70,6 +70,7 @@ import {
 } from './pool-shutdown';
 import { cachedTenantList, TENANT_LIST_REFRESH_MS } from './system/cached-tenants';
 import { productTenants } from './system/product-tenants';
+import { TracingShutdown } from './observability/tracing-shutdown';
 import { receiptPruneProviders } from './system/receipt-prune-providers';
 import { sessionEndProviders } from './system/session-end-providers';
 import {
@@ -342,6 +343,7 @@ export class AppModule implements NestModule {
         HealthPoolShutdown,
         IamPoolShutdown,
         OpsPoolShutdown,
+        TracingShutdown,
       ],
     };
   }
