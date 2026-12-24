@@ -1,36 +1,19 @@
 import { integrationSetupErrors } from '@loomtiq/contracts';
-import { InlineAlert, mapWriteFailure } from '@loomtiq/ui/form';
+import { InlineAlert } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
-import type { WriteFailureBody } from '@loomtiq/write/envelope';
 import type { CommandProblem } from './use-setup-commands';
-
-/** The refusal's messages by field path. A setting may come as `settings.folder` or as `folder`. */
-export function refusedFields(
-  failure: WriteFailureBody,
-  fieldPaths: readonly string[],
-): { errors: Record<string, string>; summary: string | undefined } {
-  const fields = failure.fields?.map(({ field, message }) => ({
-    field: fieldPaths.includes(field) ? field : `settings.${field}`,
-    message,
-  }));
-  const mapped = mapWriteFailure({ ...failure, fields }, fieldPaths);
-  return {
-    errors: Object.fromEntries(mapped.fieldErrors.map(({ field, message }) => [field, message])),
-    summary: mapped.summary,
-  };
-}
 
 export interface SetupProblemProps {
   problem: CommandProblem | null;
-  /** Said when fields carry their own messages and the refusal has nothing more to say. */
-  fieldSummary: string | null;
+  /** The refusal's own words, or a general line when only fields have messages. Null when all is well. */
+  summary: string | null;
   /** Null when the last command was judged, so there is nothing to send again. */
   onSendAgain: (() => void) | null;
   onReload: () => void;
 }
 
 /** Why the last command did not go through, with the way on: send it again, or reload. */
-export function SetupProblem({ problem, fieldSummary, onSendAgain, onReload }: SetupProblemProps) {
+export function SetupProblem({ problem, summary, onSendAgain, onReload }: SetupProblemProps) {
   const t = useMessages();
   if (problem?.kind === 'notJudged') {
     const action = onSendAgain
@@ -48,5 +31,5 @@ export function SetupProblem({ problem, fieldSummary, onSendAgain, onReload }: S
       />
     );
   }
-  return fieldSummary === null ? null : <InlineAlert tone="error" title={fieldSummary} />;
+  return summary === null ? null : <InlineAlert tone="error" title={summary} />;
 }

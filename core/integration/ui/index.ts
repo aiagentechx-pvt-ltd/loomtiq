@@ -1,9 +1,4 @@
-export type {
-  Adapter,
-  ConnectionResult,
-  IntegrationApi,
-  IntegrationWriteResult,
-} from './integration-api';
+export type { IntegrationApi } from './integration-api';
 export { httpIntegrationApi } from './http-integration-api';
 export { MemoryIntegrationApi, type MemoryIntegrationApiOptions } from './memory-integration-api';
 export { connectionSamples, integrationSampleIds } from './integration-sample';

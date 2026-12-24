@@ -4335,6 +4335,7 @@ export const en = {
   'integration.setup.retry.sendsInParallel': 'Documents sent at the same time',
   'integration.setup.test.title': 'Test connection',
   'integration.setup.test.run': 'Run test',
+  'integration.setup.test.viewOnly': 'You may only look at this connection.',
   'integration.setup.test.saveFirst': 'Save the connection first.',
   'integration.setup.test.saveChanges': 'Save or discard your changes first.',
   'integration.setup.test.testedAt': 'Last test {time}',

@@ -1,3 +1,4 @@
+import { WriteErrorCode, writeErrorMessage, writeRefusal } from '@loomtiq/write/envelope';
 import type { IntegrationWriteResult } from './integration-api';
 
 interface Receipt<Result> {
@@ -26,13 +27,12 @@ export class MemoryReceipts<Result> {
       return Promise.resolve(outcome);
     }
     if (receipt.payloadKey !== payloadKey) {
-      return Promise.resolve({
-        ok: false,
-        failure: {
-          code: 'idempotency_conflict',
-          message: 'This command id was used with another payload.',
-        },
-      });
+      return Promise.resolve(
+        writeRefusal({
+          code: WriteErrorCode.idempotencyConflict,
+          message: writeErrorMessage(WriteErrorCode.idempotencyConflict),
+        }),
+      );
     }
     return Promise.resolve({ ok: true, result: receipt.result });
   }

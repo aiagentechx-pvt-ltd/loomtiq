@@ -40,7 +40,7 @@ The screens are in `ui/` and talk to the server through one port, `IntegrationAp
 ### Sync rules
 
 - Loomtiq owns every outward flow: its value is the one that counts.
-- Documents of one record go in order; unrelated records keep flowing.
+- A reversal goes after the document it reverses. Other documents do not wait for each other: an issue can go before its goods receipt.
 - Each document carries one id, so a retry never makes a second document in the external system.
 - Stock posted while a flow is off is never sent. Stock posted while it is paused waits and is sent later.
 

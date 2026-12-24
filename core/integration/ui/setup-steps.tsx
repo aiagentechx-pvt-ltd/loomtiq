@@ -11,7 +11,10 @@ interface SetupProgress {
   hasPassedTest: boolean;
 }
 
-/** A test is not stored, so a connection that already sends is live without one in this visit. */
+/**
+ * A test is not stored, so a connection that already sends is live without one in
+ * this visit. A paused connection with every step done has no current step.
+ */
 function currentStep(isDone: Record<Exclude<SetupStep, 'live'>, boolean>, isActive: boolean) {
   const isSending = isDone.connect && isDone.flows && isDone.map && isActive;
   return isSending ? 'live' : setupSteps.find((step) => step !== 'live' && !isDone[step]);
@@ -26,6 +29,7 @@ export function SetupSteps({ connection, hasAdapter, hasPassedTest }: SetupProgr
     flows: connection?.flows.some((flow) => flow.state === 'on') ?? false,
     map: connection !== null && connection.unitMappingsVersion > 0,
     test: hasPassedTest,
+    // Live is where the setup ends: it is the current step or still to come, never done.
     live: false,
   };
   const current = currentStep(isDone, connection?.state === 'active');

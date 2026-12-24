@@ -28,7 +28,7 @@ function post(api: IntegrationApi, command: SetupCommand) {
 }
 
 /**
- * Sends the setup commands one at a time. While the result of one is not known it is `held`: the
+ * Sends the setup commands one at a time. While the result of one is not known it is held: the
  * page is locked, and `sendAgain` sends the same command with its id.
  */
 export function useSetupCommands(
@@ -61,7 +61,7 @@ export function useSetupCommands(
     problem,
     clearProblem: () => setProblem(null),
     isBusy,
-    isHeld: held !== null,
-    sendAgain: () => (held === null ? Promise.resolve() : run(held)),
+    /** Null when the last command was judged, so there is nothing to send again. */
+    sendAgain: held === null ? null : () => void run(held),
   };
 }

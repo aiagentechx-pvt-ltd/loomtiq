@@ -5,16 +5,9 @@ import {
   isDraftChanged,
   newConnectionDraft,
   type ConnectionDraft,
+  type OpenedConnection,
 } from './connection-draft';
 import type { Adapter, ConnectionResult, IntegrationApi } from './integration-api';
-
-export interface OpenedConnection {
-  /** As last read from the server. Null while a new connection is not saved. */
-  connection: Connection | null;
-  draft: ConnectionDraft;
-  /** The version the draft is based on: behind `connection.version` once someone else changed it. */
-  editVersion: number;
-}
 
 export interface ReadySetup {
   kind: 'ready';
@@ -95,8 +88,13 @@ export function useOpenedConnection(
     state,
     changeDraft: (values: Partial<ConnectionDraft>) =>
       setOpened((opened) => ({ ...opened, draft: { ...opened.draft, ...values } })),
-    /** Shows the connection as the server has it. What was typed is dropped. */
-    reopen: (openedId: string) => read(openedId, openSaved),
+    /** Shows the connection as it was just saved. */
+    reopen: (savedId: string) => read(savedId, openSaved),
+    /** Drops what was typed. The form goes away until the read ends, so nothing is typed meanwhile. */
+    reload: (openedId: string) => {
+      setState({ kind: 'loading' });
+      void read(openedId, openSaved);
+    },
     /** Reads the connection after a pause or a flow switch, and keeps what was typed. */
     refresh: (opened: OpenedConnection, result: ConnectionResult) =>
       read(result.connectionId, (fresh) =>

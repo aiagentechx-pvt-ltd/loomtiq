@@ -103,28 +103,19 @@ describe('connection setup', () => {
     await screen.findByRole('heading', { name: 'System connection: Branch system' });
   });
 
-  it.each(['settings.folder', 'folder'])(
-    '#503 TC2 shows a refused setting on its field when the server names it %s',
-    async (field) => {
-      const api = new MemoryIntegrationApi({ withSampleConnections: true });
-      const message = 'The folder leaves the root.';
-      vi.spyOn(api, 'editConnection').mockResolvedValue({
-        ok: false,
-        failure: { ...integrationSetupErrors.settingsInvalid, fields: [{ field, message }] },
-      });
-      renderSetup({ api });
-      await savedPage();
+  it('#503 TC2 shows a refused folder on its field and keeps what was typed', async () => {
+    renderSetup();
+    await savedPage();
 
-      await retype(/^Folder/, '../up');
-      await press('Save changes');
+    await retype(/^Folder/, '../up');
+    await press('Save changes');
 
-      expect(await screen.findByText(message)).toBeInTheDocument();
-      expect(screen.getByRole('textbox', { name: /^Folder/ })).toHaveAccessibleDescription(
-        expect.stringContaining(message),
-      );
-      expect(screen.getByRole('textbox', { name: /^Folder/ })).toHaveValue('../up');
-    },
-  );
+    const { message } = integrationSetupErrors.settingsInvalid;
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    const folder = screen.getByRole('textbox', { name: /^Folder/ });
+    expect(folder).toHaveAccessibleDescription(expect.stringContaining(message));
+    expect(folder).toHaveValue('../up');
+  });
 
   it('#503 TC2 says when the branch already has a connection', async () => {
     renderSetup({ connectionId: null });
@@ -169,7 +160,7 @@ describe('connection setup', () => {
     expect(edit.mock.calls[0]?.[0]).toMatchObject({ version: 4, adapterTimeoutSeconds: 90 });
   });
 
-  it("#503 TC3 does not save over another person's change after a flow switch", async () => {
+  it("#503 TC3 after another person's change the flows still work, and saving over it is refused", async () => {
     const { api } = renderSetup();
     await savedPage();
     await retype(/^Name/, 'Renamed system');
@@ -182,11 +173,40 @@ describe('connection setup', () => {
 
     await userEvent.click(flowSwitch('Stock adjustment'));
     await waitFor(() => expect(flowSwitch('Stock adjustment')).toBeChecked());
+    // The page shows the connection as it is now, so its flows can be resumed without a reload.
+    await press('Resume flows');
+    await screen.findByText('Branch B-01 · Production · Active');
+    expect(screen.getByRole('textbox', { name: /^Name/ })).toHaveValue('Renamed system');
     await press('Save changes');
 
     expect(
       await screen.findByText(integrationSetupErrors.connectionChanged.message),
     ).toBeInTheDocument();
+  });
+
+  it('#503 TC3 opens the unit mapping of the connection', async () => {
+    const { onOpenMapping } = renderSetup();
+    await savedPage();
+
+    await press('Map data');
+
+    expect(onOpenMapping).toHaveBeenCalledWith(connectionId);
+  });
+
+  it('#503 TC5 the steps show Live only while the connection sends', async () => {
+    renderSetup();
+    await savedPage();
+    const current = () =>
+      within(screen.getByRole('navigation', { name: 'Setup steps' }))
+        .getAllByRole('listitem')
+        .filter((step) => step.querySelector('[aria-current="step"]') !== null)
+        .map((step) => step.textContent);
+
+    expect(current()).toEqual([expect.stringContaining('Live')]);
+    await press('Pause all flows');
+    await screen.findByText('Branch B-01 · Production · Paused');
+
+    expect(current()).toEqual([expect.stringContaining('Test')]);
   });
 
   it('#503 TC4 shows each step of the test with its result and its message', async () => {
@@ -204,20 +224,43 @@ describe('connection setup', () => {
     expect(card).toHaveTextContent('Last test 1 Dec 2026, 10:20');
   });
 
-  it('#503 TC4 tests saved settings only, and says when no result arrived', async () => {
+  it('#503 TC4 says when no result arrived', async () => {
     const { api } = renderSetup();
     vi.spyOn(api, 'testConnection').mockRejectedValue(new Error('No answer in time'));
     await savedPage();
 
     await press('Run test');
+
     expect(await screen.findByText('No result arrived. Run the test again.')).toBeInTheDocument();
+    // The spinner's own name stays in the button here, because no transition ends in jsdom.
+    expect(screen.getByRole('button', { name: /Run test$/ })).toBeEnabled();
+  });
+
+  it('#503 TC4 tests saved settings only', async () => {
+    renderSetup();
+    await savedPage();
 
     await retype(/^Name/, 'Renamed system');
     expect(button('Run test')).toBeDisabled();
     expect(button('Run test')).toHaveAccessibleDescription('Save or discard your changes first.');
     await press('Discard changes');
+
     await waitFor(() => expect(button('Run test')).toBeEnabled());
     expect(screen.getByRole('textbox', { name: /^Name/ })).toHaveValue('First system');
+  });
+
+  it('#503 TC4 discarded changes cannot be saved while the connection is read again', async () => {
+    const { api } = renderSetup();
+    await savedPage();
+    await press('Run test');
+    await screen.findByText('A file can be written');
+    await retype(/^Name/, 'Renamed system');
+    vi.spyOn(api, 'connections').mockReturnValueOnce(new Promise(() => undefined));
+
+    await press('Discard changes');
+
+    expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
   });
 
   it('#503 TC5 pauses and resumes the connection', async () => {
@@ -246,6 +289,7 @@ describe('connection setup', () => {
       await screen.findByText(integrationSetupErrors.connectionChanged.message),
     ).toBeInTheDocument();
     await press('Reload');
+    await savedPage();
 
     await waitFor(() => expect(flowSwitch('Stock adjustment')).toBeChecked());
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
@@ -269,7 +313,7 @@ describe('connection setup', () => {
   });
 
   it('#503 TC6 every field and switch has a name, and axe finds no violation', async () => {
-    const { container, onOpenMapping } = renderSetup();
+    const { container } = renderSetup();
     await savedPage();
 
     const result = await axe.run(container, { resultTypes: ['violations'] });
@@ -278,8 +322,6 @@ describe('connection setup', () => {
     for (const field of [...screen.getAllByRole('textbox'), ...screen.getAllByRole('checkbox')]) {
       expect(field).toHaveAccessibleName();
     }
-    await press('Map data');
-    expect(onOpenMapping).toHaveBeenCalledWith(connectionId);
   });
 
   it('#503 TC6 a user who may only look can change nothing', async () => {

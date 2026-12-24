@@ -1,4 +1,4 @@
-import type { Connection, ConnectionTest, Health } from '@loomtiq/contracts';
+import type { Connection, ConnectionTest, Health, OutboundRecordKind } from '@loomtiq/contracts';
 import type { Adapter } from './integration-api';
 
 function sampleId(kind: number, index: number): string {
@@ -121,7 +121,9 @@ const sampleSetup = {
 } as const;
 
 /** Every flow the sample adapter takes, each with the state given; the rest are off. */
-function sampleFlows(states: Partial<Record<string, 'on' | 'paused'>>): Connection['flows'] {
+export function sampleFlows(
+  states: Partial<Record<OutboundRecordKind, 'on' | 'paused'>>,
+): Connection['flows'] {
   return sampleAdapter.capabilities.flows.map((flowKey) => ({
     flowKey,
     state: states[flowKey] ?? 'off',

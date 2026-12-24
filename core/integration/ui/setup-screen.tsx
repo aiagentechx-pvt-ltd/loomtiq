@@ -1,12 +1,19 @@
 import type { Connection } from '@loomtiq/contracts';
-import { Button, ErrorState, LoadingState, LockedFields, MainAside } from '@loomtiq/ui/form';
+import {
+  Button,
+  ErrorState,
+  LoadingState,
+  LockedFields,
+  MainAside,
+  mapWriteFailure,
+} from '@loomtiq/ui/form';
 import { PageFrame, useMessages, type Crumb, type MessageKey } from '@loomtiq/ui/shell';
 import { isDraftChanged } from './connection-draft';
 import { ConnectionTestCard } from './connection-test-card';
 import { FlowSwitches } from './flow-switches';
 import type { IntegrationApi } from './integration-api';
 import { AdapterCard, ConnectionSettingsCard, RetryCard } from './setup-cards';
-import { refusedFields, SetupProblem } from './setup-problem';
+import { SetupProblem } from './setup-problem';
 import { SetupSteps } from './setup-steps';
 import { hasPassed } from './use-connection-test';
 import type { ReadySetup } from './use-opened-connection';
@@ -29,19 +36,19 @@ export interface SetupScreenProps {
 
 function SetupActions({ setup, ready }: { setup: Setup; ready: ReadySetup }) {
   const t = useMessages();
-  const { connection, draft, editVersion } = ready.opened;
+  const { connection, draft } = ready.opened;
   return (
     <div className="lq-page-actions">
       {connection !== null && isDraftChanged(draft, connection) ? (
-        <Button disabled={setup.isLocked} onClick={() => setup.reload(connection.connectionId)}>
+        <Button
+          disabled={setup.isLocked}
+          onClick={() => setup.dropChanges(connection.connectionId)}
+        >
           {t('integration.setup.discard')}
         </Button>
       ) : null}
       {connection !== null ? (
-        <Button
-          disabled={setup.isLocked}
-          onClick={() => setup.togglePause(connection, editVersion)}
-        >
+        <Button disabled={setup.isLocked} onClick={() => setup.togglePause(connection)}>
           {t(
             connection.state === 'paused' ? 'integration.setup.resume' : 'integration.setup.pause',
           )}
@@ -59,21 +66,29 @@ function useFieldErrors(setup: Setup, settingKeys: readonly string[]) {
   const t = useMessages();
   const { problem } = setup.commands;
   if (problem?.kind === 'refused') {
-    return refusedFields(problem.failure, [
+    const { fieldErrors, summary } = mapWriteFailure(problem.failure, [
       'name',
       'adapterKey',
       'retryWaitsMinutes',
       'sendsInParallelMax',
       ...settingKeys.map((key) => `settings.${key}`),
     ]);
+    return {
+      errors: Object.fromEntries(fieldErrors.map(({ field, message }) => [field, message])),
+      summary: summary ?? t('integration.setup.problem.summary'),
+    };
   }
   const errors = Object.fromEntries(
     Object.entries(setup.problems).map(([path, textKey]) => [path, t(textKey)]),
   );
-  return { errors, summary: undefined };
+  const hasErrors = Object.keys(errors).length > 0;
+  return { errors, summary: hasErrors ? t('integration.setup.problem.summary') : null };
 }
 
-function testOffReason(connection: Connection | null, isChanged: boolean) {
+function testOffReason(connection: Connection | null, isChanged: boolean, canSave: boolean) {
+  if (!canSave) {
+    return 'integration.setup.test.viewOnly';
+  }
   if (connection === null) {
     return 'integration.setup.test.saveFirst';
   }
@@ -86,7 +101,6 @@ function SetupForm({
   canSave,
   onOpenMapping,
 }: Pick<SetupScreenProps, 'canSave' | 'onOpenMapping'> & { setup: Setup; ready: ReadySetup }) {
-  const t = useMessages();
   const { commands, test } = setup;
   const { connection, draft } = ready.opened;
   const adapter = ready.adapters.find((installed) => installed.adapterKey === draft.adapterKey);
@@ -94,16 +108,15 @@ function SetupForm({
     setup,
     (adapter?.settingFields ?? []).map((field) => field.key),
   );
-  const hasErrors = Object.keys(errors).length > 0;
   const form = { draft, errors, onChange: setup.changeDraft };
   const isLocked = !canSave || setup.isLocked;
   return (
     <>
       <SetupProblem
         problem={commands.problem}
-        fieldSummary={summary ?? (hasErrors ? t('integration.setup.problem.summary') : null)}
-        onSendAgain={commands.isHeld ? () => void commands.sendAgain() : null}
-        onReload={() => connection !== null && setup.reload(connection.connectionId)}
+        summary={summary}
+        onSendAgain={commands.sendAgain}
+        onReload={() => connection !== null && setup.dropChanges(connection.connectionId)}
       />
       <SetupSteps
         connection={connection}
@@ -112,18 +125,23 @@ function SetupForm({
       />
       <LockedFields isLocked={isLocked}>
         <AdapterCard adapters={ready.adapters} isSaved={connection !== null} {...form} />
-        <MainAside
-          main={<ConnectionSettingsCard adapter={adapter} {...form} />}
-          aside={
-            <ConnectionTestCard
-              outcome={test.outcome}
-              isRunning={test.isRunning}
-              offReasonKey={testOffReason(connection, isDraftChanged(draft, connection))}
-              onRun={() => connection !== null && void test.run(connection.connectionId)}
-            />
-          }
-        />
       </LockedFields>
+      <MainAside
+        main={
+          <LockedFields isLocked={isLocked}>
+            <ConnectionSettingsCard adapter={adapter} {...form} />
+          </LockedFields>
+        }
+        aside={
+          <ConnectionTestCard
+            outcome={test.outcome}
+            isRunning={test.isRunning}
+            isLocked={setup.isLocked}
+            offReasonKey={testOffReason(connection, isDraftChanged(draft, connection), canSave)}
+            onRun={() => connection !== null && void test.run(connection.connectionId)}
+          />
+        }
+      />
       <FlowSwitches
         adapter={adapter}
         connection={connection}
@@ -165,7 +183,12 @@ function titleKeyOf(state: Setup['state']): MessageKey {
 }
 
 /** One connection's setup: its adapter, settings, test, flows and retries, on one page. */
-export function SetupScreen({ api, connectionId, canSave, onOpenMapping }: SetupScreenProps) {
+export function SetupScreen(props: SetupScreenProps) {
+  // Another connection starts afresh: no draft, refusal or test of the last one stays.
+  return <SetupPage key={props.connectionId} {...props} />;
+}
+
+function SetupPage({ api, connectionId, canSave, onOpenMapping }: SetupScreenProps) {
   const setup = useSetup(api, connectionId);
   const { state } = setup;
   const connection = state.kind === 'ready' ? state.opened.connection : null;

@@ -7,13 +7,13 @@ import { useConnectionTest } from './use-connection-test';
 import { useOpenedConnection, type ReadySetup } from './use-opened-connection';
 import { useSetupCommands, type SetupCommand } from './use-setup-commands';
 
-function togglePauseCommand(connection: Connection, version: number): SetupCommand {
+function togglePauseCommand(connection: Connection): SetupCommand {
   return {
     kind: 'state',
     input: {
       commandId: newCommandId(),
       connectionId: connection.connectionId,
-      version,
+      version: connection.version,
       state: connection.state === 'paused' ? 'active' : 'paused',
     },
   };
@@ -21,17 +21,22 @@ function togglePauseCommand(connection: Connection, version: number): SetupComma
 
 /** The opened connection, its commands and its test, one at a time: `isLocked` while one runs. */
 export function useSetup(api: IntegrationApi, connectionId: string | null) {
-  const { state, changeDraft, reopen, refresh } = useOpenedConnection(api, connectionId);
+  const { state, changeDraft, reopen, reload, refresh } = useOpenedConnection(api, connectionId);
   const test = useConnectionTest(api);
   const [problems, setProblems] = useState<DraftProblems>({});
   const opened = state.kind === 'ready' ? state.opened : null;
   const commands = useSetupCommands(api, async (command, result) => {
-    if (opened !== null && (command.kind === 'state' || command.kind === 'flow')) {
-      await refresh(opened, result);
+    const isOnlyChange = result.version === (opened?.connection?.version ?? 0) + 1;
+    if (opened === null || command.kind === 'create' || command.kind === 'edit') {
+      test.clear();
+      await reopen(result.connectionId);
       return;
     }
-    test.clear();
-    await reopen(result.connectionId);
+    if (!isOnlyChange) {
+      // Someone else may have saved other settings than the ones tested.
+      test.clear();
+    }
+    await refresh(opened, result);
   });
 
   function run(command: SetupCommand) {
@@ -39,13 +44,9 @@ export function useSetup(api: IntegrationApi, connectionId: string | null) {
     return commands.run(command);
   }
 
-  function save({ adapters, opened: { connection, draft, editVersion } }: ReadySetup) {
-    const adapter = adapters.find((installed) => installed.adapterKey === draft.adapterKey);
-    const made = saveCommandOf(
-      draft,
-      connection === null ? null : { connection, editVersion },
-      adapter,
-    );
+  function save({ adapters, opened: edited }: ReadySetup) {
+    const adapter = adapters.find((installed) => installed.adapterKey === edited.draft.adapterKey);
+    const made = saveCommandOf(edited, adapter);
     if ('problems' in made) {
       commands.clearProblem();
       setProblems(made.problems);
@@ -54,10 +55,11 @@ export function useSetup(api: IntegrationApi, connectionId: string | null) {
     void run(made.command);
   }
 
-  function reload(openedId: string) {
+  function dropChanges(openedId: string) {
     setProblems({});
     commands.clearProblem();
-    void reopen(openedId);
+    test.clear();
+    reload(openedId);
   }
 
   return {
@@ -65,14 +67,13 @@ export function useSetup(api: IntegrationApi, connectionId: string | null) {
     problems,
     commands,
     test,
-    isLocked: commands.isBusy || commands.isHeld || test.isRunning,
+    isLocked: commands.isBusy || commands.sendAgain !== null || test.isRunning,
     changeDraft,
     save,
-    togglePause: (connection: Connection, version: number) =>
-      void run(togglePauseCommand(connection, version)),
+    togglePause: (connection: Connection) => void run(togglePauseCommand(connection)),
     switchFlow: (input: Omit<SwitchFlowInput, 'commandId'>) =>
       void run({ kind: 'flow', input: { commandId: newCommandId(), ...input } }),
-    reload,
+    dropChanges,
   };
 }
 

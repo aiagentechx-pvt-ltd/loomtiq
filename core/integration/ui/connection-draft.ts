@@ -27,9 +27,11 @@ export type SaveCommand =
 /** The text of each field that does not fit, by the field's path: `name`, `settings.folder`. */
 export type DraftProblems = Record<string, MessageKey>;
 
-/** The version the person's changes are based on. */
-export interface EditedConnection {
-  connection: Connection;
+export interface OpenedConnection {
+  /** As last read from the server. Null while a new connection is not saved. */
+  connection: Connection | null;
+  draft: ConnectionDraft;
+  /** The version the draft is based on: behind `connection.version` once someone else changed it. */
   editVersion: number;
 }
 
@@ -82,25 +84,18 @@ function missingSettings(settings: Record<string, string>, adapter: Adapter | un
 function draftProblems(issues: readonly { path: PropertyKey[] }[]): DraftProblems {
   const problems: DraftProblems = {};
   for (const { path } of issues) {
-    const [field, settingKey] = path.map(String);
-    const problem = problemOfField[field ?? ''];
-    if (field !== undefined && problem !== undefined) {
-      problems[settingKey !== undefined && field === 'settings' ? path.join('.') : field] = problem;
-    }
+    const field = String(path[0]);
+    // Each setting has its own field. The waits share one, so the place of a wrong wait is left out.
+    const fieldPath = field === 'settings' ? path.join('.') : field;
+    problems[fieldPath] = problemOfField[field] ?? 'integration.setup.problem.summary';
   }
   return problems;
 }
 
-/** The command that saves the draft, or what does not fit. `edited` is null for a new connection. */
-export function saveCommandOf(
-  draft: ConnectionDraft,
-  edited: EditedConnection | null,
-  adapter: Adapter | undefined,
-): { command: SaveCommand } | { problems: DraftProblems } {
-  const filled = Object.entries(draft.settings)
-    .map(([key, value]) => [key, value.trim()] as const)
-    .filter(([, value]) => value !== '');
-  const settings = Object.fromEntries(filled);
+function parseSave(
+  { connection, draft, editVersion }: OpenedConnection,
+  settings: Record<string, string>,
+) {
   const setup = {
     commandId: newCommandId(),
     name: draft.name,
@@ -109,22 +104,40 @@ export function saveCommandOf(
     retryWaitsMinutes: draft.retryWaits.split(',').map(Number),
     sendsInParallelMax: draft.sendsInParallelMax,
   };
-  const missing = missingSettings(settings, adapter);
-  const hasEverySetting = Object.keys(missing).length === 0;
-  if (edited === null) {
-    const parsed = createConnectionSchema.safeParse({ ...setup, adapterKey: draft.adapterKey });
-    return parsed.success && hasEverySetting
-      ? { command: { kind: 'create', input: parsed.data } }
-      : { problems: { ...draftProblems(parsed.error?.issues ?? []), ...missing } };
+  if (connection === null) {
+    const parsed = createConnectionSchema.safeParse({
+      ...setup,
+      adapterKey: draft.adapterKey,
+    });
+    return parsed.success
+      ? { command: { kind: 'create' as const, input: parsed.data }, issues: [] }
+      : { command: null, issues: parsed.error.issues };
   }
   const parsed = editConnectionSchema.safeParse({
     ...setup,
-    connectionId: edited.connection.connectionId,
-    version: edited.editVersion,
+    connectionId: connection.connectionId,
+    version: editVersion,
     // The screen has no field for it, so the stored limit goes back as it is.
-    adapterTimeoutSeconds: edited.connection.adapterTimeoutSeconds,
+    adapterTimeoutSeconds: connection.adapterTimeoutSeconds,
   });
-  return parsed.success && hasEverySetting
-    ? { command: { kind: 'edit', input: parsed.data } }
-    : { problems: { ...draftProblems(parsed.error?.issues ?? []), ...missing } };
+  return parsed.success
+    ? { command: { kind: 'edit' as const, input: parsed.data }, issues: [] }
+    : { command: null, issues: parsed.error.issues };
+}
+
+/** The command that saves the draft, or the fields that do not fit. */
+export function saveCommandOf(
+  opened: OpenedConnection,
+  adapter: Adapter | undefined,
+): { command: SaveCommand } | { problems: DraftProblems } {
+  const filledSettings = Object.entries(opened.draft.settings)
+    .map(([key, value]) => [key, value.trim()] as const)
+    .filter(([, value]) => value !== '');
+  const settings = Object.fromEntries(filledSettings);
+  const { command, issues } = parseSave(opened, settings);
+  const problems = {
+    ...draftProblems(issues),
+    ...missingSettings(settings, adapter),
+  };
+  return command !== null && Object.keys(problems).length === 0 ? { command } : { problems };
 }

@@ -42,6 +42,8 @@ function TestSteps({ test }: { test: ConnectionTest }) {
 export interface ConnectionTestCardProps {
   outcome: TestOutcome;
   isRunning: boolean;
+  /** A command or the test itself is running, or a command has no known result. */
+  isLocked: boolean;
   /** Why the test cannot run now, or null when it can. */
   offReasonKey: MessageKey | null;
   onRun: () => void;
@@ -51,6 +53,7 @@ export interface ConnectionTestCardProps {
 export function ConnectionTestCard({
   outcome,
   isRunning,
+  isLocked,
   offReasonKey,
   onRun,
 }: ConnectionTestCardProps) {
@@ -59,7 +62,7 @@ export function ConnectionTestCard({
     <SectionCard title={t('integration.setup.test.title')}>
       {offReasonKey === null ? (
         <div>
-          <Button primary busy={isRunning} onClick={onRun}>
+          <Button primary busy={isRunning} disabled={isLocked && !isRunning} onClick={onRun}>
             {t('integration.setup.test.run')}
           </Button>
         </div>
@@ -69,7 +72,7 @@ export function ConnectionTestCard({
         </DisabledReason>
       )}
       {outcome?.kind === 'failed' ? <InlineAlert tone="error" title={outcome.words} /> : null}
-      {outcome?.kind === 'done' ? <TestSteps test={outcome.test} /> : null}
+      <div role="status">{outcome?.kind === 'done' ? <TestSteps test={outcome.test} /> : null}</div>
       <p className="lq-section-note">{t('integration.setup.test.note')}</p>
     </SectionCard>
   );
