@@ -31,18 +31,18 @@ export function sumStockByItemAndLocation(
       onHand: sql<string>`${onHand}::text`.mapWith(String),
       lastChangedAt,
     })
-    .from(balance)
+    .from(stockKey)
     .innerJoin(
-      stockKey,
-      and(eq(stockKey.tenantId, balance.tenantId), eq(stockKey.id, balance.stockKeyId)),
-    )
-    .innerJoin(
-      location,
-      and(eq(location.tenantId, stockKey.tenantId), eq(location.id, stockKey.locationId)),
+      balance,
+      and(eq(balance.tenantId, stockKey.tenantId), eq(balance.stockKeyId, stockKey.id)),
     )
     .innerJoin(
       itemCopy,
       and(eq(itemCopy.tenantId, stockKey.tenantId), eq(itemCopy.id, stockKey.itemId)),
+    )
+    .innerJoin(
+      location,
+      and(eq(location.tenantId, stockKey.tenantId), eq(location.id, stockKey.locationId)),
     )
     .where(
       and(
