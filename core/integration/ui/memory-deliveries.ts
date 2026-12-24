@@ -46,6 +46,13 @@ export class MemoryDeliveries {
     });
   }
 
+  find(deliveryId: string): Promise<DeliveryDetail> {
+    const delivery = this.byId.get(deliveryId);
+    return delivery === undefined
+      ? Promise.reject(new Error(`The sample store has no delivery ${deliveryId}.`))
+      : Promise.resolve(structuredClone(delivery));
+  }
+
   /** The health rows with the open errors that are in the queue now. */
   withOpenErrorCounts(rows: Health['rows']): Health['rows'] {
     const open = this.open();

@@ -7,6 +7,8 @@ import type {
   IgnoreDelivery,
   MarkPostedManually,
   RetryDeliveries,
+  Runs,
+  RunsQuery,
   SetConnectionStateInput,
   SaveUnitMappingsInput,
   SwitchFlowInput,
@@ -31,6 +33,7 @@ import {
 import { MemoryDeliveries } from './memory-deliveries';
 import { MemoryConnections } from './memory-connections';
 import { MemoryUnitMappings } from './memory-unit-mappings';
+import { runSamples } from './run-sample';
 
 export interface MemoryIntegrationApiOptions {
   /** Seed with the two sample connections. */
@@ -42,9 +45,11 @@ export class MemoryIntegrationApi implements IntegrationApi {
   private readonly healthRows: Health['rows'];
   private readonly setup: MemoryConnections;
   private readonly mappings: MemoryUnitMappings;
+  private readonly withSamples: boolean;
   private readonly deliveryStore: MemoryDeliveries;
 
   constructor(options: MemoryIntegrationApiOptions = {}) {
+    this.withSamples = options.withSampleConnections ?? false;
     this.healthRows = options.withSampleConnections ? healthSample.rows : [];
     this.setup = new MemoryConnections(options.withSampleConnections ? connectionSamples : []);
     this.deliveryStore = new MemoryDeliveries(options.withSampleConnections ? deliverySamples : []);
@@ -62,6 +67,20 @@ export class MemoryIntegrationApi implements IntegrationApi {
 
   deliveries(request: DeliveriesRequest) {
     return this.deliveryStore.queue(request);
+  }
+
+  delivery(deliveryId: string) {
+    return this.deliveryStore.find(deliveryId);
+  }
+
+  runs({ connectionId, since }: RunsQuery): Promise<Runs> {
+    const rows = this.withSamples ? runSamples(new Date()) : [];
+    return Promise.resolve({
+      rows: rows.filter(
+        ({ connection, startedAt }) =>
+          startedAt >= since && (connectionId === undefined || connection.id === connectionId),
+      ),
+    });
   }
 
   retryDeliveries(command: RetryDeliveries) {

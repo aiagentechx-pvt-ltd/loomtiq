@@ -1,16 +1,27 @@
+import type { CSSProperties } from 'react';
 import type { Health } from '@loomtiq/contracts';
 import { Select, Stack } from '@loomtiq/ui/form';
 import { PageFrame, useMessages, type Crumb } from '@loomtiq/ui/shell';
 import { CloseDeliveryDialog } from './close-delivery-dialog';
+import { DeliveryDetailCard } from './delivery-detail-card';
 import { DeliveryProblem } from './delivery-problem';
 import { ErrorQueueCard } from './error-queue-card';
 import type { IntegrationApi } from './integration-api';
+import { OpenErrorsCard } from './open-errors-card';
+import { RecentRunsCard } from './recent-runs-card';
 import { useRunsScreen } from './use-runs-screen';
 
 const runsCrumbs: Crumb[] = [
   { labelKey: 'integration.crumb' },
   { labelKey: 'integration.runs.crumb' },
 ];
+
+const cardPairStyle: CSSProperties = {
+  display: 'grid',
+  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 480px), 1fr))',
+  gap: 16,
+  alignItems: 'start',
+};
 
 const ALL_CONNECTIONS = 'all';
 
@@ -58,11 +69,11 @@ function ConnectionFilter({
   );
 }
 
-/** The documents that did not reach the external system, and what a person can do about each. */
+/** The documents that did not reach the external system with what a person can do about each, and the recent runs. */
 export function RunsScreen({ api, connectionId: startConnectionId, canAct }: RunsScreenProps) {
   const t = useMessages();
   const page = useRunsScreen(api, startConnectionId);
-  const { closing, commands } = page;
+  const { closing, commands, opened } = page;
   return (
     <PageFrame
       crumbs={runsCrumbs}
@@ -71,7 +82,7 @@ export function RunsScreen({ api, connectionId: startConnectionId, canAct }: Run
       actions={
         <ConnectionFilter
           connectionId={page.connectionId}
-          connections={page.connections}
+          connections={page.health.rows}
           isDisabled={commands.isLocked}
           onChange={page.chooseConnection}
         />
@@ -83,8 +94,25 @@ export function RunsScreen({ api, connectionId: startConnectionId, canAct }: Run
           queue={page.queue}
           commands={commands}
           canAct={canAct}
+          openedId={opened?.deliveryId}
+          onOpen={page.open}
           onAskToClose={page.openDialog}
         />
+        <div style={cardPairStyle}>
+          {opened === null ? null : (
+            <DeliveryDetailCard
+              key={opened.deliveryId}
+              delivery={opened}
+              opened={page.detail}
+              isLocked={commands.isLocked}
+              onMarkPosted={
+                canAct ? () => page.openDialog({ kind: 'markPosted', delivery: opened }) : null
+              }
+            />
+          )}
+          <OpenErrorsCard connections={page.health.rows} hasFailed={page.health.hasFailed} />
+        </div>
+        <RecentRunsCard api={api} connectionId={page.connectionId} />
       </Stack>
       {closing === null ? null : (
         <CloseDeliveryDialog closing={closing} commands={commands} onCancel={page.closeDialog} />

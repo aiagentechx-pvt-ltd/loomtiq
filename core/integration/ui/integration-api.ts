@@ -9,6 +9,9 @@ import type {
   Deliveries,
   DeliveriesQuery,
   DeliveryActionResult,
+  DeliveryDetail,
+  Runs,
+  RunsQuery,
   EditConnectionInput,
   Health,
   IgnoreDelivery,
@@ -39,6 +42,10 @@ export interface IntegrationApi {
   health(): Promise<Health>;
   /** The error queue: the documents that stopped or are held, oldest page first. */
   deliveries(request: DeliveriesRequest): Promise<Deliveries>;
+  /** One document with its record and every try to send it. */
+  delivery(deliveryId: string): Promise<DeliveryDetail>;
+  /** What the sender and the stock checks did since an instant, newest first. */
+  runs(query: RunsQuery): Promise<Runs>;
   /** Queues the documents again. When one of them is no longer open, none is queued. */
   retryDeliveries(command: RetryDeliveries): Promise<IntegrationWriteResult<DeliveryActionResult>>;
   /** Closes a document that will not be sent. */

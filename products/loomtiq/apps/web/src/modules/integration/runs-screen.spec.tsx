@@ -36,6 +36,9 @@ const press = (name: string | RegExp) => userEvent.click(button(name));
 const queueHeading = (count: number) =>
   screen.findByRole('heading', { name: `Error queue (${count} open)` });
 
+const openDetails = async (document: string) =>
+  userEvent.click(await screen.findByRole('button', { name: document }));
+
 /** The dialog's own button has the name of the button that opened it. */
 async function confirmDialog(name: string) {
   await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name }));
@@ -254,6 +257,147 @@ describe('error queue', () => {
     ).toBeInTheDocument();
   });
 
+  it('#505 TC3 shows how each try of a document ended and why', async () => {
+    renderRuns();
+
+    await openDetails('GR-00001');
+
+    const [, ...tries] = within(
+      await screen.findByRole('table', { name: 'Attempts' }),
+    ).getAllByRole('row');
+    expect(tries).toHaveLength(3);
+    for (const attempt of tries) {
+      expect(attempt).toHaveTextContent('FailedDocument refusedThe unit KGM is not mapped.');
+    }
+  });
+
+  it('#505 TC3 View data sent shows the record', async () => {
+    renderRuns();
+    await openDetails('GR-00001');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'View data sent' }));
+
+    const record = within(screen.getByRole('dialog')).getByRole('textbox', { name: 'Record' });
+    expect(record).toHaveTextContent('"kind": "goods_receipt"');
+    expect(record).toHaveTextContent('"value": "12.5"');
+  });
+
+  it('#505 TC3 a document without a record says why, and has no data to view', async () => {
+    const api = new MemoryIntegrationApi({ withSampleConnections: true });
+    const detail = await api.delivery(firstReceipt);
+    vi.spyOn(api, 'delivery').mockResolvedValue(
+      Object.assign(detail, { record: null, attempts: [], message: 'Item item_a has no code.' }),
+    );
+    renderRuns({ api });
+
+    await openDetails('GR-00001');
+
+    const reason = 'The record could not be built, so nothing was sent. Item item_a has no code.';
+    expect(await screen.findByText(reason)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'View data sent' })).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'GR-00001: details' })).not.toHaveTextContent(
+      'Lines',
+    );
+  });
+
+  it('#505 TC3 a document marked posted from its details shows its number and no more actions', async () => {
+    renderRuns();
+    await openDetails('GR-00001');
+    const details = await screen.findByRole('region', { name: 'GR-00001: details' });
+
+    await userEvent.click(
+      await within(details).findByRole('button', { name: 'Mark posted manually' }),
+    );
+    await userEvent.type(screen.getByRole('textbox', { name: /^Document number/ }), 'X-77');
+    await confirmDialog('Mark posted manually');
+
+    expect(await within(details).findByText('Posted manually')).toBeInTheDocument();
+    expect(within(details).getByText('X-77')).toBeInTheDocument();
+    expect(
+      within(details).queryByRole('button', { name: 'Mark posted manually' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('#505 TC3 closes the details when the filter leaves their connection out', async () => {
+    renderRuns();
+    await openDetails('GR-00001');
+    await screen.findByRole('region', { name: 'GR-00001: details' });
+
+    await filterBy('First system');
+
+    expect(screen.queryByRole('region', { name: 'GR-00001: details' })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    { documentNumber: 'X-77', words: 'Posted' },
+    { documentNumber: null, words: 'Delivered' },
+  ])('#505 TC3 a delivered document shows as $words', async ({ documentNumber, words }) => {
+    const api = new MemoryIntegrationApi({ withSampleConnections: true });
+    const detail = await api.delivery(firstReceipt);
+    vi.spyOn(api, 'delivery').mockResolvedValue({
+      ...detail,
+      status: 'delivered',
+      externalReference: {
+        system: 'file',
+        documentNumber,
+        year: null,
+        lines: [],
+        unitMappingsVersion: 2,
+        sandbox: false,
+      },
+    });
+    renderRuns({ api });
+    await openDetails('GR-00001');
+
+    const details = await screen.findByRole('region', { name: 'GR-00001: details' });
+
+    expect(await within(details).findByText(words)).toBeInTheDocument();
+  });
+
+  it('#505 TC3 shows what each recent run did and how it ended', async () => {
+    renderRuns();
+    const runs = await screen.findByRole('table', { name: 'What each run did' });
+
+    const [, ...rows] = within(runs).getAllByRole('row');
+
+    expect(rows.map((row) => within(row).getAllByRole('cell').at(-1)?.textContent)).toEqual([
+      'Running',
+      'Partial',
+      'Failed',
+      'Done',
+    ]);
+    expect(rows[1]).toHaveTextContent('1m 12s');
+  });
+
+  it('#505 TC3 reads the runs of the period and connection chosen', async () => {
+    const { api } = renderRuns();
+    const runs = vi.spyOn(api, 'runs');
+    await screen.findByRole('table', { name: 'What each run did' });
+
+    await userEvent.click(screen.getByRole('combobox', { name: 'Period' }));
+    await userEvent.click(await screen.findByTitle('Last 7 days'));
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole('table', { name: 'What each run did' })).getAllByRole('row'),
+      ).toHaveLength(6),
+    );
+    await filterBy('First system');
+
+    expect(await screen.findByText('No run in this period')).toBeInTheDocument();
+    expect(runs.mock.lastCall?.[0].connectionId).toBe(integrationSampleIds.healthyConnection);
+  });
+
+  it('#505 TC3 counts the open errors of each connection again after an action', async () => {
+    renderRuns();
+    await pick('GR-00001');
+    const openErrors = screen.getByRole('region', { name: 'Open errors by connection' });
+    expect(openErrors).toHaveTextContent('Second system14');
+
+    await press('Retry selected (1)');
+
+    await waitFor(() => expect(openErrors).toHaveTextContent('Second system13'));
+  });
+
   it('#505 TC5 each checkbox has a name of its own, also without a document number', async () => {
     renderRuns();
     await queueHeading(14);
@@ -272,6 +416,36 @@ describe('error queue', () => {
 
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Retry selected/ })).not.toBeInTheDocument();
+  });
+
+  it('#505 TC5 a user who may only look has no action in its details', async () => {
+    renderRuns({ canAct: false });
+    await openDetails('GR-00001');
+    await screen.findByRole('table', { name: 'Attempts' });
+
+    expect(screen.queryByRole('button', { name: 'Mark posted manually' })).not.toBeInTheDocument();
+  });
+
+  it('#505 TC5 a slow health answer does not replace a newer one', async () => {
+    const api = new MemoryIntegrationApi({ withSampleConnections: true });
+    const before = await api.health();
+    let answerLate = () => {};
+    vi.spyOn(api, 'health').mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          answerLate = () => resolve(before);
+        }),
+    );
+    renderRuns({ api });
+    await pick('GR-00001');
+    await press('Retry selected (1)');
+    const openErrors = screen.getByRole('region', { name: 'Open errors by connection' });
+    await waitFor(() => expect(openErrors).toHaveTextContent('Second system13'));
+
+    answerLate();
+    await queueHeading(13);
+
+    expect(openErrors).toHaveTextContent('Second system13');
   });
 
   it('#505 TC5 a failed health read does not hide the queue', async () => {
@@ -295,7 +469,9 @@ describe('error queue', () => {
 
   it('#505 TC5 axe finds no violation', async () => {
     const { container } = renderRuns();
-    await queueHeading(14);
+    await openDetails('GR-00001');
+    await screen.findByRole('table', { name: 'Attempts' });
+    await screen.findByRole('table', { name: 'What each run did' });
 
     const results = await axe.run(container, { resultTypes: ['violations'] });
 

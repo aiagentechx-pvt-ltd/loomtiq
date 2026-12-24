@@ -23,6 +23,9 @@ export interface ErrorQueueTableProps {
   /** Null for a user who may only look: there is nothing to pick for. */
   picked: ReadonlySet<string> | null;
   isLocked: boolean;
+  /** The document whose details are open. */
+  openedId: string | undefined;
+  onOpen: (delivery: DeliveryRow) => void;
   onPick: (deliveryId: string, isPicked: boolean) => void;
 }
 
@@ -30,13 +33,15 @@ function QueueRow({
   row,
   picked,
   isLocked,
+  openedId,
+  onOpen,
   onPick,
 }: Omit<ErrorQueueTableProps, 'rows'> & { row: DeliveryRow }) {
   const t = useMessages();
   const { formatDateTime } = useBranchClock();
   const name = documentName(row, t);
   return (
-    <tr>
+    <tr aria-selected={openedId === row.deliveryId ? true : undefined}>
       {picked === null ? null : (
         <td>
           <Checkbox
@@ -47,7 +52,11 @@ function QueueRow({
           />
         </td>
       )}
-      <td>{name}</td>
+      <td>
+        <button type="button" className="lq-code-link" onClick={() => onOpen(row)}>
+          {name}
+        </button>
+      </td>
       <td>{t(flowWords[row.flowKey].nameKey)}</td>
       <td>
         <DirectionChip direction="out" />
