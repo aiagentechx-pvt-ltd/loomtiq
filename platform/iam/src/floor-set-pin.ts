@@ -194,7 +194,7 @@ async function pinChangeSource(
     ),
     ip: throttleAddress(client.ip),
     userAgent: client.userAgent,
-    deviceId: device.id,
+    device: { id: device.id, isRevoked: false },
   };
 }
 
