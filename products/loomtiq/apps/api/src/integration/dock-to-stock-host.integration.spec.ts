@@ -13,6 +13,7 @@ const database = useTestDatabase();
 const MINUTE_MS = 60_000;
 const CONFIRMED_AFTER_MINUTES = 2;
 const RELEASED_AFTER_MINUTES = 5;
+const NO_DELIVERY = 'The seed made no fabric delivery.';
 
 describe('#1280 dock-to-stock of an inspected receipt, through the host', () => {
   const host = useInspectionHost(database);
@@ -24,6 +25,10 @@ describe('#1280 dock-to-stock of an inspected receipt, through the host', () => 
 
   /** Gates in the seeded delivery, then confirms its goods receipt, which holds the fabric for inspection. */
   async function receiveGatedInFabric(shift: InspectionShift, gateInAt: Date): Promise<void> {
+    const [expectedReceiptId] = shift.seeded.expectedReceiptIds;
+    if (!expectedReceiptId) {
+      throw new Error(NO_DELIVERY);
+    }
     stopClockAt(gateInAt);
     await step(shift, {
       method: 'POST',
@@ -34,11 +39,11 @@ describe('#1280 dock-to-stock of an inspected receipt, through the host', () => 
         businessDate: shift.seeded.businessDate,
         vehicleRef: 'DHAKA-METRO-11-4455',
         driverName: 'Demo driver',
-        expectedReceiptIds: [shift.seeded.expectedReceiptIds[0]],
+        expectedReceiptIds: [expectedReceiptId],
       },
     });
     stopClockAt(minutesAfter(gateInAt, CONFIRMED_AFTER_MINUTES));
-    await confirmedFabricReceipt(host, shift, 'The seed made no fabric delivery.');
+    await confirmedFabricReceipt(host, shift, NO_DELIVERY);
   }
 
   async function releaseFabric(shift: InspectionShift): Promise<void> {
