@@ -58,7 +58,7 @@ describe('the weeks of a report', () => {
   it.each([
     ['2026-12-21', 'Monday'],
     ['2026-12-27', 'Sunday'],
-  ])('#1271 TC3 start on the Monday, for %s, a %s', (date) => {
+  ])('#1271 TC3 start on Monday 21 December for %s, a %s', (date) => {
     expect(weekStartOf(date)).toBe('2026-12-21');
   });
 });

@@ -5,6 +5,7 @@ import { AllocationController } from '../../api/allocation.controller';
 import { HandlingUnitController } from '../../api/handling-unit.controller';
 import { InventoryController } from '../../api/inventory.controller';
 import { MaterialRequestController } from '../../api/material-request.controller';
+import { MeasuresController } from '../../api/measures.controller';
 import { MovementController } from '../../api/movement.controller';
 import { StockCountController } from '../../api/stock-count.controller';
 import type { InventoryRequest } from '../../api/request';
@@ -63,6 +64,10 @@ export function allocationController(
   extra: Partial<InventoryDeps> = {},
 ): AllocationController {
   return new AllocationController(inventoryHttpDeps(database, extra));
+}
+
+export function measuresController(database: TestDatabase): MeasuresController {
+  return new MeasuresController(inventoryHttpDeps(database));
 }
 
 export function stockCountController(

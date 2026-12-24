@@ -3,7 +3,7 @@ import type { AppDatabase } from '@loomtiq/db';
 import { balance, location, stockKey } from './schema';
 
 /** Where received stock waits to be put away. */
-const putAwayPlaceTypes = ['receiving', 'quality'] as const;
+export const putAwayPlaceTypes = ['receiving', 'quality'] as const;
 
 /** A stock key waiting at a receiving or quality place, of any status, with its on-hand in the base unit. */
 export interface PutAwayKeyRow {
