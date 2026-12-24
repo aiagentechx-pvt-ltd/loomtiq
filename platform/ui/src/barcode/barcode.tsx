@@ -53,6 +53,8 @@ export function Barcode({ value, width = DEFAULT_WIDTH }: BarcodeProps) {
       role="img"
       aria-label={value}
       style={{ display: 'block', width, lineHeight: 0, background: `#${PAPER_COLOUR}` }}
+      // The library draws the bars as SVG shapes; the value itself is never in the markup.
+      // nosemgrep: typescript.react.security.audit.react-dangerouslysetinnerhtml.react-dangerouslysetinnerhtml
       dangerouslySetInnerHTML={{ __html: markup }}
     />
   );

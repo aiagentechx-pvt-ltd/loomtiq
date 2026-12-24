@@ -70,6 +70,7 @@ import {
 } from './pool-shutdown';
 import { cachedTenantList, TENANT_LIST_REFRESH_MS } from './system/cached-tenants';
 import { productTenants } from './system/product-tenants';
+import { TracingShutdown } from './observability/tracing-shutdown';
 import { receiptPruneProviders } from './system/receipt-prune-providers';
 import { sessionEndProviders } from './system/session-end-providers';
 import {
@@ -271,6 +272,8 @@ export class AppModule implements NestModule {
           databaseUrl: env.DATABASE_URL,
           catalogue,
           resolver: scope.resolver,
+          settings: modulePorts.settings,
+          standardsWithLimits: modulePorts.standardsWithLimits,
           ...(scope.pool && scope.db ? { pool: scope.pool, db: scope.db } : {}),
         }),
         SupportModule.register({
@@ -340,6 +343,7 @@ export class AppModule implements NestModule {
         HealthPoolShutdown,
         IamPoolShutdown,
         OpsPoolShutdown,
+        TracingShutdown,
       ],
     };
   }

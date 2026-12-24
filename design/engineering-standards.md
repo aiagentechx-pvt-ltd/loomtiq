@@ -125,7 +125,7 @@ The domain rules (from the guides):
 | Stage | Tool | Blocks merge when |
 | --- | --- | --- |
 | Dependencies | Renovate or Dependabot (grouped weekly), `pnpm audit` | High or critical with a fix available |
-| Source (SAST) | CodeQL or Semgrep (OWASP ruleset) | New high finding |
+| Source (SAST) | Semgrep (OWASP, TypeScript, Node.js and React rules), on pull requests into `main` | Any finding |
 | Secrets | gitleaks (before a push and in CI) | Any finding |
 | Licences | `tools/licenses` policy (BASE) | Disallowed licence |
 | Container images | Trivy | Critical CVE |

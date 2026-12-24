@@ -49,15 +49,26 @@ A pass that reads while `database.reset()` empties the tables can deadlock with 
 
 ## Scoped settings
 
-`src/settings/` wires `@loomtiq/settings`. `groups.ts` declares the groups, and each module that owns a setting adds its group there. `org-hierarchy.ts` is the `HierarchyPort` over `@loomtiq/org` (`unitPathAsOfTx`, `businessToday`). Keys are `master-data.settings.view` and `master-data.settings.edit`. Scope is checked in the platform package against the caller's assignment, so a route never trusts a client scope.
+`src/settings/` wires `@loomtiq/settings`. `groups.ts` declares the groups, and each module that owns a setting adds its group there. `buildModulePorts` makes the one registry, because quality's `tenantLimits` port reads it too. `org-hierarchy.ts` is the `HierarchyPort` over `@loomtiq/org` (`unitPathAsOfTx`, `businessToday`). Keys are `master-data.settings.view` and `master-data.settings.edit`. Scope is checked in the platform package against the caller's assignment, so a route never trusts a client scope.
+
+`standard-limits.ts` declares the limits a tenant sets for a pack standard (ADR-0026, amendment of 24 Dec 2026): one value per standard code, for the whole tenant only. The standard's scoring method names the limits and checks them, so nothing here knows a limit's name. `standard-limits.controller.ts` serves `quality/standard-limits` with `quality.standard-limit.view` and `.edit`. The general settings routes reach the same value, and a write there also needs `quality.standard-limit.edit`. Setting the limits, or reading them for the tenant, needs an assignment to the whole tenant: a branch user with the key gets `AUTH-006`. A user with `master-data.settings.view` reads the values that reach their own branch through the general routes.
 
 ## Logs and request ids
 
-`src/observability/` holds the logging. `main.ts` builds one `pino` logger, routes Nest's logger through it (`bufferLogs: true`) and mounts `requestLogging`, which gives each request an `X-Request-Id` and writes one `request completed` line per response.
+`src/observability/` holds the logging and the [traces](#traces). `main.ts` builds one `pino` logger, routes Nest's logger through it (`bufferLogs: true`) and mounts `requestLogging`, which gives each request an `X-Request-Id` and writes one `request completed` line per response.
 
 - A client `X-Request-Id` is kept only when it matches `^[A-Za-z0-9._-]{8,128}$`; anything else is replaced by a UUID.
-- Every line carries `request_id`, and `tenant_id` and `user_id` once the access guard has verified the caller. They are read from the guard's verified auth, never from a header.
+- Every line of a request carries `request_id`. With tracing on, it also carries `trace_id` and `span_id`. Once the access guard has verified the caller, it carries `tenant_id` and `user_id`, read from the guard's verified auth, never from a header.
 - Never log a query string, a token, a password or a request body. The request line has the method, path, status and duration only.
+
+## Traces
+
+`src/observability/tracing.ts` sends OpenTelemetry traces when `OTEL_EXPORTER_OTLP_ENDPOINT` is set (see the [README](README.md#traces)).
+
+- `start-tracing.ts` stays the first import of `main.ts`, and nothing it imports may load `http` or `pg`: they are patched while they are loaded.
+- Never put a parameter value, the path or query string of a request, an error text, or a device's address or browser on a span.
+- Leave the spans for connections of `pg` on. They are what keeps a query that waited for a connection in its own trace.
+- Only calls to IAM carry the trace header. A new service of our own is added in `callsToIam`; a third party never is.
 
 ## Push provider
 

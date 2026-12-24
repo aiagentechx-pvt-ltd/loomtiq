@@ -2,16 +2,12 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Logger } from 'pino';
 import { REQUEST_ID_HEADER, resolveRequestId } from './request-id';
 import { runWithRequestContext, type RequestWithPrincipal } from './request-context';
+import { withoutQuery } from './without-query';
 
 /** The parts of an Express request this middleware reads. */
 type HttpRequest = IncomingMessage & RequestWithPrincipal & { originalUrl: string };
 
 const NANOSECONDS_PER_MILLISECOND = 1_000_000n;
-
-/** The path without the query string, which can hold search text. */
-function pathOf(request: HttpRequest): string {
-  return request.originalUrl.split('?')[0] ?? '';
-}
 
 /**
  * Gives each request an id, returns it in `X-Request-Id`, and writes one log line when
@@ -32,7 +28,7 @@ export function requestLogging(logger: Logger) {
         logger.info(
           {
             method: request.method ?? '',
-            path: pathOf(request),
+            path: withoutQuery(request.originalUrl),
             status: response.statusCode,
             duration_ms: durationMs,
           },

@@ -1,5 +1,6 @@
-import { defineGroup, TENANT_LEVEL } from '@loomtiq/settings';
+import { defineGroup, TENANT_LEVEL, type GroupDefinition } from '@loomtiq/settings';
 import { unitLevels } from '@loomtiq/contracts';
+import { standardLimitsGroup, type StandardWithLimits } from './standard-limits';
 
 const everyLevel = [TENANT_LEVEL, ...unitLevels];
 
@@ -22,4 +23,7 @@ export const negativeStockGroup = defineGroup({
   },
 });
 
-export const declaredGroups = [negativeStockGroup];
+/** Every group the host declares. The limits group follows the standards the pack lists. */
+export function declaredGroups(standards: readonly StandardWithLimits[]): GroupDefinition[] {
+  return [negativeStockGroup, standardLimitsGroup(standards)];
+}

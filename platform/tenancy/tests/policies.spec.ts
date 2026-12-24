@@ -37,6 +37,20 @@ describe('row level security SQL', () => {
     expect(sqlText).not.toContain('app.company_ids');
   });
 
+  it.each([
+    ['branch', 'branch_id', 'app.branch_ids'],
+    ['company', 'company_id', 'app.company_ids'],
+  ] as const)(
+    '#531 TC1 a %s policy reads its id list in a subselect, and the tenant outside one',
+    (ownership, column, setting) => {
+      const sqlText = predicate(ownership);
+      expect(sqlText).toContain(
+        `${column} = any ((select coalesce(string_to_array(nullif(current_setting('${setting}'`,
+      );
+      expect(sqlText).toContain("tenant_id = nullif(current_setting('app.tenant_id'");
+    },
+  );
+
   it('rejects an identifier Postgres would not accept', () => {
     expect(() =>
       rowLevelSecuritySql({ schema: 'Inventory', table: 'lot', ownership: 'tenant' }),

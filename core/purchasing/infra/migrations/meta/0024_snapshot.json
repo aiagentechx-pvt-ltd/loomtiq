@@ -1,5 +1,5 @@
 {
-  "id": "99d631ba-4d69-4314-9b8e-1ad11075b354",
+  "id": "50c00189-61da-473b-85bd-ab0319789ec5",
   "prevId": "82cd9456-ff1c-4869-b103-f57bd3f37960",
   "version": "7",
   "dialect": "postgresql",
@@ -95,12 +95,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "supplier_document_year": {
-          "name": "supplier_document_year",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "vehicle_ref": {
           "name": "vehicle_ref",
           "type": "text",
@@ -135,19 +129,13 @@
               "isExpression": false,
               "asc": true,
               "nulls": "last"
-            },
-            {
-              "expression": "supplier_document_year",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
             }
           ],
           "isUnique": true,
-          "where": "\"purchasing\".\"expected_receipt\".\"supplier_document_ref\" is not null and \"purchasing\".\"expected_receipt\".\"status\" in ('draft', 'submitted')",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"purchasing\".\"expected_receipt\".\"supplier_document_ref\" is not null and \"purchasing\".\"expected_receipt\".\"status\" in ('draft', 'submitted')",
+          "concurrently": false
         }
       },
       "foreignKeys": {},
@@ -155,20 +143,16 @@
       "uniqueConstraints": {
         "expected_receipt_tenant_branch_id_uk": {
           "name": "expected_receipt_tenant_branch_id_uk",
-          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "branch_id",
             "id"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
       "checkConstraints": {
-        "expected_receipt_supplier_document_year_chk": {
-          "name": "expected_receipt_supplier_document_year_chk",
-          "value": "\"purchasing\".\"expected_receipt\".\"supplier_document_ref\" is null or \"purchasing\".\"expected_receipt\".\"supplier_document_year\" is not null"
-        },
         "expected_receipt_status_chk": {
           "name": "expected_receipt_status_chk",
           "value": "\"purchasing\".\"expected_receipt\".\"status\" in ('draft', 'submitted', 'voided', 'received')"
@@ -284,68 +268,68 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "expected_receipt_line_receipt_fk": {
           "name": "expected_receipt_line_receipt_fk",
           "tableFrom": "expected_receipt_line",
-          "tableTo": "expected_receipt",
-          "schemaTo": "purchasing",
           "columnsFrom": [
             "tenant_id",
             "branch_id",
             "expected_receipt_id"
           ],
+          "tableTo": "expected_receipt",
+          "schemaTo": "purchasing",
           "columnsTo": [
             "tenant_id",
             "branch_id",
             "id"
           ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         },
         "expected_receipt_line_po_line_fk": {
           "name": "expected_receipt_line_po_line_fk",
           "tableFrom": "expected_receipt_line",
-          "tableTo": "purchase_order_line",
-          "schemaTo": "purchasing",
           "columnsFrom": [
             "tenant_id",
             "branch_id",
             "purchase_order_line_id"
           ],
+          "tableTo": "purchase_order_line",
+          "schemaTo": "purchasing",
           "columnsTo": [
             "tenant_id",
             "branch_id",
             "id"
           ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "expected_receipt_line_tenant_branch_id_uk": {
           "name": "expected_receipt_line_tenant_branch_id_uk",
-          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "branch_id",
             "id"
-          ]
+          ],
+          "nullsNotDistinct": false
         },
         "expected_receipt_line_po_line_uk": {
           "name": "expected_receipt_line_po_line_uk",
-          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "expected_receipt_id",
             "purchase_order_line_id"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -513,10 +497,10 @@
             }
           ],
           "isUnique": true,
-          "where": "\"purchasing\".\"goods_receipt\".\"number\" is not null",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"purchasing\".\"goods_receipt\".\"number\" is not null",
+          "concurrently": false
         },
         "goods_receipt_expected_receipt_idx": {
           "name": "goods_receipt_expected_receipt_idx",
@@ -535,41 +519,41 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "goods_receipt_expected_receipt_fk": {
           "name": "goods_receipt_expected_receipt_fk",
           "tableFrom": "goods_receipt",
-          "tableTo": "expected_receipt",
-          "schemaTo": "purchasing",
           "columnsFrom": [
             "tenant_id",
             "branch_id",
             "expected_receipt_id"
           ],
+          "tableTo": "expected_receipt",
+          "schemaTo": "purchasing",
           "columnsTo": [
             "tenant_id",
             "branch_id",
             "id"
           ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "goods_receipt_tenant_branch_id_uk": {
           "name": "goods_receipt_tenant_branch_id_uk",
-          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "branch_id",
             "id"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -678,32 +662,32 @@
         "goods_receipt_discrepancy_line_fk": {
           "name": "goods_receipt_discrepancy_line_fk",
           "tableFrom": "goods_receipt_discrepancy",
-          "tableTo": "goods_receipt_line",
-          "schemaTo": "purchasing",
           "columnsFrom": [
             "tenant_id",
             "branch_id",
             "goods_receipt_line_id"
           ],
+          "tableTo": "goods_receipt_line",
+          "schemaTo": "purchasing",
           "columnsTo": [
             "tenant_id",
             "branch_id",
             "id"
           ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "goods_receipt_discrepancy_tenant_branch_id_uk": {
           "name": "goods_receipt_discrepancy_tenant_branch_id_uk",
-          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "branch_id",
             "id"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -800,32 +784,32 @@
         "goods_receipt_discrepancy_photo_discrepancy_fk": {
           "name": "goods_receipt_discrepancy_photo_discrepancy_fk",
           "tableFrom": "goods_receipt_discrepancy_photo",
-          "tableTo": "goods_receipt_discrepancy",
-          "schemaTo": "purchasing",
           "columnsFrom": [
             "tenant_id",
             "branch_id",
             "goods_receipt_discrepancy_id"
           ],
+          "tableTo": "goods_receipt_discrepancy",
+          "schemaTo": "purchasing",
           "columnsTo": [
             "tenant_id",
             "branch_id",
             "id"
           ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "goods_receipt_discrepancy_photo_uk": {
           "name": "goods_receipt_discrepancy_photo_uk",
-          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "goods_receipt_discrepancy_id",
             "attachment_id"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -966,68 +950,68 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "goods_receipt_line_receipt_fk": {
           "name": "goods_receipt_line_receipt_fk",
           "tableFrom": "goods_receipt_line",
-          "tableTo": "goods_receipt",
-          "schemaTo": "purchasing",
           "columnsFrom": [
             "tenant_id",
             "branch_id",
             "goods_receipt_id"
           ],
+          "tableTo": "goods_receipt",
+          "schemaTo": "purchasing",
           "columnsTo": [
             "tenant_id",
             "branch_id",
             "id"
           ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         },
         "goods_receipt_line_po_line_fk": {
           "name": "goods_receipt_line_po_line_fk",
           "tableFrom": "goods_receipt_line",
-          "tableTo": "purchase_order_line",
-          "schemaTo": "purchasing",
           "columnsFrom": [
             "tenant_id",
             "branch_id",
             "purchase_order_line_id"
           ],
+          "tableTo": "purchase_order_line",
+          "schemaTo": "purchasing",
           "columnsTo": [
             "tenant_id",
             "branch_id",
             "id"
           ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "goods_receipt_line_tenant_branch_id_uk": {
           "name": "goods_receipt_line_tenant_branch_id_uk",
-          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "branch_id",
             "id"
-          ]
+          ],
+          "nullsNotDistinct": false
         },
         "goods_receipt_line_number_uk": {
           "name": "goods_receipt_line_number_uk",
-          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "goods_receipt_id",
             "line_number"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -1174,31 +1158,31 @@
         "goods_receipt_waiting_charge_receipt_fk": {
           "name": "goods_receipt_waiting_charge_receipt_fk",
           "tableFrom": "goods_receipt_waiting_charge",
-          "tableTo": "goods_receipt",
-          "schemaTo": "purchasing",
           "columnsFrom": [
             "tenant_id",
             "branch_id",
             "goods_receipt_id"
           ],
+          "tableTo": "goods_receipt",
+          "schemaTo": "purchasing",
           "columnsTo": [
             "tenant_id",
             "branch_id",
             "id"
           ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "goods_receipt_waiting_charge_visit_uk": {
           "name": "goods_receipt_waiting_charge_visit_uk",
-          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "gate_visit_id"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -1348,10 +1332,10 @@
             }
           ],
           "isUnique": true,
-          "where": "\"purchasing\".\"purchase_order\".\"number\" is not null",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"purchasing\".\"purchase_order\".\"number\" is not null",
+          "concurrently": false
         },
         "purchase_order_tenant_source_uidx": {
           "name": "purchase_order_tenant_source_uidx",
@@ -1376,10 +1360,10 @@
             }
           ],
           "isUnique": true,
-          "where": "\"purchasing\".\"purchase_order\".\"source_external_id\" is not null",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"purchasing\".\"purchase_order\".\"source_external_id\" is not null",
+          "concurrently": false
         }
       },
       "foreignKeys": {},
@@ -1387,12 +1371,12 @@
       "uniqueConstraints": {
         "purchase_order_tenant_branch_id_uk": {
           "name": "purchase_order_tenant_branch_id_uk",
-          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "branch_id",
             "id"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -1535,41 +1519,41 @@
         "purchase_order_line_order_fk": {
           "name": "purchase_order_line_order_fk",
           "tableFrom": "purchase_order_line",
-          "tableTo": "purchase_order",
-          "schemaTo": "purchasing",
           "columnsFrom": [
             "tenant_id",
             "branch_id",
             "purchase_order_id"
           ],
+          "tableTo": "purchase_order",
+          "schemaTo": "purchasing",
           "columnsTo": [
             "tenant_id",
             "branch_id",
             "id"
           ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "purchase_order_line_tenant_branch_id_uk": {
           "name": "purchase_order_line_tenant_branch_id_uk",
-          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "branch_id",
             "id"
-          ]
+          ],
+          "nullsNotDistinct": false
         },
         "purchase_order_line_number_uk": {
           "name": "purchase_order_line_number_uk",
-          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "purchase_order_id",
             "line_number"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -1679,12 +1663,12 @@
       "uniqueConstraints": {
         "supplier_waiting_terms_supplier_uk": {
           "name": "supplier_waiting_terms_supplier_uk",
-          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "branch_id",
             "supplier_id"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -1850,68 +1834,68 @@
             }
           ],
           "isUnique": true,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "expected_receipt_unit_receipt_fk": {
           "name": "expected_receipt_unit_receipt_fk",
           "tableFrom": "expected_receipt_unit",
-          "tableTo": "expected_receipt",
-          "schemaTo": "purchasing",
           "columnsFrom": [
             "tenant_id",
             "branch_id",
             "expected_receipt_id"
           ],
+          "tableTo": "expected_receipt",
+          "schemaTo": "purchasing",
           "columnsTo": [
             "tenant_id",
             "branch_id",
             "id"
           ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         },
         "expected_receipt_unit_line_fk": {
           "name": "expected_receipt_unit_line_fk",
           "tableFrom": "expected_receipt_unit",
-          "tableTo": "expected_receipt_line",
-          "schemaTo": "purchasing",
           "columnsFrom": [
             "tenant_id",
             "branch_id",
             "expected_receipt_line_id"
           ],
+          "tableTo": "expected_receipt_line",
+          "schemaTo": "purchasing",
           "columnsTo": [
             "tenant_id",
             "branch_id",
             "id"
           ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "expected_receipt_unit_tenant_branch_id_uk": {
           "name": "expected_receipt_unit_tenant_branch_id_uk",
-          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "branch_id",
             "id"
-          ]
+          ],
+          "nullsNotDistinct": false
         },
         "expected_receipt_unit_label_uk": {
           "name": "expected_receipt_unit_label_uk",
-          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "expected_receipt_id",
             "label"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -2060,32 +2044,32 @@
         "expected_receipt_unit_attribute_unit_fk": {
           "name": "expected_receipt_unit_attribute_unit_fk",
           "tableFrom": "expected_receipt_unit_attribute",
-          "tableTo": "expected_receipt_unit",
-          "schemaTo": "purchasing",
           "columnsFrom": [
             "tenant_id",
             "branch_id",
             "expected_receipt_unit_id"
           ],
+          "tableTo": "expected_receipt_unit",
+          "schemaTo": "purchasing",
           "columnsTo": [
             "tenant_id",
             "branch_id",
             "id"
           ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "expected_receipt_unit_attribute_uk": {
           "name": "expected_receipt_unit_attribute_uk",
-          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "expected_receipt_unit_id",
             "attribute_code"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -2263,47 +2247,47 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "goods_receipt_package_weight_receipt_fk": {
           "name": "goods_receipt_package_weight_receipt_fk",
           "tableFrom": "goods_receipt_package_weight",
-          "tableTo": "goods_receipt",
-          "schemaTo": "purchasing",
           "columnsFrom": [
             "tenant_id",
             "branch_id",
             "goods_receipt_id"
           ],
+          "tableTo": "goods_receipt",
+          "schemaTo": "purchasing",
           "columnsTo": [
             "tenant_id",
             "branch_id",
             "id"
           ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         },
         "goods_receipt_package_weight_unit_fk": {
           "name": "goods_receipt_package_weight_unit_fk",
           "tableFrom": "goods_receipt_package_weight",
-          "tableTo": "expected_receipt_unit",
-          "schemaTo": "purchasing",
           "columnsFrom": [
             "tenant_id",
             "branch_id",
             "expected_receipt_unit_id"
           ],
+          "tableTo": "expected_receipt_unit",
+          "schemaTo": "purchasing",
           "columnsTo": [
             "tenant_id",
             "branch_id",
             "id"
           ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         }
       },
       "compositePrimaryKeys": {},
@@ -2487,9 +2471,9 @@
             }
           ],
           "isUnique": true,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "gate_pass_tenant_number_uidx": {
           "name": "gate_pass_tenant_number_uidx",
@@ -2508,9 +2492,9 @@
             }
           ],
           "isUnique": true,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "gate_pass_tenant_pass_code_uidx": {
           "name": "gate_pass_tenant_pass_code_uidx",
@@ -2529,41 +2513,41 @@
             }
           ],
           "isUnique": true,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "gate_pass_expected_receipt_fk": {
           "name": "gate_pass_expected_receipt_fk",
           "tableFrom": "gate_pass",
-          "tableTo": "expected_receipt",
-          "schemaTo": "purchasing",
           "columnsFrom": [
             "tenant_id",
             "branch_id",
             "expected_receipt_id"
           ],
+          "tableTo": "expected_receipt",
+          "schemaTo": "purchasing",
           "columnsTo": [
             "tenant_id",
             "branch_id",
             "id"
           ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "gate_pass_tenant_branch_id_uk": {
           "name": "gate_pass_tenant_branch_id_uk",
-          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "branch_id",
             "id"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -2688,51 +2672,51 @@
         "goods_receipt_pallet_receipt_fk": {
           "name": "goods_receipt_pallet_receipt_fk",
           "tableFrom": "goods_receipt_pallet",
-          "tableTo": "goods_receipt",
-          "schemaTo": "purchasing",
           "columnsFrom": [
             "tenant_id",
             "branch_id",
             "goods_receipt_id"
           ],
+          "tableTo": "goods_receipt",
+          "schemaTo": "purchasing",
           "columnsTo": [
             "tenant_id",
             "branch_id",
             "id"
           ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "goods_receipt_pallet_tenant_branch_id_uk": {
           "name": "goods_receipt_pallet_tenant_branch_id_uk",
-          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "branch_id",
             "id"
-          ]
+          ],
+          "nullsNotDistinct": false
         },
         "goods_receipt_pallet_code_uk": {
           "name": "goods_receipt_pallet_code_uk",
-          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "goods_receipt_id",
             "code"
-          ]
+          ],
+          "nullsNotDistinct": false
         },
         "goods_receipt_pallet_receipt_id_uk": {
           "name": "goods_receipt_pallet_receipt_id_uk",
-          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "branch_id",
             "goods_receipt_id",
             "id"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -2824,31 +2808,31 @@
         "goods_receipt_pallet_closure_pallet_fk": {
           "name": "goods_receipt_pallet_closure_pallet_fk",
           "tableFrom": "goods_receipt_pallet_closure",
-          "tableTo": "goods_receipt_pallet",
-          "schemaTo": "purchasing",
           "columnsFrom": [
             "tenant_id",
             "branch_id",
             "goods_receipt_pallet_id"
           ],
+          "tableTo": "goods_receipt_pallet",
+          "schemaTo": "purchasing",
           "columnsTo": [
             "tenant_id",
             "branch_id",
             "id"
           ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "goods_receipt_pallet_closure_pallet_uk": {
           "name": "goods_receipt_pallet_closure_pallet_uk",
-          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "goods_receipt_pallet_id"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -2989,88 +2973,88 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "goods_receipt_received_unit_receipt_fk": {
           "name": "goods_receipt_received_unit_receipt_fk",
           "tableFrom": "goods_receipt_received_unit",
-          "tableTo": "goods_receipt",
-          "schemaTo": "purchasing",
           "columnsFrom": [
             "tenant_id",
             "branch_id",
             "goods_receipt_id"
           ],
+          "tableTo": "goods_receipt",
+          "schemaTo": "purchasing",
           "columnsTo": [
             "tenant_id",
             "branch_id",
             "id"
           ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         },
         "goods_receipt_received_unit_package_fk": {
           "name": "goods_receipt_received_unit_package_fk",
           "tableFrom": "goods_receipt_received_unit",
-          "tableTo": "expected_receipt_unit",
-          "schemaTo": "purchasing",
           "columnsFrom": [
             "tenant_id",
             "branch_id",
             "expected_receipt_unit_id"
           ],
+          "tableTo": "expected_receipt_unit",
+          "schemaTo": "purchasing",
           "columnsTo": [
             "tenant_id",
             "branch_id",
             "id"
           ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         },
         "goods_receipt_received_unit_pallet_fk": {
           "name": "goods_receipt_received_unit_pallet_fk",
           "tableFrom": "goods_receipt_received_unit",
-          "tableTo": "goods_receipt_pallet",
-          "schemaTo": "purchasing",
           "columnsFrom": [
             "tenant_id",
             "branch_id",
             "goods_receipt_id",
             "goods_receipt_pallet_id"
           ],
+          "tableTo": "goods_receipt_pallet",
+          "schemaTo": "purchasing",
           "columnsTo": [
             "tenant_id",
             "branch_id",
             "goods_receipt_id",
             "id"
           ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "goods_receipt_received_unit_tenant_branch_id_uk": {
           "name": "goods_receipt_received_unit_tenant_branch_id_uk",
-          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "branch_id",
             "id"
-          ]
+          ],
+          "nullsNotDistinct": false
         },
         "goods_receipt_received_unit_package_uk": {
           "name": "goods_receipt_received_unit_package_uk",
-          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "goods_receipt_id",
             "expected_receipt_unit_id"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -3195,32 +3179,32 @@
         "goods_receipt_received_unit_attribute_unit_fk": {
           "name": "goods_receipt_received_unit_attribute_unit_fk",
           "tableFrom": "goods_receipt_received_unit_attribute",
-          "tableTo": "goods_receipt_received_unit",
-          "schemaTo": "purchasing",
           "columnsFrom": [
             "tenant_id",
             "branch_id",
             "goods_receipt_received_unit_id"
           ],
+          "tableTo": "goods_receipt_received_unit",
+          "schemaTo": "purchasing",
           "columnsTo": [
             "tenant_id",
             "branch_id",
             "id"
           ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "goods_receipt_received_unit_attribute_uk": {
           "name": "goods_receipt_received_unit_attribute_uk",
-          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "goods_receipt_received_unit_id",
             "attribute_code"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -3350,29 +3334,29 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "goods_receipt_unloading_event_receipt_fk": {
           "name": "goods_receipt_unloading_event_receipt_fk",
           "tableFrom": "goods_receipt_unloading_event",
-          "tableTo": "goods_receipt",
-          "schemaTo": "purchasing",
           "columnsFrom": [
             "tenant_id",
             "branch_id",
             "goods_receipt_id"
           ],
+          "tableTo": "goods_receipt",
+          "schemaTo": "purchasing",
           "columnsTo": [
             "tenant_id",
             "branch_id",
             "id"
           ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         }
       },
       "compositePrimaryKeys": {},
@@ -3395,10 +3379,10 @@
   "schemas": {
     "purchasing": "purchasing"
   },
+  "views": {},
   "sequences": {},
   "roles": {},
   "policies": {},
-  "views": {},
   "_meta": {
     "columns": {},
     "schemas": {},

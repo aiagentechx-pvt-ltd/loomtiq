@@ -62,6 +62,7 @@ Each page has a desktop version (`<name>.dc.html`) and most have tablet versions
 - `INS-FourPoint` — INS-02 four-point capture
 - `INS-Decision` — INS-03 lot result and disposition
 - `INS-Standards` — INS-04 standards and sampling plans
+- `INS-PointLimits` — INS-05 point limits of the tenant (desktop only)
 - `INS-MIS` — supplier quality scorecard
 
 **Inventory**

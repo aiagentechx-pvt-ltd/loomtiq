@@ -63,7 +63,6 @@ useFixtureDatabase(database);
 
 const FEW_LINES = 1;
 const MANY_LINES = 20;
-const TRANSFER_WRITES_PER_LINE = 2;
 const COUNT_SAVE = new Set(['inventory.stock-count.save']);
 const COUNT_EDIT = new Set(['inventory.stock-count.edit']);
 const COUNT_APPROVE = new Set(['inventory.stock-count.approve']);
@@ -468,6 +467,6 @@ describe('#968 entered quantity decimals', () => {
     const few = await statementsOf(FEW_LINES);
     const many = await statementsOf(MANY_LINES);
 
-    expect(many - few).toBe((MANY_LINES - FEW_LINES) * TRANSFER_WRITES_PER_LINE);
+    expect(many - few).toBe(0);
   });
 });

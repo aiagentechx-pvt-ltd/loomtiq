@@ -26,13 +26,14 @@ import {
   type MaterialRequestRecord,
 } from '../infra/material-request-repository';
 import { loadRequestLines } from '../infra/material-request-queries';
-import { unreserveBalance } from '../infra/posting.sql-escape';
 import {
-  consumeReservationRow,
+  changeReservations,
   findReleasableReservations,
   findReleasableReservationsOfRequest,
   type ReleasableReservation,
 } from '../infra/reservation-repository';
+import { internStockKeysInOrder, type StockKeyRecord } from '../infra/stock-key-repository';
+import { changeBalancesTogether, lockBalancesFirst } from './balance-changes';
 import {
   baseQuantityOf,
   refuse,
@@ -40,10 +41,11 @@ import {
   refuseWith,
   type TypedQuantity,
 } from './line-support';
+import { dimensionsWithLocation } from './move-stock';
 import { issueToProductionCommand } from './place-stock';
 import type { InventoryPorts } from './ports';
 import { loadPostingLookups } from './posting-lookups';
-import { compareLockOrder, heldOf, isOpen } from './release-reservations';
+import { compareLockOrder, heldOf, isOpen, unreservingStep } from './release-reservations';
 
 export const REQUEST_OPEN_STATE = 'open';
 export const REQUEST_CLOSED_STATE = 'closed';
@@ -57,8 +59,14 @@ export interface IssueAgainstRequestFactoryInput {
 
 interface IssueLine {
   reservation: ReleasableReservation;
+  stockKey: StockKeyRecord;
   /** In the item's base unit. */
   quantity: { value: string; unit: string };
+}
+
+interface RequestIssue {
+  readonly request: MaterialRequestRecord;
+  readonly lines: readonly IssueLine[];
 }
 
 export function notFound(): WriteError {
@@ -140,7 +148,7 @@ async function issueLinesOf(
       );
     }
     const field = `lines.${index}`;
-    const { item } = lookups.stockKeyWithPlace({
+    const { key, item } = lookups.stockKeyWithPlace({
       branchId: factory.branchId,
       stockKeyId: reservation.stockKeyId,
       field,
@@ -153,50 +161,72 @@ async function issueLinesOf(
     if (compareDecimal(baseQuantity.value, heldOf(reservation)) > 0) {
       refuseWith(allocationErrors.issueExceedsReservation, `${field}.quantity`, baseQuantity.value);
     }
-    lines.push({ reservation, quantity: baseQuantity });
+    lines.push({ reservation, stockKey: key, quantity: baseQuantity });
   }
   return lines;
 }
 
 /**
- * Records the issue on each reservation and lowers its balance's reserved quantity, in stock key
- * id order, then reservation id.
+ * Locks every balance the command changes, in one stock key order: the held keys, and the keys at the
+ * request's place that the nested issue adds to. Locked apart, a return onto the same keys could hold
+ * one of the second set while it waits for one of the first.
+ * Keys that place does not have yet are made first, because only a key that exists can be locked.
+ */
+async function lockBalancesOfIssue(
+  tx: AppDatabase,
+  stamp: WriteStamp,
+  issue: RequestIssue,
+): Promise<void> {
+  const { request, lines } = issue;
+  const destinations = await internStockKeysInOrder(
+    tx,
+    stamp,
+    lines.map((line) => dimensionsWithLocation(line.stockKey, request.toLocationId)),
+  );
+  await lockBalancesFirst({ tx, stamp }, request.branchId, [
+    ...lines.map((line) => line.reservation.stockKeyId),
+    ...destinations.values(),
+  ]);
+}
+
+/**
+ * Records the issue on each reservation, locks every balance the whole command changes, then lowers
+ * what the held keys reserve. The nested issue's balances are locked here too, so that all are taken
+ * in one key order.
  */
 async function consumeHolds(
   tx: AppDatabase,
   stamp: WriteStamp,
-  lines: readonly IssueLine[],
+  issue: RequestIssue,
 ): Promise<AuditedRow[]> {
+  const { request, lines } = issue;
   const ordered = [...lines.entries()].sort(([, left], [, right]) =>
     compareLockOrder(left.reservation, right.reservation),
   );
-  for (const [index, { reservation, quantity }] of ordered) {
-    const written = await consumeReservationRow(tx, {
-      current: reservation,
+  const written = await changeReservations(tx, {
+    stamp,
+    changes: ordered.map(([, { reservation, quantity }]) => ({
+      id: reservation.id,
+      version: reservation.version,
       consumedBase: addDecimal(reservation.consumedBase, quantity.value),
-      stamp,
-    });
-    if (written === 'conflict') {
+      releasedBase: reservation.releasedBase,
+    })),
+  });
+  for (const [index, { reservation }] of ordered) {
+    if (!written.has(reservation.id)) {
       refuseWith(
         allocationErrors.reservationNotOpen,
         `lines.${index}.reservationId`,
         reservation.id,
       );
     }
-    const reserved = await unreserveBalance(tx, {
-      tenantId: stamp.tenantId,
-      branchId: reservation.branchId,
-      stockKeyId: reservation.stockKeyId,
-      qtyBase: quantity.value,
-      actorId: stamp.actorId,
-      at: stamp.at,
-    });
-    if (reserved === null) {
-      throw new Error(
-        `Stock key ${reservation.stockKeyId} holds less than ${quantity.value} reserved: the balance and reservation ${reservation.id} disagree.`,
-      );
-    }
   }
+  await lockBalancesOfIssue(tx, stamp, issue);
+  await changeBalancesTogether(
+    { tx, stamp },
+    request.branchId,
+    ordered.map(([, { reservation, quantity }]) => unreservingStep(reservation, quantity.value)),
+  );
   return lines.map(({ reservation, quantity }) => ({
     entity: 'reservation',
     entityId: reservation.id,
@@ -272,7 +302,7 @@ export function issueAgainstRequestCommand(
         input,
         lineIds: new Set(requestLines.map((line) => line.lineId)),
       });
-      const consumedRows = await consumeHolds(tx, stamp, lines);
+      const consumedRows = await consumeHolds(tx, stamp, { request, lines });
       const posted = await executeNested(
         issueToProductionCommand({ ...factory, quantitiesAlreadyChecked: true }),
         {

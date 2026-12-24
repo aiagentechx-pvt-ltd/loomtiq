@@ -46,7 +46,7 @@ It reads the working-tree copy of each staged file, so stage the whole file. It 
 
 ## Pre-push hook
 
-Before each push, `tools/git-hooks/pre-push.mjs` scans the commits the remote does not have yet with gitleaks and `.gitleaks.toml`. It also reads what was typed while a merge conflict was solved, which the CI scan does not. A push that holds a secret is refused, and the secret is hidden in the output. Commit messages and tag messages are not scanned, here or in CI. It needs git 2.36 or later. `git push --no-verify` skips it; CI scans the commits once a pull request is open.
+Before each push, `tools/git-hooks/pre-push.mjs` scans the commits the remote does not have yet with gitleaks and `.gitleaks.toml`. It also reads what was typed while a merge conflict was solved, as the CI scan does. A push that holds a secret is refused, and the secret is hidden in the output. Commit messages and tag messages are not scanned, here or in CI. It needs git 2.36 or later. `git push --no-verify` skips it; CI scans the commits once a pull request is open.
 
 gitleaks is pinned in `tools/gitleaks/gitleaks.mjs` by version and sha256. The first push downloads it to your cache folder (`~/.cache/loomtiq`, or `%LOCALAPPDATA%\loomtiq` on Windows). To move to a new version, change the version and the five sums there, from the release's checksums file, and the version and sum in `.github/workflows/secret-scan.yml`.
 
@@ -55,6 +55,15 @@ gitleaks is pinned in `tools/gitleaks/gitleaks.mjs` by version and sha256. The f
 | A commit holds a real secret | Take it out of the commit itself (`git commit --amend`, or `git rebase`). A new commit that deletes the line is not enough. If it was pushed before, revoke it first |
 | The finding is not a secret | See the notes at the top of `.gitleaks.toml`; a change to that file needs review by the CTO office |
 | "the secret scan could not run" | The download or the scan failed, or git is older than 2.36; the message says why. Fix it, or push with `--no-verify` and let CI scan the pull request |
+
+## Static analysis
+
+`.github/workflows/static-analysis.yml` scans the code with Semgrep on pull requests into `main`, or by hand from the Actions tab. Any finding fails the job. A task pull request into `develop` is not scanned, so a finding can first show on the pull request from `develop` into `main`. To scan on your own machine, install the version pinned there (`pip install semgrep==<version>`) and run the command of its last step.
+
+| Problem | Fix |
+| --- | --- |
+| The finding is not a risk | Put the reason and `nosemgrep: <rule id>` above that line, as the top of the workflow file shows |
+| The finding is in code the pull request did not change | The rule packs have no version to pin, so a new rule can flag old code. Fix or silence that line in its own pull request |
 
 ## Dependency audit
 

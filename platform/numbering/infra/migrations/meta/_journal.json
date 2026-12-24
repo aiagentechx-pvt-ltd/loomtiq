@@ -15,6 +15,13 @@
       "when": 1794815105658,
       "tag": "0001_row_level_security",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798091548381,
+      "tag": "0002_policy_id_list_subselect",
+      "breakpoints": true
     }
   ]
 }
