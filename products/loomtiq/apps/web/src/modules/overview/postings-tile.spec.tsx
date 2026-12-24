@@ -35,7 +35,7 @@ function renderTile({
   return onOpen;
 }
 
-const loadedStatus = 'ERP postings pending / failed: loaded';
+const loadedStatus = 'Postings pending / failed: loaded';
 
 afterEach(cleanup);
 
@@ -46,7 +46,7 @@ describe('the postings tile', () => {
     await screen.findByText(loadedStatus);
 
     expect(screen.getByRole('button')).toHaveTextContent(
-      'ERP postings pending / failed146 failed, 6 older than 24 h',
+      'Postings pending / failed146 failed, 6 older than 24 h',
     );
   });
 
@@ -76,7 +76,7 @@ describe('the postings tile', () => {
     await screen.findByText(loadedStatus);
 
     expect(screen.getByRole('button')).toHaveTextContent(
-      'ERP postings pending / failed00 failed, 0 older than 24 h',
+      'Postings pending / failed00 failed, 0 older than 24 h',
     );
   });
 

@@ -353,9 +353,9 @@ describe('executive page', () => {
     usePorts();
     renderPage();
 
-    await screen.findByText('ERP postings pending / failed: loaded');
+    await screen.findByText('Postings pending / failed: loaded');
 
-    await userEvent.setup().click(screen.getByRole('button', { name: /^ERP postings/ }));
+    await userEvent.setup().click(screen.getByRole('button', { name: /^Postings/ }));
 
     expect(
       screen.getByText(
@@ -373,7 +373,7 @@ describe('executive page', () => {
 
     await screen.findByText('Stock on hold: loaded');
 
-    expect(screen.queryByRole('button', { name: /^ERP postings/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Postings/ })).toBeNull();
     expect(health).not.toHaveBeenCalled();
     expect(backlog).not.toHaveBeenCalled();
   });
@@ -424,7 +424,7 @@ describe('executive page', () => {
     await figuresOf('Inspection');
     await screen.findByText('Receiving measures: loaded');
     await screen.findByText('Stock on hold: loaded');
-    await screen.findByText('ERP postings pending / failed: loaded');
+    await screen.findByText('Postings pending / failed: loaded');
 
     const results = await axe.run(container, { resultTypes: ['violations'] });
 

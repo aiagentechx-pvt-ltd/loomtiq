@@ -2022,7 +2022,7 @@ export const en = {
   'overview.executive.tile.dockToStock': 'Dock-to-stock (median)',
   'overview.executive.tile.sameDay': 'Receipts confirmed same day',
   'overview.executive.tile.stockOnHold': 'Stock on hold',
-  'overview.executive.tile.postings': 'ERP postings pending / failed',
+  'overview.executive.tile.postings': 'Postings pending / failed',
   'overview.executive.tile.failedAndOld': '{failed} failed, {older} older than 24 h',
   'overview.executive.tile.hours': '{figure} h',
   'overview.executive.tile.percent': '{figure}%',
