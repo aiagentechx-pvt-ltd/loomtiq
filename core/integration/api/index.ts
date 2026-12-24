@@ -1,1 +1,1 @@
-export { IntegrationModule } from './integration.module';
+export { IntegrationModule, type IntegrationModuleOptions } from './integration.module';

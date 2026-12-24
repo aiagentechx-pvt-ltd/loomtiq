@@ -1,7 +1,62 @@
-import { Module } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  Module,
+  type DynamicModule,
+  type OnModuleDestroy,
+} from '@nestjs/common';
+import type { PermissionCatalogue } from '@loomtiq/auth';
+import { createDatabase, createPool, type AppDatabase } from '@loomtiq/db';
+import type { ScopeResolver } from '@loomtiq/tenancy';
+import type { Pool } from 'pg';
+import type { IntegrationPorts } from '../application/ports';
+import { ConnectionController } from './connection.controller';
+import type { IntegrationDeps } from './deps';
 import { IntegrationController } from './integration.controller';
+import { INTEGRATION_DEPS, INTEGRATION_OWNS_POOL, INTEGRATION_POOL } from './tokens';
 
-@Module({
-  controllers: [IntegrationController],
-})
-export class IntegrationModule {}
+export interface IntegrationModuleOptions {
+  databaseUrl: string;
+  catalogue: PermissionCatalogue;
+  resolver: ScopeResolver;
+  /** The host wires each port to the module that owns the data. */
+  ports: IntegrationPorts;
+  db?: AppDatabase;
+  pool?: Pool;
+}
+
+@Module({})
+export class IntegrationModule {
+  static register(options: IntegrationModuleOptions): DynamicModule {
+    const ownsPool = options.pool === undefined;
+    const pool = options.pool ?? createPool(options.databaseUrl);
+    const deps: IntegrationDeps = {
+      db: options.db ?? createDatabase(pool),
+      catalogue: options.catalogue,
+      resolver: options.resolver,
+      ports: options.ports,
+    };
+    return {
+      module: IntegrationModule,
+      controllers: [IntegrationController, ConnectionController],
+      providers: [
+        { provide: INTEGRATION_DEPS, useValue: deps },
+        { provide: INTEGRATION_POOL, useValue: pool },
+        { provide: INTEGRATION_OWNS_POOL, useValue: ownsPool },
+        IntegrationPoolShutdown,
+      ],
+    };
+  }
+}
+
+@Injectable()
+class IntegrationPoolShutdown implements OnModuleDestroy {
+  constructor(
+    @Inject(INTEGRATION_POOL) private readonly pool: Pool,
+    @Inject(INTEGRATION_OWNS_POOL) private readonly ownsPool: boolean,
+  ) {}
+
+  onModuleDestroy(): Promise<void> {
+    return this.ownsPool ? this.pool.end() : Promise.resolve();
+  }
+}

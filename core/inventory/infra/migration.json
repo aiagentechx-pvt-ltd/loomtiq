@@ -1,5 +1,11 @@
 {
   "module": "inventory",
   "schema": "inventory",
-  "appendOnlyTables": ["movement", "movement_line", "stock_count_item", "attribute_value"]
+  "appendOnlyTables": [
+    "movement",
+    "movement_line",
+    "stock_count_item",
+    "attribute_value",
+    "outbox_event"
+  ]
 }
