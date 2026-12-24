@@ -6,6 +6,7 @@ import type { ScopeResolver } from '@loomtiq/tenancy';
 import {
   applyItemChange,
   changeStatusCommand,
+  lockStockToChangeStatus,
   checkAttributeValues,
   readItemsKeptInUnits,
   readLocationsByIds,
@@ -395,6 +396,7 @@ function qualityPorts(
         }),
         call.command,
       ),
+    lockStockToReject: lockStockToChangeStatus,
     findUncoveredStock: (tx, branchId, movedKeys) =>
       readUncoveredStock(tx, { branchId, ports: inventory }, movedKeys),
     findShortStock: (tx, branchId, movedKeys) =>

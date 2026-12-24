@@ -214,6 +214,7 @@ export function fakeStatusPort() {
     uncovered: readonly MismatchedStockKey[];
     short: readonly MismatchedStockKey[];
   } = { refuse: false, uncovered: [], short: [] };
+  const lockedLines: ChangeStatusCommand['lines'][] = [];
   const checkedKeys: MovedStockKey[] = [];
   const shortCheckedKeys: MovedStockKey[] = [];
   const inner: CommandDefinition<ChangeStatusCommand, MovementResult> = {
@@ -245,6 +246,13 @@ export function fakeStatusPort() {
   };
   const changeStockStatus: QualityPorts['changeStockStatus'] = (call) =>
     call.executeNested(inner, call.command);
+  const lockStockToReject: QualityPorts['lockStockToReject'] = async (
+    _session,
+    _branchId,
+    lines,
+  ) => {
+    lockedLines.push(lines);
+  };
   const findUncoveredStock: QualityPorts['findUncoveredStock'] = async (
     _tx,
     _branchId,
@@ -262,10 +270,12 @@ export function fakeStatusPort() {
   };
   return {
     calls,
+    lockedLines,
     checkedKeys,
     shortCheckedKeys,
     behaviour,
     changeStockStatus,
+    lockStockToReject,
     findUncoveredStock,
     findShortStock,
   };

@@ -34,6 +34,7 @@ describe('reject a whole receipt', () => {
     await database.reset();
     await createSeries(clerk(), branchOf(home(), 0).companyId);
     status.calls.length = 0;
+    status.lockedLines.length = 0;
     status.behaviour.refuse = false;
   });
 
@@ -222,6 +223,36 @@ describe('reject a whole receipt', () => {
     expect(await storedInspectionRequest(first)).toMatchObject({ state: 'ready' });
     expect(await storedInspectionRequest(second)).toMatchObject({ state: 'ready' });
     expect(await storedInspectionRequest(third)).toMatchObject({ state: 'ready' });
+  });
+
+  it('#1233 TC3 locks the stock of every request once, with the lines the status changes post', async () => {
+    await threeRequestsOfOneReceipt();
+    await reject(rejectBody());
+    expect(status.calls).toHaveLength(3);
+    expect(status.lockedLines).toEqual([status.calls.flatMap((call) => call.lines)]);
+  });
+
+  it('#1233 TC3 posts no status change when the stock cannot be locked', async () => {
+    await threeRequestsOfOneReceipt();
+    const command = rejectReceiptCommand({
+      branchId: branchOf(home(), 0).id,
+      ports: {
+        ...status,
+        lockStockToReject: () => Promise.reject(new Error('stock key not found')),
+      },
+    });
+    await expect(executeCommand(await callerOf(clerk()), command, rejectBody())).rejects.toThrow(
+      'stock key not found',
+    );
+    expect(status.calls).toHaveLength(0);
+    expect(await storedReceiptDispositions()).toEqual([]);
+  });
+
+  it('#1233 TC3 leaves the locks to the status change when one request holds stock', async () => {
+    await goodsReceiptRequest('L-1');
+    await reject(rejectBody());
+    expect(status.calls).toHaveLength(1);
+    expect(status.lockedLines).toEqual([]);
   });
 
   it('QUA-RCV2 TC5 replays the same command id and refuses a different payload', async () => {
