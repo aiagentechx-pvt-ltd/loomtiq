@@ -19,6 +19,7 @@ const postEvent = (input: {
   onBranch?: 0 | 1;
   payload?: unknown;
   eventId?: string;
+  eventName?: string;
 }) =>
   asUser(database, corporate(), (tx) =>
     insertPostedEvent(tx, corporate(), { ...input, branchId: branch(input.onBranch ?? 0) }),
@@ -34,7 +35,10 @@ describe('outbox reader', () => {
 
   it('#489 INT-T05 TC8 reads the events from an instant on, oldest first, parsed', async () => {
     const latest = await postEvent({ occurredAt: elevenOClock });
-    const middle = await postEvent({ occurredAt: tenOClock });
+    const middle = await postEvent({
+      occurredAt: tenOClock,
+      eventName: inventoryEventNames.statusChanged,
+    });
     await postEvent({ occurredAt: nineOClock });
 
     const events = await readAs(corporate(), { since: tenOClock, limit: 10 });
@@ -42,7 +46,7 @@ describe('outbox reader', () => {
     expect(events).toEqual([
       {
         eventId: middle.eventId,
-        eventName: inventoryEventNames.stockMoved,
+        eventName: inventoryEventNames.statusChanged,
         branchId: branch(0),
         occurredAt: tenOClock,
         payload: middle.payload,

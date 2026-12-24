@@ -30,8 +30,10 @@ export type OutboxEvent = z.infer<typeof storedEventSchema> & {
 
 /**
  * The events posted at or after `since` in the caller's branches, oldest first, at most `limit`
- * (500 at most). To read on, call again with the last event's `occurredAt`: its instant is read
- * once more, so the caller tells the events apart by `eventId`.
+ * (500 at most). To read on within one pass, call again with the last event's `occurredAt`: that
+ * instant is read once more, so tell events apart by `eventId` and keep `limit` above the events
+ * one instant can hold. Start each new pass some minutes before the last event read, because a
+ * slow posting can commit after one with a later instant (design/integration-design.md §4).
  */
 export async function readOutboxEvents(
   tx: AppDatabase,

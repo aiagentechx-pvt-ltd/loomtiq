@@ -13,7 +13,7 @@ import {
   useFixtureDatabase,
 } from './inventory-fixtures';
 import { countingReaderOf, stockReadPorts } from './stock-read-fixture';
-import { availableOwnKey, writeStamp } from './stock-seed';
+import { availableOwnKey, seedItem as seedItemCopy, writeStamp } from './stock-seed';
 
 const database = useTestDatabase();
 useFixtureDatabase(database);
@@ -54,8 +54,9 @@ describe('stock totals', () => {
     unitCodeOf.clear();
   });
 
-  it('#489 INT-T05 TC10 sums an item at a location over its statuses, exactly', async () => {
-    const itemId = await seedItem({ unit: 'KGM' });
+  it('#489 INT-T05 TC10 sums an item at a location over its statuses and variants, exactly', async () => {
+    const { itemId, variantId, baseUnitId } = await seedItemCopy(database, clerk(), 'ITEM-A');
+    unitCodeOf.set(baseUnitId, 'KGM');
     const locationId = await seedLocation('storage');
     await seedStock({ itemId, locationId, onHand: '0.1', changedAt: lastChange });
     await seedStock({
@@ -65,14 +66,15 @@ describe('stock totals', () => {
       status: 'quality_hold',
       statusReason: 'awaiting_qc',
     });
+    await seedStock({ itemId, locationId, onHand: '0.4', variantId });
 
     expect(await readTotals()).toEqual([
       {
         itemId,
-        itemCode: expect.stringMatching(/^ITEM-/),
+        itemCode: 'ITEM-A',
         locationId,
         locationCode: expect.stringMatching(/^storage-/),
-        quantity: { value: '0.3', unit: 'KGM' },
+        quantity: { value: '0.7', unit: 'KGM' },
         lastChangedAt: lastChange,
       },
     ]);
@@ -109,25 +111,28 @@ describe('stock totals', () => {
     );
   });
 
-  it('#489 INT-T05 TC10 leaves out a zero total, a virtual location, stock of another party and another branch', async () => {
+  it('#489 INT-T05 TC10 leaves out a total of zero', async () => {
     const itemId = await seedItem({ unit: 'KGM' });
     const locationId = await seedLocation('storage');
     await seedStock({ itemId, locationId, onHand: '4' });
     await seedStock({ itemId, locationId, onHand: '-4', status: 'blocked' });
-    await seedStock({
-      itemId,
-      locationId: await seedLocation('storage'),
-      onHand: '7',
-      ownerKind: 'vendor_consigned',
-      ownerPartyId: clerk().id,
-    });
-    await seedStock({ itemId, locationId: await seedLocation('adjustment'), onHand: '7' });
-    await seedStock({
-      itemId,
-      locationId: await seedLocation('storage', 1),
-      onHand: '7',
-      onBranch: 1,
-    });
+
+    expect(await readTotals()).toEqual([]);
+  });
+
+  it.each([
+    ['a virtual location', 'adjustment', {}],
+    ['another branch', 'storage', { onBranch: 1 }],
+    [
+      'another party',
+      'storage',
+      { ownerKind: 'vendor_consigned', ownerPartyId: '01900000-0000-7000-8000-000000000001' },
+    ],
+  ] as const)('#489 INT-T05 TC10 leaves out stock of %s', async (_whose, locationType, key) => {
+    const stock = { onBranch: 0, ...key } as const;
+    const itemId = await seedItem({ unit: 'KGM' });
+    const locationId = await seedLocation(locationType, stock.onBranch);
+    await seedStock({ itemId, locationId, onHand: '7', ...stock });
 
     expect(await readTotals()).toEqual([]);
   });

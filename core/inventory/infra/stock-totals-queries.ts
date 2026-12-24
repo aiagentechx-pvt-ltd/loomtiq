@@ -1,4 +1,4 @@
-import { and, eq, gt, inArray, ne, or, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, or, sql } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
 import { physicalLocationTypes } from '../domain/location-type';
 import { balance, itemCopy, location, stockKey } from './schema';
@@ -11,15 +11,15 @@ export interface StockTotalsFilter {
 
 /**
  * The branch's own on-hand stock per item and physical location, over every status, variant and
- * lot. A total of zero is left out unless asked for; one below zero is kept. One join by primary key, so it stays
- * linear when the planner misjudges the rows (#531): 10,000 totals took 0.07 s, and 0.13 s
- * without table statistics.
+ * lot. A total of zero is left out unless asked for; one below zero is kept. One join by primary
+ * key, so it stays linear when the planner misjudges the rows (#531): 10,000 totals took 0.07 s,
+ * and 0.13 s without table statistics.
  */
 export function sumStockByItemAndLocation(
   tx: AppDatabase,
   { branchId, zeroTotalsChangedAfter }: StockTotalsFilter,
 ) {
-  const onHand = sql<string>`sum(${balance.qtyBase})`;
+  const onHand = sql`sum(${balance.qtyBase})`;
   const lastChangedAt = sql<Date>`max(${balance.updatedAt})`.mapWith(balance.updatedAt);
   return tx
     .select({
@@ -28,7 +28,7 @@ export function sumStockByItemAndLocation(
       baseUnitId: itemCopy.baseUnitId,
       locationId: stockKey.locationId,
       locationCode: location.code,
-      onHand,
+      onHand: sql<string>`${onHand}::text`.mapWith(String),
       lastChangedAt,
     })
     .from(balance)
@@ -60,7 +60,7 @@ export function sumStockByItemAndLocation(
     )
     .having(
       or(
-        ne(onHand, '0'),
+        sql`${onHand} <> 0`,
         zeroTotalsChangedAfter ? gt(lastChangedAt, zeroTotalsChangedAfter) : undefined,
       ),
     );

@@ -36,7 +36,7 @@ export async function insertSampleMovement(
   return id;
 }
 
-export function samplePayload(input: {
+function samplePayload(input: {
   eventId: string;
   branchId: string;
   movementId: string;
@@ -79,7 +79,7 @@ export function samplePayload(input: {
   };
 }
 
-export interface OutboxEventInput {
+interface OutboxEventInput {
   readonly branchId: string;
   readonly movementId: string;
   readonly eventName?: string;
