@@ -125,6 +125,7 @@ A purchase order is saved (draft, no number), then confirmed (number, version 2)
 | `POST packing-lists` (multipart `file`, `payload`)                            | `purchasing.expected-receipt.save`   |
 | `GET goods-receipts/:id`                                                      | `purchasing.goods-receipt.view`      |
 | `GET waiting-status`                                                          | `purchasing.expected-receipt.view`   |
+| `GET receiving-measures`                                                      | `purchasing.expected-receipt.view`   |
 | `POST expected-receipts`                                                      | `purchasing.expected-receipt.save`   |
 | `POST expected-receipts/:id/submit`                                           | `purchasing.expected-receipt.edit`   |
 | `POST expected-receipts/:id/void`                                             | `purchasing.expected-receipt.cancel` |
