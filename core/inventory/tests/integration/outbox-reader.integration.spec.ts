@@ -1,7 +1,7 @@
 import { inventoryEventNames } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import { asUser, useTestDatabase } from '@loomtiq/testing';
-import { readOutboxEvents } from '../../index';
+import { readOutboxEvents, readOutboxEventsByIds } from '../../index';
 import { homeTenant, tenantBranchId, tenantBranchUser } from './branch-fixture';
 import { insertPostedEvent } from './outbox-fixture';
 
@@ -27,6 +27,9 @@ const postEvent = (input: {
 
 const readAs = (user = corporate(), range = { since: nineOClock, limit: 10 }) =>
   asUser(database, user, (tx) => readOutboxEvents(tx, range));
+
+const readByIdsAs = (user: ReturnType<typeof corporate>, eventIds: readonly string[]) =>
+  asUser(database, user, (tx) => readOutboxEventsByIds(tx, eventIds));
 
 describe('outbox reader', () => {
   beforeEach(async () => {
@@ -87,5 +90,42 @@ describe('outbox reader', () => {
     const events = await readAs(tenantBranchUser(home(), 0));
 
     expect(events.map((event) => event.eventId)).toEqual([here.eventId]);
+  });
+
+  it('#497 reads every event with a given id and leaves out an unknown id', async () => {
+    const first = await postEvent({ occurredAt: tenOClock });
+    const second = await postEvent({ occurredAt: elevenOClock });
+    await postEvent({ occurredAt: tenOClock });
+
+    const events = await readByIdsAs(corporate(), [second.eventId, uuidv7(), first.eventId]);
+
+    expect(events).toHaveLength(2);
+    expect(events).toContainEqual({
+      eventId: first.eventId,
+      eventName: inventoryEventNames.stockMoved,
+      branchId: branch(0),
+      occurredAt: tenOClock,
+      payload: first.payload,
+    });
+    expect(events).toContainEqual(expect.objectContaining({ eventId: second.eventId }));
+  });
+
+  it('#497 reads nothing for an empty list of ids', async () => {
+    await postEvent({ occurredAt: tenOClock });
+
+    await expect(readByIdsAs(corporate(), [])).resolves.toEqual([]);
+  });
+
+  it('#497 leaves out an event of another branch', async () => {
+    const { eventId } = await postEvent({ occurredAt: tenOClock, onBranch: 1 });
+
+    await expect(readByIdsAs(tenantBranchUser(home(), 0), [eventId])).resolves.toEqual([]);
+  });
+
+  it('#497 leaves out an event of another company', async () => {
+    const { eventId } = await postEvent({ occurredAt: tenOClock });
+    const otherCompanyUser = database.fixture.tenants[1].users.corporate;
+
+    await expect(readByIdsAs(otherCompanyUser, [eventId])).resolves.toEqual([]);
   });
 });

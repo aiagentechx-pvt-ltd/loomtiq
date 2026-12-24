@@ -27,6 +27,8 @@ import { connectionForeignKey, integration } from './schema';
 export const FILE_NAME_LENGTH_MAX = 200;
 /** One line per item and location in a file, whatever the case of the codes. */
 export const SNAPSHOT_ITEM_LOCATION_INDEX = 'stock_snapshot_line_item_location_uidx';
+/** The same for the lines of a check. */
+export const CHECK_ITEM_LOCATION_INDEX = 'stock_check_line_item_location_uidx';
 
 const instant = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
 
@@ -183,7 +185,7 @@ export const stockCheckLine = integration.table(
     result: text('result', { enum: stockCheckResults }).notNull(),
   },
   (table) => [
-    uniqueIndex('stock_check_line_item_location_uidx').on(
+    uniqueIndex(CHECK_ITEM_LOCATION_INDEX).on(
       table.tenantId,
       table.checkId,
       sql`lower(${table.itemCode})`,

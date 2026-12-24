@@ -90,7 +90,7 @@ describe('stock comparison', () => {
   ];
 
   it.each(cases)('#492 TC6 lists $name as $result', ({ here: ours, there: theirs, ...listed }) => {
-    const { totals, rows } = compareStock({ here: ours, there: theirs, takenAt });
+    const { totals, rows } = compareStock({ here: ours, there: theirs, inFlightAfter: takenAt });
     expect(totals).toMatchObject({ compared: 1, matched: 0 });
     expect(rows).toEqual([
       {
@@ -119,31 +119,33 @@ describe('stock comparison', () => {
     ],
     ['two totals of one location code', [here('4'), here('6')], [there('10')]],
   ])('#492 TC6 counts %s as matched', (_name, ours, theirs) => {
-    const { totals, rows } = compareStock({ here: ours, there: theirs, takenAt });
+    const { totals, rows } = compareStock({ here: ours, there: theirs, inFlightAfter: takenAt });
     expect(totals).toMatchObject({ compared: 1, matched: 1 });
     expect(rows).toEqual([]);
   });
 
   it('#492 takes the later change of two totals of one location code', () => {
     const ours = [here('4', { lastChangedAt: after }), here('6')];
-    const { rows } = compareStock({ here: ours, there: [there('9')], takenAt });
+    const { rows } = compareStock({ here: ours, there: [there('9')], inFlightAfter: takenAt });
     expect(rows).toMatchObject([{ here: pieces('10'), result: 'in_flight' }]);
   });
 
   it('#492 leaves out a location that is empty here and not in the file', () => {
-    expect(compareStock({ here: [here('0')], there: [], takenAt }).totals.compared).toBe(0);
+    expect(
+      compareStock({ here: [here('0')], there: [], inFlightAfter: takenAt }).totals.compared,
+    ).toBe(0);
   });
 
   it('#492 refuses two totals of one location in different units', () => {
     const ours = [here('4'), here('6', { quantity: { value: '6', unit: 'KGM' } })];
-    expect(() => compareStock({ here: ours, there: [], takenAt })).toThrow(
+    expect(() => compareStock({ here: ours, there: [], inFlightAfter: takenAt })).toThrow(
       'Item item_a at RACK-01 is totalled in H87 and in KGM.',
     );
   });
 
   it('#492 refuses a file row that is there twice', () => {
     const theirs = [there('4'), { ...there('6'), itemCode: 'ITEM_A' }];
-    expect(() => compareStock({ here: [], there: theirs, takenAt })).toThrow(
+    expect(() => compareStock({ here: [], there: theirs, inFlightAfter: takenAt })).toThrow(
       'Item ITEM_A at RACK-01 is twice in the stock file.',
     );
   });
@@ -164,7 +166,7 @@ describe('stock comparison', () => {
         const { totals, rows } = compareStock({
           here: rowsOf(ours).map((row) => ({ ...row, lastChangedAt: changed ? after : before })),
           there: rowsOf(theirs),
-          takenAt,
+          inFlightAfter: takenAt,
         });
         const onlyHere = ours.slice(theirs.length).filter((quantity) => quantity !== '0');
         expect(totals.compared).toBe(theirs.length + onlyHere.length);

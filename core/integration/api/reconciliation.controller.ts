@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import {
   Body,
   Controller,
+  Get,
   HttpCode,
   HttpStatus,
   Inject,
@@ -14,12 +15,14 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { permissionKey, RequirePermission } from '@loomtiq/auth';
 import { integrationOperationLimits } from '@loomtiq/contracts';
+import { readLatestStockCheck, readStockCheck } from '../application/read-stock-check';
+import { runStockCheckCommand } from '../application/stock-check';
 import { importStockSnapshotCommand } from '../application/stock-snapshot-import';
 import { parseStockFile } from '../application/stock-snapshot-parse';
 import { previewStockSnapshot } from '../application/stock-snapshot-preview';
-import { reconciliationSave } from '../domain/permissions';
+import { reconciliationSave, reconciliationView } from '../domain/permissions';
 import type { IntegrationDeps } from './deps';
-import { signedIn } from './request';
+import { readerOf, signedIn, type IntegrationRequest } from './request';
 import { runCommand } from './run-command';
 import {
   fileNameOf,
@@ -35,7 +38,7 @@ const stockFileUpload = () =>
     limits: { fileSize: integrationOperationLimits.snapshotFileBytesMax },
   });
 
-/** The stock files of a connection. The form field `file` holds the file; the others are text. */
+/** The stock files and stock checks of a connection. In an upload, the form field `file` holds the file; the others are text. */
 @UseFilters(new WriteErrorFilter(), new StockFileSizeFilter())
 @Controller('integration/connections/:connectionId')
 export class ReconciliationController {
@@ -82,5 +85,30 @@ export class ReconciliationController {
         fileSha256: createHash('sha256').update(file.buffer).digest('hex'),
       },
     );
+  }
+
+  @Post('stock-checks')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(reconciliationSave))
+  async runCheck(
+    @Req() request: IntegrationRequest,
+    @Param('connectionId') connectionId: string,
+    @Body() body: Record<string, unknown>,
+  ) {
+    const outcome = await runCommand(
+      { deps: this.deps, request },
+      runStockCheckCommand(this.deps.ports),
+      { ...body, connectionId },
+    );
+    return { ['data']: await readStockCheck(readerOf(this.deps, request), outcome.data.checkId) };
+  }
+
+  @Get('stock-checks/latest')
+  @RequirePermission(permissionKey(reconciliationView))
+  async latestCheck(
+    @Req() request: IntegrationRequest,
+    @Param('connectionId') connectionId: string,
+  ) {
+    return { ['data']: await readLatestStockCheck(readerOf(this.deps, request), connectionId) };
   }
 }
