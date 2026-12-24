@@ -9,7 +9,7 @@ import {
 } from '@loomtiq/ui/form';
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
 import { runsAddress } from '../integration/connector-addresses';
-import { executivePaths } from './executive-paths';
+import { executivePaths, type OpenPath } from './executive-paths';
 import { LoadedCard } from './loaded-card';
 import {
   decisionTexts,
@@ -27,7 +27,7 @@ interface DecisionList {
 }
 
 /** The full list behind each kind of decision. */
-const lists = {
+const listOfKind = {
   lot: { nameKey: 'overview.executive.decisions.list.lots', address: executivePaths.worklist },
   receipt: {
     nameKey: 'overview.executive.decisions.list.receipts',
@@ -39,8 +39,6 @@ const lists = {
   },
   posting: { nameKey: 'overview.executive.decisions.list.postings', address: runsAddress() },
 } as const satisfies Record<DecisionKind, DecisionList>;
-
-type OpenPath = (path: string) => void;
 
 function DecisionRow({ row, onOpenPath }: { row: DecisionText; onOpenPath: OpenPath }) {
   const { name, why, tone, age, address } = row;
@@ -136,7 +134,7 @@ function Decisions({ decisions, rights, onRetry, onOpenPath }: DecisionsProps) {
   const t = useMessages();
   const { failed, hasMore } = decisions;
   const rows = decisionTexts(t, decisions, rights);
-  const failedNames = failed.map((kind) => t(lists[kind].nameKey)).join(NAME_SEPARATOR);
+  const failedNames = failed.map((kind) => t(listOfKind[kind].nameKey)).join(NAME_SEPARATOR);
   return (
     <>
       {failed.length > 0 ? (
@@ -176,12 +174,15 @@ export function DecisionsCard({
     () => readOpenDecisions({ lotApi, receiptApi, countApi, postingApi }),
     [lotApi, receiptApi, countApi, postingApi],
   );
-  const isOfAllBranches = [receiptApi, countApi, postingApi].some((api) => api !== undefined);
+  const hasListOfAllBranches = [receiptApi, countApi, postingApi].some((api) => api !== undefined);
+  const scopeKey = lotApi
+    ? 'overview.executive.decisions.scope.withLots'
+    : 'overview.executive.decisions.scope.withoutLots';
   const shownLists = [
-    lotApi && lists.lot,
-    receiptApi && lists.receipt,
-    countApi && lists.count,
-    postingApi && lists.posting,
+    lotApi && listOfKind.lot,
+    receiptApi && listOfKind.receipt,
+    countApi && listOfKind.count,
+    postingApi && listOfKind.posting,
   ].filter((list) => list !== undefined);
   return (
     <LoadedCard<OpenDecisions>
@@ -198,9 +199,7 @@ export function DecisionsCard({
             onRetry={retry}
             onOpenPath={onOpenPath}
           />
-          {isOfAllBranches ? (
-            <p className="lq-section-note">{t('overview.executive.decisions.scope')}</p>
-          ) : null}
+          {hasListOfAllBranches ? <p className="lq-section-note">{t(scopeKey)}</p> : null}
         </>
       )}
     </LoadedCard>

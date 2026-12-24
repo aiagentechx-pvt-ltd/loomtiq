@@ -136,6 +136,22 @@ describe('decisions card', () => {
     expect(onOpenPath).toHaveBeenCalledWith('/inventory/counts');
   });
 
+  it.each([
+    { given: 'lots alone', with: ['lotApi'], note: null },
+    { given: 'no lots', with: ['countApi'], note: 'Oldest first. Of all your branches.' },
+    {
+      given: 'lots and another list',
+      with: ['lotApi', 'countApi'],
+      note: 'Oldest first. Lots are of the branch you work in, the rest of all your branches.',
+    },
+  ] as const)('#1284 TC3 says which branches it covers with $given', async (example) => {
+    const lists = listsWith();
+    renderCard(Object.fromEntries(example.with.map((name) => [name, lists[name]])));
+    await rowTexts();
+
+    expect(screen.queryByText(/^Oldest first/)?.textContent ?? null).toBe(example.note);
+  });
+
   it('#1284 TC4 keeps the other rows, names the list that failed and reads it again', async () => {
     const lists = listsWith();
     lists.receiptApi.inboundBoard.mockRejectedValueOnce(new Error('Purchasing is down.'));
@@ -162,15 +178,17 @@ describe('decisions card', () => {
     expect(await rowTexts()).toHaveLength(1);
   });
 
-  it('#1284 TC5 opens a row at its own page, and shows its name as text without the right', async () => {
+  it('#1284 TC5 opens a row at its own page', async () => {
     const { lotApi } = listsWith();
     const onOpenPath = vi.fn();
     renderCard({ lotApi, onOpenPath });
 
     await userEvent.setup().click(await screen.findByRole('button', { name: /^Lot LOT-7/ }));
     expect(onOpenPath).toHaveBeenCalledWith(`/quality/requests/${waitingLot.requestId}`);
-    cleanup();
+  });
 
+  it('#1284 TC5 shows the name of a row as text without the right to open it', async () => {
+    const { lotApi } = listsWith();
     renderCard({ lotApi, rights: { canDecideLots: false, canOpenReceipts: false } });
     expect(await screen.findByRole('cell', { name: /^Lot LOT-7/ })).toBeVisible();
     expect(screen.queryByRole('button', { name: /^Lot LOT-7/ })).toBeNull();

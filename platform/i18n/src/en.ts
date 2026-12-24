@@ -2082,7 +2082,8 @@ export const en = {
   'overview.executive.decisions.notLoaded': 'Did not load: {lists}',
   'overview.executive.decisions.hasMore':
     'A list is longer than what was read here, so an older decision may be missing.',
-  'overview.executive.decisions.scope':
+  'overview.executive.decisions.scope.withoutLots': 'Oldest first. Of all your branches.',
+  'overview.executive.decisions.scope.withLots':
     'Oldest first. Lots are of the branch you work in, the rest of all your branches.',
 
   'inventory.title': 'Stock',

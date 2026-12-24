@@ -3,6 +3,7 @@ import type { IntegrationBacklog } from '@loomtiq/contracts';
 import type { IntegrationApi } from '@loomtiq/integration/ui';
 import { useLoaded } from '@loomtiq/ui/form';
 import { runsAddress } from '../integration/connector-addresses';
+import type { OpenPath } from './executive-paths';
 import {
   MeasureTile,
   ReadStatus,
@@ -47,7 +48,7 @@ export interface PostingsTileProps {
   api: Pick<IntegrationApi, 'health' | 'backlog'>;
   /** The branch the person works at. The backlog is counted there. */
   branchId: string;
-  onOpenPath: (path: string) => void;
+  onOpenPath: OpenPath;
 }
 
 /**

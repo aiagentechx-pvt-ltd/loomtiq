@@ -13,7 +13,7 @@ import { MemoryPurchasingMeasuresApi, MemoryPurchasingReadApi } from '@loomtiq/p
 import { MemoryQualityReadApi } from '@loomtiq/quality/ui';
 import { UiKitProvider, type UiKitProviderProps } from '@loomtiq/ui/shell';
 import type { MenuResponse } from '../../session/menu';
-import { waitingLot } from './decision-samples';
+import { disputedReceipt, waitingLot } from './decision-samples';
 import ExecutivePage from './executive-page';
 import { receivingSample } from './receiving-sample';
 
@@ -75,6 +75,7 @@ vi.mock('../../session/session', () => ({
 }));
 
 const arrivalsRight = { module: 'purchasing', menu: 'expected-receipt', actions: ['view'] };
+const goodsReceiptRight = { module: 'purchasing', menu: 'goods-receipt', actions: ['view'] };
 const inspectionRight = { module: 'quality', menu: 'request', actions: ['view'] };
 const stockRight = { module: 'inventory', menu: 'stock', actions: ['view'] };
 const decideRight = { module: 'quality', menu: 'disposition', actions: ['save'] };
@@ -362,6 +363,20 @@ describe('executive page', () => {
     await userEvent.setup().click(await screen.findByRole('button', { name: button }));
 
     expect(screen.getByText(`Opened ${path}`)).toBeInTheDocument();
+  });
+
+  it('#1284 TC5 opens a receipt with the right to see goods receipts', async () => {
+    session.grants = [arrivalsRight, goodsReceiptRight];
+    const { purchasing } = usePorts();
+    vi.spyOn(purchasing, 'inboundBoard').mockResolvedValue({
+      rows: [disputedReceipt],
+      nextPageToken: null,
+    });
+    renderPage();
+
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'ER-0918' }));
+
+    expect(screen.getByText(/^Opened \/purchasing\/receiving\//)).toBeInTheDocument();
   });
 
   it.each([

@@ -23,8 +23,6 @@ export interface StockByStateCardProps {
   onOpenState: (stateKey: string) => void;
   /** Called by the Open stock explorer link; without it the link is not drawn. */
   onOpenStock?: () => void;
-  /** Called by Try again after a failed read; the app then mounts the card anew. Without it there is no button. */
-  onRetry?: () => void;
 }
 
 async function loadStateTiles(api: InventoryReadApi): Promise<StateTile[]> {
@@ -68,7 +66,7 @@ function StateBody(props: StockByStateCardProps) {
     return <LoadingState />;
   }
   if (tiles.kind === 'failed') {
-    return <ErrorState titleKey="inventory.error.load" onRetry={props.onRetry} />;
+    return <ErrorState titleKey="inventory.error.load" />;
   }
   if (tiles.value.length === 0) {
     return <EmptyState kind="nothing-yet" titleKey="inventory.home.empty" compact />;

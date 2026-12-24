@@ -24,7 +24,7 @@ import { knownBranchName } from '../../shell/scope-view';
 import { allows } from '../registry';
 import { DecisionsCard } from './decisions-card';
 import { DockToStockCard } from './dock-to-stock-card';
-import { executivePaths } from './executive-paths';
+import { executivePaths, type OpenPath } from './executive-paths';
 import { ExecutiveTiles } from './executive-tiles';
 import { useRetry } from './loaded-card';
 import type { DecisionRights } from './open-decisions';
@@ -104,7 +104,7 @@ function ExecutiveCharts({ apis, rights }: ExecutiveChartsProps) {
 }
 
 interface ExecutiveCardsProps extends ExecutiveChartsProps {
-  onOpenPath: (path: string) => void;
+  onOpenPath: OpenPath;
 }
 
 function ExecutiveCards({ apis, rights, onOpenPath }: ExecutiveCardsProps) {
