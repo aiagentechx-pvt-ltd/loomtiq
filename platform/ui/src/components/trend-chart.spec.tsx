@@ -164,10 +164,11 @@ describe('TrendChart', () => {
 
         expect(container.querySelector('.visx-axis-bottom')).toHaveTextContent('W1');
         expect(marksOf(container)).toEqual([]);
+        expect(linePartsOf(container)).toBeUndefined();
       },
     );
 
-    it('#1286 TC2 adds nothing to Other, which has no value only when none of its series has one', () => {
+    it('#1286 TC2 is left out of the sum in Other, which has no value when none of its series has one', () => {
       const rest = [
         { label: 'Line 6', values: ['1.5', null, null] },
         { label: 'Line 7', values: ['2', '3', null] },

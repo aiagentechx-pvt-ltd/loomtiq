@@ -28,10 +28,8 @@ export function limitSeries(
 
 /** Null when there is nothing to add. */
 function sumOf(values: readonly (string | null)[]): string | null {
-  return values.reduce(
-    (sum, value) => (sum === null || value === null ? (sum ?? value) : addDecimal(sum, value)),
-    null,
-  );
+  const present = values.filter((value) => value !== null);
+  return present.length === 0 ? null : present.reduce((sum, value) => addDecimal(sum, value));
 }
 
 /** A decimal string as a number for drawing only; the shown text stays the string. */

@@ -198,6 +198,7 @@ function Lines({ frame }: { frame: Frame }) {
         <LinePath
           data={points}
           x={(point) => point.x}
+          // The 0 is never drawn: `defined` leaves such a point out.
           y={(point) => point.y ?? 0}
           defined={(point) => point.y !== null}
           fill="none"
