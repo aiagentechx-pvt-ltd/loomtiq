@@ -70,12 +70,21 @@ describe('purchase order import upload', () => {
     await openUpload();
     await fillSourceAndFile(orderImportSampleFiles.noPrices);
 
+    expect(await screen.findByText('Rows without a unit price: 12')).toBeInTheDocument();
+    expect(screen.getByText('Rows without an expected date: 2')).toBeInTheDocument();
+    expect(screen.getByText('Row numbers: 3, 5')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Commit' })).toBeEnabled();
+  });
+
+  it('#1312 TC5 lists the first ten row numbers and counts the rest', async () => {
+    renderList();
+    await openUpload();
+    await fillSourceAndFile(orderImportSampleFiles.noPrices);
+
     const noPrice = await screen.findByText('Rows without a unit price: 12');
     expect(noPrice.closest('[role="status"]')).toHaveTextContent(
       'Row numbers: 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 and 2 more',
     );
-    expect(screen.getByText('Row numbers: 3, 5')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Commit' })).toBeEnabled();
   });
 
   it('#1312 TC6 says that a price without a currency will not be saved', async () => {

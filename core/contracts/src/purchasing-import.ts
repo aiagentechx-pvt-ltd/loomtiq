@@ -131,7 +131,7 @@ export const packingListNoticeFields = ['netWeight', 'grossWeight'] as const;
 export const packingListPreviewSchema = z.object({
   /** Null when the rows carry none or more than one. */
   supplierDocumentNumber: z.string().nullable(),
-  /** The document's own date from the header block, or null when the file gives none. */
+  /** The document's own date from the header block, or null when the file gives none or one that cannot be read. */
   supplierDocumentDate: z.iso.date().nullable(),
   /** Derived from the branch, supplier, document number, its year and `replaces`; the commit sends it back. */
   commandId: commandId.nullable(),

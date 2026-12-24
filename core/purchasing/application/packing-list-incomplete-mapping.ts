@@ -7,7 +7,7 @@ import {
 } from '@loomtiq/contracts';
 import type { RawTable } from '@loomtiq/migration';
 import type { PackingListDeclaredPackage } from './packing-list-package-rows';
-import { documentDateFromPreamble, documentFromPreamble } from './packing-list-parse';
+import { documentDateFromPreamble, documentFromPreamble, statedDateOf } from './packing-list-parse';
 
 /** A preview whose required column is missing: the suggestion, and every row refused. */
 function incompleteMappingPreview(parsed: {
@@ -41,7 +41,7 @@ function incompleteMappingPreview(parsed: {
   });
   return packingListPreviewSchema.parse({
     supplierDocumentNumber: documentFromPreamble(parsed.table.preamble),
-    supplierDocumentDate: headerDate.kind === 'date' ? headerDate.date : null,
+    supplierDocumentDate: statedDateOf(headerDate),
     commandId: null,
     liveReceipt: null,
     headers: parsed.table.headers,
@@ -55,12 +55,13 @@ function incompleteMappingPreview(parsed: {
   });
 }
 
-/** The commit-time answer for an incomplete mapping: only the preview, because no row was read. */
+/** The commit-time answer for an incomplete mapping: the preview and no packages, because no row was read. */
 export function incompleteMappingResult(parsed: Parameters<typeof incompleteMappingPreview>[0]) {
+  const preview = incompleteMappingPreview(parsed);
   return {
-    preview: incompleteMappingPreview(parsed),
+    preview,
     replaces: null,
-    documentDate: null,
+    documentDate: preview.supplierDocumentDate,
     readyPackages: new Map<number, PackingListDeclaredPackage>(),
   };
 }

@@ -7,8 +7,8 @@ export interface MissingValue<Field extends string> {
 
 /**
  * The rows without a value for each field, so the preview can name what an import would leave empty.
- * Pass only fields that have a column in the file. A value the mapping refused is an issue of its
- * row already, so it is not missing.
+ * A field without a column in the file counts as missing in every row, so leave it out, unless that
+ * is what you want. A value the mapping refused is an issue of its row already, so it is not missing.
  */
 export function missingValuesOf<Field extends string>(
   mapped: readonly MappedRow[],

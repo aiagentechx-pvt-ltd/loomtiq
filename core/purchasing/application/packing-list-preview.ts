@@ -30,6 +30,7 @@ import {
   documentDateFromPreamble,
   documentFromPreamble,
   parseAndMap,
+  statedDateOf,
   type HeaderDocumentDate,
 } from './packing-list-parse';
 import { openOf } from './read-purchase-order';
@@ -277,7 +278,7 @@ function statedDocumentOf(table: RawTable, mapped: readonly MappedRow[], fileSpe
   return {
     headerDocument,
     documentNumbers,
-    documentDate: headerDate.kind === 'date' ? headerDate.date : null,
+    documentDate: statedDateOf(headerDate),
     documentIssue: documentIssueOf(documentNumbers, headerDate),
   };
 }
