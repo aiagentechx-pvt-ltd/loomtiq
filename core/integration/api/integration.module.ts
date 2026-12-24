@@ -10,9 +10,11 @@ import { createDatabase, createPool, type AppDatabase } from '@loomtiq/db';
 import type { ScopeResolver } from '@loomtiq/tenancy';
 import type { Pool } from 'pg';
 import type { IntegrationPorts } from '../application/ports';
+import { AdapterController } from './adapter.controller';
 import { ConnectionController } from './connection.controller';
 import type { IntegrationDeps } from './deps';
 import { IntegrationController } from './integration.controller';
+import { MappingController } from './mapping.controller';
 import { INTEGRATION_DEPS, INTEGRATION_OWNS_POOL, INTEGRATION_POOL } from './tokens';
 
 export interface IntegrationModuleOptions {
@@ -38,7 +40,12 @@ export class IntegrationModule {
     };
     return {
       module: IntegrationModule,
-      controllers: [IntegrationController, ConnectionController],
+      controllers: [
+        IntegrationController,
+        AdapterController,
+        ConnectionController,
+        MappingController,
+      ],
       providers: [
         { provide: INTEGRATION_DEPS, useValue: deps },
         { provide: INTEGRATION_POOL, useValue: pool },

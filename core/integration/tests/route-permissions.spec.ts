@@ -1,13 +1,18 @@
 import 'reflect-metadata';
 import { REQUIRED_PERMISSION, permissionKey } from '@loomtiq/auth';
+import { AdapterController } from '../api/adapter.controller';
 import { ConnectionController } from '../api/connection.controller';
+import { MappingController } from '../api/mapping.controller';
 import { WriteErrorFilter } from '../api/write-error.filter';
 import { permissions } from '../domain/permissions';
 
 const handlers = ConnectionController.prototype;
 
-describe('connection routes', () => {
+describe('integration routes', () => {
   it.each([
+    ['adapters', AdapterController.prototype.list, 'integration.connection.view'],
+    ['list', handlers.list, 'integration.connection.view'],
+    ['test', handlers.test, 'integration.connection.save'],
     ['create', handlers.create, 'integration.connection.save'],
     ['edit', handlers.edit, 'integration.connection.save'],
     ['setState', handlers.setState, 'integration.connection.save'],
@@ -17,9 +22,19 @@ describe('connection routes', () => {
     expect(permissions.map(permissionKey)).toContain(key);
   });
 
-  it('#494 TC8 answer their own refusals', () => {
-    const filters: unknown[] =
-      Reflect.getMetadata('__exceptionFilters__', ConnectionController) ?? [];
-    expect(filters.some((filter) => filter instanceof WriteErrorFilter)).toBe(true);
+  it.each([
+    ['read', MappingController.prototype.read, 'integration.mapping.view'],
+    ['save', MappingController.prototype.save, 'integration.mapping.save'],
+  ])('#495 TC5 %s of unit mappings needs a registered permission', (_name, handler, key) => {
+    expect(Reflect.getMetadata(REQUIRED_PERMISSION, handler)).toBe(key);
+    expect(permissions.map(permissionKey)).toContain(key);
   });
+
+  it.each([ConnectionController, MappingController])(
+    '#494 TC8 $name answers its own refusals',
+    (controller) => {
+      const filters: unknown[] = Reflect.getMetadata('__exceptionFilters__', controller) ?? [];
+      expect(filters.some((filter) => filter instanceof WriteErrorFilter)).toBe(true);
+    },
+  );
 });

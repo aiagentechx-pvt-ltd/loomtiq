@@ -10,6 +10,7 @@ import {
   type WriteCaller,
 } from '@loomtiq/write';
 import { createConnectionCommand } from '../../application/connections';
+import type { IntegrationReadCaller } from '../../application/read-connections';
 import { switchFlowCommand } from '../../application/switch-flow';
 import { permissions, type IntegrationAdapter } from '../../index';
 import { connection, flow } from '../../infra/schema';
@@ -21,7 +22,7 @@ catalogue.register(permissions);
 const ALL_KEYS = permissions.map(permissionKey);
 
 /** Sees every branch of the first tenant. */
-const administrator = (): SeededUser => home().users.corporate;
+export const administrator = (): SeededUser => home().users.corporate;
 
 async function callerWith(user: SeededUser, granted: readonly string[]): Promise<WriteCaller> {
   const auth = { tenantId: user.tenantId, userId: user.id, assignment: user.assignment };
@@ -46,6 +47,20 @@ export async function run<TInput, TResult>(
 }
 
 export const installed = (...adapters: IntegrationAdapter[]) => ({ adapters });
+
+/** A read as the administrator, through the test adapter, unless the test names others. */
+export function reader(
+  user: SeededUser = administrator(),
+  adapter: IntegrationAdapter = testAdapter(),
+): IntegrationReadCaller {
+  const codes = new Map(home().branches.map((branch) => [branch.id, branch.code]));
+  return {
+    db: database.app,
+    auth: { tenantId: user.tenantId, userId: user.id, assignment: user.assignment },
+    resolver: database.resolver,
+    ports: { ...installed(adapter), branchCodes: () => Promise.resolve(codes) },
+  };
+}
 
 export const newConnection = (changes: Partial<CreateConnectionInput> = {}) => ({
   commandId: uuidv7(),

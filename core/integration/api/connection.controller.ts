@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Get,
   HttpCode,
   HttpStatus,
   Inject,
@@ -15,10 +16,18 @@ import {
   editConnectionCommand,
   setConnectionStateCommand,
 } from '../application/connections';
+import { testConnection } from '../application/connection-test';
+import { readConnections } from '../application/read-connections';
 import { switchFlowCommand } from '../application/switch-flow';
-import { connectionSave } from '../domain/permissions';
+import { connectionSave, connectionView } from '../domain/permissions';
 import type { IntegrationDeps } from './deps';
-import { activeBranch, assertSameIds, signedIn, type IntegrationRequest } from './request';
+import {
+  activeBranch,
+  assertSameIds,
+  readerOf,
+  signedIn,
+  type IntegrationRequest,
+} from './request';
 import { runCommand } from './run-command';
 import { INTEGRATION_DEPS } from './tokens';
 import { WriteErrorFilter } from './write-error.filter';
@@ -28,6 +37,12 @@ import { WriteErrorFilter } from './write-error.filter';
 @Controller('integration/connections')
 export class ConnectionController {
   constructor(@Inject(INTEGRATION_DEPS) private readonly deps: IntegrationDeps) {}
+
+  @Get()
+  @RequirePermission(permissionKey(connectionView))
+  async list(@Req() request: IntegrationRequest) {
+    return { ['data']: await readConnections(readerOf(this.deps, request)) };
+  }
 
   @Post()
   @HttpCode(HttpStatus.OK)
@@ -83,5 +98,13 @@ export class ConnectionController {
       switchFlowCommand({ ports: this.deps.ports }),
       body,
     );
+  }
+
+  /** Tries the connection and changes nothing. It reaches the other system, so it needs the save key. */
+  @Post(':connectionId/test')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(connectionSave))
+  async test(@Req() request: IntegrationRequest, @Param('connectionId') connectionId: string) {
+    return { ['data']: await testConnection(readerOf(this.deps, request), connectionId) };
   }
 }

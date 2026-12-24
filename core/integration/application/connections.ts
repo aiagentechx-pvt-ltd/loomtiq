@@ -89,6 +89,12 @@ async function refuseTaken<T>(
   }
 }
 
+export function connectionNotFound(connectionId: string): IntegrationRefusal {
+  return new IntegrationRefusal(integrationSetupErrors.connectionNotFound, [
+    { field: 'connectionId', detail: connectionId },
+  ]);
+}
+
 /** Locks the connection, in any branch of the caller's scope. */
 export async function lockedConnection(
   tx: AppDatabase,
@@ -96,9 +102,7 @@ export async function lockedConnection(
 ): Promise<ConnectionRow> {
   const locked = await lockConnection(tx, connectionId);
   if (!locked) {
-    throw new IntegrationRefusal(integrationSetupErrors.connectionNotFound, [
-      { field: 'connectionId', detail: connectionId },
-    ]);
+    throw connectionNotFound(connectionId);
   }
   return locked;
 }
