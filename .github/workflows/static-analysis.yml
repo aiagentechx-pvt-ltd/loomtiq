@@ -1,8 +1,8 @@
 # Static security analysis with Semgrep, an open-source command-line tool.
 #
 # It runs on pull requests into main and by hand from the Actions tab. A draft pull request
-# runs nothing; marking it ready for review starts the run. Changes to documents only do not.
-# Nothing is sent to Semgrep: metrics are off and no account is used.
+# runs nothing; marking it ready for review starts the run. Docs-only and design/ changes do not
+# start a run. The rule packs are downloaded from semgrep.dev; no code or finding is sent there.
 #
 # Any finding fails the job. Fix it, or silence that one line with its reason, never a whole rule:
 #   // <why this line is safe>
@@ -51,7 +51,7 @@ jobs:
       # not cause it. Semgrep itself leaves out folders named test and tests.
       - name: Scan the code
         run: |
-          semgrep scan --metrics=off --error \
+          semgrep scan --metrics=off --disable-version-check --error \
             --config p/owasp-top-ten \
             --config p/typescript \
             --config p/nodejs \

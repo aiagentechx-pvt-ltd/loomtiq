@@ -58,7 +58,12 @@ gitleaks is pinned in `tools/gitleaks/gitleaks.mjs` by version and sha256. The f
 
 ## Static analysis
 
-`.github/workflows/static-analysis.yml` scans the code with Semgrep on pull requests into `main`, or by hand from the Actions tab. Any finding fails the job. Fix it, or silence that one line with its reason and `nosemgrep`; the top of the file shows how. To scan on your own machine, install the version pinned there (`pip install semgrep==<version>`) and run the command of its last step.
+`.github/workflows/static-analysis.yml` scans the code with Semgrep on pull requests into `main`, or by hand from the Actions tab. Any finding fails the job. A task pull request into `develop` is not scanned, so a finding can first show on the pull request from `develop` into `main`. To scan on your own machine, install the version pinned there (`pip install semgrep==<version>`) and run the command of its last step.
+
+| Problem | Fix |
+| --- | --- |
+| The finding is not a risk | Put the reason and `nosemgrep: <rule id>` above that line, as the top of the workflow file shows |
+| The finding is in code the pull request did not change | The rule packs have no version to pin, so a new rule can flag old code. Fix or silence that line in its own pull request |
 
 ## Dependency audit
 
