@@ -107,6 +107,34 @@ describe('purchase order import upload', () => {
     expect(screen.queryByText(/Row numbers:/)).not.toBeInTheDocument();
   });
 
+  it('#1326 TC3 names the columns the import does not read, and still offers the commit', async () => {
+    renderList();
+    await openUpload();
+    await fillSourceAndFile(orderImportSampleFiles.unusedHeadings);
+
+    const notice = await screen.findByText('Columns the import does not read: 2');
+    expect(notice.closest('[role="status"]')).toHaveTextContent('Unit prise, Remarks');
+    expect(screen.getByRole('button', { name: 'Commit' })).toBeEnabled();
+  });
+
+  it('#1326 TC4 shows which two columns stand for one field', async () => {
+    const twoColumns = 'The file has more than one column for "Unit price".';
+    const api = new MemoryPurchasingApi({ currentUserId: receivingSamplePeople.counter.id });
+    vi.spyOn(api, 'previewOrderImport').mockResolvedValue({
+      ok: false,
+      failure: {
+        code: 'WRITE-001',
+        message: 'The input is not valid.',
+        fields: [{ field: 'file', message: twoColumns }],
+      },
+    });
+    renderList(api);
+    await openUpload();
+    await fillSourceAndFile(orderImportSampleFiles.clean);
+
+    expect(await screen.findByText(twoColumns)).toBeInTheDocument();
+  });
+
   it('#294 TC3 a replayed file shows already arrived', async () => {
     const api = new MemoryPurchasingApi({ currentUserId: receivingSamplePeople.counter.id });
     renderList(api);

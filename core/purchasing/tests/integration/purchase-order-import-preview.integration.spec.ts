@@ -300,6 +300,23 @@ describe('purchase order import preview', () => {
     expect(preview.readyCount).toBe(1);
   });
 
+  it('#1326 TC1 reads a price and a date whose headings differ in capitals and spaces', async () => {
+    const otherHeadings = headers.map((header) => ` ${header.toUpperCase().replace(' ', '  ')} `);
+    const priced = ['PO-H', '2026-12-01', 'SUP-1', 'USD', 'ITEM-1', '10', 'EA', '2026-12-20'];
+    const fileBytes = await writeXlsx([
+      { name: 'Orders', headers: otherHeadings, rows: [[...priced, '2.50', null]] },
+    ]);
+
+    const preview = await previewPurchaseOrderImport(readerFor(home().user, directory), {
+      payload: payloadOf(),
+      fileBytes,
+    });
+
+    expect(preview.readyCount).toBe(1);
+    expect(preview.missingValues).toEqual([]);
+    expect(preview.unusedHeadings).toEqual([]);
+  });
+
   it('#288 TC5 writes no purchase order and no command receipt', async () => {
     const reader = readerFor(home().user, directory);
     const beforeOrders = await readAs(home().user, (tx) => tx.select().from(purchaseOrder));

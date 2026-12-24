@@ -60,6 +60,7 @@ const preview = {
   suggestedMapping: null,
   rows: [readyRow],
   missingValues: [{ field: 'netWeight', rowNumbers: [1] }],
+  unusedHeadings: ['Shade'],
   readyCount: 1,
   refusedCount: 0,
   lines: [previewLine],

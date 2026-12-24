@@ -13,6 +13,7 @@ import {
   type TargetField,
 } from '@loomtiq/migration';
 import { PurchasingRefusal } from './errors';
+import { headingInFile } from './import-headings';
 import {
   assertImportFileSize,
   assertImportRowCount,
@@ -63,21 +64,19 @@ export async function parsePurchaseOrderImport(
     refuseUnreadable: () => refuse(orderImportErrors.fileUnreadable, 'file'),
   });
   assertImportRowCount(table.rows.length, orderImportLimits.rowsMax);
+  const columns = orderImportFields.flatMap((target) => {
+    const source = headingInFile(table.headers, orderImportTemplateHeaders[target]);
+    return source === undefined ? [] : [{ source, target }];
+  });
   const missing = orderImportRequiredFields.find(
-    (field) => !table.headers.includes(orderImportTemplateHeaders[field]),
+    (field) => !columns.some(({ target }) => target === field),
   );
   if (missing !== undefined) refuse(orderImportErrors.columnMissing, missing);
   let mapped: MappedRow[];
   try {
     mapped = applyMapping(
       table,
-      {
-        sourceSystem: 'order-import',
-        entity: 'order-row',
-        columns: orderImportFields
-          .filter((field) => table.headers.includes(orderImportTemplateHeaders[field]))
-          .map((field) => ({ source: orderImportTemplateHeaders[field], target: field })),
-      },
+      { sourceSystem: 'order-import', entity: 'order-row', columns },
       targetFields,
       { dateFormat: request.dateFormat, decimalSeparator: request.decimalSeparator },
     );

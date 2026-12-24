@@ -127,6 +127,19 @@ describe('purchase order import preview', () => {
     expect(preview.alreadyArrivedCount).toBe(0);
   });
 
+  it('#1326 TC3 names the headings no order field reads and leaves the row ready', () => {
+    const preview = orderImportPreviewOf({
+      headers: [...headers, 'UNIT PRICE', 'Expected dat', 'Remarks'],
+      mapped: [readyRow({ unitPrice: '2.50' })],
+      suppliers: [named('SUP-A')],
+      items: [named('ITEM-1')],
+      units: new Map([['EA', unit('EA', 0)]]),
+      existingByExternalId: new Map(),
+    });
+    expect(preview.unusedHeadings).toEqual(['Expected dat', 'Remarks']);
+    expect(preview.readyCount).toBe(1);
+  });
+
   describe('values the import would leave empty', () => {
     const previewOf = (mapped: MappedRow[], optionalHeaders: string[]) =>
       orderImportPreviewOf({

@@ -7,6 +7,7 @@ import { PlanTableCard, quantityText, Stack, StatusChip, textOrDash } from '@loo
 import { useMessages } from '@loomtiq/ui/shell';
 import { MissingValuesNotice } from './missing-values-notice';
 import { ImportIssueList } from './packing-list-preview-table';
+import { UnusedHeadingsNotice } from './unused-headings-notice';
 
 function orderTone(outcome: OrderImportOrder['outcome']): 'success' | 'warning' | 'error' {
   if (outcome === 'new') return 'success';
@@ -100,6 +101,7 @@ function PreviewOrders({ orders }: { orders: readonly OrderImportOrder[] }) {
 export function OrderImportPreviewTable({ preview }: { preview: PurchaseOrderImportPreview }) {
   return (
     <Stack>
+      <UnusedHeadingsNotice unusedHeadings={preview.unusedHeadings} />
       <MissingValuesNotice missingValues={preview.missingValues} />
       <PreviewRows rows={preview.rows} />
       <PreviewOrders orders={preview.orders} />

@@ -3,6 +3,7 @@ import { PlanTableCard, quantityText, Stack, StatusChip, textOrDash } from '@loo
 import { useMessages } from '@loomtiq/ui/shell';
 import { MissingValuesNotice } from './missing-values-notice';
 import { purchasingErrorText } from './purchasing-error-messages';
+import { UnusedHeadingsNotice } from './unused-headings-notice';
 
 /** Shared issue list for packing-list and order-import preview rows. */
 export function ImportIssueList({
@@ -118,6 +119,7 @@ export interface PackingListPreviewTableProps {
 export function PackingListPreviewTable({ preview }: PackingListPreviewTableProps) {
   return (
     <Stack>
+      <UnusedHeadingsNotice unusedHeadings={preview.unusedHeadings} />
       <MissingValuesNotice missingValues={preview.missingValues} />
       <PreviewRows rows={preview.rows} />
       <PreviewLines lines={preview.lines} />

@@ -148,6 +148,8 @@ export const packingListPreviewSchema = z.object({
   suggestedMapping: packingListMappingSchema.nullable(),
   rows: z.array(packingListRowSchema),
   missingValues: z.array(missingValueSchemaOf(packingListNoticeFields)),
+  /** Headings of the file that the import does not read. A notice for the person, never a refusal. */
+  unusedHeadings: z.array(z.string()),
   readyCount: z.number().int().min(0),
   refusedCount: z.number().int().min(0),
   /** What the expected receipt would hold: each line is the exact sum of its packages. */

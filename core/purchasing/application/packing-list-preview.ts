@@ -17,6 +17,7 @@ import {
   readPackingListDocument,
   type PackingListDocument,
 } from './packing-list-document';
+import { unusedPackingListHeadings } from './packing-list-package-attributes';
 import { matchPackageRow, type MatchableOpenLine } from './packing-list-matching';
 import {
   checkPackingListPackageRows,
@@ -33,6 +34,7 @@ import {
   statedDateOf,
   type HeaderDocumentDate,
 } from './packing-list-parse';
+import type { PackageType } from './ports';
 import { openOf } from './read-purchase-order';
 import { lookupNamedByCodesInChunks } from './purchase-order-import-preview';
 import { named, quantityOf, readInScope, type PurchasingReadCaller } from './read-support';
@@ -354,18 +356,17 @@ export async function previewPackingListForCommit(
     units,
   });
   return {
-    preview: packingListPreviewSchema.parse(
-      previewResultOf({
-        document,
-        documentDate: stated.documentDate,
-        table,
-        mapping,
-        mapped,
-        rows: checked.rows,
-        readyBeforeChecks: matched.filter((row) => row.outcome === 'ready'),
-        openLines,
-      }),
-    ),
+    preview: previewResultOf({
+      document,
+      documentDate: stated.documentDate,
+      table,
+      mapping,
+      packageTypes: caller.ports.packageTypes(),
+      mapped,
+      rows: checked.rows,
+      readyBeforeChecks: matched.filter((row) => row.outcome === 'ready'),
+      openLines,
+    }),
     replaces: document.replaces,
     documentDate: stated.documentDate,
     readyPackages: checked.readyPackages,
@@ -392,13 +393,14 @@ function previewResultOf(args: {
   documentDate: string | null;
   table: RawTable;
   mapping: PackingListMapping;
+  packageTypes: readonly PackageType[];
   mapped: readonly MappedRow[];
   rows: PackingListRow[];
   readyBeforeChecks: PackingListRow[];
   openLines: readonly MatchableOpenLine[];
 }): PackingListPreview {
   const readyRows = args.rows.filter((row) => row.outcome === 'ready');
-  return {
+  return packingListPreviewSchema.parse({
     supplierDocumentNumber: args.document.number,
     supplierDocumentDate: args.documentDate,
     commandId: args.document.commandId,
@@ -411,11 +413,12 @@ function previewResultOf(args: {
       args.mapped,
       packingListNoticeFields.filter((field) => args.mapping.fields[field] !== undefined),
     ),
+    unusedHeadings: unusedPackingListHeadings(args.packageTypes, args.mapping, args.table.headers),
     readyCount: readyRows.length,
     refusedCount: args.rows.length - readyRows.length,
     lines: packingListPreviewLines({
       readyRows: args.readyBeforeChecks,
       openLines: args.openLines,
     }),
-  };
+  });
 }
