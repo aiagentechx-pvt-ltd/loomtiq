@@ -1,5 +1,6 @@
 import { payloadHash, type AuditedRow } from '@loomtiq/write';
 import type { ConnectionRow, FlowRow } from '../infra/connection-repository';
+import type { AttemptRow } from '../infra/delivery-attempt-repository';
 import type { DeliveryRow } from '../infra/delivery-repository';
 import type { RunRow } from '../infra/run-repository';
 import type { UnitMappingRow } from '../infra/unit-mapping-repository';
@@ -124,6 +125,9 @@ type DeliveryValues = Pick<
   | 'unitMappingsVersion'
   | 'errorClass'
   | 'errorMessage'
+  | 'externalSystem'
+  | 'externalDocumentNumber'
+  | 'externalYear'
 >;
 
 /** The record goes in as its hash: it can be larger than one audit value may be. */
@@ -139,6 +143,9 @@ function deliveryFields(values: DeliveryValues) {
     unit_mappings_version: values.unitMappingsVersion,
     error_class: values.errorClass,
     error_message: values.errorMessage,
+    external_system: values.externalSystem,
+    external_document_number: values.externalDocumentNumber,
+    external_year: values.externalYear,
   };
 }
 
@@ -149,6 +156,19 @@ export function deliveryAudit(
   return auditRow('delivery', row, {
     before: deliveryFields(before),
     after: deliveryFields(after),
+  });
+}
+
+/** What was sent goes in as its hash (ADR-0012, 21 December, point 6). The attempt keeps it whole. */
+export function attemptAudit(row: AttemptRow): AuditedRow {
+  return auditRow('delivery_attempt', row, {
+    after: {
+      delivery_id: row.deliveryId,
+      run_id: row.runId,
+      attempt_number: row.attemptNumber,
+      outcome: row.outcome,
+      payload_hash: row.payload && payloadHash(row.payload),
+    },
   });
 }
 

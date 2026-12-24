@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
 import { delivery } from './delivery-schema';
@@ -60,20 +60,29 @@ export async function insertDeliveries(
     });
 }
 
+/** What an original and its reversal need to know of each other. */
+export type DeliveryOfKey = Pick<DeliveryRow, keyof typeof ofKeyColumns>;
+const ofKeyColumns = {
+  id: delivery.id,
+  sourceEventId: delivery.sourceEventId,
+  sourceEventName: delivery.sourceEventName,
+  sourceMovementId: delivery.sourceMovementId,
+  flowKey: delivery.flowKey,
+  status: delivery.status,
+  sandbox: delivery.sandbox,
+  externalSystem: delivery.externalSystem,
+  externalDocumentNumber: delivery.externalDocumentNumber,
+  externalYear: delivery.externalYear,
+  externalLines: delivery.externalLines,
+};
+
 /** The deliveries that wait for one another under these keys: a movement's own, and its reversal's. */
 export function findDeliveriesByOrderingKey(
   tx: AppDatabase,
   wanted: { readonly connectionId: string; readonly orderingKeys: readonly string[] },
-) {
+): Promise<DeliveryOfKey[]> {
   return tx
-    .select({
-      sourceEventId: delivery.sourceEventId,
-      sourceEventName: delivery.sourceEventName,
-      sourceMovementId: delivery.sourceMovementId,
-      flowKey: delivery.flowKey,
-      status: delivery.status,
-      sandbox: delivery.sandbox,
-    })
+    .select(ofKeyColumns)
     .from(delivery)
     .where(
       and(
@@ -81,6 +90,36 @@ export function findDeliveriesByOrderingKey(
         inArray(delivery.orderingKey, [...wanted.orderingKeys]),
       ),
     );
+}
+
+/** These deliveries of a connection, oldest first. */
+export function findDeliveries(
+  tx: AppDatabase,
+  wanted: { readonly connectionId: string; readonly deliveryIds: readonly string[] },
+): Promise<DeliveryRow[]> {
+  return tx
+    .select()
+    .from(delivery)
+    .where(
+      and(
+        eq(delivery.connectionId, wanted.connectionId),
+        inArray(delivery.id, [...wanted.deliveryIds]),
+      ),
+    )
+    .orderBy(asc(delivery.createdAt), asc(delivery.id));
+}
+
+/** Locks one delivery of a connection, so that its status changes once at a time. */
+export async function lockDelivery(
+  tx: AppDatabase,
+  wanted: { readonly connectionId: string; readonly deliveryId: string },
+): Promise<DeliveryRow | undefined> {
+  const [locked] = await tx
+    .select()
+    .from(delivery)
+    .where(and(eq(delivery.connectionId, wanted.connectionId), eq(delivery.id, wanted.deliveryId)))
+    .for('update');
+  return locked;
 }
 
 /**
@@ -113,6 +152,10 @@ export async function updateDeliveries(
         unitMappingsVersion: sql`excluded.unit_mappings_version`,
         errorClass: sql`excluded.error_class`,
         errorMessage: sql`excluded.error_message`,
+        externalSystem: sql`excluded.external_system`,
+        externalDocumentNumber: sql`excluded.external_document_number`,
+        externalYear: sql`excluded.external_year`,
+        externalLines: sql`excluded.external_lines`,
         version: sql`excluded.version`,
         updatedAt: sql`excluded.updated_at`,
         updatedBy: sql`excluded.updated_by`,

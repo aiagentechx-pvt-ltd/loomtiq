@@ -97,7 +97,7 @@ A connected branch therefore refuses every unit until its mappings are saved, al
 
 ## Intake
 
-`takeOutboxEvents(caller, ports, connectionId)` runs one pass for a connection. The worker of #497 calls it; it calls no adapter.
+`takeOutboxEvents(caller, ports, connectionId)` takes in what is new for a connection. `runConnection` calls it first; it calls no adapter.
 
 - It starts 10 minutes before the cursor, because a posting that commits late has an earlier instant than ones already read. An event that has a delivery on its flow already is left alone. It never reads from before the first flow was switched on.
 - It reads pages of 100 events. Each page is read first, and then stored with the cursor in one command. A pass stops after about 1,000 new events, and the next one goes on from there. A pass that finds nothing new writes nothing, unless there is no cursor yet or the last event it read is more than a minute past it.
@@ -109,7 +109,7 @@ A connected branch therefore refuses every unit until its mappings are saved, al
 
 ## Sending
 
-A pass of the worker sends for one connection in a run of its own. Each round of the run claims deliveries, calls the adapter outside any transaction, and records the answers.
+`runConnection` is one pass of the worker for a connection, in a run of its own. Each round of the run claims deliveries, calls the adapter outside any transaction, and records the answers.
 
 **The run** (`openRunCommand`, `closeRunCommand`). A connection has one open run. Every claim extends its lease. When the lease has ended, the worker has stopped: the next pass closes that run and opens its own, and the stopped worker can claim nothing more. The sent and failed counts come from the attempts of the run.
 
@@ -123,7 +123,15 @@ A pass of the worker sends for one connection in a run of its own. Each round of
 - After an unknown outcome a delivery goes out again only as it went the last time. When the sandbox switch or the unit mappings have changed since, the worker only looks it up.
 - The lease of a delivery is twice the adapter timeout plus 30 seconds, because a retry makes two calls.
 
-The worker that calls the adapter and records the answers is the second half of #497.
+**The try** (`askAdapter`) runs outside any transaction, and what goes wrong in it is an answer too:
+
+- A delivery that was tried before is looked up by its reference first. Found: it is `delivered`, and nothing is sent.
+- When the last outcome is unknown and the adapter cannot tell either, it is `held` for a person.
+- An error, no answer within the adapter timeout, or an answer that does not fit its shape is an unknown outcome.
+
+**The record** (`recordAnswerCommand`) stores the attempt and the next status by the retry plan. The answer counts while the delivery has the version the claim gave it. A late answer that the document arrived also settles a delivery that is queued, waiting, held or in error. Any other late answer is dropped, because the worker that took over looks the document up.
+
+`runConnection(caller, ports, { connectionId, stop })` is the whole pass: intake, then rounds until nothing is due, the external system is in trouble, 5 minutes have passed, or `stop` is given. A pass that finds nothing makes no run. After an error the run stays open until its lease ends, so a fault is not repeated every few seconds.
 
 ## Permissions
 
@@ -178,6 +186,9 @@ The screens are in `ui/` and talk to the server through one port, `IntegrationAp
 | "The server stopped while it was sending, so the document may have arrived."               | The lease of the delivery ended without an answer. It is looked up in the next round. When it is `held`, look for the document in the external system: retry when it is not there, mark it posted when it is.       |
 | "The external system cannot reverse a document from here."                                 | The adapter does not list `reverses`. Reverse the document in the external system, then mark this delivery posted.                                                                                                  |
 | "The stock event of this document is no longer there."                                     | The outbox event the delivery came from cannot be read. Ask support: the event was removed, or belongs to another branch.                                                                                           |
+| "The document may have arrived, and the external system cannot say. …"                     | The adapter could not look the document up. Look for it in the external system: retry when it is not there, mark it posted when it is.                                                                              |
+| "No answer within … seconds."                                                              | The adapter took longer than the adapter timeout of the connection. The delivery is looked up before it is sent again. Raise the timeout when it happens often.                                                     |
+| "The document did not arrive. It is sent again."                                           | The last outcome was unknown, and the look-up did not find the document. Nothing to do.                                                                                                                             |
 | `RunTakenError`                                                                            | Another worker sends for the connection, or closed this run after its lease ended. Nothing to do: the next pass goes on.                                                                                            |
 | `stock_snapshot_missing`                                                                   | The connection has no stock file yet. Upload one, then run the check.                                                                                                                                               |
 | A difference stays "in flight" at every check                                              | The item keeps changing here, or the file is old. Upload a newer file, read while the stock is quiet.                                                                                                               |

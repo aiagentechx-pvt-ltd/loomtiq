@@ -20,7 +20,7 @@ import {
 } from '../infra/delivery-repository';
 import { findUnitMappings } from '../infra/unit-mapping-repository';
 import type { IntegrationAdapter } from './adapter-port';
-import { deliveryAudit } from './connection-audit';
+import { attemptAudit, deliveryAudit } from './connection-audit';
 import { installedAdapter, lockedConnection } from './connections';
 import { draftDeliveries, type RecordPorts } from './delivery-drafts';
 import { failTry } from './failed-try';
@@ -299,7 +299,7 @@ export function claimDeliveriesCommand(
 
       const changes = [...takenOver, ...due];
       const attempts = changes.flatMap(({ attempt }) => attempt ?? []);
-      await insertAttempts(tx, { run, attempts, stamp });
+      const written = await insertAttempts(tx, { run, attempts, stamp });
       const claimed = due.flatMap(({ after, action }) =>
         action ? [{ deliveryId: after.id, version: after.version, action }] : [],
       );
@@ -309,6 +309,7 @@ export function claimDeliveriesCommand(
         auditedRows: [
           await extendRun(tx, run, { adapterTimeoutSeconds, stamp }),
           ...changes.map((change) => deliveryAudit(change.before, change)),
+          ...written.map(attemptAudit),
         ],
       };
     },
