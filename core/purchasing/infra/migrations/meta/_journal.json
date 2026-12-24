@@ -183,6 +183,13 @@
       "when": 1798099517942,
       "tag": "0025_supplier_document_year",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798122856247,
+      "tag": "0026_goods_receipt_confirmed_on",
+      "breakpoints": true
     }
   ]
 }
