@@ -13,6 +13,7 @@ import { floorSignIn } from './floor-sign-in.js';
 import type { Iam } from './login.js';
 import { hashPassword, verifyPassword } from './password-hash.js';
 import { PASSWORD_POLICY } from './password-policy.js';
+import { providerRequestLimit } from './provider-request-limit.js';
 import type { IamDatabase } from './db.js';
 import type { IamEnv } from './env.js';
 import {
@@ -174,6 +175,10 @@ function buildAuth(db: IamDatabase, env: IamEnv, settings: ProviderSettings) {
       organization({
         allowUserToCreateOrganization: false,
       }),
+      // Before the provider, whose own limits it replaces. A second provider counts nothing: the strict one has.
+      ...(settings.rateLimit
+        ? []
+        : [providerRequestLimit({ trustedProxyHops: env.IAM_TRUSTED_PROXY_HOPS })]),
       oauthProvider({
         loginPage: '/sign-in',
         consentPage: '/sign-in',

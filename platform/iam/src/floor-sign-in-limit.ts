@@ -1,5 +1,10 @@
 import { APIError } from 'better-auth/api';
-import { clientAddress, PEER_HEADER } from './client-address.js';
+import {
+  createAddressLimit,
+  NO_ADDRESS_KEY,
+  RATE_LIMITED,
+  tooManyHeaders,
+} from './address-limit.js';
 import type { IamDatabase } from './db.js';
 import type { FloorDevice } from './floor-device.js';
 import { resolvePolicy } from './policy.js';
@@ -7,6 +12,7 @@ import { POLICY_FIELDS } from './policy-values.js';
 import { createRequestCounter, createRequestLimiter } from './public-sign-in.js';
 
 export const FLOOR_SIGN_IN_PATH = '/sign-in/floor';
+export const FLOOR_SET_PIN_PATH = '/sign-in/floor/set-pin';
 
 /** The policy screen says "every 10 seconds" (`access.policy.unit.everyTenSeconds`): change both together. */
 const WINDOW_SECONDS = 10;
@@ -16,18 +22,6 @@ const SIGN_INS_PER_DEVICE = 3;
 /** No customer's policy allows more from one address. */
 const HIGHEST_PER_ADDRESS = POLICY_FIELDS['floor.signInsPerAddress'].max;
 
-const RATE_LIMITED = {
-  code: 'RATE_LIMITED',
-  message: 'Too many sign-ins. Try again in a few seconds.',
-} as const;
-const TOO_MANY_HEADERS = {
-  'Cache-Control': 'no-store',
-  'Retry-After': String(WINDOW_SECONDS),
-} as const;
-
-/** The server always sets the peer, so this is one shared count for requests that cannot happen over HTTP. */
-const NO_ADDRESS_KEY = 'unknown';
-
 /** Who asks to sign in at the floor: the device, when it is known, and the client's address. */
 export interface FloorCaller {
   device: FloorDevice | null;
@@ -35,12 +29,14 @@ export interface FloorCaller {
 }
 
 /**
- * How many floor sign-ins may start in 10 seconds (#647). All handhelds of a site can share one
+ * How many floor sign-ins, or first PINs (#1220), may start in 10 seconds (#647), each path with its own counts. All handhelds of a site can share one
  * address, so the narrow limit is for each enrolled device and the address has a wide one, which the
  * customer's policy sets. It takes the place of the library's limit, which knows only the address.
  */
-export function createFloorSignInLimit(db: IamDatabase, options: { trustedProxyHops: number }) {
-  const allowAddress = createRequestLimiter({ limit: HIGHEST_PER_ADDRESS, windowMs: WINDOW_MS });
+export function createFloorSignInLimit(
+  db: IamDatabase,
+  options: { path: string; trustedProxyHops: number },
+) {
   const allowDevice = createRequestLimiter({ limit: SIGN_INS_PER_DEVICE, windowMs: WINDOW_MS });
   // Apart from the devices, so a flood of made-up addresses pushes no device out of its count.
   const allowUnknownDevice = createRequestLimiter({
@@ -54,19 +50,11 @@ export function createFloorSignInLimit(db: IamDatabase, options: { trustedProxyH
      * For the plugin's `onRequest`: before the body or the database is read, and before the
      * provider judges the `oauth_query`, whose refusals never reach the handler.
      */
-    refuseFlood(request: Request): { response: Response } | undefined {
-      if (!new URL(request.url).pathname.endsWith(FLOOR_SIGN_IN_PATH)) {
-        return undefined;
-      }
-      const address = clientAddress({
-        forwardedFor: request.headers.get('x-forwarded-for'),
-        peer: request.headers.get(PEER_HEADER),
-        hops: options.trustedProxyHops,
-      });
-      return allowAddress(address ?? NO_ADDRESS_KEY)
-        ? undefined
-        : { response: Response.json(RATE_LIMITED, { status: 429, headers: TOO_MANY_HEADERS }) };
-    },
+    refuseFlood: createAddressLimit({
+      ...options,
+      limit: HIGHEST_PER_ADDRESS,
+      windowSeconds: WINDOW_SECONDS,
+    }),
 
     /**
      * Throws the 429 when the device or the address has started too many. The device comes first:
@@ -94,6 +82,8 @@ export function createFloorSignInLimit(db: IamDatabase, options: { trustedProxyH
   };
 }
 
+export type FloorSignInLimit = ReturnType<typeof createFloorSignInLimit>;
+
 function refuseTooMany(): never {
-  throw new APIError('TOO_MANY_REQUESTS', RATE_LIMITED, TOO_MANY_HEADERS);
+  throw new APIError('TOO_MANY_REQUESTS', RATE_LIMITED, tooManyHeaders(WINDOW_SECONDS));
 }

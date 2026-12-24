@@ -5,6 +5,7 @@ import { throttleAddress } from './client-address.js';
 import type { IamDatabase } from './db.js';
 import { deviceSourceOf, NO_ORGANISATION, recordRefusal } from './floor-check.js';
 import { findDeviceByCredentialIncludingRevoked } from './floor-device.js';
+import type { FloorSignInLimit } from './floor-sign-in-limit.js';
 import { pinTicketIdentifier, readPinChangeTicket } from './floor-pin-ticket.js';
 import {
   ACCESS_NOT_ACTIVE,
@@ -50,16 +51,6 @@ const NEW_PIN_REFUSALS = {
     message: 'The PIN must not be one repeated digit or a plain run such as 1234.',
   },
 } as const;
-
-const RATE_LIMITED = {
-  code: 'RATE_LIMITED',
-  message: 'Too many requests. Try again in a minute.',
-} as const;
-
-const RETRY_AFTER_SECONDS = '60';
-
-/** The limiter's key for a client with no address. */
-const NO_ADDRESS_KEY = 'unknown:floor-set-pin';
 
 /** The set-PIN body: the ticket the temporary PIN gave, the device that holds it, and the new PIN. */
 const setPinBody = z.object({
@@ -148,30 +139,25 @@ async function loginStateOf(
 }
 
 /**
- * The request's device and client, or the one refusal. The limit runs before any database work. An
+ * The request's device and client, or the one refusal; past a limit, the 429. An
  * unknown or revoked device is recorded as an `unknown-device` refusal, as the sign-in check does,
  * under its customer when it has one.
  */
 async function readSetPinRequest(
   ctx: FloorContext,
   db: IamDatabase,
-  context: { options: FloorSignInOptions; allow: (key: string) => boolean },
+  context: { options: FloorSignInOptions; limit: FloorSignInLimit },
 ) {
-  const { options, allow } = context;
+  const { options, limit } = context;
   const { address, userAgent } = requestOrigin(ctx, options);
-  // A client with no address (the server always sets the peer) shares one bucket.
-  if (!allow(address === null ? NO_ADDRESS_KEY : throttleAddress(address))) {
-    throw new APIError('TOO_MANY_REQUESTS', RATE_LIMITED, {
-      'Cache-Control': 'no-store',
-      'Retry-After': RETRY_AFTER_SECONDS,
-    });
-  }
   const parsed = setPinBody.safeParse(ctx.body);
   if (!parsed.success || !startedByClient(parsed.data.oauth_query, options.nativeClientId)) {
     return refusePinChange();
   }
   const body = parsed.data;
   const device = await findDeviceByCredentialIncludingRevoked(db, body.deviceCredential);
+  // Before anything is recorded: a request that came too soon is no failed attempt.
+  await limit.check({ device, address });
   const client = {
     ip: address ?? `unknown:${device?.organizationId ?? 'none'}`,
     userAgent,
@@ -221,7 +207,7 @@ async function pinChangeSource(
 export async function setPinAtFloor(
   ctx: FloorContext,
   db: IamDatabase,
-  context: { options: FloorSignInOptions; allow: (key: string) => boolean },
+  context: { options: FloorSignInOptions; limit: FloorSignInLimit },
 ) {
   ctx.setHeader('Cache-Control', 'no-store');
   const { body, device, client } = await readSetPinRequest(ctx, db, context);

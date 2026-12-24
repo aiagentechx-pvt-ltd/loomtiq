@@ -36,10 +36,14 @@ import {
   type FloorSignInOptions,
 } from './floor-session.js';
 import { setPinAtFloor } from './floor-set-pin.js';
-import { createFloorSignInLimit, FLOOR_SIGN_IN_PATH } from './floor-sign-in-limit.js';
+import {
+  createFloorSignInLimit,
+  FLOOR_SET_PIN_PATH,
+  FLOOR_SIGN_IN_PATH,
+  type FloorSignInLimit,
+} from './floor-sign-in-limit.js';
 import { withoutLibraryLimit } from './library-limit.js';
 import { PASSWORD_POLICY } from './password-policy.js';
-import { createRequestLimiter } from './public-sign-in.js';
 import { pinCredential, verification } from './schema.js';
 
 /**
@@ -61,7 +65,7 @@ type FloorSignInBody = z.infer<typeof floorSignInBody>;
 
 interface FloorSignInContext {
   options: FloorSignInOptions;
-  limit: ReturnType<typeof createFloorSignInLimit>;
+  limit: FloorSignInLimit;
 }
 
 /** The person the body names, or null unless it names exactly one way. */
@@ -211,12 +215,13 @@ async function signInAtFloor(ctx: FloorContext, db: IamDatabase, context: FloorS
  * token endpoint (A1.3). The PIN, the badge, the code and the credential are never logged.
  */
 export function floorSignIn(db: IamDatabase, options: FloorSignInOptions): BetterAuthPlugin {
-  // One limiter for the plugin's life: a limiter made per request would count nothing.
-  const allowSetPin = createRequestLimiter();
-  const limit = createFloorSignInLimit(db, { trustedProxyHops: options.trustedProxyHops });
+  // Made once for the plugin's life: a limit made per request would count nothing.
+  const { trustedProxyHops } = options;
+  const limit = createFloorSignInLimit(db, { path: FLOOR_SIGN_IN_PATH, trustedProxyHops });
+  const setPinLimit = createFloorSignInLimit(db, { path: FLOOR_SET_PIN_PATH, trustedProxyHops });
   return {
     id: 'floor-sign-in',
-    onRequest: async (request) => limit.refuseFlood(request),
+    onRequest: async (request) => limit.refuseFlood(request) ?? setPinLimit.refuseFlood(request),
     endpoints: {
       signInFloor: createAuthEndpoint(
         FLOOR_SIGN_IN_PATH,
@@ -228,17 +233,21 @@ export function floorSignIn(db: IamDatabase, options: FloorSignInOptions): Bette
         (ctx) => signInAtFloor(ctx, db, { options, limit }),
       ),
       setFloorPin: createAuthEndpoint(
-        '/sign-in/floor/set-pin',
+        FLOOR_SET_PIN_PATH,
         {
           method: 'POST',
           // Parsed in the handler, so a bad body is the same 401 as a used-up ticket.
           body: z.record(z.string(), z.unknown()),
         },
-        (ctx) => setPinAtFloor(ctx, db, { options, allow: allowSetPin }),
+        (ctx) => setPinAtFloor(ctx, db, { options, limit: setPinLimit }),
       ),
-      readFloorDevice: floorDeviceRead(db, { trustedProxyHops: options.trustedProxyHops }),
-      reportFloorActivity: floorActivity(db, { trustedProxyHops: options.trustedProxyHops }),
+      readFloorDevice: floorDeviceRead(db, { trustedProxyHops }),
+      reportFloorActivity: floorActivity(db, { trustedProxyHops }),
     },
-    rateLimit: [withoutLibraryLimit(FLOOR_SIGN_IN_PATH), withoutLibraryLimit(FLOOR_ACTIVITY_PATH)],
+    rateLimit: [
+      withoutLibraryLimit(FLOOR_SIGN_IN_PATH),
+      withoutLibraryLimit(FLOOR_SET_PIN_PATH),
+      withoutLibraryLimit(FLOOR_ACTIVITY_PATH),
+    ],
   };
 }
