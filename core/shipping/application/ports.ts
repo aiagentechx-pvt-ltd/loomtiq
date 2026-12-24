@@ -6,6 +6,7 @@ import type {
   StockLine,
 } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
+import type { ResolvedScope } from '@loomtiq/tenancy';
 import type { CommandSession, WriteStamp } from '@loomtiq/write';
 
 /** A command of another module, run inside this command's transaction. */
@@ -50,6 +51,14 @@ export interface HandlingUnitFacts {
   readonly contents: readonly UnitContentFacts[];
 }
 
+/**
+ * How many decimals a loose quantity may have. Not listed: the standard unit table decides. Not
+ * mapped: the branch's external system has no code for the unit, so the line is refused.
+ */
+export type EntryDecimals =
+  | { readonly kind: 'unit_list' | 'external_system'; readonly decimals: number }
+  | { readonly kind: 'not_listed' | 'unit_not_mapped' };
+
 /** The host wires each port to the module that owns the data. Shipping imports no peer module. */
 export interface ShippingPorts {
   readonly companyOfBranch: (tx: AppDatabase, branchId: string) => Promise<string>;
@@ -64,13 +73,17 @@ export interface ShippingPorts {
     unitIds: readonly string[],
   ) => Promise<ReadonlyMap<string, HandlingUnitFacts>>;
   /**
-   * Decimals a quantity may carry, by the tenant's own unit code, for the codes asked; read once
-   * per create. A code the table lacks is absent. Without this port the standard unit table decides.
+   * The answer for every unit code asked, at one branch of the scope (ADR-0012); read once per create.
+   * It is required, so that a host cannot leave the limit out unnoticed.
    */
-  readonly unitDecimals?: (
+  readonly entryDecimals: (
     tx: AppDatabase,
-    unitCodes: readonly string[],
-  ) => Promise<ReadonlyMap<string, number>>;
+    asked: {
+      readonly scope: ResolvedScope;
+      readonly branchId: string;
+      readonly unitCodes: readonly string[];
+    },
+  ) => Promise<ReadonlyMap<string, EntryDecimals>>;
   /**
    * Locks the units and the stock keys of a dispatch that posts twice, before its first posting. A
    * second posting that locked its own stock could deadlock with someone moving the same stock.

@@ -183,9 +183,9 @@ export async function postStatusChange(
   });
   if (context.quantitiesAlreadyChecked !== true) {
     await refuseTooManyDecimals(
-      session.tx,
-      { ports: context.ports, unitCodes: lookups.unitCodes },
-      quantitiesTakenFrom(lines),
+      session,
+      { ...context, unitCodes: lookups.unitCodes },
+      quantitiesTakenFrom(lines, lookups),
     );
   }
   await refuseUnconfirmedReleases(session, context, lookups);

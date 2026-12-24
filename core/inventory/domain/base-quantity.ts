@@ -66,21 +66,21 @@ export function toBaseQuantity(entered: Quantity, itemUnits: ItemUnits): BaseQua
   };
 }
 
-/** Decimals a tenant's own unit codes allow, by code. */
-export type TenantUnitDecimals = ReadonlyMap<string, number>;
+/** The most decimals a quantity may have where it is entered, by unit code. */
+export type AllowedDecimals = ReadonlyMap<string, number>;
 
 /**
  * Whether a typed quantity has more decimals than its unit allows (ADR-0012: the server refuses,
- * it never rounds). The tenant's unit table decides for its own codes, the standard table for the
+ * it never rounds). The given decimals decide for the units they name, the standard table for the
  * rest. Trailing zeros are not decimals: stored values read back as `800.000000`. A unit in neither
  * table is not judged here: it is the item's base unit or the conversion step refuses it.
  */
 export function hasTooManyDecimals(
   entered: Quantity,
-  tenantDecimals: TenantUnitDecimals = new Map(),
+  allowedDecimals: AllowedDecimals = new Map(),
 ): boolean {
   const allowed =
-    tenantDecimals.get(entered.unit) ??
+    allowedDecimals.get(entered.unit) ??
     (isKnownUnit(entered.unit) ? unitDecimals(entered.unit) : undefined);
   return allowed !== undefined && parseDecimal(entered.value).decimalPlaces() > allowed;
 }

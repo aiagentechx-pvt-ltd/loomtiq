@@ -137,10 +137,7 @@ describe('reversal', () => {
         line.fromStockKeyId,
         (net.get(line.fromStockKeyId) ?? parseDecimal('0')).minus(qtyBase),
       );
-      net.set(
-        line.toStockKeyId,
-        (net.get(line.toStockKeyId) ?? parseDecimal('0')).plus(qtyBase),
-      );
+      net.set(line.toStockKeyId, (net.get(line.toStockKeyId) ?? parseDecimal('0')).plus(qtyBase));
     }
     for (const [, total] of net) {
       expect(plainString(total)).toBe('0');
@@ -449,6 +446,7 @@ describe('reversal', () => {
         }
         return codes;
       },
+      entryDecimals: ports.entryDecimals,
       companyOfBranch: ports.companyOfBranch,
       trackingDefinitions: ports.trackingDefinitions,
     };
