@@ -11,6 +11,7 @@ import {
   PlainDateField,
   Stack,
   TextField,
+  textOrDash,
   useIntentCommandId,
   type SelectOption,
 } from '@loomtiq/ui/form';
@@ -177,6 +178,11 @@ function PreviewBody(props: {
               key: 'document',
               label: t('purchasing.packingListUpload.documentNumber'),
               value: props.preview.supplierDocumentNumber,
+            },
+            {
+              key: 'documentDate',
+              label: t('purchasing.packingListUpload.documentDate'),
+              value: textOrDash(props.preview.supplierDocumentDate),
             },
           ]}
         />

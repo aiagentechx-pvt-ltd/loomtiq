@@ -31,7 +31,7 @@ import { branchScopeColumns } from '@loomtiq/tenancy';
 import { checkInList, textOfLength } from './check-sql';
 import { connectionForeignKey, integration } from './schema';
 
-/** The writer shortens an adapter's message to this and saves a blank one as null: a refused message would lose the attempt. */
+/** `storedMessage` makes a message fit: a refused message would lose the attempt. */
 export const MESSAGE_LENGTH = 1000;
 
 /** One pass of a worker over a connection: intake and sending, or a stock check. */
@@ -239,7 +239,7 @@ export const delivery = integration.table(
   ],
 );
 
-/** Append-only: one call of the adapter for one delivery, with what was sent and what came back. */
+/** Append-only: one try of a delivery, with what was sent and what came back. It can stop before the adapter is called. */
 export const deliveryAttempt = integration.table(
   'delivery_attempt',
   {
