@@ -2099,17 +2099,6 @@
       "count": 2
     }
   },
-  "platform/settings/src/application/write.ts": {
-    "max-lines-per-function": {
-      "count": 2
-    },
-    "no-restricted-syntax": {
-      "count": 3
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "platform/settings/src/domain/group.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1

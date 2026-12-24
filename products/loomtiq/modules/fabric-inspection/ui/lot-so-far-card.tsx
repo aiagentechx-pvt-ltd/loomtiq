@@ -2,7 +2,13 @@ import type { CSSProperties } from 'react';
 import type { InspectionRun } from '@loomtiq/contracts';
 import { SectionCard, StatusChip } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
-import { measureCodes, measureOf, measureText, type ScoreMeasure } from './score-measures';
+import {
+  limitText,
+  measureCodes,
+  measureOf,
+  measureText,
+  type ScoreMeasure,
+} from './score-measures';
 import { gradeText, verdictLook } from './verdict-look';
 
 const lotFigureCode = 'average_points_per_area';
@@ -58,7 +64,7 @@ function LotAverage({ run }: { run: InspectionRun }) {
       <span>
         {t('inspection.capture.lot.average', {
           figure: measureText(lotFigure),
-          limit: lotFigure.limit,
+          limit: limitText(lotFigure.limit),
         })}
       </span>
       <StatusChip tone={look.tone} shape={look.shape}>

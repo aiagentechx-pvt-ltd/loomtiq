@@ -3,7 +3,13 @@ import { inspectionErrors } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import { asUser, auditEntryProbe, type SeededUser } from '@loomtiq/testing';
 import { executeCommand } from '@loomtiq/write';
-import { canonicalParams, readInspectionSetup } from '../../index';
+import {
+  canonicalParams,
+  createScoringRegistry,
+  readInspectionSetup,
+  type QualityPorts,
+  type SettableLimits,
+} from '../../index';
 import { startInspectionCommand } from '../../application/start-inspection';
 import { inspection, inspectionRequest, inspectionUnit } from '../../infra/schema';
 import {
@@ -194,6 +200,59 @@ describe('start an inspection on a ready request', () => {
       'state.after',
       'in_progress',
     );
+  });
+
+  describe('#1222 limits the tenant set', () => {
+    const settableLimits: SettableLimits = {
+      read: () => ({}),
+      problemsWith: (_parameters, limits) =>
+        limits['alpha'] === '0' ? [{ limitCode: 'alpha', message: 'Too low.' }] : [],
+      apply: (parameters, limits) => ({ ...parameters, ...limits }),
+    };
+
+    function portsWith(tenantLimits: NonNullable<QualityPorts['tenantLimits']>) {
+      const scoringMethods = createScoringRegistry();
+      scoringMethods.register({
+        ...startPorts.scoringMethods.get(REGISTERED_METHOD_KEY),
+        settableLimits,
+      });
+      return { ...startPorts, scoringMethods, tenantLimits };
+    }
+
+    it('#1222 TC3 TC8 stores the parameters with the limits set for the standard and the branch', async () => {
+      const { requestId } = await createUnitRequest(clerk());
+      const asked: unknown[] = [];
+      const ports = portsWith((_tx, scope) => {
+        asked.push(scope);
+        return Promise.resolve({ alpha: '7' });
+      });
+      await start(startBody(requestId), { ports });
+      expect(asked).toEqual([
+        {
+          tenantId: clerk().tenantId,
+          branchId: branchOf(home(), 0).id,
+          standardCode: standardA.code,
+          at: expect.any(Date),
+        },
+      ]);
+      const [stored] = await storedInspections(requestId);
+      expect(stored?.paramsSnapshot).toBe(canonicalParams({ ...STANDARD_PARAMETERS, alpha: '7' }));
+    });
+
+    it('#1222 TC14 refuses to start when the limits no longer fit the standard, and names them', async () => {
+      const { requestId } = await createUnitRequest(clerk());
+      const ports = portsWith(() => Promise.resolve({ alpha: '0' }));
+      await expect(start(startBody(requestId), { ports })).rejects.toMatchObject({
+        code: 'WRITE-001',
+        fields: [
+          {
+            field: 'standardCode',
+            message: `${inspectionErrors.limitsDoNotFit.message} alpha: Too low.`,
+          },
+        ],
+      });
+      expect(await storedInspections(requestId)).toEqual([]);
+    });
   });
 
   describe('TC4 refusals leave the request unchanged', () => {

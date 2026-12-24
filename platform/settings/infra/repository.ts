@@ -35,22 +35,28 @@ export async function listRows(
     );
 }
 
-/** The row with the latest start at one scope, or null. */
-export async function findLatest(tx: AppDatabase, key: ValueKey): Promise<SettingRow | null> {
-  const rows = await tx
-    .select()
+function ofKey(key: ValueKey) {
+  return and(
+    eq(settingValue.groupKey, key.groupKey),
+    eq(settingValue.attributeKey, key.attributeKey),
+    eq(settingValue.subjectKey, key.subjectKey),
+    eq(settingValue.scopeUnitId, key.scopeUnitId),
+  );
+}
+
+/** Locks the rows of one attribute at one scope until the transaction ends. */
+export async function lockHistory(tx: AppDatabase, key: ValueKey): Promise<void> {
+  await tx
+    .select({ id: settingValue.id })
     .from(settingValue)
-    .where(
-      and(
-        eq(settingValue.groupKey, key.groupKey),
-        eq(settingValue.attributeKey, key.attributeKey),
-        eq(settingValue.subjectKey, key.subjectKey),
-        eq(settingValue.scopeUnitId, key.scopeUnitId),
-      ),
-    )
-    .orderBy(desc(settingValue.validFrom))
-    .limit(1);
-  return rows[0] ?? null;
+    .where(ofKey(key))
+    .orderBy(settingValue.id)
+    .for('update');
+}
+
+/** Every row of one attribute at one scope, the latest start first. */
+export async function listHistory(tx: AppDatabase, key: ValueKey): Promise<SettingRow[]> {
+  return tx.select().from(settingValue).where(ofKey(key)).orderBy(desc(settingValue.validFrom));
 }
 
 export interface NewValue extends ValueKey {
@@ -68,7 +74,7 @@ export async function insertValue(
 ): Promise<SettingRow> {
   const [row] = await tx
     .insert(settingValue)
-    .values({ ...input, ...stampInsert(stamp), version: 1 })
+    .values({ ...input, ...stampInsert(stamp) })
     .returning();
   if (!row) {
     throw new Error('The setting value was not returned after insert.');

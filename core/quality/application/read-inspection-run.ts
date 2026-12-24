@@ -54,10 +54,10 @@ function liveScoreOf(
   if (!score) {
     return { score: null, missing };
   }
-  const measures = measuresOf(scoring.standard, score).map((measure) => ({
+  const measures = measuresOf(scoring.standard, score).map(({ limitValue, ...measure }) => ({
     ...measure,
     unit: null,
-    limit: null,
+    limit: limitValue,
   }));
   return { score: { verdict: score.verdict, grade: score.grade, measures }, missing };
 }
