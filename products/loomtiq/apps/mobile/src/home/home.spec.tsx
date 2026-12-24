@@ -6,6 +6,7 @@ import { MobileUiProvider, scanAccepted, scanRefused } from '@loomtiq/mobile-ui'
 import { FieldApiProvider } from '../api/field-api-context';
 import type { ScreenProps } from '../navigation/routes';
 import * as builtRoutes from '../navigation/built-routes';
+import { DEVICE_DAY_TIMERS } from '../putaway/putaway-test-kit';
 import { Home } from './home';
 
 // The device index loads every Expo native module; the camera is not what these tests are about.
@@ -36,6 +37,8 @@ const workingContext = {
   employee: { code: 'E0042', name: 'Ravi' },
   lastSignInAt: null,
 };
+
+const MORNING_ON_DEVICE = new Date(2026, 11, 24, 9, 0);
 
 const emptyScan: ScanResult = { scanned: '', gs1Elements: null, references: [] };
 const UNIT_ID = '0190a3c4-0000-7000-8000-000000000001';
@@ -113,21 +116,55 @@ async function scanCode(code: string) {
   await fireEvent.press(screen.getByLabelText(translate('floor.dock.submit')));
 }
 
-afterEach(() => jest.restoreAllMocks());
+afterEach(() => {
+  jest.useRealTimers();
+  jest.restoreAllMocks();
+});
 beforeEach(() => {
   jest.clearAllMocks();
+  jest.useFakeTimers({ ...DEVICE_DAY_TIMERS, now: MORNING_ON_DEVICE });
 });
 
 it('APP-FA04 TC1 a signed-in person named Ravi is greeted by name', async () => {
   serverAnswers();
   await renderHome();
-  expect(await screen.findByText(translate('floor.home.greeting', { name: 'Ravi' }))).toBeTruthy();
+  expect(
+    await screen.findByText(translate('shell.home.greeting.morning', { name: 'Ravi' })),
+  ).toBeTruthy();
 });
 
 it('APP-FA04 TC1 until the name arrives the greeting uses the employee code', async () => {
   jest.spyOn(globalThis, 'fetch').mockReturnValue(new Promise(() => undefined));
   await renderHome();
-  expect(screen.getByText(translate('floor.home.greeting', { name: 'E0042' }))).toBeTruthy();
+  expect(
+    screen.getByText(translate('shell.home.greeting.morning', { name: 'E0042' })),
+  ).toBeTruthy();
+});
+
+/** The server gives the branch's time zone with the person's name. */
+function serverAnswersFrom(timeZone: string) {
+  jest
+    .spyOn(globalThis, 'fetch')
+    .mockImplementation(() => Promise.resolve(answer({ ...workingContext, timeZone })));
+}
+
+it.each([
+  ['America/New_York', 'Good morning, Ravi'],
+  ['Asia/Dhaka', 'Good evening, Ravi'],
+])('#1290 TC2 at 14:00 UTC a person at a branch in %s reads "%s"', async (timeZone, greeting) => {
+  jest.setSystemTime(new Date('2026-12-24T14:00:00Z'));
+  serverAnswersFrom(timeZone);
+  await renderHome();
+  expect(await screen.findByText(greeting)).toBeTruthy();
+});
+
+it('#1290 TC1 a home left open changes from morning to afternoon at 12:00', async () => {
+  jest.useFakeTimers({ now: new Date('2026-12-24T11:59:00+06:00') });
+  serverAnswersFrom('Asia/Dhaka');
+  await renderHome();
+  expect(await screen.findByText('Good morning, Ravi')).toBeTruthy();
+  await act(async () => jest.advanceTimersByTime(60_000));
+  expect(screen.getByText('Good afternoon, Ravi')).toBeTruthy();
 });
 
 it('APP-FA04 TC2 every mockup element is drawn, the gate under the greeting', async () => {
@@ -308,7 +345,9 @@ it('APP-FA04 TC1 a working context that is refused keeps the employee code as th
     .mockRejectedValue(new TypeError('Network request failed'));
   await renderHome();
   await waitFor(() => expect(fetchSpy).toHaveBeenCalled());
-  expect(screen.getByText(translate('floor.home.greeting', { name: 'E0042' }))).toBeTruthy();
+  expect(
+    screen.getByText(translate('shell.home.greeting.morning', { name: 'E0042' })),
+  ).toBeTruthy();
 });
 
 it('APP-FA04 a camera the person refused says so', async () => {

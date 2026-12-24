@@ -8,6 +8,7 @@ import {
   type SignInSession,
 } from '@loomtiq/mobile-kit';
 import { MobileUiProvider } from '@loomtiq/mobile-ui';
+import { greetingKey } from '../home/greeting-key';
 import { Home } from '../home/home';
 import * as routes from '../navigation/routes';
 import * as openScreen from '../push/open-screen';
@@ -64,7 +65,7 @@ function serverIs(reachable: boolean) {
 }
 
 /** The home greets the person; the name is the employee code until the working context answers. */
-const signedInText = () => translate('floor.home.greeting', { name: 'E0042' });
+const signedInText = () => translate(greetingKey(new Date()), { name: 'E0042' });
 
 /** Sign out is in the menu the header's first button opens. */
 async function pressSignOutInMenu() {

@@ -11,6 +11,7 @@ import {
   type SignInSession,
 } from '@loomtiq/mobile-kit';
 import { MobileUiProvider } from '@loomtiq/mobile-ui';
+import { greetingKey } from '../home/greeting-key';
 import { FieldSession } from '../sign-in/field-session';
 
 export const DEVICE_CODE = 'device-code-of-the-gate-handheld';
@@ -134,7 +135,7 @@ type ShownText = ReturnType<typeof screen.getByText>;
 export const shows = (key: MessageKey): Promise<ShownText> => screen.findByText(translate(key));
 export const emptyDots = (): ShownText[] => screen.queryAllByTestId('pin-dot-empty');
 export const homeOf = (employeeCode: string): Promise<ShownText> =>
-  screen.findByText(translate('floor.home.greeting', { name: employeeCode }));
+  screen.findByText(translate(greetingKey(new Date()), { name: employeeCode }));
 
 /** Scans the badge and enters the PIN. */
 export async function signInWithPin() {

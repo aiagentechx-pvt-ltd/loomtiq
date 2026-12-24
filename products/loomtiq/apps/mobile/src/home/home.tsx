@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { workingContextSchema } from '@loomtiq/contracts';
+import { workingContextSchema, type WorkingContext } from '@loomtiq/contracts';
 import type { MessageKey } from '@loomtiq/i18n';
 import {
   ButtonRow,
@@ -17,32 +17,33 @@ import { useMinuteClock } from '../clock/use-minute-clock';
 import { isBuilt } from '../navigation/built-routes';
 import type { AppRoute, ScreenProps } from '../navigation/routes';
 import { FieldScanDock, ScanNoticeCard, useScanHandling } from '../scan/scan-handling';
+import { greetingKey } from './greeting-key';
 
 /** The auth routes are the only ones served without the `/v1` prefix. */
 const AUTH_CONTEXT_PATH = '/auth/context';
 /** Shown for a queue count while no inbox gives one. */
 const NO_COUNT = '—';
 
-/** The employee's name from the working context; until it arrives, or if it cannot, the employee code. */
-function useEmployeeName(employeeCode: string): string {
+/** The working context; undefined until it arrives, or if it cannot. */
+function useWorkingContext(): WorkingContext | undefined {
   const api = useFieldApi();
-  const [name, setName] = useState<string>();
+  const [workingContext, setWorkingContext] = useState<WorkingContext>();
   useEffect(() => {
     let current = true;
     api.read(AUTH_CONTEXT_PATH, workingContextSchema).then(
-      (context) => {
-        if (current) setName(context.employee.name);
+      (answered) => {
+        if (current) setWorkingContext(answered);
       },
-      // The connection strip already reports a failed call; the code is the greeting's fallback.
+      // The connection strip already reports a failed call; the greeting falls back to the code and the device's clock.
       () => {
-        if (current) setName(undefined);
+        if (current) setWorkingContext(undefined);
       },
     );
     return () => {
       current = false;
     };
   }, [api]);
-  return name ?? employeeCode;
+  return workingContext;
 }
 
 /** The queue as the mockup draws it. Its counts come with the gate pass inbox, so it is turned off. */
@@ -114,13 +115,15 @@ function HomeShortcuts({ open }: { open: (route: AppRoute) => void }) {
 export function Home({ person, device, connection, push, onSignOut }: ScreenProps) {
   const { t } = useMobileUi();
   const time = useMinuteClock();
-  const name = useEmployeeName(person.employeeCode);
+  const workingContext = useWorkingContext();
+  const name = workingContext?.employee.name ?? person.employeeCode;
   const [menuOpen, setMenuOpen] = useState(false);
   const { notice, lastCode, setNotice, handleScan, pickMatch } = useScanHandling(connection, push);
 
   return (
     <FloorFrame
-      titleKey="floor.home.greeting"
+      // The status strip's clock redraws the home each minute, so an open home keeps up with the day.
+      titleKey={greetingKey(new Date(), workingContext?.timeZone ?? undefined)}
       titleValues={{ name }}
       subtitleKey="floor.home.subtitle"
       subtitleValues={{ gate: device.deviceGateName }}
