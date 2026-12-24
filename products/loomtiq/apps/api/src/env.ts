@@ -18,15 +18,34 @@ import {
  * deleted before then would let that command be saved twice, so receipts live at least a day longer.
  */
 const RECEIPT_RETENTION_DAYS_MIN = 8;
+export const OUTBOX_RETENTION_DAYS_DEFAULT = 90;
+/** Leaves more than a week to look into a document that did not arrive. */
+const OUTBOX_RETENTION_DAYS_MIN = 8;
 /** Six hours. */
-export const RECEIPT_PRUNE_INTERVAL_MINUTES_DEFAULT = 360;
+export const PRUNE_INTERVAL_MINUTES_DEFAULT = 360;
 /** An hour to a week: a pass reads every tenant, so more often is load, and less often is a backlog. */
-const RECEIPT_PRUNE_INTERVAL_MINUTES_MIN = 60;
-const RECEIPT_PRUNE_INTERVAL_MINUTES_MAX = 10_080;
-export const RECEIPT_PRUNE_MAX_PER_TENANT_DEFAULT = 1_000;
-const RECEIPT_PRUNE_MAX_PER_TENANT_MIN = 100;
+const PRUNE_INTERVAL_MINUTES_MIN = 60;
+const PRUNE_INTERVAL_MINUTES_MAX = 10_080;
+export const PRUNE_MAX_PER_TENANT_DEFAULT = 1_000;
+const PRUNE_MAX_PER_TENANT_MIN = 100;
 /** A higher limit would let one tenant's backlog hold up the others in a pass. */
-const RECEIPT_PRUNE_MAX_PER_TENANT_MAX = 10_000;
+const PRUNE_MAX_PER_TENANT_MAX = 10_000;
+
+const pruneIntervalMinutes = z.coerce
+  .number()
+  .int()
+  .max(PRUNE_INTERVAL_MINUTES_MAX)
+  .refine(
+    (minutes) => minutes === 0 || minutes >= PRUNE_INTERVAL_MINUTES_MIN,
+    `must be 0 (no pruning) or at least ${PRUNE_INTERVAL_MINUTES_MIN} minutes`,
+  )
+  .default(PRUNE_INTERVAL_MINUTES_DEFAULT);
+const pruneMaxPerTenant = z.coerce
+  .number()
+  .int()
+  .min(PRUNE_MAX_PER_TENANT_MIN)
+  .max(PRUNE_MAX_PER_TENANT_MAX)
+  .default(PRUNE_MAX_PER_TENANT_DEFAULT);
 
 const postgresUrl = z
   .string()
@@ -188,22 +207,19 @@ const envSchema = z
       .min(RECEIPT_RETENTION_DAYS_MIN)
       .default(COMMAND_RECEIPT_RETENTION_DAYS),
     /** Minutes between prune passes, from an hour to a week. 0 starts no prune timer. */
-    RECEIPT_PRUNE_INTERVAL_MINUTES: z.coerce
-      .number()
-      .int()
-      .max(RECEIPT_PRUNE_INTERVAL_MINUTES_MAX)
-      .refine(
-        (minutes) => minutes === 0 || minutes >= RECEIPT_PRUNE_INTERVAL_MINUTES_MIN,
-        `must be 0 (no pruning) or at least ${RECEIPT_PRUNE_INTERVAL_MINUTES_MIN} minutes`,
-      )
-      .default(RECEIPT_PRUNE_INTERVAL_MINUTES_DEFAULT),
+    RECEIPT_PRUNE_INTERVAL_MINUTES: pruneIntervalMinutes,
     /** Most receipts one prune pass deletes for one tenant; the next pass continues. */
-    RECEIPT_PRUNE_MAX_PER_TENANT: z.coerce
+    RECEIPT_PRUNE_MAX_PER_TENANT: pruneMaxPerTenant,
+    /** Outbox events posted longer ago than this many days are deleted, once no connection needs them. */
+    OUTBOX_RETENTION_DAYS: z.coerce
       .number()
       .int()
-      .min(RECEIPT_PRUNE_MAX_PER_TENANT_MIN)
-      .max(RECEIPT_PRUNE_MAX_PER_TENANT_MAX)
-      .default(RECEIPT_PRUNE_MAX_PER_TENANT_DEFAULT),
+      .min(OUTBOX_RETENTION_DAYS_MIN)
+      .default(OUTBOX_RETENTION_DAYS_DEFAULT),
+    /** Minutes between passes of the outbox cleanup, as for the receipts. */
+    OUTBOX_PRUNE_INTERVAL_MINUTES: pruneIntervalMinutes,
+    /** Most outbox events one pass deletes for one tenant; the next pass continues. */
+    OUTBOX_PRUNE_MAX_PER_TENANT: pruneMaxPerTenant,
     /**
      * When `true`, the first user who signs in becomes the owner (same one-user-no-role rule as
      * development). Set for the first production sign-in, then remove it.
@@ -235,6 +251,9 @@ export interface AppEnv extends Omit<
   | 'RECEIPT_RETENTION_DAYS'
   | 'RECEIPT_PRUNE_INTERVAL_MINUTES'
   | 'RECEIPT_PRUNE_MAX_PER_TENANT'
+  | 'OUTBOX_RETENTION_DAYS'
+  | 'OUTBOX_PRUNE_INTERVAL_MINUTES'
+  | 'OUTBOX_PRUNE_MAX_PER_TENANT'
   | 'ACCESS_BOOTSTRAP_OWNER'
   | 'PRINT_ALLOWED_NETWORKS'
   | keyof RawFileStorage
@@ -250,6 +269,10 @@ export interface AppEnv extends Omit<
   RECEIPT_RETENTION_DAYS?: number;
   RECEIPT_PRUNE_INTERVAL_MINUTES?: number;
   RECEIPT_PRUNE_MAX_PER_TENANT?: number;
+  /** The same three for outbox events. A hand-built `AppEnv` may leave them out: the defaults apply. */
+  OUTBOX_RETENTION_DAYS?: number;
+  OUTBOX_PRUNE_INTERVAL_MINUTES?: number;
+  OUTBOX_PRUNE_MAX_PER_TENANT?: number;
   /**
    * See `ACCESS_BOOTSTRAP_OWNER`. A test that builds an `AppEnv` by hand may leave it out: bootstrap
    * stays off unless `NODE_ENV` is development.
@@ -312,6 +335,9 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
     RECEIPT_RETENTION_DAYS: blankToUndefined(source.RECEIPT_RETENTION_DAYS),
     RECEIPT_PRUNE_INTERVAL_MINUTES: blankToUndefined(source.RECEIPT_PRUNE_INTERVAL_MINUTES),
     RECEIPT_PRUNE_MAX_PER_TENANT: blankToUndefined(source.RECEIPT_PRUNE_MAX_PER_TENANT),
+    OUTBOX_RETENTION_DAYS: blankToUndefined(source.OUTBOX_RETENTION_DAYS),
+    OUTBOX_PRUNE_INTERVAL_MINUTES: blankToUndefined(source.OUTBOX_PRUNE_INTERVAL_MINUTES),
+    OUTBOX_PRUNE_MAX_PER_TENANT: blankToUndefined(source.OUTBOX_PRUNE_MAX_PER_TENANT),
     ACCESS_BOOTSTRAP_OWNER: blankToUndefined(source.ACCESS_BOOTSTRAP_OWNER),
     PRINT_ALLOWED_NETWORKS: blankToUndefined(source.PRINT_ALLOWED_NETWORKS),
     INTEGRATION_FILE_ROOT: blankToUndefined(source.INTEGRATION_FILE_ROOT),

@@ -114,6 +114,15 @@ A connected branch therefore refuses every unit until its mappings are saved, al
 - A reversal is taken only when its original has a delivery on this connection.
 - An event whose record cannot be built becomes a delivery with status `error` and no record, so one bad document does not stop the others.
 
+## Which events are still needed
+
+`readNeededEventIds(tx, events)` tells the host's cleanup of the outbox which events must stay (#1337): those that the next intake pass of the branch's connection reads, and those with a delivery that is not finished. The others are deleted for good.
+
+- A flow that is paused, or on while no worker runs, keeps every event since the last pass.
+- The last events of a branch stay, because the next pass looks back 10 minutes.
+- An event that no connection will read is not needed: a branch without a connection, events from before the first switch-on, or a connection whose flows are all off.
+- It relies on three rules. Break none of them: intake never starts earlier than it did before (`intakeStartMs`), a flow that leaves off starts at the present instant (`planFlowSwitch`), and a finished delivery is never opened again.
+
 ## Sending
 
 `runConnection` is one pass of the worker for a connection, in a run of its own. Each round of the run claims deliveries, calls the adapter outside any transaction, and records the answers.

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { inventoryEventNames, type StockMovedEvent } from '@loomtiq/contracts';
-import { planIntake } from '../domain/intake-plan';
+import { intakeStartMs, planIntake } from '../domain/intake-plan';
 import { eventOf } from './event-fixture';
 
 const { stockMoved, statusChanged } = inventoryEventNames;
@@ -107,5 +107,28 @@ describe('the plan of an intake page', () => {
       taken: [],
       notRouted: [unknown],
     });
+  });
+});
+
+describe('where the next intake pass starts', () => {
+  const later = new Date('2026-12-21T12:00:00Z');
+  const twoFlows = [
+    { state: 'on', switchedOnAt: later },
+    { state: 'paused', switchedOnAt },
+    { state: 'off', switchedOnAt: new Date('2026-12-20T00:00:00Z') },
+  ] as const;
+
+  it('#1337 TC4 is the first switch-on instant of the flows that are on or paused, before the first pass', () => {
+    expect(intakeStartMs(twoFlows, null)).toBe(switchedOnAt.getTime());
+  });
+
+  it('#1337 TC3 is ten minutes before the last event read, but never before the switch-on', () => {
+    expect(intakeStartMs(twoFlows, later)).toBe(Date.parse('2026-12-21T11:50:00Z'));
+    expect(intakeStartMs(twoFlows, new Date('2026-12-21T09:05:00Z'))).toBe(switchedOnAt.getTime());
+  });
+
+  it('#1337 TC4 is nowhere while every flow is off', () => {
+    expect(intakeStartMs([{ state: 'off', switchedOnAt }], later)).toBeNull();
+    expect(intakeStartMs([], null)).toBeNull();
   });
 });

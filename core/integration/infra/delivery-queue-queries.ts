@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray, lte, ne, notExists, notInArray, or } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
-import type { OutboundRecordKind } from '@loomtiq/contracts';
+import { outboundRecordKinds, type OutboundRecordKind } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import { delivery } from './delivery-schema';
 import type { DeliveryRow } from './delivery-repository';
@@ -90,4 +90,27 @@ export async function hasDueDelivery(tx: AppDatabase, filter: DueFilter): Promis
     .where(or(isInterrupted(filter), isDueHead(tx, filter)))
     .limit(1);
   return found.length > 0;
+}
+
+/** Which of these events have a delivery on these connections that is not finished. */
+export async function findEventIdsWithOpenDelivery(
+  tx: AppDatabase,
+  {
+    connectionIds,
+    eventIds,
+  }: { readonly connectionIds: readonly string[]; readonly eventIds: readonly string[] },
+): Promise<string[]> {
+  const open = await tx
+    .selectDistinct({ eventId: delivery.sourceEventId })
+    .from(delivery)
+    .where(
+      and(
+        inArray(delivery.connectionId, [...connectionIds]),
+        // Every flow is named, so that the index on (connection, flow, event) finds each event.
+        inArray(delivery.flowKey, [...outboundRecordKinds]),
+        inArray(delivery.sourceEventId, [...eventIds]),
+        notInArray(delivery.status, [...finalStatuses]),
+      ),
+    );
+  return open.map(({ eventId }) => eventId);
 }
