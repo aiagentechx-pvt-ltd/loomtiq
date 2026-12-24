@@ -219,14 +219,14 @@ describe('#1222 the limits a tenant sets for a standard', () => {
     expect(refusal).toMatchObject({ status: 404, body: { code: 'WRITE-002' } });
   });
 
-  it('#1222 TC11 are closed to an inspector', async () => {
+  it('#1222 TC11 are closed to a user without the quality permission', async () => {
     const shift = await startShift();
 
-    const save = await attempt(shift, { ...saveRequest(shift, {}), bearer: shift.inspector });
+    const save = await attempt(shift, { ...saveRequest(shift, {}), bearer: shift.clerk });
     const read = await attempt(shift, {
       method: 'GET',
       path: LIMITS_PATH,
-      bearer: shift.inspector,
+      bearer: shift.clerk,
     });
 
     expect([save, read]).toMatchObject([
