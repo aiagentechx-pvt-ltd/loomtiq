@@ -3,7 +3,7 @@ import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { stampInsert, type WriteStamp } from '@loomtiq/write';
 import { deliveryAttempt } from './delivery-schema';
 
-type AttemptRow = typeof deliveryAttempt.$inferSelect;
+export type AttemptRow = typeof deliveryAttempt.$inferSelect;
 
 /** One try of a delivery, whether or not it reached the adapter. */
 export type NewAttempt = Pick<
@@ -20,6 +20,7 @@ export type NewAttempt = Pick<
   | 'payload'
 >;
 
+/** Writes the attempts of a run. Returns them with their ids. */
 export async function insertAttempts(
   tx: AppDatabase,
   created: {
@@ -27,19 +28,19 @@ export async function insertAttempts(
     readonly attempts: readonly NewAttempt[];
     readonly stamp: WriteStamp;
   },
-): Promise<void> {
+): Promise<AttemptRow[]> {
   if (created.attempts.length === 0) {
-    return;
+    return [];
   }
-  await tx.insert(deliveryAttempt).values(
-    created.attempts.map((attempt) => ({
-      ...stampInsert(created.stamp),
-      ...attempt,
-      id: uuidv7(),
-      branchId: created.run.branchId,
-      runId: created.run.id,
-    })),
-  );
+  const rows = created.attempts.map((attempt) => ({
+    ...stampInsert(created.stamp),
+    ...attempt,
+    id: uuidv7(),
+    branchId: created.run.branchId,
+    runId: created.run.id,
+  }));
+  await tx.insert(deliveryAttempt).values(rows);
+  return rows;
 }
 
 /** How many documents a run sent, and how many of its tries failed. */
