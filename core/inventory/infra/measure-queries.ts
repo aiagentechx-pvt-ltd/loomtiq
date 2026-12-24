@@ -7,6 +7,16 @@ import { balance, location, stockKey } from './schema';
 
 const stockLinePlaceTypes = physicalLocationTypes.filter((type) => type !== 'production');
 
+const isBalanceOfKey = and(
+  eq(balance.tenantId, stockKey.tenantId),
+  eq(balance.stockKeyId, stockKey.id),
+);
+
+const isPlaceOfKey = and(
+  eq(location.tenantId, stockKey.tenantId),
+  eq(location.id, stockKey.locationId),
+);
+
 const onQualityHold = eq(stockKey.status, 'quality_hold');
 
 /** Blocked, damaged or held by quality. Stock that waits for inspection is pending, not held. */
@@ -35,14 +45,8 @@ function stockLines(tx: AppDatabase, branchId: string) {
       awaitsPutAway: sql<boolean>`${awaitsPutAway}`.as('awaits_put_away'),
     })
     .from(stockKey)
-    .innerJoin(
-      balance,
-      and(eq(balance.tenantId, stockKey.tenantId), eq(balance.stockKeyId, stockKey.id)),
-    )
-    .innerJoin(
-      location,
-      and(eq(location.tenantId, stockKey.tenantId), eq(location.id, stockKey.locationId)),
-    )
+    .innerJoin(balance, isBalanceOfKey)
+    .innerJoin(location, isPlaceOfKey)
     .where(
       and(eq(stockKey.branchId, branchId), inArray(location.locationType, stockLinePlaceTypes)),
     )
