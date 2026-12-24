@@ -1,0 +1,29 @@
+import { headerInFile } from '../application/import-headers';
+
+describe('headings of an import file', () => {
+  it.each(['Unit Price', 'UNIT PRICE', ' unit  price '])(
+    '#1326 TC1 finds the unit price under the heading "%s"',
+    (header) => {
+      expect(headerInFile(['Quantity', header], 'Unit price')).toBe(header);
+    },
+  );
+
+  it('#1326 TC1 finds nothing for a misspelt heading', () => {
+    expect(headerInFile(['Quantity', 'Unit prise'], 'Unit price')).toBeUndefined();
+  });
+
+  it('#1326 TC4 refuses a file with two headings for one field and names both', () => {
+    expect(() => headerInFile(['Unit price', 'Unit Price'], 'Unit price')).toThrow(
+      expect.objectContaining({
+        code: 'WRITE-001',
+        fields: [
+          {
+            field: 'file',
+            message:
+              'The file has more than one column for "Unit price": "Unit price", "Unit Price". Keep one.',
+          },
+        ],
+      }),
+    );
+  });
+});

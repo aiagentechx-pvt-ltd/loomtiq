@@ -4,6 +4,7 @@ import {
   attributeSave,
   handlingUnitSave,
   ledgerView,
+  outboxEventSave,
   packSave,
   permissions,
   receiptSave,
@@ -80,5 +81,10 @@ describe('inventory permissions', () => {
   it('INV-M2-T14b TC8 lists putting handling units in one another as a transaction', () => {
     expect(permissions.map(permissionKey)).toContain('inventory.handling-unit.save');
     expect(handlingUnitSave.group).toBe('transaction');
+  });
+
+  it('#1337 TC7 keeps the key for deleting outbox events out of every role', () => {
+    expect(permissions).toContain(outboxEventSave);
+    expect(outboxEventSave.internal).toBe(true);
   });
 });

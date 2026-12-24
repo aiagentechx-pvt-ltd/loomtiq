@@ -61,6 +61,13 @@ describe('QuickAccess', () => {
     expect(well('Branches')?.style.color).toBe('var(--lq-avatar-text)');
   });
 
+  it('#507 TC1 draws the plug of the Connectors module, not the first letter of its screen', () => {
+    draw([{ key: 'connectors.hub', labelKey: 'integration.hub.crumb', iconKey: 'connectors' }]);
+    const tile = screen.getByRole('button', { name: 'Hub' });
+    expect(tile.querySelector('.lq-quick-well svg')).toBeInTheDocument();
+    expect(tile).toHaveTextContent(/^Hub$/);
+  });
+
   it('shows only the Add tile when nothing is placed', () => {
     draw([]);
     const tiles = within(screen.getByRole('list', { name: 'Quick access' }));

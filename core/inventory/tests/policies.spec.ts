@@ -149,4 +149,16 @@ describe('inventory row level security', () => {
       rowLevelSecuritySql({ schema: 'inventory', table: 'outbox_event', ownership: 'branch' }),
     );
   });
+
+  it('#1337 TC7 lets the application delete outbox events but not change them or empty the table', () => {
+    const migration: unknown = JSON.parse(
+      readFileSync(join(process.cwd(), 'infra/migration.json'), 'utf8'),
+    );
+    expect(migration).toMatchObject({ prunableTables: ['outbox_event'] });
+    const sql = readMigrations();
+    for (const trigger of ['outbox_event_no_update', 'outbox_event_append_only_truncate']) {
+      expect(sql).toContain(`create trigger "${trigger}"`);
+      expect(sql).not.toContain(`drop trigger "${trigger}"`);
+    }
+  });
 });

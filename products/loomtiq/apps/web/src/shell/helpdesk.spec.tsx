@@ -153,16 +153,27 @@ describe('footer Helpdesk menu', () => {
   });
 
   it('lists the modules the person holds a screen in, by their navigation names', () => {
-    const t = (key: string) => ({ 'nav.workforce': 'Workforce', 'support.views': 'Support' })[key] ?? key;
+    const t = (key: string) =>
+      ({
+        'nav.workforce': 'Workforce',
+        'support.views': 'Support',
+        'integration.crumb': 'Connectors',
+      })[key] ?? key;
     expect(
       supportModules(
-        menu([Workforce, RAISE, { module: 'audit', menu: 'security-events', actions: ['view'] }]),
+        menu([
+          Workforce,
+          RAISE,
+          { module: 'audit', menu: 'security-events', actions: ['view'] },
+          { module: 'integration', menu: 'delivery', actions: ['view'] },
+        ]),
         t,
       ),
     ).toEqual([
       { id: 'workforce', label: 'Workforce' },
       { id: 'support', label: 'Support' },
       { id: 'audit', label: 'audit' },
+      { id: 'integration', label: 'Connectors' },
     ]);
   });
 });

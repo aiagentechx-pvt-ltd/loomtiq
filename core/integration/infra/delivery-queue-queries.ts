@@ -5,7 +5,7 @@ import type { AppDatabase } from '@loomtiq/db';
 import { delivery } from './delivery-schema';
 import type { DeliveryRow } from './delivery-repository';
 
-/** The delivery needs nothing more, so its reversal may go. */
+/** The delivery needs nothing more, so its reversal may go, and its outbox event may be deleted. */
 const finalStatuses = ['delivered', 'ignored', 'marked_posted', 'skipped'] as const;
 
 export interface DueFilter {
@@ -90,4 +90,25 @@ export async function hasDueDelivery(tx: AppDatabase, filter: DueFilter): Promis
     .where(or(isInterrupted(filter), isDueHead(tx, filter)))
     .limit(1);
   return found.length > 0;
+}
+
+/** Which of these events have a delivery on these connections that is not finished. */
+export async function findEventIdsWithOpenDelivery(
+  tx: AppDatabase,
+  {
+    connectionIds,
+    eventIds,
+  }: { readonly connectionIds: readonly string[]; readonly eventIds: readonly string[] },
+): Promise<string[]> {
+  const open = await tx
+    .selectDistinct({ eventId: delivery.sourceEventId })
+    .from(delivery)
+    .where(
+      and(
+        inArray(delivery.connectionId, [...connectionIds]),
+        inArray(delivery.sourceEventId, [...eventIds]),
+        notInArray(delivery.status, [...finalStatuses]),
+      ),
+    );
+  return open.map(({ eventId }) => eventId);
 }

@@ -36,6 +36,7 @@ const permissionsSource = [
   readFileSync(resolve(here, '../../../../../../core/gate/domain/permissions.ts'), 'utf8'),
   readFileSync(resolve(here, '../../../../../../core/shipping/domain/permissions.ts'), 'utf8'),
   readFileSync(resolve(here, '../../../../../../core/labelling/domain/permissions.ts'), 'utf8'),
+  readFileSync(resolve(here, '../../../../../../core/integration/domain/permissions.ts'), 'utf8'),
 ].join('\n');
 
 function catalogueKeys(source: string): string[] {
@@ -76,6 +77,11 @@ describe('route catalogue', () => {
       'shipping.dispatch.view',
       'inventory.issue-production.save',
       'inventory.material-request.save',
+      'integration.delivery.view',
+      'integration.connection.view',
+      'integration.mapping.view',
+      'integration.delivery.view',
+      'integration.reconciliation.view',
       'master-data.organisation.view',
       'master-data.company.view',
       'master-data.branch.view',
@@ -100,6 +106,9 @@ describe('route catalogue', () => {
     for (const route of webRoutes) {
       expect(keys.has(route.permission)).toBe(true);
     }
+    expect(
+      webRoutes.flatMap((route) => route.alsoNeeds ?? []).filter((key) => !keys.has(key)),
+    ).toEqual([]);
     for (const route of webRoutes.filter((item) =>
       [
         'overview/executive',
@@ -133,6 +142,11 @@ describe('route catalogue', () => {
         'quality/requests/*',
         'quality/inspections/*',
         'quality/point-limits',
+        'connectors/hub',
+        'connectors/setup/*',
+        'connectors/mapping/*',
+        'connectors/runs',
+        'connectors/reconciliation',
       ].includes(item.path),
     )) {
       await expect(route.lazy()).resolves.toMatchObject({
@@ -399,6 +413,18 @@ describe('route catalogue', () => {
       links: group.links.map((link) => en[link.labelKey]),
     }));
     expect(groups).toEqual([{ group: 'Administration', links: ['Printers', 'Print log'] }]);
+  });
+
+  it('#507 TC1 the five connector pages draw their own frame; setup and mapping sit under the hub', () => {
+    const routes = webRoutes.filter((route) => route.path.startsWith('connectors/'));
+    expect(routes.map((route) => [route.path, route.nav?.link, route.parent, route.href])).toEqual([
+      ['connectors/hub', 'hub', undefined, undefined],
+      ['connectors/setup/*', undefined, 'connectors/hub', 'connectors/setup'],
+      ['connectors/mapping/*', undefined, 'connectors/hub', 'connectors/mapping'],
+      ['connectors/runs', 'runs', undefined, undefined],
+      ['connectors/reconciliation', 'reconciliation', undefined, undefined],
+    ]);
+    expect(routes.every((route) => route.ownsFrame)).toBe(true);
   });
 
   it('SUP-W03 TC3 lists the three supplier routes, the gate pass owning its frame', () => {

@@ -117,6 +117,37 @@ describe('loadEnv', () => {
     expect(loadEnv(validSource({ [name]: value }))[name]).toBe(Number(value));
   });
 
+  it('#1337 TC10 the outbox pruning keeps 90 days and deletes 1,000 events every 6 hours unless set', () => {
+    expect(loadEnv(validSource())).toMatchObject({
+      OUTBOX_RETENTION_DAYS: 90,
+      OUTBOX_PRUNE_INTERVAL_MINUTES: 360,
+      OUTBOX_PRUNE_MAX_PER_TENANT: 1_000,
+    });
+  });
+
+  it.each([
+    ['OUTBOX_RETENTION_DAYS', '7'],
+    ['OUTBOX_RETENTION_DAYS', '3651'],
+    ['OUTBOX_PRUNE_INTERVAL_MINUTES', '59'],
+    ['OUTBOX_PRUNE_INTERVAL_MINUTES', '10081'],
+    ['OUTBOX_PRUNE_MAX_PER_TENANT', '99'],
+    ['OUTBOX_PRUNE_MAX_PER_TENANT', '10001'],
+  ])('#1337 TC10 refuses %s=%s, outside the accepted bounds', (name, value) => {
+    expect(() => loadEnv(validSource({ [name]: value }))).toThrow(name);
+  });
+
+  it.each([
+    ['OUTBOX_RETENTION_DAYS', '8'],
+    ['OUTBOX_RETENTION_DAYS', '3650'],
+    ['OUTBOX_PRUNE_INTERVAL_MINUTES', '0'],
+    ['OUTBOX_PRUNE_INTERVAL_MINUTES', '60'],
+    ['OUTBOX_PRUNE_INTERVAL_MINUTES', '10080'],
+    ['OUTBOX_PRUNE_MAX_PER_TENANT', '100'],
+    ['OUTBOX_PRUNE_MAX_PER_TENANT', '10000'],
+  ] as const)('#1337 TC10 accepts %s=%s, at the edge of the bounds', (name, value) => {
+    expect(loadEnv(validSource({ [name]: value }))[name]).toBe(Number(value));
+  });
+
   it('refuses to start in production without an explicit proxy hop count, and accepts 0 set on purpose', () => {
     const production = validSource({
       NODE_ENV: 'production',
