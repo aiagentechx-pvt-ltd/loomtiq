@@ -19,7 +19,7 @@ export const externalReference = {
   externalDocumentNumber: '5000000001',
   externalYear: '2026',
   externalLines: [{ lineNumber: 1, externalLine: '0001' }],
-  externalSandbox: false,
+  sandbox: false,
   unitMappingsVersion: 1,
 };
 
@@ -98,6 +98,7 @@ export async function insertAttempt(
     finishedAt,
     outcome: 'delivered' as const,
     sandbox: false,
+    payload: transferRecord(),
     ...overrides,
   };
   await tx.insert(deliveryAttempt).values(row);
