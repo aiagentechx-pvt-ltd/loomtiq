@@ -13,6 +13,7 @@ import type { ConnectionRow } from '../infra/connection-repository';
 import { insertAttempts, type NewAttempt } from '../infra/delivery-attempt-repository';
 import { lockDueHeads, lockInterrupted } from '../infra/delivery-queue-queries';
 import {
+  deliveriesByMovement,
   findDeliveriesByOrderingKey,
   updateDeliveries,
   type DeliveryRow,
@@ -20,7 +21,7 @@ import {
 } from '../infra/delivery-repository';
 import { findUnitMappings } from '../infra/unit-mapping-repository';
 import type { IntegrationAdapter } from './adapter-port';
-import { deliveryAudit } from './connection-audit';
+import { attemptAudit, deliveryAudit } from './connection-audit';
 import { installedAdapter, lockedConnection } from './connections';
 import { draftDeliveries, type RecordPorts } from './delivery-drafts';
 import { failTry } from './failed-try';
@@ -236,9 +237,7 @@ async function takeDue(
   const facts = {
     rules: await sendingRules(tx, context),
     drafts: await draftsOfMissingRecords(tx, ports, { branchId: connection.branchId, heads }),
-    ofTheirKeys: new Map(
-      ofTheirKeys.map((row) => [movementKey(row.sourceEventName, row.sourceMovementId), row]),
-    ),
+    ofTheirKeys: deliveriesByMovement(ofTheirKeys),
   };
   return heads.map((head) => settleOrClaim(head, facts, context));
 }
@@ -258,6 +257,8 @@ const claimResultSchema = z.object({
       action: z.enum(claimActions),
     }),
   ),
+  /** The leases were set for this limit, so the calls of the round have to keep to it. */
+  adapterTimeoutSeconds: z.number().int(),
   /** Deliveries whose turn it was, and that need no call: skipped, or stopped for a person. */
   settled: z.number().int().min(0),
 });
@@ -299,16 +300,17 @@ export function claimDeliveriesCommand(
 
       const changes = [...takenOver, ...due];
       const attempts = changes.flatMap(({ attempt }) => attempt ?? []);
-      await insertAttempts(tx, { run, attempts, stamp });
+      const written = await insertAttempts(tx, { run, attempts, stamp });
       const claimed = due.flatMap(({ after, action }) =>
         action ? [{ deliveryId: after.id, version: after.version, action }] : [],
       );
       const { adapterTimeoutSeconds } = connection;
       return {
-        result: { claimed, settled: due.length - claimed.length },
+        result: { claimed, adapterTimeoutSeconds, settled: due.length - claimed.length },
         auditedRows: [
           await extendRun(tx, run, { adapterTimeoutSeconds, stamp }),
           ...changes.map((change) => deliveryAudit(change.before, change)),
+          ...written.map(attemptAudit),
         ],
       };
     },

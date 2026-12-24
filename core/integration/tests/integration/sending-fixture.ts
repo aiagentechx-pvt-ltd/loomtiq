@@ -44,6 +44,9 @@ export const storedDeliveries = () =>
     tx.select().from(delivery).orderBy(asc(delivery.createdAt), asc(delivery.id)),
   );
 
+export const deliveryOf = async (deliveryId: string) =>
+  (await storedDeliveries()).find(({ id }) => id === deliveryId);
+
 export const storedAttempts = () =>
   asUser(database, administrator(), (tx) =>
     tx.select().from(deliveryAttempt).orderBy(asc(deliveryAttempt.createdAt)),
@@ -54,6 +57,18 @@ export const storedRuns = () =>
 
 export const changeConnection = (values: Partial<typeof connection.$inferInsert>) =>
   asUser(database, administrator(), (tx) => tx.update(connection).set(values));
+
+/** Changes the deliveries that have this id or status. */
+export const changeDeliveries = (
+  where: { readonly id: string } | { readonly status: NonNullable<NewDelivery['status']> },
+  values: Partial<typeof delivery.$inferInsert>,
+) =>
+  asUser(database, administrator(), (tx) =>
+    tx
+      .update(delivery)
+      .set(values)
+      .where('id' in where ? eq(delivery.id, where.id) : eq(delivery.status, where.status)),
+  );
 
 /** As when the worker of every open run stopped long ago. */
 export const expireRuns = () =>

@@ -71,13 +71,17 @@ async function openLine(args: {
   });
 }
 
-const workbook = (document: string | null, rows: (string | null)[][]) =>
+const workbook = (
+  document: string | null,
+  rows: (string | null)[][],
+  documentDate: string | null = '2026-12-01',
+) =>
   writeXlsx([
     {
       name: 'Packages',
       headerBlock: [
         ['Supplier document number', document],
-        ['Document date', '2026-12-01'],
+        ['Document date', documentDate],
       ],
       headers,
       rows,
@@ -141,24 +145,23 @@ async function assertPreviewWritesNothing(document: string, orderNumber: string)
   expect(await leftBehind(home().user)).toEqual(beforeCommands);
 }
 
-/** Write one quantity cell as a real spreadsheet number (float noise). */
-async function withNumericQuantity(
+/** Write one cell of a package's row as a spreadsheet holds it: a number with float noise, or a formula. */
+async function withPackageCell(
   bytes: Uint8Array,
   packageName: string,
-  quantity: number,
+  { header, value }: { header: string; value: ExcelJS.CellValue },
 ): Promise<Uint8Array> {
   const book = new ExcelJS.Workbook();
   // exceljs types ask for their own Buffer type but accept any byte buffer at runtime.
   await book.xlsx.load(Buffer.from(bytes) as never);
   const sheet = book.getWorksheet('Packages');
   if (sheet === undefined) throw new Error('Packages sheet missing');
-  const quantityColumn = 7;
   let target: ExcelJS.Row | undefined;
   sheet.eachRow((row) => {
     if (row.getCell(4).text === packageName) target = row;
   });
   if (target === undefined) throw new Error(`Package ${packageName} missing`);
-  target.getCell(quantityColumn).value = quantity;
+  target.getCell(headers.indexOf(header) + 1).value = value;
   const out = await book.xlsx.writeBuffer();
   return new Uint8Array(out);
 }
@@ -465,7 +468,10 @@ describe('packing list preview', () => {
         unit: 'MTR',
       }),
     ]);
-    const body = await withNumericQuantity(textBody, 'P7', 0.30000000000000004);
+    const body = await withPackageCell(textBody, 'P7', {
+      header: 'Quantity',
+      value: 0.30000000000000004,
+    });
     const bad = await previewPackingList(reader, { payload: payloadOf(), fileBytes: body });
     expect(bad.readyCount + bad.refusedCount).toBe(7);
     expect(bad.rows.flatMap((row) => row.issues.map((issue) => issue.code))).toEqual(
@@ -607,6 +613,104 @@ describe('packing list preview', () => {
         fileBytes: csv,
       }),
     ).rejects.toMatchObject({ code: 'WRITE-001', fields: [{ field: 'file' }] });
+  });
+
+  it('#1312 TC2 names the rows without a weight and leaves them ready', async () => {
+    const { number } = await openLine({ itemId: itemA, lineNumber: 1, orderedUnit: 'MTR' });
+    const row = { order: number, line: '1', item: 'ITEM-A', qty: '10', unit: 'MTR' };
+    const fileBytes = await workbook('PL-1312', [
+      pkg({ ...row, name: 'P1', net: '5', gross: '6', weightUnit: 'KGM' }),
+      pkg({ ...row, name: 'P2', gross: '6', weightUnit: 'KGM' }),
+      pkg({ ...row, name: 'P3' }),
+    ]);
+
+    const preview = await previewPackingList(readerFor(home().user, directory), {
+      payload: payloadOf(),
+      fileBytes,
+    });
+
+    expect(preview.missingValues).toEqual([
+      { field: 'netWeight', rowNumbers: [5, 6] },
+      { field: 'grossWeight', rowNumbers: [6] },
+    ]);
+    expect([preview.readyCount, preview.refusedCount]).toEqual([3, 0]);
+  });
+
+  it('#1312 TC3 names the row of a weight formula that was saved without its result', async () => {
+    const { number } = await openLine({ itemId: itemA, lineNumber: 1, orderedUnit: 'MTR' });
+    const calculated = pkg({
+      order: number,
+      line: '1',
+      item: 'ITEM-A',
+      name: 'P1',
+      qty: '10',
+      unit: 'MTR',
+      net: '5',
+      gross: '6',
+      weightUnit: 'KGM',
+    });
+    const fileBytes = await withPackageCell(await workbook('PL-1312', [calculated]), 'P1', {
+      header: 'Net weight',
+      value: { formula: 'J4-1' },
+    });
+
+    const preview = await previewPackingList(readerFor(home().user, directory), {
+      payload: payloadOf(),
+      fileBytes,
+    });
+
+    expect(preview.missingValues).toEqual([{ field: 'netWeight', rowNumbers: [4] }]);
+  });
+
+  it('#1312 TC4 names nothing for the weight columns a file does not have', async () => {
+    const { number } = await openLine({ itemId: itemA, lineNumber: 1, orderedUnit: 'MTR' });
+    const weightColumns = 3;
+    const row = pkg({
+      order: number,
+      line: '1',
+      item: 'ITEM-A',
+      name: 'P1',
+      qty: '10',
+      unit: 'MTR',
+    });
+    const fileBytes = await writeXlsx([
+      {
+        name: 'Packages',
+        headerBlock: [['Supplier document number', 'PL-1312'], ['Document date']],
+        headers: headers.slice(0, -weightColumns),
+        rows: [row.slice(0, -weightColumns)],
+      },
+    ]);
+
+    const preview = await previewPackingList(readerFor(home().user, directory), {
+      payload: payloadOf(),
+      fileBytes,
+    });
+
+    expect(preview.missingValues).toEqual([]);
+    expect(preview.readyCount).toBe(1);
+  });
+
+  it.each([
+    { stated: '2026-12-01', shown: '2026-12-01' },
+    { stated: null, shown: null },
+  ])('#1312 TC7 shows $shown for the document date $stated', async ({ stated, shown }) => {
+    const { number } = await openLine({ itemId: itemA, lineNumber: 1, orderedUnit: 'MTR' });
+    const row = pkg({
+      order: number,
+      line: '1',
+      item: 'ITEM-A',
+      name: 'P1',
+      qty: '10',
+      unit: 'MTR',
+    });
+
+    const preview = await previewPackingList(readerFor(home().user, directory), {
+      payload: payloadOf(),
+      fileBytes: await workbook('PL-1312', [row], stated),
+    });
+
+    expect(preview.supplierDocumentDate).toBe(shown);
   });
 
   it('PUR-T10b TC8 writes no expected receipt and no command receipt', async () => {

@@ -1,5 +1,5 @@
 import ExcelJS from 'exceljs';
-import { applyMapping, createXlsxParser, ImportParseError, parseCsv } from '../src';
+import { applyMapping, createXlsxParser, ImportParseError, parseCsv, type TargetField } from '../src';
 import { fixture, isoSpec } from './helpers';
 
 describe('parseCsv', () => {
@@ -147,11 +147,13 @@ describe('createXlsxParser', () => {
     expect(table.rows[0]?.cells[0]).toBe('YARN-C');
   });
 
-  it.each<{ kind: string; value: ExcelJS.CellValue }>([
+  const zeroCells: { kind: string; value: ExcelJS.CellValue }[] = [
     { kind: 'the number 0', value: 0 },
     { kind: 'a formula that gives 0', value: { formula: 'C2', result: 0 } },
     { kind: 'a formula that gives false', value: { formula: 'FALSE()', result: false } },
-  ])('#1305 TC1 refuses $kind in a cell with a date format', async ({ value }) => {
+  ];
+
+  it.each(zeroCells)('#1305 TC1 refuses $kind in a cell with a date format', async ({ value }) => {
     const table = await parseSheetWithRow([value, 'Yarn'], (sheet) => {
       sheet.getCell('A2').numFmt = 'yyyy-mm-dd';
     });
@@ -164,6 +166,74 @@ describe('createXlsxParser', () => {
     expect(row?.issues).toMatchObject([{ field: 'openedOn', code: 'invalid' }]);
     expect(row?.issues[0]?.message).toContain('not a valid date');
     expect(row?.values).toEqual({});
+  });
+
+  // exceljs cannot write these settings, so the workbooks are fixtures with 1 Apr 2025 in A2.
+  it.each([
+    { setting: 'date1904="false"', file: 'date-system-1900-false.xlsx' },
+    { setting: 'date1904="0"', file: 'date-system-1900-zero.xlsx' },
+    { setting: 'date1904 = "true"', file: 'date-system-1904-spaced.xlsx' },
+  ])('#1321 TC2 reads a date as shown in a workbook with $setting', async ({ file }) => {
+    const table = await createXlsxParser().parse(fixture(file));
+    expect(table.rows[0]?.cells[0]).toEqual(new Date(Date.UTC(2025, 3, 1)));
+  });
+
+  describe('in a workbook with the 1904 date system', () => {
+    /** Maps a row whose cell A2 has a date format to one field of the given type. */
+    async function mapRowWithDateCell(value: ExcelJS.CellValue, type: TargetField['type'] = 'date') {
+      const table = await parseSheetWithRow([value, 'Yarn'], (sheet) => {
+        sheet.workbook.properties.date1904 = true;
+        sheet.getCell('A2').numFmt = 'yyyy-mm-dd';
+      });
+      const [row] = applyMapping(
+        table,
+        { sourceSystem: 'sheet', entity: 'item', columns: [{ source: 'A', target: 'openedOn' }] },
+        [{ name: 'openedOn', type }],
+        isoSpec,
+      );
+      return row;
+    }
+
+    it.each([...zeroCells, { kind: 'a formula that gives less than 0', value: { formula: 'C2-1', result: -1 } }])('#1316 TC1 refuses $kind in a cell with a date format', async ({ value }) => {
+      const row = await mapRowWithDateCell(value);
+      expect(row?.issues).toMatchObject([{ field: 'openedOn', code: 'invalid' }]);
+      expect(row?.issues[0]?.message).toContain('not a valid date');
+      expect(row?.values).toEqual({});
+    });
+
+    it.each(['text', 'decimal'] as const)('#1316 TC1 does not take the 0 for a value of a %s field', async (type) => {
+      const row = await mapRowWithDateCell(0, type);
+      expect(row?.issues).toMatchObject([{ field: 'openedOn', code: 'invalid' }]);
+    });
+
+    it('#1316 TC2 reads a real date', async () => {
+      const row = await mapRowWithDateCell(new Date(Date.UTC(2025, 3, 1)));
+      expect(row).toMatchObject({ values: { openedOn: '2025-04-01' }, issues: [] });
+    });
+
+    it('#1321 TC1 reads the dates of a workbook that LibreOffice saved', async () => {
+      // LibreOffice writes the setting as date1904="true". Row 2 holds 1 Apr 2025 in A, and in B a
+      // formula giving 0 with a date format.
+      const table = await createXlsxParser().parse(fixture('date-system-1904-true.xlsx'));
+      const [row] = applyMapping(
+        table,
+        {
+          sourceSystem: 'sheet',
+          entity: 'item',
+          columns: [
+            { source: 'A', target: 'openedOn' },
+            { source: 'B', target: 'closedOn' },
+          ],
+        },
+        [
+          { name: 'openedOn', type: 'date' },
+          { name: 'closedOn', type: 'date' },
+        ],
+        isoSpec,
+      );
+      expect(row?.values).toEqual({ openedOn: '2025-04-01' });
+      expect(row?.issues).toMatchObject([{ field: 'closedOn', code: 'invalid' }]);
+    });
   });
 
   it('rejects a file that is not a workbook and a missing sheet', async () => {

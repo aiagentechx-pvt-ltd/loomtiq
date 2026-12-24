@@ -1,4 +1,5 @@
-import type { Cell as SheetCell } from 'exceljs';
+import { Readable } from 'node:stream';
+import type { Cell as SheetCell, Workbook } from 'exceljs';
 import { buildTable } from './table';
 import { ImportParseError, type Cell, type RawTable } from './types';
 
@@ -27,6 +28,42 @@ function readCell({ master }: SheetCell, formulaValueType: SheetCell['type']): C
   return plain(master.type === formulaValueType ? master.result : master.value);
 }
 
+/** What exceljs makes of a 0 in a cell with a date format, in the 1900 and in the 1904 date system. */
+const ZERO_IN_1900_SYSTEM = Date.UTC(1899, 11, 30);
+const ZERO_IN_1904_SYSTEM = Date.UTC(1904, 0, 1);
+
+/**
+ * Gives a 0 of the 1904 system, or less, as the 1900 system gives a 0, so that every field refuses it.
+ * A formula on an empty cell gives 0. A real 1 Jan 1904 is stored as the same 0, so it is refused too.
+ */
+function withZeroAsIn1900System(cell: Cell): Cell {
+  return cell instanceof Date && cell.getTime() <= ZERO_IN_1904_SYSTEM ? new Date(ZERO_IN_1900_SYSTEM) : cell;
+}
+
+/** The step of exceljs that reads `xl/workbook.xml`, before it reads any date. Its types leave it out. */
+interface WorkbookPartReader {
+  parseWorkbook(part: Readable): Promise<{ properties: { date1904?: boolean } }>;
+}
+
+const SAYS_1904_WITH_TRUE = /<workbookPr\b[^<>]*\sdate1904\s*=\s*["']true["']/;
+
+/**
+ * Replaces the step of exceljs that reads the date system, for this workbook only. exceljs knows only
+ * `date1904="1"`. LibreOffice writes "true", and without this every date is read four years early.
+ */
+function recognizeDateSystem(workbook: Workbook): void {
+  const reader = workbook.xlsx as unknown as WorkbookPartReader;
+  const parseWorkbook = reader.parseWorkbook.bind(reader);
+  reader.parseWorkbook = async (part) => {
+    const chunks: string[] = [];
+    for await (const chunk of part) chunks.push(String(chunk));
+    // Pass the chunks on, not the joined text: exceljs holds all parsed tags of one chunk in memory at once.
+    const parsed = await parseWorkbook(Readable.from(chunks));
+    const date1904 = parsed.properties.date1904 || SAYS_1904_WITH_TRUE.test(chunks.join(''));
+    return { ...parsed, properties: { ...parsed.properties, date1904 } };
+  };
+}
+
 function withoutTrailingBlanks(cells: Cell[]): Cell[] {
   let end = cells.length;
   while (end > 0 && (cells[end - 1] === null || cells[end - 1] === '')) end -= 1;
@@ -47,6 +84,7 @@ export function createXlsxParser(): SheetParser {
       }
       const { default: ExcelJS } = await import('exceljs');
       const workbook = new ExcelJS.Workbook();
+      recognizeDateSystem(workbook);
       try {
         // exceljs types ask for ArrayBuffer but accept any byte buffer at runtime.
         await workbook.xlsx.load(Buffer.from(bytes) as unknown as ArrayBuffer);
@@ -61,7 +99,8 @@ export function createXlsxParser(): SheetParser {
       sheet.eachRow({ includeEmpty: false }, (row, rowNumber) => {
         const cells: Cell[] = [];
         for (let c = 1; c <= sheet.columnCount; c += 1) {
-          cells.push(readCell(row.getCell(c), ExcelJS.ValueType.Formula));
+          const cell = readCell(row.getCell(c), ExcelJS.ValueType.Formula);
+          cells.push(workbook.properties.date1904 ? withZeroAsIn1900System(cell) : cell);
         }
         if (cells.some((c) => c !== null && c !== '')) records.push({ rowNumber, cells });
       });

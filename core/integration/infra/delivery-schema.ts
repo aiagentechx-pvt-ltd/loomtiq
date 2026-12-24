@@ -181,7 +181,7 @@ export const delivery = integration.table(
     unitMappingsVersion: integer('unit_mappings_version'),
     errorClass: text('error_class', { enum: errorClasses }),
     errorMessage: text('error_message'),
-    /** The external system's answer. No length limit: refusing one would lose a posted document. */
+    /** The external system's answer. `ask-adapter.ts` checks that its text can be stored. */
     externalSystem: text('external_system'),
     externalDocumentNumber: text('external_document_number'),
     externalYear: text('external_year'),
