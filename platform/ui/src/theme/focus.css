@@ -1175,6 +1175,18 @@
   font-size: 12px;
 }
 
+/* Links at the end of a plain card's title are as quiet as a caption there. */
+.lq-section-plain .lq-section-card-end > nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+}
+
+.lq-section-plain .lq-section-card-end .ant-btn-link {
+  padding-inline: 0;
+  font-size: 12px;
+}
+
 .lq-section-inset {
   background: var(--lq-muted);
   border-radius: 8px;
@@ -1827,6 +1839,12 @@
 
 .lq-plan-table-scroll[data-rows='compact'] > .lq-plan-table thead th {
   padding: 0 10px;
+}
+
+/* A link starts where its column's heading does. */
+.lq-plan-table-scroll[data-rows='compact'] > .lq-plan-table td .ant-btn-link {
+  padding-inline: 0;
+  font-size: inherit;
 }
 
 .lq-plan-table-scroll[data-rows='compact'] > .lq-plan-table tbody tr:last-child > * {
