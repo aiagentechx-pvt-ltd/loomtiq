@@ -1,4 +1,4 @@
-import { useCallback, useState, type ReactNode } from 'react';
+import { useCallback, useState } from 'react';
 import { useNavigate } from 'react-router';
 import type { InboundSummary, ReportPeriod, WorklistPage, WorklistRow } from '@loomtiq/contracts';
 import {
@@ -17,24 +17,15 @@ import {
   Button,
   ColumnPair,
   EmptyState,
-  ErrorState,
   FactList,
   formatPlainDate,
-  LoadingState,
-  SectionCard,
   textOrDash,
-  useLoaded,
 } from '@loomtiq/ui/form';
-import {
-  AccessDenied,
-  PageFrame,
-  useMessages,
-  type Crumb,
-  type MessageKey,
-} from '@loomtiq/ui/shell';
+import { AccessDenied, PageFrame, useMessages, type Crumb } from '@loomtiq/ui/shell';
 import { useSession } from '../../session/session';
 import { allows } from '../registry';
 import { ExecutiveTiles } from './executive-tiles';
+import { LoadedCard, useRetry } from './loaded-card';
 import { PeriodFilter } from './period-filter';
 
 const crumbs: Crumb[] = [{ labelKey: 'nav.overview' }, { labelKey: 'nav.overview.executive' }];
@@ -50,54 +41,6 @@ const STOCK_PATH = '/inventory/stock';
 
 type InboundSummaryApi = Pick<PurchasingReadApi, 'inboundSummary'>;
 type WorklistApi = Pick<QualityReadApi, 'worklist'>;
-
-interface CardBodyProps<Value> {
-  /** Wrap it in `useCallback`, as `useLoaded` asks. */
-  load: () => Promise<Value>;
-  errorKey: MessageKey;
-  children: (value: Value) => ReactNode;
-}
-
-function CardBody<Value>({
-  load,
-  errorKey,
-  onRetry,
-  children,
-}: CardBodyProps<Value> & { onRetry: () => void }) {
-  const read = useLoaded(load);
-  if (read.kind === 'loading') {
-    return <LoadingState />;
-  }
-  if (read.kind === 'failed') {
-    return <ErrorState titleKey={errorKey} onRetry={onRetry} />;
-  }
-  return children(read.value);
-}
-
-/** How often the person asked to try again. As a key it mounts its card anew, so that card alone reads again. */
-function useRetry() {
-  const [attempt, setAttempt] = useState(0);
-  const retry = () => {
-    setAttempt((previous) => previous + 1);
-  };
-  return { attempt, retry };
-}
-
-interface LoadedCardProps<Value> extends CardBodyProps<Value> {
-  titleKey: MessageKey;
-  headerEnd: ReactNode;
-}
-
-/** A card over one read, with that read's own loading and failed states. */
-function LoadedCard<Value>({ titleKey, headerEnd, ...body }: LoadedCardProps<Value>) {
-  const t = useMessages();
-  const { attempt, retry } = useRetry();
-  return (
-    <SectionCard title={t(titleKey)} headerEnd={headerEnd}>
-      <CardBody key={attempt} {...body} onRetry={retry} />
-    </SectionCard>
-  );
-}
 
 function ArrivalsCard({ api }: { api: InboundSummaryApi }) {
   const t = useMessages();

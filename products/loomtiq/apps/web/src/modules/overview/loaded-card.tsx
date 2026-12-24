@@ -1,0 +1,51 @@
+import { useState, type ReactNode } from 'react';
+import { ErrorState, LoadingState, SectionCard, useLoaded } from '@loomtiq/ui/form';
+import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
+
+interface CardBodyProps<Value> {
+  /** Wrap it in `useCallback`, as `useLoaded` asks. */
+  load: () => Promise<Value>;
+  errorKey: MessageKey;
+  children: (value: Value) => ReactNode;
+}
+
+function CardBody<Value>({
+  load,
+  errorKey,
+  onRetry,
+  children,
+}: CardBodyProps<Value> & { onRetry: () => void }) {
+  const read = useLoaded(load);
+  if (read.kind === 'loading') {
+    return <LoadingState />;
+  }
+  if (read.kind === 'failed') {
+    return <ErrorState titleKey={errorKey} onRetry={onRetry} />;
+  }
+  return children(read.value);
+}
+
+/** How often the person asked to try again. As a key it mounts its card anew, so that card alone reads again. */
+export function useRetry() {
+  const [attempt, setAttempt] = useState(0);
+  const retry = () => {
+    setAttempt((previous) => previous + 1);
+  };
+  return { attempt, retry };
+}
+
+interface LoadedCardProps<Value> extends CardBodyProps<Value> {
+  titleKey: MessageKey;
+  headerEnd: ReactNode;
+}
+
+/** A card over one read, with that read's own loading and failed states. */
+export function LoadedCard<Value>({ titleKey, headerEnd, ...body }: LoadedCardProps<Value>) {
+  const t = useMessages();
+  const { attempt, retry } = useRetry();
+  return (
+    <SectionCard title={t(titleKey)} headerEnd={headerEnd}>
+      <CardBody key={attempt} {...body} onRetry={retry} />
+    </SectionCard>
+  );
+}
