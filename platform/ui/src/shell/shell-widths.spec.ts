@@ -34,10 +34,10 @@ function valuesOf(selector: string, property: string): [condition: string, value
 }
 
 describe('shell rules for narrow screens', () => {
-  it('#1349 TC1 #1369 TC3 the header search takes up to 560px, and is a 36px button on a narrow frame only', () => {
+  it('#1349 TC1 #1369 TC3 the header search takes up to 560px, and is a 40px button on a narrow frame only', () => {
     expect(valuesOf('.lq-search-trigger', 'flex')).toEqual([[EVERY_WIDTH, '0 4 560px']]);
     expect(valuesOf('button.lq-search-trigger', 'flex')).toEqual([[NARROW_FRAME, '0 0 auto']]);
-    expect(valuesOf('button.lq-search-trigger', 'width')).toEqual([[NARROW_FRAME, '36px']]);
+    expect(valuesOf('button.lq-search-trigger', 'width')).toEqual([[NARROW_FRAME, '40px']]);
   });
 
   it('#1349 TC2 the narrow button shows its icon alone, with no cut-off text or key', () => {

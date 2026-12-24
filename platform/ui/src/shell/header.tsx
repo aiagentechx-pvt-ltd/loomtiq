@@ -565,7 +565,7 @@ export function UserMenu({
         aria-label={t('shell.user.menu')}
         aria-haspopup="menu"
         aria-expanded={open}
-        icon={avatar(shellMetrics.avatar, shellMetrics.keyHintFontSize)}
+        icon={avatar(shellMetrics.avatar, shellMetrics.avatarFontSize)}
       />
     </Dropdown>
   );
@@ -586,7 +586,7 @@ export function Brand({ logoUrl }: { logoUrl?: string }) {
         className="lq-wordmark"
         style={{
           fontSize: token.fontSizeLG,
-          fontWeight: token.fontWeightStrong,
+          fontWeight: 'var(--lq-font-weight-heading)',
           color: token.colorTextHeading,
         }}
       >
@@ -1374,7 +1374,7 @@ export function HeaderActions({
   const t = useMessages();
   const { token } = theme.useToken();
   return (
-    <Flex align="center" gap={token.sizeXXS} style={{ flex: 'none' }}>
+    <Flex align="center" gap={token.sizeXS} style={{ flex: 'none' }}>
       {onCreate ? (
         <Button aria-label={t('shell.create')} icon={<IconPlus />} onClick={onCreate} />
       ) : null}

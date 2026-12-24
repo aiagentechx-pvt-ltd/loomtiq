@@ -10,7 +10,11 @@ import { SectionCard } from '../components/section-card';
 import { Stack } from '../components/patterns';
 import * as pageFrameStories from '../stories/PageFrame.stories';
 import { UiKitProvider } from '../provider/ui-provider';
+import { en } from '@loomtiq/i18n';
+import { LayoutProvider } from './layout/layout-provider';
+import { defaultLayout } from './layout/config';
 import { PageFrame } from './page-frame';
+import { ShellFrame } from './shell-frame';
 
 afterEach(() => {
   cleanup();
@@ -121,4 +125,36 @@ describe('PageFrame body gap', () => {
     const results = await axe.run(document.body, { resultTypes: ['violations'] });
     expect(results.violations.map((violation) => violation.id)).toEqual([]);
   });
+});
+
+describe('PageFrame breadcrumb', () => {
+  it.each(['shell', 'page'] as const)(
+    '#1369 TC10 stands in a bar of its own over the full width, with the page chrome in the %s',
+    async (pageChrome) => {
+      render(
+        <LayoutProvider
+          storage={{ getItem: () => null, setItem: () => undefined }}
+          initialLayout={{ pageChrome }}
+        >
+          <ShellFrame
+            config={{ ...defaultLayout, pageChrome }}
+            navigation={[]}
+            onNavigate={() => undefined}
+            onConfigChange={() => undefined}
+          >
+            <PageFrame
+              crumbs={[{ labelKey: 'nav.masterData' }, { labelKey: 'nav.masterData.organisation' }]}
+              titleKey="nav.masterData.organisation"
+            />
+          </ShellFrame>
+        </LayoutProvider>,
+      );
+      const bar = (await screen.findByText(en['nav.masterData'])).closest('.lq-breadcrumb');
+      expect(bar).not.toBeNull();
+      expect(bar).not.toContainElement(screen.getByRole('heading', { level: 1 }));
+      const region = bar?.closest<HTMLElement>('[style*="--lq-page-inset-inline"]');
+      const inset = region?.style.getPropertyValue('--lq-page-inset-inline');
+      expect(inset).toBe(region?.style.paddingLeft);
+    },
+  );
 });

@@ -182,6 +182,7 @@ export const IconBellLine = glyph(
     <path d="M10.268 21a2 2 0 0 0 3.464 0" />
     <path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" />
   </>,
+  shellMetrics.glyphSizeLarge,
 );
 
 export const IconHelpdesk = glyph(
@@ -202,14 +203,14 @@ export const IconHelp = glyph(
 );
 
 /** The loomtiq ring mark: a ring in the text colour round a gold dot (the chrome marker). */
-export function BrandMark() {
+export function BrandMark({ size = shellMetrics.brandMark }: { size?: number }) {
   return (
     <svg
       aria-hidden="true"
-      width="22"
-      height="22"
+      className="lq-brand-mark"
+      width={size}
+      height={size}
       viewBox="0 0 22 22"
-      style={{ flex: 'none', display: 'block' }}
     >
       <circle cx="11" cy="11" r="9" fill="none" stroke="currentColor" strokeWidth="2.2" />
       <circle cx="11" cy="11" r="3.4" style={{ fill: 'var(--lq-chrome-marker)' }} />
@@ -221,15 +222,6 @@ const IconHome = glyph(
   <>
     <path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" />
     <path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-  </>,
-);
-
-const IconCart = glyph(
-  <>
-    <path d="m2.05 2.05 1.099-.028a1 1 0 0 1 1.008.815l2.69 14.347A1 1 0 0 0 7.83 18H18" />
-    <path d="M4.563 5h16.435a1 1 0 0 1 .981 1.204l-1.026 6.226A2 2 0 0 1 18.962 14H6.25" />
-    <circle cx="18" cy="20" r="2" />
-    <circle cx="8" cy="20" r="2" />
   </>,
 );
 
@@ -287,10 +279,17 @@ const IconDatabase = glyph(
   </>,
 );
 
-const IconShieldCheck = glyph(
+const IconInspection = glyph(
   <>
-    <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
-    <path d="m9 12 2 2 4-4" />
+    <circle cx="10.5" cy="10.5" r="6.5" />
+    <path d="m15.5 15.5 5 5M7.8 10.6l2 2 3.6-3.6" />
+  </>,
+);
+
+const IconShelves = glyph(
+  <>
+    <rect x="3" y="3.5" width="18" height="17" rx="1.5" />
+    <path d="M3 9.2h18M3 14.8h18M9 3.5v17" />
   </>,
 );
 
@@ -300,15 +299,6 @@ const IconUsers = glyph(
     <circle cx="9" cy="7" r="4" />
     <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
     <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-  </>,
-);
-
-const IconChart = glyph(
-  <>
-    <path d="M3 3v16a2 2 0 0 0 2 2h16" />
-    <path d="M18 17V9" />
-    <path d="M13 17V5" />
-    <path d="M8 17v-3" />
   </>,
 );
 
@@ -331,8 +321,9 @@ const IconPlug = glyph(
 /** Module rail icons by `NavGroup.iconKey`; a module without one shows a monogram. */
 export const moduleIcons: Readonly<Record<string, ComponentType>> = {
   home: IconHome,
-  purchasing: IconCart,
-  inventory: IconBox,
+  purchasing: IconBox,
+  'supplier-portal': IconTruck,
+  inventory: IconShelves,
   production: IconFactory,
   sales: IconTag,
   finance: IconLandmark,
@@ -341,10 +332,11 @@ export const moduleIcons: Readonly<Record<string, ComponentType>> = {
   processing: IconFactory,
   logistics: IconTruck,
   'master-data': IconDatabase,
-  quality: IconShieldCheck,
+  quality: IconInspection,
   workforce: IconUsers,
-  reporting: IconChart,
+  reporting: IconGrid,
   connectors: IconPlug,
+  support: IconHelpdesk,
   administration: IconSliders,
   more: IconGrid,
 };

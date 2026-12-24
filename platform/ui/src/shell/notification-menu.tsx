@@ -6,6 +6,9 @@ import { useBranchClock, useMessages } from '../provider/use-ui';
 import { IconBellLine, IconCheck, IconHelpdesk, IconRotateCcw } from './glyphs';
 import { WidgetFailed, WidgetSkeleton } from './home/widget-frame';
 
+/** Draws the count inside the button's corner, so the header does not cut it. */
+const BADGE_OFFSET: [number, number] = [-8, 8];
+
 export type NotificationTone = 'info' | 'success' | 'warning' | 'error';
 
 export interface NotificationRow {
@@ -305,7 +308,7 @@ export function NotificationMenu(props: NotificationMenuProps) {
     onOpenChange?.(next);
   };
   return (
-    <Badge count={unread} overflowCount={badgeLimit}>
+    <Badge count={unread} overflowCount={badgeLimit} offset={BADGE_OFFSET}>
       {/* Badge wraps Dropdown so the Button stays the trigger antd can ref and click. */}
       <Dropdown
         trigger={['click']}

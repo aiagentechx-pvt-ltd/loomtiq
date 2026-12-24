@@ -259,4 +259,19 @@ describe('The rail with pins', () => {
     );
     expect(screen.getByRole('dialog', { name: 'All modules' })).toBeTruthy();
   });
+
+  it('#1369 TC9 More closes the launcher too, and has the focus back when Escape closes it', async () => {
+    renderShell();
+    const more = within(screen.getByRole('navigation', { name: 'Modules' })).getByRole('button', {
+      name: 'More',
+    });
+    fireEvent.click(more);
+    const launcher = screen.getByRole('dialog', { name: 'All modules' });
+    await waitFor(() => expect(within(launcher).getByRole('searchbox')).toHaveFocus());
+    fireEvent.keyDown(launcher, { key: 'Escape' });
+    await waitFor(() => expect(more).toHaveFocus());
+    fireEvent.click(more);
+    fireEvent.click(more);
+    expect(allModules()).toHaveAttribute('aria-expanded', 'false');
+  });
 });

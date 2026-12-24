@@ -41,7 +41,7 @@ export function ModulesLauncherPanel({
 }: {
   open: boolean;
   /** The button that opened the sheet. Focus returns to it when the sheet closes. */
-  opener: RefObject<HTMLButtonElement | null>;
+  opener: RefObject<HTMLElement | null>;
   /** The modules the user holds, in navigation order, without fixed ones such as My Home. */
   modules: readonly NavGroup[];
   selectedKey?: string;
