@@ -3,6 +3,7 @@ import type { Health } from '@loomtiq/contracts';
 import { Select, Stack } from '@loomtiq/ui/form';
 import { PageFrame, useMessages, type Crumb } from '@loomtiq/ui/shell';
 import { CloseDeliveryDialog } from './close-delivery-dialog';
+import { connectionOptions } from './connection-options';
 import { DeliveryDetailCard } from './delivery-detail-card';
 import { DeliveryProblem } from './delivery-problem';
 import { ErrorQueueCard } from './error-queue-card';
@@ -45,11 +46,6 @@ function ConnectionFilter({
   onChange: (connectionId: string | undefined) => void;
 }) {
   const t = useMessages();
-  const options = connections.map(({ connection }) => ({
-    value: connection.id,
-    label: connection.name,
-  }));
-  const isListed = options.some(({ value }) => value === connectionId);
   return (
     <Select
       aria-label={t('integration.flows.filter')}
@@ -58,11 +54,7 @@ function ConnectionFilter({
       disabled={isDisabled}
       options={[
         { value: ALL_CONNECTIONS, label: t('integration.flows.allConnections') },
-        ...options,
-        // Its name is not known until the health is read.
-        ...(connectionId === undefined || isListed
-          ? []
-          : [{ value: connectionId, label: t('integration.runs.thisConnection') }]),
+        ...connectionOptions(connections, connectionId, t),
       ]}
       onChange={(chosen) => onChange(chosen === ALL_CONNECTIONS ? undefined : chosen)}
     />

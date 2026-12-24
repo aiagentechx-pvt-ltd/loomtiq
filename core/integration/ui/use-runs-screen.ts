@@ -31,13 +31,6 @@ export function useRunsScreen(api: IntegrationApi, startConnectionId: string | u
     onProblem: readAgain,
   });
 
-  /** A refusal is over. A command whose result is not known stays, and the page offers it. */
-  function dropRefusal() {
-    if (commands.sendAgain === null) {
-      commands.clearProblem();
-    }
-  }
-
   return {
     connectionId,
     health,
@@ -53,15 +46,15 @@ export function useRunsScreen(api: IntegrationApi, startConnectionId: string | u
         setOpened(null);
       }
       queue.clearPicked();
-      dropRefusal();
+      commands.dropRefusal();
     },
     openDialog: (chosen: ClosingDelivery) => {
-      dropRefusal();
+      commands.dropRefusal();
       setClosing(chosen);
     },
     closeDialog: () => {
       setClosing(null);
-      dropRefusal();
+      commands.dropRefusal();
     },
   };
 }
