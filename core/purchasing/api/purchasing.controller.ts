@@ -33,7 +33,7 @@ import { discardGoodsReceiptDraftCommand } from '../application/goods-receipt-di
 import { saveGoodsReceiptDraftCommand } from '../application/goods-receipt-draft';
 import { recordUnloadingCommand } from '../application/goods-receipt-unloading';
 import { saveSupplierWaitingTermsCommand } from '../application/supplier-waiting-terms';
-import type { PurchasingCommandOptions } from '../application/options';
+import type { DatedCommandOptions, PurchasingCommandOptions } from '../application/options';
 import { readInboundBoard } from '../application/read-board';
 import { readInboundSummary } from '../application/read-board-summary';
 import {
@@ -70,6 +70,7 @@ import {
 import {
   assertSameDocument,
   commandOptions,
+  datedCommandOptions,
   reader,
   sendStoredFile,
   writeCaller,
@@ -362,13 +363,7 @@ export class PurchasingController {
   @HttpCode(HttpStatus.OK)
   @RequirePermission(permissionKey(goodsReceiptSave))
   async saveDraft(@Req() request: PurchasingRequest, @Body() body: unknown) {
-    const principal = signedIn(request);
-    const options = await commandOptions(principal, this.deps);
-    return executeCommand(
-      await writeCaller(principal, this.deps),
-      saveGoodsReceiptDraftCommand(options),
-      body,
-    );
+    return this.runDatedCommand(request, saveGoodsReceiptDraftCommand, body);
   }
 
   @Post('goods-receipts/:id/confirm')
@@ -376,13 +371,7 @@ export class PurchasingController {
   @RequirePermission(permissionKey(goodsReceiptSave))
   async confirm(@Req() request: PurchasingRequest, @Param('id') id: string, @Body() body: unknown) {
     assertSameDocument(id, body, 'goodsReceiptId');
-    const principal = signedIn(request);
-    const options = await commandOptions(principal, this.deps);
-    return executeCommand(
-      await writeCaller(principal, this.deps),
-      confirmGoodsReceiptCommand(options),
-      body,
-    );
+    return this.runDatedCommand(request, confirmGoodsReceiptCommand, body);
   }
 
   @Post('goods-receipts/:id/discard')
@@ -390,13 +379,7 @@ export class PurchasingController {
   @RequirePermission(permissionKey(goodsReceiptCancel))
   async discard(@Req() request: PurchasingRequest, @Param('id') id: string, @Body() body: unknown) {
     assertSameDocument(id, body, 'goodsReceiptId');
-    const principal = signedIn(request);
-    const options = await commandOptions(principal, this.deps);
-    return executeCommand(
-      await writeCaller(principal, this.deps),
-      discardGoodsReceiptDraftCommand(options),
-      body,
-    );
+    return this.runDatedCommand(request, discardGoodsReceiptDraftCommand, body);
   }
 
   @Post('goods-receipts/:id/unloading')
@@ -429,6 +412,17 @@ export class PurchasingController {
       saveSupplierWaitingTermsCommand(options),
       body,
     );
+  }
+
+  /** Runs a command that stamps the business date, which is read before the command starts. */
+  private async runDatedCommand<TInput, TResult>(
+    request: PurchasingRequest,
+    command: (options: DatedCommandOptions) => CommandDefinition<TInput, TResult>,
+    body: unknown,
+  ) {
+    const principal = signedIn(request);
+    const options = await datedCommandOptions(principal, this.deps);
+    return executeCommand(await writeCaller(principal, this.deps), command(options), body);
   }
 
   private async runExpectedReceiptCommand<TInput, TResult>(

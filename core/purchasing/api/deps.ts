@@ -11,7 +11,10 @@ export interface PurchasingDeps {
   readonly ports: PurchasingPorts;
   /** Where a goods receipt's photos are kept; the API streams their bytes. */
   readonly storage: ObjectStorage;
-  /** The business date of a branch. Without it, the board and the summary are refused. */
+  /**
+   * The business date of a branch. Without it, the board, the summary and the commands that stamp a
+   * goods receipt with it are refused.
+   */
   readonly businessDateOf?: (branchId: string) => Promise<string>;
   /** The host's clock for the waiting status. Without it, that read is refused. */
   readonly now?: () => Date;

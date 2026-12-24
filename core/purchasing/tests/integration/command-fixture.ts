@@ -15,7 +15,7 @@ import {
 } from '@loomtiq/testing';
 import { withScopedTransaction, type VerifiedAuthContext } from '@loomtiq/tenancy';
 import { deriveCommandId, type WriteCaller } from '@loomtiq/write';
-import type { NamedRecord, PurchasingCommandOptions, UnitRecord } from '../../index';
+import type { DatedCommandOptions, NamedRecord, UnitRecord } from '../../index';
 import type { EnteredUnits, EntryDecimals } from '../../application/ports';
 import type { PurchasingRequest } from '../../api/request';
 import type { PurchasingReadCaller } from '../../application/read-support';
@@ -201,7 +201,7 @@ export function optionsFor(
     limits?: EntryLimits;
     gate?: FakeGate;
   } = {},
-): PurchasingCommandOptions {
+): DatedCommandOptions {
   const {
     granted = ALL_KEYS,
     inventory = new FakeInventory(),
@@ -226,7 +226,7 @@ export function optionsFor(
       ...inventory.ports(),
     },
     granted: new Set(granted),
-    businessDateOf: () => Promise.resolve(HOST_BUSINESS_DATE),
+    businessDate: HOST_BUSINESS_DATE,
   };
 }
 
