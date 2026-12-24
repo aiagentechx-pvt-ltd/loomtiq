@@ -55,6 +55,8 @@ rowLevelSecuritySql({ schema: 'master_data', table: 'material', ownership: 'tena
 
 Each helper enables and forces row level security and adds one permissive `tenant_isolation` policy for `ALL`. `USING` and `WITH CHECK` are the same predicate. Without session settings the predicate matches nothing: reads return no rows, and a write is rejected.
 
+To change the text of the helper, add a migration to every module whose tables it covers: `drop policy "tenant_isolation"` without `if exists`, then the new output, with a short `lock_timeout` first. `live-policies.integration.spec.ts` in `apps/api` compares every live policy with the helper and declares the ownership of every table: add a new table there.
+
 `branchScopeColumns()` adds `branch_id`. `companyScopeColumns()` adds `company_id`. Tenant-owned tables add neither.
 
 ## CI check
@@ -80,3 +82,4 @@ The check reads module schemas from `infra/migration.json`. It fails if a schema
 8. **`app.user_id`.** It is set for later audit and is not part of the row predicate.
 9. **CI.** `pnpm db:rls:check` is one step in the existing 10-minute job, after migrate-check, on every non-doc pull request. That matches migrate. Integration tests stay on `nx affected`.
 10. **Not covered.** An audited system role and a PgBouncer transaction-mode test are not part of this package.
+11. **The list in a subselect.** The branch or company list is read in a subselect, so PostgreSQL splits it once for each statement instead of once for each row it filters; the tenant is not, because the planner uses its value to judge how many rows that tenant has, and wide reads of a large tenant became up to five times slower without it (#531). A cursor that stays open keeps the list it started with.
