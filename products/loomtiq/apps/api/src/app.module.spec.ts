@@ -3,6 +3,7 @@ import { AppModule, EMPLOYMENT_EXIT_WORKER } from './app.module';
 import { loadEnv } from './env';
 import { TracingShutdown } from './observability/tracing-shutdown';
 import { INTEGRATION_DISPATCH_WORKER, STOCK_CHECK_WORKER } from './system/integration-providers';
+import { OUTBOX_PRUNE_WORKER } from './system/outbox-prune-providers';
 import { RECEIPT_PRUNE_WORKER } from './system/receipt-prune-providers';
 import { SESSION_END_WORKER } from './system/session-end-providers';
 import { SIGN_IN_EVENT_WORKER } from './system/sign-in-event-providers';
@@ -49,6 +50,17 @@ describe('AppModule background workers', () => {
     );
     expect(on).toContain(SESSION_END_WORKER);
     expect(off).not.toContain(SESSION_END_WORKER);
+  });
+});
+
+describe('AppModule outbox pruning', () => {
+  it('#1337 TC10 runs without a file root, and not when BACKGROUND_WORKERS is off', () => {
+    const on = providerKeys(AppModule.register(loadEnv(settings)));
+    const off = providerKeys(
+      AppModule.register(loadEnv({ ...settings, BACKGROUND_WORKERS: 'off' })),
+    );
+    expect(on).toContain(OUTBOX_PRUNE_WORKER);
+    expect(off).not.toContain(OUTBOX_PRUNE_WORKER);
   });
 });
 

@@ -9,7 +9,7 @@ export interface PassJob {
 export interface PassWorkerOptions {
   /** The name in the log. */
   name: string;
-  /** 0 starts no timer: only a test that runs the passes itself asks for that. */
+  /** 0 starts no timer: for a setting that switches the job off, or a test that runs the passes itself. */
   intervalMs: number;
   /** Runs after the last pass, such as closing the job's pool. */
   onStop: () => Promise<void>;

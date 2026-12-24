@@ -30,6 +30,8 @@ export interface SetupScreenProps {
   connectionId: string | null;
   /** Without it the page only shows the setup. */
   canSave: boolean;
+  /** A new connection was saved. Without it the page goes on with that connection itself. */
+  onCreated?: (connectionId: string) => void;
   /** Given only for a user who may open the unit mapping. */
   onOpenMapping?: (connectionId: string) => void;
 }
@@ -188,8 +190,8 @@ export function SetupScreen(props: SetupScreenProps) {
   return <SetupPage key={props.connectionId} {...props} />;
 }
 
-function SetupPage({ api, connectionId, canSave, onOpenMapping }: SetupScreenProps) {
-  const setup = useSetup(api, connectionId);
+function SetupPage({ api, connectionId, canSave, onCreated, onOpenMapping }: SetupScreenProps) {
+  const setup = useSetup(api, connectionId, onCreated);
   const { state } = setup;
   const connection = state.kind === 'ready' ? state.opened.connection : null;
   const subtitle = useSubtitle(connection);

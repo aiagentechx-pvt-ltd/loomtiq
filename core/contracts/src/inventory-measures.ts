@@ -15,7 +15,7 @@ export const stockMeasuresSchema = z
   .object({
     /** Stock keys with stock on hand, outside production and virtual places. */
     stockLines: count,
-    /** Of those, blocked, damaged or held after a check. Stock waiting for its first inspection is not in it. */
+    /** Of those, on hold: blocked, damaged or held after a check. Stock waiting for its first inspection is not in it. */
     heldStockLines: count,
     packagesInInspection: count,
     packagesAwaitingPutAway: count,

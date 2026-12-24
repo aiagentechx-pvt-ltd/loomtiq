@@ -10,6 +10,7 @@ import {
 import type { AppDatabase } from '@loomtiq/db';
 import { addDecimal } from '@loomtiq/decimal';
 import { decodeIdCursor, encodeIdCursor } from '../domain/page-cursor';
+import { AWAITING_QC } from '../domain/receipt-status';
 import { readUnitsAndParents, type HandlingUnitNode } from '../infra/handling-unit-repository';
 import { findItemCopies, type ItemCopyRecord } from '../infra/item-copy-repository';
 import { findLocations, type LocationRecord } from '../infra/location-repository';
@@ -24,7 +25,6 @@ import {
 } from './read-deps';
 import { quantityIn, unitCodesOf } from './read-quantities';
 
-const AWAITING_QC = 'awaiting_qc';
 const RECEIVING_PLACE = 'receiving';
 
 /** A row is the outermost handling unit of its keys, or one key with no unit. */

@@ -117,6 +117,17 @@ describe('pruning the outbox', () => {
     expect(await prune({ limit: 2 })).toMatchObject({ deleted: 1, stoppedAtLimit: false });
   });
 
+  it.each([-1, 0, 1.5, Number.NaN])(
+    '#1337 TC6 refuses the limit %s and deletes nothing',
+    async (limit) => {
+      const posted = await postEvents([daysBeforeCutOff(2), daysBeforeCutOff(1)]);
+
+      await expect(prune({ limit })).rejects.toThrow(/must be a whole number from 1/);
+
+      expect(await storedEventIds()).toEqual(posted);
+    },
+  );
+
   it('#1337 TC6 counts the pages before it towards the limit', async () => {
     const eventIds = await postEvents(
       Array.from({ length: PAGE_EVENTS + 2 }, (_, index) => daysBeforeCutOff(1_000 - index)),

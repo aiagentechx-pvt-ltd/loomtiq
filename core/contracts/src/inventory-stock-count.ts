@@ -216,7 +216,7 @@ export const stockCountRowSchema = z.object({
   ...stockCountRowFields,
   /** When counting was finished. Null until then. Absent from an older server. */
   finishedAt: instant.nullable().optional(),
-  /** Null while counting, so that a blind count gives nothing away. Absent from an older server. */
+  /** Lines counted differently from the record. Null when `finishedAt` is, so that a blind count gives nothing away. Absent from an older server. */
   varianceLineCount: lineCount.nullable().optional(),
 });
 

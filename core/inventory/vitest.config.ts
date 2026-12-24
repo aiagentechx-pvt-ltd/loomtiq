@@ -16,6 +16,7 @@ export default defineConfig({
       'ui/http-place-rule-api.spec.ts',
       'ui/http-material-request-api.spec.ts',
       'ui/memory-material-request-api.spec.ts',
+      'ui/http-measures-api.spec.ts',
       'ui/http-stock-count-api.spec.ts',
       'ui/memory-stock-count-api.spec.ts',
       'ui/allocation-coverage.spec.ts',
