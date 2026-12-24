@@ -1,3 +1,4 @@
+import type { PgInsertValue } from 'drizzle-orm/pg-core';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { useTestDatabase, type SeededTenant } from '@loomtiq/testing';
 import { stampInsert } from '@loomtiq/write';
@@ -37,10 +38,10 @@ function rowOf(tenant: SeededTenant) {
   };
 }
 
-export type NewConnection = Partial<typeof connection.$inferInsert>;
-export type NewFlow = Partial<typeof flow.$inferInsert>;
-export type NewUnitMapping = Partial<typeof unitMapping.$inferInsert>;
-export type NewIntakeCursor = Partial<typeof intakeCursor.$inferInsert>;
+type NewConnection = Partial<Omit<PgInsertValue<typeof connection>, 'id'>>;
+type NewFlow = Partial<Omit<PgInsertValue<typeof flow>, 'id'>>;
+type NewUnitMapping = Partial<Omit<PgInsertValue<typeof unitMapping>, 'id'>>;
+type NewIntakeCursor = Partial<Omit<PgInsertValue<typeof intakeCursor>, 'id'>>;
 
 /** The active connection of the tenant's first branch, unless the test names another. */
 export async function insertConnection(

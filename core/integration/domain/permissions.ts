@@ -2,7 +2,7 @@ import type { PermissionDefinition } from '@loomtiq/auth';
 
 const MODULE_LABEL = 'Connectors';
 
-export const connectionView = {
+const connectionView = {
   module: 'integration',
   menu: 'connection',
   action: 'view',
@@ -12,7 +12,7 @@ export const connectionView = {
   moduleLabel: MODULE_LABEL,
 } as const satisfies PermissionDefinition;
 
-export const connectionSave = {
+const connectionSave = {
   module: 'integration',
   menu: 'connection',
   action: 'save',
@@ -22,7 +22,7 @@ export const connectionSave = {
   moduleLabel: MODULE_LABEL,
 } as const satisfies PermissionDefinition;
 
-export const mappingView = {
+const mappingView = {
   module: 'integration',
   menu: 'mapping',
   action: 'view',
@@ -32,7 +32,7 @@ export const mappingView = {
   moduleLabel: MODULE_LABEL,
 } as const satisfies PermissionDefinition;
 
-export const mappingSave = {
+const mappingSave = {
   module: 'integration',
   menu: 'mapping',
   action: 'save',
@@ -42,7 +42,7 @@ export const mappingSave = {
   moduleLabel: MODULE_LABEL,
 } as const satisfies PermissionDefinition;
 
-export const deliveryView = {
+const deliveryView = {
   module: 'integration',
   menu: 'delivery',
   action: 'view',
@@ -52,7 +52,7 @@ export const deliveryView = {
   moduleLabel: MODULE_LABEL,
 } as const satisfies PermissionDefinition;
 
-export const deliverySave = {
+const deliverySave = {
   module: 'integration',
   menu: 'delivery',
   action: 'save',
@@ -62,7 +62,7 @@ export const deliverySave = {
   moduleLabel: MODULE_LABEL,
 } as const satisfies PermissionDefinition;
 
-export const reconciliationView = {
+const reconciliationView = {
   module: 'integration',
   menu: 'reconciliation',
   action: 'view',
@@ -72,7 +72,7 @@ export const reconciliationView = {
   moduleLabel: MODULE_LABEL,
 } as const satisfies PermissionDefinition;
 
-export const reconciliationSave = {
+const reconciliationSave = {
   module: 'integration',
   menu: 'reconciliation',
   action: 'save',
@@ -83,7 +83,7 @@ export const reconciliationSave = {
 } as const satisfies PermissionDefinition;
 
 /** System key: held by the worker that takes in events and sends deliveries. No role can carry it. */
-export const deliverySendSave = {
+const deliverySendSave = {
   module: 'integration',
   menu: 'delivery-send',
   action: 'save',
@@ -95,7 +95,7 @@ export const deliverySendSave = {
 } as const satisfies PermissionDefinition;
 
 /** System key: held by the worker that runs the daily stock check. No role can carry it. */
-export const stockCheckSave = {
+const stockCheckSave = {
   module: 'integration',
   menu: 'stock-check',
   action: 'save',

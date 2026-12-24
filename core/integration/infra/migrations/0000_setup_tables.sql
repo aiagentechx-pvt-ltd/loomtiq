@@ -20,6 +20,7 @@ CREATE TABLE "integration"."connection" (
 	CONSTRAINT "connection_tenant_branch_id_uk" UNIQUE("tenant_id","branch_id","id"),
 	CONSTRAINT "connection_tenant_name_uk" UNIQUE("tenant_id","name"),
 	CONSTRAINT "connection_name_chk" CHECK (char_length("integration"."connection"."name") between 1 and 80 and btrim("integration"."connection"."name") <> ''),
+	CONSTRAINT "connection_adapter_key_chk" CHECK ("integration"."connection"."adapter_key" ~ '^[a-z0-9_]{1,40}$'),
 	CONSTRAINT "connection_state_chk" CHECK ("integration"."connection"."state" in ('active', 'paused')),
 	CONSTRAINT "connection_sends_in_parallel_max_chk" CHECK ("integration"."connection"."sends_in_parallel_max" between 1 and 10),
 	CONSTRAINT "connection_retry_waits_count_chk" CHECK (cardinality("integration"."connection"."retry_waits_minutes") between 1 and 5),
@@ -80,6 +81,7 @@ CREATE TABLE "integration"."unit_mapping" (
 	"saved_by_name" text NOT NULL,
 	CONSTRAINT "unit_mapping_version_unit_uk" UNIQUE("tenant_id","connection_id","set_version","unit_code"),
 	CONSTRAINT "unit_mapping_set_version_chk" CHECK ("integration"."unit_mapping"."set_version" >= 1),
+	CONSTRAINT "unit_mapping_unit_code_chk" CHECK ("integration"."unit_mapping"."unit_code" ~ '^[A-Za-z0-9]{1,10}$'),
 	CONSTRAINT "unit_mapping_external_unit_code_chk" CHECK (char_length("integration"."unit_mapping"."external_unit_code") between 1 and 20 and btrim("integration"."unit_mapping"."external_unit_code") <> ''),
 	CONSTRAINT "unit_mapping_decimals_chk" CHECK ("integration"."unit_mapping"."decimals" between 0 and 6)
 );

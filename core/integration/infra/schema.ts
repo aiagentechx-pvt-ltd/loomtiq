@@ -15,15 +15,16 @@ import {
   connectionStates,
   flowStates,
   integrationLimits,
+  inventoryCommandLimits,
+  inventoryReadLimits,
   outboundRecordKinds,
 } from '@loomtiq/contracts';
 import { moduleSchema, standardColumns, uuidV7PrimaryKey } from '@loomtiq/db';
 import { branchScopeColumns } from '@loomtiq/tenancy';
-import { between, checkInList, textOfLength } from './check-sql';
+import { between, checkInList, codeOfLength, textOfLength } from './check-sql';
 
 /**
  * Postgres schema integration: sending stock documents to a branch's external system.
- * Ids of other modules (event, movement) are checked ids, not foreign keys.
  */
 export const integration = moduleSchema('integration');
 
@@ -52,6 +53,10 @@ export const connection = integration.table(
     unique('connection_tenant_branch_id_uk').on(table.tenantId, table.branchId, table.id),
     unique('connection_tenant_name_uk').on(table.tenantId, table.name),
     check('connection_name_chk', textOfLength(table.name, integrationLimits.nameLength)),
+    check(
+      'connection_adapter_key_chk',
+      codeOfLength(table.adapterKey, '[a-z0-9_]', inventoryCommandLimits.codeLength),
+    ),
     check('connection_state_chk', checkInList(table.state, connectionStates)),
     check(
       'connection_sends_in_parallel_max_chk',
@@ -79,7 +84,7 @@ export const connection = integration.table(
 );
 
 /** The row belongs to a connection of its own tenant and branch. */
-export function connectionForeignKey(
+function connectionForeignKey(
   name: string,
   table: { tenantId: PgColumn; branchId: PgColumn; connectionId: PgColumn },
 ) {
@@ -125,8 +130,8 @@ export const unitMapping = integration.table(
     externalUnitCode: text('external_unit_code').notNull(),
     decimals: integer('decimals').notNull(),
     savedAt: timestamp('saved_at', { withTimezone: true, mode: 'date' }).notNull(),
-    /** The name is kept as text so the screen shows it without a lookup. */
     savedById: uuid('saved_by_id').notNull(),
+    /** Kept as text so the screen shows it without a lookup. */
     savedByName: text('saved_by_name').notNull(),
   },
   (table) => [
@@ -138,6 +143,10 @@ export const unitMapping = integration.table(
     ),
     connectionForeignKey('unit_mapping_connection_fk', table),
     check('unit_mapping_set_version_chk', sql`${table.setVersion} >= 1`),
+    check(
+      'unit_mapping_unit_code_chk',
+      codeOfLength(table.unitCode, '[A-Za-z0-9]', inventoryReadLimits.unitCodeLength),
+    ),
     check(
       'unit_mapping_external_unit_code_chk',
       textOfLength(table.externalUnitCode, integrationLimits.externalUnitCodeLength),

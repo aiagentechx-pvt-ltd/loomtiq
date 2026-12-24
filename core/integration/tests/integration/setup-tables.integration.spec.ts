@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import {
   asUser,
@@ -28,6 +28,9 @@ const readUnitMapping = async (tx: AppDatabase, id: string) =>
   (await tx.select().from(unitMapping).where(eq(unitMapping.id, id)))[0] ?? null;
 const readIntakeCursor = async (tx: AppDatabase, id: string) =>
   (await tx.select().from(intakeCursor).where(eq(intakeCursor.id, id)))[0] ?? null;
+
+/** A value the column's type does not list, sent as it is so that the database has to refuse it. */
+const unlisted = (value: string) => sql.param(value).getSQL();
 
 type InsertRow = (tx: AppDatabase, tenant: SeededTenant) => Promise<string>;
 
@@ -133,6 +136,7 @@ describe('integration setup tables', () => {
       const connectionId = await insertConnection(tx, home(), {
         settings: { folder: 'outbound', prefix: 'A "1"' },
         retryWaitsMinutes: [1, 1440],
+        sendsInParallelMax: 3,
       });
       const row = { connectionId };
       return {
@@ -151,6 +155,8 @@ describe('integration setup tables', () => {
 
     expect(read.connection).toMatchObject({
       name: 'Connection A',
+      adapterKey: 'adapter_a',
+      sendsInParallelMax: 3,
       settings: { folder: 'outbound', prefix: 'A "1"' },
       sandbox: true,
       state: 'active',
@@ -278,13 +284,65 @@ describe('integration setup tables', () => {
       },
     },
     {
-      name: 'a second intake mark for one connection',
+      name: 'a second intake cursor for one connection',
       constraint: 'intake_cursor_connection_uk',
       run: async (tx) => {
         const connectionId = await insertConnection(tx, home());
         await insertIntakeCursor(tx, home(), { connectionId });
         return insertIntakeCursor(tx, home(), { connectionId });
       },
+    },
+    {
+      name: 'an adapter key with a space',
+      constraint: 'connection_adapter_key_chk',
+      run: (tx) => insertConnection(tx, home(), { adapterKey: 'adapter a' }),
+    },
+    {
+      name: 'the connection state `closed`',
+      constraint: 'connection_state_chk',
+      run: (tx) => insertConnection(tx, home(), { state: unlisted('closed') }),
+    },
+    {
+      name: 'a mapping version below 0',
+      constraint: 'connection_unit_mappings_version_chk',
+      run: (tx) => insertConnection(tx, home(), { unitMappingsVersion: -1 }),
+    },
+    {
+      name: 'the flow key `ship`',
+      constraint: 'flow_key_chk',
+      run: async (tx) =>
+        insertFlow(tx, home(), {
+          connectionId: await insertConnection(tx, home()),
+          flowKey: unlisted('ship'),
+        }),
+    },
+    {
+      name: 'the flow state `closed`',
+      constraint: 'flow_state_chk',
+      run: async (tx) =>
+        insertFlow(tx, home(), {
+          connectionId: await insertConnection(tx, home()),
+          state: unlisted('closed'),
+          switchedOnAt: savedAt,
+        }),
+    },
+    {
+      name: 'version 0 of a set',
+      constraint: 'unit_mapping_set_version_chk',
+      run: async (tx) =>
+        insertUnitMapping(tx, home(), {
+          connectionId: await insertConnection(tx, home()),
+          setVersion: 0,
+        }),
+    },
+    {
+      name: 'a unit code that ends in a space',
+      constraint: 'unit_mapping_unit_code_chk',
+      run: async (tx) =>
+        insertUnitMapping(tx, home(), {
+          connectionId: await insertConnection(tx, home()),
+          unitCode: 'KGM ',
+        }),
     },
   ];
 

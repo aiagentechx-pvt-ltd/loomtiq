@@ -16,3 +16,8 @@ export function between(column: PgColumn | SQL, min: number, max: number): SQL {
 export function textOfLength(column: PgColumn, max: number): SQL {
   return sql`${between(sql`char_length(${column})`, 1, max)} and btrim(${column}) <> ''`;
 }
+
+/** The text is 1 to `max` of the characters in `characterClass`, such as `[a-z0-9_]`. */
+export function codeOfLength(column: PgColumn, characterClass: string, max: number): SQL {
+  return sql`${column} ~ ${sql.raw(`'^${characterClass}{1,${max}}$'`)}`;
+}

@@ -21,10 +21,13 @@ The module sends the stock documents of a branch to the external system that kee
 | Outbox event        | The record of a stock change that inventory writes with the posting. Inventory owns it.                                                                                                   |
 | Intake              | The step that reads new outbox events and makes a delivery for each one a flow takes. `integration.intake_cursor` keeps how far it has read for a connection.                             |
 | Delivery            | The record that one outbox event must reach the external system on one flow.                                                                                                              |
+| Stock file          | The external system's stock by item and location, which a person uploads.                                                                                                                 |
+| Stock check         | The comparison of the latest stock file with the balances here. It runs daily, and when a person starts it.                                                                               |
+| Reconciliation      | The screen where a person uploads a stock file, runs a stock check and reads the result.                                                                                                  |
 
 ## Permissions
 
-A role can hold `integration.connection`, `integration.mapping`, `integration.delivery` and `integration.reconciliation`, each with `.view` and `.save`. Two keys are for system callers only and are never offered to a role: `integration.delivery-send.save` (intake and sending) and `integration.stock-check.save` (the daily stock check).
+A role can hold `integration.connection`, `integration.mapping`, `integration.delivery` and `integration.reconciliation`, each with `.view` and `.save`. Two keys are for system callers only and are never offered to a role: `integration.delivery-send.save` (intake and sending) and `integration.stock-check.save` (the daily stock check). The design calls them `integration.delivery.send` and `integration.stock-check.run`, but `send` and `run` are not actions the permission catalogue allows.
 
 ## Troubleshooting
 

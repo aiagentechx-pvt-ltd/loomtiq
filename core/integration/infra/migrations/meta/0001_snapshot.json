@@ -1,6 +1,6 @@
 {
-  "id": "31c29407-5744-4cc1-a1b3-36defe1bb194",
-  "prevId": "0232f794-c94b-4b69-983a-2611a4592f7a",
+  "id": "9f46bad4-2297-497b-9fb8-51daa94b70e8",
+  "prevId": "642a56ce-964a-4272-8152-5d56138e9514",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -150,6 +150,10 @@
         "connection_name_chk": {
           "name": "connection_name_chk",
           "value": "char_length(\"integration\".\"connection\".\"name\") between 1 and 80 and btrim(\"integration\".\"connection\".\"name\") <> ''"
+        },
+        "connection_adapter_key_chk": {
+          "name": "connection_adapter_key_chk",
+          "value": "\"integration\".\"connection\".\"adapter_key\" ~ '^[a-z0-9_]{1,40}$'"
         },
         "connection_state_chk": {
           "name": "connection_state_chk",
@@ -555,6 +559,10 @@
         "unit_mapping_set_version_chk": {
           "name": "unit_mapping_set_version_chk",
           "value": "\"integration\".\"unit_mapping\".\"set_version\" >= 1"
+        },
+        "unit_mapping_unit_code_chk": {
+          "name": "unit_mapping_unit_code_chk",
+          "value": "\"integration\".\"unit_mapping\".\"unit_code\" ~ '^[A-Za-z0-9]{1,10}$'"
         },
         "unit_mapping_external_unit_code_chk": {
           "name": "unit_mapping_external_unit_code_chk",
