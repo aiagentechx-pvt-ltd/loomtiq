@@ -64,7 +64,7 @@ A pass that reads while `database.reset()` empties the tables can deadlock with 
 `src/observability/tracing.ts` sends OpenTelemetry traces when `OTEL_EXPORTER_OTLP_ENDPOINT` is set (see the [README](README.md#traces)).
 
 - `start-tracing.ts` stays the first import of `main.ts`, and nothing it imports may load `http` or `pg`: they are patched while they are loaded.
-- Never put a parameter value, a query string, an error text, or a device's address or browser on a span.
+- Never put a parameter value, the path or query string of a request, an error text, or a device's address or browser on a span.
 - Leave the spans for connections of `pg` on. They are what keeps a query that waited for a connection in its own trace.
 - Only calls to IAM carry the trace header. A new service of our own is added in `callsToIam`; a third party never is.
 

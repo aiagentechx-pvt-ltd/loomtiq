@@ -60,7 +60,7 @@ The workers read the tenant lists (IAM's organisations, and those with a user) a
 Set `OTEL_EXPORTER_OTLP_ENDPOINT` to the address of an OpenTelemetry collector, such as `http://localhost:4318`, and the API sends its traces there (OTLP over HTTP). Empty, the default: tracing is off, nothing is patched and nothing is sent.
 
 - **What a trace shows:** the request, named after its route (`GET /v1/master-data/organisation/branches/:code`), its database queries, the waits for a connection, and its calls to IAM. The trace goes on from the caller's `traceparent` header, and calls to IAM carry it further. No other service gets the header.
-- **What is left out:** query parameter values, error texts (PostgreSQL repeats a refused value in its message), the query string, and the address and browser of the device. `src/observability/span-privacy.ts` and `tracing.ts` do this. The path of a request stays, as in the log.
+- **What is left out:** query parameter values, error texts (PostgreSQL repeats a refused value in its message), the path and the query string of a request (a path can hold an employee code), and the address and browser of the device. `src/observability/span-privacy.ts` and `tracing.ts` do this. To find the path of a trace, search the log for its `trace_id`.
 - **What has no trace:** the health checks and the background workers.
 - **Logs:** each line written during a request has its `trace_id` and `span_id`.
 - **How many:** every request, unless the caller's `traceparent` says that its trace is not recorded.

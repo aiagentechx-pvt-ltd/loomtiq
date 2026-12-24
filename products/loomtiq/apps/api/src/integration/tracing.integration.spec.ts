@@ -168,21 +168,20 @@ describe('tracing with a collector', () => {
     expect(query?.parentSpanContext?.spanId).toBe(request?.spanContext().spanId);
   });
 
-  it('#170 TC3 no span holds a parameter value, a query string or the text of an error', () => {
+  it('#170 TC3 no span holds a parameter value, a path, a query string or the text of an error', () => {
     const [, refused] = databaseSpans();
 
     expect(refused?.status).toEqual({ code: SpanStatusCode.ERROR });
     expect(JSON.stringify(refused?.events)).toContain('22P02');
     for (const span of sent) {
-      const { 'url.path': path, ...attributes } = span.attributes;
-      const recorded = [span.name, attributes, span.status, span.events];
+      const recorded = [span.name, span.attributes, span.status, span.events];
       expect(JSON.stringify(recorded)).not.toContain(SECRET);
-      expect(path ?? '').not.toContain('?');
     }
   });
 
-  it('#170 TC3 the span of a request does not hold the address or the browser of the device', () => {
+  it('#170 TC3 the span of a request holds no address and no browser', () => {
     for (const { attributes } of requestSpans()) {
+      expect(attributes).not.toHaveProperty(['server.address']);
       expect(attributes).not.toHaveProperty(['client.address']);
       expect(attributes).not.toHaveProperty(['network.peer.address']);
       expect(attributes).not.toHaveProperty(['user_agent.original']);
@@ -233,7 +232,7 @@ describe('tracing with a collector', () => {
   });
 
   it('#170 TC2 the health check has no span', () => {
-    expect(requestSpans().map((span) => span.attributes['url.path'])).not.toContain('/health');
+    expect(requestSpans().map((span) => span.name)).not.toContain('GET /health');
     expect(databaseSpans()).toHaveLength(2 + CROWD_SIZE);
   });
 });

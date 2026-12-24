@@ -110,9 +110,12 @@ function incomingRequests(): HttpInstrumentation {
     // Outgoing calls through `http` go to storage providers, which get no trace header.
     disableOutgoingRequestInstrumentation: true,
     ignoreIncomingRequestHook: (request) => withoutQuery(request.url ?? '').startsWith('/health'),
-    // The query can hold search text, and the rest describes a person's device.
+    // A path can hold an employee code, which people sign in with, and a query can hold search
+    // text. The caller chooses the server address. The rest describes a person's device.
     startIncomingSpanHook: () => ({
+      'url.path': undefined,
       'url.query': undefined,
+      'server.address': undefined,
       'client.address': undefined,
       'network.peer.address': undefined,
       'network.peer.port': undefined,
