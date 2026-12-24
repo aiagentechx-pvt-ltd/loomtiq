@@ -19,7 +19,7 @@ import { insertUnitMappings } from '../infra/unit-mapping-repository';
 import { connectionAudit, unitMappingAudit } from './connection-audit';
 import { lockedConnection, type ConnectionResult } from './connections';
 import type { IntegrationPorts } from './ports';
-import { IntegrationRefusal } from './refusal';
+import { IntegrationRefusal, type RefusedField } from './refusal';
 
 type UnitMappingRows = SaveUnitMappingsInput['rows'];
 
@@ -35,16 +35,23 @@ async function rowsWithListedUnits(
     tx,
     rows.map(({ unit }) => unit),
   );
-  const unknown = rows.flatMap(({ unit }, index) =>
-    units.has(unit) ? [] : [{ field: unitField(index), detail: unit }],
-  );
+  const listed: UnitMappingRows = [];
+  const unknown: RefusedField[] = [];
+  for (const [index, row] of rows.entries()) {
+    const unit = units.get(row.unit);
+    if (unit) {
+      listed.push({ ...row, unit: unit.code });
+    } else {
+      unknown.push({ field: unitField(index), detail: row.unit });
+    }
+  }
   if (unknown.length > 0) {
     throw new IntegrationRefusal(integrationSetupErrors.unitUnknown, unknown);
   }
-  return rows.map((row) => ({ ...row, unit: units.get(row.unit)?.code ?? row.unit }));
+  return listed;
 }
 
-/** The contract compares units as written. Two spellings of one unit are told apart only here. */
+/** The contract compares units as written, so `KGM` and `kgm` are recognised as one unit only here. */
 function assertMappedOnce(rows: UnitMappingRows): void {
   const units = rows.map(({ unit }) => unit);
   const repeated = units.flatMap((unit, index) => (units.indexOf(unit) < index ? [index] : []));

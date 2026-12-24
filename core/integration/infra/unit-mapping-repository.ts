@@ -2,7 +2,7 @@ import { and, asc, eq } from 'drizzle-orm';
 import type { UnitMappings } from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { stampInsert, type WriteStamp } from '@loomtiq/write';
-import { connection, unitMapping } from './schema';
+import { unitMapping } from './schema';
 
 export type UnitMappingRow = typeof unitMapping.$inferSelect;
 
@@ -55,16 +55,4 @@ export function findUnitMappings(
       ),
     )
     .orderBy(asc(unitMapping.unitCode));
-}
-
-/** The connection of a branch, with the version of its unit mappings that is in force. */
-export async function findConnectionOfBranch(
-  tx: AppDatabase,
-  branchId: string,
-): Promise<{ id: string; unitMappingsVersion: number } | undefined> {
-  const [found] = await tx
-    .select({ id: connection.id, unitMappingsVersion: connection.unitMappingsVersion })
-    .from(connection)
-    .where(eq(connection.branchId, branchId));
-  return found;
 }
