@@ -11,7 +11,11 @@ import { importStockSnapshotCommand } from '../../application/stock-snapshot-imp
 import { parseStockFile } from '../../application/stock-snapshot-parse';
 import { previewStockSnapshot } from '../../application/stock-snapshot-preview';
 import { IntegrationModule, permissions, type IntegrationPorts } from '../../index';
-import { stockSnapshot, stockSnapshotLine } from '../../infra/reconciliation-schema';
+import {
+  FILE_NAME_LENGTH_MAX,
+  stockSnapshot,
+  stockSnapshotLine,
+} from '../../infra/reconciliation-schema';
 import {
   administrator,
   auditedChanges,
@@ -139,9 +143,10 @@ describe('a stock file', () => {
 
   it.each([
     { field: 'connectionId', value: 'x' },
-    { field: 'fileName', value: 'n'.repeat(201) },
+    { field: 'fileName', value: 'n'.repeat(FILE_NAME_LENGTH_MAX + 1) },
     { field: 'takenAt', value: '0000-01-01T00:00:00Z' },
-  ])('#499 TC1 a preview refuses what an import would: $field', async ({ field, value }) => {
+    { field: 'takenAt', value: 'yesterday' },
+  ])('#499 TC1 a preview refuses what an import would: $field $value', async ({ field, value }) => {
     expect(await refusalOf(preview(cleanFile, { [field]: value }))).toMatchObject({
       code: 'WRITE-001',
       fields: [{ field }],
@@ -228,7 +233,8 @@ describe('a stock file', () => {
     expect(await readAll()).toEqual({ files: [], lines: [] });
   });
 
-  it('#499 TC2 an import refuses two codes that only the database sees as one', async () => {
+  // Built by hand: which letters the database folds alike depends on its locale.
+  it('#499 TC2 an import refuses an item and location that the database finds repeated', async () => {
     const parsed = await parseStockFile(csv('ITEM-1,LOC-1,1,KGM', 'ITEM-2,LOC-1,1,KGM'));
     const rows = parsed.rows.map((row) => ({ ...row, itemCode: 'ITEM-1' }));
 

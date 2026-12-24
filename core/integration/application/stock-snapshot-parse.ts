@@ -57,7 +57,7 @@ const codeSchema = (lengthMax: number) =>
       (code) => !CONTROL_CHARACTER.test(code),
       'the code has a character that cannot be shown',
     )
-    .refine((code) => !UNREADABLE_CELL.test(code), 'the cell holds a formula and not a code');
+    .refine((code) => !UNREADABLE_CELL.test(code), 'the cell holds a formula error and not a code');
 
 /** What the mapping does not check. The mapping has already made the quantity a plain decimal. */
 const parsedStockRowSchema = z
@@ -139,6 +139,13 @@ function cellsByField({ headers }: RawTable, { cells }: RawRow): Map<string, Cel
   );
 }
 
+/** As a person finds it in the file. A date cell holds midnight UTC, whatever the server's time zone. */
+function cellText(cell: Cell): string | null {
+  if (cell === null) return null;
+  const isDate = cell instanceof Date && !Number.isNaN(cell.getTime());
+  return isDate ? cell.toISOString().replace('T00:00:00.000Z', '') : String(cell);
+}
+
 type RowProblem = Pick<StockSnapshotIssue, 'field' | 'code' | 'message'>;
 
 function checkRow({ rowNumber, values, issues }: MappedRow): {
@@ -175,6 +182,8 @@ function repeatedRowProblem(
   firstRowNumbers: Map<string, number>,
 ): RowProblem | null {
   if (itemCode === undefined || locationCode === undefined) return null;
+  // Two formula errors have the same text and can stand for different codes.
+  if (UNREADABLE_CELL.test(itemCode) || UNREADABLE_CELL.test(locationCode)) return null;
   const key = stockKeyOf({ itemCode, locationCode });
   const firstRowNumber = firstRowNumbers.get(key);
   if (firstRowNumber === undefined) {
@@ -197,18 +206,22 @@ export async function parseStockFile(bytes: Uint8Array): Promise<StockFile> {
   const firstRowNumbers = new Map<string, number>();
   applyMapping(table, mapping, targetFields, fileSpec).forEach((mapped, index) => {
     const { rowNumber } = mapped;
-    const cells = cellsByField(table, table.rows[index] ?? { rowNumber, cells: [] });
+    const rawRow = table.rows[index];
+    if (!rawRow) throw new Error(`Mapped row ${rowNumber} is not in the stock file.`);
+    const cells = cellsByField(table, rawRow);
+    const dates = dateProblems(rowNumber, cells);
+    const dateFields = new Set(dates.map(({ field }) => field));
     const { row, problems } = checkRow(mapped);
     const repeated = repeatedRowProblem(mapped, firstRowNumbers);
     const allProblems = [
-      ...problems,
-      ...dateProblems(rowNumber, cells),
+      ...problems.filter(({ field }) => !dateFields.has(field)),
+      ...dates,
       ...(repeated ? [repeated] : []),
     ];
     if (row && allProblems.length === 0) rows.push(row);
     for (const { field, code, message } of allProblems) {
-      const cell = cells.get(field ?? '') ?? null;
-      issues.push({ rowNumber, field, code, message, value: cell === null ? null : String(cell) });
+      const value = field === null ? null : cellText(cells.get(field) ?? null);
+      issues.push({ rowNumber, field, code, message, value });
     }
   });
   return { rowCount, rows, issues };

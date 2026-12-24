@@ -1,4 +1,8 @@
-import { integrationOperationLimits, itemMasterLimits } from '@loomtiq/contracts';
+import {
+  integrationOperationLimits,
+  inventoryReadLimits,
+  itemMasterLimits,
+} from '@loomtiq/contracts';
 import { Workbook, type CellValue } from 'exceljs';
 import { parseStockFile } from '../application/stock-snapshot-parse';
 
@@ -86,7 +90,7 @@ describe('parseStockFile', () => {
     {
       name: 'a quantity too large to keep',
       code: 'invalid',
-      reason: '14 digits',
+      reason: `${inventoryReadLimits.integerDigits} digits`,
       line: 'ITEM-1,LOC-1,100000000000000,KGM',
       field: 'quantity',
       value: '100000000000000',
@@ -110,7 +114,7 @@ describe('parseStockFile', () => {
     {
       name: 'an item code too long',
       code: 'invalid',
-      reason: 'at most 40',
+      reason: `at most ${itemMasterLimits.codeLength}`,
       line: `${'A'.repeat(itemMasterLimits.codeLength + 1)},LOC-1,1,KGM`,
       field: 'itemCode',
       value: 'A'.repeat(itemMasterLimits.codeLength + 1),
@@ -170,32 +174,61 @@ describe('parseStockFile', () => {
       expect.objectContaining({
         code: 'stock_snapshot_too_large',
         value: String(integrationOperationLimits.snapshotRowsMax + 1),
+        message: expect.stringContaining(
+          `At most ${integrationOperationLimits.snapshotRowsMax}`,
+        ) as string,
       }),
     ]);
   });
 
-  it.each<{ name: string; code: CellValue; reason: string }>([
-    { name: 'a date', code: new Date('2026-12-01T00:00:00Z'), reason: 'into a date' },
+  it.each<{ name: string; code: CellValue; reason: string; value: string }>([
+    {
+      name: 'a date',
+      code: new Date('2026-12-01T00:00:00Z'),
+      reason: 'into a date',
+      value: '2026-12-01',
+    },
+    {
+      name: 'a date with a time',
+      code: new Date('1899-12-30T10:30:00Z'),
+      reason: 'into a date',
+      value: '1899-12-30T10:30:00.000Z',
+    },
     {
       name: 'a formula error',
       code: { formula: 'NA()', result: { error: '#N/A' } },
-      reason: 'holds a formula',
+      reason: 'holds a formula error',
+      value: '#N/A',
     },
     {
       name: 'a formula with an empty result',
       code: { formula: '""', result: '' },
-      reason: 'holds a formula',
+      reason: 'holds a formula error',
+      value: '[object Object]',
     },
-  ])('#499 TC1 names an item code that is $name in the workbook', async ({ code, reason }) => {
-    const file = await parseStockFile(await workbook([code, 'LOC-1', 1, 'KGM']));
+  ])(
+    '#499 TC1 names an item code that is $name in the workbook',
+    async ({ code, reason, value }) => {
+      const file = await parseStockFile(await workbook([code, 'LOC-1', 1, 'KGM']));
 
-    expect(file.rows).toEqual([]);
-    expect(file.issues).toEqual([
-      expect.objectContaining({
-        rowNumber: 2,
-        field: 'itemCode',
-        message: expect.stringContaining(reason) as string,
-      }),
+      expect(file.rows).toEqual([]);
+      expect(file.issues).toEqual([
+        expect.objectContaining({
+          rowNumber: 2,
+          field: 'itemCode',
+          value,
+          message: expect.stringContaining(reason) as string,
+        }),
+      ]);
+    },
+  );
+
+  it('#499 TC1 does not call two formula errors a repeated item', async () => {
+    const { issues } = await parseStockFile(csv('#N/A,LOC-1,1,KGM', '#N/A,LOC-1,2,KGM'));
+
+    expect(issues.map(({ rowNumber, code }) => ({ rowNumber, code }))).toEqual([
+      { rowNumber: 2, code: 'invalid' },
+      { rowNumber: 3, code: 'invalid' },
     ]);
   });
 
