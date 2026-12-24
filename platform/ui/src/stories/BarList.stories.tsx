@@ -23,3 +23,5 @@ export const Dark: Story = {
   args: { rows: pipeline },
   parameters: { uiKit: { colorScheme: 'dark' } },
 };
+
+export const HiddenShares: Story = { args: { rows: pipeline, shares: 'hidden' } };

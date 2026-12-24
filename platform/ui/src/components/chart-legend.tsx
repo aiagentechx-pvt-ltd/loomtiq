@@ -11,32 +11,46 @@ const MARKER_RADIUS = 4.5;
 /** A tone from the palette, or the neutral grey. */
 export type SwatchTone = ToneName | 'neutral';
 
+interface ToneSwatch {
+  tone: SwatchTone;
+  fill?: ToneFill | 'solid';
+}
+
 export interface ChartLegendItem {
   label: string;
   /** Already formatted by the caller. */
   value?: string;
   /**
    * A tone draws a square: its base colour, or with `fill` the same soft or strong fill a tile
-   * of that tone has. A series index (0 to 5) draws that series' marker.
+   * of that tone has, or with `solid` the colour of a large meter's part. A series index (0 to 5) draws that series' marker.
    */
-  swatch: { tone: SwatchTone; fill?: ToneFill } | { series: number };
+  swatch: ToneSwatch | { series: number };
+  /** Opens what the part stands for. The word and value then are a button. */
+  onOpen?: () => void;
 }
 
-function swatchTone(tone: SwatchTone): string {
-  return tone === 'neutral' ? 'var(--lq-text-secondary)' : `var(--lq-tone-${tone})`;
+function swatchColour(tone: SwatchTone, shade: 'base' | 'solid'): string {
+  if (tone === 'neutral') {
+    return 'var(--lq-text-secondary)';
+  }
+  return shade === 'solid' ? `var(--lq-tone-${tone}-solid)` : `var(--lq-tone-${tone})`;
+}
+
+function squareStyle({ tone, fill }: ToneSwatch): CSSProperties {
+  if (fill === undefined || fill === 'solid') {
+    return { background: swatchColour(tone, fill ?? 'base') };
+  }
+  return {
+    ...toneFill(tone, fill),
+    borderStyle: 'solid',
+    borderWidth: 1,
+    boxSizing: 'border-box',
+  };
 }
 
 function Swatch({ swatch }: { swatch: ChartLegendItem['swatch'] }) {
   if ('tone' in swatch) {
-    const style: CSSProperties = swatch.fill
-      ? {
-          ...toneFill(swatch.tone, swatch.fill),
-          borderStyle: 'solid',
-          borderWidth: 1,
-          boxSizing: 'border-box',
-        }
-      : { background: swatchTone(swatch.tone) };
-    return <span className="lq-chart-swatch" aria-hidden="true" style={style} />;
+    return <span className="lq-chart-swatch" aria-hidden="true" style={squareStyle(swatch)} />;
   }
   const mark = chartSeriesMarks[swatch.series];
   if (!mark) {
@@ -61,6 +75,25 @@ function Swatch({ swatch }: { swatch: ChartLegendItem['swatch'] }) {
   );
 }
 
+function LegendText({ label, value, onOpen }: ChartLegendItem) {
+  const word = <span>{label}</span>;
+  const figure = value ? <span className="lq-chart-legend-value">{value}</span> : null;
+  if (!onOpen) {
+    return (
+      <>
+        {word}
+        {figure}
+      </>
+    );
+  }
+  // The space keeps the word and the value apart in the button's name.
+  return (
+    <button type="button" className="lq-chart-legend-open" onClick={onOpen}>
+      {word} {figure}
+    </button>
+  );
+}
+
 /** A swatch, a word and an optional value for each part of a chart or meter. */
 export function ChartLegend({ items }: { items: readonly ChartLegendItem[] }) {
   const t = useMessages();
@@ -69,8 +102,7 @@ export function ChartLegend({ items }: { items: readonly ChartLegendItem[] }) {
       {items.map((item, index) => (
         <li key={`${item.label}-${index}`}>
           <Swatch swatch={item.swatch} />
-          <span>{item.label}</span>
-          {item.value ? <span className="lq-chart-legend-value">{item.value}</span> : null}
+          <LegendText {...item} />
         </li>
       ))}
     </ul>

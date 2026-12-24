@@ -11,6 +11,7 @@ import type { ScopeResolver } from '@loomtiq/tenancy';
 import type { Pool } from 'pg';
 import type { QualityPorts } from '../application/ports';
 import type { QualityDeps } from './deps';
+import { MeasuresController } from './measures.controller';
 import { QualityController } from './quality.controller';
 import { QUALITY_DEPS, QUALITY_OWNS_POOL, QUALITY_POOL } from './tokens';
 
@@ -39,7 +40,7 @@ export class QualityModule {
     };
     return {
       module: QualityModule,
-      controllers: [QualityController],
+      controllers: [QualityController, MeasuresController],
       providers: [
         { provide: QUALITY_DEPS, useValue: deps },
         { provide: QUALITY_POOL, useValue: pool },

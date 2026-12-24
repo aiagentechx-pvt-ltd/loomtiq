@@ -31,3 +31,14 @@ export const SeriesMarkersDark: Story = {
   args: { items: lines },
   parameters: { uiKit: { colorScheme: 'dark' } },
 };
+
+/** Below a large meter: its solid colours, and a word opens the records behind it. */
+export const SolidAndOpening: Story = {
+  args: {
+    items: stockStates.map((state) => ({
+      ...state,
+      swatch: { ...state.swatch, fill: 'solid' as const },
+      onOpen: () => undefined,
+    })),
+  },
+};

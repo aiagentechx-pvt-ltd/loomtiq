@@ -7,6 +7,9 @@
     "noEmit": false,
     "declaration": true,
     "paths": {
+      "@loomtiq/csv": [
+        "platform/csv/dist/index.d.ts"
+      ],
       "@loomtiq/decimal": [
         "platform/decimal/dist/index.d.ts"
       ]

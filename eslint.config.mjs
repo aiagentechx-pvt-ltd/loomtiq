@@ -336,6 +336,7 @@ export default tseslint.config(
     // Universal and web projects whose files have no stricter import list of their own.
     files: [
       'core/contracts/**/*.ts',
+      'platform/csv/**/*.ts',
       'platform/decimal/**/*.ts',
       'platform/i18n/**/*.ts',
       'platform/tokens/**/*.ts',
