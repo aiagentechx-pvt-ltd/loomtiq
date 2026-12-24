@@ -44,8 +44,9 @@ export class PostingLookups {
     return this.found.keys.get(stockKeyId);
   }
 
+  /** The contract allows ids in any case; the database gives them in lower case. */
   itemOf(itemId: string): ItemCopyRecord | undefined {
-    return this.found.items.get(itemId);
+    return this.found.items.get(itemId.toLowerCase());
   }
 
   itemOfKey(stockKeyId: string): ItemCopyRecord | undefined {

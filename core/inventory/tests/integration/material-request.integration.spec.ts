@@ -139,6 +139,15 @@ describe('MRI-T05 raise and cancel a material request', () => {
     expect(lines.map((stored) => stored.requestedQuantityUnit)).toEqual(['GRM', 'MTR']);
   });
 
+  it('#1293 TC3 finds the item of a line whose id is in capitals', async () => {
+    const floor = await seedLocation('production');
+    const itemId = await seedItem({ unit: 'KGM' });
+
+    const raised = await run(raise(), raiseBody(floor, [line(itemId.toUpperCase())]));
+
+    expect(raised.data.lineIds).toHaveLength(1);
+  });
+
   it('MRI-T05 TC2 returns the stored result for the same command id and refuses another body', async () => {
     const floor = await seedLocation('production');
     const itemId = await seedItem({ unit: 'KGM' });

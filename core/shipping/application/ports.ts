@@ -51,15 +51,15 @@ export interface HandlingUnitFacts {
   readonly contents: readonly UnitContentFacts[];
 }
 
-/** The host wires each port to the module that owns the data. Shipping imports no peer module. */
 /**
  * How many decimals a loose quantity may have. Not listed: the standard unit table decides. Not
  * mapped: the branch's external system has no code for the unit, so the line is refused.
  */
 export type EntryDecimals =
   | { readonly kind: 'unit_list' | 'external_system'; readonly decimals: number }
-  | { readonly kind: 'not_listed' | 'not_mapped' };
+  | { readonly kind: 'not_listed' | 'unit_not_mapped' };
 
+/** The host wires each port to the module that owns the data. Shipping imports no peer module. */
 export interface ShippingPorts {
   readonly companyOfBranch: (tx: AppDatabase, branchId: string) => Promise<string>;
   /** Runs under the caller's row-level security; a key with no on-hand is absent. */

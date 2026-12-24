@@ -23,7 +23,7 @@ export type EntryDecimals =
   /** The branch is connected: the smaller of the unit list's and the external system's decimals. */
   | { readonly kind: 'external_system'; readonly decimals: number }
   /** The branch is connected and its external system has no code for the unit: refuse it. */
-  | { readonly kind: 'not_mapped' };
+  | { readonly kind: 'unit_not_mapped' };
 
 /** Units a quantity is entered in, at a branch of the transaction's scope. */
 export interface EnteredUnits {

@@ -12,6 +12,7 @@ import {
   trackingErrors,
 } from '@loomtiq/contracts';
 import { WriteError, WriteErrorCode, writeErrorMessage, type CommandSession } from '@loomtiq/write';
+import type { AppDatabase } from '@loomtiq/db';
 import { parseDecimal, plainString } from '@loomtiq/decimal';
 import { unitDecimals } from '@loomtiq/quantity';
 import {
@@ -19,7 +20,7 @@ import {
   takesWholeRest,
   toBaseQuantity,
   type BaseQuantity,
-  type TenantUnitDecimals,
+  type AllowedDecimals,
 } from '../domain/base-quantity';
 import { readBalances, type BalanceRead } from '../infra/balance-repository';
 import type { ItemCopyRecord } from '../infra/item-copy-repository';
@@ -194,7 +195,7 @@ function convertedForExternalSystem(
     return [];
   }
   const kind = answers.get(baseUnit)?.kind;
-  if (kind !== 'external_system' && kind !== 'not_mapped') {
+  if (kind !== 'external_system' && kind !== 'unit_not_mapped') {
     return [];
   }
   const { baseQuantity } = baseQuantityOf(unitCodes, { quantity, item, field });
@@ -202,7 +203,7 @@ function convertedForExternalSystem(
 }
 
 /** The decimals of every unit whose answer names them; the standard table decides for the rest. */
-function decimalsOf(answers: EntryAnswers): TenantUnitDecimals {
+function decimalsOf(answers: EntryAnswers): AllowedDecimals {
   return new Map(
     [...answers].flatMap(([code, answer]) =>
       'decimals' in answer ? [[code, answer.decimals] as const] : [],
@@ -228,11 +229,22 @@ export async function refuseTooManyDecimals(
   }
   const { unitCodes } = check;
   const answers = await entryAnswersOf(session, check, lines);
-  const checked = lines.flatMap((line) => [
-    line,
-    ...convertedForExternalSystem(line, answers, unitCodes),
-  ]);
-  const notMapped = checked.find((line) => answers.get(line.quantity.unit)?.kind === 'not_mapped');
+  await refuseUnfit(session.tx, { answers, unitCodes }, lines);
+  // Converted only once every entered quantity fits: an unmapped or too precise one may not convert.
+  const converted = lines.flatMap((line) => convertedForExternalSystem(line, answers, unitCodes));
+  await refuseUnfit(session.tx, { answers, unitCodes }, converted);
+}
+
+/** Refuses the first quantity whose unit is not mapped, else the first with too many decimals. */
+async function refuseUnfit(
+  tx: AppDatabase,
+  known: { readonly answers: EntryAnswers; readonly unitCodes: ReadonlyMap<string, string> },
+  checked: readonly TypedQuantity[],
+): Promise<void> {
+  const { answers, unitCodes } = known;
+  const notMapped = checked.find(
+    (line) => answers.get(line.quantity.unit)?.kind === 'unit_not_mapped',
+  );
   if (notMapped !== undefined) {
     refuseWith(
       entryDecimalsErrors.unitNotMapped,
@@ -246,9 +258,7 @@ export async function refuseTooManyDecimals(
     return;
   }
   const keyIds = tooPrecise.flatMap((line) => line.takenFromKeyId ?? []);
-  const balances = new Map(
-    (await readBalances(session.tx, keyIds)).map((read) => [read.stockKeyId, read]),
-  );
+  const balances = new Map((await readBalances(tx, keyIds)).map((read) => [read.stockKeyId, read]));
   const refused = tooPrecise.find((line) => !takesRestOfKey(line, balances, unitCodes));
   if (refused !== undefined) {
     const { value, unit } = refused.quantity;

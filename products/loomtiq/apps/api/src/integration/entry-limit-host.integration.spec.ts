@@ -11,7 +11,7 @@ import { withScopedTransaction } from '@loomtiq/tenancy';
 import { countingDatabase, useTestDatabase } from '@loomtiq/testing';
 import { z } from 'zod';
 import { demoBranch, demoFinishedGoods, demoOpeningStock } from '../demo/seed-data';
-import { readUnitEntryDecimals } from '../modules/unit-ports';
+import { readEntryDecimalsOrUnitList } from '../modules/unit-ports';
 import { connectBranch } from './connected-branch';
 import {
   draftFabricReceipt,
@@ -176,8 +176,8 @@ describe('the entry limit of a connected branch, through the host', () => {
 
     expect(await answersAt(shift.branchId)).toEqual([
       ['MTR', { kind: 'external_system', decimals: 2 }],
-      ['KGM', { kind: 'not_mapped' }],
-      ['ZZX', { kind: 'not_mapped' }],
+      ['KGM', { kind: 'unit_not_mapped' }],
+      ['ZZX', { kind: 'unit_not_mapped' }],
     ]);
     expect(await answersAt(otherBranch)).toEqual([
       ['MTR', { kind: 'unit_list', decimals: 6 }],
@@ -195,7 +195,7 @@ describe('the entry limit of a connected branch, through the host', () => {
     const auth = { ...shift.ownerIdentity, assignment: { level: 'corporate' as const } };
     const scope = await resolver.resolve(auth);
     const answers = await withScopedTransaction(db, auth, resolver, (tx) =>
-      readUnitEntryDecimals(tx, { ...asked, scope }),
+      readEntryDecimalsOrUnitList(tx, { ...asked, scope }),
     );
     return [...answers];
   }

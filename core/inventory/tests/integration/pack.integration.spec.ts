@@ -1,5 +1,10 @@
 import { and, count, eq } from 'drizzle-orm';
-import { handlingUnitErrors, inventoryCommandErrors, trackingErrors } from '@loomtiq/contracts';
+import {
+  entryDecimalsErrors,
+  handlingUnitErrors,
+  inventoryCommandErrors,
+  trackingErrors,
+} from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import { asUser, auditEntryProbe, useTestDatabase } from '@loomtiq/testing';
 import type { CommandDefinition } from '@loomtiq/write';
@@ -23,11 +28,13 @@ import {
   countRows,
   ports,
   runCommand,
+  receiveStockAt,
   seedItem,
   seedLocation,
   unitCodeOf,
   useFixtureDatabase,
 } from './inventory-fixtures';
+import { connectedDecimals } from './entry-commands-fixture';
 import { unitReads } from './handling-unit-fixtures';
 import { stockReaderOf, stockReadPorts } from './stock-read-fixture';
 
@@ -630,5 +637,38 @@ describe('#968 pack and unpack typed quantities', () => {
 
     expect(await balanceOf(looseKey)).toBe('0.000000');
     expect(packed.handlingUnitId).toBe((await storedUnit('CR-WHOLE')).id);
+  });
+
+  it('#1293 TC1 and TC2 hold pack and unpack to the limit of a connected branch', async () => {
+    const itemId = await seedItem({ unit: 'KGM' });
+    const placeId = await seedLocation('storage');
+    const received = await receiveStockAt(itemId, placeId, { value: '10', unit: 'KGM' });
+    const enteredAt = (value: string, mapped: Readonly<Record<string, number>>) => ({
+      factory: {
+        branchId: branchId(),
+        ports: { ...packPorts, entryDecimals: connectedDecimals(mapped) },
+      },
+      lines: [{ stockKeyId: firstKeyOf(received.data), quantity: { value, unit: 'KGM' } }],
+    });
+    const packAt = ({ factory, lines }: ReturnType<typeof enteredAt>) =>
+      run(packCommand(factory), {
+        commandId: uuidv7(),
+        businessDate: DAY,
+        handlingUnit: { kind: 'new', code: 'CR-LIMIT', typeKey: 'type_crate' },
+        lines,
+      });
+    const unpackAt = ({ factory, lines }: ReturnType<typeof enteredAt>) =>
+      run(unpackCommand(factory), { commandId: uuidv7(), businessDate: DAY, lines });
+    const unitNotMapped = {
+      refusalCode: entryDecimalsErrors.unitNotMapped.code,
+      fields: [{ field: 'lines.0.quantity' }],
+    };
+
+    for (const enter of [packAt, unpackAt]) {
+      await expect(enter(enteredAt('1.235', { KGM: 2 }))).rejects.toMatchObject(
+        tooPrecise('lines.0.quantity'),
+      );
+      await expect(enter(enteredAt('1', {}))).rejects.toMatchObject(unitNotMapped);
+    }
   });
 });

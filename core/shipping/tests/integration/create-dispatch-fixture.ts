@@ -79,7 +79,7 @@ export class FakeStock {
   stockCalls = 0;
   unitCalls = 0;
   decimalCalls = 0;
-  /** The tenant's own unit table: code to decimals. */
+  /** The entry decimals by unit code; a code not set here is answered as not listed. */
   readonly entryDecimals = new Map<string, EntryDecimals>();
   readonly place = { id: uuidv7(), code: 'FG-01', type: 'storage' };
   private readonly keys = new Map<string, StockLine & { branchId: string }>();

@@ -13,9 +13,27 @@ import {
   shipCommand,
   transferCommand,
 } from '../../index';
-import type { InventoryPorts } from '../../application/ports';
+import type { EnteredUnits, EntryDecimals, InventoryPorts } from '../../application/ports';
 import { branchId, qty, runCommand } from './inventory-fixtures';
 import { BUSINESS_DATE, lineBody, type StockToEnter } from './old-stock-fixtures';
+
+/** The answers of a branch whose external system keeps the given decimals; no other unit is mapped. */
+export function connectedDecimals(
+  mapped: Readonly<Record<string, number>>,
+): InventoryPorts['entryDecimals'] {
+  return async (_tx: unknown, { unitCodes }: EnteredUnits) =>
+    new Map<string, EntryDecimals>(
+      unitCodes.map((code) => {
+        const decimals = mapped[code];
+        return [
+          code,
+          decimals === undefined
+            ? { kind: 'unit_not_mapped' }
+            : { kind: 'external_system', decimals },
+        ];
+      }),
+    );
+}
 
 /** A quantity a person types, and the ports of the branch it is typed at. */
 interface EnteredAt {
@@ -23,7 +41,10 @@ interface EnteredAt {
   readonly ports: InventoryPorts;
 }
 
-/** Every command that takes a typed quantity on its lines, entering the quantity asked. */
+/**
+ * The commands that post a typed quantity of loose stock, entering the quantity asked. Pack, unpack,
+ * a count, a request and its issue need more around them and have cases of their own.
+ */
 export const entryCommands: {
   name: string;
   field: string;

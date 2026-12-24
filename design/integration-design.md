@@ -378,6 +378,7 @@ Listed, not planned.
 - **Inward flows** (items, suppliers, units, purchase orders and changes) with the inbox.
 - **Named-adapter mappings:** items, locations with aggregation, statuses, movement types, factors, and date-effective mappings (with the factors).
 - **SFTP** and a **secrets vault**.
+- **The entry limit on inventory and shipping screens:** their reads do not give it yet, so a screen learns it from the server's refusal (amendment point 2).
 - **The purchase order line number** in the goods-receipt read (Q5).
 - **More flows:** the gate-in note, the inspection result, return to supplier, and the other movement types (Q6).
 - **More behaviour:** order between documents (Q9); alerts (Q19); replay by filter; assigning the error-queue owner (Q14); dry-run mode for live flows; payload retention (Q20); repost into an open period; a nightly check that every event has a delivery or a reason (Q8).
@@ -432,7 +433,7 @@ Listed, not planned.
 | Consequences: stored reference on the line, source document link on events | §9 (reference), §6 (order link, Q5) | Purchase order line number: §18 |
 | Consequences: each adapter tested against a recorded or sandbox system, capability list tested | §13 (scripted test adapter, real folder for the file adapter) | Named adapters need recorded or sandbox systems: §18 |
 | Amendment 1: decimals per unit, never rounded, data error | §12 | |
-| Amendment 2: the entry limit, three answers, port | §12 | |
+| Amendment 2: the entry limit, three answers, port | §12 | On inventory and shipping reads: §18 |
 | Amendment 3: inward over-precise quantities | Not in this phase | Inward flows: §18 |
 | Amendment 4: transfers held as purchase orders | §5, §12, §13 (capability, dormant) | A transfer between branches: §5 |
 | Amendment 5: cutover lists over-precise balances | Not in this phase (§15) | Listing over-precise balances: §18 |

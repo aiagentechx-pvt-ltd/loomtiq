@@ -15,7 +15,7 @@ import {
 } from '../../index';
 import { movement } from '../../infra/schema';
 import { allocate, raise } from './allocation-fixtures';
-import { entryCommands } from './entry-commands-fixture';
+import { connectedDecimals, entryCommands } from './entry-commands-fixture';
 import {
   balanceOf,
   branchId,
@@ -48,22 +48,10 @@ beforeEach(async () => {
   unitCodeOf.clear();
 });
 
-/** The ports of a branch whose external system keeps the given decimals; no other unit is mapped. */
-function connectedPorts(mapped: Readonly<Record<string, number>>) {
-  return {
-    ...ports,
-    entryDecimals: async (_tx: unknown, { unitCodes }: EnteredUnits) =>
-      new Map<string, EntryDecimals>(
-        unitCodes.map((code) => {
-          const decimals = mapped[code];
-          return [
-            code,
-            decimals === undefined ? { kind: 'not_mapped' } : { kind: 'external_system', decimals },
-          ];
-        }),
-      ),
-  } satisfies InventoryPorts;
-}
+const connectedPorts = (mapped: Readonly<Record<string, number>>) => ({
+  ...ports,
+  entryDecimals: connectedDecimals(mapped),
+});
 
 const twoDecimals = connectedPorts({ KGM: 2 });
 
@@ -177,16 +165,19 @@ describe('a quantity entered in a branch connected to an external system', () =>
     const stock = await stockOfTen('KGM');
     const raised = await raise([{ itemId: stock.itemId, value: '2.345' }]);
     const [reservationId = ''] = await allocate(raised.lineIds);
-    const issue = async (value: string) =>
+    const issue = async (value: string, at: InventoryPorts = twoDecimals) =>
       executeCommand(
         await callerOf(clerk(), WITH_ISSUE),
-        issueAgainstRequestCommand({ branchId: branchId(), ports: twoDecimals }),
+        issueAgainstRequestCommand({ branchId: branchId(), ports: at }),
         lineBody([{ reservationId, quantity: qty(value, 'KGM') }], {
           materialRequestId: raised.requestId,
         }),
       );
 
     await expect(issue(FINE_VALUE)).rejects.toMatchObject(tooFine('lines.0.quantity'));
+    await expect(issue('2.345', connectedPorts({}))).rejects.toMatchObject(
+      notMapped('lines.0.quantity', 'KGM'),
+    );
     await issue('2.345');
 
     expect(await balanceOf(stock.keyId)).toBe('7.655000');
@@ -207,6 +198,20 @@ describe('a quantity converted to the base unit in a connected branch', () => {
     await transferOf(stock, qty('1230', 'GRM'), connectedPorts({ GRM: 0, KGM: 2 }));
 
     expect(await balanceOf(stock.keyId)).toBe('8.770000');
+  });
+
+  it('#1293 TC8 judges the entered quantity before it converts it', async () => {
+    const dozens = await stockOfTen('DZN');
+
+    await expect(
+      transferOf(dozens, qty('10.5', 'H87'), connectedPorts({ DZN: 6, H87: 0 })),
+    ).rejects.toMatchObject({
+      refusalCode: inventoryCommandErrors.quantityTooPrecise.code,
+      fields: [{ message: expect.stringContaining('10.5 H87, at most 0 decimals') }],
+    });
+    await expect(
+      transferOf(dozens, qty('1', 'PCS'), connectedPorts({ DZN: 6 })),
+    ).rejects.toMatchObject(notMapped('lines.0.quantity', 'PCS'));
   });
 
   it('#1293 TC8 takes the whole rest of an old balance in grams', async () => {
@@ -254,10 +259,10 @@ describe('old stock finer than the limit of a connected branch', () => {
       openBody([stock.storage]),
     );
     const [line] = await readStoredLines(database, opened.stockCountId);
-    const record = async (value: string) =>
+    const record = async (value: string, at: InventoryPorts = twoDecimals) =>
       executeCommand(
         await callerOf(clerk(), COUNT_EDIT),
-        recordCountedQuantitiesCommand({ branchId: branchId(), ports: twoDecimals }),
+        recordCountedQuantitiesCommand({ branchId: branchId(), ports: at }),
         recordBody(opened.stockCountId, [
           { countLineId: line?.id ?? '', counted: qty(value, 'KGM') },
         ]),
@@ -266,6 +271,9 @@ describe('old stock finer than the limit of a connected branch', () => {
     await expect(record('1.234')).rejects.toMatchObject({
       refusalCode: inventoryCommandErrors.quantityTooPrecise.code,
     });
+    await expect(record(FINE_VALUE, connectedPorts({}))).rejects.toMatchObject(
+      notMapped('lines.0.quantity', 'KGM'),
+    );
     await record(FINE_VALUE);
 
     const [counted] = await readStoredLines(database, opened.stockCountId);

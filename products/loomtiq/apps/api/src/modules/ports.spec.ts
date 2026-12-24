@@ -34,6 +34,7 @@ import {
   loadTrackingDefinitions,
 } from './pack-source';
 import { buildModulePorts } from './ports';
+import { readEntryDecimalsOrUnitList } from './unit-ports';
 import type { FloorPushEvent } from '../push/floor-push';
 
 describe('HOST-1 module ports', () => {
@@ -229,7 +230,7 @@ describe('#111 purchasing package types', () => {
       resolver: { resolve: () => Promise.reject(new Error('not used')) },
     });
 
-    expect(inventory.entryDecimals).toBeTypeOf('function');
+    expect(inventory.entryDecimals).toBe(readEntryDecimalsOrUnitList);
   });
 
   it('#285 TC1 the host wires the supplier and item lookups by code to master data', () => {

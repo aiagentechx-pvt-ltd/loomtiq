@@ -99,7 +99,7 @@ function allowedDecimalsOf(answer: EntryDecimals, unit: string): number | undefi
 }
 
 /** ADR-0012: the server refuses extra decimals, never rounds. Trailing zeros are not decimals. */
-function isBeyond(decimals: number, value: string, found: StockLineFacts): boolean {
+function isTooPrecise(decimals: number, value: string, found: StockLineFacts): boolean {
   if (parseDecimal(value).decimalPlaces() <= decimals) {
     return false;
   }
@@ -120,11 +120,11 @@ function assertEntryDecimals(
   if (answer === undefined) {
     throw new Error(`The entry decimals of unit ${unit} were asked for and not answered.`);
   }
-  if (answer.kind === 'not_mapped') {
+  if (answer.kind === 'unit_not_mapped') {
     refuseWith(entryDecimalsErrors.unitNotMapped, field, `${where(found)}: ${unit}`);
   }
   const decimals = allowedDecimalsOf(answer, unit);
-  if (decimals !== undefined && isBeyond(decimals, value, found)) {
+  if (decimals !== undefined && isTooPrecise(decimals, value, found)) {
     const detail = `${where(found)}: ${value} ${unit}, at most ${decimals} decimals`;
     refuseWith(dispatchErrors.quantityTooPrecise, field, detail);
   }

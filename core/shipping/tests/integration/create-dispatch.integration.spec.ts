@@ -474,7 +474,7 @@ describe('create dispatch', () => {
     });
 
     it('#1293 TC2 refuses a loose quantity in a unit that is not mapped, naming it', async () => {
-      stock.entryDecimals.set('KGM', { kind: 'not_mapped' });
+      stock.entryDecimals.set('KGM', { kind: 'unit_not_mapped' });
       const key = stock.addKey({ onHand: '10', unit: 'KGM' });
 
       const refusal = await refusalBody(create(bodyOf([loose(key, '1', 'KGM')])));

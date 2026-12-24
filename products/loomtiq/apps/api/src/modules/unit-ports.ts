@@ -8,7 +8,10 @@ export const readEntryDecimals: PurchasingPorts['entryDecimals'] = (tx, asked) =
   entryDecimalsLimits({ loomtiqUnits: readUnitsByCodes }, tx, asked);
 
 /** The same limits with the unit list's own decimals where the branch is not connected. */
-export const readUnitEntryDecimals: InventoryHttpPorts['entryDecimals'] = async (tx, asked) => {
+export const readEntryDecimalsOrUnitList: InventoryHttpPorts['entryDecimals'] = async (
+  tx,
+  asked,
+) => {
   const units = await readUnitsByCodes(tx, asked.unitCodes);
   const limits = await entryDecimalsLimits(
     { loomtiqUnits: () => Promise.resolve(units) },
@@ -26,7 +29,7 @@ function answerOf(
     case 'limit':
       return { kind: 'external_system', decimals: limit.decimals };
     case 'unit_not_mapped':
-      return { kind: 'not_mapped' };
+      return { kind: 'unit_not_mapped' };
     case 'not_connected':
       return unit ? { kind: 'unit_list', decimals: unit.decimals } : { kind: 'not_listed' };
   }
