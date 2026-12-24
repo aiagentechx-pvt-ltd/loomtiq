@@ -18,9 +18,9 @@ Every movement passes `assertStockNotFrozen` in `storeMoveLedger` or `storeInbou
 
 Shared move helpers live in `application/move-stock.ts`. Status change, placement (`postPlacement` / `place-stock.ts`) and sink posting (`postSinkLines` / `sink-stock.ts`) use them for keys and the ledger; do not copy ledger writes into a new posting file. Inbound creates (`create-stock.ts`) are shared by receipt and opening balance; both leave the virtual side's balance untouched. Opening balance (`postOpening` / `opening-balance.ts`) creates keys like a receipt, from the virtual `opening` location. A production report (`postProduction` / `production-report.ts`) posts consumption (sink shape) and output (inbound shape) in one movement; genealogy of which inputs made which outputs arrives in M2. A reversal (`postReversal` / `reverse-movement.ts`) mirrors a posted movement's lines and nets balances to zero; at most one reversal per original (unique index). It labels each prepared base quantity with the item's base unit (via `ports.unitCodes`), not the entered unit. The ledger returns `reversalOf` and keeps a source document that has a type even when its id is null.
 
-Only the posting writes movements and movement lines. Those tables are append-only: the application role may insert, never update or delete.
-
 To read known outbox events again, such as on a retry, use `readOutboxEventsByIds`: it leaves out an id the caller cannot see.
+
+Only the posting writes movements and movement lines. Those tables are append-only: the application role may insert, never update or delete.
 
 Only the posting may write `outbox_event`, in the movement's transaction. The table is append-only and holds no delivery state: that belongs to the consumer. `readOutboxEvents` (`application/read-outbox-events.ts`) reads it from an instant on, ordered by posted instant and id, and parses each payload by its event name; a consumer starts each pass some minutes back, because a slow posting can commit late. `readStockTotals` (`application/read-stock-totals.ts`) is one grouped query for a whole branch; it joins by primary key only, so check its plan as the application role before adding a table to it (#531).
 
