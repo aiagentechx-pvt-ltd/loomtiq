@@ -4343,6 +4343,7 @@ export const en = {
   'integration.setup.test.failed': 'Failed',
   'integration.setup.test.noResult': 'No result arrived. Run the test again.',
   'integration.setup.test.note': 'A test keeps nothing in the connected system.',
+  'integration.test.step.connection_test': 'The test ran to its end',
   'integration.test.step.folder': 'The folder is there',
   'integration.test.step.write': 'A file can be written',
   'integration.setup.problem.summary': 'Some fields need a correction.',
