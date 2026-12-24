@@ -6,12 +6,13 @@ import {
   changeBalances,
   increaseBalances,
   lockOrCreateBalances,
+  type BalanceChange,
 } from '../infra/posting.sql-escape';
 
 const NOTHING = '0';
 const NO_BALANCE: LockedBalance = { onHand: NOTHING, reserved: NOTHING };
 
-interface BalanceSession {
+export interface BalanceSession {
   readonly tx: AppDatabase;
   readonly stamp: WriteStamp;
 }
@@ -27,11 +28,7 @@ export interface BalanceStep {
   readonly refuse: (balance: LockedBalance) => never;
 }
 
-interface KeyTotal {
-  readonly onHandChange: string;
-  readonly reservedChange: string;
-  readonly lineCount: number;
-}
+type KeyTotal = Omit<BalanceChange, 'stockKeyId'>;
 
 const NO_CHANGE: KeyTotal = { onHandChange: NOTHING, reservedChange: NOTHING, lineCount: 0 };
 
@@ -104,7 +101,8 @@ function writerOf(session: BalanceSession, branchId: string) {
 
 /**
  * Takes the balance locks of a command that has work to do before it changes them. A key with no
- * balance row gets one of zero.
+ * balance row gets one of zero. `changeBalancesTogether` locks the same keys again later; that never
+ * waits, because this transaction already holds them.
  */
 export async function lockBalancesFirst(
   session: BalanceSession,

@@ -10,7 +10,7 @@ import {
   releaseReservationsCommand,
   transferCommand,
 } from '../../index';
-import { lockBalancesFirst } from '../../application/balance-changes';
+import { lockBalancesFirst, type BalanceSession } from '../../application/balance-changes';
 import { changeBalances } from '../../infra/posting.sql-escape';
 import { balance, movement } from '../../infra/schema';
 import { allocate, allocationPorts, raise, receive } from './allocation-fixtures';
@@ -269,9 +269,7 @@ describe('lines that share a stock key', () => {
 });
 
 describe('the balances a posting locks', () => {
-  function inPosting<Result>(
-    work: (session: Parameters<typeof lockBalancesFirst>[0]) => Promise<Result>,
-  ) {
+  function inPosting<Result>(work: (session: BalanceSession) => Promise<Result>) {
     return asUser(database, clerk(), (tx) => work({ tx, stamp: writeStamp(clerk()) }));
   }
 

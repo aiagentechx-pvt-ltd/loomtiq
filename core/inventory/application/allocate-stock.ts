@@ -33,7 +33,7 @@ interface Hold {
   quantity: string;
 }
 
-/** Every stock key a plan takes, in stock key id order across all lines. */
+/** Every stock key a plan takes, in stock key id order: the order of the reservations and the answer. */
 function holdsOf(lines: readonly PlannedLine[]): Hold[] {
   const holds = lines.flatMap((line) =>
     line.taken.map((taken) => ({ line, stockKeyId: taken.stockKeyId, quantity: taken.quantity })),

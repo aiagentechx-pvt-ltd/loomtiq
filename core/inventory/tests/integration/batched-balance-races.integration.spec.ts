@@ -1,4 +1,3 @@
-import { asc, inArray } from 'drizzle-orm';
 import { allocationErrors, inventoryCommandErrors, stockCountErrors } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import { addDecimal, compareDecimal } from '@loomtiq/decimal';
@@ -15,7 +14,6 @@ import {
 } from '../../index';
 import { heldOf } from '../../application/release-reservations';
 import { findReleasableReservations } from '../../infra/reservation-repository';
-import { stockKey } from '../../infra/schema';
 import { allocate, raise, receive, reservedAt } from './allocation-fixtures';
 import { holdBalanceForUpdate, holdStockCountSeries } from './count-freeze-lock.sql-escape';
 import {
@@ -73,20 +71,26 @@ function transferAll(stockKeyIds: readonly string[], toLocationId: string, quant
   });
 }
 
-/** Starts the attempts while the balance is held, so that they queue for it, then lets it go. */
-async function startTogether<Result>(
+/**
+ * Starts the attempts in turn while the balance is held, each once the one before it waits, then
+ * lets it go. An attempt that finishes or fails while the balance is held fails the test.
+ */
+async function startWhileHeld<Result>(
   heldKeyId: string,
   attempts: readonly (() => Promise<Result>)[],
 ) {
   const held = await holdBalanceForUpdate(database, clerk(), heldKeyId);
-  const running = attempts.map((attempt) => attempt());
-  try {
-    const waiting = await Promise.all(running.map((attempt) => stillPending(attempt, WAIT_MS)));
-    expect(waiting).toEqual(running.map(() => true));
-  } finally {
-    await held.release();
+  const running: Promise<Result>[] = [];
+  const waited: boolean[] = [];
+  for (const attempt of attempts) {
+    const started = attempt();
+    running.push(started);
+    waited.push(await stillPending(started, WAIT_MS));
   }
-  return Promise.allSettled(running);
+  await held.release();
+  const outcomes = await Promise.allSettled(running);
+  expect(waited).toEqual(attempts.map(() => true));
+  return outcomes;
 }
 
 async function issueHolds(requestId: string, reservationIds: readonly string[], quantity: string) {
@@ -114,8 +118,8 @@ async function heldRequest() {
     keyIds.push(await receive(itemId, '10'));
     lines.push({ itemId, value });
   }
-  const { requestId, lineIds, floor } = await raise(lines);
-  return { requestId, floor, keyIds, reservationIds: await allocate(lineIds) };
+  const { requestId, lineIds } = await raise(lines);
+  return { requestId, keyIds, reservationIds: await allocate(lineIds) };
 }
 
 describe('postings that meet on the same balances', () => {
@@ -126,7 +130,7 @@ describe('postings that meet on the same balances', () => {
     const firstKeyId = await stockAt(itemIds[0] ?? '', rackId, '10');
     const secondKeyId = await stockAt(itemIds[1] ?? '', rackId, '10');
 
-    const outcomes = await startTogether(firstKeyId, [
+    const outcomes = await startWhileHeld(firstKeyId, [
       () => transferAll([firstKeyId, secondKeyId], benchId, '3'),
       () => transferAll([secondKeyId, firstKeyId], benchId, '4'),
     ]);
@@ -143,7 +147,7 @@ describe('postings that meet on the same balances', () => {
     const rackKeyId = await stockAt(itemId, rackId, '10');
     const benchKeyId = await stockAt(itemId, benchId, '10');
 
-    const outcomes = await startTogether(rackKeyId, [
+    const outcomes = await startWhileHeld(rackKeyId, [
       () => transferAll([rackKeyId], benchId, '3'),
       () => transferAll([benchKeyId], rackId, '4'),
     ]);
@@ -158,7 +162,7 @@ describe('postings that meet on the same balances', () => {
     const benchId = await seedLocation('storage');
     const keyId = await stockAt(await seedItem({ unit: UNIT }), rackId, '10');
 
-    const outcomes = await startTogether(keyId, [
+    const outcomes = await startWhileHeld(keyId, [
       () => transferAll([keyId], benchId, '7'),
       () => transferAll([keyId], benchId, '7'),
     ]);
@@ -183,7 +187,7 @@ describe('postings that meet on the same balances', () => {
         },
       );
 
-    const outcomes = await startTogether<unknown>(keyIds[0] ?? '', [
+    const outcomes = await startWhileHeld<unknown>(keyIds[0] ?? '', [
       release,
       () => issueHolds(requestId, reservationIds, '1'),
     ]);
@@ -205,41 +209,52 @@ describe('postings that meet on the same balances', () => {
   });
 
   it('#529 TC10 an issue against a request and a return onto the same keys both finish', async () => {
-    const { requestId, floor, keyIds, reservationIds } = await heldRequest();
+    const itemIds = [await seedItem({ unit: UNIT }), await seedItem({ unit: UNIT })];
+    const { requestId, lineIds, floor } = await raise(
+      itemIds.map((itemId) => ({ itemId, value: '4' })),
+    );
+    // The floor keys are made first, so they sort before the held keys: the issue adds to what the
+    // return locks first, and the return adds to what the issue holds.
+    const passageId = await seedLocation('storage');
+    const passageKeyIds: string[] = [];
+    for (const itemId of itemIds) {
+      passageKeyIds.push(await stockAt(itemId, passageId, '2'));
+    }
     const onFloor = await runCommand(issueToProductionCommand({ branchId: branchId(), ports }), {
       commandId: uuidv7(),
       businessDate: BUSINESS_DATE,
       sourceDocument: null,
-      lines: keyIds.map((stockKeyId) => ({
+      lines: passageKeyIds.map((stockKeyId) => ({
         stockKeyId,
         quantity: qty('2', UNIT),
         toLocationId: floor,
       })),
     });
-    const places = await asUser(database, clerk(), (tx) =>
-      tx.select().from(stockKey).where(inArray(stockKey.id, keyIds)).orderBy(asc(stockKey.id)),
-    );
+    const rackId = await seedLocation('storage');
+    const heldKeyIds: string[] = [];
+    for (const itemId of itemIds) {
+      heldKeyIds.push(await stockAt(itemId, rackId, '10'));
+    }
+    const reservationIds = await allocate(lineIds);
 
-    const outcomes = await startTogether<unknown>(keyIds[0] ?? '', [
+    const outcomes = await startWhileHeld<unknown>(heldKeyIds[0] ?? '', [
       () => issueHolds(requestId, reservationIds, '1'),
       () =>
         runCommand(returnFromProductionCommand({ branchId: branchId(), ports }), {
           commandId: uuidv7(),
           businessDate: BUSINESS_DATE,
           sourceDocument: null,
-          lines: onFloor.data.lines
-            .map((line, index) => ({
-              stockKeyId: line.toStockKeyId,
-              quantity: qty('2', UNIT),
-              toLocationId: places[index]?.locationId ?? '',
-            }))
-            .reverse(),
+          lines: onFloor.data.lines.map((line) => ({
+            stockKeyId: line.toStockKeyId,
+            quantity: qty('2', UNIT),
+            toLocationId: rackId,
+          })),
         }),
     ]);
 
     expect(outcomes.map((outcome) => outcome.status)).toEqual(['fulfilled', 'fulfilled']);
-    for (const keyId of keyIds) {
-      expect(await balanceOf(keyId)).toBe('9.000000');
+    for (const keyId of heldKeyIds) {
+      expect(await balanceOf(keyId)).toBe('11.000000');
     }
   });
 

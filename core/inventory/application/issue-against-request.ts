@@ -64,6 +64,11 @@ interface IssueLine {
   quantity: { value: string; unit: string };
 }
 
+interface RequestIssue {
+  readonly request: MaterialRequestRecord;
+  readonly lines: readonly IssueLine[];
+}
+
 export function notFound(): WriteError {
   return new WriteError(WriteErrorCode.notFound, writeErrorMessage(WriteErrorCode.notFound));
 }
@@ -163,13 +168,13 @@ async function issueLinesOf(
 
 /**
  * Locks every balance the command changes, in one stock key order: the held keys, and the keys at the
- * request's place that the nested issue adds to. Those keys are made first, because making one waits
- * for a count being opened at that place, and that count waits for the balances.
+ * request's place that the nested issue adds to. Locked apart, a return onto the same keys could hold
+ * one of the second set while it waits for one of the first.
  */
 async function lockBalancesOfIssue(
   tx: AppDatabase,
   stamp: WriteStamp,
-  issue: { readonly request: MaterialRequestRecord; readonly lines: readonly IssueLine[] },
+  issue: RequestIssue,
 ): Promise<void> {
   const { request, lines } = issue;
   const destinations = await internStockKeysInOrder(
@@ -183,11 +188,15 @@ async function lockBalancesOfIssue(
   ]);
 }
 
-/** Records the issue on each reservation, then lowers what the balances hold for them. */
+/**
+ * Records the issue on each reservation, locks every balance the whole command changes, then lowers
+ * what the held keys reserve. The nested issue's balances are locked here too, so that all are taken
+ * in one key order.
+ */
 async function consumeHolds(
   tx: AppDatabase,
   stamp: WriteStamp,
-  issue: { readonly request: MaterialRequestRecord; readonly lines: readonly IssueLine[] },
+  issue: RequestIssue,
 ): Promise<AuditedRow[]> {
   const { request, lines } = issue;
   const ordered = [...lines.entries()].sort(([, left], [, right]) =>

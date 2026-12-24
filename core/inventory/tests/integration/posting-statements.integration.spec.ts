@@ -231,7 +231,7 @@ describe('posting statements', () => {
   });
 
   for (const scenario of scenarios) {
-    it(`PERF-T06 TC2 a ${scenario.name} reads its lookups once whatever its line count`, async () => {
+    it(`PERF-T06 TC2 #529 TC1 a ${scenario.name} costs the same statements whatever its line count`, async () => {
       const one = await scenario.statements(FEW_LINES);
       const many = await scenario.statements(MANY_MOVE_LINES);
 
@@ -307,7 +307,7 @@ describe('inbound posting statements', () => {
     expect(many - one, `totals ${one} and ${many}`).toBe(0);
   });
 
-  it('PERF-T07 TC5 an adjustment that takes and adds stock costs the same statements for any line count', async () => {
+  it('PERF-T07 TC5 #529 TC1 an adjustment that takes and adds stock costs the same statements for any line count', async () => {
     const alternating = (index: number) => (index % 2 === 0 ? '1' : '-1');
     const two = await adjustmentStatements(2, alternating);
     const many = await adjustmentStatements(MANY_MOVE_LINES, alternating);

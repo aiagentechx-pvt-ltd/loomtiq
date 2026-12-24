@@ -280,8 +280,9 @@ export async function postReversal(
     return prepareMirrorLine({ original: loaded.movement, type, line, baseUnit, lookups });
   });
   await refuseMirrorIntoUnits(session, prepared, { lookups, ports: context.ports });
-  // Locks before the ledger, whose freeze check a count opened meanwhile would slip past (ADR-0029 D5);
-  // the ledger before the balances, so a second reversal meets the unique index and not missing stock.
+  // Lock the balances first: otherwise a count could open between the ledger's freeze check and the
+  // balance change (ADR-0029 D5). Write the ledger before the balances: a second reversal then meets
+  // the unique index, not missing stock.
   const steps = reversalStepsOf(prepared);
   await lockBalancesFirst(
     session,
