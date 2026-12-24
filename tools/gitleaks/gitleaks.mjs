@@ -67,26 +67,8 @@ function assertChecksum(file, archive) {
   }
 }
 
-/**
- * The path of the gitleaks program, downloading it when the cache does not have this version.
- * It throws when the download, its checksum or the unpacking fails, and then keeps nothing.
- */
-export function gitleaksProgram({
-  cacheFolder = join(userCacheFolder(), 'loomtiq', 'gitleaks'),
-  releaseUrl = RELEASE_URL,
-} = {}) {
-  const platform = `${process.platform}-${process.arch}`;
-  const archive = ARCHIVES[platform];
-  if (!archive) {
-    throw new Error(`there is no pinned gitleaks for ${platform}`);
-  }
-  const fileName = process.platform === 'win32' ? 'gitleaks.exe' : 'gitleaks';
-  const versionFolder = join(cacheFolder, `${GITLEAKS_VERSION}-${platform}`);
-  const program = join(versionFolder, fileName);
-  if (existsSync(program)) {
-    return program;
-  }
-  console.error(`Downloading gitleaks ${GITLEAKS_VERSION} (once for this version).`);
+/** Downloads, checks and unpacks the archive. It throws when one of these fails, and then keeps nothing. */
+function downloadProgram({ archive, releaseUrl, versionFolder, fileName }) {
   mkdirSync(versionFolder, { recursive: true });
   // Its own folder, then a rename: two pushes at once never see half a file.
   const workFolder = mkdtempSync(join(versionFolder, 'download-'));
@@ -103,9 +85,28 @@ export function gitleaksProgram({
     ]);
     assertChecksum(archiveFile, archive);
     run(tarProgram(), ['-xf', archiveFile, '-C', workFolder, fileName]);
-    renameSync(join(workFolder, fileName), program);
+    renameSync(join(workFolder, fileName), join(versionFolder, fileName));
   } finally {
     rmSync(workFolder, { recursive: true, force: true });
+  }
+}
+
+/** The path of the gitleaks program. It is downloaded when the cache does not have this version. */
+export function gitleaksProgram({
+  cacheFolder = join(userCacheFolder(), 'loomtiq', 'gitleaks'),
+  releaseUrl = RELEASE_URL,
+} = {}) {
+  const platform = `${process.platform}-${process.arch}`;
+  const archive = ARCHIVES[platform];
+  if (!archive) {
+    throw new Error(`there is no pinned gitleaks for ${platform}`);
+  }
+  const fileName = process.platform === 'win32' ? 'gitleaks.exe' : 'gitleaks';
+  const versionFolder = join(cacheFolder, `${GITLEAKS_VERSION}-${platform}`);
+  const program = join(versionFolder, fileName);
+  if (!existsSync(program)) {
+    console.error(`Downloading gitleaks ${GITLEAKS_VERSION} (once for this version).`);
+    downloadProgram({ archive, releaseUrl, versionFolder, fileName });
   }
   return program;
 }

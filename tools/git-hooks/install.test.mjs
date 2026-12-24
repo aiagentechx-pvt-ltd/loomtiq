@@ -1,9 +1,10 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { devNull, tmpdir } from 'node:os';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { testGitEnv } from './test-git-env.mjs';
 
 const installScript = join(import.meta.dirname, 'install.mjs');
 const rootPackage = JSON.parse(
@@ -12,8 +13,7 @@ const rootPackage = JSON.parse(
 
 describe('the script that installs the git hooks', () => {
   let folder;
-  // The developer's own global git config must not decide the outcome.
-  const env = { ...process.env, GIT_CONFIG_GLOBAL: devNull, GIT_CEILING_DIRECTORIES: tmpdir() };
+  const env = testGitEnv();
 
   function git(args) {
     return execFileSync('git', args, { cwd: folder, env, encoding: 'utf8' }).trim();

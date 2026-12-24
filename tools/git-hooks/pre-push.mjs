@@ -1,6 +1,6 @@
 /**
  * The pre-push check: gitleaks on the commits the remote does not have yet, so a secret is found
- * before it leaves the machine. CI scans again. Git calls it with the remote's name and URL, and
+ * before it leaves the machine. CI scans every pull request too. Git calls it with the remote's name and URL, and
  * writes one line per pushed ref: <local ref> <local commit> <remote ref> <remote commit>.
  */
 import { spawnSync } from 'node:child_process';
@@ -13,6 +13,13 @@ const STDIN = 0;
 const NO_COMMIT = /^0+$/;
 /** gitleaks ends with 1 when it could not scan, so a finding gets a code of its own. */
 const FOUND_SECRET = 3;
+/**
+ * git log as gitleaks reads it, whatever the developer's own git settings are: with other colours or
+ * path prefixes it finds no files and reports nothing. Without --diff-merges, git log hides what was
+ * typed while a merge conflict was solved.
+ */
+const LOG_FORMAT =
+  '--no-color --pretty=medium --src-prefix=a/ --dst-prefix=b/ --diff-merges=remerge';
 const CONFIG = join(import.meta.dirname, '..', '..', '.gitleaks.toml');
 
 function git(args) {
@@ -25,15 +32,23 @@ function commitOf(id) {
   return result.status === 0 ? result.stdout.trim() : null;
 }
 
-/** The git log arguments that select the commits of a pushed ref that the remote does not have. */
-function newCommits({ localCommit, remoteId, remoteName }) {
+/** The remotes that stand for the push target: the named one, or for a push to a URL those with that URL. */
+function targetRemotes(name, url) {
+  const remotes = git(['remote']).stdout.split('\n').filter(Boolean);
+  return remotes.includes(name)
+    ? [name]
+    : remotes.filter((remote) => git(['remote', 'get-url', remote]).stdout.trim() === url);
+}
+
+/** The git log arguments that select the commits of a pushed ref that the target does not have. */
+function newCommitRange({ localCommit, remoteId, remotes }) {
   const remoteCommit = NO_COMMIT.test(remoteId) ? null : commitOf(remoteId);
-  if (remoteCommit) {
-    return [`${remoteCommit}..${localCommit}`];
-  }
-  // A push to a URL has no remote of its own, so every known remote branch counts.
-  const isRemote = git(['remote']).stdout.split('\n').includes(remoteName);
-  return [localCommit, '--not', isRemote ? `--remotes=${remoteName}` : '--remotes'];
+  return [
+    localCommit,
+    '--not',
+    ...remotes.map((remote) => `--remotes=${remote}`),
+    ...(remoteCommit ? [remoteCommit] : []),
+  ];
 }
 
 function hasCommits(range) {
@@ -57,8 +72,7 @@ function isClean(program, range) {
       '--verbose',
       '--exit-code',
       String(FOUND_SECRET),
-      // Without --diff-merges, git log hides what was typed while a merge conflict was solved.
-      `--log-opts=--diff-merges=remerge ${range.join(' ')}`,
+      `--log-opts=${LOG_FORMAT} ${range.join(' ')}`,
       '.',
     ],
     { stdio: 'inherit' },
@@ -69,27 +83,34 @@ function isClean(program, range) {
   return result.status === 0;
 }
 
-function pushedRanges(remoteName) {
+function pushedRanges(remotes) {
   const lines = readFileSync(STDIN, 'utf8').split('\n').filter(Boolean);
   const ranges = [];
   for (const line of lines) {
-    const [, localId, , remoteId] = line.split(' ');
-    const localCommit = NO_COMMIT.test(localId) ? null : commitOf(localId);
-    if (localCommit) {
-      ranges.push(newCommits({ localCommit, remoteId, remoteName }));
+    // From the right: a local ref can hold spaces, such as HEAD@{1 day ago}.
+    const [remoteId, , localId, ...localRef] = line.split(' ').reverse();
+    if (NO_COMMIT.test(localId)) {
+      continue;
     }
+    const localCommit = commitOf(localId);
+    if (!localCommit) {
+      throw new Error(`${localRef.reverse().join(' ')} (${localId}) is not a commit`);
+    }
+    ranges.push(newCommitRange({ localCommit, remoteId, remotes }));
   }
   return ranges.filter(hasCommits);
 }
 
 function main() {
-  const ranges = pushedRanges(process.argv[2]);
+  const [, , remoteName, remoteUrl] = process.argv;
+  const ranges = pushedRanges(targetRemotes(remoteName, remoteUrl));
   if (ranges.length === 0) {
     return 0;
   }
   const program = gitleaksProgram();
-  const clean = ranges.map((range) => isClean(program, range));
-  if (clean.every(Boolean)) {
+  // Every range is scanned, so one push reports all its findings.
+  const scanResults = ranges.map((range) => isClean(program, range));
+  if (scanResults.every(Boolean)) {
     return 0;
   }
   console.error(
@@ -105,7 +126,7 @@ try {
 } catch (error) {
   console.error(
     `\npre-push: the secret scan could not run: ${error.message}\n` +
-      'Nothing was pushed. "git push --no-verify" skips the scan; CI still runs it.',
+      'Nothing was pushed. "git push --no-verify" skips the scan; CI scans when a pull request is open.',
   );
   process.exitCode = 1;
 }

@@ -1,10 +1,11 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { devNull, tmpdir } from 'node:os';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { testGitEnv } from './test-git-env.mjs';
 
 const hook = join(import.meta.dirname, 'pre-push.mjs');
 const SECRET_FOUND = /holds a secret/;
@@ -17,12 +18,7 @@ function fakeToken() {
 describe('the pre-push secret scan', () => {
   let folder;
   let repo;
-  // Git sets GIT_DIR and others when these tests run inside a hook; they would point at this clone.
-  const env = Object.fromEntries(
-    Object.entries({ ...process.env, GIT_CONFIG_GLOBAL: devNull }).filter(
-      ([name]) => !['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_PREFIX'].includes(name),
-    ),
-  );
+  const env = testGitEnv();
 
   function git(...args) {
     execFileSync('git', args, { cwd: repo, env, stdio: 'ignore' });
@@ -92,15 +88,61 @@ describe('the pre-push secret scan', () => {
     }
   });
 
-  it('#164 TC3 only the commits the remote does not have are scanned', () => {
-    commit('old.txt', `token = "${fakeToken()}"\n`);
-    git('push', '-q', '--no-verify', 'origin', 'main');
-    git('checkout', '-q', '-b', 'feature');
-    commit('notes.txt', 'nothing to hide\n');
-    for (const remote of ['origin', join(folder, 'remote.git')]) {
-      const result = push(remote, 'feature');
+  it('#164 TC1 the git settings of the developer do not hide a secret', () => {
+    git('config', 'color.ui', 'always');
+    git('config', 'diff.noprefix', 'true');
+    git('config', 'format.pretty', 'oneline');
+    commit('settings.txt', `token = "${fakeToken()}"\n`);
+    assert.match(push('origin', 'main').stderr, SECRET_FOUND);
+  });
+
+  it('#164 TC1 a source with spaces in its name is scanned', () => {
+    commit('settings.txt', `token = "${fakeToken()}"\n`);
+    assert.match(push('origin', 'HEAD@{0 days ago}:refs/heads/dated').stderr, SECRET_FOUND);
+  });
+
+  it('#164 TC1 a tag on a file, which cannot be scanned, is refused', () => {
+    const blob = execFileSync('git', ['rev-parse', 'HEAD:readme.txt'], { cwd: repo, env });
+    git('tag', 'loose-file', blob.toString().trim());
+    const result = push('origin', 'loose-file');
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /refs\/tags\/loose-file .* is not a commit/);
+  });
+
+  describe('with a secret that is on the remote already', () => {
+    beforeEach(() => {
+      git('checkout', '-q', '-b', 'feature');
+      commit('notes.txt', 'nothing to hide\n');
+      git('push', '-q', 'origin', 'feature');
+      git('checkout', '-q', 'main');
+      commit('old.txt', `token = "${fakeToken()}"\n`);
+      git('push', '-q', '--no-verify', 'origin', 'main');
+    });
+
+    it('#164 TC3 a new branch from there is pushed', () => {
+      git('checkout', '-q', '-b', 'later');
+      commit('more.txt', 'nothing to hide\n');
+      const result = push('origin', 'later');
       assert.equal(result.status, 0, result.stderr);
-      commit('notes.txt', `pushed to ${remote}\n`);
-    }
+    });
+
+    it('#164 TC3 a pushed branch that merges it in is pushed again', () => {
+      git('checkout', '-q', 'feature');
+      git('merge', '-q', '--no-edit', 'main');
+      const result = push('origin', 'feature');
+      assert.equal(result.status, 0, result.stderr);
+    });
+
+    it('#164 TC3 a new branch is pushed to the URL of that remote', () => {
+      git('checkout', '-q', '-b', 'later');
+      const result = push(join(folder, 'remote.git'), 'later');
+      assert.equal(result.status, 0, result.stderr);
+    });
+
+    it('#164 TC3 the same commits are refused at a remote that does not have them', () => {
+      const otherRemote = join(folder, 'other.git');
+      execFileSync('git', ['init', '-q', '--bare', otherRemote], { env });
+      assert.match(push(otherRemote, 'main').stderr, SECRET_FOUND);
+    });
   });
 });

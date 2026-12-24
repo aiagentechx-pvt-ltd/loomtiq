@@ -18,7 +18,7 @@ function main() {
     return;
   }
   const root = topLevel.stdout.trim();
-  const current = (git(['config', '--get', 'core.hooksPath']).stdout ?? '').trim();
+  const current = git(['config', '--get', 'core.hooksPath']).stdout.trim();
   if (current === '') {
     const result = git(['config', '--local', 'core.hooksPath', HOOKS_FOLDER]);
     if (result.status !== 0) {

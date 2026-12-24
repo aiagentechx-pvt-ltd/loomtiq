@@ -49,8 +49,9 @@ describe('the pinned gitleaks download', () => {
   });
 
   it('#164 the released archive is downloaded once', () => {
-    const program = gitleaksProgram();
+    const cacheFolder = join(folder, 'released');
+    const program = gitleaksProgram({ cacheFolder });
     assert.ok(existsSync(program));
-    assert.equal(gitleaksProgram({ releaseUrl: 'file:///nowhere' }), program);
+    assert.equal(gitleaksProgram({ cacheFolder, releaseUrl: 'file:///nowhere' }), program);
   });
 });
