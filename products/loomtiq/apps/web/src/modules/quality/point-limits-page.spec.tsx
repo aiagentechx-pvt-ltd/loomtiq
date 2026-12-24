@@ -1,15 +1,14 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { UiKitProvider } from '@loomtiq/ui/shell';
-import type { MenuResponse } from '../../session/menu';
 import PointLimitsPage from './point-limits-page';
 
-const session = vi.hoisted(
-  (): { grants: { module: string; menu: string; actions: string[] }[] } => ({ grants: [] }),
-);
+const granted = vi.hoisted((): { actions: string[] } => ({ actions: [] }));
 
 vi.mock('../../session/session', () => ({
-  useSession: () => ({ menu: { menus: session.grants } satisfies Pick<MenuResponse, 'menus'> }),
+  useSession: () => ({
+    menu: { menus: [{ module: 'quality', menu: 'standard-limit', actions: granted.actions }] },
+  }),
 }));
 
 // The screen has its own specs; the page only passes it the client and the right to change.
@@ -23,7 +22,7 @@ vi.mock('@loomtiq/fabric-inspection/ui', () => ({
 afterEach(cleanup);
 
 function renderWith(actions: string[]) {
-  session.grants = [{ module: 'quality', menu: 'standard-limit', actions }];
+  granted.actions = actions;
   render(
     <UiKitProvider timeZone="UTC">
       <PointLimitsPage />
