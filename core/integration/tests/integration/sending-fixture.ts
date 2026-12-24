@@ -44,6 +44,9 @@ export const storedDeliveries = () =>
     tx.select().from(delivery).orderBy(asc(delivery.createdAt), asc(delivery.id)),
   );
 
+export const deliveryOf = async (deliveryId: string) =>
+  (await storedDeliveries()).find(({ id }) => id === deliveryId);
+
 export const storedAttempts = () =>
   asUser(database, administrator(), (tx) =>
     tx.select().from(deliveryAttempt).orderBy(asc(deliveryAttempt.createdAt)),

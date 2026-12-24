@@ -129,6 +129,8 @@ type DeliveryValues = Pick<
   | 'externalDocumentNumber'
   | 'externalYear'
   | 'externalLines'
+  | 'closedById'
+  | 'closeReason'
 >;
 
 /** The record and the external lines go in as hashes: they can be larger than one audit value may be. */
@@ -148,6 +150,8 @@ function deliveryFields(values: DeliveryValues) {
     external_document_number: values.externalDocumentNumber,
     external_year: values.externalYear,
     external_lines_hash: values.externalLines && payloadHash(values.externalLines),
+    closed_by_id: values.closedById,
+    close_reason: values.closeReason,
   };
 }
 
