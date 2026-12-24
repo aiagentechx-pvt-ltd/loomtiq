@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { en } from '../i18n/en';
 import type { NavGroup } from './nav-types';
+import type { LayoutPatch } from './layout/config';
 import { LayoutProvider } from './layout/layout-provider';
 import { AppShell, type ModulesLauncherProps } from './shell';
 import { installViewport } from '../test/viewport';
@@ -76,10 +77,20 @@ const shell = {
   selectedKey: 'purchase-orders',
 };
 
-function renderShell(modules: Partial<ModulesLauncherProps> = {}) {
+// The rail lists the pins. Most tests use the classic frame, whose rail names each module.
+const classicFrame: LayoutPatch = {
+  nav: 'A',
+  rail: 'labels',
+  tabs: false,
+  topColour: 'ink',
+  railColour: 'ink',
+};
+/** The frame of the mockups: icons on a rail as tall as the window. */
+const designFrame: LayoutPatch = { nav: 'G', rail: 'icons' };
+
+function renderShell(modules: Partial<ModulesLauncherProps> = {}, initialLayout = classicFrame) {
   const onPinChange = vi.fn();
   const onNavigate = vi.fn();
-  // The rail lists the pins. These use the classic frame, whose rail names each module.
   const stored = new Map<string, string>();
   render(
     <LayoutProvider
@@ -87,7 +98,7 @@ function renderShell(modules: Partial<ModulesLauncherProps> = {}) {
         getItem: (key) => stored.get(key) ?? null,
         setItem: (key, value) => void stored.set(key, value),
       }}
-      initialLayout={{ nav: 'A', rail: 'labels', tabs: false, topColour: 'ink', railColour: 'ink' }}
+      initialLayout={initialLayout}
     >
       <AppShell
         {...shell}
@@ -100,6 +111,9 @@ function renderShell(modules: Partial<ModulesLauncherProps> = {}) {
   );
   return { onPinChange, onNavigate };
 }
+
+const moreButton = () =>
+  within(screen.getByRole('navigation', { name: 'Modules' })).getByRole('button', { name: 'More' });
 
 const allModules = () => screen.getByRole('button', { name: 'All modules' });
 
@@ -252,26 +266,24 @@ describe('The rail with pins', () => {
 
   it('More opens the launcher', () => {
     renderShell();
-    fireEvent.click(
-      within(screen.getByRole('navigation', { name: 'Modules' })).getByRole('button', {
-        name: 'More',
-      }),
-    );
+    fireEvent.click(moreButton());
     expect(screen.getByRole('dialog', { name: 'All modules' })).toBeTruthy();
   });
 
-  it('#1369 TC9 More closes the launcher too, and has the focus back when Escape closes it', async () => {
-    renderShell();
-    const more = within(screen.getByRole('navigation', { name: 'Modules' })).getByRole('button', {
-      name: 'More',
-    });
-    fireEvent.click(more);
-    const launcher = screen.getByRole('dialog', { name: 'All modules' });
+  it('#1369 TC9 on a full-height rail More opens the launcher and has the focus back after Escape', async () => {
+    renderShell({}, designFrame);
+    fireEvent.click(moreButton());
+    const launcher = await screen.findByRole('dialog', { name: 'All modules' });
     await waitFor(() => expect(within(launcher).getByRole('searchbox')).toHaveFocus());
     fireEvent.keyDown(launcher, { key: 'Escape' });
-    await waitFor(() => expect(more).toHaveFocus());
-    fireEvent.click(more);
-    fireEvent.click(more);
+    await waitFor(() => expect(moreButton()).toHaveFocus());
+  });
+
+  it('#1369 TC9 the grid button closes a launcher that More opened', () => {
+    renderShell();
+    fireEvent.click(moreButton());
+    fireEvent.pointerDown(allModules());
+    fireEvent.click(allModules());
     expect(allModules()).toHaveAttribute('aria-expanded', 'false');
   });
 });

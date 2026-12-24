@@ -577,6 +577,7 @@ export function Brand({ logoUrl }: { logoUrl?: string }) {
   const { token } = theme.useToken();
   return (
     <Flex
+      className="lq-brand"
       align="center"
       gap={token.sizeXS}
       style={{ flex: 'none', lineHeight: token.lineHeightLG }}

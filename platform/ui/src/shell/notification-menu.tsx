@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTablistName } from '../components/use-tablist-name';
 import { formatBranchRecent } from '../datetime/format';
 import { useBranchClock, useMessages } from '../provider/use-ui';
-import { IconBellLine, IconCheck, IconHelpdesk, IconRotateCcw } from './glyphs';
+import { IconBellLarge, IconBellLine, IconCheck, IconHelpdesk, IconRotateCcw } from './glyphs';
 import { WidgetFailed, WidgetSkeleton } from './home/widget-frame';
 
 /** Draws the count inside the button's corner, so the header does not cut it. */
@@ -335,7 +335,7 @@ export function NotificationMenu(props: NotificationMenuProps) {
           aria-label={t('shell.notifications')}
           aria-haspopup="dialog"
           aria-expanded={open}
-          icon={<IconBellLine />}
+          icon={<IconBellLarge />}
         />
       </Dropdown>
       {unread > 0 ? (

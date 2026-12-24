@@ -27,7 +27,7 @@ const focusables = (root: HTMLElement) =>
 /**
  * "All modules": a sheet that drops from under the header, with "Find a module" and the modules the
  * user holds as tiles, grouped Standard and Operations, each with Pin to rail. Escape, the mask and the
- * header's grid button close it; Tab stays inside while it is open; focus then returns to `opener`.
+ * header's grid button (where it shows) close it; Tab stays inside while it is open; focus then returns to `opener`.
  */
 export function ModulesLauncherPanel({
   open,
@@ -78,7 +78,8 @@ export function ModulesLauncherPanel({
     const outside = (target: EventTarget | null) =>
       target instanceof Element &&
       !target.closest('.lq-launcher') &&
-      !opener.current?.contains(target);
+      // Its own click closes the sheet. Closed here first, that click would open it again.
+      !target.closest('.lq-launcher-trigger');
     const onPointer = (event: PointerEvent) => {
       if (outside(event.target)) {
         onClose();
@@ -95,7 +96,7 @@ export function ModulesLauncherPanel({
       document.removeEventListener('pointerdown', onPointer, true);
       document.removeEventListener('focusin', onFocus);
     };
-  }, [open, opener, onClose]);
+  }, [open, onClose]);
   const needle = query.trim().toLocaleLowerCase();
   const shown = modules.filter(
     (module) => needle === '' || t(module.labelKey).toLocaleLowerCase().includes(needle),
@@ -251,7 +252,7 @@ export function ModulesLauncherPanel({
       // The sheet keeps Tab inside itself (onKeyDown); the header above it stays usable.
       focusable={{ trap: false, focusTriggerAfterClose: false }}
       rootClassName="lq-launcher"
-      // The sheet drops from under the header, so the grid button stays in view and closes it.
+      // The sheet drops from under the header, so the header stays in view and in use.
       rootStyle={{ top: shellMetrics.headerHeight }}
       styles={{
         section: {

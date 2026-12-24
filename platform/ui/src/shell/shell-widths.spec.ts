@@ -49,6 +49,11 @@ describe('shell rules for narrow screens', () => {
     }
   });
 
+  it('#1369 TC3 the header drops the organisation on a narrow frame and the logo on a phone, so the branch is read', () => {
+    expect(valuesOf('.lq-branch-owner', 'display')).toEqual([[NARROW_FRAME, 'none']]);
+    expect(valuesOf('.lq-brand', 'display')).toEqual([[PHONE, 'none']]);
+  });
+
   it('#1349 TC3 the command search hides its key hints on a phone only', () => {
     expect(valuesOf('.lq-command-keys', 'display')).toEqual([
       [EVERY_WIDTH, 'flex'],
@@ -72,5 +77,29 @@ describe('shell rules for narrow screens', () => {
   it('#1349 TC5 no rule hides the key or the text class on its own, so the module launcher keeps its Esc hint', () => {
     expect(valuesOf('.lq-search-trigger-key', 'display')).toEqual([]);
     expect(valuesOf('.lq-search-trigger-text', 'display')).toEqual([]);
+  });
+});
+
+describe('shell rules for a full-height rail', () => {
+  const frame = ".lq-frame[data-rail-full='true']";
+
+  it('#1369 TC8 the header starts beside the rail, on whichever side the rail is', () => {
+    expect(valuesOf(`${frame} .lq-frame-header-band`, 'margin-inline-start')).toEqual([
+      [EVERY_WIDTH, 'var(--lq-rail-width)'],
+    ]);
+    expect(
+      valuesOf(`${frame}[data-nav-side='end'] .lq-frame-header-band`, 'margin-inline'),
+    ).toEqual([[EVERY_WIDTH, '0 var(--lq-rail-width)']]);
+    expect(valuesOf(`${frame} .lq-rail-column`, 'margin-top')).toEqual([
+      [EVERY_WIDTH, 'calc(-1 * var(--lq-header-height))'],
+    ]);
+  });
+
+  it('#1369 TC8 the header shows the name alone, because the rail has the mark and More', () => {
+    for (const part of ['.lq-launcher-trigger', '.lq-brand-mark']) {
+      expect(valuesOf(`${frame} .lq-frame-header ${part}`, 'display')).toEqual([
+        [EVERY_WIDTH, 'none'],
+      ]);
+    }
   });
 });

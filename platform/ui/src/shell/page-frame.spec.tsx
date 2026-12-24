@@ -10,7 +10,7 @@ import { SectionCard } from '../components/section-card';
 import { Stack } from '../components/patterns';
 import * as pageFrameStories from '../stories/PageFrame.stories';
 import { UiKitProvider } from '../provider/ui-provider';
-import { en } from '@loomtiq/i18n';
+import { en } from '../i18n/en';
 import { LayoutProvider } from './layout/layout-provider';
 import { defaultLayout } from './layout/config';
 import { PageFrame } from './page-frame';
@@ -154,6 +154,7 @@ describe('PageFrame breadcrumb', () => {
       expect(bar).not.toContainElement(screen.getByRole('heading', { level: 1 }));
       const region = bar?.closest<HTMLElement>('[style*="--lq-page-inset-inline"]');
       const inset = region?.style.getPropertyValue('--lq-page-inset-inline');
+      expect(inset).toMatch(/^[1-9]\d*px$/);
       expect(inset).toBe(region?.style.paddingLeft);
     },
   );

@@ -97,12 +97,21 @@ function railWidthVariable(chrome: NavLayoutChrome | undefined): Record<'--lq-ra
   return { '--lq-rail-width': `${chrome?.railIconsWidth ?? shellMetrics.railIconsWidth}px` };
 }
 
-/** The padding of a page region, which the breadcrumb bar crosses. */
-function pageInset(
-  block: number,
-  inline: number,
-): Record<'--lq-page-inset-block' | '--lq-page-inset-inline', string> {
-  return { '--lq-page-inset-block': `${block}px`, '--lq-page-inset-inline': `${inline}px` };
+/** A page region's padding, also named in variables because the breadcrumb bar crosses it. */
+function pageRegionPadding({
+  top,
+  inline,
+  bottom,
+}: {
+  top: number;
+  inline: number;
+  bottom: number;
+}): CSSProperties & Record<'--lq-page-inset-block' | '--lq-page-inset-inline', string> {
+  return {
+    '--lq-page-inset-block': `${top}px`,
+    '--lq-page-inset-inline': `${inline}px`,
+    padding: `${top}px ${inline}px ${bottom}px`,
+  };
 }
 
 /** Help opens a dialog or a page, so the drawer closes first and focus belongs to its opener. */
@@ -349,18 +358,20 @@ export function ShellFrame({
           ref={setHeaderSlot}
           className="lq-frame-slot"
           data-slot="shell-header"
-          style={{
-            ...pageInset(token.sizeMD, token.sizeLG),
-            padding: `${token.sizeMD}px ${token.sizeLG}px ${token.sizeXXS}px`,
-          }}
+          style={pageRegionPadding({
+            top: token.sizeMD,
+            inline: token.sizeLG,
+            bottom: token.sizeXXS,
+          })}
         />
       </div>
       <div
         className="lq-frame-main"
-        style={{
-          ...pageInset(token.size, token.sizeLG),
-          padding: `${token.size}px ${token.sizeLG}px ${token.sizeMD}px`,
-        }}
+        style={pageRegionPadding({
+          top: token.size,
+          inline: token.sizeLG,
+          bottom: token.sizeMD,
+        })}
       >
         {children}
       </div>
@@ -403,7 +414,8 @@ export function ShellFrame({
       }}
     />
   );
-  // DOM order is visual order, so keyboard order follows the mirrored layout.
+  // DOM order is visual order, so keyboard order follows the mirrored layout. A full-height rail is the
+  // exception: it is drawn beside the header and still comes after it.
   const rails = narrow || !railShown ? null : part('rail');
   const screens =
     narrow || !screenList ? [work] : navSide === 'start' ? [screenList, work] : [work, screenList];
