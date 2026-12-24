@@ -49,8 +49,8 @@ describe('stock share card', () => {
     expect(reads[0]).toEqual({ kind: 'loading' });
     expect(reads.at(-1)).toMatchObject({
       value: [
-        { label: 'Available', percent: '75' },
-        { label: 'Blocked', percent: '25' },
+        { label: 'Available', shownPercent: '75' },
+        { label: 'Blocked', shownPercent: '25' },
       ],
     });
   });

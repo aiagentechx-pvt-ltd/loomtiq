@@ -1,7 +1,7 @@
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { useLoaded } from '@loomtiq/ui/form';
 import type { ExportedPart } from './executive-export';
-import { ExportedFigures, useExportedPart, useFiguresOnPage } from './exported-figures';
+import { TellPageProvider, useExportedPart, useFiguresOnPage } from './exported-figures';
 
 interface CardProps {
   part: ExportedPart;
@@ -14,14 +14,15 @@ function Card({ part, load }: CardProps) {
 }
 
 function Page({ cards }: { cards: readonly CardProps[] }) {
-  const { figures, tellPage, isComplete } = useFiguresOnPage();
+  const { figures, tellPage, awaitNewPeriod, isComplete } = useFiguresOnPage();
   return (
-    <ExportedFigures tellPage={tellPage}>
+    <TellPageProvider tellPage={tellPage}>
       {cards.map((card) => (
         <Card key={card.part} {...card} />
       ))}
+      <button onClick={awaitNewPeriod}>Another period</button>
       <output>{isComplete ? JSON.stringify(figures) : 'waiting'}</output>
-    </ExportedFigures>
+    </TellPageProvider>
   );
 }
 
@@ -77,5 +78,26 @@ describe('exported figures', () => {
     rerender(<Page cards={[kept]} />);
 
     expect(JSON.parse(shownText())).toEqual({ dockToStock: readyWith('dockToStock', '1') });
+  });
+
+  it('#1285 TC1 waits again as soon as another period is chosen', async () => {
+    render(<Page cards={[{ part: 'dockToStock', load: () => Promise.resolve('1') }]} />);
+    await act(() => Promise.resolve());
+
+    screen.getByRole('button').click();
+    await act(() => Promise.resolve());
+
+    expect(shownText()).toBe('waiting');
+  });
+
+  it('#1285 TC1 does not wait for a card that the period does not change', async () => {
+    const loadOnce = () => Promise.resolve('1');
+    render(<Page cards={[{ part: 'stockOnHold', load: loadOnce }]} />);
+    await act(() => Promise.resolve());
+
+    screen.getByRole('button').click();
+    await act(() => Promise.resolve());
+
+    expect(JSON.parse(shownText())).toEqual({ stockOnHold: readyWith('stockOnHold', '1') });
   });
 });

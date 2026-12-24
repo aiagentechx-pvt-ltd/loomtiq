@@ -52,11 +52,11 @@ function ShareBody({ api, onOpenState, onRetry, onRead }: StockShareCardProps) {
       <StackedMeter
         size="large"
         legend
-        segments={shares.value.map(({ stateKey, label, tone, length, percent }) => ({
+        segments={shares.value.map(({ stateKey, label, tone, length, shownPercent }) => ({
           tone: tone ?? 'neutral',
           label,
           percent: length,
-          value: `${percent}%`,
+          value: `${shownPercent}%`,
           onOpen: () => {
             onOpenState(stateKey);
           },

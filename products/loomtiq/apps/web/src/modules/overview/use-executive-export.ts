@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { ReportPeriod } from '@loomtiq/contracts';
 import { todayPlainDate } from '@loomtiq/org/ui';
 import { downloadFile } from '@loomtiq/ui/form';
@@ -12,15 +13,17 @@ export function useExecutiveExport(period?: ReportPeriod) {
   const t = useMessages();
   const { timeZone } = useBranchClock();
   const { menu } = useSession();
-  const { figures, readAt, tellPage, isComplete } = useFiguresOnPage();
+  const { figures, tellPage, awaitNewPeriod, isComplete } = useFiguresOnPage();
+  // Most cards are read only when the page opens, so left open overnight it shows the day before.
+  const [openedAt] = useState(() => new Date());
   const branchId = menu?.activeBranchId;
   const saveFigures = () => {
-    // The day the figures were read: a page left open overnight still shows those of the day before.
-    const businessDate = todayPlainDate(timeZone, readAt);
+    const businessDate = todayPlainDate(timeZone, openedAt);
     downloadFile({
       fileName: `executive-mis-${businessDate}.csv`,
       contentType: 'text/csv;charset=utf-8',
       text: executiveCsv(t, {
+        // Its id until the name has loaded: the file must say which branch it is of.
         branchName: menu && branchId ? branchName(menu, branchId) : '',
         periodName: period && t(`overview.executive.period.${period}`),
         businessDate,
@@ -28,5 +31,5 @@ export function useExecutiveExport(period?: ReportPeriod) {
       }),
     });
   };
-  return { tellPage, isComplete, saveFigures };
+  return { tellPage, awaitNewPeriod, isComplete, saveFigures };
 }

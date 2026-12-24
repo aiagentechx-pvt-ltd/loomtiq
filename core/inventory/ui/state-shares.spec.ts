@@ -27,8 +27,20 @@ describe('stateSharesOf', () => {
     };
 
     expect(stateSharesOf(summary, labels)).toEqual([
-      { stateKey: 'available', label: 'Available', tone: 'teal', length: 94.6, percent: '94.6' },
-      { stateKey: 'pending', label: 'Quality pending', tone: 'amber', length: 5.4, percent: '5.4' },
+      {
+        stateKey: 'available',
+        label: 'Available',
+        tone: 'teal',
+        length: 94.6,
+        shownPercent: '94.6',
+      },
+      {
+        stateKey: 'pending',
+        label: 'Quality pending',
+        tone: 'amber',
+        length: 5.4,
+        shownPercent: '5.4',
+      },
     ]);
   });
 
@@ -38,7 +50,7 @@ describe('stateSharesOf', () => {
       labels,
     );
 
-    expect(shares.map(({ percent }) => percent)).toEqual(['66.7', '33.3']);
+    expect(shares.map(({ shownPercent }) => shownPercent)).toEqual(['66.7', '33.3']);
     expect(shares.map(({ length }) => length)).toEqual([66.6, 33.3]);
   });
 
@@ -46,7 +58,13 @@ describe('stateSharesOf', () => {
     const summary = { rows: [heldIn('scrapped', 'PCE', 4), heldIn('available', 'PCE', 0)] };
 
     expect(stateSharesOf(summary, labels)).toEqual([
-      { stateKey: 'scrapped', label: 'scrapped', tone: undefined, length: 100, percent: '100' },
+      {
+        stateKey: 'scrapped',
+        label: 'scrapped',
+        tone: undefined,
+        length: 100,
+        shownPercent: '100',
+      },
     ]);
   });
 });

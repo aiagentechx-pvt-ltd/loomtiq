@@ -1,9 +1,11 @@
 import type { ReceivingMeasures } from '@loomtiq/contracts';
+import type { StateShare } from '@loomtiq/inventory/ui';
 import { translate } from '@loomtiq/ui/shell';
 import {
   decisionRows,
   dockToStockRows,
   firstPassRows,
+  pipelineRows,
   postingsRows,
   recordAccuracyRows,
   sameDayRows,
@@ -68,17 +70,35 @@ describe('executive export rows', () => {
   });
 
   it('#1285 TC1 gives the share of each state, and says that it is of all branches', () => {
-    const available = {
+    const available: StateShare = {
       stateKey: 'available',
       label: 'Available',
       tone: 'teal',
       length: 94.6,
-      percent: '94.6',
-    } satisfies Parameters<typeof stockByStateRows>[1][number];
+      shownPercent: '94.6',
+    };
 
     expect(stockByStateRows(translate, [available])).toEqual([
       { measure: 'Available', value: '94.6', unit: '%' },
       { measure: 'Every stock line has one state. All your branches.', value: '', unit: '' },
+    ]);
+  });
+
+  it('#1285 TC1 says that there is no stock instead of giving shares', () => {
+    expect(stockByStateRows(translate, [])).toEqual([
+      { measure: translate('inventory.home.empty'), value: '', unit: '' },
+    ]);
+  });
+
+  it('#1285 TC1 gives the packages of each stage, then the notes of the card', () => {
+    const rows = pipelineRows(translate, {
+      stages: [{ name: 'In inspection', packages: 1494 }],
+      notes: ['Arrivals are left out.'],
+    });
+
+    expect(rows).toEqual([
+      { measure: 'In inspection', value: '1494', unit: 'packages' },
+      { measure: 'Arrivals are left out.', value: '', unit: '' },
     ]);
   });
 

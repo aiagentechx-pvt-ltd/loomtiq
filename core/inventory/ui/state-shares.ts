@@ -9,7 +9,7 @@ export interface StateShare extends Pick<StateTile, 'stateKey' | 'label' | 'tone
   /** In percent, rounded down to a tenth, so that the parts never sum over 100. */
   length: number;
   /** The number shown, in percent and rounded to a tenth, such as "5.4" and "62". */
-  percent: string;
+  shownPercent: string;
 }
 
 /**
@@ -39,7 +39,7 @@ export function stateSharesOf(
       return {
         ...state,
         length: Math.floor(tenths) / TENTHS_PER_PERCENT,
-        percent: String(Math.round(tenths) / TENTHS_PER_PERCENT),
+        shownPercent: String(Math.round(tenths) / TENTHS_PER_PERCENT),
       };
     });
 }

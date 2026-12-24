@@ -3,6 +3,7 @@ export type { StockLabelPrintAction, StockLabelPrintJob } from './stock-label-pr
 export { PutAwayScreen, type PutAwayScreenProps } from './put-away-screen';
 export type { PlaceFinder } from './use-place-search';
 export { StorekeeperHome, type StorekeeperHomeProps } from './storekeeper-home';
+export type { StateShare } from './state-shares';
 export { StockByStateCard, type StockByStateCardProps } from './stock-by-state-card';
 export { StockShareCard, type StockShareCardProps, type StockShareRead } from './stock-share-card';
 export type { InventoryReadApi } from './inventory-read-api';

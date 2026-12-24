@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import type { IntegrationBacklog } from '@loomtiq/contracts';
 import { MemoryIntegrationApi } from '@loomtiq/integration/ui';
 import { UiKitProvider } from '@loomtiq/ui/shell';
-import { ExportedFigures, type TellPage } from './exported-figures';
+import { TellPageProvider, type TellPage } from './exported-figures';
 import { PostingsTile } from './postings-tile';
 
 /** A branch with a connection, and the backlog the server counts there. */
@@ -110,15 +110,15 @@ describe('the postings tile', () => {
     const tellPage = vi.fn<TellPage>();
     render(
       <UiKitProvider timeZone="UTC">
-        <ExportedFigures tellPage={tellPage}>
+        <TellPageProvider tellPage={tellPage}>
           <PostingsTile api={api} branchId="branch-without-connection" onOpenPath={vi.fn()} />
-        </ExportedFigures>
+        </TellPageProvider>
       </UiKitProvider>,
     );
     expect(tellPage).toHaveBeenLastCalledWith('postings', { kind: 'loading' });
 
     await waitFor(() => {
-      expect(tellPage).toHaveBeenLastCalledWith('postings', null);
+      expect(tellPage).toHaveBeenLastCalledWith('postings', undefined);
     });
   });
 

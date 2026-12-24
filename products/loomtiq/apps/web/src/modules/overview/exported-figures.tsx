@@ -7,15 +7,22 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import type { ExportedPart, ExportRow, FiguresOnPage, ShownFigures } from './executive-export';
+import type { useLoaded } from '@loomtiq/ui/form';
+import {
+  periodParts,
+  type ExportedPart,
+  type ExportRow,
+  type FiguresOnPage,
+  type ShownFigures,
+} from './executive-export';
 
-/** Null takes the part off the page. */
-export type TellPage = (part: ExportedPart, shown: ShownFigures | null) => void;
+/** Undefined takes the part off the page. */
+export type TellPage = (part: ExportedPart, shown: ShownFigures | undefined) => void;
 
 const TellPageContext = createContext<TellPage | null>(null);
 
 /** Hears from the tiles and cards inside it what they show. */
-export function ExportedFigures({
+export function TellPageProvider({
   tellPage,
   children,
 }: {
@@ -25,22 +32,26 @@ export function ExportedFigures({
   return <TellPageContext value={tellPage}>{children}</TellPageContext>;
 }
 
-/** The figures on the page now, when the last of them came, and whether all have loaded or failed. */
+/** The figures that are on the page now, and whether all of them have loaded or failed. */
 export function useFiguresOnPage() {
   const [figures, setFigures] = useState<FiguresOnPage>({});
-  const [readAt, setReadAt] = useState(() => new Date());
   const tellPage = useCallback<TellPage>((part, shown) => {
-    setFigures((previous) => ({ ...previous, [part]: shown ?? undefined }));
-    if (shown?.kind === 'ready') {
-      setReadAt(new Date());
-    }
+    setFigures((previous) => ({ ...previous, [part]: shown }));
   }, []);
+  /** Call it together with a change of the period: the tiles tell of their new read only later. */
+  const awaitNewPeriod = () => {
+    setFigures((previous) => {
+      const shownPeriodParts = periodParts.filter((part) => previous[part] !== undefined);
+      const waiting = shownPeriodParts.map((part) => [part, { kind: 'loading' }]);
+      return { ...previous, ...Object.fromEntries(waiting) };
+    });
+  };
   const partsOnPage = Object.values(figures).filter((shown) => shown !== undefined);
   const isComplete = partsOnPage.length > 0 && partsOnPage.every(({ kind }) => kind !== 'loading');
-  return { figures, readAt, tellPage, isComplete };
+  return { figures, tellPage, awaitNewPeriod, isComplete };
 }
 
-type PartRead<Value> = { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; value: Value };
+type PartRead<Value> = ReturnType<typeof useLoaded<Value>>;
 
 /**
  * Tells the page what this tile or card shows, for the export. It is taken off when it leaves the
@@ -58,7 +69,7 @@ export function useExportedPart<Value>(
   useEffect(() => {
     tellPage?.(part, shownOf(read));
     return () => {
-      tellPage?.(part, null);
+      tellPage?.(part, undefined);
     };
   }, [tellPage, part, read]);
 }

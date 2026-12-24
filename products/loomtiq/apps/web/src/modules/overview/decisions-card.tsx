@@ -134,6 +134,11 @@ interface DecisionsProps {
   onOpenPath: OpenPath;
 }
 
+/** Nothing waits, as far as the lists tell: all were read, to their end. */
+function isNothingOpen({ oldest, failed, hasMore }: OpenDecisions): boolean {
+  return oldest.length === 0 && failed.length === 0 && !hasMore;
+}
+
 function Decisions({ decisions, rights, onRetry, onOpenPath }: DecisionsProps) {
   const t = useMessages();
   const { failed, hasMore } = decisions;
@@ -149,7 +154,7 @@ function Decisions({ decisions, rights, onRetry, onOpenPath }: DecisionsProps) {
         />
       ) : null}
       {rows.length > 0 ? <DecisionTable rows={rows} onOpenPath={onOpenPath} /> : null}
-      {rows.length === 0 && failed.length === 0 && !hasMore ? (
+      {isNothingOpen(decisions) ? (
         <EmptyState kind="nothing-yet" titleKey="overview.executive.decisions.empty" compact />
       ) : null}
       {hasMore ? (
@@ -171,6 +176,7 @@ function exportRowsOf(t: Translate, { decisions, rights, isOfAllBranches }: Expo
     decisions: decisionTexts(t, decisions, rights),
     failedLists: failed.map((kind) => t(lists[kind].nameKey)),
     notes: [
+      ...(isNothingOpen(decisions) ? [t('overview.executive.decisions.empty')] : []),
       ...(hasMore ? [t('overview.executive.decisions.hasMore')] : []),
       ...(isOfAllBranches ? [t('overview.executive.decisions.scope')] : []),
     ],

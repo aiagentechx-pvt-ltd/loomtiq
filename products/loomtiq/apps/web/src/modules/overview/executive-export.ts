@@ -50,6 +50,14 @@ const exportedParts = [
 
 export type ExportedPart = (typeof exportedParts)[number]['part'];
 
+/** The parts that are read again for another period. */
+export const periodParts = [
+  'dockToStock',
+  'sameDay',
+  'firstPass',
+  'recordAccuracy',
+] as const satisfies readonly ExportedPart[];
+
 /** What a tile or card shows at this moment. */
 export type ShownFigures =
   { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; rows: readonly ExportRow[] };

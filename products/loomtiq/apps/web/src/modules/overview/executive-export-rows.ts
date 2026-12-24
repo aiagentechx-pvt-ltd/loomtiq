@@ -5,7 +5,7 @@ import type {
   ReceivingMeasures,
   StockMeasures,
 } from '@loomtiq/contracts';
-import type { StockShareRead } from '@loomtiq/inventory/ui';
+import type { StateShare } from '@loomtiq/inventory/ui';
 import type { MessageKey } from '@loomtiq/ui/shell';
 import {
   dockToStockHours,
@@ -18,8 +18,6 @@ import type { ExportRow } from './executive-export';
 import { tenthsOfHours, tenthsOfPercent, tenthsText } from './measure-text';
 import type { Translate } from './measure-tile';
 import type { DecisionText, Wait } from './open-decisions';
-
-type SharesShown = Extract<StockShareRead, { kind: 'ready' }>['value'];
 
 const PERCENT = '%';
 
@@ -87,9 +85,16 @@ function noteRow(note: string): ExportRow {
 }
 
 /** Each state's share of the stock lines. Unlike the tiles, it covers all the person's branches. */
-export function stockByStateRows(t: Translate, shares: SharesShown): ExportRow[] {
+export function stockByStateRows(t: Translate, shares: readonly StateShare[]): ExportRow[] {
+  if (shares.length === 0) {
+    return [noteRow(t('inventory.home.empty'))];
+  }
   return [
-    ...shares.map(({ label, percent }) => ({ measure: label, value: percent, unit: PERCENT })),
+    ...shares.map(({ label, shownPercent }) => ({
+      measure: label,
+      value: shownPercent,
+      unit: PERCENT,
+    })),
     noteRow(t('inventory.shareByState.note')),
   ];
 }
@@ -114,6 +119,20 @@ export function weekRows(t: Translate, { weeks }: ReceivingMeasures): ExportRow[
     value: decimalText(tenthsOfHours(medianMinutes)),
     unit,
   }));
+}
+
+interface PipelineShown {
+  stages: readonly { name: string; packages: number }[];
+  /** The sentences below the bars, on the stages the person may not see. */
+  notes: readonly string[];
+}
+
+export function pipelineRows(t: Translate, { stages, notes }: PipelineShown): ExportRow[] {
+  const unit = t('overview.executive.export.packages');
+  return [
+    ...stages.map(({ name, packages }) => ({ measure: name, value: String(packages), unit })),
+    ...notes.map(noteRow),
+  ];
 }
 
 const waitUnitKeys = {

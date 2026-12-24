@@ -11,7 +11,7 @@ import {
 } from '@loomtiq/inventory/ui';
 import { MemoryPurchasingMeasuresApi, MemoryPurchasingReadApi } from '@loomtiq/purchasing/ui';
 import { MemoryQualityReadApi } from '@loomtiq/quality/ui';
-import { UiKitProvider, type UiKitProviderProps } from '@loomtiq/ui/shell';
+import { translate, UiKitProvider, type UiKitProviderProps } from '@loomtiq/ui/shell';
 import type { MenuResponse } from '../../session/menu';
 import { waitingLot } from './decision-samples';
 import ExecutivePage from './executive-page';
@@ -140,9 +140,9 @@ function OpenedPath() {
   return <p>{`Opened ${pathname}${search}`}</p>;
 }
 
-function renderPage(colorScheme: UiKitProviderProps['colorScheme'] = 'light') {
+function renderPage(colorScheme: UiKitProviderProps['colorScheme'] = 'light', timeZone = 'UTC') {
   return render(
-    <UiKitProvider timeZone="UTC" colorScheme={colorScheme}>
+    <UiKitProvider timeZone={timeZone} colorScheme={colorScheme}>
       <MemoryRouter initialEntries={['/overview/executive']}>
         <Routes>
           <Route path="/overview/executive" element={<ExecutivePage />} />
@@ -200,6 +200,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   session.grants = [];
   session.branchOptions = undefined;
 });
@@ -506,19 +507,39 @@ describe('executive page', () => {
     expect(text).toContain('Stock by state,Stock by state,Did not load\r\n');
   });
 
-  it('#1285 TC4 leaves out what the person may not see, and the period with it', async () => {
+  it('#1285 TC4 leaves out the stock figures without the stock grant, and says so', async () => {
     session.grants = [arrivalsRight];
     usePorts();
     renderPage();
-    const withoutStock = await savedText();
-    cleanup();
-    session.grants = [stockRight];
-    renderPage();
-    const withStockOnly = await savedText();
 
-    expect(withoutStock).not.toMatch(/Stock on hold|Stock by state|In inspection,/);
-    expect(withStockOnly).toMatch(/Stock on hold[^]*Stock by state/);
-    expect(withStockOnly).not.toMatch(/Period,|Dock-to-stock/);
+    const text = await savedText();
+
+    expect(text).not.toMatch(/Stock on hold|Stock by state|In inspection,/);
+    expect(text).toContain(translate('overview.executive.pipeline.withoutStock'));
+  });
+
+  it('#1285 TC4 leaves out the period when none of the figures follows it', async () => {
+    session.grants = [stockRight];
+    usePorts();
+    renderPage();
+
+    const text = await savedText();
+
+    expect(text).toContain('Key measures,Stock on hold,2.5,%,');
+    expect(text).not.toMatch(/Period,|Dock-to-stock/);
+  });
+
+  it('#1285 TC1 dates the file by the day at the branch on which the page was opened', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-24T20:00:00Z') });
+    session.grants = [stockRight];
+    usePorts();
+    renderPage('light', 'Asia/Kolkata');
+    vi.setSystemTime(new Date('2026-12-26T06:00:00Z'));
+
+    const text = await savedText();
+
+    expect(text).toContain('Business date,2026-12-25\r\n');
+    expect(saveFile.mock.lastCall?.[0].fileName).toBe('executive-mis-2026-12-25.csv');
   });
 
   it.each(['light', 'dark'] as const)('#86 TC6 has no axe violations in %s', async (scheme) => {

@@ -29,7 +29,7 @@ import { ExecutiveFilters } from './executive-filters';
 import { stockByStateRows } from './executive-export-rows';
 import { executivePaths } from './executive-paths';
 import { ExecutiveTiles } from './executive-tiles';
-import { ExportedFigures, useExportedPart } from './exported-figures';
+import { TellPageProvider, useExportedPart } from './exported-figures';
 import { useRetry } from './loaded-card';
 import type { DecisionRights } from './open-decisions';
 import { PipelineCard } from './pipeline-card';
@@ -164,10 +164,14 @@ export default function ExecutivePage() {
   const canSeePeriodMeasure =
     rights.canSeeArrivals || rights.canSeeInspections || rights.canSeeStockCounts;
   const shownPeriod = canSeePeriodMeasure ? period : undefined;
-  const { tellPage, isComplete, saveFigures } = useExecutiveExport(shownPeriod);
+  const { tellPage, awaitNewPeriod, isComplete, saveFigures } = useExecutiveExport(shownPeriod);
   if (!canSeePeriodMeasure && !rights.canSeeStock && !rights.canSeePostings) {
     return <AccessDenied code="AUTH-005" />;
   }
+  const changePeriod = (chosen: ReportPeriod) => {
+    awaitNewPeriod();
+    setPeriod(chosen);
+  };
   const openPath = (path: string) => {
     void navigate(path);
   };
@@ -179,13 +183,13 @@ export default function ExecutivePage() {
       actions={
         <ExecutiveFilters
           period={shownPeriod}
-          onPeriodChange={setPeriod}
+          onPeriodChange={changePeriod}
           canExport={isComplete}
           onExport={saveFigures}
         />
       }
     >
-      <ExportedFigures tellPage={tellPage}>
+      <TellPageProvider tellPage={tellPage}>
         <ExecutiveTiles
           period={period}
           receivingApi={rights.canSeeArrivals ? apis.receivingMeasures : undefined}
@@ -199,7 +203,7 @@ export default function ExecutivePage() {
         />
         <ExecutiveCharts apis={apis} rights={rights} />
         <ExecutiveCards apis={apis} rights={rights} onOpenPath={openPath} />
-      </ExportedFigures>
+      </TellPageProvider>
     </PageFrame>
   );
 }
