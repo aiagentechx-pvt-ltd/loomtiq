@@ -6,7 +6,7 @@ Other modules import only `index.ts` (`@loomtiq/integration`).
 
 Migrations live in `infra/migrations` and are applied by the platform migration runner. See `platform/db/README.md`.
 
-The module sends the stock documents of a branch to the external system that keeps the books. The design is [design/integration-design.md](../../design/integration-design.md). This module has its tables so far; the commands and the routes follow.
+The module sends the stock documents of a branch to the external system that keeps the books. The design is [design/integration-design.md](../../design/integration-design.md). `domain/` holds the rules: where an event goes, the record that is sent, unit decimals, retries and the stock comparison. The commands and the routes follow.
 
 ## Glossary
 
@@ -25,6 +25,8 @@ The module sends the stock documents of a branch to the external system that kee
 | External reference  | What the external system answered: its document number, its year and its line numbers, and whether it was the sandbox.                                                                                                                      |
 | Ordering key        | The movement a reversal undoes, or else the movement itself. Deliveries with one key are sent one at a time, oldest first.                                                                                                                  |
 | Attempt             | One call of the adapter for one delivery, with what was sent and the result. Insert-only. Table `integration.delivery_attempt`.                                                                                                             |
+| Data try            | A try that failed because of the document itself. After three a person has to act; a failure found before sending stops at once.                                                                                                            |
+| Transient failure   | A try that failed because the external system was down, throttled or unsure. It is tried again until it works, and does not count as a data try.                                                                                            |
 | Run                 | One pass of a worker over a connection: intake and sending, or a stock check. A connection has one open run at a time. Table `integration.run`.                                                                                             |
 | Lease               | The time until which a worker holds an open run or a delivery it is sending. When it has passed, the worker has stopped.                                                                                                                    |
 | Error queue         | The deliveries that stopped and wait for a person: status `error` or `held`.                                                                                                                                                                |
@@ -37,11 +39,21 @@ The module sends the stock documents of a branch to the external system that kee
 
 A role can hold `integration.connection`, `integration.mapping`, `integration.delivery` and `integration.reconciliation`, each with `.view` and `.save`. Two keys are for system callers only and are never offered to a role: `integration.delivery-send.save` (intake and sending) and `integration.stock-check.save` (the daily stock check). The design calls them `integration.delivery.send` and `integration.stock-check.run`, but `send` and `run` are not actions the permission catalogue allows.
 
+## Screens
+
+The screens are in `ui/` and talk to the server through one port, `IntegrationApi`: `httpIntegrationApi` for the real routes, `MemoryIntegrationApi` with sample connections for tests and stories. The web app and the tests import them from `@loomtiq/integration/ui`.
+
+- `HubScreen` is the connector hub: a card for each connection (its state, documents sent in the last 24 hours, open errors, last success), then a table of the outward flows with the health of each. A caller passes `onConnect`, `onOpenSettings` and `onOpenErrors` only when the user holds the permission; without one, its button is not shown.
+- An adapter's name comes from the catalogue key `integration.adapter.<adapter key>.label`. An adapter without that text shows its key.
+
 ## Troubleshooting
 
-| What you see                                         | Cause and fix                                                                            |
-| ---------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `connection_tenant_branch_uk`                        | The branch already has a connection. A branch has one: change it instead.                |
-| `42501` when a unit mapping or an attempt is updated | Both tables are append-only. Save a new version of the set, or a new attempt.            |
-| `run_open_connection_uidx`                           | The connection has an open run. When its `lease_until` has passed, close that run first. |
-| `42501` when a stock file or check is updated        | Both are append-only. Upload the file again, or run a new check.                         |
+| What you see                                         | Cause and fix                                                                                                                                                                           |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `connection_tenant_branch_uk`                        | The branch already has a connection. A branch has one: change it instead.                                                                                                               |
+| `42501` when a unit mapping or an attempt is updated | Both tables are append-only. Save a new version of the set, or a new attempt.                                                                                                           |
+| `run_open_connection_uidx`                           | The connection has an open run. When its `lease_until` has passed, close that run first.                                                                                                |
+| `not_routed` for an event                            | Its movement type is in neither table of the design's section 5, or its event name is unknown. Nothing is sent. Add the type to `domain/routing.ts` once the design says where it goes. |
+| "The receipt names no goods receipt."                | Stock was entered by hand as a receipt, or such a receipt was reversed. The external system cannot take it: ignore the delivery, or post it there and mark it posted.                   |
+| "Goods receipt … was posted by movement …"           | A hand-made receipt names a goods receipt that another movement posted. Ignore the delivery.                                                                                            |
+| `42501` when a stock file or check is updated        | Both are append-only. Upload the file again, or run a new check.                                                                                                                        |
