@@ -1,5 +1,4 @@
 import { Readable } from 'node:stream';
-import { text } from 'node:stream/consumers';
 import type { Cell as SheetCell, Workbook } from 'exceljs';
 import { buildTable } from './table';
 import { ImportParseError, type Cell, type RawTable } from './types';
@@ -46,16 +45,22 @@ interface WorkbookPartReader {
   parseWorkbook(part: Readable): Promise<{ properties: { date1904?: boolean } }>;
 }
 
-const USES_1904_SYSTEM = /<(?:\w+:)?workbookPr\b[^<>]*\sdate1904=["'](?:1|true)["']/;
+const USES_1904_SYSTEM = /<workbookPr\b[^<>]*\sdate1904\s*=\s*["'](?:1|true)["']/;
 
-/** exceljs knows only `date1904="1"`. LibreOffice writes "true", and every date came out four years early. */
+/**
+ * Replaces the step of exceljs that reads the date system, for this workbook only. exceljs knows only
+ * `date1904="1"`. LibreOffice writes "true", and without this every date is read four years early.
+ */
 function recognizeDateSystem(workbook: Workbook): void {
   const reader = workbook.xlsx as unknown as WorkbookPartReader;
   const parseWorkbook = reader.parseWorkbook.bind(reader);
   reader.parseWorkbook = async (part) => {
-    const xml = await text(part);
-    const parsed = await parseWorkbook(Readable.from([xml]));
-    return { ...parsed, properties: { ...parsed.properties, date1904: USES_1904_SYSTEM.test(xml) } };
+    const chunks: string[] = [];
+    for await (const chunk of part) chunks.push(String(chunk));
+    // The same small chunks go on, because exceljs keeps in memory what one chunk holds.
+    const parsed = await parseWorkbook(Readable.from(chunks));
+    const date1904 = parsed.properties.date1904 || USES_1904_SYSTEM.test(chunks.join(''));
+    return { ...parsed, properties: { ...parsed.properties, date1904 } };
   };
 }
 

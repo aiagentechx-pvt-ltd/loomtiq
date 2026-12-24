@@ -168,8 +168,13 @@ describe('createXlsxParser', () => {
     expect(row?.values).toEqual({});
   });
 
-  it('#1321 TC2 reads a date as shown when the workbook does not name a date system', async () => {
-    const table = await parseSheetWithRow([new Date(Date.UTC(2025, 3, 1))]);
+  // exceljs cannot write these settings, so the workbooks are fixtures with 1 Apr 2025 in A2.
+  it.each([
+    { setting: 'date1904="false"', file: 'date-system-1900-false.xlsx' },
+    { setting: 'date1904="0"', file: 'date-system-1900-zero.xlsx' },
+    { setting: 'date1904 = "1"', file: 'date-system-1904-spaced.xlsx' },
+  ])('#1321 TC2 reads a date as shown in a workbook with $setting', async ({ file }) => {
+    const table = await createXlsxParser().parse(fixture(file));
     expect(table.rows[0]?.cells[0]).toEqual(new Date(Date.UTC(2025, 3, 1)));
   });
 
