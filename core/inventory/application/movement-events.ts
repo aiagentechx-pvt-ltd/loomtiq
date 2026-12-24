@@ -10,6 +10,7 @@ import type { BaseQuantity } from '../domain/base-quantity';
 import type { NewMovement } from '../infra/ledger-repository';
 import { insertOutboxEvents, type NewOutboxEvent } from '../infra/outbox-repository';
 import { findStockKeys, type StockKeyRecord } from '../infra/stock-key-repository';
+import { sourceDocumentOf } from './read-movement';
 
 /** A stored movement line, as both ledger writers hold it. */
 export interface StoredMovementLine {
@@ -30,7 +31,10 @@ const schemaByEventName = {
   [inventoryEventNames.statusChanged]: statusChangedEventSchema,
 } as const;
 
-/** The whole identity of a stock key: a new key dimension is added here too. */
+/**
+ * The whole identity of a stock key. A new key dimension goes here and into the contract's line
+ * end together: the schema drops a field it does not know, without an error.
+ */
 function lineEndOf(key: StockKeyRecord) {
   return {
     stockKeyId: key.id,
@@ -51,15 +55,24 @@ function plainQuantity(quantity: { readonly value: string; readonly unit: string
   return { value: plainString(parseDecimal(quantity.value)), unit: quantity.unit };
 }
 
-function eventLineOf(line: StoredMovementLine, keys: StockKeysById) {
-  const { entry, lineId, lineNumber } = line;
-  const from = keys.get(entry.fromStockKeyId);
-  const to = keys.get(entry.toStockKeyId);
-  if (!from || !to) {
+function requireStockKey(
+  keys: StockKeysById,
+  stockKeyId: string,
+  line: StoredMovementLine,
+): StockKeyRecord {
+  const key = keys.get(stockKeyId);
+  if (!key) {
     throw new Error(
-      `Movement line ${lineId} names stock key ${entry.fromStockKeyId} or ${entry.toStockKeyId}, which is not visible.`,
+      `Movement line ${line.lineId} names stock key ${stockKeyId}, which is not visible.`,
     );
   }
+  return key;
+}
+
+function eventLineOf(line: StoredMovementLine, keys: StockKeysById) {
+  const { entry, lineId, lineNumber } = line;
+  const from = requireStockKey(keys, entry.fromStockKeyId, line);
+  const to = requireStockKey(keys, entry.toStockKeyId, line);
   return {
     lineId,
     lineNumber,
@@ -93,14 +106,7 @@ function movementEvent(
     branchId: movement.branchId,
     businessDate: movement.businessDate,
     reversalOf: movement.reversalOf,
-    sourceDocument:
-      movement.sourceDocumentType === null
-        ? null
-        : {
-            type: movement.sourceDocumentType,
-            id: movement.sourceDocumentId,
-            code: movement.sourceDocumentCode,
-          },
+    sourceDocument: sourceDocumentOf(movement),
     reasonCode: movement.reasonCode,
     dispositionId: movement.dispositionId,
     lines,

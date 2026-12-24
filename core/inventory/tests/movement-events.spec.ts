@@ -96,6 +96,45 @@ describe('events of a movement', () => {
     });
   });
 
+  it('#490 INT-T06 TC1 gives the variant and every dimension of both stock keys', () => {
+    const variantId = uuidv7();
+    const everyDimension = () => ({
+      statusReason: 'awaiting_qc',
+      ownerKind: 'vendor_consigned',
+      ownerPartyId: uuidv7(),
+      segmentId: uuidv7(),
+      lotId: uuidv7(),
+      serialId: uuidv7(),
+      handlingUnitId: uuidv7(),
+    });
+    const [fromDimensions, toDimensions] = [everyDimension(), everyDimension()];
+    const from = { ...sampleKey(rackA, 'quality_hold'), variantId, ...fromDimensions };
+    const to = { ...sampleKey(rackB, 'blocked'), variantId, ...toDimensions };
+    const line = sampleLine({ lineNumber: 1, from, to });
+
+    const [stockMoved] = movementEventsOf(
+      sampleMovement,
+      [line],
+      new Map([from, to].map((key) => [key.id, key])),
+    );
+
+    expect(stockMoved?.payload).toMatchObject({
+      lines: [
+        {
+          itemId,
+          variantId,
+          from: {
+            stockKeyId: from.id,
+            locationId: rackA,
+            status: 'quality_hold',
+            ...fromDimensions,
+          },
+          to: { stockKeyId: to.id, locationId: rackB, status: 'blocked', ...toDimensions },
+        },
+      ],
+    });
+  });
+
   it('#490 INT-T06 TC1 refuses a movement that does not fit the event', () => {
     const line = sampleLine({ lineNumber: 1, from: onRackA, to: onRackB, unit: 'kg%' });
 

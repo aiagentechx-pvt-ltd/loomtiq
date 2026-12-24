@@ -1,8 +1,8 @@
 import { eq } from 'drizzle-orm';
+import { inventoryEventNames } from '@loomtiq/contracts';
 import { parseDecimal, plainString } from '@loomtiq/decimal';
 import { asUser, type SeededUser, type TestDatabase } from '@loomtiq/testing';
 import { virtualLocationTypes } from '../../../domain/location-type';
-import { inventoryEventNames } from '@loomtiq/contracts';
 import { outboxEvent } from '../../../infra/outbox-schema';
 import { balance, location, movement, movementLine, stockKey } from '../../../infra/schema';
 

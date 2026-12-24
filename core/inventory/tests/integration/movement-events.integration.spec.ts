@@ -408,7 +408,7 @@ describe('movement events', () => {
 
   it('#490 INT-T06 TC2 a transfer gives the entered quantity and the plain base quantity', async () => {
     const { eventsNamed } = await storedMovement(await transferGrams());
-    const unused = {
+    const availableOwnEnd = {
       status: 'available',
       statusReason: null,
       ownerKind: 'own',
@@ -424,8 +424,8 @@ describe('movement events', () => {
         {
           quantity: { value: '1500', unit: 'GRM' },
           baseQuantity: { value: '1.5', unit: 'KGM' },
-          from: unused,
-          to: unused,
+          from: availableOwnEnd,
+          to: availableOwnEnd,
         },
       ],
     });
@@ -519,26 +519,36 @@ describe('movement events', () => {
     });
   });
 
-  it('#490 INT-T06 TC6 a posting refused before or after its ledger rows leaves no event', async () => {
-    const shelf = await receivedKey();
-    const received = await receivedKey('receiving');
-    const move = async (stockKeyId: string, value: string) => ({
-      lines: [
-        { stockKeyId, quantity: qty(value, 'KGM'), toLocationId: await seedLocation('storage') },
-      ],
-    });
-    const putAway = await post(putAwayCommand(factory()), await move(received, '10'));
+  const moveTo = async (locationType: string, stockKeyId: string, value: string) => ({
+    lines: [
+      { stockKeyId, quantity: qty(value, 'KGM'), toLocationId: await seedLocation(locationType) },
+    ],
+  });
+
+  it.each([
+    { refusalCode: 'insufficient_stock', command: transferCommand, value: '11' },
+    { refusalCode: 'route_not_allowed', command: putAwayCommand, value: '1' },
+  ])(
+    '#490 INT-T06 TC6 a posting refused with $refusalCode leaves no event',
+    async ({ refusalCode, command, value }) => {
+      const body = await moveTo('storage', await receivedKey(), value);
+      const before = await countEvents();
+
+      await expect(post(command(factory()), body)).rejects.toMatchObject({ refusalCode });
+
+      expect(await countEvents()).toBe(before);
+    },
+  );
+
+  it('#490 INT-T06 TC6 a reversal refused after it wrote its ledger rows leaves no event', async () => {
+    const putAway = await post(
+      putAwayCommand(factory()),
+      await moveTo('storage', await receivedKey('receiving'), '10'),
+    );
     const { toStockKeyId } = await firstLineOf(putAway);
-    await post(transferCommand(factory()), await move(toStockKeyId, '10'));
+    await post(transferCommand(factory()), await moveTo('storage', toStockKeyId, '10'));
     const before = await countEvents();
 
-    await expect(post(transferCommand(factory()), await move(shelf, '11'))).rejects.toMatchObject({
-      refusalCode: 'insufficient_stock',
-    });
-    await expect(post(putAwayCommand(factory()), await move(shelf, '1'))).rejects.toMatchObject({
-      refusalCode: 'route_not_allowed',
-    });
-    // A reversal writes its ledger rows before it takes the stock back.
     await expect(reverse(putAway)).rejects.toMatchObject({ refusalCode: 'insufficient_stock' });
 
     expect(await countEvents()).toBe(before);
