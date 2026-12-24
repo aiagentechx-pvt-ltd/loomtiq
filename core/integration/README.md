@@ -64,7 +64,7 @@ The module sends the stock documents of a branch to the external system that kee
 | `POST /v1/integration/connections/{id}/stock-checks`            | `integration.reconciliation.save` | Compares the stock file uploaded last with the stock here, stores the check and answers it.                                                                                                                                                                     |
 | `GET /v1/integration/connections/{id}/stock-checks/latest`      | `integration.reconciliation.view` | The latest check, a person's or the daily one. `null` when none ran yet.                                                                                                                                                                                        |
 
-A change finds its connection by id in any branch of the caller's scope, not only the active one. The api host does not register the module yet (#501), so these routes are not served until then.
+A change finds its connection by id in any branch of the caller's scope, not only the active one.
 
 A refusal of this module answers 422 with a code of `integrationSetupErrors` or `integrationOperationErrors` in `@loomtiq/contracts`. A body that does not fit its schema or its address answers 400 (`WRITE-001`), a command id that is used again with other content 409 (`idempotency_conflict`), and a create without an active branch 403 (`AUTH-006`).
 

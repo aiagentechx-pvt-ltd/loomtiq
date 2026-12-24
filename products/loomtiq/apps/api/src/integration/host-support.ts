@@ -194,8 +194,11 @@ export async function startHostApiOn(options: {
   printNetworks?: string;
   /** A fake sender, so a print opens no socket. */
   printerSender?: PrinterSender;
+  /** The deployment's `INTEGRATION_FILE_ROOT`; left out, no file adapter is installed. */
+  integrationFileRoot?: string;
 }): Promise<{ app: INestApplication; baseUrl: string }> {
   const { database, issuer, resolver, apparelPackRoot, printNetworks, printerSender } = options;
+  const { integrationFileRoot } = options;
   const verifier = createAccessTokenVerifier({
     issuer: issuer.issuer,
     accessAudience: issuer.audience,
@@ -218,6 +221,7 @@ export async function startHostApiOn(options: {
     IAM_DATABASE_URL: 'postgresql://iam:iam@localhost:5432/iam',
     BETTER_AUTH_SECRET: 'local-only-iam-secret-change-me-now',
     ...(printNetworks === undefined ? {} : { PRINT_ALLOWED_NETWORKS: printNetworks }),
+    ...(integrationFileRoot === undefined ? {} : { INTEGRATION_FILE_ROOT: integrationFileRoot }),
   };
   const app = await NestFactory.create<NestExpressApplication>(
     AppModule.register(env, {

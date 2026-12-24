@@ -24,6 +24,7 @@ describe('the plan map covers every module the api registers', () => {
       'access',
       'audit',
       'gate',
+      'integration',
       'inventory',
       'labelling',
       'master-data',
