@@ -343,3 +343,16 @@ describe('PRINT_ALLOWED_NETWORKS', () => {
     expect(loadEnv(validSource({ PRINT_ALLOWED_NETWORKS: '' })).PRINT_ALLOWED_NETWORKS).toBe('');
   });
 });
+
+describe('OTEL_EXPORTER_OTLP_ENDPOINT', () => {
+  it.each(['collector.internal', 'localhost:4318'])('#170 TC1 %s stops start-up', (address) => {
+    expect(() => loadEnv(validSource({ OTEL_EXPORTER_OTLP_ENDPOINT: address }))).toThrow(
+      /OTEL_EXPORTER_OTLP_ENDPOINT/,
+    );
+  });
+
+  it('#170 TC1 a blank setting means tracing is off', () => {
+    const env = loadEnv(validSource({ OTEL_EXPORTER_OTLP_ENDPOINT: '' }));
+    expect(env.OTEL_EXPORTER_OTLP_ENDPOINT).toBeUndefined();
+  });
+});

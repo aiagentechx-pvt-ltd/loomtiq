@@ -1,6 +1,7 @@
 import type { DynamicModule } from '@nestjs/common';
 import { AppModule, EMPLOYMENT_EXIT_WORKER, SIGN_IN_EVENT_WORKER } from './app.module';
 import { loadEnv } from './env';
+import { TracingShutdown } from './observability/tracing-shutdown';
 import { RECEIPT_PRUNE_WORKER } from './system/receipt-prune-providers';
 import { SESSION_END_WORKER } from './system/session-end-providers';
 
@@ -46,5 +47,11 @@ describe('AppModule background workers', () => {
     );
     expect(on).toContain(SESSION_END_WORKER);
     expect(off).not.toContain(SESSION_END_WORKER);
+  });
+});
+
+describe('AppModule shutdown', () => {
+  it('#170 TC5 sends the last spans when the app closes', () => {
+    expect(AppModule.register(loadEnv(settings)).providers).toContain(TracingShutdown);
   });
 });

@@ -1,11 +1,12 @@
 import 'reflect-metadata';
 import { createRequire } from 'node:module';
-import type { AddressInfo } from 'node:net';
+import { createServer, type AddressInfo, type Server } from 'node:net';
 import { Writable } from 'node:stream';
 import { Controller, Get, Module, Param, type INestApplication } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { SpanKind, SpanStatusCode } from '@opentelemetry/api';
-import { InMemorySpanExporter, type ReadableSpan } from '@opentelemetry/sdk-trace';
+import { ExportResultCode } from '@opentelemetry/core';
+import type { ReadableSpan, SpanExporter } from '@opentelemetry/sdk-trace';
 import { eq } from 'drizzle-orm';
 import { integer, pgTable, text } from 'drizzle-orm/pg-core';
 import { useTestDatabase } from '@loomtiq/testing';
@@ -18,7 +19,14 @@ const CALLER_TRACE_ID = '0af7651916cd43dd8448eb211c80319c';
 const SECRET = 'secret-parameter';
 
 const database = useTestDatabase();
-const exporter = new InMemorySpanExporter();
+const sent: ReadableSpan[] = [];
+const exporter: SpanExporter = {
+  export: (spans, done) => {
+    sent.push(...spans);
+    done({ code: ExportResultCode.SUCCESS });
+  },
+  shutdown: () => Promise.resolve(),
+};
 const logLines: string[] = [];
 const logger = createLogger(
   new Writable({
@@ -28,6 +36,35 @@ const logger = createLogger(
     },
   }),
 );
+
+/** Another service, written on sockets so that tracing does not see it. It keeps what it receives. */
+class ServiceStub {
+  readonly received: string[] = [];
+  url = '';
+  private readonly server: Server = createServer((socket) => {
+    socket.once('data', (chunk) => {
+      const request = chunk.toString();
+      this.received.push(request);
+      if (request.startsWith('GET /refused')) {
+        socket.destroy();
+        return;
+      }
+      socket.end('HTTP/1.1 200 OK\r\ncontent-length: 0\r\nconnection: close\r\n\r\n');
+    });
+  });
+
+  async start(): Promise<void> {
+    await new Promise<void>((resolve) => this.server.listen(0, '127.0.0.1', resolve));
+    this.url = `http://127.0.0.1:${(this.server.address() as AddressInfo).port}`;
+  }
+
+  async stop(): Promise<void> {
+    await new Promise((resolve) => this.server.close(resolve));
+  }
+}
+
+const iam = new ServiceStub();
+const pushProvider = new ServiceStub();
 
 /** PostgreSQL's own catalogue, so the test needs no table. */
 const catalogue = pgTable('pg_class', { relname: text(), relpages: integer() });
@@ -49,6 +86,16 @@ class RelationsController {
   }
 }
 
+@Controller('calls')
+class CallsController {
+  @Get()
+  async callOtherServices() {
+    await fetch(`${iam.url}/token?code=${SECRET}`);
+    await fetch(`${pushProvider.url}/send`);
+    await fetch(`${iam.url}/refused`).catch(() => undefined);
+  }
+}
+
 @Controller('health')
 class HealthController {
   @Get()
@@ -57,23 +104,20 @@ class HealthController {
   }
 }
 
-@Module({ controllers: [RelationsController, HealthController], providers: [TracingShutdown] })
+@Module({
+  controllers: [RelationsController, CallsController, HealthController],
+  providers: [TracingShutdown],
+})
 class TracedModule {}
 
 describe('tracing with a collector', () => {
   let app: INestApplication;
   let baseUrl: string;
-  /** The exporter forgets its spans when it is shut down. */
-  const sent: ReadableSpan[] = [];
 
   beforeAll(async () => {
-    const exportSpans = exporter.export.bind(exporter);
-    exporter.export = (spans, done) => {
-      sent.push(...spans);
-      exportSpans(spans, done);
-    };
+    await Promise.all([iam.start(), pushProvider.start()]);
     startTracing(
-      { OTEL_EXPORTER_OTLP_ENDPOINT: 'http://127.0.0.1:4318', IAM_BASE_URL: 'http://127.0.0.1' },
+      { OTEL_EXPORTER_OTLP_ENDPOINT: 'http://127.0.0.1:4318', IAM_BASE_URL: `${iam.url}/` },
       logger,
       () => exporter,
     );
@@ -91,11 +135,14 @@ describe('tracing with a collector', () => {
       headers: { traceparent: `00-${CALLER_TRACE_ID}-b7ad6b7169203331-01` },
     });
     await fetch(`${baseUrl}/relations/pages/${SECRET}`);
+    await fetch(`${baseUrl}/calls`);
     // Closing sends the spans, as it does on SIGTERM.
     await app.close();
+    await Promise.all([iam.stop(), pushProvider.stop()]);
   });
 
   const requestSpans = () => sent.filter((span) => span.kind === SpanKind.SERVER);
+  const callSpans = () => sent.filter((span) => span.attributes['url.full'] !== undefined);
   const databaseSpans = () => sent.filter((span) => 'db.query.text' in span.attributes);
 
   it('#170 TC2 a request makes an HTTP span and a database span in the trace of its caller', () => {
@@ -121,6 +168,25 @@ describe('tracing with a collector', () => {
     }
   });
 
+  it('#170 TC3 the span of a request does not hold the address of the device', () => {
+    for (const { attributes } of requestSpans()) {
+      expect(attributes).not.toHaveProperty(['client.address']);
+      expect(attributes).not.toHaveProperty(['network.peer.address']);
+    }
+  });
+
+  it('#170 TC2 a call to IAM has a span and carries the trace, and no other service gets it', () => {
+    const [token, refused, ...others] = callSpans();
+
+    expect(token?.attributes['url.full']).toBe(`${iam.url}/token`);
+    expect(iam.received[0]).toContain(token?.spanContext().traceId);
+    expect(pushProvider.received).toHaveLength(1);
+    expect(pushProvider.received[0]).not.toContain('traceparent');
+    expect(others).toEqual([]);
+    expect(refused?.status).toEqual({ code: SpanStatusCode.ERROR });
+    expect(refused?.events).toEqual([]);
+  });
+
   it('#170 TC4 the log line of a request names its trace and span', () => {
     const [request] = requestSpans();
     const lines = logLines.map((line) => JSON.parse(line) as Record<string, unknown>);
@@ -134,10 +200,16 @@ describe('tracing with a collector', () => {
     );
   });
 
-  it('#170 TC5 the spans still waiting are sent when the app closes, and none for the health check', () => {
+  it('#170 TC5 the spans still waiting are sent when the app closes', () => {
     expect(requestSpans().map((span) => span.name)).toEqual([
       'GET /relations/:name',
       'GET /relations/pages/:pages',
+      'GET /calls',
     ]);
+  });
+
+  it('#170 TC2 the health check has no span', () => {
+    expect(requestSpans().map((span) => span.attributes['url.path'])).not.toContain('/health');
+    expect(databaseSpans()).toHaveLength(2);
   });
 });

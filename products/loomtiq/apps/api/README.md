@@ -51,6 +51,7 @@ The portal's address rate limit counts `request.ip` under `TRUSTED_PROXY_HOPS`. 
 | `RECEIPT_PRUNE_INTERVAL_MINUTES` | `360`   | Minutes between prune passes (6 hours), from 60 to 10080 (a week). `0` starts no prune timer. Runs only where `BACKGROUND_WORKERS` is not `off`.                                                                                                                                                                                                                                                                         |
 | `RECEIPT_PRUNE_MAX_PER_TENANT`   | `1000`  | Most receipts one pass deletes for one tenant, from 100 to 10000. The next pass continues. A log warning names a tenant that reached the limit: raise this, or prune more often, when it appears on every pass.                                                                                                                                                                                                          |
 | `PRINT_ALLOWED_NETWORKS`         | empty   | Comma-separated IPv4 ranges the label printers sit in, such as `192.168.10.0/24,10.20.0.0/16` (ADR-0033 D3). Empty: printing is off, and a printer save or a print answers `printing_not_configured`. A bad entry stops start-up and is named by its place in the list (never echoed), as is a range wider than a /8. Loopback, link-local (`169.254/16`), `0/8` and addresses from 224 up are refused even when listed. |
+| `OTEL_EXPORTER_OTLP_ENDPOINT`    | empty   | Address of the trace collector. Empty: tracing is off. A bad address stops start-up (see [Traces](#traces)).                                                                                                                                                                                                                                                                                                             |
 
 The workers read the tenant lists (IAM's organisations, and those with a user) at most once every 5 minutes (`TENANT_LIST_REFRESH_MS`). A tenant that signs its first user in is picked up within that time.
 
@@ -59,11 +60,11 @@ The workers read the tenant lists (IAM's organisations, and those with a user) a
 Set `OTEL_EXPORTER_OTLP_ENDPOINT` to the address of an OpenTelemetry collector, such as `http://localhost:4318`, and the API sends its traces there (OTLP over HTTP). Empty, the default: tracing is off, nothing is patched and nothing is sent.
 
 - **What a trace shows:** the request, named after its route (`GET /relations/:id`), its database queries, and its calls to IAM. The trace goes on from the caller's `traceparent` header, and calls to IAM carry it further. No other service gets the header.
-- **What is left out:** query parameter values, error texts (PostgreSQL repeats a refused value in its message), the query string and the client's address. `src/observability/span-privacy.ts` and `tracing.ts` do this. The path of a request stays, as in the log.
+- **What is left out:** query parameter values, error texts (PostgreSQL repeats a refused value in its message), the query string and the addresses of the device. `src/observability/span-privacy.ts` and `tracing.ts` do this. The path of a request stays, as in the log.
 - **What has no trace:** the health checks and the background workers.
 - **Logs:** each line written during a request has its `trace_id` and `span_id`.
 - **How many:** every request, unless the caller's `traceparent` says that its trace is not recorded.
-- `OTEL_RESOURCE_ATTRIBUTES` adds attributes, such as `deployment.environment.name=staging`. `OTEL_EXPORTER_OTLP_HEADERS` adds headers for the collector. Other `OTEL_*` settings are not read.
+- `OTEL_RESOURCE_ATTRIBUTES` adds attributes, such as `deployment.environment.name=staging`. `OTEL_EXPORTER_OTLP_HEADERS` adds headers for the collector. The traces go to `OTEL_EXPORTER_OTLP_ENDPOINT` only: `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` and `OTEL_TRACES_SAMPLER` do nothing.
 
 `src/observability/start-tracing.ts` stays the first import of `main.ts`: `http` and `pg` are patched while they are loaded, so a package loaded before it has no spans.
 

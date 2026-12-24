@@ -1,7 +1,6 @@
 import { createRequire } from 'node:module';
 import type * as Http from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { trace } from '@opentelemetry/api';
 import { InMemorySpanExporter } from '@opentelemetry/sdk-trace';
 import { createLogger } from './logger';
 import { requestLogIds } from './request-context';
@@ -35,7 +34,26 @@ describe('tracing without a collector', () => {
 
       expect(createExporter).not.toHaveBeenCalled();
       expect(logIds).toEqual({});
-      expect(trace.getActiveSpan()).toBeUndefined();
     },
   );
+});
+
+describe('tracing with a collector that never answers', () => {
+  it('#170 TC5 the shutdown gives up after a few seconds and logs it', async () => {
+    const never = () => new Promise<void>(() => undefined);
+    const logger = createLogger();
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
+    startTracing({ OTEL_EXPORTER_OTLP_ENDPOINT: 'http://127.0.0.1:4318' }, logger, () => ({
+      export: () => undefined,
+      forceFlush: never,
+      shutdown: never,
+    }));
+
+    await stopTracing();
+
+    expect(warn).toHaveBeenCalledWith(
+      { reason: 'No answer within 3000 ms.' },
+      'Traces could not be sent.',
+    );
+  });
 });

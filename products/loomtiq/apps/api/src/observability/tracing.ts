@@ -1,4 +1,4 @@
-import type { IncomingMessage } from 'node:http';
+import { setTimeout as delay } from 'node:timers/promises';
 import { context, propagation, type Span } from '@opentelemetry/api';
 import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks';
 import { setGlobalErrorHandler, W3CTraceContextPropagator } from '@opentelemetry/core';
@@ -11,9 +11,9 @@ import { detectResources, envDetector, resourceFromAttributes } from '@opentelem
 import { BatchSpanProcessor, TracerProvider, type SpanExporter } from '@opentelemetry/sdk-trace';
 import type { Logger } from 'pino';
 import { SpanPrivacy } from './span-privacy';
+import { withoutQuery } from './without-query';
 
 const SERVICE_NAME = 'loomtiq-api';
-/** Also the longest a collector that does not answer can hold up a shutdown. */
 const EXPORT_TIMEOUT_MS = 3_000;
 
 let running: { readonly provider: TracerProvider; readonly logger: Logger } | undefined;
@@ -25,10 +25,11 @@ let running: { readonly provider: TracerProvider; readonly logger: Logger } | un
 export function startTracing(
   env: NodeJS.ProcessEnv,
   logger: Logger,
-  createExporter: () => SpanExporter = createCollectorExporter,
+  createExporter: (collector: string) => SpanExporter = createCollectorExporter,
 ): void {
+  const collector = env.OTEL_EXPORTER_OTLP_ENDPOINT;
   // `loadEnv` refuses a malformed address a moment later, with a message that names the setting.
-  if (!URL.canParse(env.OTEL_EXPORTER_OTLP_ENDPOINT ?? '')) {
+  if (!collector || !URL.canParse(collector)) {
     return;
   }
   setGlobalErrorHandler((error) => logExportFailure(logger, error));
@@ -37,7 +38,10 @@ export function startTracing(
     resource: resourceFromAttributes({ 'service.name': SERVICE_NAME }).merge(
       detectResources({ detectors: [envDetector] }),
     ),
-    spanProcessors: [new SpanPrivacy(), new BatchSpanProcessor({ exporter: createExporter() })],
+    spanProcessors: [
+      new SpanPrivacy(),
+      new BatchSpanProcessor({ exporter: createExporter(collector) }),
+    ],
   });
   context.setGlobalContextManager(new AsyncLocalStorageContextManager());
   propagation.setGlobalPropagator(new W3CTraceContextPropagator());
@@ -46,23 +50,43 @@ export function startTracing(
     instrumentations: [
       incomingRequests(),
       new PgInstrumentation({ requireParentSpan: true, ignoreConnectSpans: true }),
-      callsToIam(env.IAM_BASE_URL ?? ''),
+      callsToIam(originOf(env.IAM_BASE_URL)),
     ],
   });
   running = { provider, logger };
 }
 
-/** Sends the spans that are left. A collector that is down never fails the shutdown. */
+/** Sends the spans that are left. A collector that is down neither fails the shutdown nor holds it up. */
 export async function stopTracing(): Promise<void> {
-  const stopping = running;
+  if (!running) {
+    return;
+  }
+  const { provider, logger } = running;
   running = undefined;
-  await stopping?.provider
-    .shutdown()
-    .catch((error: unknown) => logExportFailure(stopping.logger, error));
+  try {
+    // The exporter's own timeout does not cover the time to connect.
+    await Promise.race([provider.shutdown(), failAfter(EXPORT_TIMEOUT_MS)]);
+  } catch (error) {
+    logExportFailure(logger, error);
+  }
 }
 
-function createCollectorExporter(): SpanExporter {
-  return new OTLPTraceExporter({ timeoutMillis: EXPORT_TIMEOUT_MS });
+async function failAfter(milliseconds: number): Promise<never> {
+  await delay(milliseconds, undefined, { ref: false });
+  throw new Error(`No answer within ${milliseconds} ms.`);
+}
+
+/** The address is given here, so that no other `OTEL_*` setting can send the traces elsewhere. */
+function createCollectorExporter(collector: string): SpanExporter {
+  return new OTLPTraceExporter({
+    url: `${collector.replace(/\/$/, '')}/v1/traces`,
+    timeoutMillis: EXPORT_TIMEOUT_MS,
+  });
+}
+
+/** `loadEnv` keeps the origin of this address too, but it runs after tracing has started. */
+function originOf(address: string | undefined): string | undefined {
+  return address && URL.canParse(address) ? new URL(address).origin : undefined;
 }
 
 /** Names the failure only: the error can carry the collector's whole answer. */
@@ -77,15 +101,16 @@ function incomingRequests(): HttpInstrumentation {
   return new HttpInstrumentation({
     // Outgoing calls through `http` go to storage providers, which get no trace header.
     disableOutgoingRequestInstrumentation: true,
-    ignoreIncomingRequestHook: (request) => pathOf(request).startsWith('/health'),
-    // The query can hold search text. The client address would come from a header the caller sets.
-    startIncomingSpanHook: () => ({ 'url.query': undefined, 'client.address': undefined }),
+    ignoreIncomingRequestHook: (request) => withoutQuery(request.url ?? '').startsWith('/health'),
+    // The query can hold search text, and the addresses are those of a person's device.
+    startIncomingSpanHook: () => ({
+      'url.query': undefined,
+      'client.address': undefined,
+      'network.peer.address': undefined,
+      'network.peer.port': undefined,
+    }),
     applyCustomAttributesOnSpan: nameAfterRoute,
   });
-}
-
-function pathOf(request: IncomingMessage): string {
-  return request.url?.split('?')[0] ?? '';
 }
 
 /** `GET /v1/items/:id`, so all requests of one kind have one name. A request no route took keeps its method. */
@@ -99,13 +124,13 @@ function nameAfterRoute(span: Span, request: object): void {
   span.updateName(`${method} ${route.path}`);
 }
 
-function callsToIam(iamBaseUrl: string): UndiciInstrumentation {
+function callsToIam(iamOrigin: string | undefined): UndiciInstrumentation {
   return new UndiciInstrumentation({
     requireParentforSpans: true,
     // No span and no trace header for any other service, such as a push provider.
-    ignoreRequestHook: (request) => request.origin !== iamBaseUrl,
+    ignoreRequestHook: (request) => request.origin !== iamOrigin,
     startSpanHook: (request) => ({
-      'url.full': `${request.origin}${request.path.split('?')[0]}`,
+      'url.full': `${request.origin}${withoutQuery(request.path)}`,
       'url.query': undefined,
     }),
   });
