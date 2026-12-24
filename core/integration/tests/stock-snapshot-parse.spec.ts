@@ -183,7 +183,7 @@ describe('parseStockFile', () => {
     ]);
   });
 
-  it.each<{ name: string; code: CellValue; reason: string; value: string }>([
+  it.each<{ name: string; code: CellValue; reason: string; value: string | null }>([
     {
       name: 'a date',
       code: new Date('2026-12-01T00:00:00Z'),
@@ -205,6 +205,12 @@ describe('parseStockFile', () => {
     {
       name: 'a formula with an empty result',
       code: { formula: '""', result: '' },
+      reason: 'Item code is required',
+      value: null,
+    },
+    {
+      name: 'a value the reader does not know',
+      code: '[object Object]',
       reason: 'formula that gives no code',
       value: '[object Object]',
     },
