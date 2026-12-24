@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import { ChartLegend, type SwatchTone } from './chart-legend';
 import { useUiKit } from '../provider/use-ui';
-import { loomtiqTheme } from '../theme/palette';
+import { loomtiqTheme, solidTones, type ColorScheme } from '../theme/palette';
 
 export interface StackedMeterSegment {
   /** `neutral` is a grey for parts that are not yet a decision, such as In QC or Gap. */
@@ -12,6 +12,17 @@ export interface StackedMeterSegment {
   percent: number;
   /** Already formatted by the caller; shown in the legend. */
   value?: string;
+  /** Opens what the segment stands for, from its word in the legend. */
+  onOpen?: () => void;
+}
+
+type MeterSize = 'default' | 'cell' | 'large';
+
+function segmentColour(scheme: ColorScheme, tone: SwatchTone, size: MeterSize): string {
+  if (tone === 'neutral') {
+    return loomtiqTheme[scheme].secondary;
+  }
+  return size === 'large' ? solidTones[scheme][tone] : loomtiqTheme[scheme].tones[tone].base;
 }
 
 /**
@@ -19,7 +30,7 @@ export interface StackedMeterSegment {
  * Percents that sum over 100 are refused. With `legend`, a swatch, word and value for each
  * segment sit below the bar. `size="cell"` is for a content-sized table cell, where the default
  * bar would collapse: it is at least 240px wide and 14px tall. The default fills its container and
- * is 8px tall.
+ * is 8px tall. `size="large"` is for a dashboard card: 24px tall, in the tones' solid colours.
  */
 export function StackedMeter({
   segments,
@@ -28,9 +39,9 @@ export function StackedMeter({
 }: {
   segments: readonly StackedMeterSegment[];
   legend?: boolean;
-  size?: 'default' | 'cell';
+  size?: MeterSize;
 }) {
-  const scheme = loomtiqTheme[useUiKit().colorScheme];
+  const { colorScheme } = useUiKit();
   const total = segments.reduce((sum, segment) => sum + segment.percent, 0);
   if (total > 100) {
     throw new Error(`StackedMeter total is ${total}, which is over 100`);
@@ -39,7 +50,7 @@ export function StackedMeter({
   const meter = (
     <span
       className="lq-stacked-meter"
-      data-size={size === 'cell' ? 'cell' : undefined}
+      data-size={size === 'default' ? undefined : size}
       role="img"
       aria-label={name}
       style={{ width: '100%' }}
@@ -47,8 +58,7 @@ export function StackedMeter({
       {segments.map((segment, index) => {
         const fillStyle: CSSProperties = {
           width: `${segment.percent}%`,
-          background:
-            segment.tone === 'neutral' ? scheme.secondary : scheme.tones[segment.tone].base,
+          background: segmentColour(colorScheme, segment.tone, size),
         };
         return <span key={`${segment.label}-${index}`} style={fillStyle} />;
       })}
@@ -64,7 +74,8 @@ export function StackedMeter({
         items={segments.map((segment) => ({
           label: segment.label,
           value: segment.value,
-          swatch: { tone: segment.tone },
+          swatch: { tone: segment.tone, fill: size === 'large' ? 'solid' : undefined },
+          onOpen: segment.onOpen,
         }))}
       />
     </span>

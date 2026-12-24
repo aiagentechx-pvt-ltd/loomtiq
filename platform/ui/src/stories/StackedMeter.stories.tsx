@@ -61,6 +61,29 @@ export const WithLegendDark: Story = {
   parameters: { uiKit: { colorScheme: 'dark' } },
 };
 
+const stockByState = [
+  { tone: 'teal', label: 'Available', percent: 62, value: '62%' },
+  { tone: 'indigo', label: 'Allocated', percent: 24, value: '24%' },
+  { tone: 'neutral', label: 'QC pending', percent: 5.4, value: '5.4%' },
+  { tone: 'amber', label: 'QC hold', percent: 4.8, value: '4.8%' },
+  { tone: 'violet', label: 'Quarantine', percent: 2.6, value: '2.6%' },
+  { tone: 'rose', label: 'Rejected', percent: 1.2, value: '1.2%' },
+] as const;
+
+/** A dashboard card's bar. Each word in the legend opens the records behind it. */
+export const Large: Story = {
+  args: {
+    size: 'large',
+    legend: true,
+    segments: stockByState.map((segment) => ({ ...segment, onOpen: () => undefined })),
+  },
+};
+
+export const LargeDark: Story = {
+  args: Large.args,
+  parameters: { uiKit: { colorScheme: 'dark' } },
+};
+
 const allocationColumns = [
   'Pick',
   'Needed by',

@@ -73,3 +73,13 @@ export const SingleLineCells: Story = {
   ),
   globals: { viewport: { value: 'tablet', isRotated: false } },
 };
+
+/** A short table inside a dashboard card. */
+export const CompactRows: Story = {
+  args: { label: 'Needs a decision', rows: 'compact' },
+  render: (args) => (
+    <PlanTableCard {...args}>
+      <SampleTable />
+    </PlanTableCard>
+  ),
+};

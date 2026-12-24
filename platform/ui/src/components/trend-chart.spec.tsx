@@ -204,4 +204,30 @@ describe('TrendChart', () => {
       ),
     ).toThrow(/Short line.*2 values for 3 categories/);
   });
+
+  it.each([
+    ['its last value', ['42.0', '37.9', '31.5'], ['31.5']],
+    ['the last value there is', ['42.0', '37.9', null], ['37.9']],
+    ['nothing for a series without values', [null, null, null], []],
+  ])('#1367 TC5 writes %s at the point', (_, values, written) => {
+    const { container } = wrap(
+      <TrendChart
+        name="Dock-to-stock by week"
+        kind="line"
+        lastValue="labelled"
+        categories={weeks}
+        series={[{ label: 'Median hours', values }]}
+        width={560}
+      />,
+    );
+    const texts = [...container.querySelectorAll('.lq-trend-last-value')];
+    expect(texts.map((text) => text.textContent)).toEqual(written);
+  });
+
+  it('#1367 TC5 writes no last value unless it is asked for', () => {
+    const { container } = wrap(
+      <TrendChart name="By week" kind="line" categories={weeks} series={seriesNamed(1)} />,
+    );
+    expect(container.querySelector('.lq-trend-last-value')).toBeNull();
+  });
 });

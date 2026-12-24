@@ -54,6 +54,10 @@ export const LineWithGap: Story = {
   },
 };
 
+export const LastValueLabelled: Story = {
+  args: { ...LineWithTarget.args, lastValue: 'labelled' },
+};
+
 export const Columns: Story = {
   args: {
     name: 'GRNs confirmed by week',
