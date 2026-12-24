@@ -32,7 +32,7 @@ const isUnitCode = (unit: PgColumn): SQL =>
   codeOfLength(unit, '[A-Za-z0-9]', inventoryReadLimits.unitCodeLength);
 
 /** The codes are no longer than master data allows. */
-const stockPlaceChecks = (
+const itemAndLocationChecks = (
   prefix: string,
   table: { itemCode: PgColumn; locationCode: PgColumn },
 ) => [
@@ -82,8 +82,9 @@ export const stockSnapshotLine = integration.table(
     ...standardColumns(),
     ...branchScopeColumns(),
     snapshotId: uuid('snapshot_id').notNull(),
+    /** As a person sees it in the file: the first row under the headings is 2. */
     rowNumber: integer('row_number').notNull(),
-    /** The codes as the file writes them. */
+    /** The codes as the file writes them. The unit is spelled as in the unit list. */
     itemCode: text('item_code').notNull(),
     locationCode: text('location_code').notNull(),
     quantityValue: quantityColumn('quantity_value').notNull(),
@@ -101,7 +102,7 @@ export const stockSnapshotLine = integration.table(
       columns: [table.tenantId, table.branchId, table.snapshotId],
       foreignColumns: [stockSnapshot.tenantId, stockSnapshot.branchId, stockSnapshot.id],
     }).onDelete('restrict'),
-    ...stockPlaceChecks('stock_snapshot_line', table),
+    ...itemAndLocationChecks('stock_snapshot_line', table),
     check('stock_snapshot_line_row_number_chk', sql`${table.rowNumber} >= 1`),
     check('stock_snapshot_line_quantity_chk', sql`${table.quantityValue} >= 0`),
     check('stock_snapshot_line_unit_chk', isUnitCode(table.quantityUnit)),
@@ -191,23 +192,31 @@ export const stockCheckLine = integration.table(
       columns: [table.tenantId, table.branchId, table.checkId],
       foreignColumns: [stockCheck.tenantId, stockCheck.branchId, stockCheck.id],
     }).onDelete('restrict'),
-    ...stockPlaceChecks('stock_check_line', table),
+    ...itemAndLocationChecks('stock_check_line', table),
     check('stock_check_line_result_chk', checkInList(table.result, stockCheckResults)),
     check('stock_check_line_here_pair_chk', pairComplete(table.hereValue, table.hereUnit)),
     check('stock_check_line_there_pair_chk', pairComplete(table.thereValue, table.thereUnit)),
     check('stock_check_line_here_unit_chk', isUnitCode(table.hereUnit)),
     check('stock_check_line_there_unit_chk', isUnitCode(table.thereUnit)),
     check('stock_check_line_there_chk', sql`${table.thereValue} >= 0`),
+    // Stock that moved after the file was read may have no row in the file, so `in_flight` needs one side only.
     check(
       'stock_check_line_sides_chk',
       sql`case ${table.result}
         when 'only_here' then ${table.hereValue} is not null and ${table.thereValue} is null
         when 'only_there' then ${table.hereValue} is null and ${table.thereValue} is not null
-        else ${table.hereValue} is not null or ${table.thereValue} is not null end`,
+        when 'in_flight' then ${table.hereValue} is not null or ${table.thereValue} is not null
+        else ${table.hereValue} is not null and ${table.thereValue} is not null
+          and (${table.differenceValue} is null) = (${table.result} = 'unit_differs') end`,
     ),
+    // `is not distinct from`, because a line with one side has a null unit, and a null check passes.
     check(
       'stock_check_line_difference_chk',
       sql`(${table.differenceValue} is not null) = (${table.hereUnit} is not distinct from ${table.thereUnit})`,
+    ),
+    check(
+      'stock_check_line_difference_value_chk',
+      sql`${table.differenceValue} = ${table.hereValue} - ${table.thereValue}`,
     ),
   ],
 );

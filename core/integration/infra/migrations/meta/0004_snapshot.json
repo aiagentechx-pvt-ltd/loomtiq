@@ -1,5 +1,5 @@
 {
-  "id": "a1d01b88-16c7-4193-aeb6-6ccc0c87d83f",
+  "id": "a42fa426-0c0d-4c94-855c-3dd976763f76",
   "prevId": "b28abe66-a570-49f7-9de4-74b34098bf58",
   "version": "7",
   "dialect": "postgresql",
@@ -1840,11 +1840,15 @@
         },
         "stock_check_line_sides_chk": {
           "name": "stock_check_line_sides_chk",
-          "value": "case \"integration\".\"stock_check_line\".\"result\"\n        when 'only_here' then \"integration\".\"stock_check_line\".\"here_value\" is not null and \"integration\".\"stock_check_line\".\"there_value\" is null\n        when 'only_there' then \"integration\".\"stock_check_line\".\"here_value\" is null and \"integration\".\"stock_check_line\".\"there_value\" is not null\n        else \"integration\".\"stock_check_line\".\"here_value\" is not null or \"integration\".\"stock_check_line\".\"there_value\" is not null end"
+          "value": "case \"integration\".\"stock_check_line\".\"result\"\n        when 'only_here' then \"integration\".\"stock_check_line\".\"here_value\" is not null and \"integration\".\"stock_check_line\".\"there_value\" is null\n        when 'only_there' then \"integration\".\"stock_check_line\".\"here_value\" is null and \"integration\".\"stock_check_line\".\"there_value\" is not null\n        when 'in_flight' then \"integration\".\"stock_check_line\".\"here_value\" is not null or \"integration\".\"stock_check_line\".\"there_value\" is not null\n        else \"integration\".\"stock_check_line\".\"here_value\" is not null and \"integration\".\"stock_check_line\".\"there_value\" is not null\n          and (\"integration\".\"stock_check_line\".\"difference_value\" is null) = (\"integration\".\"stock_check_line\".\"result\" = 'unit_differs') end"
         },
         "stock_check_line_difference_chk": {
           "name": "stock_check_line_difference_chk",
           "value": "(\"integration\".\"stock_check_line\".\"difference_value\" is not null) = (\"integration\".\"stock_check_line\".\"here_unit\" is not distinct from \"integration\".\"stock_check_line\".\"there_unit\")"
+        },
+        "stock_check_line_difference_value_chk": {
+          "name": "stock_check_line_difference_value_chk",
+          "value": "\"integration\".\"stock_check_line\".\"difference_value\" = \"integration\".\"stock_check_line\".\"here_value\" - \"integration\".\"stock_check_line\".\"there_value\""
         }
       },
       "isRLSEnabled": false

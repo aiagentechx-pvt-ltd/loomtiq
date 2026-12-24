@@ -53,8 +53,11 @@ CREATE TABLE "integration"."stock_check_line" (
 	CONSTRAINT "stock_check_line_sides_chk" CHECK (case "integration"."stock_check_line"."result"
         when 'only_here' then "integration"."stock_check_line"."here_value" is not null and "integration"."stock_check_line"."there_value" is null
         when 'only_there' then "integration"."stock_check_line"."here_value" is null and "integration"."stock_check_line"."there_value" is not null
-        else "integration"."stock_check_line"."here_value" is not null or "integration"."stock_check_line"."there_value" is not null end),
-	CONSTRAINT "stock_check_line_difference_chk" CHECK (("integration"."stock_check_line"."difference_value" is not null) = ("integration"."stock_check_line"."here_unit" is not distinct from "integration"."stock_check_line"."there_unit"))
+        when 'in_flight' then "integration"."stock_check_line"."here_value" is not null or "integration"."stock_check_line"."there_value" is not null
+        else "integration"."stock_check_line"."here_value" is not null and "integration"."stock_check_line"."there_value" is not null
+          and ("integration"."stock_check_line"."difference_value" is null) = ("integration"."stock_check_line"."result" = 'unit_differs') end),
+	CONSTRAINT "stock_check_line_difference_chk" CHECK (("integration"."stock_check_line"."difference_value" is not null) = ("integration"."stock_check_line"."here_unit" is not distinct from "integration"."stock_check_line"."there_unit")),
+	CONSTRAINT "stock_check_line_difference_value_chk" CHECK ("integration"."stock_check_line"."difference_value" = "integration"."stock_check_line"."here_value" - "integration"."stock_check_line"."there_value")
 );
 --> statement-breakpoint
 CREATE TABLE "integration"."stock_snapshot" (

@@ -1,4 +1,4 @@
-import { eq, sql } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import {
   asUser,
@@ -20,7 +20,7 @@ import {
   insertSnapshotLine,
   takenAt,
 } from './reconciliation-fixture';
-import { branchOf, database, home, insertConnection, savedAt } from './setup-fixture';
+import { branchOf, database, home, insertConnection, savedAt, unlisted } from './setup-fixture';
 
 const readSnapshot = async (tx: AppDatabase, id: string) =>
   (await tx.select().from(stockSnapshot).where(eq(stockSnapshot.id, id)))[0] ?? null;
@@ -30,9 +30,6 @@ const readCheck = async (tx: AppDatabase, id: string) =>
   (await tx.select().from(stockCheck).where(eq(stockCheck.id, id)))[0] ?? null;
 const readCheckLine = async (tx: AppDatabase, id: string) =>
   (await tx.select().from(stockCheckLine).where(eq(stockCheckLine.id, id)))[0] ?? null;
-
-/** A value the column's type does not list, sent as it is so that the database has to refuse it. */
-const unlisted = (value: string) => sql.param(value).getSQL();
 
 type BranchRow = { readonly branchId?: string };
 
@@ -164,38 +161,50 @@ describe('integration reconciliation tables', () => {
     });
   });
 
-  it('#493 TC1 keeps stock below zero here, and a line with one side only', async () => {
-    const lines = await asUser(database, user(), async (tx) => {
+  it('#493 TC1 keeps a quantity below zero here', async () => {
+    const line = await asUser(database, user(), async (tx) => {
       const { checkId } = await insertAll(tx, home());
-      const noOtherSide = { thereValue: null, thereUnit: null, differenceValue: null };
-      const noSideHere = { hereValue: null, hereUnit: null, differenceValue: null };
-      return [
-        await readCheckLine(
-          tx,
-          await insertCheckLine(tx, home(), {
-            checkId,
-            ...noOtherSide,
-            itemCode: 'item_b',
-            hereValue: '-2.5',
-            result: 'only_here',
-          }),
-        ),
-        await readCheckLine(
-          tx,
-          await insertCheckLine(tx, home(), {
-            checkId,
-            ...noSideHere,
-            itemCode: 'item_c',
-            result: 'only_there',
-          }),
-        ),
-      ];
+      const lineId = await insertCheckLine(tx, home(), {
+        checkId,
+        itemCode: 'item_b',
+        hereValue: '-2.5',
+        differenceValue: '-12',
+      });
+      return readCheckLine(tx, lineId);
     });
 
-    expect(lines).toMatchObject([
-      { hereValue: '-2.500000', thereValue: null, differenceValue: null },
-      { hereValue: null, thereValue: '9.500000', differenceValue: null },
-    ]);
+    expect(line).toMatchObject({ hereValue: '-2.500000', differenceValue: '-12.000000' });
+  });
+
+  it.each(['only_here', 'in_flight'] as const)(
+    '#493 TC1 keeps a line of the result `%s` with stock here only',
+    async (result) => {
+      const line = await asUser(database, user(), async (tx) => {
+        const { checkId } = await insertAll(tx, home());
+        const row = { checkId, itemCode: 'item_b', result };
+        const noOtherSide = { thereValue: null, thereUnit: null, differenceValue: null };
+        return readCheckLine(tx, await insertCheckLine(tx, home(), { ...row, ...noOtherSide }));
+      });
+
+      expect(line).toMatchObject({ hereValue: '10.000000', thereValue: null, result });
+    },
+  );
+
+  it('#493 TC1 keeps a line with stock there only', async () => {
+    const line = await asUser(database, user(), async (tx) => {
+      const { checkId } = await insertAll(tx, home());
+      const lineId = await insertCheckLine(tx, home(), {
+        checkId,
+        itemCode: 'item_b',
+        hereValue: null,
+        hereUnit: null,
+        differenceValue: null,
+        result: 'only_there',
+      });
+      return readCheckLine(tx, lineId);
+    });
+
+    expect(line).toMatchObject({ hereValue: null, thereValue: '9.500000' });
   });
 
   type Ids = Awaited<ReturnType<typeof insertAll>>;
@@ -341,6 +350,7 @@ describe('integration reconciliation tables', () => {
           itemCode: 'item_b',
           hereUnit: null,
           differenceValue: null,
+          result: 'in_flight',
         }),
     },
     {
@@ -352,13 +362,89 @@ describe('integration reconciliation tables', () => {
           itemCode: 'item_b',
           thereUnit: null,
           differenceValue: null,
+          result: 'in_flight',
         }),
     },
     {
       name: 'a negative quantity there',
       constraint: 'stock_check_line_there_chk',
       run: (tx, { checkId }) =>
-        insertCheckLine(tx, home(), { checkId, itemCode: 'item_b', thereValue: '-1' }),
+        insertCheckLine(tx, home(), {
+          checkId,
+          itemCode: 'item_b',
+          thereValue: '-1',
+          differenceValue: '11',
+        }),
+    },
+    {
+      name: 'a mismatch with stock here only',
+      constraint: 'stock_check_line_sides_chk',
+      run: (tx, { checkId }) =>
+        insertCheckLine(tx, home(), {
+          checkId,
+          itemCode: 'item_b',
+          thereValue: null,
+          thereUnit: null,
+          differenceValue: null,
+        }),
+    },
+    {
+      name: 'a mismatch between two units',
+      constraint: 'stock_check_line_sides_chk',
+      run: (tx, { checkId }) =>
+        insertCheckLine(tx, home(), {
+          checkId,
+          itemCode: 'item_b',
+          thereUnit: 'MTR',
+          differenceValue: null,
+        }),
+    },
+    {
+      name: '"unit differs" with one unit',
+      constraint: 'stock_check_line_sides_chk',
+      run: (tx, { checkId }) =>
+        insertCheckLine(tx, home(), { checkId, itemCode: 'item_b', result: 'unit_differs' }),
+    },
+    {
+      name: 'a difference that is not here less there',
+      constraint: 'stock_check_line_difference_value_chk',
+      run: (tx, { checkId }) =>
+        insertCheckLine(tx, home(), { checkId, itemCode: 'item_b', differenceValue: '-0.5' }),
+    },
+    {
+      name: 'a missing difference in one unit',
+      constraint: 'stock_check_line_difference_chk',
+      run: (tx, { checkId }) =>
+        insertCheckLine(tx, home(), {
+          checkId,
+          itemCode: 'item_b',
+          differenceValue: null,
+          result: 'in_flight',
+        }),
+    },
+    {
+      name: 'a unit code with a space here',
+      constraint: 'stock_check_line_here_unit_chk',
+      run: (tx, { checkId }) =>
+        insertCheckLine(tx, home(), {
+          checkId,
+          itemCode: 'item_b',
+          hereUnit: 'K G',
+          differenceValue: null,
+          result: 'unit_differs',
+        }),
+    },
+    {
+      name: 'a unit code with a space there',
+      constraint: 'stock_check_line_there_unit_chk',
+      run: (tx, { checkId }) =>
+        insertCheckLine(tx, home(), {
+          checkId,
+          itemCode: 'item_b',
+          thereUnit: 'K G',
+          differenceValue: null,
+          result: 'unit_differs',
+        }),
     },
     {
       name: 'a difference between two units',
@@ -368,7 +454,7 @@ describe('integration reconciliation tables', () => {
           checkId,
           itemCode: 'item_b',
           thereUnit: 'MTR',
-          result: 'unit_differs',
+          result: 'in_flight',
         }),
     },
     {
