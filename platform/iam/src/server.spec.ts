@@ -28,6 +28,8 @@ describe('#1236 a request the service cannot handle', () => {
 
   beforeAll(async () => {
     auth = createAuth(db, env);
+    // The library has tried the database, and logged that it failed, before a test reads the log.
+    await auth.$context;
     server = createHttpServer(auth, db, {
       trustedProxyHops: 0,
       environment: null,
@@ -96,6 +98,15 @@ describe('#1236 a request the service cannot handle', () => {
       '[iam] GET /api/auth/ok failed error=RangeError\n',
     );
     expect(await health()).toBe('200');
+  });
+
+  it('#1238 TC2 a route that answers 500 itself is logged with its method and path', async () => {
+    vi.spyOn(auth, 'handler').mockResolvedValueOnce(new Response(null, { status: 500 }));
+    const logged = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+
+    expect(await statusOf('GET /api/auth/ok?token=secret HTTP/1.1')).toBe('500');
+
+    expect(logged).toHaveBeenCalledExactlyOnceWith('[iam] GET /api/auth/ok answered 500\n');
   });
 
   it('#1236 TC3 a well-formed request is answered as before', async () => {
