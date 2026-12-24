@@ -115,8 +115,8 @@ jobs:
       - name: Local gate
         run: pnpm gate:test
 
-      # The pre-commit hook script (#767).
-      - name: Pre-commit hook
+      # The pre-commit (#767) and pre-push (#164) hooks and the script that installs them.
+      - name: Git hooks
         run: pnpm hooks:test
 
       # The scripts that link an install into a worktree, and refuse to delete through a link.

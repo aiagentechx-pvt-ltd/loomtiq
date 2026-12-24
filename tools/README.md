@@ -30,7 +30,7 @@ A name outside these lists is placed at `products/<product>/modules/<name>` and 
 
 ## Pre-commit hook
 
-`pnpm install` points git at `.githooks/` (the `prepare` script sets `core.hooksPath`; it does nothing where there is no git, as in the Docker builds). Before each commit, `tools/git-hooks/pre-commit.mjs` runs:
+`pnpm install` points git at `.githooks/`: the `prepare` script, `tools/git-hooks/install.mjs`, sets `core.hooksPath` when it is not set. It leaves a path of your own alone, and does nothing where there is no git, as in the Docker builds. Before each commit, `tools/git-hooks/pre-commit.mjs` runs:
 
 - ESLint on staged `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs` and `.cjs` files, from the root with `eslint-suppressions.json`, as the Nx lint target does;
 - Prettier on staged code, JSON, CSS and YAML files, new problems only: a file that is new, or was formatted at HEAD, must stay formatted; a file that was already unformatted before the commit (at HEAD under its earlier name if it was moved, or on the branch being merged in) passes, so a small fix, a move or a merge never forces a reformat of the whole file. Markdown and drizzle-kit's `migrations/meta/` files are not checked. CI has no Prettier step, so this is the only format check.
@@ -42,7 +42,19 @@ It reads the working-tree copy of each staged file, so stage the whole file. It 
 | The hook does not run | Run `pnpm install`, or `git config core.hooksPath .githooks` once in the clone |
 | "No cached ProjectGraph is available" | The module-boundary rule needs the Nx graph; run any `nx` command once (for example `pnpm exec nx show projects`). CI checks the boundaries either way |
 | Hooks you kept in `.git/hooks/` stopped running | `core.hooksPath` replaces that folder for every worktree of the clone; move them into `.githooks/` |
-| You had your own `core.hooksPath` | `pnpm install` replaces it; put your hooks in `.githooks/` locally or set the path back after install |
+| "The git hooks of this repository are off" | You have a `core.hooksPath` of your own, and `pnpm install` leaves it. To use the repository's hooks, run `git config core.hooksPath .githooks` in the clone |
+
+## Pre-push hook
+
+Before each push, `tools/git-hooks/pre-push.mjs` scans the commits the remote does not have yet with gitleaks and `.gitleaks.toml`, as CI does. A push that holds a secret is refused, and the secret is hidden in the output. It needs git 2.35 or later. `git push --no-verify` skips it; CI still scans.
+
+gitleaks is pinned in `tools/gitleaks/gitleaks.mjs` by version and sha256. The first push downloads it to your cache folder (`~/.cache/loomtiq`, or `%LOCALAPPDATA%\loomtiq` on Windows). To move to a new version, change the version and the five sums there, from the release's checksums file, and the version and sum in `.github/workflows/secret-scan.yml`.
+
+| Problem | Fix |
+| --- | --- |
+| A commit holds a real secret | Take it out of the commit itself (`git commit --amend`, or `git rebase`). A new commit that deletes the line is not enough. If it was pushed before, revoke it first |
+| The finding is not a secret | See the notes at the top of `.gitleaks.toml`; a change to that file needs review by the CTO office |
+| "the secret scan could not run" | The download or the scan failed; the message says why. Fix it, or push with `--no-verify` and let CI scan |
 
 ## Dependency audit
 

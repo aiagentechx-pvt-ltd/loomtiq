@@ -6,6 +6,8 @@ RUN corepack enable && corepack prepare pnpm@10.34.9 --activate
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
 COPY tools/workspace-plugin/package.json tools/workspace-plugin/package.json
+# pnpm install runs this file as the prepare script.
+COPY tools/git-hooks/install.mjs tools/git-hooks/install.mjs
 
 RUN pnpm install --frozen-lockfile
 
