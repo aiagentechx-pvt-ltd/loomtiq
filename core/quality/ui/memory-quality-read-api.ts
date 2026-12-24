@@ -4,6 +4,7 @@ import {
   movableRequestStates,
   qualityMessages,
   type MoveToInspectionInput,
+  type QualityMeasures,
   type WorklistPage,
   type WorklistQuery,
   type WorklistRow,
@@ -46,6 +47,10 @@ function hasIncompleteReceiptFilter(query: WorklistQuery): boolean {
   return given.length > 0 && given.length < 3;
 }
 
+const measuresSample: QualityMeasures = {
+  firstPass: { current: { passed: 47, decided: 50 }, previous: { passed: 44, decided: 48 } },
+};
+
 /** In-memory requests for the screen tests and for building screens before the backend exists. */
 export class MemoryQualityReadApi implements QualityReadApi {
   #rows: WorklistRow[];
@@ -86,6 +91,10 @@ export class MemoryQualityReadApi implements QualityReadApi {
         count: filtered.filter((row) => row.state === state).length,
       })),
     });
+  }
+
+  measures(): Promise<QualityMeasures> {
+    return Promise.resolve(measuresSample);
   }
 
   moveToInspection(command: MoveToInspectionInput): Promise<MoveOutcome> {

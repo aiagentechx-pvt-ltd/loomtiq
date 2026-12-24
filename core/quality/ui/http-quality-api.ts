@@ -4,6 +4,8 @@ import {
   inspectionMovePaths,
   moveToInspectionResultSchema,
   qualityCommandPaths,
+  qualityMeasurePaths,
+  qualityMeasuresSchema,
   qualityReadPaths,
   receiptRejectedSchema,
   receiptResultRecordedSchema,
@@ -12,6 +14,7 @@ import {
   worklistRowSchema,
   type RecordReceiptResultInput,
   type RejectReceiptInput,
+  type ReportPeriodQuery,
   type WorklistQuery,
 } from '@loomtiq/contracts';
 import { readCommandRefusal } from '@loomtiq/write/envelope';
@@ -23,7 +26,7 @@ function withId(path: string, requestId: string): string {
   return path.replace('{requestId}', encodeURIComponent(requestId));
 }
 
-function queryString(query: WorklistQuery): string {
+function queryString(query: WorklistQuery | ReportPeriodQuery): string {
   const params = new URLSearchParams();
   for (const [name, value] of Object.entries(query)) {
     if (value !== undefined) {
@@ -66,6 +69,14 @@ async function readWorklist(send: QualitySend, query: WorklistQuery) {
   return worklistPageSchema.parse(await readData(response));
 }
 
+async function readMeasures(send: QualitySend, query: ReportPeriodQuery) {
+  const response = await send(`${qualityMeasurePaths.measures}?${queryString(query)}`);
+  if (!response.ok) {
+    throw new Error('The quality measures could not be loaded.');
+  }
+  return qualityMeasuresSchema.parse(await readData(response));
+}
+
 async function readRequest(send: QualitySend, requestId: string) {
   const response = await send(withId(qualityReadPaths.request, requestId));
   if (response.status === 404) {
@@ -96,6 +107,7 @@ export function httpQualityApi(fetchImpl: typeof fetch = fetch): QualityDecision
 
   return {
     worklist: (query) => readWorklist(send, query),
+    measures: (query) => readMeasures(send, query),
     request: (requestId) => readRequest(send, requestId),
     findings: (requestId) => readFindings(send, requestId),
     decide: (command) =>

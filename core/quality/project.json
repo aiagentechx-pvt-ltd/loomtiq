@@ -26,6 +26,7 @@
             "platform-audit",
             "platform-write",
             "platform-numbering",
+            "platform-periods",
             "core-contracts"
           ],
           "target": "build"
