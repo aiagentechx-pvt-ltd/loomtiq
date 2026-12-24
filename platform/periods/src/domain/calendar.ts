@@ -1,6 +1,6 @@
 import { PeriodError } from './errors';
 
-const MS_PER_DAY = 86_400_000;
+const MILLISECONDS_PER_DAY = 86_400_000;
 const BUSINESS_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 /** A business date is a plain `YYYY-MM-DD` calendar date, never a timestamp. */
@@ -30,7 +30,7 @@ export function daysSinceMonday(date: string): number {
 
 /** How many days `to` is after `from`. */
 export function daysBetween(from: string, to: string): number {
-  return (utcDayOf(to).getTime() - utcDayOf(from).getTime()) / MS_PER_DAY;
+  return (utcDayOf(to).getTime() - utcDayOf(from).getTime()) / MILLISECONDS_PER_DAY;
 }
 
 export interface PeriodDraft {
