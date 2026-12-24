@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { permissionKey } from '@loomtiq/auth';
 import {
   BRANCH_HEADER,
+  purchasingCommandErrors,
   supplierPortalHomeSchema,
   supplierPortalPaths,
   workingContextSchema,
@@ -16,6 +17,7 @@ import { buildModulePorts } from '../modules/ports';
 import { seedDemo } from '../demo/seed';
 import { demoBranch, demoRoles } from '../demo/seed-data';
 import { registeredPermissions } from '../permissions';
+import { connectBranch } from './connected-branch';
 import { hostUsers, startHostApi } from './host-support';
 import { insertSupplierUser } from './supplier-user.sql-escape';
 
@@ -30,6 +32,7 @@ const previewSchema = z.object({
   commandId: z.string(),
   readyCount: z.number(),
   refusedCount: z.number(),
+  rows: z.array(z.object({ issues: z.array(z.object({ code: z.string() })) })),
 });
 const committedSchema = z.object({ expectedReceiptId: z.string() });
 const boardSchema = z.object({
@@ -67,6 +70,7 @@ describe('SUP-H01 supplier portal end to end', () => {
 
   let branch: string;
   let businessDate: string;
+  let demoOwner: { id: string; tenantId: string };
   let asOpenOrder: { bearer: string; branch: string };
   let asOwnReceipts: { bearer: string; branch: string };
   let asBuyer: { bearer: string; branch: string };
@@ -127,13 +131,13 @@ describe('SUP-H01 supplier portal end to end', () => {
   }
 
   /** A packing list with one package of the open order. */
-  function packingListCsv(documentNumber: string): string {
+  function packingListCsv(documentNumber: string, quantity = '10'): string {
     const packageType = buildModulePorts({ db: database.app, resolver: scope })
       .purchasing.packageTypes()
       .find((type) => type.attributes.every((attribute) => !attribute.required));
     return [
       'Document,Order,Item,Package,Type,Quantity,Unit',
-      `${documentNumber},${orderNumber},${ITEM_CODE},PKG-0001,${packageType?.typeKey},10,${ITEM_UNIT}`,
+      `${documentNumber},${orderNumber},${ITEM_CODE},PKG-0001,${packageType?.typeKey},${quantity},${ITEM_UNIT}`,
     ].join('\n');
   }
 
@@ -162,6 +166,7 @@ describe('SUP-H01 supplier portal end to end', () => {
     // The seed refuses a tenant that already has items, so the database starts empty.
     await database.reset();
     const owner = await makeOwner();
+    demoOwner = owner;
     const seeded = await seedDemo({
       db: database.app,
       resolver: scope,
@@ -319,5 +324,45 @@ describe('SUP-H01 supplier portal end to end', () => {
     const receiptId = committedSchema.parse(committed.payload).expectedReceiptId;
     const detail = await send(`/v1/purchasing/expected-receipts/${receiptId}`, asBuyer);
     expect(detail.payload).toMatchObject({ status: 'submitted', submittedBy: 'buyer' });
+  });
+
+  /** What the supplier's and the buyer's previews of one quantity say about its only row. */
+  async function previewedIssues(quantity: string): Promise<string[][]> {
+    const csv = packingListCsv('DOC-0003', quantity);
+    const payload = packingListPayload();
+    const asSupplier = await send(supplierPortalPaths.packingListPreview, {
+      ...asOpenOrder,
+      method: 'POST',
+      body: uploadOf(csv, payload),
+    });
+    const asStaff = await send('/v1/purchasing/packing-lists/preview', {
+      ...asBuyer,
+      method: 'POST',
+      body: uploadOf(csv, { ...payload, supplierId: openOrderSupplierId, replaces: null }),
+    });
+    return [asSupplier, asStaff].map((preview) =>
+      previewSchema
+        .parse(preview.payload)
+        .rows.flatMap((row) => row.issues.map((issue) => issue.code)),
+    );
+  }
+
+  // The last case of the file: the branch stays connected from here on.
+  it('#1292 TC8 a supplier and a buyer are held to the decimals of the connected system', async () => {
+    expect(await previewedIssues('1.235')).toEqual([[], []]);
+
+    await connectBranch(
+      { db: database.app, resolver: scope },
+      {
+        tenantId: demoOwner.tenantId,
+        userId: demoOwner.id,
+        branchId: branch,
+        mappedDecimals: { [ITEM_UNIT]: 2 },
+      },
+    );
+
+    const tooPrecise = [purchasingCommandErrors.tooManyDecimals.code];
+    expect(await previewedIssues('1.235')).toEqual([tooPrecise, tooPrecise]);
+    expect(await previewedIssues('1.230')).toEqual([[], []]);
   });
 });

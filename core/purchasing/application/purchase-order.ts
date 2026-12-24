@@ -18,6 +18,7 @@ import {
   isUniqueViolationOn,
   refuseUniqueViolation,
   type CommandDefinition,
+  type CommandSession,
   type WriteStamp,
 } from '@loomtiq/write';
 import { purchaseOrderApprove, purchaseOrderSave } from '../domain/permissions';
@@ -66,9 +67,9 @@ async function insertOrderOrRefuse(
 
 async function checkSuppliersAndItems(
   options: PurchasingCommandOptions,
-  tx: AppDatabase,
-  input: SavePurchaseOrderInput,
+  session: Pick<CommandSession<SavePurchaseOrderInput>, 'tx' | 'input' | 'scope'>,
 ): Promise<void> {
+  const { tx, input, scope } = session;
   const suppliers = await options.ports.lookupSuppliers(tx, [input.supplierId]);
   if (suppliers.get(input.supplierId)?.active !== true) {
     refuseWith(purchasingCommandErrors.supplierInactive, 'supplierId');
@@ -86,6 +87,7 @@ async function checkSuppliersAndItems(
     }
   });
   await assertEntryDecimals(options.ports, tx, {
+    scope,
     branchId: options.branchId,
     lines: input.lines.map((line, index) => ({
       field: `lines.${index}.orderedQuantity`,
@@ -126,7 +128,7 @@ export function savePurchaseOrderCommand(
       if (input.purchaseOrderId !== null) {
         throw invalid('purchaseOrderId', inventoryCommandErrors.notSupportedYet.message);
       }
-      await checkSuppliersAndItems(options, tx, input);
+      await checkSuppliersAndItems(options, { tx, input, scope });
       const id = uuidv7();
       await insertOrderOrRefuse(tx, input.source, {
         order: {

@@ -14,7 +14,7 @@ import {
   sumDeclaredByOrderLine,
 } from '../infra/open-line-queries';
 import { PurchasingRefusal, type RefusalDetail } from './errors';
-import { readEntryUnits } from './quantity-decimals';
+import { readEntryUnitsFor } from './quantity-decimals';
 import { openOf } from './read-purchase-order';
 import {
   decodeCursor,
@@ -80,7 +80,7 @@ export async function readOpenOrderLines(
       lines.map((line) => line.itemId),
     );
     // A unit that is not mapped is still listed: the save refuses its line and no other.
-    const { entryUnits: units } = await readEntryUnits(caller.ports, tx, {
+    const { entryUnits: units } = await readEntryUnitsFor(caller, tx, {
       branchId,
       unitCodes: lines.map((line) => line.orderedUnit),
     });

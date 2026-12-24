@@ -7,7 +7,7 @@ import type {
   StockAttribute,
 } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
-import type { VerifiedAuthContext } from '@loomtiq/tenancy';
+import type { ResolvedScope, VerifiedAuthContext } from '@loomtiq/tenancy';
 import type { CommandSession } from '@loomtiq/write';
 import type { z } from 'zod';
 import type { PackageWeightRules } from '../domain';
@@ -44,6 +44,14 @@ export type EntryDecimals =
   | { readonly kind: 'not_connected' }
   | { readonly kind: 'unit_not_mapped' }
   | { readonly kind: 'limit'; readonly decimals: number };
+
+/** Units a quantity is entered in, at a branch of the transaction's scope. */
+export interface EnteredUnits {
+  /** A branch outside it is refused: its connection is hidden and would look like none. */
+  readonly scope: ResolvedScope;
+  readonly branchId: string;
+  readonly unitCodes: readonly string[];
+}
 
 /** A command of another module, run inside this command's transaction. */
 export interface CrossModuleCall<TCommand> {
@@ -84,7 +92,7 @@ export interface PurchasingPorts {
    */
   readonly entryDecimals: (
     tx: AppDatabase,
-    asked: { readonly branchId: string; readonly unitCodes: readonly string[] },
+    asked: EnteredUnits,
   ) => Promise<ReadonlyMap<string, EntryDecimals>>;
   readonly lookupSuppliers: Lookup<NamedRecord>;
   /** Items by code, as a file names them; the host wires master data's lookup. */

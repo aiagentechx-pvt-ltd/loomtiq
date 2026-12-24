@@ -2,7 +2,7 @@ import { entryDecimalsErrors, purchasingCommandErrors } from '@loomtiq/contracts
 import type { AppDatabase } from '@loomtiq/db';
 import { assertDeclaredPackages } from '../application/declared-package-check';
 import { matchPackageRow } from '../application/packing-list-matching';
-import type { EntryDecimals, UnitRecord } from '../application/ports';
+import type { EnteredUnits, EntryDecimals, UnitRecord } from '../application/ports';
 import { orderImportPreviewOf } from '../application/purchase-order-import-preview';
 import {
   assertEntryDecimals,
@@ -13,6 +13,7 @@ import { fakePackagePorts } from './fake-package-ports';
 
 const tx = {} as AppDatabase;
 const branchId = '0199b2a0-7c31-7abc-8def-000000000011';
+const at = { branchId, scope: { branchIds: [branchId], companyIds: [] } };
 
 const unitOf = (code: string, decimals: number, active = true): UnitRecord => ({
   code,
@@ -37,8 +38,7 @@ function portsWith(answers: Readonly<Record<string, EntryDecimals>>) {
       return found;
     }),
     entryDecimals: vi.fn(
-      async (_tx: AppDatabase, _asked: { branchId: string; unitCodes: readonly string[] }) =>
-        new Map(Object.entries(answers)),
+      async (_tx: AppDatabase, _asked: EnteredUnits) => new Map(Object.entries(answers)),
     ),
   };
 }
@@ -54,7 +54,7 @@ describe('the entry limit of a connected branch', () => {
 
   it('#1292 TC1 refuses more decimals than the limit, naming it', async () => {
     await expect(
-      assertEntryDecimals(connected(), tx, { branchId, lines: [lineOf('1.235', 'KGM')] }),
+      assertEntryDecimals(connected(), tx, { ...at, lines: [lineOf('1.235', 'KGM')] }),
     ).rejects.toMatchObject({
       refusalCode: purchasingCommandErrors.tooManyDecimals.code,
       fields: [
@@ -69,13 +69,13 @@ describe('the entry limit of a connected branch', () => {
   it('#1292 TC1 passes a quantity within the limit and trailing zeros beyond it', async () => {
     const passing = [lineOf('1.23', 'KGM'), lineOf('1.230', 'KGM', 1)];
     await expect(
-      assertEntryDecimals(connected(), tx, { branchId, lines: passing }),
+      assertEntryDecimals(connected(), tx, { ...at, lines: passing }),
     ).resolves.toBeDefined();
   });
 
   it('#1292 TC2 names every line in a unit that is not mapped', async () => {
     const lines = [lineOf('1', 'MTR'), lineOf('1', 'KGM', 1), lineOf('2', 'MTR', 2)];
-    await expect(assertEntryDecimals(connected(), tx, { branchId, lines })).rejects.toMatchObject({
+    await expect(assertEntryDecimals(connected(), tx, { ...at, lines })).rejects.toMatchObject({
       refusalCode: entryDecimalsErrors.unitNotMapped.code,
       fields: [
         { field: 'lines.0.quantity', message: expect.stringContaining('(MTR)') },
@@ -89,7 +89,7 @@ describe('the entry limit of a connected branch', () => {
     async (unit) => {
       const ports = connected();
       const lines = [lineOf('1', unit)];
-      await expect(assertEntryDecimals(ports, tx, { branchId, lines })).rejects.toMatchObject({
+      await expect(assertEntryDecimals(ports, tx, { ...at, lines })).rejects.toMatchObject({
         refusalCode: purchasingCommandErrors.unitUnknown.code,
       });
       expect(ports.entryDecimals).not.toHaveBeenCalled();
@@ -99,27 +99,27 @@ describe('the entry limit of a connected branch', () => {
   it('#1292 TC3 follows the unit list in a branch without a connection', async () => {
     const ports = portsWith({ KGM: { kind: 'not_connected' } });
     const units = await assertEntryDecimals(ports, tx, {
-      branchId,
+      ...at,
       lines: [lineOf('1.23456', 'KGM')],
     });
     expect(units.entryUnits.get('KGM')).toEqual(unitOf('KGM', 6));
   });
 
   it('#1292 TC7 fails when a unit gets no answer', async () => {
-    await expect(
-      readEntryUnits(portsWith({}), tx, { branchId, unitCodes: ['KGM'] }),
-    ).rejects.toThrow('The entry limit of unit KGM was asked for and not answered.');
+    await expect(readEntryUnits(portsWith({}), tx, { ...at, unitCodes: ['KGM'] })).rejects.toThrow(
+      'The entry limit of unit KGM was asked for and not answered.',
+    );
   });
 
   it('#1292 TC9 reads the list and the limits once each, by the codes of the unit list', async () => {
     const ports = connected();
     const { entryUnits } = await readEntryUnits(ports, tx, {
-      branchId,
+      ...at,
       unitCodes: ['KGM', 'kgm', 'KGM', 'MTR'],
     });
     expect(ports.lookupUnits).toHaveBeenCalledTimes(1);
     expect(ports.entryDecimals).toHaveBeenCalledTimes(1);
-    expect(ports.entryDecimals).toHaveBeenCalledWith(tx, { branchId, unitCodes: ['KGM', 'MTR'] });
+    expect(ports.entryDecimals).toHaveBeenCalledWith(tx, { ...at, unitCodes: ['KGM', 'MTR'] });
     expect(entryUnits.get('kgm')?.decimals).toBe(2);
   });
 });
@@ -137,7 +137,7 @@ describe('declared packages in a connected branch', () => {
   async function save(pkg: ReturnType<typeof packageOf>) {
     const ports = portsWith({ KGM: { kind: 'limit', decimals: 2 } });
     const lines = [{ quantity: { value: '1.23', unit: 'KGM' }, units: [pkg] }];
-    const lineUnits = await readEntryUnits(ports, tx, { branchId, unitCodes: ['KGM'] });
+    const lineUnits = await readEntryUnits(ports, tx, { ...at, unitCodes: ['KGM'] });
     await assertDeclaredPackages(ports, tx, { lines, lineUnits });
     return ports;
   }

@@ -16,7 +16,7 @@ import {
 import { withScopedTransaction, type VerifiedAuthContext } from '@loomtiq/tenancy';
 import { deriveCommandId, type WriteCaller } from '@loomtiq/write';
 import type { NamedRecord, PurchasingCommandOptions, UnitRecord } from '../../index';
-import type { EntryDecimals } from '../../application/ports';
+import type { EnteredUnits, EntryDecimals } from '../../application/ports';
 import type { PurchasingRequest } from '../../api/request';
 import type { PurchasingReadCaller } from '../../application/read-support';
 import { permissions } from '../../index';
@@ -180,10 +180,7 @@ export class EntryLimits {
     return decimals === undefined ? { kind: 'unit_not_mapped' } : { kind: 'limit', decimals };
   }
 
-  read = (
-    _tx: AppDatabase,
-    asked: { readonly branchId: string; readonly unitCodes: readonly string[] },
-  ): Promise<ReadonlyMap<string, EntryDecimals>> => {
+  read = (_tx: AppDatabase, asked: EnteredUnits): Promise<ReadonlyMap<string, EntryDecimals>> => {
     this.calls += 1;
     return Promise.resolve(
       new Map(asked.unitCodes.map((code) => [code, this.answerFor(asked.branchId, code)])),

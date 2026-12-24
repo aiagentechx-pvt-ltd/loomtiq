@@ -17,6 +17,7 @@ import {
   refuseUniqueViolation,
   type AuditedRow,
   type CommandDefinition,
+  type CommandSession,
   type WriteStamp,
 } from '@loomtiq/write';
 import { expectedReceiptEdit, expectedReceiptSave } from '../domain/permissions';
@@ -75,9 +76,9 @@ export function orderLineRefusal(
 
 async function checkSupplierAndLines(
   options: PurchasingCommandOptions,
-  tx: AppDatabase,
-  input: SaveExpectedReceiptInput,
+  session: Pick<CommandSession<SaveExpectedReceiptInput>, 'tx' | 'input' | 'scope'>,
 ): Promise<void> {
+  const { tx, input, scope } = session;
   assertOwnSupplier(options.partyId, input.supplierId);
   const suppliers = await options.ports.lookupSuppliers(tx, [input.supplierId]);
   if (suppliers.get(input.supplierId)?.active !== true) {
@@ -85,6 +86,7 @@ async function checkSupplierAndLines(
   }
   // The unit list first: an unknown unit is refused as unknown, not as the wrong unit for the line.
   const lineUnits = await assertEntryDecimals(options.ports, tx, {
+    scope,
     branchId: options.branchId,
     lines: input.lines.map((line, index) => ({
       field: `lines.${index}.quantity`,
@@ -191,7 +193,7 @@ export function saveExpectedReceiptCommand(
       if (input.expectedReceiptId !== null) {
         throw invalid('expectedReceiptId', inventoryCommandErrors.notSupportedYet.message);
       }
-      await checkSupplierAndLines(options, tx, input);
+      await checkSupplierAndLines(options, { tx, input, scope });
       // The document first: one in use is refused as in use, not as beyond tolerance.
       const supplierDocumentYear = await settleSupplierDocumentYear(options, tx, input);
       await assertDeclaredWithinTolerance(tx, input.lines);

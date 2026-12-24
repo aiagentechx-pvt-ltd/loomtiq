@@ -30,7 +30,7 @@ import {
   parseAndMap,
   type HeaderDocumentDate,
 } from './packing-list-parse';
-import { readEntryUnits, type EntryLimitUnit } from './quantity-decimals';
+import { readEntryUnitsFor, type EntryLimitUnit } from './quantity-decimals';
 import { openOf } from './read-purchase-order';
 import { lookupNamedByCodesInChunks } from './purchase-order-import-preview';
 import { named, quantityOf, readInScope, type PurchasingReadCaller } from './read-support';
@@ -297,7 +297,7 @@ async function lookupItemsAndUnits(
   );
   const packageUnits = packageCheckUnitCodes(mapped, caller.ports.packageTypes());
   const { entryUnits, listedUnits } = await readInScope(caller, async (tx) => ({
-    entryUnits: (await readEntryUnits(caller.ports, tx, { branchId, unitCodes })).entryUnits,
+    entryUnits: (await readEntryUnitsFor(caller, tx, { branchId, unitCodes })).entryUnits,
     listedUnits: await caller.ports.lookupUnits(tx, packageUnits),
   }));
   return { itemsByCode, entryUnits, listedUnits };

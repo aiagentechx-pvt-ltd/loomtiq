@@ -2,7 +2,8 @@ import { entryDecimalsErrors, purchasingCommandErrors } from '@loomtiq/contracts
 import type { AppDatabase } from '@loomtiq/db';
 import { parseDecimal } from '@loomtiq/decimal';
 import { PurchasingRefusal, type RefusalDetail } from './errors';
-import type { EntryDecimals, PurchasingPorts, UnitRecord } from './ports';
+import type { EnteredUnits, EntryDecimals, PurchasingPorts, UnitRecord } from './ports';
+import type { PurchasingReadCaller } from './read-support';
 
 /** One line's quantity and the field that names it in a refusal. */
 export interface QuantityToCheck {
@@ -61,7 +62,7 @@ function entryUnitOf(unit: UnitRecord, answer: EntryDecimals | undefined): Entry
 export async function readEntryUnits(
   ports: Pick<PurchasingPorts, 'lookupUnits' | 'entryDecimals'>,
   tx: AppDatabase,
-  asked: { readonly branchId: string; readonly unitCodes: readonly string[] },
+  asked: EnteredUnits,
 ): Promise<EntryLimitUnits> {
   const listedUnits = await ports.lookupUnits(tx, [...new Set(asked.unitCodes)]);
   const activeUnits = [...listedUnits].filter(([, unit]) => unit.active);
@@ -69,7 +70,7 @@ export async function readEntryUnits(
     return { listedUnits, entryUnits: listedUnits };
   }
   const limits = await ports.entryDecimals(tx, {
-    branchId: asked.branchId,
+    ...asked,
     unitCodes: [...new Set(activeUnits.map(([, unit]) => unit.code))],
   });
   const entryUnits = new Map<string, EntryLimitUnit>(listedUnits);
@@ -77,6 +78,16 @@ export async function readEntryUnits(
     entryUnits.set(askedCode, entryUnitOf(unit, limits.get(unit.code)));
   }
   return { listedUnits, entryUnits };
+}
+
+/** The same read for a list or a preview, which has a caller and no command session. */
+export async function readEntryUnitsFor(
+  caller: PurchasingReadCaller,
+  tx: AppDatabase,
+  asked: Omit<EnteredUnits, 'scope'>,
+): Promise<EntryLimitUnits> {
+  const scope = await caller.resolver.resolve(caller.auth);
+  return readEntryUnits(caller.ports, tx, { ...asked, scope });
 }
 
 /**
@@ -138,10 +149,11 @@ export async function assertWeightDecimals(
 export async function assertEntryDecimals(
   ports: Pick<PurchasingPorts, 'lookupUnits' | 'entryDecimals'>,
   tx: AppDatabase,
-  entered: { readonly branchId: string; readonly lines: readonly QuantityToCheck[] },
+  entered: Omit<EnteredUnits, 'unitCodes'> & { readonly lines: readonly QuantityToCheck[] },
 ): Promise<EntryLimitUnits> {
-  const { branchId, lines } = entered;
+  const { scope, branchId, lines } = entered;
   const units = await readEntryUnits(ports, tx, {
+    scope,
     branchId,
     unitCodes: lines.map((line) => line.quantity.unit),
   });
