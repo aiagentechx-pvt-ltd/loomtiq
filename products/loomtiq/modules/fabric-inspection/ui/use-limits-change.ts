@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { StandardLimits, TenantLimits } from '@loomtiq/contracts';
 import { useHeldCommand, useIntentCommandId } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
-import { failureOf, type ChangeFailure, type LimitsChange } from './change-failure';
+import { failureOf, staleFailure, type ChangeFailure, type LimitsChange } from './change-failure';
 import type { LimitsOutcome, PointLimitsApi } from './http-point-limits-api';
 
 export interface LimitsChangeOptions {
@@ -10,6 +10,16 @@ export interface LimitsChangeOptions {
   limits: StandardLimits;
   /** Runs once the server has accepted a change. */
   onChanged: () => void;
+}
+
+function post(
+  api: PointLimitsApi,
+  standardCode: string,
+  change: LimitsChange,
+): Promise<LimitsOutcome> {
+  return change.kind === 'save'
+    ? api.save(standardCode, change.command)
+    : api.clear(standardCode, change.command);
 }
 
 /**
@@ -24,17 +34,11 @@ export function useLimitsChange({ api, limits, onChanged }: LimitsChangeOptions)
   const [isBusy, setIsBusy] = useState(false);
   const { standardCode, current } = limits;
 
-  function post(change: LimitsChange): Promise<LimitsOutcome> {
-    return change.kind === 'save'
-      ? api.save(standardCode, change.command)
-      : api.clear(standardCode, change.command);
-  }
-
   async function perform(change: LimitsChange) {
     setFailure(null);
     setIsBusy(true);
     try {
-      const outcome = await send(change, post);
+      const outcome = await send(change, (sent) => post(api, standardCode, sent));
       if (outcome.ok) {
         ids.finish();
         onChanged();
@@ -60,11 +64,25 @@ export function useLimitsChange({ api, limits, onChanged }: LimitsChangeOptions)
     return perform({ kind: 'clear', command: { commandId, version } });
   }
 
-  /** Ending a planned change on the day it starts drops it. */
-  function cancelPlanned(change: TenantLimits) {
-    const { version, validFrom: endsOn } = change;
+  /**
+   * Ending a planned change on the day it starts drops it. Once that day has begun, the same
+   * command ends the limits in use and the ones before them stay ended, so the plan is read again.
+   */
+  async function cancelPlanned({ version, validFrom: endsOn }: TenantLimits) {
     const commandId = ids.commandIdFor(JSON.stringify(['cancel', endsOn, version]));
-    return perform({ kind: 'clear', command: { commandId, version, endsOn } });
+    setIsBusy(true);
+    try {
+      const { planned } = await api.read(standardCode);
+      if (planned?.version === version) {
+        await perform({ kind: 'clear', command: { commandId, version, endsOn } });
+      } else {
+        setFailure(staleFailure(t));
+      }
+    } catch {
+      setFailure({ words: t('inspection.limits.error.load'), fields: {} });
+    } finally {
+      setIsBusy(false);
+    }
   }
 
   return {

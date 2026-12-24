@@ -221,6 +221,26 @@ describe('the point limits screen', () => {
     expect(await screen.findByRole('button', { name: 'Save limits' })).toBeInTheDocument();
   });
 
+  it('#1222 TC17 does not cancel a planned change that has started since it was read', async () => {
+    const planned = { current: sampleOwnLimits, planned: samplePlannedLimits };
+    const { api, clear, user } = await openScreen(planned);
+    vi.spyOn(api, 'read').mockResolvedValueOnce({
+      ...samplePackLimits,
+      current: samplePlannedLimits,
+    });
+    await user.click(screen.getByRole('button', { name: 'Cancel the change' }));
+    expect(await screen.findByRole('button', { name: 'Reload the limits' })).toBeInTheDocument();
+    expect(clear).not.toHaveBeenCalled();
+  });
+
+  it('#1222 TC17 does not cancel a planned change it could not read again', async () => {
+    const { api, clear, user } = await openScreen({ planned: samplePlannedLimits });
+    vi.spyOn(api, 'read').mockRejectedValueOnce(new Error('offline'));
+    await user.click(screen.getByRole('button', { name: 'Cancel the change' }));
+    expect(await screen.findByText('The point limits could not be loaded.')).toBeInTheDocument();
+    expect(clear).not.toHaveBeenCalled();
+  });
+
   it('#1222 TC17 only shows the limits to a person who may not change them', async () => {
     await openScreen({ planned: samplePlannedLimits }, false);
     expect(screen.queryByRole('textbox')).toBeNull();

@@ -22,6 +22,8 @@ export interface ChangeFailure {
   isStale?: boolean;
 }
 
+type Messages = ReturnType<typeof useMessages>;
+
 interface RefusedChange {
   refusal: WriteFailureBody;
   change: LimitsChange;
@@ -49,13 +51,14 @@ function isFromOldLimits({ refusal, change, limits }: RefusedChange): boolean {
   return isAbout(refusal, 'validFrom') && startFits;
 }
 
+export function staleFailure(t: Messages): ChangeFailure {
+  return { words: t('inspection.limits.error.stale'), fields: {}, isStale: true };
+}
+
 /** What to tell the person about a change the server refused, and where. */
-export function failureOf(
-  refused: RefusedChange,
-  t: ReturnType<typeof useMessages>,
-): ChangeFailure {
+export function failureOf(refused: RefusedChange, t: Messages): ChangeFailure {
   if (isFromOldLimits(refused)) {
-    return { words: t('inspection.limits.error.stale'), fields: {}, isStale: true };
+    return staleFailure(t);
   }
   const { refusal } = refused;
   const fields = refusedLimits(refusal.fields ?? []);
