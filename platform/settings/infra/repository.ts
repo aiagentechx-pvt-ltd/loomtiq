@@ -35,20 +35,28 @@ export async function listRows(
     );
 }
 
+function ofKey(key: ValueKey) {
+  return and(
+    eq(settingValue.groupKey, key.groupKey),
+    eq(settingValue.attributeKey, key.attributeKey),
+    eq(settingValue.subjectKey, key.subjectKey),
+    eq(settingValue.scopeUnitId, key.scopeUnitId),
+  );
+}
+
+/** Locks the rows of one attribute at one scope until the transaction ends. */
+export async function lockHistory(tx: AppDatabase, key: ValueKey): Promise<void> {
+  await tx
+    .select({ id: settingValue.id })
+    .from(settingValue)
+    .where(ofKey(key))
+    .orderBy(settingValue.id)
+    .for('update');
+}
+
 /** Every row of one attribute at one scope, the latest start first. */
 export async function listHistory(tx: AppDatabase, key: ValueKey): Promise<SettingRow[]> {
-  return tx
-    .select()
-    .from(settingValue)
-    .where(
-      and(
-        eq(settingValue.groupKey, key.groupKey),
-        eq(settingValue.attributeKey, key.attributeKey),
-        eq(settingValue.subjectKey, key.subjectKey),
-        eq(settingValue.scopeUnitId, key.scopeUnitId),
-      ),
-    )
-    .orderBy(desc(settingValue.validFrom));
+  return tx.select().from(settingValue).where(ofKey(key)).orderBy(desc(settingValue.validFrom));
 }
 
 export interface NewValue extends ValueKey {

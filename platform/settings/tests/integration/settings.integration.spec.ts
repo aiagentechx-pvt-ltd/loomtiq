@@ -621,26 +621,64 @@ describe('values that are only right together', () => {
     expect((await limitsAt(addDays(10)))?.value).toEqual({ lower: '5' });
   });
 
+  it('#1222 TC7 an end set before the plan stays when the plan is cleared', async () => {
+    const first = await save({ value: { lower: '3' } });
+    const ended = await clearLimits({ version: first.version, endsOn: addDays(10) });
+    const planned = await save({
+      value: { lower: '4' },
+      validFrom: addDays(10),
+      version: ended.version,
+    });
+    await clearLimits({ version: planned.version, endsOn: addDays(10) });
+    expect(await limitsAt(addDays(10))).toMatchObject({ value: {}, origin: { kind: 'default' } });
+  });
+
+  it('#1222 TC9 names the date when a clear would end before a planned value starts', async () => {
+    const first = await save({ value: { lower: '3' } });
+    await save({ value: { lower: '4' }, validFrom: addDays(10), version: first.version });
+    const current = await limitsAt();
+    await expect(clearLimits({ version: current?.own?.version })).rejects.toMatchObject({
+      code: 'WRITE-001',
+      fields: [{ field: 'endsOn' }],
+    });
+  });
+
+  function historyOf(entityId: string) {
+    return withScopedTransaction(database.app, authOf(w.corporate), database.resolver, (tx) =>
+      listRecordHistory(
+        tx,
+        { module: 'settings', entity: 'setting_value', entityId, limit: 50 },
+        [],
+      ),
+    );
+  }
+
   it('#1222 TC16 a change is audited with the old and the new values', async () => {
     const first = await save({ value: { lower: '3' } });
-    const second = await save({ value: { lower: '4' }, version: first.version });
-    const history = await withScopedTransaction(
-      database.app,
-      authOf(w.corporate),
-      database.resolver,
-      (tx) =>
-        listRecordHistory(
-          tx,
-          { module: 'settings', entity: 'setting_value', entityId: second.id, limit: 50 },
-          [],
-        ),
-    );
-    expect(history.items).toContainEqual(
+    await save({ value: { lower: '4' }, version: first.version });
+    const { items } = await historyOf(first.id);
+    expect(items).toContainEqual(
       expect.objectContaining({
         fieldName: 'value',
         before: { lower: '3' },
         after: { lower: '4' },
       }),
+    );
+    expect(items).toContainEqual(
+      expect.objectContaining({ fieldName: 'write_outcome', after: 'updated' }),
+    );
+  });
+
+  it('#1222 TC16 a value that runs on after a cleared plan is audited', async () => {
+    const first = await save({ value: { lower: '3' } });
+    const planned = await save({
+      value: { lower: '4' },
+      validFrom: addDays(10),
+      version: first.version,
+    });
+    await clearLimits({ version: planned.version, endsOn: addDays(10) });
+    expect((await historyOf(first.id)).items).toContainEqual(
+      expect.objectContaining({ fieldName: 'valid_to', before: addDays(10), after: null }),
     );
   });
 });

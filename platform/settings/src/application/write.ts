@@ -17,6 +17,7 @@ import {
   insertValue,
   listHistory,
   listRows,
+  lockHistory,
   updateValue,
   type SettingRow,
   type ValueKey,
@@ -118,6 +119,8 @@ interface ValueHistory {
 }
 
 async function readHistory(tx: AppDatabase, key: ValueKey): Promise<ValueHistory> {
+  // Saves of one key take turns. The read is a statement of its own, so it sees what the last one added.
+  await lockHistory(tx, key);
   const rows = await listHistory(tx, key);
   return {
     rows: rows.filter(appliesOnSomeDay),
@@ -363,15 +366,16 @@ export function setSettingCommand(
 }
 
 /**
- * The value before a planned one had ended on the date the plan would start. With the plan gone it
- * runs on, or the default would silently stand in from that date.
+ * The value that a planned one cut short runs on once the plan is gone, or the default would
+ * silently stand in from that date. An end that was there before the plan stays: the plan's own
+ * save, and no other, stamped both rows with the same instant.
  */
 async function resumeEarlierValue(
   { tx, stamp }: CommandSession<ClearSettingInput>,
   history: ValueHistory,
 ): Promise<readonly AuditedRow[]> {
   const [planned, earlier] = history.rows;
-  if (!earlier || earlier.validTo !== planned?.validFrom) {
+  if (!planned || !earlier || earlier.updatedAt.getTime() !== planned.createdAt.getTime()) {
     return [];
   }
   await changeRow(tx, earlier, {
@@ -404,15 +408,15 @@ export function clearSettingCommand(
       if (!hasNotEndedBy(latest, scope.today)) {
         throw new WriteError(WriteErrorCode.notFound, settingMessages.nothingToClear);
       }
-      if (latest.version !== input.version) {
-        throw staleVersion();
-      }
       const endsOn = input.endsOn ?? scope.today;
       if (endsOn < scope.today) {
         throw invalid('endsOn', settingMessages.past);
       }
       if (endsOn < latest.validFrom) {
         throw invalid('endsOn', settingMessages.beforeLatest);
+      }
+      if (latest.version !== input.version) {
+        throw staleVersion();
       }
       const row = await changeRow(tx, latest, {
         set: { validTo: endsOn },
