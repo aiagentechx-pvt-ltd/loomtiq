@@ -210,8 +210,8 @@ jobs:
           NX_HEAD: ${{ github.event.pull_request.head.sha }}
         run: pnpm exec nx affected -t integration-test --base="${NX_BASE}" --head="${NX_HEAD}"
 
-  # Fails on a high or critical advisory in a production dependency. The exceptions, each with its
-  # reason, are in pnpm-workspace.yaml. It reads only the lockfile, so it installs nothing.
+  # Fails on a high or critical advisory in a production dependency. Any exception, with its reason,
+  # goes in pnpm-workspace.yaml. It reads only the lockfile, so it installs nothing.
   dependency-audit:
     name: Dependency audit
     if: github.event.pull_request.draft == false
