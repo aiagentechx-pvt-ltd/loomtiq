@@ -6,6 +6,7 @@ import { jwt } from 'better-auth/plugins';
 import { organization } from 'better-auth/plugins/organization';
 import { eq } from 'drizzle-orm';
 import { KEEP_SIGNED_IN_CLAIM, singleTenantId, tenantClaims } from './claims.js';
+import { CLIENT_ADDRESS_HEADER } from './client-address.js';
 import { employeeCodeLogin } from './employee-code-login.js';
 import { ACCESS_TOKEN_LIFETIME_SECONDS, floorSessionLimits } from './floor-session-limits.js';
 import { floorSignIn } from './floor-sign-in.js';
@@ -147,6 +148,8 @@ function buildAuth(db: IamDatabase, env: IamEnv, settings: ProviderSettings) {
       },
     },
     advanced: {
+      // Set by the server on every request (`createHttpServer`); never `X-Forwarded-For`.
+      ipAddress: { ipAddressHeaders: [CLIENT_ADDRESS_HEADER] },
       database: {
         generateId: 'uuid',
       },

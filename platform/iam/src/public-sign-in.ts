@@ -16,15 +16,23 @@ const REQUESTS_PER_WINDOW = 60;
 const WINDOW_MS = 60_000;
 const MAX_ADDRESSES = 10_000;
 
-/**
- * A fixed-window limit per client address. It lives in this process, so with several IAM
- * instances each keeps its own count. The map never holds more than `MAX_ADDRESSES` addresses:
- * when it is full, expired windows go first and then the oldest.
- */
+/** Whether a key, such as a client address, is still within its limit; it counts as `createRequestCounter` does. */
 export function createRequestLimiter(
   options: { limit?: number; windowMs?: number; maxKeys?: number } = {},
 ): (key: string, now?: number) => boolean {
   const limit = options.limit ?? REQUESTS_PER_WINDOW;
+  const countRequest = createRequestCounter(options);
+  return (key, now) => countRequest(key, now) <= limit;
+}
+
+/**
+ * Counts the requests of a key in a fixed window, this one included. It lives in this process, so
+ * with several IAM instances each keeps its own count. The map never holds more than
+ * `MAX_ADDRESSES` keys: when it is full, expired windows go first and then the oldest.
+ */
+export function createRequestCounter(
+  options: { windowMs?: number; maxKeys?: number } = {},
+): (key: string, now?: number) => number {
   const windowMs = options.windowMs ?? WINDOW_MS;
   const maxKeys = options.maxKeys ?? MAX_ADDRESSES;
   const windows = new Map<string, { start: number; count: number }>();
@@ -32,7 +40,7 @@ export function createRequestLimiter(
     const current = windows.get(key);
     if (current && now - current.start < windowMs) {
       current.count += 1;
-      return current.count <= limit;
+      return current.count;
     }
     windows.delete(key);
     if (windows.size >= maxKeys) {
@@ -50,7 +58,7 @@ export function createRequestLimiter(
       }
     }
     windows.set(key, { start: now, count: 1 });
-    return true;
+    return 1;
   };
 }
 

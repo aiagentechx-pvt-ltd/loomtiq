@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { createAuth, type IamAuth } from './auth.js';
+import { CLIENT_ADDRESS_HEADER } from './client-address.js';
 import type { IamDatabase } from './db.js';
 import { ensureNativeClient, ensureWebClient } from './ensure-client.js';
 import { loadEnv, type IamEnv } from './env.js';
@@ -128,7 +129,7 @@ describe('a refresh token sent again after a lost answer (integration)', () => {
         method: 'POST',
         headers: {
           'content-type': content.type,
-          'x-forwarded-for': content.address ?? newAddress(),
+          [CLIENT_ADDRESS_HEADER]: content.address ?? newAddress(),
           origin,
         },
         body: content.body,
