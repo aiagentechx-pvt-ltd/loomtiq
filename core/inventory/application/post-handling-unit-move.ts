@@ -38,7 +38,7 @@ import { refuseZoneMismatches } from './place-rules';
 import { loadPostingLookups, type PostingLookups } from './posting-lookups';
 
 const UNIT_NOT_FOUND = 'The handling unit was not found.';
-const UNITS_CHANGED = 'The handling units changed while this move waited. Try again.';
+export const UNITS_CHANGED = 'The handling units changed while this move waited. Try again.';
 const MOVES_WITH_ANCESTOR = 'It already moves with the unit it sits in.';
 const EMPTY_UNIT = 'An empty unit has no place.';
 

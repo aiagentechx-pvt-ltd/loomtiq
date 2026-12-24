@@ -169,6 +169,20 @@
       "when": 1797823035869,
       "tag": "0023_received_unit_party_scope",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798091542158,
+      "tag": "0024_policy_id_list_subselect",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798099517942,
+      "tag": "0025_supplier_document_year",
+      "breakpoints": true
     }
   ]
 }

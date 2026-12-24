@@ -4,6 +4,8 @@ import {
   checkTrackingPack,
   describeHandlingUnits,
   InventoryRefusal,
+  lockStockToChangeStatus,
+  lockStockToShip,
   readItemsKeptInUnits,
   readStockKeyPlaces,
   receiveStockCommand,
@@ -747,6 +749,13 @@ describe('FGD-T14 shipping ports', () => {
     expect(ports.shipping.describeHandlingUnits).toBe(describeHandlingUnits);
     expect(ports.shipping.companyOfBranch).toBe(companyIdOfBranch);
     expect(ports.shipping.unitDecimals).toBe(ports.inventory.unitDecimals);
+  });
+
+  it('#1233 TC3 a gate-out and a receipt rejection lock their stock through inventory', () => {
+    const ports = shippingPortsOf();
+
+    expect(ports.shipping.lockStockToShip).toBe(lockStockToShip);
+    expect(ports.quality.lockStockToReject).toBe(lockStockToChangeStatus);
   });
 
   it('FGD-T14 TC2 a nested insufficient stock reaches the guard as dispatch_stock_gone on the dispatch, with inventory detail', async () => {

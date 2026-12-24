@@ -297,6 +297,7 @@ describe('decide disposition', () => {
       const fullPorts: QualityPorts = {
         ...ports,
         changeStockStatus: status.changeStockStatus,
+        lockStockToReject: status.lockStockToReject,
         findUncoveredStock: status.findUncoveredStock,
         findShortStock: status.findShortStock,
         companyOfBranch: async () => branch.companyId,

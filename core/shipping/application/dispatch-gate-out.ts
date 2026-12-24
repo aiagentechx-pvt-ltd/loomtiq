@@ -111,7 +111,8 @@ function shippedAudit(
 /**
  * Takes the whole units and then the loose lines out to the customer; null for a kind not listed.
  * Units go first because inventory locks units before balances in every posting: the other order
- * could deadlock with someone packing the same stock.
+ * could deadlock with someone packing the same stock. A dispatch of both kinds posts twice, so it
+ * first locks the stock of both.
  */
 async function shipLines(
   options: CreateDispatchOptions,
@@ -128,6 +129,15 @@ async function shipLines(
   };
   const looseLines = lines.filter((line) => line.namedUnitId === null);
   const unitLines = unitLinesOf(lines);
+  if (looseLines.length > 0 && unitLines.length > 0) {
+    await ports
+      .lockStockToShip(session, {
+        branchId,
+        stockKeyIds: lines.map((line) => line.stockKeyId),
+        handlingUnitIds: unitLines.map((line) => line.handlingUnitId),
+      })
+      .catch((error: unknown) => rethrowUnitRefusal(number, error));
+  }
   let shipMovementId: string | null = null;
   let shipUnitsMovementId: string | null = null;
   if (unitLines.length > 0) {

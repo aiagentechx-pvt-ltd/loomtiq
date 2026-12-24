@@ -2,10 +2,15 @@ import type { PackingListPreview } from '@loomtiq/contracts';
 import type { MappedRow } from '@loomtiq/migration';
 import { deriveCommandId } from '@loomtiq/write';
 import {
-  findLiveReceiptBySupplierDocument,
   findNewestVoidedReceiptId,
+  type ExpectedReceiptSummary,
 } from '../infra/expected-receipt-repository';
 import { readInScope, type PurchasingReadCaller } from './read-support';
+import {
+  findLiveReceiptOfDocument,
+  supplierDocumentYearOf,
+  type SupplierDocumentDates,
+} from './supplier-document-year';
 
 /** What the stored receipts say about the supplier document of an uploaded packing list. */
 export interface PackingListDocument {
@@ -31,23 +36,25 @@ export function documentNumbersOf(
   return [...new Set(named.filter((documentNumber): documentNumber is string => !!documentNumber))];
 }
 
-/** One id per document at a branch, so the same file again is a repeat only where it was imported. */
+/**
+ * One id per branch, document number and year: the same file is a repeat only at its own branch, and
+ * a number that starts again next year is a new import.
+ */
 function commandIdOf(source: {
   branchId: string;
   supplierId: string;
   documentNumber: string;
+  documentYear: string;
   replaces: string | null;
 }): string {
-  const importKey = `branch:${source.branchId}:supplier_document:${source.documentNumber}`;
+  const importKey = `branch:${source.branchId}:year:${source.documentYear}:supplier_document:${source.documentNumber}`;
   return deriveCommandId(
     source.supplierId,
     source.replaces === null ? importKey : `${importKey}:replaces:${source.replaces}`,
   );
 }
 
-function liveReceiptOf(
-  live: Awaited<ReturnType<typeof findLiveReceiptBySupplierDocument>>,
-): PackingListPreview['liveReceipt'] {
+function liveReceiptOf(live: ExpectedReceiptSummary | null): PackingListPreview['liveReceipt'] {
   if (live === null) return null;
   return {
     id: live.id,
@@ -68,27 +75,35 @@ export async function readPackingListDocument(
     readonly branchId: string;
     readonly replaces: string | null;
     readonly documentNumbers: readonly string[];
+    readonly dates: SupplierDocumentDates;
   },
 ): Promise<PackingListDocument> {
   const [documentNumber] = request.documentNumbers;
   if (documentNumber === undefined || request.documentNumbers.length > 1) {
     return { number: null, liveReceipt: null, replaces: request.replaces, commandId: null };
   }
+  const { supplierId, branchId } = request;
+  const companyId = await caller.ports.companyOfBranch(caller.auth, branchId);
   return readInScope(caller, async (tx) => {
-    const { supplierId, branchId } = request;
-    const live = await findLiveReceiptBySupplierDocument(tx, supplierId, documentNumber);
-    const replaces =
-      request.replaces ??
-      (await findNewestVoidedReceiptId(tx, {
-        supplierId,
-        branchId,
-        supplierDocumentRef: documentNumber,
-      }));
+    const year = await supplierDocumentYearOf(tx, companyId, request.dates);
+    const document = {
+      supplierId,
+      supplierDocumentRef: documentNumber,
+      matchingYears: year.matchingYears,
+    };
+    const live = await findLiveReceiptOfDocument(tx, document, request.dates);
+    const replaces = request.replaces ?? (await findNewestVoidedReceiptId(tx, branchId, document));
     return {
       number: documentNumber,
       liveReceipt: liveReceiptOf(live),
       replaces,
-      commandId: commandIdOf({ branchId, supplierId, documentNumber, replaces }),
+      commandId: commandIdOf({
+        branchId,
+        supplierId,
+        documentNumber,
+        documentYear: year.storedYear,
+        replaces,
+      }),
     };
   });
 }

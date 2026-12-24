@@ -81,6 +81,7 @@ export {
   type CreateLocationFactoryInput,
 } from './application/create-location';
 export { packCommand, unpackCommand, type PackStockFactoryInput } from './application/pack-stock';
+export { lockStockToChangeStatus, lockStockToShip } from './application/lock-stock-first';
 export {
   issueHandlingUnitsToProductionCommand,
   putAwayHandlingUnitsCommand,

@@ -21,9 +21,10 @@ import {
 } from '../infra/material-request-repository';
 import { loadRequestLines, type RequestLineRow } from '../infra/material-request-queries';
 import {
-  findReleasableReservationsOfRequest,
   insertReservations,
+  lockReservationsOfRequest,
   type NewReservation,
+  type ReleasableReservation,
 } from '../infra/reservation-repository';
 import { reservationInsertRowOf } from './allocate-stock';
 import { refuseUnitsUnknownOrElsewhere } from './handling-unit-contents';
@@ -35,6 +36,8 @@ import {
   requestRowOf,
 } from './issue-against-request';
 import { refuse, refuseWith } from './line-support';
+import type { BalanceSession } from './balance-changes';
+import { lockStockToIssueUnits } from './lock-stock-first';
 import { issueHandlingUnitsToProductionCommand } from './move-handling-units';
 import type { InventoryPorts } from './ports';
 import { loadPostingLookups } from './posting-lookups';
@@ -186,21 +189,48 @@ async function issuedKeysOf(
 }
 
 /**
+ * Without an open hold the units' movement is the only posting, and it takes its own locks. With one,
+ * the holds may be let go after it, so their balances are locked together with the units' stock.
+ */
+async function lockUnitsAndHeldStock(
+  session: BalanceSession,
+  issue: {
+    readonly request: MaterialRequestRecord;
+    readonly openHolds: readonly ReleasableReservation[];
+    readonly lines: IssueUnitsAgainstRequestCommand['lines'];
+  },
+): Promise<void> {
+  const { request, openHolds, lines } = issue;
+  if (openHolds.length === 0) {
+    return;
+  }
+  await lockStockToIssueUnits(session, {
+    branchId: request.branchId,
+    lines,
+    toLocationId: request.toLocationId,
+    heldKeyIds: openHolds.map((hold) => hold.stockKeyId),
+  });
+}
+
+/**
  * Rolls can cover a line that also holds loose stock (allocation reserves loose stock only). When
  * the rolls close the request, every hold still open is let go, as cancel does, so no stock stays
- * reserved for a closed request.
+ * reserved for a closed request. The holds were read, and their balances locked, before the units moved.
  */
 async function releaseLeftoverHolds(
   tx: AppDatabase,
-  request: MaterialRequestRecord,
   stamp: WriteStamp,
+  leftover: {
+    readonly request: MaterialRequestRecord;
+    readonly openHolds: readonly ReleasableReservation[];
+  },
 ): Promise<AuditedRow[]> {
-  const found = await findReleasableReservationsOfRequest(tx, request.id);
+  const { request, openHolds } = leftover;
   const { auditedRows } = await releaseOpenReservations(tx, {
     stamp,
     reasonCode: LEFTOVER_HOLD_REASON,
     branchId: request.branchId,
-    reservations: found.filter(isOpen),
+    reservations: openHolds,
     conflictField: 'materialRequestId',
   });
   return auditedRows;
@@ -270,10 +300,12 @@ export function issueUnitsAgainstRequestCommand(
         refuse('branch', 'The branch is outside your scope.', factory.branchId);
       }
       const request = await lockOpenRequest(tx, factory.branchId, input.materialRequestId);
+      const openHolds = (await lockReservationsOfRequest(tx, request.id)).filter(isOpen);
       const unitLines = await unitLinesOfBody(tx, input, {
         request,
         branchId: factory.branchId,
       });
+      await lockUnitsAndHeldStock({ tx, stamp }, { request, openHolds, lines: input.lines });
       const posted = await executeNested(issueHandlingUnitsToProductionCommand(factory), {
         commandId: deriveCommandId(input.commandId, NESTED_STEP),
         businessDate: input.businessDate,
@@ -293,7 +325,9 @@ export function issueUnitsAgainstRequestCommand(
       );
       await insertReservations(tx, { stamp, reservations });
       const closing = await closeWhenIssued(tx, request, stamp);
-      const releasedRows = closing ? await releaseLeftoverHolds(tx, request, stamp) : [];
+      const releasedRows = closing
+        ? await releaseLeftoverHolds(tx, stamp, { request, openHolds })
+        : [];
       const requestState = closing ? REQUEST_CLOSED_STATE : REQUEST_OPEN_STATE;
       return {
         result: {

@@ -6,7 +6,7 @@ import {
   type PackingListPreview,
   type PackingListRow,
 } from '@loomtiq/contracts';
-import type { MappedRow, RawTable } from '@loomtiq/migration';
+import type { ImportFileSpec, MappedRow, RawTable } from '@loomtiq/migration';
 import { sumReceivedByOrderLine } from '../infra/goods-receipt-repository';
 import { pageOpenLines, sumDeclaredByOrderLine } from '../infra/open-line-queries';
 import {
@@ -24,7 +24,12 @@ import {
   type PackingListDeclaredPackage,
 } from './packing-list-package-rows';
 import { incompleteMappingResult } from './packing-list-incomplete-mapping';
-import { documentFromPreamble, parseAndMap } from './packing-list-parse';
+import {
+  documentDateFromPreamble,
+  documentFromPreamble,
+  parseAndMap,
+  type HeaderDocumentDate,
+} from './packing-list-parse';
 import { openOf } from './read-purchase-order';
 import { lookupNamedByCodesInChunks } from './purchase-order-import-preview';
 import { named, quantityOf, readInScope, type PurchasingReadCaller } from './read-support';
@@ -205,23 +210,37 @@ function buildRow(args: {
   };
 }
 
-function withDocumentConflict(rows: readonly PackingListRow[]): PackingListRow[] {
+/** Refuses every row for a fault of the document itself. */
+function refuseEveryRow(
+  rows: readonly PackingListRow[],
+  issue: PackingListIssue,
+): PackingListRow[] {
   return rows.map((row) => ({
     ...row,
     purchaseOrderLineId: null,
     quantity: null,
     unitDecimals: null,
     outcome: 'refused' as const,
-    issues: [
-      ...row.issues,
-      {
-        code: packingListErrors.documentsDiffer.code,
-        field: 'supplierDocumentNumber',
-        message: packingListErrors.documentsDiffer.message,
-        value: null,
-      },
-    ],
+    issues: [...row.issues, issue],
   }));
+}
+
+/** The fault that stops the whole file, or null: more than one document, or a date nobody can read. */
+function documentIssueOf(
+  documentNumbers: readonly string[],
+  headerDate: HeaderDocumentDate,
+): PackingListIssue | null {
+  if (documentNumbers.length > 1) {
+    return { ...packingListErrors.documentsDiffer, field: 'supplierDocumentNumber', value: null };
+  }
+  if (headerDate.kind === 'unreadable') {
+    return {
+      ...packingListErrors.documentDateInvalid,
+      field: 'supplierDocumentDate',
+      value: headerDate.text,
+    };
+  }
+  return null;
 }
 
 function matchMappedRows(args: {
@@ -229,7 +248,7 @@ function matchMappedRows(args: {
   table: RawTable;
   mapping: PackingListMapping;
   headerDocument: string | null;
-  documentNumbers: readonly string[];
+  documentIssue: PackingListIssue | null;
   openLines: readonly MatchableOpenLine[];
   units: Awaited<ReturnType<PurchasingReadCaller['ports']['lookupUnits']>>;
   itemsByCode: Awaited<ReturnType<PurchasingReadCaller['ports']['lookupItemsByCode']>>;
@@ -245,7 +264,20 @@ function matchMappedRows(args: {
       itemsByCode: args.itemsByCode,
     }),
   );
-  return args.documentNumbers.length > 1 ? withDocumentConflict(built) : built;
+  return args.documentIssue === null ? built : refuseEveryRow(built, args.documentIssue);
+}
+
+/** What the file says about its document: the numbers it names, its date, and what is wrong with them. */
+function statedDocumentOf(table: RawTable, mapped: readonly MappedRow[], fileSpec: ImportFileSpec) {
+  const headerDocument = documentFromPreamble(table.preamble);
+  const documentNumbers = documentNumbersOf(mapped, headerDocument);
+  const headerDate = documentDateFromPreamble(table.preamble, fileSpec);
+  return {
+    headerDocument,
+    documentNumbers,
+    documentDate: headerDate.kind === 'date' ? headerDate.date : null,
+    documentIssue: documentIssueOf(documentNumbers, headerDate),
+  };
 }
 
 /** The items and units the rows name by code. */
@@ -262,6 +294,16 @@ async function lookupItemsAndUnits(caller: PurchasingReadCaller, mapped: readonl
   return { itemsByCode, units };
 }
 
+/** A preview with what the commit needs beside it. */
+interface PackingListForCommit {
+  readonly preview: PackingListPreview;
+  /** The voided receipt the commit replaces. */
+  readonly replaces: string | null;
+  /** The document's own date, when the file gives one. */
+  readonly documentDate: string | null;
+  readonly readyPackages: ReadonlyMap<number, PackingListDeclaredPackage>;
+}
+
 /**
  * Preview plus the declared packages for ready rows. Commit saves those packages so attributes are
  * not parsed a second time.
@@ -269,22 +311,18 @@ async function lookupItemsAndUnits(caller: PurchasingReadCaller, mapped: readonl
 export async function previewPackingListForCommit(
   caller: PurchasingReadCaller,
   input: { readonly payload: unknown; readonly fileBytes: Uint8Array },
-): Promise<{
-  preview: PackingListPreview;
-  /** The voided receipt the commit replaces. */
-  replaces: string | null;
-  readyPackages: ReadonlyMap<number, PackingListDeclaredPackage>;
-}> {
+): Promise<PackingListForCommit> {
   const parsed = await parseAndMap(caller, input);
   if (parsed.status === 'mapping_incomplete') return incompleteMappingResult(parsed);
   const { request, table, mapping, mapped, branchId } = parsed;
   const supplierAtBranch = { supplierId: request.supplierId, branchId };
-  const headerDocument = documentFromPreamble(table.preamble);
-  const documentNumbers = documentNumbersOf(mapped, headerDocument);
+  const fileSpec = { dateFormat: request.dateFormat, decimalSeparator: request.decimalSeparator };
+  const stated = statedDocumentOf(table, mapped, fileSpec);
   const document = await readPackingListDocument(caller, {
     ...supplierAtBranch,
     replaces: request.replaces,
-    documentNumbers,
+    documentNumbers: stated.documentNumbers,
+    dates: { documentDate: stated.documentDate, expectedArrivalDate: request.expectedArrivalDate },
   });
   const openLines = await loadOpenLines(caller, {
     ...supplierAtBranch,
@@ -295,8 +333,8 @@ export async function previewPackingListForCommit(
     mapped,
     table,
     mapping,
-    headerDocument,
-    documentNumbers,
+    headerDocument: stated.headerDocument,
+    documentIssue: stated.documentIssue,
     openLines,
     units,
     itemsByCode,
@@ -306,7 +344,7 @@ export async function previewPackingListForCommit(
     mapped,
     table,
     mapping,
-    fileSpec: { dateFormat: request.dateFormat, decimalSeparator: request.decimalSeparator },
+    fileSpec,
     booleanTranslations: englishYesNoTranslations,
     openLines,
     ports: caller.ports,
@@ -324,6 +362,7 @@ export async function previewPackingListForCommit(
       }),
     ),
     replaces: document.replaces,
+    documentDate: stated.documentDate,
     readyPackages: checked.readyPackages,
   };
 }

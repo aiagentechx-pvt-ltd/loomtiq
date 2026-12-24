@@ -60,12 +60,14 @@ function stockPosting<Input extends StockPosting, Result extends { movementId: s
 
 /** The owner of stock at gate-out: records what it is sent, and posts, waits or refuses as told. */
 export class FakeShipping {
+  readonly lockedStock: Parameters<ShippingPorts['lockStockToShip']>[1][] = [];
   readonly stockCommands: ShipCommand[] = [];
   readonly unitCommands: ShipHandlingUnitsCommand[] = [];
   readonly movementIds: string[] = [];
   describeCalls = 0;
   /** What a unit holds now, when that is no longer what it held at create. */
   readonly changedContents = new Map<string, readonly UnitContentFacts[]>();
+  lockRefusal: Error | null = null;
   stockRefusal: Error | null = null;
   unitRefusal: Error | null = null;
   /** The unit posting, the first of the two, does not finish before this does. */
@@ -88,6 +90,12 @@ export class FakeShipping {
     return {
       ...stockPorts,
       describeHandlingUnits,
+      lockStockToShip: async (_session, stock) => {
+        this.lockedStock.push(stock);
+        if (this.lockRefusal) {
+          throw this.lockRefusal;
+        }
+      },
       shipStock: async ({ executeNested, command }) => {
         this.stockCommands.push(command);
         if (this.stockRefusal) {

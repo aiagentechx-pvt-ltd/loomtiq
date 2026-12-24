@@ -14,6 +14,7 @@ import { expectedReceipt } from '../../infra/schema';
 import {
   auditedValues,
   callerWith,
+  createAprilYear,
   createSeries,
   database,
   Directory,
@@ -94,9 +95,9 @@ async function confirmedLine(forSupplier: string, receivedValue?: string) {
   });
 }
 
-function payloadFor(forSupplier: string, document: string) {
+function payloadFor(forSupplier: string, document: string, year?: string) {
   return {
-    commandId: packingListCommandId({ supplierId: forSupplier, document }),
+    commandId: packingListCommandId({ supplierId: forSupplier, document, year }),
     supplierId: forSupplier,
     expectedArrivalDate: '2026-12-10',
     vehicleRef: null,
@@ -139,7 +140,13 @@ function fileOf(document: string, order: string, packages: [string, string][]) {
 async function commitAs(
   user: SeededUser,
   partyId: string | null,
-  args: { forSupplier: string; document: string; order: string; packages: [string, string][] },
+  args: {
+    forSupplier: string;
+    document: string;
+    order: string;
+    packages: [string, string][];
+    year?: string;
+  },
 ) {
   const units = new UnitList();
   const base = readerFor(user, directory, () => Promise.resolve('2026-12-10'));
@@ -147,7 +154,7 @@ async function commitAs(
     reader: { ...base, partyId, ports: { ...base.ports, lookupUnits: units.lookup } },
     writer: await callerWith(user),
     options: { ...optionsFor(home(), directory, { units }), partyId },
-    payload: payloadFor(args.forSupplier, args.document),
+    payload: payloadFor(args.forSupplier, args.document, args.year),
     fileBytes: await fileOf(args.document, args.order, args.packages),
   });
 }
@@ -213,6 +220,18 @@ describe('a supplier user submits its packing list and issues its gate pass', ()
       ['P2', '15.000000'],
     ]);
     expect(await auditedValues(user, result.expectedReceiptId, 'supplier_id')).toEqual([supplierA]);
+  });
+
+  it("#1247 a supplier's packing list takes the financial year of our company", async () => {
+    await createAprilYear(2026);
+    await commitAs(await supplierAUser(), supplierA, {
+      forSupplier: supplierA,
+      document: '0001',
+      order: await confirmedLine(supplierA),
+      packages: [['P1', '10']],
+      year: 'FY27',
+    });
+    expect((await receipts())[0]?.supplierDocumentYear).toBe('FY27');
   });
 
   it('SUP-U02 TC2 refuses the template, the preview and the commit that name another supplier, and writes nothing', async () => {

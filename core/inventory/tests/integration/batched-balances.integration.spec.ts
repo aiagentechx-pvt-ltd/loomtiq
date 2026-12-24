@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { inventoryCommandErrors } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
+import { withScopedTransaction } from '@loomtiq/tenancy';
 import { asUser, countingDatabase, useTestDatabase, type CountingDatabase } from '@loomtiq/testing';
 import { executeCommand, type CommandDefinition } from '@loomtiq/write';
 import {
@@ -10,7 +11,11 @@ import {
   releaseReservationsCommand,
   transferCommand,
 } from '../../index';
-import { lockBalancesFirst, type BalanceSession } from '../../application/balance-changes';
+import {
+  changeBalancesTogether,
+  lockBalancesFirst,
+  type BalanceSession,
+} from '../../application/balance-changes';
 import { changeBalances } from '../../infra/posting.sql-escape';
 import { balance, movement } from '../../infra/schema';
 import { allocate, allocationPorts, raise, receive } from './allocation-fixtures';
@@ -31,7 +36,7 @@ import {
   useFixtureDatabase,
 } from './inventory-fixtures';
 import { lockBalanceNowait } from './count-freeze-lock.sql-escape';
-import { writeStamp } from './stock-seed';
+import { openKey, writeStamp } from './stock-seed';
 
 const database = useTestDatabase();
 useFixtureDatabase(database);
@@ -302,6 +307,62 @@ describe('the balances a posting locks', () => {
 
     expect(await balanceOf(shortKeyId)).toBe('-6.000000');
     expect(await balanceOf(otherKeyId)).toBe('4.000000');
+  });
+
+  function balanceStep(stockKeyId: string, onHandChange: string, reservedChange: string) {
+    return {
+      stockKeyId,
+      onHandChange,
+      reservedChange,
+      refuse: (): never => {
+        throw new Error(`The step on stock key ${stockKeyId} was refused.`);
+      },
+    };
+  }
+
+  it('#1253 TC1 a step that adds stock and holds some of it changes both, with or without an earlier balance', async () => {
+    const rackId = await seedLocation('storage');
+    const stockedKeyId = await stockAt(rackId, '4');
+    const newKeyId = await openKey(database, clerk(), {
+      branchId: branchId(),
+      itemId: await seedItem({ unit: UNIT }),
+      locationId: rackId,
+    });
+
+    await inPosting((session) =>
+      changeBalancesTogether(session, branchId(), [
+        balanceStep(stockedKeyId, '5', '3'),
+        balanceStep(newKeyId, '2', '1'),
+      ]),
+    );
+
+    expect(await balanceRowOf(stockedKeyId)).toMatchObject({
+      qtyBase: '9.000000',
+      reservedBase: '3.000000',
+    });
+    expect(await balanceRowOf(newKeyId)).toMatchObject({
+      qtyBase: '2.000000',
+      reservedBase: '1.000000',
+    });
+  });
+
+  it('#1253 TC2 steps that only add stock are one statement', async () => {
+    const rackId = await seedLocation('storage');
+    const keyIds = [await stockAt(rackId, '4'), await stockAt(rackId, '6')];
+    const user = clerk();
+    const auth = { tenantId: user.tenantId, userId: user.id, assignment: user.assignment };
+
+    const sent = await withScopedTransaction(counting.db, auth, database.resolver, async (tx) => {
+      counting.reset();
+      await changeBalancesTogether(
+        { tx, stamp: writeStamp(user) },
+        branchId(),
+        keyIds.map((keyId) => balanceStep(keyId, '1', '0')),
+      );
+      return counting.statements();
+    });
+
+    expect(sent).toBe(1);
   });
 
   it('#529 TC14 the database refuses a change that the balance does not cover, whatever was checked before', async () => {

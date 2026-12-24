@@ -23,7 +23,7 @@ import {
 } from './inventory-fixtures';
 
 // Count postings post their variances through the same sink path as an adjustment
-// (post-stock-count.ts calls postSinkMovement), so the adjustment cases below cover them too.
+// (post-stock-count.ts calls postSinkLines), so the adjustment cases below cover them too.
 
 const DAY = '2026-12-17';
 

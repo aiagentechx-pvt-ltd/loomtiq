@@ -1,5 +1,5 @@
 import { inventoryCommandErrors, stockStatuses } from '@loomtiq/contracts';
-import type { MovementResult, SourceDocument } from '@loomtiq/contracts';
+import type { SourceDocument } from '@loomtiq/contracts';
 import { parseDecimal, plainString } from '@loomtiq/decimal';
 import { z } from 'zod';
 import { locationTypeSchema, type VirtualLocationType } from '../domain/location-type';
@@ -27,7 +27,7 @@ import {
   type MoveSession,
 } from './move-stock';
 import type { InventoryPorts } from './ports';
-import { loadPostingLookups, type PostingLookups } from './posting-lookups';
+import type { PostingLookups } from './posting-lookups';
 
 /** Shared body for scrap, general issue, ship and adjustment. */
 export interface SinkCommand {
@@ -259,23 +259,4 @@ export async function postSinkLines(
       sourceDocumentCode: source?.code ?? null,
     },
   });
-}
-
-/** Posts stock to a virtual sink (or from adjustment), reading its lookups once first. */
-export async function postSinkMovement(
-  session: SinkSession,
-  context: SinkContext,
-  options: { type: string; command: SinkCommand },
-): Promise<MovementResult> {
-  const lookups = await loadPostingLookups(session.tx, context.ports, {
-    stockKeyIds: options.command.lines.map((line) => line.stockKeyId),
-    itemIds: [],
-    locationIds: [],
-  });
-  const stored = await postSinkLines(session, context, { ...options, lookups });
-  return {
-    commandId: options.command.commandId,
-    movementId: stored.movementId,
-    lineIds: stored.lineIds,
-  };
 }

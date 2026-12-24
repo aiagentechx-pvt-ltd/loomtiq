@@ -183,6 +183,7 @@ export class FakeStock {
         });
         return Promise.resolve(new Map(known));
       },
+      lockStockToShip: () => Promise.reject(new Error('create dispatch does not lock stock')),
       shipStock: () => Promise.reject(new Error('create dispatch does not ship stock')),
       shipUnits: () => Promise.reject(new Error('create dispatch does not ship units')),
     };

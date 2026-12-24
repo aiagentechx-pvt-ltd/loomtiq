@@ -6,7 +6,7 @@ import type {
   StockLine,
 } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
-import type { CommandSession } from '@loomtiq/write';
+import type { CommandSession, WriteStamp } from '@loomtiq/write';
 
 /** A command of another module, run inside this command's transaction. */
 export interface CrossModuleCall<TCommand> {
@@ -71,6 +71,18 @@ export interface ShippingPorts {
     tx: AppDatabase,
     unitCodes: readonly string[],
   ) => Promise<ReadonlyMap<string, number>>;
+  /**
+   * Locks the units and the stock keys of a dispatch that posts twice, before its first posting. A
+   * second posting that locked its own stock could deadlock with someone moving the same stock.
+   */
+  readonly lockStockToShip: (
+    session: { readonly tx: AppDatabase; readonly stamp: WriteStamp },
+    stock: {
+      readonly branchId: string;
+      readonly stockKeyIds: readonly string[];
+      readonly handlingUnitIds: readonly string[];
+    },
+  ) => Promise<void>;
   /** Takes loose stock out to the customer, inside the caller's transaction. */
   readonly shipStock: (call: CrossModuleCall<ShipCommand>) => Promise<MovementResult>;
   /** Takes whole units out to the customer, inside the caller's transaction. */
