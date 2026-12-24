@@ -70,7 +70,10 @@ export class MemoryDeliveries {
     });
   }
 
-  /** The samples were queued long ago, so every one that is still open is old. */
+  /**
+   * The samples were queued long ago, so every one that is still open is old. Only a retry puts
+   * one on its way, and it is queued then.
+   */
   backlog(): IntegrationBacklog {
     const failed = this.open().length;
     const pending = [...this.byId.values()].filter(({ status }) => status === 'queued').length;

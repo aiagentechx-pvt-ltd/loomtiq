@@ -4,7 +4,7 @@ import { DAY_MS } from '../domain/day';
 import { countBacklog } from '../infra/delivery-queries';
 import type { IntegrationReadCaller } from './read-connections';
 
-/** How many documents of one branch have not reached the external system, over all its connections. */
+/** How many documents of one branch have not reached the external system. */
 export function readBacklog(
   caller: IntegrationReadCaller,
   { branchId, now }: { readonly branchId: string; readonly now: Date },

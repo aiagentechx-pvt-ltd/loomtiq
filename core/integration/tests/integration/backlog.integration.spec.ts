@@ -1,6 +1,6 @@
 import { integrationBacklogSchema } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
-import { asUser } from '@loomtiq/testing';
+import { asUser, countingDatabase } from '@loomtiq/testing';
 import { readBacklog } from '../../application/read-backlog';
 import { administrator, connectBranch, reader } from './connection-fixture';
 import { insertDelivery, leaseUntil, type NewDelivery } from './delivery-fixture';
@@ -85,6 +85,24 @@ describe('counting the documents that have not reached the external system', () 
 
   it('#1279 TC4 counts nothing at a branch without a connection', async () => {
     expect(await backlog()).toEqual(none);
+  });
+
+  it('#1279 TC1 takes as many statements for six documents as for none', async () => {
+    const connectionId = await connectedToSend();
+    const counting = countingDatabase(database.appUrl, 1);
+    const statements = async () => {
+      counting.reset();
+      await backlog({ caller: { ...reader(), db: counting.db } });
+      return counting.statements();
+    };
+    try {
+      const forNone = await statements();
+      await queueAll(connectionId, [{}, sending, waiting, inError, inError, held]);
+
+      expect(await statements()).toBe(forNone);
+    } finally {
+      await counting.end();
+    }
   });
 
   it('#1279 TC5 counts the active branch only, also for a person who sees every branch', async () => {

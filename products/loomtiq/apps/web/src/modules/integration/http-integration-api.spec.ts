@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   createConnectionSchema,
-  integrationBacklogPath,
+  integrationBacklogPaths,
   integrationOperationsPaths,
   integrationSetupErrors,
   integrationSetupPaths,
@@ -42,7 +42,7 @@ describe('http integration api', () => {
     const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(reply({ ['data']: backlog }));
 
     expect(await httpIntegrationApi(fetchImpl).backlog()).toEqual(backlog);
-    expect(fetchImpl.mock.calls[0]?.[0]).toBe(integrationBacklogPath);
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(integrationBacklogPaths.backlog);
   });
 
   it('#503 TC1 reads the adapters and the connections from the contract paths', async () => {
