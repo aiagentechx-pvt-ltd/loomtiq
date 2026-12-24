@@ -21,7 +21,7 @@ catalogue.register(permissions);
 const ALL_KEYS = permissions.map(permissionKey);
 
 /** Sees every branch of the first tenant. */
-const administrator = (): SeededUser => home().users.corporate;
+export const administrator = (): SeededUser => home().users.corporate;
 
 async function callerWith(user: SeededUser, granted: readonly string[]): Promise<WriteCaller> {
   const auth = { tenantId: user.tenantId, userId: user.id, assignment: user.assignment };

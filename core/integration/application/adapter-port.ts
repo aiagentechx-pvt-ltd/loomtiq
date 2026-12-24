@@ -71,7 +71,7 @@ export interface IntegrationAdapter {
    * values: no disk and no network.
    */
   readonly checkSettings: (settings: Readonly<Record<string, string>>) => readonly SettingProblem[];
-  /** Tries the target and leaves nothing there. */
+  /** Tries the target and leaves nothing there. The person sees the message of an error it throws. */
   readonly test: (target: AdapterTarget, signal: AbortSignal) => Promise<ConnectionTest['steps']>;
   /** Also sends a reversal: the document then names its original. */
   readonly send: (
