@@ -1,4 +1,8 @@
-import { purchasingMeasurePaths, receivingMeasuresSchema } from '@loomtiq/contracts';
+import {
+  arrivalPackagesSchema,
+  purchasingMeasurePaths,
+  receivingMeasuresSchema,
+} from '@loomtiq/contracts';
 import { readWriteSuccessData } from '@loomtiq/write/envelope';
 import type { PurchasingMeasuresApi } from './measures-api';
 
@@ -14,6 +18,15 @@ export function httpPurchasingMeasuresApi(fetchImpl: typeof fetch = fetch): Purc
         throw new Error(`The receiving measures of ${period} could not be loaded.`);
       }
       return receivingMeasuresSchema.parse(await readWriteSuccessData(response));
+    },
+    async arrivalPackages() {
+      const response = await fetchImpl(purchasingMeasurePaths.arrivalPackages, {
+        credentials: 'same-origin',
+      });
+      if (!response.ok) {
+        throw new Error('The packages on their way could not be loaded.');
+      }
+      return arrivalPackagesSchema.parse(await readWriteSuccessData(response));
     },
   };
 }

@@ -29,12 +29,8 @@ import {
   purchaseOrder,
   purchaseOrderLine,
 } from './schema';
-import {
-  newestDraftHasDiscrepancy,
-  stageCondition,
-  stillUnloading,
-  unloadingCompleted,
-} from './read-stage-queries';
+import { newestDraftHasDiscrepancy, stageCondition, stillUnloading } from './read-stage-queries';
+import { goodsReceiptUnloadingEvent } from './unloading-schema';
 
 export interface BoardFilter {
   supplierId?: string | undefined;
@@ -254,25 +250,35 @@ export async function countDeclaredPackagesByType(
   return counts;
 }
 
-/** Goods receipts that are not discarded, for the expected receipts on a page, each with whether its unloading is complete. */
+/** Goods receipts that are not discarded, for the expected receipts on a page, each with when its unloading was completed, if it was. */
 export function findLiveReceiptsOf(tx: AppDatabase, expectedReceiptIds: readonly string[]) {
-  return tx
-    .select({
-      id: goodsReceipt.id,
-      number: goodsReceipt.number,
-      status: goodsReceipt.status,
-      expectedReceiptId: goodsReceipt.expectedReceiptId,
-      startedAt: goodsReceipt.startedAt,
-      confirmedAt: goodsReceipt.confirmedAt,
-      unloadingComplete: unloadingCompleted(tx).mapWith(Boolean),
-    })
-    .from(goodsReceipt)
-    .where(
-      and(
-        inArray(goodsReceipt.expectedReceiptId, [...expectedReceiptIds]),
-        ne(goodsReceipt.status, 'discarded'),
-      ),
-    );
+  return (
+    tx
+      .select({
+        id: goodsReceipt.id,
+        number: goodsReceipt.number,
+        status: goodsReceipt.status,
+        expectedReceiptId: goodsReceipt.expectedReceiptId,
+        startedAt: goodsReceipt.startedAt,
+        confirmedAt: goodsReceipt.confirmedAt,
+        unloadingCompletedAt: goodsReceiptUnloadingEvent.at,
+      })
+      .from(goodsReceipt)
+      // At most one row joins: complete is the last move of the timer.
+      .leftJoin(
+        goodsReceiptUnloadingEvent,
+        and(
+          eq(goodsReceiptUnloadingEvent.goodsReceiptId, goodsReceipt.id),
+          eq(goodsReceiptUnloadingEvent.action, 'complete'),
+        ),
+      )
+      .where(
+        and(
+          inArray(goodsReceipt.expectedReceiptId, [...expectedReceiptIds]),
+          ne(goodsReceipt.status, 'discarded'),
+        ),
+      )
+  );
 }
 
 /** Discrepancies recorded on each of these goods receipts, in one grouped query. */
