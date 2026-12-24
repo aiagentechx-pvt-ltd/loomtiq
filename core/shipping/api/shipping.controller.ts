@@ -81,7 +81,10 @@ export class ShippingController {
     return this.run(request, cancelDispatchCommand({ branchId }), body);
   }
 
-  /** The command factories close over the request's active branch, never a body field. */
+  /**
+   * The command factories close over the request's active branch, never a body field. The business
+   * date is read here, before the transaction, because the host reads it over its own connection.
+   */
   private async optionsFor(request: ShippingRequest): Promise<CreateDispatchOptions> {
     const { ports, businessDateOf } = this.deps;
     const { branchId } = signedInWithBranch(request);

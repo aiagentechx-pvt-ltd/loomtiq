@@ -160,10 +160,12 @@ describe('dispatch routes through the controller', () => {
     counting.reset();
     await counted.gateOut(requestAtHome(), gateOutBody(leaving));
     const cancelled = await createReady();
+    const askedBeforeCancel = statementsWhenAsked.length;
     await counted.cancel(requestAtHome(), cancelBody(cancelled, 1));
     await counting.end();
 
     expect(statementsWhenAsked).toEqual([0, 0, 0]);
+    expect(askedBeforeCancel).toBe(3);
   });
 
   it('FGD-T09 TC2 answers 404 for a dispatch that is not there, and AUTH-006 with no active branch', async () => {
