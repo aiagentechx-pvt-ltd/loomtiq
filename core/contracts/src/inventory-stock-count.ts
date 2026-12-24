@@ -212,7 +212,13 @@ const stockCountRowFields = {
   openedBy: person,
 };
 
-export const stockCountRowSchema = z.object(stockCountRowFields);
+export const stockCountRowSchema = z.object({
+  ...stockCountRowFields,
+  /** When counting was finished. Null until then. Absent from an older server. */
+  finishedAt: instant.nullable().optional(),
+  /** Null while counting, so that a blind count gives nothing away. Absent from an older server. */
+  varianceLineCount: lineCount.nullable().optional(),
+});
 
 export const stockCountPageSchema = z.object({
   rows: z.array(stockCountRowSchema),

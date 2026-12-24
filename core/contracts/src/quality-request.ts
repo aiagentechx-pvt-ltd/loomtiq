@@ -269,6 +269,8 @@ export const worklistRowSchema = z.object({
   receiptResult: requestReceiptResultSchema.nullable().optional(),
   /** The receipt this request belongs to. Absent for a manual or import request. */
   receipt: receiptRefSchema.optional(),
+  /** When the lot result was stored. Null unless the request is awaiting a decision. Absent from an older server. */
+  decisionWaitingSince: z.iso.datetime().nullable().optional(),
 });
 
 export const worklistPageSchema = z.object({
