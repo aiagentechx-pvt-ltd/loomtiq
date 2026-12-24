@@ -74,4 +74,36 @@ describe('memory integration api', () => {
       integrationSetupErrors.connectionChanged.code,
     );
   });
+
+  const mappedRows = [{ unit: 'KGM', externalUnitCode: 'KG', decimals: 3 }];
+
+  it('#504 TC2 saves a unit mapping set as the next version of its connection', async () => {
+    const api = new MemoryIntegrationApi({ withSampleConnections: true });
+
+    const saved = await api.saveUnitMappings({
+      commandId,
+      connectionId,
+      basedOnVersion: 2,
+      rows: mappedRows,
+    });
+
+    expect(saved.ok).toBe(true);
+    expect(await api.unitMappings(connectionId)).toMatchObject({ version: 3, rows: mappedRows });
+    expect((await api.connections()).rows[0]?.unitMappingsVersion).toBe(3);
+  });
+
+  it('#504 TC2 refuses a unit mapping set based on an older version', async () => {
+    const api = new MemoryIntegrationApi({ withSampleConnections: true });
+
+    const outcome = await api.saveUnitMappings({
+      commandId,
+      connectionId,
+      basedOnVersion: 1,
+      rows: mappedRows,
+    });
+
+    expect(outcome.ok ? null : outcome.failure.code).toBe(
+      integrationSetupErrors.unitMappingsChanged.code,
+    );
+  });
 });

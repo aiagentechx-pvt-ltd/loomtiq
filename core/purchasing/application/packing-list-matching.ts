@@ -1,12 +1,17 @@
 import {
+  entryDecimalsErrors,
   inventoryCommandMessages,
   packingListErrors,
   purchasingCommandErrors,
   type PackingListRow,
 } from '@loomtiq/contracts';
 import { compareDecimal } from '@loomtiq/decimal';
-import type { NamedRecord, UnitRecord } from './ports';
-import { quantityUnitPrecisionIssue } from './quantity-decimals';
+import type { NamedRecord } from './ports';
+import {
+  quantityUnitPrecisionIssue,
+  unitNotMappedMessage,
+  type EntryLimitUnit,
+} from './quantity-decimals';
 
 type PackingListIssue = PackingListRow['issues'][number];
 
@@ -42,7 +47,7 @@ interface MatchedPackageRow {
 interface MatchPackageRowInput {
   readonly row: MatchablePackageRow;
   readonly openLines: readonly MatchableOpenLine[];
-  readonly units: ReadonlyMap<string, UnitRecord>;
+  readonly units: ReadonlyMap<string, EntryLimitUnit>;
   readonly itemsByCode: readonly NamedRecord[];
 }
 
@@ -131,7 +136,7 @@ function findMatchingLine(
 function unitIssues(
   row: MatchablePackageRow,
   matched: MatchableOpenLine,
-  units: ReadonlyMap<string, UnitRecord>,
+  units: ReadonlyMap<string, EntryLimitUnit>,
 ): PackingListIssue[] {
   if (row.unit === null || row.quantityValue === null) return [];
   const unit = units.get(row.unit);
@@ -148,6 +153,16 @@ function unitIssues(
         field: 'unit',
         value: row.unit,
         detail: `${purchasingCommandErrors.unitNotAllowed.message} (${row.unit} on the row, ${matched.orderedUnit} on the line)`,
+      }),
+    ];
+  }
+  if (precision === 'notMapped') {
+    return [
+      issueOf({
+        error: entryDecimalsErrors.unitNotMapped,
+        field: 'unit',
+        value: row.unit,
+        detail: unitNotMappedMessage(row.unit),
       }),
     ];
   }
@@ -177,7 +192,7 @@ function unitIssues(
 function checkUnitAndDecimals(
   row: MatchablePackageRow,
   matched: MatchableOpenLine,
-  units: ReadonlyMap<string, UnitRecord>,
+  units: ReadonlyMap<string, EntryLimitUnit>,
 ): MatchedPackageRow {
   const issues = unitIssues(row, matched, units);
   const unit = row.unit === null ? undefined : units.get(row.unit);

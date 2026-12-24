@@ -14,6 +14,7 @@ import {
   sumDeclaredByOrderLine,
 } from '../infra/open-line-queries';
 import { PurchasingRefusal, type RefusalDetail } from './errors';
+import { readEntryUnitsForCaller } from './quantity-decimals';
 import { openOf } from './read-purchase-order';
 import {
   decodeCursor,
@@ -52,7 +53,7 @@ export async function readOpenOrderSuppliers(
   });
 }
 
-/** One supplier's open lines at the active branch: open quantity, declared elsewhere, and the unit's decimals. */
+/** One supplier's open lines at the active branch: open quantity, declared elsewhere, and the decimals a quantity may have. */
 export async function readOpenOrderLines(
   caller: PurchasingReadCaller,
   query: unknown,
@@ -78,9 +79,11 @@ export async function readOpenOrderLines(
       tx,
       lines.map((line) => line.itemId),
     );
-    const units = await caller.ports.lookupUnits(tx, [
-      ...new Set(lines.map((line) => line.orderedUnit)),
-    ]);
+    // A unit that is not mapped is still listed: the save refuses its line and no other.
+    const { entryUnits: units } = await readEntryUnitsForCaller(caller, tx, {
+      branchId,
+      unitCodes: lines.map((line) => line.orderedUnit),
+    });
     const unknownUnits: RefusalDetail[] = lines
       .filter((line) => units.get(line.orderedUnit)?.active !== true)
       .map((line) => ({
