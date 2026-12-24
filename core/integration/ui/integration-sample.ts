@@ -1,4 +1,5 @@
-import type { Health } from '@loomtiq/contracts';
+import type { Connection, ConnectionTest, Health } from '@loomtiq/contracts';
+import type { Adapter } from './integration-api';
 
 function sampleId(kind: number, index: number): string {
   return `0199b2a0-7c31-7abc-8def-${String(kind).padStart(2, '0')}${String(index).padStart(10, '0')}`;
@@ -7,6 +8,7 @@ function sampleId(kind: number, index: number): string {
 export const integrationSampleIds = {
   healthyConnection: sampleId(50, 1),
   failingConnection: sampleId(50, 2),
+  newConnection: sampleId(50, 3),
   firstBranch: sampleId(51, 1),
   secondBranch: sampleId(51, 2),
 } as const;
@@ -74,3 +76,87 @@ const failingRow: SampleRow = {
 };
 
 export const healthSample: Health = { rows: [healthyRow, failingRow] };
+
+/** A folder adapter that takes every flow but the status change, so one flow shows as not supported. */
+export const sampleAdapter: Adapter = {
+  adapterKey: 'file',
+  labelKey: 'integration.adapter.file.label',
+  capabilities: {
+    documentScope: 'whole_document',
+    lookupByReference: true,
+    returnsDocumentNumber: false,
+    reverses: true,
+    transferAsPurchaseOrder: false,
+    dryRun: false,
+    flows: ['goods_receipt', 'production_issue', 'transfer', 'adjustment'],
+  },
+  settingFields: [
+    {
+      key: 'folder',
+      labelKey: 'integration.adapter.file.folder',
+      hintKey: 'integration.adapter.file.folder_hint',
+      kind: 'text',
+      choices: [],
+      required: true,
+    },
+    {
+      key: 'format',
+      labelKey: 'integration.adapter.file.format',
+      hintKey: null,
+      kind: 'choice',
+      choices: ['json', 'csv'],
+      required: true,
+    },
+  ],
+};
+
+const sampleSetup = {
+  version: 3,
+  adapterKey: 'file',
+  state: 'active',
+  sandbox: false,
+  retryWaitsMinutes: [5, 15, 60],
+  sendsInParallelMax: 1,
+  adapterTimeoutSeconds: 90,
+} as const;
+
+/** Every flow the sample adapter takes, each with the state given; the rest are off. */
+function sampleFlows(states: Partial<Record<string, 'on' | 'paused'>>): Connection['flows'] {
+  return sampleAdapter.capabilities.flows.map((flowKey) => ({
+    flowKey,
+    state: states[flowKey] ?? 'off',
+    switchedOnAt: states[flowKey] === undefined ? null : '2026-11-04T06:00:00.000Z',
+  }));
+}
+
+/** The connections of the health sample as the setup screen reads them. */
+export const connectionSamples: readonly Connection[] = [
+  {
+    ...sampleSetup,
+    connectionId: integrationSampleIds.healthyConnection,
+    name: 'First system',
+    branch: healthyRow.branch,
+    settings: { folder: 'first/outbound', format: 'json' },
+    retryWaitsMinutes: [...sampleSetup.retryWaitsMinutes],
+    unitMappingsVersion: 2,
+    flows: sampleFlows({ goods_receipt: 'on', transfer: 'on' }),
+  },
+  {
+    ...sampleSetup,
+    connectionId: integrationSampleIds.failingConnection,
+    name: 'Second system',
+    branch: failingRow.branch,
+    settings: { folder: 'second/outbound', format: 'csv' },
+    retryWaitsMinutes: [...sampleSetup.retryWaitsMinutes],
+    unitMappingsVersion: 0,
+    flows: sampleFlows({ goods_receipt: 'on', production_issue: 'paused' }),
+  },
+];
+
+export const connectionTestSample: ConnectionTest = {
+  testedAt: '2026-12-01T10:20:00.000Z',
+  steps: [
+    { key: 'folder', result: 'ok', message: null },
+    { key: 'write', result: 'failed', message: 'The folder first/outbound cannot be written to.' },
+  ],
+};
