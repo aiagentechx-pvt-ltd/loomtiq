@@ -23,9 +23,9 @@ export function headerInFile(headers: readonly string[], wanted: string): string
 /** The column the person chose when the file has it, else the template's column. */
 export function chosenOrTemplateHeader(
   headers: readonly string[],
-  chosen: string | undefined,
-  template: string,
+  chosenHeader: string | undefined,
+  templateHeader: string,
 ): string | undefined {
-  const chosenInFile = chosen === undefined ? undefined : headerInFile(headers, chosen);
-  return chosenInFile ?? headerInFile(headers, template);
+  const chosenInFile = chosenHeader === undefined ? undefined : headerInFile(headers, chosenHeader);
+  return chosenInFile ?? headerInFile(headers, templateHeader);
 }

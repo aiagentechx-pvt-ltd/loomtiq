@@ -301,10 +301,10 @@ describe('purchase order import preview', () => {
   });
 
   it('#1326 TC1 reads a price and a date whose headings differ in capitals and spaces', async () => {
-    const otherHeadings = headers.map((header) => ` ${header.toUpperCase().replace(' ', '  ')} `);
+    const otherHeaders = headers.map((header) => ` ${header.toUpperCase().replace(' ', '  ')} `);
     const priced = ['PO-H', '2026-12-01', 'SUP-1', 'USD', 'ITEM-1', '10', 'EA', '2026-12-20'];
     const fileBytes = await writeXlsx([
-      { name: 'Orders', headers: otherHeadings, rows: [[...priced, '2.50', null]] },
+      { name: 'Orders', headers: otherHeaders, rows: [[...priced, '2.50', null]] },
     ]);
 
     const preview = await previewPurchaseOrderImport(readerFor(home().user, directory), {

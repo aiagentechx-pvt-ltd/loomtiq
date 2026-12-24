@@ -3,8 +3,8 @@ import { headerInFile } from '../application/import-headers';
 describe('headings of an import file', () => {
   it.each(['Unit Price', 'UNIT PRICE', ' unit  price '])(
     '#1326 TC1 finds the unit price under the heading "%s"',
-    (heading) => {
-      expect(headerInFile(['Quantity', heading], 'Unit price')).toBe(heading);
+    (header) => {
+      expect(headerInFile(['Quantity', header], 'Unit price')).toBe(header);
     },
   );
 

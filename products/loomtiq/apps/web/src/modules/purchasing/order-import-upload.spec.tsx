@@ -125,7 +125,7 @@ describe('purchase order import upload', () => {
       ok: false,
       failure: {
         code: 'WRITE-001',
-        message: 'The input is not valid.',
+        message: 'The request is not valid.',
         fields: [{ field: 'file', message: twoColumns }],
       },
     });
