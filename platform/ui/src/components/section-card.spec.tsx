@@ -50,6 +50,14 @@ describe('SectionCard', () => {
     expect(root).toHaveClass('lq-section-inset');
     expect(root).not.toHaveClass('lq-section-card');
   });
+
+  it('#1367 TC1 draws a plain card as a region named by its h2, marked to have no title line', () => {
+    render(<SectionCard title="Pipeline" variant="plain" headerEnd="Packages" />);
+    const region = screen.getByRole('region', { name: 'Pipeline' });
+    expect(region).toHaveClass('lq-section-card', 'lq-section-plain');
+    expect(screen.getByRole('heading', { level: 2, name: 'Pipeline' })).toBeVisible();
+    expect(region).toHaveTextContent('Packages');
+  });
 });
 
 describe('ColumnPair', () => {

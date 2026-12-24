@@ -38,4 +38,22 @@ describe('BarList', () => {
       wrap(<BarList rows={[{ label: 'Too wide', value: '9', percent: '140' }]} />),
     ).toThrow(/Too wide.*140/);
   });
+
+  it('#1367 TC2 writes no share when the shares are hidden, and still draws the bar', () => {
+    wrap(
+      <BarList
+        shares="hidden"
+        rows={[{ label: 'In inspection', value: '1,494', percent: '31' }]}
+      />,
+    );
+    const row = screen.getByRole('listitem');
+    expect(row).toHaveTextContent(/^In inspection1,494$/);
+    expect(row.querySelector('.lq-bar-track > i')).toHaveStyle({ width: '31%' });
+  });
+
+  it('#1367 TC2 refuses a length outside 0 to 100 when the shares are hidden', () => {
+    expect(() =>
+      wrap(<BarList shares="hidden" rows={[{ label: 'Too wide', value: '9', percent: '140' }]} />),
+    ).toThrow(/Too wide.*140/);
+  });
 });

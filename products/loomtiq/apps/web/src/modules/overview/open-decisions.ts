@@ -54,9 +54,9 @@ export interface Wait {
   unit: 'hours' | 'days';
 }
 
-/** Hours up to two days, then days. */
+/** Hours up to two days, then days. Never below zero, also when this computer's clock is behind the server's. */
 function waitOf(waitingSince: string, readAt: number): Wait {
-  const hours = Math.floor((readAt - Date.parse(waitingSince)) / MS_PER_HOUR);
+  const hours = Math.max(0, Math.floor((readAt - Date.parse(waitingSince)) / MS_PER_HOUR));
   return hours <= HOURS_SHOWN_MAX
     ? { amount: hours, unit: 'hours' }
     : { amount: Math.floor(hours / HOURS_PER_DAY), unit: 'days' };

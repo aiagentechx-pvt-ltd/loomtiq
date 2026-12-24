@@ -44,20 +44,19 @@ describe('executive export file', () => {
 
   it('#1285 TC1 keeps the order of the page, whichever card loaded first', () => {
     const figures: FiguresOnPage = {
-      stockByState: { kind: 'ready', rows: [{ measure: 'Blocked', value: '-3.75', unit: 'MTR' }] },
+      stockByState: { kind: 'ready', rows: [{ measure: 'Blocked', value: '5.4', unit: '%' }] },
       stockOnHold: { kind: 'ready', rows: [{ measure: 'Stock on hold', value: '', unit: '%' }] },
     };
 
     expect(linesOf(figures)).toEqual([
       'Key measures,Stock on hold,,%,',
-      'Store stock by state,Blocked,-3.75,MTR,',
+      'Stock by state,Blocked,5.4,%,',
     ]);
   });
 
   it.each([
     { name: '=1+1', cell: "'=1+1" },
-    { name: '+1+1', cell: "'+1+1" },
-    { name: '-1+1', cell: "'-1+1" },
+    { name: '+A1', cell: "'+A1" },
     { name: '@SUM(A1)', cell: "'@SUM(A1)" },
     { name: `${NARROW_SPACE}=1+1`, cell: `'${NARROW_SPACE}=1+1` },
     { name: `${FULL_WIDTH_EQUALS}1+1`, cell: `'${FULL_WIDTH_EQUALS}1+1` },

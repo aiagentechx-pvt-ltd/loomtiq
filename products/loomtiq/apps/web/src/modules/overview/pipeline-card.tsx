@@ -4,8 +4,10 @@ import type { InventoryMeasuresApi } from '@loomtiq/inventory/ui';
 import type { PurchasingMeasuresApi } from '@loomtiq/purchasing/ui';
 import { BarList } from '@loomtiq/ui/form';
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
+import type { ExportRow } from './executive-export';
 import { LoadedCard } from './loaded-card';
 import { countText, tenthsOfPercent, tenthsText } from './measure-text';
+import type { Translate } from './measure-tile';
 
 const stageKeys = {
   expected: 'overview.executive.pipeline.expected',
@@ -43,6 +45,15 @@ function barsOf(arrivals?: ArrivalPackages, stock?: StockMeasures): PipelineBar[
   return [...arriving, ...inStore];
 }
 
+function exportRowsOf(t: Translate, bars: readonly PipelineBar[]): ExportRow[] {
+  const unit = t('overview.executive.export.packages');
+  return bars.map(({ stage, packages }) => ({
+    measure: t(stageKeys[stage]),
+    value: String(packages),
+    unit,
+  }));
+}
+
 function totalOf(bars: readonly PipelineBar[]): number {
   return bars.reduce((total, { packages }) => total + packages, 0);
 }
@@ -68,17 +79,19 @@ function bottleneckOf(
   return { stage: largest.stage, share: shareText(largest.packages, total) };
 }
 
+/** Each bar is drawn against the longest one. */
 function PipelineBars({ bars }: { bars: readonly PipelineBar[] }) {
   const t = useMessages();
-  const total = totalOf(bars);
+  const longest = Math.max(...bars.map(({ packages }) => packages));
   const bottleneck = bottleneckOf(bars);
   return (
     <>
       <BarList
+        shares="hidden"
         rows={bars.map(({ stage, packages }) => ({
           label: t(stageKeys[stage]),
           value: countText(packages),
-          percent: shareText(packages, total),
+          percent: shareText(packages, longest),
         }))}
       />
       {bottleneck ? (
@@ -116,13 +129,7 @@ export function PipelineCard({ arrivalsApi, stockApi }: PipelineCardProps) {
       titleKey="overview.executive.pipeline.title"
       headerEnd={t('overview.executive.pipeline.unit')}
       load={load}
-      rowsOf={(bars) =>
-        bars.map(({ stage, packages }) => ({
-          measure: t(stageKeys[stage]),
-          value: String(packages),
-          unit: t('overview.executive.export.packages'),
-        }))
-      }
+      rowsOf={(bars) => exportRowsOf(t, bars)}
       errorKey="overview.executive.pipeline.error"
     >
       {(bars) => (

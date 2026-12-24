@@ -5,7 +5,7 @@ import type {
   ReceivingMeasures,
   StockMeasures,
 } from '@loomtiq/contracts';
-import type { StockByStateRead } from '@loomtiq/inventory/ui';
+import type { StockShareRead } from '@loomtiq/inventory/ui';
 import type { MessageKey } from '@loomtiq/ui/shell';
 import {
   dockToStockHours,
@@ -19,7 +19,7 @@ import { tenthsOfHours, tenthsOfPercent, tenthsText } from './measure-text';
 import type { Translate } from './measure-tile';
 import type { DecisionText, Wait } from './open-decisions';
 
-type StatesShown = Extract<StockByStateRead, { kind: 'ready' }>['value'];
+type SharesShown = Extract<StockShareRead, { kind: 'ready' }>['value'];
 
 const PERCENT = '%';
 
@@ -81,11 +81,17 @@ export function stockOnHoldRows(
   ];
 }
 
-/** A state held in two units has two rows: quantities of different units are never added. */
-export function stockByStateRows(states: StatesShown): ExportRow[] {
-  return states.flatMap(({ label, quantities }) =>
-    quantities.map(({ value, unit }) => ({ measure: label, value, unit })),
-  );
+/** A sentence of the card that its figures cannot be read without, such as which branches they cover. */
+function noteRow(note: string): ExportRow {
+  return { measure: note, value: '', unit: '' };
+}
+
+/** Each state's share of the stock lines. Unlike the tiles, it covers all the person's branches. */
+export function stockByStateRows(t: Translate, shares: SharesShown): ExportRow[] {
+  return [
+    ...shares.map(({ label, percent }) => ({ measure: label, value: percent, unit: PERCENT })),
+    noteRow(t('inventory.shareByState.note')),
+  ];
 }
 
 export function postingsRows(
@@ -115,13 +121,17 @@ const waitUnitKeys = {
   days: 'overview.executive.export.days',
 } as const satisfies Record<Wait['unit'], MessageKey>;
 
-/** The decisions of the card with their age, then the lists that did not load. */
+interface DecisionsShown {
+  decisions: readonly DecisionText[];
+  failedLists: readonly string[];
+  /** The sentences below the table. */
+  notes: readonly string[];
+}
+
+/** The decisions of the card with their age, the lists that did not load, then the card's notes. */
 export function decisionRows(
   t: Translate,
-  {
-    decisions,
-    failedLists,
-  }: { decisions: readonly DecisionText[]; failedLists: readonly string[] },
+  { decisions, failedLists, notes }: DecisionsShown,
 ): ExportRow[] {
   return [
     ...decisions.map(({ name, why, wait }) => ({
@@ -134,5 +144,6 @@ export function decisionRows(
       value: t('overview.executive.export.failed'),
       unit: '',
     })),
+    ...notes.map(noteRow),
   ];
 }

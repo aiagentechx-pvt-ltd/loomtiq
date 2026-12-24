@@ -67,19 +67,18 @@ describe('executive export rows', () => {
     ]);
   });
 
-  it('#1285 TC1 gives a state held in two units two rows', () => {
+  it('#1285 TC1 gives the share of each state, and says that it is of all branches', () => {
     const available = {
       stateKey: 'available',
       label: 'Available',
-      quantities: [
-        { value: '1.25', unit: 'MTR' },
-        { value: '1200', unit: 'PCS' },
-      ],
-    } satisfies Parameters<typeof stockByStateRows>[0][number];
+      tone: 'teal',
+      length: 94.6,
+      percent: '94.6',
+    } satisfies Parameters<typeof stockByStateRows>[1][number];
 
-    expect(stockByStateRows([available])).toEqual([
-      { measure: 'Available', value: '1.25', unit: 'MTR' },
-      { measure: 'Available', value: '1200', unit: 'PCS' },
+    expect(stockByStateRows(translate, [available])).toEqual([
+      { measure: 'Available', value: '94.6', unit: '%' },
+      { measure: 'Every stock line has one state. All your branches.', value: '', unit: '' },
     ]);
   });
 
@@ -103,7 +102,7 @@ describe('executive export rows', () => {
     ]);
   });
 
-  it('#1285 TC1 #1285 TC3 gives each decision with its reason and age, then the lists that did not load', () => {
+  it('#1285 TC1 #1285 TC3 gives each decision with its reason and age, then the lists that did not load and the notes', () => {
     const lot = {
       key: 'lot',
       name: 'Lot L-1 · Twill',
@@ -124,6 +123,7 @@ describe('executive export rows', () => {
     const rows = decisionRows(translate, {
       decisions: [posting, lot, count],
       failedLists: ['Inbound'],
+      notes: ['Oldest first.'],
     });
 
     expect(rows).toEqual([
@@ -131,6 +131,7 @@ describe('executive export rows', () => {
       { measure: 'Lot L-1 · Twill: Awaiting decision', value: '31', unit: 'h' },
       { measure: 'Count SC-2 · A1: 3 lines differ', value: '', unit: '' },
       { measure: 'Inbound', value: 'Did not load', unit: '' },
+      { measure: 'Oldest first.', value: '', unit: '' },
     ]);
   });
 });

@@ -74,11 +74,11 @@ describe('executive tiles', () => {
     await waitForAllReads();
 
     expect(screen.getAllByRole('button').map((tile) => tile.textContent)).toEqual([
-      'Dock-to-stock (median)31.5 h▲Up 4.2 h vs the period before3 receipts still in inspection',
-      'Receipts confirmed same day78.0%▲Up 6.0 points vs the period before',
-      'First-pass inspection yield91.2%▲Up 1.4 points vs the period before',
+      'Dock-to-stock (median)31.5 h▲Up 4.2 h vs last period3 receipts still in inspection',
+      'Receipts confirmed same day78.0%▲Up 6.0 pts vs last period',
+      'First-pass inspection yield91.2%▲Up 1.4 pts vs last period',
       'Stock on hold8.6%of stock lines, now',
-      'Record accuracy98.1%▲Up 0.4 points vs the period before',
+      'Record accuracy98.1%▲Up 0.4 pts vs last period',
     ]);
   });
 
@@ -93,7 +93,7 @@ describe('executive tiles', () => {
 
     expect(
       await screen.findByRole('button', {
-        name: 'Receipts confirmed same day 0.0% No change from the period before',
+        name: 'Receipts confirmed same day 0.0% No change from last period',
       }),
     ).toBeVisible();
     expect(await screen.findByRole('button', { name: /^Stock on hold 0\.0%/ })).toBeVisible();
@@ -104,7 +104,7 @@ describe('executive tiles', () => {
     renderTiles(apisWith(receiving({ current: sameMedian, previous: sameMedian })));
 
     expect(
-      await screen.findByText('No change from the period before · 1 receipt still in inspection'),
+      await screen.findByText('No change from last period · 1 receipt still in inspection'),
     ).toBeVisible();
   });
 
@@ -203,8 +203,8 @@ describe('executive tiles', () => {
     renderTiles({ receivingApi, stockApi });
 
     const badColour = (await screen.findByText('Did not load. Try again')).style.color;
-    const longer = await screen.findByText(/4\.2 h vs the period before/);
-    const higher = screen.getByText(/6\.0 points vs the period before/);
+    const longer = await screen.findByText(/4\.2 h vs last period/);
+    const higher = screen.getByText(/6\.0 pts vs last period/);
 
     expect(longer).toHaveTextContent('Up');
     expect(longer.style.color).toBe(badColour);
@@ -224,8 +224,8 @@ describe('executive tiles', () => {
     renderTiles({ receivingApi, stockApi });
 
     const badColour = (await screen.findByText('Did not load. Try again')).style.color;
-    const shorter = await screen.findByText(/4\.2 h vs the period before/);
-    const lower = screen.getByText(/6\.0 points vs the period before/);
+    const shorter = await screen.findByText(/4\.2 h vs last period/);
+    const lower = screen.getByText(/6\.0 pts vs last period/);
 
     expect(shorter).toHaveTextContent('Down');
     expect(shorter.style.color).not.toBe(badColour);

@@ -26,13 +26,13 @@ function renderTile({
   api,
   branchId,
 }: Pick<Awaited<ReturnType<typeof connectedBranch>>, 'api' | 'branchId'>) {
-  const onOpen = vi.fn();
+  const onOpenPath = vi.fn();
   render(
     <UiKitProvider timeZone="UTC">
-      <PostingsTile api={api} branchId={branchId} onOpen={onOpen} />
+      <PostingsTile api={api} branchId={branchId} onOpenPath={onOpenPath} />
     </UiKitProvider>,
   );
-  return onOpen;
+  return onOpenPath;
 }
 
 const loadedStatus = 'Postings pending / failed: loaded';
@@ -83,12 +83,12 @@ describe('the postings tile', () => {
   it('#1283 TC1 says when the count did not load, and reads again when it is pressed', async () => {
     const { api, branchId } = await connectedBranch({ pending: 2 });
     api.backlog.mockRejectedValueOnce(new Error('The count is not there.'));
-    const onOpen = renderTile({ api, branchId });
+    const onOpenPath = renderTile({ api, branchId });
 
     await userEvent.setup().click(await screen.findByRole('button', { name: /Did not load/ }));
 
     expect(await screen.findByText('0 failed, 0 older than 24 h')).toBeVisible();
-    expect(onOpen).not.toHaveBeenCalled();
+    expect(onOpenPath).not.toHaveBeenCalled();
   });
 
   it('#1283 TC2 is not drawn, and does not count, at a branch without a connection', async () => {
@@ -106,21 +106,23 @@ describe('the postings tile', () => {
 
   it('#1283 TC4 opens the connection of the branch', async () => {
     const { connectionId, ...branch } = await connectedBranch();
-    const onOpen = renderTile(branch);
+    const onOpenPath = renderTile(branch);
     await screen.findByText(loadedStatus);
 
     await userEvent.setup().click(screen.getByRole('button'));
 
-    expect(onOpen).toHaveBeenCalledExactlyOnceWith(connectionId);
+    expect(onOpenPath).toHaveBeenCalledExactlyOnceWith(
+      `/connectors/runs?connection=${connectionId}`,
+    );
   });
 
   it('#1283 TC4 still shows the figures when the connections did not load, and opens all of them', async () => {
     const { api, branchId } = await connectedBranch({ pending: 2 });
     vi.spyOn(api, 'health').mockRejectedValue(new Error('The connections are not there.'));
-    const onOpen = renderTile({ api, branchId });
+    const onOpenPath = renderTile({ api, branchId });
 
     await userEvent.setup().click(await screen.findByRole('button', { name: /0 failed/ }));
 
-    expect(onOpen).toHaveBeenCalledExactlyOnceWith(undefined);
+    expect(onOpenPath).toHaveBeenCalledExactlyOnceWith('/connectors/runs');
   });
 });

@@ -22,6 +22,8 @@ const MIN_LABEL_WIDTH = 56;
 const MARKER_RADIUS = 4;
 const TARGET_DASH = '5 4';
 const TARGET_LABEL_GAP = 6;
+const LAST_VALUE_BELOW = 18;
+const LAST_VALUE_ABOVE = 10;
 const COLUMN_BAND_PADDING = 0.25;
 const COLUMN_GROUP_PADDING = 0.1;
 
@@ -39,6 +41,8 @@ export interface TrendChartProps {
   /** Up to six; from the sixth on they are added together into Other. */
   series: readonly TrendSeries[];
   target?: TrendTarget;
+  /** `labelled` writes each line's last value at its point. Lines only. */
+  lastValue?: 'labelled';
   /** Pixels. Measured from the container when absent. */
   width?: number;
   height?: number;
@@ -226,6 +230,37 @@ function Lines({ frame }: { frame: Frame }) {
   });
 }
 
+/** Below its point, or above it when the axis is too close; ends at the point, so it stays inside the drawing. */
+function LastValues({ frame }: { frame: Frame }) {
+  const { series, categories, drawn, innerHeight, yScale, xOf } = frame;
+  return series.map((member, seriesIndex) => {
+    const lastPoint = categories
+      .map((category, row) => ({
+        category,
+        value: drawn[seriesIndex]?.[row] ?? null,
+        label: member.values[row],
+      }))
+      .filter(({ value }) => value !== null)
+      .at(-1);
+    if (!lastPoint) {
+      return null;
+    }
+    const pointY = yScale(lastPoint.value ?? 0);
+    const isNearAxis = pointY + LAST_VALUE_BELOW > innerHeight;
+    return (
+      <text
+        key={`${member.label}-${seriesIndex}`}
+        className="lq-trend-last-value"
+        x={xOf(lastPoint.category)}
+        y={isNearAxis ? pointY - LAST_VALUE_ABOVE : pointY + LAST_VALUE_BELOW}
+        textAnchor="end"
+      >
+        {lastPoint.label}
+      </text>
+    );
+  });
+}
+
 function TargetLine({ frame, target }: { frame: Frame; target: TrendTarget }) {
   const y = frame.yScale(frame.targetNumber ?? 0);
   return (
@@ -257,6 +292,7 @@ export function TrendChart({
   categories,
   series: givenSeries,
   target,
+  lastValue,
   width: givenWidth,
   height = DEFAULT_HEIGHT,
 }: TrendChartProps) {
@@ -292,6 +328,7 @@ export function TrendChart({
             tickLength={0}
           />
           {kind === 'columns' ? <Columns frame={frame} /> : <Lines frame={frame} />}
+          {kind === 'line' && lastValue === 'labelled' ? <LastValues frame={frame} /> : null}
           {target ? <TargetLine frame={frame} target={target} /> : null}
         </Group>
       </svg>

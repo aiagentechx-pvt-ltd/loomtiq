@@ -1,7 +1,8 @@
 import { cleanup, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { UiKitProvider } from '../provider/ui-provider';
-import { loomtiqTheme } from '../theme/palette';
+import { loomtiqTheme, solidTones } from '../theme/palette';
 import { StackedMeter } from './stacked-meter';
 
 afterEach(cleanup);
@@ -128,5 +129,60 @@ describe('StackedMeter', () => {
       />,
     );
     expect(screen.getByRole('img', { name: 'Allocated, Available' })).toBeInTheDocument();
+  });
+
+  it('#1367 TC3 draws a large meter and its legend in the solid colours', () => {
+    wrap(
+      <StackedMeter
+        size="large"
+        legend
+        segments={[
+          { tone: 'teal', label: 'Available', percent: 62, value: '62%' },
+          { tone: 'neutral', label: 'QC pending', percent: 5, value: '5%' },
+        ]}
+      />,
+    );
+    const meter = screen.getByRole('img', { name: 'Available, QC pending' });
+    expect(meter).toHaveAttribute('data-size', 'large');
+    const [available, pending] = meter.querySelectorAll(':scope > span');
+    expect(available).toHaveStyle({ backgroundColor: solidTones.light.teal });
+    expect(pending).toHaveStyle({ backgroundColor: loomtiqTheme.light.secondary });
+    const [swatch] = screen.getByRole('list').querySelectorAll('.lq-chart-swatch');
+    expect(swatch?.getAttribute('style')).toBe('background: var(--lq-tone-teal-solid);');
+  });
+
+  it('#1367 TC3 takes shares in tenths that add up to 100', () => {
+    wrap(
+      <StackedMeter
+        segments={[
+          { tone: 'teal', label: 'Available', percent: 2.2 },
+          { tone: 'amber', label: 'Held', percent: 85.9 },
+          { tone: 'rose', label: 'Rejected', percent: 11.9 },
+        ]}
+      />,
+    );
+    expect(screen.getByRole('img', { name: 'Available, Held, Rejected' })).toBeVisible();
+  });
+
+  it('#1367 TC4 opens a segment from its word in the legend, by mouse and by keyboard', async () => {
+    const onOpen = vi.fn();
+    const user = userEvent.setup();
+    wrap(
+      <StackedMeter
+        size="large"
+        legend
+        segments={[
+          { tone: 'teal', label: 'Available', percent: 62, value: '62%', onOpen },
+          { tone: 'rose', label: 'Rejected', percent: 5, value: '5%' },
+        ]}
+      />,
+    );
+    const available = screen.getByRole('button', { name: 'Available 62%' });
+    await user.click(available);
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    available.focus();
+    await user.keyboard('{Enter}');
+    expect(onOpen).toHaveBeenCalledTimes(2);
+    expect(screen.getAllByRole('button')).toHaveLength(1);
   });
 });

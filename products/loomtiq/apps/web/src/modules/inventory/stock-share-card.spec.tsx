@@ -1,10 +1,6 @@
 import { cleanup, render, waitFor } from '@testing-library/react';
 import type { StockSummary } from '@loomtiq/contracts';
-import {
-  MemoryInventoryReadApi,
-  StockByStateCard,
-  type StockByStateRead,
-} from '@loomtiq/inventory/ui';
+import { MemoryInventoryReadApi, StockShareCard, type StockShareRead } from '@loomtiq/inventory/ui';
 import { UiKitProvider } from '@loomtiq/ui/shell';
 
 class UnreachableLabels extends MemoryInventoryReadApi {
@@ -13,7 +9,7 @@ class UnreachableLabels extends MemoryInventoryReadApi {
   }
 }
 
-/** Metres and pieces that are available, and metres that are blocked. */
+/** Three stock lines that are available, in two units, and one that is blocked. */
 class StockInTwoStates extends MemoryInventoryReadApi {
   override stockSummary(): Promise<StockSummary> {
     return Promise.resolve({
@@ -26,23 +22,25 @@ class StockInTwoStates extends MemoryInventoryReadApi {
   }
 }
 
-describe('stock by state card', () => {
+const ignore = () => undefined;
+
+describe('stock share card', () => {
   afterEach(cleanup);
 
-  function readsToldBy(api: MemoryInventoryReadApi): StockByStateRead[] {
-    const reads: StockByStateRead[] = [];
-    const remember = (read: StockByStateRead) => {
+  function readsToldBy(api: MemoryInventoryReadApi): StockShareRead[] {
+    const reads: StockShareRead[] = [];
+    const remember = (read: StockShareRead) => {
       reads.push(read);
     };
     render(
       <UiKitProvider timeZone="UTC">
-        <StockByStateCard api={api} onOpenState={() => undefined} onRead={remember} />
+        <StockShareCard api={api} onOpenState={ignore} onRetry={ignore} onRead={remember} />
       </UiKitProvider>,
     );
     return reads;
   }
 
-  it('#1285 tells the page that it loads, then each state it shows with its quantities', async () => {
+  it('#1285 tells the page that it loads, then each state it shows with its share', async () => {
     const reads = readsToldBy(new StockInTwoStates());
 
     await waitFor(() => {
@@ -51,14 +49,8 @@ describe('stock by state card', () => {
     expect(reads[0]).toEqual({ kind: 'loading' });
     expect(reads.at(-1)).toMatchObject({
       value: [
-        {
-          label: 'Available',
-          quantities: [
-            { value: '1.25', unit: 'MTR' },
-            { value: '1200', unit: 'PCS' },
-          ],
-        },
-        { label: 'Blocked', quantities: [{ value: '3.75', unit: 'MTR' }] },
+        { label: 'Available', percent: '75' },
+        { label: 'Blocked', percent: '25' },
       ],
     });
   });

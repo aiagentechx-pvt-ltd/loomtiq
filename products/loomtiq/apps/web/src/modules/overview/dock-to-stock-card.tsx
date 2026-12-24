@@ -40,6 +40,7 @@ export function DockToStockCard({ api }: DockToStockCardProps) {
           <TrendChart
             name={t('overview.executive.trend.title')}
             kind="line"
+            lastValue="labelled"
             categories={weeks.map(({ weekStartsOn }) => formatPlainDate(weekStartsOn))}
             series={[
               {

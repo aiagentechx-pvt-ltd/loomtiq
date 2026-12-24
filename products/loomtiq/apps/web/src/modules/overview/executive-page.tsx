@@ -6,15 +6,22 @@ import {
   httpInventoryMeasuresApi,
   httpInventoryReadApi,
   httpStockCountApi,
-  StockByStateCard,
-  type StockByStateCardProps,
-  type StockByStateRead,
+  StockShareCard,
+  type StockShareCardProps,
+  type StockShareRead,
 } from '@loomtiq/inventory/ui';
 import { httpPurchasingApi, httpPurchasingMeasuresApi } from '@loomtiq/purchasing/ui';
 import { httpQualityApi } from '@loomtiq/quality/ui';
 import { ColumnPair } from '@loomtiq/ui/form';
-import { AccessDenied, PageFrame, useMessages, type Crumb } from '@loomtiq/ui/shell';
+import {
+  AccessDenied,
+  PageFrame,
+  useMessages,
+  type Crumb,
+  type PageFrameProps,
+} from '@loomtiq/ui/shell';
 import { useSession } from '../../session/session';
+import { knownBranchName } from '../../shell/scope-view';
 import { allows } from '../registry';
 import { DecisionsCard } from './decisions-card';
 import { DockToStockCard } from './dock-to-stock-card';
@@ -30,11 +37,12 @@ import { useExecutiveExport } from './use-executive-export';
 
 const crumbs: Crumb[] = [{ labelKey: 'nav.overview' }, { labelKey: 'nav.overview.executive' }];
 
-function StockCard(props: Omit<StockByStateCardProps, 'onRetry' | 'onRead'>) {
+function StockCard(props: Omit<StockShareCardProps, 'onRetry' | 'onRead'>) {
+  const t = useMessages();
   const { attempt, retry } = useRetry();
-  const [read, setRead] = useState<StockByStateRead>({ kind: 'loading' });
-  useExportedPart('stockByState', read, stockByStateRows);
-  return <StockByStateCard key={attempt} {...props} onRetry={retry} onRead={setRead} />;
+  const [read, setRead] = useState<StockShareRead>({ kind: 'loading' });
+  useExportedPart('stockByState', read, (shares) => stockByStateRows(t, shares));
+  return <StockShareCard key={attempt} {...props} onRetry={retry} onRead={setRead} />;
 }
 
 /** The API clients, made once for each time the page opens. */
@@ -136,13 +144,22 @@ function ExecutiveCards({ apis, rights, onOpenPath }: ExecutiveCardsProps) {
   );
 }
 
+/** The page says which branch it is about, once that branch's name has loaded. */
+function pageTitle(branch?: string): Pick<PageFrameProps, 'titleKey' | 'titleVars'> {
+  return branch === undefined
+    ? { titleKey: 'overview.executive.title' }
+    : { titleKey: 'overview.executive.titleOf', titleVars: { branch } };
+}
+
 /** Route chunk. The figures a manager looks at first; each tile and card needs its own grant. */
 export default function ExecutivePage() {
   const t = useMessages();
   const navigate = useNavigate();
   const apis = useExecutiveApis();
   const rights = useExecutiveRights();
-  const branchId = useSession().menu?.activeBranchId;
+  const { menu } = useSession();
+  const branchId = menu?.activeBranchId;
+  const branchName = menu && branchId ? knownBranchName(menu, branchId) : undefined;
   const [period, setPeriod] = useState<ReportPeriod>('last_30_days');
   const canSeePeriodMeasure =
     rights.canSeeArrivals || rights.canSeeInspections || rights.canSeeStockCounts;
@@ -157,7 +174,7 @@ export default function ExecutivePage() {
   return (
     <PageFrame
       crumbs={crumbs}
-      titleKey="nav.overview.executive"
+      {...pageTitle(branchName)}
       subtitle={t('overview.executive.subtitle')}
       actions={
         <ExecutiveFilters
