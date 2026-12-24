@@ -91,8 +91,8 @@ export class MemoryConnections {
     return this.byId.get(connectionId);
   }
 
-  /** A saved mapping set is a change of its connection, so the version goes up. */
-  mappingsSaved(connection: Connection, unitMappingsVersion: number): number {
+  /** A saved mapping set changes its connection: returns the connection's new version. */
+  setUnitMappingsVersion(connection: Connection, unitMappingsVersion: number): number {
     const version = connection.version + 1;
     this.byId.set(connection.connectionId, { ...connection, version, unitMappingsVersion });
     return version;

@@ -1,14 +1,20 @@
 import { useState } from 'react';
+import { inventoryReadLimits } from '@loomtiq/contracts';
 import { parseDecimal } from '@loomtiq/decimal';
 import { QuantityField, quantityText, SectionCard, type LookupOption } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import type { MappingRow } from './mapping-draft';
 
-const PLAIN_QUANTITY = /^(?:0|[1-9]\d*)(?:\.\d+)?$/;
+/** Every browser can format this many. More than a mapping can keep, so the verdict stays right. */
+const TYPED_DECIMALS_MAX = 20;
+/** A quantity sent is never negative, and `parseDecimal` throws on anything but plain digits. */
+const PLAIN_QUANTITY = new RegExp(
+  `^(?:0|[1-9]\\d{0,${inventoryReadLimits.integerDigits - 1}})(?:\\.\\d{1,${TYPED_DECIMALS_MAX}})?$`,
+);
 
 type QuantityFit = 'fits' | 'tooMany' | 'notANumber';
 
-/** The server's rule before it sends: zeros at the end do not count, and nothing is rounded. */
+/** The rule of `checkRecordDecimals` in `domain/unit-decimals.ts`: zeros at the end do not count, and nothing is rounded. */
 function quantityFit(value: string, decimals: string): QuantityFit {
   if (!PLAIN_QUANTITY.test(value)) {
     return 'notANumber';

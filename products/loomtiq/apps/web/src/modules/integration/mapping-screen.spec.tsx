@@ -104,6 +104,7 @@ describe('unit mapping', () => {
     const { api } = renderMapping({ connectionId: integrationSampleIds.failingConnection });
     const save = vi.spyOn(api, 'saveUnitMappings');
     expect(await screen.findByText('No unit is mapped yet.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
 
     await press('+ Add unit');
     await choose('Loomtiq unit', 1, 'Metre');
@@ -197,17 +198,20 @@ describe('unit mapping', () => {
     expect(checkCard()).toHaveTextContent(/fits\./);
   });
 
-  it.each(['12.', '12,5', '-1', '007'])('#504 TC3 gives no verdict on %s', async (text) => {
-    renderMapping();
-    await savedPage();
+  it.each(['12.', '12,5', '-1', '007', '123456789012345', `0.${'1'.repeat(101)}`])(
+    '#504 TC3 gives no verdict on %s',
+    async (text) => {
+      renderMapping();
+      await savedPage();
 
-    await checkQuantity(text);
+      await checkQuantity(text);
 
-    expect(screen.getByRole('textbox', { name: 'Quantity' })).toHaveAccessibleDescription(
-      'Enter a quantity such as 12.5.',
-    );
-    expect(within(checkCard()).getByRole('status')).toBeEmptyDOMElement();
-  });
+      expect(screen.getByRole('textbox', { name: 'Quantity' })).toHaveAccessibleDescription(
+        'Enter a quantity such as 12.5.',
+      );
+      expect(within(checkCard()).getByRole('status')).toBeEmptyDOMElement();
+    },
+  );
 
   it('#504 TC4 marks both rows of a repeated unit and sends nothing', async () => {
     const { api } = renderMapping();

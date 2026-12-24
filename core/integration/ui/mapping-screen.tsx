@@ -102,6 +102,8 @@ function MappingPage({ api, connectionId, ...form }: MappingScreenProps) {
   const mappings = useUnitMappings(api, connectionId);
   const { state, isLocked } = mappings;
   const ready = state.kind === 'ready' ? state : null;
+  // An empty first set would count as mapped, and every document would still stop.
+  const isNothingToSave = ready?.saved.version === 0 && ready.rows.length === 0;
   return (
     <PageFrame
       crumbs={mappingCrumbs}
@@ -116,7 +118,11 @@ function MappingPage({ api, connectionId, ...form }: MappingScreenProps) {
                 {t('integration.setup.discard')}
               </Button>
             ) : null}
-            <Button primary disabled={isLocked} onClick={() => mappings.save(ready)}>
+            <Button
+              primary
+              disabled={isLocked || isNothingToSave}
+              onClick={() => mappings.save(ready)}
+            >
               {t('integration.setup.save')}
             </Button>
           </div>
@@ -133,7 +139,7 @@ function MappingPage({ api, connectionId, ...form }: MappingScreenProps) {
   );
 }
 
-/** The units of one connection: their codes and decimals in the connected system, saved as a set. */
+/** The units of one connection: their codes and decimals in the external system, saved as a set. */
 export function MappingScreen(props: MappingScreenProps) {
   // Another connection starts afresh: no typed row or refusal of the last one stays.
   return <MappingPage key={props.connectionId} {...props} />;

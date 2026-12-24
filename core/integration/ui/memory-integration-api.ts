@@ -40,7 +40,10 @@ export class MemoryIntegrationApi implements IntegrationApi {
   constructor(options: MemoryIntegrationApiOptions = {}) {
     this.healthRows = options.withSampleConnections ? healthSample.rows : [];
     this.setup = new MemoryConnections(options.withSampleConnections ? connectionSamples : []);
-    this.mappings = new MemoryUnitMappings(this.setup, [unitMappingsSample]);
+    this.mappings = new MemoryUnitMappings(
+      this.setup,
+      options.withSampleConnections ? [unitMappingsSample] : [],
+    );
   }
 
   health(): Promise<Health> {

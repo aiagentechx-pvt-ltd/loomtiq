@@ -18,7 +18,7 @@ export interface UnitMappingTableProps {
   onChange: (rows: MappingRow[]) => void;
 }
 
-/** One row for each mapped unit: its code in the connected system and the decimals kept there. */
+/** One row for each mapped unit: its code in the external system and the decimals kept there. */
 export function UnitMappingTable({ rows, units, errors, onChange }: UnitMappingTableProps) {
   const t = useMessages();
   const tableRef = useRef<HTMLDivElement>(null);

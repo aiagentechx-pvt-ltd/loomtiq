@@ -28,6 +28,18 @@ function isMappingColumn(column: PropertyKey | undefined): column is keyof typeo
   return column !== undefined && Object.hasOwn(problemOfColumn, column);
 }
 
+/** The cell of each field the server can name, by the field's path in the command that was sent. */
+export function cellsBySentField(sentKeys: readonly string[]): Map<string, string> {
+  return new Map(
+    sentKeys.flatMap((key, index) =>
+      Object.keys(problemOfColumn).map((column): [string, string] => [
+        `rows.${index}.${column}`,
+        `${key}/${column}`,
+      ]),
+    ),
+  );
+}
+
 export function rowsOf(saved: UnitMappings): MappingRow[] {
   return saved.rows.map(({ unit, externalUnitCode, decimals }) => ({
     key: unit,

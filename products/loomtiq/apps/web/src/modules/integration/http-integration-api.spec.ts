@@ -99,27 +99,32 @@ describe('http integration api', () => {
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(`/v1/integration/connections/${connectionId}/test`);
   });
 
-  it('#504 TC1 reads the unit mapping of a connection, and TC2 posts a new set to the same path', async () => {
+  const mappingsPath = `/v1/integration/connections/${connectionId}/unit-mappings`;
+
+  it('#504 TC1 reads the unit mapping of a connection', async () => {
     const saved = await new MemoryIntegrationApi({ withSampleConnections: true }).unitMappings(
       connectionId,
     );
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(reply({ ['data']: saved }));
+
+    expect(await httpIntegrationApi(fetchImpl).unitMappings(connectionId)).toEqual(saved);
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(mappingsPath);
+  });
+
+  it('#504 TC2 posts a new unit mapping set to its connection', async () => {
     const fetchImpl = vi
       .fn<typeof fetch>()
-      .mockResolvedValueOnce(reply({ ['data']: saved }))
-      .mockResolvedValueOnce(reply({ ['data']: { commandId, connectionId, version: 3 } }));
-    const api = httpIntegrationApi(fetchImpl);
+      .mockResolvedValue(reply({ ['data']: { commandId, connectionId, version: 3 } }));
 
-    expect(await api.unitMappings(connectionId)).toEqual(saved);
-    const outcome = await api.saveUnitMappings({
+    const outcome = await httpIntegrationApi(fetchImpl).saveUnitMappings({
       commandId,
       connectionId,
       basedOnVersion: 2,
-      rows: saved.rows,
+      rows: [{ unit: 'KGM', externalUnitCode: 'KG', decimals: 2 }],
     });
 
     expect(outcome.ok).toBe(true);
-    const path = `/v1/integration/connections/${connectionId}/unit-mappings`;
-    expect(fetchImpl.mock.calls.map((call) => call[0])).toEqual([path, path]);
-    expect(fetchImpl.mock.calls[1]?.[1]?.method).toBe('POST');
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(mappingsPath);
+    expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('POST');
   });
 });

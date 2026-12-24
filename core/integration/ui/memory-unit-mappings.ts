@@ -5,7 +5,7 @@ import {
 } from '@loomtiq/contracts';
 import { writeRefusal } from '@loomtiq/write/envelope';
 import type { ConnectionResult, IntegrationWriteResult } from './integration-api';
-import { integrationSampleIds } from './integration-sample';
+import { samplePerson } from './integration-sample';
 import type { MemoryConnections } from './memory-connections';
 import { MemoryReceipts } from './memory-receipts';
 
@@ -40,11 +40,11 @@ export class MemoryUnitMappings {
       this.byConnection.set(connectionId, {
         connectionId,
         version,
-        savedBy: { id: integrationSampleIds.person, name: 'Sample person' },
+        savedBy: samplePerson,
         savedAt: new Date().toISOString(),
         rows: structuredClone(rows),
       });
-      const connectionVersion = this.connections.mappingsSaved(connection, version);
+      const connectionVersion = this.connections.setUnitMappingsVersion(connection, version);
       return { ok: true, result: { commandId, connectionId, version: connectionVersion } };
     });
   }

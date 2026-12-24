@@ -169,11 +169,13 @@ export const connectionSamples: readonly Connection[] = [
   },
 ];
 
+export const samplePerson = { id: integrationSampleIds.person, name: 'Sample person' };
+
 /** The set of the first sample connection: its version is that connection's `unitMappingsVersion`. */
 export const unitMappingsSample: UnitMappings = {
   connectionId: integrationSampleIds.healthyConnection,
   version: 2,
-  savedBy: { id: integrationSampleIds.person, name: 'Sample person' },
+  savedBy: samplePerson,
   savedAt: '2026-11-20T09:30:00.000Z',
   rows: [
     { unit: 'KGM', externalUnitCode: 'KG', decimals: 2 },
