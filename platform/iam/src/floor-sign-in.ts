@@ -10,7 +10,7 @@ import {
   type FloorPerson,
   type VerifiedTemporaryPin,
 } from './floor-check.js';
-import { floorActivity, NO_LIBRARY_LIMIT } from './floor-activity.js';
+import { floorActivity, FLOOR_ACTIVITY_PATH } from './floor-activity.js';
 import { floorDeviceRead } from './floor-device-read.js';
 import {
   findDeviceByCredential,
@@ -36,6 +36,8 @@ import {
   type FloorSignInOptions,
 } from './floor-session.js';
 import { setPinAtFloor } from './floor-set-pin.js';
+import { createFloorSignInLimit, FLOOR_SIGN_IN_PATH } from './floor-sign-in-limit.js';
+import { withoutLibraryLimit } from './library-limit.js';
 import { PASSWORD_POLICY } from './password-policy.js';
 import { createRequestLimiter } from './public-sign-in.js';
 import { pinCredential, verification } from './schema.js';
@@ -57,6 +59,11 @@ const floorSignInBody = z.object({
 
 type FloorSignInBody = z.infer<typeof floorSignInBody>;
 
+interface FloorSignInContext {
+  options: FloorSignInOptions;
+  limit: ReturnType<typeof createFloorSignInLimit>;
+}
+
 /** The person the body names, or null unless it names exactly one way. */
 function personOf(body: FloorSignInBody): FloorPerson | null {
   const named: FloorPerson[] = [];
@@ -73,17 +80,9 @@ function personOf(body: FloorSignInBody): FloorPerson | null {
   return named.length === 1 && only ? only : null;
 }
 
-/**
- * With no address to tell (the server always sets the peer), the device's customer shares one
- * bucket: never one that spans customers.
- */
-async function noAddressBucket(db: IamDatabase, deviceCredential: string): Promise<string> {
-  const device = await findDeviceByCredentialIncludingRevoked(db, deviceCredential);
-  return `unknown:${device?.organizationId ?? 'none'}`;
-}
-
-/** The checked body, the person it names and the client, or the generic 401. */
-async function readRequest(ctx: FloorContext, db: IamDatabase, options: FloorSignInOptions) {
+/** The checked body, the person it names and the client, or the generic 401; past a limit, the 429. */
+async function readRequest(ctx: FloorContext, db: IamDatabase, context: FloorSignInContext) {
+  const { options, limit } = context;
   const parsed = floorSignInBody.safeParse(ctx.body);
   if (!parsed.success) {
     return refuse();
@@ -93,8 +92,13 @@ async function readRequest(ctx: FloorContext, db: IamDatabase, options: FloorSig
     return refuse();
   }
   const { address, userAgent } = requestOrigin(ctx, options);
+  const device = await findDeviceByCredentialIncludingRevoked(db, parsed.data.deviceCredential);
+  // Before the check writes its attempt: a request that came too soon is no wrong PIN.
+  await limit.check({ device, address });
   const client = {
-    ip: address ?? (await noAddressBucket(db, parsed.data.deviceCredential)),
+    // With no address to tell (the server always sets the peer), the device's customer shares one
+    // bucket: never one that spans customers.
+    ip: address ?? `unknown:${device?.organizationId ?? 'none'}`,
     userAgent,
   };
   return { body: parsed.data, person, client };
@@ -166,11 +170,11 @@ async function issuePinChangeTicket(
   return issued ? ticket : refuse();
 }
 
-async function signInAtFloor(ctx: FloorContext, db: IamDatabase, options: FloorSignInOptions) {
+async function signInAtFloor(ctx: FloorContext, db: IamDatabase, context: FloorSignInContext) {
   ctx.setHeader('Cache-Control', 'no-store');
-  const { body, person, client } = await readRequest(ctx, db, options);
+  const { body, person, client } = await readRequest(ctx, db, context);
   const accepted = acceptedPerson(
-    await checkFloorCredential(options.iam(), {
+    await checkFloorCredential(context.options.iam(), {
       deviceCredential: body.deviceCredential,
       person,
       pin: body.pin,
@@ -209,17 +213,19 @@ async function signInAtFloor(ctx: FloorContext, db: IamDatabase, options: FloorS
 export function floorSignIn(db: IamDatabase, options: FloorSignInOptions): BetterAuthPlugin {
   // One limiter for the plugin's life: a limiter made per request would count nothing.
   const allowSetPin = createRequestLimiter();
+  const limit = createFloorSignInLimit(db, { trustedProxyHops: options.trustedProxyHops });
   return {
     id: 'floor-sign-in',
+    onRequest: async (request) => limit.refuseFlood(request),
     endpoints: {
       signInFloor: createAuthEndpoint(
-        '/sign-in/floor',
+        FLOOR_SIGN_IN_PATH,
         {
           method: 'POST',
           // Parsed in the handler, so a bad body is the same 401 as a wrong PIN, not a 400 that says which field.
           body: z.record(z.string(), z.unknown()),
         },
-        (ctx) => signInAtFloor(ctx, db, options),
+        (ctx) => signInAtFloor(ctx, db, { options, limit }),
       ),
       setFloorPin: createAuthEndpoint(
         '/sign-in/floor/set-pin',
@@ -233,6 +239,6 @@ export function floorSignIn(db: IamDatabase, options: FloorSignInOptions): Bette
       readFloorDevice: floorDeviceRead(db, { trustedProxyHops: options.trustedProxyHops }),
       reportFloorActivity: floorActivity(db, { trustedProxyHops: options.trustedProxyHops }),
     },
-    rateLimit: [NO_LIBRARY_LIMIT],
+    rateLimit: [withoutLibraryLimit(FLOOR_SIGN_IN_PATH), withoutLibraryLimit(FLOOR_ACTIVITY_PATH)],
   };
 }

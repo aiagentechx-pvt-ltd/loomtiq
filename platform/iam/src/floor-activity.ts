@@ -9,7 +9,7 @@ import { createRequestLimiter } from './public-sign-in.js';
 import { storedRefreshToken } from './revoke-user.js';
 import { oauthRefreshToken, session } from './schema.js';
 
-const FLOOR_ACTIVITY_PATH = '/floor/activity';
+export const FLOOR_ACTIVITY_PATH = '/floor/activity';
 
 /** One answer for a bad body, a token that is unknown or used, and a session that is over or not a floor session. */
 const NO_FLOOR_SESSION = {
@@ -37,17 +37,6 @@ const REPORTS_PER_MINUTE = 1000;
 const RETRY_AFTER_SECONDS = '60';
 /** With no client address (the server always sets the peer), every such report shares one bucket. */
 const NO_ADDRESS_KEY = 'unknown:floor-activity';
-
-/**
- * Lifts the library's own limit for this path. That one reads no peer address, so all handhelds
- * could share one count, and it starts again only after a pause that steady reports never make.
- * `floorActivity` has its own limit.
- */
-export const NO_LIBRARY_LIMIT = {
-  pathMatcher: (path: string) => path === FLOOR_ACTIVITY_PATH,
-  window: 1,
-  max: Number.MAX_SAFE_INTEGER,
-};
 
 /** The running floor session of a refresh token that was not used or revoked yet. */
 async function runningFloorSession(

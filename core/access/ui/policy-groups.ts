@@ -153,6 +153,13 @@ const POLICY_GROUPS: readonly PolicyGroup[] = [
         kind: 'boolean',
       },
       {
+        name: 'floor.signInsPerAddress',
+        labelKey: 'access.policy.field.floor.signInsPerAddress',
+        kind: 'number',
+        range: policyRanges['floor.signInsPerAddress'],
+        unitKey: 'access.policy.unit.everyTenSeconds',
+      },
+      {
         name: 'badge.lifetimeDays',
         labelKey: 'access.policy.field.badge.lifetimeDays',
         kind: 'number',

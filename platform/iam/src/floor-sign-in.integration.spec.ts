@@ -376,13 +376,13 @@ describe('floor sign-in endpoint (integration)', () => {
   it(
     'IAM-F02 TC4 five wrong PINs by badge and by code throttle the sixth attempt on both',
     async () => {
-      const device = await newDevice();
       const worker = await newWorker();
       const started = await startAuthorisation();
-      const attempt = (way: 'badge' | 'code', pin: string, address = nextAddress()) =>
+      // Each at its own device: one device may start only three sign-ins in ten seconds.
+      const attempt = async (way: 'badge' | 'code', pin: string, address = nextAddress()) =>
         signInFloor(
           {
-            deviceCredential: device.credential,
+            deviceCredential: (await newDevice()).credential,
             ...(way === 'badge'
               ? { badgeToken: worker.badgeToken }
               : { employeeCode: worker.employeeCode }),
@@ -680,7 +680,6 @@ describe('floor sign-in endpoint (integration)', () => {
       // The address may fail four times the account limit.
       await setThrottleAttempts(1);
       const addressLimit = 4;
-      const device = await newDevice();
       const worker = await newWorker();
       const started = await startAuthorisation();
       const address = nextAddress();
@@ -688,7 +687,8 @@ describe('floor sign-in endpoint (integration)', () => {
         await expectGenericRefusal(
           await signInFloor(
             {
-              deviceCredential: device.credential,
+              // Its own device: one device may start only three sign-ins in ten seconds.
+              deviceCredential: (await newDevice()).credential,
               employeeCode: `FL-NOBODY-${guess}`,
               pin: '0000',
               oauth_query: started.oauthQuery,
@@ -700,7 +700,7 @@ describe('floor sign-in endpoint (integration)', () => {
       await expectGenericRefusal(
         await signInFloor(
           {
-            deviceCredential: device.credential,
+            deviceCredential: (await newDevice()).credential,
             badgeToken: worker.badgeToken,
             pin: worker.pin,
             oauth_query: started.oauthQuery,
