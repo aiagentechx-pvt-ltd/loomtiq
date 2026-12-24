@@ -3,22 +3,13 @@ import { uuidv7 } from '@loomtiq/db';
 import { countingDatabase, useTestDatabase, type CountingDatabase } from '@loomtiq/testing';
 import { executeCommand } from '@loomtiq/write';
 import {
-  adjustCommand,
-  changeStatusCommand,
   finishCountingCommand,
-  generalIssueCommand,
-  issueToProductionCommand,
-  openingBalanceCommand,
   openStockCountCommand,
   postStockCountCommand,
-  productionReportCommand,
-  putAwayCommand,
   receiveStockCommand,
   recordCountedQuantitiesCommand,
-  returnFromProductionCommand,
   reverseMovementCommand,
   scrapCommand,
-  shipCommand,
   transferCommand,
 } from '../../index';
 import { movement } from '../../infra/schema';
@@ -38,6 +29,7 @@ import {
   unitCodeOf,
   useFixtureDatabase,
 } from './inventory-fixtures';
+import { entryCommands } from './entry-commands-fixture';
 import {
   BUSINESS_DATE,
   LEGACY_UNIT,
@@ -46,7 +38,6 @@ import {
   lineBody,
   oldFractionalStock,
   wholeStock,
-  type WholeStock,
 } from './old-stock-fixtures';
 import {
   finishBody,
@@ -82,223 +73,12 @@ beforeEach(async () => {
   unitCodeOf.clear();
 });
 
-function dispatch() {
-  return { type: 'dispatch', id: uuidv7(), code: 'DN-968' };
-}
-
 function tooPrecise(field: string) {
   return {
     refusalCode: inventoryCommandErrors.quantityTooPrecise.code,
     fields: [{ field, message: expect.stringContaining(`10.5 ${WHOLE_UNIT}, at most 0 decimals`) }],
   };
 }
-
-const entryCommands: {
-  name: string;
-  field: string;
-  run: (stock: WholeStock) => Promise<unknown>;
-}[] = [
-  {
-    name: 'receipt',
-    field: 'lines.0.quantity',
-    run: (stock) =>
-      runCommand(
-        receiveStockCommand({ branchId: branchId(), ports }),
-        lineBody(
-          [
-            {
-              itemId: stock.itemId,
-              variantId: null,
-              quantity: qty('10.5', WHOLE_UNIT),
-              toLocationId: stock.storage,
-            },
-          ],
-          { sourceDocument: null },
-        ),
-      ),
-  },
-  {
-    name: 'opening balance',
-    field: 'lines.0.quantity',
-    run: (stock) =>
-      runCommand(
-        openingBalanceCommand({ branchId: branchId(), ports }),
-        lineBody([
-          {
-            itemId: stock.itemId,
-            variantId: null,
-            quantity: qty('10.5', WHOLE_UNIT),
-            toLocationId: stock.storage,
-            status: 'available',
-          },
-        ]),
-      ),
-  },
-  {
-    name: 'put-away',
-    field: 'lines.0.quantity',
-    run: (stock) =>
-      runCommand(
-        putAwayCommand({ branchId: branchId(), ports }),
-        lineBody([
-          { stockKeyId: stock.keyId, quantity: qty('10.5', WHOLE_UNIT), toLocationId: stock.other },
-        ]),
-      ),
-  },
-  {
-    name: 'transfer',
-    field: 'lines.0.quantity',
-    run: (stock) =>
-      runCommand(
-        transferCommand({ branchId: branchId(), ports }),
-        lineBody([
-          { stockKeyId: stock.keyId, quantity: qty('10.5', WHOLE_UNIT), toLocationId: stock.other },
-        ]),
-      ),
-  },
-  {
-    name: 'issue to production',
-    field: 'lines.0.quantity',
-    run: (stock) =>
-      runCommand(
-        issueToProductionCommand({ branchId: branchId(), ports }),
-        lineBody(
-          [
-            {
-              stockKeyId: stock.keyId,
-              quantity: qty('10.5', WHOLE_UNIT),
-              toLocationId: stock.floor,
-            },
-          ],
-          { sourceDocument: null },
-        ),
-      ),
-  },
-  {
-    name: 'return from production',
-    field: 'lines.0.quantity',
-    run: (stock) =>
-      runCommand(
-        returnFromProductionCommand({ branchId: branchId(), ports }),
-        lineBody(
-          [
-            {
-              stockKeyId: stock.keyId,
-              quantity: qty('10.5', WHOLE_UNIT),
-              toLocationId: stock.storage,
-            },
-          ],
-          { sourceDocument: null },
-        ),
-      ),
-  },
-  {
-    name: 'general issue',
-    field: 'lines.0.quantity',
-    run: (stock) =>
-      runCommand(
-        generalIssueCommand({ branchId: branchId(), ports }),
-        lineBody([{ stockKeyId: stock.keyId, quantity: qty('10.5', WHOLE_UNIT) }], {
-          reasonCode: 'sample',
-        }),
-      ),
-  },
-  {
-    name: 'scrap',
-    field: 'lines.0.quantity',
-    run: (stock) =>
-      runCommand(
-        scrapCommand({ branchId: branchId(), ports }),
-        lineBody([{ stockKeyId: stock.keyId, quantity: qty('10.5', WHOLE_UNIT) }], {
-          reasonCode: 'write_off',
-        }),
-      ),
-  },
-  {
-    name: 'ship',
-    field: 'lines.0.quantity',
-    run: (stock) =>
-      runCommand(
-        shipCommand({ branchId: branchId(), ports }),
-        lineBody([{ stockKeyId: stock.keyId, quantity: qty('10.5', WHOLE_UNIT) }], {
-          sourceDocument: dispatch(),
-        }),
-      ),
-  },
-  {
-    name: 'positive adjustment',
-    field: 'lines.0.quantity',
-    run: (stock) =>
-      runCommand(
-        adjustCommand({ branchId: branchId(), ports }),
-        lineBody([{ stockKeyId: stock.keyId, quantity: qty('10.5', WHOLE_UNIT) }], {
-          reasonCode: 'count_variance',
-        }),
-      ),
-  },
-  {
-    name: 'negative adjustment',
-    field: 'lines.0.quantity',
-    run: (stock) =>
-      runCommand(
-        adjustCommand({ branchId: branchId(), ports }),
-        lineBody([{ stockKeyId: stock.keyId, quantity: qty('-10.5', WHOLE_UNIT) }], {
-          reasonCode: 'count_variance',
-        }),
-      ),
-  },
-  {
-    name: 'status change',
-    field: 'lines.0.quantity',
-    run: (stock) =>
-      runCommand(
-        changeStatusCommand({ branchId: branchId(), ports }),
-        lineBody(
-          [
-            {
-              stockKeyId: stock.keyId,
-              quantity: qty('10.5', WHOLE_UNIT),
-              toStatus: 'damaged',
-              toStatusReason: null,
-            },
-          ],
-          { reasonCode: 'write_off', dispositionId: null },
-        ),
-      ),
-  },
-  {
-    name: 'production report consumed line',
-    field: 'consumed.0.quantity',
-    run: (stock) =>
-      runCommand(productionReportCommand({ branchId: branchId(), ports }), {
-        commandId: uuidv7(),
-        businessDate: BUSINESS_DATE,
-        sourceDocument: { type: 'cut_order', id: null, code: 'CO-968' },
-        consumed: [{ stockKeyId: stock.keyId, quantity: qty('10.5', WHOLE_UNIT) }],
-        produced: [],
-      }),
-  },
-  {
-    name: 'production report produced line',
-    field: 'produced.0.quantity',
-    run: (stock) =>
-      runCommand(productionReportCommand({ branchId: branchId(), ports }), {
-        commandId: uuidv7(),
-        businessDate: BUSINESS_DATE,
-        sourceDocument: { type: 'cut_order', id: null, code: 'CO-968' },
-        consumed: [],
-        produced: [
-          {
-            itemId: stock.itemId,
-            variantId: null,
-            quantity: qty('10.5', WHOLE_UNIT),
-            toLocationId: stock.storage,
-            status: 'available',
-          },
-        ],
-      }),
-  },
-];
 
 describe('#968 entered quantity decimals', () => {
   it.each(entryCommands)(
@@ -307,7 +87,9 @@ describe('#968 entered quantity decimals', () => {
       const stock = await wholeStock();
       const movementsBefore = await countRows(movement);
 
-      await expect(run(stock)).rejects.toMatchObject(tooPrecise(field));
+      await expect(run(stock, { quantity: qty('10.5', WHOLE_UNIT), ports })).rejects.toMatchObject(
+        tooPrecise(field),
+      );
 
       expect(await countRows(movement)).toBe(movementsBefore);
       expect(await balanceOf(stock.keyId)).toBe('10.000000');

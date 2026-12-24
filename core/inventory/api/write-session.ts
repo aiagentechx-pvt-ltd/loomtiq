@@ -7,7 +7,7 @@ import type { SignedIn } from './request';
 export function writePorts(deps: { readonly ports: InventoryPorts }): InventoryPorts {
   return {
     unitCodes: deps.ports.unitCodes,
-    ...(deps.ports.unitDecimals && { unitDecimals: deps.ports.unitDecimals }),
+    entryDecimals: deps.ports.entryDecimals,
     ...(deps.ports.confirmRelease && { confirmRelease: deps.ports.confirmRelease }),
     companyOfBranch: deps.ports.companyOfBranch,
     trackingDefinitions: deps.ports.trackingDefinitions,

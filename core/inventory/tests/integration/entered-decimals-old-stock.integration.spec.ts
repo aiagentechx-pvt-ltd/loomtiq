@@ -17,6 +17,7 @@ import {
   shipHandlingUnitsCommand,
   transferHandlingUnitsCommand,
 } from '../../index';
+import type { EnteredUnits, EntryDecimals } from '../../application/ports';
 import { allocate, raise, receive } from './allocation-fixtures';
 import { DAY, factoryAt, receiveAt, unitReads } from './handling-unit-fixtures';
 import {
@@ -86,8 +87,13 @@ function becomeWholeSince(known: ReadonlySet<string>) {
 describe('#968 tenant unit codes', () => {
   const tenantPorts = {
     ...ports,
-    unitDecimals: async (_tx: unknown, codes: readonly string[]) =>
-      new Map(codes.flatMap((code) => (code === 'PCS' ? [[code, 0] as const] : []))),
+    entryDecimals: async (_tx: unknown, { unitCodes }: EnteredUnits) =>
+      new Map<string, EntryDecimals>(
+        unitCodes.map((code) => [
+          code,
+          code === 'PCS' ? { kind: 'unit_list', decimals: 0 } : { kind: 'not_listed' },
+        ]),
+      ),
   };
 
   it('#968 TC1 refuses 10.5 of a tenant unit code the unit table gives 0 decimals', async () => {

@@ -16,14 +16,10 @@ import {
   WriteErrorCode,
   writeErrorMessage,
   type CommandDefinition,
+  type CommandSession,
 } from '@loomtiq/write';
 import { z } from 'zod';
-import {
-  adjustmentSave,
-  issueGeneralSave,
-  scrapSave,
-  shipSave,
-} from '../domain/permissions';
+import { adjustmentSave, issueGeneralSave, scrapSave, shipSave } from '../domain/permissions';
 import { refuseTooManyDecimals } from './line-support';
 import type { InventoryPorts } from './ports';
 import { postSinkLines, type SinkCommand } from './post-sink';
@@ -33,6 +29,11 @@ export interface SinkStockFactoryInput {
   /** The principal's active branch, never a body field. */
   readonly branchId: string;
   readonly ports: InventoryPorts;
+  /**
+   * Set by a host whose caller checked the quantities when it stored them, such as a dispatch when it
+   * was made. It is never a body field and no route sets it.
+   */
+  readonly quantitiesAlreadyChecked?: true;
 }
 
 /** Only a positive adjustment adds stock; every other line takes it from its key. */
@@ -42,7 +43,7 @@ function takesStock(movementType: string, line: SinkCommand['lines'][number]): b
 
 /** Refuses a too precise typed quantity, then posts the lines with the lookups it read. */
 async function postEnteredSink(
-  session: Parameters<typeof postSinkLines>[0],
+  session: Parameters<typeof postSinkLines>[0] & Pick<CommandSession<unknown>, 'scope'>,
   factory: SinkStockFactoryInput,
   movementType: string,
 ): Promise<MovementResult> {
@@ -52,15 +53,18 @@ async function postEnteredSink(
     itemIds: [],
     locationIds: [],
   });
-  await refuseTooManyDecimals(
-    session.tx,
-    { ports: factory.ports, unitCodes: lookups.unitCodes },
-    command.lines.map((line, index) => ({
-      field: `lines.${index}`,
-      quantity: line.quantity,
-      ...(takesStock(movementType, line) && { takenFromKeyId: line.stockKeyId }),
-    })),
-  );
+  if (factory.quantitiesAlreadyChecked !== true) {
+    await refuseTooManyDecimals(
+      session,
+      { ...factory, unitCodes: lookups.unitCodes },
+      command.lines.map((line, index) => ({
+        field: `lines.${index}`,
+        quantity: line.quantity,
+        item: lookups.itemOfKey(line.stockKeyId),
+        ...(takesStock(movementType, line) && { takenFromKeyId: line.stockKeyId }),
+      })),
+    );
+  }
   const stored = await postSinkLines(session, factory, { type: movementType, command, lookups });
   return { commandId: command.commandId, movementId: stored.movementId, lineIds: stored.lineIds };
 }
@@ -94,11 +98,7 @@ function sinkCommand<Input extends SinkBody>(options: {
         });
       }
       const command: SinkCommand = session.input;
-      const posted = await postEnteredSink(
-        { tx: session.tx, stamp: session.stamp, actor: session.actor, input: command },
-        factory,
-        movementType,
-      );
+      const posted = await postEnteredSink({ ...session, input: command }, factory, movementType);
       return {
         result: posted,
         auditedRows: [

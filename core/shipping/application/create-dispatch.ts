@@ -129,7 +129,7 @@ export function createDispatchCommand(
     resultSchema: dispatchResultSchema,
     handle: async ({ tx, input, scope, stamp }) => {
       assertBranchInScope(scope, branchId);
-      const facts = await describeLines(tx, ports, input.lines);
+      const facts = await describeLines({ tx, scope }, options, input.lines);
       const checked = checkLines(input.lines, { branchId, facts });
       assertKeyCount(checked);
       assertNotOnOtherDispatches(

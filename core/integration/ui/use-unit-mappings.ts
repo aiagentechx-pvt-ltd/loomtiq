@@ -10,7 +10,8 @@ import {
   type CellProblems,
   type MappingRow,
 } from './mapping-draft';
-import { useSetupCommands, type CommandProblem } from './use-setup-commands';
+import type { CommandProblem } from './use-one-command';
+import { useSetupCommands } from './use-setup-commands';
 
 export interface ReadyMappings {
   kind: 'ready';

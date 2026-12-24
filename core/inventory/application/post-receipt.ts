@@ -1,5 +1,4 @@
 import { type ReceiveCommand } from '@loomtiq/contracts';
-import type { AppDatabase } from '@loomtiq/db';
 import { type CommandSession } from '@loomtiq/write';
 import { locationTypeSchema } from '../domain/location-type';
 import { checkMovementLine, coreMovementTypes, type MovementType } from '../domain/movement-type';
@@ -99,12 +98,12 @@ function prepareLine(
 }
 
 function refuseTooPreciseLines(
-  tx: AppDatabase,
-  checked: { context: ReceiptContext; lookups: PostingLookups },
-  lines: readonly ReceiveLine[],
+  session: CommandSession<ReceiveCommand>,
+  context: ReceiptContext,
+  lookups: PostingLookups,
 ): Promise<void> {
-  const units = { ports: checked.context.ports, unitCodes: checked.lookups.unitCodes };
-  return refuseTooManyDecimals(tx, units, newQuantities(lines));
+  const check = { ...context, unitCodes: lookups.unitCodes };
+  return refuseTooManyDecimals(session, check, newQuantities(session.input.lines, lookups));
 }
 
 export type PostedReceipt = PostedInbound;
@@ -133,7 +132,7 @@ export async function postReceipt(
     itemIds,
     locationIds: lines.map((line) => line.toLocationId),
   });
-  await refuseTooPreciseLines(session.tx, { context, lookups }, lines);
+  await refuseTooPreciseLines(session, context, lookups);
   const inspectionRequired = await findInspectionRequiredForItems(session.tx, itemIds);
   const tracking = {
     definitions: context.ports.trackingDefinitions(),

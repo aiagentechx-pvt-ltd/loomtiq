@@ -120,9 +120,9 @@ export async function postOpening(
     locationIds: lines.map((line) => line.toLocationId),
   });
   await refuseTooManyDecimals(
-    session.tx,
-    { ports: context.ports, unitCodes: lookups.unitCodes },
-    newQuantities(lines),
+    session,
+    { ...context, unitCodes: lookups.unitCodes },
+    newQuantities(lines, lookups),
   );
   const tracking = {
     definitions: context.ports.trackingDefinitions(),

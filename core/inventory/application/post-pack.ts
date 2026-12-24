@@ -252,18 +252,18 @@ async function storeKeptPlaceLedger(
 
 async function loadCheckedLookups(
   session: CommandSession<PackCommand | UnpackCommand>,
-  ports: InventoryPorts,
+  context: Pick<PackContext, 'ports' | 'branchId'>,
 ) {
   const { lines } = session.input;
-  const lookups = await loadPostingLookups(session.tx, ports, {
+  const lookups = await loadPostingLookups(session.tx, context.ports, {
     stockKeyIds: lines.map((line) => line.stockKeyId),
     itemIds: [],
     locationIds: [],
   });
   await refuseTooManyDecimals(
-    session.tx,
-    { ports: ports, unitCodes: lookups.unitCodes },
-    quantitiesTakenFrom(lines),
+    session,
+    { ...context, unitCodes: lookups.unitCodes },
+    quantitiesTakenFrom(lines, lookups),
   );
   return lookups;
 }
@@ -284,7 +284,7 @@ export async function postPack(
     input.handlingUnit.kind === 'existing'
       ? await existingTarget(targetSession, input.handlingUnit.handlingUnitId)
       : await newTarget(targetSession, input.handlingUnit, definitions);
-  const lookups = await loadCheckedLookups(session, context.ports);
+  const lookups = await loadCheckedLookups(session, context);
   const policies = await findTrackingDimensionsForItems(
     tx,
     input.lines.flatMap((line) => lookups.stockKey(line.stockKeyId)?.itemId ?? []),
@@ -328,7 +328,7 @@ export async function postUnpack(
   session: CommandSession<UnpackCommand>,
   context: PackContext,
 ): Promise<PlaceResult> {
-  const lookups = await loadCheckedLookups(session, context.ports);
+  const lookups = await loadCheckedLookups(session, context);
   const unpack = movementTypeNamed(UNPACK_KEY);
   const drafts = session.input.lines.map((line, index) => {
     const field = `lines.${index}`;

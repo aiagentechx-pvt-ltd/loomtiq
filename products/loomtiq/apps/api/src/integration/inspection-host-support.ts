@@ -93,6 +93,7 @@ function shiftStarter(database: TestDatabase, issuerOf: () => TestIssuer) {
     return {
       seeded,
       branchId: seeded.branchId,
+      ownerIdentity: { tenantId: owner.tenantId, userId: owner.id },
       owner: await issuerOf().issueAccessToken({
         id: owner.id,
         tenantId: owner.tenantId,
