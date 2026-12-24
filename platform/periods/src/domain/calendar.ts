@@ -1,5 +1,6 @@
 import { PeriodError } from './errors';
 
+const MS_PER_DAY = 86_400_000;
 const BUSINESS_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 /** A business date is a plain `YYYY-MM-DD` calendar date, never a timestamp. */
@@ -17,10 +18,19 @@ export function assertBusinessDate(value: string): void {
 
 /** The business date `days` after `date` (before it when negative). Calendar arithmetic only: no clock, no time zone. */
 export function addDaysToBusinessDate(date: string, days: number): string {
-  assertBusinessDate(date);
-  const [year = 0, month = 0, day = 0] = date.split('-').map(Number);
-  const moved = utcDay(year, month, day + days);
+  const moved = utcDayOf(date);
+  moved.setUTCDate(moved.getUTCDate() + days);
   return isoDate(moved.getUTCFullYear(), moved.getUTCMonth() + 1, moved.getUTCDate());
+}
+
+/** 0 for Monday to 6 for Sunday. */
+export function daysSinceMonday(date: string): number {
+  return (utcDayOf(date).getUTCDay() + 6) % 7;
+}
+
+/** How many days `to` is after `from`. */
+export function daysBetween(from: string, to: string): number {
+  return (utcDayOf(to).getTime() - utcDayOf(from).getTime()) / MS_PER_DAY;
 }
 
 export interface PeriodDraft {
@@ -76,6 +86,12 @@ export function buildMonthlyFiscalYear(startMonth: number, startYear: number): F
 /** The calendar day at UTC midnight; `day` may overflow into other months. */
 function utcDay(year: number, month: number, day: number): Date {
   return new Date(Date.UTC(year, month - 1, day));
+}
+
+function utcDayOf(date: string): Date {
+  assertBusinessDate(date);
+  const [year = 0, month = 0, day = 0] = date.split('-').map(Number);
+  return utcDay(year, month, day);
 }
 
 function isoDate(year: number, month: number, day: number): string {

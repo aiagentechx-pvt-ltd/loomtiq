@@ -7,6 +7,14 @@ export {
   type PeriodDraft,
 } from './domain/calendar';
 export {
+  reportWindowsOf,
+  weekStartOf,
+  weekStartsOf,
+  type DateWindow,
+  type ReportPeriod,
+  type ReportWindows,
+} from './domain/report-window';
+export {
   assertPostable,
   assertTransition,
   PERIOD_STATUSES,
