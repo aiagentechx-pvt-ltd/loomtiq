@@ -55,6 +55,18 @@ export const storedRuns = () =>
 export const changeConnection = (values: Partial<typeof connection.$inferInsert>) =>
   asUser(database, administrator(), (tx) => tx.update(connection).set(values));
 
+/** Changes the deliveries that have this id or status. */
+export const changeDeliveries = (
+  where: { readonly id: string } | { readonly status: NonNullable<NewDelivery['status']> },
+  values: Partial<typeof delivery.$inferInsert>,
+) =>
+  asUser(database, administrator(), (tx) =>
+    tx
+      .update(delivery)
+      .set(values)
+      .where('id' in where ? eq(delivery.id, where.id) : eq(delivery.status, where.status)),
+  );
+
 /** As when the worker of every open run stopped long ago. */
 export const expireRuns = () =>
   asUser(database, administrator(), (tx) => tx.update(run).set({ leaseUntil: switchedOnAt }));
