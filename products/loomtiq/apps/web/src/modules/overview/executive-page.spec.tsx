@@ -2,7 +2,7 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
-import type { InboundSummary, WorklistRow } from '@loomtiq/contracts';
+import type { ArrivalPackages, InboundSummary, WorklistRow } from '@loomtiq/contracts';
 import { integrationSampleIds, MemoryIntegrationApi } from '@loomtiq/integration/ui';
 import { MemoryInventoryMeasuresApi, MemoryInventoryReadApi } from '@loomtiq/inventory/ui';
 import { MemoryPurchasingMeasuresApi, MemoryPurchasingReadApi } from '@loomtiq/purchasing/ui';
@@ -82,6 +82,12 @@ const summary: InboundSummary = {
   nextSevenDaysTotal: 9,
 };
 
+const arrivalPackages: ArrivalPackages = {
+  expectedNextSevenDays: 320,
+  atGateOrUnloading: 45,
+  receiptOpen: 60,
+};
+
 /** Requests in the given states, numbered IR-1, IR-2 and so on; the last one has no due date. */
 function requestsIn(states: readonly WorklistRow['state'][]): WorklistRow[] {
   return states.map((state, index) => ({
@@ -112,17 +118,20 @@ function usePorts(rows: readonly WorklistRow[] = sixToDecide) {
   purchasing.inboundSummary = vi.fn(() => Promise.resolve(summary));
   const quality = new MemoryQualityReadApi(rows);
   const inventory = new MemoryInventoryReadApi();
-  const receivingMeasures = new MemoryPurchasingMeasuresApi({
-    last_30_days: receivingSample,
-    this_week: receivingSample,
-    quarter_to_date: {
-      ...receivingSample,
-      dockToStock: {
-        ...receivingSample.dockToStock,
-        current: receivingSample.dockToStock.previous,
+  const receivingMeasures = new MemoryPurchasingMeasuresApi(
+    {
+      last_30_days: receivingSample,
+      this_week: receivingSample,
+      quarter_to_date: {
+        ...receivingSample,
+        dockToStock: {
+          ...receivingSample.dockToStock,
+          current: receivingSample.dockToStock.previous,
+        },
       },
     },
-  });
+    arrivalPackages,
+  );
   const stockMeasures = new MemoryInventoryMeasuresApi();
   const integration = new MemoryIntegrationApi({ withSampleConnections: true });
   const apis = { purchasing, quality, inventory, receivingMeasures, stockMeasures, integration };
