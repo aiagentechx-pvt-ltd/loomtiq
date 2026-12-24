@@ -47,7 +47,7 @@ describe('read variant and lot codes', () => {
     });
   }
 
-  it('#501 gives the code of each variant and lot, and leaves an unknown id out', async () => {
+  it('#501 TC1 gives the code of each variant and lot, and leaves an unknown id out', async () => {
     const seeded = await seedVariantAndLot();
 
     expect(await codesSeenBy(clerk(), seeded)).toEqual({
@@ -56,7 +56,7 @@ describe('read variant and lot codes', () => {
     });
   });
 
-  it("#501 leaves out another tenant's variant and lot", async () => {
+  it("#501 TC1 leaves out another tenant's variant and lot", async () => {
     const seeded = await seedVariantAndLot();
     const [, otherTenant] = database.fixture.tenants;
     if (!otherTenant) {

@@ -10,7 +10,7 @@ describe('findBranchCodes', () => {
     await applyOrgSeed(database.adminUrl, database.fixture);
   });
 
-  it("#501 gives the code of each visible branch and leaves another tenant's out", async () => {
+  it("#501 TC1 gives the code of each visible branch and leaves another tenant's out", async () => {
     const home = database.fixture.tenants[0];
     const away = database.fixture.tenants[1];
     if (!home || !away) {
@@ -23,7 +23,7 @@ describe('findBranchCodes', () => {
     );
   });
 
-  it("#501 leaves out a branch outside the caller's own scope", async () => {
+  it("#501 TC1 leaves out a branch outside the caller's own scope", async () => {
     const home = database.fixture.tenants[0];
     const branchUser = home?.users.branch[0];
     if (!home || branchUser?.assignment.level !== 'branch') {
