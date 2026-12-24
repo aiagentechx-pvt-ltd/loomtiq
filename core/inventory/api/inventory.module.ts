@@ -14,6 +14,7 @@ import { AllocationController } from './allocation.controller';
 import { HandlingUnitController } from './handling-unit.controller';
 import { InventoryController } from './inventory.controller';
 import { MaterialRequestController } from './material-request.controller';
+import { MeasuresController } from './measures.controller';
 import { MovementController } from './movement.controller';
 import { StockCountController } from './stock-count.controller';
 import { INVENTORY_DEPS, INVENTORY_OWNS_POOL, INVENTORY_POOL } from './tokens';
@@ -50,6 +51,7 @@ export class InventoryModule {
         MaterialRequestController,
         StockCountController,
         AllocationController,
+        MeasuresController,
       ],
       providers: [
         { provide: INVENTORY_DEPS, useValue: deps },
