@@ -39,8 +39,8 @@ export function appliesOn(row: Pick<ValueRow, 'validFrom' | 'validTo'>, asOf: st
   return row.validFrom <= asOf && (row.validTo === null || asOf < row.validTo);
 }
 
-/** False for a value cleared on the day it starts: the row stays as history and never applied. */
-export function everApplied(row: Pick<ValueRow, 'validFrom' | 'validTo'>): boolean {
+/** False for a value cleared on the day it starts: the row stays as history and never applies. */
+export function appliesOnSomeDay(row: Pick<ValueRow, 'validFrom' | 'validTo'>): boolean {
   return row.validTo === null || row.validTo > row.validFrom;
 }
 

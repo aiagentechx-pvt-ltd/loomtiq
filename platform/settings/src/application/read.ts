@@ -10,11 +10,10 @@ import { listRows } from '../../infra/repository';
 import type { AttributeDefinition, GroupDefinition } from '../domain/group';
 import {
   appliesOn,
-  everApplied,
+  appliesOnSomeDay,
   lockAbove,
   resolveAttribute,
   type Origin,
-  type ValueRow,
 } from '../domain/resolve';
 import {
   assertInAssignment,
@@ -24,7 +23,7 @@ import {
   type Chain,
   type SettingsDeps,
 } from './hierarchy';
-import { toRecord, type SettingRecord } from './record';
+import { toRecord, valueRow, type SettingRecord } from './record';
 
 export interface ReadCaller {
   readonly db: AppDatabase;
@@ -113,19 +112,6 @@ export function requireAttribute(group: GroupDefinition, key: string): Attribute
   return attribute;
 }
 
-function valueRow(row: SettingRow): ValueRow {
-  return {
-    id: row.id,
-    scopeUnitId: row.scopeUnitId,
-    scopeLevel: row.scopeLevel,
-    value: row.value,
-    locked: row.locked,
-    validFrom: row.validFrom,
-    validTo: row.validTo,
-    version: row.version,
-  };
-}
-
 function withName(origin: Origin, chain: Chain): ResolvedOrigin {
   if (origin.kind === 'default') {
     return origin;
@@ -146,7 +132,7 @@ function ownRecord(rows: readonly SettingRow[], attribute: string, target: strin
 /** The last value planned at exactly the target scope to start after `asOf`, or null. */
 function plannedRecord(rows: readonly SettingRow[], target: string, asOf: string) {
   const planned = rows
-    .filter((row) => row.scopeUnitId === target && row.validFrom > asOf && everApplied(row))
+    .filter((row) => row.scopeUnitId === target && row.validFrom > asOf && appliesOnSomeDay(row))
     .sort((a, b) => b.validFrom.localeCompare(a.validFrom))[0];
   return planned ? toRecord(planned) : null;
 }

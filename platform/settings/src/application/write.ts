@@ -11,6 +11,7 @@ import {
   type CommandDefinition,
   type CommandSession,
   type WriteCaller,
+  type WriteStamp,
 } from '@loomtiq/write';
 import {
   insertValue,
@@ -21,10 +22,10 @@ import {
   type ValueKey,
 } from '../../infra/repository';
 import { checkValue, type GroupDefinition } from '../domain/group';
-import { everApplied, lockAbove, type ValueRow } from '../domain/resolve';
+import { appliesOnSomeDay, lockAbove } from '../domain/resolve';
 import { assertInAssignment, chainFor, todayFor, type Chain, type SettingsDeps } from './hierarchy';
 import { requireAttribute, requireGroup, subjectKeyOf } from './read';
-import { settingRecordSchema, toRecord, type SettingRecord } from './record';
+import { settingRecordSchema, toRecord, valueRow, type SettingRecord } from './record';
 
 export const settingMessages = {
   scopeLevel: 'This attribute cannot be set at this level.',
@@ -87,19 +88,6 @@ function invalid(field: string, message: string): WriteError {
   });
 }
 
-function valueRows(rows: readonly SettingRow[]): ValueRow[] {
-  return rows.map((row) => ({
-    id: row.id,
-    scopeUnitId: row.scopeUnitId,
-    scopeLevel: row.scopeLevel,
-    value: row.value,
-    locked: row.locked,
-    validFrom: row.validFrom,
-    validTo: row.validTo,
-    version: row.version,
-  }));
-}
-
 async function refuseBelowLock(
   tx: AppDatabase,
   key: ValueKey,
@@ -107,7 +95,7 @@ async function refuseBelowLock(
 ): Promise<void> {
   const scopeUnitIds = on.chain.map((link) => link.unitId);
   const rows = await listRows(tx, key.groupKey, key.subjectKey, scopeUnitIds);
-  const mine = valueRows(rows.filter((row) => row.attributeKey === key.attributeKey));
+  const mine = rows.filter((row) => row.attributeKey === key.attributeKey).map(valueRow);
   if (lockAbove(on.chain, mine, on.date) !== null) {
     throw invalid(key.attributeKey, settingMessages.locked);
   }
@@ -122,23 +110,36 @@ function staleVersion(): WriteError {
   return new WriteError(WriteErrorCode.conflict, writeErrorMessage(WriteErrorCode.conflict));
 }
 
-interface StoredValue {
-  readonly latest: SettingRow | null;
+interface ValueHistory {
+  /** The rows that apply on some day, the latest start first. */
+  readonly rows: readonly SettingRow[];
   /** Above every version this key ever had, so a version read before a change never matches again. */
   readonly nextVersion: number;
 }
 
-async function storedValue(tx: AppDatabase, key: ValueKey): Promise<StoredValue> {
-  const history = await listHistory(tx, key);
+async function readHistory(tx: AppDatabase, key: ValueKey): Promise<ValueHistory> {
+  const rows = await listHistory(tx, key);
   return {
-    latest: history.find(everApplied) ?? null,
-    nextVersion: Math.max(0, ...history.map((row) => row.version)) + 1,
+    rows: rows.filter(appliesOnSomeDay),
+    nextVersion: Math.max(0, ...rows.map((row) => row.version)) + 1,
   };
 }
 
-/** Whether the latest value has not ended by `date`. */
-function runsOn(latest: SettingRow | null, date: string): latest is SettingRow {
-  return latest !== null && (latest.validTo === null || latest.validTo > date);
+/** True also for a value that only starts after `date`. */
+function hasNotEndedBy(row: SettingRow | undefined, date: string): row is SettingRow {
+  return row !== undefined && (row.validTo === null || row.validTo > date);
+}
+
+/** A null version means the user saw no value, so one that has not ended is news to them. */
+function isStale(
+  version: number | null,
+  latest: SettingRow | undefined,
+  validFrom: string,
+): boolean {
+  if (version === null) {
+    return hasNotEndedBy(latest, validFrom);
+  }
+  return latest?.version !== version;
 }
 
 function requirePermission({ deps, permissionKey, target }: SettingWrite): {
@@ -231,72 +232,79 @@ async function startDate(
   return validFrom;
 }
 
-function auditedEnd(row: SettingRow, validTo: string): AuditedRow {
+function auditedEnd(row: SettingRow, validTo: string | null): AuditedRow {
   return {
     entity: 'setting_value',
     entityId: row.id,
     action: 'update',
+    outcome: 'updated',
     branchId: null,
     fields: [{ field: 'valid_to', before: row.validTo, after: validTo }],
   };
 }
 
-function auditedSet(
-  action: 'insert' | 'update',
-  row: SettingRow,
-  before: SettingRow | null,
-): AuditedRow {
+/** `before` is the value this one takes over from, also for a new row, so one entry shows both. */
+function auditedValue(row: SettingRow, before: SettingRow | undefined): AuditedRow {
+  const isReplaced = row.id === before?.id;
   return {
     entity: 'setting_value',
     entityId: row.id,
-    action,
+    action: isReplaced ? 'update' : 'insert',
+    outcome: isReplaced ? 'updated' : 'created',
     branchId: null,
     fields: [
       { field: 'value', before: asAudit(before?.value ?? null), after: asAudit(row.value) },
       { field: 'locked', before: before?.locked ?? null, after: row.locked },
-      {
-        field: 'valid_from',
-        before: action === 'insert' ? null : row.validFrom,
-        after: row.validFrom,
-      },
+      { field: 'valid_from', before: before?.validFrom ?? null, after: row.validFrom },
       { field: 'valid_to', before: before?.validTo ?? null, after: row.validTo },
     ],
   };
 }
 
-interface Stored {
+interface Outcome {
   readonly row: SettingRow;
   readonly auditedRows: readonly AuditedRow[];
 }
 
-/**
- * The value applies from its start until a later one: a planned end of the row it replaces goes.
- * Replaces the value that starts on the same date, or ends the running one and adds a new row.
- */
-async function storeValue(
-  session: CommandSession<SetSettingInput>,
-  scope: WriteScope,
-  start: { validFrom: string; stored: StoredValue },
-): Promise<Stored> {
-  const { tx, input } = session;
-  const { validFrom, stored } = start;
-  const stamp = { ...session.stamp, version: stored.nextVersion };
-  const { latest } = stored;
-  const running = runsOn(latest, validFrom);
-  if (running && latest.validFrom === validFrom) {
-    const row = await updateValue(
-      tx,
-      latest,
-      { value: input.value, locked: input.locked, validTo: null },
-      stamp,
-    );
-    if (!row) {
-      throw staleVersion();
-    }
-    return { row, auditedRows: [auditedSet('update', row, latest)] };
-  }
-  if (running && !(await updateValue(tx, latest, { validTo: validFrom }, stamp))) {
+async function changeRow(
+  tx: AppDatabase,
+  row: SettingRow,
+  change: { set: Parameters<typeof updateValue>[2]; stamp: WriteStamp },
+): Promise<SettingRow> {
+  const changed = await updateValue(tx, row, change.set, change.stamp);
+  if (!changed) {
     throw staleVersion();
+  }
+  return changed;
+}
+
+/** A value that starts on the same date is replaced in its row. An end planned for it goes. */
+async function replaceValue(
+  { tx, input, stamp }: CommandSession<SetSettingInput>,
+  latest: SettingRow,
+  nextVersion: number,
+): Promise<Outcome> {
+  const row = await changeRow(tx, latest, {
+    set: { value: input.value, locked: input.locked, validTo: null },
+    stamp: { ...stamp, version: nextVersion },
+  });
+  return { row, auditedRows: [auditedValue(row, latest)] };
+}
+
+/** A new row from `validFrom`. The value that runs until then ends on that date. */
+async function startValue(
+  { tx, input, stamp }: CommandSession<SetSettingInput>,
+  scope: WriteScope,
+  start: { validFrom: string; history: ValueHistory },
+): Promise<Outcome> {
+  const { validFrom, history } = start;
+  const [latest] = history.rows;
+  const ended = hasNotEndedBy(latest, validFrom) ? latest : undefined;
+  if (ended) {
+    await changeRow(tx, ended, {
+      set: { validTo: validFrom },
+      stamp: { ...stamp, version: history.nextVersion },
+    });
   }
   const row = await insertValue(
     tx,
@@ -308,14 +316,12 @@ async function storeValue(
       locked: input.locked,
       validFrom,
     },
-    { ...stamp, version: running ? stamp.version + 1 : stamp.version },
+    // The ended row took the next version, and versions of one key never repeat.
+    { ...stamp, version: ended ? history.nextVersion + 1 : history.nextVersion },
   );
   return {
     row,
-    auditedRows: [
-      ...(running ? [auditedEnd(latest, validFrom)] : []),
-      auditedSet('insert', row, running ? latest : null),
-    ],
+    auditedRows: [...(ended ? [auditedEnd(ended, validFrom)] : []), auditedValue(row, ended)],
   };
 }
 
@@ -339,21 +345,46 @@ export function setSettingCommand(
       const scope = await writeScope(session, write);
       refuseValue(scope, input.value);
       const validFrom = await startDate(session, write, scope);
-      const stored = await storedValue(tx, scope.key);
-      const { latest } = stored;
-      if (input.version === null ? runsOn(latest, validFrom) : latest?.version !== input.version) {
-        throw staleVersion();
-      }
+      const history = await readHistory(tx, scope.key);
+      const [latest] = history.rows;
       if (latest && validFrom < latest.validFrom) {
         throw invalid('validFrom', settingMessages.beforeLatest);
       }
-      const { row, auditedRows } = await storeValue(session, scope, { validFrom, stored });
+      if (isStale(input.version, latest, validFrom)) {
+        throw staleVersion();
+      }
+      const { row, auditedRows } =
+        latest?.validFrom === validFrom
+          ? await replaceValue(session, latest, history.nextVersion)
+          : await startValue(session, scope, { validFrom, history });
       return { result: toRecord(row), auditedRows };
     },
   };
 }
 
-/** End the value at one scope on a date. The row stays as history. */
+/**
+ * The value before a planned one had ended on the date the plan would start. With the plan gone it
+ * runs on, or the default would silently stand in from that date.
+ */
+async function resumeEarlierValue(
+  { tx, stamp }: CommandSession<ClearSettingInput>,
+  history: ValueHistory,
+): Promise<readonly AuditedRow[]> {
+  const [planned, earlier] = history.rows;
+  if (!earlier || earlier.validTo !== planned?.validFrom) {
+    return [];
+  }
+  await changeRow(tx, earlier, {
+    set: { validTo: null },
+    stamp: { ...stamp, version: history.nextVersion + 1 },
+  });
+  return [auditedEnd(earlier, null)];
+}
+
+/**
+ * End the value at one scope on a date. The row stays as history. Ending a planned value on the
+ * date it starts drops the plan, and the value before it runs on.
+ */
 export function clearSettingCommand(
   write: SettingWrite,
 ): CommandDefinition<ClearSettingInput & Targeted, SettingRecord> {
@@ -368,8 +399,9 @@ export function clearSettingCommand(
       const { tx, input } = session;
       const scope = await writeScope(session, write);
       requireAttribute(scope.group, scope.key.attributeKey);
-      const { latest, nextVersion } = await storedValue(tx, scope.key);
-      if (!runsOn(latest, scope.today)) {
+      const history = await readHistory(tx, scope.key);
+      const [latest] = history.rows;
+      if (!hasNotEndedBy(latest, scope.today)) {
         throw new WriteError(WriteErrorCode.notFound, settingMessages.nothingToClear);
       }
       if (latest.version !== input.version) {
@@ -382,19 +414,20 @@ export function clearSettingCommand(
       if (endsOn < latest.validFrom) {
         throw invalid('endsOn', settingMessages.beforeLatest);
       }
-      const stamp = { ...session.stamp, version: nextVersion };
-      const row = await updateValue(tx, latest, { validTo: endsOn }, stamp);
-      if (!row) {
-        throw staleVersion();
-      }
-      return { result: toRecord(row), auditedRows: [auditedEnd(latest, endsOn)] };
+      const row = await changeRow(tx, latest, {
+        set: { validTo: endsOn },
+        stamp: { ...session.stamp, version: history.nextVersion },
+      });
+      const isPlanDropped = endsOn === latest.validFrom && endsOn > scope.today;
+      const resumed = isPlanDropped ? await resumeEarlierValue(session, history) : [];
+      return { result: toRecord(row), auditedRows: [auditedEnd(latest, endsOn), ...resumed] };
     },
   };
 }
 
 const EXCLUSION_VIOLATION = '23P01';
 
-/** Two first values saved at once meet at the no-overlap constraint: the second one is stale. */
+/** Two saves that saw the same rows can meet at the no-overlap constraint: the second is stale. */
 async function refuseOverlap<Result>(write: Promise<Result>): Promise<Result> {
   try {
     return await write;
@@ -403,6 +436,7 @@ async function refuseOverlap<Result>(write: Promise<Result>): Promise<Result> {
   }
 }
 
+/** Saves a value at one scope. A retry with the same `commandId` returns the first answer. */
 export async function setSetting(
   caller: WriteCaller,
   write: SettingWrite,
@@ -411,10 +445,11 @@ export async function setSetting(
   return (await refuseOverlap(executeCommand(caller, setSettingCommand(write), body))).data;
 }
 
+/** Ends a value at one scope. A retry with the same `commandId` returns the first answer. */
 export async function clearSetting(
   caller: WriteCaller,
   write: SettingWrite,
   body: unknown,
 ): Promise<SettingRecord> {
-  return (await executeCommand(caller, clearSettingCommand(write), body)).data;
+  return (await refuseOverlap(executeCommand(caller, clearSettingCommand(write), body))).data;
 }

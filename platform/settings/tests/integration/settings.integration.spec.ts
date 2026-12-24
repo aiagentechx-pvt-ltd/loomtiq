@@ -402,6 +402,7 @@ const pair = defineGroup({
       return [{ field: 'subject', message: 'unknown' }];
     }
     const { lower = '1', upper = '9' } = value as Partial<Record<string, string>>;
+    // One digit each, so comparing the text is safe here. A real group compares decimals.
     return lower < upper ? [] : [{ field: 'value.lower', message: 'not below upper' }];
   },
   attributes: {
@@ -528,11 +529,14 @@ describe('values that are only right together', () => {
     },
   );
 
-  it('#1222 TC10 refuses an unknown subject and a level below the tenant', async () => {
+  it('#1222 TC10 refuses a subject the owner does not know', async () => {
     await expect(save({ value: {}, subject: 'other' })).rejects.toMatchObject({
       code: 'WRITE-001',
       fields: [{ field: 'subject' }],
     });
+  });
+
+  it('#1222 TC10 refuses a level below the tenant', async () => {
     await expect(save({ value: {} }, caller, w.companyId)).rejects.toMatchObject({
       code: 'WRITE-001',
       fields: [{ field: 'scope' }],
@@ -566,17 +570,18 @@ describe('values that are only right together', () => {
     });
   });
 
-  it('#1222 TC12 of two first values saved at once, one is stored and the other is stale', async () => {
+  it('#1222 TC12 of two first values saved at once, one is stored and the other is a conflict', async () => {
     const saved = await Promise.allSettled([
       save({ value: { lower: '3' } }),
       save({ value: { lower: '4' } }),
     ]);
     const refused = saved.filter((result) => result.status === 'rejected');
     expect(refused).toHaveLength(1);
-    expect(refused[0]?.reason).toMatchObject({ code: 'WRITE-003' });
+    // PostgreSQL may also end the race as a deadlock, which is a conflict to send again.
+    expect(['WRITE-003', 'write_conflict_retry']).toContain(refused[0]?.reason.code);
   });
 
-  it('#1222 TC7 shows a planned value, and a cancelled one blocks no earlier change', async () => {
+  it('#1222 TC7 a planned value applies from its date and not before', async () => {
     const first = await save({ value: { lower: '3' } });
     const planned = await save({
       value: { lower: '4' },
@@ -584,9 +589,32 @@ describe('values that are only right together', () => {
       version: first.version,
     });
     expect(await limitsAt()).toMatchObject({ value: { lower: '3' }, planned: { id: planned.id } });
+    expect((await limitsAt(addDays(9)))?.value).toEqual({ lower: '3' });
     expect((await limitsAt(addDays(10)))?.value).toEqual({ lower: '4' });
+  });
 
+  it('#1222 TC7 names the date when a change would start before a planned value', async () => {
+    const first = await save({ value: { lower: '3' } });
+    await save({ value: { lower: '4' }, validFrom: addDays(10), version: first.version });
+    const current = await limitsAt();
+    await expect(
+      save({ value: { lower: '5' }, version: current?.own?.version }),
+    ).rejects.toMatchObject({ code: 'WRITE-001', fields: [{ field: 'validFrom' }] });
+  });
+
+  it('#1222 TC7 the earlier value runs on once a planned one is cleared on its start date', async () => {
+    const first = await save({ value: { lower: '3' } });
+    const planned = await save({
+      value: { lower: '4' },
+      validFrom: addDays(10),
+      version: first.version,
+    });
     await clearLimits({ version: planned.version, endsOn: addDays(10) });
+
+    expect(await limitsAt(addDays(10))).toMatchObject({
+      value: { lower: '3' },
+      own: { id: first.id, validTo: null },
+    });
     const current = await limitsAt();
     expect(current?.planned).toBeNull();
     await save({ value: { lower: '5' }, version: current?.own?.version });
