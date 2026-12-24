@@ -32,11 +32,11 @@ const ZERO_IN_1900_SYSTEM = Date.UTC(1899, 11, 30);
 const ZERO_IN_1904_SYSTEM = Date.UTC(1904, 0, 1);
 
 /**
- * Gives a 0 of the 1904 system as the 1900 system does, so that every field refuses it. A formula on
- * an empty cell gives 0. A real 1 Jan 1904 is stored as the same 0, so it is refused too.
+ * Gives a 0 of the 1904 system, or less, as the 1900 system gives a 0, so that every field refuses it.
+ * A formula on an empty cell gives 0. A real 1 Jan 1904 is stored as the same 0, so it is refused too.
  */
 function withZeroAsIn1900System(cell: Cell): Cell {
-  return cell instanceof Date && cell.getTime() === ZERO_IN_1904_SYSTEM ? new Date(ZERO_IN_1900_SYSTEM) : cell;
+  return cell instanceof Date && cell.getTime() <= ZERO_IN_1904_SYSTEM ? new Date(ZERO_IN_1900_SYSTEM) : cell;
 }
 
 function withoutTrailingBlanks(cells: Cell[]): Cell[] {

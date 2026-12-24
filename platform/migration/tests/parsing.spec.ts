@@ -169,7 +169,8 @@ describe('createXlsxParser', () => {
   });
 
   describe('in a workbook with the 1904 date system', () => {
-    const mapRowWithDateCell = async (value: ExcelJS.CellValue, type: TargetField['type'] = 'date') => {
+    /** Maps a row whose cell A2 has a date format to one field of the given type. */
+    async function mapRowWithDateCell(value: ExcelJS.CellValue, type: TargetField['type'] = 'date') {
       const table = await parseSheetWithRow([value, 'Yarn'], (sheet) => {
         sheet.workbook.properties.date1904 = true;
         sheet.getCell('A2').numFmt = 'yyyy-mm-dd';
@@ -181,9 +182,9 @@ describe('createXlsxParser', () => {
         isoSpec,
       );
       return row;
-    };
+    }
 
-    it.each(zeroCells)('#1316 TC1 refuses $kind in a cell with a date format', async ({ value }) => {
+    it.each([...zeroCells, { kind: 'a formula that gives less than 0', value: { formula: 'C2-1', result: -1 } }])('#1316 TC1 refuses $kind in a cell with a date format', async ({ value }) => {
       const row = await mapRowWithDateCell(value);
       expect(row?.issues).toMatchObject([{ field: 'openedOn', code: 'invalid' }]);
       expect(row?.issues[0]?.message).toContain('not a valid date');
