@@ -4333,6 +4333,8 @@ export const en = {
   'integration.setup.flows.when': 'When',
   'integration.setup.flows.on': 'On',
   'integration.setup.flows.mapData': 'Map data',
+  'integration.setup.flows.mapFirst':
+    'No unit is mapped yet. A document in a unit that is not mapped is refused, so map the units before you switch a flow on.',
   'integration.setup.flows.notSupported': 'this adapter cannot send it',
   'integration.setup.flows.saveFirst': 'Save the connection, then switch its flows on.',
   'integration.setup.flows.offNote':
@@ -4351,6 +4353,7 @@ export const en = {
   'integration.setup.test.failed': 'Failed',
   'integration.setup.test.noResult': 'No result arrived. Run the test again.',
   'integration.setup.test.note': 'A test keeps nothing in the connected system.',
+  'integration.test.step.connection_test': 'The test ran to its end',
   'integration.test.step.folder': 'The folder is there',
   'integration.test.step.write': 'A file can be written',
   'integration.setup.problem.summary': 'Some fields need a correction.',

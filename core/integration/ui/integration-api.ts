@@ -8,8 +8,10 @@ import type {
   CreateConnectionInput,
   EditConnectionInput,
   Health,
+  SaveUnitMappingsInput,
   SetConnectionStateInput,
   SwitchFlowInput,
+  UnitMappings,
 } from '@loomtiq/contracts';
 import type { WriteFailureBody } from '@loomtiq/write/envelope';
 
@@ -37,6 +39,12 @@ export interface IntegrationApi {
     command: SetConnectionStateInput,
   ): Promise<IntegrationWriteResult<ConnectionResult>>;
   switchFlow(command: SwitchFlowInput): Promise<IntegrationWriteResult<ConnectionResult>>;
+  /** The unit mapping set in force. Version 0 with no rows when none was saved. */
+  unitMappings(connectionId: Connection['connectionId']): Promise<UnitMappings>;
+  /** Replaces the whole set with a new version. */
+  saveUnitMappings(
+    command: SaveUnitMappingsInput,
+  ): Promise<IntegrationWriteResult<ConnectionResult>>;
   /** Tries the saved settings. It changes nothing and is not stored, so it carries no command id. */
   testConnection(
     connectionId: Connection['connectionId'],
