@@ -11,7 +11,6 @@ import type { PurchasingMeasuresApi } from '@loomtiq/purchasing/ui';
 import type { QualityReadApi } from '@loomtiq/quality/ui';
 import { KpiTiles, textOrDash } from '@loomtiq/ui/form';
 import type { MessageKey } from '@loomtiq/ui/shell';
-import { runsAddress } from '../integration/connector-addresses';
 import { executivePaths } from './executive-paths';
 import { changeBetween, tenthsOfHours, tenthsOfPercent, tenthsText } from './measure-text';
 import {
@@ -247,14 +246,7 @@ export function ExecutiveTiles({
       {qualityApi ? <FirstPassTile api={qualityApi} {...shared} /> : null}
       {stockApi ? <StockOnHoldTile api={stockApi} onOpenPath={onOpenPath} /> : null}
       {countApi ? <RecordAccuracyTile api={countApi} {...shared} /> : null}
-      {postings ? (
-        <PostingsTile
-          {...postings}
-          onOpen={(connectionId) => {
-            onOpenPath(runsAddress(connectionId));
-          }}
-        />
-      ) : null}
+      {postings ? <PostingsTile {...postings} onOpenPath={onOpenPath} /> : null}
     </KpiTiles>
   );
 }
