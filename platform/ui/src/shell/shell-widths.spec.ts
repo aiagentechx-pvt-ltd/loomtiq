@@ -29,21 +29,23 @@ function valuesOf(selector: string, property: string): [condition: string, value
       const value = rule.style.getPropertyValue(property);
       return isOfSelector && value !== '' ? [[condition, value]] : [];
     });
-  return under(EVERY_WIDTH, sheet.sheet?.cssRules ?? new CSSRuleList());
+  if (!sheet.sheet) throw new Error('shell.css did not load into the test document.');
+  return under(EVERY_WIDTH, sheet.sheet.cssRules);
 }
 
 describe('shell rules for narrow screens', () => {
   it('#1349 TC1 the header search grows up to 340px, and is a 32px button on a narrow frame only', () => {
-    expect(valuesOf('.lq-search-trigger', 'flex')).toEqual([
-      [EVERY_WIDTH, '0 1 340px'],
-      [NARROW_FRAME, '0 0 auto'],
-    ]);
-    expect(valuesOf('.lq-search-trigger', 'width')).toEqual([[NARROW_FRAME, '32px']]);
+    expect(valuesOf('.lq-search-trigger', 'flex')).toEqual([[EVERY_WIDTH, '0 1 340px']]);
+    expect(valuesOf('button.lq-search-trigger', 'flex')).toEqual([[NARROW_FRAME, '0 0 auto']]);
+    expect(valuesOf('button.lq-search-trigger', 'width')).toEqual([[NARROW_FRAME, '32px']]);
   });
 
   it('#1349 TC2 the 32px button shows its icon alone, with no cut-off text or key', () => {
     for (const part of ['.lq-search-trigger-text', '.lq-search-trigger-key']) {
-      expect(valuesOf(`.lq-search-trigger ${part}`, 'display')).toEqual([[NARROW_FRAME, 'none']]);
+      expect(valuesOf(`button.lq-search-trigger ${part}`, 'display')).toEqual([
+        [NARROW_FRAME, 'none'],
+      ]);
+      expect(valuesOf(`.lq-search-trigger ${part}`, 'display')).toEqual([]);
     }
   });
 
@@ -62,10 +64,13 @@ describe('shell rules for narrow screens', () => {
   });
 
   it('#1349 TC4 the page steps of Recent are 44px on a touch screen only', () => {
-    expect(valuesOf('.lq-home-pager .lq-grid-pager-step', 'width')).toEqual([[TOUCH, '44px']]);
+    for (const side of ['width', 'height']) {
+      expect(valuesOf('.lq-home-pager .lq-grid-pager-step', side)).toEqual([[TOUCH, '44px']]);
+    }
   });
 
-  it('#1349 TC5 the Esc hint of the module launcher, which shares the key class, is never hidden', () => {
+  it('#1349 TC5 no rule hides the key or the text class on its own, so the module launcher keeps its Esc hint', () => {
     expect(valuesOf('.lq-search-trigger-key', 'display')).toEqual([]);
+    expect(valuesOf('.lq-search-trigger-text', 'display')).toEqual([]);
   });
 });

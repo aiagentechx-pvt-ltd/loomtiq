@@ -1426,9 +1426,11 @@ a.lq-home-row:hover {
 }
 
 
-/* Below 992px the menu button joins the header, and the branch name needs the room: an icon button. */
+/* Below 992px the menu button joins the header, and the branch name needs the room: an icon button.
+   Only the button: the layout preview's search is a span on a wide stage, whatever the window. The module
+   launcher's Esc hint shares the key class and stays. */
 @media (max-width: 991px) {
-  .lq-search-trigger {
+  button.lq-search-trigger {
     flex: none;
     width: 32px;
     margin: 0 0 0 auto;
@@ -1436,8 +1438,8 @@ a.lq-home-row:hover {
     justify-content: center;
   }
 
-  .lq-search-trigger .lq-search-trigger-text,
-  .lq-search-trigger .lq-search-trigger-key {
+  button.lq-search-trigger .lq-search-trigger-text,
+  button.lq-search-trigger .lq-search-trigger-key {
     display: none;
   }
 }
