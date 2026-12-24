@@ -1,11 +1,5 @@
 import { useCallback } from 'react';
-import type {
-  CountMeasures,
-  QualityMeasures,
-  ReceivingMeasures,
-  ReportPeriod,
-  StockMeasures,
-} from '@loomtiq/contracts';
+import type { ReceivingMeasures, ReportPeriod, StockMeasures } from '@loomtiq/contracts';
 import type { InventoryMeasuresApi } from '@loomtiq/inventory/ui';
 import type { PurchasingMeasuresApi } from '@loomtiq/purchasing/ui';
 import type { QualityReadApi } from '@loomtiq/quality/ui';
@@ -13,7 +7,21 @@ import { KpiTiles, textOrDash } from '@loomtiq/ui/form';
 import type { MessageKey } from '@loomtiq/ui/shell';
 import { runsAddress } from '../integration/connector-addresses';
 import { executivePaths } from './executive-paths';
-import { changeBetween, tenthsOfHours, tenthsOfPercent, tenthsText } from './measure-text';
+import {
+  dockToStockHours,
+  firstPassShare,
+  recordAccuracyShare,
+  sameDayShare,
+  type ComparedFigure,
+} from './compared-figures';
+import {
+  dockToStockRows,
+  firstPassRows,
+  recordAccuracyRows,
+  sameDayRows,
+  stockOnHoldRows,
+} from './executive-export-rows';
+import { changeBetween, tenthsOfPercent, tenthsText } from './measure-text';
 import {
   MeasureTile,
   OneMeasureTile,
@@ -41,13 +49,10 @@ const changeKeys = {
   percent: 'overview.executive.tile.pointsChange',
 } as const satisfies Record<string, MessageKey>;
 
-interface PeriodMeasure {
+interface PeriodMeasure extends ComparedFigure {
   unit: keyof typeof valueKeys;
   /** The direction that is good news. */
   betterWhen: 'up' | 'down';
-  /** In tenths of the unit; null when the period had nothing to measure. */
-  current: number | null;
-  previous: number | null;
   /** A line of its own, whether or not there is a figure. */
   note?: string;
 }
@@ -82,9 +87,8 @@ function joinDetails(...details: (string | undefined)[]): string {
   return details.filter((detail) => detail !== undefined).join(DETAIL_SEPARATOR);
 }
 
-function dockToStockFigures(t: Translate, { dockToStock }: ReceivingMeasures): TileFigures {
-  const { current, previous } = dockToStock;
-  const { waitingCount } = current;
+function dockToStockFigures(t: Translate, measures: ReceivingMeasures): TileFigures {
+  const { waitingCount } = measures.dockToStock.current;
   const waitingKey =
     waitingCount === 1
       ? 'overview.executive.tile.waiting.one'
@@ -92,42 +96,14 @@ function dockToStockFigures(t: Translate, { dockToStock }: ReceivingMeasures): T
   return periodFigures(t, {
     unit: 'hours',
     betterWhen: 'down',
-    current: tenthsOfHours(current.medianMinutes),
-    previous: tenthsOfHours(previous.medianMinutes),
+    ...dockToStockHours(measures),
     note: waitingCount === 0 ? undefined : t(waitingKey, { count: waitingCount }),
   });
 }
 
-/** A share of which more is better, with its change. In tenths of a percent. */
-function shareFigures(t: Translate, current: number | null, previous: number | null): TileFigures {
-  return periodFigures(t, { unit: 'percent', betterWhen: 'up', current, previous });
-}
-
-function sameDayFigures(t: Translate, { confirmedSameDay }: ReceivingMeasures): TileFigures {
-  const { current, previous } = confirmedSameDay;
-  return shareFigures(
-    t,
-    tenthsOfPercent(current.sameDay, current.confirmed),
-    tenthsOfPercent(previous.sameDay, previous.confirmed),
-  );
-}
-
-function firstPassFigures(t: Translate, { firstPass }: QualityMeasures): TileFigures {
-  const { current, previous } = firstPass;
-  return shareFigures(
-    t,
-    tenthsOfPercent(current.passed, current.decided),
-    tenthsOfPercent(previous.passed, previous.decided),
-  );
-}
-
-function recordAccuracyFigures(t: Translate, { accuracy }: CountMeasures): TileFigures {
-  const { current, previous } = accuracy;
-  return shareFigures(
-    t,
-    tenthsOfPercent(current.matchedLines, current.countedLines),
-    tenthsOfPercent(previous.matchedLines, previous.countedLines),
-  );
+/** A share of which more is better, with its change. */
+function shareFigures(t: Translate, share: ComparedFigure): TileFigures {
+  return periodFigures(t, { unit: 'percent', betterWhen: 'up', ...share });
 }
 
 function stockOnHoldFigures(
@@ -160,15 +136,19 @@ function ReceivingTiles({ api, period, onOpenPath }: PeriodTilesProps<ReceivingM
   return (
     <>
       <MeasureTile
+        part="dockToStock"
         labelKey="overview.executive.tile.dockToStock"
         measures={measures}
         figuresOf={dockToStockFigures}
+        rowsOf={dockToStockRows}
         onOpen={openInbound}
       />
       <MeasureTile
+        part="sameDay"
         labelKey="overview.executive.tile.sameDay"
         measures={measures}
-        figuresOf={sameDayFigures}
+        figuresOf={(t, measures) => shareFigures(t, sameDayShare(measures))}
+        rowsOf={sameDayRows}
         onOpen={openInbound}
       />
       <ReadStatus kind={measures.read.kind} subjectKey="overview.executive.tiles.receiving" />
@@ -180,9 +160,11 @@ function FirstPassTile({ api, period, onOpenPath }: PeriodTilesProps<QualityMeas
   const load = useCallback(() => api.measures({ period }), [api, period]);
   return (
     <OneMeasureTile
+      part="firstPass"
       labelKey="overview.executive.tile.firstPass"
       load={load}
-      figuresOf={firstPassFigures}
+      figuresOf={(t, measures) => shareFigures(t, firstPassShare(measures))}
+      rowsOf={firstPassRows}
       onOpen={() => {
         onOpenPath(executivePaths.worklist);
       }}
@@ -194,9 +176,11 @@ function StockOnHoldTile({ api, onOpenPath }: { api: StockMeasuresApi; onOpenPat
   const load = useCallback(() => api.stockMeasures(), [api]);
   return (
     <OneMeasureTile
+      part="stockOnHold"
       labelKey="overview.executive.tile.stockOnHold"
       load={load}
       figuresOf={stockOnHoldFigures}
+      rowsOf={stockOnHoldRows}
       onOpen={() => {
         onOpenPath(executivePaths.stock);
       }}
@@ -208,9 +192,11 @@ function RecordAccuracyTile({ api, period, onOpenPath }: PeriodTilesProps<CountM
   const load = useCallback(() => api.countMeasures({ period }), [api, period]);
   return (
     <OneMeasureTile
+      part="recordAccuracy"
       labelKey="overview.executive.tile.recordAccuracy"
       load={load}
-      figuresOf={recordAccuracyFigures}
+      figuresOf={(t, measures) => shareFigures(t, recordAccuracyShare(measures))}
+      rowsOf={recordAccuracyRows}
       onOpen={() => {
         onOpenPath(executivePaths.stockCounts);
       }}

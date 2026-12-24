@@ -2,8 +2,10 @@ import { useCallback } from 'react';
 import { Button, EmptyState, InlineAlert, StatusChip, textOrDash } from '@loomtiq/ui/form';
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
 import { runsAddress } from '../integration/connector-addresses';
+import { decisionRows } from './executive-export-rows';
 import { executivePaths } from './executive-paths';
 import { LoadedCard } from './loaded-card';
+import type { Translate } from './measure-tile';
 import {
   decisionTexts,
   type DecisionKind,
@@ -117,6 +119,13 @@ function Decisions({ decisions, rights, onRetry, onOpenPath }: DecisionsProps) {
   );
 }
 
+function exportRowsOf(t: Translate, decisions: OpenDecisions, rights: DecisionRights) {
+  return decisionRows(t, {
+    decisions: decisionTexts(t, decisions, rights),
+    failedLists: decisions.failed.map((kind) => t(lists[kind].nameKey)),
+  });
+}
+
 export interface DecisionsCardProps extends DecisionApis {
   rights: DecisionRights;
   onOpenPath: OpenPath;
@@ -145,9 +154,11 @@ export function DecisionsCard({
   ].filter((list) => list !== undefined);
   return (
     <LoadedCard<OpenDecisions>
+      part="decisions"
       titleKey="overview.executive.decisions.title"
       headerEnd={t('overview.executive.decisions.oldestFirst')}
       load={load}
+      rowsOf={(decisions) => exportRowsOf(t, decisions, rights)}
       errorKey="overview.executive.decisions.error"
     >
       {(decisions, retry) => (

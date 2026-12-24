@@ -112,9 +112,17 @@ export function PipelineCard({ arrivalsApi, stockApi }: PipelineCardProps) {
   }, [arrivalsApi, stockApi]);
   return (
     <LoadedCard<PipelineBar[]>
+      part="pipeline"
       titleKey="overview.executive.pipeline.title"
       headerEnd={t('overview.executive.pipeline.unit')}
       load={load}
+      rowsOf={(bars) =>
+        bars.map(({ stage, packages }) => ({
+          measure: t(stageKeys[stage]),
+          value: String(packages),
+          unit: t('overview.executive.export.packages'),
+        }))
+      }
       errorKey="overview.executive.pipeline.error"
     >
       {(bars) => (

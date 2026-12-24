@@ -8,6 +8,7 @@ import {
   httpStockCountApi,
   StockByStateCard,
   type StockByStateCardProps,
+  type StockByStateRead,
 } from '@loomtiq/inventory/ui';
 import { httpPurchasingApi, httpPurchasingMeasuresApi } from '@loomtiq/purchasing/ui';
 import { httpQualityApi } from '@loomtiq/quality/ui';
@@ -17,18 +18,23 @@ import { useSession } from '../../session/session';
 import { allows } from '../registry';
 import { DecisionsCard } from './decisions-card';
 import { DockToStockCard } from './dock-to-stock-card';
+import { ExecutiveFilters } from './executive-filters';
+import { stockByStateRows } from './executive-export-rows';
 import { executivePaths } from './executive-paths';
 import { ExecutiveTiles } from './executive-tiles';
+import { ExportedFigures, useExportedPart } from './exported-figures';
 import { useRetry } from './loaded-card';
 import type { DecisionRights } from './open-decisions';
-import { PeriodFilter } from './period-filter';
 import { PipelineCard } from './pipeline-card';
+import { useExecutiveExport } from './use-executive-export';
 
 const crumbs: Crumb[] = [{ labelKey: 'nav.overview' }, { labelKey: 'nav.overview.executive' }];
 
-function StockCard(props: Omit<StockByStateCardProps, 'onRetry'>) {
+function StockCard(props: Omit<StockByStateCardProps, 'onRetry' | 'onRead'>) {
   const { attempt, retry } = useRetry();
-  return <StockByStateCard key={attempt} {...props} onRetry={retry} />;
+  const [read, setRead] = useState<StockByStateRead>({ kind: 'loading' });
+  useExportedPart('stockByState', read, stockByStateRows);
+  return <StockByStateCard key={attempt} {...props} onRetry={retry} onRead={setRead} />;
 }
 
 /** The API clients, made once for each time the page opens. */
@@ -140,6 +146,8 @@ export default function ExecutivePage() {
   const [period, setPeriod] = useState<ReportPeriod>('last_30_days');
   const canSeePeriodMeasure =
     rights.canSeeArrivals || rights.canSeeInspections || rights.canSeeStockCounts;
+  const shownPeriod = canSeePeriodMeasure ? period : undefined;
+  const { tellPage, isComplete, saveFigures } = useExecutiveExport(shownPeriod);
   if (!canSeePeriodMeasure && !rights.canSeeStock && !rights.canSeePostings) {
     return <AccessDenied code="AUTH-005" />;
   }
@@ -152,22 +160,29 @@ export default function ExecutivePage() {
       titleKey="nav.overview.executive"
       subtitle={t('overview.executive.subtitle')}
       actions={
-        canSeePeriodMeasure ? <PeriodFilter period={period} onChange={setPeriod} /> : undefined
+        <ExecutiveFilters
+          period={shownPeriod}
+          onPeriodChange={setPeriod}
+          canExport={isComplete}
+          onExport={saveFigures}
+        />
       }
     >
-      <ExecutiveTiles
-        period={period}
-        receivingApi={rights.canSeeArrivals ? apis.receivingMeasures : undefined}
-        qualityApi={rights.canSeeInspections ? apis.quality : undefined}
-        stockApi={rights.canSeeStock ? apis.inventoryMeasures : undefined}
-        countApi={rights.canSeeStockCounts ? apis.inventoryMeasures : undefined}
-        postings={
-          rights.canSeePostings && branchId ? { api: apis.integration, branchId } : undefined
-        }
-        onOpenPath={openPath}
-      />
-      <ExecutiveCharts apis={apis} rights={rights} />
-      <ExecutiveCards apis={apis} rights={rights} onOpenPath={openPath} />
+      <ExportedFigures tellPage={tellPage}>
+        <ExecutiveTiles
+          period={period}
+          receivingApi={rights.canSeeArrivals ? apis.receivingMeasures : undefined}
+          qualityApi={rights.canSeeInspections ? apis.quality : undefined}
+          stockApi={rights.canSeeStock ? apis.inventoryMeasures : undefined}
+          countApi={rights.canSeeStockCounts ? apis.inventoryMeasures : undefined}
+          postings={
+            rights.canSeePostings && branchId ? { api: apis.integration, branchId } : undefined
+          }
+          onOpenPath={openPath}
+        />
+        <ExecutiveCharts apis={apis} rights={rights} />
+        <ExecutiveCards apis={apis} rights={rights} onOpenPath={openPath} />
+      </ExportedFigures>
     </PageFrame>
   );
 }

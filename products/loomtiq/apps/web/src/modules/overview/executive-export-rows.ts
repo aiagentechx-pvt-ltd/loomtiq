@@ -1,0 +1,138 @@
+import type {
+  CountMeasures,
+  IntegrationBacklog,
+  QualityMeasures,
+  ReceivingMeasures,
+  StockMeasures,
+} from '@loomtiq/contracts';
+import type { StockByStateRead } from '@loomtiq/inventory/ui';
+import type { MessageKey } from '@loomtiq/ui/shell';
+import {
+  dockToStockHours,
+  firstPassShare,
+  recordAccuracyShare,
+  sameDayShare,
+  type ComparedFigure,
+} from './compared-figures';
+import type { ExportRow } from './executive-export';
+import { tenthsOfHours, tenthsOfPercent, tenthsText } from './measure-text';
+import type { Translate } from './measure-tile';
+import type { DecisionText, Wait } from './open-decisions';
+
+type StatesShown = Extract<StockByStateRead, { kind: 'ready' }>['value'];
+
+const PERCENT = '%';
+
+/** Empty when there was nothing to measure, never 0. */
+function decimalText(tenths: number | null): string {
+  return tenths === null ? '' : tenthsText(tenths);
+}
+
+function comparedRow(
+  measure: string,
+  { current, previous }: ComparedFigure,
+  unit: string,
+): ExportRow {
+  return { measure, value: decimalText(current), unit, previous: decimalText(previous) };
+}
+
+export function dockToStockRows(t: Translate, measures: ReceivingMeasures): ExportRow[] {
+  const median = comparedRow(
+    t('overview.executive.tile.dockToStock'),
+    dockToStockHours(measures),
+    t('overview.executive.export.hours'),
+  );
+  const { waitingCount } = measures.dockToStock.current;
+  if (waitingCount === 0) {
+    return [median];
+  }
+  const waiting = {
+    measure: t('overview.executive.export.waiting'),
+    value: String(waitingCount),
+    unit: t('overview.executive.export.receipts'),
+  };
+  return [median, waiting];
+}
+
+export function sameDayRows(t: Translate, measures: ReceivingMeasures): ExportRow[] {
+  return [comparedRow(t('overview.executive.tile.sameDay'), sameDayShare(measures), PERCENT)];
+}
+
+export function firstPassRows(t: Translate, measures: QualityMeasures): ExportRow[] {
+  return [comparedRow(t('overview.executive.tile.firstPass'), firstPassShare(measures), PERCENT)];
+}
+
+export function recordAccuracyRows(t: Translate, measures: CountMeasures): ExportRow[] {
+  const measure = t('overview.executive.tile.recordAccuracy');
+  return [comparedRow(measure, recordAccuracyShare(measures), PERCENT)];
+}
+
+/** Stock now, so there is no period before it. */
+export function stockOnHoldRows(
+  t: Translate,
+  { heldStockLines, stockLines }: StockMeasures,
+): ExportRow[] {
+  return [
+    {
+      measure: t('overview.executive.tile.stockOnHold'),
+      value: decimalText(tenthsOfPercent(heldStockLines, stockLines)),
+      unit: PERCENT,
+    },
+  ];
+}
+
+/** A state held in two units has two rows: quantities of different units are never added. */
+export function stockByStateRows(states: StatesShown): ExportRow[] {
+  return states.flatMap(({ label, quantities }) =>
+    quantities.map(({ value, unit }) => ({ measure: label, value, unit })),
+  );
+}
+
+export function postingsRows(
+  t: Translate,
+  { pending, failed, olderThanOneDay }: IntegrationBacklog,
+): ExportRow[] {
+  const unit = t('overview.executive.export.documents');
+  return [
+    { measure: t('overview.executive.tile.postings'), value: String(pending + failed), unit },
+    { measure: t('overview.executive.export.postingsFailed'), value: String(failed), unit },
+    { measure: t('overview.executive.export.postingsOld'), value: String(olderThanOneDay), unit },
+  ];
+}
+
+/** Each week is named by its Monday, as `YYYY-MM-DD`: a spreadsheet reads that as a date. */
+export function weekRows(t: Translate, { weeks }: ReceivingMeasures): ExportRow[] {
+  const unit = t('overview.executive.export.hours');
+  return weeks.map(({ weekStartsOn, medianMinutes }) => ({
+    measure: weekStartsOn,
+    value: decimalText(tenthsOfHours(medianMinutes)),
+    unit,
+  }));
+}
+
+const waitUnitKeys = {
+  hours: 'overview.executive.export.hours',
+  days: 'overview.executive.export.days',
+} as const satisfies Record<Wait['unit'], MessageKey>;
+
+/** The decisions of the card with their age, then the lists that did not load. */
+export function decisionRows(
+  t: Translate,
+  {
+    decisions,
+    failedLists,
+  }: { decisions: readonly DecisionText[]; failedLists: readonly string[] },
+): ExportRow[] {
+  return [
+    ...decisions.map(({ name, why, wait }) => ({
+      measure: t('overview.executive.export.decision', { name, why }),
+      value: wait === null ? '' : String(wait.amount),
+      unit: wait === null ? '' : t(waitUnitKeys[wait.unit]),
+    })),
+    ...failedLists.map((list) => ({
+      measure: list,
+      value: t('overview.executive.export.failed'),
+      unit: '',
+    })),
+  ];
+}

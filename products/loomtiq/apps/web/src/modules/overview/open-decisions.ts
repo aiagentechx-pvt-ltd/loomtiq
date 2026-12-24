@@ -48,16 +48,27 @@ export function oldestFirst(decisions: readonly OpenDecision[]): OpenDecision[] 
   });
 }
 
-/** How long it has waited: hours up to two days, then days. */
-function ageText(t: Translate, waitingSince: string, readAt: number): string {
+/** How long a decision has waited, in whole hours or days. */
+export interface Wait {
+  amount: number;
+  unit: 'hours' | 'days';
+}
+
+/** Hours up to two days, then days. */
+function waitOf(waitingSince: string, readAt: number): Wait {
   const hours = Math.floor((readAt - Date.parse(waitingSince)) / MS_PER_HOUR);
-  if (hours < 1) {
-    return t('overview.executive.decisions.age.underOneHour');
+  return hours <= HOURS_SHOWN_MAX
+    ? { amount: hours, unit: 'hours' }
+    : { amount: Math.floor(hours / HOURS_PER_DAY), unit: 'days' };
+}
+
+function ageText(t: Translate, { amount, unit }: Wait): string {
+  if (unit === 'days') {
+    return t('overview.executive.decisions.age.days', { days: amount });
   }
-  if (hours <= HOURS_SHOWN_MAX) {
-    return t('overview.executive.decisions.age.hours', { hours });
-  }
-  return t('overview.executive.decisions.age.days', { days: Math.floor(hours / HOURS_PER_DAY) });
+  return amount < 1
+    ? t('overview.executive.decisions.age.underOneHour')
+    : t('overview.executive.decisions.age.hours', { hours: amount });
 }
 
 /** What the person may open beyond the lists themselves. */
@@ -74,11 +85,13 @@ export interface DecisionText {
   tone: 'warning' | 'error';
   /** How long it has waited. Null when the server does not know since when. */
   age: string | null;
+  /** The same wait as a number and its unit, for the export. */
+  wait: Wait | null;
   /** Its own page. Null when the person may not open it, or it has none. */
   address: string | null;
 }
 
-type DecisionWords = Omit<DecisionText, 'age'>;
+type DecisionWords = Omit<DecisionText, 'age' | 'wait'>;
 
 function lotText(t: Translate, row: WorklistRow, { canDecideLots }: DecisionRights): DecisionWords {
   return {
@@ -167,7 +180,8 @@ export function decisionTexts(
 ): DecisionText[] {
   return oldest.map((decision) => {
     const waitingSince = waitingSinceOf(decision);
-    const age = waitingSince === null ? null : ageText(t, waitingSince, readAt);
-    return { ...wordsOf(t, decision, rights), age };
+    const wait = waitingSince === null ? null : waitOf(waitingSince, readAt);
+    const age = wait === null ? null : ageText(t, wait);
+    return { ...wordsOf(t, decision, rights), age, wait };
   });
 }
