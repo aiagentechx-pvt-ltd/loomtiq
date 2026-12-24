@@ -24,6 +24,7 @@ import { expectedReceipt } from '../../infra/schema';
 import {
   ALL_KEYS,
   callerWith,
+  createAprilYear,
   createSeries,
   database,
   Directory,
@@ -110,6 +111,9 @@ interface PackingListFile {
   replaces?: string | null;
   supplierId?: string;
   importHome?: Home;
+  /** The document's own date in the header block; 1 December 2026 when left out, null for none. */
+  documentDate?: string | null;
+  arrivalDate?: string;
   /** The order line of the package at this place in the list; line 1 when left out. */
   orderLineOf?: (index: number) => string;
 }
@@ -128,7 +132,7 @@ function readerOf(file: PackingListFile) {
 function previewPayloadOf(file: PackingListFile) {
   return {
     supplierId: file.supplierId ?? supplierId,
-    expectedArrivalDate: '2026-12-10',
+    expectedArrivalDate: file.arrivalDate ?? '2026-12-10',
     vehicleRef: null,
     replaces: file.replaces ?? null,
     fileFormat: 'xlsx',
@@ -144,7 +148,7 @@ function fileBytesOf(file: PackingListFile) {
       name: 'Packages',
       headerBlock: [
         ['Supplier document number', file.document],
-        ['Document date', '2026-12-01'],
+        ['Document date', file.documentDate === undefined ? '2026-12-01' : file.documentDate],
       ],
       headers,
       rows: file.packages.map(([name, qty], index) => [
@@ -436,6 +440,7 @@ describe('committing a packing list', () => {
         supplierId,
         expectedArrivalDate: '2026-12-10',
         supplierDocumentRef: 'PL-RETRY',
+        supplierDocumentDate: '2026-12-01',
         vehicleRef: null,
         replaces: null,
         source: { systemKey: 'packing_list_file', externalId: 'PL-RETRY' },
@@ -724,6 +729,144 @@ describe('committing a packing list', () => {
 
     await expect(commitOf(corrected)).rejects.toMatchObject({
       refusalCode: purchasingCommandErrors.expectedReceiptVoided.code,
+    });
+  });
+
+  describe('a document number used again in a later year', () => {
+    const inFirstYear = '2027-03-30';
+    const inSecondYear = '2027-04-02';
+
+    /** Imports the file as the screen does, with the command id its preview gives. */
+    const importList = async (file: PackingListFile) =>
+      commitOf({ ...file, commandId: (await previewOf(file)).commandId });
+
+    const listDated = async (documentDate: string | null): Promise<PackingListFile> => ({
+      document: '0001',
+      order: (await openLine()).number,
+      packages: [['P1', '10']],
+      documentDate,
+    });
+
+    it('#1247 TC1 the same file again in its financial year returns the first receipt', async () => {
+      await createAprilYear(2026);
+      const list = await listDated(inFirstYear);
+
+      const first = await importList(list);
+
+      expect(await importList(list)).toEqual(first);
+      expect(await receipts()).toHaveLength(1);
+    });
+
+    it('#1247 TC2 the number in the next financial year makes a new receipt while the first is live', async () => {
+      await createAprilYear(2026);
+      await createAprilYear(2027);
+      const list = await listDated(inFirstYear);
+      const first = await importList(list);
+      const nextYearList = { ...list, documentDate: inSecondYear };
+
+      expect((await previewOf(nextYearList)).liveReceipt).toBeNull();
+      const second = await importList(nextYearList);
+
+      expect(second.expectedReceiptId).not.toBe(first.expectedReceiptId);
+      const stored = new Map((await receipts()).map((row) => [row.id, row]));
+      expect(stored.get(first.expectedReceiptId)).toMatchObject({
+        status: 'submitted',
+        supplierDocumentYear: 'FY27',
+      });
+      expect(stored.get(second.expectedReceiptId)).toMatchObject({
+        status: 'submitted',
+        supplierDocumentYear: 'FY28',
+        replaces: null,
+      });
+    });
+
+    it("#1247 TC2 the next year's document does not replace a voided one of this year", async () => {
+      await createAprilYear(2026);
+      await createAprilYear(2027);
+      const list = await listDated(inFirstYear);
+      await voidReceipt((await importList(list)).expectedReceiptId, 2);
+
+      const second = await importList({ ...list, documentDate: inSecondYear });
+
+      const stored = (await receipts()).find((row) => row.id === second.expectedReceiptId);
+      expect(stored).toMatchObject({ status: 'submitted', replaces: null });
+    });
+
+    it.each([
+      ['contents', { packages: [['P1', '11']] }],
+      ['date in the same year', { documentDate: '2027-03-29' }],
+    ] satisfies [string, Partial<PackingListFile>][])(
+      '#1247 TC3 the number again in its year with another %s is an idempotency conflict',
+      async (_change, change) => {
+        await createAprilYear(2026);
+        const list = await listDated(inFirstYear);
+        await importList(list);
+
+        await expect(importList({ ...list, ...change })).rejects.toMatchObject({
+          code: 'idempotency_conflict',
+        });
+        expect(await receipts()).toHaveLength(1);
+      },
+    );
+
+    it('#1247 TC4 a file without a document date belongs to the year of its arrival', async () => {
+      await createAprilYear(2026);
+      await createAprilYear(2027);
+      const list = { ...(await listDated(null)), arrivalDate: inFirstYear };
+      const first = await importList(list);
+
+      expect(await importList(list)).toEqual(first);
+      await importList({ ...list, arrivalDate: inSecondYear });
+
+      const years = (await receipts()).map((row) => row.supplierDocumentYear);
+      expect(years.sort()).toEqual(['FY27', 'FY28']);
+    });
+
+    it('#1247 a company without financial years goes by the calendar year', async () => {
+      const list = await listDated('2026-12-30');
+      const first = await importList(list);
+
+      expect(await importList(list)).toEqual(first);
+      await importList({ ...list, documentDate: '2027-01-04' });
+
+      const years = (await receipts()).map((row) => row.supplierDocumentYear);
+      expect(years.sort()).toEqual(['2026', '2027']);
+    });
+
+    it('#1247 a list imported before its financial year was set up is still found', async () => {
+      const list = await listDated(inFirstYear);
+      const { expectedReceiptId } = await importList(list);
+      await createAprilYear(2026);
+
+      expect((await previewOf(list)).liveReceipt).toMatchObject({ id: expectedReceiptId });
+      await expect(importList(list)).rejects.toMatchObject({
+        refusalCode: purchasingCommandErrors.supplierDocumentInUse.code,
+      });
+
+      await voidReceipt(expectedReceiptId, 2);
+      const again = await importList(list);
+      const stored = (await receipts()).find((row) => row.id === again.expectedReceiptId);
+      expect(stored?.replaces).toBe(expectedReceiptId);
+    });
+
+    it('#1247 a document date that is not a date refuses every row', async () => {
+      const list = await listDated('30 March');
+
+      const preview = await previewOf(list);
+
+      expect(preview.readyCount).toBe(0);
+      expect(preview.rows[0]?.issues).toEqual([
+        {
+          code: packingListErrors.documentDateInvalid.code,
+          field: 'supplierDocumentDate',
+          message: packingListErrors.documentDateInvalid.message,
+          value: '30 March',
+        },
+      ]);
+      await expect(commitOf({ ...list, commandId: preview.commandId })).rejects.toMatchObject({
+        refusalCode: packingListErrors.rowsRefused.code,
+      });
+      expect(await receipts()).toEqual([]);
     });
   });
 

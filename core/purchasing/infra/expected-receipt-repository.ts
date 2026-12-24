@@ -6,7 +6,7 @@ import { expectedReceipt, expectedReceiptLine } from './schema';
 
 export type ExpectedReceiptStatus = (typeof expectedReceiptStatuses)[number];
 
-/** Partial unique index: one live receipt per tenant, supplier and supplier document. */
+/** Partial unique index: one live receipt per tenant, supplier, supplier document and its year. */
 export const EXPECTED_RECEIPT_LIVE_SUPPLIER_DOCUMENT_INDEX =
   'expected_receipt_live_supplier_document_uidx';
 
@@ -44,6 +44,7 @@ export interface NewExpectedReceipt {
   supplierId: string;
   expectedArrivalDate: string;
   supplierDocumentRef: string | null;
+  supplierDocumentYear: string | null;
   vehicleRef: string | null;
   replaces: string | null;
 }
@@ -178,11 +179,26 @@ export function findExpectedReceiptsByIds(
     .where(inArray(expectedReceipt.id, [...ids]));
 }
 
+/** A supplier's document: its number means one document only within a year. */
+export interface SupplierDocumentKey {
+  readonly supplierId: string;
+  readonly supplierDocumentRef: string;
+  /** Every year label a stored receipt of this document may carry. */
+  readonly matchingYears: readonly string[];
+}
+
+function isSupplierDocument(document: SupplierDocumentKey) {
+  return and(
+    eq(expectedReceipt.supplierId, document.supplierId),
+    eq(expectedReceipt.supplierDocumentRef, document.supplierDocumentRef),
+    inArray(expectedReceipt.supplierDocumentYear, [...document.matchingYears]),
+  );
+}
+
 /** A live (draft or submitted) expected receipt of this supplier that already carries this document. */
 export async function findLiveReceiptBySupplierDocument(
   tx: AppDatabase,
-  supplierId: string,
-  supplierDocumentRef: string,
+  document: SupplierDocumentKey,
 ): Promise<ExpectedReceiptSummary | null> {
   const rows = await tx
     .select({
@@ -194,11 +210,7 @@ export async function findLiveReceiptBySupplierDocument(
     })
     .from(expectedReceipt)
     .where(
-      and(
-        eq(expectedReceipt.supplierId, supplierId),
-        eq(expectedReceipt.supplierDocumentRef, supplierDocumentRef),
-        inArray(expectedReceipt.status, ['draft', 'submitted']),
-      ),
+      and(isSupplierDocument(document), inArray(expectedReceipt.status, ['draft', 'submitted'])),
     )
     .limit(1);
   return rows[0] ?? null;
@@ -207,20 +219,16 @@ export async function findLiveReceiptBySupplierDocument(
 /** The newest voided receipt of the branch that carries this document. Ids are time-ordered. */
 export async function findNewestVoidedReceiptId(
   tx: AppDatabase,
-  input: {
-    readonly branchId: string;
-    readonly supplierId: string;
-    readonly supplierDocumentRef: string;
-  },
+  branchId: string,
+  document: SupplierDocumentKey,
 ): Promise<string | null> {
   const rows = await tx
     .select({ id: expectedReceipt.id })
     .from(expectedReceipt)
     .where(
       and(
-        eq(expectedReceipt.branchId, input.branchId),
-        eq(expectedReceipt.supplierId, input.supplierId),
-        eq(expectedReceipt.supplierDocumentRef, input.supplierDocumentRef),
+        eq(expectedReceipt.branchId, branchId),
+        isSupplierDocument(document),
         eq(expectedReceipt.status, 'voided'),
       ),
     )

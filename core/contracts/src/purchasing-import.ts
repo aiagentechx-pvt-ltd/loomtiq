@@ -121,9 +121,9 @@ export const packingListRowSchema = z.object({
 export const packingListPreviewSchema = z.object({
   /** Null when the rows carry none or more than one. */
   supplierDocumentNumber: z.string().nullable(),
-  /** Derived from the branch, supplier, document number and `replaces`; the commit sends it back. */
+  /** Derived from the branch, supplier, document number, its year and `replaces`; the commit sends it back. */
   commandId: commandId.nullable(),
-  /** A live expected receipt of this supplier that already carries this document number. */
+  /** A live expected receipt of this supplier that already carries this document number in its year. */
   liveReceipt: z
     .object({
       id: z.uuid(),
@@ -162,6 +162,10 @@ export const packingListErrors = {
   documentMissing: {
     code: 'packing_list_document_missing',
     message: 'Every row needs the supplier document number.',
+  },
+  documentDateInvalid: {
+    code: 'packing_list_document_date_invalid',
+    message: 'The document date is not a date in the chosen format.',
   },
   documentsDiffer: {
     code: 'packing_list_documents_differ',

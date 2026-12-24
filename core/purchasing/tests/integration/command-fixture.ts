@@ -3,6 +3,7 @@ import { pgSchema, text, uuid } from 'drizzle-orm/pg-core';
 import { PermissionCatalogue, permissionKey } from '@loomtiq/auth';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { saveSeries } from '@loomtiq/numbering';
+import { createFiscalYear } from '@loomtiq/periods';
 import {
   asUser,
   auditEntryProbe,
@@ -221,6 +222,20 @@ export async function createSeries(at: Home, prefix = ''): Promise<void> {
   });
 }
 
+/** The home company's financial year from April of this year to March of the next. */
+export function createAprilYear(startYear: number) {
+  const { tenant, company, user } = home();
+  return asUser(database, user, (tx) =>
+    createFiscalYear(tx, {
+      tenantId: tenant.id,
+      companyId: company.id,
+      actorId: user.id,
+      startMonth: 4,
+      startYear,
+    }),
+  );
+}
+
 /** A read caller for this user, with the same fake ports the commands use. */
 export function readerFor(
   user: SeededUser,
@@ -294,9 +309,12 @@ export function packingListCommandId(source: {
   document: string;
   replaces?: string | null;
   branchId?: string;
+  /** The financial year of the document, or its calendar year; that of the fixture files when left out. */
+  year?: string;
 }): string {
   const { supplierId, document, replaces = null, branchId = home().branch.id } = source;
-  const importKey = `branch:${branchId}:supplier_document:${document}`;
+  const { year = '2026' } = source;
+  const importKey = `branch:${branchId}:year:${year}:supplier_document:${document}`;
   return deriveCommandId(
     supplierId,
     replaces === null ? importKey : `${importKey}:replaces:${replaces}`,

@@ -121,6 +121,8 @@ export const expectedReceipt = purchasing.table(
     supplierId: uuid('supplier_id').notNull(),
     expectedArrivalDate: date('expected_arrival_date', { mode: 'string' }).notNull(),
     supplierDocumentRef: text('supplier_document_ref'),
+    /** The financial year of the document, or its calendar year: numbers start again each year. */
+    supplierDocumentYear: text('supplier_document_year'),
     vehicleRef: text('vehicle_ref'),
     /** The expected receipt this one replaces. */
     replaces: uuid('replaces'),
@@ -128,8 +130,13 @@ export const expectedReceipt = purchasing.table(
   (table) => [
     unique('expected_receipt_tenant_branch_id_uk').on(table.tenantId, table.branchId, table.id),
     uniqueIndex('expected_receipt_live_supplier_document_uidx')
-      .on(table.tenantId, table.supplierId, table.supplierDocumentRef)
+      .on(table.tenantId, table.supplierId, table.supplierDocumentRef, table.supplierDocumentYear)
       .where(liveSupplierDocumentWhere(sql`${table.supplierDocumentRef}`, sql`${table.status}`)),
+    // The unique index takes two empty years for different ones, so a numbered document needs its year.
+    check(
+      'expected_receipt_supplier_document_year_chk',
+      sql`${table.supplierDocumentRef} is null or ${table.supplierDocumentYear} is not null`,
+    ),
     check(
       'expected_receipt_status_chk',
       checkInList(sql`${table.status}`, expectedReceiptStatuses),

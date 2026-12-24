@@ -2661,6 +2661,8 @@ export const en = {
   'purchasing.empty.history': 'No receipts are confirmed yet.',
   'purchasing.error.load': 'Inbound documents could not be loaded.',
   'purchasing.error.packing_list_document_missing': 'Every row needs the supplier document number.',
+  'purchasing.error.packing_list_document_date_invalid':
+    'The document date is not a date in the chosen format.',
   'purchasing.error.packing_list_documents_differ':
     'A file holds one packing list, but the rows name more than one document number.',
   'purchasing.error.packing_list_line_not_open':

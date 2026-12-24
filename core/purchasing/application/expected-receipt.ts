@@ -3,7 +3,6 @@ import {
   documentNumberErrors,
   expectedReceiptResultSchema,
   inventoryCommandErrors,
-  packingListErrors,
   purchasingCommandErrors,
   saveExpectedReceiptSchema,
   submitExpectedReceiptSchema,
@@ -30,10 +29,9 @@ import {
 import {
   EXPECTED_RECEIPT_LIVE_SUPPLIER_DOCUMENT_INDEX,
   findExpectedReceipt,
-  findExpectedReceiptReplaceTarget,
-  findLiveReceiptBySupplierDocument,
   insertExpectedReceipt,
   submitExpectedReceiptRow,
+  type NewExpectedReceipt,
   type NewExpectedReceiptLine,
 } from '../infra/expected-receipt-repository';
 import { findOrderLines, type OrderLineRecord } from '../infra/purchase-order-repository';
@@ -43,6 +41,7 @@ import { assertBranchInScope, invalid, notFound, refuseWith, versionConflict } f
 import type { PurchasingCommandOptions } from './options';
 import { typedAttributeValue } from './package-attribute-check';
 import { assertQuantityDecimals } from './quantity-decimals';
+import { settleSupplierDocumentYear } from './supplier-document-check';
 import { assertOwnSupplier, submitterOf } from './supplier-party';
 
 const EXPECTED_RECEIPT_NUMBER = 'expected_receipt';
@@ -111,40 +110,6 @@ async function checkSupplierAndLines(
   await assertDeclaredPackages(options.ports, tx, input.lines);
 }
 
-/**
- * One live receipt (draft or submitted) per supplier document. `replaces` must name a voided
- * receipt of the same branch, supplier and document. The partial unique index decides a race.
- */
-async function assertSupplierDocumentRules(
-  tx: AppDatabase,
-  input: Pick<SaveExpectedReceiptInput, 'supplierId' | 'supplierDocumentRef' | 'replaces'>,
-  branchId: string,
-): Promise<void> {
-  if (input.replaces !== null) {
-    const replaced = await findExpectedReceiptReplaceTarget(tx, input.replaces);
-    if (
-      replaced === null ||
-      replaced.branchId !== branchId ||
-      replaced.status !== 'voided' ||
-      replaced.supplierId !== input.supplierId ||
-      replaced.supplierDocumentRef !== input.supplierDocumentRef
-    ) {
-      refuseWith(packingListErrors.replacesInvalid, 'replaces');
-    }
-  }
-  if (input.supplierDocumentRef === null) {
-    return;
-  }
-  const live = await findLiveReceiptBySupplierDocument(
-    tx,
-    input.supplierId,
-    input.supplierDocumentRef,
-  );
-  if (live !== null) {
-    refuseWith(purchasingCommandErrors.supplierDocumentInUse, 'supplierDocumentRef');
-  }
-}
-
 async function insertReceiptOrRefuse(
   tx: AppDatabase,
   input: {
@@ -162,6 +127,20 @@ async function insertReceiptOrRefuse(
     }
     throw error;
   }
+}
+
+function toNewReceipt(
+  input: SaveExpectedReceiptInput,
+  settled: Pick<NewExpectedReceipt, 'id' | 'branchId' | 'supplierDocumentYear'>,
+): NewExpectedReceipt {
+  return {
+    ...settled,
+    supplierId: input.supplierId,
+    expectedArrivalDate: input.expectedArrivalDate,
+    supplierDocumentRef: input.supplierDocumentRef,
+    vehicleRef: input.vehicleRef,
+    replaces: input.replaces,
+  };
 }
 
 function toNewLine(line: SaveExpectedReceiptInput['lines'][number]): NewExpectedReceiptLine {
@@ -215,20 +194,12 @@ export function saveExpectedReceiptCommand(
       }
       await checkSupplierAndLines(options, tx, input);
       // The document first: one in use is refused as in use, not as beyond tolerance.
-      await assertSupplierDocumentRules(tx, input, options.branchId);
+      const supplierDocumentYear = await settleSupplierDocumentYear(options, tx, input);
       await assertDeclaredWithinTolerance(tx, input.lines);
       const id = uuidv7();
       const lines = input.lines.map(toNewLine);
       await insertReceiptOrRefuse(tx, {
-        receipt: {
-          id,
-          branchId: options.branchId,
-          supplierId: input.supplierId,
-          expectedArrivalDate: input.expectedArrivalDate,
-          supplierDocumentRef: input.supplierDocumentRef,
-          vehicleRef: input.vehicleRef,
-          replaces: input.replaces,
-        },
+        receipt: toNewReceipt(input, { id, branchId: options.branchId, supplierDocumentYear }),
         lines,
         submittedBy: submitterOf(options.partyId),
         stamp,

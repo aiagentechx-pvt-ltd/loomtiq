@@ -86,6 +86,7 @@ async function saveAndSubmit(args: {
   readonly options: PurchasingCommandOptions;
   readonly request: CommitPackingListInput;
   readonly document: string;
+  readonly documentDate: string | null;
   readonly replaces: string | null;
   readonly lines: ReturnType<typeof saveLinesOf>;
 }): Promise<string> {
@@ -96,6 +97,7 @@ async function saveAndSubmit(args: {
     supplierId: args.request.supplierId,
     expectedArrivalDate: args.request.expectedArrivalDate,
     supplierDocumentRef: args.document,
+    ...(args.documentDate === null ? {} : { supplierDocumentDate: args.documentDate }),
     vehicleRef: args.request.vehicleRef,
     replaces: args.replaces,
     source: { systemKey: PACKING_LIST_SOURCE, externalId: args.document },
@@ -140,16 +142,17 @@ export async function commitPackingList(args: {
 }): Promise<PackingListCommitResult> {
   await assertMaySubmit(args.writer);
   const request = parseQuery(commitPackingListSchema, args.payload);
-  const { preview, replaces, readyPackages } = await previewPackingListForCommit(args.reader, {
-    payload: request,
-    fileBytes: args.fileBytes,
-  });
+  const { preview, replaces, documentDate, readyPackages } = await previewPackingListForCommit(
+    args.reader,
+    { payload: request, fileBytes: args.fileBytes },
+  );
   const document = assertCommitable(preview, request.commandId);
   const expectedReceiptId = await saveAndSubmit({
     writer: args.writer,
     options: args.options,
     request,
     document,
+    documentDate,
     replaces,
     lines: saveLinesOf(
       preview.rows.filter((row) => row.outcome === 'ready'),

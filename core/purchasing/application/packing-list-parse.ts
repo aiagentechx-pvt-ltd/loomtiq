@@ -17,12 +17,16 @@ import {
   ImportMappingError,
   ImportParseError,
   parseCsv,
+  parseDateCell,
+  type Cell,
+  type ImportFileSpec,
   type MappingDefinition,
   type MappedRow,
   type RawTable,
   type TargetField,
 } from '@loomtiq/migration';
 import { invalid, PurchasingRefusal } from './errors';
+import { documentDateHeader } from './packing-list-template';
 import { parseQuery, type PurchasingReadCaller } from './read-support';
 import { assertOwnSupplier } from './supplier-party';
 
@@ -85,13 +89,33 @@ async function suggestedPackingListMapping(
   return { fields, attributes: {} };
 }
 
+/** The filled cell beside a label of the template's header block, or null. */
+function headerBlockCell(preamble: RawTable['preamble'], label: string): Cell {
+  const cell = preamble?.find((row) => row[0] === label)?.[1] ?? null;
+  return cell === null || String(cell).trim() === '' ? null : cell;
+}
+
 export function documentFromPreamble(preamble: RawTable['preamble']): string | null {
-  for (const row of preamble ?? []) {
-    if (row[0] !== packingListTemplateHeaders.supplierDocumentNumber) continue;
-    const text = row[1] === null || row[1] === undefined ? '' : String(row[1]).trim();
-    return text === '' ? null : text;
-  }
-  return null;
+  const cell = headerBlockCell(preamble, packingListTemplateHeaders.supplierDocumentNumber);
+  return cell === null ? null : String(cell).trim();
+}
+
+/** The document's own date, or the text of a cell that holds no date. */
+export type HeaderDocumentDate =
+  | { readonly kind: 'none' }
+  | { readonly kind: 'date'; readonly date: string }
+  | { readonly kind: 'unreadable'; readonly text: string };
+
+export function documentDateFromPreamble(
+  preamble: RawTable['preamble'],
+  fileSpec: ImportFileSpec,
+): HeaderDocumentDate {
+  const cell = headerBlockCell(preamble, documentDateHeader);
+  if (cell === null) return { kind: 'none' };
+  const parsed = parseDateCell(cell, fileSpec);
+  return parsed.ok
+    ? { kind: 'date', date: parsed.value }
+    : { kind: 'unreadable', text: String(cell) };
 }
 
 /** Drop stale headers so a missing column becomes mapping_incomplete, never ImportMappingError. */

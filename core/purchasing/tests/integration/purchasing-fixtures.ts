@@ -178,6 +178,7 @@ export async function insertExpectedReceipt(
     submittedBy: 'buyer',
     supplierId: uuidv7(),
     expectedArrivalDate: '2026-12-02',
+    supplierDocumentYear: '2026',
     ...overrides,
   });
   return id;
