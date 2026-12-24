@@ -39,6 +39,7 @@ export type SendResult =
   | { readonly kind: 'sent'; readonly externalReference: AdapterReference }
   | {
       readonly kind: 'failed';
+      /** `unknown_outcome` when the document may have arrived. Any other class says that it did not. */
       readonly errorClass: ErrorClass;
       readonly message: string;
       /** The wait the external system asked for. */

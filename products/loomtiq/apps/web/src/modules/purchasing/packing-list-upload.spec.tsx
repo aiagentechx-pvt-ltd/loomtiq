@@ -106,6 +106,33 @@ describe('packing list upload', () => {
     expect(await screen.findByText(purchasingMessages.tooManyPackages)).toBeInTheDocument();
   });
 
+  it('#1312 TC5 names the rows without a weight, and still offers the import', async () => {
+    renderBoard();
+    await openUpload();
+    await chooseArrival('2026-12-10');
+    await uploadNamed(packingListSampleFiles.noWeights);
+
+    const netWeight = (await screen.findByText('Rows without a net weight: 2')).closest(
+      '[role="status"]',
+    );
+    expect(netWeight).toHaveTextContent('Row numbers: 1, 2');
+    expect(screen.getByText('Rows without a gross weight: 1')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Import' })).toBeEnabled();
+  });
+
+  it.each([
+    { file: packingListSampleFiles.clean, shown: '2026-12-01' },
+    { file: packingListSampleFiles.noWeights, shown: '—' },
+  ])('#1312 TC7 shows $shown as the document date of $file', async ({ file, shown }) => {
+    renderBoard();
+    await openUpload();
+    await chooseArrival('2026-12-10');
+    await uploadNamed(file);
+
+    const label = await screen.findByText('Supplier document date');
+    expect(label.parentElement).toHaveTextContent(shown);
+  });
+
   it('#748 TC5 an import raises the Active tab count by one', async () => {
     const api = new MemoryPurchasingApi({ currentUserId: receivingSamplePeople.counter.id });
     const { activeTotal } = await api.inboundSummary();
@@ -252,6 +279,22 @@ describe('packing list upload', () => {
       await chooseArrival('2026-12-10');
       await uploadNamed(packingListSampleFiles.clean);
       await screen.findByRole('table', { name: 'Package rows' });
+
+      const dialog = screen.getByRole('dialog', { name: 'Upload packing list' });
+      const results = await axe.run(dialog, { resultTypes: ['violations'] });
+
+      expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+    },
+  );
+
+  it.each(['light', 'dark'] as const)(
+    '#1312 TC5 has no axe violations with the warnings shown in %s',
+    async (colorScheme) => {
+      renderBoard(undefined, { colorScheme });
+      await openUpload();
+      await chooseArrival('2026-12-10');
+      await uploadNamed(packingListSampleFiles.noWeights);
+      await screen.findByText('Rows without a net weight: 2');
 
       const dialog = screen.getByRole('dialog', { name: 'Upload packing list' });
       const results = await axe.run(dialog, { resultTypes: ['violations'] });
