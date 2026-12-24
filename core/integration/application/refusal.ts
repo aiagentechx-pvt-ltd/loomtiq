@@ -1,17 +1,27 @@
-import type { integrationSetupErrors } from '@loomtiq/contracts';
+import type { integrationOperationErrors, integrationSetupErrors } from '@loomtiq/contracts';
 import {
   WriteError,
   WriteErrorCode,
   writeErrorMessage,
+  type FieldError,
   type WriteFailureBody,
 } from '@loomtiq/write';
 
-type IntegrationError = (typeof integrationSetupErrors)[keyof typeof integrationSetupErrors];
+type IntegrationError =
+  | (typeof integrationSetupErrors)[keyof typeof integrationSetupErrors]
+  | (typeof integrationOperationErrors)[keyof typeof integrationOperationErrors];
 
 /** One field a refusal names, with the value or the reason behind it. */
 export interface RefusedField {
   readonly field: string;
   readonly detail: string;
+}
+
+/** A request that does not fit, by its fields. It has no code of its own in the contract. */
+export function invalidRequest(fields: readonly FieldError[]): WriteError {
+  return new WriteError(WriteErrorCode.invalid, writeErrorMessage(WriteErrorCode.invalid), {
+    fields,
+  });
 }
 
 /**
