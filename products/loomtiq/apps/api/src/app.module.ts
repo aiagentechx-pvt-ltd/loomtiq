@@ -271,6 +271,8 @@ export class AppModule implements NestModule {
           databaseUrl: env.DATABASE_URL,
           catalogue,
           resolver: scope.resolver,
+          settings: modulePorts.settings,
+          standardsWithLimits: modulePorts.standardsWithLimits,
           ...(scope.pool && scope.db ? { pool: scope.pool, db: scope.db } : {}),
         }),
         SupportModule.register({

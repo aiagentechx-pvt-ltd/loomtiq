@@ -49,7 +49,9 @@ A pass that reads while `database.reset()` empties the tables can deadlock with 
 
 ## Scoped settings
 
-`src/settings/` wires `@loomtiq/settings`. `groups.ts` declares the groups, and each module that owns a setting adds its group there. `org-hierarchy.ts` is the `HierarchyPort` over `@loomtiq/org` (`unitPathAsOfTx`, `businessToday`). Keys are `master-data.settings.view` and `master-data.settings.edit`. Scope is checked in the platform package against the caller's assignment, so a route never trusts a client scope.
+`src/settings/` wires `@loomtiq/settings`. `groups.ts` declares the groups, and each module that owns a setting adds its group there. `buildModulePorts` makes the one registry, because quality's `tenantLimits` port reads it too. `org-hierarchy.ts` is the `HierarchyPort` over `@loomtiq/org` (`unitPathAsOfTx`, `businessToday`). Keys are `master-data.settings.view` and `master-data.settings.edit`. Scope is checked in the platform package against the caller's assignment, so a route never trusts a client scope.
+
+`standard-limits.ts` declares the limits a tenant sets for a pack standard (ADR-0026, amendment of 24 Dec 2026): one value per standard code, for the whole tenant only. The standard's scoring method names the limits and checks them, so nothing here knows a limit's name. `standard-limits.controller.ts` serves `quality/standard-limits` with `quality.standard-limit.view` and `.edit`. The general settings routes reach the same value, and a write there also needs `quality.standard-limit.edit`. A tenant-level setting is open only to a user assigned to the whole tenant: a branch user with the key gets `AUTH-006`.
 
 ## Logs and request ids
 

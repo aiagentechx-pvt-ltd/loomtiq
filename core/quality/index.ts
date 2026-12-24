@@ -50,6 +50,8 @@ export {
   permissions,
   requestSave,
   requestView,
+  standardLimitEdit,
+  standardLimitView,
 } from './domain/permissions';
 export { moduleName, postgresSchema } from './domain';
 export {

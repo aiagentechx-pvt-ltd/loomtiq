@@ -30,7 +30,7 @@ describe('settings routes check their own action', () => {
 
 describe('declared groups', () => {
   it('POL-3: negative stock is forbidden by default, per warehouse type, at every level', () => {
-    expect(declaredGroups).toContain(negativeStockGroup);
+    expect(declaredGroups([])).toContain(negativeStockGroup);
     expect(negativeStockGroup.subject?.kind).toBe('warehouse_type');
     const allowed = negativeStockGroup.attributes['allowed'];
     expect(allowed).toMatchObject({ kind: 'boolean', default: false });

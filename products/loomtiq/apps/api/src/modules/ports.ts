@@ -53,6 +53,7 @@ import {
 import { isActiveUnit, readUnitCodes, readUnitsByCodes } from '@loomtiq/reference';
 import type { LabellingPorts } from '@loomtiq/labelling';
 import type { ShippingPorts } from '@loomtiq/shipping';
+import { GroupRegistry, type SettingsDeps } from '@loomtiq/settings';
 import { itemLookup } from './named-items';
 import {
   loadAllocationPolicy,
@@ -70,6 +71,13 @@ import { loadPlaceZoneLabels } from './place-zone-labels';
 import { labellingPorts, type LabellingHostInput } from './labelling-ports';
 import { shippingPorts } from './shipping-ports';
 import type { FloorPushEvent } from '../push/floor-push';
+import { declaredGroups } from '../settings/groups';
+import { orgHierarchy } from '../settings/org-hierarchy';
+import {
+  standardsWithLimits,
+  tenantLimitsPort,
+  type StandardWithLimits,
+} from '../settings/standard-limits';
 
 export interface ModulePortsInput {
   readonly db: AppDatabase;
@@ -90,6 +98,8 @@ export interface ModulePorts {
   readonly shipping: ShippingPorts;
   readonly labelling: LabellingPorts;
   readonly itemListeners: ItemChangeListeners;
+  readonly settings: SettingsDeps;
+  readonly standardsWithLimits: readonly StandardWithLimits[];
   readonly isActiveUnit: typeof isActiveUnit;
 }
 
@@ -114,11 +124,18 @@ export function buildModulePorts(input: ModulePortsInput): ModulePorts {
   // Apparel is the only edition, so its method is registered whatever the pack lists.
   const scoringMethods = createScoringRegistry();
   scoringMethods.register(fourPointMethod);
+  const qualityPack = loadQualityPack(scoringMethods, input.apparelPackRoot);
+  const limited = standardsWithLimits(qualityPack?.standards ?? [], scoringMethods);
+  const settings = {
+    registry: new GroupRegistry(declaredGroups(limited)),
+    hierarchy: orgHierarchy,
+  };
   const quality = qualityPorts(inventory, {
     packageWeightRules,
     floorPush: input.floorPush,
     scoringMethods,
-    qualityPack: loadQualityPack(scoringMethods, input.apparelPackRoot),
+    qualityPack,
+    settings,
   });
   const purchasing = purchasingPorts(input, { inventory, quality, packageWeightRules });
   const itemListeners = new ItemChangeListeners();
@@ -137,6 +154,8 @@ export function buildModulePorts(input: ModulePortsInput): ModulePorts {
       purchasing,
     ),
     itemListeners,
+    settings,
+    standardsWithLimits: limited,
     isActiveUnit,
   };
 }
@@ -347,11 +366,13 @@ function qualityPorts(
     readonly floorPush: ModulePortsInput['floorPush'];
     readonly scoringMethods: ScoringRegistry;
     readonly qualityPack: ResolvedQualityPack | undefined;
+    readonly settings: SettingsDeps;
   },
 ): QualityPorts {
-  const { packageWeightRules, floorPush, scoringMethods, qualityPack } = setup;
+  const { packageWeightRules, floorPush, scoringMethods, qualityPack, settings } = setup;
   return {
     scoringMethods,
+    tenantLimits: tenantLimitsPort(settings),
     ...(qualityPack && {
       standards: () => qualityPack.standards,
       defectCatalogue: () => qualityPack.defectCatalogue,

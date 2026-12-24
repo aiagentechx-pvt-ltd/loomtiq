@@ -9,7 +9,8 @@ import { orgScopeResolver } from '@loomtiq/org';
 import { declaredGroups } from '../settings/groups';
 import { orgHierarchy } from '../settings/org-hierarchy';
 import { settingsPermissions } from '../settings/permissions';
-import { SettingsController, type SettingsHost } from '../settings/settings.controller';
+import { SettingsController } from '../settings/settings.controller';
+import type { SettingsHost } from '../settings/signed-in';
 
 const database = useTestDatabase();
 
@@ -98,14 +99,17 @@ describe('settings API over the real organisation', () => {
       db: database.app,
       catalogue,
       resolver: orgScopeResolver(database.app),
-      settings: { registry: new GroupRegistry(declaredGroups), hierarchy: orgHierarchy },
+      settings: { registry: new GroupRegistry(declaredGroups([])), hierarchy: orgHierarchy },
     };
     controller = new SettingsController(host);
   });
 
   it('lists the declared groups', () => {
     const { data } = controller.groups();
-    expect(data.map((group) => group.key)).toEqual(['negative_stock']);
+    expect(data.map((group) => group.key)).toEqual([
+      'negative_stock',
+      'inspection_standard_limits',
+    ]);
     expect(data[0]?.attributes[0]).toMatchObject({ key: 'allowed', default: false });
   });
 
