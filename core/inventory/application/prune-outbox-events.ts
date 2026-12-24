@@ -24,7 +24,7 @@ export type ExpiredOutboxEvent = Pick<OutboxEventKey, 'branchId'> & {
 export interface OutboxPruning {
   /** Events posted at or after this instant stay. */
   readonly postedBefore: Date;
-  /** The most events to delete. */
+  /** The most events to delete: a whole number from 1. */
   readonly limit: number;
   /**
    * Which of these events a consumer still has to read, or needs again. An event that it leaves
@@ -124,6 +124,9 @@ export async function pruneOutboxEvents(
   pruning: OutboxPruning,
 ): Promise<OutboxPruningResult> {
   const { postedBefore, limit, stop } = pruning;
+  if (!Number.isInteger(limit) || limit < 1) {
+    throw new Error(`The limit of an outbox pruning must be a whole number from 1, not ${limit}.`);
+  }
   let deleted = 0;
   let kept = 0;
   let after: OutboxEventKey | undefined;

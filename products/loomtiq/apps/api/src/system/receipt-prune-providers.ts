@@ -2,11 +2,7 @@ import type { Provider } from '@nestjs/common';
 import { createDatabase, createPool, withTenantTransaction, type AppDatabase } from '@loomtiq/db';
 import { documentCommandTypes } from '@loomtiq/purchasing';
 import { COMMAND_RECEIPT_RETENTION_DAYS, pruneReceiptBatch } from '@loomtiq/write';
-import {
-  RECEIPT_PRUNE_INTERVAL_MINUTES_DEFAULT,
-  RECEIPT_PRUNE_MAX_PER_TENANT_DEFAULT,
-  type AppEnv,
-} from '../env';
+import { PRUNE_INTERVAL_MINUTES_DEFAULT, PRUNE_MAX_PER_TENANT_DEFAULT, type AppEnv } from '../env';
 import { ReceiptPruneWorker } from './receipt-prune-worker';
 import { ReceiptPruner } from './receipt-pruner';
 
@@ -49,10 +45,9 @@ export function receiptPruneProviders(
       createDatabase(pool),
       env.RECEIPT_RETENTION_DAYS ?? COMMAND_RECEIPT_RETENTION_DAYS,
     ),
-    maxRowsPerTenant: env.RECEIPT_PRUNE_MAX_PER_TENANT ?? RECEIPT_PRUNE_MAX_PER_TENANT_DEFAULT,
+    maxRowsPerTenant: env.RECEIPT_PRUNE_MAX_PER_TENANT ?? PRUNE_MAX_PER_TENANT_DEFAULT,
   });
-  const intervalMinutes =
-    env.RECEIPT_PRUNE_INTERVAL_MINUTES ?? RECEIPT_PRUNE_INTERVAL_MINUTES_DEFAULT;
+  const intervalMinutes = env.RECEIPT_PRUNE_INTERVAL_MINUTES ?? PRUNE_INTERVAL_MINUTES_DEFAULT;
   const worker = new ReceiptPruneWorker(pruner, intervalMinutes * MILLISECONDS_PER_MINUTE, () =>
     pool.end(),
   );
