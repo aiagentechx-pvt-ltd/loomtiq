@@ -108,7 +108,7 @@ async function answerAuthRequest(
     isWellFormed = true;
     const answer = await auth.handler(request);
     if (answer.status === 500) {
-      // The route caught its own error, and the library has logged the kind of it.
+      // The route answered its own error; the library has logged the kind of it at most.
       logFailure(req, 'answered 500');
     }
     return answer;
@@ -126,9 +126,9 @@ async function answerAuthRequest(
 }
 
 /** The path without its query, which can hold a code or a token. */
-function logFailure(req: IncomingMessage, what: string): void {
+function logFailure(req: IncomingMessage, outcome: string): void {
   const [path] = (req.url ?? '').split('?');
-  process.stderr.write(`[iam] ${req.method} ${path} ${what}\n`);
+  process.stderr.write(`[iam] ${req.method} ${path} ${outcome}\n`);
 }
 
 /** Ends the answer with an error, or cuts it off when part of it has been sent. */

@@ -98,6 +98,15 @@ describe('#1236 a request the service cannot handle', () => {
     expect(await health()).toBe('200');
   });
 
+  it('#1238 TC2 a route that answers 500 itself is logged with its method and path', async () => {
+    vi.spyOn(auth, 'handler').mockResolvedValueOnce(new Response(null, { status: 500 }));
+    const logged = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+
+    expect(await statusOf('GET /api/auth/ok?token=secret HTTP/1.1')).toBe('500');
+
+    expect(logged).toHaveBeenCalledExactlyOnceWith('[iam] GET /api/auth/ok answered 500\n');
+  });
+
   it('#1236 TC3 a well-formed request is answered as before', async () => {
     const answer = await answerTo('GET /api/auth/ok HTTP/1.1');
 

@@ -8,14 +8,21 @@ const failedQuery = new DrizzleQueryError(
   Object.assign(new Error('getaddrinfo iam-db'), { code: 'ECONNREFUSED' }),
 );
 
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
 describe('#1238 what the log says about an error', () => {
   it('#1238 TC2 names the class and the code of its cause', () => {
     expect(errorKind(failedQuery)).toBe('DrizzleQueryError ECONNREFUSED');
     expect(errorKind(new RangeError('emp-4711'))).toBe('RangeError');
   });
 
-  it('#1238 TC1 leaves out a code that is no fixed word, and what is no error', () => {
+  it('#1238 TC1 leaves out a code that could be a typed value', () => {
     expect(errorKind(Object.assign(new Error('x'), { code: 'emp-4711' }))).toBe('Error');
+  });
+
+  it('#1238 TC1 names only the type of a thrown value that is no error', () => {
     expect(errorKind('emp-4711')).toBe('string');
   });
 });
@@ -42,7 +49,7 @@ describe('#1238 what the log keeps of a message of the library', () => {
     );
   });
 
-  it('#1238 TC1 writes of what comes with a message only the kind of an error', () => {
+  it('#1238 TC1 writes only the kind of an error passed with a message, or as the message', () => {
     const written = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
 
     libraryLogger.log('error', 'INTERNAL_SERVER_ERROR', failedQuery, { email: 'a@b.example' });
@@ -52,6 +59,5 @@ describe('#1238 what the log keeps of a message of the library', () => {
       '[iam] better-auth error: INTERNAL_SERVER_ERROR DrizzleQueryError ECONNREFUSED\n',
       '[iam] better-auth error: DrizzleQueryError ECONNREFUSED\n',
     ]);
-    written.mockRestore();
   });
 });

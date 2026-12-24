@@ -161,7 +161,7 @@ describe('#1238 the log of a failed request (integration)', () => {
     expectOnlyKind('/sign-in/floor', [employeeCode, credential, '4711']);
   });
 
-  it('#1238 TC1 a request from a foreign page leaves only the origin of the page', async () => {
+  it('#1238 TC3 a request from a foreign page is refused as before, and leaves only the origin of the page', async () => {
     const answer = await post(
       '/sign-out',
       {},

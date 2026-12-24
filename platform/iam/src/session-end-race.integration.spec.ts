@@ -149,7 +149,7 @@ describe('a token stored while its session ends (integration)', () => {
 
   const nothing = { sessions: [], tokens: [] };
 
-  /** An unexpected error is a 500, as the HTTP server answers it. */
+  /** A token that cannot be stored without its session is a 500, as the HTTP server answers it. */
   const refresh = (refreshToken: string): Promise<Response> =>
     auth
       .handler(
@@ -164,7 +164,10 @@ describe('a token stored while its session ends (integration)', () => {
           }).toString(),
         }),
       )
-      .catch(() => new Response(null, { status: 500 }));
+      .catch((error: unknown) => {
+        expect(error).toMatchObject({ cause: { code: '23503' } });
+        return new Response(null, { status: 500 });
+      });
 
   /** Ends the session while another connection has stored a token for it and not committed yet. */
   async function endDuringStore(

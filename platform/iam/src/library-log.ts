@@ -22,6 +22,8 @@ export function withoutValues(message: string): string {
  * email address or a token, so only the kind of an error is written.
  */
 export const libraryLogger = {
+  // At `info` the library repeats a refused address in a sentence that `withoutValues` does not cut.
+  level: 'warn',
   log: (level, message: unknown, ...details) => {
     const kinds = details.filter((detail) => detail instanceof Error).map(errorKind);
     // Some routes pass the error itself as the message.
