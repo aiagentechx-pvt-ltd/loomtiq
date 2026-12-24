@@ -4,15 +4,12 @@ import { useTestDatabase } from '@loomtiq/testing';
 import { demoReceivedRollOrder } from '../demo/seed-data';
 import { THREAD_CODE, receiveMarkedCartons } from './carton-announcement-support';
 import { useInspectionHost, type InspectionShift } from './inspection-host-support';
+import { FOURTEEN_POINTS, rollInspectionSteps } from './roll-inspection-support';
 
 const database = useTestDatabase();
 const ROLL_COUNT = 3;
 const ROLL_PIECES = '10';
 const LINE_PIECES = '30';
-const ROLL_LENGTH = { value: '91.0', unit: 'MTR' };
-const ROLL_WIDTH = { value: '57', unit: 'INH' };
-/** Three 4-point holes and one 2-point slub make 14 points on a roll. */
-const FOURTEEN_POINTS = ['hole', 'hole', 'hole', 'slub'] as const;
 /**
  * Sixteen 4-point holes make 64 points: 40.6 per 100 square yards, over the roll limit of 40. With
  * two rolls of 14 points the lot average is 19.5, still within its limit of 20.
@@ -21,15 +18,6 @@ const OVER_THE_LIMIT = Array.from({ length: 16 }, () => 'hole' as const);
 const [{ itemCode: SEEDED_FABRIC }] = demoReceivedRollOrder.lines;
 /** The seeded delivery of rolls that is still expected. */
 const ROLL_RECEIPT_INDEX = 3;
-
-interface WorklistRow {
-  requestId: string;
-  version: number;
-  state: string;
-  item: { id: string; code: string };
-  place?: { code: string } | null;
-  unitCount?: number;
-}
 
 interface StockRow {
   item: { code: string };
@@ -41,26 +29,10 @@ interface LedgerEntry {
   movementId: string;
 }
 
-interface Measure {
-  code: string;
-  value: string;
-}
-
-interface InspectionRun {
-  requestVersion: number;
-  units: {
-    inspectionUnitId: string;
-    stockKeyId: string | null;
-    label: string;
-    state: string;
-    score: { verdict: string; measures: Measure[] } | null;
-  }[];
-  lotResult: { verdict: string; unitsInspected: number; measures: Measure[] } | null;
-}
-
 describe('#963 four-point inspection through the host', () => {
   const host = useInspectionHost(database);
   const { step, startShift } = host;
+  const { rollRequest, inspectorWrite, inspectLot } = rollInspectionSteps(host);
 
   type Shift = InspectionShift;
 
@@ -73,102 +45,6 @@ describe('#963 four-point inspection through the host', () => {
       keptInUnits: true,
       placeCode: 'QUA-01',
     });
-  }
-
-  async function rollRequest(shift: Shift, itemCode: string = THREAD_CODE): Promise<WorklistRow> {
-    const worklist = await step<{ rows: WorklistRow[] }>(shift, {
-      method: 'GET',
-      path: '/v1/quality/worklist',
-      bearer: shift.storekeeper,
-    });
-    const row = worklist.rows.find(
-      (candidate) => candidate.item.code === itemCode && candidate.unitCount !== undefined,
-    );
-    if (!row) {
-      throw new Error(`Expected an inspection request for ${itemCode} made of rolls`);
-    }
-    return row;
-  }
-
-  function inspectorWrite(shift: Shift, path: string, body: object) {
-    return step(shift, {
-      method: 'POST',
-      path,
-      bearer: shift.inspector,
-      body: { commandId: uuidv7(), ...body },
-    });
-  }
-
-  function inspectorRead<T>(shift: Shift, path: string) {
-    return step<T>(shift, { method: 'GET', path, bearer: shift.inspector });
-  }
-
-  function readRun(shift: Shift, requestId: string): Promise<InspectionRun> {
-    return inspectorRead(shift, `/v1/quality/requests/${requestId}/inspection`);
-  }
-
-  /** The inspector starts the default standard on the request. */
-  async function startInspection(shift: Shift, held: WorklistRow): Promise<void> {
-    const setup = await inspectorRead<{ standards: { code: string; isDefault: boolean }[] }>(
-      shift,
-      '/v1/quality/inspection-setup',
-    );
-    const standard = setup.standards.find((candidate) => candidate.isDefault);
-    if (!standard) {
-      throw new Error('#963 expected a default standard from the pack');
-    }
-    await inspectorWrite(shift, `/v1/quality/requests/${held.requestId}/inspection/start`, {
-      businessDate: shift.seeded.businessDate,
-      requestId: held.requestId,
-      expectedRequestVersion: held.version,
-      standardCode: standard.code,
-    });
-  }
-
-  /** Measures one roll, records its defects and finishes it. */
-  async function inspectRoll(shift: Shift, inspectionUnitId: string, defects: readonly string[]) {
-    const unitPath = `/v1/quality/inspection-units/${inspectionUnitId}`;
-    const common = { businessDate: shift.seeded.businessDate, inspectionUnitId };
-    await inspectorWrite(shift, `${unitPath}/results`, {
-      ...common,
-      characteristicCode: 'actual_length',
-      value: ROLL_LENGTH,
-    });
-    await inspectorWrite(shift, `${unitPath}/results`, {
-      ...common,
-      characteristicCode: 'cuttable_width',
-      value: ROLL_WIDTH,
-    });
-    for (const defectCode of defects) {
-      await inspectorWrite(shift, `${unitPath}/defects`, {
-        ...common,
-        defectCode,
-        severityClass: defectCode === 'slub' ? 'points_2' : 'points_4',
-        along: null,
-        zone: null,
-      });
-    }
-    await inspectorWrite(shift, `${unitPath}/finish`, common);
-  }
-
-  /** Starts the inspection, finishes each roll with its defects and finishes the lot. */
-  async function inspectLot(
-    shift: Shift,
-    held: WorklistRow,
-    defectsOfRoll: readonly (readonly string[])[],
-  ): Promise<InspectionRun> {
-    await startInspection(shift, held);
-    const started = await readRun(shift, held.requestId);
-    for (const [index, unit] of started.units.entries()) {
-      await inspectRoll(shift, unit.inspectionUnitId, defectsOfRoll[index] ?? []);
-    }
-    const measured = await readRun(shift, held.requestId);
-    await inspectorWrite(shift, `/v1/quality/requests/${held.requestId}/inspection/finish`, {
-      businessDate: shift.seeded.businessDate,
-      requestId: held.requestId,
-      expectedRequestVersion: measured.requestVersion,
-    });
-    return readRun(shift, held.requestId);
   }
 
   async function rollStock(shift: Shift, itemCode: string = THREAD_CODE): Promise<StockRow[]> {
@@ -195,7 +71,7 @@ describe('#963 four-point inspection through the host', () => {
 
     const run = await inspectLot(
       shift,
-      await rollRequest(shift),
+      await rollRequest(shift, THREAD_CODE),
       Array.from({ length: ROLL_COUNT }, () => FOURTEEN_POINTS),
     );
 
@@ -220,7 +96,7 @@ describe('#963 four-point inspection through the host', () => {
   it('#963 TC3 releases two rolls and rejects the one over the limit with one movement, and a repeat changes nothing', async () => {
     const shift = await startShift();
     await receiveRolls(shift);
-    const held = await rollRequest(shift);
+    const held = await rollRequest(shift, THREAD_CODE);
     const run = await inspectLot(shift, held, [FOURTEEN_POINTS, FOURTEEN_POINTS, OVER_THE_LIMIT]);
     const failedRoll = run.units.find((unit) => unit.score?.verdict === 'fail');
     if (!failedRoll?.stockKeyId) {

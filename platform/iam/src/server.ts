@@ -3,6 +3,7 @@ import { toNodeHandler } from 'better-auth/node';
 import type { IamAuth } from './auth.js';
 import { CLIENT_ADDRESS_HEADER, libraryClientAddress, PEER_HEADER } from './client-address.js';
 import type { IamEnv, SignInBrand } from './env.js';
+import { errorKind } from './error-kind.js';
 import { findOrganizationIdByHost } from './host.js';
 import { resolvePolicy } from './policy.js';
 import { createSignInInfoHandler } from './public-sign-in.js';
@@ -103,9 +104,14 @@ async function answerAuthRequest(
   res: ServerResponse,
 ): Promise<void> {
   let isWellFormed = false;
-  const handle = toNodeHandler((request: Request) => {
+  const handle = toNodeHandler(async (request: Request) => {
     isWellFormed = true;
-    return auth.handler(request);
+    const answer = await auth.handler(request);
+    if (answer.status === 500) {
+      // The route answered its own error, so its kind is not known here (platform/iam/AGENTS.md, Failed requests).
+      logFailure(req, 'answered 500');
+    }
+    return answer;
   });
   try {
     await handle(req, res);
@@ -114,13 +120,15 @@ async function answerAuthRequest(
       sendError(res, 400, 'bad_request');
       return;
     }
-    // Better Auth answers and logs most failures of its endpoints itself; this is for the rest.
-    // The name only: the message of a database error holds the values of its query.
-    const name = error instanceof Error ? error.constructor.name : typeof error;
-    const [path] = (req.url ?? '').split('?');
-    process.stderr.write(`[iam] ${req.method} ${path} failed error=${name}\n`);
+    logFailure(req, `failed error=${errorKind(error)}`);
     sendError(res, 500, 'server_error');
   }
+}
+
+/** The path without its query, which can hold a code or a token. */
+function logFailure(req: IncomingMessage, outcome: string): void {
+  const [path] = (req.url ?? '').split('?');
+  process.stderr.write(`[iam] ${req.method} ${path} ${outcome}\n`);
 }
 
 /** Ends the answer with an error, or cuts it off when part of it has been sent. */

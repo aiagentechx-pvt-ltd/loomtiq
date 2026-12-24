@@ -60,6 +60,27 @@ export const inspectionSave = {
   moduleLabel: 'Quality',
 } as const satisfies PermissionDefinition;
 
+/** The routes are the host's: the limits are a tenant setting, which quality only reads at Start. */
+export const standardLimitView = {
+  module: 'quality',
+  menu: 'standard-limit',
+  action: 'view',
+  label: 'View the limits of inspection standards',
+  group: 'setup',
+  menuLabel: 'Standard limits',
+  moduleLabel: 'Quality',
+} as const satisfies PermissionDefinition;
+
+export const standardLimitEdit = {
+  module: 'quality',
+  menu: 'standard-limit',
+  action: 'edit',
+  label: 'Set the limits of inspection standards',
+  group: 'setup',
+  menuLabel: 'Standard limits',
+  moduleLabel: 'Quality',
+} as const satisfies PermissionDefinition;
+
 /** Registered from this module's index.ts. */
 export const permissions = [
   requestView,
@@ -68,4 +89,6 @@ export const permissions = [
   inspectionMoveSave,
   inspectionView,
   inspectionSave,
+  standardLimitView,
+  standardLimitEdit,
 ];

@@ -1,5 +1,3 @@
-import { existsSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { issuerFromBaseUrl } from '@loomtiq/auth';
 import { COMMAND_RECEIPT_RETENTION_DAYS } from '@loomtiq/write';
 import { InvalidNetworkError, parseNetworks } from '@loomtiq/print';
@@ -212,6 +210,8 @@ const envSchema = z
     ACCESS_BOOTSTRAP_OWNER: z.enum(['true', 'false']).default('false'),
     /** The IPv4 ranges a printer address must sit in. Empty (the default): printing is off. */
     PRINT_ALLOWED_NETWORKS: printNetworks,
+    /** The trace collector. `observability/tracing.ts` reads it before this file is loaded. */
+    OTEL_EXPORTER_OTLP_ENDPOINT: httpUrl.optional(),
     ...fileStorageShape,
     ...fcmShape,
   })
@@ -277,22 +277,6 @@ export function bootstrapOwnerEnabled(
   return env.NODE_ENV === 'development' || env.ACCESS_BOOTSTRAP_OWNER === 'true';
 }
 
-export function loadDotEnv(start: string = process.cwd()): void {
-  let dir = start;
-  for (let depth = 0; depth < 8; depth += 1) {
-    const candidate = resolve(dir, '.env');
-    if (existsSync(candidate)) {
-      process.loadEnvFile(candidate);
-      return;
-    }
-    const parent = resolve(dir, '..');
-    if (parent === dir) {
-      return;
-    }
-    dir = parent;
-  }
-}
-
 function blankToUndefined(value: string | undefined): string | undefined {
   return value === '' ? undefined : value;
 }
@@ -324,6 +308,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
     RECEIPT_PRUNE_MAX_PER_TENANT: blankToUndefined(source.RECEIPT_PRUNE_MAX_PER_TENANT),
     ACCESS_BOOTSTRAP_OWNER: blankToUndefined(source.ACCESS_BOOTSTRAP_OWNER),
     PRINT_ALLOWED_NETWORKS: blankToUndefined(source.PRINT_ALLOWED_NETWORKS),
+    OTEL_EXPORTER_OTLP_ENDPOINT: blankToUndefined(source.OTEL_EXPORTER_OTLP_ENDPOINT),
     ...Object.fromEntries(FILE_STORAGE_KEYS.map((name) => [name, blankToUndefined(source[name])])),
     ...Object.fromEntries(FCM_KEYS.map((name) => [name, blankToUndefined(source[name])])),
   });

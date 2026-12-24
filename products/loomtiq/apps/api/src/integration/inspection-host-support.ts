@@ -11,7 +11,7 @@ import { registeredPermissions } from '../permissions';
 import { hostUsers, receiptLinesFor, startHostApiOn } from './host-support';
 
 interface HostRequest {
-  method: 'GET' | 'POST';
+  method: 'GET' | 'POST' | 'PUT';
   path: string;
   bearer: string;
   body?: unknown;

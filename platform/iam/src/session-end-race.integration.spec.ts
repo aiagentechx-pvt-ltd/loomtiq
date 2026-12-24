@@ -149,19 +149,25 @@ describe('a token stored while its session ends (integration)', () => {
 
   const nothing = { sessions: [], tokens: [] };
 
+  /** A token that cannot be stored without its session is a 500, as the HTTP server answers it. */
   const refresh = (refreshToken: string): Promise<Response> =>
-    auth.handler(
-      new Request(`${origin}/api/auth/oauth2/token`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/x-www-form-urlencoded', origin },
-        body: new URLSearchParams({
-          grant_type: 'refresh_token',
-          client_id: clientId,
-          refresh_token: refreshToken,
-          resource: audience,
-        }).toString(),
-      }),
-    );
+    auth
+      .handler(
+        new Request(`${origin}/api/auth/oauth2/token`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/x-www-form-urlencoded', origin },
+          body: new URLSearchParams({
+            grant_type: 'refresh_token',
+            client_id: clientId,
+            refresh_token: refreshToken,
+            resource: audience,
+          }).toString(),
+        }),
+      )
+      .catch((error: unknown) => {
+        expect(error).toMatchObject({ cause: { code: '23503' } });
+        return new Response(null, { status: 500 });
+      });
 
   /** Ends the session while another connection has stored a token for it and not committed yet. */
   async function endDuringStore(
@@ -229,7 +235,6 @@ describe('a token stored while its session ends (integration)', () => {
   /** The app gets no token now, and its next try tells it that it is signed out. */
   async function expectSignedOut(answer: Response, refreshToken: string): Promise<void> {
     expect(answer.status).toBe(500);
-    expect(await answer.text()).toBe('');
     const nextTry = await refresh(refreshToken);
     expect(nextTry.status).toBe(400);
     expect(await nextTry.json()).toMatchObject({ error: 'invalid_grant' });

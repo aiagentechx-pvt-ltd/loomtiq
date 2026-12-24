@@ -7,6 +7,8 @@ import {
   permissions,
   requestSave,
   requestView,
+  standardLimitEdit,
+  standardLimitView,
 } from '../domain/permissions';
 
 describe('quality permissions', () => {
@@ -18,6 +20,8 @@ describe('quality permissions', () => {
       'quality.inspection-move.save',
       'quality.inspection.view',
       'quality.inspection.save',
+      'quality.standard-limit.view',
+      'quality.standard-limit.edit',
     ]);
     for (const definition of [
       requestView,
@@ -37,5 +41,11 @@ describe('quality permissions', () => {
       label: 'Move material to an inspection place',
       menuLabel: 'Inspection moves',
     });
+  });
+
+  it('#1222 TC11 the limits of a standard have keys of their own among the setup screens', () => {
+    for (const definition of [standardLimitView, standardLimitEdit]) {
+      expect(definition).toMatchObject({ group: 'setup', menuLabel: 'Standard limits' });
+    }
   });
 });

@@ -500,6 +500,17 @@
       "is_interactive": true
     },
     {
+      "file": "INS-PointLimits.dc.html",
+      "x": 7600,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "INS-05 Point limits",
+      "expand": "fill",
+      "page": "ins",
+      "is_interactive": true
+    },
+    {
       "file": "INS-Worklist.tl.dc.html",
       "x": 0,
       "y": 1900,

@@ -7,18 +7,22 @@ import {
 } from '@nestjs/common';
 import type { PermissionCatalogue } from '@loomtiq/auth';
 import { createDatabase, createPool, type AppDatabase } from '@loomtiq/db';
-import { GroupRegistry } from '@loomtiq/settings';
+import type { SettingsDeps } from '@loomtiq/settings';
 import type { ScopeResolver } from '@loomtiq/tenancy';
 import type { Pool } from 'pg';
-import { declaredGroups } from './groups';
-import { orgHierarchy } from './org-hierarchy';
-import { SettingsController, type SettingsHost } from './settings.controller';
-import { SETTINGS_HOST, SETTINGS_OWNS_POOL, SETTINGS_POOL } from './tokens';
+import { SettingsController } from './settings.controller';
+import type { SettingsHost } from './signed-in';
+import type { StandardWithLimits } from './standard-limits';
+import { StandardLimitsController } from './standard-limits.controller';
+import { SETTINGS_HOST, SETTINGS_OWNS_POOL, SETTINGS_POOL, STANDARDS_WITH_LIMITS } from './tokens';
 
 export interface SettingsModuleOptions {
   databaseUrl: string;
   catalogue: PermissionCatalogue;
   resolver: ScopeResolver;
+  /** The settings quality's `tenantLimits` port reads too: pass `modulePorts.settings`, never a second registry. */
+  settings: SettingsDeps;
+  standardsWithLimits: readonly StandardWithLimits[];
   db?: AppDatabase;
   pool?: Pool;
 }
@@ -32,13 +36,14 @@ export class SettingsModule {
       db: options.db ?? createDatabase(pool),
       catalogue: options.catalogue,
       resolver: options.resolver,
-      settings: { registry: new GroupRegistry(declaredGroups), hierarchy: orgHierarchy },
+      settings: options.settings,
     };
     return {
       module: SettingsModule,
-      controllers: [SettingsController],
+      controllers: [SettingsController, StandardLimitsController],
       providers: [
         { provide: SETTINGS_HOST, useValue: host },
+        { provide: STANDARDS_WITH_LIMITS, useValue: options.standardsWithLimits },
         { provide: SETTINGS_POOL, useValue: pool },
         { provide: SETTINGS_OWNS_POOL, useValue: ownsPool },
         SettingsPoolShutdown,
