@@ -15,7 +15,8 @@ import { dimensionsWithStatus } from './post-status-change';
 /*
  * For a command that posts more than once. Each function takes every lock its postings will take, in
  * the order of one posting: handling units, new stock keys, then balances in stock key id order. A
- * later posting that took its own could hold what another command waits for (ADR-0029 D5).
+ * later posting that took its own could hold what another command waits for (ADR-0029 D5). One gap
+ * stays for a count and a status change: a unit nested elsewhere just before its lock is taken.
  */
 
 /**

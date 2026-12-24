@@ -147,6 +147,7 @@ async function lockVariances(
     counted.variances.flatMap(({ stockKeyId, varianceBase }) => {
       const key = counted.lookups.stockKey(stockKeyId);
       const gainsStock = compareDecimal(varianceBase, ZERO_QUANTITY) > 0;
+      // A key that cannot be read is refused by its posting, so only the locks leave it out.
       return key === undefined ? [] : [{ key, gainsStock }];
     }),
   );

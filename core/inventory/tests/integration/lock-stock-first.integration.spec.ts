@@ -151,7 +151,7 @@ function untilBalanceIsLocked(stockKeyId: string) {
 
 /**
  * Stops the command at its posting `at.commandId`, which has locked the balance of `at.stockKeyId`
- * by then, starts the other command, then lets both go on. Both must meet, or the test fails.
+ * by then, starts the other command, gives it `WAIT_MS` to reach a lock, then lets both go on.
  */
 async function meetBetweenPostings(
   at: { commandId: string; stockKeyId: string },
@@ -309,6 +309,7 @@ describe('commands that post more than once', () => {
       readonly lastBatchKeyId: string;
       /** In the last batch too, in a box. */
       readonly boxedKeyId: string;
+      readonly otherPlaceId: string;
     }
 
     const adjust = (changes: readonly { stockKeyId: string; by: string }[]) =>
@@ -369,6 +370,7 @@ describe('commands that post more than once', () => {
         firstBatchKeyId,
         lastBatchKeyId,
         boxedKeyId,
+        otherPlaceId: await seedLocation('storage'),
       };
     }
 
@@ -383,10 +385,10 @@ describe('commands that post more than once', () => {
 
     it.each([
       {
-        // Finished before #1233 too, because the variances of all batches go in stock key order.
+        // Needs no new key and no unit, so stock key order alone keeps this case from a deadlock.
         name: 'a transfer',
-        other: async ({ firstBatchKeyId, lastBatchKeyId }: CountedKeys) =>
-          transfer([lastBatchKeyId, firstBatchKeyId], await seedLocation('storage'), 'NAR'),
+        other: ({ firstBatchKeyId, lastBatchKeyId, otherPlaceId }: CountedKeys) =>
+          transfer([lastBatchKeyId, firstBatchKeyId], otherPlaceId, 'NAR'),
         left: { firstBatch: '2.000000', lastBatch: '2.000000', boxed: '3.000000' },
       },
       {

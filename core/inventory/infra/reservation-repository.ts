@@ -105,7 +105,7 @@ export function findReleasableReservations(
   return releasableWhere(tx, inArray(reservation.id, [...ids]));
 }
 
-function isOfRequest(tx: AppDatabase, materialRequestId: string) {
+function ofRequestCondition(tx: AppDatabase, materialRequestId: string) {
   const lineIds = tx
     .select({ id: materialRequestLine.id })
     .from(materialRequestLine)
@@ -117,7 +117,7 @@ export function findReleasableReservationsOfRequest(
   tx: AppDatabase,
   materialRequestId: string,
 ): Promise<ReleasableReservation[]> {
-  return releasableWhere(tx, isOfRequest(tx, materialRequestId));
+  return releasableWhere(tx, ofRequestCondition(tx, materialRequestId));
 }
 
 /** Locks a request's reservations by stock key id, then reservation id, and reads them under the lock. */
@@ -128,7 +128,7 @@ export async function lockReservationsOfRequest(
   await tx
     .select({ id: reservation.id })
     .from(reservation)
-    .where(isOfRequest(tx, materialRequestId))
+    .where(ofRequestCondition(tx, materialRequestId))
     .orderBy(asc(reservation.stockKeyId), asc(reservation.id))
     .for('no key update');
   return findReleasableReservationsOfRequest(tx, materialRequestId);
