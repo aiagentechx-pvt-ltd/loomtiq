@@ -14,6 +14,11 @@ import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { ARCHIVES, GITLEAKS_VERSION, gitleaksProgram } from './gitleaks.mjs';
 
+const WORKFLOW = readFileSync(
+  join(import.meta.dirname, '..', '..', '.github', 'workflows', 'secret-scan.yml'),
+  'utf8',
+);
+
 describe('the pinned gitleaks download', () => {
   let folder;
 
@@ -40,12 +45,8 @@ describe('the pinned gitleaks download', () => {
   });
 
   it('#164 TC6 the pinned version and Linux checksum are the ones CI uses', () => {
-    const workflow = readFileSync(
-      join(import.meta.dirname, '..', '..', '.github', 'workflows', 'secret-scan.yml'),
-      'utf8',
-    );
-    assert.match(workflow, new RegExp(`GITLEAKS_VERSION: ${RegExp.escape(GITLEAKS_VERSION)}\n`));
-    assert.match(workflow, new RegExp(`GITLEAKS_SHA256: ${ARCHIVES['linux-x64'].sha256}\n`));
+    assert.match(WORKFLOW, new RegExp(`GITLEAKS_VERSION: ${RegExp.escape(GITLEAKS_VERSION)}\n`));
+    assert.match(WORKFLOW, new RegExp(`GITLEAKS_SHA256: ${ARCHIVES['linux-x64'].sha256}\n`));
   });
 
   it('#164 the released archive is downloaded once', () => {
@@ -53,5 +54,15 @@ describe('the pinned gitleaks download', () => {
     const program = gitleaksProgram({ cacheFolder });
     assert.ok(existsSync(program));
     assert.equal(gitleaksProgram({ cacheFolder, releaseUrl: 'file:///nowhere' }), program);
+  });
+});
+
+describe('the secret scan in CI', () => {
+  it('#1229 TC1 both scans read what was typed into a merge commit', () => {
+    const scans = [...WORKFLOW.matchAll(/^ *gitleaks git .*\n *--log-opts="(.*)" \.$/gm)];
+    assert.deepEqual(
+      scans.map(([, logOptions]) => logOptions),
+      ['--diff-merges=remerge ${BASE}..${HEAD}', '--diff-merges=remerge --full-history --all'],
+    );
   });
 });
