@@ -24,7 +24,7 @@ export function useExecutiveExport(period?: ReportPeriod) {
       fileName: `executive-mis-${businessDate}.csv`,
       contentType: 'text/csv;charset=utf-8',
       text: executiveCsv(t, {
-        // Its id until the name has loaded: the file must say which branch it is of.
+        // The branch's id until its name has loaded; empty when the person works in no branch.
         branchName: menu && branchId ? branchName(menu, branchId) : '',
         periodName: period && t(`overview.executive.period.${period}`),
         businessDate,
