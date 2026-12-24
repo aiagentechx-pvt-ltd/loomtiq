@@ -1,5 +1,6 @@
 import { outboundRecordKinds, type Health } from '@loomtiq/contracts';
 import { withScopedTransaction } from '@loomtiq/tenancy';
+import { DAY_MS } from '../domain/day';
 import { flowHealth } from '../domain/flow-health';
 import { findConnections } from '../infra/connection-queries';
 import type { ConnectionRow } from '../infra/connection-repository';
@@ -10,8 +11,6 @@ import {
   type OpenErrors,
 } from '../infra/health-queries';
 import type { IntegrationReadCaller } from './read-connections';
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 type ConnectionHealth = Health['rows'][number];
 

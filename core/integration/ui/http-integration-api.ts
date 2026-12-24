@@ -4,6 +4,8 @@ import {
   connectionsSchema,
   connectionTestSchema,
   healthSchema,
+  integrationBacklogPath,
+  integrationBacklogSchema,
   integrationOperationsPaths,
   integrationSetupPaths,
   unitMappingsSchema,
@@ -31,6 +33,11 @@ export function httpIntegrationApi(fetchImpl: typeof fetch = fetch): Integration
       http.read(integrationOperationsPaths.health, {
         schema: healthSchema,
         failureMessage: 'The connections could not be loaded.',
+      }),
+    backlog: () =>
+      http.read(integrationBacklogPath, {
+        schema: integrationBacklogSchema,
+        failureMessage: 'The documents waiting to be posted could not be counted.',
       }),
     ...deliveryRoutes(http),
     ...stockCheckRoutes(http, fetchImpl),
