@@ -107,7 +107,8 @@ export async function lockedConnection(
   return locked;
 }
 
-async function lockedAtVersion(
+/** Locks the connection and refuses it when it is no longer as the caller read it. */
+export async function lockedAtVersion(
   tx: AppDatabase,
   { connectionId, version }: { readonly connectionId: string; readonly version: number },
 ): Promise<ConnectionRow> {

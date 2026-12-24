@@ -1,3 +1,4 @@
+import { desc, eq } from 'drizzle-orm';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { stampInsert, type WriteStamp } from '@loomtiq/write';
 import { insertInChunks } from './insert-in-chunks';
@@ -51,4 +52,26 @@ export async function insertStockSnapshot(
     ),
   );
   return snapshotId;
+}
+
+/** The stock file that was imported last, whatever the time a person stated for it. */
+export async function findLatestStockSnapshot(tx: AppDatabase, connectionId: string) {
+  const [latest] = await tx
+    .select({ id: stockSnapshot.id, takenAt: stockSnapshot.takenAt })
+    .from(stockSnapshot)
+    .where(eq(stockSnapshot.connectionId, connectionId))
+    .orderBy(desc(stockSnapshot.importedAt), desc(stockSnapshot.id))
+    .limit(1);
+  return latest;
+}
+
+export function findStockSnapshotLines(tx: AppDatabase, snapshotId: string) {
+  return tx
+    .select({
+      itemCode: stockSnapshotLine.itemCode,
+      locationCode: stockSnapshotLine.locationCode,
+      quantity: { value: stockSnapshotLine.quantityValue, unit: stockSnapshotLine.quantityUnit },
+    })
+    .from(stockSnapshotLine)
+    .where(eq(stockSnapshotLine.snapshotId, snapshotId));
 }

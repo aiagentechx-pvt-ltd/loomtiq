@@ -32,7 +32,7 @@ export const HEADER_ROW_NUMBER = 1;
 /** Every XLSX file is a ZIP file, and starts with these bytes. */
 const ZIP_SIGNATURE = [0x50, 0x4b, 0x03, 0x04];
 const CONTROL_CHARACTER = /\p{Cc}/u;
-/** What the workbook reader gives for a cell whose formula failed, or whose result it cannot read. */
+/** What the workbook reader gives for a cell whose formula failed, or for a value it does not know. */
 const UNREADABLE_CELL = /^(#(N\/A|REF!|NAME\?|VALUE!|DIV\/0!|NULL!|NUM!)|\[object Object\])$/;
 
 const targetFields: TargetField[] = stockFileFields.map((field) => ({

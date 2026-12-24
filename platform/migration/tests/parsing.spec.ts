@@ -1,6 +1,6 @@
 import ExcelJS from 'exceljs';
-import { createXlsxParser, ImportParseError, parseCsv } from '../src';
-import { fixture } from './helpers';
+import { applyMapping, createXlsxParser, ImportParseError, parseCsv } from '../src';
+import { fixture, isoSpec } from './helpers';
 
 describe('parseCsv', () => {
   it('reads quotes, doubled quotes and embedded newlines', () => {
@@ -59,6 +59,111 @@ describe('createXlsxParser', () => {
     expect(t.rows[0]?.cells[2]).toBe(12.5);
     expect(t.rows[1]?.cells[2]).toBe(7);
     expect(t.rows[1]?.rowNumber).toBe(4);
+  });
+
+  /** Writes one row under the headers A, B and C, and reads the workbook back. */
+  async function parseSheetWithRow(values: ExcelJS.CellValue[], prepare?: (sheet: ExcelJS.Worksheet) => void) {
+    const workbook = new ExcelJS.Workbook();
+    const sheet = workbook.addWorksheet('Items');
+    sheet.addRow(['A', 'B', 'C']);
+    sheet.addRow(values);
+    prepare?.(sheet);
+    return createXlsxParser().parse(new Uint8Array(await workbook.xlsx.writeBuffer()));
+  }
+
+  it('#1301 TC1 reads a formula that gives 0 as the number 0', async () => {
+    const table = await parseSheetWithRow([{ formula: 'B1-B1', result: 0 }, 'Yarn']);
+    expect(table.rows[0]?.cells).toEqual([0, 'Yarn', null]);
+  });
+
+  it('#1301 TC1 reads 0 in a cell that shares the formula of another', async () => {
+    const table = await parseSheetWithRow([{ formula: 'C2-C2', result: 0 }, { sharedFormula: 'A2', result: 0 }, 'Yarn']);
+    expect(table.rows[0]?.cells).toEqual([0, 0, 'Yarn']);
+  });
+
+  it('#1301 TC1 reads 0 in every cell of a merged formula', async () => {
+    const table = await parseSheetWithRow([{ formula: 'B1-B1', result: 0 }, null, 'Yarn'], (sheet) =>
+      sheet.mergeCells('A2:B2'),
+    );
+    expect(table.rows[0]?.cells).toEqual([0, 0, 'Yarn']);
+  });
+
+  it('#1301 TC1 reads 0 in a formula cell that also has a link', async () => {
+    // exceljs cannot write a formula and a link on one cell, so this workbook is a fixture.
+    // Its row 2 holds a formula giving 0 with a link in A, the text Yarn in B and the number 5 in C.
+    const table = await createXlsxParser().parse(fixture('linked-formula.xlsx'));
+    expect(table.rows[0]?.cells).toEqual([0, 'Yarn', 5]);
+  });
+
+  it('#1301 TC2 reads a formula that gives an empty text, or was saved without a result, as blank', async () => {
+    const table = await parseSheetWithRow([{ formula: 'IF(C2="","",C2)', result: '' }, { formula: 'C2' }, 'Yarn']);
+    expect(table.rows[0]?.cells).toEqual([null, null, 'Yarn']);
+  });
+
+  it('#1301 TC2 reports a required field whose formula gives an empty text', async () => {
+    const table = await parseSheetWithRow([{ formula: 'IF(B2="","",B2)', result: '' }, 'Yarn']);
+    const [row] = applyMapping(
+      table,
+      { sourceSystem: 'sheet', entity: 'item', columns: [{ source: 'A', target: 'code' }] },
+      [{ name: 'code', type: 'text', required: true }],
+      isoSpec,
+    );
+    expect(row?.issues).toMatchObject([{ field: 'code', code: 'required' }]);
+  });
+
+  it('#1301 TC2 skips a row whose formulas all give an empty text', async () => {
+    const blank = { formula: 'IF(D2="","",D2)', result: '' };
+    expect((await parseSheetWithRow([blank, blank, blank])).rows).toEqual([]);
+  });
+
+  it('#1301 TC2 leaves out a last column whose header formula gives an empty text', async () => {
+    const table = await parseSheetWithRow(['YARN-C', 'Yarn'], (sheet) => {
+      sheet.getCell('C1').value = { formula: 'IF(D1="","",D1)', result: '' };
+    });
+    expect(table.headers).toEqual(['A', 'B']);
+  });
+
+  it.each([
+    ['false', false, false],
+    ['a number', 7.5, 7.5],
+    ['a text', 'YARN-C', 'YARN-C'],
+    ['a date', new Date(Date.UTC(2025, 3, 1)), new Date(Date.UTC(2025, 3, 1))],
+    ['an error', { error: '#DIV/0!' as const }, '#DIV/0!'],
+  ])('#1301 TC3 reads a formula that gives %s as that value', async (_kind, result, expected) => {
+    const table = await parseSheetWithRow([{ formula: 'B2', result }, 'Yarn'], (sheet) => {
+      if (result instanceof Date) sheet.getCell('A2').numFmt = 'yyyy-mm-dd';
+    });
+    expect(table.rows[0]?.cells[0]).toEqual(expected);
+  });
+
+  it('#1301 TC3 reads the text of a link whose words are formatted', async () => {
+    const richText = [{ text: 'YARN' }, { font: { bold: true }, text: '-C' }];
+    // The types of exceljs allow only a plain text here, but it reads and writes both.
+    const link = {
+      text: { richText },
+      hyperlink: 'https://example.com',
+    } as unknown as ExcelJS.CellHyperlinkValue;
+    const table = await parseSheetWithRow([link]);
+    expect(table.rows[0]?.cells[0]).toBe('YARN-C');
+  });
+
+  it.each<{ kind: string; value: ExcelJS.CellValue }>([
+    { kind: 'the number 0', value: 0 },
+    { kind: 'a formula that gives 0', value: { formula: 'C2', result: 0 } },
+    { kind: 'a formula that gives false', value: { formula: 'FALSE()', result: false } },
+  ])('#1305 TC1 refuses $kind in a cell with a date format', async ({ value }) => {
+    const table = await parseSheetWithRow([value, 'Yarn'], (sheet) => {
+      sheet.getCell('A2').numFmt = 'yyyy-mm-dd';
+    });
+    const [row] = applyMapping(
+      table,
+      { sourceSystem: 'sheet', entity: 'item', columns: [{ source: 'A', target: 'openedOn' }] },
+      [{ name: 'openedOn', type: 'date' }],
+      isoSpec,
+    );
+    expect(row?.issues).toMatchObject([{ field: 'openedOn', code: 'invalid' }]);
+    expect(row?.issues[0]?.message).toContain('not a valid date');
+    expect(row?.values).toEqual({});
   });
 
   it('rejects a file that is not a workbook and a missing sheet', async () => {

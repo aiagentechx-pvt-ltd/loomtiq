@@ -38,7 +38,7 @@ await reconcileJob(rows, tenantId, jobId, [{ name: 'Opening stock', field: 'open
 
 ## Rules built in
 
-- **Dates.** The file declares one format (`YYYY-MM-DD`, `DD/MM/YYYY`, `MM/DD/YYYY`, `DD-MM-YYYY`, `DD.MM.YYYY`, `YYYYMMDD`, two-digit-year forms, or `serial`). A value that does not fit, or is not a real calendar date, is rejected with its row and column. A number that looks like a spreadsheet serial under a text format is rejected. Two-digit years need `twoDigitYearPivot`. Serial dates use the Excel 1900 system (no 1904 system; serial 60 is rejected). Native spreadsheet dates are accepted at midnight only.
+- **Dates.** The file declares one format (`YYYY-MM-DD`, `DD/MM/YYYY`, `MM/DD/YYYY`, `DD-MM-YYYY`, `DD.MM.YYYY`, `YYYYMMDD`, two-digit-year forms, or `serial`). A value that does not fit, or is not a real calendar date, is rejected with its row and column. A number that looks like a spreadsheet serial under a text format is rejected. Two-digit years need `twoDigitYearPivot`. Serial dates use the Excel 1900 system (no 1904 system; serial 60 is rejected). Native spreadsheet dates are accepted at midnight only. A native date before 1900-01-01 is rejected: it is almost always a 0, or a formula giving 0 or `false`, in a cell with a date format, such as `=C2` on an empty `C2`. A cell showing 1 Jan 1900 is rejected too, because the reader is one day off before 1 Mar 1900.
 - **Decimals.** The file declares `.` or `,` as the separator. The other character is accepted only as proper grouping (`1,234,567` or `12,34,567`). More decimals than the field's `scale` are rejected, never rounded; trailing zeros are fine. Numbers stay strings (`@loomtiq/decimal`).
 - **Mapping.** `MappingDefinition` maps source headers to target fields with value translations (`A` to `active`), defaults and required fields. A value with no translation is an error, so dead codes surface.
 - **Suggestions.** `MappingSuggester` is a port. `createNameSimilaritySuggester()` pairs headers with field names and labels by name similarity and gives a confidence per field. It calls no model.
@@ -77,7 +77,7 @@ All methods take the tenant id first.
 | `CrosswalkRepository` | `(entity, legacy key)` to new id. `put` is idempotent for the same id and throws for a different one. |
 | `ReferenceLookup` | Which keys exist for an entity (a module query, the crosswalk, or keys from another file). |
 | `CommitRow` | A function that writes one row through the write pipeline (permissions, numbering, audit actor `integration`) and returns the new id. |
-| `SheetParser` | Workbook to table. `createXlsxParser()` uses exceljs, loaded on first use. |
+| `SheetParser` | Workbook to table. `createXlsxParser()` uses exceljs, loaded on first use. A formula is read as the result saved in the file; one that gives an empty text, or was saved without a result, is blank. |
 | `MappingSuggester` | Proposes a mapping for a person to confirm. |
 
 `InMemoryJobRepository`, `InMemoryRowRepository`, `InMemoryMappingRepository` and `InMemoryCrosswalkRepository` implement the repositories for tests.
