@@ -7,7 +7,7 @@ export interface BarListRow {
   label: string;
   /** Already formatted by the caller. */
   value: string;
-  /** Share of the whole as a decimal string from 0 to 100. Drawn as the bar and shown as text. */
+  /** The bar's length as a decimal string from 0 to 100, also written as the row's share. */
   percent: string;
   /** Neutral grey instead of the primary colour. */
   tone?: 'neutral';
@@ -23,11 +23,17 @@ function barWidth(row: BarListRow): number {
   return width;
 }
 
+export interface BarListProps {
+  rows: readonly BarListRow[];
+  /** `hidden` when the bars are only compared with each other, such as each with the longest. */
+  shares?: 'shown' | 'hidden';
+}
+
 /** Rows of a label, a bar, a value and a share. The bar repeats what the text says. */
-export function BarList({ rows }: { rows: readonly BarListRow[] }) {
+export function BarList({ rows, shares = 'shown' }: BarListProps) {
   const t = useMessages();
   return (
-    <ul className="lq-bar-list" role="list">
+    <ul className="lq-bar-list" role="list" data-shares={shares}>
       {rows.map((row, index) => (
         <li key={`${row.label}-${index}`} className="lq-bar-row">
           <span className="lq-bar-label">{row.label}</span>
@@ -35,7 +41,11 @@ export function BarList({ rows }: { rows: readonly BarListRow[] }) {
             <i data-tone={row.tone} style={{ width: `${barWidth(row)}%` }} />
           </span>
           <span className="lq-bar-value">{row.value}</span>
-          <span className="lq-bar-share">{t('form.barList.share', { percent: row.percent })}</span>
+          {shares === 'shown' ? (
+            <span className="lq-bar-share">
+              {t('form.barList.share', { percent: row.percent })}
+            </span>
+          ) : null}
         </li>
       ))}
     </ul>

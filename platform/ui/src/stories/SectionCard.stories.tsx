@@ -73,3 +73,12 @@ export const MainWithAside: Story = {
     />
   ),
 };
+/** A dashboard card: one padding, no line under the title. */
+export const Plain: Story = {
+  args: {
+    title: 'Material pipeline right now',
+    variant: 'plain',
+    headerEnd: 'Packages',
+    children: <p>{'Bars here.'}</p>,
+  },
+};
