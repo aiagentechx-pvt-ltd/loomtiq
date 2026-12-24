@@ -43,24 +43,17 @@ export function selectStandardsWithLimits(
   });
 }
 
-/** What is wrong with these limits for the standard, each at the field of its limit. */
-export function limitProblemsOf(
-  { parameters, settableLimits }: StandardWithLimits,
-  limits: ScoringLimits,
-): readonly FieldProblem[] {
-  return settableLimits
-    .problemsWith(parameters, limits)
-    .map(({ limitCode, message }) => ({ field: `limits.${limitCode}`, message }));
-}
-
 function refusalsOf(
   standards: readonly StandardWithLimits[],
   { subject: standardCode, value }: ValueToCheck,
 ): readonly FieldProblem[] {
   const chosen = standards.find(({ standard }) => standard.code === standardCode);
-  return chosen
-    ? limitProblemsOf(chosen, settingValueSchema.parse(value))
-    : [{ field: 'subject', message: `No standard with limits has the code ${standardCode}.` }];
+  if (!chosen) {
+    return [{ field: 'subject', message: `No standard with limits has the code ${standardCode}.` }];
+  }
+  return chosen.settableLimits
+    .problemsWith(chosen.parameters, settingValueSchema.parse(value))
+    .map(({ limitCode, message }) => ({ field: `limits.${limitCode}`, message }));
 }
 
 /** The point limits a tenant sets per standard, for the whole tenant. Unset means the pack's (ADR-0026). */

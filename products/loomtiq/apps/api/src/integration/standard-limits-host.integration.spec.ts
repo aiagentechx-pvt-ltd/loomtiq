@@ -229,13 +229,19 @@ describe('#1222 the limits a tenant sets for a standard', () => {
       bearer: shift.inspector,
     });
 
-    expect([save.status, read.status]).toEqual([403, 403]);
+    expect([save, read]).toMatchObject([
+      { status: 403, body: { code: 'AUTH-005' } },
+      { status: 403, body: { code: 'AUTH-005' } },
+    ]);
   });
 
   it('#1222 TC10 are closed to a user of one branch who holds the quality permission', async () => {
     const shift = await startShift();
 
-    const save = await attempt(shift, { ...saveRequest(shift, {}), bearer: shift.approver });
+    const save = await attempt(shift, {
+      ...saveRequest(shift, { limits: { unit_pass: '40' } }),
+      bearer: shift.approver,
+    });
     const read = await attempt(shift, { method: 'GET', path: LIMITS_PATH, bearer: shift.approver });
 
     expect([save, read]).toMatchObject([

@@ -14,9 +14,9 @@ import {
 import { permissionKey, RequirePermission } from '@loomtiq/auth';
 import {
   clearStandardLimitsSchema,
-  standardPackLimitsListSchema,
   setStandardLimitsSchema,
   standardLimitsSchema,
+  standardPackLimitsListSchema,
   tenantLimitsSchema,
   type StandardLimits,
   type StandardPackLimits,
@@ -34,7 +34,6 @@ import { WriteError, WriteErrorCode, writeErrorMessage } from '@loomtiq/write';
 import { parseInput } from './parse-input';
 import { readerOf, writerOf, type SettingsHost, type SettingsRequest } from './signed-in';
 import {
-  limitProblemsOf,
   LIMITS_ATTRIBUTE,
   STANDARD_LIMITS_GROUP,
   type StandardWithLimits,
@@ -99,7 +98,7 @@ export class StandardLimitsController {
   ): Promise<{ ['data']: TenantLimits }> {
     const chosen = this.requireStandard(standardCode);
     const { limits, ...change } = parseInput(setStandardLimitsSchema, body);
-    refuseLimits(chosen, limits);
+    refuseUnknownLimits(chosen, limits);
     const caller = await writerOf(this.host, request);
     const record = await setSetting(caller, this.writeFor(caller.auth.tenantId), {
       ...change,
@@ -149,12 +148,22 @@ export class StandardLimitsController {
   }
 }
 
-/** Before the setting's own check, which names no field of this body for a limit it does not know. */
-function refuseLimits(chosen: StandardWithLimits, limits: ScoringLimits): void {
-  const fields = limitProblemsOf(chosen, limits);
-  if (fields.length > 0) {
+/**
+ * The setting itself would refuse an unknown limit at a field this body does not have. Every other
+ * rule waits for the command, so a retry replays and a user of one branch is refused first.
+ */
+function refuseUnknownLimits(
+  { parameters, settableLimits }: StandardWithLimits,
+  limits: ScoringLimits,
+): void {
+  const known = settableLimits.read(parameters);
+  const unknown = Object.keys(limits).filter((limitCode) => !Object.hasOwn(known, limitCode));
+  if (unknown.length > 0) {
     throw new WriteError(WriteErrorCode.invalid, writeErrorMessage(WriteErrorCode.invalid), {
-      fields,
+      fields: unknown.map((limitCode) => ({
+        field: `limits.${limitCode}`,
+        message: 'The standard has no such limit.',
+      })),
     });
   }
 }
