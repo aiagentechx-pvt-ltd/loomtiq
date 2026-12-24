@@ -58,11 +58,20 @@ describe('the pinned gitleaks download', () => {
 });
 
 describe('the secret scan in CI', () => {
-  it('#1229 TC1 both scans read what was typed into a merge commit', () => {
-    const scans = [...WORKFLOW.matchAll(/^ *gitleaks git .*\n *--log-opts="(.*)" \.$/gm)];
+  it('#1229 TC1 both scans ask git for merge changes, and stop when git refuses', () => {
+    const scans = WORKFLOW.matchAll(/^ *(git log .*)\n *gitleaks git .*\n *(--log-opts=.*) \.$/gm);
     assert.deepEqual(
-      scans.map(([, logOptions]) => logOptions),
-      ['--diff-merges=remerge ${BASE}..${HEAD}', '--diff-merges=remerge --full-history --all'],
+      Array.from(scans, ([, check, logOptions]) => [check, logOptions]),
+      [
+        [
+          'git log --max-count=1 --diff-merges=remerge "${BASE}..${HEAD}" > /dev/null',
+          '--log-opts="--diff-merges=remerge ${BASE}..${HEAD}"',
+        ],
+        [
+          'git log --max-count=1 --diff-merges=remerge --full-history --all > /dev/null',
+          '--log-opts="--diff-merges=remerge --full-history --all"',
+        ],
+      ],
     );
   });
 });
