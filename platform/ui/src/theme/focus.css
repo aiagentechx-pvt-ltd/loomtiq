@@ -231,7 +231,9 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  width: min(100%, 200px);
+  /* Not min(100%, 200px): in a bar as wide as its content that is less, and the button beside it wraps. */
+  width: 200px;
+  max-width: 100%;
   font-size: 13px;
 }
 
