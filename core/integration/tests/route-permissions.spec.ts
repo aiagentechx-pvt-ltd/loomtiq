@@ -46,6 +46,12 @@ describe('integration routes', () => {
     expect(permissions.map(permissionKey)).toContain(key);
   });
 
+  it('#1279 TC5 the backlog needs the permission to see deliveries', () => {
+    expect(Reflect.getMetadata(REQUIRED_PERMISSION, HealthController.prototype.backlog)).toBe(
+      'integration.delivery.view',
+    );
+  });
+
   it.each([
     ConnectionController,
     MappingController,

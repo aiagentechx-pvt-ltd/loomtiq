@@ -10,6 +10,7 @@ import {
   type DeliveryStatus,
   type Health,
   type IgnoreDelivery,
+  type IntegrationBacklog,
   type MarkPostedManually,
   type RetryDeliveries,
 } from '@loomtiq/contracts';
@@ -67,6 +68,16 @@ export class MemoryDeliveries {
         })),
       };
     });
+  }
+
+  /**
+   * The samples were queued long ago and a retry keeps that time, so every one counted is old.
+   * Only a retry puts one on its way, with status queued.
+   */
+  backlog(): IntegrationBacklog {
+    const failed = this.open().length;
+    const pending = [...this.byId.values()].filter(({ status }) => status === 'queued').length;
+    return { pending, failed, olderThanOneDay: pending + failed };
   }
 
   retry(command: RetryDeliveries): ActionAnswer {

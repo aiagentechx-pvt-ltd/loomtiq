@@ -1,12 +1,15 @@
+/** Why stock is held until it is inspected. */
+export const AWAITING_QC = 'awaiting_qc';
+
 /** Where received stock starts: on hold for an inspection, or ready to use. */
 export interface ReceiptStatus {
   readonly status: 'available' | 'quality_hold';
-  readonly statusReason: 'awaiting_qc' | null;
+  readonly statusReason: typeof AWAITING_QC | null;
 }
 
 const ON_HOLD_FOR_INSPECTION: ReceiptStatus = {
   status: 'quality_hold',
-  statusReason: 'awaiting_qc',
+  statusReason: AWAITING_QC,
 };
 
 const AVAILABLE: ReceiptStatus = { status: 'available', statusReason: null };

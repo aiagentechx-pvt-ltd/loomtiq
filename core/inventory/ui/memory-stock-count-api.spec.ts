@@ -163,4 +163,30 @@ describe('memory stock count api', () => {
     );
     expect(empty).toMatchObject({ code: 'count_scope_empty' });
   });
+
+  it('#1278 TC4 a list row shows its finish time and variance only once counting is finished', async () => {
+    const api = new MemoryStockCountApi();
+    const { stockCountId } = await api.open({
+      ...envelope,
+      locationIds: [stockCountSampleId('place', 4)],
+      itemIds: [],
+      blind: true,
+    });
+    await api.cancel({
+      ...envelope,
+      stockCountId,
+      expectedVersion: 1,
+      reasonCode: 'entered_in_error',
+    });
+
+    const { rows } = await api.counts({ pageSize: 50 });
+
+    const finishedAt = expect.any(String);
+    expect(rows.map((row) => [row.state, row.finishedAt, row.varianceLineCount]).sort()).toEqual([
+      ['cancelled', null, null],
+      ['counting', null, null],
+      ['posted', finishedAt, 1],
+      ['review', finishedAt, 1],
+    ]);
+  });
 });

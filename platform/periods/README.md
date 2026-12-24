@@ -36,6 +36,16 @@ await transitionPeriod(tx, {
 });
 ```
 
+## Report windows
+
+`reportWindowsOf(period, businessDate)` gives the dates a report covers and the ones to compare them with, so that "last 30 days" means the same in every module. Both ends are included. `weekStartOf` and `weekStartsOf` give the Mondays for a chart by week. They need no transaction. Quarters are calendar quarters, not those of the company's fiscal year.
+
+| Period            | Current                                  | Previous                                                                                 |
+| ----------------- | ---------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `last_30_days`    | The date and the 29 days before it       | The 30 days before that                                                                  |
+| `this_week`       | Monday to the date                       | The same weekdays one week earlier                                                       |
+| `quarter_to_date` | The first day of the quarter to the date | As many days from the start of the quarter before, up to that quarter's last day at most |
+
 ## States
 
 `open`, `soft_closed`, `closed`.

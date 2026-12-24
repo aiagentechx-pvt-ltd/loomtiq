@@ -14,6 +14,7 @@ import type {
   RunsQuery,
   EditConnectionInput,
   Health,
+  IntegrationBacklog,
   IgnoreDelivery,
   MarkPostedManually,
   RetryDeliveries,
@@ -53,6 +54,8 @@ export type StockCheckRequest = RunStockCheck & { connectionId: string };
 export interface IntegrationApi {
   /** Each connection the caller may see, with its counts and the health of every outward flow. */
   health(): Promise<Health>;
+  /** How many documents of the active branch have not reached the external system. */
+  backlog(): Promise<IntegrationBacklog>;
   /** The error queue: the documents that stopped or are held, oldest page first. */
   deliveries(request: DeliveriesRequest): Promise<Deliveries>;
   /** One document with its record and every try to send it. */
