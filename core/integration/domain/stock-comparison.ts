@@ -42,8 +42,8 @@ const countOfResult = {
   only_there: 'onlyThere',
 } as const satisfies Record<StockResult, keyof StockCheck['totals']>;
 
-/** Master data keeps codes unique without regard to case. */
-const keyOf = ({ itemCode, locationCode }: StockKey): string =>
+/** Master data keeps codes unique without regard to case. An import refuses a file that repeats a key. */
+export const stockKeyOf = ({ itemCode, locationCode }: StockKey): string =>
   JSON.stringify([itemCode.toLowerCase(), locationCode.toLowerCase()]);
 
 const sameUnit = (left: SignedQuantity, right: SignedQuantity): boolean =>
@@ -63,7 +63,7 @@ function assertOneUnit(left: StockTotal, right: StockTotal): void {
 function addUp(totals: readonly StockTotal[]): Map<string, StockTotal> {
   const byKey = new Map<string, StockTotal>();
   for (const total of totals) {
-    const key = keyOf(total);
+    const key = stockKeyOf(total);
     const earlier = byKey.get(key);
     if (earlier === undefined) {
       byKey.set(key, total);
@@ -87,7 +87,7 @@ function addUp(totals: readonly StockTotal[]): Map<string, StockTotal> {
 function rowsByKey(rows: readonly StockFileRow[]): Map<string, StockFileRow> {
   const byKey = new Map<string, StockFileRow>();
   for (const row of rows) {
-    const key = keyOf(row);
+    const key = stockKeyOf(row);
     if (byKey.has(key)) {
       throw new Error(`Item ${row.itemCode} at ${row.locationCode} is twice in the stock file.`);
     }
