@@ -1,6 +1,6 @@
 import type { WebRoute } from './registry';
 
-// registry.ts is at its max-lines limit; the decision and inspection capture routes are listed here.
+// registry.ts is at its max-lines limit; the quality routes other than the worklist are listed here.
 export const qualityRoutes: readonly WebRoute[] = [
   {
     path: 'quality/requests/*',
@@ -25,5 +25,17 @@ export const qualityRoutes: readonly WebRoute[] = [
     },
     ownsFrame: true,
     lazy: () => import('./quality/inspection-page'),
+  },
+  {
+    path: 'quality/point-limits',
+    permission: 'quality.standard-limit.view',
+    nav: { group: 'quality', link: 'point-limits' },
+    title: {
+      moduleKey: 'nav.quality',
+      screenKey: 'nav.quality.pointLimits',
+    },
+    corporateOnly: true,
+    ownsFrame: true,
+    lazy: () => import('./quality/point-limits-page'),
   },
 ];

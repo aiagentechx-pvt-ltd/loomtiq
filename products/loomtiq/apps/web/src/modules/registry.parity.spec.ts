@@ -62,6 +62,7 @@ describe('route catalogue', () => {
       'quality.request.view',
       'quality.disposition.save',
       'quality.inspection.save',
+      'quality.standard-limit.view',
       'inventory.stock.view',
       'inventory.stock.view',
       'inventory.material-request.view',
@@ -131,6 +132,7 @@ describe('route catalogue', () => {
         'quality/worklist',
         'quality/requests/*',
         'quality/inspections/*',
+        'quality/point-limits',
       ].includes(item.path),
     )) {
       await expect(route.lazy()).resolves.toMatchObject({
@@ -170,6 +172,9 @@ describe('route catalogue', () => {
       webRoutes.find((route) => route.path === 'master-data/organisation/companies/*')
         ?.visibleAssignments,
     ).toEqual(['corporate', 'company']);
+    expect(webRoutes.find((route) => route.path === 'quality/point-limits')?.corporateOnly).toBe(
+      true,
+    );
     expect(webRoutes.find((route) => route.path === 'administration/users')?.corporateOnly).toBe(
       true,
     );
