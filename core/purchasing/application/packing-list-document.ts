@@ -2,11 +2,15 @@ import type { PackingListPreview } from '@loomtiq/contracts';
 import type { MappedRow } from '@loomtiq/migration';
 import { deriveCommandId } from '@loomtiq/write';
 import {
-  findLiveReceiptBySupplierDocument,
   findNewestVoidedReceiptId,
+  type ExpectedReceiptSummary,
 } from '../infra/expected-receipt-repository';
 import { readInScope, type PurchasingReadCaller } from './read-support';
-import { supplierDocumentYearOf } from './supplier-document-year';
+import {
+  findLiveReceiptOfDocument,
+  supplierDocumentYearOf,
+  type SupplierDocumentDates,
+} from './supplier-document-year';
 
 /** What the stored receipts say about the supplier document of an uploaded packing list. */
 export interface PackingListDocument {
@@ -50,9 +54,7 @@ function commandIdOf(source: {
   );
 }
 
-function liveReceiptOf(
-  live: Awaited<ReturnType<typeof findLiveReceiptBySupplierDocument>>,
-): PackingListPreview['liveReceipt'] {
+function liveReceiptOf(live: ExpectedReceiptSummary | null): PackingListPreview['liveReceipt'] {
   if (live === null) return null;
   return {
     id: live.id,
@@ -73,8 +75,7 @@ export async function readPackingListDocument(
     readonly branchId: string;
     readonly replaces: string | null;
     readonly documentNumbers: readonly string[];
-    /** The document's own date, or the arrival date when it has none. It decides the year. */
-    readonly documentDate: string;
+    readonly dates: SupplierDocumentDates;
   },
 ): Promise<PackingListDocument> {
   const [documentNumber] = request.documentNumbers;
@@ -84,13 +85,13 @@ export async function readPackingListDocument(
   const { supplierId, branchId } = request;
   const companyId = await caller.ports.companyOfBranch(caller.auth, branchId);
   return readInScope(caller, async (tx) => {
-    const year = await supplierDocumentYearOf(tx, companyId, request.documentDate);
+    const year = await supplierDocumentYearOf(tx, companyId, request.dates);
     const document = {
       supplierId,
       supplierDocumentRef: documentNumber,
       matchingYears: year.matchingYears,
     };
-    const live = await findLiveReceiptBySupplierDocument(tx, document);
+    const live = await findLiveReceiptOfDocument(tx, document, request.dates);
     const replaces = request.replaces ?? (await findNewestVoidedReceiptId(tx, branchId, document));
     return {
       number: documentNumber,

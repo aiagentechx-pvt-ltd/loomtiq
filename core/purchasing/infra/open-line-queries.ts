@@ -88,7 +88,7 @@ export async function findSuppliersWithOpenLines(
 }
 
 /** A confirmed goods receipt names the expected receipt (inside a subquery). */
-function confirmedReceiptsOf(tx: AppDatabase) {
+export function confirmedReceiptsOf(tx: AppDatabase) {
   return tx
     .select({ id: goodsReceipt.id })
     .from(goodsReceipt)

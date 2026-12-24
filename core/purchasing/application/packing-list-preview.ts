@@ -322,7 +322,7 @@ export async function previewPackingListForCommit(
     ...supplierAtBranch,
     replaces: request.replaces,
     documentNumbers: stated.documentNumbers,
-    documentDate: stated.documentDate ?? request.expectedArrivalDate,
+    dates: { documentDate: stated.documentDate, expectedArrivalDate: request.expectedArrivalDate },
   });
   const openLines = await loadOpenLines(caller, {
     ...supplierAtBranch,

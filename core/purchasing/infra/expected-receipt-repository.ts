@@ -1,7 +1,8 @@
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray, notExists, type SQL } from 'drizzle-orm';
 import type { expectedReceiptStatuses, submitterKinds } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
+import { confirmedReceiptsOf } from './open-line-queries';
 import { expectedReceipt, expectedReceiptLine } from './schema';
 
 export type ExpectedReceiptStatus = (typeof expectedReceiptStatuses)[number];
@@ -196,9 +197,35 @@ function isSupplierDocument(document: SupplierDocumentKey) {
 }
 
 /** A live (draft or submitted) expected receipt of this supplier that already carries this document. */
-export async function findLiveReceiptBySupplierDocument(
+export function findLiveReceiptBySupplierDocument(
   tx: AppDatabase,
   document: SupplierDocumentKey,
+): Promise<ExpectedReceiptSummary | null> {
+  return findNewestLiveReceipt(tx, isSupplierDocument(document));
+}
+
+/**
+ * A live expected receipt with this document number of any year whose goods have not come yet. A
+ * received delivery keeps the status submitted, so without the last condition its number could
+ * never be used again.
+ */
+export function findAwaitedReceiptOfAnyYear(
+  tx: AppDatabase,
+  document: Omit<SupplierDocumentKey, 'matchingYears'>,
+): Promise<ExpectedReceiptSummary | null> {
+  return findNewestLiveReceipt(
+    tx,
+    and(
+      eq(expectedReceipt.supplierId, document.supplierId),
+      eq(expectedReceipt.supplierDocumentRef, document.supplierDocumentRef),
+      notExists(confirmedReceiptsOf(tx)),
+    ),
+  );
+}
+
+async function findNewestLiveReceipt(
+  tx: AppDatabase,
+  condition: SQL | undefined,
 ): Promise<ExpectedReceiptSummary | null> {
   const rows = await tx
     .select({
@@ -209,9 +236,8 @@ export async function findLiveReceiptBySupplierDocument(
       branchId: expectedReceipt.branchId,
     })
     .from(expectedReceipt)
-    .where(
-      and(isSupplierDocument(document), inArray(expectedReceipt.status, ['draft', 'submitted'])),
-    )
+    .where(and(condition, inArray(expectedReceipt.status, ['draft', 'submitted'])))
+    .orderBy(desc(expectedReceipt.id))
     .limit(1);
   return rows[0] ?? null;
 }

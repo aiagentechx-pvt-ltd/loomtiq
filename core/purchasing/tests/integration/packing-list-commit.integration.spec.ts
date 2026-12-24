@@ -36,7 +36,7 @@ import {
   UnitList,
   type Home,
 } from './command-fixture';
-import { insertOrder, insertOrderLine } from './purchasing-fixtures';
+import { insertGoodsReceipt, insertOrder, insertOrderLine } from './purchasing-fixtures';
 
 const directory = new Directory();
 let orderCount = 0;
@@ -816,10 +816,56 @@ describe('committing a packing list', () => {
       const first = await importList(list);
 
       expect(await importList(list)).toEqual(first);
-      await importList({ ...list, arrivalDate: inSecondYear });
+      await voidReceipt(first.expectedReceiptId, 2);
+      const second = await importList({ ...list, arrivalDate: inSecondYear });
 
-      const years = (await receipts()).map((row) => row.supplierDocumentYear);
-      expect(years.sort()).toEqual(['FY27', 'FY28']);
+      const stored = new Map((await receipts()).map((row) => [row.id, row]));
+      expect(stored.get(first.expectedReceiptId)?.supplierDocumentYear).toBe('FY27');
+      expect(stored.get(second.expectedReceiptId)).toMatchObject({
+        supplierDocumentYear: 'FY28',
+        replaces: null,
+      });
+    });
+
+    it('#1247 TC4 a file without a document date is in use while a receipt of any year awaits its goods', async () => {
+      const list = { ...(await listDated(null)), arrivalDate: '2026-12-30' };
+      const { expectedReceiptId } = await importList(list);
+      const arrivesLater = { ...list, arrivalDate: '2027-01-02' };
+
+      expect((await previewOf(arrivesLater)).liveReceipt).toMatchObject({ id: expectedReceiptId });
+      await expect(importList(arrivesLater)).rejects.toMatchObject({
+        refusalCode: purchasingCommandErrors.supplierDocumentInUse.code,
+      });
+      expect(await receipts()).toHaveLength(1);
+    });
+
+    it('#1247 TC4 a number whose goods were received last year is free for a file without a document date', async () => {
+      const list = { ...(await listDated(null)), arrivalDate: '2026-12-30' };
+      const { expectedReceiptId } = await importList(list);
+      await asUser(database, home().user, (tx) =>
+        insertGoodsReceipt(tx, at(), { supplierId, expectedReceiptId, status: 'confirmed' }),
+      );
+
+      const second = await importList({ ...list, arrivalDate: '2027-04-02' });
+
+      const stored = (await receipts()).find((row) => row.id === second.expectedReceiptId);
+      expect(stored).toMatchObject({ status: 'submitted', supplierDocumentYear: '2027' });
+    });
+
+    it('#1247 a receipt typed by hand is refused while the imported list is live in another year', async () => {
+      const order = await openLine();
+      await importList({
+        document: '0001',
+        order: order.number,
+        packages: [['P1', '10']],
+        documentDate: '2027-01-04',
+      });
+
+      await expect(
+        saveDraftReceipt({ lineId: order.lineId, document: '0001' }),
+      ).rejects.toMatchObject({
+        refusalCode: purchasingCommandErrors.supplierDocumentInUse.code,
+      });
     });
 
     it('#1247 a company without financial years goes by the calendar year', async () => {

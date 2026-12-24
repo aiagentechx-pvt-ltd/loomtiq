@@ -4,13 +4,10 @@ import {
   type SaveExpectedReceiptInput,
 } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
-import {
-  findExpectedReceiptReplaceTarget,
-  findLiveReceiptBySupplierDocument,
-} from '../infra/expected-receipt-repository';
+import { findExpectedReceiptReplaceTarget } from '../infra/expected-receipt-repository';
 import { refuseWith } from './errors';
 import type { PurchasingCommandOptions } from './options';
-import { supplierDocumentYearOf } from './supplier-document-year';
+import { findLiveReceiptOfDocument, supplierDocumentYearOf } from './supplier-document-year';
 
 /**
  * `replaces` must name a voided receipt of the same branch, supplier and document number. The year
@@ -36,7 +33,8 @@ async function assertReplacesVoidedReceipt(
 
 /**
  * Allows one live receipt (draft or submitted) per supplier document of a year, and returns the year
- * to store: null without a document. The partial unique index decides a race.
+ * to store: null without a document. A document without a date of its own also meets a receipt of
+ * another year that waits for its goods. The partial unique index decides a race within one year only.
  */
 export async function settleSupplierDocumentYear(
   options: PurchasingCommandOptions,
@@ -45,16 +43,14 @@ export async function settleSupplierDocumentYear(
 ): Promise<string | null> {
   await assertReplacesVoidedReceipt(tx, input, options.branchId);
   if (input.supplierDocumentRef === null) return null;
-  const { storedYear, matchingYears } = await supplierDocumentYearOf(
-    tx,
-    options.companyId,
-    input.supplierDocumentDate ?? input.expectedArrivalDate,
-  );
-  const live = await findLiveReceiptBySupplierDocument(tx, {
-    supplierId: input.supplierId,
-    supplierDocumentRef: input.supplierDocumentRef,
-    matchingYears,
-  });
+  const dates = {
+    documentDate: input.supplierDocumentDate ?? null,
+    expectedArrivalDate: input.expectedArrivalDate,
+  };
+  const { storedYear, matchingYears } = await supplierDocumentYearOf(tx, options.companyId, dates);
+  const { supplierId, supplierDocumentRef } = input;
+  const document = { supplierId, supplierDocumentRef, matchingYears };
+  const live = await findLiveReceiptOfDocument(tx, document, dates);
   if (live !== null) {
     refuseWith(purchasingCommandErrors.supplierDocumentInUse, 'supplierDocumentRef');
   }
