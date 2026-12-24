@@ -11,7 +11,8 @@ export interface TryFailure extends FailedTry {
   readonly sandbox: boolean;
 }
 
-interface FailedDelivery {
+/** A delivery after a try, and the attempt that tells of it. */
+export interface TriedDelivery {
   readonly after: DeliveryRow;
   readonly attempt: NewAttempt;
 }
@@ -21,7 +22,7 @@ export function failTry(
   before: DeliveryRow,
   failure: TryFailure,
   { at, waitsMinutes }: { readonly at: Date; readonly waitsMinutes: readonly number[] },
-): FailedDelivery {
+): TriedDelivery {
   const { errorClass, foundBeforeSending, sandbox, startedAt } = failure;
   const { waitMs, ...next } = planNextTry(failure, before, { waitsMinutes, random: Math.random() });
   const message = storedMessage(failure.message);

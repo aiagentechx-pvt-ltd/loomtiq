@@ -83,6 +83,16 @@ beforeEach(async () => {
 });
 
 describe('claiming the deliveries of a round', () => {
+  it('#497 TC2 answers the time limit that its leases were set for', async () => {
+    const connectionId = await connectedToSend({ adapterTimeoutSeconds: 45 });
+
+    expect(await claim(connectionId)).toEqual({
+      claimed: [],
+      adapterTimeoutSeconds: 45,
+      settled: 0,
+    });
+  });
+
   it('#497 TC1 takes the original and leaves its reversal queued', async () => {
     const connectionId = await connectedToSend({ sendsInParallelMax: 5 });
     const { originalId, reversalId } = await queueReversal(connectionId);
@@ -102,7 +112,7 @@ describe('claiming the deliveries of a round', () => {
       const connectionId = await connectedToSend();
       await queueReversal(connectionId, { errorClass: 'data', ...original });
 
-      expect(await claim(connectionId)).toEqual({ claimed: [], settled: 0 });
+      expect(await claim(connectionId)).toMatchObject({ claimed: [], settled: 0 });
     },
   );
 
@@ -155,7 +165,7 @@ describe('claiming the deliveries of a round', () => {
       const connectionId = await connectedToSend();
       const { reversalId } = await queueReversal(connectionId, original);
 
-      expect(await claim(connectionId)).toEqual({ claimed: [], settled: 1 });
+      expect(await claim(connectionId)).toMatchObject({ claimed: [], settled: 1 });
       expect(await deliveryOf(reversalId)).toMatchObject({ status: 'skipped', attemptCount: 0 });
     },
   );
@@ -181,7 +191,7 @@ describe('claiming the deliveries of a round', () => {
     const connectionId = await connectedToSend();
     const deliveryId = await queueTransfer(connectionId, { record: transferRecord('1.2355') });
 
-    expect(await claim(connectionId)).toEqual({ claimed: [], settled: 1 });
+    expect(await claim(connectionId)).toMatchObject({ claimed: [], settled: 1 });
 
     const errorMessage =
       'TRF-00001, line 1: 1.2355 H87 has more decimals than the 3 the external system takes.';
@@ -219,12 +229,12 @@ describe('claiming the deliveries of a round', () => {
     const connectionId = await connectedToSend({ state: 'paused' });
     await queueTransfer(connectionId);
     const runId = await openRun(connectionId);
-    expect(await claimIn({ connectionId, runId })).toEqual({ claimed: [], settled: 0 });
+    expect(await claimIn({ connectionId, runId })).toMatchObject({ claimed: [], settled: 0 });
 
     await changeConnection({ state: 'active' });
     await switchFlow({ connectionId, flowKey: 'transfer', state: 'paused' });
 
-    expect(await claimIn({ connectionId, runId })).toEqual({ claimed: [], settled: 0 });
+    expect(await claimIn({ connectionId, runId })).toMatchObject({ claimed: [], settled: 0 });
   });
 
   it('#497 TC9 gives no delivery to two workers that claim at once', async () => {
@@ -339,7 +349,7 @@ describe('a send that was interrupted', () => {
     const connectionId = await connectedToSend();
     const deliveryId = await queueTransfer(connectionId, { ...interrupted, leaseUntil: farAhead });
 
-    expect(await claim(connectionId)).toEqual({ claimed: [], settled: 0 });
+    expect(await claim(connectionId)).toMatchObject({ claimed: [], settled: 0 });
     expect(await deliveryOf(deliveryId)).toMatchObject({ status: 'sending', version: 1 });
   });
 });
@@ -392,7 +402,7 @@ describe('a delivery whose record could not be built', () => {
       sourceEventId: randomUUID(),
     });
 
-    expect(await claim(connectionId)).toEqual({ claimed: [], settled: 1 });
+    expect(await claim(connectionId)).toMatchObject({ claimed: [], settled: 1 });
     expect(await deliveryOf(deliveryId)).toMatchObject({
       status: 'error',
       errorMessage: 'The stock event of this document is no longer there.',
