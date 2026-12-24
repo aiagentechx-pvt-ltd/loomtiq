@@ -9,6 +9,7 @@ const fieldLabelKeys = {
   order_date: 'purchasing.history.field.order_date',
   expected_arrival_date: 'purchasing.history.field.expected_arrival_date',
   business_date: 'purchasing.history.field.business_date',
+  confirmed_on: 'purchasing.history.field.confirmed_on',
   status: 'purchasing.history.field.status',
   line_count: 'purchasing.history.field.line_count',
   number: 'purchasing.history.field.number',
