@@ -1,11 +1,11 @@
 import { and, asc, eq, inArray, lte, ne, notExists, notInArray, or } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
-import { outboundRecordKinds, type OutboundRecordKind } from '@loomtiq/contracts';
+import type { OutboundRecordKind } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import { delivery } from './delivery-schema';
 import type { DeliveryRow } from './delivery-repository';
 
-/** The delivery needs nothing more, so its reversal may go. */
+/** The delivery needs nothing more, so its reversal may go, and its outbox event may be deleted. */
 const finalStatuses = ['delivered', 'ignored', 'marked_posted', 'skipped'] as const;
 
 export interface DueFilter {
@@ -106,8 +106,6 @@ export async function findEventIdsWithOpenDelivery(
     .where(
       and(
         inArray(delivery.connectionId, [...connectionIds]),
-        // Every flow is named, so that the index on (connection, flow, event) finds each event.
-        inArray(delivery.flowKey, [...outboundRecordKinds]),
         inArray(delivery.sourceEventId, [...eventIds]),
         notInArray(delivery.status, [...finalStatuses]),
       ),

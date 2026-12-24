@@ -21,6 +21,8 @@ const RECEIPT_RETENTION_DAYS_MIN = 8;
 export const OUTBOX_RETENTION_DAYS_DEFAULT = 90;
 /** Leaves more than a week to look into a document that did not arrive. */
 const OUTBOX_RETENTION_DAYS_MIN = 8;
+/** Ten years. A much longer time gives a cut-off date that the database refuses, on every pass. */
+const OUTBOX_RETENTION_DAYS_MAX = 3_650;
 /** Six hours. */
 export const PRUNE_INTERVAL_MINUTES_DEFAULT = 360;
 /** An hour to a week: a pass reads every tenant, so more often is load, and less often is a backlog. */
@@ -215,8 +217,9 @@ const envSchema = z
       .number()
       .int()
       .min(OUTBOX_RETENTION_DAYS_MIN)
+      .max(OUTBOX_RETENTION_DAYS_MAX)
       .default(OUTBOX_RETENTION_DAYS_DEFAULT),
-    /** Minutes between passes of the outbox cleanup, as for the receipts. */
+    /** Minutes between passes of the outbox pruning, as for the receipts. */
     OUTBOX_PRUNE_INTERVAL_MINUTES: pruneIntervalMinutes,
     /** Most outbox events one pass deletes for one tenant; the next pass continues. */
     OUTBOX_PRUNE_MAX_PER_TENANT: pruneMaxPerTenant,

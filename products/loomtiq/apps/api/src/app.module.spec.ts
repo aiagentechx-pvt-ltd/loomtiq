@@ -53,7 +53,7 @@ describe('AppModule background workers', () => {
   });
 });
 
-describe('AppModule outbox cleanup', () => {
+describe('AppModule outbox pruning', () => {
   it('#1337 TC10 runs without a file root, and not when BACKGROUND_WORKERS is off', () => {
     const on = providerKeys(AppModule.register(loadEnv(settings)));
     const off = providerKeys(

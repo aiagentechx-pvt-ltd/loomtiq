@@ -29,11 +29,11 @@ A new purpose adds its own internal key to the owning module's `permissions`, a 
 
 `src/system/receipt-pruner.ts` deletes every tenant's expired command receipts (`pruneReceiptBatch`, one tenant transaction per batch of at most 1,000, at most `RECEIPT_PRUNE_MAX_PER_TENANT` rows per tenant per pass, with a warning that names a tenant at that limit). It keeps the receipts of `documentCommandTypes` (`@loomtiq/purchasing`). `ReceiptPruneWorker` runs it every `RECEIPT_PRUNE_INTERVAL_MINUTES` while `BACKGROUND_WORKERS` is not `off`, on its own pool; it writes no audit rows and logs counts only. The three settings live in `env.ts`; never hard-code them.
 
-## Outbox cleanup
+## Outbox pruning
 
-`src/system/outbox-prune-providers.ts` deletes every tenant's outbox events that are older than `OUTBOX_RETENTION_DAYS`, with `pruneOutboxEvents` (`@loomtiq/inventory`) and the purpose `outbox cleanup` (internal key `inventory.outbox-event.save`). `readNeededEventIds` (`@loomtiq/integration`) says which events a connection still needs. If it fails, nothing is deleted. `OutboxPruner` goes through the tenants on its own pool, every `OUTBOX_PRUNE_INTERVAL_MINUTES`, while `BACKGROUND_WORKERS` is not `off`; it needs no adapter.
+`src/system/outbox-prune-providers.ts` deletes every tenant's outbox events that are older than `OUTBOX_RETENTION_DAYS`, with `pruneOutboxEvents` (`@loomtiq/inventory`) and the purpose `outbox pruning` (internal key `inventory.outbox-event.save`). `readNeededEventIds` (`@loomtiq/integration`) says which events a connection still needs. If it fails, that page of events and the tenant's later ones stay until the next pass. `OutboxPruner` goes through the tenants on its own pool, every `OUTBOX_PRUNE_INTERVAL_MINUTES`, while `BACKGROUND_WORKERS` is not `off`; it needs no adapter.
 
-- Whatever else comes to read outbox events must also say here which ones it still needs, or they are deleted before it reads them.
+- A second reader of outbox events must add the ids it still needs to `neededEventIds` in `outboxTenantPruner`, beside those of `readNeededEventIds`, or they are deleted before it reads them.
 - Each batch writes one audit row, so never change the actor id.
 
 ## Session pass

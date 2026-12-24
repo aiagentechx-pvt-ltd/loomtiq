@@ -9,7 +9,7 @@ const prunerOver = (tenants: readonly string[], pruneTenant: OutboxPrunerDeps['p
 const logged = (level: 'log' | 'warn' | 'error') =>
   vi.spyOn(Logger.prototype, level).mockImplementation(() => undefined);
 
-describe('a pass of the outbox cleanup', () => {
+describe('a pass of the outbox pruner', () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });

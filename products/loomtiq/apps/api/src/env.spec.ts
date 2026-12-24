@@ -117,7 +117,7 @@ describe('loadEnv', () => {
     expect(loadEnv(validSource({ [name]: value }))[name]).toBe(Number(value));
   });
 
-  it('#1337 TC10 the outbox cleanup keeps 90 days and deletes 1,000 events every 6 hours unless set', () => {
+  it('#1337 TC10 the outbox pruning keeps 90 days and deletes 1,000 events every 6 hours unless set', () => {
     expect(loadEnv(validSource())).toMatchObject({
       OUTBOX_RETENTION_DAYS: 90,
       OUTBOX_PRUNE_INTERVAL_MINUTES: 360,
@@ -127,6 +127,7 @@ describe('loadEnv', () => {
 
   it.each([
     ['OUTBOX_RETENTION_DAYS', '7'],
+    ['OUTBOX_RETENTION_DAYS', '3651'],
     ['OUTBOX_PRUNE_INTERVAL_MINUTES', '59'],
     ['OUTBOX_PRUNE_INTERVAL_MINUTES', '10081'],
     ['OUTBOX_PRUNE_MAX_PER_TENANT', '99'],
@@ -137,6 +138,7 @@ describe('loadEnv', () => {
 
   it.each([
     ['OUTBOX_RETENTION_DAYS', '8'],
+    ['OUTBOX_RETENTION_DAYS', '3650'],
     ['OUTBOX_PRUNE_INTERVAL_MINUTES', '0'],
     ['OUTBOX_PRUNE_INTERVAL_MINUTES', '60'],
     ['OUTBOX_PRUNE_INTERVAL_MINUTES', '10080'],

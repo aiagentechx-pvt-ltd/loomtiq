@@ -118,7 +118,7 @@ describe('where the next intake pass starts', () => {
     { state: 'off', switchedOnAt: new Date('2026-12-20T00:00:00Z') },
   ] as const;
 
-  it('#1337 TC4 is the first switch-on instant of the flows that are on or paused, before the first pass', () => {
+  it('#1337 TC3 is the first switch-on instant of the flows that are on or paused, before the first pass', () => {
     expect(intakeStartMs(twoFlows, null)).toBe(switchedOnAt.getTime());
   });
 
@@ -127,7 +127,7 @@ describe('where the next intake pass starts', () => {
     expect(intakeStartMs(twoFlows, new Date('2026-12-21T09:05:00Z'))).toBe(switchedOnAt.getTime());
   });
 
-  it('#1337 TC4 is nowhere while every flow is off', () => {
+  it('#1337 TC5 is nowhere while every flow is off', () => {
     expect(intakeStartMs([{ state: 'off', switchedOnAt }], later)).toBeNull();
     expect(intakeStartMs([], null)).toBeNull();
   });

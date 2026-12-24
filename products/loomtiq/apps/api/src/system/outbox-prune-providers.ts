@@ -14,7 +14,7 @@ import { OutboxPruner, type OutboxPrunerDeps } from './outbox-pruner';
 import { PassWorker } from './pass-worker';
 import { systemPurpose, systemWriteCaller, type SystemEnv } from './system-caller';
 
-/** The audit actor id of the outbox cleanup. Never change it: audit rows name it. */
+/** The audit actor id of the outbox pruning. Never change it: audit rows name it. */
 export const OUTBOX_PRUNER_ACTOR_ID = '019e0000-0000-7000-8000-0000000e2110';
 
 export const OUTBOX_PRUNE_WORKER = Symbol('OUTBOX_PRUNE_WORKER');
@@ -25,7 +25,7 @@ const MILLISECONDS_PER_MINUTE = 60_000;
 const MILLISECONDS_PER_DAY = 86_400_000;
 
 /**
- * One tenant's cleanup, as a system caller that sees all its branches, the inactive ones too: the
+ * One tenant's pruning, as a system caller that sees all its branches, the inactive ones too: the
  * connection of a branch it could not see would not be asked what it still needs.
  */
 export function outboxTenantPruner(
@@ -35,7 +35,7 @@ export function outboxTenantPruner(
 ): OutboxPrunerDeps['pruneTenant'] {
   const purpose = systemPurpose(env.catalogue, {
     id: OUTBOX_PRUNER_ACTOR_ID,
-    name: 'outbox cleanup',
+    name: 'outbox pruning',
     keys: [permissionKey(outboxEventSave)],
   });
   return async (tenantId, stop) =>
@@ -47,9 +47,17 @@ export function outboxTenantPruner(
     });
 }
 
-/** The cleanup has its own small pool, which its worker closes after the last pass. */
+type PruneSettings = Pick<
+  AppEnv,
+  | 'DATABASE_URL'
+  | 'OUTBOX_RETENTION_DAYS'
+  | 'OUTBOX_PRUNE_INTERVAL_MINUTES'
+  | 'OUTBOX_PRUNE_MAX_PER_TENANT'
+>;
+
+/** The pruner has its own small pool, which its worker closes after the last pass. */
 export function outboxPruneProviders(
-  env: AppEnv,
+  env: PruneSettings,
   {
     catalogue,
     tenants,

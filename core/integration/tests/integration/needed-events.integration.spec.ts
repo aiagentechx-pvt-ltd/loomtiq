@@ -18,7 +18,7 @@ import {
 } from './sending-fixture';
 import { branchOf, database, home, insertIntakeCursor } from './setup-fixture';
 
-/** Runs once, after the first of the two reads: how far intake came, and the open deliveries. */
+/** Runs once, after the first of the two reads: how far intake came, and the open deliveries. Both are wrapped, so the test also fails when their order is swapped. */
 const between = vi.hoisted(() => ({ reads: () => Promise.resolve() }));
 
 async function runBetweenReads(): Promise<void> {
@@ -70,7 +70,7 @@ async function neededOf(...events: OutboxEvent[]): Promise<OutboxEvent[]> {
   return events.filter(({ eventId }) => needed.has(eventId));
 }
 
-const readUpTo = (connectionId: string, instant: Date) =>
+const storeCursor = (connectionId: string, instant: Date) =>
   asUser(database, administrator(), (tx) =>
     insertIntakeCursor(tx, home(), { connectionId, readUpTo: instant }),
   );
@@ -88,7 +88,7 @@ describe('the outbox events that a connection still needs', () => {
   });
 
   it('#1337 TC3 are those that the next intake pass reads, ten minutes before the last one read', async () => {
-    await readUpTo(await connected('transfer'), minutesAfterSwitch(60));
+    await storeCursor(await connected('transfer'), minutesAfterSwitch(60));
     const read = postedAt(new Date(minutesAfterSwitch(50).getTime() - 1));
     const atStart = postedAt(minutesAfterSwitch(50));
     const unread = postedAt(minutesAfterSwitch(61));
@@ -119,7 +119,7 @@ describe('the outbox events that a connection still needs', () => {
     expect(await neededOf(event)).toEqual([event]);
   });
 
-  it('#1337 TC4 are none in a branch without a connection, or while no flow was switched on', async () => {
+  it('#1337 TC5 are none in a branch without a connection, or while no flow was switched on', async () => {
     await connectBranch();
     const flowsOff = postedAt(minutesAfterSwitch(1));
     const notConnected = postedAt(minutesAfterSwitch(1), branchOf(home(), 1));
@@ -127,8 +127,8 @@ describe('the outbox events that a connection still needs', () => {
     expect(await neededOf(flowsOff, notConnected)).toEqual([]);
   });
 
-  it('#1337 TC3 of one branch do not depend on how far another branch was read', async () => {
-    await readUpTo(await connected('transfer'), minutesAfterSwitch(60));
+  it('#1337 TC4 of one connection do not depend on how far another one has read', async () => {
+    await storeCursor(await connected('transfer'), minutesAfterSwitch(60));
     const otherBranch = branchOf(home(), 1);
     const { connectionId } = await connectBranch({ name: 'Connection B' }, otherBranch);
     await switchFlow({ connectionId, flowKey: 'transfer', state: 'on' });
@@ -141,12 +141,12 @@ describe('the outbox events that a connection still needs', () => {
 
 describe('the outbox events of deliveries', () => {
   const closed = { closedById: uuidv7(), closedByName: 'Clerk A' };
-  const inAnHour = minutesAfterSwitch(120);
+  const twoHoursAfterSwitch = minutesAfterSwitch(120);
 
   /** A delivery of an event that intake has read long ago. */
   async function eventOfDelivery(values: NewDelivery) {
     const connectionId = await connected('transfer');
-    await readUpTo(connectionId, minutesAfterSwitch(60));
+    await storeCursor(connectionId, minutesAfterSwitch(60));
     const event = postedAt(minutesAfterSwitch(1));
     await queueTransfer(connectionId, { ...values, sourceEventId: event.eventId });
     return { connectionId, event };
@@ -154,8 +154,8 @@ describe('the outbox events of deliveries', () => {
 
   it.each<NewDelivery>([
     { status: 'queued' },
-    { status: 'sending', sandbox: false, unitMappingsVersion: 1, leaseUntil: inAnHour },
-    { status: 'waiting', errorClass: 'system_down', nextAttemptAt: inAnHour },
+    { status: 'sending', sandbox: false, unitMappingsVersion: 1, leaseUntil: twoHoursAfterSwitch },
+    { status: 'waiting', errorClass: 'system_down', nextAttemptAt: twoHoursAfterSwitch },
     { status: 'held', errorClass: 'unknown_outcome' },
     { status: 'error', errorClass: 'data', record: null },
   ])(
