@@ -26,9 +26,11 @@ import { AccessDenied, PageFrame, useMessages, type Crumb } from '@loomtiq/ui/sh
 import { useSession } from '../../session/session';
 import { runsAddress } from '../integration/connector-addresses';
 import { allows } from '../registry';
+import { DockToStockCard } from './dock-to-stock-card';
 import { ExecutiveTiles } from './executive-tiles';
 import { LoadedCard, useRetry } from './loaded-card';
 import { PeriodFilter } from './period-filter';
+import { PipelineCard } from './pipeline-card';
 
 const crumbs: Crumb[] = [{ labelKey: 'nav.overview' }, { labelKey: 'nav.overview.executive' }];
 
@@ -215,9 +217,30 @@ function useExecutiveRights(): ExecutiveRights {
   };
 }
 
-interface ExecutiveCardsProps {
+interface ExecutiveChartsProps {
   apis: ReturnType<typeof useExecutiveApis>;
   rights: ExecutiveRights;
+}
+
+function ExecutiveCharts({ apis, rights }: ExecutiveChartsProps) {
+  if (!rights.canSeeArrivals && !rights.canSeeStock) {
+    return null;
+  }
+  const arrivalsApi = rights.canSeeArrivals ? apis.receivingMeasures : undefined;
+  return (
+    <ColumnPair
+      first={arrivalsApi ? <DockToStockCard api={arrivalsApi} /> : null}
+      second={
+        <PipelineCard
+          arrivalsApi={arrivalsApi}
+          stockApi={rights.canSeeStock ? apis.stockMeasures : undefined}
+        />
+      }
+    />
+  );
+}
+
+interface ExecutiveCardsProps extends ExecutiveChartsProps {
   onOpenPath: (path: string) => void;
 }
 
@@ -234,10 +257,6 @@ function ExecutiveCards({ apis, rights, onOpenPath }: ExecutiveCardsProps) {
   return (
     <>
       <ColumnPair
-        first={rights.canSeeArrivals ? <ArrivalsCard api={apis.purchasing} /> : null}
-        second={rights.canSeeInspections ? <InspectionCard api={apis.quality} /> : null}
-      />
-      <ColumnPair
         first={
           rights.canSeeStock ? (
             <StockCard api={apis.inventory} onOpenState={openStockState} />
@@ -252,6 +271,10 @@ function ExecutiveCards({ apis, rights, onOpenPath }: ExecutiveCardsProps) {
             />
           ) : null
         }
+      />
+      <ColumnPair
+        first={rights.canSeeArrivals ? <ArrivalsCard api={apis.purchasing} /> : null}
+        second={rights.canSeeInspections ? <InspectionCard api={apis.quality} /> : null}
       />
     </>
   );
@@ -305,6 +328,7 @@ export default function ExecutivePage() {
           }}
         />
       ) : null}
+      <ExecutiveCharts apis={apis} rights={rights} />
       <ExecutiveCards apis={apis} rights={rights} onOpenPath={openPath} />
       <p className="lq-section-note">{t('overview.executive.missing')}</p>
     </PageFrame>
