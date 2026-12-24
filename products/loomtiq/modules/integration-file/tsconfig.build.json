@@ -6,6 +6,7 @@
     "declaration": true,
     "paths": {
       "@loomtiq/contracts": ["core/contracts/dist/index.d.ts"],
+      "@loomtiq/integration": ["core/integration/dist/index.d.ts"],
       "@loomtiq/migration": ["platform/migration/dist/src/index.d.ts"]
     }
   },

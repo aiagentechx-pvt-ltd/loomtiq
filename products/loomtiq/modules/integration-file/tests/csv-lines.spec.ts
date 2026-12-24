@@ -1,6 +1,6 @@
 import { parseCsv } from '@loomtiq/migration';
 import type { OutboundRecord } from '@loomtiq/contracts';
-import type { OutboundDocument } from '../application/adapter-port-draft';
+import type { OutboundDocument } from '@loomtiq/integration';
 import { csvLines } from '../domain/csv-lines';
 import {
   documentOf,

@@ -1,6 +1,6 @@
 import type { OutboundRecord } from '@loomtiq/contracts';
 import { isFormulaLike, toCsv } from '@loomtiq/migration';
-import type { OutboundDocument } from '../application/adapter-port-draft';
+import type { OutboundDocument } from '@loomtiq/integration';
 
 /** A heading and its text. An empty cell is null. */
 type Cells = Record<string, string | null>;

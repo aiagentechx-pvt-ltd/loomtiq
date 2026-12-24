@@ -6,6 +6,8 @@ import { fileAdapter } from '../application/file-adapter';
 export const TENANT = '018f0000-0000-7000-8000-000000000001';
 const CONNECTION = '018f0000-0000-7000-8000-000000000002';
 
+export const noTimeLimit = () => new AbortController().signal;
+
 /** An adapter on a new, real root folder. The connection test has made the connection's folder. */
 export async function adapterOnNewRoot(
   settings: Record<string, string> = { folder: 'stock/out', format: 'json' },
@@ -13,7 +15,7 @@ export async function adapterOnNewRoot(
   const rootPath = await realpath(await mkdtemp(join(tmpdir(), 'integration-file-')));
   const adapter = fileAdapter({ rootPath });
   const target = { tenantId: TENANT, connectionId: CONNECTION, settings, sandbox: false };
-  await adapter.test(target);
+  await adapter.test(target, noTimeLimit());
   const folder = join(rootPath, TENANT, ...(settings['folder'] ?? '').split('/'));
   return {
     rootPath,

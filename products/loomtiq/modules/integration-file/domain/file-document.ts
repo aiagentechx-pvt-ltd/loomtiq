@@ -1,4 +1,4 @@
-import type { OutboundDocument } from '../application/adapter-port-draft';
+import type { OutboundDocument } from '@loomtiq/integration';
 import { csvLines } from './csv-lines';
 import type { FileSettings } from './file-settings';
 

@@ -13,8 +13,8 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { outboundRecordKinds, outboundRecordSchema } from '@loomtiq/contracts';
-import type { OutboundDocument } from '../application/adapter-port-draft';
-import { adapterOnNewRoot, filesIn, TENANT } from './file-adapter-fixture';
+import type { OutboundDocument } from '@loomtiq/integration';
+import { adapterOnNewRoot, filesIn, noTimeLimit, TENANT } from './file-adapter-fixture';
 import {
   documentOf,
   goodsReceipt,
@@ -29,7 +29,6 @@ const sent = {
   kind: 'sent',
   externalReference: { system: 'file', documentNumber: null, year: null, lines: [] },
 };
-const noTimeLimit = () => new AbortController().signal;
 
 type Setup = Awaited<ReturnType<typeof adapterOnNewRoot>>;
 
@@ -40,7 +39,7 @@ describe('file adapter', () => {
     JSON.parse(await readFile(join(setup.folder, FILE), 'utf8')) as Record<string, unknown>;
   const send = (document: OutboundDocument = documentOf(), signal = noTimeLimit()) =>
     setup.adapter.send(setup.target, document, signal);
-  const lookUp = () => setup.adapter.findByReference(setup.target, documentOf());
+  const lookUp = () => setup.adapter.findByReference(setup.target, documentOf(), noTimeLimit());
 
   beforeEach(async () => {
     setup = await adapterOnNewRoot();
@@ -208,7 +207,7 @@ describe('file adapter', () => {
   });
 
   it('#500 TC4 the test leaves no file behind', async () => {
-    expect(await setup.adapter.test(setup.target)).toEqual([
+    expect(await setup.adapter.test(setup.target, noTimeLimit())).toEqual([
       { key: 'folder', result: 'ok', message: null },
       { key: 'write', result: 'ok', message: null },
     ]);
@@ -219,7 +218,7 @@ describe('file adapter', () => {
   it('#500 TC4 the test says when it had to make the folder', async () => {
     await rm(setup.folder, { recursive: true });
 
-    expect(await setup.adapter.test(setup.target)).toMatchObject([
+    expect(await setup.adapter.test(setup.target, noTimeLimit())).toMatchObject([
       { key: 'folder', result: 'ok', message: expect.stringContaining('mounted') as string },
       { key: 'write', result: 'ok' },
     ]);
@@ -230,7 +229,7 @@ describe('file adapter', () => {
     '#500 TC4 the test fails on a folder that no document can be moved into',
     async () => {
       await chmod(setup.folder, 0o555);
-      const steps = await setup.adapter.test(setup.target);
+      const steps = await setup.adapter.test(setup.target, noTimeLimit());
       await chmod(setup.folder, 0o755);
 
       expect(steps).toMatchObject([
@@ -243,7 +242,7 @@ describe('file adapter', () => {
   it('#500 TC4 a root that is not there fails the test and the send, and is not made', async () => {
     await rm(setup.rootPath, { recursive: true });
 
-    expect(await setup.adapter.test(setup.target)).toEqual([
+    expect(await setup.adapter.test(setup.target, noTimeLimit())).toEqual([
       { key: 'folder', result: 'failed', message: expect.stringContaining('stock/out') as string },
     ]);
     expect(await send()).toMatchObject({ kind: 'failed', errorClass: 'system_down' });
@@ -264,7 +263,9 @@ describe('file adapter', () => {
     await symlink(elsewhere, setup.folder);
 
     expect(await send()).toMatchObject({ kind: 'failed', errorClass: 'system_down' });
-    expect(await setup.adapter.test(setup.target)).toMatchObject([{ result: 'failed' }]);
+    expect(await setup.adapter.test(setup.target, noTimeLimit())).toMatchObject([
+      { result: 'failed' },
+    ]);
     expect(await readdir(elsewhere)).toEqual(['.work']);
   });
 

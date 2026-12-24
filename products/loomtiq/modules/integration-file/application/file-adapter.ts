@@ -5,7 +5,7 @@ import type {
   IntegrationAdapter,
   OutboundDocument,
   SendResult,
-} from './adapter-port-draft';
+} from '@loomtiq/integration';
 import { CsvValueRefusedError } from '../domain/csv-lines';
 import { fileCapabilities, fileSettingFields } from '../domain/adapter-description';
 import { fileContentOf, fileNameOf } from '../domain/file-document';

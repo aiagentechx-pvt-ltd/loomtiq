@@ -1,5 +1,5 @@
 import type { OutboundRecord } from '@loomtiq/contracts';
-import type { OutboundDocument } from '../application/adapter-port-draft';
+import type { OutboundDocument } from '@loomtiq/integration';
 
 export const REFERENCE = '018f0000-0000-7000-8000-00000000000a';
 export const ORIGINAL_REFERENCE = '018f0000-0000-7000-8000-00000000000b';
