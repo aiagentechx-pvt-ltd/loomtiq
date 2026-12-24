@@ -4,15 +4,20 @@ import type {
   CreateConnectionInput,
   EditConnectionInput,
   Health,
+  IgnoreDelivery,
+  MarkPostedManually,
+  RetryDeliveries,
   SetConnectionStateInput,
   SaveUnitMappingsInput,
   SwitchFlowInput,
 } from '@loomtiq/contracts';
 import { integrationSetupErrors } from '@loomtiq/contracts';
 import { writeRefusal } from '@loomtiq/write/envelope';
+import { deliverySamples } from './delivery-sample';
 import type {
   Adapters,
   Connections,
+  DeliveriesRequest,
   IntegrationApi,
   IntegrationWriteResult,
 } from './integration-api';
@@ -23,6 +28,7 @@ import {
   sampleAdapter,
   unitMappingsSample,
 } from './integration-sample';
+import { MemoryDeliveries } from './memory-deliveries';
 import { MemoryConnections } from './memory-connections';
 import { MemoryUnitMappings } from './memory-unit-mappings';
 
@@ -36,10 +42,12 @@ export class MemoryIntegrationApi implements IntegrationApi {
   private readonly healthRows: Health['rows'];
   private readonly setup: MemoryConnections;
   private readonly mappings: MemoryUnitMappings;
+  private readonly sent: MemoryDeliveries;
 
   constructor(options: MemoryIntegrationApiOptions = {}) {
     this.healthRows = options.withSampleConnections ? healthSample.rows : [];
     this.setup = new MemoryConnections(options.withSampleConnections ? connectionSamples : []);
+    this.sent = new MemoryDeliveries(options.withSampleConnections ? deliverySamples : []);
     this.mappings = new MemoryUnitMappings(
       this.setup,
       options.withSampleConnections ? [unitMappingsSample] : [],
@@ -47,7 +55,23 @@ export class MemoryIntegrationApi implements IntegrationApi {
   }
 
   health(): Promise<Health> {
-    return Promise.resolve({ rows: structuredClone(this.healthRows) });
+    return Promise.resolve({ rows: this.sent.counted(structuredClone(this.healthRows)) });
+  }
+
+  deliveries(request: DeliveriesRequest) {
+    return this.sent.queue(request);
+  }
+
+  retryDeliveries(command: RetryDeliveries) {
+    return this.sent.retry(command);
+  }
+
+  ignoreDelivery(command: IgnoreDelivery) {
+    return this.sent.ignore(command);
+  }
+
+  markPostedManually(command: MarkPostedManually) {
+    return this.sent.markPosted(command);
   }
 
   adapters(): Promise<Adapters> {

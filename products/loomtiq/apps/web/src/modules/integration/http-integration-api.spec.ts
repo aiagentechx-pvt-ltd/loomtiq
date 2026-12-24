@@ -127,4 +127,37 @@ describe('http integration api', () => {
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(mappingsPath);
     expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('POST');
   });
+
+  const deliveryId = '0199b2a0-7c31-7abc-8def-600000000001';
+
+  it('#505 TC1 reads the error queue of one connection, page by page', async () => {
+    const queue = await new MemoryIntegrationApi({ withSampleConnections: true }).deliveries({});
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(reply({ ['data']: queue }));
+
+    const page = await httpIntegrationApi(fetchImpl).deliveries({ connectionId, pageToken: 'a b' });
+
+    expect(page).toEqual(queue);
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(
+      `/v1/integration/deliveries?connectionId=${connectionId}&pageToken=a+b`,
+    );
+  });
+
+  it('#505 TC2 posts each action to its own path', async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockImplementation(() =>
+        Promise.resolve(reply({ ['data']: { commandId, deliveryIds: [deliveryId] } })),
+      );
+    const api = httpIntegrationApi(fetchImpl);
+
+    await api.retryDeliveries({ commandId, deliveryIds: [deliveryId] });
+    await api.ignoreDelivery({ commandId, deliveryId, reason: 'Sent on paper' });
+    await api.markPostedManually({ commandId, deliveryId, documentNumber: 'X-77', year: null });
+
+    expect(fetchImpl.mock.calls.map(([path]) => path)).toEqual([
+      '/v1/integration/deliveries/retry',
+      `/v1/integration/deliveries/${deliveryId}/ignore`,
+      `/v1/integration/deliveries/${deliveryId}/posted-manually`,
+    ]);
+  });
 });

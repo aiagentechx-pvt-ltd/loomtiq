@@ -106,4 +106,22 @@ describe('memory integration api', () => {
       integrationSetupErrors.unitMappingsChanged.code,
     );
   });
+
+  it('#505 TC1 counts the open errors of the hub from the queue', async () => {
+    const api = new MemoryIntegrationApi({ withSampleConnections: true });
+    const [first] = (await api.deliveries({})).rows;
+
+    await api.retryDeliveries({ commandId, deliveryIds: first ? [first.deliveryId] : [] });
+
+    expect((await api.health()).rows.map(({ openErrors }) => openErrors)).toEqual([0, 13]);
+  });
+
+  it('#505 TC1 answers a repeated retry with the stored result', async () => {
+    const api = new MemoryIntegrationApi({ withSampleConnections: true });
+    const deliveryIds = (await api.deliveries({})).rows.map(({ deliveryId }) => deliveryId);
+
+    const first = await api.retryDeliveries({ commandId, deliveryIds });
+
+    expect(await api.retryDeliveries({ commandId, deliveryIds })).toEqual(first);
+  });
 });

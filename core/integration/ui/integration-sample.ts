@@ -7,7 +7,7 @@ import type {
 } from '@loomtiq/contracts';
 import type { Adapter } from './integration-api';
 
-function sampleId(kind: number, index: number): string {
+export function sampleId(kind: number, index: number): string {
   return `0199b2a0-7c31-7abc-8def-${String(kind).padStart(2, '0')}${String(index).padStart(10, '0')}`;
 }
 
@@ -62,14 +62,14 @@ const failingRow: SampleRow = {
       flowKey: 'goods_receipt',
       health: 'errors',
       sentLast24h: 69,
-      openErrors: 14,
+      openErrors: 12,
       lastSentAt: '2026-12-01T10:38:00.000Z',
     },
     {
       flowKey: 'production_issue',
       health: 'paused',
       sentLast24h: 0,
-      openErrors: 0,
+      openErrors: 2,
       lastSentAt: '2026-11-30T17:10:00.000Z',
     },
     {

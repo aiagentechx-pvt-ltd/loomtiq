@@ -1,7 +1,7 @@
 import { integrationSetupErrors } from '@loomtiq/contracts';
 import { InlineAlert } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
-import type { CommandProblem } from './use-setup-commands';
+import type { CommandProblem } from './use-one-command';
 
 /** Someone else saved first. Only a fresh read shows what they changed. */
 const staleCodes: readonly string[] = [
