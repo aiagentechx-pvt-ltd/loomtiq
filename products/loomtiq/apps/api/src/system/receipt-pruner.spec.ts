@@ -1,14 +1,17 @@
+import { Logger } from '@nestjs/common';
 import { ReceiptPruneWorker } from './receipt-prune-worker';
-import { ReceiptPruner, batchesFor } from './receipt-pruner';
+import { ReceiptPruner } from './receipt-pruner';
 
 const BATCH = 1_000;
+const MAX_ROWS = 20_000;
 const MAX_BATCHES = 20;
 
 function prunerWith(
-  pruneBatch: (tenantId: string) => Promise<number>,
+  pruneBatch: (tenantId: string, limit: number) => Promise<number>,
   tenants: () => Promise<readonly string[]> = () => Promise.resolve(['tenant-a']),
+  maxRowsPerTenant = MAX_ROWS,
 ): ReceiptPruner {
-  return new ReceiptPruner({ tenants, pruneBatch, maxBatchesPerTenant: MAX_BATCHES });
+  return new ReceiptPruner({ tenants, pruneBatch, maxRowsPerTenant });
 }
 
 describe('ReceiptPruner', () => {
@@ -33,10 +36,38 @@ describe('ReceiptPruner', () => {
     expect(calls).toBe(MAX_BATCHES * 2);
   });
 
-  it('WRT-R03 TC2 the row limit per tenant becomes a whole number of batches', () => {
-    expect(batchesFor(20_000)).toBe(20);
-    expect(batchesFor(20_001)).toBe(21);
-    expect(batchesFor(1)).toBe(1);
+  it.each([
+    [100, [100]],
+    [1_000, [1_000]],
+    [2_500, [1_000, 1_000, 500]],
+  ])(
+    '#530 TC4 a pass deletes at most %i receipts of one tenant',
+    async (maxRowsPerTenant, expectedLimits) => {
+      const limits: number[] = [];
+      const pruner = prunerWith(
+        (_tenantId, limit) => {
+          limits.push(limit);
+          return Promise.resolve(limit);
+        },
+        undefined,
+        maxRowsPerTenant,
+      );
+      expect((await pruner.runOnce()).deleted).toBe(maxRowsPerTenant);
+      expect(limits).toEqual(expectedLimits);
+    },
+  );
+
+  it('#530 TC8 a tenant that reaches the limit is named in a warning, another is not', async () => {
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const pruner = prunerWith(
+      (tenantId) => Promise.resolve(tenantId === 'tenant-a' ? 100 : 99),
+      () => Promise.resolve(['tenant-a', 'tenant-b']),
+      100,
+    );
+    await pruner.runOnce();
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('tenant-a'));
+    warn.mockRestore();
   });
 
   it('WRT-R03 TC3 a failing tenant is reported by id, the others are pruned, the next pass tries it again', async () => {

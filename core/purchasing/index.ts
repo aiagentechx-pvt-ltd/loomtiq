@@ -3,6 +3,7 @@ export {
   confirmPurchaseOrderCommand,
   savePurchaseOrderCommand,
 } from './application/purchase-order';
+export { documentCommandTypes } from './application/document-command-types';
 export {
   importPurchaseOrderCommand,
   purchaseOrderSourceCommandId,

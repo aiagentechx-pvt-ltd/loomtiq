@@ -4,10 +4,10 @@ import { RECEIPT_PRUNE_BATCH_SIZE } from '@loomtiq/write';
 export interface ReceiptPrunerDeps {
   /** Every tenant that may hold receipts. */
   readonly tenants: () => Promise<readonly string[]>;
-  /** Deletes one batch of the tenant's expired receipts and returns how many went. */
-  readonly pruneBatch: (tenantId: string) => Promise<number>;
-  /** Most batches one tenant gets in one pass; the next pass continues. */
-  readonly maxBatchesPerTenant: number;
+  /** Deletes at most `limit` of the tenant's expired receipts and returns how many went. */
+  readonly pruneBatch: (tenantId: string, limit: number) => Promise<number>;
+  /** Most receipts one tenant loses in one pass; the next pass continues. */
+  readonly maxRowsPerTenant: number;
 }
 
 export interface ReceiptPruneSummary {
@@ -16,11 +16,6 @@ export interface ReceiptPruneSummary {
 }
 
 const logger = new Logger('receipt-prune');
-
-/** How many full batches a per-tenant row limit allows. */
-export function batchesFor(maxRowsPerTenant: number): number {
-  return Math.ceil(maxRowsPerTenant / RECEIPT_PRUNE_BATCH_SIZE);
-}
 
 /**
  * Deletes every tenant's expired command receipts, one batch per transaction. A tenant that
@@ -67,12 +62,18 @@ export class ReceiptPruner {
 
   private async pruneTenant(tenantId: string): Promise<number> {
     let deleted = 0;
-    for (let batch = 0; batch < this.deps.maxBatchesPerTenant && !this.stopping; batch += 1) {
-      const count = await this.deps.pruneBatch(tenantId);
+    while (deleted < this.deps.maxRowsPerTenant && !this.stopping) {
+      const limit = Math.min(RECEIPT_PRUNE_BATCH_SIZE, this.deps.maxRowsPerTenant - deleted);
+      const count = await this.deps.pruneBatch(tenantId, limit);
       deleted += count;
-      if (count < RECEIPT_PRUNE_BATCH_SIZE) {
-        break;
+      if (count < limit) {
+        return deleted;
       }
+    }
+    if (deleted >= this.deps.maxRowsPerTenant) {
+      logger.warn(
+        `Receipt pruning stopped at its limit of ${this.deps.maxRowsPerTenant} for tenant ${tenantId}; the next pass continues.`,
+      );
     }
     return deleted;
   }

@@ -8,11 +8,12 @@ import {
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { writeXlsx } from '@loomtiq/migration';
 import { asUser } from '@loomtiq/testing';
-import { executeCommand } from '@loomtiq/write';
+import { executeCommand, pruneReceiptBatch } from '@loomtiq/write';
 import { commitPackingList } from '../../application/packing-list-commit';
 import { previewPackingList } from '../../application/packing-list-preview';
 import { readInboundBoard } from '../../application/read-board';
 import {
+  documentCommandTypes,
   expectedReceiptEdit,
   saveExpectedReceiptCommand,
   submitExpectedReceiptCommand,
@@ -42,6 +43,7 @@ const supplierId = directory.add('SUP-P');
 const otherSupplierId = directory.add('SUP-Q');
 const itemA = directory.add('ITEM-A');
 const at = () => ({ tenant: home().tenant, branchId: home().branch.id });
+const MILLISECONDS_PER_DAY = 86_400_000;
 const headers = [
   'Purchase order',
   'Order line',
@@ -332,6 +334,26 @@ describe('committing a packing list', () => {
     await expect(
       commitOf({ document: 'PL-100', order: first.number, packages: [['P1', '11']] }),
     ).rejects.toMatchObject({ code: 'idempotency_conflict' });
+  });
+
+  it('#530 TC7 answers a list already received with its first receipt, also after old command receipts are pruned', async () => {
+    const order = await openLine();
+    const list: PackingListFile = {
+      document: 'PL-RECEIVED',
+      order: order.number,
+      packages: [['P1', '10']],
+    };
+    const first = await commitOf(list);
+    await asUser(database, home().user, (tx) =>
+      tx.update(expectedReceipt).set({ status: 'received' }),
+    );
+    const nextYear = new Date(Date.now() + 365 * MILLISECONDS_PER_DAY);
+    await asUser(database, home().user, (tx) =>
+      pruneReceiptBatch(tx, nextYear, { keepCommandTypes: documentCommandTypes }),
+    );
+
+    expect(await commitOf(list)).toEqual(first);
+    expect(await receipts()).toHaveLength(1);
   });
 
   it('#45 TC7 refuses inactive units, beyond tolerance, and a wrong command id', async () => {
