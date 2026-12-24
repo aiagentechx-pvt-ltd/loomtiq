@@ -7,6 +7,7 @@ import { QualityController } from '../../api/quality.controller';
 import { decideDispositionCommand } from '../../application/decide-disposition';
 import type { QualityPorts } from '../../application/ports';
 import { disposition, inspectionRequest } from '../../infra/schema';
+import { auditedFields } from './capture-fixtures';
 import {
   branchOf,
   callerOf,
@@ -23,6 +24,9 @@ import {
   STATUS_CHANGE_KEY,
   unitKeys,
 } from './request-fixtures';
+
+/** The branch's business date the host gives; a fixed past day, so never the UTC date of the run. */
+const BUSINESS_DATE = '2026-12-03';
 
 const receiptProbe = pgSchema('write').table('command_receipt', {
   commandId: uuid('command_id').primaryKey(),
@@ -61,12 +65,13 @@ describe('decide disposition', () => {
 
   async function decide(
     body: unknown,
-    options: { granted?: ReadonlySet<string>; user?: SeededUser } = {},
+    options: { granted?: ReadonlySet<string>; user?: SeededUser; businessDate?: string } = {},
   ) {
     const branch = branchOf(home(), 0);
     const command = decideDispositionCommand({
       branchId: branch.id,
       companyId: branch.companyId,
+      ...(options.businessDate ? { businessDate: options.businessDate } : {}),
       ports: status,
     });
     const caller = await callerOf(options.user ?? clerk(), options.granted);
@@ -180,6 +185,37 @@ describe('decide disposition', () => {
     expect(decided).toMatchObject({ state: 'recorded', movementId: null });
     expect(await storedDispositions(requestId)).toHaveLength(1);
     expect((await storedRequest(requestId))?.state).toBe('decided');
+  });
+
+  it("#1273 TC1 stores and audits the branch's date of a decision, the same as its stock movement", async () => {
+    const requestId = await heldRequest();
+    const { data: decided } = await decide(decisionBody(requestId), {
+      businessDate: BUSINESS_DATE,
+    });
+    expect(await storedDispositions(requestId)).toMatchObject([{ decidedOn: BUSINESS_DATE }]);
+    expect(status.calls).toMatchObject([{ businessDate: BUSINESS_DATE }]);
+    expect(await auditedFields('disposition', decided.dispositionId)).toMatchObject({
+      decided_on: BUSINESS_DATE,
+    });
+  });
+
+  it('#1273 TC3 stores the date of a decision that moves no stock', async () => {
+    const requestId = await heldRequest({ stockKeyId: null });
+    await decide(decisionBody(requestId), { businessDate: BUSINESS_DATE });
+    expect(status.calls).toHaveLength(0);
+    expect(await storedDispositions(requestId)).toMatchObject([
+      { state: 'recorded', decidedOn: BUSINESS_DATE },
+    ]);
+  });
+
+  it('#1273 TC4 stores no date when the host gives none, and never the UTC date of the movement', async () => {
+    const requestId = await heldRequest();
+    const { data: decided } = await decide(decisionBody(requestId));
+    expect(status.calls).toHaveLength(1);
+    expect(await storedDispositions(requestId)).toMatchObject([{ decidedOn: null }]);
+    expect(await auditedFields('disposition', decided.dispositionId)).toMatchObject({
+      decided_on: null,
+    });
   });
 
   it('QA-T03 TC6 decides once for a retry and refuses the same id with another body', async () => {

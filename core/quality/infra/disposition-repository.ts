@@ -47,10 +47,18 @@ export interface RequestToDecide {
   readonly stockKeys: readonly RequestStockKey[];
 }
 
+/** `decidedOn` is required here, though the column is nullable, so no caller can forget the date. */
 export type NewDisposition = Omit<
   typeof disposition.$inferInsert,
-  'createdAt' | 'createdBy' | 'updatedAt' | 'updatedBy' | 'version' | 'tenantId' | 'id'
-> & { id: string };
+  | 'createdAt'
+  | 'createdBy'
+  | 'updatedAt'
+  | 'updatedBy'
+  | 'version'
+  | 'tenantId'
+  | 'id'
+  | 'decidedOn'
+> & { id: string; decidedOn: string | null };
 
 /** The request must belong to the branch deciding it; the scope alone lets a user see several. */
 export async function findRequestToDecide(
