@@ -10,12 +10,12 @@ export const purchasingMeasurePaths = {
 /** How many weeks the dock-to-stock trend covers, the running week included. */
 export const receivingTrendWeeks = 12;
 
-/** Whole minutes from the vehicle's gate-in until all stock of the receipt is available. Null when no receipt counts. */
+/** Whole minutes from the vehicle's gate-in until all stock of the receipt is available. Null when `receiptCount` is 0. */
 const medianMinutes = count.nullable();
 
 const dockToStockSchema = z.object({
   medianMinutes,
-  /** Receipts confirmed in the period that the median covers. */
+  /** The receipts the median covers. 0 when the host cannot tell when stock was released. */
   receiptCount: count,
   /** Receipts confirmed in the period with a lot still to be decided. They are not in the median. */
   waitingCount: count,
@@ -37,13 +37,14 @@ const confirmedSameDaySchema = z
 export const receivingMeasuresSchema = z.object({
   dockToStock: comparedSchema(dockToStockSchema),
   confirmedSameDay: comparedSchema(confirmedSameDaySchema),
-  /** The trend, oldest week first, whatever period is asked for. A week without a receipt is in it with null. */
+  /** The trend, oldest week first, whatever period is asked for. A week the median covers no receipt of is in it with null. */
   weeks: z
     .array(
       z.object({
         /** A Monday. */
         weekStartsOn: date,
         medianMinutes,
+        /** The receipts of the week the median covers. */
         receiptCount: count,
       }),
     )
