@@ -2,7 +2,7 @@
 
 |           |                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Status    | **Accepted by the owner and the CTO office, 30 Nov 2026 (D29)**, with the answers and the amendment in "Owner's answers" below; **amended 21 Dec 2026**: 4-point inspection in Phase 1 (see Amendment)                                                                                                                                                                                                                |
+| Status    | **Accepted by the owner and the CTO office, 30 Nov 2026 (D29)**, with the answers and the amendment in "Owner's answers" below; **amended 21 Dec 2026**: 4-point inspection in Phase 1 (see Amendment); **amended 24 Dec 2026**: a tenant sets its own point limits                                                                                                                                                   |
 | Builds on | [ADR-0002](0002-tiers-platform-core-editions.md) (tiers), [ADR-0004](0004-inventory-core.md) and [ADR-0011](0011-inventory-allocation-and-stock-segregation.md) (inventory, statuses, approvals, measured attributes), [ADR-0008](0008-idempotent-commands.md) (idempotent commands), [ADR-0016](0016-foreign-keys-and-module-boundaries.md) (module boundaries), [ADR-0024](0024-pack-format-and-loading.md) (packs) |
 | Design    | [quality-design.md](../quality-design.md)                                                                                                                                                                                                                                                                                                                                                                             |
 
@@ -134,3 +134,9 @@ Status: **Accepted by the owner and the CTO office, 21 Dec 2026**: D1 to D8 as w
 - New permissions `quality.inspection.view` and `quality.inspection.save`.
 - Until the per-unit decision ships, a lot with one failed unit can only be rejected whole, so the two go out together.
 - Not in this change: sampling plans, tenant standards, photos, override and reopening, scorecard events, and any edit of ADR-0024.
+
+## Amendment, 24 Dec 2026: a tenant sets its own point limits
+
+Status: **Accepted by the owner, 24 Dec 2026** (#1222). It changes D1 and D7 of the amendment above for the three point limits only.
+
+**Decision.** A tenant may set the three point limits of a pack standard: the roll pass limit, the roll tolerance limit and the lot average limit. They are effective-dated tenant settings that overlay the pack's values. Defects, points, classes, grades and sampling stay in the pack. An inspection stores the limits it was started with, as today. Changing the limits needs a quality permission of its own. Versioned standards that a tenant edits as a whole (decisions 4 and 10) stay a later lane.

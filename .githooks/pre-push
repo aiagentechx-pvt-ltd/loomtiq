@@ -1,0 +1,3 @@
+#!/bin/sh
+# Scans the commits being pushed for secrets. Installed by `pnpm install` (the prepare script).
+exec node tools/git-hooks/pre-push.mjs "$@"

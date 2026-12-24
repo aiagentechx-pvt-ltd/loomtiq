@@ -150,6 +150,11 @@ export function measuresOf(standard: InspectionStandard, score: ScoreResult): Ne
         `The method returned measure ${measure.code}, which standard ${standard.code} does not list.`,
       );
     }
-    return { code: measure.code, value: measure.value, decimals: listed.decimals };
+    return {
+      code: measure.code,
+      value: measure.value,
+      decimals: listed.decimals,
+      limitValue: measure.limit ?? null,
+    };
   });
 }

@@ -36,7 +36,7 @@ const FIRST_POSITION = 1;
 export interface StartInspectionFactoryInput {
   /** The principal's active branch, never a body field. */
   readonly branchId: string;
-  readonly ports: Pick<QualityPorts, 'standards' | 'scoringMethods'>;
+  readonly ports: Pick<QualityPorts, 'standards' | 'scoringMethods' | 'tenantLimits'>;
 }
 
 type WiredPorts = {
@@ -107,6 +107,37 @@ function chooseStandard(
     }
     throw error;
   }
+}
+
+/**
+ * The pack's parameters with the tenant's own limits in place. They are checked again here: a new
+ * pack version may no longer fit limits that were right when they were saved.
+ */
+async function parametersToStart(
+  { tx, auth, stamp }: CommandSession<StartInspectionInput>,
+  { branchId, ports }: StartInspectionFactoryInput,
+  { chosen, method }: { chosen: ChosenStandard; method: ScoringMethod },
+): Promise<ScoringParameters> {
+  const { parameters, standard } = chosen;
+  const { settableLimits } = method;
+  if (!ports.tenantLimits || !settableLimits) {
+    return parameters;
+  }
+  const limits = await ports.tenantLimits(tx, {
+    tenantId: auth.tenantId,
+    branchId,
+    standardCode: standard.code,
+    at: stamp.at,
+  });
+  const problems = settableLimits.problemsWith(parameters, limits);
+  if (problems.length > 0) {
+    const details = problems.map((problem) => `${problem.limitCode}: ${problem.message}`);
+    throw refusalOf(
+      'standardCode',
+      `${inspectionErrors.limitsDoNotFit.message} ${details.join(' ')}`,
+    );
+  }
+  return settableLimits.apply(parameters, limits);
 }
 
 /** One unit per stock key row; a request with a single stock key has one unit named by the lot code. Ordered by label. */
@@ -234,9 +265,10 @@ export function startInspectionCommand(
       if (units.length === 0) {
         throw refusalOf('requestId', inspectionErrors.noUnits.message);
       }
+      const parameters = await parametersToStart(session, factory, { chosen, method });
       const inspectionId = await storeStart(session, {
         request,
-        chosen: { ...chosen, method },
+        chosen: { standard: chosen.standard, parameters, method },
         units,
       });
       return {

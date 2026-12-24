@@ -28,6 +28,7 @@ const SAVED_VALUES: ReadonlyArray<readonly [string, number | boolean]> = [
   ['floor.recentShown', true],
   ['floor.recentCount', 3],
   ['floor.codePinAllowed', true],
+  ['floor.signInsPerAddress', 30],
   ['badge.lifetimeDays', 365],
 ];
 

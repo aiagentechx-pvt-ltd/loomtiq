@@ -2,6 +2,10 @@
 
 Semver, see [ADR-0024](../../../design/decisions/0024-pack-format-and-loading.md): renaming or removing a key, or changing what a rule matches, is a major version; adding is a minor one.
 
+## 0.10.0
+
+- Quality: new 4-point limits per 100 square yards in `four_point_woven`, now version 2. A roll passes up to 28 (was 15), is within tolerance up to 40 (was 20) and fails above that. The lot average limit is 20 (was 16). It is below the roll limit, so a lot can fail although each of its rolls passes. These are general trade levels: the buyers' own limits are to be confirmed before go-live. An inspection already started keeps the limits it was started with. A minor version: only the values of the limits change, no key is renamed or removed, and no matching rule (such as a stock-state rule) changes.
+
 ## 0.9.0
 
 - Labelling: layouts for five label kinds (roll face, carton face and pallet at 100 x 150 mm, core end and bin at 100 x 50 mm; sizes are assumptions until the label stock is known) and four reasons to print a label again: label missing, label damaged, label unreadable, wrong label.

@@ -44,6 +44,8 @@ export interface PolicyValues {
     recentCount: number;
     /** Offers sign-in with the employee code and a PIN. */
     codePinAllowed: boolean;
+    /** Floor sign-ins one client address may start in 10 seconds. */
+    signInsPerAddress: number;
   };
   badge: { lifetimeDays: number };
 }
@@ -108,6 +110,13 @@ export const POLICY_FIELDS = {
   'floor.recentShown': { kind: 'boolean', default: true, applications: ['mobile'] },
   'floor.recentCount': { kind: 'integer', default: 3, min: 1, max: 6, applications: ['mobile'] },
   'floor.codePinAllowed': { kind: 'boolean', default: true, applications: ['mobile'] },
+  'floor.signInsPerAddress': {
+    kind: 'integer',
+    default: 30,
+    min: 3,
+    max: 100,
+    applications: ['mobile'],
+  },
   'badge.lifetimeDays': {
     kind: 'integer',
     default: 365,
@@ -250,6 +259,7 @@ export function policyValuesOf(resolved: ResolvedPolicy): PolicyValues {
       recentShown: flag('floor.recentShown'),
       recentCount: number('floor.recentCount'),
       codePinAllowed: flag('floor.codePinAllowed'),
+      signInsPerAddress: number('floor.signInsPerAddress'),
     },
     badge: { lifetimeDays: number('badge.lifetimeDays') },
   };

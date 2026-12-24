@@ -1,7 +1,7 @@
 import { createServer, type Server, type ServerResponse } from 'node:http';
 import { toNodeHandler } from 'better-auth/node';
 import type { IamAuth } from './auth.js';
-import { PEER_HEADER } from './client-address.js';
+import { CLIENT_ADDRESS_HEADER, libraryClientAddress, PEER_HEADER } from './client-address.js';
 import type { IamEnv, SignInBrand } from './env.js';
 import { findOrganizationIdByHost } from './host.js';
 import { resolvePolicy } from './policy.js';
@@ -75,6 +75,12 @@ export function createHttpServer(
       res.setHeader('cache-control', 'no-store');
       // The socket's address is the only one the client cannot choose. Whatever it sent under this name is replaced.
       req.headers[PEER_HEADER] = req.socket.remoteAddress ?? '';
+      const forwardedFor = req.headers['x-forwarded-for'];
+      req.headers[CLIENT_ADDRESS_HEADER] = libraryClientAddress({
+        forwardedFor: Array.isArray(forwardedFor) ? forwardedFor.join(',') : forwardedFor,
+        peer: req.socket.remoteAddress,
+        hops: options.trustedProxyHops,
+      });
       void handler(req, res);
       return;
     }

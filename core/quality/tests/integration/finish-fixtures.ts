@@ -19,30 +19,52 @@ import { standardA, STARTER_GRANTED, REGISTERED_METHOD_KEY } from './start-inspe
 
 const FIGURE_SUFFIX = '.5';
 
+/** The limit in the parameters a method was given, or null when they name none. */
+function limitOf({ limit }: ScoringParameters): string | null {
+  return typeof limit === 'string' ? limit : null;
+}
+
+function limitShown(parameters: ScoringParameters): { limit?: string } {
+  const limit = limitOf(parameters);
+  return limit === null ? {} : { limit };
+}
+
 /**
- * A fake method: a unit's figure is its count of current defects, a lot's figure is the count of
- * units it covers, and its grade lists the unit figures it was given.
+ * A fake method: a unit's figure is its count of current defects and its grade names the limit it
+ * was judged by. A lot's figure is the count of units it covers, and its grade lists that limit, if
+ * any, and the unit figures it was given.
  */
 function fakeMethod(version: number, lotVerdict: 'pass' | 'fail'): ScoringMethod {
   return {
     key: REGISTERED_METHOD_KEY,
     version,
     parametersSchema: z.custom<ScoringParameters>(),
-    scoreUnit: ({ defects }) => ({
-      measures: [{ code: 'score', value: `${defects.length}${FIGURE_SUFFIX}` }],
-      grade: null,
+    scoreUnit: ({ parameters, defects }) => ({
+      measures: [
+        { code: 'score', value: `${defects.length}${FIGURE_SUFFIX}`, ...limitShown(parameters) },
+      ],
+      grade: limitOf(parameters),
       verdict: defects.length > 0 ? 'fail' : 'pass',
     }),
-    scoreLot: ({ unitScores }) => ({
-      measures: [{ code: 'score', value: `${unitScores.length}${FIGURE_SUFFIX}` }],
-      grade: unitScores.map((score) => score.measures[0]?.value).join('|'),
+    scoreLot: ({ parameters, unitScores }) => ({
+      measures: [
+        { code: 'score', value: `${unitScores.length}${FIGURE_SUFFIX}`, ...limitShown(parameters) },
+      ],
+      grade: [limitOf(parameters), ...unitScores.map((score) => score.measures[0]?.value)]
+        .filter(Boolean)
+        .join('|'),
       verdict: lotVerdict,
     }),
   };
 }
 
 export function finishPorts(
-  options: { minimumUnits?: number; methodVersion?: number; lotVerdict?: 'pass' | 'fail' } = {},
+  options: {
+    minimumUnits?: number;
+    methodVersion?: number;
+    lotVerdict?: 'pass' | 'fail';
+    limit?: string;
+  } = {},
 ): Required<Pick<QualityPorts, 'standards' | 'defectCatalogue' | 'scoringMethods'>> {
   const scoringMethods = createScoringRegistry();
   scoringMethods.register(fakeMethod(options.methodVersion ?? 3, options.lotVerdict ?? 'pass'));
@@ -55,7 +77,7 @@ export function finishPorts(
     ],
   };
   return {
-    standards: () => [{ standard, parameters: {} }],
+    standards: () => [{ standard, parameters: { limit: options.limit ?? null } }],
     defectCatalogue: () => ({
       severityClasses: [{ code: 'minor', label: 'Minor', hint: null }],
       zones: [{ code: 'edge', label: 'Edge' }],
@@ -77,7 +99,9 @@ interface StartedRun {
 }
 
 /** Makes a request of three units and starts its inspection with the fake method; units are in label order. */
-export async function startRun(options: { minimumUnits?: number } = {}): Promise<StartedRun> {
+export async function startRun(
+  options: { minimumUnits?: number; limit?: string } = {},
+): Promise<StartedRun> {
   const { requestId } = await createUnitRequest(clerk());
   return startRunOf(requestId, options);
 }
@@ -85,7 +109,7 @@ export async function startRun(options: { minimumUnits?: number } = {}): Promise
 /** Starts the inspection of a ready request at version 1 with the fake method. */
 export async function startRunOf(
   requestId: string,
-  options: { minimumUnits?: number } = {},
+  options: { minimumUnits?: number; limit?: string } = {},
 ): Promise<StartedRun> {
   await executeCommand(
     await callerOf(clerk(), STARTER_GRANTED),

@@ -137,9 +137,11 @@ export class SettingsController {
     const { caller, auth } = await this.writer(request);
     const record = await setSetting(
       caller,
-      this.host.settings,
-      { permissionKey: EDIT },
-      { group, attribute, unitId: scopeUnit(scope), tenantId: auth.tenantId },
+      {
+        deps: this.host.settings,
+        permissionKey: EDIT,
+        target: { group, attribute, unitId: scopeUnit(scope), tenantId: auth.tenantId },
+      },
       body,
     );
     return { data: settingRecordSchema.parse(record) };
@@ -158,9 +160,11 @@ export class SettingsController {
     const { caller, auth } = await this.writer(request);
     const record = await clearSetting(
       caller,
-      this.host.settings,
-      { permissionKey: EDIT },
-      { group, attribute, unitId: scopeUnit(scope), tenantId: auth.tenantId },
+      {
+        deps: this.host.settings,
+        permissionKey: EDIT,
+        target: { group, attribute, unitId: scopeUnit(scope), tenantId: auth.tenantId },
+      },
       body,
     );
     return { data: settingRecordSchema.parse(record) };
@@ -226,6 +230,7 @@ function typeOf(attribute: {
   max?: number;
   maxLength?: number;
   options?: readonly string[];
+  names?: readonly string[];
 }): SettingGroup['attributes'][number]['type'] {
   switch (attribute.kind) {
     case 'integer':
@@ -243,6 +248,8 @@ function typeOf(attribute: {
       return { kind: 'enum', options: [...(attribute.options ?? [])] };
     case 'decimal':
       return { kind: 'decimal' };
+    case 'decimals':
+      return { kind: 'decimals', names: [...(attribute.names ?? [])] };
     default:
       return { kind: 'boolean' };
   }
