@@ -172,7 +172,7 @@ describe('createXlsxParser', () => {
   it.each([
     { setting: 'date1904="false"', file: 'date-system-1900-false.xlsx' },
     { setting: 'date1904="0"', file: 'date-system-1900-zero.xlsx' },
-    { setting: 'date1904 = "1"', file: 'date-system-1904-spaced.xlsx' },
+    { setting: 'date1904 = "true"', file: 'date-system-1904-spaced.xlsx' },
   ])('#1321 TC2 reads a date as shown in a workbook with $setting', async ({ file }) => {
     const table = await createXlsxParser().parse(fixture(file));
     expect(table.rows[0]?.cells[0]).toEqual(new Date(Date.UTC(2025, 3, 1)));

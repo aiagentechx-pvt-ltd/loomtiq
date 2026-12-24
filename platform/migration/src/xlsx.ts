@@ -45,7 +45,7 @@ interface WorkbookPartReader {
   parseWorkbook(part: Readable): Promise<{ properties: { date1904?: boolean } }>;
 }
 
-const USES_1904_SYSTEM = /<workbookPr\b[^<>]*\sdate1904\s*=\s*["'](?:1|true)["']/;
+const SAYS_1904_WITH_TRUE = /<workbookPr\b[^<>]*\sdate1904\s*=\s*["']true["']/;
 
 /**
  * Replaces the step of exceljs that reads the date system, for this workbook only. exceljs knows only
@@ -57,9 +57,9 @@ function recognizeDateSystem(workbook: Workbook): void {
   reader.parseWorkbook = async (part) => {
     const chunks: string[] = [];
     for await (const chunk of part) chunks.push(String(chunk));
-    // The same small chunks go on, because exceljs keeps in memory what one chunk holds.
+    // Pass the chunks on, not the joined text: exceljs holds all parsed tags of one chunk in memory at once.
     const parsed = await parseWorkbook(Readable.from(chunks));
-    const date1904 = parsed.properties.date1904 || USES_1904_SYSTEM.test(chunks.join(''));
+    const date1904 = parsed.properties.date1904 || SAYS_1904_WITH_TRUE.test(chunks.join(''));
     return { ...parsed, properties: { ...parsed.properties, date1904 } };
   };
 }
