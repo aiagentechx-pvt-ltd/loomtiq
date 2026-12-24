@@ -9,6 +9,7 @@ export const overviewRoutes: readonly WebRoute[] = [
       'purchasing.expected-receipt.view',
       'quality.request.view',
       'inventory.stock.view',
+      'inventory.stock-count.view',
       'integration.delivery.view',
     ],
     // The kit draws the chart glyph for this group key; the label is Overview.
