@@ -1,6 +1,8 @@
 import { useState, type ComponentProps } from 'react';
 import { KpiTile, textOrDash, useLoaded } from '@loomtiq/ui/form';
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
+import type { ExportedPart, ExportRow } from './executive-export';
+import { useExportedPart } from './exported-figures';
 
 export type Translate = ReturnType<typeof useMessages>;
 export type TileFigures = Pick<ComponentProps<typeof KpiTile>, 'value' | 'delta' | 'detail'>;
@@ -22,9 +24,12 @@ export function useMeasures<Measures>(load: () => Promise<Measures>) {
 }
 
 interface MeasureTileProps<Measures> {
+  part: ExportedPart;
   labelKey: MessageKey;
   measures: ReturnType<typeof useMeasures<Measures>>;
   figuresOf: (t: Translate, measures: Measures) => TileFigures;
+  /** The same figures for the export. */
+  rowsOf: (t: Translate, measures: Measures) => readonly ExportRow[];
   onOpen: () => void;
 }
 
@@ -33,12 +38,15 @@ const ignorePress = () => undefined;
 
 /** One measure. It is a button in every state, so a person who tries again keeps the focus. */
 export function MeasureTile<Measures>({
+  part,
   labelKey,
   measures: { read, retry },
   figuresOf,
+  rowsOf,
   onOpen,
 }: MeasureTileProps<Measures>) {
   const t = useMessages();
+  useExportedPart(part, read, (measures) => rowsOf(t, measures));
   const label = t(labelKey);
   if (read.kind === 'ready') {
     return <KpiTile label={label} {...figuresOf(t, read.value)} onOpen={onOpen} />;
