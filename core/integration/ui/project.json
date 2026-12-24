@@ -1,0 +1,8 @@
+{
+  "name": "core-integration-ui",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "core/integration/ui",
+  "tags": ["tier:core", "module:integration", "type:ui", "runtime:web"],
+  "targets": {}
+}
