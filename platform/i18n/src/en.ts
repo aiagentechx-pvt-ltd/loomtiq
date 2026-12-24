@@ -2723,6 +2723,9 @@ export const en = {
   'purchasing.importMissing.grossWeight': 'Rows without a gross weight: {count}',
   'purchasing.importMissing.rows': 'Row numbers: {rows}',
   'purchasing.importMissing.rowsAndMore': 'Row numbers: {rows} and {more} more',
+  'purchasing.importUnused.title': 'Columns the import does not read: {count}',
+  'purchasing.importUnused.headers':
+    'Column headings: {headings}. Compare them with the template before you import.',
   'purchasing.orderImport.open': 'Upload purchase orders',
   'purchasing.orderImport.title': 'Upload purchase orders',
   'purchasing.orderImport.sourceSystem': 'Source system',

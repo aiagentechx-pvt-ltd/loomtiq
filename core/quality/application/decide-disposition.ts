@@ -44,7 +44,7 @@ export interface DecideDispositionFactoryInput {
   /** The principal's active branch, never a body field. */
   readonly branchId: string;
   readonly companyId: string;
-  /** The branch's business date. Without one, the date of the stamp in UTC. */
+  /** The branch's business date. Without one the stock moves on the date of the stamp in UTC, and the decision keeps no date. */
   readonly businessDate?: string;
   readonly ports: Pick<QualityPorts, 'changeStockStatus' | 'findUncoveredStock' | 'findShortStock'>;
 }
@@ -259,6 +259,7 @@ export function decideDispositionCommand(
         reason: input.reason,
         movementId,
         decidedByName: actor.label,
+        decidedOn: factory.businessDate ?? null,
       });
       await insertDispositionLines(tx, stamp, {
         dispositionId,
@@ -281,6 +282,7 @@ export function decideDispositionCommand(
           action,
           state,
           lineCount: planned.length,
+          decidedOn: factory.businessDate ?? null,
         }),
       };
     },
