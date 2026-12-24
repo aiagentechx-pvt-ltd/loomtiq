@@ -4,4 +4,5 @@ export { MemoryIntegrationApi, type MemoryIntegrationApiOptions } from './memory
 export { connectionSamples, integrationSampleIds } from './integration-sample';
 export { HubScreen, type HubScreenProps } from './hub-screen';
 export { MappingScreen, type MappingScreenProps } from './mapping-screen';
+export { RunsScreen, type RunsScreenProps } from './runs-screen';
 export { SetupScreen, type SetupScreenProps } from './setup-screen';

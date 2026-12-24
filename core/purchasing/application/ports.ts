@@ -7,7 +7,7 @@ import type {
   StockAttribute,
 } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
-import type { VerifiedAuthContext } from '@loomtiq/tenancy';
+import type { ResolvedScope, VerifiedAuthContext } from '@loomtiq/tenancy';
 import type { CommandSession } from '@loomtiq/write';
 import type { z } from 'zod';
 import type { PackageWeightRules } from '../domain';
@@ -37,6 +37,20 @@ export interface UnitRecord {
   readonly standardCode: string;
   readonly decimals: number;
   readonly active: boolean;
+}
+
+/** What the external system a branch is connected to allows for a quantity entered in one unit. */
+export type EntryDecimals =
+  | { readonly kind: 'not_connected' }
+  | { readonly kind: 'unit_not_mapped' }
+  | { readonly kind: 'limit'; readonly decimals: number };
+
+/** Units a quantity is entered in, at a branch of the transaction's scope. */
+export interface EnteredUnits {
+  /** A branch outside it is refused: its connection is hidden and would look like none. */
+  readonly scope: ResolvedScope;
+  readonly branchId: string;
+  readonly unitCodes: readonly string[];
 }
 
 /** A command of another module, run inside this command's transaction. */
@@ -72,6 +86,14 @@ export interface PurchasingPorts {
   readonly lookupItems: Lookup<NamedRecord>;
   /** Unit records by unit code, as asked. A code not in the unit list is absent. */
   readonly lookupUnits: Lookup<UnitRecord>;
+  /**
+   * The answer for every unit code asked, at one branch (ADR-0012). It is required, so that a host
+   * cannot leave the limit out unnoticed.
+   */
+  readonly entryDecimals: (
+    tx: AppDatabase,
+    asked: EnteredUnits,
+  ) => Promise<ReadonlyMap<string, EntryDecimals>>;
   readonly lookupSuppliers: Lookup<NamedRecord>;
   /** Items by code, as a file names them; the host wires master data's lookup. */
   readonly lookupItemsByCode: LookupByCode<NamedRecord>;

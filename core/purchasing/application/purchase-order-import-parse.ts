@@ -50,10 +50,8 @@ export async function parsePurchaseOrderImport(
   caller: PurchasingReadCaller,
   input: { readonly payload: unknown; readonly fileBytes: Uint8Array },
 ) {
-  requirePreviewBranch(
-    caller.activeBranchId,
-    'Choose a branch before you preview a purchase order import.',
-  );
+  const branchId = caller.activeBranchId;
+  requirePreviewBranch(branchId, 'Choose a branch before you preview a purchase order import.');
   assertImportFileSize(input.fileBytes.byteLength, orderImportLimits.fileBytesMax, () =>
     refuse(orderImportErrors.fileTooLarge, 'file'),
   );
@@ -86,6 +84,7 @@ export async function parsePurchaseOrderImport(
     throw error;
   }
   return {
+    branchId,
     request,
     table,
     mapped: refuseOversizedDecimals(

@@ -147,8 +147,12 @@ describe('INT-T04 operations contract', () => {
     expect(deliveryRowSchema.parse(waiting).nextAttemptAt).toBe('2026-12-21T10:00:00.000Z');
     const parsed = deliveryDetailSchema.parse(detail);
     expect(parsed.attempts).toHaveLength(2);
-    expect(parsed.record.kind).toBe('goods_receipt');
+    expect(parsed.record?.kind).toBe('goods_receipt');
     expect(outboundRecordSchema.parse(record).kind).toBe('goods_receipt');
+  });
+
+  it('#498 TC4 accepts the detail of a delivery whose record could not be built', () => {
+    expect(deliveryDetailSchema.parse({ ...detail, record: null }).record).toBeNull();
   });
 
   it('INT-T04 TC1 requires the sandbox mark on an external reference', () => {
