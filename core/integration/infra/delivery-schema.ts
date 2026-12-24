@@ -31,7 +31,7 @@ import { branchScopeColumns } from '@loomtiq/tenancy';
 import { checkInList, textOfLength } from './check-sql';
 import { connectionForeignKey, integration } from './schema';
 
-/** The writer shortens an adapter's message to this: a refused message would lose the attempt. */
+/** The writer shortens an adapter's message to this and saves a blank one as null: a refused message would lose the attempt. */
 const MESSAGE_LENGTH = 1000;
 
 /** One pass of a worker over a connection: intake and sending, or a stock check. */
@@ -100,7 +100,7 @@ function answerChecks(
     ),
     check(
       'delivery_marked_posted_chk',
-      sql`${table.status} <> 'marked_posted' or num_nonnulls(${table.externalSystem}, ${table.externalDocumentNumber}) = 2`,
+      sql`${table.status} <> 'marked_posted' or (num_nonnulls(${table.externalSystem}, ${table.externalDocumentNumber}) = 2 and ${table.unitMappingsVersion} is null and not ${table.sandbox})`,
     ),
   ];
 }
@@ -167,13 +167,16 @@ export const delivery = integration.table(
     status: text('status', { enum: deliveryStatuses }).notNull(),
     /** Data failures since a person last retried it. */
     dataTries: integer('data_tries').notNull().default(0),
-    /** Failures in a row without an answer from the external system. An answer sets it to 0. */
+    /** Failures in a row because the external system was down, throttled or unsure. Any other answer sets it to 0. */
     transientFailures: integer('transient_failures').notNull().default(0),
     attemptCount: integer('attempt_count').notNull().default(0),
     nextAttemptAt: timestamp('next_attempt_at', { withTimezone: true, mode: 'date' }),
     /** After this instant a delivery that is still `sending` has an unknown outcome. */
     leaseUntil: timestamp('lease_until', { withTimezone: true, mode: 'date' }),
-    /** Set by the claim, and kept: where the last send went, and the mapping set version it used. */
+    /**
+     * Where the last send went and the mapping set version it used, both set by the claim.
+     * Marking a delivery posted sets false and null: a person posted it, in the real system.
+     */
     sandbox: boolean('sandbox'),
     unitMappingsVersion: integer('unit_mappings_version'),
     errorClass: text('error_class', { enum: errorClasses }),

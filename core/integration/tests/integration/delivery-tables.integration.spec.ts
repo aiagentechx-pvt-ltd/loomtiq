@@ -277,12 +277,29 @@ describe('integration delivery tables', () => {
         ...closedBy,
         status: 'marked_posted',
         externalDocumentNumber: null,
+        unitMappingsVersion: null,
+      },
+    },
+    {
+      name: '`marked_posted` with the mapping version of an earlier send',
+      constraint: 'delivery_marked_posted_chk',
+      row: { ...externalReference, ...closedBy, status: 'marked_posted' },
+    },
+    {
+      name: '`marked_posted` in the sandbox',
+      constraint: 'delivery_marked_posted_chk',
+      row: {
+        ...externalReference,
+        ...closedBy,
+        status: 'marked_posted',
+        unitMappingsVersion: null,
+        sandbox: true,
       },
     },
     {
       name: '`marked_posted` without the person',
       constraint: 'delivery_closed_by_chk',
-      row: { ...externalReference, status: 'marked_posted' },
+      row: { ...externalReference, status: 'marked_posted', unitMappingsVersion: null },
     },
     {
       name: '`queued` with a person who closed it',
@@ -534,6 +551,24 @@ describe('integration delivery tables', () => {
       await expectPostgres('42501', () => asUser(database, branchUser, insertRow));
     }
   });
+
+  const attemptsWithoutPayload: { name: string; row: NewAttempt }[] = [
+    { name: 'found by its reference', row: { outcome: 'found_by_reference', payload: null } },
+    {
+      name: 'refused before it was sent',
+      row: { outcome: 'failed', errorClass: 'data', payload: null },
+    },
+  ];
+
+  it.each(attemptsWithoutPayload)(
+    '#491 TC2 keeps an attempt without a payload for a document $name',
+    async ({ row }) => {
+      const saved = await asUser(database, user(), async (tx) =>
+        readAttempt(tx, await insertWholeAttempt(tx, home(), row)),
+      );
+      expect(saved).toMatchObject(row);
+    },
+  );
 
   it('#491 TC5 refuses an update or a delete of an attempt', async () => {
     const attemptId = await asUser(database, user(), (tx) => insertWholeAttempt(tx, home()));

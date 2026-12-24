@@ -1,6 +1,6 @@
 {
-  "id": "8c881db9-07a6-413c-9e82-ff9989007d1a",
-  "prevId": "67969302-725e-4bc8-90fa-8553f75d65b6",
+  "id": "5b218ff1-8bac-471a-b035-a54c02294251",
+  "prevId": "00ea918c-498b-4a00-a065-902b7ffe313d",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -962,7 +962,7 @@
         },
         "delivery_marked_posted_chk": {
           "name": "delivery_marked_posted_chk",
-          "value": "\"integration\".\"delivery\".\"status\" <> 'marked_posted' or num_nonnulls(\"integration\".\"delivery\".\"external_system\", \"integration\".\"delivery\".\"external_document_number\") = 2"
+          "value": "\"integration\".\"delivery\".\"status\" <> 'marked_posted' or (num_nonnulls(\"integration\".\"delivery\".\"external_system\", \"integration\".\"delivery\".\"external_document_number\") = 2 and \"integration\".\"delivery\".\"unit_mappings_version\" is null and not \"integration\".\"delivery\".\"sandbox\")"
         },
         "delivery_closed_by_chk": {
           "name": "delivery_closed_by_chk",

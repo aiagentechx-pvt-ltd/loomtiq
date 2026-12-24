@@ -38,8 +38,8 @@ A role can hold `integration.connection`, `integration.mapping`, `integration.de
 
 ## Troubleshooting
 
-| What you see                           | Cause and fix                                                                            |
-| -------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `connection_tenant_branch_uk`          | The branch already has a connection. A branch has one: change it instead.                |
-| `42501` when a unit mapping is updated | The table is append-only. Save a new version of the set.                                 |
-| `run_open_connection_uidx`             | The connection has an open run. When its `lease_until` has passed, close that run first. |
+| What you see                                         | Cause and fix                                                                            |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `connection_tenant_branch_uk`                        | The branch already has a connection. A branch has one: change it instead.                |
+| `42501` when a unit mapping or an attempt is updated | Both tables are append-only. Save a new version of the set, or a new attempt.            |
+| `run_open_connection_uidx`                           | The connection has an open run. When its `lease_until` has passed, close that run first. |
