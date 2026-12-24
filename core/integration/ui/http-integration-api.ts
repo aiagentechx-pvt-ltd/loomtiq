@@ -10,6 +10,7 @@ import {
 } from '@loomtiq/contracts';
 import { createScreenHttp } from '@loomtiq/ui/form';
 import { withPathId } from '@loomtiq/write/envelope';
+import { deliveryRoutes } from './http-delivery-routes';
 import type { IntegrationApi } from './integration-api';
 
 const CONNECTION_ID = '{connectionId}';
@@ -30,6 +31,7 @@ export function httpIntegrationApi(fetchImpl: typeof fetch = fetch): Integration
         schema: healthSchema,
         failureMessage: 'The connections could not be loaded.',
       }),
+    ...deliveryRoutes(http),
     adapters: () =>
       http.read(integrationSetupPaths.adapters, {
         schema: adaptersSchema,

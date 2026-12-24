@@ -6,8 +6,14 @@ import type {
   connectionResultSchema,
   connectionsSchema,
   CreateConnectionInput,
+  Deliveries,
+  DeliveriesQuery,
+  DeliveryActionResult,
   EditConnectionInput,
   Health,
+  IgnoreDelivery,
+  MarkPostedManually,
+  RetryDeliveries,
   SaveUnitMappingsInput,
   SetConnectionStateInput,
   SwitchFlowInput,
@@ -24,10 +30,23 @@ export type Connections = z.infer<typeof connectionsSchema>;
 /** Every setup command answers with the connection and its new version. */
 export type ConnectionResult = z.infer<typeof connectionResultSchema>;
 
+/** One page of the error queue, of one connection or of all. */
+export type DeliveriesRequest = Partial<Pick<DeliveriesQuery, 'connectionId' | 'pageToken'>>;
+
 /** The connector screens talk to this port. The HTTP client and the sample store both fit. */
 export interface IntegrationApi {
   /** Each connection the caller may see, with its counts and the health of every outward flow. */
   health(): Promise<Health>;
+  /** The error queue: the documents that stopped or are held, oldest page first. */
+  deliveries(request: DeliveriesRequest): Promise<Deliveries>;
+  /** Queues the documents again. When one of them is no longer open, none is queued. */
+  retryDeliveries(command: RetryDeliveries): Promise<IntegrationWriteResult<DeliveryActionResult>>;
+  /** Closes a document that will not be sent. */
+  ignoreDelivery(command: IgnoreDelivery): Promise<IntegrationWriteResult<DeliveryActionResult>>;
+  /** Closes a document that a person posted in the external system by hand. */
+  markPostedManually(
+    command: MarkPostedManually,
+  ): Promise<IntegrationWriteResult<DeliveryActionResult>>;
   /** The adapters installed on the server, each with its settings form. */
   adapters(): Promise<Adapters>;
   connections(): Promise<Connections>;
