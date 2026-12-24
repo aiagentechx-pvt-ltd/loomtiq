@@ -1,7 +1,7 @@
 import { arrivalPackagesSchema, type ArrivalPackages, type InboundStage } from '@loomtiq/contracts';
 import { newestReceipt, stageOf } from '../domain/inbound-stage';
-import { findOpenDeclarations } from '../infra/arrival-package-queries';
-import { findLiveReceiptsOf } from '../infra/read-queries';
+import { findUnconfirmedReceipts } from '../infra/arrival-package-queries';
+import { countDeclaredPackagesByType, findLiveReceiptsOf } from '../infra/read-queries';
 import { activeBranchOf, businessDateFor, nextSevenDaysFrom } from './arrival-window';
 import { readInScope, type PurchasingReadCaller } from './read-support';
 
@@ -23,7 +23,7 @@ function figureOf(arrival: Arrival): keyof ArrivalPackages | null {
       return 'atGateOrUnloading';
     case 'in_review':
       return 'receiptOpen';
-    // Confirmed by someone else after the open declarations were read.
+    // Confirmed by someone else after the open receipts were read.
     case 'confirmed':
       return null;
   }
@@ -46,20 +46,22 @@ export async function readArrivalPackages(caller: PurchasingReadCaller): Promise
   const businessDate = await businessDateFor(caller);
   const { arrivalFrom, arrivalTo } = nextSevenDaysFrom(businessDate);
   return readInScope(caller, async (tx) => {
-    const declarations = await findOpenDeclarations(tx, activeBranchOf(caller));
-    const ids = declarations.map(({ expectedReceiptId }) => expectedReceiptId);
+    const receipts = await findUnconfirmedReceipts(tx, activeBranchOf(caller));
+    const ids = receipts.map(({ id }) => id);
+    const declared = await countDeclaredPackagesByType(tx, ids);
     const goodsReceipts = byExpectedReceipt(await findLiveReceiptsOf(tx, ids));
     const arrivals = await caller.ports.findGateArrivals(tx, ids);
     const packages = { expectedNextSevenDays: 0, atGateOrUnloading: 0, receiptOpen: 0 };
-    for (const { expectedReceiptId, expectedArrivalDate, packageCount } of declarations) {
+    for (const { id, expectedArrivalDate } of receipts) {
       const figure = figureOf({
-        stage: stageOf(newestReceipt(goodsReceipts.get(expectedReceiptId) ?? [])),
-        isGatedIn: arrivals.has(expectedReceiptId),
+        stage: stageOf(newestReceipt(goodsReceipts.get(id) ?? [])),
+        isGatedIn: arrivals.has(id),
         isDueInNextSevenDays:
           expectedArrivalDate >= arrivalFrom && expectedArrivalDate <= arrivalTo,
       });
       if (figure) {
-        packages[figure] += packageCount;
+        const byType = declared.get(id) ?? [];
+        packages[figure] += byType.reduce((total, { count }) => total + count, 0);
       }
     }
     return arrivalPackagesSchema.parse(packages);

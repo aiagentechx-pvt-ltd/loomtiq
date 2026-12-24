@@ -24,7 +24,7 @@ export function httpPurchasingMeasuresApi(fetchImpl: typeof fetch = fetch): Purc
         credentials: 'same-origin',
       });
       if (!response.ok) {
-        throw new Error('The packages on their way could not be loaded.');
+        throw new Error('The arrival packages could not be loaded.');
       }
       return arrivalPackagesSchema.parse(await readWriteSuccessData(response));
     },

@@ -127,7 +127,7 @@ export async function readInboundBoard(
           packageCounts: counts,
           receivingStartedAt: goods?.startedAt.toISOString() ?? null,
           reviewStartedAt:
-            stage === 'in_review' ? goods?.unloadingCompletedAt?.toISOString() : null,
+            stage === 'in_review' ? (goods?.unloadingCompletedAt?.toISOString() ?? null) : null,
           arrivedAt: arrivals.get(receipt.id)?.gateInAt.toISOString() ?? null,
           confirmedAt: goods?.confirmedAt?.toISOString() ?? null,
           discrepancyCount: goods ? (discrepancyCounts.get(goods.id) ?? 0) : 0,
