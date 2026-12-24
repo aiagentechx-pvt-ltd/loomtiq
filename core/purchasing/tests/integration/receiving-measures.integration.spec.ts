@@ -192,10 +192,14 @@ describe('purchasing receiving measures', () => {
     expect(empty.every(({ medianMinutes }) => medianMinutes === null)).toBe(true);
   });
 
-  it('#1275 TC7 reads 50 receipts with as many statements as one', async () => {
+  it('#1275 TC7 reads 50 receipts with as many statements as one, and asks gate and quality once', async () => {
+    const reader = readerOf(home());
+    const findGateArrivals = vi.fn(reader.ports.findGateArrivals);
+    const findReceiptReleases = vi.fn(releases.find);
+    const ports = { ...reader.ports, findGateArrivals, findReceiptReleases };
     const selectsOfRead = () =>
       selectsRunBy((db) =>
-        readReceivingMeasures({ ...readerOf(home()), db }, { period: 'last_30_days' }),
+        readReceivingMeasures({ ...reader, db, ports }, { period: 'last_30_days' }),
       );
     await confirmedReceipt();
     const selectsForOne = await selectsOfRead();
@@ -203,7 +207,11 @@ describe('purchasing receiving measures', () => {
       await confirmedReceipt();
     }
     expect((await measuresOf()).dockToStock.current.receiptCount).toBe(50);
+    findGateArrivals.mockClear();
+    findReceiptReleases.mockClear();
     expect(await selectsOfRead()).toBe(selectsForOne);
+    expect(findGateArrivals).toHaveBeenCalledTimes(1);
+    expect(findReceiptReleases).toHaveBeenCalledTimes(1);
   });
 
   it('#1275 TC8 gives nothing of another branch or another tenant', async () => {
@@ -222,11 +230,14 @@ describe('purchasing receiving measures', () => {
     }
   });
 
-  it('#1275 TC8 refuses a read without an active branch, and a period it does not know', async () => {
+  it('#1275 TC8 refuses a read without an active branch', async () => {
     const noBranch = { ...readerOf(home()), activeBranchId: null };
     await expect(readReceivingMeasures(noBranch, { period: 'this_week' })).rejects.toMatchObject({
       code: 'AUTH-006',
     });
+  });
+
+  it('#1275 TC8 refuses a period it does not know', async () => {
     await expect(
       readReceivingMeasures(readerOf(home()), { period: 'last_year' }),
     ).rejects.toMatchObject({ code: 'WRITE-001', fields: [{ field: 'period' }] });

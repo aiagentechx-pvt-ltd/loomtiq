@@ -25,7 +25,7 @@ export function activeBranchOf(caller: PurchasingReadCaller): string {
   if (!caller.activeBranchId) {
     throw new AuthError(
       AuthErrorCode.outsideScope,
-      'Choose a branch before you read the inbound board.',
+      'Choose a branch before you read its receipts.',
     );
   }
   return caller.activeBranchId;

@@ -5,7 +5,7 @@ import {
   type ReceivingMeasures,
 } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
-import { reportWindowsOf, weekStartOf, weekStartsOf } from '@loomtiq/periods';
+import { reportWindowsOf, weekStartOf, weekStartsOf, type DateWindow } from '@loomtiq/periods';
 import { dockToStockOf, medianMinutes, type DockToStock } from '../domain/dock-to-stock';
 import { findReceiptsConfirmedBetween, type ConfirmedReceipt } from '../infra/measure-queries';
 import { activeBranchOf, businessDateFor } from './arrival-window';
@@ -18,7 +18,10 @@ interface MeasuredReceipt {
   readonly dockToStock: DockToStock;
 }
 
-/** The dock-to-stock of each receipt that can have one: it posted stock and its vehicle was gated in. */
+/**
+ * The dock-to-stock per receipt. A receipt missing from the map is left out: it has no expected receipt,
+ * posted no stock, has no gate-in, or the host cannot say what quality released.
+ */
 async function findDockToStock(
   tx: AppDatabase,
   caller: PurchasingReadCaller,
@@ -104,7 +107,7 @@ export async function readReceivingMeasures(
       isSameDay: receipt.confirmedOn === receipt.businessDate,
       dockToStock: dockToStock.get(receipt.id) ?? { state: 'left_out' as const },
     }));
-    const within = (window: { from: string; to: string }) =>
+    const within = (window: DateWindow) =>
       receipts.filter(({ confirmedOn }) => confirmedOn >= window.from && confirmedOn <= window.to);
     return receivingMeasuresSchema.parse({
       dockToStock: {

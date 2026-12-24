@@ -18,7 +18,7 @@ export type DockToStock =
   | { readonly state: 'waiting' }
   | { readonly state: 'left_out' };
 
-const MILLISECONDS_PER_MINUTE = 60_000;
+export const MILLISECONDS_PER_MINUTE = 60_000;
 
 /**
  * Whole minutes from the vehicle's gate-in until all stock of the receipt was available. A gate-in after
