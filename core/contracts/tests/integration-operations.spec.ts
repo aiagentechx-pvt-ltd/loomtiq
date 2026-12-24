@@ -282,6 +282,11 @@ describe('INT-T04 operations contract', () => {
     expect(stockCheckSchema.parse(check).rows[0]?.difference?.value).toBe('-2.000000');
   });
 
+  it('#499 TC3 accepts stock here that is below zero', () => {
+    const below = { ...check.rows[0], here: { value: '-1.000000', unit: 'KGM' } };
+    expect(stockCheckSchema.safeParse({ ...check, rows: [below] }).success).toBe(true);
+  });
+
   const badChecks = [
     ['a matched row', { ...check.rows[0], result: 'matched' }, ['rows', 0, 'result']],
     ['a quantity sent as a number', { ...check.rows[0], here: 6 }, ['rows', 0, 'here']],
