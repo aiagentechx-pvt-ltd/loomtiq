@@ -1,8 +1,8 @@
-import { purchasingCommandErrors } from '@loomtiq/contracts';
+import { entryDecimalsErrors, purchasingCommandErrors } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import { parseDecimal } from '@loomtiq/decimal';
 import { PurchasingRefusal, type RefusalDetail } from './errors';
-import type { PurchasingPorts, UnitRecord } from './ports';
+import type { EntryDecimals, PurchasingPorts, UnitRecord } from './ports';
 
 /** One line's quantity and the field that names it in a refusal. */
 export interface QuantityToCheck {
@@ -10,40 +10,92 @@ export interface QuantityToCheck {
   readonly quantity: { readonly value: string; readonly unit: string };
 }
 
+/** A unit whose decimals are the most a quantity entered at the branch may have. */
+export interface EntryUnit extends UnitRecord {
+  /** Set when the branch's external system has no mapping for the unit: nothing is entered in it. */
+  readonly notMapped?: true;
+}
+
+/** The same units twice, by the code asked: a weight or an attribute follows the unit list alone. */
+export interface EntryUnits {
+  readonly listed: ReadonlyMap<string, UnitRecord>;
+  readonly entry: ReadonlyMap<string, EntryUnit>;
+}
+
 /**
- * Whether one quantity breaks the unit-known or decimals rule; null when it passes. Callers look the
- * unit up once and pass the record (or undefined when missing).
+ * Whether one quantity breaks the unit-known, unit-mapped or decimals rule; null when it passes.
+ * Callers look the unit up once and pass the record (or undefined when missing).
  */
 export function quantityUnitPrecisionIssue(
   quantity: { readonly value: string; readonly unit: string },
-  unit: UnitRecord | undefined,
-): 'unknown' | 'tooPrecise' | null {
+  unit: EntryUnit | undefined,
+): 'unknown' | 'notMapped' | 'tooPrecise' | null {
   if (unit?.active !== true) return 'unknown';
+  if (unit.notMapped) return 'notMapped';
   if (parseDecimal(quantity.value).decimalPlaces() > unit.decimals) return 'tooPrecise';
   return null;
 }
 
+/** An import preview shows only the message of a refused row, so the message names the unit. */
+export const unitNotMappedMessage = (unitCode: string): string =>
+  `${entryDecimalsErrors.unitNotMapped.message} (${unitCode})`;
+
+function entryUnitOf(unit: UnitRecord, answer: EntryDecimals | undefined): EntryUnit {
+  if (answer === undefined) {
+    throw new Error(`The entry limit of unit ${unit.code} was asked for and not answered.`);
+  }
+  switch (answer.kind) {
+    case 'not_connected':
+      return unit;
+    case 'unit_not_mapped':
+      return { ...unit, notMapped: true };
+    case 'limit':
+      return { ...unit, decimals: answer.decimals };
+  }
+}
+
 /**
- * Refuses a save whose lines hold a unit that is not in the unit list, or a quantity with more
- * decimals than its unit allows. Nothing is rounded. The unit list is read once for all lines, and a
- * failed read is not caught, so the save fails instead of using a default precision. Gives the units
- * it read, so a caller needs no second read.
+ * The units asked, with the most decimals a quantity entered at the branch may have. The unit list
+ * and the limits are read once each, and a failed read is not caught: there is no default precision.
  */
-export async function assertQuantityDecimals(
-  ports: Pick<PurchasingPorts, 'lookupUnits'>,
+export async function readEntryUnits(
+  ports: Pick<PurchasingPorts, 'lookupUnits' | 'entryDecimals'>,
   tx: AppDatabase,
-  lines: readonly QuantityToCheck[],
-): Promise<ReadonlyMap<string, UnitRecord>> {
-  const unitCodes = [...new Set(lines.map((line) => line.quantity.unit))];
-  const units = await ports.lookupUnits(tx, unitCodes);
+  asked: { readonly branchId: string; readonly unitCodes: readonly string[] },
+): Promise<EntryUnits> {
+  const listed = await ports.lookupUnits(tx, [...new Set(asked.unitCodes)]);
+  const activeUnits = [...listed].filter(([, unit]) => unit.active);
+  if (activeUnits.length === 0) {
+    return { listed, entry: listed };
+  }
+  const limits = await ports.entryDecimals(tx, {
+    branchId: asked.branchId,
+    unitCodes: [...new Set(activeUnits.map(([, unit]) => unit.code))],
+  });
+  const entry = new Map<string, EntryUnit>(listed);
+  for (const [askedCode, unit] of activeUnits) {
+    entry.set(askedCode, entryUnitOf(unit, limits.get(unit.code)));
+  }
+  return { listed, entry };
+}
+
+/**
+ * Refuses quantities in a unit that is not in the unit list or not mapped, or with more decimals
+ * than their unit allows. One refusal names every field that breaks the same rule.
+ */
+export function assertQuantitiesFit(
+  quantities: readonly (QuantityToCheck & { readonly unit: EntryUnit | undefined })[],
+): void {
   const unknownUnits: RefusalDetail[] = [];
+  const notMapped: RefusalDetail[] = [];
   const tooPrecise: RefusalDetail[] = [];
-  for (const { field, quantity } of lines) {
-    const unit = units.get(quantity.unit);
-    const kind = quantityUnitPrecisionIssue(quantity, unit);
-    if (kind === 'unknown') {
+  for (const { field, quantity, unit } of quantities) {
+    const issue = quantityUnitPrecisionIssue(quantity, unit);
+    if (issue === 'unknown') {
       unknownUnits.push({ field, detail: quantity.unit });
-    } else if (kind === 'tooPrecise' && unit !== undefined) {
+    } else if (issue === 'notMapped') {
+      notMapped.push({ field, detail: quantity.unit });
+    } else if (issue === 'tooPrecise' && unit !== undefined) {
       tooPrecise.push({
         field,
         detail: `${quantity.value} ${quantity.unit}, at most ${unit.decimals} decimals`,
@@ -53,8 +105,48 @@ export async function assertQuantityDecimals(
   if (unknownUnits.length > 0) {
     throw new PurchasingRefusal(purchasingCommandErrors.unitUnknown, unknownUnits);
   }
+  if (notMapped.length > 0) {
+    throw new PurchasingRefusal(entryDecimalsErrors.unitNotMapped, notMapped);
+  }
   if (tooPrecise.length > 0) {
     throw new PurchasingRefusal(purchasingCommandErrors.tooManyDecimals, tooPrecise);
   }
+}
+
+/**
+ * Checks weights against the unit list alone: a weight is not a stock quantity and is not sent to
+ * an external system. Gives the units it read, so a caller needs no second read.
+ */
+export async function assertWeightDecimals(
+  ports: Pick<PurchasingPorts, 'lookupUnits'>,
+  tx: AppDatabase,
+  weights: readonly QuantityToCheck[],
+): Promise<ReadonlyMap<string, UnitRecord>> {
+  const units = await ports.lookupUnits(tx, [
+    ...new Set(weights.map((weight) => weight.quantity.unit)),
+  ]);
+  assertQuantitiesFit(
+    weights.map((weight) => ({ ...weight, unit: units.get(weight.quantity.unit) })),
+  );
+  return units;
+}
+
+/**
+ * Checks the quantities of a save's lines against the entry limit of the branch. Gives the units it
+ * read, so a caller needs no second read.
+ */
+export async function assertEntryDecimals(
+  ports: Pick<PurchasingPorts, 'lookupUnits' | 'entryDecimals'>,
+  tx: AppDatabase,
+  entered: { readonly branchId: string; readonly lines: readonly QuantityToCheck[] },
+): Promise<EntryUnits> {
+  const { branchId, lines } = entered;
+  const units = await readEntryUnits(ports, tx, {
+    branchId,
+    unitCodes: lines.map((line) => line.quantity.unit),
+  });
+  assertQuantitiesFit(
+    lines.map((line) => ({ ...line, unit: units.entry.get(line.quantity.unit) })),
+  );
   return units;
 }

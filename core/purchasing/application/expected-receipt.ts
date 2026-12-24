@@ -40,7 +40,7 @@ import { assertDeclaredWithinTolerance } from './declared-quantity-check';
 import { assertBranchInScope, invalid, notFound, refuseWith, versionConflict } from './errors';
 import type { PurchasingCommandOptions } from './options';
 import { typedAttributeValue } from './package-attribute-check';
-import { assertQuantityDecimals } from './quantity-decimals';
+import { assertEntryDecimals } from './quantity-decimals';
 import { settleSupplierDocumentYear } from './supplier-document-check';
 import { assertOwnSupplier, submitterOf } from './supplier-party';
 
@@ -84,14 +84,13 @@ async function checkSupplierAndLines(
     refuseWith(purchasingCommandErrors.supplierInactive, 'supplierId');
   }
   // The unit list first: an unknown unit is refused as unknown, not as the wrong unit for the line.
-  await assertQuantityDecimals(
-    options.ports,
-    tx,
-    input.lines.map((line, index) => ({
+  const lineUnits = await assertEntryDecimals(options.ports, tx, {
+    branchId: options.branchId,
+    lines: input.lines.map((line, index) => ({
       field: `lines.${index}.quantity`,
       quantity: line.quantity,
     })),
-  );
+  });
   const orderLines = await findOrderLines(
     tx,
     options.branchId,
@@ -107,7 +106,7 @@ async function checkSupplierAndLines(
       refuseWith(refusal, `lines.${index}.purchaseOrderLineId`);
     }
   });
-  await assertDeclaredPackages(options.ports, tx, input.lines);
+  await assertDeclaredPackages(options.ports, tx, { lines: input.lines, lineUnits });
 }
 
 async function insertReceiptOrRefuse(

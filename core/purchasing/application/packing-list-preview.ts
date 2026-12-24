@@ -30,6 +30,7 @@ import {
   parseAndMap,
   type HeaderDocumentDate,
 } from './packing-list-parse';
+import { readEntryUnits, type EntryUnit } from './quantity-decimals';
 import { openOf } from './read-purchase-order';
 import { lookupNamedByCodesInChunks } from './purchase-order-import-preview';
 import { named, quantityOf, readInScope, type PurchasingReadCaller } from './read-support';
@@ -137,7 +138,7 @@ function mappingIssues(
 function matchForRow(args: {
   mappedRow: MappedRow;
   openLines: readonly MatchableOpenLine[];
-  units: Awaited<ReturnType<PurchasingReadCaller['ports']['lookupUnits']>>;
+  units: ReadonlyMap<string, EntryUnit>;
   itemsByCode: Awaited<ReturnType<PurchasingReadCaller['ports']['lookupItemsByCode']>>;
   issues: PackingListIssue[];
 }) {
@@ -172,7 +173,7 @@ function buildRow(args: {
   mapping: PackingListMapping;
   headerDocument: string | null;
   openLines: readonly MatchableOpenLine[];
-  units: Awaited<ReturnType<PurchasingReadCaller['ports']['lookupUnits']>>;
+  units: ReadonlyMap<string, EntryUnit>;
   itemsByCode: Awaited<ReturnType<PurchasingReadCaller['ports']['lookupItemsByCode']>>;
 }): PackingListRow {
   const { mappedRow, table, mapping, headerDocument, openLines, units, itemsByCode } = args;
@@ -250,7 +251,7 @@ function matchMappedRows(args: {
   headerDocument: string | null;
   documentIssue: PackingListIssue | null;
   openLines: readonly MatchableOpenLine[];
-  units: Awaited<ReturnType<PurchasingReadCaller['ports']['lookupUnits']>>;
+  units: ReadonlyMap<string, EntryUnit>;
   itemsByCode: Awaited<ReturnType<PurchasingReadCaller['ports']['lookupItemsByCode']>>;
 }): PackingListRow[] {
   const built = args.mapped.map((mappedRow) =>
@@ -280,18 +281,26 @@ function statedDocumentOf(table: RawTable, mapped: readonly MappedRow[], fileSpe
   };
 }
 
-/** The items and units the rows name by code. */
-async function lookupItemsAndUnits(caller: PurchasingReadCaller, mapped: readonly MappedRow[]) {
+/**
+ * The items and units the rows name by code: the units of the quantities with the entry limit of the
+ * branch, and those of weights and attributes as the unit list has them.
+ */
+async function lookupItemsAndUnits(
+  caller: PurchasingReadCaller,
+  branchId: string,
+  mapped: readonly MappedRow[],
+) {
   const itemCodes = distinctValues(mapped, 'itemCode');
   const unitCodes = distinctValues(mapped, 'unit');
   const itemsByCode = await readInScope(caller, (tx) =>
     lookupNamedByCodesInChunks(caller.ports.lookupItemsByCode, tx, itemCodes),
   );
   const packageUnits = packageCheckUnitCodes(mapped, caller.ports.packageTypes());
-  const units = await readInScope(caller, (tx) =>
-    caller.ports.lookupUnits(tx, [...new Set([...unitCodes, ...packageUnits])]),
-  );
-  return { itemsByCode, units };
+  const { entryUnits, listedUnits } = await readInScope(caller, async (tx) => ({
+    entryUnits: (await readEntryUnits(caller.ports, tx, { branchId, unitCodes })).entry,
+    listedUnits: await caller.ports.lookupUnits(tx, packageUnits),
+  }));
+  return { itemsByCode, entryUnits, listedUnits };
 }
 
 /** A preview with what the commit needs beside it. */
@@ -328,7 +337,7 @@ export async function previewPackingListForCommit(
     ...supplierAtBranch,
     liveReceiptId: document.liveReceipt?.id ?? null,
   });
-  const { itemsByCode, units } = await lookupItemsAndUnits(caller, mapped);
+  const inFile = await lookupItemsAndUnits(caller, branchId, mapped);
   const matched = matchMappedRows({
     mapped,
     table,
@@ -336,8 +345,8 @@ export async function previewPackingListForCommit(
     headerDocument: stated.headerDocument,
     documentIssue: stated.documentIssue,
     openLines,
-    units,
-    itemsByCode,
+    units: inFile.entryUnits,
+    itemsByCode: inFile.itemsByCode,
   });
   const checked = checkPackingListPackageRows({
     rows: matched,
@@ -348,7 +357,7 @@ export async function previewPackingListForCommit(
     booleanTranslations: englishYesNoTranslations,
     openLines,
     ports: caller.ports,
-    units,
+    units: inFile.listedUnits,
   });
   return {
     preview: packingListPreviewSchema.parse(

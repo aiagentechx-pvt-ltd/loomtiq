@@ -33,7 +33,7 @@ import {
 } from '../infra/purchase-order-repository';
 import { assertBranchInScope, invalid, notFound, refuseWith, versionConflict } from './errors';
 import type { PurchasingCommandOptions } from './options';
-import { assertQuantityDecimals } from './quantity-decimals';
+import { assertEntryDecimals } from './quantity-decimals';
 import { refuseStoredLineId } from './stored-line-id';
 
 const DEFAULT_SOURCE_SYSTEM = 'loomtiq';
@@ -85,14 +85,13 @@ async function checkSuppliersAndItems(
       throw invalid(`lines.${index}.variantId`, inventoryCommandErrors.notSupportedYet.message);
     }
   });
-  await assertQuantityDecimals(
-    options.ports,
-    tx,
-    input.lines.map((line, index) => ({
+  await assertEntryDecimals(options.ports, tx, {
+    branchId: options.branchId,
+    lines: input.lines.map((line, index) => ({
       field: `lines.${index}.orderedQuantity`,
       quantity: line.orderedQuantity,
     })),
-  );
+  });
 }
 
 function toNewLine(

@@ -39,6 +39,12 @@ export interface UnitRecord {
   readonly active: boolean;
 }
 
+/** What the external system a branch is connected to allows for a quantity entered in one unit. */
+export type EntryDecimals =
+  | { readonly kind: 'not_connected' }
+  | { readonly kind: 'unit_not_mapped' }
+  | { readonly kind: 'limit'; readonly decimals: number };
+
 /** A command of another module, run inside this command's transaction. */
 export interface CrossModuleCall<TCommand> {
   readonly executeNested: CommandSession<unknown>['executeNested'];
@@ -72,6 +78,14 @@ export interface PurchasingPorts {
   readonly lookupItems: Lookup<NamedRecord>;
   /** Unit records by unit code, as asked. A code not in the unit list is absent. */
   readonly lookupUnits: Lookup<UnitRecord>;
+  /**
+   * The answer for every unit code asked, at one branch (ADR-0012). It is required, so that a host
+   * cannot leave the limit out unnoticed.
+   */
+  readonly entryDecimals: (
+    tx: AppDatabase,
+    asked: { readonly branchId: string; readonly unitCodes: readonly string[] },
+  ) => Promise<ReadonlyMap<string, EntryDecimals>>;
   readonly lookupSuppliers: Lookup<NamedRecord>;
   /** Items by code, as a file names them; the host wires master data's lookup. */
   readonly lookupItemsByCode: LookupByCode<NamedRecord>;

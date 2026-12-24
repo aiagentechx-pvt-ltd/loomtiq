@@ -16,6 +16,7 @@ import {
 import { withScopedTransaction, type VerifiedAuthContext } from '@loomtiq/tenancy';
 import { deriveCommandId, type WriteCaller } from '@loomtiq/write';
 import type { NamedRecord, PurchasingCommandOptions, UnitRecord } from '../../index';
+import type { EntryDecimals } from '../../application/ports';
 import type { PurchasingRequest } from '../../api/request';
 import type { PurchasingReadCaller } from '../../application/read-support';
 import { permissions } from '../../index';
@@ -161,6 +162,36 @@ export class UnitList {
 }
 
 /** The business date the fixture host gives every branch. */
+/** The entry limits of the home branch's external system. Nothing is connected until `connect`. */
+export class EntryLimits {
+  calls = 0;
+  private mappedDecimals: ReadonlyMap<string, number> | null = null;
+
+  /** Connects the home branch to a system that keeps these decimals, by unit code. */
+  connect(mappedDecimals: Readonly<Record<string, number>>): this {
+    this.mappedDecimals = new Map(Object.entries(mappedDecimals));
+    return this;
+  }
+
+  private answerFor(branchId: string, unitCode: string): EntryDecimals {
+    if (this.mappedDecimals === null || branchId !== home().branch.id) {
+      return { kind: 'not_connected' };
+    }
+    const decimals = this.mappedDecimals.get(unitCode);
+    return decimals === undefined ? { kind: 'unit_not_mapped' } : { kind: 'limit', decimals };
+  }
+
+  read = (
+    _tx: AppDatabase,
+    asked: { readonly branchId: string; readonly unitCodes: readonly string[] },
+  ): Promise<ReadonlyMap<string, EntryDecimals>> => {
+    this.calls += 1;
+    return Promise.resolve(
+      new Map(asked.unitCodes.map((code) => [code, this.answerFor(asked.branchId, code)])),
+    );
+  };
+}
+
 export const HOST_BUSINESS_DATE = '2026-12-02';
 
 export function optionsFor(
@@ -170,6 +201,7 @@ export function optionsFor(
     granted?: readonly string[];
     inventory?: FakeInventory;
     units?: UnitList;
+    limits?: EntryLimits;
     gate?: FakeGate;
   } = {},
 ): PurchasingCommandOptions {
@@ -177,6 +209,7 @@ export function optionsFor(
     granted = ALL_KEYS,
     inventory = new FakeInventory(),
     units = new UnitList(),
+    limits = new EntryLimits(),
     gate = new FakeGate(),
   } = extras;
   return {
@@ -185,6 +218,7 @@ export function optionsFor(
     ports: {
       lookupItems: directory.lookup,
       lookupUnits: units.lookup,
+      entryDecimals: limits.read,
       lookupSuppliers: directory.lookup,
       lookupItemsByCode: directory.lookupByCode,
       lookupSuppliersByCode: directory.lookupByCode,

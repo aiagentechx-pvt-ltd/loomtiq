@@ -1,4 +1,5 @@
 import {
+  entryDecimalsErrors,
   inventoryCommandMessages,
   itemMasterMessages,
   masterPartyLimits,
@@ -17,7 +18,8 @@ import type { AppDatabase } from '@loomtiq/db';
 import { findPurchaseOrdersBySourceExternalIds } from '../infra/purchase-order-repository';
 import { PurchasingRefusal } from './errors';
 import { parsePurchaseOrderImport } from './purchase-order-import-parse';
-import type { NamedRecord, UnitRecord } from './ports';
+import type { NamedRecord } from './ports';
+import { readEntryUnits, unitNotMappedMessage, type EntryUnit } from './quantity-decimals';
 import { quantityOf, readInScope, type PurchasingReadCaller } from './read-support';
 
 type Issue = OrderImportRow['issues'][number];
@@ -98,10 +100,10 @@ function resolveUnitAndQuantity(args: {
   unitCode: string | undefined;
   quantityValue: string | undefined;
   quantityCellText: string | null;
-  units: ReadonlyMap<string, UnitRecord>;
-}): { issues: Issue[]; unit: UnitRecord | null } {
+  units: ReadonlyMap<string, EntryUnit>;
+}): { issues: Issue[]; unit: EntryUnit | null } {
   const issues: Issue[] = [];
-  let unit: UnitRecord | null = null;
+  let unit: EntryUnit | null = null;
   if (args.unitCode !== undefined) {
     const found = args.units.get(args.unitCode);
     if (found?.active !== true) {
@@ -110,6 +112,15 @@ function resolveUnitAndQuantity(args: {
           error: purchasingCommandErrors.unitUnknown,
           field: 'unit',
           value: args.unitCode,
+        }),
+      );
+    } else if (found.notMapped) {
+      issues.push(
+        issueOf({
+          error: entryDecimalsErrors.unitNotMapped,
+          field: 'unit',
+          value: args.unitCode,
+          detail: unitNotMappedMessage(args.unitCode),
         }),
       );
     } else {
@@ -190,7 +201,7 @@ export interface OrderImportPreviewInput {
   readonly table?: RawTable;
   readonly suppliers: readonly NamedRecord[];
   readonly items: readonly NamedRecord[];
-  readonly units: ReadonlyMap<string, UnitRecord>;
+  readonly units: ReadonlyMap<string, EntryUnit>;
   readonly existingByExternalId: ReadonlyMap<
     string,
     { readonly id: string; readonly number: string | null }
@@ -202,7 +213,7 @@ function draftFromMapped(args: {
   table: RawTable | undefined;
   suppliers: ReadonlyMap<string, NamedRecord>;
   items: ReadonlyMap<string, NamedRecord>;
-  units: ReadonlyMap<string, UnitRecord>;
+  units: ReadonlyMap<string, EntryUnit>;
 }) {
   const { mappedRow, table } = args;
   const quantityCell =
@@ -334,7 +345,7 @@ export async function previewPurchaseOrderImport(
   caller: PurchasingReadCaller,
   input: { readonly payload: unknown; readonly fileBytes: Uint8Array },
 ): Promise<PurchaseOrderImportPreview> {
-  const { request, table, mapped } = await parsePurchaseOrderImport(caller, input);
+  const { branchId, request, table, mapped } = await parsePurchaseOrderImport(caller, input);
   const codesOf = (field: string) => [
     ...new Set(mapped.map((row) => row.values[field]).filter((c): c is string => !!c)),
   ];
@@ -343,10 +354,10 @@ export async function previewPurchaseOrderImport(
     throw new PurchasingRefusal(orderImportErrors.tooManyOrders, [{ field: 'file' }]);
   }
   return readInScope(caller, async (tx) => {
-    const [suppliers, items, units, arrived] = await Promise.all([
+    const [suppliers, items, { entry: units }, arrived] = await Promise.all([
       lookupNamedByCodesInChunks(caller.ports.lookupSuppliersByCode, tx, codesOf('supplierCode')),
       lookupNamedByCodesInChunks(caller.ports.lookupItemsByCode, tx, codesOf('itemCode')),
-      caller.ports.lookupUnits(tx, codesOf('unit')),
+      readEntryUnits(caller.ports, tx, { branchId, unitCodes: codesOf('unit') }),
       findPurchaseOrdersBySourceExternalIds(tx, {
         systemKey: request.sourceSystemKey,
         externalIds: orderNumbers,
