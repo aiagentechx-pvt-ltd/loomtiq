@@ -83,7 +83,7 @@ export const reconciliationSave = {
 } as const satisfies PermissionDefinition;
 
 /** System key: held by the worker that takes in events and sends deliveries. No role can carry it. */
-const deliverySendSave = {
+export const deliverySendSave = {
   module: 'integration',
   menu: 'delivery-send',
   action: 'save',
