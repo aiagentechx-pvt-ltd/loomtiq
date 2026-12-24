@@ -39,6 +39,7 @@ const customerLevel: PolicyView = {
     'floor.recentShown': entry(true),
     'floor.recentCount': entry(3),
     'floor.codePinAllowed': entry(true),
+    'floor.signInsPerAddress': entry(30),
     'badge.lifetimeDays': entry(365, 'customer'),
   },
 };

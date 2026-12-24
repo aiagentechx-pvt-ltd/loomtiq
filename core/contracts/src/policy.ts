@@ -35,6 +35,7 @@ export const policyRanges = {
   'throttle.windowMinutes': { min: 1, max: 1440 },
   'pin.length': { min: 4, max: 6 },
   'floor.recentCount': { min: 1, max: 6 },
+  'floor.signInsPerAddress': { min: 3, max: 100 },
   'badge.lifetimeDays': { min: 1, max: 3650 },
 } as const;
 
@@ -63,6 +64,7 @@ export const policyFieldApplications = {
   'floor.recentShown': ['mobile'],
   'floor.recentCount': ['mobile'],
   'floor.codePinAllowed': ['mobile'],
+  'floor.signInsPerAddress': ['mobile'],
   'badge.lifetimeDays': ['mobile'],
 } as const satisfies Record<string, readonly ApplicationId[]>;
 
@@ -128,6 +130,7 @@ export const policyValuesPatchSchema = z
         recentShown: flag,
         recentCount: ranged('floor.recentCount'),
         codePinAllowed: flag,
+        signInsPerAddress: ranged('floor.signInsPerAddress'),
       })
       .strict()
       .optional(),

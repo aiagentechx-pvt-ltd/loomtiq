@@ -44,7 +44,7 @@ describe('#1222 the limits a tenant sets for a standard', () => {
 
   function generalSaveRequest(scope: string) {
     return {
-      method: 'POST' as const,
+      method: 'PUT' as const,
       path: `/v1/settings/inspection_standard_limits/limits/${scope}`,
       body: {
         commandId: uuidv7(),

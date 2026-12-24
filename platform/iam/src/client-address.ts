@@ -3,6 +3,13 @@ import { isIP } from 'node:net';
 /** The header the HTTP server sets from the socket, replacing anything the client sent under that name. */
 export const PEER_HEADER = 'x-iam-peer';
 
+/**
+ * The header in which the HTTP server hands Better Auth the client's address, replacing anything the
+ * client sent under that name. The library's own reading of `X-Forwarded-For` fails when the header
+ * holds more than one address, and then counts every caller together.
+ */
+export const CLIENT_ADDRESS_HEADER = 'x-iam-client-address';
+
 /** The eight 16-bit groups of an IPv6 address, or null when it is not one. */
 function groupsOf(address: string): number[] | null {
   let text = address;
@@ -85,4 +92,12 @@ export function clientAddress(input: {
  */
 export function throttleAddress(address: string): string {
   return clean(address) ?? address;
+}
+
+/**
+ * `clientAddress` as `CLIENT_ADDRESS_HEADER` carries it: an IPv6 /64 is written as its first
+ * address, because the library takes no prefix (it counts by /64 itself). Empty when there is none.
+ */
+export function libraryClientAddress(input: Parameters<typeof clientAddress>[0]): string {
+  return clientAddress(input)?.replace(/\/64$/, '') ?? '';
 }

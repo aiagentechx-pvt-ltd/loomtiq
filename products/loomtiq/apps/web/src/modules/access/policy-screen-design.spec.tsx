@@ -31,6 +31,7 @@ function view(application: PolicyView['application'] = null): PolicyView {
       'floor.recentShown': { value: true, source: 'default' },
       'floor.recentCount': { value: 3, source: 'default' },
       'floor.codePinAllowed': { value: true, source: 'default' },
+      'floor.signInsPerAddress': { value: 30, source: 'default' },
       'badge.lifetimeDays': { value: 365, source: 'customer' },
     },
   };

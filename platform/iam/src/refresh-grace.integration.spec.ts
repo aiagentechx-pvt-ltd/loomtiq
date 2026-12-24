@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { createAuth, type IamAuth } from './auth.js';
+import { PEER_HEADER } from './client-address.js';
 import type { IamDatabase } from './db.js';
 import { ensureNativeClient, ensureWebClient } from './ensure-client.js';
 import { loadEnv, type IamEnv } from './env.js';
@@ -22,8 +23,8 @@ const audience = 'http://localhost:3000';
 const webClientId = 'loomtiq-web';
 const nativeClientId = 'loomtiq-field';
 
-/** The library's limit for the token endpoint, per client address and minute. */
-const TOKEN_REQUESTS_PER_MINUTE = 20;
+/** The limit for the token endpoint (#1220), per client address and minute. */
+const TOKEN_REQUESTS_PER_MINUTE = 200;
 const formType = 'application/x-www-form-urlencoded';
 
 const tokensSchema = z.object({ access_token: z.string(), refresh_token: z.string() });
@@ -128,7 +129,7 @@ describe('a refresh token sent again after a lost answer (integration)', () => {
         method: 'POST',
         headers: {
           'content-type': content.type,
-          'x-forwarded-for': content.address ?? newAddress(),
+          [PEER_HEADER]: content.address ?? newAddress(),
           origin,
         },
         body: content.body,
@@ -219,6 +220,39 @@ describe('a refresh token sent again after a lost answer (integration)', () => {
 
     const allowed = Array.from({ length: TOKEN_REQUESTS_PER_MINUTE }, () => 200);
     expect(statuses).toEqual([...allowed, 429]);
+  });
+
+  it('#901 TC1 a field app refresh is counted once also when the minute began with a web request', async () => {
+    const address = '203.0.113.8';
+    const requestStatus = async (form: Record<string, string>): Promise<number> => {
+      const body = new URLSearchParams(form).toString();
+      return (await send(auth, 'token', { type: formType, body, address })).status;
+    };
+    const refreshStatus = (refreshToken: string) =>
+      requestStatus({
+        grant_type: 'refresh_token',
+        client_id: nativeClientId,
+        refresh_token: refreshToken,
+        resource: audience,
+      });
+    const minuteStart = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(minuteStart);
+    try {
+      expect(await requestStatus({ client_id: webClientId })).toBe(400);
+      clock.mockReturnValue(minuteStart + 50_000);
+      const refreshToken = await signIn(nativeClientId);
+      for (let sent = 1; sent < TOKEN_REQUESTS_PER_MINUTE; sent += 1) {
+        expect(await refreshStatus(refreshToken)).toBe(200);
+      }
+
+      // A new minute for the one count; a second count would have begun with the first refresh, with room for one more.
+      clock.mockReturnValue(minuteStart + 61_000);
+      const nextToken = await signIn(nativeClientId);
+      expect(await refreshStatus(nextToken)).toBe(200);
+      expect(await refreshStatus(nextToken)).toBe(200);
+    } finally {
+      clock.mockRestore();
+    }
   });
 
   it('#901 TC2 after the window the old token is refused and the family is gone', async () => {
