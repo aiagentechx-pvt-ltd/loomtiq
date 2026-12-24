@@ -11,6 +11,7 @@ async function readAllUnits() {
   while (hasMore) {
     const units = await readUnitPage({ page });
     rows.push(...units.rows);
+    // An empty page ends the read, also when units were closed meanwhile and the total is not reached.
     hasMore = units.rows.length > 0 && rows.length < units.total;
     page += 1;
   }

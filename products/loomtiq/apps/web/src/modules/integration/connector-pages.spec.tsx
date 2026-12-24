@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -151,6 +151,15 @@ describe('connector pages', () => {
     expect(await screen.findByTitle('Second system')).toBeVisible();
   });
 
+  it('#507 TC3 the error queue of the hub opens the errors of all connections', async () => {
+    const router = await openAddress('/connectors/hub');
+
+    await press(/^Error queue \(/);
+
+    expect(addressOf(router)).toBe('/connectors/runs');
+    expect(await screen.findByTitle('All connections')).toBeVisible();
+  });
+
   it('#507 TC3 the menu link to the runs shows all connections again', async () => {
     const router = await openAddress(`/connectors/runs?connection=${failingConnection}`);
     await screen.findByTitle('Second system');
@@ -169,6 +178,12 @@ describe('connector pages', () => {
     await heading('System connection: First system');
     expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument();
 
+    expect(screen.getByRole('button', { name: 'Map data' })).toBeVisible();
+
+    await router.navigate(`/connectors/mapping/${healthyConnection}`);
+    await heading('Unit mapping: First system');
+    expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument();
+
     await router.navigate('/connectors/runs');
     await screen.findByRole('heading', { name: /^Error queue \(/ });
     expect(screen.queryByRole('button', { name: /^Retry selected/ })).not.toBeInTheDocument();
@@ -176,6 +191,31 @@ describe('connector pages', () => {
     await router.navigate('/connectors/reconciliation');
     await screen.findByRole('table', { name: 'Stock that does not match' });
     expect(screen.queryByRole('button', { name: 'Run check now' })).not.toBeInTheDocument();
+  });
+
+  it('#507 TC3 a user who may save can act on every page', async () => {
+    const router = await openAddress(`/connectors/setup/${healthyConnection}`);
+    expect(await button('Save changes')).toBeVisible();
+
+    await press('Map data');
+    expect(addressOf(router)).toBe(`/connectors/mapping/${healthyConnection}`);
+    await heading('Unit mapping: First system');
+    expect(await button('Save changes')).toBeVisible();
+
+    await router.navigate('/connectors/runs');
+    expect(await button(/^Retry selected/)).toBeVisible();
+
+    await router.navigate('/connectors/reconciliation');
+    expect(await button('Run check now')).toBeVisible();
+  });
+
+  it('#507 TC3 setup offers no mapping to a user who may not open it', async () => {
+    await openAddress(`/connectors/setup/${healthyConnection}`, {
+      grants: allGrants.filter(({ menu }) => menu !== 'mapping'),
+    });
+    await heading('System connection: First system');
+
+    expect(screen.queryByRole('button', { name: 'Map data' })).not.toBeInTheDocument();
   });
 
   it('#507 TC3 without a connection in the address, setup and mapping go to the hub', async () => {
@@ -190,17 +230,21 @@ describe('connector pages', () => {
 });
 
 describe('a new connection', () => {
+  async function fillNewConnection() {
+    await userEvent.click(await screen.findByRole('radio', { name: 'File folder' }));
+    await userEvent.type(screen.getByRole('textbox', { name: /^Name/ }), 'Branch system');
+    await userEvent.type(screen.getByRole('textbox', { name: /^Folder/ }), 'branch/outbound');
+    await userEvent.click(screen.getByRole('combobox', { name: /^Format/ }));
+    await userEvent.click(await screen.findByTitle('json'));
+  }
+
   it('#507 TC3 takes its own address once it is saved, and Back does not show the empty form', async () => {
     wiring.api = new MemoryIntegrationApi();
     const router = await openAddress('/connectors/hub');
     await press('+ Connect a system');
     await heading('New system connection');
 
-    await userEvent.click(await screen.findByRole('radio', { name: 'File folder' }));
-    await userEvent.type(screen.getByRole('textbox', { name: /^Name/ }), 'Branch system');
-    await userEvent.type(screen.getByRole('textbox', { name: /^Folder/ }), 'branch/outbound');
-    await userEvent.click(screen.getByRole('combobox', { name: /^Format/ }));
-    await userEvent.click(await screen.findByTitle('json'));
+    await fillNewConnection();
     await press('Save changes');
 
     await heading('System connection: Branch system');
@@ -210,14 +254,48 @@ describe('a new connection', () => {
     expect(addressOf(router)).toBe('/connectors/hub');
   });
 
-  it('#507 TC3 needs a branch and the right to save', async () => {
+  it('#507 TC3 saved after the user has left does not pull them back to its page', async () => {
+    wiring.api = new MemoryIntegrationApi();
+    let answer: (
+      result: Awaited<ReturnType<MemoryIntegrationApi['createConnection']>>,
+    ) => void = () => undefined;
+    const create = vi.spyOn(wiring.api, 'createConnection').mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const router = await openAddress('/connectors/setup/new');
+    await fillNewConnection();
+    await press('Save changes');
+    await vi.waitFor(() => expect(create).toHaveBeenCalledOnce());
+
+    await router.navigate('/connectors/runs');
+    await heading('Sync runs and error queue');
+    await act(async () => {
+      answer({
+        ok: true,
+        result: { commandId: 'held', connectionId: healthyConnection, version: 1 },
+      });
+      await Promise.resolve();
+    });
+
+    expect(addressOf(router)).toBe('/connectors/runs');
+  });
+
+  it('#507 TC3 is refused without the right to save', async () => {
+    await openAddress('/connectors/setup/new', { grants: viewGrants });
+
+    expect(await screen.findByText(/AUTH-005/)).toBeVisible();
+  });
+
+  it('#507 TC3 is refused without a branch to put it in', async () => {
     const router = await openAddress('/connectors/hub', { activeBranchId: null });
     await button('Settings of First system');
     expect(screen.queryByRole('button', { name: '+ Connect a system' })).not.toBeInTheDocument();
 
     await router.navigate('/connectors/setup/new');
 
-    expect(await screen.findByText(/AUTH-005/)).toBeVisible();
+    expect(await screen.findByText(/AUTH-006/)).toBeVisible();
   });
 });
 
@@ -254,6 +332,7 @@ describe('the units of the mapping page', () => {
 
     await userEvent.click(within(failed).getByRole('button', { name: 'Try again' }));
 
-    await vi.waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+    expect(await screen.findAllByTitle('Kilogram')).not.toHaveLength(0);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });

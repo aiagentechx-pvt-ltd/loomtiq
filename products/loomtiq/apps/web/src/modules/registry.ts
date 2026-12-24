@@ -21,7 +21,10 @@ export interface WebRoute {
    * access leaves these pages out: that key belongs to one of the screens they gather.
    */
   anyOf?: readonly string[];
-  /** Further rights the page's own reads ask for, each with this exact action. */
+  /**
+   * Rights the page's reads ask for, each with this exact action. Name `permission` again when its
+   * action matters: on its own it passes with any action on the screen, such as `save` alone.
+   */
   alsoNeeds?: readonly string[];
   /** Menu place. Omit for a framed screen that has no link of its own. */
   nav?: { group: string; link: string };

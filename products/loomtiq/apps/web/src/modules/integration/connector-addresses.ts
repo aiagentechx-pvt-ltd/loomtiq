@@ -11,7 +11,7 @@ export const setupAddress = (connectionId: string) =>
 export const mappingAddress = (connectionId: string) =>
   `/connectors/mapping/${encodeURIComponent(connectionId)}`;
 
-/** Without a connection: the runs and errors of all of them. */
+/** Without a connection, as from the hub's error queue: the runs and errors of all of them. */
 export const runsAddress = (connectionId?: string) =>
   connectionId === undefined
     ? '/connectors/runs'
@@ -21,7 +21,8 @@ export const runsAddress = (connectionId?: string) =>
 export const connectionParamOf = (search: URLSearchParams): string | undefined =>
   search.get(CONNECTION_PARAM) || undefined;
 
-/** A connection belongs to the branch the user works in, so without a branch none can be made. */
-export function canConnect(menu: MenuResponse | null): boolean {
-  return allows(menu, 'integration.connection.save') && Boolean(menu?.activeBranchId);
+/** Why the user may not make a connection, or null. It belongs to the branch the user works in. */
+export function connectRefusal(menu: MenuResponse | null): 'AUTH-005' | 'AUTH-006' | null {
+  if (!allows(menu, 'integration.connection.save')) return 'AUTH-005';
+  return menu?.activeBranchId ? null : 'AUTH-006';
 }

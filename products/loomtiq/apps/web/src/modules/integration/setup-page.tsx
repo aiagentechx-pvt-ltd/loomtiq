@@ -5,7 +5,7 @@ import { httpIntegrationApi, SetupScreen } from '@loomtiq/integration/ui';
 import { useSession } from '../../session/session';
 import { allows } from '../registry';
 import {
-  canConnect,
+  connectRefusal,
   HUB_ADDRESS,
   mappingAddress,
   NEW_CONNECTION,
@@ -22,8 +22,9 @@ export default function SetupPage() {
     return <Navigate to={HUB_ADDRESS} replace />;
   }
   const isNew = connectionId === NEW_CONNECTION;
-  if (isNew && !canConnect(menu)) {
-    return <AccessDenied code="AUTH-005" />;
+  const refusal = isNew ? connectRefusal(menu) : null;
+  if (refusal !== null) {
+    return <AccessDenied code={refusal} />;
   }
   return (
     <SetupScreen

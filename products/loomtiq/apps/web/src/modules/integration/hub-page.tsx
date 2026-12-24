@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router';
 import { httpIntegrationApi, HubScreen } from '@loomtiq/integration/ui';
 import { useSession } from '../../session/session';
 import { allows } from '../registry';
-import { canConnect, NEW_CONNECTION, runsAddress, setupAddress } from './connector-addresses';
+import { connectRefusal, NEW_CONNECTION, runsAddress, setupAddress } from './connector-addresses';
 
 /** Route chunk. The connector hub loads with this page, not with the shell entry. */
 export default function HubPage() {
@@ -15,7 +15,7 @@ export default function HubPage() {
     <HubScreen
       api={api}
       onConnect={
-        canOpenSetup && canConnect(menu)
+        canOpenSetup && connectRefusal(menu) === null
           ? () => void navigate(setupAddress(NEW_CONNECTION))
           : undefined
       }
