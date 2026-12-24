@@ -161,7 +161,6 @@ export class UnitList {
   };
 }
 
-/** The business date the fixture host gives every branch. */
 /** The entry limits of the home branch's external system. Nothing is connected until `connect`. */
 export class EntryLimits {
   calls = 0;
@@ -192,6 +191,7 @@ export class EntryLimits {
   };
 }
 
+/** The business date the fixture host gives every branch. */
 export const HOST_BUSINESS_DATE = '2026-12-02';
 
 export function optionsFor(

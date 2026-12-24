@@ -114,6 +114,9 @@ describe('purchasing in a branch connected to an external system', () => {
       ],
     });
     expect(await leftBehind(home().user)).toEqual(before);
+  });
+
+  it('#1292 TC1 saves an order line with trailing zeros beyond the limit', async () => {
     await expect(saveOrder(limits, '1.230')).resolves.toBeDefined();
   });
 
@@ -200,7 +203,6 @@ describe('purchasing in a branch connected to an external system', () => {
 
   it('#1292 TC9 reads the limits once for a receipt of many lines', async () => {
     const lineIds = await openLines(['KGM', 'KGM', 'KGM']);
-    limits.calls = 0;
     await saveReceipt(
       limits,
       lineIds.map((lineId) => receiptLine(lineId, '1.23', 'KGM')),

@@ -19,7 +19,7 @@ import { findPurchaseOrdersBySourceExternalIds } from '../infra/purchase-order-r
 import { PurchasingRefusal } from './errors';
 import { parsePurchaseOrderImport } from './purchase-order-import-parse';
 import type { NamedRecord } from './ports';
-import { readEntryUnits, unitNotMappedMessage, type EntryUnit } from './quantity-decimals';
+import { readEntryUnits, unitNotMappedMessage, type EntryLimitUnit } from './quantity-decimals';
 import { quantityOf, readInScope, type PurchasingReadCaller } from './read-support';
 
 type Issue = OrderImportRow['issues'][number];
@@ -100,10 +100,10 @@ function resolveUnitAndQuantity(args: {
   unitCode: string | undefined;
   quantityValue: string | undefined;
   quantityCellText: string | null;
-  units: ReadonlyMap<string, EntryUnit>;
-}): { issues: Issue[]; unit: EntryUnit | null } {
+  units: ReadonlyMap<string, EntryLimitUnit>;
+}): { issues: Issue[]; unit: EntryLimitUnit | null } {
   const issues: Issue[] = [];
-  let unit: EntryUnit | null = null;
+  let unit: EntryLimitUnit | null = null;
   if (args.unitCode !== undefined) {
     const found = args.units.get(args.unitCode);
     if (found?.active !== true) {
@@ -201,7 +201,7 @@ export interface OrderImportPreviewInput {
   readonly table?: RawTable;
   readonly suppliers: readonly NamedRecord[];
   readonly items: readonly NamedRecord[];
-  readonly units: ReadonlyMap<string, EntryUnit>;
+  readonly units: ReadonlyMap<string, EntryLimitUnit>;
   readonly existingByExternalId: ReadonlyMap<
     string,
     { readonly id: string; readonly number: string | null }
@@ -213,7 +213,7 @@ function draftFromMapped(args: {
   table: RawTable | undefined;
   suppliers: ReadonlyMap<string, NamedRecord>;
   items: ReadonlyMap<string, NamedRecord>;
-  units: ReadonlyMap<string, EntryUnit>;
+  units: ReadonlyMap<string, EntryLimitUnit>;
 }) {
   const { mappedRow, table } = args;
   const quantityCell =
@@ -354,7 +354,7 @@ export async function previewPurchaseOrderImport(
     throw new PurchasingRefusal(orderImportErrors.tooManyOrders, [{ field: 'file' }]);
   }
   return readInScope(caller, async (tx) => {
-    const [suppliers, items, { entry: units }, arrived] = await Promise.all([
+    const [suppliers, items, { entryUnits: units }, arrived] = await Promise.all([
       lookupNamedByCodesInChunks(caller.ports.lookupSuppliersByCode, tx, codesOf('supplierCode')),
       lookupNamedByCodesInChunks(caller.ports.lookupItemsByCode, tx, codesOf('itemCode')),
       readEntryUnits(caller.ports, tx, { branchId, unitCodes: codesOf('unit') }),

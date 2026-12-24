@@ -80,7 +80,7 @@ export async function readOpenOrderLines(
       lines.map((line) => line.itemId),
     );
     // A unit that is not mapped is still listed: the save refuses its line and no other.
-    const { entry: units } = await readEntryUnits(caller.ports, tx, {
+    const { entryUnits: units } = await readEntryUnits(caller.ports, tx, {
       branchId,
       unitCodes: lines.map((line) => line.orderedUnit),
     });

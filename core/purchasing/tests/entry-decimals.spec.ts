@@ -7,7 +7,7 @@ import { orderImportPreviewOf } from '../application/purchase-order-import-previ
 import {
   assertEntryDecimals,
   readEntryUnits,
-  type EntryUnit,
+  type EntryLimitUnit,
 } from '../application/quantity-decimals';
 import { fakePackagePorts } from './fake-package-ports';
 
@@ -52,7 +52,7 @@ describe('the entry limit of a connected branch', () => {
   const connected = () =>
     portsWith({ KGM: { kind: 'limit', decimals: 2 }, MTR: { kind: 'unit_not_mapped' } });
 
-  it('#1292 TC1 refuses more decimals than the limit, naming it, and passes trailing zeros', async () => {
+  it('#1292 TC1 refuses more decimals than the limit, naming it', async () => {
     await expect(
       assertEntryDecimals(connected(), tx, { branchId, lines: [lineOf('1.235', 'KGM')] }),
     ).rejects.toMatchObject({
@@ -64,6 +64,9 @@ describe('the entry limit of a connected branch', () => {
         },
       ],
     });
+  });
+
+  it('#1292 TC1 passes a quantity within the limit and trailing zeros beyond it', async () => {
     const passing = [lineOf('1.23', 'KGM'), lineOf('1.230', 'KGM', 1)];
     await expect(
       assertEntryDecimals(connected(), tx, { branchId, lines: passing }),
@@ -99,7 +102,7 @@ describe('the entry limit of a connected branch', () => {
       branchId,
       lines: [lineOf('1.23456', 'KGM')],
     });
-    expect(units.entry.get('KGM')).toEqual(unitOf('KGM', 6));
+    expect(units.entryUnits.get('KGM')).toEqual(unitOf('KGM', 6));
   });
 
   it('#1292 TC7 fails when a unit gets no answer', async () => {
@@ -110,14 +113,14 @@ describe('the entry limit of a connected branch', () => {
 
   it('#1292 TC9 reads the list and the limits once each, by the codes of the unit list', async () => {
     const ports = connected();
-    const { entry } = await readEntryUnits(ports, tx, {
+    const { entryUnits } = await readEntryUnits(ports, tx, {
       branchId,
       unitCodes: ['KGM', 'kgm', 'KGM', 'MTR'],
     });
     expect(ports.lookupUnits).toHaveBeenCalledTimes(1);
     expect(ports.entryDecimals).toHaveBeenCalledTimes(1);
     expect(ports.entryDecimals).toHaveBeenCalledWith(tx, { branchId, unitCodes: ['KGM', 'MTR'] });
-    expect(entry.get('kgm')?.decimals).toBe(2);
+    expect(entryUnits.get('kgm')?.decimals).toBe(2);
   });
 });
 
@@ -158,7 +161,7 @@ describe('declared packages in a connected branch', () => {
 });
 
 describe('import rows in a connected branch', () => {
-  const entryUnits = new Map<string, EntryUnit>([
+  const entryUnits = new Map<string, EntryLimitUnit>([
     ['KGM', unitOf('KGM', 2)],
     ['MTR', { ...unitOf('MTR', 6), notMapped: true }],
   ]);

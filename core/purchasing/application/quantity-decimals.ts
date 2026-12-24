@@ -11,15 +11,15 @@ export interface QuantityToCheck {
 }
 
 /** A unit whose decimals are the most a quantity entered at the branch may have. */
-export interface EntryUnit extends UnitRecord {
+export interface EntryLimitUnit extends UnitRecord {
   /** Set when the branch's external system has no mapping for the unit: nothing is entered in it. */
   readonly notMapped?: true;
 }
 
 /** The same units twice, by the code asked: a weight or an attribute follows the unit list alone. */
-export interface EntryUnits {
-  readonly listed: ReadonlyMap<string, UnitRecord>;
-  readonly entry: ReadonlyMap<string, EntryUnit>;
+export interface EntryLimitUnits {
+  readonly listedUnits: ReadonlyMap<string, UnitRecord>;
+  readonly entryUnits: ReadonlyMap<string, EntryLimitUnit>;
 }
 
 /**
@@ -28,7 +28,7 @@ export interface EntryUnits {
  */
 export function quantityUnitPrecisionIssue(
   quantity: { readonly value: string; readonly unit: string },
-  unit: EntryUnit | undefined,
+  unit: EntryLimitUnit | undefined,
 ): 'unknown' | 'notMapped' | 'tooPrecise' | null {
   if (unit?.active !== true) return 'unknown';
   if (unit.notMapped) return 'notMapped';
@@ -40,7 +40,7 @@ export function quantityUnitPrecisionIssue(
 export const unitNotMappedMessage = (unitCode: string): string =>
   `${entryDecimalsErrors.unitNotMapped.message} (${unitCode})`;
 
-function entryUnitOf(unit: UnitRecord, answer: EntryDecimals | undefined): EntryUnit {
+function entryUnitOf(unit: UnitRecord, answer: EntryDecimals | undefined): EntryLimitUnit {
   if (answer === undefined) {
     throw new Error(`The entry limit of unit ${unit.code} was asked for and not answered.`);
   }
@@ -62,21 +62,21 @@ export async function readEntryUnits(
   ports: Pick<PurchasingPorts, 'lookupUnits' | 'entryDecimals'>,
   tx: AppDatabase,
   asked: { readonly branchId: string; readonly unitCodes: readonly string[] },
-): Promise<EntryUnits> {
-  const listed = await ports.lookupUnits(tx, [...new Set(asked.unitCodes)]);
-  const activeUnits = [...listed].filter(([, unit]) => unit.active);
+): Promise<EntryLimitUnits> {
+  const listedUnits = await ports.lookupUnits(tx, [...new Set(asked.unitCodes)]);
+  const activeUnits = [...listedUnits].filter(([, unit]) => unit.active);
   if (activeUnits.length === 0) {
-    return { listed, entry: listed };
+    return { listedUnits, entryUnits: listedUnits };
   }
   const limits = await ports.entryDecimals(tx, {
     branchId: asked.branchId,
     unitCodes: [...new Set(activeUnits.map(([, unit]) => unit.code))],
   });
-  const entry = new Map<string, EntryUnit>(listed);
+  const entryUnits = new Map<string, EntryLimitUnit>(listedUnits);
   for (const [askedCode, unit] of activeUnits) {
-    entry.set(askedCode, entryUnitOf(unit, limits.get(unit.code)));
+    entryUnits.set(askedCode, entryUnitOf(unit, limits.get(unit.code)));
   }
-  return { listed, entry };
+  return { listedUnits, entryUnits };
 }
 
 /**
@@ -84,7 +84,7 @@ export async function readEntryUnits(
  * than their unit allows. One refusal names every field that breaks the same rule.
  */
 export function assertQuantitiesFit(
-  quantities: readonly (QuantityToCheck & { readonly unit: EntryUnit | undefined })[],
+  quantities: readonly (QuantityToCheck & { readonly unit: EntryLimitUnit | undefined })[],
 ): void {
   const unknownUnits: RefusalDetail[] = [];
   const notMapped: RefusalDetail[] = [];
@@ -139,14 +139,14 @@ export async function assertEntryDecimals(
   ports: Pick<PurchasingPorts, 'lookupUnits' | 'entryDecimals'>,
   tx: AppDatabase,
   entered: { readonly branchId: string; readonly lines: readonly QuantityToCheck[] },
-): Promise<EntryUnits> {
+): Promise<EntryLimitUnits> {
   const { branchId, lines } = entered;
   const units = await readEntryUnits(ports, tx, {
     branchId,
     unitCodes: lines.map((line) => line.quantity.unit),
   });
   assertQuantitiesFit(
-    lines.map((line) => ({ ...line, unit: units.entry.get(line.quantity.unit) })),
+    lines.map((line) => ({ ...line, unit: units.entryUnits.get(line.quantity.unit) })),
   );
   return units;
 }

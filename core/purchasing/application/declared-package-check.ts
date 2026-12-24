@@ -5,7 +5,11 @@ import { unitInfo } from '@loomtiq/quantity';
 import { refuseWith } from './errors';
 import { assertPackageAttributes } from './package-attribute-check';
 import type { PurchasingPorts, UnitRecord } from './ports';
-import { assertQuantitiesFit, type EntryUnits, type QuantityToCheck } from './quantity-decimals';
+import {
+  assertQuantitiesFit,
+  type EntryLimitUnits,
+  type QuantityToCheck,
+} from './quantity-decimals';
 
 /** One package on a save line, as the contract sends it. */
 export interface DeclaredPackageInput {
@@ -145,12 +149,12 @@ function assertPackageSums(lines: readonly LineWithPackages[]): void {
 export async function assertDeclaredPackages(
   ports: Pick<PurchasingPorts, 'packageTypes' | 'checkPackageAttributes' | 'lookupUnits'>,
   tx: AppDatabase,
-  declared: { readonly lines: readonly LineWithPackages[]; readonly lineUnits: EntryUnits },
+  declared: { readonly lines: readonly LineWithPackages[]; readonly lineUnits: EntryLimitUnits },
 ): Promise<void> {
   const { lines, lineUnits } = declared;
   const knownTypes = new Set(ports.packageTypes().map((type) => type.typeKey));
   const { quantities, weights, attributeUnitCodes } = collectPackageChecks(knownTypes, lines);
-  const units = new Map<string, UnitRecord>(lineUnits.listed);
+  const units = new Map<string, UnitRecord>(lineUnits.listedUnits);
   const weightUnitCodes = weights.map((weight) => weight.quantity.unit);
   const missingUnits = [...new Set([...weightUnitCodes, ...attributeUnitCodes])].filter(
     (code) => !units.has(code),
@@ -161,8 +165,11 @@ export async function assertDeclaredPackages(
     }
   }
   assertQuantitiesFit([
-    ...quantities.map((entry) => ({ ...entry, unit: lineUnits.entry.get(entry.quantity.unit) })),
-    ...weights.map((entry) => ({ ...entry, unit: units.get(entry.quantity.unit) })),
+    ...quantities.map((checked) => ({
+      ...checked,
+      unit: lineUnits.entryUnits.get(checked.quantity.unit),
+    })),
+    ...weights.map((weight) => ({ ...weight, unit: units.get(weight.quantity.unit) })),
   ]);
   lines.forEach((line, lineIndex) => {
     line.units.forEach((unit, unitIndex) => {
