@@ -1079,10 +1079,12 @@ a.lq-home-row:hover {
 
 /* --- remapped from shell sync: launcher / search / not-found / home pager --- */
 
+@media (pointer: coarse) {
   .lq-home-pager .lq-grid-pager-step {
     width: 44px;
     height: 44px;
   }
+}
 
 
 /* Customise: a card is picked up and dropped onto another, as widgets are on a phone. */
@@ -1120,9 +1122,11 @@ a.lq-home-row:hover {
 }
 
 
+@media (max-width: 575px) {
   .lq-launcher-grid {
     grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
   }
+}
 
 
 .lq-launcher-trigger.is-open {
@@ -1415,11 +1419,15 @@ a.lq-home-row:hover {
 }
 
 
+@media (max-width: 575px) {
   .lq-command-keys {
     display: none;
   }
+}
 
 
+/* Below 992px the menu button joins the header, and the branch name needs the room: an icon button. */
+@media (max-width: 991px) {
   .lq-search-trigger {
     flex: none;
     width: 32px;
@@ -1428,10 +1436,11 @@ a.lq-home-row:hover {
     justify-content: center;
   }
 
-
-  .lq-search-trigger-key {
+  .lq-search-trigger .lq-search-trigger-text,
+  .lq-search-trigger .lq-search-trigger-key {
     display: none;
   }
+}
 
 
 /* A screen still loading inside the app: the ring mark breathing in the middle of the work area. */
