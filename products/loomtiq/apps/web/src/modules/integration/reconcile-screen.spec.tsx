@@ -19,7 +19,8 @@ import { writeRefusal } from '@loomtiq/write/envelope';
 afterEach(cleanup);
 
 const { healthyConnection, failingConnection } = integrationSampleIds;
-const stockFile = new File(['Item code,Location code,Quantity,Unit'], 'stock.csv');
+const stockFileText = 'Item code,Location code,Quantity,Unit';
+const stockFile = new File([stockFileText], 'stock.csv');
 
 function renderReconcile(props: Partial<ReconcileScreenProps> = {}) {
   const api = new MemoryIntegrationApi({ withSampleConnections: true });
@@ -38,6 +39,15 @@ const differences = () => screen.findByRole('table', { name: 'Stock that does no
 const importButton = async () =>
   within(await screen.findByRole('dialog')).findByRole('button', { name: /Import$/ });
 
+/** An answer that arrives when the test says so. */
+function heldAnswer<Answer>() {
+  let resolve: (answer: Answer) => void = () => undefined;
+  const promise = new Promise<Answer>((settle) => {
+    resolve = settle;
+  });
+  return { promise, resolve };
+}
+
 async function chooseConnection(name: string) {
   await userEvent.click(screen.getByRole('combobox', { name: 'Connection' }));
   const option = (await screen.findAllByTitle(name)).at(-1);
@@ -53,7 +63,7 @@ async function openUpload() {
 }
 
 function chooseFile(file: File) {
-  fireEvent.change(screen.getByLabelText('Stock file'), { target: { files: [file] } });
+  fireEvent.change(screen.getByLabelText(/^Stock file/), { target: { files: [file] } });
 }
 
 async function typeDate(date: string) {
@@ -75,6 +85,8 @@ async function fillUpload(file = stockFile) {
   await typeTime('18:30');
   chooseFile(file);
 }
+
+type PreviewAnswer = Awaited<ReturnType<MemoryIntegrationApi['previewStockSnapshot']>>;
 
 async function expectNoViolation(shown: HTMLElement) {
   const { violations } = await axe.run(shown, { resultTypes: ['violations'] });
@@ -103,7 +115,7 @@ const problemPreview: StockSnapshotPreview = {
 };
 
 describe('stock check result', () => {
-  it('#506 TC1 shows the totals and which file was compared', async () => {
+  it('#506 TC3 shows the totals and which file was compared', async () => {
     renderReconcile();
     await differences();
 
@@ -112,7 +124,7 @@ describe('stock check result', () => {
     expect(screen.getByText(/against the stock file of .* with 2,310 rows/)).toBeVisible();
   });
 
-  it('#506 TC2 lists every difference with its sign and result, the largest first', async () => {
+  it('#506 TC3 lists every difference with its sign and result, the largest first', async () => {
     renderReconcile();
     const rows = within(await differences())
       .getAllByRole('row')
@@ -134,7 +146,7 @@ describe('stock check result', () => {
     expect(screen.getByText(/^Loomtiq never sends put-away/)).toBeVisible();
   });
 
-  it('#506 TC2 draws 100 rows and shows the others when asked', async () => {
+  it('#506 TC3 draws 100 rows and shows the others when asked', async () => {
     const api = new MemoryIntegrationApi({ withSampleConnections: true });
     const check = await api.latestStockCheck(healthyConnection);
     const [row] = check?.rows ?? [];
@@ -151,7 +163,7 @@ describe('stock check result', () => {
     expect(screen.queryByRole('button', { name: /Show more/ })).not.toBeInTheDocument();
   });
 
-  it('#506 TC1 says so when all stock matches', async () => {
+  it('#506 TC3 says so when all stock matches', async () => {
     const api = new MemoryIntegrationApi({ withSampleConnections: true });
     const check = await api.latestStockCheck(healthyConnection);
     vi.spyOn(api, 'latestStockCheck').mockResolvedValue(check && { ...check, rows: [] });
@@ -162,7 +174,7 @@ describe('stock check result', () => {
 });
 
 describe('stock file upload', () => {
-  it('#506 TC3 shows each problem with its row, column and value, and imports nothing', async () => {
+  it('#506 TC1 shows each problem with its row, column and value, and imports nothing', async () => {
     const { api } = renderReconcile();
     vi.spyOn(api, 'previewStockSnapshot').mockResolvedValue({ ok: true, result: problemPreview });
     await fillUpload();
@@ -175,7 +187,7 @@ describe('stock file upload', () => {
     expect(await importButton()).toBeDisabled();
   });
 
-  it('#506 TC3 imports a clean file and says that the check on screen is from before it', async () => {
+  it('#506 TC2 imports a clean file and says that the check on screen is from before it', async () => {
     const { api } = renderReconcile();
     const importFile = vi.spyOn(api, 'importStockSnapshot');
     await fillUpload();
@@ -185,28 +197,32 @@ describe('stock file upload', () => {
 
     expect(await screen.findByText(/^The stock file is imported/)).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(importFile.mock.calls[0]?.[0]).toMatchObject({
+    const sent = importFile.mock.calls[0]?.[0];
+    expect(sent).toMatchObject({
       connectionId: healthyConnection,
       takenAt: '2026-12-02T18:30:00.000Z',
     });
+    expect(sent?.file.name).toBe('stock.csv');
+    expect(await sent?.file.text()).toBe(stockFileText);
   });
 
-  it('#506 TC3 a changed time needs a new preview before the import', async () => {
+  it('#506 TC2 a changed time needs a new preview before the import', async () => {
     const { api } = renderReconcile();
     await fillUpload();
     await screen.findByText('2,310 rows, no problems');
-    const preview = vi
-      .spyOn(api, 'previewStockSnapshot')
-      .mockResolvedValue({ ok: true, result: problemPreview });
+    const { promise, resolve } = heldAnswer<PreviewAnswer>();
+    const preview = vi.spyOn(api, 'previewStockSnapshot').mockReturnValue(promise);
 
     await typeTime('19:00');
+    expect(await importButton()).toBeDisabled();
+    resolve({ ok: true, result: problemPreview });
 
     await screen.findByRole('table', { name: 'Problems in the file' });
     expect(preview.mock.calls.at(-1)?.[0].takenAt).toBe('2026-12-02T19:00:00.000Z');
     expect(await importButton()).toBeDisabled();
   });
 
-  it('#506 TC3 a file with headings and no rows cannot be imported', async () => {
+  it('#506 TC1 a file with headings and no rows cannot be imported', async () => {
     const { api } = renderReconcile();
     vi.spyOn(api, 'previewStockSnapshot').mockResolvedValue({
       ok: true,
@@ -218,7 +234,7 @@ describe('stock file upload', () => {
     expect(await importButton()).toBeDisabled();
   });
 
-  it('#506 TC3 a file over the limit is refused before it is sent', async () => {
+  it('#506 TC1 a file over the limit is refused before it is sent', async () => {
     const { api } = renderReconcile();
     const preview = vi.spyOn(api, 'previewStockSnapshot');
     const large = new File(
@@ -231,7 +247,7 @@ describe('stock file upload', () => {
     expect(preview).not.toHaveBeenCalled();
   });
 
-  it('#506 TC3 a file that the browser cannot read is named as such', async () => {
+  it('#506 TC1 a file that the browser cannot read is named as such', async () => {
     renderReconcile();
     const locked = new File(['x'], 'locked.csv');
     vi.spyOn(locked, 'arrayBuffer').mockRejectedValue(new Error('NotReadableError'));
@@ -242,7 +258,7 @@ describe('stock file upload', () => {
     ).toBeInTheDocument();
   });
 
-  it('#506 TC3 a refused preview shows its reason, and a lost one can be tried again', async () => {
+  it('#506 TC1 a refused preview shows its reason, and a lost one can be tried again', async () => {
     const { api } = renderReconcile();
     const preview = vi
       .spyOn(api, 'previewStockSnapshot')
@@ -260,7 +276,7 @@ describe('stock file upload', () => {
     expect(await importButton()).toBeDisabled();
   });
 
-  it('#506 TC3 a lost import answer locks the page and sends the same command again', async () => {
+  it('#506 TC2 a lost import answer locks the page and sends the same command again', async () => {
     const { api } = renderReconcile();
     const importFile = vi
       .spyOn(api, 'importStockSnapshot')
@@ -279,17 +295,90 @@ describe('stock file upload', () => {
   });
 });
 
+describe('stock file choices', () => {
+  it('#506 TC2 the file chosen last counts, also when an earlier one is read later', async () => {
+    const { api } = renderReconcile();
+    const preview = vi.spyOn(api, 'previewStockSnapshot');
+    const { promise, resolve } = heldAnswer<ArrayBuffer>();
+    const slowFile = new File(['old'], 'slow.csv');
+    vi.spyOn(slowFile, 'arrayBuffer').mockReturnValue(promise);
+    await fillUpload(slowFile);
+
+    chooseFile(stockFile);
+    await screen.findByText('2,310 rows, no problems');
+    resolve(new ArrayBuffer(3));
+    await promise;
+
+    expect(await screen.findByText('stock.csv')).toBeInTheDocument();
+    expect(screen.queryByText('slow.csv')).not.toBeInTheDocument();
+    expect(preview.mock.calls.map(([upload]) => upload.file.name)).toEqual(['stock.csv']);
+  });
+
+  it('#506 TC1 a time that is written wrongly is named once the field is left', async () => {
+    renderReconcile();
+    await openUpload();
+
+    await typeTime('6:30');
+    expect(screen.queryByText('Enter a 24-hour time such as 18:30.')).not.toBeInTheDocument();
+    await userEvent.tab();
+
+    expect(await screen.findByText('Enter a 24-hour time such as 18:30.')).toBeInTheDocument();
+  });
+
+  it('#506 TC2 another file takes the refusal of the last one away', async () => {
+    const { api } = renderReconcile();
+    const refusal = integrationOperationErrors.snapshotRowRepeated;
+    vi.spyOn(api, 'importStockSnapshot').mockResolvedValue(writeRefusal(refusal));
+    await fillUpload();
+    await screen.findByText('2,310 rows, no problems');
+    await userEvent.click(await importButton());
+    await screen.findByText(refusal.message);
+
+    chooseFile(stockFile);
+
+    await waitFor(() => expect(screen.queryByText(refusal.message)).not.toBeInTheDocument());
+  });
+
+  it('#506 TC2 a closed dialog leaves a lost import on the page, to be sent again', async () => {
+    const { api } = renderReconcile();
+    vi.spyOn(api, 'importStockSnapshot').mockRejectedValueOnce(new Error('No answer'));
+    await fillUpload();
+    await screen.findByText('2,310 rows, no problems');
+    await userEvent.click(await importButton());
+    await button('Send it again');
+
+    await press('Cancel');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(await button('Run check now')).toBeDisabled();
+    await press('Send it again');
+
+    expect(await screen.findByText(/^The stock file is imported/)).toBeVisible();
+  });
+
+  it('#506 TC2 after the first file, the page asks for the check and names no earlier one', async () => {
+    renderReconcile({ connectionId: failingConnection });
+    await fillUpload();
+    await screen.findByText('2,310 rows, no problems');
+
+    await userEvent.click(await importButton());
+
+    expect(
+      await screen.findByText('The stock file is imported. Run the check to compare it.'),
+    ).toBeVisible();
+  });
+});
+
 describe('stock check command', () => {
   it('#506 TC4 runs a check and shows its result', async () => {
     const { api } = renderReconcile();
     const run = vi.spyOn(api, 'runStockCheck');
-    const read = vi.spyOn(api, 'latestStockCheck');
-    await differences();
+    const earlierCheck = /^Checked 1 Dec 2026/;
+    await screen.findByText(earlierCheck);
 
     await press('Run check now');
 
-    await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
-    await differences();
+    await waitFor(() => expect(screen.queryByText(earlierCheck)).not.toBeInTheDocument());
+    expect(await screen.findByText(/^Checked /)).toBeVisible();
     expect(run.mock.calls[0]?.[0].connectionId).toBe(healthyConnection);
   });
 
@@ -332,7 +421,7 @@ describe('stock check command', () => {
 });
 
 describe('reconciliation page', () => {
-  it('#506 TC1 another connection drops the last check', async () => {
+  it('#506 TC3 another connection drops the last check', async () => {
     renderReconcile();
     await differences();
 
@@ -342,14 +431,31 @@ describe('reconciliation page', () => {
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
 
-  it('#506 TC1 starts with the connection it is given', async () => {
-    const { api } = renderReconcile({ connectionId: failingConnection });
+  it('#506 TC3 a check that arrives after another connection was chosen is dropped', async () => {
+    const api = new MemoryIntegrationApi({ withSampleConnections: true });
+    const check = await api.latestStockCheck(healthyConnection);
+    const { promise, resolve } = heldAnswer<typeof check>();
+    vi.spyOn(api, 'latestStockCheck').mockReturnValueOnce(promise);
+    renderReconcile({ api, connectionId: healthyConnection });
+    await screen.findByTitle('First system');
 
-    expect(await screen.findByText(/^No check yet/)).toBeVisible();
-    expect(await api.latestStockCheck(failingConnection)).toBeNull();
+    await chooseConnection('Second system');
+    await screen.findByText('No check yet');
+    resolve(check);
+    await promise;
+
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.getByText('No check yet')).toBeVisible();
   });
 
-  it('#506 TC1 a failed read of the check can be tried again', async () => {
+  it('#506 TC3 starts with the connection it is given', async () => {
+    renderReconcile({ connectionId: failingConnection });
+
+    expect(await screen.findByText(/^No check yet/)).toBeVisible();
+    expect(screen.getByTitle('Second system')).toBeVisible();
+  });
+
+  it('#506 TC3 a failed read of the check can be tried again', async () => {
     const api = new MemoryIntegrationApi({ withSampleConnections: true });
     vi.spyOn(api, 'latestStockCheck').mockRejectedValueOnce(new Error('No answer'));
     renderReconcile({ api });
@@ -360,7 +466,7 @@ describe('reconciliation page', () => {
     expect(await differences()).toBeVisible();
   });
 
-  it('#506 TC1 says when there is no connection, and when they could not be read', async () => {
+  it('#506 TC3 says when there is no connection, and when they could not be read', async () => {
     const api = new MemoryIntegrationApi();
     vi.spyOn(api, 'health').mockRejectedValueOnce(new Error('No answer'));
     renderReconcile({ api });
@@ -372,7 +478,7 @@ describe('reconciliation page', () => {
     expect(screen.queryByRole('button', { name: 'Run check now' })).not.toBeInTheDocument();
   });
 
-  it('#506 TC1 has no accessibility faults, with the upload dialog open too', async () => {
+  it('#506 TC5 has no accessibility faults, with the upload dialog open too', async () => {
     const { container } = renderReconcile();
     await differences();
     await expectNoViolation(container);

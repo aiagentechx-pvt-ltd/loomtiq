@@ -27,8 +27,8 @@ export function useReconcileScreen(api: IntegrationApi, startConnectionId: strin
   const choice = useConnectionChoice(api, startConnectionId);
   const { connectionId } = choice;
   const [isUploadOpen, setIsUploadOpen] = useState(false);
-  /** A file was imported, and the check on screen is from before it. */
-  const [isCheckOld, setIsCheckOld] = useState(false);
+  /** A file was imported, and no check compared it yet. */
+  const [hasNewFile, setHasNewFile] = useState(false);
   const readLatest = useCallback(async () => {
     const check = connectionId === undefined ? null : await api.latestStockCheck(connectionId);
     const rows: StockCheck[] = check === null ? [] : [check];
@@ -39,38 +39,31 @@ export function useReconcileScreen(api: IntegrationApi, startConnectionId: strin
 
   const commands = useCheckCommands(api, ({ kind }) => {
     setIsUploadOpen(false);
-    setIsCheckOld(kind === 'import');
+    setHasNewFile(kind === 'import');
     if (kind === 'run') {
       reloadCheck();
     }
   });
-
-  /** A refusal is over. A command whose result is not known stays, and the page offers it. */
-  function dropRefusal() {
-    if (commands.sendAgain === null) {
-      commands.clearProblem();
-    }
-  }
 
   return {
     choice,
     latestCheck,
     reloadCheck,
     commands,
-    isCheckOld,
+    hasNewFile,
     isUploadOpen,
     chooseConnection: (chosen: string) => {
       choice.choose(chosen);
-      setIsCheckOld(false);
-      dropRefusal();
+      setHasNewFile(false);
+      commands.dropRefusal();
     },
     openUpload: () => {
-      dropRefusal();
+      commands.dropRefusal();
       setIsUploadOpen(true);
     },
     closeUpload: () => {
       setIsUploadOpen(false);
-      dropRefusal();
+      commands.dropRefusal();
     },
     runCheck: (checkedConnectionId: string) =>
       void commands.run({

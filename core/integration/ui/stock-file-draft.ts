@@ -12,6 +12,7 @@ export interface TakenAtDraft {
 const PLAIN_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const CLOCK_TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const MINUTES_PER_HOUR = 60;
+const MINUTES_PER_DAY = 24 * MINUTES_PER_HOUR;
 const MS_PER_MINUTE = 60_000;
 
 function minutesOfDay(time: string): number | null {
@@ -42,8 +43,9 @@ export function takenAtOf(
     branchCalendarDateToUtc(Number(year), Number(month), Number(day), timeZone),
   );
   const guess = new Date(dayStart + minutes * MS_PER_MINUTE);
-  // On a day when the clocks change, the guess is off by the change.
-  const shownMinutes = minutesOfDay(formatTime(guess)) ?? minutes;
+  // On a day when the clocks change, the guess is off by the change, and may be on the next day.
+  const daysOver = branchPlainDate(guess, timeZone) === date ? 0 : 1;
+  const shownMinutes = (minutesOfDay(formatTime(guess)) ?? minutes) + daysOver * MINUTES_PER_DAY;
   const takenAt = new Date(guess.getTime() + (minutes - shownMinutes) * MS_PER_MINUTE);
   const isShownAsTyped =
     formatTime(takenAt) === time && branchPlainDate(takenAt, timeZone) === date;

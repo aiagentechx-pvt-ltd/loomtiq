@@ -4419,8 +4419,9 @@ export const en = {
     'Does the stock agree? Upload the stock file of the connected system, then run the check.',
   'integration.reconcile.run': 'Run check now',
   'integration.reconcile.loadFailed': 'The last check could not be loaded.',
-  'integration.reconcile.noCheck': 'No check yet. Upload a stock file, then run the check.',
-  'integration.reconcile.imported':
+  'integration.reconcile.noCheck': 'No check yet',
+  'integration.reconcile.imported': 'The stock file is imported. Run the check to compare it.',
+  'integration.reconcile.importedAfterCheck':
     'The stock file is imported. The check below is from before it: run the check again.',
   'integration.reconcile.checked':
     'Checked {checkedAt}, against the stock file of {takenAt} with {count} rows.',
@@ -4455,10 +4456,11 @@ export const en = {
   'integration.stockFile.timeHint': '24-hour time such as 18:30, in {timeZone}',
   'integration.stockFile.skippedTime':
     'The clocks skipped this time on that date. Enter another time.',
+  'integration.stockFile.wrongTime': 'Enter a 24-hour time such as 18:30.',
   'integration.stockFile.file': 'Stock file',
   'integration.stockFile.choose': 'Choose file',
   'integration.stockFile.headings':
-    'A CSV or Excel file with the headings Item code, Location code, Quantity and Unit.',
+    'A CSV or Excel file with the headings {itemCode}, {locationCode}, {quantity} and {unit}.',
   'integration.stockFile.tooLarge': 'The file is larger than {limit} MB.',
   'integration.stockFile.unreadable': 'The file could not be read. Choose it again.',
   'integration.stockFile.previewFailed': 'The file could not be checked.',

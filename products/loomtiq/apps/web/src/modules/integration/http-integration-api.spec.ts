@@ -182,7 +182,7 @@ describe('http integration api', () => {
     );
   });
 
-  it('#506 TC3 sends a stock file as a form, without a content type of its own', async () => {
+  it('#506 TC2 sends a stock file as a form, without a content type of its own', async () => {
     const file = new File(['Item code'], 'stock.csv');
     const takenAt = '2026-12-01T18:30:00.000Z';
     const fetchImpl = vi
@@ -201,18 +201,18 @@ describe('http integration api', () => {
       if (!(body instanceof FormData)) {
         throw new Error('The request has no form.');
       }
-      return { path, headerNames: Object.keys(headers ?? {}), partNames: [...body.keys()] };
+      return { path, headerNames: Object.keys(headers ?? {}), parts: Object.fromEntries(body) };
     });
     expect(preview).toEqual({
       path: `/v1/integration/connections/${connectionId}/stock-snapshots/preview`,
       headerNames: ['X-Request-Id'],
-      partNames: ['takenAt', 'file'],
+      parts: { takenAt, file },
     });
     expect(imported?.path).toBe(`/v1/integration/connections/${connectionId}/stock-snapshots`);
-    expect(imported?.partNames).toEqual(['commandId', 'takenAt', 'file']);
+    expect(imported?.parts).toEqual({ commandId, takenAt, file });
   });
 
-  it('#506 TC3 a refused stock file answers with the reason of the server', async () => {
+  it('#506 TC1 a refused stock file answers with the reason of the server', async () => {
     const refusal = { code: 'VALIDATION', message: 'Save the file as UTF-8.' };
     const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(reply(refusal, 422));
 

@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { StockCheck } from '@loomtiq/contracts';
 import { Button, PlanTableCard, quantityText, StatusChip, type ChipTone } from '@loomtiq/ui/form';
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
 import { countText } from './integration-words';
-import { largestGapFirst, type StockCheckRow } from './stock-check-rows';
+import { largestDifferenceFirst, type StockCheckRow } from './stock-check-rows';
 
 /** A check can list thousands of rows, more than a page can draw at once. */
 const ROWS_AT_A_TIME = 100;
@@ -46,6 +46,7 @@ function CheckRow({ row }: { row: StockCheckRow }) {
 export function StockCheckTable({ rows }: { rows: StockCheck['rows'] }) {
   const t = useMessages();
   const [shownCount, setShownCount] = useState(ROWS_AT_A_TIME);
+  const sortedRows = useMemo(() => largestDifferenceFirst(rows), [rows]);
   const hiddenCount = rows.length - shownCount;
   return (
     <PlanTableCard
@@ -76,11 +77,9 @@ export function StockCheckTable({ rows }: { rows: StockCheck['rows'] }) {
           </tr>
         </thead>
         <tbody>
-          {largestGapFirst(rows)
-            .slice(0, shownCount)
-            .map((row) => (
-              <CheckRow key={`${row.itemCode}:${row.locationCode}`} row={row} />
-            ))}
+          {sortedRows.slice(0, shownCount).map((row) => (
+            <CheckRow key={`${row.itemCode}:${row.locationCode}`} row={row} />
+          ))}
         </tbody>
       </table>
     </PlanTableCard>

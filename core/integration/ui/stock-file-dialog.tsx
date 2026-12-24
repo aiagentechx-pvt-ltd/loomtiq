@@ -1,3 +1,4 @@
+import { stockSnapshotHeaders } from '@loomtiq/contracts';
 import { FormDialog, LockedFields, PlainDateField, Stack, TextField } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import { CheckProblem } from './check-problem';
@@ -17,8 +18,8 @@ export interface StockFileDialogProps {
 /** Takes the external system's stock file and the time it was read, shows its problems, and imports it. */
 export function StockFileDialog({ api, connectionId, commands, onCancel }: StockFileDialogProps) {
   const t = useMessages();
-  const upload = useStockFileUpload(api, connectionId);
-  const { draft, setDraft } = upload;
+  const upload = useStockFileUpload(api, connectionId, commands.dropRefusal);
+  const { draft, changeTakenAt } = upload;
   return (
     <FormDialog
       open
@@ -27,7 +28,7 @@ export function StockFileDialog({ api, connectionId, commands, onCancel }: Stock
       confirmDisabled={!upload.isClean || commands.sendAgain !== null}
       busy={commands.isBusy}
       onConfirm={() => {
-        const input = upload.commandOf();
+        const input = upload.importCommandOf();
         if (input !== null) {
           void commands.run({ kind: 'import', input });
         }
@@ -42,7 +43,7 @@ export function StockFileDialog({ api, connectionId, commands, onCancel }: Stock
             name="takenOn"
             required
             value={draft.date}
-            onChange={(date) => setDraft({ ...draft, date: date ?? '' })}
+            onChange={(date) => changeTakenAt({ date: date ?? '' })}
           />
           <TextField
             labelKey="integration.stockFile.time"
@@ -51,15 +52,14 @@ export function StockFileDialog({ api, connectionId, commands, onCancel }: Stock
             value={draft.time}
             error={upload.timeProblem}
             hint={t('integration.stockFile.timeHint', { timeZone: upload.timeZone })}
-            onChange={(time) => setDraft({ ...draft, time: time.trim() })}
+            onChange={(time) => changeTakenAt({ time: time.trim() })}
+            onBlur={upload.leaveTime}
           />
-          <StockFileField
-            file={upload.file}
-            error={upload.fileProblem}
-            onChoose={(file) => void upload.choose(file)}
-          />
+          <StockFileField file={upload.file} error={upload.fileProblem} onChoose={upload.choose} />
         </LockedFields>
-        <p className="lq-section-note">{t('integration.stockFile.headings')}</p>
+        <p className="lq-section-note">
+          {t('integration.stockFile.headings', stockSnapshotHeaders)}
+        </p>
         <StockFilePreview upload={upload} />
       </Stack>
     </FormDialog>

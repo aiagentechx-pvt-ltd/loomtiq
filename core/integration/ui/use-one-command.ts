@@ -48,6 +48,12 @@ export function useOneCommand<Command extends object, Result>(
     run,
     problem,
     clearProblem: () => setProblem(null),
+    /** For when a refusal is over. A command whose result is not known stays, and is offered again. */
+    dropRefusal: () => {
+      if (held === null) {
+        setProblem(null);
+      }
+    },
     isBusy,
     /** Null when the last command was judged, so there is nothing to send again. */
     sendAgain: held === null ? null : () => void run(held),

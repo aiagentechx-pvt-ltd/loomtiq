@@ -6,8 +6,8 @@ export type StockCheckRow = StockCheck['rows'][number];
 const TENTHS_IN_PERCENT = 10;
 const TENTHS_IN_WHOLE = 1000;
 
-/** What is between the two sides: all of it when one side has none, and nothing between two units. */
-function gapOf({ here, there, difference, result }: StockCheckRow): string | null {
+/** How large the difference is: the whole quantity when one side has none, and nothing in two units. */
+function differenceSizeOf({ here, there, difference, result }: StockCheckRow): string | null {
   if (result === 'unit_differs') {
     return null;
   }
@@ -15,15 +15,15 @@ function gapOf({ here, there, difference, result }: StockCheckRow): string | nul
   return quantity === null ? null : plainString(parseDecimal(quantity.value).abs());
 }
 
-/** The largest gap first. Rows in two units come last, because nothing says how far they are apart. */
-export function largestGapFirst(rows: readonly StockCheckRow[]): StockCheckRow[] {
+/** The largest difference first. Rows in two units come last, because nothing says how far they are apart. */
+export function largestDifferenceFirst(rows: readonly StockCheckRow[]): StockCheckRow[] {
   return rows
-    .map((row) => ({ row, gap: gapOf(row) }))
+    .map((row) => ({ row, size: differenceSizeOf(row) }))
     .sort((left, right) => {
-      if (left.gap === null || right.gap === null) {
-        return Number(left.gap === null) - Number(right.gap === null);
+      if (left.size === null || right.size === null) {
+        return Number(left.size === null) - Number(right.size === null);
       }
-      return compareDecimal(right.gap, left.gap);
+      return compareDecimal(right.size, left.size);
     })
     .map(({ row }) => row);
 }

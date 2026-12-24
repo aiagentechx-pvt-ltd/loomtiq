@@ -37,7 +37,7 @@ function IssuesTable({ issues }: { issues: readonly StockSnapshotIssue[] }) {
         </thead>
         <tbody>
           {issues.map((issue) => (
-            <tr key={`${issue.rowNumber}:${issue.field ?? ''}:${issue.code}`}>
+            <tr key={`${issue.rowNumber}:${issue.field ?? ''}:${issue.message}`}>
               <td>{issue.rowNumber}</td>
               <td>{fieldText(issue.field)}</td>
               <td>{textOrDash(issue.value)}</td>
@@ -78,22 +78,28 @@ function PreviewResult({ preview }: { preview: StockSnapshotPreview }) {
 }
 
 /** What the server found in the file. Nothing is stored yet. */
-export function StockFilePreview({ upload }: { upload: StockFileUploadState }) {
+export function StockFilePreview({
+  upload: { previewState, retryPreview },
+}: {
+  upload: StockFileUploadState;
+}) {
   const t = useMessages();
-  if (upload.isPreviewing) {
-    return <LoadingState />;
+  switch (previewState.kind) {
+    case 'incomplete':
+      return null;
+    case 'loading':
+      return <LoadingState />;
+    case 'failed':
+      return (
+        <InlineAlert
+          tone="error"
+          title={t('integration.stockFile.previewFailed')}
+          action={{ label: t('list.error.retry'), onClick: retryPreview, button: true }}
+        />
+      );
+    case 'refused':
+      return <InlineAlert tone="error" title={previewState.reason} />;
+    case 'read':
+      return <PreviewResult preview={previewState.preview} />;
   }
-  if (upload.hasPreviewFailed) {
-    return (
-      <InlineAlert
-        tone="error"
-        title={t('integration.stockFile.previewFailed')}
-        action={{ label: t('list.error.retry'), onClick: upload.retryPreview, button: true }}
-      />
-    );
-  }
-  if (upload.refusal !== null) {
-    return <InlineAlert tone="error" title={upload.refusal} />;
-  }
-  return upload.preview === null ? null : <PreviewResult preview={upload.preview} />;
 }

@@ -38,7 +38,7 @@ function textOf(problem: CommandProblem): string {
 
 /** The import of a stock file and the check, one at a time. */
 export function useCheckCommands(api: CheckCommandsApi, onDone: (command: CheckCommand) => void) {
-  const { run, problem, clearProblem, isBusy, sendAgain } = useOneCommand(
+  const { run, problem, dropRefusal, isBusy, sendAgain } = useOneCommand(
     (command: CheckCommand) => post(api, command),
     { onDone },
   );
@@ -46,7 +46,7 @@ export function useCheckCommands(api: CheckCommandsApi, onDone: (command: CheckC
     run,
     problemText: problem === null ? null : textOf(problem),
     needsNewFile: problem?.kind === 'refused' && newFileCodes.includes(problem.failure.code),
-    clearProblem,
+    dropRefusal,
     isBusy,
     isLocked: isBusy || sendAgain !== null,
     sendAgain,

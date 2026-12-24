@@ -50,6 +50,7 @@ export function StockCheckResult({ check }: { check: StockCheck }) {
           // Another check starts again with the first rows.
           <StockCheckTable key={check.checkId} rows={check.rows} />
         )}
+        {/* Its 10 minutes are IN_FLIGHT_MARGIN_MS of application/stock-check.ts. */}
         <p className="lq-section-note">{t('integration.reconcile.inFlightNote')}</p>
         <p className="lq-section-note">{t('integration.reconcile.notSentNote')}</p>
       </SectionCard>

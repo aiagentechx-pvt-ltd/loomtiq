@@ -33,7 +33,7 @@ export function useDeliveryCommands(
 ) {
   const t = useMessages();
   const [sent, setSent] = useState<DeliveryCommand | null>(null);
-  const { run, problem, clearProblem, isBusy, sendAgain } = useOneCommand(
+  const { run, problem, dropRefusal, isBusy, sendAgain } = useOneCommand(
     (command: DeliveryCommand) => post(api, command),
     { onDone: onAccepted, onProblem },
   );
@@ -51,7 +51,7 @@ export function useDeliveryCommands(
       return run(command);
     },
     problemText: problem === null ? null : textOf(problem),
-    clearProblem,
+    dropRefusal,
     isBusy,
     isLocked: isBusy || sendAgain !== null,
     sendAgain,

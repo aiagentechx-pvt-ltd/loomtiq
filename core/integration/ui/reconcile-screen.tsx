@@ -92,11 +92,21 @@ function LatestCheck({ page: { latestCheck, reloadCheck } }: { page: ReconcilePa
 /** What stands above the check: why a command did not go through, and what is old or missing. */
 function PageNotices({ page }: { page: ReconcilePage }) {
   const t = useMessages();
-  const { choice, commands, isCheckOld, isUploadOpen, openUpload } = page;
+  const { choice, latestCheck, commands, hasNewFile, isUploadOpen, openUpload } = page;
+  const hasCheck = latestCheck.kind === 'ready' && latestCheck.rows.length > 0;
   return (
     <>
       {isUploadOpen ? null : <CheckProblem commands={commands} onUpload={openUpload} />}
-      {isCheckOld ? <InlineAlert tone="info" title={t('integration.reconcile.imported')} /> : null}
+      {hasNewFile ? (
+        <InlineAlert
+          tone="info"
+          title={t(
+            hasCheck
+              ? 'integration.reconcile.importedAfterCheck'
+              : 'integration.reconcile.imported',
+          )}
+        />
+      ) : null}
       {choice.loadKind === 'failed' ? (
         <InlineAlert
           tone="warning"
