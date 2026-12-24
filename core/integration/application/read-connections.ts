@@ -10,9 +10,10 @@ import {
   type ScopeResolver,
   type VerifiedAuthContext,
 } from '@loomtiq/tenancy';
-import type { z } from 'zod';
-import { findConnections, findFlows } from '../infra/connection-queries';
+import { z } from 'zod';
+import { findConnection, findConnections, findFlows } from '../infra/connection-queries';
 import type { ConnectionRow, FlowRow } from '../infra/connection-repository';
+import { connectionNotFound } from './connections';
 import type { IntegrationPorts } from './ports';
 
 /** Who is reading: reads see the branches of the caller's scope. */
@@ -21,6 +22,21 @@ export interface IntegrationReadCaller {
   readonly auth: VerifiedAuthContext;
   readonly resolver: ScopeResolver;
   readonly ports: Pick<IntegrationPorts, 'adapters' | 'branchCodes'>;
+}
+
+const connectionIdSchema = z.uuid();
+
+/** A connection the caller may see. An id that is no uuid names none. */
+export async function connectionInScope(
+  tx: AppDatabase,
+  connectionId: string,
+): Promise<ConnectionRow> {
+  const isId = connectionIdSchema.safeParse(connectionId).success;
+  const found = isId ? await findConnection(tx, connectionId) : undefined;
+  if (!found) {
+    throw connectionNotFound(connectionId);
+  }
+  return found;
 }
 
 /** The adapters this deployment installs, with the form of each. */

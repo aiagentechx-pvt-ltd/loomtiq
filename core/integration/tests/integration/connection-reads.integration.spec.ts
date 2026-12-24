@@ -1,36 +1,19 @@
 import { adaptersSchema, connectionsSchema } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
-import { asUser, auditEntryProbe, type SeededUser } from '@loomtiq/testing';
+import { asUser, auditEntryProbe } from '@loomtiq/testing';
 import { testConnection } from '../../application/connection-test';
-import {
-  readAdapters,
-  readConnections,
-  type IntegrationReadCaller,
-} from '../../application/read-connections';
-import type { IntegrationAdapter } from '../../index';
+import { readAdapters, readConnections } from '../../application/read-connections';
 import {
   administrator,
   connectBranch,
   installed,
+  reader,
   refusalOf,
   storedConnection,
   switchFlow,
 } from './connection-fixture';
 import { branchOf, database, home } from './setup-fixture';
 import { testAdapter } from './test-adapter';
-
-function reader(
-  user: SeededUser = administrator(),
-  adapter: IntegrationAdapter = testAdapter(),
-): IntegrationReadCaller {
-  const codes = new Map(home().branches.map((branch) => [branch.id, branch.code]));
-  return {
-    db: database.app,
-    auth: { tenantId: user.tenantId, userId: user.id, assignment: user.assignment },
-    resolver: database.resolver,
-    ports: { ...installed(adapter), branchCodes: () => Promise.resolve(codes) },
-  };
-}
 
 const auditCount = () => asUser(database, administrator(), (tx) => tx.$count(auditEntryProbe));
 

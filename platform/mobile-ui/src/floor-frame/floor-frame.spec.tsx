@@ -60,7 +60,7 @@ it('MUI-FA01 TC2 a back button named from the catalogue calls onPress', async ()
 
 it('MUI-FA01 TC3 the title and subtitle fill in their values', async () => {
   await renderFrame({
-    titleKey: 'floor.home.greeting',
+    titleKey: 'shell.home.greeting.morning',
     titleValues: { name: 'Ravi' },
     subtitleKey: 'floor.header.subtitle',
     subtitleValues: { unit: 'P03', gate: 'Main gate' },

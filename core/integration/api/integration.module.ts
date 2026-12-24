@@ -14,6 +14,7 @@ import { AdapterController } from './adapter.controller';
 import { ConnectionController } from './connection.controller';
 import type { IntegrationDeps } from './deps';
 import { IntegrationController } from './integration.controller';
+import { MappingController } from './mapping.controller';
 import { ReconciliationController } from './reconciliation.controller';
 import { INTEGRATION_DEPS, INTEGRATION_OWNS_POOL, INTEGRATION_POOL } from './tokens';
 
@@ -44,6 +45,7 @@ export class IntegrationModule {
         IntegrationController,
         AdapterController,
         ConnectionController,
+        MappingController,
         ReconciliationController,
       ],
       providers: [

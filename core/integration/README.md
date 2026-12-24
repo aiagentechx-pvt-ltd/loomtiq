@@ -15,6 +15,7 @@ The module sends the stock documents of a branch to the external system that kee
 | Connection          | The setup of one branch's link to one external system: its adapter, settings, retry waits, sandbox switch and state. One per branch. Table `integration.connection`.                                                                        |
 | Adapter             | The code that talks to one kind of external system. It lives outside this module, and a connection names it by its key.                                                                                                                     |
 | Connection test     | A try of the stored settings by the adapter, as a list of steps that each say ok or failed. It is not stored.                                                                                                                               |
+| Entry limit         | The most decimals a quantity may have in a unit where it is entered, in a branch that has a connection.                                                                                                                                     |
 | Flow                | One kind of document sent on a connection, such as goods receipts or transfers. It is on, paused or off, and sends only events posted since it was switched on. Table `integration.flow`.                                                   |
 | Sandbox switch      | While on, documents go to the adapter's sandbox and nothing reaches the real target.                                                                                                                                                        |
 | Unit mapping        | The external system's code for one unit, and the decimals it keeps for it. Insert-only. Table `integration.unit_mapping`.                                                                                                                   |
@@ -38,17 +39,19 @@ The module sends the stock documents of a branch to the external system that kee
 
 ## Routes
 
-| Route                                                           | Permission                        | What it does                                                                                             |
-| --------------------------------------------------------------- | --------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `GET /v1/integration/adapters`                                  | `integration.connection.view`     | The adapters this deployment installs, with the settings form of each.                                   |
-| `GET /v1/integration/connections`                               | `integration.connection.view`     | The connections of the caller's branches, each with its flows.                                           |
-| `POST /v1/integration/connections/{id}/test`                    | `integration.connection.save`     | Tries the adapter with the stored settings and answers its steps. Stores nothing.                        |
-| `POST /v1/integration/connections`                              | `integration.connection.save`     | Connects the active branch. Every flow of the adapter starts off.                                        |
-| `POST /v1/integration/connections/{id}`                         | `integration.connection.save`     | Changes the name, the settings, the sandbox switch, the waits and the limits. The adapter never changes. |
-| `POST /v1/integration/connections/{id}/state`                   | `integration.connection.save`     | Pauses or resumes the connection. While paused, documents queue and are not sent.                        |
-| `POST /v1/integration/connections/{id}/flows/{flowKey}`         | `integration.connection.save`     | Switches one flow on, paused or off, and raises the connection's version.                                |
-| `POST /v1/integration/connections/{id}/stock-snapshots/preview` | `integration.reconciliation.save` | Names the problems of an uploaded stock file. Stores nothing.                                            |
-| `POST /v1/integration/connections/{id}/stock-snapshots`         | `integration.reconciliation.save` | Stores an uploaded stock file with its lines. Refuses a file with any problem.                           |
+| Route                                                           | Permission                        | What it does                                                                                                                                                                |
+| --------------------------------------------------------------- | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /v1/integration/adapters`                                  | `integration.connection.view`     | The adapters this deployment installs, with the settings form of each.                                                                                                      |
+| `GET /v1/integration/connections`                               | `integration.connection.view`     | The connections of the caller's branches, each with its flows.                                                                                                              |
+| `POST /v1/integration/connections/{id}/test`                    | `integration.connection.save`     | Tries the adapter with the stored settings and answers its steps. Stores nothing.                                                                                           |
+| `POST /v1/integration/connections`                              | `integration.connection.save`     | Connects the active branch. Every flow of the adapter starts off.                                                                                                           |
+| `POST /v1/integration/connections/{id}`                         | `integration.connection.save`     | Changes the name, the settings, the sandbox switch, the waits and the limits. The adapter never changes.                                                                    |
+| `POST /v1/integration/connections/{id}/state`                   | `integration.connection.save`     | Pauses or resumes the connection. While paused, documents queue and are not sent.                                                                                           |
+| `GET /v1/integration/connections/{id}/unit-mappings`            | `integration.mapping.view`        | The unit mappings in force, with who saved them and when.                                                                                                                   |
+| `POST /v1/integration/connections/{id}/unit-mappings`           | `integration.mapping.save`        | Saves the whole set of unit mappings as a new version. The `version` it answers is the connection's, raised by one, not the set's: read the set again before the next save. |
+| `POST /v1/integration/connections/{id}/flows/{flowKey}`         | `integration.connection.save`     | Switches one flow on, paused or off, and raises the connection's version.                                                                                                   |
+| `POST /v1/integration/connections/{id}/stock-snapshots/preview` | `integration.reconciliation.save` | Names the problems of an uploaded stock file. Stores nothing.                                                                                                               |
+| `POST /v1/integration/connections/{id}/stock-snapshots`         | `integration.reconciliation.save` | Stores an uploaded stock file with its lines. Refuses a file with any problem.                                                                                              |
 
 A change finds its connection by id in any branch of the caller's scope, not only the active one. The api host does not register the module yet (#501), so these routes are not served until then.
 
@@ -69,6 +72,16 @@ A form upload with the fields `file`, `takenAt` and, for an import, `commandId`.
 ## Ports and adapters
 
 `IntegrationModule.register` takes the database, the permission catalogue, the scope resolver, and `ports`: what this module reads from others, and the installed adapters (`application/ports.ts`). An adapter implements `IntegrationAdapter` (`application/adapter-port.ts`) in a module of its own, which imports only `@loomtiq/integration` and `@loomtiq/contracts`.
+
+## Decimals where a quantity is entered
+
+`entryDecimalsLimits(ports, tx, { scope, branchId, unitCodes })` tells a module that takes in quantities how many decimals each unit may have in a branch. It answers one of three things for each unit:
+
+- `not_connected`: the branch has no connection, so this module sets no limit.
+- `limit`: the smaller of our decimals and the external system's.
+- `unit_not_mapped`: the branch is connected and the unit has no mapping. The caller refuses the quantity, because it could never be sent.
+
+A connected branch therefore refuses every unit until its mappings are saved, also while the connection is paused or its flows are off. Map the units when you connect a branch.
 
 ## Permissions
 
@@ -98,8 +111,11 @@ The screens are in `ui/` and talk to the server through one port, `IntegrationAp
 | `adapter_unknown`                                       | The deployment does not install the adapter this connection names. Pausing the connection, pausing a flow that is on, and switching a flow off still work.                              |
 | `adapter_settings_invalid`                              | The adapter refused a setting. The field is `settings.<key>`, and its message says why.                                                                                                 |
 | `connection_not_found`                                  | The id is wrong, or the connection is in a branch outside the caller's scope.                                                                                                           |
-| `connection_changed`                                    | Someone saved the connection, or switched a flow, after it was opened. Reload it and try again.                                                                                         |
+| `connection_changed`                                    | Someone saved the connection or its unit mappings, or switched a flow, after it was opened. Reload it and try again.                                                                    |
 | A test answers one failed step, `connection_test`       | The adapter failed, or gave no answer within 25 seconds or the connection's own limit when that is shorter. The step's message says which.                                              |
+| `unit_unknown`                                          | The unit is not in our unit list. The refused row is named, `rows.<index>.unit`.                                                                                                        |
+| `unit_mappings_changed`                                 | Someone saved the set after it was opened. Reload it and try again.                                                                                                                     |
+| A quantity is refused because its unit is not mapped    | The branch is connected and the set in force has no mapping for the unit. Add it and save the set.                                                                                      |
 | `flow_not_supported`                                    | The adapter does not list this flow in its capabilities.                                                                                                                                |
 | `42501` when a unit mapping or an attempt is updated    | Both tables are append-only. Save a new version of the set, or a new attempt.                                                                                                           |
 | `run_open_connection_uidx`                              | The connection has an open run. When its `lease_until` has passed, close that run first.                                                                                                |

@@ -1,10 +1,8 @@
 import { connectionTestSchema, type ConnectionTest } from '@loomtiq/contracts';
 import { withScopedTransaction } from '@loomtiq/tenancy';
-import { z } from 'zod';
-import { findConnection } from '../infra/connection-queries';
 import type { AdapterTarget, IntegrationAdapter } from './adapter-port';
-import { connectionNotFound, installedAdapter } from './connections';
-import type { IntegrationReadCaller } from './read-connections';
+import { installedAdapter } from './connections';
+import { connectionInScope, type IntegrationReadCaller } from './read-connections';
 import { MS_PER_SECOND, withinTimeLimit } from './time-limit';
 
 /** Below the 30 seconds after which the web client gives up, so the person still sees an answer. */
@@ -13,7 +11,6 @@ const CONNECTION_TEST_TIMEOUT_MS = 25_000;
 const UNFINISHED_STEP = 'connection_test';
 
 const stepsSchema = connectionTestSchema.shape.steps;
-const connectionIdSchema = z.uuid();
 
 /** How long a test waits for the adapter: the connection's own limit, when that is shorter. */
 export function testLimitMs(adapterTimeoutSeconds: number): number {
@@ -44,15 +41,9 @@ export async function testConnection(
   caller: IntegrationReadCaller,
   connectionId: string,
 ): Promise<ConnectionTest> {
-  if (!connectionIdSchema.safeParse(connectionId).success) {
-    throw connectionNotFound(connectionId);
-  }
   const found = await withScopedTransaction(caller.db, caller.auth, caller.resolver, (tx) =>
-    findConnection(tx, connectionId),
+    connectionInScope(tx, connectionId),
   );
-  if (!found) {
-    throw connectionNotFound(connectionId);
-  }
   const { tenantId, settings, sandbox, adapterTimeoutSeconds } = found;
   const steps = await testSteps(
     installedAdapter(caller.ports, found.adapterKey),

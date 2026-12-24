@@ -3636,7 +3636,6 @@ export const en = {
   'floor.off.withInbox': 'Comes with the gate pass inbox',
   'floor.off.noHardware': 'No hardware chosen yet',
   'floor.idle.signedOut': 'Signed out after {minutes} min idle',
-  'floor.home.greeting': 'Good morning, {name}',
   'floor.home.queue.title': 'Your queue',
   'floor.home.queue.gatePasses': 'Gate passes to approve',
   'floor.home.queue.vehicles': 'Vehicles on site',
