@@ -18,8 +18,8 @@ export interface DueFilter {
 /**
  * Due, and no reversal of a delivery that is still open. An original that waits, or stopped, holds
  * its reversal back, so the reversal never overtakes it (design section 8). An ordering key has no
- * other deliveries than those two, so creation times, which two servers can stamp out of order,
- * are not needed.
+ * other deliveries: routing sends one event of a movement, and a movement is reversed once. The
+ * creation times are not compared, because two servers can stamp them out of order.
  */
 function isDueHead(tx: AppDatabase, { connectionId, flowKeys, at }: DueFilter) {
   const original = alias(delivery, 'original');
@@ -32,7 +32,7 @@ function isDueHead(tx: AppDatabase, { connectionId, flowKeys, at }: DueFilter) {
         eq(original.connectionId, delivery.connectionId),
         eq(original.orderingKey, delivery.orderingKey),
         eq(original.sourceMovementId, delivery.orderingKey),
-        ne(original.id, delivery.id),
+        ne(delivery.sourceMovementId, delivery.orderingKey),
         notInArray(original.status, [...finalStatuses]),
       ),
     );

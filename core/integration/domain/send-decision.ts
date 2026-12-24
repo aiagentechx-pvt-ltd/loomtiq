@@ -2,16 +2,17 @@ import type { DeliveryStatus, ErrorClass, OutboundRecord } from '@loomtiq/contra
 import { checkRecordDecimals, type UnitDecimalsProblem } from './unit-decimals';
 
 /** A delivery whose turn has come. */
-interface DueDelivery {
+type DueDelivery = {
   readonly documentCode: string | null;
-  readonly record: OutboundRecord | null;
-  /** Why there is none, when there is none. */
-  readonly noRecordReason: string;
   readonly errorClass: ErrorClass | null;
   /** Where the last send went. Null before the first one. */
   readonly sandbox: boolean | null;
   readonly unitMappingsVersion: number | null;
-}
+} & DueRecord;
+
+/** What it sends, or why that could not be built. */
+export type DueRecord =
+  { readonly record: OutboundRecord } | { readonly record: null; readonly noRecordReason: string };
 
 /** The final delivery of the movement that a reversal undoes. */
 export interface OriginalDelivery {
