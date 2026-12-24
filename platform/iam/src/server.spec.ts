@@ -28,6 +28,8 @@ describe('#1236 a request the service cannot handle', () => {
 
   beforeAll(async () => {
     auth = createAuth(db, env);
+    // The library has tried the database, and logged that it failed, before a test reads the log.
+    await auth.$context;
     server = createHttpServer(auth, db, {
       trustedProxyHops: 0,
       environment: null,

@@ -108,7 +108,7 @@ async function answerAuthRequest(
     isWellFormed = true;
     const answer = await auth.handler(request);
     if (answer.status === 500) {
-      // The route answered its own error; the library has logged the kind of it at most.
+      // The route answered its own error, so its kind is not known here (platform/iam/AGENTS.md, Failed requests).
       logFailure(req, 'answered 500');
     }
     return answer;
