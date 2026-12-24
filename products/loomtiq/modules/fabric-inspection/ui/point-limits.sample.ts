@@ -1,5 +1,5 @@
 import type { StandardLimits, TenantLimits } from '@loomtiq/contracts';
-import type { PointLimitsApi } from './point-limits-api';
+import type { PointLimitsApi } from './http-point-limits-api';
 
 /** The four-point standard with no limits of the tenant's own, on a day of the sample. */
 export const samplePackLimits: StandardLimits = {

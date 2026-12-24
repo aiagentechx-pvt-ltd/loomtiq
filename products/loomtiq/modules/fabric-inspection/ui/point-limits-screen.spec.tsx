@@ -1,9 +1,9 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { StandardLimits } from '@loomtiq/contracts';
 import { UiKitProvider } from '@loomtiq/ui/shell';
-import type { LimitsOutcome } from './point-limits-api';
+import type { LimitsOutcome } from './http-point-limits-api';
 import { PointLimitsScreen } from './point-limits-screen';
 import {
   sampleOwnLimits,
@@ -36,6 +36,12 @@ const passField = () => screen.getByRole('textbox', { name: /A roll passes up to
 const toleranceField = () => screen.getByRole('textbox', { name: /within tolerance up to/ });
 const saveButton = () => screen.getByRole('button', { name: 'Save limits' });
 
+/** Opens the date picker and picks the day by its YYYY-MM-DD title. */
+async function chooseStart(day: string) {
+  await userEvent.click(screen.getByLabelText(/Applies from/));
+  fireEvent.click(await screen.findByTitle(day));
+}
+
 function refusal(code: string, fields?: { field: string; message: string }[]): LimitsOutcome {
   return { ok: false, failure: { code, message: `Refused with ${code}.`, fields } };
 }
@@ -63,12 +69,38 @@ describe('the point limits screen', () => {
     expect(cellsOf('A roll passes up to')).toEqual(['28', 'Yours 24.5']);
   });
 
-  it('#1222 TC17 names a limit that is not a number above zero and sends nothing', async () => {
+  it.each(['0', '28,5', 'abc', '015', '28.'])(
+    '#1222 TC17 names %s as no number above zero and sends nothing',
+    async (typed) => {
+      const { save, user } = await openScreen();
+      await user.type(passField(), typed);
+      await user.click(saveButton());
+      expect(screen.getByText('Enter a number above 0, such as 28 or 28.5.')).toBeInTheDocument();
+      expect(save).not.toHaveBeenCalled();
+    },
+  );
+
+  it('#1222 TC17 plans limits from the day that was chosen', async () => {
     const { save, user } = await openScreen();
-    await user.type(passField(), '0');
+    await user.type(passField(), '24');
+    await chooseStart('2026-12-28');
     await user.click(saveButton());
-    expect(screen.getByText('Enter a number above 0, such as 28 or 28.5.')).toBeInTheDocument();
-    expect(save).not.toHaveBeenCalled();
+    expect(save.mock.calls[0]?.[1]).toMatchObject({ validFrom: '2026-12-28' });
+    expect(await screen.findByRole('columnheader', { name: 'From 28 Dec 2026' })).toBeVisible();
+    expect(screen.getByText('The point limits are saved.')).toBeInTheDocument();
+  });
+
+  it('#1222 TC17 shows why the server refused the start date at the date, and keeps the entry', async () => {
+    const { save, user } = await openScreen();
+    save.mockResolvedValueOnce(
+      refusal('WRITE-001', [{ field: 'validFrom', message: 'The date cannot be in the past.' }]),
+    );
+    await user.type(passField(), '24');
+    await chooseStart('2026-12-01');
+    await user.click(saveButton());
+    expect(await screen.findAllByText('The date cannot be in the past.')).toHaveLength(1);
+    expect(passField()).toHaveValue('24');
+    expect(screen.queryByRole('button', { name: 'Reload the limits' })).toBeNull();
   });
 
   it('#1222 TC17 refuses a pass limit that reaches the standard tolerance limit', async () => {
@@ -94,9 +126,11 @@ describe('the point limits screen', () => {
     );
     await user.type(passField(), '30');
     await user.click(saveButton());
-    await screen.findByText('This limit was not accepted. Check it against the others.');
+    await screen.findByText(
+      'This limit was not accepted. It is too high or does not fit the other limits.',
+    );
     expect(passField()).toHaveAccessibleDescription(/not accepted/);
-    expect(screen.queryByRole('alert', { name: /Refused/ })).toBeNull();
+    expect(screen.queryByText('Not above the band before.')).toBeNull();
   });
 
   it('#1222 TC17 offers to read the limits again after somebody else changed them', async () => {
@@ -124,7 +158,7 @@ describe('the point limits screen', () => {
 
   it('#1222 TC17 returns to the standard values from today', async () => {
     const { clear, user } = await openScreen({ current: sampleOwnLimits });
-    await user.click(screen.getByRole('button', { name: 'Use the standard values' }));
+    await user.click(screen.getByRole('button', { name: 'Use the standard values from today' }));
     expect(clear).toHaveBeenCalledWith('four_point_woven', {
       commandId: expect.any(String),
       version: sampleOwnLimits.version,

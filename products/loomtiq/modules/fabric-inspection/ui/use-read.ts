@@ -1,27 +1,13 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
+import { useLoaded } from '@loomtiq/ui/form';
 
-export type ReadState<Value> =
-  { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; value: Value };
-
-/** One read, made when `load` changes and again on `reload`. Keep `load` stable between renders. */
+/** `useLoaded` with a `reload`. Keep `load` stable between renders. */
 export function useRead<Value>(load: () => Promise<Value>) {
-  const [state, setState] = useState<ReadState<Value>>({ kind: 'loading' });
-  const [asked, setAsked] = useState(0);
-  useEffect(() => {
-    let isStale = false;
-    setState({ kind: 'loading' });
-    load().then(
-      (value) => {
-        if (!isStale) setState({ kind: 'ready', value });
-      },
-      () => {
-        if (!isStale) setState({ kind: 'failed' });
-      },
-    );
-    return () => {
-      isStale = true;
-    };
-  }, [load, asked]);
-  const reload = useCallback(() => setAsked((count) => count + 1), []);
-  return { state, reload };
+  const [attempt, setAttempt] = useState(0);
+  const loadAttempt = useCallback(() => {
+    void attempt; // a new attempt makes a new load, so useLoaded reads again
+    return load();
+  }, [load, attempt]);
+  const reload = useCallback(() => setAttempt((count) => count + 1), []);
+  return { state: useLoaded(loadAttempt), reload };
 }

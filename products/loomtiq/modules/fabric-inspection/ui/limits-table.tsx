@@ -4,7 +4,7 @@ import { useMessages } from '@loomtiq/ui/shell';
 import { limitLabels, limitCodes } from './limits-draft';
 import { limitText } from './score-measures';
 
-/** The limit that applies: the tenant's own, marked in words, or the default. */
+/** The limit that applies: the tenant's own, marked in words, or the pack's. */
 function AppliedLimit({
   ownLimit,
   packLimit,
@@ -23,7 +23,7 @@ function AppliedLimit({
   );
 }
 
-/** Each limit with its default, the one in use now and, when a change is planned, the next one. */
+/** Each limit with the pack's value, the one in use now and, when a change is planned, the next one. */
 export function LimitsTable({ limits }: { limits: StandardLimits }) {
   const t = useMessages();
   const { packLimits, current, planned, label } = limits;
@@ -40,35 +40,33 @@ export function LimitsTable({ limits }: { limits: StandardLimits }) {
     return packLimit === undefined ? [] : [{ limitCode, packLimit }];
   });
   return (
-    <div className="lq-plan-table-scroll">
-      <table className="lq-plan-table" aria-label={label}>
-        <thead>
-          <tr>
-            <th scope="col">{t('inspection.limits.column.limit')}</th>
-            <th scope="col" className="lq-qty">
-              {t('inspection.limits.column.default')}
+    <table className="lq-plan-table" aria-label={label}>
+      <thead>
+        <tr>
+          <th scope="col">{t('inspection.limits.column.limit')}</th>
+          <th scope="col" className="lq-qty">
+            {t('inspection.limits.column.packLimit')}
+          </th>
+          {periods.map(({ key, title }) => (
+            <th key={key} scope="col" className="lq-qty">
+              {title}
             </th>
-            {periods.map(({ key, title }) => (
-              <th key={key} scope="col" className="lq-qty">
-                {title}
-              </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map(({ limitCode, packLimit }) => (
+          <tr key={limitCode}>
+            <td>{t(limitLabels[limitCode])}</td>
+            <td className="lq-qty">{limitText(packLimit)}</td>
+            {periods.map(({ key, own }) => (
+              <td key={key} className="lq-qty">
+                <AppliedLimit ownLimit={own?.limits[limitCode]} packLimit={packLimit} />
+              </td>
             ))}
           </tr>
-        </thead>
-        <tbody>
-          {rows.map(({ limitCode, packLimit }) => (
-            <tr key={limitCode}>
-              <td>{t(limitLabels[limitCode])}</td>
-              <td className="lq-qty">{limitText(packLimit)}</td>
-              {periods.map(({ key, own }) => (
-                <td key={key} className="lq-qty">
-                  <AppliedLimit ownLimit={own?.limits[limitCode]} packLimit={packLimit} />
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+        ))}
+      </tbody>
+    </table>
   );
 }

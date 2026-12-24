@@ -30,7 +30,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 
 ## Point limits screen
 
-`PointLimitsScreen` shows the standard value of each limit, the one in use now and a planned change (`design/screens/INS-PointLimits.dc.html`). A person with the edit right saves limits from a chosen day, returns to the standard values, or cancels a planned change. While a change is planned no other can be entered. When the answer to a change never came, the form is locked and "Send again" sends the same command.
+`PointLimitsScreen` shows the pack's value of each limit, which the screen calls the _standard value_, the one in use now and a planned change (`design/screens/INS-PointLimits.dc.html`). A person with the edit right saves limits from a chosen day, returns to the standard values, or cancels a planned change. While a change is planned no other can be entered. When the answer to a change never came, the form is locked and "Send again" sends the same command.
 
 ## Capture screen: finishing the lot
 

@@ -7,9 +7,9 @@ import type {
 } from '@loomtiq/contracts';
 import { useHeldCommand, useIntentCommandId } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
-import { refusalSentence, type WriteFailureBody } from '@loomtiq/write/envelope';
+import { refusalSentence, WriteErrorCode, type WriteFailureBody } from '@loomtiq/write/envelope';
 import { refusedLimits, type LimitProblems } from './limits-draft';
-import type { LimitsOutcome, PointLimitsApi } from './point-limits-api';
+import type { LimitsOutcome, PointLimitsApi } from './http-point-limits-api';
 
 /** A save or a clear, kept whole so that a retry sends the same one. */
 type LimitsChange =
@@ -20,10 +20,24 @@ interface ChangeFailure {
   /** For the whole change; null when each reason is at its field. */
   words: string | null;
   fields: LimitProblems;
+  /** Why the start date was refused, in the server's words. */
+  dateWords?: string;
+  /** The version is old: the same change would be refused again until the limits are read again. */
+  isStale?: boolean;
 }
 
-/** The write API's code for a change made on an old version. */
-const STALE_VERSION_CODE = 'WRITE-003';
+type Messages = ReturnType<typeof useMessages>;
+
+function failureOf(refusal: WriteFailureBody, t: Messages): ChangeFailure {
+  if (refusal.code === WriteErrorCode.conflict) {
+    return { words: t('inspection.limits.error.stale'), fields: {}, isStale: true };
+  }
+  const refused = refusal.fields ?? [];
+  const fields = refusedLimits(refused);
+  const dateWords = refused.find(({ field }) => field === 'validFrom')?.message;
+  const isAtFields = dateWords !== undefined || Object.keys(fields).length > 0;
+  return { words: isAtFields ? null : refusalSentence(refusal), fields, dateWords };
+}
 
 export interface LimitsChangeOptions {
   api: PointLimitsApi;
@@ -44,14 +58,6 @@ export function useLimitsChange({ api, limits, onChanged }: LimitsChangeOptions)
   const [isBusy, setIsBusy] = useState(false);
   const { standardCode, current } = limits;
 
-  function failureOf(refusal: WriteFailureBody): ChangeFailure {
-    if (refusal.code === STALE_VERSION_CODE) {
-      return { words: t('inspection.limits.error.stale'), fields: {} };
-    }
-    const fields = refusedLimits(refusal.fields ?? []);
-    return { words: Object.keys(fields).length > 0 ? null : refusalSentence(refusal), fields };
-  }
-
   function post(change: LimitsChange): Promise<LimitsOutcome> {
     return change.kind === 'save'
       ? api.save(standardCode, change.command)
@@ -67,7 +73,7 @@ export function useLimitsChange({ api, limits, onChanged }: LimitsChangeOptions)
         ids.finish();
         onChanged();
       } else {
-        setFailure(failureOf(outcome.failure));
+        setFailure(failureOf(outcome.failure, t));
       }
     } catch (error) {
       setFailure({ words: notJudgedWords(error), fields: {} });
@@ -82,8 +88,8 @@ export function useLimitsChange({ api, limits, onChanged }: LimitsChangeOptions)
     return perform({ kind: 'save', command: { commandId, ...entry, version } });
   }
 
-  /** From today the defaults stand again. */
-  function returnToDefaults(version: number) {
+  /** From today the pack's limits stand again. */
+  function returnToPackLimits(version: number) {
     const commandId = ids.commandIdFor(JSON.stringify(['clear', version]));
     return perform({ kind: 'clear', command: { commandId, version } });
   }
@@ -97,12 +103,12 @@ export function useLimitsChange({ api, limits, onChanged }: LimitsChangeOptions)
 
   return {
     save,
-    returnToDefaults,
+    returnToPackLimits,
     cancelPlanned,
     /** Sends the change whose result is not known; null when there is none. */
     sendAgain: held === null ? null : () => perform(held),
     failure,
-    isBusy,
+    dismissFailure: () => setFailure(null),
     isLocked: isBusy || held !== null,
   };
 }

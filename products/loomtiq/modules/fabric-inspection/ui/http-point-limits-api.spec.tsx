@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { httpPointLimitsApi } from './point-limits-api';
+import { httpPointLimitsApi } from './http-point-limits-api';
 import { sampleOwnLimits, samplePackLimits } from './point-limits.sample';
 
 const commandId = '0199b2a0-7c31-7abc-8def-000000000001';
@@ -20,17 +20,17 @@ describe('the point limits client', () => {
 
   it('#1222 TC17 fails a read the server did not answer', async () => {
     await expect(httpPointLimitsApi(answering(500, {})).standards()).rejects.toThrow(
-      '/v1/quality/standard-limits answered 500',
+      'The point limits could not be loaded.',
     );
   });
 
-  it('#1222 TC17 puts a save and returns the limits that were stored', async () => {
+  it('#1222 TC17 posts a save and returns the limits that were stored', async () => {
     const fetchImpl = answering(200, { ['data']: sampleOwnLimits });
     await expect(
       httpPointLimitsApi(fetchImpl).save('four_point_woven', saveCommand),
     ).resolves.toEqual({ ok: true, result: sampleOwnLimits });
     expect(fetchImpl.mock.calls[0]?.[1]).toMatchObject({
-      method: 'PUT',
+      method: 'POST',
       body: JSON.stringify(saveCommand),
     });
   });

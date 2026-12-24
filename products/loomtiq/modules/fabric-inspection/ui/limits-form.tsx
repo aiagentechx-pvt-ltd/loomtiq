@@ -22,7 +22,7 @@ interface LimitFieldsProps {
   onChange: (draft: LimitsDraft) => void;
 }
 
-/** One field per limit the standard has, with its default as the hint. */
+/** One field per limit the standard has, with the pack's value as the hint. */
 function LimitFields({ limits, draft, problems, disabled, onChange }: LimitFieldsProps) {
   const t = useMessages();
   const { standardCode, packLimits } = limits;
@@ -39,11 +39,41 @@ function LimitFields({ limits, draft, problems, disabled, onChange }: LimitField
         value={draft[limitCode]}
         disabled={disabled}
         errorKey={problems[limitCode]}
-        hint={t('inspection.limits.form.default', { limit: limitText(packLimit) })}
+        hint={t('inspection.limits.form.packLimit', { limit: limitText(packLimit) })}
         onChange={(limit) => onChange({ ...draft, [limitCode]: limit })}
       />
     );
   });
+}
+
+interface LimitActionsProps {
+  current: StandardLimits['current'];
+  change: LimitsFormProps['change'];
+  canSave: boolean;
+  onSave: () => void;
+}
+
+/** Save, and the way back to the pack's values for a tenant that has its own. */
+function LimitActions({ current, change, canSave, onSave }: LimitActionsProps) {
+  const t = useMessages();
+  return (
+    <ActionBar
+      start={
+        current === null ? null : (
+          <Button
+            disabled={change.isLocked}
+            onClick={() => void change.returnToPackLimits(current.version)}
+          >
+            {t('inspection.limits.form.returnToPackLimits')}
+          </Button>
+        )
+      }
+    >
+      <Button primary disabled={change.isLocked || !canSave} onClick={onSave}>
+        {t('inspection.limits.form.save')}
+      </Button>
+    </ActionBar>
+  );
 }
 
 export interface LimitsFormProps {
@@ -51,7 +81,7 @@ export interface LimitsFormProps {
   change: ReturnType<typeof useLimitsChange>;
 }
 
-/** The limits to save and the day they start. An empty limit stands for the default. */
+/** The limits to save and the day they start. An empty limit stands for the pack's value. */
 export function LimitsForm({ limits, change }: LimitsFormProps) {
   const t = useMessages();
   const { current, packLimits, asOf } = limits;
@@ -60,7 +90,11 @@ export function LimitsForm({ limits, change }: LimitsFormProps) {
   const [problems, setProblems] = useState<LimitProblems>({});
   const typed = typedLimits(draft);
 
+  const dateProblem =
+    validFrom === null ? t('inspection.limits.error.date') : change.failure?.dateWords;
+
   function save() {
+    change.dismissFailure();
     const found = problemsOf(draft, packLimits);
     setProblems(found);
     if (Object.keys(found).length === 0 && validFrom !== null) {
@@ -86,30 +120,16 @@ export function LimitsForm({ limits, change }: LimitsFormProps) {
             required
             value={validFrom ?? undefined}
             disabled={change.isLocked}
-            error={validFrom === null ? t('inspection.limits.error.date') : undefined}
+            error={dateProblem}
             onChange={setValidFrom}
           />
         </div>
-        <ActionBar
-          start={
-            current === null ? null : (
-              <Button
-                disabled={change.isLocked}
-                onClick={() => void change.returnToDefaults(current.version)}
-              >
-                {t('inspection.limits.form.returnToDefaults')}
-              </Button>
-            )
-          }
-        >
-          <Button
-            primary
-            disabled={change.isLocked || Object.keys(typed).length === 0}
-            onClick={save}
-          >
-            {t('inspection.limits.form.save')}
-          </Button>
-        </ActionBar>
+        <LimitActions
+          current={current}
+          change={change}
+          canSave={Object.keys(typed).length > 0}
+          onSave={save}
+        />
       </Stack>
     </SectionCard>
   );

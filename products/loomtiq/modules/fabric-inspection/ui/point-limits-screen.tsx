@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import type { StandardLimits, StandardPackLimits } from '@loomtiq/contracts';
 import {
   EmptyState,
@@ -8,11 +8,12 @@ import {
   LoadingState,
   SectionCard,
   Stack,
+  StatusToast,
 } from '@loomtiq/ui/form';
 import { PageFrame, useMessages, type Crumb } from '@loomtiq/ui/shell';
 import { LimitsForm } from './limits-form';
 import { LimitsTable } from './limits-table';
-import type { PointLimitsApi } from './point-limits-api';
+import type { PointLimitsApi } from './http-point-limits-api';
 import { useLimitsChange } from './use-limits-change';
 import { useRead } from './use-read';
 
@@ -27,31 +28,28 @@ export interface PointLimitsScreenProps {
 interface LimitsPanelProps extends PointLimitsScreenProps {
   limits: StandardLimits;
   reload: () => void;
+  /** Runs once a change is saved. */
+  onChanged: () => void;
 }
 
 /** The limits of one standard, and the form that changes them unless a change is already planned. */
-function LimitsPanel({ api, canEdit, limits, reload }: LimitsPanelProps) {
+function LimitsPanel({ api, canEdit, limits, reload, onChanged }: LimitsPanelProps) {
   const t = useMessages();
-  const change = useLimitsChange({ api, limits, onChanged: reload });
+  const change = useLimitsChange({ api, limits, onChanged });
   const { planned } = limits;
   const { failure, sendAgain } = change;
+  const readAgain = failure?.isStale
+    ? { label: t('inspection.limits.reload'), onClick: reload, button: true }
+    : undefined;
+  const failureAction =
+    sendAgain === null
+      ? readAgain
+      : { label: t('inspection.limits.sendAgain'), onClick: () => void sendAgain(), button: true };
   return (
     <>
       <SectionCard title={limits.label}>
         {failure?.words ? (
-          <InlineAlert
-            tone="error"
-            title={failure.words}
-            action={
-              sendAgain === null
-                ? { label: t('inspection.limits.reload'), onClick: reload, button: true }
-                : {
-                    label: t('inspection.limits.sendAgain'),
-                    onClick: () => void sendAgain(),
-                    button: true,
-                  }
-            }
-          />
+          <InlineAlert tone="error" title={failure.words} action={failureAction} />
         ) : null}
         {planned === null ? null : (
           <InlineAlert
@@ -81,24 +79,36 @@ function StandardSection({
   standard,
   ...screen
 }: PointLimitsScreenProps & { standard: StandardPackLimits }) {
+  const t = useMessages();
   const { api } = screen;
   const { standardCode, label } = standard;
   const { state, reload } = useRead(useCallback(() => api.read(standardCode), [api, standardCode]));
-  if (state.kind === 'ready') {
-    return <LimitsPanel limits={state.value} reload={reload} {...screen} />;
+  const [savedNotice, setSavedNotice] = useState(0);
+  function showSaved() {
+    setSavedNotice((count) => count + 1);
+    reload();
   }
   return (
-    <SectionCard title={label}>
-      {state.kind === 'loading' ? (
-        <LoadingState />
+    <>
+      {state.kind === 'ready' ? (
+        <LimitsPanel limits={state.value} reload={reload} onChanged={showSaved} {...screen} />
       ) : (
-        <ErrorState titleKey="inspection.limits.error.load" onRetry={reload} />
+        <SectionCard title={label}>
+          {state.kind === 'loading' ? (
+            <LoadingState />
+          ) : (
+            <ErrorState titleKey="inspection.limits.error.load" onRetry={reload} />
+          )}
+        </SectionCard>
       )}
-    </SectionCard>
+      <StatusToast key={savedNotice} open={savedNotice > 0} onClose={() => setSavedNotice(0)}>
+        {t('inspection.limits.saved')}
+      </StatusToast>
+    </>
   );
 }
 
-/** The point limits of the tenant: the defaults, what applies now, and a change from a chosen day. */
+/** The point limits of the tenant: the pack's, what applies now, and a change from a chosen day. */
 export function PointLimitsScreen({ api, canEdit }: PointLimitsScreenProps) {
   const t = useMessages();
   const { state, reload } = useRead(useCallback(() => api.standards(), [api]));

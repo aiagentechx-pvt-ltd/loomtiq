@@ -12,12 +12,15 @@ export const limitLabels = {
   lot_average: 'inspection.limits.lot_average',
 } as const satisfies Record<LimitCode, MessageKey>;
 
-/** What the person typed for each limit. Empty stands for the default. */
+/** What the person typed for each limit. Empty stands for the pack's value. */
 export type LimitsDraft = Readonly<Record<LimitCode, string>>;
 export type LimitProblems = Partial<Record<LimitCode, MessageKey>>;
 
-const limitSchema = limitsByCodeSchema.valueType.refine((limit) => compareDecimal(limit, '0') > 0);
 const LIMIT_FIELD = /^limits\.(.+)$/;
+
+/** A decimal above zero. The format comes first: text that is no decimal cannot be compared. */
+const isLimit = (text: string) =>
+  limitsByCodeSchema.valueType.safeParse(text).success && compareDecimal(text, '0') > 0;
 
 export function draftOf(current: TenantLimits | null): LimitsDraft {
   return {
@@ -42,9 +45,7 @@ export function problemsOf(
   packLimits: StandardLimits['packLimits'],
 ): LimitProblems {
   const typed = typedLimits(draft);
-  const unreadable = Object.keys(typed).filter(
-    (limitCode) => !limitSchema.safeParse(typed[limitCode]).success,
-  );
+  const unreadable = Object.keys(typed).filter((limitCode) => !isLimit(typed[limitCode] ?? ''));
   if (unreadable.length > 0) {
     return Object.fromEntries(
       unreadable.map((limitCode) => [limitCode, 'inspection.limits.error.number']),
@@ -54,6 +55,7 @@ export function problemsOf(
   if (pass === undefined || tolerance === undefined || compareDecimal(pass, tolerance) < 0) {
     return {};
   }
+  // The pack's own limits always rise, so a typed limit is wrong: pass if typed, else tolerance.
   return typed['unit_pass'] === undefined
     ? { unit_tolerance: 'inspection.limits.error.toleranceTooLow' }
     : { unit_pass: 'inspection.limits.error.passTooHigh' };
