@@ -69,6 +69,16 @@ A refusal of this module answers 422 with a code of `integrationSetupErrors` in 
 
 A connected branch therefore refuses every unit until its mappings are saved, also while the connection is paused or its flows are off. Map the units when you connect a branch.
 
+## Intake
+
+`takeOutboxEvents(caller, ports, connectionId)` runs one pass for a connection. The worker of #497 calls it; it calls no adapter.
+
+- It starts 10 minutes before the cursor, because a posting that commits late has an earlier instant than ones already read. An event that has a delivery on its flow already is left alone. It never reads from before the first flow was switched on.
+- It reads pages of 100 events. Each page is read first, and then stored with the cursor in one command. A pass stops after about 1,000 new events, and the next one goes on from there. A pass that finds nothing new writes nothing.
+- A flow that is on or paused takes the events posted since it was last switched on. What was posted while it was off is never sent, also after it is switched on again.
+- A reversal is taken only when its original has a delivery on this connection.
+- An event whose record cannot be built becomes a delivery with status `error` and no record, so one bad document does not stop the others.
+
 ## Permissions
 
 A role can hold `integration.connection`, `integration.mapping`, `integration.delivery` and `integration.reconciliation`, each with `.view` and `.save`. Two keys are for system callers only and are never offered to a role: `integration.delivery-send.save` (intake and sending) and `integration.stock-check.save` (the daily stock check). The design calls them `integration.delivery.send` and `integration.stock-check.run`, but `send` and `run` are not actions the permission catalogue allows.
@@ -100,4 +110,6 @@ The screens are in `ui/` and talk to the server through one port, `IntegrationAp
 | `not_routed` for an event                               | Its movement type is in neither table of the design's section 5, or its event name is unknown. Nothing is sent. Add the type to `domain/routing.ts` once the design says where it goes. |
 | "The receipt names no goods receipt."                   | Stock was entered by hand as a receipt, or such a receipt was reversed. The external system cannot take it: ignore the delivery, or post it there and mark it posted.                   |
 | "Goods receipt … was posted by movement …"              | A hand-made receipt names a goods receipt that another movement posted. Ignore the delivery.                                                                                            |
+| A delivery with status `error` and no record            | A master has no code, a goods receipt is not known, or the record does not fit its contract. `error_message` names it. Correct the master data, then retry the delivery.                |
+| "More than 500 outbox events were posted at …"          | Intake cannot read past one instant that holds so many events. One posting makes one or two, so look for a job that posts them all in one transaction.                                  |
 | `42501` when a stock file or check is updated           | Both are append-only. Upload the file again, or run a new check.                                                                                                                        |

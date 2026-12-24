@@ -11,6 +11,9 @@ type EventLine = StockMovedEvent['lines'][number];
 
 type AdjustmentRecord = Extract<OutboundRecord, { kind: 'adjustment' }>;
 
+/** The type of the source document of a receipt that a goods receipt posted. */
+export const GOODS_RECEIPT_DOCUMENT = 'goods_receipt';
+
 /** The codes of the ids an event names. A location also says whether it is virtual, such as the adjustment location. */
 export interface MasterCodes {
   readonly branch: { readonly id: string; readonly code: string };
@@ -115,7 +118,12 @@ function statusChangeLineOf(line: EventLine, masters: MasterCodes) {
 
 function goodsReceiptOf({ event, masters, goodsReceipt }: RecordSource) {
   if (goodsReceipt === null) {
-    throw new OutboundRecordProblem('The receipt names no goods receipt.');
+    const { sourceDocument } = event;
+    throw new OutboundRecordProblem(
+      sourceDocument?.type === GOODS_RECEIPT_DOCUMENT
+        ? `Goods receipt ${sourceDocument.code} is not known or not confirmed.`
+        : 'The receipt names no goods receipt.',
+    );
   }
   const orderLinks = orderLinksOf(event, goodsReceipt);
   return {
@@ -165,5 +173,10 @@ function recordOf(source: RecordSource): OutboundRecord {
  */
 export function buildOutboundRecord(source: RecordSource): OutboundRecord {
   // The codes come through ports, so the finished record is checked against its contract.
-  return outboundRecordSchema.parse(recordOf(source));
+  const record = outboundRecordSchema.safeParse(recordOf(source));
+  if (!record.success) {
+    const reasons = record.error.issues.map(({ path, message }) => `${path.join('.')}: ${message}`);
+    throw new OutboundRecordProblem(`The record does not fit its contract. ${reasons.join(' ')}`);
+  }
+  return record.data;
 }

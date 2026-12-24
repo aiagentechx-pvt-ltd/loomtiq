@@ -16,7 +16,7 @@ import {
 import { mappingSave } from '../domain/permissions';
 import { updateConnection } from '../infra/connection-repository';
 import { insertUnitMappings } from '../infra/unit-mapping-repository';
-import { connectionAudit, unitMappingAudit } from './connection-audit';
+import { connectionAudit, unitMappingAudit } from './audit-rows';
 import { lockedConnection, type ConnectionResult } from './connections';
 import type { IntegrationPorts } from './ports';
 import { IntegrationRefusal, type RefusedField } from './refusal';

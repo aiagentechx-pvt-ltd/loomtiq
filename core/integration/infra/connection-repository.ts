@@ -65,7 +65,10 @@ export async function insertFlows(
     .returning({ id: flow.id, flowKey: flow.flowKey });
 }
 
-/** Locks a connection the caller may see, so that two changes of it run one after the other. */
+/**
+ * Locks a connection the caller may see, so that two changes of it run one after the other. The lock
+ * leaves its key alone, so rows that belong to the connection can still be written meanwhile.
+ */
 export async function lockConnection(
   tx: AppDatabase,
   connectionId: string,
@@ -74,7 +77,7 @@ export async function lockConnection(
     .select()
     .from(connection)
     .where(eq(connection.id, connectionId))
-    .for('update');
+    .for('no key update');
   return locked;
 }
 

@@ -1,6 +1,7 @@
 import type { inventoryEventNames, StatusChangedEvent, StockMovedEvent } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import type { GoodsReceiptOfEvent } from '../domain/goods-receipt-lines';
+import type { MasterIds } from '../domain/master-ids';
 import type { MasterCodes } from '../domain/outbound-record';
 import type { StockTotal } from '../domain/stock-comparison';
 import type { IntegrationAdapter } from './adapter-port';
@@ -22,16 +23,6 @@ export type OutboxEvent = {
     }
 );
 
-/** The ids one or more events name in a branch. */
-export interface MasterIds {
-  readonly branchId: string;
-  readonly itemIds: readonly string[];
-  readonly variantIds: readonly string[];
-  readonly lotIds: readonly string[];
-  readonly partyIds: readonly string[];
-  readonly locationIds: readonly string[];
-}
-
 /** One unit of the unit list. Its decimals are the most a quantity in it may have. */
 export interface LoomtiqUnit {
   readonly code: string;
@@ -50,8 +41,11 @@ export interface IntegrationPorts {
     tx: AppDatabase,
     range: { readonly since: Date; readonly limit: number },
   ) => Promise<readonly OutboxEvent[]>;
-  /** Master data and inventory: the codes of the ids. An id without a code is left out. */
-  readonly masters: (tx: AppDatabase, ids: MasterIds) => Promise<MasterCodes>;
+  /** Master data, inventory and org: the codes of the ids, and of the branch. An id without a code is left out. */
+  readonly masters: (
+    tx: AppDatabase,
+    wanted: MasterIds & { readonly branchId: string },
+  ) => Promise<MasterCodes>;
   /** Purchasing: confirmed goods receipts by id. One that is unknown or not confirmed is left out. */
   readonly goodsReceipts: (
     tx: AppDatabase,

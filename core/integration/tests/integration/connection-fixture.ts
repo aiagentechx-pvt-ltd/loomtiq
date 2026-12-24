@@ -24,7 +24,10 @@ const ALL_KEYS = permissions.map(permissionKey);
 /** Sees every branch of the first tenant. */
 export const administrator = (): SeededUser => home().users.corporate;
 
-async function callerWith(user: SeededUser, granted: readonly string[]): Promise<WriteCaller> {
+export async function callerWith(
+  user: SeededUser,
+  granted: readonly string[],
+): Promise<WriteCaller> {
   const auth = { tenantId: user.tenantId, userId: user.id, assignment: user.assignment };
   return {
     db: database.app,

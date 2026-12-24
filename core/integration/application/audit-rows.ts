@@ -1,5 +1,6 @@
 import type { AuditedRow } from '@loomtiq/write';
 import type { ConnectionRow, FlowRow } from '../infra/connection-repository';
+import type { DeliveryRow } from '../infra/delivery-repository';
 import type { UnitMappingRow } from '../infra/unit-mapping-repository';
 
 interface Audited {
@@ -91,5 +92,21 @@ export function unitMappingAudit(row: UnitMappingRow): AuditedRow {
       external_unit_code: row.externalUnitCode,
       decimals: row.decimals,
     },
+  });
+}
+
+/** The record is on the delivery itself, which can be larger than one audit value may be. */
+export function newDeliveryAudit(
+  row: Audited & Pick<DeliveryRow, 'sourceEventId' | 'flowKey' | 'status'>,
+): AuditedRow {
+  return auditRow('delivery', row, {
+    after: { source_event_id: row.sourceEventId, flow_key: row.flowKey, status: row.status },
+  });
+}
+
+export function cursorAudit(row: Audited, { before, after }: Change<Date>): AuditedRow {
+  return auditRow('intake_cursor', row, {
+    before: before && { read_up_to: before.toISOString() },
+    after: { read_up_to: after.toISOString() },
   });
 }

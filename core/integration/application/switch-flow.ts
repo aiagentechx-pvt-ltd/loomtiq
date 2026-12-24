@@ -10,7 +10,7 @@ import {
   type ConnectionRow,
   type FlowRow,
 } from '../infra/connection-repository';
-import { flowAudit } from './connection-audit';
+import { flowAudit } from './audit-rows';
 import {
   connectionCommand,
   installedAdapter,
