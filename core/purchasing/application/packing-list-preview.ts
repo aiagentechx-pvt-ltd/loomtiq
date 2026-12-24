@@ -356,6 +356,7 @@ async function checkPackingList(
     liveReceiptId: document.liveReceipt?.id ?? null,
   });
   const lookedUp = await lookupItemsAndUnits(caller, branchId, mapped);
+  const unitsToCheck = document.liveReceipt === null ? 'entryUnits' : unitsOfArrivedDocument;
   const matched = matchMappedRows({
     mapped,
     table,
@@ -363,7 +364,7 @@ async function checkPackingList(
     headerDocument: stated.headerDocument,
     documentIssue: stated.documentIssue,
     openLines,
-    units: lookedUp[document.liveReceipt === null ? 'entryUnits' : unitsOfArrivedDocument],
+    units: lookedUp[unitsToCheck],
     itemsByCode: lookedUp.itemsByCode,
   });
   const checked = checkPackingListPackageRows({

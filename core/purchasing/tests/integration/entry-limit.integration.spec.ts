@@ -18,6 +18,7 @@ import {
   orderBody,
   orderLineOf,
   otherBranch,
+  receiptLine,
   type Home,
 } from './command-fixture';
 import { insertOrder, insertOrderLine } from './purchasing-fixtures';
@@ -25,13 +26,6 @@ import { insertOrder, insertOrderLine } from './purchasing-fixtures';
 const directory = new Directory();
 const supplierId = directory.add('SUP-1');
 const itemId = directory.add('ITEM-1');
-
-const receiptLine = (purchaseOrderLineId: string, value: string, unit: string) => ({
-  purchaseOrderLineId,
-  quantity: { value, unit },
-  supplierLotCode: null,
-  units: [],
-});
 
 /** Confirmed order PO-1 of the supplier at the home branch, with one open line for each unit. */
 async function openLines(units: readonly string[]): Promise<string[]> {

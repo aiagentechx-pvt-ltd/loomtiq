@@ -31,6 +31,7 @@ import {
   orderBody,
   orderLineOf,
   readAs,
+  receiptLine,
   UnitList,
 } from './command-fixture';
 
@@ -52,13 +53,6 @@ const requestAtHome = (): PurchasingRequest => {
 const directory = new Directory();
 const supplierId = directory.add('SUP-1');
 const itemId = directory.add('ITEM-1');
-
-const receiptLine = (purchaseOrderLineId: string, value: string, unit: string) => ({
-  purchaseOrderLineId,
-  quantity: { value, unit },
-  supplierLotCode: null,
-  units: [],
-});
 
 function receiptBody(lines: object[]) {
   return {

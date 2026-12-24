@@ -27,11 +27,11 @@ const unitMappingProbe = integrationTables.table('unit_mapping', {
   connectionId: uuid('connection_id').notNull(),
   setVersion: integer('set_version').notNull(),
   unitCode: text('unit_code').notNull(),
-  externalUnitCode: text('external_unit_code').notNull(),
   decimals: integer('decimals').notNull(),
-  savedAt: timestamp('saved_at', { withTimezone: true, mode: 'date' }).notNull(),
+  externalUnitCode: text('external_unit_code').notNull(),
   savedById: uuid('saved_by_id').notNull(),
   savedByName: text('saved_by_name').notNull(),
+  savedAt: timestamp('saved_at', { withTimezone: true, mode: 'date' }).notNull(),
 });
 
 const FIRST_SET_VERSION = 1;
