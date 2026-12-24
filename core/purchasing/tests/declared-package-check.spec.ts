@@ -1,7 +1,7 @@
 import { purchasingCommandErrors } from '@loomtiq/contracts';
 import { assertDeclaredPackages } from '../application/declared-package-check';
 import type { PackageType, UnitRecord } from '../application/ports';
-import type { EntryLimitUnits } from '../application/quantity-decimals';
+import type { ListedAndEntryUnits } from '../application/quantity-decimals';
 import { fakePackagePorts, fakePackageTypes } from './fake-package-ports';
 
 const tx = {} as import('@loomtiq/db').AppDatabase;
@@ -56,7 +56,7 @@ function portsOf(packageTypes: readonly PackageType[] = fakePackageTypes) {
 }
 
 /** The units a save already read for its lines. */
-function lineUnitsOf(lines: ReturnType<typeof lineOf>[]): EntryLimitUnits {
+function lineUnitsOf(lines: ReturnType<typeof lineOf>[]): ListedAndEntryUnits {
   const listedUnits = new Map<string, UnitRecord>();
   for (const { quantity } of lines) {
     const unit = units[quantity.unit];

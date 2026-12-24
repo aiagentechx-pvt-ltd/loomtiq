@@ -13,12 +13,15 @@ export interface QuantityToCheck {
 
 /** A unit whose decimals are the most a quantity entered at the branch may have. */
 export interface EntryLimitUnit extends UnitRecord {
-  /** Set when the branch's external system has no mapping for the unit: nothing is entered in it. */
+  /**
+   * Set when the branch's external system has no mapping for the unit: nothing is entered in it.
+   * The decimals are then still the unit list's, so check this first.
+   */
   readonly notMapped?: true;
 }
 
 /** The same units twice, by the code asked: a weight or an attribute follows the unit list alone. */
-export interface EntryLimitUnits {
+export interface ListedAndEntryUnits {
   readonly listedUnits: ReadonlyMap<string, UnitRecord>;
   readonly entryUnits: ReadonlyMap<string, EntryLimitUnit>;
 }
@@ -63,7 +66,7 @@ export async function readEntryUnits(
   ports: Pick<PurchasingPorts, 'lookupUnits' | 'entryDecimals'>,
   tx: AppDatabase,
   asked: EnteredUnits,
-): Promise<EntryLimitUnits> {
+): Promise<ListedAndEntryUnits> {
   const listedUnits = await ports.lookupUnits(tx, [...new Set(asked.unitCodes)]);
   const activeUnits = [...listedUnits].filter(([, unit]) => unit.active);
   if (activeUnits.length === 0) {
@@ -85,7 +88,7 @@ export async function readEntryUnitsFor(
   caller: PurchasingReadCaller,
   tx: AppDatabase,
   asked: Omit<EnteredUnits, 'scope'>,
-): Promise<EntryLimitUnits> {
+): Promise<ListedAndEntryUnits> {
   const scope = await caller.resolver.resolve(caller.auth);
   return readEntryUnits(caller.ports, tx, { ...asked, scope });
 }
@@ -150,7 +153,7 @@ export async function assertEntryDecimals(
   ports: Pick<PurchasingPorts, 'lookupUnits' | 'entryDecimals'>,
   tx: AppDatabase,
   entered: Omit<EnteredUnits, 'unitCodes'> & { readonly lines: readonly QuantityToCheck[] },
-): Promise<EntryLimitUnits> {
+): Promise<ListedAndEntryUnits> {
   const { scope, branchId, lines } = entered;
   const units = await readEntryUnits(ports, tx, {
     scope,

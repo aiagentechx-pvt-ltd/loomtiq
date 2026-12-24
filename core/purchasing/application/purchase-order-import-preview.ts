@@ -19,7 +19,12 @@ import { findPurchaseOrdersBySourceExternalIds } from '../infra/purchase-order-r
 import { PurchasingRefusal } from './errors';
 import { parsePurchaseOrderImport } from './purchase-order-import-parse';
 import type { NamedRecord } from './ports';
-import { readEntryUnitsFor, unitNotMappedMessage, type EntryLimitUnit } from './quantity-decimals';
+import {
+  readEntryUnitsFor,
+  unitNotMappedMessage,
+  type EntryLimitUnit,
+  type ListedAndEntryUnits,
+} from './quantity-decimals';
 import { quantityOf, readInScope, type PurchasingReadCaller } from './read-support';
 
 type Issue = OrderImportRow['issues'][number];
@@ -201,7 +206,7 @@ export interface OrderImportPreviewInput {
   readonly table?: RawTable;
   readonly suppliers: readonly NamedRecord[];
   readonly items: readonly NamedRecord[];
-  readonly units: ReadonlyMap<string, EntryLimitUnit>;
+  readonly units: ListedAndEntryUnits;
   readonly existingByExternalId: ReadonlyMap<
     string,
     { readonly id: string; readonly number: string | null }
@@ -296,6 +301,18 @@ function ordersOf(
   });
 }
 
+/**
+ * The units a row is checked with. An order that already arrived is not entered again, so the entry
+ * limit does not refuse it: a file sent again after a connection was made still brings its new orders.
+ */
+function unitsForOrder(
+  { units, existingByExternalId }: OrderImportPreviewInput,
+  orderNumber: string | undefined,
+): ReadonlyMap<string, EntryLimitUnit> {
+  const hasArrived = orderNumber !== undefined && existingByExternalId.has(orderNumber);
+  return hasArrived ? units.listedUnits : units.entryUnits;
+}
+
 /** Build the preview from already-parsed rows and lookups (unit-tested for header and code refusals). */
 export function orderImportPreviewOf(input: OrderImportPreviewInput): PurchaseOrderImportPreview {
   const suppliers = new Map(input.suppliers.map((r) => [r.code.toLowerCase(), r]));
@@ -307,7 +324,7 @@ export function orderImportPreviewOf(input: OrderImportPreviewInput): PurchaseOr
         table: input.table,
         suppliers,
         items,
-        units: input.units,
+        units: unitsForOrder(input, mappedRow.values['orderNumber']),
       }),
     ),
   );
@@ -354,7 +371,7 @@ export async function previewPurchaseOrderImport(
     throw new PurchasingRefusal(orderImportErrors.tooManyOrders, [{ field: 'file' }]);
   }
   return readInScope(caller, async (tx) => {
-    const [suppliers, items, { entryUnits: units }, arrived] = await Promise.all([
+    const [suppliers, items, units, arrived] = await Promise.all([
       lookupNamedByCodesInChunks(caller.ports.lookupSuppliersByCode, tx, codesOf('supplierCode')),
       lookupNamedByCodesInChunks(caller.ports.lookupItemsByCode, tx, codesOf('itemCode')),
       readEntryUnitsFor(caller, tx, { branchId, unitCodes: codesOf('unit') }),

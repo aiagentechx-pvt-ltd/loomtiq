@@ -7,7 +7,7 @@ import { assertPackageAttributes } from './package-attribute-check';
 import type { PurchasingPorts, UnitRecord } from './ports';
 import {
   assertQuantitiesFit,
-  type EntryLimitUnits,
+  type ListedAndEntryUnits,
   type QuantityToCheck,
 } from './quantity-decimals';
 
@@ -149,7 +149,10 @@ function assertPackageSums(lines: readonly LineWithPackages[]): void {
 export async function assertDeclaredPackages(
   ports: Pick<PurchasingPorts, 'packageTypes' | 'checkPackageAttributes' | 'lookupUnits'>,
   tx: AppDatabase,
-  declared: { readonly lines: readonly LineWithPackages[]; readonly lineUnits: EntryLimitUnits },
+  declared: {
+    readonly lines: readonly LineWithPackages[];
+    readonly lineUnits: ListedAndEntryUnits;
+  },
 ): Promise<void> {
   const { lines, lineUnits } = declared;
   const knownTypes = new Set(ports.packageTypes().map((type) => type.typeKey));

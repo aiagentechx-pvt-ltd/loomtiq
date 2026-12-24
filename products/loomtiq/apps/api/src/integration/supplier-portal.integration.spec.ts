@@ -75,6 +75,8 @@ describe('SUP-H01 supplier portal end to end', () => {
   let asOwnReceipts: { bearer: string; branch: string };
   let asBuyer: { bearer: string; branch: string };
   let openOrderSupplierId: string;
+  let itemId: string | undefined;
+  let companyId: string;
   // Set by the steps that make them; later steps read them, so the cases keep their order.
   let orderNumber = '';
   let expectedReceiptId = '';
@@ -183,6 +185,8 @@ describe('SUP-H01 supplier portal end to end', () => {
       }
       return id;
     };
+    itemId = seeded.itemIds[ITEM_CODE];
+    companyId = seeded.companyId;
     openOrderSupplierId = supplierId(SUPPLIER_WITH_OPEN_ORDER);
     asOpenOrder = {
       bearer: await makeSupplierUser({
@@ -347,8 +351,47 @@ describe('SUP-H01 supplier portal end to end', () => {
     );
   }
 
+  /** What the owner, who may work at every branch, sends. */
+  async function sendAsOwner(path: string, branchId: string, body: unknown): Promise<Reply> {
+    const { id, tenantId } = demoOwner;
+    const bearer = await issuer.issueAccessToken({ id, tenantId, loginId: 'DEMO-OWN' });
+    return send(path, { method: 'POST', bearer, branch: branchId, body });
+  }
+
+  async function secondBranch(): Promise<string> {
+    const { payload } = await sendAsOwner('/v1/master-data/organisation/branches', branch, {
+      ...demoBranch,
+      code: 'SAVAR-2',
+      name: 'Savar store',
+      companyId,
+    });
+    return z.object({ id: z.string() }).parse(payload).id;
+  }
+
+  /** The owner saves an order of one line at a branch. */
+  function savedOrderAnswer(quantity: string, branchId: string): Promise<Reply> {
+    return sendAsOwner('/v1/purchasing/purchase-orders', branchId, {
+      commandId: uuidv7(),
+      purchaseOrderId: null,
+      expectedVersion: null,
+      supplierId: openOrderSupplierId,
+      orderDate: businessDate,
+      note: null,
+      lines: [
+        {
+          lineId: null,
+          itemId,
+          variantId: null,
+          orderedQuantity: { value: quantity, unit: ITEM_UNIT },
+          expectedDate: null,
+          note: null,
+        },
+      ],
+    });
+  }
+
   // The last case of the file: the branch stays connected from here on.
-  it('#1292 TC8 a supplier and a buyer are held to the decimals of the connected system', async () => {
+  it('#1292 TC8 the decimals of the connected system hold for a supplier and for staff, at that branch only', async () => {
     expect(await previewedIssues('1.235')).toEqual([[], []]);
 
     await connectBranch(
@@ -364,5 +407,10 @@ describe('SUP-H01 supplier portal end to end', () => {
     const tooPrecise = [purchasingCommandErrors.tooManyDecimals.code];
     expect(await previewedIssues('1.235')).toEqual([tooPrecise, tooPrecise]);
     expect(await previewedIssues('1.230')).toEqual([[], []]);
+    expect(await savedOrderAnswer('1.235', branch)).toMatchObject({
+      status: 422,
+      payload: { code: purchasingCommandErrors.tooManyDecimals.code },
+    });
+    expect((await savedOrderAnswer('1.235', await secondBranch())).status).toBe(200);
   });
 });

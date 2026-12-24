@@ -135,7 +135,7 @@ describe('purchasing in a branch connected to an external system', () => {
     await expect(saveOrder(limits, '1.234567', otherBranch())).resolves.toBeDefined();
   });
 
-  it('#1292 TC5 refuses the packing list rows and keeps the others ready', async () => {
+  it('#1292 TC5 refuses the packing list rows and keeps the one with a finer weight ready', async () => {
     await openLines(['KGM', 'MTR']);
     const row = (lineNumber: string, quantity: string, unit: string) => [
       'PO-1',
@@ -145,6 +145,8 @@ describe('purchasing in a branch connected to an external system', () => {
       'box',
       quantity,
       unit,
+      '1.23456',
+      'KGM',
     ];
     const preview = await previewPackingList(readerWith(limits), {
       payload: {
@@ -171,6 +173,8 @@ describe('purchasing in a branch connected to an external system', () => {
             'Package type',
             'Quantity',
             'Unit',
+            'Net weight',
+            'Weight unit',
           ],
           rows: [row('1', '1.23', 'KGM'), row('1', '1.235', 'KGM'), row('2', '1', 'MTR')],
           textColumns: [5],

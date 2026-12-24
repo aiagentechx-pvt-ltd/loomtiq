@@ -127,11 +127,13 @@ describe('the entry limit of a connected branch', () => {
 describe('declared packages in a connected branch', () => {
   const packageOf = (value: string, weight: string) => ({
     label: 'P-1',
-    typeKey: 'box',
+    typeKey: 'carton',
     quantity: { value, unit: 'KGM' },
     netWeight: { value: weight, unit: 'KGM' },
     grossWeight: null,
-    attributes: [],
+    attributes: [
+      { code: 'actual_length', value: '12.3456', unit: 'MTR', source: 'supplier' as const },
+    ],
   });
 
   async function save(pkg: ReturnType<typeof packageOf>) {
@@ -154,13 +156,18 @@ describe('declared packages in a connected branch', () => {
     });
   });
 
-  it('#1292 TC4 takes a weight with the decimals of the unit list, without a second read', async () => {
+  it('#1292 TC4 takes a weight and an attribute with the decimals of the unit list', async () => {
     const ports = await save(packageOf('1.23', '1.23456'));
-    expect(ports.lookupUnits).toHaveBeenCalledTimes(1);
+    expect(ports.lookupUnits.mock.calls.map(([, codes]) => codes)).toEqual([['KGM'], ['MTR']]);
+    expect(ports.entryDecimals).toHaveBeenCalledTimes(1);
   });
 });
 
 describe('import rows in a connected branch', () => {
+  const listedUnits = new Map([
+    ['KGM', unitOf('KGM', 6)],
+    ['MTR', unitOf('MTR', 6)],
+  ]);
   const entryUnits = new Map<string, EntryLimitUnit>([
     ['KGM', unitOf('KGM', 2)],
     ['MTR', { ...unitOf('MTR', 6), notMapped: true }],
@@ -192,7 +199,11 @@ describe('import rows in a connected branch', () => {
       itemsByCode: [{ id: 'i1', code: 'ITEM-A', name: 'A', active: true }],
     }).issues;
 
-  const importRow = (unit: string, quantity: string) =>
+  const importRow = (
+    unit: string,
+    quantity: string,
+    arrived: ReadonlyMap<string, { id: string; number: string }> = new Map(),
+  ) =>
     orderImportPreviewOf({
       headers: [],
       mapped: [
@@ -204,8 +215,8 @@ describe('import rows in a connected branch', () => {
       ],
       suppliers: [],
       items: [],
-      units: entryUnits,
-      existingByExternalId: new Map(),
+      units: { listedUnits, entryUnits },
+      existingByExternalId: arrived,
     }).rows[0]?.issues;
 
   it.each([
@@ -227,5 +238,11 @@ describe('import rows in a connected branch', () => {
       }),
     ]);
     expect(issuesOf('KGM', '1.23')).toEqual([]);
+  });
+
+  it('#1292 TC5 holds an order that already arrived to the unit list alone', () => {
+    const arrived = new Map([['PO-1', { id: branchId, number: 'PO-00001' }]]);
+    expect(importRow('KGM', '1.235', arrived)).toEqual([]);
+    expect(importRow('MTR', '1', arrived)).toEqual([]);
   });
 });

@@ -283,7 +283,7 @@ function statedDocumentOf(table: RawTable, mapped: readonly MappedRow[], fileSpe
 
 /**
  * The items and units the rows name by code: the units of the quantities with the entry limit of the
- * branch, and those of weights and attributes as the unit list has them.
+ * branch and as the unit list has them, and the units of weights and attributes.
  */
 async function lookupItemsAndUnits(
   caller: PurchasingReadCaller,
@@ -295,12 +295,12 @@ async function lookupItemsAndUnits(
   const itemsByCode = await readInScope(caller, (tx) =>
     lookupNamedByCodesInChunks(caller.ports.lookupItemsByCode, tx, itemCodes),
   );
-  const packageUnits = packageCheckUnitCodes(mapped, caller.ports.packageTypes());
-  const { entryUnits, listedUnits } = await readInScope(caller, async (tx) => ({
-    entryUnits: (await readEntryUnitsFor(caller, tx, { branchId, unitCodes })).entryUnits,
-    listedUnits: await caller.ports.lookupUnits(tx, packageUnits),
+  const packageUnitCodes = packageCheckUnitCodes(mapped, caller.ports.packageTypes());
+  return readInScope(caller, async (tx) => ({
+    itemsByCode,
+    ...(await readEntryUnitsFor(caller, tx, { branchId, unitCodes })),
+    packageUnits: await caller.ports.lookupUnits(tx, packageUnitCodes),
   }));
-  return { itemsByCode, entryUnits, listedUnits };
 }
 
 /** A preview with what the commit needs beside it. */
@@ -345,7 +345,8 @@ export async function previewPackingListForCommit(
     headerDocument: stated.headerDocument,
     documentIssue: stated.documentIssue,
     openLines,
-    units: lookedUp.entryUnits,
+    // A document that already arrived is not entered again: the save answers with the stored result.
+    units: document.liveReceipt === null ? lookedUp.entryUnits : lookedUp.listedUnits,
     itemsByCode: lookedUp.itemsByCode,
   });
   const checked = checkPackingListPackageRows({
@@ -357,7 +358,7 @@ export async function previewPackingListForCommit(
     booleanTranslations: englishYesNoTranslations,
     openLines,
     ports: caller.ports,
-    units: lookedUp.listedUnits,
+    units: lookedUp.packageUnits,
   });
   return {
     preview: packingListPreviewSchema.parse(
