@@ -201,7 +201,7 @@ The [operating model](operating-model.md) adopts the practices product companies
 - **TypeScript.** `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes` repo-wide; today only two projects have them.
 - **Hooks.** `.githooks/pre-commit` (ESLint and Prettier on staged files, through `core.hooksPath`, #767) and `.githooks/pre-push` (a secret scan, #164) are in place; commitlint and an `.editorconfig` are still to come.
 - **Coverage gates.** 85% lines and 80% branches on core and platform. Property tests for quantity, unit and allocation maths.
-- **Supply chain.** Renovate or Dependabot (Dependabot is on today), `pnpm audit`, CodeQL or Semgrep, Trivy image scans, a CycloneDX SBOM signed with cosign, and kube-linter.
+- **Supply chain.** Renovate or Dependabot (Dependabot is on today), `pnpm audit`, Semgrep (on pull requests into `main`, #171), Trivy image scans, a CycloneDX SBOM signed with cosign, and kube-linter.
 - **Containers.** Slim or distroless base pinned by digest, non-root user, tini, a healthcheck, and production dependencies only.
 - **Security SLAs.** Fix critical findings in 7 days, high in 30 and medium in 90, each with an owner and a due date.
 

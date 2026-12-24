@@ -56,6 +56,15 @@ gitleaks is pinned in `tools/gitleaks/gitleaks.mjs` by version and sha256. The f
 | The finding is not a secret | See the notes at the top of `.gitleaks.toml`; a change to that file needs review by the CTO office |
 | "the secret scan could not run" | The download or the scan failed, or git is older than 2.36; the message says why. Fix it, or push with `--no-verify` and let CI scan the pull request |
 
+## Static analysis
+
+`.github/workflows/static-analysis.yml` scans the code with Semgrep on pull requests into `main`, or by hand from the Actions tab. Any finding fails the job. A task pull request into `develop` is not scanned, so a finding can first show on the pull request from `develop` into `main`. To scan on your own machine, install the version pinned there (`pip install semgrep==<version>`) and run the command of its last step.
+
+| Problem | Fix |
+| --- | --- |
+| The finding is not a risk | Put the reason and `nosemgrep: <rule id>` above that line, as the top of the workflow file shows |
+| The finding is in code the pull request did not change | The rule packs have no version to pin, so a new rule can flag old code. Fix or silence that line in its own pull request |
+
 ## Dependency audit
 
 `pnpm audit --prod --audit-level=high` fails when a production dependency has a known high or critical advisory. CI runs it as its own job whenever a pull request into `main` starts a run.
