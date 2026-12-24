@@ -16,7 +16,7 @@ export interface StockTotal extends StockOfPlace {
 
 type StockResult = StockCheck['rows'][number]['result'];
 
-export interface StockDifference {
+interface StockDifference {
   readonly itemCode: string;
   readonly locationCode: string;
   readonly here: Quantity | null;
@@ -26,7 +26,7 @@ export interface StockDifference {
   readonly result: StockResult;
 }
 
-export interface StockComparison {
+interface StockComparison {
   readonly totals: StockCheck['totals'];
   /** Only the places that do not match. */
   readonly rows: readonly StockDifference[];
