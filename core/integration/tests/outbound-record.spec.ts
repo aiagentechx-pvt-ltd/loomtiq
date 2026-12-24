@@ -173,6 +173,11 @@ describe('goods receipt record', () => {
     );
   });
 
+  it('#492 refuses a reversed receipt, whose original was never sent', () => {
+    const event = { ...eventOf('reversal', [lineOf()]), reversalOf: randomUUID() };
+    expect(() => build(event, null)).toThrow('The receipt names no goods receipt.');
+  });
+
   it('#492 refuses a goods receipt that another movement posted', () => {
     const event = eventOf('receipt', [lineOf()]);
     const receipt = { ...receiptOf(event, [receiptLineOf()]), movementId: randomUUID() };
@@ -183,7 +188,7 @@ describe('goods receipt record', () => {
     ['another quantity', { quantity: { value: '4', unit: 'H87' } }],
     ['another unit', { quantity: { value: '5', unit: 'KGM' } }],
     ['another item', { itemId: randomUUID() }],
-    ['another place', { to: endAt(dock) }],
+    ['another location', { to: endAt(dock) }],
   ])('#492 refuses a receipt line posted with %s', (_difference, posted) => {
     const event = eventOf('receipt', [lineOf(posted)]);
     expect(() => build(event, receiptOf(event, [receiptLineOf()]))).toThrow(
@@ -200,7 +205,7 @@ describe('goods receipt record', () => {
 });
 
 describe('records of the other flows', () => {
-  it('#492 TC3 writes stock from the virtual place as a gain and stock to it as a loss', () => {
+  it('#492 TC3 writes stock from the virtual location as a gain and stock to it as a loss', () => {
     const event = {
       ...eventOf('adjustment', [
         lineOf({ from: endAt(outside), to: endAt(rack) }),
@@ -219,14 +224,14 @@ describe('records of the other flows', () => {
     });
   });
 
-  it('#492 refuses an adjustment between two places that are both real', () => {
+  it('#492 refuses an adjustment between two locations that are both real', () => {
     const event = eventOf('adjustment', [lineOf()]);
     expect(() =>
       buildOutboundRecord({ event, flowKey: 'adjustment', masters, goodsReceipt: null }),
     ).toThrow(/Line 1 is an adjustment from DOCK-01 to RACK-01/);
   });
 
-  it('#492 TC3 keeps both statuses of a status change on its place', () => {
+  it('#492 TC3 keeps both statuses of a status change at its location', () => {
     const event = eventOf('status_change', [
       lineOf({ from: endAt(rack, { status: 'quality_hold' }), to: endAt(rack) }),
     ]);
@@ -237,7 +242,7 @@ describe('records of the other flows', () => {
     });
   });
 
-  it('#492 writes the job an issue answers, and both places', () => {
+  it('#492 writes the job an issue answers, and both locations', () => {
     const sourceDocument = { type: 'job', id: null, code: 'JOB-1' };
     const event = { ...eventOf('issue_production', [lineOf()]), sourceDocument };
     expect(

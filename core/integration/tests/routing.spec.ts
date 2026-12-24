@@ -36,8 +36,11 @@ describe('event routing', () => {
     },
   );
 
-  it('#492 TC1 has no route for a movement type or an event it does not know', () => {
+  it('#492 TC1 has no route for a movement type it does not know', () => {
     expect(routeEvent({ eventName: stockMoved, movementType: 'recount' })).toBe('not_routed');
+  });
+
+  it('#492 TC1 has no route for an event it does not know', () => {
     expect(routeEvent({ eventName: 'inventory.stock_counted.v1', movementType: 'receipt' })).toBe(
       'not_routed',
     );
