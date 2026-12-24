@@ -71,8 +71,8 @@ export class MemoryDeliveries {
   }
 
   /**
-   * The samples were queued long ago, so every one that is still open is old. Only a retry puts
-   * one on its way, and it is queued then.
+   * The samples were queued long ago and a retry keeps that time, so every one counted is old.
+   * Only a retry puts one on its way, with status queued.
    */
   backlog(): IntegrationBacklog {
     const failed = this.open().length;
