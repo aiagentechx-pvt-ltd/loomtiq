@@ -6,7 +6,11 @@ import { stampInsert } from '@loomtiq/write';
 import { readStockMeasures } from '../../application/read-stock-measures';
 import { balance } from '../../infra/schema';
 import { internStockKey } from '../../infra/stock-key-repository';
-import { putAwayHandlingUnitsCommand, setInspectionRequiredCommand } from '../../index';
+import {
+  changeStatusCommand,
+  putAwayHandlingUnitsCommand,
+  setInspectionRequiredCommand,
+} from '../../index';
 import {
   DAY,
   factoryAt,
@@ -141,16 +145,27 @@ describe('stock measures', () => {
     expect(await readMeasures()).toEqual({ ...NOTHING, stockLines: 4, packagesInInspection: 4 });
   });
 
-  it('#1277 TC4 counts a released carton as awaiting put-away until it is put away', async () => {
+  it('#1277 TC4 a released carton awaits put-away until it is put away', async () => {
     const dock = await seedLocation('receiving');
     const bay = await seedLocation('storage');
-    await receiveAt(0, [
-      {
-        ...boxOf(await unitItem(), dock, 'B1'),
-        handlingUnit: { code: 'B1', typeKey: 'type_box', parent: null },
-      },
-    ]);
-    expect(await readMeasures()).toMatchObject({ packagesAwaitingPutAway: 1 });
+    const itemId = await unitItem();
+    await requireInspection(itemId);
+    const received = await receiveAt(0, [boxOf(itemId, dock, 'B1')]);
+    expect(await readMeasures()).toEqual({ ...NOTHING, stockLines: 1, packagesInInspection: 1 });
+
+    await runCommand(changeStatusCommand(factoryAt()), {
+      commandId: uuidv7(),
+      businessDate: DAY,
+      reasonCode: 'quality_release',
+      dispositionId: uuidv7(),
+      lines: received.data.lines.map(({ toStockKeyId }) => ({
+        stockKeyId: toStockKeyId,
+        quantity: nar('10'),
+        toStatus: 'available',
+        toStatusReason: null,
+      })),
+    });
+    expect(await readMeasures()).toEqual({ ...NOTHING, stockLines: 1, packagesAwaitingPutAway: 1 });
 
     const box = await storedUnit('B1');
     await runCommand(putAwayHandlingUnitsCommand(factoryAt()), {
@@ -158,7 +173,6 @@ describe('stock measures', () => {
       businessDate: DAY,
       lines: [{ handlingUnitId: box.id, toLocationId: bay }],
     });
-
     expect(await readMeasures()).toEqual({ ...NOTHING, stockLines: 1 });
   });
 
@@ -186,13 +200,17 @@ describe('stock measures', () => {
     expect(await readMeasures(stranger)).toEqual(NOTHING);
   });
 
-  it('#1277 TC5 the route answers the active branch and refuses a caller without one', async () => {
+  it('#1277 TC5 the route answers the active branch', async () => {
     await seedLine({ locationId: await seedLocation('storage') });
-    const controller = measuresController(database);
 
-    expect(await controller.stockMeasures(inventoryHttpRequest(branchId()))).toEqual({
-      ['data']: { ...NOTHING, stockLines: 1 },
-    });
-    await expect(controller.stockMeasures(inventoryHttpRequest(null))).rejects.toThrow(AuthError);
+    expect(
+      await measuresController(database).stockMeasures(inventoryHttpRequest(branchId())),
+    ).toEqual({ ['data']: { ...NOTHING, stockLines: 1 } });
+  });
+
+  it('#1277 TC5 the route refuses a caller without an active branch', async () => {
+    await expect(
+      measuresController(database).stockMeasures(inventoryHttpRequest(null)),
+    ).rejects.toThrow(AuthError);
   });
 });
