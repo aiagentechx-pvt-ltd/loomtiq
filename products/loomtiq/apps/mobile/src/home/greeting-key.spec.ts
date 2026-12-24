@@ -7,8 +7,8 @@ it.each([
   ['00:00', 'Good morning, Ravi'],
   ['11:59', 'Good morning, Ravi'],
   ['12:00', 'Good afternoon, Ravi'],
-  ['17:59', 'Good afternoon, Ravi'],
-  ['18:00', 'Good evening, Ravi'],
+  ['16:59', 'Good afternoon, Ravi'],
+  ['17:00', 'Good evening, Ravi'],
   ['23:59', 'Good evening, Ravi'],
 ])('#1290 TC1 at %s at the branch the greeting is "%s"', (time, greeting) => {
   const now = new Date(`2026-12-24T${time}:00+06:00`);
@@ -26,5 +26,5 @@ it.each([
   ['with a time zone the device does not know', 'Nowhere/Unknown'],
 ])("#1290 TC2 %s the greeting follows the device's clock", (_case, timeZone) => {
   expect(greetingKey(new Date(2026, 11, 24, 11, 59), timeZone)).toBe('shell.home.greeting.morning');
-  expect(greetingKey(new Date(2026, 11, 24, 18, 0), timeZone)).toBe('shell.home.greeting.evening');
+  expect(greetingKey(new Date(2026, 11, 24, 17, 0), timeZone)).toBe('shell.home.greeting.evening');
 });

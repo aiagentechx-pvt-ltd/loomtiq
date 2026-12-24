@@ -1,8 +1,8 @@
 import type { MessageKey } from '@loomtiq/i18n';
 
 const AFTERNOON_HOUR = 12;
-// An hour later than on the web home (`greetingKey` in platform/ui), as #1290 asks for the field app.
-const EVENING_HOUR = 18;
+// The same hours as the web home (`greetingKey` in platform/ui).
+const EVENING_HOUR = 17;
 
 /** The hour, 0 to 23, in `timeZone`; without one, on this device. */
 function hourIn(now: Date, timeZone?: string): number {

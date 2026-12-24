@@ -20,8 +20,10 @@ const INVALID_REQUEST = { status: 400, code: 'WRITE-001' };
 const UNKNOWN_ID = uuidv7();
 /** Controllers with no route that can raise a write error. One that gains such a route binds its filter and leaves this list. */
 const CONTROLLERS_WITHOUT_WRITES = [
+  'AdapterController',
   'AuditHistoryController',
   'HealthController',
+  'IntegrationController',
   'MasterDataController',
 ];
 
@@ -61,6 +63,13 @@ const refusals: readonly Refusal[] = [
     ...INVALID_REQUEST,
   },
   { module: 'gate', method: 'POST', path: '/v1/gate/visits', body: {}, ...INVALID_REQUEST },
+  {
+    module: 'integration',
+    method: 'POST',
+    path: '/v1/integration/connections',
+    body: {},
+    ...INVALID_REQUEST,
+  },
   {
     module: 'org',
     method: 'POST',

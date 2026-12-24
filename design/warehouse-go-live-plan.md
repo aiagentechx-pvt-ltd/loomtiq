@@ -73,6 +73,8 @@ Zones by stock status (quarantine and general), a capacity limit per location, t
 
 The outward slice: goods receipt, issue, transfer, adjustment and status change sent as files, with the error queue and the daily stock reconciliation. INT-T00 (design doc) waits for the owner's approval; everything after it waits on that.
 
+**How it starts at go-live.** Stock posted before #490 is deployed has no events, and nothing adds them later. A flow also sends only what is posted after it is switched on. So the exchange starts from a stock reconciliation (#499), not from history: compare the ERP's stock file with the stock in loomtiq and settle the differences first.
+
 ### G. Gates and KPIs
 
 G1 hold-in-yard state, G2 block on an unlabelled package, G4 inspection cleared before release. KPI tiles for dock-to-stock time and quality-hold ageing on the warehouse home, from reads lanes A and B add.

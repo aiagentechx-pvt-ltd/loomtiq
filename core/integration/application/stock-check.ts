@@ -24,6 +24,7 @@ import { IntegrationRefusal } from './refusal';
 /**
  * A posting is stamped when it starts and seen by others when it ends, and the two systems' clocks
  * differ. A change this long before the file was read may therefore be missing from the file.
+ * The text `integration.reconcile.inFlightNote` names these 10 minutes too.
  */
 const IN_FLIGHT_MARGIN_MS = 10 * 60 * 1000;
 

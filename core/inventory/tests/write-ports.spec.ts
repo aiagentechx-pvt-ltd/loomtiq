@@ -3,23 +3,25 @@ import { writePorts } from '../api/write-session';
 
 type WritePortName = keyof ReturnType<typeof writePorts>;
 
+const entryDecimals = () => Promise.resolve(new Map());
+
 describe('the ports a command gets from its route', () => {
-  it('#968 TC1 passes on the tenant unit decimals, so a typed quantity is judged on every route', async () => {
-    const decimals = new Map([['PCS', 0]]);
+  it('#968 TC1 passes on the entry decimals, so a typed quantity is judged on every route', () => {
     const ports: Pick<InventoryDeps['ports'], WritePortName> = {
       unitCodes: () => Promise.resolve(new Map()),
-      unitDecimals: () => Promise.resolve(decimals),
+      entryDecimals,
       companyOfBranch: () => Promise.resolve('company-1'),
       trackingDefinitions: () => ({ attributes: [], handlingUnitTypes: [] }),
     };
 
-    expect(writePorts({ ports }).unitDecimals).toBe(ports.unitDecimals);
+    expect(writePorts({ ports }).entryDecimals).toBe(entryDecimals);
   });
 
   it('#931 TC5 passes on the pack zones, so a put-away is checked against them on every route', () => {
     const placeZones = () => ({ zones: [] });
     const ports: Pick<InventoryDeps['ports'], WritePortName> = {
       unitCodes: () => Promise.resolve(new Map()),
+      entryDecimals,
       companyOfBranch: () => Promise.resolve('company-1'),
       trackingDefinitions: () => ({ attributes: [], handlingUnitTypes: [] }),
       placeZones,
@@ -32,6 +34,7 @@ describe('the ports a command gets from its route', () => {
     const confirmRelease = () => Promise.resolve([]);
     const ports: Pick<InventoryDeps['ports'], WritePortName> = {
       unitCodes: () => Promise.resolve(new Map()),
+      entryDecimals,
       companyOfBranch: () => Promise.resolve('company-1'),
       trackingDefinitions: () => ({ attributes: [], handlingUnitTypes: [] }),
       confirmRelease,

@@ -344,6 +344,18 @@ describe('PRINT_ALLOWED_NETWORKS', () => {
   });
 });
 
+describe('INTEGRATION_FILE_ROOT', () => {
+  it('#501 TC6 is off when left out or blank, and refuses a path that is not a full one', () => {
+    const rootOf = (root?: string) =>
+      loadEnv(validSource({ INTEGRATION_FILE_ROOT: root })).INTEGRATION_FILE_ROOT;
+
+    expect(rootOf()).toBeUndefined();
+    expect(rootOf('')).toBeUndefined();
+    expect(rootOf('/var/lib/files')).toBe('/var/lib/files');
+    expect(() => rootOf('files')).toThrow(/INTEGRATION_FILE_ROOT: must be a full path/);
+  });
+});
+
 describe('OTEL_EXPORTER_OTLP_ENDPOINT', () => {
   it.each(['collector.internal', 'localhost:4318'])('#170 TC1 %s stops start-up', (address) => {
     expect(() => loadEnv(validSource({ OTEL_EXPORTER_OTLP_ENDPOINT: address }))).toThrow(

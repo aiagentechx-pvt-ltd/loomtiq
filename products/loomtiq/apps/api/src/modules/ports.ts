@@ -71,7 +71,7 @@ import {
 import { loadPlaceZoneLabels } from './place-zone-labels';
 import { labellingPorts, type LabellingHostInput } from './labelling-ports';
 import { shippingPorts } from './shipping-ports';
-import { readEntryDecimals, readUnitDecimals } from './unit-ports';
+import { readEntryDecimals, readEntryDecimalsOrUnitList } from './unit-ports';
 import type { FloorPushEvent } from '../push/floor-push';
 import { declaredGroups } from '../settings/groups';
 import { orgHierarchy } from '../settings/org-hierarchy';
@@ -206,7 +206,7 @@ function inventoryPorts(setup: InventoryPortSetup): InventoryHttpPorts {
     }),
     confirmRelease,
     unitCodes: readUnitCodes,
-    unitDecimals: readUnitDecimals,
+    entryDecimals: readEntryDecimalsOrUnitList,
     companyOfBranch: companyIdOfBranch,
     stockStates: () => stockStates,
     trackingDefinitions: () => trackingDefinitions,

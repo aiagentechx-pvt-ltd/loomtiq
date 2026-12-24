@@ -1,5 +1,6 @@
 import {
   dispatchErrors,
+  entryDecimalsErrors,
   inventoryCommandLimits,
   type DispatchLineInput,
   type stockStatuses,
@@ -7,8 +8,9 @@ import {
 import type { AppDatabase } from '@loomtiq/db';
 import { compareDecimal, parseDecimal, subtractDecimal } from '@loomtiq/decimal';
 import { isKnownUnit, unitDecimals } from '@loomtiq/quantity';
+import type { CommandSession } from '@loomtiq/write';
 import type { NewDispatchLine, OpenDispatchTargets } from '../infra/dispatch-repository';
-import type { HandlingUnitFacts, ShippingPorts, StockLineFacts } from './ports';
+import type { EntryDecimals, HandlingUnitFacts, ShippingPorts, StockLineFacts } from './ports';
 import { refuseWith } from './refusal';
 
 const AVAILABLE = 'available' satisfies (typeof stockStatuses)[number];
@@ -23,8 +25,8 @@ export interface DispatchFacts {
   readonly stock: ReadonlyMap<string, StockLineFacts>;
   readonly units: ReadonlyMap<string, HandlingUnitFacts>;
   readonly contents: ReadonlyMap<string, StockLineFacts>;
-  /** The tenant's own decimals for the loose lines' units. */
-  readonly tenantDecimals: ReadonlyMap<string, number>;
+  /** The answer for each unit of the loose lines. */
+  readonly entryDecimals: ReadonlyMap<string, EntryDecimals>;
 }
 
 interface CheckAsk {
@@ -54,10 +56,12 @@ async function describeKeys(
 
 /** At most four port calls, however many lines: loose keys, named units, the units' keys, decimals. */
 export async function describeLines(
-  tx: AppDatabase,
-  ports: ShippingPorts,
+  session: Pick<CommandSession<unknown>, 'tx' | 'scope'>,
+  options: { readonly branchId: string; readonly ports: ShippingPorts },
   lines: readonly DispatchLineInput[],
 ): Promise<DispatchFacts> {
+  const { tx, scope } = session;
+  const { branchId, ports } = options;
   const stockKeyIds = lines.flatMap((line) =>
     line.kind === 'stock' ? [lowerId(line.stockKeyId)] : [],
   );
@@ -74,11 +78,11 @@ export async function describeLines(
   const unitCodes = [
     ...new Set(lines.flatMap((line) => (line.kind === 'stock' ? [line.quantity.unit] : []))),
   ];
-  const tenantDecimals =
-    ports.unitDecimals && unitCodes.length > 0
-      ? await ports.unitDecimals(tx, unitCodes)
+  const entryDecimals: ReadonlyMap<string, EntryDecimals> =
+    unitCodes.length > 0
+      ? await ports.entryDecimals(tx, { scope, branchId, unitCodes })
       : new Map();
-  return { stock, units, contents, tenantDecimals };
+  return { stock, units, contents, entryDecimals };
 }
 
 const where = (line: StockLineFacts) => `${line.location.code}, ${line.item.code}`;
@@ -86,17 +90,44 @@ const where = (line: StockLineFacts) => `${line.location.code}, ${line.item.code
 const hasReserved = (line: StockLineFacts) =>
   line.reserved !== null && compareDecimal(line.reserved.value, NONE) > 0;
 
+/** The most decimals a loose quantity in the unit may have; undefined when no table knows the unit. */
+function allowedDecimalsOf(answer: EntryDecimals, unit: string): number | undefined {
+  if ('decimals' in answer) {
+    return answer.decimals;
+  }
+  return isKnownUnit(unit) ? unitDecimals(unit) : undefined;
+}
+
 /** ADR-0012: the server refuses extra decimals, never rounds. Trailing zeros are not decimals. */
-function isTooPrecise(input: StockInput, found: StockLineFacts, ask: CheckAsk): boolean {
-  const { unit, value } = input.quantity;
-  const allowed =
-    ask.facts.tenantDecimals.get(unit) ?? (isKnownUnit(unit) ? unitDecimals(unit) : undefined);
-  if (allowed === undefined || parseDecimal(value).decimalPlaces() <= allowed) {
+function isTooPrecise(decimals: number, value: string, found: StockLineFacts): boolean {
+  if (parseDecimal(value).decimalPlaces() <= decimals) {
     return false;
   }
   // Old stock that holds a fraction is never stranded: all of it, or all that is not reserved, may go.
   const unreserved = subtractDecimal(found.onHand.value, found.reserved?.value ?? NONE);
   return ![found.onHand.value, unreserved].some((rest) => compareDecimal(value, rest) === 0);
+}
+
+function assertEntryDecimals(
+  index: number,
+  input: StockInput,
+  known: Pick<DispatchFacts, 'entryDecimals'> & { readonly found: StockLineFacts },
+): void {
+  const { found, entryDecimals } = known;
+  const { value, unit } = input.quantity;
+  const field = `lines.${index}.quantity`;
+  const answer = entryDecimals.get(unit);
+  if (answer === undefined) {
+    throw new Error(`The entry decimals of unit ${unit} were asked for and not answered.`);
+  }
+  if (answer.kind === 'unit_not_mapped') {
+    refuseWith(entryDecimalsErrors.unitNotMapped, field, `${where(found)}: ${unit}`);
+  }
+  const decimals = allowedDecimalsOf(answer, unit);
+  if (decimals !== undefined && isTooPrecise(decimals, value, found)) {
+    const detail = `${where(found)}: ${value} ${unit}, at most ${decimals} decimals`;
+    refuseWith(dispatchErrors.quantityTooPrecise, field, detail);
+  }
 }
 
 function checkLooseLine(index: number, input: StockInput, ask: CheckAsk): CheckedLine {
@@ -117,11 +148,7 @@ function checkLooseLine(index: number, input: StockInput, ask: CheckAsk): Checke
     const detail = `${where(found)}: ${input.quantity.unit}, base unit ${found.onHand.unit}`;
     refuseWith(dispatchErrors.quantityNotInBaseUnit, `lines.${index}.quantity`, detail);
   }
-  if (isTooPrecise(input, found, ask)) {
-    const { value, unit } = input.quantity;
-    const detail = `${where(found)}: ${value} ${unit}, at most ${ask.facts.tenantDecimals.get(unit) ?? unitDecimals(unit)} decimals`;
-    refuseWith(dispatchErrors.quantityTooPrecise, `lines.${index}.quantity`, detail);
-  }
+  assertEntryDecimals(index, input, { found, entryDecimals: ask.facts.entryDecimals });
   return { kind: 'stock', index, input, found };
 }
 

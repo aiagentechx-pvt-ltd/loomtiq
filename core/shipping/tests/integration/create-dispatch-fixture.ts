@@ -1,3 +1,4 @@
+import type { EntryDecimals } from '../../application/ports';
 import { PermissionCatalogue, permissionKey } from '@loomtiq/auth';
 import type { StockLine } from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
@@ -78,8 +79,8 @@ export class FakeStock {
   stockCalls = 0;
   unitCalls = 0;
   decimalCalls = 0;
-  /** The tenant's own unit table: code to decimals. */
-  readonly tenantDecimals = new Map<string, number>();
+  /** The entry decimals by unit code; a code not set here is answered as not listed. */
+  readonly entryDecimals = new Map<string, EntryDecimals>();
   readonly place = { id: uuidv7(), code: 'FG-01', type: 'storage' };
   private readonly keys = new Map<string, StockLine & { branchId: string }>();
   private readonly units = new Map<string, HandlingUnitFacts>();
@@ -175,13 +176,13 @@ export class FakeStock {
         this.unitCalls += 1;
         return Promise.resolve(new Map(ids.flatMap((id) => this.entryOf(id))));
       },
-      unitDecimals: (_tx, codes) => {
+      entryDecimals: (_tx, { unitCodes }) => {
         this.decimalCalls += 1;
-        const known = codes.flatMap((code): [string, number][] => {
-          const decimals = this.tenantDecimals.get(code);
-          return decimals === undefined ? [] : [[code, decimals]];
-        });
-        return Promise.resolve(new Map(known));
+        return Promise.resolve(
+          new Map(
+            unitCodes.map((code) => [code, this.entryDecimals.get(code) ?? { kind: 'not_listed' }]),
+          ),
+        );
       },
       lockStockToShip: () => Promise.reject(new Error('create dispatch does not lock stock')),
       shipStock: () => Promise.reject(new Error('create dispatch does not ship stock')),
