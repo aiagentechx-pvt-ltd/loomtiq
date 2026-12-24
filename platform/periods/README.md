@@ -38,7 +38,7 @@ await transitionPeriod(tx, {
 
 ## Report windows
 
-`reportWindowsOf(period, businessDate)` gives the dates a report covers and the ones to compare them with, so that "last 30 days" means the same in every module. Both ends are included. `weekStartOf` and `weekStartsOf` give the Mondays for a chart by week. They need no transaction, and know no fiscal year.
+`reportWindowsOf(period, businessDate)` gives the dates a report covers and the ones to compare them with, so that "last 30 days" means the same in every module. Both ends are included. `weekStartOf` and `weekStartsOf` give the Mondays for a chart by week. They need no transaction. Quarters are calendar quarters, not those of the company's fiscal year.
 
 | Period            | Current                                  | Previous                                                                                 |
 | ----------------- | ---------------------------------------- | ---------------------------------------------------------------------------------------- |

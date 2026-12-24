@@ -66,15 +66,15 @@ function withPreviousDaysAgo(current: DateWindow, days: number): ReportWindows {
 
 function quarterToDate(businessDate: string): ReportWindows {
   const from = quarterStartOf(businessDate);
-  const lastDayBefore = addDaysToBusinessDate(from, -1);
-  const previousFrom = quarterStartOf(lastDayBefore);
-  const sameLength = addDaysToBusinessDate(previousFrom, daysBetween(from, businessDate));
+  const previousQuarterEnd = addDaysToBusinessDate(from, -1);
+  const previousFrom = quarterStartOf(previousQuarterEnd);
+  const asManyDaysLater = addDaysToBusinessDate(previousFrom, daysBetween(from, businessDate));
   return {
     current: { from, to: businessDate },
     previous: {
       from: previousFrom,
       // The quarter before can be shorter than this one is by now.
-      to: sameLength < lastDayBefore ? sameLength : lastDayBefore,
+      to: asManyDaysLater < previousQuarterEnd ? asManyDaysLater : previousQuarterEnd,
     },
   };
 }
