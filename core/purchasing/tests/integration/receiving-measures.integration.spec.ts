@@ -74,10 +74,10 @@ describe('purchasing receiving measures', () => {
       confirmedAt?: string;
       gateIn?: string | null;
       overrides?: Partial<typeof goodsReceipt.$inferInsert>;
-      at?: Home;
     } = {},
   ): Promise<string> {
-    const { day = TODAY, confirmedAt = '10:00', gateIn = '08:00', at = home() } = input;
+    const { day = TODAY, confirmedAt = '10:00', gateIn = '08:00' } = input;
+    const at = home();
     const writer = { tenant: at.tenant, branchId: at.branch.id };
     const ids = await readAs(at.user, async (tx) => {
       const expectedReceiptId = await insertExpectedReceipt(tx, writer);
