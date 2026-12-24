@@ -75,8 +75,8 @@ const companyTables = [
 ];
 
 /**
- * Every branch of the tenant sees the rows of these tables. A table with a branch or a company of
- * its own belongs in a list above.
+ * The policy of these tables checks only the tenant. Where one of them has a branch or company
+ * column, such as `inventory.handling_unit` or `workforce.employee`, the module's own code checks it.
  */
 const tenantTables = [
   'access.app_user',

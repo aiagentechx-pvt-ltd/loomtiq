@@ -5,10 +5,11 @@ import { rowLevelSecuritySql, type RowOwnership } from '@loomtiq/tenancy';
 export interface LivePolicy {
   /** `schema.table`. */
   readonly table: string;
+  readonly name: string;
   readonly command: string;
   readonly roles: string;
-  readonly using: string;
-  readonly check: string;
+  readonly using: string | null;
+  readonly check: string | null;
 }
 
 const PROBE = { schema: 'policy_probe', table: 'subject' } as const;
@@ -20,8 +21,8 @@ const BREAKPOINT = '--> statement-breakpoint';
  */
 export async function readPermissivePolicies(client: Client): Promise<LivePolicy[]> {
   const { rows } = await client.query<LivePolicy>(`
-    select schemaname || '.' || tablename as "table", cmd as command,
-           roles::text as roles, qual as "using", with_check as "check"
+    select schemaname || '.' || tablename as "table", policyname as name,
+           cmd as command, roles::text as roles, qual as "using", with_check as "check"
       from pg_policies
      where permissive = 'PERMISSIVE'
      order by 1`);

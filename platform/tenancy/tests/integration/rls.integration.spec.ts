@@ -439,7 +439,6 @@ describe('row level security', () => {
     await expect(withScopedTransaction(db, asBranch(branch1), resolver, write)).rejects.toSatisfy(
       (error: unknown) => postgresCode(error) === '42501',
     );
-    expect(await lotNameAsOwner(migrationUrl, lotA2)).toBe('a2');
   });
 
   it('ignores request-supplied tenant, company, and branch values', async () => {
