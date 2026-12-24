@@ -6,7 +6,7 @@ Other modules import only `index.ts` (`@loomtiq/integration`).
 
 Migrations live in `infra/migrations` and are applied by the platform migration runner. See `platform/db/README.md`.
 
-The module sends the stock documents of a branch to the external system that keeps the books. The design is [design/integration-design.md](../../design/integration-design.md). This module has its tables so far; the commands and the routes follow.
+The module sends the stock documents of a branch to the external system that keeps the books. The design is [design/integration-design.md](../../design/integration-design.md). `domain/` holds the rules: where an event goes, the record that is sent, unit decimals, retries and the stock comparison. `application/` holds the commands, the reads, the connection test and the ports, `api/` the routes.
 
 ## Glossary
 
@@ -14,6 +14,7 @@ The module sends the stock documents of a branch to the external system that kee
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Connection          | The setup of one branch's link to one external system: its adapter, settings, retry waits, sandbox switch and state. One per branch. Table `integration.connection`.                                                                        |
 | Adapter             | The code that talks to one kind of external system. It lives outside this module, and a connection names it by its key.                                                                                                                     |
+| Connection test     | A try of the stored settings by the adapter, as a list of steps that each say ok or failed. It is not stored.                                                                                                                               |
 | Flow                | One kind of document sent on a connection, such as goods receipts or transfers. It is on, paused or off, and sends only events posted since it was switched on. Table `integration.flow`.                                                   |
 | Sandbox switch      | While on, documents go to the adapter's sandbox and nothing reaches the real target.                                                                                                                                                        |
 | Unit mapping        | The external system's code for one unit, and the decimals it keeps for it. Insert-only. Table `integration.unit_mapping`.                                                                                                                   |
@@ -25,6 +26,8 @@ The module sends the stock documents of a branch to the external system that kee
 | External reference  | What the external system answered: its document number, its year and its line numbers, and whether it was the sandbox.                                                                                                                      |
 | Ordering key        | The movement a reversal undoes, or else the movement itself. Deliveries with one key are sent one at a time, oldest first.                                                                                                                  |
 | Attempt             | One call of the adapter for one delivery, with what was sent and the result. Insert-only. Table `integration.delivery_attempt`.                                                                                                             |
+| Data try            | A try that failed because of the document itself. After three a person has to act; a failure found before sending stops at once.                                                                                                            |
+| Transient failure   | A try that failed because the external system was down, throttled or unsure. It is tried again until it works, and does not count as a data try.                                                                                            |
 | Run                 | One pass of a worker over a connection: intake and sending, or a stock check. A connection has one open run at a time. Table `integration.run`.                                                                                             |
 | Lease               | The time until which a worker holds an open run or a delivery it is sending. When it has passed, the worker has stopped.                                                                                                                    |
 | Error queue         | The deliveries that stopped and wait for a person: status `error` or `held`.                                                                                                                                                                |
@@ -32,6 +35,26 @@ The module sends the stock documents of a branch to the external system that kee
 | Stock check         | The comparison of the stock file uploaded last with the balances here, daily or when a person starts it. Insert-only. Tables `stock_check` and `stock_check_line`.                                                                          |
 | In flight           | An item and location whose balance changed after the stock file was read, so a difference is not a mismatch.                                                                                                                                |
 | Reconciliation      | The screen where a person uploads a stock file, runs a stock check and reads the result.                                                                                                                                                    |
+
+## Routes
+
+| Route                                                   | Permission                    | What it does                                                                                             |
+| ------------------------------------------------------- | ----------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `GET /v1/integration/adapters`                          | `integration.connection.view` | The adapters this deployment installs, with the settings form of each.                                   |
+| `GET /v1/integration/connections`                       | `integration.connection.view` | The connections of the caller's branches, each with its flows.                                           |
+| `POST /v1/integration/connections/{id}/test`            | `integration.connection.save` | Tries the adapter with the stored settings and answers its steps. Stores nothing.                        |
+| `POST /v1/integration/connections`                      | `integration.connection.save` | Connects the active branch. Every flow of the adapter starts off.                                        |
+| `POST /v1/integration/connections/{id}`                 | `integration.connection.save` | Changes the name, the settings, the sandbox switch, the waits and the limits. The adapter never changes. |
+| `POST /v1/integration/connections/{id}/state`           | `integration.connection.save` | Pauses or resumes the connection. While paused, documents queue and are not sent.                        |
+| `POST /v1/integration/connections/{id}/flows/{flowKey}` | `integration.connection.save` | Switches one flow on, paused or off, and raises the connection's version.                                |
+
+A change finds its connection by id in any branch of the caller's scope, not only the active one. The api host does not register the module yet (#501), so these routes are not served until then.
+
+A refusal of this module answers 422 with a code of `integrationSetupErrors` in `@loomtiq/contracts`. A body that does not fit its schema or its address answers 400 (`WRITE-001`), a command id that is used again with other content 409 (`idempotency_conflict`), and a create without an active branch 403 (`AUTH-006`).
+
+## Ports and adapters
+
+`IntegrationModule.register` takes the database, the permission catalogue, the scope resolver, and `ports`: what this module reads from others, and the installed adapters (`application/ports.ts`). An adapter implements `IntegrationAdapter` (`application/adapter-port.ts`) in a module of its own, which imports only `@loomtiq/integration` and `@loomtiq/contracts`.
 
 ## Permissions
 
@@ -46,9 +69,19 @@ The screens are in `ui/` and talk to the server through one port, `IntegrationAp
 
 ## Troubleshooting
 
-| What you see                                         | Cause and fix                                                                            |
-| ---------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `connection_tenant_branch_uk`                        | The branch already has a connection. A branch has one: change it instead.                |
-| `42501` when a unit mapping or an attempt is updated | Both tables are append-only. Save a new version of the set, or a new attempt.            |
-| `run_open_connection_uidx`                           | The connection has an open run. When its `lease_until` has passed, close that run first. |
-| `42501` when a stock file or check is updated        | Both are append-only. Upload the file again, or run a new check.                         |
+| What you see                                            | Cause and fix                                                                                                                                                                           |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `branch_has_connection` (`connection_tenant_branch_uk`) | A branch has one connection, and this one already has it. Change that one instead.                                                                                                      |
+| `connection_name_taken`                                 | Another connection of the company has this name, also one in a branch you cannot see. Choose another name.                                                                              |
+| `adapter_unknown`                                       | The deployment does not install the adapter this connection names. Pausing the connection, pausing a flow that is on, and switching a flow off still work.                              |
+| `adapter_settings_invalid`                              | The adapter refused a setting. The field is `settings.<key>`, and its message says why.                                                                                                 |
+| `connection_not_found`                                  | The id is wrong, or the connection is in a branch outside the caller's scope.                                                                                                           |
+| `connection_changed`                                    | Someone saved the connection, or switched a flow, after it was opened. Reload it and try again.                                                                                         |
+| A test answers one failed step, `connection_test`       | The adapter failed, or gave no answer within 25 seconds or the connection's own limit when that is shorter. The step's message says which.                                              |
+| `flow_not_supported`                                    | The adapter does not list this flow in its capabilities.                                                                                                                                |
+| `42501` when a unit mapping or an attempt is updated    | Both tables are append-only. Save a new version of the set, or a new attempt.                                                                                                           |
+| `run_open_connection_uidx`                              | The connection has an open run. When its `lease_until` has passed, close that run first.                                                                                                |
+| `not_routed` for an event                               | Its movement type is in neither table of the design's section 5, or its event name is unknown. Nothing is sent. Add the type to `domain/routing.ts` once the design says where it goes. |
+| "The receipt names no goods receipt."                   | Stock was entered by hand as a receipt, or such a receipt was reversed. The external system cannot take it: ignore the delivery, or post it there and mark it posted.                   |
+| "Goods receipt … was posted by movement …"              | A hand-made receipt names a goods receipt that another movement posted. Ignore the delivery.                                                                                            |
+| `42501` when a stock file or check is updated           | Both are append-only. Upload the file again, or run a new check.                                                                                                                        |
