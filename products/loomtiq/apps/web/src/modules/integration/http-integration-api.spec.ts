@@ -160,4 +160,25 @@ describe('http integration api', () => {
       `/v1/integration/deliveries/${deliveryId}/posted-manually`,
     ]);
   });
+
+  it('#505 TC3 reads one document by its id', async () => {
+    const detail = await new MemoryIntegrationApi({ withSampleConnections: true }).delivery(
+      deliveryId,
+    );
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(reply({ ['data']: detail }));
+
+    expect(await httpIntegrationApi(fetchImpl).delivery(deliveryId)).toEqual(detail);
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(`/v1/integration/deliveries/${deliveryId}`);
+  });
+
+  it('#505 TC3 reads the runs since an instant', async () => {
+    const since = '2026-12-01T00:00:00.000Z';
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(reply({ ['data']: { rows: [] } }));
+
+    await httpIntegrationApi(fetchImpl).runs({ since });
+
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(
+      `/v1/integration/runs?since=${encodeURIComponent(since)}`,
+    );
+  });
 });

@@ -22,6 +22,8 @@ export interface ErrorQueueCardProps {
   commands: DeliveryCommands;
   /** Without it the queue only shows the documents. */
   canAct: boolean;
+  openedId: string | undefined;
+  onOpen: (delivery: DeliveryRow) => void;
   onClose: (closing: ClosingDelivery) => void;
 }
 
@@ -74,10 +76,18 @@ function QueueActions({
 }
 
 /** What stopped, or waits for a person, with the actions on the documents picked. */
-export function ErrorQueueCard({ queue, commands, canAct, onClose }: ErrorQueueCardProps) {
+export function ErrorQueueCard({
+  queue,
+  commands,
+  canAct,
+  openedId,
+  onOpen,
+  onClose,
+}: ErrorQueueCardProps) {
   const t = useMessages();
   const { state, openCount } = queue;
   const rows = state.kind === 'ready' ? state.rows : [];
+  const hasNextPage = state.kind === 'ready' && state.nextPageToken !== null;
   return (
     <SectionCard
       title={
@@ -101,12 +111,16 @@ export function ErrorQueueCard({ queue, commands, canAct, onClose }: ErrorQueueC
       {rows.length > 0 ? (
         <PlanTableCard
           label={t('integration.runs.queueTable')}
-          footer={<PagedLoadMore state={state} onLoadMore={queue.loadMore} />}
+          footer={
+            hasNextPage ? <PagedLoadMore state={state} onLoadMore={queue.loadMore} /> : undefined
+          }
         >
           <ErrorQueueTable
             rows={rows}
             picked={canAct ? new Set(queue.picked.map(({ deliveryId }) => deliveryId)) : null}
             isLocked={commands.isLocked}
+            openedId={openedId}
+            onOpen={onOpen}
             onPick={queue.pick}
           />
         </PlanTableCard>

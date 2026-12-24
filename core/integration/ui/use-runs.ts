@@ -1,8 +1,10 @@
 import { useState } from 'react';
+import type { DeliveryRow } from '@loomtiq/contracts';
 import type { ClosingDelivery } from './close-delivery-dialog';
 import type { IntegrationApi } from './integration-api';
 import { useConnectionHealth } from './use-connection-health';
 import { useDeliveryCommands } from './use-delivery-commands';
+import { useDeliveryDetail } from './use-delivery-detail';
 import { useErrorQueue } from './use-error-queue';
 
 /** What the page of runs and errors shows, and how its parts follow an action or another filter. */
@@ -11,9 +13,12 @@ export function useRuns(api: IntegrationApi, startConnectionId: string | undefin
   const [closing, setClosing] = useState<ClosingDelivery | null>(null);
   const health = useConnectionHealth(api);
   const queue = useErrorQueue(api, connectionId);
+  const [opened, setOpened] = useState<DeliveryRow | null>(null);
+  const detail = useDeliveryDetail(api, opened?.deliveryId);
 
   function readAgain() {
     queue.reload();
+    detail.reload();
     void health.read();
   }
 
@@ -35,12 +40,18 @@ export function useRuns(api: IntegrationApi, startConnectionId: string | undefin
 
   return {
     connectionId,
-    connections: health.rows,
+    health,
+    opened,
+    detail,
+    open: setOpened,
     queue,
     commands,
     closing,
     chooseConnection: (chosen: string | undefined) => {
       setConnectionId(chosen);
+      if (chosen !== undefined && opened?.connection.id !== chosen) {
+        setOpened(null);
+      }
       queue.clearPicked();
       dropRefusal();
     },
