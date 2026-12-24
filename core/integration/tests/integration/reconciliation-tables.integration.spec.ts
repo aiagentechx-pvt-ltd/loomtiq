@@ -412,6 +412,17 @@ describe('integration reconciliation tables', () => {
         insertCheckLine(tx, home(), { checkId, itemCode: 'item_b', differenceValue: '-0.5' }),
     },
     {
+      name: 'a line whose two sides are equal, which is counted and not listed',
+      constraint: 'stock_check_line_difference_value_chk',
+      run: (tx, { checkId }) =>
+        insertCheckLine(tx, home(), {
+          checkId,
+          itemCode: 'item_b',
+          thereValue: '10',
+          differenceValue: '0',
+        }),
+    },
+    {
       name: 'a missing difference in one unit',
       constraint: 'stock_check_line_difference_chk',
       run: (tx, { checkId }) =>

@@ -216,7 +216,7 @@ export const stockCheckLine = integration.table(
     ),
     check(
       'stock_check_line_difference_value_chk',
-      sql`${table.differenceValue} = ${table.hereValue} - ${table.thereValue}`,
+      sql`${table.differenceValue} = ${table.hereValue} - ${table.thereValue} and ${table.differenceValue} <> 0`,
     ),
   ],
 );

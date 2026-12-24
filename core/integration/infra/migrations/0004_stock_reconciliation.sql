@@ -57,7 +57,7 @@ CREATE TABLE "integration"."stock_check_line" (
         else "integration"."stock_check_line"."here_value" is not null and "integration"."stock_check_line"."there_value" is not null
           and ("integration"."stock_check_line"."difference_value" is null) = ("integration"."stock_check_line"."result" = 'unit_differs') end),
 	CONSTRAINT "stock_check_line_difference_chk" CHECK (("integration"."stock_check_line"."difference_value" is not null) = ("integration"."stock_check_line"."here_unit" is not distinct from "integration"."stock_check_line"."there_unit")),
-	CONSTRAINT "stock_check_line_difference_value_chk" CHECK ("integration"."stock_check_line"."difference_value" = "integration"."stock_check_line"."here_value" - "integration"."stock_check_line"."there_value")
+	CONSTRAINT "stock_check_line_difference_value_chk" CHECK ("integration"."stock_check_line"."difference_value" = "integration"."stock_check_line"."here_value" - "integration"."stock_check_line"."there_value" and "integration"."stock_check_line"."difference_value" <> 0)
 );
 --> statement-breakpoint
 CREATE TABLE "integration"."stock_snapshot" (

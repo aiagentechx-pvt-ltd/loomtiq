@@ -1,5 +1,5 @@
 {
-  "id": "f938e9ea-5abb-4384-a31b-e15dd7cbd070",
+  "id": "69ed2d89-1c5d-4432-973f-e9eb6c0c598b",
   "prevId": "5b218ff1-8bac-471a-b035-a54c02294251",
   "version": "7",
   "dialect": "postgresql",
@@ -1864,7 +1864,7 @@
         },
         "stock_check_line_difference_value_chk": {
           "name": "stock_check_line_difference_value_chk",
-          "value": "\"integration\".\"stock_check_line\".\"difference_value\" = \"integration\".\"stock_check_line\".\"here_value\" - \"integration\".\"stock_check_line\".\"there_value\""
+          "value": "\"integration\".\"stock_check_line\".\"difference_value\" = \"integration\".\"stock_check_line\".\"here_value\" - \"integration\".\"stock_check_line\".\"there_value\" and \"integration\".\"stock_check_line\".\"difference_value\" <> 0"
         }
       },
       "isRLSEnabled": false
