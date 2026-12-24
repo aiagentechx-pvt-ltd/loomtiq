@@ -47,6 +47,7 @@ export interface RequestToDecide {
   readonly stockKeys: readonly RequestStockKey[];
 }
 
+/** `decidedOn` is required here, though the column is nullable, so no caller can forget the date. */
 export type NewDisposition = Omit<
   typeof disposition.$inferInsert,
   | 'createdAt'

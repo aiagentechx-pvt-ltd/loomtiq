@@ -5,7 +5,7 @@ import { asUser } from '@loomtiq/testing';
 import { deriveCommandId, executeCommand } from '@loomtiq/write';
 import { rejectReceiptCommand } from '../../application/reject-receipt';
 import { disposition, inspectionRequest } from '../../infra/schema';
-import { auditedEntityIds, clerk, refusalBody } from './capture-fixtures';
+import { auditedEntityIds, auditedFields, clerk, refusalBody } from './capture-fixtures';
 import {
   decideWith,
   decisionBodyAt,
@@ -23,6 +23,9 @@ import {
   home,
   requestBody,
 } from './request-fixtures';
+
+/** The branch's business date the host gives; a fixed past day, so never the UTC date of the run. */
+const BUSINESS_DATE = '2026-12-03';
 
 const RECEIPT = { module: 'purchasing', type: 'goods_receipt', id: 'GR-RCV2' };
 
@@ -111,9 +114,13 @@ describe('reject a whole receipt', () => {
 
   it('#1273 TC2 stores the date on every decision of a rejected receipt, the same as its movements', async () => {
     await threeRequestsOfOneReceipt();
-    await reject(rejectBody(), { businessDate: '2026-12-03' });
-    const dates = Array.from({ length: 3 }, () => '2026-12-03');
-    expect((await storedReceiptDispositions()).map((row) => row.decidedOn)).toEqual(dates);
+    await reject(rejectBody(), { businessDate: BUSINESS_DATE });
+    const dates = [BUSINESS_DATE, BUSINESS_DATE, BUSINESS_DATE];
+    const stored = await storedReceiptDispositions();
+    expect(stored.map((row) => row.decidedOn)).toEqual(dates);
+    for (const { id } of stored) {
+      expect(await auditedFields('disposition', id)).toMatchObject({ decided_on: BUSINESS_DATE });
+    }
     expect(status.calls.map((call) => call.businessDate)).toEqual(dates);
   });
 
