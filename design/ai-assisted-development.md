@@ -126,7 +126,7 @@ The registrations live in the repository (`.claude/settings.json`, `.cursor/hook
 **The guarantee doesn't depend on the tool.** Tool hooks give feedback sooner, and their strength differs by tool. The same checks also run, whoever or whatever wrote the code:
 
 - in the editor: ESLint and TypeScript errors inline, format on save;
-- in the pre-commit hook (`.githooks/pre-commit`, staged files) and the pre-push hook (still to come);
+- in the pre-commit hook (`.githooks/pre-commit`, staged files) and the pre-push hook (`.githooks/pre-push`, a secret scan so far);
 - in CI.
 
 No route skips the lint, type and test checks: CI repeats them. Formatting is the exception: it is checked only in the editor and the pre-commit hook, so `git commit --no-verify` skips it.

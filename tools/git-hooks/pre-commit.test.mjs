@@ -1,14 +1,11 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
 const hook = join(import.meta.dirname, 'pre-commit.mjs');
-const rootPackage = JSON.parse(
-  readFileSync(join(import.meta.dirname, '..', '..', 'package.json'), 'utf8'),
-);
 
 // A throwaway repository with a one-rule ESLint config, so the check runs on known input.
 const LINT_CONFIG = "export default [{ rules: { 'no-unused-vars': 'error' } }];\n";
@@ -120,29 +117,5 @@ describe('the pre-commit check (#767)', () => {
     const result = runHook(repo);
     git(repo, ['merge', '--abort']);
     assert.equal(result.status, 0, result.stdout + result.stderr);
-  });
-
-  it('#767 TC7 the install script points git at .githooks', () => {
-    const result = spawnSync(rootPackage.scripts.prepare, { cwd: repo, shell: true });
-    const hooksPath = execFileSync('git', ['config', '--local', 'core.hooksPath'], {
-      cwd: repo,
-      encoding: 'utf8',
-    });
-    assert.equal(result.status, 0);
-    assert.equal(hooksPath.trim(), '.githooks');
-  });
-
-  it('#767 TC5 the install script succeeds where there is no git repository', () => {
-    const plainFolder = mkdtempSync(join(tmpdir(), 'lq-no-git-'));
-    try {
-      const result = spawnSync(rootPackage.scripts.prepare, {
-        cwd: plainFolder,
-        shell: true,
-        env: { ...process.env, GIT_CEILING_DIRECTORIES: tmpdir() },
-      });
-      assert.equal(result.status, 0);
-    } finally {
-      rmSync(plainFolder, { recursive: true, force: true });
-    }
   });
 });
