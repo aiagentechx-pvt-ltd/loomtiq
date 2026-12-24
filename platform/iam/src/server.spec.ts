@@ -15,12 +15,13 @@ const env = loadEnv({
   IAM_WEB_POST_LOGOUT_REDIRECT_URIS: 'http://127.0.0.1:4107/signed-out',
   IAM_DISPLAY_NAME: 'loomtiq',
   IAM_DATABASE_URL: 'postgres://unused.invalid/iam',
+  IAM_DB_CONNECTION_TIMEOUT_MS: '100',
   BETTER_AUTH_SECRET: 'local-only-iam-secret-change-me-now',
   IAM_TRUSTED_PROXY_HOPS: '0',
 });
 
 describe('#1236 a request the service cannot handle', () => {
-  // Never connected: none of these requests reads the database.
+  // Out of reach: the library tries it once when it starts, and none of these requests needs it.
   const { pool, db } = createDatabase(env.IAM_DATABASE_URL, env.dbPool);
   let auth: IamAuth;
   let server: Server;
