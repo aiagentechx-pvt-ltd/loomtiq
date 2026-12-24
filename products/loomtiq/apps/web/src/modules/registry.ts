@@ -94,7 +94,10 @@ export function allowsScreen(menu: MenuResponse | null, permission: string): boo
   );
 }
 
-/** The route may be opened: its own screen, or for a landing page any screen it gathers. */
+/**
+ * The route may be opened: its own screen, or for a landing page any screen it gathers, and
+ * every right in `alsoNeeds`.
+ */
 export function routeAllowed(menu: MenuResponse | null, route: WebRoute): boolean {
   const opensScreen = route.anyOf
     ? route.anyOf.some((permission) => allowsScreen(menu, permission))
