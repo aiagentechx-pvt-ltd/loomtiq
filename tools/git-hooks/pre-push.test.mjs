@@ -92,8 +92,10 @@ describe('the pre-push secret scan', () => {
     git('config', 'color.ui', 'always');
     git('config', 'diff.noprefix', 'true');
     git('config', 'format.pretty', 'oneline');
+    git('config', 'log.showRoot', 'false');
+    git('checkout', '-q', '--orphan', 'fresh');
     commit('settings.txt', `token = "${fakeToken()}"\n`);
-    assert.match(push('origin', 'main').stderr, SECRET_FOUND);
+    assert.match(push('origin', 'fresh').stderr, SECRET_FOUND);
   });
 
   it('#164 TC1 a source with spaces in its name is scanned', () => {

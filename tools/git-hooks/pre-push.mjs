@@ -14,12 +14,12 @@ const NO_COMMIT = /^0+$/;
 /** gitleaks ends with 1 when it could not scan, so a finding gets a code of its own. */
 const FOUND_SECRET = 3;
 /**
- * git log as gitleaks reads it, whatever the developer's own git settings are: with other colours or
- * path prefixes it finds no files and reports nothing. Without --diff-merges, git log hides what was
+ * git log as gitleaks reads it, whatever the developer's own log and diff settings are: with other
+ * colours or path prefixes it finds no files and reports nothing. Without --diff-merges, git log hides what was
  * typed while a merge conflict was solved.
  */
 const LOG_FORMAT =
-  '--no-color --pretty=medium --src-prefix=a/ --dst-prefix=b/ --diff-merges=remerge';
+  '--no-color --pretty=medium --root --no-textconv --src-prefix=a/ --dst-prefix=b/ --diff-merges=remerge';
 const CONFIG = join(import.meta.dirname, '..', '..', '.gitleaks.toml');
 
 function git(args) {
@@ -102,6 +102,8 @@ function pushedRanges(remotes) {
 }
 
 function main() {
+  // A push sends the original commits, so read those and not their local replacements.
+  process.env.GIT_NO_REPLACE_OBJECTS = '1';
   const [, , remoteName, remoteUrl] = process.argv;
   const ranges = pushedRanges(targetRemotes(remoteName, remoteUrl));
   if (ranges.length === 0) {
