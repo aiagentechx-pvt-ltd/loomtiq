@@ -4,7 +4,14 @@ import {
   type OutboundRecordKind,
   type SwitchFlowInput,
 } from '@loomtiq/contracts';
-import { Button, Checkbox, PlanTableCard, SectionCard, StatusChip } from '@loomtiq/ui/form';
+import {
+  Button,
+  Checkbox,
+  InlineAlert,
+  PlanTableCard,
+  SectionCard,
+  StatusChip,
+} from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import type { Adapter } from './integration-api';
 import { flowWords, healthLooks } from './integration-words';
@@ -106,6 +113,9 @@ export function FlowSwitches({ onOpenMapping, ...table }: FlowSwitchesProps) {
         ) : undefined
       }
     >
+      {connection?.unitMappingsVersion === 0 ? (
+        <InlineAlert tone="warning" title={t('integration.setup.flows.mapFirst')} />
+      ) : null}
       <p className="lq-section-note">
         {t(
           connection === null

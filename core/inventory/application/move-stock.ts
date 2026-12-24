@@ -4,7 +4,7 @@ import { parseDecimal, plainString, subtractDecimal } from '@loomtiq/decimal';
 import { type WriteStamp } from '@loomtiq/write';
 import { type BaseQuantity } from '../domain/base-quantity';
 import { ownerKindSchema, type StockKeyDimensions } from '../domain/stock-key';
-import { insertMovement, insertMovementLines } from '../infra/ledger-repository';
+import { insertMovement, insertMovementLines, type NewMovement } from '../infra/ledger-repository';
 import {
   internStockKeysInOrder,
   requireInternedKeyId,
@@ -13,6 +13,7 @@ import {
 import { changeBalancesTogether, freeOf, type BalanceStep } from './balance-changes';
 import { assertStockNotFrozen, freezeLinesOfMoves } from './count-freeze';
 import { refuseWith } from './line-support';
+import { appendMovementEvents } from './movement-events';
 
 /** Move line after checks, before the destination key is interned. */
 export interface MoveLineDraft {
@@ -133,7 +134,7 @@ export interface LedgerMovementFields {
   readonly reversalOf?: string | null;
 }
 
-/** Writes the movement and its lines; returns ids in command line order. */
+/** Writes the movement, its lines and its events; returns ids in command line order. */
 export async function storeMoveLedger(
   session: MoveSession,
   posted: {
@@ -150,47 +151,45 @@ export async function storeMoveLedger(
   const { tx, stamp, actor } = session;
   await assertStockNotFrozen(tx, freezeLinesOfMoves(prepared));
   const movementId = uuidv7();
-  await insertMovement(tx, stamp, {
+  const movement: NewMovement = {
+    ...fields,
     id: movementId,
     branchId,
-    movementType: fields.movementType,
-    commandId: fields.commandId,
-    businessDate: fields.businessDate,
     postedAt: stamp.at,
     postedByName: actor.label,
-    sourceDocumentType: fields.sourceDocumentType,
-    sourceDocumentId: fields.sourceDocumentId,
-    sourceDocumentCode: fields.sourceDocumentCode,
-    reasonCode: fields.reasonCode,
-    note: fields.note,
-    dispositionId: fields.dispositionId,
     reversalOf: fields.reversalOf ?? null,
-  });
-  const numbered = prepared.map((move) => ({ move, lineId: uuidv7() }));
+  };
+  await insertMovement(tx, stamp, movement);
+  const numbered = prepared.map((entry) => ({
+    entry,
+    lineId: uuidv7(),
+    lineNumber: entry.index + 1,
+  }));
   await insertMovementLines(
     tx,
     stamp,
-    numbered.map(({ move, lineId }) => ({
+    numbered.map(({ entry, lineId, lineNumber }) => ({
       id: lineId,
       branchId,
       movementId,
-      lineNumber: move.index + 1,
-      fromStockKeyId: move.fromStockKeyId,
-      toStockKeyId: move.toStockKeyId,
-      quantityValue: move.quantity.value,
-      quantityUnit: move.quantity.unit,
-      baseQuantity: move.base.baseQuantity.value,
-      conversionTier: move.base.tier,
-      conversionFactor: move.base.factor,
+      lineNumber,
+      fromStockKeyId: entry.fromStockKeyId,
+      toStockKeyId: entry.toStockKeyId,
+      quantityValue: entry.quantity.value,
+      quantityUnit: entry.quantity.unit,
+      baseQuantity: entry.base.baseQuantity.value,
+      conversionTier: entry.base.tier,
+      conversionFactor: entry.base.factor,
     })),
   );
+  await appendMovementEvents(session, movement, numbered);
   return {
     movementId,
     lineIds: numbered.map(({ lineId }) => lineId),
-    lines: numbered.map(({ move, lineId }) => ({
+    lines: numbered.map(({ entry, lineId }) => ({
       lineId,
-      fromStockKeyId: move.fromStockKeyId,
-      toStockKeyId: move.toStockKeyId,
+      fromStockKeyId: entry.fromStockKeyId,
+      toStockKeyId: entry.toStockKeyId,
     })),
   };
 }

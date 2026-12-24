@@ -4,12 +4,7 @@ import { expect } from 'vitest';
 import { uuidv7 } from '@loomtiq/db';
 import { parseDecimal, plainString } from '@loomtiq/decimal';
 import { asUser, type SeededUser, type TestDatabase } from '@loomtiq/testing';
-import {
-  executeCommand,
-  WriteError,
-  WriteErrorCode,
-  type CommandDefinition,
-} from '@loomtiq/write';
+import { executeCommand, WriteError, WriteErrorCode, type CommandDefinition } from '@loomtiq/write';
 import {
   adjustCommand,
   applyItemChange,
@@ -28,6 +23,7 @@ import {
 } from '../../../index';
 import { InventoryRefusal } from '../../../application/line-support';
 import { insertLocation } from '../../../infra/location-repository';
+import { outboxEvent } from '../../../infra/outbox-schema';
 import { balance, location, movement, movementLine, stockKey } from '../../../infra/schema';
 import { sampleItem, sampleVariant } from '../item-copy-fixtures';
 import {
@@ -204,6 +200,7 @@ type Quantity = ReturnType<typeof qty>;
 interface BalanceSnapshot {
   readonly movements: number;
   readonly lines: number;
+  readonly events: number;
   readonly balances: Map<string, string>;
 }
 
@@ -311,6 +308,7 @@ async function snapshot(database: TestDatabase): Promise<BalanceSnapshot> {
   return {
     movements: await countRows(movement),
     lines: await countRows(movementLine),
+    events: await countRows(outboxEvent),
     balances: new Map(balances.map((row) => [row.stockKeyId, row.qtyBase])),
   };
 }
@@ -328,6 +326,11 @@ function assertUnchanged(
   if (before.lines !== after.lines) {
     throw new Error(
       `refusal ${refusalCode} changed line count from ${before.lines} to ${after.lines}`,
+    );
+  }
+  if (before.events !== after.events) {
+    throw new Error(
+      `refusal ${refusalCode} changed event count from ${before.events} to ${after.events}`,
     );
   }
   if (before.balances.size !== after.balances.size) {
@@ -394,7 +397,11 @@ async function verifyIdempotentReplay<I, R, B extends ReplayableBody>(args: {
 }
 
 /** Shared success / allowed-refusal path for tryCommand and reverseOne (R10). */
-async function runGuardedCommand<I, R extends { movementId: string }, B extends ReplayableBody>(args: {
+async function runGuardedCommand<
+  I,
+  R extends { movementId: string },
+  B extends ReplayableBody,
+>(args: {
   readonly database: TestDatabase;
   readonly world: SimWorld;
   readonly command: CommandDefinition<I, R>;
@@ -882,7 +889,11 @@ async function runForeignKey(context: StepContext): Promise<void> {
   await checkAllInvariants(context.database, clerk());
 }
 
-async function recordConcurrentSuccess<I, R extends { movementId: string }, B extends ReplayableBody>(args: {
+async function recordConcurrentSuccess<
+  I,
+  R extends { movementId: string },
+  B extends ReplayableBody,
+>(args: {
   readonly context: StepContext;
   readonly command: CommandDefinition<I, R>;
   readonly body: B;
@@ -920,7 +931,9 @@ function refuseOrRethrowConcurrent(
 function concurrentLegs(
   context: StepContext,
   key: LiveKey,
-): { opposing: boolean; legs: { stockKeyId: string; toLocationId: string; quantity: Quantity }[] } | undefined {
+):
+  | { opposing: boolean; legs: { stockKeyId: string; toLocationId: string; quantity: Quantity }[] }
+  | undefined {
   const counterpart = counterpartOf(key, context.keys);
   if (counterpart !== undefined) {
     return {
@@ -1214,7 +1227,7 @@ export function attachForeignSeed(world: SimWorld, seed: ForeignTenantSeed): voi
   world.foreignMovementIds = [...seed.movementIds];
 }
 
-/** Tenant A's visible ids from the four ledger tables used by I7 (no outbox). */
+/** Tenant A's visible ids from the four ledger tables and the outbox, used by I7. */
 export async function tenantVisibleIds(
   database: TestDatabase,
   user: SeededUser,
@@ -1222,6 +1235,8 @@ export async function tenantVisibleIds(
   movements: string[];
   /** Each visible line's movement id (INV-T34 follow-up: TC4 must check these). */
   movementLineMovementIds: string[];
+  /** Each visible event's movement id. */
+  eventMovementIds: string[];
   stockKeys: string[];
   balances: string[];
 }> {
@@ -1230,11 +1245,13 @@ export async function tenantVisibleIds(
     const movementLines = await tx
       .select({ movementId: movementLine.movementId })
       .from(movementLine);
+    const events = await tx.select({ movementId: outboxEvent.movementId }).from(outboxEvent);
     const stockKeys = await tx.select({ id: stockKey.id }).from(stockKey);
     const balances = await tx.select({ stockKeyId: balance.stockKeyId }).from(balance);
     return {
       movements: movements.map((row) => row.id),
       movementLineMovementIds: movementLines.map((row) => row.movementId),
+      eventMovementIds: events.map((row) => row.movementId),
       stockKeys: stockKeys.map((row) => row.id),
       balances: balances.map((row) => row.stockKeyId),
     };
