@@ -124,7 +124,7 @@ async function shipLines(
   const { id, number, lines } = dispatch;
   const call = { executeNested, branchId, companyId: await ports.companyOfBranch(tx, branchId) };
   const shared = {
-    businessDate: await options.businessDateOf(branchId),
+    businessDate: options.businessDate,
     sourceDocument: { type: 'dispatch', id, code: number },
   };
   const looseLines = lines.filter((line) => line.namedUnitId === null);

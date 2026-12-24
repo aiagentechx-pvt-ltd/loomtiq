@@ -32,7 +32,7 @@ Reads (`application/read-dispatches.ts`) take a `ShippingReader` (the controller
 
 ## Routes
 
-`ShippingModule.register({ databaseUrl, catalogue, resolver, ports, businessDateOf, personNames, branchNames, pool, db })`. Every route needs a signed-in user with an active branch (otherwise `AUTH-006`); the command factories close over that branch, never a body field. A coded `ShippingRefusal` is sent as HTTP 422 with its own code; any other write error keeps its status (an id sent again with another body is 409 `idempotency_conflict`).
+`ShippingModule.register({ databaseUrl, catalogue, resolver, ports, businessDateOf, personNames, branchNames, pool, db })`. Every route needs a signed-in user with an active branch (otherwise `AUTH-006`); the command factories close over that branch, never a body field. The controller asks for the business date before create and gate-out start, because the host reads it over a connection of its own; asked inside the command's transaction, it could use up the pool. A coded `ShippingRefusal` is sent as HTTP 422 with its own code; any other write error keeps its status (an id sent again with another body is 409 `idempotency_conflict`).
 
 | Method | Path                               | Permission               | Answers                                  |
 | ------ | ---------------------------------- | ------------------------ | ---------------------------------------- |

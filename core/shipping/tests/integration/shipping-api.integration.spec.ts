@@ -6,15 +6,16 @@ import {
   dispatchResultSchema,
 } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
-import type { SeededUser } from '@loomtiq/testing';
+import { countingDatabase, type SeededUser } from '@loomtiq/testing';
 import { WriteError } from '@loomtiq/write';
+import type { ShippingDeps } from '../../api/deps';
 import type { ShippingRequest } from '../../api/request';
 import { ShippingController } from '../../api/shipping.controller';
 import { httpWriteFailure } from '../../api/write-error.filter';
 import { permissions, ShippingRefusal } from '../../index';
 import { ALL_KEYS, createSeries, FakeStock, HOST_BUSINESS_DATE } from './create-dispatch-fixture';
 import { branchOf, database, home } from './dispatch-fixture';
-import { businessDateOf, FakeShipping } from './dispatch-gate-out-fixture';
+import { FakeShipping } from './dispatch-gate-out-fixture';
 
 const catalogue = new PermissionCatalogue();
 catalogue.register(permissions);
@@ -28,16 +29,21 @@ beforeEach(async () => {
   await createSeries();
   stock = new FakeStock();
   shipping = new FakeShipping(stock);
-  controller = new ShippingController({
+  controller = controllerWith({});
+});
+
+function controllerWith(changed: Partial<ShippingDeps>): ShippingController {
+  return new ShippingController({
     db: database.app,
     catalogue,
     resolver: database.resolver,
     ports: shipping.ports(),
-    businessDateOf,
+    businessDateOf: () => Promise.resolve(HOST_BUSINESS_DATE),
     personNames: (_tx, ids) => Promise.resolve(new Map(ids.map((id) => [id, 'Clerk A']))),
     branchNames: (_tx, ids) => Promise.resolve(new Map(ids.map((id) => [id, 'Riverside plant']))),
+    ...changed,
   });
-});
+}
 
 function requestOf(user: SeededUser, branchId: string | null): ShippingRequest {
   return {
@@ -129,6 +135,35 @@ describe('dispatch routes through the controller', () => {
     expect(dispatchGateOutResultSchema.parse(gone.data)).toMatchObject({ dispatchId });
     expect(shipping.stockCommands).toHaveLength(1);
     expect((await controller.sheet(requestAtHome(), dispatchId)).data.status).toBe('shipped');
+  });
+
+  it('#1341 TC2 asks for the business date before the transaction of create and gate-out, and not for cancel', async () => {
+    const counting = countingDatabase(database.appUrl, 1);
+    const statementsWhenAsked: number[] = [];
+    const counted = controllerWith({
+      db: counting.db,
+      businessDateOf: () => {
+        statementsWhenAsked.push(counting.statements());
+        return Promise.resolve(HOST_BUSINESS_DATE);
+      },
+    });
+    const createReady = async () => {
+      counting.reset();
+      const created = await counted.create(
+        requestAtHome(),
+        createBody([looseLine(stock.addKey())]),
+      );
+      return created.data.dispatchId;
+    };
+
+    const leaving = await createReady();
+    counting.reset();
+    await counted.gateOut(requestAtHome(), gateOutBody(leaving));
+    const cancelled = await createReady();
+    await counted.cancel(requestAtHome(), cancelBody(cancelled, 1));
+    await counting.end();
+
+    expect(statementsWhenAsked).toEqual([0, 0, 0]);
   });
 
   it('FGD-T09 TC2 answers 404 for a dispatch that is not there, and AUTH-006 with no active branch', async () => {

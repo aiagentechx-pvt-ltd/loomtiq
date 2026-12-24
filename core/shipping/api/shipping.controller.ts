@@ -38,7 +38,7 @@ export class ShippingController {
   @Post('dispatches')
   @RequirePermission(permissionKey(dispatchSave))
   async create(@Req() request: ShippingRequest, @Body() body: unknown) {
-    return this.run(request, createDispatchCommand(this.optionsFor(request)), body);
+    return this.run(request, createDispatchCommand(await this.optionsFor(request)), body);
   }
 
   @Get('dispatches')
@@ -70,20 +70,22 @@ export class ShippingController {
   @HttpCode(HttpStatus.OK)
   @RequirePermission(permissionKey(gateOutSave))
   async gateOut(@Req() request: ShippingRequest, @Body() body: unknown) {
-    return this.run(request, recordDispatchGateOutCommand(this.optionsFor(request)), body);
+    return this.run(request, recordDispatchGateOutCommand(await this.optionsFor(request)), body);
   }
 
   @Post('dispatches/cancel')
   @HttpCode(HttpStatus.OK)
   @RequirePermission(permissionKey(dispatchSave))
   async cancel(@Req() request: ShippingRequest, @Body() body: unknown) {
-    return this.run(request, cancelDispatchCommand(this.optionsFor(request)), body);
+    const { branchId } = signedInWithBranch(request);
+    return this.run(request, cancelDispatchCommand({ branchId }), body);
   }
 
   /** The command factories close over the request's active branch, never a body field. */
-  private optionsFor(request: ShippingRequest): CreateDispatchOptions {
+  private async optionsFor(request: ShippingRequest): Promise<CreateDispatchOptions> {
     const { ports, businessDateOf } = this.deps;
-    return { branchId: signedInWithBranch(request).branchId, ports, businessDateOf };
+    const { branchId } = signedInWithBranch(request);
+    return { branchId, ports, businessDate: await businessDateOf(branchId) };
   }
 
   private async run<TInput, TResult>(
