@@ -1,0 +1,2 @@
+ALTER TABLE "purchasing"."goods_receipt" ADD COLUMN "confirmed_on" date;--> statement-breakpoint
+CREATE INDEX "goods_receipt_confirmed_on_idx" ON "purchasing"."goods_receipt" USING btree ("tenant_id","branch_id","confirmed_on") WHERE "purchasing"."goods_receipt"."confirmed_on" is not null;
