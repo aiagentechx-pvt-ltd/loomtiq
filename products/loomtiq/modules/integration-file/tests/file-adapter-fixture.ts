@@ -16,17 +16,17 @@ export async function adapterOnNewRoot(
   const adapter = fileAdapter({ rootPath });
   const target = { tenantId: TENANT, connectionId: CONNECTION, settings, sandbox: false };
   await adapter.test(target, noTimeLimit());
-  const folder = join(rootPath, TENANT, ...(settings['folder'] ?? '').split('/'));
+  const folderPath = join(rootPath, TENANT, ...(settings['folder'] ?? '').split('/'));
   return {
     rootPath,
     adapter,
     target,
-    folder,
+    folderPath,
     remove: () => rm(rootPath, { recursive: true, force: true }),
   };
 }
 
-/** What the other system sees in a folder: its files, without the work and sandbox folders. */
+/** What the external system sees in a folder: its files, without the work and sandbox folders. */
 export async function filesIn(folder: string): Promise<string[]> {
   const entries = await readdir(folder, { withFileTypes: true });
   return entries.filter((entry) => entry.isFile()).map((entry) => entry.name);

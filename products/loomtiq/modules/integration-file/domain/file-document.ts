@@ -2,12 +2,13 @@ import type { OutboundDocument } from '@loomtiq/integration';
 import { csvLines } from './csv-lines';
 import type { FileSettings } from './file-settings';
 
-export interface FileName {
+/** A document and the name of its file. */
+export interface NamedDocument {
   readonly reference: string;
   readonly fileName: string;
 }
 
-export interface FileDocument extends FileName {
+export interface FileDocument extends NamedDocument {
   readonly content: string;
 }
 
@@ -22,12 +23,12 @@ function originalOf({ original }: OutboundDocument) {
   );
 }
 
-/** The one file a delivery becomes, named `<flow>-<reference>.<format>`. */
+/** The name of the one file a delivery becomes: `<flow>-<reference>.<format>`. */
 export function fileNameOf(
   { reference, record }: OutboundDocument,
   format: FileSettings['format'],
-): FileName {
-  return { reference, fileName: `${record.kind}-${reference}.${format}` };
+): string {
+  return `${record.kind}-${reference}.${format}`;
 }
 
 export function fileContentOf(document: OutboundDocument, format: FileSettings['format']): string {

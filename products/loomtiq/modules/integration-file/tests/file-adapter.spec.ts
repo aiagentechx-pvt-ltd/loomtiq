@@ -36,7 +36,7 @@ describe('file adapter', () => {
   let setup: Setup;
   let elsewhere: string;
   const readSent = async () =>
-    JSON.parse(await readFile(join(setup.folder, FILE), 'utf8')) as Record<string, unknown>;
+    JSON.parse(await readFile(join(setup.folderPath, FILE), 'utf8')) as Record<string, unknown>;
   const send = (document: OutboundDocument = documentOf(), signal = noTimeLimit()) =>
     setup.adapter.send(setup.target, document, signal);
   const lookUp = () => setup.adapter.findByReference(setup.target, documentOf(), noTimeLimit());
@@ -53,11 +53,11 @@ describe('file adapter', () => {
   it('#500 TC1 sends a goods receipt as one JSON file that reads back to the record', async () => {
     expect(await send()).toEqual(sent);
 
-    expect(await filesIn(setup.folder)).toEqual([FILE]);
+    expect(await filesIn(setup.folderPath)).toEqual([FILE]);
     const file = await readSent();
     expect(file).toEqual({ reference: REFERENCE, original: null, record: goodsReceipt });
     expect(outboundRecordSchema.parse(file['record'])).toEqual(goodsReceipt);
-    expect(await readdir(join(setup.folder, '.work'))).toEqual([REFERENCE]);
+    expect(await readdir(join(setup.folderPath, '.work'))).toEqual([REFERENCE]);
   });
 
   it('#500 TC1 a reversal names the document it reverses', async () => {
@@ -76,7 +76,7 @@ describe('file adapter', () => {
       kind: 'failed',
       errorClass: 'data',
     });
-    expect(await filesIn(setup.folder)).toEqual([]);
+    expect(await filesIn(setup.folderPath)).toEqual([]);
   });
 
   it('#500 TC3 the look-up cannot tell before any send, and finds the document after it', async () => {
@@ -94,13 +94,13 @@ describe('file adapter', () => {
     expect(await readSent()).toEqual(before);
   });
 
-  it('#500 TC3 a file the other system took away is still found and is not sent again', async () => {
+  it('#500 TC3 a file the external system took away is still found and is not sent again', async () => {
     await send();
-    await unlink(join(setup.folder, FILE));
+    await unlink(join(setup.folderPath, FILE));
 
     expect(await lookUp()).toEqual({ ...sent, kind: 'found' });
     expect(await send()).toEqual(sent);
-    expect(await filesIn(setup.folder)).toEqual([]);
+    expect(await filesIn(setup.folderPath)).toEqual([]);
   });
 
   it('#500 TC3 a send past its time limit releases nothing, and the retry sends one file', async () => {
@@ -108,19 +108,19 @@ describe('file adapter', () => {
       kind: 'failed',
       errorClass: 'system_down',
     });
-    expect(await filesIn(setup.folder)).toEqual([]);
+    expect(await filesIn(setup.folderPath)).toEqual([]);
     expect(await lookUp()).toEqual({ kind: 'absent' });
 
     expect(await send()).toEqual(sent);
-    expect(await filesIn(setup.folder)).toEqual([FILE]);
+    expect(await filesIn(setup.folderPath)).toEqual([FILE]);
   });
 
-  it('#500 TC3 sends that overlap release the document once, even while the other system takes it', async () => {
+  it('#500 TC3 sends that overlap release the document once, even while the external system takes it', async () => {
     let takes = 0;
     const takeFile = async () => {
-      if (!(await filesIn(setup.folder)).includes(FILE)) return;
+      if (!(await filesIn(setup.folderPath)).includes(FILE)) return;
       takes += 1;
-      await rename(join(setup.folder, FILE), join(elsewhere, `${takes}`));
+      await rename(join(setup.folderPath, FILE), join(elsewhere, `${takes}`));
     };
     const answers = await Promise.all(
       Array.from({ length: 8 }, async () => {
@@ -133,20 +133,20 @@ describe('file adapter', () => {
     );
 
     expect(answers).toEqual(answers.map(() => sent));
-    expect(await filesIn(setup.folder)).toEqual([]);
+    expect(await filesIn(setup.folderPath)).toEqual([]);
     expect(await filesIn(elsewhere)).toHaveLength(1);
-    expect(await readdir(join(setup.folder, '.work'))).toEqual([REFERENCE]);
+    expect(await readdir(join(setup.folderPath, '.work'))).toEqual([REFERENCE]);
   });
 
   it.each(['.DS_Store', `._${FILE}`])(
     '#500 TC3 the file %s that a share left beside the document is never taken for it',
     async (sideFile) => {
       await send(documentOf(), AbortSignal.abort());
-      await writeFile(join(setup.folder, '.work', REFERENCE, sideFile), '');
+      await writeFile(join(setup.folderPath, '.work', REFERENCE, sideFile), '');
 
       expect(await send()).toEqual(sent);
 
-      expect(await filesIn(setup.folder)).toEqual([FILE]);
+      expect(await filesIn(setup.folderPath)).toEqual([FILE]);
       expect(await lookUp()).toEqual({ ...sent, kind: 'found' });
     },
   );
@@ -174,11 +174,11 @@ describe('file adapter', () => {
       errorClass: 'data',
       message: expect.stringContaining(FILE) as string,
     });
-    expect(await filesIn(setup.folder)).toEqual([]);
+    expect(await filesIn(setup.folderPath)).toEqual([]);
   });
 
   it('#500 TC3 a release the disk refuses is an unknown outcome, and the document stays ready', async () => {
-    await mkdir(join(setup.folder, FILE));
+    await mkdir(join(setup.folderPath, FILE));
 
     expect(await send()).toMatchObject({ kind: 'failed', errorClass: 'unknown_outcome' });
     expect(await lookUp()).toEqual({ kind: 'absent' });
@@ -211,12 +211,12 @@ describe('file adapter', () => {
       { key: 'folder', result: 'ok', message: null },
       { key: 'write', result: 'ok', message: null },
     ]);
-    expect(await readdir(setup.folder)).toEqual(['.work', 'sandbox']);
-    expect(await readdir(join(setup.folder, '.work'))).toEqual([]);
+    expect(await readdir(setup.folderPath)).toEqual(['.work', 'sandbox']);
+    expect(await readdir(join(setup.folderPath, '.work'))).toEqual([]);
   });
 
   it('#500 TC4 the test says when it had to make the folder', async () => {
-    await rm(setup.folder, { recursive: true });
+    await rm(setup.folderPath, { recursive: true });
 
     expect(await setup.adapter.test(setup.target, noTimeLimit())).toMatchObject([
       { key: 'folder', result: 'ok', message: expect.stringContaining('mounted') as string },
@@ -225,17 +225,21 @@ describe('file adapter', () => {
   });
 
   // The superuser may write anywhere, so the disk refuses nothing to it.
-  it.skipIf(process.getuid?.() === 0)(
-    '#500 TC4 the test fails on a folder that no document can be moved into',
-    async () => {
-      await chmod(setup.folder, 0o555);
+  it.skipIf(process.getuid?.() === 0).each([
+    { name: 'no document can be moved into', mode: 0o555 },
+    { name: 'the adapter cannot list', mode: 0o333 },
+  ])(
+    '#500 TC4 the test fails on a folder that $name, and leaves nothing there',
+    async ({ mode }) => {
+      await chmod(setup.folderPath, mode);
       const steps = await setup.adapter.test(setup.target, noTimeLimit());
-      await chmod(setup.folder, 0o755);
+      await chmod(setup.folderPath, 0o755);
 
       expect(steps).toMatchObject([
         { key: 'folder', result: 'ok' },
         { key: 'write', result: 'failed', message: expect.stringContaining('EACCES') as string },
       ]);
+      expect(await readdir(setup.folderPath)).toEqual(['.work', 'sandbox']);
     },
   );
 
@@ -251,16 +255,16 @@ describe('file adapter', () => {
   });
 
   it('#500 TC4 a connection folder that is not there is not made by a send', async () => {
-    await rm(setup.folder, { recursive: true });
+    await rm(setup.folderPath, { recursive: true });
 
     expect(await send()).toMatchObject({ kind: 'failed', errorClass: 'system_down' });
-    await expect(readdir(setup.folder)).rejects.toThrow('ENOENT');
+    await expect(readdir(setup.folderPath)).rejects.toThrow('ENOENT');
   });
 
   it("#500 TC4 refuses a link out of the tenant's folder", async () => {
     await mkdir(join(elsewhere, '.work'));
-    await rm(setup.folder, { recursive: true });
-    await symlink(elsewhere, setup.folder);
+    await rm(setup.folderPath, { recursive: true });
+    await symlink(elsewhere, setup.folderPath);
 
     expect(await send()).toMatchObject({ kind: 'failed', errorClass: 'system_down' });
     expect(await setup.adapter.test(setup.target, noTimeLimit())).toMatchObject([
@@ -270,36 +274,36 @@ describe('file adapter', () => {
   });
 
   it('#500 TC4 refuses a work folder that is a link', async () => {
-    await rm(join(setup.folder, '.work'), { recursive: true });
-    await symlink(elsewhere, join(setup.folder, '.work'));
+    await rm(join(setup.folderPath, '.work'), { recursive: true });
+    await symlink(elsewhere, join(setup.folderPath, '.work'));
 
     expect(await send()).toMatchObject({ kind: 'failed', errorClass: 'system_down' });
     expect(await readdir(elsewhere)).toEqual([]);
   });
 
   it('#500 TC4 refuses a sandbox folder that is a link to the live folder', async () => {
-    await rm(join(setup.folder, 'sandbox'), { recursive: true });
-    await symlink(setup.folder, join(setup.folder, 'sandbox'));
+    await rm(join(setup.folderPath, 'sandbox'), { recursive: true });
+    await symlink(setup.folderPath, join(setup.folderPath, 'sandbox'));
     const target = { ...setup.target, sandbox: true };
 
     expect(await setup.adapter.send(target, documentOf(), noTimeLimit())).toMatchObject({
       kind: 'failed',
       errorClass: 'system_down',
     });
-    expect(await filesIn(setup.folder)).toEqual([]);
+    expect(await filesIn(setup.folderPath)).toEqual([]);
   });
 
   it("#500 TC4 refuses a document's work folder that is a link", async () => {
     await writeFile(join(elsewhere, FILE), 'of another tenant');
-    await symlink(elsewhere, join(setup.folder, '.work', REFERENCE));
+    await symlink(elsewhere, join(setup.folderPath, '.work', REFERENCE));
 
     expect(await send()).toMatchObject({ kind: 'failed', errorClass: 'system_down' });
-    expect(await filesIn(setup.folder)).toEqual([]);
+    expect(await filesIn(setup.folderPath)).toEqual([]);
   });
 
-  it('#500 TC4 a work folder that is no folder is the other system being down', async () => {
-    await rm(join(setup.folder, '.work'), { recursive: true });
-    await writeFile(join(setup.folder, '.work'), '');
+  it('#500 TC4 a work folder that is no folder is the external system being down', async () => {
+    await rm(join(setup.folderPath, '.work'), { recursive: true });
+    await writeFile(join(setup.folderPath, '.work'), '');
 
     expect(await send()).toMatchObject({ kind: 'failed', errorClass: 'system_down' });
   });
@@ -309,8 +313,8 @@ describe('file adapter', () => {
 
     expect(await setup.adapter.send(target, documentOf(), noTimeLimit())).toEqual(sent);
 
-    expect(await filesIn(join(setup.folder, 'sandbox'))).toEqual([FILE]);
-    expect(await filesIn(setup.folder)).toEqual([]);
+    expect(await filesIn(join(setup.folderPath, 'sandbox'))).toEqual([FILE]);
+    expect(await filesIn(setup.folderPath)).toEqual([]);
     expect(await lookUp()).toEqual({ kind: 'cannot_tell' });
   });
 

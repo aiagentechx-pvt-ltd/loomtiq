@@ -6,7 +6,7 @@ import type { OutboundDocument } from '@loomtiq/integration';
 type Cells = Record<string, string | null>;
 type RecordLine = OutboundRecord['lines'][number];
 
-/** A code that a spreadsheet would run as a formula. Quoting it would send the other system a different code. */
+/** A code that a spreadsheet would run as a formula. Quoting it would send the external system a different code. */
 export class CsvValueRefusedError extends Error {
   constructor(column: string, value: string) {
     super(

@@ -82,11 +82,12 @@ async function sendFile(
   document: OutboundDocument,
   signal: AbortSignal,
 ): Promise<SendResult> {
-  const file = fileNameOf(document, settings.format);
+  const { reference } = document;
+  const file = { reference, fileName: fileNameOf(document, settings.format) };
   const folderPath = await openFolder(place);
-  const trace = await traceOf(folderPath, file.reference);
+  const trace = await traceOf(folderPath, reference);
   if (trace.state === 'released') {
-    await flushRelease(folderPath, file.reference);
+    await flushRelease(folderPath, reference);
     return { kind: 'sent', externalReference };
   }
   if (trace.state === 'prepared' && trace.fileName !== file.fileName) {

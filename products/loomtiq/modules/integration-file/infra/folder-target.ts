@@ -12,7 +12,7 @@ import {
   writeFile,
 } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { FileDocument, FileName } from '../domain/file-document';
+import type { FileDocument, NamedDocument } from '../domain/file-document';
 
 /** Inside the target folder, so that a release is a rename on one disk even when the folder is a mounted share. */
 const WORK_FOLDER = '.work';
@@ -68,7 +68,7 @@ async function tenantRoot({ rootPath, tenantId }: FolderPlace): Promise<string> 
 async function realFolder(tenantPath: string, segments: readonly string[]): Promise<string> {
   const path = join(tenantPath, ...segments);
   if ((await realpath(path)) !== path) {
-    throw new LinkedFolderError(segments.join('/'));
+    throw new LinkedFolderError(segments.join('/') || 'of this tenant');
   }
   return path;
 }
@@ -104,19 +104,25 @@ export async function makeFolder(place: FolderPlace): Promise<{ readonly made: b
 
 /**
  * Tries what a send needs, and removes what it wrote: a file in the work folder, and a new name in
- * the folder itself. That name is an empty folder, because the other system would read a file.
+ * the folder itself. That name is an empty folder, because the external system would read a file.
  */
 export async function probeFolder(place: FolderPlace): Promise<void> {
   const folderPath = await openFolder(place);
   const work = join(folderPath, WORK_FOLDER);
   const probeFile = join(work, randomUUID());
-  await writeFile(probeFile, '', { flag: 'wx', flush: true });
-  await flushFolder(work);
-  await rm(probeFile);
-  const probeName = join(folderPath, randomUUID());
-  await mkdir(probeName);
-  await flushFolder(folderPath);
-  await rmdir(probeName);
+  try {
+    await writeFile(probeFile, '', { flag: 'wx', flush: true });
+    await flushFolder(work);
+  } finally {
+    await rm(probeFile, { force: true });
+  }
+  const probeFolderPath = join(folderPath, randomUUID());
+  await mkdir(probeFolderPath);
+  try {
+    await flushFolder(folderPath);
+  } finally {
+    await rmdir(probeFolderPath);
+  }
 }
 
 export async function traceOf(folderPath: string, reference: string): Promise<DocumentTrace> {
@@ -147,7 +153,7 @@ async function flushFolder(path: string): Promise<void> {
 }
 
 /**
- * Writes the whole document into the work folderPath, once. A document that another call prepared first
+ * Writes the whole document into the work folder, once. A document that another call prepared first
  * stays as it is.
  */
 export async function prepareDocument(folderPath: string, document: FileDocument): Promise<void> {
@@ -183,12 +189,12 @@ function releaseFailure(reference: string, cause: unknown): ReleaseFailedError {
 }
 
 /**
- * Moves a prepared document to where the other system reads it. The move uses the document up, so
+ * Moves a prepared document to where the external system reads it. The move uses the document up, so
  * only one call can release it; a call that comes second finds it released.
  */
 export async function releaseDocument(
   folderPath: string,
-  { reference, fileName }: FileName,
+  { reference, fileName }: NamedDocument,
 ): Promise<void> {
   try {
     await rename(join(folderPath, WORK_FOLDER, reference, fileName), join(folderPath, fileName));
