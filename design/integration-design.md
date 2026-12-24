@@ -87,6 +87,8 @@ The contracts INT-T01 to INT-T04 use these words and no others for these concept
 
 **The known risk.** A posting transaction that takes longer than the window between its stamp and its commit is missed, and nothing says so. The window is 10 minutes against posting times of milliseconds, and a longer transaction is a fault in itself. The follow-up is a nightly check that every event has a delivery or a reason (§18).
 
+**How long events stay.** Events older than the days kept (90 unless set) are deleted by the host's cleanup (#1337), except those that a connection still has to read and those with a delivery that is not finished. So a replay, and the nightly check above, reach back only that far.
+
 **What intake never does.** It never calls an adapter, the disk or the network. It holds no row lock that blocks posting: it only reads. Inventory's posting never waits for integration.
 
 ## 5. The routing table
@@ -381,7 +383,7 @@ Listed, not planned.
 - **The entry limit on inventory and shipping screens:** their reads do not give it yet, so a screen learns it from the server's refusal (amendment point 2).
 - **The purchase order line number** in the goods-receipt read (Q5).
 - **More flows:** the gate-in note, the inspection result, return to supplier, and the other movement types (Q6).
-- **More behaviour:** order between documents (Q9); alerts (Q19); replay by filter; assigning the error-queue owner (Q14); dry-run mode for live flows; payload retention (Q20); repost into an open period; a nightly check that every event has a delivery or a reason (Q8).
+- **More behaviour:** order between documents (Q9); alerts (Q19); replay by filter, as far back as outbox events are kept (§4); assigning the error-queue owner (Q14); dry-run mode for live flows; payload retention (Q20); repost into an open period; a nightly check that every event has a delivery or a reason (Q8).
 - **Reconciliation:** an as-of read of balances (M4-T12); repair actions repost and adjust (ADR-0012 §8); listing balances with more decimals than the unit takes (amendment point 5).
 - **Connection setup:** the rate budget (ADR-0012 §7); the capability items release or edition, warehouse add-on, and API versus browser, each with its named adapter.
 - **Testing:** core uses a scripted adapter and only the file adapter runs against a real folder. Named adapters will need recorded or sandbox systems.

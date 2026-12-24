@@ -36,6 +36,7 @@ export function auditedDecision(input: {
   action: string;
   state: string;
   lineCount: number;
+  decidedOn: string | null;
 }): readonly AuditedRow[] {
   const { branchId, dispositionId, request } = input;
   return [
@@ -49,6 +50,7 @@ export function auditedDecision(input: {
         { field: 'action', after: input.action },
         { field: 'state', after: input.state },
         { field: 'line_count', after: String(input.lineCount) },
+        { field: 'decided_on', after: input.decidedOn },
       ],
     },
     {

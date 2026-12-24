@@ -31,6 +31,7 @@ const MODULE_LABELS: Readonly<Record<string, MessageKey>> = {
   inventory: 'nav.inventory',
   logistics: 'nav.logistics',
   reporting: 'nav.reporting',
+  integration: 'integration.crumb',
   support: 'support.views',
 };
 

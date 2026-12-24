@@ -1,0 +1,2 @@
+ALTER TABLE "quality"."disposition" ADD COLUMN "decided_on" date;--> statement-breakpoint
+CREATE INDEX "disposition_decided_on_idx" ON "quality"."disposition" USING btree ("tenant_id","branch_id","decided_on") WHERE "quality"."disposition"."decided_on" is not null;

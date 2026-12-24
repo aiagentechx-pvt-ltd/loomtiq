@@ -95,6 +95,14 @@ describe('packing list preview refusals', () => {
     expect(stale.rows[0]?.issues[0]?.code).toBe(packingListErrors.mappingIncomplete.code);
   }, 30_000);
 
+  it('#1326 TC4 refuses a packing list with two weight columns', async () => {
+    const body = await packagesSheet(['Net weight', 'NET WEIGHT'], [['5', '6']]);
+
+    await expect(previewPackingList(caller, { payload, fileBytes: body })).rejects.toMatchObject({
+      fields: [{ field: 'file', message: expect.stringContaining('"Net weight", "NET WEIGHT"') }],
+    });
+  });
+
   it('PUR-T10b2 TC1 suggests quantity → Qty when that is the quantity header', async () => {
     const body = await packagesSheet(
       ['Purchase order', 'Item code', 'Package number', 'Package type', 'Qty', 'Unit'],

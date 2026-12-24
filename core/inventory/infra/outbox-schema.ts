@@ -8,8 +8,8 @@ import { movement } from './movement-schema';
 import { checkInList } from './schema-checks';
 
 /**
- * One event about a posted movement, for consumers outside inventory. Append-only:
- * the application role inserts, never updates or deletes. The row id is the event id, and
+ * One event about a posted movement, for consumers outside inventory. It never changes: the
+ * application role inserts, and only the cleanup deletes. The row id is the event id, and
  * `created_at` is the movement's posted instant, from the posting's stamp: readers order by it.
  */
 export const outboxEvent = inventory.table(

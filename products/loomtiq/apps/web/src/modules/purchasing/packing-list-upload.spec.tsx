@@ -120,6 +120,37 @@ describe('packing list upload', () => {
     expect(screen.getByRole('button', { name: 'Import' })).toBeEnabled();
   });
 
+  it('#1326 TC3 names the columns the import does not read, and still offers the import', async () => {
+    renderBoard();
+    await openUpload();
+    await chooseArrival('2026-12-10');
+    await uploadNamed(packingListSampleFiles.unusedHeaders);
+
+    const notice = await screen.findByText('Columns the import does not read: 1');
+    expect(notice.closest('[role="status"]')).toHaveTextContent('Net wieght');
+    expect(screen.getByRole('button', { name: 'Import' })).toBeEnabled();
+  });
+
+  it('#1326 TC4 shows which two columns stand for one field', async () => {
+    const twoColumns =
+      'The file has more than one column for "Net weight": "Net weight", "Net Weight". Keep one.';
+    const api = new MemoryPurchasingApi({ currentUserId: receivingSamplePeople.counter.id });
+    vi.spyOn(api, 'previewPackingList').mockResolvedValue({
+      ok: false,
+      failure: {
+        code: 'WRITE-001',
+        message: 'The request is not valid.',
+        fields: [{ field: 'file', message: twoColumns }],
+      },
+    });
+    renderBoard(api);
+    await openUpload();
+    await chooseArrival('2026-12-10');
+    await uploadNamed(packingListSampleFiles.clean);
+
+    expect(await screen.findByText(twoColumns)).toBeInTheDocument();
+  });
+
   it.each([
     { file: packingListSampleFiles.clean, shown: '2026-12-01' },
     { file: packingListSampleFiles.noWeights, shown: '—' },

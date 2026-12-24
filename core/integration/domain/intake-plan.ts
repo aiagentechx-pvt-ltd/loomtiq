@@ -1,5 +1,9 @@
 import type { Connection, OutboundRecordKind, StockMovedEvent } from '@loomtiq/contracts';
+import { MS_PER_MINUTE } from './retry-plan';
 import { routeEvent } from './routing';
+
+/** A posting that commits late has an earlier instant than ones already read, so each pass looks back. */
+const OVERLAP_MS = 10 * MS_PER_MINUTE;
 
 type FlowState = Connection['flows'][number]['state'];
 
@@ -37,6 +41,25 @@ export function orderingKeyOf({
   movementId,
 }: Pick<StockMovedEvent, 'reversalOf' | 'movementId'>): string {
   return reversalOf ?? movementId;
+}
+
+/**
+ * The instant from which the next pass reads: some minutes before `readUpTo`, how far the last one
+ * came, but never before the first flow was switched on. Null when no flow takes events. A later
+ * pass never starts earlier: the cleanup of the outbox deletes events for good on that promise.
+ */
+export function intakeStartMs(
+  flows: readonly Pick<FlowOfConnection, 'state' | 'switchedOnAt'>[],
+  readUpTo: Date | null,
+): number | null {
+  const switchedOn = flows.flatMap(({ state, switchedOnAt }) =>
+    state === 'off' || switchedOnAt === null ? [] : [switchedOnAt.getTime()],
+  );
+  if (switchedOn.length === 0) {
+    return null;
+  }
+  const firstSwitchOn = Math.min(...switchedOn);
+  return readUpTo ? Math.max(readUpTo.getTime() - OVERLAP_MS, firstSwitchOn) : firstSwitchOn;
 }
 
 /** Paused takes events too: their deliveries wait (design section 11). */

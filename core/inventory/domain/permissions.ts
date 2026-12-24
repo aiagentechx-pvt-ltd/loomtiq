@@ -330,6 +330,18 @@ export const placeRuleView = {
   moduleLabel: 'Inventory',
 } as const satisfies PermissionDefinition;
 
+/** System key: held by the worker that deletes old outbox events. No role can carry it. */
+export const outboxEventSave = {
+  module: 'inventory',
+  menu: 'outbox-event',
+  action: 'save',
+  label: 'Delete old outbox events',
+  group: 'transaction',
+  menuLabel: 'Outbox events',
+  moduleLabel: 'Inventory',
+  internal: true,
+} as const satisfies PermissionDefinition;
+
 /** Registered from this module's index.ts. */
 export const permissions = [
   receiptSave,
@@ -365,4 +377,5 @@ export const permissions = [
   ledgerView,
   placeRuleSave,
   placeRuleView,
+  outboxEventSave,
 ];
