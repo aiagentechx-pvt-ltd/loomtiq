@@ -344,6 +344,24 @@ describe('integration setup tables', () => {
           unitCode: 'KGM ',
         }),
     },
+    {
+      name: 'a unit mapping for a connection of another branch',
+      constraint: 'unit_mapping_connection_fk',
+      run: async (tx) =>
+        insertUnitMapping(tx, home(), {
+          connectionId: await insertConnection(tx, home()),
+          branchId: branchOf(home(), 1),
+        }),
+    },
+    {
+      name: 'an intake cursor for a connection of another branch',
+      constraint: 'intake_cursor_connection_fk',
+      run: async (tx) =>
+        insertIntakeCursor(tx, home(), {
+          connectionId: await insertConnection(tx, home()),
+          branchId: branchOf(home(), 1),
+        }),
+    },
   ];
 
   it.each(refusals)('#491 TC3 refuses $name', async ({ constraint, run }) => {
