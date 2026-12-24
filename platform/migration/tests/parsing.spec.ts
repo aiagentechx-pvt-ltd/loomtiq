@@ -168,6 +168,11 @@ describe('createXlsxParser', () => {
     expect(row?.values).toEqual({});
   });
 
+  it('#1321 TC2 reads a date as shown when the workbook does not name a date system', async () => {
+    const table = await parseSheetWithRow([new Date(Date.UTC(2025, 3, 1))]);
+    expect(table.rows[0]?.cells[0]).toEqual(new Date(Date.UTC(2025, 3, 1)));
+  });
+
   describe('in a workbook with the 1904 date system', () => {
     /** Maps a row whose cell A2 has a date format to one field of the given type. */
     async function mapRowWithDateCell(value: ExcelJS.CellValue, type: TargetField['type'] = 'date') {
@@ -199,6 +204,30 @@ describe('createXlsxParser', () => {
     it('#1316 TC2 reads a real date', async () => {
       const row = await mapRowWithDateCell(new Date(Date.UTC(2025, 3, 1)));
       expect(row).toMatchObject({ values: { openedOn: '2025-04-01' }, issues: [] });
+    });
+
+    it('#1321 TC1 reads the dates of a workbook that LibreOffice saved', async () => {
+      // LibreOffice writes the setting as date1904="true". Row 2 holds 1 Apr 2025 in A, and in B a
+      // formula giving 0 with a date format.
+      const table = await createXlsxParser().parse(fixture('date-system-1904-true.xlsx'));
+      const [row] = applyMapping(
+        table,
+        {
+          sourceSystem: 'sheet',
+          entity: 'item',
+          columns: [
+            { source: 'A', target: 'openedOn' },
+            { source: 'B', target: 'closedOn' },
+          ],
+        },
+        [
+          { name: 'openedOn', type: 'date' },
+          { name: 'closedOn', type: 'date' },
+        ],
+        isoSpec,
+      );
+      expect(row?.values).toEqual({ openedOn: '2025-04-01' });
+      expect(row?.issues).toMatchObject([{ field: 'closedOn', code: 'invalid' }]);
     });
   });
 

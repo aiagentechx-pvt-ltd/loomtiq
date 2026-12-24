@@ -1,4 +1,6 @@
-import type { Cell as SheetCell } from 'exceljs';
+import { Readable } from 'node:stream';
+import { text } from 'node:stream/consumers';
+import type { Cell as SheetCell, Workbook } from 'exceljs';
 import { buildTable } from './table';
 import { ImportParseError, type Cell, type RawTable } from './types';
 
@@ -39,6 +41,24 @@ function withZeroAsIn1900System(cell: Cell): Cell {
   return cell instanceof Date && cell.getTime() <= ZERO_IN_1904_SYSTEM ? new Date(ZERO_IN_1900_SYSTEM) : cell;
 }
 
+/** The step of exceljs that reads `xl/workbook.xml`, before it reads any date. Its types leave it out. */
+interface WorkbookPartReader {
+  parseWorkbook(part: Readable): Promise<{ properties: { date1904?: boolean } }>;
+}
+
+const USES_1904_SYSTEM = /<(?:\w+:)?workbookPr\b[^>]*\sdate1904=["'](?:1|true)["']/;
+
+/** exceljs knows only `date1904="1"`. LibreOffice writes "true", and every date came out four years early. */
+function recognizeDateSystem(workbook: Workbook): void {
+  const reader = workbook.xlsx as unknown as WorkbookPartReader;
+  const parseWorkbook = reader.parseWorkbook.bind(reader);
+  reader.parseWorkbook = async (part) => {
+    const xml = await text(part);
+    const parsed = await parseWorkbook(Readable.from([xml]));
+    return { ...parsed, properties: { ...parsed.properties, date1904: USES_1904_SYSTEM.test(xml) } };
+  };
+}
+
 function withoutTrailingBlanks(cells: Cell[]): Cell[] {
   let end = cells.length;
   while (end > 0 && (cells[end - 1] === null || cells[end - 1] === '')) end -= 1;
@@ -59,6 +79,7 @@ export function createXlsxParser(): SheetParser {
       }
       const { default: ExcelJS } = await import('exceljs');
       const workbook = new ExcelJS.Workbook();
+      recognizeDateSystem(workbook);
       try {
         // exceljs types ask for ArrayBuffer but accept any byte buffer at runtime.
         await workbook.xlsx.load(Buffer.from(bytes) as unknown as ArrayBuffer);
