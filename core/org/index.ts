@@ -18,6 +18,7 @@ export {
 } from './application/records';
 export { readBranchNames, type BranchNameRecord } from './application/branch-names';
 export { companyIdOfBranch } from './application/company-of-branch';
+export { findBranchCodes } from './application/find-branch-codes';
 export { findBranchNames } from './application/find-branch-names';
 export {
   listCompaniesWithActiveBranches,

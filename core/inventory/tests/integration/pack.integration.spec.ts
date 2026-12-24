@@ -1,5 +1,10 @@
 import { and, count, eq } from 'drizzle-orm';
-import { handlingUnitErrors, inventoryCommandErrors, trackingErrors } from '@loomtiq/contracts';
+import {
+  entryDecimalsErrors,
+  handlingUnitErrors,
+  inventoryCommandErrors,
+  trackingErrors,
+} from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import { asUser, auditEntryProbe, useTestDatabase } from '@loomtiq/testing';
 import type { CommandDefinition } from '@loomtiq/write';
@@ -23,11 +28,13 @@ import {
   countRows,
   ports,
   runCommand,
+  receiveStockAt,
   seedItem,
   seedLocation,
   unitCodeOf,
   useFixtureDatabase,
 } from './inventory-fixtures';
+import { connectedDecimals } from './entry-commands-fixture';
 import { unitReads } from './handling-unit-fixtures';
 import { stockReaderOf, stockReadPorts } from './stock-read-fixture';
 
@@ -631,4 +638,56 @@ describe('#968 pack and unpack typed quantities', () => {
     expect(await balanceOf(looseKey)).toBe('0.000000');
     expect(packed.handlingUnitId).toBe((await storedUnit('CR-WHOLE')).id);
   });
+
+  /** A quantity of loose stock entered in a branch whose external system keeps `mapped` decimals. */
+  interface ConnectedEntry {
+    readonly stockKeyId: string;
+    readonly value: string;
+    readonly mapped: Readonly<Record<string, number>>;
+  }
+  const connectedFactory = ({ mapped }: ConnectedEntry) => ({
+    branchId: branchId(),
+    ports: { ...packPorts, entryDecimals: connectedDecimals(mapped) },
+  });
+  const kilogramsOf = ({ stockKeyId, value }: ConnectedEntry) => [
+    { stockKeyId, quantity: { value, unit: 'KGM' } },
+  ];
+
+  it.each([
+    {
+      name: 'pack',
+      enter: (entry: ConnectedEntry): Promise<unknown> =>
+        run(packCommand(connectedFactory(entry)), {
+          commandId: uuidv7(),
+          businessDate: DAY,
+          handlingUnit: { kind: 'new', code: 'CR-LIMIT', typeKey: 'type_crate' },
+          lines: kilogramsOf(entry),
+        }),
+    },
+    {
+      name: 'unpack',
+      enter: (entry: ConnectedEntry): Promise<unknown> =>
+        run(unpackCommand(connectedFactory(entry)), {
+          commandId: uuidv7(),
+          businessDate: DAY,
+          lines: kilogramsOf(entry),
+        }),
+    },
+  ])(
+    '#1293 TC1 and TC2 refuse too many decimals and an unmapped unit on $name in a connected branch',
+    async ({ enter }) => {
+      const itemId = await seedItem({ unit: 'KGM' });
+      const placeId = await seedLocation('storage');
+      const received = await receiveStockAt(itemId, placeId, { value: '10', unit: 'KGM' });
+      const stockKeyId = firstKeyOf(received.data);
+
+      await expect(enter({ stockKeyId, value: '1.235', mapped: { KGM: 2 } })).rejects.toMatchObject(
+        tooPrecise('lines.0.quantity'),
+      );
+      await expect(enter({ stockKeyId, value: '1', mapped: {} })).rejects.toMatchObject({
+        refusalCode: entryDecimalsErrors.unitNotMapped.code,
+        fields: [{ field: 'lines.0.quantity' }],
+      });
+    },
+  );
 });

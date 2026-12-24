@@ -34,6 +34,7 @@ import {
   loadTrackingDefinitions,
 } from './pack-source';
 import { buildModulePorts } from './ports';
+import { readEntryDecimalsOrUnitList } from './unit-ports';
 import type { FloorPushEvent } from '../push/floor-push';
 
 describe('HOST-1 module ports', () => {
@@ -223,13 +224,13 @@ describe('#111 purchasing package types', () => {
     expect(purchasing.itemsKeptInUnits).toBe(readItemsKeptInUnits);
   });
 
-  it('#968 TC1 inventory reads the decimals of the tenant unit codes from the unit table', () => {
+  it('#968 TC1 the host tells inventory how many decimals a unit may have at a branch', () => {
     const { inventory } = buildModulePorts({
       db: {} as never,
       resolver: { resolve: () => Promise.reject(new Error('not used')) },
     });
 
-    expect(inventory.unitDecimals).toBeTypeOf('function');
+    expect(inventory.entryDecimals).toBe(readEntryDecimalsOrUnitList);
   });
 
   it('#285 TC1 the host wires the supplier and item lookups by code to master data', () => {
@@ -748,7 +749,7 @@ describe('FGD-T14 shipping ports', () => {
     );
     expect(ports.shipping.describeHandlingUnits).toBe(describeHandlingUnits);
     expect(ports.shipping.companyOfBranch).toBe(companyIdOfBranch);
-    expect(ports.shipping.unitDecimals).toBe(ports.inventory.unitDecimals);
+    expect(ports.shipping.entryDecimals).toBe(ports.inventory.entryDecimals);
   });
 
   it('#1233 TC3 a gate-out and a receipt rejection lock their stock through inventory', () => {

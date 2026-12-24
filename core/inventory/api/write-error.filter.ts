@@ -2,6 +2,7 @@ import { type ArgumentsHost, Catch, type ExceptionFilter } from '@nestjs/common'
 import {
   allocationErrors,
   documentNumberErrors,
+  entryDecimalsErrors,
   handlingUnitErrors,
   inventoryCommandErrors,
   materialRequestErrors,
@@ -35,6 +36,7 @@ const UNPROCESSABLE_REFUSALS = [
   ...Object.values(trackingErrors),
   ...Object.values(handlingUnitErrors),
   documentNumberErrors.numberTaken,
+  entryDecimalsErrors.unitNotMapped,
 ] as const;
 
 /** Inventory command codes that need a fixed HTTP status (design §7 / INV-T28). */

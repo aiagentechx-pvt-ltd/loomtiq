@@ -5,8 +5,10 @@ import { saveSeries } from '@loomtiq/numbering';
 import { asUser, type SeededTenant, type SeededUser, type TestDatabase } from '@loomtiq/testing';
 import { executeCommand, type CommandDefinition, type WriteCaller } from '@loomtiq/write';
 import { applyItemChange, locationPath, permissions, receiveStockCommand } from '../../index';
+import type { EnteredUnits, EntryDecimals } from '../../application/ports';
 import { readBalances } from '../../infra/balance-repository';
 import { insertLocation } from '../../infra/location-repository';
+import type { outboxEvent } from '../../infra/outbox-schema';
 import type { balance, movement, movementLine, stockKey } from '../../infra/schema';
 import { homeTenant, tenantBranchId } from './branch-fixture';
 import { sampleItem, sampleVariant } from './item-copy-fixtures';
@@ -50,6 +52,9 @@ const GRANTED = new Set([
 export const unitCodeOf = new Map<string, string>();
 
 export const ports = {
+  /** No branch is connected and no unit is in the tenant's list, so the standard table decides. */
+  entryDecimals: async (_tx: unknown, { unitCodes }: EnteredUnits) =>
+    new Map<string, EntryDecimals>(unitCodes.map((code) => [code, { kind: 'not_listed' }])),
   unitCodes: async (_tx: unknown, ids: readonly string[]) =>
     new Map(
       ids.flatMap((id) => (unitCodeOf.has(id) ? [[id, unitCodeOf.get(id) ?? ''] as const] : [])),
@@ -153,7 +158,8 @@ export async function callerOf(
 }
 
 export async function countRows(
-  table: typeof movement | typeof balance | typeof stockKey | typeof movementLine,
+  table:
+    typeof movement | typeof balance | typeof stockKey | typeof movementLine | typeof outboxEvent,
 ) {
   const [row] = await asUser(db(), clerk(), (tx) => tx.select({ total: count() }).from(table));
   return row?.total ?? 0;

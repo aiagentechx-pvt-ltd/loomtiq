@@ -74,4 +74,54 @@ describe('memory integration api', () => {
       integrationSetupErrors.connectionChanged.code,
     );
   });
+
+  const mappedRows = [{ unit: 'KGM', externalUnitCode: 'KG', decimals: 3 }];
+
+  it('#504 TC2 saves a unit mapping set as the next version of its connection', async () => {
+    const api = new MemoryIntegrationApi({ withSampleConnections: true });
+
+    const saved = await api.saveUnitMappings({
+      commandId,
+      connectionId,
+      basedOnVersion: 2,
+      rows: mappedRows,
+    });
+
+    expect(saved.ok).toBe(true);
+    expect(await api.unitMappings(connectionId)).toMatchObject({ version: 3, rows: mappedRows });
+    expect((await api.connections()).rows[0]?.unitMappingsVersion).toBe(3);
+  });
+
+  it('#504 TC2 refuses a unit mapping set based on an older version', async () => {
+    const api = new MemoryIntegrationApi({ withSampleConnections: true });
+
+    const outcome = await api.saveUnitMappings({
+      commandId,
+      connectionId,
+      basedOnVersion: 1,
+      rows: mappedRows,
+    });
+
+    expect(outcome.ok ? null : outcome.failure.code).toBe(
+      integrationSetupErrors.unitMappingsChanged.code,
+    );
+  });
+
+  it('#505 TC1 counts the open errors of the hub from the queue', async () => {
+    const api = new MemoryIntegrationApi({ withSampleConnections: true });
+    const [first] = (await api.deliveries({})).rows;
+
+    await api.retryDeliveries({ commandId, deliveryIds: first ? [first.deliveryId] : [] });
+
+    expect((await api.health()).rows.map(({ openErrors }) => openErrors)).toEqual([0, 13]);
+  });
+
+  it('#505 TC1 answers a repeated retry with the stored result', async () => {
+    const api = new MemoryIntegrationApi({ withSampleConnections: true });
+    const deliveryIds = (await api.deliveries({})).rows.map(({ deliveryId }) => deliveryId);
+
+    const first = await api.retryDeliveries({ commandId, deliveryIds });
+
+    expect(await api.retryDeliveries({ commandId, deliveryIds })).toEqual(first);
+  });
 });

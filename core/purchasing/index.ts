@@ -79,5 +79,6 @@ export {
 } from './application/read-declared-package-subjects';
 export { readPackageWeightFindings } from './application/read-package-weight-findings';
 export { issueGatePassCommand } from './application/gate-pass';
+export { readGoodsReceipt } from './application/read-goods-receipt';
 export { readGatePassByCode, readGatePassSheet } from './application/read-gate-pass';
 export { readSupplierPortalHome } from './application/read-supplier-portal-home';

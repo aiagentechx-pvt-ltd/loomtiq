@@ -107,6 +107,10 @@ function lineView(entry: AcceptedLine, check: Check | undefined, lookups: Lookup
   };
 }
 
+/**
+ * One goods receipt with its lines, in the caller's scope. It opens its own transaction, and throws
+ * not found for an id the caller cannot see.
+ */
 export async function readGoodsReceipt(
   caller: PurchasingReadCaller,
   id: string,

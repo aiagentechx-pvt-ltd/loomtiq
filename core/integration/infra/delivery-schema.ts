@@ -59,6 +59,7 @@ export const run = integration.table(
       .on(table.tenantId, table.connectionId)
       .where(sql`${table.finishedAt} is null`),
     index('run_connection_started_idx').on(table.tenantId, table.connectionId, table.startedAt),
+    index('run_started_idx').on(table.tenantId, table.startedAt, table.id),
     connectionForeignKey('run_connection_fk', table),
     check('run_kind_chk', checkInList(table.kind, runKinds)),
     check('run_finished_chk', sql`${table.finishedAt} >= ${table.startedAt}`),
@@ -181,7 +182,7 @@ export const delivery = integration.table(
     unitMappingsVersion: integer('unit_mappings_version'),
     errorClass: text('error_class', { enum: errorClasses }),
     errorMessage: text('error_message'),
-    /** The external system's answer. No length limit: refusing one would lose a posted document. */
+    /** The external system's answer. `ask-adapter.ts` checks that its text can be stored. */
     externalSystem: text('external_system'),
     externalDocumentNumber: text('external_document_number'),
     externalYear: text('external_year'),
@@ -211,6 +212,16 @@ export const delivery = integration.table(
       table.orderingKey,
       table.createdAt,
       table.id,
+    ),
+    // Delivered rows are never deleted, so the table only grows. These keep the delivery list and the
+    // health read fast.
+    index('delivery_list_idx').on(table.tenantId, table.status, table.createdAt, table.id),
+    index('delivery_flow_sent_idx').on(
+      table.tenantId,
+      table.connectionId,
+      table.flowKey,
+      table.status,
+      table.updatedAt,
     ),
     connectionForeignKey('delivery_connection_fk', table),
     check('delivery_flow_key_chk', checkInList(table.flowKey, outboundRecordKinds)),

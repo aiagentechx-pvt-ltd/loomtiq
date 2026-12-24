@@ -191,6 +191,13 @@ describe('connection setup', () => {
     ).toBeInTheDocument();
   });
 
+  it('#504 TC1 a connection without a unit mapping says to map the units first', async () => {
+    renderSetup({ connectionId: integrationSampleIds.failingConnection });
+
+    expect(await screen.findByText(/^No unit is mapped yet\./)).toBeInTheDocument();
+    expect(button('Map data')).toBeEnabled();
+  });
+
   it('#503 TC3 opens the unit mapping of the connection', async () => {
     const { onOpenMapping } = renderSetup();
     await savedPage();

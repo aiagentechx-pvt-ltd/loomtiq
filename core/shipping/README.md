@@ -49,7 +49,7 @@ Permission keys: `shipping.dispatch.view`, `shipping.dispatch.save`, `shipping.g
 
 ## Ports
 
-`ShippingPorts` (in `application/ports.ts`) is what the host wires: `companyOfBranch`, `describeStockLines`, `describeHandlingUnits`, `lockStockToShip` (all the stock of a dispatch that posts twice, before its first posting), `shipStock` and `shipUnits`, and optionally `unitDecimals` (the tenant's own unit table, read once per create, as inventory's port of the same name; the host wires it in T14, and without it the standard unit table decides). The describe results are shipping's own structural types that match what inventory returns, so the host passes them straight through. `ShippingRefusal` is exported so the host can rethrow a nested inventory refusal as `dispatch_stock_gone` (too little stock) or `dispatch_place_counting` (a stock count freezes the place).
+`ShippingPorts` (in `application/ports.ts`) is what the host wires: `companyOfBranch`, `describeStockLines`, `describeHandlingUnits`, `lockStockToShip` (all the stock of a dispatch that posts twice, before its first posting), `shipStock` and `shipUnits`, and `entryDecimals` (how many decimals a loose quantity may have at the branch, read once per create, as inventory's port of the same name; for a code the unit list lacks the standard unit table decides). A dispatch is held to the limit when it is made; its gate-out does not check the quantities again, so connecting the branch in between stops no loaded truck. The describe results are shipping's own structural types that match what inventory returns, so the host passes them straight through. `ShippingRefusal` is exported so the host can rethrow a nested inventory refusal as `dispatch_stock_gone` (too little stock) or `dispatch_place_counting` (a stock count freezes the place).
 
 ## Troubleshooting
 
@@ -67,7 +67,8 @@ Permission keys: `shipping.dispatch.view`, `shipping.dispatch.save`, `shipping.g
 | Create refused with `unit_not_dispatchable`                | The unit is empty, or its stock is in more than one place, not storage or staging, held or partly reserved                             |
 | Create refused with `unit_inside_named_unit`               | The unit sits inside another unit named on the same dispatch: name only the outer one                                                  |
 | Create refused with `stock_on_other_dispatches`            | Free stock (on-hand less reserved less ready dispatches) is below the quantity, or the unit is already on a ready dispatch             |
-| Create refused with `quantity_too_precise`                 | The loose quantity has more decimals than its unit allows (trailing zeros do not count; all of an old fractional balance may still go) |
+| Create refused with `quantity_too_precise`                 | The loose quantity has more decimals than its unit allows, or than the external system of a connected branch keeps (trailing zeros do not count; all of an old fractional balance may still go) |
+| Create refused with `unit_not_mapped` | The branch is connected to an external system that has no mapping for the unit of a loose line. Map the unit |
 | Create refused with `dispatch_too_many_keys`               | The loose lines and the keys inside the named units together pass 500: make two dispatches                                             |
 | Create refused with `number_taken` | Another dispatch has this dispatch or gate pass number, because two companies' series print the same numbers. Save this company's series with other fixed text in its template |
 | Create refused with `WRITE-001` naming a document type     | The company has no `dispatch` or `gate_pass` number series                                                                             |

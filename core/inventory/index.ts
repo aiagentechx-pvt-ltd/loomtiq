@@ -157,7 +157,7 @@ export {
   releaseReservationsCommand,
   type ReleaseReservationsFactoryInput,
 } from './application/release-reservations';
-export type { CountAwaitingReview, InventoryPorts } from './application/ports';
+export type { CountAwaitingReview, EntryDecimals, InventoryPorts } from './application/ports';
 export type { InventoryReadPorts, InventoryReader } from './application/read-deps';
 export { readLedger } from './application/read-ledger';
 export { readMovement } from './application/read-movement';
@@ -192,6 +192,7 @@ export { describeStockLines, type StockLineOfKey } from './application/describe-
 export { InventoryRefusal, type InventoryRefusalCode } from './application/line-support';
 export { readHandlingUnit } from './application/read-handling-unit';
 export { readItemsKeptInUnits } from './application/read-items-kept-in-units';
+export { readLotCodes, readVariantCodes } from './application/read-codes';
 export { readScan } from './application/read-scan';
 export { readStock, readStockLine } from './application/read-stock';
 export {

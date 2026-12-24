@@ -201,7 +201,7 @@ async function prepareProductionLines(
     itemIds: producedLines.map((line) => line.itemId),
     locationIds: producedLines.map((line) => line.toLocationId),
   });
-  await refuseTooPreciseProduction(session.tx, { ports: context.ports, lookups }, session.input);
+  await refuseTooPreciseProduction(session, context, lookups);
   const consumed = consumedLines.map((line, index) =>
     prepareConsumedLine(session, context, {
       line,

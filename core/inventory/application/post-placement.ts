@@ -200,9 +200,9 @@ export async function postPlacement(
   });
   if (context.quantitiesAlreadyChecked !== true) {
     await refuseTooManyDecimals(
-      session.tx,
-      { ports: context.ports, unitCodes: lookups.unitCodes },
-      quantitiesTakenFrom(lines),
+      session,
+      { ...context, unitCodes: lookups.unitCodes },
+      quantitiesTakenFrom(lines, lookups),
     );
   }
   const drafts = lines.map((line, index) =>

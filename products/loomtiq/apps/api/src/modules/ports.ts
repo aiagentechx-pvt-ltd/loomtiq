@@ -71,6 +71,7 @@ import {
 import { loadPlaceZoneLabels } from './place-zone-labels';
 import { labellingPorts, type LabellingHostInput } from './labelling-ports';
 import { shippingPorts } from './shipping-ports';
+import { readEntryDecimals, readEntryDecimalsOrUnitList } from './unit-ports';
 import type { FloorPushEvent } from '../push/floor-push';
 import { declaredGroups } from '../settings/groups';
 import { orgHierarchy } from '../settings/org-hierarchy';
@@ -164,12 +165,6 @@ export function buildModulePorts(input: ModulePortsInput): ModulePorts {
   };
 }
 
-/** The decimals the tenant's unit table gives each unit code asked; a code it lacks is absent. */
-async function readUnitDecimals(tx: AppDatabase, unitCodes: readonly string[]) {
-  const units = await readUnitsByCodes(tx, unitCodes);
-  return new Map([...units].map(([code, unit]) => [code, unit.decimals]));
-}
-
 interface InventoryPortSetup {
   readonly floorPush: ModulePortsInput['floorPush'];
   readonly stockStates: ResolvedStockStates;
@@ -211,7 +206,7 @@ function inventoryPorts(setup: InventoryPortSetup): InventoryHttpPorts {
     }),
     confirmRelease,
     unitCodes: readUnitCodes,
-    unitDecimals: readUnitDecimals,
+    entryDecimals: readEntryDecimalsOrUnitList,
     companyOfBranch: companyIdOfBranch,
     stockStates: () => stockStates,
     trackingDefinitions: () => trackingDefinitions,
@@ -274,6 +269,7 @@ function purchasingPorts(
       checkPackageAttributes(packages, typeKey, attributes),
     lookupItems: itemLookup(),
     lookupUnits: readUnitsByCodes,
+    entryDecimals: readEntryDecimals,
     lookupSuppliers: namedParties,
     lookupItemsByCode: readItemsByCodes,
     lookupSuppliersByCode: readPartiesByCodes,

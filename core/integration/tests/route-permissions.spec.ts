@@ -2,6 +2,8 @@ import 'reflect-metadata';
 import { REQUIRED_PERMISSION, permissionKey } from '@loomtiq/auth';
 import { AdapterController } from '../api/adapter.controller';
 import { ConnectionController } from '../api/connection.controller';
+import { DeliveryController } from '../api/delivery.controller';
+import { HealthController } from '../api/health.controller';
 import { MappingController } from '../api/mapping.controller';
 import { ReconciliationController } from '../api/reconciliation.controller';
 import { WriteErrorFilter } from '../api/write-error.filter';
@@ -31,13 +33,29 @@ describe('integration routes', () => {
     expect(permissions.map(permissionKey)).toContain(key);
   });
 
-  it.each([ConnectionController, MappingController, ReconciliationController])(
-    '#494 TC8 $name answers its own refusals',
-    (controller) => {
-      const filters: unknown[] = Reflect.getMetadata('__exceptionFilters__', controller) ?? [];
-      expect(filters.some((filter) => filter instanceof WriteErrorFilter)).toBe(true);
-    },
-  );
+  it.each([
+    ['list', DeliveryController.prototype.list, 'integration.delivery.view'],
+    ['read', DeliveryController.prototype.read, 'integration.delivery.view'],
+    ['health', HealthController.prototype.health, 'integration.delivery.view'],
+    ['runs', HealthController.prototype.runs, 'integration.delivery.view'],
+    ['retry', DeliveryController.prototype.retry, 'integration.delivery.save'],
+    ['ignore', DeliveryController.prototype.ignore, 'integration.delivery.save'],
+    ['markPosted', DeliveryController.prototype.markPosted, 'integration.delivery.save'],
+  ])('#498 TC7 %s of deliveries needs a registered permission', (_name, handler, key) => {
+    expect(Reflect.getMetadata(REQUIRED_PERMISSION, handler)).toBe(key);
+    expect(permissions.map(permissionKey)).toContain(key);
+  });
+
+  it.each([
+    ConnectionController,
+    MappingController,
+    DeliveryController,
+    HealthController,
+    ReconciliationController,
+  ])('#494 TC8 $name answers its own refusals', (controller) => {
+    const filters: unknown[] = Reflect.getMetadata('__exceptionFilters__', controller) ?? [];
+    expect(filters.some((filter) => filter instanceof WriteErrorFilter)).toBe(true);
+  });
 });
 
 describe('reconciliation routes', () => {

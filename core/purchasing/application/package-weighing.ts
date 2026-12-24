@@ -22,7 +22,7 @@ import { assertWeightIsMass } from './declared-package-check';
 import { assertBranchInScope, refuseWith } from './errors';
 import { loadOpenDraft } from './goods-receipt-load';
 import type { PurchasingCommandOptions } from './options';
-import { assertQuantityDecimals } from './quantity-decimals';
+import { assertWeightDecimals } from './quantity-decimals';
 
 const WEIGHT_FIELD = 'grossWeight';
 
@@ -56,7 +56,7 @@ async function assertMeasuredWeight(
 ): Promise<void> {
   const { declaredPackage, measured } = weighing;
   const { label, grossWeight: declared } = declaredPackage;
-  const units = await assertQuantityDecimals(options.ports, tx, [
+  const units = await assertWeightDecimals(options.ports, tx, [
     { field: WEIGHT_FIELD, quantity: measured },
   ]);
   assertWeightIsMass({

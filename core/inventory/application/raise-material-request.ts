@@ -17,7 +17,7 @@ import {
   type CommandSession,
 } from '@loomtiq/write';
 import { materialRequestSave } from '../domain/permissions';
-import { findItemCopy, findItemVariantCopy } from '../infra/item-copy-repository';
+import { findItemVariantCopy } from '../infra/item-copy-repository';
 import { findLocation } from '../infra/location-repository';
 import {
   insertMaterialRequest,
@@ -33,6 +33,7 @@ import {
   refuseWith,
 } from './line-support';
 import type { InventoryPorts } from './ports';
+import { loadPostingLookups, type PostingLookups } from './posting-lookups';
 
 const MATERIAL_REQUEST_NUMBER_TYPE = 'material_request';
 const PRODUCTION_LOCATION_TYPE = 'production';
@@ -68,12 +69,12 @@ async function checkProductionPlace(
 
 async function lineRow(
   session: Session,
-  ports: InventoryPorts,
+  lookups: PostingLookups,
   placed: { line: RaiseMaterialRequestCommand['lines'][number]; index: number },
 ): Promise<NewMaterialRequestLine> {
   const { line, index } = placed;
   const field = `lines.${index}`;
-  const item = await findItemCopy(session.tx, line.itemId);
+  const item = lookups.itemOf(line.itemId);
   if (!item) {
     return refuse(`${field}.itemId`, itemMasterMessages.itemNotFound, line.itemId);
   }
@@ -83,8 +84,7 @@ async function lineRow(
       return refuse(`${field}.variantId`, VARIANT_NOT_OF_ITEM, line.variantId);
     }
   }
-  const unitCodes = await ports.unitCodes(session.tx, [item.baseUnitId]);
-  const base = baseQuantityOf(unitCodes, { quantity: line.quantity, item, field });
+  const base = baseQuantityOf(lookups.unitCodes, { quantity: line.quantity, item, field });
   return {
     id: uuidv7(),
     itemId: item.id,
@@ -157,6 +157,25 @@ function auditedRows(
   ];
 }
 
+/** The items of the lines and their base units, once every requested quantity passed its check. */
+async function loadCheckedLookups(
+  session: Session,
+  factory: RaiseMaterialRequestFactoryInput,
+): Promise<PostingLookups> {
+  const { lines } = session.input;
+  const lookups = await loadPostingLookups(session.tx, factory.ports, {
+    stockKeyIds: [],
+    itemIds: lines.map((line) => line.itemId),
+    locationIds: [],
+  });
+  await refuseTooManyDecimals(
+    session,
+    { ...factory, unitCodes: lookups.unitCodes },
+    newQuantities(lines, lookups),
+  );
+  return lookups;
+}
+
 /** Raises a numbered request for stock to be issued to a production place by a date. */
 export function raiseMaterialRequestCommand(
   factory: RaiseMaterialRequestFactoryInput,
@@ -174,14 +193,10 @@ export function raiseMaterialRequestCommand(
         refuse('branch', 'The branch is outside your scope.', factory.branchId);
       }
       await checkProductionPlace(tx, factory, input.toLocationId);
-      await refuseTooManyDecimals(
-        tx,
-        { ports: factory.ports, unitCodes: new Map() },
-        newQuantities(input.lines),
-      );
+      const lookups = await loadCheckedLookups(session, factory);
       const lines: NewMaterialRequestLine[] = [];
       for (const [index, line] of input.lines.entries()) {
-        lines.push(await lineRow(session, factory.ports, { line, index }));
+        lines.push(await lineRow(session, lookups, { line, index }));
       }
       const companyId = await factory.ports.companyOfBranch(tx, factory.branchId);
       const number = await allocateNumber(tx, companyId);

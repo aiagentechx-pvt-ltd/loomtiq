@@ -12,11 +12,12 @@ import { type BaseQuantity } from '../domain/base-quantity';
 import type { MovementLineProblem } from '../domain/movement-type';
 import type { StockKeyDimensions } from '../domain/stock-key';
 import { findItemVariantCopies, type ItemCopyRecord } from '../infra/item-copy-repository';
-import { insertMovement, insertMovementLines } from '../infra/ledger-repository';
+import { insertMovement, insertMovementLines, type NewMovement } from '../infra/ledger-repository';
 import { internStockKeysInOrder, requireInternedKeyId } from '../infra/stock-key-repository';
 import { assertStockNotFrozen, freezeLinesOfInbound } from './count-freeze';
 import { baseQuantityOf, refuse, refuseWith } from './line-support';
 import { increaseBalancesTogether } from './balance-changes';
+import { appendMovementEvents } from './movement-events';
 
 const VARIANT_NOT_OF_ITEM = 'The variant does not belong to this item.';
 
@@ -245,7 +246,7 @@ function inboundResultLines(numbered: readonly NumberedInbound[]): ReceiveResult
   }));
 }
 
-/** Appends the inbound movement and its lines; result lines follow command order. */
+/** Appends the inbound movement, its lines and its events; result lines follow command order. */
 export async function storeInboundLedger(
   session: {
     tx: AppDatabase;
@@ -265,7 +266,7 @@ export async function storeInboundLedger(
   const { tx, stamp, actor } = session;
   await assertStockNotFrozen(tx, freezeLinesOfInbound(written.prepared));
   const movementId = uuidv7();
-  await insertMovement(tx, stamp, {
+  const movement: NewMovement = {
     id: movementId,
     branchId: written.branchId,
     movementType: written.movementType,
@@ -280,9 +281,11 @@ export async function storeInboundLedger(
     note: written.note,
     dispositionId: null,
     reversalOf: null,
-  });
+  };
+  await insertMovement(tx, stamp, movement);
   const numbered = numberedInboundLines(written.prepared);
   await appendInboundLines(session, { branchId: written.branchId, movementId, numbered });
+  await appendMovementEvents(session, movement, numbered);
   return {
     movementId,
     lineIds: numbered.map(({ lineId }) => lineId),

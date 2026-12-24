@@ -74,7 +74,7 @@ The contracts INT-T01 to INT-T04 use these words and no others for these concept
 
 **Why the table is inventory's.** ADR-0012 §3 puts the outbox row in the posting transaction, and §1 lists "the outbox" among the things `core/integration` holds. Rule 2 lets only a module's `infra/` write that module's tables, and the posting transaction is inventory's. So **inventory owns `inventory.outbox_event` and integration owns delivery state**. Integration reads the outbox through a port the host wires (CO-Q1, Q1). §17 records this reading.
 
-**Where the outbox stands on `develop` today.** INV-T31 and INV-T32 (the table and its writers) are not merged: `core/inventory` has no `outbox_event` and `core/contracts` has no inventory events file, so the inventory side of this slice is still to build. Inventory's last migration is `0026_scan_lookup_folded_codes.sql`; the outbox migrations take the next numbers, which drizzle-kit gives. The only outbox in the repository is `workforce.employment_event`, and its worker (`employment-exit-worker.ts`) is the pattern for §14. The event shape is the INV-T29 draft: `inventory.stock_moved.v1` and `inventory.status_changed.v1`, one shape, lines with both ends' whole stock key, no personal data (Q21).
+**Where the outbox stands.** The table is built (#489, migrations `0031` to `0033`), and every posting writes its events in its own transaction (#490, `core/inventory/application/movement-events.ts`). Integration reads them with `readOutboxEvents`. The event shape is in `core/contracts/src/inventory-events.ts`: `inventory.stock_moved.v1` and `inventory.status_changed.v1`, one shape, lines with both ends' whole stock key, no personal data (Q21). `workforce.employment_event` and its worker (`employment-exit-worker.ts`) are the pattern for §14.
 
 **Intake.**
 
@@ -249,7 +249,7 @@ A delivery whose lease ended while it was `sending` (the worker stopped between 
 
 **Sandbox** (ADR-0012 §7). A connection has a sandbox switch. While it is on, the adapter sends to its sandbox (for the file adapter, the `sandbox` subfolder, §16) and nothing reaches the real target. The attempt records that it went to the sandbox, and the delivery ends `delivered` with its external reference marked as a sandbox send; turning the switch off never sends it again, and only later events reach the real target (§17, e). The sandbox is for trying a connection before its flows go live (ADR-0012 §9). Switching it on or off is a command with a `commandId` and an audit row.
 
-**Entry limit gap (Q4).** While a connection is active, the entry limit of its branch applies (§12). Until purchasing and inventory read the limit (two follow-ups, §18), this slice enforces the limit only at the sending end: the dispatcher refuses over-precise or unmapped quantities as data errors and never rounds. **No client connection goes live until the two follow-ups merge.** The tech lead must accept this gap explicitly.
+**Entry limit (Q4).** While a connection is active, the entry limit of its branch applies (§12). Purchasing (#1292) and inventory with dispatches (#1293) read it where a quantity is entered. The dispatcher still refuses over-precise or unmapped quantities as data errors and never rounds: a balance that was finer before the branch was connected may leave whole. **Map a branch's units before connecting it:** a connected branch refuses every unit without a mapping.
 
 ## 12. Mappings
 
@@ -367,9 +367,8 @@ The file adapter declares `whole_document`, `look_up` true, `document_number` fa
 | e | A delivery sent while the sandbox switch is on (§11) | It ends `delivered`, marked as a sandbox send, and is never sent again when the switch is turned off | Documents posted while a connection is in the sandbox never reach the real target; the sandbox is used before flows go live |
 | f | Amendment point 5, the cutover list of balances with more decimals than the mapped unit takes (§15) | A follow-up: the stock check of this slice has the six counts of INT-T09 and INT-T15 and no decimals list | Until the follow-up, over-precise opening balances show only when a delivery carrying them is refused as a data error (§12) |
 
-Two further points need the tech lead, not a note on the ADR:
+One further point needs the tech lead, not a note on the ADR:
 
-- The entry-limit gap (Q4, §11): no client connection goes live until purchasing and inventory read the limit.
 - INT-T01 is the INV-T29 event contract draft and needs CTO-office approval as drafted (Q21).
 
 ## 18. Follow-ups
@@ -379,7 +378,8 @@ Listed, not planned.
 - **Inward flows** (items, suppliers, units, purchase orders and changes) with the inbox.
 - **Named-adapter mappings:** items, locations with aggregation, statuses, movement types, factors, and date-effective mappings (with the factors).
 - **SFTP** and a **secrets vault**.
-- **Wiring the entry limit** into purchasing and inventory (Q4), and the **purchase order line number** in the goods-receipt read (Q5).
+- **The entry limit on inventory and shipping screens:** their reads do not give it yet, so a screen learns it from the server's refusal (amendment point 2).
+- **The purchase order line number** in the goods-receipt read (Q5).
 - **More flows:** the gate-in note, the inspection result, return to supplier, and the other movement types (Q6).
 - **More behaviour:** order between documents (Q9); alerts (Q19); replay by filter; assigning the error-queue owner (Q14); dry-run mode for live flows; payload retention (Q20); repost into an open period; a nightly check that every event has a delivery or a reason (Q8).
 - **Reconciliation:** an as-of read of balances (M4-T12); repair actions repost and adjust (ADR-0012 §8); listing balances with more decimals than the unit takes (amendment point 5).
@@ -433,7 +433,7 @@ Listed, not planned.
 | Consequences: stored reference on the line, source document link on events | §9 (reference), §6 (order link, Q5) | Purchase order line number: §18 |
 | Consequences: each adapter tested against a recorded or sandbox system, capability list tested | §13 (scripted test adapter, real folder for the file adapter) | Named adapters need recorded or sandbox systems: §18 |
 | Amendment 1: decimals per unit, never rounded, data error | §12 | |
-| Amendment 2: the entry limit, three answers, port | §12 | Wiring into purchasing and inventory: §11, §18 (Q4) |
+| Amendment 2: the entry limit, three answers, port | §12 | On inventory and shipping reads: §18 |
 | Amendment 3: inward over-precise quantities | Not in this phase | Inward flows: §18 |
 | Amendment 4: transfers held as purchase orders | §5, §12, §13 (capability, dormant) | A transfer between branches: §5 |
 | Amendment 5: cutover lists over-precise balances | Not in this phase (§15) | Listing over-precise balances: §18 |

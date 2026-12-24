@@ -44,6 +44,19 @@ export class PostingLookups {
     return this.found.keys.get(stockKeyId);
   }
 
+  /**
+   * The item copy, if there is one. The contract allows ids in any case and the database gives them in
+   * lower case. `activeItem` still takes the id only as the database gives it.
+   */
+  itemOf(itemId: string): ItemCopyRecord | undefined {
+    return this.found.items.get(itemId.toLowerCase());
+  }
+
+  itemOfKey(stockKeyId: string): ItemCopyRecord | undefined {
+    const key = this.found.keys.get(stockKeyId);
+    return key && this.found.items.get(key.itemId);
+  }
+
   location(locationId: string): LocationRecord | undefined {
     return this.found.places.get(locationId);
   }
