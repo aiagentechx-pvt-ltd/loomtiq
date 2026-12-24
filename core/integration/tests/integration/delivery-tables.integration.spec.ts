@@ -17,11 +17,11 @@ import {
   insertRun,
   leaseUntil,
   startedAt,
-  transferRecord,
   type NewAttempt,
   type NewDelivery,
   type NewRun,
 } from './delivery-fixture';
+import { transferRecord } from '../transfer-record';
 import { branchOf, database, home, insertConnection, unlisted } from './setup-fixture';
 
 const readRun = async (tx: AppDatabase, id: string) =>
