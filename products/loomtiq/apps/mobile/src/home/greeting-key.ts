@@ -1,6 +1,7 @@
 import type { MessageKey } from '@loomtiq/i18n';
 
 const AFTERNOON_HOUR = 12;
+// An hour later than on the web home (`greetingKey` in platform/ui), as #1290 asks for the field app.
 const EVENING_HOUR = 18;
 
 /** The hour, 0 to 23, in `timeZone`; without one, on this device. */
@@ -9,7 +10,7 @@ function hourIn(now: Date, timeZone?: string): number {
   return Number(hour.format(now));
 }
 
-function hourAtBranch(now: Date, timeZone?: string): number {
+function hourAtBranchOrDevice(now: Date, timeZone?: string): number {
   try {
     return hourIn(now, timeZone);
   } catch (error) {
@@ -23,7 +24,7 @@ function hourAtBranch(now: Date, timeZone?: string): number {
 
 /** The greeting for the time of day at the branch, or on this device when `timeZone` is missing or unknown. */
 export function greetingKey(now: Date, timeZone?: string): MessageKey {
-  const hour = hourAtBranch(now, timeZone);
+  const hour = hourAtBranchOrDevice(now, timeZone);
   if (hour < AFTERNOON_HOUR) {
     return 'shell.home.greeting.morning';
   }

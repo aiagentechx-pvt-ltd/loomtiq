@@ -159,6 +159,7 @@ it.each([
 });
 
 it('#1290 TC1 a home left open changes from morning to afternoon at 12:00', async () => {
+  // Fakes the timers too, unlike beforeEach, so the test can move the minute clock on.
   jest.useFakeTimers({ now: new Date('2026-12-24T11:59:00+06:00') });
   serverAnswersFrom('Asia/Dhaka');
   await renderHome();

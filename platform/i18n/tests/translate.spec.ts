@@ -30,17 +30,14 @@ describe('translated catalogues', () => {
 });
 
 describe('translate', () => {
-  it.each(['en', ...Object.keys(translatedCatalogues)])(
-    '#1290 TC3 language %s has its own greeting for morning, afternoon and evening',
-    (code) => {
-      const greetings = [
-        translate('shell.home.greeting.morning', { name: 'Ravi' }, code),
-        translate('shell.home.greeting.afternoon', { name: 'Ravi' }, code),
-        translate('shell.home.greeting.evening', { name: 'Ravi' }, code),
-      ];
-      expect(new Set(greetings).size).toBe(3);
-    },
-  );
+  it('#1290 TC3 each of the five languages has its own greeting for morning, afternoon and evening', () => {
+    const greetings = ['en', ...Object.keys(translatedCatalogues)].flatMap((code) => [
+      translate('shell.home.greeting.morning', { name: 'Ravi' }, code),
+      translate('shell.home.greeting.afternoon', { name: 'Ravi' }, code),
+      translate('shell.home.greeting.evening', { name: 'Ravi' }, code),
+    ]);
+    expect(new Set(greetings).size).toBe(15);
+  });
 
   it('I18N-floor TC3 a key a language has reads in that language, with its values filled', () => {
     expect(translate('floor.status.unit', { unit: 'P03' }, 'hi')).toBe('यूनिट P03');
