@@ -1,6 +1,11 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ReceivingMeasures, StockMeasures } from '@loomtiq/contracts';
+import type {
+  CountMeasures,
+  QualityMeasures,
+  ReceivingMeasures,
+  StockMeasures,
+} from '@loomtiq/contracts';
 import { UiKitProvider } from '@loomtiq/ui/shell';
 import { ExecutiveTiles, type ExecutiveTilesProps } from './executive-tiles';
 import { receivingSample } from './receiving-sample';
@@ -10,6 +15,17 @@ const stockSample: StockMeasures = {
   heldStockLines: 43,
   packagesInInspection: 0,
   packagesAwaitingPutAway: 0,
+};
+
+const qualitySample: QualityMeasures = {
+  firstPass: { current: { passed: 912, decided: 1000 }, previous: { passed: 449, decided: 500 } },
+};
+
+const countSample: CountMeasures = {
+  accuracy: {
+    current: { matchedLines: 981, countedLines: 1000 },
+    previous: { matchedLines: 977, countedLines: 1000 },
+  },
 };
 
 /** The sample with other figures for one or both of its measures. */
@@ -27,19 +43,27 @@ function receiving(
 function apisWith(measures: ReceivingMeasures = receivingSample, stock = stockSample) {
   return {
     receivingApi: { receivingMeasures: vi.fn(() => Promise.resolve(measures)) },
+    qualityApi: { measures: vi.fn(() => Promise.resolve(qualitySample)) },
     stockApi: { stockMeasures: vi.fn(() => Promise.resolve(stock)) },
+    countApi: { countMeasures: vi.fn(() => Promise.resolve(countSample)) },
   };
 }
 
 function renderTiles(props: Partial<ExecutiveTilesProps>) {
   render(
     <UiKitProvider timeZone="UTC">
-      <ExecutiveTiles period="this_week" onOpenInbound={vi.fn()} onOpenStock={vi.fn()} {...props} />
+      <ExecutiveTiles period="this_week" onOpenPath={vi.fn()} {...props} />
     </UiKitProvider>,
   );
 }
 
 const loadedStatus = 'Receiving measures: loaded';
+
+async function waitForAllReads() {
+  await waitFor(() => {
+    expect(screen.getAllByText(/: loaded$/)).toHaveLength(4);
+  });
+}
 
 afterEach(cleanup);
 
@@ -47,13 +71,14 @@ describe('executive tiles', () => {
   it('#1281 TC1 shows the tiles in order with their figure and change', async () => {
     renderTiles(apisWith());
 
-    await screen.findByText(loadedStatus);
-    await screen.findByText('Stock on hold: loaded');
+    await waitForAllReads();
 
     expect(screen.getAllByRole('button').map((tile) => tile.textContent)).toEqual([
       'Dock-to-stock (median)31.5 h▲Up 4.2 h vs the period before3 receipts still in inspection',
       'Receipts confirmed same day78.0%▲Up 6.0 points vs the period before',
+      'First-pass inspection yield91.2%▲Up 1.4 points vs the period before',
       'Stock on hold8.6%of stock lines, now',
+      'Record accuracy98.1%▲Up 0.4 points vs the period before',
     ]);
   });
 
@@ -84,23 +109,31 @@ describe('executive tiles', () => {
   });
 
   it('#1281 TC3 shows a dash and no change for a period with nothing to measure', async () => {
-    renderTiles(
-      apisWith(
-        receiving(
-          { current: { medianMinutes: null, receiptCount: 0, waitingCount: 2 } },
-          { current: { sameDay: 0, confirmed: 0 } },
-        ),
-        { ...stockSample, stockLines: 0, heldStockLines: 0 },
+    const apis = apisWith(
+      receiving(
+        { current: { medianMinutes: null, receiptCount: 0, waitingCount: 2 } },
+        { current: { sameDay: 0, confirmed: 0 } },
       ),
+      { ...stockSample, stockLines: 0, heldStockLines: 0 },
     );
+    const { firstPass } = qualitySample;
+    const { accuracy } = countSample;
+    apis.qualityApi.measures.mockResolvedValue({
+      firstPass: { ...firstPass, current: { passed: 0, decided: 0 } },
+    });
+    apis.countApi.countMeasures.mockResolvedValue({
+      accuracy: { ...accuracy, current: { matchedLines: 0, countedLines: 0 } },
+    });
+    renderTiles(apis);
 
-    await screen.findByText(loadedStatus);
-    await screen.findByText('No stock on hand.');
+    await waitForAllReads();
 
     expect(screen.getAllByRole('button').map((tile) => tile.textContent)).toEqual([
       'Dock-to-stock (median)—Nothing to measure in this period · 2 receipts still in inspection',
       'Receipts confirmed same day—Nothing to measure in this period',
+      'First-pass inspection yield—Nothing to measure in this period',
       'Stock on hold—No stock on hand.',
+      'Record accuracy—Nothing to measure in this period',
     ]);
   });
 
@@ -117,7 +150,9 @@ describe('executive tiles', () => {
     apis.receivingApi.receivingMeasures.mockRejectedValueOnce(new Error('Purchasing is down.'));
     renderTiles(apis);
     await screen.findByText('Receiving measures: did not load');
-    await screen.findByText('Stock on hold: loaded');
+    await waitFor(() => {
+      expect(screen.getAllByText(/: loaded$/)).toHaveLength(3);
+    });
     const failedTiles = screen.getAllByRole('button', { name: /Did not load\. Try again$/ });
     expect(failedTiles).toHaveLength(2);
 
@@ -152,14 +187,14 @@ describe('executive tiles', () => {
       .fn<() => Promise<ReceivingMeasures>>()
       .mockRejectedValueOnce(new Error('Purchasing is down.'))
       .mockReturnValue(new Promise(() => undefined));
-    const onOpenInbound = vi.fn();
-    renderTiles({ receivingApi: { receivingMeasures }, onOpenInbound });
+    const onOpenPath = vi.fn();
+    renderTiles({ receivingApi: { receivingMeasures }, onOpenPath });
 
     await userEvent.setup().dblClick(await screen.findByRole('button', { name: /^Dock-to-stock/ }));
 
     expect(await screen.findByText('Receiving measures: loading')).toBeInTheDocument();
     expect(receivingMeasures).toHaveBeenCalledTimes(2);
-    expect(onOpenInbound).not.toHaveBeenCalled();
+    expect(onOpenPath).not.toHaveBeenCalled();
   });
 
   it('#1281 TC6 gives a rise the bad tone on dock-to-stock and the good tone on the same-day share', async () => {

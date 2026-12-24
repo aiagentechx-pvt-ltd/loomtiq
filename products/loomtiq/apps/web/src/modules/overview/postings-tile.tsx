@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import type { IntegrationBacklog } from '@loomtiq/contracts';
 import type { IntegrationApi } from '@loomtiq/integration/ui';
 import { useLoaded } from '@loomtiq/ui/form';
+import { runsAddress } from '../integration/connector-addresses';
 import {
   MeasureTile,
   ReadStatus,
@@ -46,15 +47,14 @@ export interface PostingsTileProps {
   api: Pick<IntegrationApi, 'health' | 'backlog'>;
   /** The branch the person works at. The backlog is counted there. */
   branchId: string;
-  /** Opens the runs of the branch's connection, or of all when it is not known. */
-  onOpen: (connectionId?: string) => void;
+  onOpenPath: (path: string) => void;
 }
 
 /**
  * The documents that have not reached the external system. Nothing is drawn until the branch is known
  * to have a connection: without one, zeros would say that everything was posted.
  */
-export function PostingsTile({ api, branchId, onOpen }: PostingsTileProps) {
+export function PostingsTile({ api, branchId, onOpenPath }: PostingsTileProps) {
   const connections = useLoaded(useCallback(() => api.health(), [api]));
   if (connections.kind === 'loading') {
     return null;
@@ -71,7 +71,8 @@ export function PostingsTile({ api, branchId, onOpen }: PostingsTileProps) {
     <BacklogTile
       api={api}
       onOpen={() => {
-        onOpen(branchHealth?.connection.id);
+        // The runs of the branch's connection, or of all when it is not known.
+        onOpenPath(runsAddress(branchHealth?.connection.id));
       }}
     />
   );

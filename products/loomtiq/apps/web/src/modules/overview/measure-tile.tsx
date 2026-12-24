@@ -88,3 +88,19 @@ export function ReadStatus({
     </span>
   );
 }
+
+interface OneMeasureTileProps<Measures> extends Omit<MeasureTileProps<Measures>, 'measures'> {
+  /** Wrap it in `useCallback`, as `useLoaded` asks. */
+  load: () => Promise<Measures>;
+}
+
+/** A tile with a read of its own. */
+export function OneMeasureTile<Measures>({ load, ...tile }: OneMeasureTileProps<Measures>) {
+  const measures = useMeasures(load);
+  return (
+    <>
+      <MeasureTile measures={measures} {...tile} />
+      <ReadStatus kind={measures.read.kind} subjectKey={tile.labelKey} />
+    </>
+  );
+}
