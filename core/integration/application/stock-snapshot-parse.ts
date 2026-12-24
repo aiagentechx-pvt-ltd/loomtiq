@@ -11,6 +11,7 @@ import { compareDecimal, parseDecimal } from '@loomtiq/decimal';
 import {
   applyMapping,
   createXlsxParser,
+  ImportParseError,
   parseCsv,
   type MappedRow,
   type RawTable,
@@ -18,6 +19,7 @@ import {
 } from '@loomtiq/migration';
 import { isKnownUnit, unitDecimals } from '@loomtiq/quantity';
 import { z } from 'zod';
+import { invalidRequest } from './refusal';
 
 type StockFileField = keyof typeof stockSnapshotHeaders;
 
@@ -73,7 +75,7 @@ const stockFileRowSchema = z
     error: 'the quantity has more decimals than its unit allows',
   });
 
-export type StockFileRow = z.output<typeof stockFileRowSchema> & { readonly rowNumber: number };
+type StockFileRow = z.output<typeof stockFileRowSchema> & { readonly rowNumber: number };
 
 /** `rows` leaves out each row that has an issue; `rowCount` counts it. */
 export interface StockFile {
@@ -82,9 +84,14 @@ export interface StockFile {
   readonly issues: readonly StockSnapshotIssue[];
 }
 
-function readTable(bytes: Uint8Array): RawTable | Promise<RawTable> {
+async function readTable(bytes: Uint8Array): Promise<RawTable> {
   const isWorkbook = ZIP_SIGNATURE.every((byte, index) => bytes[index] === byte);
-  return isWorkbook ? createXlsxParser().parse(bytes) : parseCsv(bytes);
+  try {
+    return isWorkbook ? await createXlsxParser().parse(bytes) : parseCsv(bytes);
+  } catch (error) {
+    if (!(error instanceof ImportParseError)) throw error;
+    throw invalidRequest([{ field: 'file', message: error.message }]);
+  }
 }
 
 /** Issues that make it pointless to read the rows. */
@@ -146,7 +153,7 @@ function repeatedRowProblem(
   return { field: 'itemCode', code, message: `${message} First on row ${firstRowNumber}.` };
 }
 
-/** Reads an uploaded stock file, CSV or XLSX. Throws `ImportParseError` for a file that is neither. */
+/** Reads an uploaded stock file, CSV or XLSX. Refuses a file that is neither. */
 export async function parseStockFile(bytes: Uint8Array): Promise<StockFile> {
   const table = await readTable(bytes);
   const rowCount = table.rows.length;

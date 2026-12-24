@@ -1,0 +1,81 @@
+import { createHash } from 'node:crypto';
+import {
+  Body,
+  Controller,
+  HttpCode,
+  HttpStatus,
+  Inject,
+  Param,
+  Post,
+  Req,
+  UseFilters,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { permissionKey, RequirePermission } from '@loomtiq/auth';
+import { integrationOperationLimits } from '@loomtiq/contracts';
+import { importStockSnapshotCommand } from '../application/stock-snapshot-import';
+import { parseStockFile } from '../application/stock-snapshot-parse';
+import { previewStockSnapshot } from '../application/stock-snapshot-preview';
+import { reconciliationSave } from '../domain/permissions';
+import type { IntegrationDeps } from './deps';
+import { signedIn } from './request';
+import { runCommand } from './run-command';
+import {
+  fileNameOf,
+  StockFileSizeFilter,
+  type StockFileRequest,
+  uploadedFile,
+} from './stock-file-upload';
+import { INTEGRATION_DEPS } from './tokens';
+import { WriteErrorFilter } from './write-error.filter';
+
+const stockFileUpload = () =>
+  FileInterceptor('file', {
+    limits: { fileSize: integrationOperationLimits.snapshotFileBytesMax },
+  });
+
+/** The stock files of a connection. The form field `file` holds the file; the others are text. */
+@UseFilters(new WriteErrorFilter(), new StockFileSizeFilter())
+@Controller('integration/connections/:connectionId')
+export class ReconciliationController {
+  constructor(@Inject(INTEGRATION_DEPS) private readonly deps: IntegrationDeps) {}
+
+  @Post('stock-snapshots/preview')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(reconciliationSave))
+  @UseInterceptors(stockFileUpload())
+  async preview(
+    @Req() request: StockFileRequest,
+    @Param('connectionId') connectionId: string,
+    @Body('takenAt') takenAt: unknown,
+  ) {
+    const file = uploadedFile(request);
+    const { db, resolver } = this.deps;
+    const caller = { db, resolver, auth: signedIn(request).auth };
+    const upload = { request: { connectionId, takenAt }, bytes: file.buffer, now: new Date() };
+    return { ['data']: await previewStockSnapshot(caller, upload) };
+  }
+
+  @Post('stock-snapshots')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(reconciliationSave))
+  @UseInterceptors(stockFileUpload())
+  async importFile(
+    @Req() request: StockFileRequest,
+    @Param('connectionId') connectionId: string,
+    @Body() fields: Record<string, unknown>,
+  ) {
+    const file = uploadedFile(request);
+    return runCommand(
+      { deps: this.deps, request },
+      importStockSnapshotCommand(await parseStockFile(file.buffer)),
+      {
+        ...fields,
+        connectionId,
+        fileName: fileNameOf(file),
+        fileSha256: createHash('sha256').update(file.buffer).digest('hex'),
+      },
+    );
+  }
+}

@@ -24,7 +24,7 @@ import { branchScopeColumns } from '@loomtiq/tenancy';
 import { checkInList, codeOfLength, textOfLength } from './check-sql';
 import { connectionForeignKey, integration } from './schema';
 
-const FILE_NAME_LENGTH_MAX = 200;
+export const FILE_NAME_LENGTH_MAX = 200;
 
 const instant = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
 

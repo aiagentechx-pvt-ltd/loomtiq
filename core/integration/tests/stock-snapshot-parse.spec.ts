@@ -1,5 +1,4 @@
 import { integrationOperationLimits } from '@loomtiq/contracts';
-import { ImportParseError } from '@loomtiq/migration';
 import { parseStockFile } from '../application/stock-snapshot-parse';
 
 const HEADINGS = 'Item code,Location code,Quantity,Unit';
@@ -135,6 +134,9 @@ describe('parseStockFile', () => {
     { name: 'an empty file', bytes: new Uint8Array() },
     { name: 'a damaged workbook', bytes: new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0]) },
   ])('#499 TC1 refuses $name', async ({ bytes }) => {
-    await expect(parseStockFile(bytes)).rejects.toThrow(ImportParseError);
+    await expect(parseStockFile(bytes)).rejects.toMatchObject({
+      code: 'WRITE-001',
+      fields: [{ field: 'file' }],
+    });
   });
 });
