@@ -1186,9 +1186,10 @@ a.lq-home-row:hover {
   line-height: 20px;
 }
 
-/* The owner gives way before the branch. */
+/* The owner gives way before the branch. The number is this high because a branch that loses even a
+   tenth of a pixel is drawn with an ellipsis. */
 .lq-branch-owner {
-  flex-shrink: 100;
+  flex-shrink: 100000;
   color: var(--lq-chrome-text);
 }
 
