@@ -77,6 +77,7 @@ describe('#1222 the limits a tenant may set', () => {
     ['a unit limit that is no number', { unit_pass: 'abc' }, 'unit_pass'],
     ['a lot limit with a comma', { lot_average: '1,5' }, 'lot_average'],
     ['a zero lot limit', { lot_average: '0' }, 'lot_average'],
+    ['a lot limit no failing figure is above', { lot_average: '999999' }, 'lot_average'],
     ['a leading zero', { lot_average: '015' }, 'lot_average'],
     ['a limit the standard does not have', { unit_other: '5' }, 'unit_other'],
   ])('#1222 TC5 TC6 refuse %s with one problem', (_name, limits, limitCode) => {

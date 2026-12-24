@@ -72,6 +72,17 @@ export const fourPointParamsSchema = z
         });
       }
     });
+    const lastBand = params.unitBands.at(-1);
+    if (
+      lastBand?.verdict === 'fail' &&
+      toMillionths(params.lotAverageLimit) >= toMillionths(lastBand.upTo)
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['lotAverageLimit'],
+        message: `The lot average limit ${params.lotAverageLimit} is not below ${lastBand.upTo}, where the last failing band ends.`,
+      });
+    }
   });
 
 export type FourPointParams = z.infer<typeof fourPointParamsSchema>;
