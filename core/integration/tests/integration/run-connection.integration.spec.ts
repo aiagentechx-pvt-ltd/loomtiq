@@ -17,6 +17,7 @@ import {
   changeConnection,
   changeDeliveries,
   connectedToSend,
+  deliveryOf,
   expireRuns,
   queueReversal,
   queueTransfer,
@@ -102,9 +103,6 @@ describe('one pass for a connection', () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
-
-  const deliveryOf = async (deliveryId: string) =>
-    (await storedDeliveries()).find(({ id }) => id === deliveryId);
 
   /** The waits are over: whatever is waiting is due. */
   const letWaitsPass = () => changeDeliveries({ status: 'waiting' }, { nextAttemptAt: longAgo });
@@ -408,11 +406,16 @@ describe('one pass for a connection', () => {
       await pass(connectionId);
 
       expect(await deliveryOf(deliveryId)).toMatchObject({ ...settled, attemptCount: 1 });
-      expect(await storedAttempts()).toEqual([expect.objectContaining({ outcome: 'delivered' })]);
+      expect(await storedAttempts()).toEqual([
+        expect.objectContaining({
+          outcome: 'delivered',
+          message: expect.stringContaining('arrived as 5000000001'),
+        }),
+      ]);
     },
   );
 
-  it('#498 TC2 sends the reversal of a document marked posted with its number, and the others with it', async () => {
+  it('#498 TC2 sends the reversal of a document marked posted with its number, in the same run as other deliveries', async () => {
     const connectionId = await connectedToSend({ sendsInParallelMax: 2 });
     const { originalId, reversalId } = await queueReversal(connectionId, {
       status: 'error',
@@ -427,6 +430,7 @@ describe('one pass for a connection', () => {
 
     await pass(connectionId);
 
+    expect(await storedRuns()).toHaveLength(1);
     expect(system.sent.map(({ document }) => document.reference)).toEqual([reversalId, otherId]);
     expect(system.sent[0]?.document.original).toEqual({
       reference: originalId,

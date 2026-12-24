@@ -9,7 +9,7 @@ import {
 import { deliveryView } from '../../domain/permissions';
 import { administrator, auditedChanges, refusalOf, run } from './connection-fixture';
 import type { NewDelivery } from './delivery-fixture';
-import { connectedToSend, queueTransfer, sentTo, storedDeliveries } from './sending-fixture';
+import { connectedToSend, deliveryOf, queueTransfer, sentTo } from './sending-fixture';
 import { database, home } from './setup-fixture';
 
 const queuedAt = new Date('2026-12-20T08:00:00Z');
@@ -44,8 +44,6 @@ const markPosted = (deliveryId: string) =>
     documentNumber: '5000123',
     year: '2026',
   });
-const deliveryOf = async (deliveryId: string) =>
-  (await storedDeliveries()).find(({ id }) => id === deliveryId);
 
 beforeEach(() => database.reset());
 
@@ -75,7 +73,7 @@ describe('acting on deliveries that need a person', () => {
     }
   });
 
-  it('#498 TC1 sends a held delivery again, because a person says that it did not arrive', async () => {
+  it('#498 TC1 queues a held delivery again without its error, because a person says that it did not arrive', async () => {
     const deliveryId = await queueTransfer(await connectedToSend(), heldUnknown);
 
     await retry(deliveryId);
@@ -95,10 +93,10 @@ describe('acting on deliveries that need a person', () => {
     });
   });
 
-  it('#498 TC1 retries a delivery that is named twice once', async () => {
+  it('#498 TC1 retries a delivery only once when the command names it twice', async () => {
     const deliveryId = await queueTransfer(await connectedToSend(), inError);
 
-    await retry(deliveryId, deliveryId);
+    await retry(deliveryId, deliveryId.toUpperCase());
 
     expect(await deliveryOf(deliveryId)).toMatchObject({ status: 'queued', version: 2 });
   });

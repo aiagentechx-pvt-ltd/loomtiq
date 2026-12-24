@@ -9,6 +9,7 @@ import { attemptAudit, deliveryAudit } from './connection-audit';
 import { connectionNotFound } from './connections';
 import { failTry, type TriedDelivery } from './failed-try';
 import { sendingCommand } from './send-run';
+import { storedMessage } from './stored-message';
 
 const DID_NOT_ARRIVE = 'The document did not arrive. It is sent again.';
 
@@ -36,6 +37,8 @@ export const recordAnswerSchema = z.object({
 const recordAnswerResultSchema = z.object({ deliveryId: z.uuid() });
 type RecordAnswerInput = z.infer<typeof recordAnswerSchema>;
 
+type Arrival = Extract<TryAnswer, { kind: 'arrived' }>;
+
 /** The try that is answered. */
 interface Try {
   readonly sandbox: boolean;
@@ -45,47 +48,53 @@ interface Try {
   readonly waitsMinutes: readonly number[];
 }
 
-/** A person has settled it. */
+/** A person closed it. What they decided is final. */
 const closedStatuses: readonly DeliveryStatus[] = ['ignored', 'marked_posted'];
 
-function arrived(
+/** The delivery with the answer of the external system. */
+const delivered = (
   before: DeliveryRow,
-  { found, externalReference }: Extract<TryAnswer, { kind: 'arrived' }>,
-  { startedAt, at, sandbox, unitMappingsVersion }: Try,
-): TriedDelivery {
+  { externalReference }: Arrival,
+  { sandbox, unitMappingsVersion }: Try,
+): DeliveryRow => ({
+  ...before,
+  status: 'delivered',
+  transientFailures: 0,
+  nextAttemptAt: null,
+  leaseUntil: null,
+  errorClass: null,
+  errorMessage: null,
+  sandbox,
+  unitMappingsVersion,
+  externalSystem: externalReference.system,
+  externalDocumentNumber: externalReference.documentNumber,
+  externalYear: externalReference.year,
+  externalLines: externalReference.lines,
+});
+
+/** The delivery keeps what the person entered, so only the attempt can tell which document is there. */
+const arrivedAfterClosing = ({ externalReference: { documentNumber } }: Arrival) =>
+  storedMessage(
+    `The document arrived${documentNumber === null ? '' : ` as ${documentNumber}`}, and a person had closed the delivery already.`,
+  );
+
+function arrived(before: DeliveryRow, arrival: Arrival, tried: Try): TriedDelivery {
+  const isClosed = closedStatuses.includes(before.status);
   const attemptNumber = before.attemptCount + 1;
   const counted = { ...before, version: before.version + 1, attemptCount: attemptNumber };
-  // What a person decided is final. The attempt shows that the document is there all the same.
-  const settled: DeliveryRow = closedStatuses.includes(before.status)
-    ? counted
-    : {
-        ...counted,
-        status: 'delivered',
-        transientFailures: 0,
-        nextAttemptAt: null,
-        leaseUntil: null,
-        errorClass: null,
-        errorMessage: null,
-        sandbox,
-        unitMappingsVersion,
-        externalSystem: externalReference.system,
-        externalDocumentNumber: externalReference.documentNumber,
-        externalYear: externalReference.year,
-        externalLines: externalReference.lines,
-      };
   return {
-    after: settled,
+    after: isClosed ? counted : delivered(counted, arrival, tried),
     attempt: {
       deliveryId: before.id,
       attemptNumber,
       trigger: before.attemptCount === 0 ? 'first_try' : 'retry',
-      startedAt,
-      finishedAt: at,
-      outcome: found ? 'found_by_reference' : 'delivered',
+      startedAt: tried.startedAt,
+      finishedAt: tried.at,
+      outcome: arrival.found ? 'found_by_reference' : 'delivered',
       errorClass: null,
-      message: null,
-      sandbox,
-      payload: found ? null : before.record,
+      message: isClosed ? arrivedAfterClosing(arrival) : null,
+      sandbox: tried.sandbox,
+      payload: arrival.found ? null : before.record,
     },
   };
 }
@@ -125,7 +134,10 @@ function recordedTry(before: DeliveryRow, answer: TryAnswer, tried: Try): TriedD
 /** Not settled, and no worker is sending it. */
 const openStatuses: readonly DeliveryStatus[] = ['queued', 'waiting', 'held', 'error'];
 
-/** That a document arrived counts also when the answer came late, unless it is known already. */
+/**
+ * A late answer counts only when the document arrived. It is dropped while another worker is sending
+ * the delivery, because that worker looks the document up, and when it is delivered or skipped.
+ */
 function mayRecord(row: DeliveryRow, { version, answer }: RecordAnswerInput): boolean {
   const isOurs = row.status === 'sending' && row.version === version;
   return (

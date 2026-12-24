@@ -129,7 +129,7 @@ export async function lockDelivery(
   return locked;
 }
 
-/** Locks these deliveries of any connection, in the order of their ids, so that two calls never block each other. */
+/** Locks these deliveries of any connection, in id order, so that two calls wait for each other and never deadlock. */
 export function lockDeliveries(
   tx: AppDatabase,
   deliveryIds: readonly string[],

@@ -21,7 +21,7 @@ import { deliveryAudit } from './connection-audit';
 import { connectionNotFound } from './connections';
 import { IntegrationRefusal } from './refusal';
 
-/** What every command shares that a person gives for a delivery in the error queue. */
+/** What the commands share by which a person retries, ignores or marks a delivery posted. */
 const deliveryCommand = {
   module: 'integration',
   permission: { kind: 'catalogue', key: permissionKey(deliverySave) },
@@ -46,8 +46,9 @@ async function lockedForPerson(
     named.map(({ deliveryId }) => deliveryId),
   );
   const statuses = new Map(locked.map(({ id, status }) => [id, status]));
+  // The database answers an id in lower case, however it was asked for.
   const refused = named.flatMap(({ deliveryId, field }) => {
-    const status = statuses.get(deliveryId);
+    const status = statuses.get(deliveryId.toLowerCase());
     return status !== undefined && actionable.includes(status)
       ? []
       : [{ field, detail: `${deliveryId} is ${status ?? 'not found'}` }];
@@ -123,14 +124,14 @@ export function retryDeliveriesCommand(): CommandDefinition<RetryDeliveries, Del
   };
 }
 
-/** The person who settles a delivery. It is final, so nothing is tried any more. */
-const closedBy = ({ id, label }: { readonly id: string; readonly label: string }) => ({
+/** What closing a delivery writes. Only a waiting delivery has a next attempt, so that is cleared. */
+const closedByPerson = ({ id, label }: { readonly id: string; readonly label: string }) => ({
   nextAttemptAt: null,
   closedById: id,
   closedByName: label,
 });
 
-/** Settles a delivery that is not to be sent. A reversal of it is not sent either. */
+/** Closes a delivery that is not to be sent any more. A reversal of it is not sent either. */
 export function ignoreDeliveryCommand(): CommandDefinition<IgnoreDelivery, DeliveryActionResult> {
   return {
     ...deliveryCommand,
@@ -140,7 +141,7 @@ export function ignoreDeliveryCommand(): CommandDefinition<IgnoreDelivery, Deliv
     handle: async ({ tx, input, stamp, actor }) => {
       const { commandId, deliveryId, reason } = input;
       const change = () => ({
-        ...closedBy(actor),
+        ...closedByPerson(actor),
         status: 'ignored' as const,
         closeReason: reason,
       });
@@ -153,7 +154,7 @@ export function ignoreDeliveryCommand(): CommandDefinition<IgnoreDelivery, Deliv
   };
 }
 
-/** Settles a delivery that a person posted in the external system, with the number it got there. */
+/** Closes a delivery that a person posted in the external system, with the number it got there. */
 export function markPostedManuallyCommand(): CommandDefinition<
   MarkPostedManually,
   DeliveryActionResult
@@ -171,7 +172,7 @@ export function markPostedManuallyCommand(): CommandDefinition<
         throw connectionNotFound(locked.connectionId);
       }
       const change = () => ({
-        ...closedBy(actor),
+        ...closedByPerson(actor),
         status: 'marked_posted' as const,
         // A person posts in the real system, and uses no mapping.
         sandbox: false,
