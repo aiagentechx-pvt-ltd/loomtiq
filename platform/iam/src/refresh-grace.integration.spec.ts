@@ -455,9 +455,11 @@ describe('a refresh token sent again after a lost answer (integration)', () => {
     const old = await signIn(nativeClientId);
     const current = await refreshed(nativeClientId, old);
 
-    const answer = await signOut(current.refresh_token, failing);
+    // The HTTP server answers a 500 for it.
+    await expect(signOut(current.refresh_token, failing)).rejects.toThrow(
+      'The window could not be closed.',
+    );
 
-    expect(answer.status).toBe(500);
     expect(refusedUpdates).toBe(1);
     // Closing comes first: the window is still there, and so is the token it belongs to.
     expect((await rowOf(old)).rotationReplayExpiresAt).not.toBeNull();

@@ -11,6 +11,7 @@ import { employeeCodeLogin } from './employee-code-login.js';
 import { ACCESS_TOKEN_LIFETIME_SECONDS, floorSessionLimits } from './floor-session-limits.js';
 import { floorSignIn } from './floor-sign-in.js';
 import type { Iam } from './login.js';
+import { libraryLogger } from './library-log.js';
 import { hashPassword, verifyPassword } from './password-hash.js';
 import { PASSWORD_POLICY } from './password-policy.js';
 import type { IamDatabase } from './db.js';
@@ -125,6 +126,9 @@ function buildAuth(db: IamDatabase, env: IamEnv, settings: ProviderSettings) {
         deviceId: { type: 'string', required: false, input: false },
       },
     },
+    logger: libraryLogger,
+    // Unexpected errors go to `answerAuthRequest`: the library would log them whole, with the values of a query.
+    onAPIError: { throw: true },
     rateLimit: settings.rateLimit,
     hooks: { before: settings.before },
     databaseHooks: {
