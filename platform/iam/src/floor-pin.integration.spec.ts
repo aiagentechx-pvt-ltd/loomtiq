@@ -555,6 +555,32 @@ describe('first PIN set at the floor (integration)', () => {
   );
 
   it(
+    '#1226 TC6 a device that failed too often sets no PIN, whatever its address',
+    async () => {
+      const device = await newDevice();
+      const person = await newcomer();
+      const changeTicket = await ticketFor(device, person);
+      // Four times the five attempts of the default policy.
+      const deviceLimit = 20;
+      await db.insert(signInAttempt).values(
+        Array.from({ length: deviceLimit }, () => ({
+          organizationId,
+          accountKey: randomUUID(),
+          ip: nextAddress(),
+          deviceId: device.id,
+          outcome: 'failure',
+          category: 'wrong-pin',
+          occurredAt: new Date(),
+        })),
+      );
+
+      await expectCode(await setPin(device, changeTicket, NEW_PIN), 401, 'CHANGE_EXPIRED');
+      expect((await storedPin(person.userId))?.mustChange).toBe(true);
+    },
+    SCRYPT_TEST_TIMEOUT_MS,
+  );
+
+  it(
     'IAM-F03 TC3 the temporary PIN as the new PIN is a counted failure of its own category, and a weak PIN is not',
     async () => {
       const device = await newDevice();

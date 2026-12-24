@@ -49,7 +49,7 @@ describe('IAM-D07 the device id and the throttle', () => {
   };
 
   /** Runs `beginAttempt` against a database that records each statement with its parameters and answers every count as past the limit. */
-  async function statementsOf(deviceId: string | undefined) {
+  async function statementsOf(device?: { id: string; isRevoked: boolean }) {
     const pool = new Pool();
     const sent: { text: string; params: unknown }[] = [];
     vi.spyOn(pool, 'query').mockImplementation((...args: unknown[]) => {
@@ -66,23 +66,16 @@ describe('IAM-D07 the device id and the throttle', () => {
       return Promise.resolve({ rows, rowCount: rows.length, fields: [] });
     });
     const db = drizzle(pool, { schema: iamTables });
-    const attempt = await beginAttempt(db, { ...source, deviceId }, limits, NOW);
+    const attempt = await beginAttempt(db, { ...source, device }, limits, NOW);
     return { sent, attempt };
   }
 
   const countsOf = (sent: { text: string }[]) =>
     sent.filter(({ text }) => text.startsWith('select'));
 
-  it('IAM-D07 TC3 leaves every throttle count as it was: no count reads the device id', async () => {
-    const { sent } = await statementsOf('device-1');
-    const counts = countsOf(sent);
-    expect(counts).toHaveLength(4);
-    expect(counts.filter(({ text }) => text.includes('device_id'))).toEqual([]);
-  });
-
-  it('IAM-D07 TC3 asks the same count questions with a device id as without one', async () => {
-    const withDevice = await statementsOf('device-1');
-    const without = await statementsOf(undefined);
+  it('IAM-D07 TC3 asks the same count questions for a revoked device as for a browser', async () => {
+    const withDevice = await statementsOf({ id: 'device-1', isRevoked: true });
+    const without = await statementsOf();
     expect(countsOf(withDevice.sent)).toEqual(countsOf(without.sent));
     expect(withDevice.attempt.throttled).toBe(true);
     expect(without.attempt.throttled).toBe(true);
