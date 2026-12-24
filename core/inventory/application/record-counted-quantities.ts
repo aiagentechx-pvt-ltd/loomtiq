@@ -6,7 +6,6 @@ import {
   type RecordCountedQuantitiesResult,
 } from '@loomtiq/contracts';
 import { permissionKey } from '@loomtiq/auth';
-import type { AppDatabase } from '@loomtiq/db';
 import { type AuditedRow, type CommandDefinition, type CommandSession } from '@loomtiq/write';
 import { stockCountEdit } from '../domain/permissions';
 import { stockCountAllows } from '../domain/stock-count';
@@ -66,23 +65,22 @@ function auditedLineOf(line: CountLineRecord, countedBase: string, branchId: str
 }
 
 async function convertedLinesOf(
-  tx: AppDatabase,
-  conversion: {
-    factory: RecordCountedQuantitiesFactoryInput;
-    onCount: readonly StoredNamedLine[];
-  },
+  session: Session,
+  factory: RecordCountedQuantitiesFactoryInput,
+  onCount: readonly StoredNamedLine[],
 ) {
-  const { factory, onCount } = conversion;
+  const { tx } = session;
   const items = await findItemCopies(tx, [...new Set(onCount.map(({ stored }) => stored.itemId))]);
   const unitCodes = await factory.ports.unitCodes(tx, [
     ...new Set([...items.values()].map((item) => item.baseUnitId)),
   ]);
   await refuseTooManyDecimals(
-    tx,
-    { ports: factory.ports, unitCodes },
+    session,
+    { ...factory, unitCodes },
     onCount.map(({ named, stored }, index) => ({
       field: `lines.${index}`,
       quantity: named.counted,
+      item: items.get(stored.itemId),
       takenFromKeyId: stored.stockKeyId,
       isCounted: true,
     })),
@@ -118,7 +116,7 @@ async function recordCounted(session: Session, factory: RecordCountedQuantitiesF
   const namedIds = input.lines.map((line) => line.countLineId);
   const found = await findCountLines(tx, namedIds);
   const onCount = linesOnCount(input.lines, found, count.id);
-  const recorded = await convertedLinesOf(tx, { factory, onCount });
+  const recorded = await convertedLinesOf(session, factory, onCount);
   await recordCountedLine(tx, {
     stamp,
     stockCountId: count.id,

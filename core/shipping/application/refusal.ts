@@ -1,4 +1,4 @@
-import { dispatchErrors, documentNumberErrors } from '@loomtiq/contracts';
+import { dispatchErrors, documentNumberErrors, entryDecimalsErrors } from '@loomtiq/contracts';
 import {
   WriteError,
   WriteErrorCode,
@@ -13,7 +13,8 @@ export const DISPATCH_FIELD = 'dispatchId';
 /** One of the contract's refusals, such as `dispatchErrors.dispatchNotFound`. */
 export type DispatchError =
   | (typeof dispatchErrors)[keyof typeof dispatchErrors]
-  | (typeof documentNumberErrors)[keyof typeof documentNumberErrors];
+  | (typeof documentNumberErrors)[keyof typeof documentNumberErrors]
+  | (typeof entryDecimalsErrors)[keyof typeof entryDecimalsErrors];
 
 /** The status each refusal travels with. The body carries the dispatch code, not this one. */
 const STATUS_CODE: Record<DispatchError['code'], WriteErrorCode> = {
@@ -25,6 +26,7 @@ const STATUS_CODE: Record<DispatchError['code'], WriteErrorCode> = {
   unit_not_dispatchable: WriteErrorCode.invalid,
   unit_inside_named_unit: WriteErrorCode.invalid,
   quantity_too_precise: WriteErrorCode.invalid,
+  unit_not_mapped: WriteErrorCode.invalid,
   dispatch_too_many_keys: WriteErrorCode.invalid,
   stock_on_other_dispatches: WriteErrorCode.conflict,
   dispatch_not_found: WriteErrorCode.notFound,

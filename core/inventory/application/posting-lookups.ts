@@ -44,6 +44,15 @@ export class PostingLookups {
     return this.found.keys.get(stockKeyId);
   }
 
+  itemOf(itemId: string): ItemCopyRecord | undefined {
+    return this.found.items.get(itemId);
+  }
+
+  itemOfKey(stockKeyId: string): ItemCopyRecord | undefined {
+    const key = this.found.keys.get(stockKeyId);
+    return key && this.found.items.get(key.itemId);
+  }
+
   location(locationId: string): LocationRecord | undefined {
     return this.found.places.get(locationId);
   }

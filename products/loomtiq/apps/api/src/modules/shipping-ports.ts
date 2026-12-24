@@ -43,11 +43,19 @@ export function shippingPorts(inventory: InventoryHttpPorts): ShippingPorts {
     companyOfBranch: companyIdOfBranch,
     describeStockLines: (tx, stockKeyIds) => describeStockLines(tx, inventory, stockKeyIds),
     describeHandlingUnits,
-    ...(inventory.unitDecimals ? { unitDecimals: inventory.unitDecimals } : {}),
+    entryDecimals: inventory.entryDecimals,
     lockStockToShip,
     shipStock: (call) =>
       call
-        .executeNested(shipCommand({ branchId: call.branchId, ports: inventory }), call.command)
+        .executeNested(
+          shipCommand({
+            branchId: call.branchId,
+            ports: inventory,
+            // Checked when the dispatch was made: a branch connected since then stops no loaded truck.
+            quantitiesAlreadyChecked: true,
+          }),
+          call.command,
+        )
         .catch(rethrowAsDispatchRefusal),
     shipUnits: (call) =>
       call

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   allocationErrors,
   documentNumberErrors,
+  entryDecimalsErrors,
   handlingUnitErrors,
   inventoryCommandErrors,
   itemRoundModes,
@@ -10,8 +11,8 @@ import {
   stockCountErrors,
   trackingErrors,
 } from '@loomtiq/contracts';
-import type { AppDatabase } from '@loomtiq/db';
-import { WriteError, WriteErrorCode, writeErrorMessage } from '@loomtiq/write';
+import { WriteError, WriteErrorCode, writeErrorMessage, type CommandSession } from '@loomtiq/write';
+import { parseDecimal, plainString } from '@loomtiq/decimal';
 import { unitDecimals } from '@loomtiq/quantity';
 import {
   hasTooManyDecimals,
@@ -22,7 +23,7 @@ import {
 } from '../domain/base-quantity';
 import { readBalances, type BalanceRead } from '../infra/balance-repository';
 import type { ItemCopyRecord } from '../infra/item-copy-repository';
-import type { InventoryPorts } from './ports';
+import type { EntryDecimals, InventoryPorts } from './ports';
 
 type InventoryCommandError =
   | (typeof inventoryCommandErrors)[keyof typeof inventoryCommandErrors]
@@ -32,7 +33,8 @@ type InventoryCommandError =
   | (typeof trackingErrors)[keyof typeof trackingErrors]
   | (typeof handlingUnitErrors)[keyof typeof handlingUnitErrors]
   | (typeof placeRuleErrors)[keyof typeof placeRuleErrors]
-  | (typeof documentNumberErrors)[keyof typeof documentNumberErrors];
+  | (typeof documentNumberErrors)[keyof typeof documentNumberErrors]
+  | (typeof entryDecimalsErrors)[keyof typeof entryDecimalsErrors];
 
 /** The code of every refusal an inventory command can give. */
 export type InventoryRefusalCode = InventoryCommandError['code'];
@@ -101,6 +103,8 @@ export function baseQuantityOf(
 export interface TypedQuantity {
   readonly field: string;
   readonly quantity: { value: string; unit: string };
+  /** The line's item, whose base unit is checked too. Absent when not found: the posting refuses it. */
+  readonly item?: ItemCopyRecord | undefined;
   readonly takenFromKeyId?: string;
   /** What the hold the line draws on holds, in the key's base unit. */
   readonly holdBase?: string;
@@ -108,66 +112,151 @@ export interface TypedQuantity {
   readonly isCounted?: boolean;
 }
 
+/** The items a command read before it checks its quantities. */
+export interface ItemsRead {
+  itemOf(itemId: string): ItemCopyRecord | undefined;
+  itemOfKey(stockKeyId: string): ItemCopyRecord | undefined;
+}
+
 /** The typed quantities of lines that add new stock, field `lines.<n>`. */
 export function newQuantities(
-  lines: readonly { quantity: { value: string; unit: string } }[],
+  lines: readonly { itemId: string; quantity: { value: string; unit: string } }[],
+  items: ItemsRead,
 ): TypedQuantity[] {
-  return lines.map((line, index) => ({ field: `lines.${index}`, quantity: line.quantity }));
+  return lines.map((line, index) => ({
+    field: `lines.${index}`,
+    quantity: line.quantity,
+    item: items.itemOf(line.itemId),
+  }));
 }
 
 /** The typed quantities of lines that take stock from their stock key, field `lines.<n>`. */
 export function quantitiesTakenFrom(
   lines: readonly { stockKeyId: string; quantity: { value: string; unit: string } }[],
+  items: ItemsRead,
 ): TypedQuantity[] {
   return lines.map((line, index) => ({
     field: `lines.${index}`,
     quantity: line.quantity,
+    item: items.itemOfKey(line.stockKeyId),
     takenFromKeyId: line.stockKeyId,
   }));
 }
 
-/** One read of the tenant's decimals for every unit code the lines name; none without the port. */
-async function tenantDecimalsOf(
-  tx: AppDatabase,
-  ports: Pick<InventoryPorts, 'unitDecimals'>,
+/** What the check of typed quantities needs beside them. */
+export interface EntryCheck {
+  readonly ports: Pick<InventoryPorts, 'entryDecimals'>;
+  readonly branchId: string;
+  /** Unit code by unit id, for the base unit of every item read. */
+  readonly unitCodes: ReadonlyMap<string, string>;
+}
+
+type EntryAnswers = ReadonlyMap<string, EntryDecimals>;
+
+/** One read of the entry decimals for every entered unit and every base unit of the lines. */
+async function entryAnswersOf(
+  session: Pick<CommandSession<unknown>, 'tx' | 'scope'>,
+  check: EntryCheck,
   lines: readonly TypedQuantity[],
-): Promise<TenantUnitDecimals> {
-  if (ports.unitDecimals === undefined || lines.length === 0) {
-    return new Map();
+): Promise<EntryAnswers> {
+  const { ports, branchId, unitCodes } = check;
+  const asked = new Set(
+    lines.flatMap(({ quantity, item }) => {
+      const baseUnit = item && unitCodes.get(item.baseUnitId);
+      return baseUnit === undefined ? [quantity.unit] : [quantity.unit, baseUnit];
+    }),
+  );
+  const answers = await ports.entryDecimals(session.tx, {
+    scope: session.scope,
+    branchId,
+    unitCodes: [...asked],
+  });
+  for (const code of asked) {
+    if (!answers.has(code)) {
+      throw new Error(`The entry decimals of unit ${code} were asked for and not answered.`);
+    }
   }
-  return ports.unitDecimals(tx, [...new Set(lines.map((line) => line.quantity.unit))]);
+  return answers;
 }
 
 /**
- * Refuses the first typed quantity with more decimals than its unit allows, at its quantity field.
- * It never rounds (ADR-0012). The tenant's unit table gives the decimals where the host wired it,
- * else the standard table. A quantity that takes the whole rest of an existing balance (or its
- * hold) is let through so stock that already holds a fraction is never stranded. The balances are
- * read only when a quantity is too precise, once for all of them.
+ * The line's quantity in its item's base unit, when it is entered in another unit and the branch is
+ * connected: both quantities are sent, so both must fit.
+ */
+function convertedForExternalSystem(
+  line: TypedQuantity,
+  answers: EntryAnswers,
+  unitCodes: ReadonlyMap<string, string>,
+): TypedQuantity[] {
+  const { item, quantity, field } = line;
+  const baseUnit = item && unitCodes.get(item.baseUnitId);
+  if (item === undefined || baseUnit === undefined || baseUnit === quantity.unit) {
+    return [];
+  }
+  const kind = answers.get(baseUnit)?.kind;
+  if (kind !== 'external_system' && kind !== 'not_mapped') {
+    return [];
+  }
+  const { baseQuantity } = baseQuantityOf(unitCodes, { quantity, item, field });
+  return [{ ...line, quantity: baseQuantity }];
+}
+
+/** The decimals of every unit whose answer names them; the standard table decides for the rest. */
+function decimalsOf(answers: EntryAnswers): TenantUnitDecimals {
+  return new Map(
+    [...answers].flatMap(([code, answer]) =>
+      'decimals' in answer ? [[code, answer.decimals] as const] : [],
+    ),
+  );
+}
+
+/**
+ * Refuses the first typed quantity in a unit that is not mapped to the branch's external system, or
+ * with more decimals than may be entered at the branch, at its quantity field. It never rounds
+ * (ADR-0012). In a connected branch the quantity in the base unit is held to the same rule. A
+ * quantity that takes the whole rest of an existing balance (or its hold) may have more decimals, so
+ * stock that already holds a fraction is never stranded. The balances are read only when a quantity
+ * is too precise, once for all of them.
  */
 export async function refuseTooManyDecimals(
-  tx: AppDatabase,
-  units: { ports: Pick<InventoryPorts, 'unitDecimals'>; unitCodes: ReadonlyMap<string, string> },
+  session: Pick<CommandSession<unknown>, 'tx' | 'scope'>,
+  check: EntryCheck,
   lines: readonly TypedQuantity[],
 ): Promise<void> {
-  const { unitCodes } = units;
-  const tenantDecimals = await tenantDecimalsOf(tx, units.ports, lines);
-  const tooPrecise = lines.filter((line) => hasTooManyDecimals(line.quantity, tenantDecimals));
+  if (lines.length === 0) {
+    return;
+  }
+  const { unitCodes } = check;
+  const answers = await entryAnswersOf(session, check, lines);
+  const checked = lines.flatMap((line) => [
+    line,
+    ...convertedForExternalSystem(line, answers, unitCodes),
+  ]);
+  const notMapped = checked.find((line) => answers.get(line.quantity.unit)?.kind === 'not_mapped');
+  if (notMapped !== undefined) {
+    refuseWith(
+      entryDecimalsErrors.unitNotMapped,
+      `${notMapped.field}.quantity`,
+      notMapped.quantity.unit,
+    );
+  }
+  const allowedDecimals = decimalsOf(answers);
+  const tooPrecise = checked.filter((line) => hasTooManyDecimals(line.quantity, allowedDecimals));
   if (tooPrecise.length === 0) {
     return;
   }
   const keyIds = tooPrecise.flatMap((line) => line.takenFromKeyId ?? []);
-  const balances = new Map((await readBalances(tx, keyIds)).map((read) => [read.stockKeyId, read]));
-  for (const line of tooPrecise) {
-    if (takesRestOfKey(line, balances, unitCodes)) {
-      continue;
-    }
-    const { value, unit } = line.quantity;
-    const allowed = tenantDecimals.get(unit) ?? unitDecimals(unit);
+  const balances = new Map(
+    (await readBalances(session.tx, keyIds)).map((read) => [read.stockKeyId, read]),
+  );
+  const refused = tooPrecise.find((line) => !takesRestOfKey(line, balances, unitCodes));
+  if (refused !== undefined) {
+    const { value, unit } = refused.quantity;
+    const allowed = allowedDecimals.get(unit) ?? unitDecimals(unit);
     refuseWith(
       inventoryCommandErrors.quantityTooPrecise,
-      `${line.field}.quantity`,
-      `${value} ${unit}, at most ${allowed} decimals`,
+      `${refused.field}.quantity`,
+      `${plainString(parseDecimal(value))} ${unit}, at most ${allowed} decimals`,
     );
   }
 }

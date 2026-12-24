@@ -1,5 +1,5 @@
 import { and, eq } from 'drizzle-orm';
-import { dispatchErrors, documentNumberErrors } from '@loomtiq/contracts';
+import { dispatchErrors, documentNumberErrors, entryDecimalsErrors } from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { asUser, auditEntryProbe, countingDatabase, type CountingDatabase } from '@loomtiq/testing';
 import { executeCommand } from '@loomtiq/write';
@@ -453,12 +453,37 @@ describe('create dispatch', () => {
     });
 
     it('FGD-T06 TC3 judges a unit code by the tenant table first', async () => {
-      stock.tenantDecimals.set('H87', 1);
+      stock.entryDecimals.set('H87', { kind: 'unit_list', decimals: 1 });
       const key = stock.addKey({ onHand: '120' });
 
       const created = await create(bodyOf([loose(key, '10.5')]));
 
       expect(created.data.number).toBe('DSP-00001');
+    });
+
+    it('#1293 TC1 refuses a loose quantity finer than the external system keeps, and lets the whole balance go', async () => {
+      stock.entryDecimals.set('KGM', { kind: 'external_system', decimals: 2 });
+      const key = stock.addKey({ onHand: '10.235', unit: 'KGM' });
+
+      const part = await refusalBody(create(bodyOf([loose(key, '1.235', 'KGM')])));
+      const rest = await create(bodyOf([loose(key, '10.235', 'KGM')]));
+
+      expect(part.code).toBe(dispatchErrors.quantityTooPrecise.code);
+      expect(part.fields?.[0]?.message).toContain('1.235 KGM, at most 2 decimals');
+      expect(rest.data.number).toBe('DSP-00001');
+    });
+
+    it('#1293 TC2 refuses a loose quantity in a unit that is not mapped, naming it', async () => {
+      stock.entryDecimals.set('KGM', { kind: 'not_mapped' });
+      const key = stock.addKey({ onHand: '10', unit: 'KGM' });
+
+      const refusal = await refusalBody(create(bodyOf([loose(key, '1', 'KGM')])));
+
+      expect(refusal.code).toBe(entryDecimalsErrors.unitNotMapped.code);
+      expect(refusal.fields?.[0]).toMatchObject({
+        field: 'lines.0.quantity',
+        message: expect.stringContaining('KGM'),
+      });
     });
   });
 

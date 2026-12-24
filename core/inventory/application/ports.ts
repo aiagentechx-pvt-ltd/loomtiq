@@ -1,4 +1,5 @@
 import type { AppDatabase } from '@loomtiq/db';
+import type { ResolvedScope } from '@loomtiq/tenancy';
 import type { PlaceZonesPack } from '../domain/place-zone';
 import type { AllocationPolicyPack } from '../domain/allocation-policy';
 import type { StockCountPack } from '../domain/stock-count-pack';
@@ -11,6 +12,25 @@ export interface CountAwaitingReview {
   readonly branchId: string;
   readonly stockCountId: string;
   readonly number: string;
+}
+
+/** How many decimals a quantity in one unit may have where it is entered. */
+export type EntryDecimals =
+  /** The branch is not connected and the tenant's unit list lacks the code: the standard table decides. */
+  | { readonly kind: 'not_listed' }
+  /** The branch is not connected: the tenant's unit list decides. */
+  | { readonly kind: 'unit_list'; readonly decimals: number }
+  /** The branch is connected: the smaller of the unit list's and the external system's decimals. */
+  | { readonly kind: 'external_system'; readonly decimals: number }
+  /** The branch is connected and its external system has no code for the unit: refuse it. */
+  | { readonly kind: 'not_mapped' };
+
+/** Units a quantity is entered in, at a branch of the transaction's scope. */
+export interface EnteredUnits {
+  /** A branch outside it is refused: its connection is hidden and would look like none. */
+  readonly scope: ResolvedScope;
+  readonly branchId: string;
+  readonly unitCodes: readonly string[];
 }
 
 export interface InventoryPorts {
@@ -36,13 +56,13 @@ export interface InventoryPorts {
     unitIds: readonly string[],
   ) => Promise<ReadonlyMap<string, string>>;
   /**
-   * Decimals a quantity may carry, by the tenant's own unit code, for the codes asked; read once per
-   * posting. A code the table lacks is absent. Without this port the standard unit table decides.
+   * The answer for every unit code asked, at one branch (ADR-0012); read once per posting. It is
+   * required, so that a host cannot leave the limit out unnoticed.
    */
-  readonly unitDecimals?: (
+  readonly entryDecimals: (
     tx: AppDatabase,
-    unitCodes: readonly string[],
-  ) => Promise<ReadonlyMap<string, number>>;
+    asked: EnteredUnits,
+  ) => Promise<ReadonlyMap<string, EntryDecimals>>;
   /** The company a branch belongs to; its number series numbers the branch's documents. */
   readonly companyOfBranch: (tx: AppDatabase, branchId: string) => Promise<string>;
   /** The edition's attributes and handling-unit types, loaded and checked once at start. */

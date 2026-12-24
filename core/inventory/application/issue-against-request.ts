@@ -17,6 +17,7 @@ import {
   writeErrorMessage,
   type AuditedRow,
   type CommandDefinition,
+  type CommandSession,
   type WriteStamp,
 } from '@loomtiq/write';
 import { issueProductionSave } from '../domain/permissions';
@@ -38,6 +39,7 @@ import {
   baseQuantityOf,
   refuse,
   refuseTooManyDecimals,
+  type ItemsRead,
   refuseWith,
   type TypedQuantity,
 } from './line-support';
@@ -95,6 +97,7 @@ export function requestRowOf(request: MaterialRequestRecord, state: string): Aud
 function quantitiesHeld(
   lines: IssueAgainstRequestCommand['lines'],
   byId: ReadonlyMap<string, ReleasableReservation>,
+  items: ItemsRead,
 ): TypedQuantity[] {
   return lines.flatMap((line, index) => {
     const reservation = byId.get(line.reservationId);
@@ -105,6 +108,7 @@ function quantitiesHeld(
       {
         field: `lines.${index}`,
         quantity: line.quantity,
+        item: items.itemOfKey(reservation.stockKeyId),
         takenFromKeyId: reservation.stockKeyId,
         holdBase: heldOf(reservation),
       },
@@ -114,11 +118,11 @@ function quantitiesHeld(
 
 /** The named reservations, each open, of this request's lines, and asking for no more than it holds. */
 async function issueLinesOf(
-  tx: AppDatabase,
+  session: Pick<CommandSession<IssueAgainstRequestCommand>, 'tx' | 'scope' | 'input'>,
   factory: IssueAgainstRequestFactoryInput,
-  asked: { input: IssueAgainstRequestCommand; lineIds: ReadonlySet<string> },
+  lineIds: ReadonlySet<string>,
 ): Promise<IssueLine[]> {
-  const { input, lineIds } = asked;
+  const { tx, input } = session;
   const found = await findReleasableReservations(
     tx,
     input.lines.map((line) => line.reservationId),
@@ -130,9 +134,9 @@ async function issueLinesOf(
     locationIds: [],
   });
   await refuseTooManyDecimals(
-    tx,
-    { ports: factory.ports, unitCodes: lookups.unitCodes },
-    quantitiesHeld(input.lines, byId),
+    session,
+    { ...factory, unitCodes: lookups.unitCodes },
+    quantitiesHeld(input.lines, byId, lookups),
   );
   const lines: IssueLine[] = [];
   for (const [index, line] of input.lines.entries()) {
@@ -298,10 +302,11 @@ export function issueAgainstRequestCommand(
         refuseWith(materialRequestErrors.requestNotOpen, 'materialRequestId', request.state);
       }
       const requestLines = await loadRequestLines(tx, [request.id]);
-      const lines = await issueLinesOf(tx, factory, {
-        input,
-        lineIds: new Set(requestLines.map((line) => line.lineId)),
-      });
+      const lines = await issueLinesOf(
+        { tx, scope, input },
+        factory,
+        new Set(requestLines.map((line) => line.lineId)),
+      );
       const consumedRows = await consumeHolds(tx, stamp, { request, lines });
       const posted = await executeNested(
         issueToProductionCommand({ ...factory, quantitiesAlreadyChecked: true }),

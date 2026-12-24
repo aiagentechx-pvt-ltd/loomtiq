@@ -1,14 +1,33 @@
-import type { AppDatabase } from '@loomtiq/db';
-import { entryDecimalsLimits } from '@loomtiq/integration';
+import { entryDecimalsLimits, type EntryDecimalsLimit } from '@loomtiq/integration';
+import type { EntryDecimals, InventoryHttpPorts } from '@loomtiq/inventory';
 import type { PurchasingPorts } from '@loomtiq/purchasing';
 import { readUnitsByCodes } from '@loomtiq/reference';
-
-/** The decimals the tenant's unit table gives each unit code asked; a code it lacks is absent. */
-export async function readUnitDecimals(tx: AppDatabase, unitCodes: readonly string[]) {
-  const units = await readUnitsByCodes(tx, unitCodes);
-  return new Map([...units].map(([code, unit]) => [code, unit.decimals]));
-}
 
 /** What the external system a branch is connected to allows for each unit code asked. */
 export const readEntryDecimals: PurchasingPorts['entryDecimals'] = (tx, asked) =>
   entryDecimalsLimits({ loomtiqUnits: readUnitsByCodes }, tx, asked);
+
+/** The same limits with the unit list's own decimals where the branch is not connected. */
+export const readUnitEntryDecimals: InventoryHttpPorts['entryDecimals'] = async (tx, asked) => {
+  const units = await readUnitsByCodes(tx, asked.unitCodes);
+  const limits = await entryDecimalsLimits(
+    { loomtiqUnits: () => Promise.resolve(units) },
+    tx,
+    asked,
+  );
+  return new Map([...limits].map(([code, limit]) => [code, answerOf(limit, units.get(code))]));
+};
+
+function answerOf(
+  limit: EntryDecimalsLimit,
+  unit: { readonly decimals: number } | undefined,
+): EntryDecimals {
+  switch (limit.kind) {
+    case 'limit':
+      return { kind: 'external_system', decimals: limit.decimals };
+    case 'unit_not_mapped':
+      return { kind: 'not_mapped' };
+    case 'not_connected':
+      return unit ? { kind: 'unit_list', decimals: unit.decimals } : { kind: 'not_listed' };
+  }
+}
