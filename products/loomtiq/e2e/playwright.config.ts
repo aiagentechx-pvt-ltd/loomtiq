@@ -1,4 +1,9 @@
 import { defineConfig, devices } from '@playwright/test';
+import { requireLocalDatabase } from './src/settings';
+
+// Checked here, because the servers below write to both databases when they start.
+requireLocalDatabase('DATABASE_URL');
+requireLocalDatabase('IAM_DATABASE_URL');
 
 const onCi = Boolean(process.env.CI);
 const reuseExistingServer = !onCi;

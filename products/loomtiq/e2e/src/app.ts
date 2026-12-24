@@ -6,20 +6,13 @@ import {
   type AuthorisedBranch,
   type BranchCompanyOption,
 } from '@loomtiq/contracts';
+import { requiredSetting } from './settings';
 
 /** The login IAM creates on a development database. The values are in `.env.example`. */
 const seededLogin = {
   employeeCode: requiredSetting('IAM_SEED_LOGIN_ID'),
   password: requiredSetting('IAM_SEED_PASSWORD'),
 };
-
-export function requiredSetting(name: string): string {
-  const value = process.env[name];
-  if (!value) {
-    throw new Error(`${name} is not set. Copy .env.example to .env, then run pnpm e2e.`);
-  }
-  return value;
-}
 
 /** Signs in as the seeded user and waits for the web app to take over from the sign-in page. */
 export async function signIn(page: Page): Promise<void> {

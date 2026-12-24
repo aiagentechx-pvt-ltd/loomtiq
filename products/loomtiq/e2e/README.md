@@ -14,7 +14,7 @@ pnpm e2e
 
 ## What it does to your database
 
-It runs on a database on your own machine only, and stops when `DATABASE_URL` names another host.
+It runs on databases on your own machine only, and stops when `DATABASE_URL` or `IAM_DATABASE_URL` names another host. It cannot see which database a server that already runs is using.
 
 - It signs in as the user in `IAM_SEED_LOGIN_ID`. That ends your own session of that user.
 - With no branch in the tenant it runs the [demo seed](../apps/api/README.md#demo-seed-and-reset). With one branch it adds `SMOKE-2`, "Second smoke branch", which stays. If you deactivated that branch, it is made active again.
