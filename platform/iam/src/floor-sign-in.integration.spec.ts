@@ -675,40 +675,40 @@ describe('floor sign-in endpoint (integration)', () => {
   );
 
   it(
-    'IAM-F02 wrong PINs from one address throttle that address, even for another person with the right PIN',
+    '#1226 TC3 wrong PINs at one device throttle that device, even for another person with the right PIN and from another address',
     async () => {
-      // The address may fail four times the account limit.
+      // The device may fail four times the account limit.
       await setThrottleAttempts(1);
-      const addressLimit = 4;
+      const deviceLimit = 4;
+      const device = await newDevice();
+      let now = Date.now();
+      vi.spyOn(Date, 'now').mockImplementation(() => now);
       const worker = await newWorker();
       const started = await startAuthorisation();
-      const address = nextAddress();
-      for (let guess = 0; guess < addressLimit; guess += 1) {
+      for (let guess = 0; guess < deviceLimit; guess += 1) {
         await expectGenericRefusal(
-          await signInFloor(
-            {
-              // Its own device: one device may start only three sign-ins in ten seconds.
-              deviceCredential: (await newDevice()).credential,
-              employeeCode: `FL-NOBODY-${guess}`,
-              pin: '0000',
-              oauth_query: started.oauthQuery,
-            },
-            address,
-          ),
+          await signInFloor({
+            deviceCredential: device.credential,
+            employeeCode: `FL-NOBODY-${guess}`,
+            pin: '0000',
+            oauth_query: started.oauthQuery,
+          }),
         );
+        // One device may start only three sign-ins in ten seconds.
+        now += 10_000;
       }
       await expectGenericRefusal(
-        await signInFloor(
-          {
-            deviceCredential: (await newDevice()).credential,
-            badgeToken: worker.badgeToken,
-            pin: worker.pin,
-            oauth_query: started.oauthQuery,
-          },
-          address,
-        ),
+        await signInFloor({
+          deviceCredential: device.credential,
+          badgeToken: worker.badgeToken,
+          pin: worker.pin,
+          oauth_query: started.oauthQuery,
+        }),
       );
-      const rows = await db.select().from(signInAttempt).where(eq(signInAttempt.ip, address));
+      const rows = await db
+        .select()
+        .from(signInAttempt)
+        .where(eq(signInAttempt.deviceId, device.id));
       expect(rows.filter((row) => row.outcome === 'throttled')).toHaveLength(1);
       expect(await db.select().from(session).where(eq(session.userId, worker.userId))).toEqual([]);
     },

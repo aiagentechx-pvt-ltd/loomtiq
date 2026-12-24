@@ -10,11 +10,12 @@ import {
 } from './schema';
 import { lotResult, resultMeasure, unitResult } from './result-schema';
 
-/** A figure of a result, with the decimals to show it. Unit and limit are not known to the method's result. */
+/** A figure of a result, with the decimals to show it and the limit it was judged against. */
 export interface NewResultMeasure {
   readonly code: string;
   readonly value: string;
   readonly decimals: number;
+  readonly limitValue: string | null;
 }
 
 export interface NewUnitResult {

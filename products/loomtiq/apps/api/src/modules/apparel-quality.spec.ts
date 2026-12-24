@@ -1,5 +1,5 @@
 import { fourPointMethod, fourPointParamsSchema } from '@loomtiq/fabric-inspection';
-import { createScoringRegistry, type ScoringRegistry } from '@loomtiq/quality';
+import { createScoringRegistry, type ScoreResult, type ScoringRegistry } from '@loomtiq/quality';
 import { z } from 'zod';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -60,8 +60,8 @@ describe('#963 apparel quality pack', () => {
 
   it('#963 TC1 a parameter that is a JSON number stops the load, naming the file and the field', () => {
     const packRoot = apparelPackWithStandardsEdited(
-      '"lotAverageLimit": "16"',
-      '"lotAverageLimit": 16',
+      '"lotAverageLimit": "20"',
+      '"lotAverageLimit": 20',
     );
 
     expect(() => loadQualityPack(registryWithFourPoint(), packRoot)).toThrow(
@@ -84,5 +84,70 @@ describe('#963 apparel quality pack', () => {
     expect(() => loadQualityPack(registryWithFourPoint(), packRoot)).toThrow(
       /pack\.apparel\.standard\.none/,
     );
+  });
+});
+
+describe('#937 the default 4-point limits of the apparel pack', () => {
+  function defaultParameters() {
+    const chosen = loadQualityPack(registryWithFourPoint())?.standards.find(
+      (entry) => entry.standard.isDefault,
+    );
+    if (!chosen) {
+      throw new Error('The apparel pack has no default standard.');
+    }
+    return chosen.parameters;
+  }
+
+  /** Scores a roll of 1,000 square yards, so every ten points add 1.0 to its figure. */
+  function scoreLargeRoll(points: number): ScoreResult {
+    return fourPointMethod.scoreUnit({
+      parameters: defaultParameters(),
+      measurements: [
+        { characteristicCode: 'actual_length', value: '1000', unit: 'YRD' },
+        { characteristicCode: 'cuttable_width', value: '36', unit: 'INH' },
+      ],
+      defects: Array.from({ length: points }, () => ({
+        defectCode: 'slub',
+        severityClassCode: 'points_1',
+        zoneCode: null,
+      })),
+    });
+  }
+
+  function scoreLotOfLargeRolls(rollPoints: readonly number[]) {
+    const { measures, verdict } = fourPointMethod.scoreLot({
+      parameters: defaultParameters(),
+      unitScores: rollPoints.map(scoreLargeRoll),
+    });
+    return { average: measures[0]?.value, verdict };
+  }
+
+  it.each([
+    { points: 280, figure: '28.0', grade: 'a', verdict: 'pass' },
+    { points: 281, figure: '28.1', grade: 'b', verdict: 'within_tolerance' },
+    { points: 400, figure: '40.0', grade: 'b', verdict: 'within_tolerance' },
+    { points: 401, figure: '40.1', grade: 'c', verdict: 'fail' },
+  ])(
+    '#937 TC1 a roll at $figure points per 100 square yards is grade $grade, $verdict',
+    ({ points, figure, grade, verdict }) => {
+      const score = scoreLargeRoll(points);
+
+      expect(score.measures).toContainEqual({
+        code: 'points_per_area',
+        value: figure,
+        limit: '40',
+      });
+      expect(score).toMatchObject({ grade, verdict });
+    },
+  );
+
+  it('#937 TC2 a lot passes up to an average of 20.0 and fails at 20.1', () => {
+    expect(scoreLotOfLargeRolls([200, 200])).toEqual({ average: '20.0', verdict: 'pass' });
+    expect(scoreLotOfLargeRolls([201, 201])).toEqual({ average: '20.1', verdict: 'fail' });
+  });
+
+  it('#937 TC3 a lot fails on its average even when each of its rolls passes', () => {
+    expect(scoreLargeRoll(250).verdict).toBe('pass');
+    expect(scoreLotOfLargeRolls([250, 250, 250])).toEqual({ average: '25.0', verdict: 'fail' });
   });
 });

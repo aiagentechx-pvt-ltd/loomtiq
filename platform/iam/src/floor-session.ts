@@ -178,7 +178,7 @@ export async function finishSignIn(ctx: FloorContext, db: IamDatabase, signingIn
       accountKey: attemptKey(ctx.context.secret, device.organizationId, signedIn.loginKey),
       ip: throttleAddress(client.ip),
       userAgent: client.userAgent,
-      deviceId: device.id,
+      device: { id: device.id, isRevoked: false },
     },
     userId,
   );

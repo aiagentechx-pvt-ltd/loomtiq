@@ -156,6 +156,18 @@ describe('inspection run read', () => {
     expect(run.units).toHaveLength(FEW_UNITS);
   });
 
+  it('#1222 TC17 an open unit shows the limit its figure is judged against', async () => {
+    const { requestId, units } = await startRun({ limit: '16' });
+    const [first] = units;
+    if (!first) {
+      throw new Error('the run has no unit');
+    }
+    await captureUnit(first.id);
+    await record(piecesBody(first.id));
+    const unit = unitOf(await readRun(requestId), first.label);
+    expect(unit.score?.measures).toMatchObject([{ code: 'score', limit: '16' }]);
+  });
+
   it('#950 TC2 an open unit missing a required measurement has no score and names it', async () => {
     const { requestId, units } = await startRun();
     const [first] = units;

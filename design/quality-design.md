@@ -59,7 +59,7 @@ State: `needs_standard` (nothing matched: visible, never silent) → `requested`
 
 ### 4.2 Standards and characteristics
 
-> **Phase 1 (21 Dec 2026):** there are no standards tables. Standards come from the pack topic `quality/standards.json`, and the inspector chooses one at Start ([ADR-0026 amendment, D1 and D2](decisions/0026-quality-and-inspection.md#amendment-21-dec-2026-4-point-inspection-in-phase-1)). The versioned, tenant-editable standards below are a later lane.
+> **Phase 1 (21 Dec 2026):** there are no standards tables. Standards come from the pack topic `quality/standards.json`, and the inspector chooses one at Start ([ADR-0026 amendment, D1 and D2](decisions/0026-quality-and-inspection.md#amendment-21-dec-2026-4-point-inspection-in-phase-1)). The versioned, tenant-editable standards below are a later lane. A tenant may set the three point limits of a pack standard itself ([amendment of 24 Dec 2026](decisions/0026-quality-and-inspection.md#amendment-24-dec-2026-a-tenant-sets-its-own-point-limits)).
 
 `inspection_standard` is versioned and effective-dated. A published version is immutable; a change is a new version (rule 7). It holds:
 

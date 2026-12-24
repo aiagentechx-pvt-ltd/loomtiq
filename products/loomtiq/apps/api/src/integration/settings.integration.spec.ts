@@ -112,6 +112,7 @@ describe('settings API over the real organisation', () => {
   it('POL-3: a branch value wins over the company value, and the origin names the level', async () => {
     const subject = { subject: 'cold_store' };
     await controller.set(request(corporate), 'negative_stock', 'allowed', companyId, {
+      commandId: uuidv7(),
       ...subject,
       value: true,
       version: null,
@@ -126,6 +127,7 @@ describe('settings API over the real organisation', () => {
     });
 
     await controller.set(request(branchUser), 'negative_stock', 'allowed', branchId, {
+      commandId: uuidv7(),
       ...subject,
       value: false,
       version: null,
@@ -146,6 +148,7 @@ describe('settings API over the real organisation', () => {
   it('refuses a branch user a company value with AUTH-006', async () => {
     await expect(
       controller.set(request(branchUser), 'negative_stock', 'allowed', companyId, {
+        commandId: uuidv7(),
         subject: 'cold_store',
         value: true,
         version: null,
@@ -155,6 +158,7 @@ describe('settings API over the real organisation', () => {
 
   it('refuses a write below a company lock with WRITE-001 on the attribute', async () => {
     await controller.set(request(corporate), 'negative_stock', 'allowed', companyId, {
+      commandId: uuidv7(),
       subject: 'cold_store',
       value: false,
       locked: true,
@@ -162,6 +166,7 @@ describe('settings API over the real organisation', () => {
     });
     await expect(
       controller.set(request(branchUser), 'negative_stock', 'allowed', branchId, {
+        commandId: uuidv7(),
         subject: 'cold_store',
         value: true,
         version: null,
@@ -172,6 +177,7 @@ describe('settings API over the real organisation', () => {
   it('answers WRITE-002 for a unit of no tenant and for a malformed scope', async () => {
     await expect(
       controller.set(request(corporate), 'negative_stock', 'allowed', uuidv7(), {
+        commandId: uuidv7(),
         subject: 'cold_store',
         value: true,
         version: null,
@@ -179,6 +185,7 @@ describe('settings API over the real organisation', () => {
     ).rejects.toMatchObject({ code: 'WRITE-002' });
     await expect(
       controller.set(request(corporate), 'negative_stock', 'allowed', 'branch-1', {
+        commandId: uuidv7(),
         subject: 'cold_store',
         value: true,
         version: null,

@@ -11,6 +11,16 @@ export type AttributeType =
     }
   /** A decimal string such as "12.50". Never a JavaScript number. */
   | { readonly kind: 'decimal'; readonly default: string }
+  /**
+   * Named decimal strings that are only right together, such as a lower and an upper limit. They
+   * are one value, so they change and are audited as one. A name may be absent: the reader decides
+   * what stands in for it.
+   */
+  | {
+      readonly kind: 'decimals';
+      readonly default: Readonly<Record<string, string>>;
+      readonly names: readonly string[];
+    }
   | { readonly kind: 'text'; readonly default: string; readonly maxLength?: number }
   | { readonly kind: 'enum'; readonly default: string; readonly options: readonly string[] };
 
@@ -21,15 +31,43 @@ export type AttributeDefinition = AttributeType & {
   readonly levels: readonly string[];
 };
 
+export interface ValueToCheck {
+  readonly attribute: string;
+  readonly subject: string;
+  readonly value: unknown;
+}
+
+export interface FieldProblem {
+  readonly field: string;
+  readonly message: string;
+}
+
 export interface GroupDefinition {
   readonly key: string;
   readonly labelKey: string;
   /** What a value belongs to, such as `warehouse_type`. Absent when the group has one set of values. */
   readonly subject?: { readonly kind: string; readonly labelKey: string };
   readonly attributes: Readonly<Record<string, AttributeDefinition>>;
+  /** The permission a write needs. Absent means the one the settings host asks for. */
+  readonly editPermission?: string;
+  /** The owner's own rules for a value that already fits its type. An empty list accepts it. */
+  readonly refuse?: (input: ValueToCheck) => readonly FieldProblem[];
 }
 
 const DECIMAL = /^-?\d{1,18}(\.\d{1,6})?$/;
+
+function isDecimal(value: unknown): boolean {
+  return typeof value === 'string' && DECIMAL.test(value);
+}
+
+function isNamedDecimals(value: unknown, names: readonly string[]): boolean {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return false;
+  }
+  return Object.entries(value).every(
+    ([name, decimal]) => names.includes(name) && isDecimal(decimal),
+  );
+}
 
 /** Declare a group. Throws at start-up when a default breaks its own type or level list. */
 export function defineGroup(definition: GroupDefinition): GroupDefinition {
@@ -58,7 +96,9 @@ export function checkValue(attribute: AttributeType, value: unknown): string | n
         ? 'settings.value.range'
         : null;
     case 'decimal':
-      return typeof value === 'string' && DECIMAL.test(value) ? null : 'settings.value.decimal';
+      return isDecimal(value) ? null : 'settings.value.decimal';
+    case 'decimals':
+      return isNamedDecimals(value, attribute.names) ? null : 'settings.value.decimals';
     case 'text':
       if (typeof value !== 'string') {
         return 'settings.value.text';
