@@ -6,7 +6,7 @@ Other modules import only `index.ts` (`@loomtiq/integration`).
 
 Migrations live in `infra/migrations` and are applied by the platform migration runner. See `platform/db/README.md`.
 
-The module sends the stock documents of a branch to the external system that keeps the books. The design is [design/integration-design.md](../../design/integration-design.md). This module has the tables of the setup so far; the tables of the deliveries, the commands and the routes follow.
+The module sends the stock documents of a branch to the external system that keeps the books. The design is [design/integration-design.md](../../design/integration-design.md). This module has its tables so far; the commands and the routes follow.
 
 ## Glossary
 
@@ -20,7 +20,14 @@ The module sends the stock documents of a branch to the external system that kee
 | Mapping set version | One saved version of all the unit mappings of a connection. `connection.unit_mappings_version` is the one in force; 0 means that none was saved.                                          |
 | Outbox event        | The record of a stock change that inventory writes with the posting. Inventory owns it.                                                                                                   |
 | Intake              | The step that reads new outbox events and makes a delivery for each one a flow takes. `integration.intake_cursor` keeps how far it has read for a connection.                             |
-| Delivery            | The record that one outbox event must reach the external system on one flow.                                                                                                              |
+| Delivery            | The record that one outbox event must reach the external system on one flow, with its status and its retries. Table `integration.delivery`.                                               |
+| Reference           | The delivery's id. The adapter writes it into the external document, so the document can be found before it is sent again.                                                                |
+| External reference  | What the external system answered: its document number, its year and its line numbers, and whether it was the sandbox.                                                                    |
+| Ordering key        | The movement a reversal undoes, or else the movement itself. Deliveries with one key are sent one at a time, oldest first.                                                                |
+| Attempt             | One call of the adapter for one delivery, with what was sent and the result. Insert-only. Table `integration.delivery_attempt`.                                                           |
+| Run                 | One pass of a worker over a connection: intake and sending, or a stock check. A connection has one open run at a time. Table `integration.run`.                                           |
+| Lease               | The time until which a worker holds an open run or a delivery it is sending. When it has passed, the worker has stopped.                                                                  |
+| Error queue         | The deliveries that stopped and wait for a person: status `error` or `held`.                                                                                                              |
 | Stock file          | The external system's stock by item and location, which a person uploads.                                                                                                                 |
 | Stock check         | The comparison of the latest stock file with the balances here. It runs daily, and when a person starts it.                                                                               |
 | Reconciliation      | The screen where a person uploads a stock file, runs a stock check and reads the result.                                                                                                  |
@@ -31,7 +38,8 @@ A role can hold `integration.connection`, `integration.mapping`, `integration.de
 
 ## Troubleshooting
 
-| What you see                           | Cause and fix                                                             |
-| -------------------------------------- | ------------------------------------------------------------------------- |
-| `connection_tenant_branch_uk`          | The branch already has a connection. A branch has one: change it instead. |
-| `42501` when a unit mapping is updated | The table is append-only. Save a new version of the set.                  |
+| What you see                           | Cause and fix                                                                            |
+| -------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `connection_tenant_branch_uk`          | The branch already has a connection. A branch has one: change it instead.                |
+| `42501` when a unit mapping is updated | The table is append-only. Save a new version of the set.                                 |
+| `run_open_connection_uidx`             | The connection has an open run. When its `lease_until` has passed, close that run first. |

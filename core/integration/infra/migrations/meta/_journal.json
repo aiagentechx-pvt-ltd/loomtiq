@@ -15,6 +15,20 @@
       "when": 1798106141115,
       "tag": "0001_setup_tables_row_level_security",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798106418301,
+      "tag": "0002_delivery_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798106422105,
+      "tag": "0003_delivery_tables_row_level_security",
+      "breakpoints": true
     }
   ]
 }
