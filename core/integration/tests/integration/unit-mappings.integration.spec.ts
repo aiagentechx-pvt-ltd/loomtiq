@@ -2,9 +2,10 @@ import { asc, eq } from 'drizzle-orm';
 import { AuthErrorCode } from '@loomtiq/auth';
 import type { SaveUnitMappingsInput } from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
-import { asUser } from '@loomtiq/testing';
+import { asUser, type SeededUser } from '@loomtiq/testing';
 import { setConnectionStateCommand } from '../../application/connections';
 import { readUnitMappings } from '../../application/read-unit-mappings';
+import { IntegrationRefusal } from '../../application/refusal';
 import { saveUnitMappingsCommand } from '../../application/unit-mappings';
 import { entryDecimalsLimits, type LoomtiqUnit } from '../../index';
 import { unitMapping } from '../../infra/schema';
@@ -131,7 +132,9 @@ describe('saving unit mappings', () => {
       save({ connectionId, basedOnVersion: 0, rows: [METRE] }),
     ]);
 
-    expect(saves.map(({ status }) => status).sort()).toEqual(['fulfilled', 'rejected']);
+    const [refused] = saves.filter((saved) => saved.status === 'rejected');
+    expect(refused?.reason).toBeInstanceOf(IntegrationRefusal);
+    expect(refused?.reason.toBody()).toMatchObject({ code: 'unit_mappings_changed' });
     expect(await storedMappings(connectionId)).toHaveLength(1);
   });
 
@@ -149,15 +152,21 @@ describe('saving unit mappings', () => {
     });
   });
 
-  it('#495 TC3 stores a unit as the list writes it, and refuses it in two spellings', async () => {
+  it('#495 TC3 refuses one unit in two spellings', async () => {
     const { connectionId } = await connectBranch();
-    const lowerCase = { ...KILOGRAM, unit: 'kgm' };
+    const rows = [KILOGRAM, { ...KILOGRAM, unit: 'kgm' }];
 
-    expect(
-      await refusalOf(save({ connectionId, basedOnVersion: 0, rows: [KILOGRAM, lowerCase] })),
-    ).toMatchObject({ code: 'WRITE-001', fields: [{ field: 'rows.1.unit' }] });
+    expect(await refusalOf(save({ connectionId, basedOnVersion: 0, rows }))).toMatchObject({
+      code: 'WRITE-001',
+      fields: [{ field: 'rows.1.unit' }],
+    });
+  });
 
-    await save({ connectionId, basedOnVersion: 0, rows: [lowerCase] });
+  it('#495 TC3 stores a unit as the list writes it', async () => {
+    const { connectionId } = await connectBranch();
+
+    await save({ connectionId, basedOnVersion: 0, rows: [{ ...KILOGRAM, unit: 'kgm' }] });
+
     expect((await storedMappings(connectionId)).map(({ unitCode }) => unitCode)).toEqual(['KGM']);
   });
 
@@ -205,10 +214,29 @@ describe('the decimals a quantity may have where it is entered', () => {
     await database.reset();
   });
 
-  const limitsIn = (branchId: string, unitCodes: readonly string[]) =>
-    asUser(database, administrator(), (tx) =>
-      entryDecimalsLimits(ports, tx, { branchId, unitCodes }),
+  const limitsIn = async (
+    branchId: string,
+    unitCodes: readonly string[],
+    user: SeededUser = administrator(),
+  ) => {
+    const scope = await database.resolver.resolve({
+      tenantId: user.tenantId,
+      userId: user.id,
+      assignment: user.assignment,
+    });
+    return asUser(database, user, (tx) =>
+      entryDecimalsLimits(ports, tx, { scope, branchId, unitCodes }),
     );
+  };
+
+  it('#495 TC4 are refused for a branch outside the scope, whose connection is hidden', async () => {
+    const branchId = branchOf(home(), 1);
+    await connectBranch({}, branchId);
+
+    await expect(limitsIn(branchId, ['KGM'], home().users.branch[0])).rejects.toMatchObject({
+      code: AuthErrorCode.outsideScope,
+    });
+  });
 
   it('#495 TC4 have no limit in a branch without a connection', async () => {
     await connectBranch({}, branchOf(home(), 1));
