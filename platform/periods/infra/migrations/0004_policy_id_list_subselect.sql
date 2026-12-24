@@ -3,8 +3,9 @@
 -- rowLevelSecuritySql({ schema: 'periods', table, ownership: 'company' })
 -- from platform/tenancy.
 --
--- Changing a policy locks its table until this migration ends. Rather than queue behind a long
--- read and hold up everyone else, the migration gives up after two seconds; run it again.
+-- Changing a policy locks its table until this migration ends, so run it at a quiet time. Rather
+-- than queue behind a long read and hold up everyone else, the migration gives up when a table
+-- is not free within two seconds, and changes nothing; run it again.
 set local lock_timeout = '2s';
 --> statement-breakpoint
 drop policy "tenant_isolation" on "periods"."fiscal_period";

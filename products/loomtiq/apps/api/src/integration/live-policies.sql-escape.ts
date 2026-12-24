@@ -5,7 +5,6 @@ import { rowLevelSecuritySql, type RowOwnership } from '@loomtiq/tenancy';
 export interface LivePolicy {
   /** `schema.table`. */
   readonly table: string;
-  readonly permissive: string;
   readonly command: string;
   readonly roles: string;
   readonly using: string;
@@ -13,15 +12,18 @@ export interface LivePolicy {
 }
 
 const PROBE = { schema: 'policy_probe', table: 'subject' } as const;
-const STATEMENT_BREAK = '--> statement-breakpoint';
+const BREAKPOINT = '--> statement-breakpoint';
 
-/** Every `tenant_isolation` policy of the migrated database. */
-export async function readTenantPolicies(client: Client): Promise<LivePolicy[]> {
+/**
+ * Every permissive policy of the migrated database. PostgreSQL shows a row that any one of them
+ * lets through, so a second one on a table would open it.
+ */
+export async function readPermissivePolicies(client: Client): Promise<LivePolicy[]> {
   const { rows } = await client.query<LivePolicy>(`
-    select schemaname || '.' || tablename as "table", permissive, cmd as command,
+    select schemaname || '.' || tablename as "table", cmd as command,
            roles::text as roles, qual as "using", with_check as "check"
       from pg_policies
-     where policyname = 'tenant_isolation'
+     where permissive = 'PERMISSIVE'
      order by 1`);
   return rows;
 }
@@ -34,13 +36,13 @@ export async function policyOfHelper(client: Client, ownership: RowOwnership): P
     await client.query(
       `create table ${PROBE.schema}.${PROBE.table} (tenant_id uuid, branch_id uuid, company_id uuid)`,
     );
-    for (const statement of rowLevelSecuritySql({ ...PROBE, ownership }).split(STATEMENT_BREAK)) {
+    for (const statement of rowLevelSecuritySql({ ...PROBE, ownership }).split(BREAKPOINT)) {
       await client.query(statement);
     }
-    const policies = await readTenantPolicies(client);
+    const policies = await readPermissivePolicies(client);
     const policy = policies.find(({ table }) => table === `${PROBE.schema}.${PROBE.table}`);
     if (!policy) {
-      throw new Error(`The helper made no tenant_isolation policy for a ${ownership} table.`);
+      throw new Error(`The helper made no permissive policy for a ${ownership} table.`);
     }
     return policy;
   } finally {

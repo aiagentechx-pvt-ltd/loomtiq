@@ -2,11 +2,11 @@ import { isDeepStrictEqual } from 'node:util';
 import { Client } from 'pg';
 import { useTestDatabase } from '@loomtiq/testing';
 import type { RowOwnership } from '@loomtiq/tenancy';
-import { policyOfHelper, readTenantPolicies } from './live-policies.sql-escape';
+import { policyOfHelper, readPermissivePolicies } from './live-policies.sql-escape';
 
 const database = useTestDatabase();
 
-/** Rows of these tables belong to a branch. A new branch table is added here. */
+/** Rows of these tables belong to a branch. */
 const branchTables = [
   'gate.gate_visit',
   'gate.gate_visit_check',
@@ -74,6 +74,59 @@ const companyTables = [
   'periods.fiscal_year',
 ];
 
+/**
+ * Every branch of the tenant sees the rows of these tables. A table with a branch or a company of
+ * its own belongs in a list above.
+ */
+const tenantTables = [
+  'access.app_user',
+  'access.branch_access_request',
+  'access.browser_session',
+  'access.password_issue',
+  'access.push_device',
+  'access.role',
+  'access.role_permission',
+  'access.scope_assignment',
+  'access.user_preference',
+  'audit.audit_entry',
+  'entitlement.allocation',
+  'entitlement.entitlement',
+  'files.attachment',
+  'inventory.attribute_value',
+  'inventory.handling_unit',
+  'inventory.item_copy',
+  'inventory.item_variant_copy',
+  'inventory.lot',
+  'inventory.tracking_policy',
+  'master_data.item',
+  'master_data.item_variant',
+  'master_data.party',
+  'org.branch',
+  'org.company',
+  'org.cost_centre',
+  'org.cost_centre_mapping',
+  'org.organisation',
+  'org.unit',
+  'org.unit_link',
+  'reference.global_list',
+  'reference.global_value',
+  'reference.place',
+  'reference.place_level',
+  'reference.unit_conversion',
+  'reference.unit_of_measure',
+  'rules.rule_decision',
+  'settings.setting_value',
+  'support.ticket',
+  'support.ticket_counter',
+  'support.ticket_history',
+  'workforce.access_request',
+  'workforce.employee',
+  'workforce.employment_event',
+  'workforce.external_event_receipt',
+  'workforce.separation',
+  'write.command_receipt',
+];
+
 const ownerships = ['branch', 'company', 'tenant'] as const satisfies readonly RowOwnership[];
 
 describe('tenant isolation policies after every migration', () => {
@@ -88,7 +141,7 @@ describe('tenant isolation policies after every migration', () => {
     await client.end();
   });
 
-  it('#531 TC4 every table has exactly the policy that the helper gives its ownership', async () => {
+  it('#531 TC4 every table has the policy of its declared ownership and no other that lets rows through', async () => {
     const helperPolicies = {
       branch: await policyOfHelper(client, 'branch'),
       company: await policyOfHelper(client, 'company'),
@@ -101,7 +154,7 @@ describe('tenant isolation policies after every migration', () => {
       other: [],
     };
 
-    for (const policy of await readTenantPolicies(client)) {
+    for (const policy of await readPermissivePolicies(client)) {
       const ownership = ownerships.find((candidate) =>
         isDeepStrictEqual({ ...helperPolicies[candidate], table: policy.table }, policy),
       );
@@ -111,6 +164,6 @@ describe('tenant isolation policies after every migration', () => {
     expect(tablesOf.other).toEqual([]);
     expect(tablesOf.branch.sort()).toEqual([...branchTables].sort());
     expect(tablesOf.company.sort()).toEqual([...companyTables].sort());
-    expect(tablesOf.tenant).not.toEqual([]);
+    expect(tablesOf.tenant.sort()).toEqual([...tenantTables].sort());
   });
 });
