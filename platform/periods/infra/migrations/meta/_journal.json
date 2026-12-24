@@ -29,6 +29,13 @@
       "when": 1798014369510,
       "tag": "0003_drop_finance_core",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798091549322,
+      "tag": "0004_policy_id_list_subselect",
+      "breakpoints": true
     }
   ]
 }
