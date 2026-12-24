@@ -5,7 +5,13 @@ import { rowLevelSecuritySql } from '@loomtiq/tenancy';
 
 const folder = join(process.cwd(), 'infra/migrations');
 const migrationSchema = z.object({ appendOnlyTables: z.array(z.string()) });
-const schemaFiles = ['schema.ts', 'delivery-schema.ts'];
+const schemaFiles = ['schema.ts', 'delivery-schema.ts', 'reconciliation-schema.ts'];
+const reconciliationTables = [
+  'stock_snapshot',
+  'stock_snapshot_line',
+  'stock_check',
+  'stock_check_line',
+];
 const branchTables = [
   'connection',
   'flow',
@@ -14,6 +20,7 @@ const branchTables = [
   'run',
   'delivery',
   'delivery_attempt',
+  ...reconciliationTables,
 ];
 
 describe('integration row level security', () => {
@@ -39,10 +46,14 @@ describe('integration row level security', () => {
     expect(declared).toEqual([...branchTables].sort());
   });
 
-  it('#491 TC4 lists only the unit mappings and the attempts as append-only', () => {
+  it('#491 TC4 #493 TC3 lists the unit mappings, the attempts and the reconciliation tables as append-only', () => {
     const migration = migrationSchema.parse(
       JSON.parse(readFileSync(join(process.cwd(), 'infra/migration.json'), 'utf8')),
     );
-    expect(migration.appendOnlyTables).toEqual(['unit_mapping', 'delivery_attempt']);
+    expect(migration.appendOnlyTables).toEqual([
+      'unit_mapping',
+      'delivery_attempt',
+      ...reconciliationTables,
+    ]);
   });
 });

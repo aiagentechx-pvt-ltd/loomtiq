@@ -28,8 +28,9 @@ The module sends the stock documents of a branch to the external system that kee
 | Run                 | One pass of a worker over a connection: intake and sending, or a stock check. A connection has one open run at a time. Table `integration.run`.                                                                                             |
 | Lease               | The time until which a worker holds an open run or a delivery it is sending. When it has passed, the worker has stopped.                                                                                                                    |
 | Error queue         | The deliveries that stopped and wait for a person: status `error` or `held`.                                                                                                                                                                |
-| Stock file          | The external system's stock by item and location, which a person uploads.                                                                                                                                                                   |
-| Stock check         | The comparison of the latest stock file with the balances here. It runs daily, and when a person starts it.                                                                                                                                 |
+| Stock file          | The external system's stock by item and location, which a person uploads, with the time it was read. Insert-only. Tables `stock_snapshot` and `stock_snapshot_line`.                                                                        |
+| Stock check         | The comparison of the stock file uploaded last with the balances here, daily or when a person starts it. Insert-only. Tables `stock_check` and `stock_check_line`.                                                                          |
+| In flight           | An item and location whose balance changed after the stock file was read, so a difference is not a mismatch.                                                                                                                                |
 | Reconciliation      | The screen where a person uploads a stock file, runs a stock check and reads the result.                                                                                                                                                    |
 
 ## Permissions
@@ -43,3 +44,4 @@ A role can hold `integration.connection`, `integration.mapping`, `integration.de
 | `connection_tenant_branch_uk`                        | The branch already has a connection. A branch has one: change it instead.                |
 | `42501` when a unit mapping or an attempt is updated | Both tables are append-only. Save a new version of the set, or a new attempt.            |
 | `run_open_connection_uidx`                           | The connection has an open run. When its `lease_until` has passed, close that run first. |
+| `42501` when a stock file or check is updated        | Both are append-only. Upload the file again, or run a new check.                         |

@@ -5,6 +5,7 @@
     "noEmit": false,
     "declaration": true,
     "paths": {
+      "@loomtiq/quantity/columns": ["platform/quantity/dist/columns.d.ts"],
       "@loomtiq/auth": ["platform/auth/dist/index.d.ts"],
       "@loomtiq/db": ["platform/db/dist/index.d.ts"],
       "@loomtiq/tenancy": ["platform/tenancy/dist/index.d.ts"],
