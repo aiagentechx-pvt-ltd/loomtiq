@@ -200,7 +200,7 @@ describe('route catalogue', () => {
     );
   });
 
-  it('#1281 TC5 lists the executive page for a holder of any of its four screens and nobody else', () => {
+  it('#1281 TC5 #1283 lists the executive page for a holder of any of its five screens and nobody else', () => {
     const linksWith = (menus: MenuResponse['menus']) =>
       navigationFor(
         {
@@ -219,6 +219,7 @@ describe('route catalogue', () => {
       ['quality', 'request'],
       ['inventory', 'stock'],
       ['inventory', 'stock-count'],
+      ['integration', 'delivery'],
     ] as const) {
       expect(linksWith([{ module, menu, actions: ['view'] }])).toContain('executive');
     }

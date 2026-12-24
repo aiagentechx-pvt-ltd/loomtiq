@@ -1,6 +1,7 @@
-import { useCallback, useState, type ReactNode } from 'react';
+import { useCallback, useState } from 'react';
 import { useNavigate } from 'react-router';
 import type { InboundSummary, ReportPeriod, WorklistPage, WorklistRow } from '@loomtiq/contracts';
+import { httpIntegrationApi } from '@loomtiq/integration/ui';
 import {
   httpInventoryMeasuresApi,
   httpInventoryReadApi,
@@ -17,26 +18,19 @@ import {
   Button,
   ColumnPair,
   EmptyState,
-  ErrorState,
   FactList,
   formatPlainDate,
-  LoadingState,
-  SectionCard,
   textOrDash,
-  useLoaded,
 } from '@loomtiq/ui/form';
-import {
-  AccessDenied,
-  PageFrame,
-  useMessages,
-  type Crumb,
-  type MessageKey,
-} from '@loomtiq/ui/shell';
+import { AccessDenied, PageFrame, useMessages, type Crumb } from '@loomtiq/ui/shell';
 import { useSession } from '../../session/session';
 import { allows } from '../registry';
+import { DockToStockCard } from './dock-to-stock-card';
 import { executivePaths } from './executive-paths';
 import { ExecutiveTiles } from './executive-tiles';
+import { LoadedCard, useRetry } from './loaded-card';
 import { PeriodFilter } from './period-filter';
+import { PipelineCard } from './pipeline-card';
 
 const crumbs: Crumb[] = [{ labelKey: 'nav.overview' }, { labelKey: 'nav.overview.executive' }];
 
@@ -48,54 +42,6 @@ const DECISION_ROWS = 5;
 
 type InboundSummaryApi = Pick<PurchasingReadApi, 'inboundSummary'>;
 type WorklistApi = Pick<QualityReadApi, 'worklist'>;
-
-interface CardBodyProps<Value> {
-  /** Wrap it in `useCallback`, as `useLoaded` asks. */
-  load: () => Promise<Value>;
-  errorKey: MessageKey;
-  children: (value: Value) => ReactNode;
-}
-
-function CardBody<Value>({
-  load,
-  errorKey,
-  onRetry,
-  children,
-}: CardBodyProps<Value> & { onRetry: () => void }) {
-  const read = useLoaded(load);
-  if (read.kind === 'loading') {
-    return <LoadingState />;
-  }
-  if (read.kind === 'failed') {
-    return <ErrorState titleKey={errorKey} onRetry={onRetry} />;
-  }
-  return children(read.value);
-}
-
-/** How often the person asked to try again. As a key it mounts its card anew, so that card alone reads again. */
-function useRetry() {
-  const [attempt, setAttempt] = useState(0);
-  const retry = () => {
-    setAttempt((previous) => previous + 1);
-  };
-  return { attempt, retry };
-}
-
-interface LoadedCardProps<Value> extends CardBodyProps<Value> {
-  titleKey: MessageKey;
-  headerEnd: ReactNode;
-}
-
-/** A card over one read, with that read's own loading and failed states. */
-function LoadedCard<Value>({ titleKey, headerEnd, ...body }: LoadedCardProps<Value>) {
-  const t = useMessages();
-  const { attempt, retry } = useRetry();
-  return (
-    <SectionCard title={t(titleKey)} headerEnd={headerEnd}>
-      <CardBody key={attempt} {...body} onRetry={retry} />
-    </SectionCard>
-  );
-}
 
 function ArrivalsCard({ api }: { api: InboundSummaryApi }) {
   const t = useMessages();
@@ -244,7 +190,8 @@ function useExecutiveApis() {
   const [inventory] = useState(() => httpInventoryReadApi());
   const [receivingMeasures] = useState(() => httpPurchasingMeasuresApi());
   const [inventoryMeasures] = useState(() => httpInventoryMeasuresApi());
-  return { purchasing, quality, inventory, receivingMeasures, inventoryMeasures };
+  const [integration] = useState(() => httpIntegrationApi());
+  return { purchasing, quality, inventory, receivingMeasures, inventoryMeasures, integration };
 }
 
 interface ExecutiveRights {
@@ -253,6 +200,7 @@ interface ExecutiveRights {
   canSeeStock: boolean;
   canSeeStockCounts: boolean;
   canDecide: boolean;
+  canSeePostings: boolean;
 }
 
 /** The reads need the exact view action the server checks; any action on the screen is not enough. */
@@ -264,12 +212,34 @@ function useExecutiveRights(): ExecutiveRights {
     canSeeStock: allows(menu, 'inventory.stock.view'),
     canSeeStockCounts: allows(menu, 'inventory.stock-count.view'),
     canDecide: allows(menu, 'quality.disposition.save'),
+    canSeePostings: allows(menu, 'integration.delivery.view'),
   };
 }
 
-interface ExecutiveCardsProps {
+interface ExecutiveChartsProps {
   apis: ReturnType<typeof useExecutiveApis>;
   rights: ExecutiveRights;
+}
+
+function ExecutiveCharts({ apis, rights }: ExecutiveChartsProps) {
+  if (!rights.canSeeArrivals && !rights.canSeeStock) {
+    return null;
+  }
+  const arrivalsApi = rights.canSeeArrivals ? apis.receivingMeasures : undefined;
+  return (
+    <ColumnPair
+      first={arrivalsApi ? <DockToStockCard api={arrivalsApi} /> : null}
+      second={
+        <PipelineCard
+          arrivalsApi={arrivalsApi}
+          stockApi={rights.canSeeStock ? apis.inventoryMeasures : undefined}
+        />
+      }
+    />
+  );
+}
+
+interface ExecutiveCardsProps extends ExecutiveChartsProps {
   onOpenPath: (path: string) => void;
 }
 
@@ -286,10 +256,6 @@ function ExecutiveCards({ apis, rights, onOpenPath }: ExecutiveCardsProps) {
   return (
     <>
       <ColumnPair
-        first={rights.canSeeArrivals ? <ArrivalsCard api={apis.purchasing} /> : null}
-        second={rights.canSeeInspections ? <InspectionCard api={apis.quality} /> : null}
-      />
-      <ColumnPair
         first={
           rights.canSeeStock ? (
             <StockCard api={apis.inventory} onOpenState={openStockState} />
@@ -305,6 +271,10 @@ function ExecutiveCards({ apis, rights, onOpenPath }: ExecutiveCardsProps) {
           ) : null
         }
       />
+      <ColumnPair
+        first={rights.canSeeArrivals ? <ArrivalsCard api={apis.purchasing} /> : null}
+        second={rights.canSeeInspections ? <InspectionCard api={apis.quality} /> : null}
+      />
     </>
   );
 }
@@ -315,10 +285,11 @@ export default function ExecutivePage() {
   const navigate = useNavigate();
   const apis = useExecutiveApis();
   const rights = useExecutiveRights();
+  const branchId = useSession().menu?.activeBranchId;
   const [period, setPeriod] = useState<ReportPeriod>('last_30_days');
   const canSeePeriodMeasure =
     rights.canSeeArrivals || rights.canSeeInspections || rights.canSeeStockCounts;
-  if (!canSeePeriodMeasure && !rights.canSeeStock) {
+  if (!canSeePeriodMeasure && !rights.canSeeStock && !rights.canSeePostings) {
     return <AccessDenied code="AUTH-005" />;
   }
   const openPath = (path: string) => {
@@ -339,10 +310,13 @@ export default function ExecutivePage() {
         qualityApi={rights.canSeeInspections ? apis.quality : undefined}
         stockApi={rights.canSeeStock ? apis.inventoryMeasures : undefined}
         countApi={rights.canSeeStockCounts ? apis.inventoryMeasures : undefined}
+        postings={
+          rights.canSeePostings && branchId ? { api: apis.integration, branchId } : undefined
+        }
         onOpenPath={openPath}
       />
+      <ExecutiveCharts apis={apis} rights={rights} />
       <ExecutiveCards apis={apis} rights={rights} onOpenPath={openPath} />
-      <p className="lq-section-note">{t('overview.executive.missing')}</p>
     </PageFrame>
   );
 }
