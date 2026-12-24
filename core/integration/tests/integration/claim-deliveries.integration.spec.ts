@@ -12,12 +12,12 @@ import { auditedChanges, switchFlow } from './connection-fixture';
 import {
   changeConnection,
   connectedToSend,
+  deliveryOf,
   expireRuns,
   queueReversal,
   queueTransfer,
   sentTo,
   storedAttempts,
-  storedDeliveries,
   storedRuns,
   worker,
 } from './sending-fixture';
@@ -74,9 +74,6 @@ const claim = async (connectionId: string, scripted: Scripted = {}) =>
 
 const claimedIds = ({ claimed }: Awaited<ReturnType<typeof claim>>) =>
   claimed.map(({ deliveryId }) => deliveryId);
-
-const deliveryOf = async (deliveryId: string) =>
-  (await storedDeliveries()).find(({ id }) => id === deliveryId);
 
 beforeEach(async () => {
   await database.reset();
