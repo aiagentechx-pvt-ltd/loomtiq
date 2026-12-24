@@ -3,7 +3,13 @@ import { parseDecimal } from '@loomtiq/decimal';
 import type { InspectionStandard, InspectionUnitView, Score } from '@loomtiq/contracts';
 import { FactList, quantityText, SectionCard, StackedMeter, StatusChip } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
-import { measureCodes, measureOf, measureText, type ScoreMeasure } from './score-measures';
+import {
+  limitText,
+  measureCodes,
+  measureOf,
+  measureText,
+  type ScoreMeasure,
+} from './score-measures';
 import { gradeText, verdictLook } from './verdict-look';
 
 const FULL_BAR = 100;
@@ -134,7 +140,7 @@ function ScoredFigures({ unit, layout, score, total, figure, standard }: ScoredF
       )}
       <div className="lq-page-actions">
         {figure.limit === null ? null : (
-          <span>{t('inspection.capture.result.limit', { limit: figure.limit })}</span>
+          <span>{t('inspection.capture.result.limit', { limit: limitText(figure.limit) })}</span>
         )}
         <StatusChip tone={look.tone} shape={look.shape}>
           {score.grade === null

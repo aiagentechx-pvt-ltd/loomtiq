@@ -113,7 +113,7 @@ The domain rules (from the guides):
 | Tenant and branch come from the session, never from the request body. A missing scope is a 400, never a wider query | G2 | Yes (session scope) |
 | Validate every input at the edge with zod (requests, messages, file rows, scanned codes), with a size cap | G1, G2, BASE | Yes |
 | Config validated at start-up; fail fast. No fallback defaults for hosts, users or secrets | G1, G2, BASE | Yes |
-| Secrets only from the secret manager. Commit `.env.example` only. gitleaks in pre-commit and CI | G1, G2, BASE | gitleaks in CI yes; pre-commit add |
+| Secrets only from the secret manager. Commit `.env.example` only. gitleaks before a push and in CI | G1, G2, BASE | gitleaks before a push and in CI |
 | Explicit CORS allow-list per environment; never reflect origins with credentials. helmet and rate limiting on public endpoints | G1, G2 | Add / check |
 | Logs: pino with a redaction list (token, password, authorization, cookie, card, email, phone). Never log whole payloads | G1, G2 | Check and add |
 | Files: pre-signed upload with a content-type allow-list and size cap; magic-byte check and malware scan before use; private encrypted storage; workload identity, no static cloud keys | G2, BASE (D20) | Adapters yes; scan add |
@@ -126,7 +126,7 @@ The domain rules (from the guides):
 | --- | --- | --- |
 | Dependencies | Renovate or Dependabot (grouped weekly), `pnpm audit` | High or critical with a fix available |
 | Source (SAST) | CodeQL or Semgrep (OWASP ruleset) | New high finding |
-| Secrets | gitleaks (pre-commit and CI) | Any finding |
+| Secrets | gitleaks (before a push and in CI) | Any finding |
 | Licences | `tools/licenses` policy (BASE) | Disallowed licence |
 | Container images | Trivy | Critical CVE |
 | Kubernetes manifests | kube-linter or Checkov | Root user, missing limits, literal secret |

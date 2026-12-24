@@ -13,6 +13,7 @@ import { floorSignIn } from './floor-sign-in.js';
 import type { Iam } from './login.js';
 import { hashPassword, verifyPassword } from './password-hash.js';
 import { PASSWORD_POLICY } from './password-policy.js';
+import { providerRequestLimit } from './provider-request-limit.js';
 import type { IamDatabase } from './db.js';
 import type { IamEnv } from './env.js';
 import {
@@ -78,7 +79,7 @@ interface RefreshReuse {
   seconds: number;
   /** Runs before every endpoint. */
   before?: ReturnType<typeof refreshGraceHook>;
-  /** Left out: the library's default, on in production. */
+  /** Left out for the strict provider: the library's limits (on in production) and `providerRequestLimit`. When set, neither counts. */
   rateLimit?: { enabled: false };
 }
 
@@ -174,6 +175,10 @@ function buildAuth(db: IamDatabase, env: IamEnv, settings: ProviderSettings) {
       organization({
         allowUserToCreateOrganization: false,
       }),
+      // Before the provider, whose own limits it replaces. A second provider counts nothing: the strict one has.
+      ...(settings.rateLimit
+        ? []
+        : [providerRequestLimit({ trustedProxyHops: env.IAM_TRUSTED_PROXY_HOPS })]),
       oauthProvider({
         loginPage: '/sign-in',
         consentPage: '/sign-in',
@@ -253,7 +258,7 @@ export function createAuth(db: IamDatabase, env: IamEnv) {
         // Made at the first use: a process that only calls IAM functions never needs it.
         reusing ??= buildAuth(db, env, {
           seconds: NATIVE_REFRESH_REUSE_SECONDS,
-          // The strict provider has counted the request already, in the same counters.
+          // The strict provider has counted the request already.
           rateLimit: { enabled: false },
           iam,
         });

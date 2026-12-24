@@ -204,6 +204,42 @@ describe('finish a unit and finish the inspection', () => {
     expect(await stateOfInspection(requestId)).toBe('open');
   });
 
+  it('#937 TC4 a started inspection is judged by the limits it was started with after the standard changes them', async () => {
+    const { requestId, units } = await startRun({ minimumUnits: 1, limit: '16' });
+    const [first] = units;
+    if (!first) {
+      throw new Error('the run has no unit');
+    }
+    const portsWithChangedLimit = finishPorts({ minimumUnits: 1, limit: '20' });
+    await captureUnit(first.id);
+
+    await finishUnit(finishUnitBody(first.id), portsWithChangedLimit);
+    await finishInspection(finishInspectionBody(requestId), portsWithChangedLimit);
+
+    expect(await unitResults()).toMatchObject([{ grade: '16' }]);
+    expect(await lotResults()).toMatchObject([{ grade: '16|0.500000' }]);
+  });
+
+  it('#1222 TC17 stores the limit each figure was judged against', async () => {
+    const { requestId, units } = await startRun({ minimumUnits: 1, limit: '16' });
+    const [first] = units;
+    if (!first) {
+      throw new Error('the run has no unit');
+    }
+    await captureUnit(first.id);
+    const { data: unit } = await finishUnit(finishUnitBody(first.id));
+    const ports = finishPorts({ minimumUnits: 1 });
+    await finishInspection(finishInspectionBody(requestId), ports);
+    const [lot] = await lotResults();
+
+    expect(await measuresOf('unitResultId', unit.lineId ?? '')).toMatchObject([
+      { limitValue: '16.000000' },
+    ]);
+    expect(await measuresOf('lotResultId', lot?.id ?? '')).toMatchObject([
+      { limitValue: '16.000000' },
+    ]);
+  });
+
   it('#949 TC7 a retry returns the stored result, another payload conflicts, a second finish is refused', async () => {
     const { requestId, units } = await startRun({ minimumUnits: 1 });
     const [first] = units;

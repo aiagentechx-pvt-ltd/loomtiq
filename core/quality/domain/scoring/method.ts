@@ -27,6 +27,8 @@ export interface UnitDefect {
 export interface ScoredMeasure {
   readonly code: string;
   readonly value: string;
+  /** The limit the figure was judged against, as a decimal string. Absent when it has none. */
+  readonly limit?: string;
 }
 
 export interface ScoreResult {
@@ -47,6 +49,27 @@ export interface ScoreLotInput {
   readonly unitScores: readonly ScoreResult[];
 }
 
+/** Limits by code, each a decimal string. */
+export type ScoringLimits = Readonly<Record<string, string>>;
+
+export interface LimitProblem {
+  readonly limitCode: string;
+  readonly message: string;
+}
+
+/** The limits among a method's parameters that a tenant may set instead of the pack's. */
+export interface SettableLimits {
+  /** The limits the parameters hold, which stand until a tenant sets its own. */
+  readonly read: (parameters: ScoringParameters) => ScoringLimits;
+  /** What is wrong with these limits in place of the parameters' own. Empty when nothing is. */
+  readonly problemsWith: (
+    parameters: ScoringParameters,
+    limits: ScoringLimits,
+  ) => readonly LimitProblem[];
+  /** The parameters with these limits in place. A limit left out keeps the parameters' own. */
+  readonly apply: (parameters: ScoringParameters, limits: ScoringLimits) => ScoringParameters;
+}
+
 /**
  * A scoring method is a pure function of its input: no database, no clock, and the same figures
  * whatever the order of the defects.
@@ -57,6 +80,8 @@ export interface ScoringMethod {
   readonly parametersSchema: z.ZodType<ScoringParameters>;
   readonly scoreUnit: (input: ScoreUnitInput) => ScoreResult;
   readonly scoreLot: (input: ScoreLotInput) => ScoreResult;
+  /** Absent when a tenant can set none. */
+  readonly settableLimits?: SettableLimits;
 }
 
 /** A method needs characteristics the unit has no measurement for. */

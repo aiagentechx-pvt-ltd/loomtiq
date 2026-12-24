@@ -42,4 +42,4 @@ Worktrees that run integration tests at the same time on one server each need th
 | Append-only subject | An `AppendOnlyTenantIsolationSubject`: same fields as a normal isolation subject, except `attemptUpdateById` must be refused (no UPDATE grant). Use it for tables the application may only insert into. |
 | SQLSTATE | Five characters, each a digit or a capital letter, from a Postgres error (or its `cause` chain). Read with `postgresCode`; assert with `expectPostgres(code, run)`. |
 
-Playwright and the signed-in web smoke test wait for a real sign-in flow.
+The signed-in browser test of the whole product is in [products/loomtiq/e2e](../../products/loomtiq/e2e/README.md).

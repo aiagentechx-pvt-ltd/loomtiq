@@ -16,7 +16,7 @@ export const NATIVE_REFRESH_REUSE_SECONDS = 60;
 export const NO_REFRESH_REUSE_SECONDS = 0;
 
 export const TOKEN_PATH = '/oauth2/token';
-const REVOKE_PATH = '/oauth2/revoke';
+export const REVOKE_PATH = '/oauth2/revoke';
 
 const FORM_CONTENT_TYPE = 'application/x-www-form-urlencoded';
 

@@ -1,6 +1,6 @@
 import { KpiTile, KpiTiles, textOrDash } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
-import { failedUnits, measureText, unitsInspected } from './decision-header-facts';
+import { failedUnits, limitText, measureText, unitsInspected } from './decision-header-facts';
 import type { InspectionView } from './inspection-view';
 
 export interface DecisionTilesProps {
@@ -49,7 +49,11 @@ function LotFigureTile({ view }: { view: InspectionView }) {
       value={measureText(measure)}
       {...(measure.limit === null
         ? {}
-        : { detail: t('quality.disposition.figure.lotFigure.limit', { limit: measure.limit }) })}
+        : {
+            detail: t('quality.disposition.figure.lotFigure.limit', {
+              limit: limitText(measure.limit),
+            }),
+          })}
     />
   );
 }

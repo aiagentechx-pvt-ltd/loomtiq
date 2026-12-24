@@ -6,7 +6,7 @@ import type { IamDatabase } from './db.js';
 import { loadEnv } from './env.js';
 import { enrolDevice, revokeDevice } from './floor-device.js';
 import { noteRecent } from './floor-recent.js';
-import { attemptKey, takeSignInEvents } from './sign-in-attempts.js';
+import { attemptKey, beginAttempt, finishAttempt, takeSignInEvents } from './sign-in-attempts.js';
 import { checkFloorCredential, type FloorPerson } from './floor-check.js';
 import { openIntegrationDatabase } from './integration-database.js';
 import type { Iam } from './login.js';
@@ -674,4 +674,165 @@ describe('floor credential check (integration)', () => {
     },
     SCRYPT_TEST_TIMEOUT_MS,
   );
+
+  describe('#1226 who a wrong PIN is counted for', () => {
+    /** With one attempt for each person, a device or an address may fail four times. */
+    const SENDER_LIMIT = 4;
+    const CUSTOMER_LIMIT = 50;
+
+    const outcomesOf = async (ip: string) =>
+      (await attemptsFrom(ip)).map((row) => row.outcome).sort();
+
+    /** A wrong PIN for a person nobody else is guessing. */
+    async function mistype(deviceCredential: string, ip = nextIp()): Promise<void> {
+      const person = await makePerson(orgA);
+      await check(deviceCredential, ip)({ badgeToken: person.badgeToken }, 'x-wrong');
+      const [row] = await db
+        .select({ category: signInAttempt.category })
+        .from(signInAttempt)
+        .where(eq(signInAttempt.userId, person.userId));
+      expect(row?.category).toBe('wrong-pin');
+    }
+
+    async function lockedDevice(ip?: string) {
+      const device = await makeDevice(orgA);
+      for (let guess = 0; guess < SENDER_LIMIT; guess += 1) {
+        await mistype(device.credential, ip);
+      }
+      return device;
+    }
+
+    async function signInStatus(deviceCredential: string, ip = nextIp()): Promise<string> {
+      const person = await makePerson(orgA);
+      return (await check(deviceCredential, ip)({ badgeToken: person.badgeToken }, person.pin))
+        .status;
+    }
+
+    const LIMITS = { attempts: 1, windowMinutes: 15 };
+
+    /** A password sign-in of a person nobody else is guessing: no device. */
+    const passwordSource = (ip: string) => ({
+      organizationId: orgA,
+      accountKey: randomUUID(),
+      ip,
+      userAgent: null,
+    });
+    const passwordAttemptFrom = (ip: string) => beginAttempt(db, passwordSource(ip), LIMITS);
+
+    beforeEach(() => setPolicy(orgA, { 'throttle.attempts': 1 }, null));
+
+    it('#1226 TC2 wrong PINs on other devices behind the address do not stop a right one', async () => {
+      const ip = nextIp();
+      for (let guess = 0; guess <= SENDER_LIMIT; guess += 1) {
+        await mistype((await makeDevice(orgA)).credential, ip);
+      }
+
+      expect(await signInStatus((await makeDevice(orgA)).credential, ip)).toBe('ok');
+    });
+
+    it('#1226 TC3 a device that failed too often is stopped at any address, and no other device is', async () => {
+      const device = await lockedDevice();
+
+      expect(await signInStatus(device.credential)).toBe('wrong');
+      expect(await signInStatus((await makeDevice(orgA)).credential)).toBe('ok');
+    });
+
+    it('#1226 TC4 a person guessed on one device is stopped on another, where others sign in', async () => {
+      const person = await makePerson(orgA);
+      const other = await makeDevice(orgA);
+      await check((await makeDevice(orgA)).credential)({ badgeToken: person.badgeToken }, 'x');
+
+      expect(await check(other.credential)({ badgeToken: person.badgeToken }, person.pin)).toEqual({
+        status: 'wrong',
+      });
+      expect(await signInStatus(other.credential)).toBe('ok');
+    });
+
+    it('#1226 TC5 revoked devices are counted for their address', async () => {
+      const ip = nextIp();
+      for (let guess = 0; guess <= SENDER_LIMIT; guess += 1) {
+        const device = await makeDevice(orgA);
+        await revokeDevice(db, {
+          organizationId: orgA,
+          id: device.id,
+          expectedVersion: 1,
+          revokedBy: 'admin-1',
+        });
+        await signInStatus(device.credential, ip);
+      }
+
+      expect(await outcomesOf(ip)).toEqual([
+        ...Array.from({ length: SENDER_LIMIT }, () => 'failure'),
+        'throttled',
+      ]);
+      expect((await passwordAttemptFrom(ip)).throttled).toBe(true);
+    });
+
+    it('#1226 TC5 unknown devices are counted for their address', async () => {
+      const ip = nextIp();
+      // Four times the five attempts of the default policy, which an unknown device gets.
+      const defaultLimit = 20;
+      for (let guess = 0; guess <= defaultLimit; guess += 1) {
+        await signInStatus(`no-such-device-${randomUUID()}`, ip);
+      }
+
+      expect((await outcomesOf(ip)).filter((outcome) => outcome === 'throttled')).toHaveLength(1);
+    });
+
+    it('#1226 TC5 password sign-ins are counted for their address, without the wrong PINs of enrolled devices there', async () => {
+      const ip = nextIp();
+      await lockedDevice(ip);
+
+      for (let guess = 0; guess < SENDER_LIMIT; guess += 1) {
+        expect((await passwordAttemptFrom(ip)).throttled).toBe(false);
+      }
+      expect((await passwordAttemptFrom(ip)).throttled).toBe(true);
+    });
+
+    it('#1226 TC7 each device or address that is locked leaves one throttled row in the log', async () => {
+      const ip = nextIp();
+      const lockedIds: string[] = [];
+      for (let locked = 0; locked < 2; locked += 1) {
+        const device = await lockedDevice(ip);
+        lockedIds.push(device.id);
+        await signInStatus(device.credential, ip);
+        await signInStatus(device.credential, ip);
+      }
+      for (let guess = 0; guess < SENDER_LIMIT; guess += 1) {
+        await passwordAttemptFrom(ip);
+      }
+      for (let refused = 0; refused < 2; refused += 1) {
+        const source = passwordSource(ip);
+        const attempt = await beginAttempt(db, source, LIMITS);
+        expect(attempt.throttled).toBe(true);
+        await finishAttempt(db, attempt.id, source, {
+          outcome: 'throttled',
+          category: 'throttled',
+        });
+      }
+
+      const throttled = (await attemptsFrom(ip)).filter((row) => row.outcome === 'throttled');
+      expect(throttled).toHaveLength(3);
+      expect(new Set(throttled.map((row) => row.deviceId))).toEqual(new Set([...lockedIds, null]));
+    });
+
+    it('#1226 TC8 when a customer is under attack only the devices that have failed are slowed', async () => {
+      const ip = nextIp();
+      const failed = await makeDevice(orgA);
+      await mistype(failed.credential, ip);
+      await db.insert(signInAttempt).values(
+        Array.from({ length: CUSTOMER_LIMIT }, () => ({
+          organizationId: orgA,
+          accountKey: randomUUID(),
+          ip: nextIp(),
+          outcome: 'failure',
+          category: 'unknown-code',
+          occurredAt: new Date(),
+        })),
+      );
+
+      expect(await signInStatus((await makeDevice(orgA)).credential, ip)).toBe('ok');
+      expect(await signInStatus(failed.credential)).toBe('wrong');
+    });
+  });
 });

@@ -39,6 +39,11 @@ export function appliesOn(row: Pick<ValueRow, 'validFrom' | 'validTo'>, asOf: st
   return row.validFrom <= asOf && (row.validTo === null || asOf < row.validTo);
 }
 
+/** False for a value cleared on the day it starts: the row stays as history and never applies. */
+export function appliesOnSomeDay(row: Pick<ValueRow, 'validFrom' | 'validTo'>): boolean {
+  return row.validTo === null || row.validTo > row.validFrom;
+}
+
 /**
  * The effective value of one attribute. Walk from the tenant down: the first locked value wins and
  * shadows everything below it. Otherwise the nearest value wins, and the default stands when none

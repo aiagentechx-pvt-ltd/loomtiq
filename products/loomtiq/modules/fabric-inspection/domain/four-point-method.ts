@@ -8,6 +8,7 @@ import {
   type UnitDefect,
   type UnitMeasurement,
 } from '@loomtiq/quality';
+import { fourPointLimits } from './four-point-limits';
 import { fourPointParamsSchema, type FourPointParams } from './four-point-params';
 import { pointsPerArea } from './points-per-area';
 
@@ -75,6 +76,12 @@ function unitJudgement(
   return { grade: band.grade, verdict: band.verdict };
 }
 
+/** A unit fails above the last band that does not fail; there is no limit when every band fails. */
+function failingAbove(unitBands: FourPointParams['unitBands']): { limit?: string } {
+  const lastBand = unitBands.filter((unitBand) => unitBand.verdict !== 'fail').at(-1);
+  return lastBand === undefined ? {} : { limit: lastBand.upTo };
+}
+
 function scoreUnit(input: ScoreUnitInput): ScoreResult {
   const params = fourPointParamsSchema.parse(input.parameters);
   const totalPoints = totalPointsOf(input.defects, params.classPoints);
@@ -87,7 +94,11 @@ function scoreUnit(input: ScoreUnitInput): ScoreResult {
   return {
     measures: [
       { code: fourPointMeasures.pointsTotal, value: roundExact(totalPoints, 0, 'half-up') },
-      { code: fourPointMeasures.pointsPerArea, value: figure },
+      {
+        code: fourPointMeasures.pointsPerArea,
+        value: figure,
+        ...failingAbove(params.unitBands),
+      },
     ],
     ...unitJudgement(figure, params.unitBands),
   };
@@ -117,7 +128,13 @@ function scoreLot(input: ScoreLotInput): ScoreResult {
   );
   const unitCount = parseDecimal(String(input.unitScores.length));
   const average = roundExact(sum.dividedBy(unitCount), params.resultDecimals, 'half-up');
-  const measures = [{ code: fourPointMeasures.averagePointsPerArea, value: average }];
+  const measures = [
+    {
+      code: fourPointMeasures.averagePointsPerArea,
+      value: average,
+      limit: params.lotAverageLimit,
+    },
+  ];
   if (compareDecimal(average, params.lotAverageLimit) > 0) {
     return { measures, grade: null, verdict: 'fail' };
   }
@@ -132,4 +149,5 @@ export const fourPointMethod: ScoringMethod = {
   parametersSchema: fourPointParamsSchema,
   scoreUnit,
   scoreLot,
+  settableLimits: fourPointLimits,
 };

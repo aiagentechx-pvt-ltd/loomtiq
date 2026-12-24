@@ -34,8 +34,9 @@ const SCRYPT_TEST_TIMEOUT_MS = 60_000;
 const TEMPORARY_PIN = '7391';
 const NEW_PIN = '2580';
 const MILLISECONDS_PER_MINUTE = 60_000;
-/** The limiter's requests a minute from one address. */
-const REQUESTS_PER_WINDOW = 60;
+/** What one address may send in a window, whatever it asks. */
+const REQUESTS_PER_WINDOW = 100;
+const WINDOW_MS = 10_000;
 
 const fieldEnv = loadEnv({
   NODE_ENV: 'test',
@@ -319,8 +320,12 @@ describe('first PIN set at the floor (integration)', () => {
         ['1234', 'PIN_TOO_SIMPLE'],
         ['4321', 'PIN_TOO_SIMPLE'],
       ] as const;
+      // One device may set three PINs in 10 seconds, so each try comes 10 seconds after the last.
+      let now = Date.now();
+      vi.spyOn(Date, 'now').mockImplementation(() => now);
       for (const [pin, code] of refused) {
         await expectCode(await setPin(device, changeTicket, pin), 400, code);
+        now += WINDOW_MS;
       }
       expect(await readPinChangeTicket(db, organizationId, changeTicket)).not.toBeNull();
       expect((await storedPin(person.userId))?.mustChange).toBe(true);
@@ -550,6 +555,32 @@ describe('first PIN set at the floor (integration)', () => {
   );
 
   it(
+    '#1226 TC6 a device that failed too often sets no PIN, whatever its address',
+    async () => {
+      const device = await newDevice();
+      const person = await newcomer();
+      const changeTicket = await ticketFor(device, person);
+      // Four times the five attempts of the default policy.
+      const deviceLimit = 20;
+      await db.insert(signInAttempt).values(
+        Array.from({ length: deviceLimit }, () => ({
+          organizationId,
+          accountKey: randomUUID(),
+          ip: nextAddress(),
+          deviceId: device.id,
+          outcome: 'failure',
+          category: 'wrong-pin',
+          occurredAt: new Date(),
+        })),
+      );
+
+      await expectCode(await setPin(device, changeTicket, NEW_PIN), 401, 'CHANGE_EXPIRED');
+      expect((await storedPin(person.userId))?.mustChange).toBe(true);
+    },
+    SCRYPT_TEST_TIMEOUT_MS,
+  );
+
+  it(
     'IAM-F03 TC3 the temporary PIN as the new PIN is a counted failure of its own category, and a weak PIN is not',
     async () => {
       const device = await newDevice();
@@ -587,7 +618,7 @@ describe('first PIN set at the floor (integration)', () => {
       const selects = vi.spyOn(db, 'select');
       const limited = await sendUnsigned();
       expect(limited.status).toBe(429);
-      expect(limited.headers.get('retry-after')).toBe('60');
+      expect(limited.headers.get('retry-after')).toBe('10');
       expect(limited.headers.get('cache-control')).toBe('no-store');
       expect(selects).not.toHaveBeenCalled();
       selects.mockRestore();

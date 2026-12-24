@@ -30,6 +30,10 @@ export const inspectionErrors = {
     code: 'unknown_scoring_method',
     message: 'No scoring method is registered under this key.',
   },
+  limitsDoNotFit: {
+    code: 'standard_limits_do_not_fit',
+    message: 'The limits set for this standard do not fit it. Correct them before starting.',
+  },
 } as const;
 
 const id = z.uuid();

@@ -22,12 +22,12 @@ afterEach(cleanup);
 const passScore: Score = {
   verdict: 'pass',
   grade: null,
-  measures: [{ code: 'defect_count', value: '0', unit: null, decimals: 1, limit: '3' }],
+  measures: [{ code: 'defect_count', value: '0', unit: null, decimals: 1, limit: '3.000000' }],
 };
 const failScore: Score = {
   verdict: 'fail',
   grade: null,
-  measures: [{ code: 'defect_count', value: '4', unit: null, decimals: 1, limit: '3' }],
+  measures: [{ code: 'defect_count', value: '4', unit: null, decimals: 1, limit: '3.000000' }],
 };
 
 function unitView(
