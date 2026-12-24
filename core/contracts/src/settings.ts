@@ -1,10 +1,16 @@
 import { z } from 'zod';
+import { commandId } from './inventory-commands';
 
 /** Scoped settings. */
 
 const plainDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date as YYYY-MM-DD.');
 
-export const settingValueSchema = z.union([z.boolean(), z.number().int(), z.string()]);
+export const settingValueSchema = z.union([
+  z.boolean(),
+  z.number().int(),
+  z.string(),
+  z.record(z.string(), z.string()),
+]);
 
 export const settingTypeSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('boolean') }),
@@ -14,6 +20,7 @@ export const settingTypeSchema = z.discriminatedUnion('kind', [
     max: z.number().int().optional(),
   }),
   z.object({ kind: z.literal('decimal') }),
+  z.object({ kind: z.literal('decimals'), names: z.array(z.string()) }),
   z.object({ kind: z.literal('text'), maxLength: z.number().int().positive().optional() }),
   z.object({ kind: z.literal('enum'), options: z.array(z.string()) }),
 ]);
@@ -78,6 +85,7 @@ export const effectiveSettingsSchema = z.object({
       origin: settingOriginSchema,
       lockedAt: z.string().nullable(),
       own: settingRecordSchema.nullable(),
+      planned: settingRecordSchema.nullable(),
     }),
   ),
 });
@@ -119,6 +127,7 @@ export type SettingsQuery = z.infer<typeof settingsQuerySchema>;
 export const settingScopeSchema = z.union([z.literal('tenant'), z.string().uuid()]);
 
 export const setSettingBodySchema = z.object({
+  commandId,
   value: settingValueSchema,
   locked: z.boolean().optional(),
   validFrom: plainDate.optional(),
@@ -128,6 +137,7 @@ export const setSettingBodySchema = z.object({
 export type SetSettingBody = z.infer<typeof setSettingBodySchema>;
 
 export const clearSettingBodySchema = z.object({
+  commandId,
   endsOn: plainDate.optional(),
   subject: z.string().max(100).optional(),
   version: z.number().int().positive(),

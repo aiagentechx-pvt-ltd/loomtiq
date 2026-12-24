@@ -10,10 +10,10 @@ import { listRows } from '../../infra/repository';
 import type { AttributeDefinition, GroupDefinition } from '../domain/group';
 import {
   appliesOn,
+  appliesOnSomeDay,
   lockAbove,
   resolveAttribute,
   type Origin,
-  type ValueRow,
 } from '../domain/resolve';
 import {
   assertInAssignment,
@@ -23,7 +23,7 @@ import {
   type Chain,
   type SettingsDeps,
 } from './hierarchy';
-import { toRecord, type SettingRecord } from './record';
+import { toRecord, valueRow, type SettingRecord } from './record';
 
 export interface ReadCaller {
   readonly db: AppDatabase;
@@ -47,6 +47,8 @@ export interface EffectiveAttribute {
   readonly origin: ResolvedOrigin;
   readonly lockedAt: string | null;
   readonly own: SettingRecord | null;
+  /** The last value of this scope that starts after `asOf`. A new value cannot start before it. */
+  readonly planned: SettingRecord | null;
 }
 
 export interface EffectiveValues {
@@ -110,19 +112,6 @@ export function requireAttribute(group: GroupDefinition, key: string): Attribute
   return attribute;
 }
 
-function valueRow(row: SettingRow): ValueRow {
-  return {
-    id: row.id,
-    scopeUnitId: row.scopeUnitId,
-    scopeLevel: row.scopeLevel,
-    value: row.value,
-    locked: row.locked,
-    validFrom: row.validFrom,
-    validTo: row.validTo,
-    version: row.version,
-  };
-}
-
 function withName(origin: Origin, chain: Chain): ResolvedOrigin {
   if (origin.kind === 'default') {
     return origin;
@@ -138,6 +127,14 @@ function ownRecord(rows: readonly SettingRow[], attribute: string, target: strin
     .filter((row) => appliesOn(row, asOf))
     .sort((a, b) => b.validFrom.localeCompare(a.validFrom))[0];
   return own ? toRecord(own) : null;
+}
+
+/** The last value planned at exactly the target scope to start after `asOf`, or null. */
+function plannedRecord(rows: readonly SettingRow[], target: string, asOf: string) {
+  const planned = rows
+    .filter((row) => row.scopeUnitId === target && row.validFrom > asOf && appliesOnSomeDay(row))
+    .sort((a, b) => b.validFrom.localeCompare(a.validFrom))[0];
+  return planned ? toRecord(planned) : null;
 }
 
 async function load(caller: ReadCaller, deps: SettingsDeps, input: ReadInput, tx: AppDatabase) {
@@ -175,22 +172,51 @@ export function readEffective(
       unitId: target.unitId,
       asOf,
       attributes: Object.entries(group.attributes).map(([key, attribute]) => {
-        const resolved = resolveAttribute(
-          attribute,
-          chain,
-          rows.filter((row) => row.attributeKey === key).map(valueRow),
-          asOf,
-        );
+        const mine = rows.filter((row) => row.attributeKey === key);
+        const resolved = resolveAttribute(attribute, chain, mine.map(valueRow), asOf);
         return {
           key,
           value: resolved.value,
           origin: withName(resolved.origin, chain),
           lockedAt: resolved.lockedAt,
-          own: ownRecord(rows, key, target.unitId, asOf),
+          own: ownRecord(mine, key, target.unitId, asOf),
+          planned: plannedRecord(mine, target.unitId, asOf),
         };
       }),
     };
   });
+}
+
+export interface ResolveInput {
+  readonly tenantId: string;
+  readonly group: string;
+  readonly unitId: string;
+  readonly subject?: string | undefined;
+  readonly at: Date;
+}
+
+/**
+ * A group's values as they apply to a unit on its business date, by attribute, inside the caller's
+ * transaction. For a command that acts by a setting: it does not check that the user may read the
+ * levels above their own unit, so never return the result as an answer about settings.
+ */
+export async function resolveSettings(
+  tx: AppDatabase,
+  deps: SettingsDeps,
+  input: ResolveInput,
+): Promise<Readonly<Record<string, unknown>>> {
+  const group = requireGroup(deps, input.group);
+  const subjectKey = subjectKeyOf(group, input.subject);
+  const asOf = await todayFor(tx, deps, input.unitId, input.at);
+  const chain = await chainFor(tx, deps, input.tenantId, input.unitId, asOf);
+  const scopeUnitIds = chain.map((link) => link.unitId);
+  const rows = await listRows(tx, group.key, subjectKey, scopeUnitIds);
+  return Object.fromEntries(
+    Object.entries(group.attributes).map(([key, attribute]) => {
+      const mine = rows.filter((row) => row.attributeKey === key).map(valueRow);
+      return [key, resolveAttribute(attribute, chain, mine, asOf).value];
+    }),
+  );
 }
 
 /** One attribute at every level from the tenant down to the scope: where the value comes from. */
