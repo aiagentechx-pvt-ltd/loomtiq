@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
 import { intakeCursor } from './schema';
@@ -15,6 +15,17 @@ export async function findIntakeCursor(
     .from(intakeCursor)
     .where(eq(intakeCursor.connectionId, connectionId));
   return found;
+}
+
+/** The cursors of these connections. One that intake has not read for yet has none. */
+export function findIntakeCursors(
+  tx: AppDatabase,
+  connectionIds: readonly string[],
+): Promise<IntakeCursorRow[]> {
+  return tx
+    .select()
+    .from(intakeCursor)
+    .where(inArray(intakeCursor.connectionId, [...connectionIds]));
 }
 
 /** Moves the cursor of a connection, or makes it. Returns its id. */

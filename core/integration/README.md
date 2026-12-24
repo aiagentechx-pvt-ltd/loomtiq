@@ -114,6 +114,15 @@ A connected branch therefore refuses every unit until its mappings are saved, al
 - A reversal is taken only when its original has a delivery on this connection.
 - An event whose record cannot be built becomes a delivery with status `error` and no record, so one bad document does not stop the others.
 
+## Which events are still needed
+
+`readNeededEventIds(tx, events)` tells the host's cleanup of the outbox which events must stay (#1337): those that the next intake pass of the branch's connection reads, and those with a delivery that is not finished. The others are deleted for good.
+
+- A flow that is paused, or on while no worker runs, keeps every event since the last pass.
+- The last events of a branch stay, because the next pass looks back 10 minutes.
+- An event that no connection will read is not needed: a branch without a connection, events from before the first switch-on, or a connection whose flows are all off.
+- It relies on three rules. Break none of them: intake never starts earlier than it did before (`intakeStartMs`), a flow that leaves off starts at the present instant (`planFlowSwitch`), and a finished delivery is never opened again.
+
 ## Sending
 
 `runConnection` is one pass of the worker for a connection, in a run of its own. Each round of the run claims deliveries, calls the adapter outside any transaction, and records the answers.
@@ -158,7 +167,7 @@ A role can hold `integration.connection`, `integration.mapping`, `integration.de
 The screens are in `ui/` and talk to the server through one port, `IntegrationApi`: `httpIntegrationApi` for the real routes, `MemoryIntegrationApi` with sample connections for tests and stories. The web app and the tests import them from `@loomtiq/integration/ui`.
 
 - `HubScreen` is the connector hub: a card for each connection (its state, documents sent in the last 24 hours, open errors, last success), then a table of the outward flows with the health of each. A caller passes `onConnect`, `onOpenSettings` and `onOpenErrors` only when the user holds the permission; without one, its button is not shown.
-- `SetupScreen` sets up one connection: adapter, settings, test, flows, retries, pause and resume. `connectionId` is null for a new one. Commands go one at a time. While the result of one is not known, the page is locked and offers to send the same command again. A flow switch or a pause keeps what is typed; the changes stay on the version they started from when someone else changed the connection too, so saving them is refused.
+- `SetupScreen` sets up one connection: adapter, settings, test, flows, retries, pause and resume. `connectionId` is null for a new one. Once it is saved, `onCreated` gets its id, so the caller can move to the address of that connection; without `onCreated` the screen opens the connection itself. Commands go one at a time. While the result of one is not known, the page is locked and offers to send the same command again. A flow switch or a pause keeps what is typed; the changes stay on the version they started from when someone else changed the connection too, so saving them is refused.
 - `MappingScreen` maps Loomtiq's units to the codes and decimals of the external system. A save replaces the whole set with a new version. The caller passes the unit list (`units`), because this module does not import the one that owns it. "Check a mapping" tries a quantity against the rows on screen and sends nothing.
 - `RunsScreen` shows the error queue: what stopped or is held, with Retry, Ignore and Mark posted manually. After every answer, also a refusal, the queue is read again. A user without the permission to act (`canAct`) only sees the documents. Below the queue: the details of the document opened, the open errors of each connection from the health read, and the recent runs. The period filters the runs only, so an old open error never leaves the queue unseen.
 - `ReconcileScreen` shows the last stock check of one connection: its totals and every row that does not match, the largest difference first. A row that is on one side only counts with its whole quantity; rows in two units come last. With `canAct`, a person uploads a stock file and runs a check. The upload is previewed on the server after every change of the file or its time, and Import is on only when that preview found rows and no problem. The time is a time at the branch: one the clocks show twice that day means the earlier one.
