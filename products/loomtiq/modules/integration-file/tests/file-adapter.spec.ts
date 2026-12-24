@@ -1,4 +1,5 @@
 import {
+  chmod,
   mkdir,
   mkdtemp,
   readdir,
@@ -138,15 +139,32 @@ describe('file adapter', () => {
     expect(await readdir(join(setup.folder, '.work'))).toEqual([REFERENCE]);
   });
 
-  it('#500 TC3 a file the share left beside the document is never taken for it', async () => {
-    await send(documentOf(), AbortSignal.abort());
-    await writeFile(join(setup.folder, '.work', REFERENCE, '.DS_Store'), '');
+  it.each(['.DS_Store', `._${FILE}`])(
+    '#500 TC3 the file %s that a share left beside the document is never taken for it',
+    async (sideFile) => {
+      await send(documentOf(), AbortSignal.abort());
+      await writeFile(join(setup.folder, '.work', REFERENCE, sideFile), '');
 
-    expect(await send()).toEqual(sent);
+      expect(await send()).toEqual(sent);
 
-    expect(await filesIn(setup.folder)).toEqual([FILE]);
-    expect(await lookUp()).toEqual({ ...sent, kind: 'found' });
-  });
+      expect(await filesIn(setup.folder)).toEqual([FILE]);
+      expect(await lookUp()).toEqual({ ...sent, kind: 'found' });
+    },
+  );
+
+  it.each([
+    { state: 'waits', firstSignal: AbortSignal.abort() },
+    { state: 'was sent', firstSignal: noTimeLimit() },
+  ])(
+    '#500 TC3 a code that turned into a formula does not stop a document that $state',
+    async ({ firstSignal }) => {
+      const target = { ...setup.target, settings: { folder: 'stock/out', format: 'csv' } };
+      await setup.adapter.send(target, documentOf(), firstSignal);
+      const record = { ...goodsReceipt, branch: { ...recordHeader.branch, code: '=A1' } };
+
+      expect(await setup.adapter.send(target, documentOf(record), noTimeLimit())).toEqual(sent);
+    },
+  );
 
   it('#500 TC3 a document that waits in the old format is not reported as sent', async () => {
     await send(documentOf(), AbortSignal.abort());
@@ -167,7 +185,7 @@ describe('file adapter', () => {
     expect(await lookUp()).toEqual({ kind: 'absent' });
   });
 
-  it.each(['../x', '/abs', 'a\\b', 'a/b/c/d/e', '', 'a//b', 'x/sandbox', '.work'])(
+  it.each(['../x', '/abs', 'a\\b', 'a/b/c/d/e', '', 'a//b', 'x/sandbox', '/sandbox', '.work'])(
     '#500 TC4 refuses the folder "%s"',
     (folder) => {
       expect(setup.adapter.checkSettings({ folder, format: 'json' })).toEqual([
@@ -206,6 +224,21 @@ describe('file adapter', () => {
       { key: 'write', result: 'ok' },
     ]);
   });
+
+  // The superuser may write anywhere, so the disk refuses nothing to it.
+  it.skipIf(process.getuid?.() === 0)(
+    '#500 TC4 the test fails on a folder that no document can be moved into',
+    async () => {
+      await chmod(setup.folder, 0o555);
+      const steps = await setup.adapter.test(setup.target);
+      await chmod(setup.folder, 0o755);
+
+      expect(steps).toMatchObject([
+        { key: 'folder', result: 'ok' },
+        { key: 'write', result: 'failed', message: expect.stringContaining('EACCES') as string },
+      ]);
+    },
+  );
 
   it('#500 TC4 a root that is not there fails the test and the send, and is not made', async () => {
     await rm(setup.rootPath, { recursive: true });

@@ -7,11 +7,12 @@ import {
   realpath,
   rename,
   rm,
+  rmdir,
   stat,
   writeFile,
 } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { FileDocument } from '../domain/file-document';
+import type { FileDocument, FileName } from '../domain/file-document';
 
 /** Inside the target folder, so that a release is a rename on one disk even when the folder is a mounted share. */
 const WORK_FOLDER = '.work';
@@ -28,17 +29,17 @@ export interface FolderPlace {
 
 export class LinkedFolderError extends Error {
   constructor(folder: string) {
-    super(`The folder ${folder} is a link. Mount the share there instead.`);
+    super(`The folder ${folder} is a link, not a real folder.`);
     this.name = 'LinkedFolderError';
   }
 }
 
 /** The move out of the work folder failed, and the disk may have done it all the same. */
 export class ReleaseFailedError extends Error {
-  constructor(reference: string, cause: unknown) {
+  constructor(reference: string, reason: string, options?: ErrorOptions) {
     super(
-      `The file of document ${reference} may or may not have been released (${errorCode(cause) ?? 'no code'}).`,
-      { cause },
+      `The file of document ${reference} may or may not have been released (${reason}).`,
+      options,
     );
     this.name = 'ReleaseFailedError';
   }
@@ -101,23 +102,32 @@ export async function makeFolder(place: FolderPlace): Promise<{ readonly made: b
   return { made };
 }
 
-/** Writes, flushes and removes a file in the work folder, where the other system does not read. */
+/**
+ * Tries what a send needs, and removes what it wrote: a file in the work folder, and a new name in
+ * the folder itself. That name is an empty folder, because the other system would read a file.
+ */
 export async function probeFolder(place: FolderPlace): Promise<void> {
-  const work = join(await openFolder(place), WORK_FOLDER);
-  const probe = join(work, randomUUID());
-  await writeFile(probe, '', { flag: 'wx', flush: true });
+  const folderPath = await openFolder(place);
+  const work = join(folderPath, WORK_FOLDER);
+  const probeFile = join(work, randomUUID());
+  await writeFile(probeFile, '', { flag: 'wx', flush: true });
   await flushFolder(work);
-  await rm(probe);
+  await rm(probeFile);
+  const probeName = join(folderPath, randomUUID());
+  await mkdir(probeName);
+  await flushFolder(folderPath);
+  await rmdir(probeName);
 }
 
-export async function traceOf(folder: string, reference: string): Promise<DocumentTrace> {
-  const prepared = join(folder, WORK_FOLDER, reference);
+export async function traceOf(folderPath: string, reference: string): Promise<DocumentTrace> {
+  const prepared = join(folderPath, WORK_FOLDER, reference);
+  const documentName = new RegExp(`^[a-z_]+-${reference}\\.[a-z]+$`);
   try {
     if ((await lstat(prepared)).isSymbolicLink()) {
       throw new LinkedFolderError(`${WORK_FOLDER}/${reference}`);
     }
-    // A share can leave files of its own here, so only the document's own name counts.
-    const fileName = (await readdir(prepared)).find((name) => name.includes(`-${reference}.`));
+    // A share can leave files of its own here, such as `._<name>`, so only the document's whole name counts.
+    const fileName = (await readdir(prepared)).find((name) => documentName.test(name));
     return fileName === undefined ? { state: 'released' } : { state: 'prepared', fileName };
   } catch (error) {
     if (errorCode(error) === 'ENOENT') return { state: 'none' };
@@ -137,11 +147,11 @@ async function flushFolder(path: string): Promise<void> {
 }
 
 /**
- * Writes the whole document into the work folder, once. A document that another call prepared first
+ * Writes the whole document into the work folderPath, once. A document that another call prepared first
  * stays as it is.
  */
-export async function prepareDocument(folder: string, document: FileDocument): Promise<void> {
-  const work = join(folder, WORK_FOLDER);
+export async function prepareDocument(folderPath: string, document: FileDocument): Promise<void> {
+  const work = join(folderPath, WORK_FOLDER);
   const prepared = join(work, document.reference);
   const draft = join(work, randomUUID());
   await mkdir(draft);
@@ -162,9 +172,14 @@ export async function prepareDocument(folder: string, document: FileDocument): P
  * Makes a release last through a power cut. Whoever answers "sent" calls it first, because the call
  * that moved the file may have died before it could.
  */
-export async function flushRelease(folder: string, reference: string): Promise<void> {
-  await flushFolder(folder);
-  await flushFolder(join(folder, WORK_FOLDER, reference));
+export async function flushRelease(folderPath: string, reference: string): Promise<void> {
+  await flushFolder(folderPath);
+  await flushFolder(join(folderPath, WORK_FOLDER, reference));
+}
+
+/** Names the code only: a message of the disk holds the server's own path. */
+function releaseFailure(reference: string, cause: unknown): ReleaseFailedError {
+  return new ReleaseFailedError(reference, errorCode(cause) ?? 'unknown', { cause });
 }
 
 /**
@@ -172,21 +187,21 @@ export async function flushRelease(folder: string, reference: string): Promise<v
  * only one call can release it; a call that comes second finds it released.
  */
 export async function releaseDocument(
-  folder: string,
-  { reference, fileName }: FileDocument,
+  folderPath: string,
+  { reference, fileName }: FileName,
 ): Promise<void> {
   try {
-    await rename(join(folder, WORK_FOLDER, reference, fileName), join(folder, fileName));
+    await rename(join(folderPath, WORK_FOLDER, reference, fileName), join(folderPath, fileName));
   } catch (error) {
-    if (errorCode(error) !== 'ENOENT') throw new ReleaseFailedError(reference, error);
+    if (errorCode(error) !== 'ENOENT') throw releaseFailure(reference, error);
   }
   try {
-    if ((await traceOf(folder, reference)).state !== 'released') {
-      throw new Error('its work folder does not show it as released');
+    if ((await traceOf(folderPath, reference)).state !== 'released') {
+      throw new ReleaseFailedError(reference, 'its work folder does not show it as released');
     }
-    await flushRelease(folder, reference);
+    await flushRelease(folderPath, reference);
   } catch (error) {
-    throw new ReleaseFailedError(reference, error);
+    throw error instanceof ReleaseFailedError ? error : releaseFailure(reference, error);
   }
 }
 

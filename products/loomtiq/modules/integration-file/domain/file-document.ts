@@ -2,9 +2,12 @@ import type { OutboundDocument } from '../application/adapter-port-draft';
 import { csvLines } from './csv-lines';
 import type { FileSettings } from './file-settings';
 
-export interface FileDocument {
+export interface FileName {
   readonly reference: string;
   readonly fileName: string;
+}
+
+export interface FileDocument extends FileName {
   readonly content: string;
 }
 
@@ -20,17 +23,15 @@ function originalOf({ original }: OutboundDocument) {
 }
 
 /** The one file a delivery becomes, named `<flow>-<reference>.<format>`. */
-export function fileDocumentOf(
-  document: OutboundDocument,
+export function fileNameOf(
+  { reference, record }: OutboundDocument,
   format: FileSettings['format'],
-): FileDocument {
+): FileName {
+  return { reference, fileName: `${record.kind}-${reference}.${format}` };
+}
+
+export function fileContentOf(document: OutboundDocument, format: FileSettings['format']): string {
+  if (format === 'csv') return csvLines(document);
   const { reference, record } = document;
-  return {
-    reference,
-    fileName: `${record.kind}-${reference}.${format}`,
-    content:
-      format === 'csv'
-        ? csvLines(document)
-        : JSON.stringify({ reference, original: originalOf(document), record }, null, 2),
-  };
+  return JSON.stringify({ reference, original: originalOf(document), record }, null, 2);
 }

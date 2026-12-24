@@ -11,10 +11,11 @@ export const fileSettingsSchema = z.strictObject({
   /** Below the tenant's own folder. Never absolute. */
   folder: z
     .string()
-    .regex(
-      FOLDER_PATTERN,
-      'A folder is 1 to 4 names joined by "/". A name has up to 40 small letters, digits, "_" or "-".',
-    )
+    .regex(FOLDER_PATTERN, {
+      abort: true,
+      error:
+        'A folder is 1 to 4 names joined by "/". A name has up to 40 small letters, digits, "_" or "-".',
+    })
     .refine((folder) => !folder.split('/').includes(SANDBOX_FOLDER), {
       message: `No name in the folder can be "${SANDBOX_FOLDER}": sandbox files go there.`,
     }),

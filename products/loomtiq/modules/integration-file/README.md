@@ -28,7 +28,7 @@ The other system may take a file away at once, so a missing file says nothing. D
 | Is not there         | `cannot_tell` | Prepares and releases |
 | Cannot be read       | `cannot_tell` | Fails, `system_down`  |
 
-A prepared document is never rewritten. If a name changed between two tries, the file keeps the older one. If the format changed, the send is refused until it is set back.
+A prepared document is never rewritten. If a name or a code changed between two tries, the file keeps the older one. If the format changed, the send is refused until it is set back.
 
 The marks stay for good. A crash can also leave a folder in `.work` with a random name: a document that was never fully written, and safe to ignore. Nothing clears `.work`, and nobody should: a cleared mark makes a sent document look unsent.
 
@@ -46,8 +46,8 @@ A hung call that wakes after its time limit does not release. A small window is 
 | -------------------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
 | "The folder … is not there"            | The share is not mounted, or the connection was never tested                   | Mount the share, then test the connection. In that order: a test makes the missing folder on the server's own disk |
 | "The folder … cannot be used (EACCES)" | The API may not write there. `ENOSPC` is a full disk                           | Correct the rights or the space. The document is sent again by itself                                              |
-| "The folder … is a link"               | A link stands where a folder should be                                         | Replace the link with a mount                                                                                      |
+| "The folder … is a link, not a real folder" | A link stands where a folder should be | Replace the link with a mount. A link at `.work/<reference>` was put there by someone: find out why, then remove it |
 | "… cannot go into a CSV file"          | A code starts like a formula, such as `=A1`, and a CSV would need to change it | Send the connection as json, or change the code, then retry                                                        |
-| "… may or may not have been released"  | The disk failed during the move                                                | Nothing: the framework looks the document up first. If it is held, look for the reference in the other system      |
+| "… may or may not have been released"  | The disk failed during the move                                                | Nothing: the framework looks the document up first. If it repeats with `EACCES`, give the API the right to write into and list the folder. If it is held, look for the reference in the other system |
 | "The document waits as …"              | The format was changed while a prepared document waited                        | Set the format back, retry, then change it again                                                                   |
 | "… was not sent in time"               | The disk was slower than the connection's time limit                           | Nothing: it is sent again by itself. If it repeats, look at the share                                              |

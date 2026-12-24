@@ -1,5 +1,5 @@
 import type { OutboundRecord } from '@loomtiq/contracts';
-import { neutralizeFormula, toCsv } from '@loomtiq/migration';
+import { isFormulaLike, toCsv } from '@loomtiq/migration';
 import type { OutboundDocument } from '../application/adapter-port-draft';
 
 /** A heading and its text. An empty cell is null. */
@@ -93,7 +93,7 @@ function flowCells(record: OutboundRecord): Cells[] {
 
 function assertPlainText(cells: Cells): void {
   for (const [column, value] of Object.entries(cells)) {
-    if (value !== null && neutralizeFormula(value) !== value) {
+    if (value !== null && isFormulaLike(value)) {
       throw new CsvValueRefusedError(column, value);
     }
   }
@@ -101,7 +101,8 @@ function assertPlainText(cells: Cells): void {
 
 /**
  * A header row, then one row per line of the record. The key order of the cells above is the column
- * order of the file, and a receiver may read by position: add a column at the end only.
+ * order of the file, and a receiver may read by position. So a new column goes at the end of each case
+ * in `flowCells`: a key added to `headerCells` or `lineCells` moves every column after it.
  */
 export function csvLines(document: OutboundDocument): string {
   const header = headerCells(document);
