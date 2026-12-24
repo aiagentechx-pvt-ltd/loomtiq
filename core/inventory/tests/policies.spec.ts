@@ -143,4 +143,10 @@ describe('inventory row level security', () => {
       rowLevelSecuritySql({ schema: 'inventory', table: 'handling_unit', ownership: 'tenant' }),
     );
   });
+
+  it('#489 INT-T05 TC6 embeds the branch policy for outbox_event', () => {
+    expect(readMigrations()).toContain(
+      rowLevelSecuritySql({ schema: 'inventory', table: 'outbox_event', ownership: 'branch' }),
+    );
+  });
 });

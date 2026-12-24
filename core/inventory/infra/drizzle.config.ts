@@ -10,6 +10,7 @@ export default defineConfig({
     './material-request-schema.ts',
     './stock-count-schema.ts',
     './place-rule-schema.ts',
+    './outbox-schema.ts',
   ],
   out: './migrations',
   schemaFilter: ['inventory'],
