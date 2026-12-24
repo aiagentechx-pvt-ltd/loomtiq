@@ -72,7 +72,7 @@ defineTenantIsolation({
     (
       await tx
         .update(delivery)
-        .set({ status: 'sending', leaseUntil })
+        .set({ attemptCount: 1 })
         .where(eq(delivery.id, id))
         .returning({ id: delivery.id })
     ).length,
@@ -164,6 +164,54 @@ describe('integration delivery tables', () => {
     expect(read.attempt?.payload).toEqual(record);
   });
 
+  const accepted: { name: string; row: NewDelivery }[] = [
+    {
+      name: '`sending`, with its target and mapping version before any answer',
+      row: { status: 'sending', leaseUntil, sandbox: false, unitMappingsVersion: 3 },
+    },
+    {
+      name: '`waiting`, with a part of the lines already taken',
+      row: {
+        ...externalReference,
+        status: 'waiting',
+        errorClass: 'system_down',
+        nextAttemptAt: leaseUntil,
+        transientFailures: 1,
+      },
+    },
+    {
+      name: '`held` after an unknown outcome',
+      row: { status: 'held', errorClass: 'unknown_outcome', errorMessage: 'No answer.' },
+    },
+    {
+      name: '`error` before a record could be built',
+      row: { status: 'error', errorClass: 'data' },
+    },
+    {
+      name: '`ignored` by a person',
+      row: { ...closedBy, status: 'ignored', closeReason: 'Test.' },
+    },
+    { name: '`skipped`', row: { status: 'skipped' } },
+    {
+      name: '`marked_posted` without a mapping version',
+      row: {
+        ...externalReference,
+        ...closedBy,
+        status: 'marked_posted',
+        externalLines: [],
+        unitMappingsVersion: null,
+      },
+    },
+  ];
+
+  it.each(accepted)('#491 TC2 keeps a delivery that is $name', async ({ row }) => {
+    const saved = await asUser(database, user(), async (tx) => {
+      const connectionId = await insertConnection(tx, home());
+      return readDelivery(tx, await insertDelivery(tx, home(), { ...row, connectionId }));
+    });
+    expect(saved).toMatchObject(row);
+  });
+
   const deliveryRefusals: { name: string; constraint: string; row: NewDelivery }[] = [
     {
       name: 'the status `lost`',
@@ -184,7 +232,7 @@ describe('integration delivery tables', () => {
     {
       name: '`waiting` without the time of the next try',
       constraint: 'delivery_next_attempt_chk',
-      row: { status: 'waiting' },
+      row: { status: 'waiting', errorClass: 'system_down' },
     },
     {
       name: '`queued` with the time of a next try',
@@ -194,7 +242,7 @@ describe('integration delivery tables', () => {
     {
       name: '`sending` without a lease',
       constraint: 'delivery_lease_chk',
-      row: { status: 'sending' },
+      row: { status: 'sending', sandbox: false, unitMappingsVersion: 0 },
     },
     {
       name: 'the error class `other`',
@@ -209,11 +257,11 @@ describe('integration delivery tables', () => {
     {
       name: 'an external system without its lines',
       constraint: 'delivery_external_reference_chk',
-      row: { externalSystem: 'adapter_a' },
+      row: { externalSystem: 'adapter_a', sandbox: false },
     },
     {
       name: 'a document number without its system',
-      constraint: 'delivery_external_reference_chk',
+      constraint: 'delivery_external_document_chk',
       row: { externalDocumentNumber: '5000000001' },
     },
     {
@@ -250,6 +298,26 @@ describe('integration delivery tables', () => {
       name: 'a reason of only spaces',
       constraint: 'delivery_close_reason_length_chk',
       row: { ...closedBy, status: 'ignored', closeReason: '  ' },
+    },
+    {
+      name: '`sending` without the mapping version it uses',
+      constraint: 'delivery_claim_chk',
+      row: { status: 'sending', leaseUntil, sandbox: false },
+    },
+    {
+      name: '`error` without an error class',
+      constraint: 'delivery_stopped_chk',
+      row: { status: 'error' },
+    },
+    {
+      name: 'an external system without saying whether it was the sandbox',
+      constraint: 'delivery_external_reference_chk',
+      row: { ...externalReference, sandbox: null },
+    },
+    {
+      name: '`delivered` without the mapping version',
+      constraint: 'delivery_delivered_chk',
+      row: { ...externalReference, status: 'delivered', unitMappingsVersion: null },
     },
   ];
 
@@ -323,6 +391,11 @@ describe('integration delivery tables', () => {
       row: { finishedAt: new Date('2026-12-21T09:59:59Z') },
     },
     { name: 'an empty message', constraint: 'delivery_attempt_message_chk', row: { message: '' } },
+    {
+      name: 'a delivered attempt without what was sent',
+      constraint: 'delivery_attempt_payload_chk',
+      row: { payload: null },
+    },
   ];
 
   it.each(attemptRefusals)('#491 TC3 refuses $name in an attempt', async ({ constraint, row }) => {
@@ -332,95 +405,100 @@ describe('integration delivery tables', () => {
 
   it('#491 TC3 refuses a second delivery of one event on one flow', async () => {
     const sourceEventId = uuidv7();
-    const insertion = asUser(database, user(), async (tx) => {
-      const connectionId = await insertConnection(tx, home());
-      await insertDelivery(tx, home(), { connectionId, sourceEventId });
-      await insertDelivery(tx, home(), { connectionId, sourceEventId, flowKey: 'transfer' });
-      await insertDelivery(tx, home(), { connectionId, sourceEventId });
+    const connectionId = await asUser(database, user(), async (tx) => {
+      const id = await insertConnection(tx, home());
+      await insertDelivery(tx, home(), { connectionId: id, sourceEventId });
+      await insertDelivery(tx, home(), { connectionId: id, sourceEventId, flowKey: 'transfer' });
+      return id;
     });
-    await expect(insertion).rejects.toMatchObject(refusedBy('delivery_event_uk'));
+    const secondDelivery = asUser(database, user(), (tx) =>
+      insertDelivery(tx, home(), { connectionId, sourceEventId }),
+    );
+    await expect(secondDelivery).rejects.toMatchObject(refusedBy('delivery_event_uk'));
   });
 
   it('#491 TC3 refuses the same attempt number twice for one delivery', async () => {
-    const insertion = asUser(database, user(), async (tx) => {
+    const attempt = await asUser(database, user(), async (tx) => {
       const connectionId = await insertConnection(tx, home());
-      const attempt = {
-        runId: await insertRun(tx, home(), { connectionId }),
-        deliveryId: await insertDelivery(tx, home(), { connectionId }),
-      };
-      await insertAttempt(tx, home(), attempt);
-      await insertAttempt(tx, home(), attempt);
+      const runId = await insertRun(tx, home(), { connectionId });
+      const deliveryId = await insertDelivery(tx, home(), { connectionId });
+      await insertAttempt(tx, home(), { runId, deliveryId });
+      return { runId, deliveryId };
     });
-    await expect(insertion).rejects.toMatchObject(refusedBy('delivery_attempt_number_uk'));
+    const repeated = asUser(database, user(), (tx) => insertAttempt(tx, home(), attempt));
+    await expect(repeated).rejects.toMatchObject(refusedBy('delivery_attempt_number_uk'));
   });
 
   it('#491 refuses a second open run of a connection, and takes finished ones beside it', async () => {
-    const insertion = asUser(database, user(), async (tx) => {
-      const connectionId = await insertConnection(tx, home());
-      await insertRun(tx, home(), { connectionId });
-      const finished = { connectionId, finishedAt, leaseUntil: null };
+    const connectionId = await asUser(database, user(), async (tx) => {
+      const id = await insertConnection(tx, home());
+      await insertRun(tx, home(), { connectionId: id });
+      const finished = { connectionId: id, finishedAt, leaseUntil: null };
       await insertRun(tx, home(), { ...finished, kind: 'stock_check' });
       await insertRun(tx, home(), finished);
-      await insertRun(tx, home(), { connectionId, kind: 'stock_check' });
+      return id;
     });
-    await expect(insertion).rejects.toMatchObject(refusedBy('run_open_connection_uidx'));
+    const secondOpenRun = asUser(database, user(), (tx) =>
+      insertRun(tx, home(), { connectionId, kind: 'stock_check' }),
+    );
+    await expect(secondOpenRun).rejects.toMatchObject(refusedBy('run_open_connection_uidx'));
   });
 
-  it('#491 TC3 refuses rows that point at a row of another branch', async () => {
-    const otherBranch = { branchId: branchOf(home(), 1) };
-    const { connectionId, runId, deliveryId } = await asUser(database, user(), async (tx) => {
-      const id = await insertConnection(tx, home());
-      return {
-        connectionId: id,
-        runId: await insertRun(tx, home(), { connectionId: id }),
-        deliveryId: await insertDelivery(tx, home(), { connectionId: id }),
-      };
+  type BranchRows = { connectionId: string; runId: string; deliveryId: string };
+
+  /** A connection, a run and a delivery in one branch of the tenant. */
+  async function insertBranchRows(tx: AppDatabase, branchPosition: number): Promise<BranchRows> {
+    const branch = { branchId: branchOf(home(), branchPosition) };
+    const connectionId = await insertConnection(tx, home(), {
+      ...branch,
+      name: `Connection ${branchPosition}`,
     });
-    const refusals: { constraint: string; run: (tx: AppDatabase) => Promise<string> }[] = [
-      {
-        constraint: 'run_connection_fk',
-        run: (tx) =>
-          insertRun(tx, home(), { ...otherBranch, connectionId, finishedAt, leaseUntil: null }),
-      },
-      {
-        constraint: 'delivery_connection_fk',
-        run: (tx) => insertDelivery(tx, home(), { ...otherBranch, connectionId }),
-      },
-      {
-        constraint: 'delivery_attempt_delivery_fk',
-        run: async (tx) => {
-          const otherConnection = await insertConnection(tx, home(), {
-            ...otherBranch,
-            name: 'Connection B',
-          });
-          const otherRun = await insertRun(tx, home(), {
-            ...otherBranch,
-            connectionId: otherConnection,
-          });
-          return insertAttempt(tx, home(), { ...otherBranch, runId: otherRun, deliveryId });
-        },
-      },
-      {
-        constraint: 'delivery_attempt_run_fk',
-        run: async (tx) => {
-          const otherConnection = await insertConnection(tx, home(), {
-            ...otherBranch,
-            name: 'Connection B',
-          });
-          const otherDelivery = await insertDelivery(tx, home(), {
-            ...otherBranch,
-            connectionId: otherConnection,
-          });
-          return insertAttempt(tx, home(), { ...otherBranch, runId, deliveryId: otherDelivery });
-        },
-      },
-    ];
-    for (const refusal of refusals) {
-      await expect(asUser(database, user(), refusal.run)).rejects.toMatchObject(
-        refusedBy(refusal.constraint),
+    return {
+      connectionId,
+      runId: await insertRun(tx, home(), { ...branch, connectionId }),
+      deliveryId: await insertDelivery(tx, home(), { ...branch, connectionId }),
+    };
+  }
+
+  const crossings: {
+    name: string;
+    constraint: string;
+    insertRow: (tx: AppDatabase, own: BranchRows, other: BranchRows) => Promise<string>;
+  }[] = [
+    {
+      name: 'a run for a connection',
+      constraint: 'run_connection_fk',
+      insertRow: (tx, _own, { connectionId }) =>
+        insertRun(tx, home(), { connectionId, finishedAt, leaseUntil: null }),
+    },
+    {
+      name: 'a delivery for a connection',
+      constraint: 'delivery_connection_fk',
+      insertRow: (tx, _own, { connectionId }) => insertDelivery(tx, home(), { connectionId }),
+    },
+    {
+      name: 'an attempt for a delivery',
+      constraint: 'delivery_attempt_delivery_fk',
+      insertRow: (tx, { runId }, { deliveryId }) =>
+        insertAttempt(tx, home(), { runId, deliveryId }),
+    },
+    {
+      name: 'an attempt for a run',
+      constraint: 'delivery_attempt_run_fk',
+      insertRow: (tx, { deliveryId }, { runId }) =>
+        insertAttempt(tx, home(), { runId, deliveryId }),
+    },
+  ];
+
+  it.each(crossings)(
+    '#491 TC3 refuses $name of another branch',
+    async ({ constraint, insertRow }) => {
+      const insertion = asUser(database, user(), async (tx) =>
+        insertRow(tx, await insertBranchRows(tx, 0), await insertBranchRows(tx, 1)),
       );
-    }
-  });
+      await expect(insertion).rejects.toMatchObject(refusedBy(constraint));
+    },
+  );
 
   it('#491 TC4 hides the rows of another branch from a branch user and refuses theirs', async () => {
     const branchUser = home().users.branch[0];

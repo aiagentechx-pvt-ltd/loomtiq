@@ -31,6 +31,7 @@ import { branchScopeColumns } from '@loomtiq/tenancy';
 import { checkInList, textOfLength } from './check-sql';
 import { connectionForeignKey, integration } from './schema';
 
+/** The writer shortens an adapter's message to this: a refused message would lose the attempt. */
 const MESSAGE_LENGTH = 1000;
 
 /** One pass of a worker over a connection: intake and sending, or a stock check. */
@@ -75,27 +76,47 @@ type DeliveryColumns<Name extends keyof typeof delivery.$inferSelect> = Record<N
 function answerChecks(
   table: DeliveryColumns<
     | 'status'
+    | 'sandbox'
+    | 'unitMappingsVersion'
     | 'externalSystem'
     | 'externalLines'
-    | 'externalSandbox'
     | 'externalDocumentNumber'
     | 'externalYear'
-    | 'unitMappingsVersion'
   >,
 ) {
   return [
     // Not "has a reference means delivered": a system that takes lines one by one can hold some.
     check(
       'delivery_external_reference_chk',
-      sql`num_nonnulls(${table.externalSystem}, ${table.externalLines}, ${table.externalSandbox}) in (0, 3) and (${table.externalSystem} is not null or num_nonnulls(${table.externalDocumentNumber}, ${table.externalYear}, ${table.unitMappingsVersion}) = 0)`,
+      sql`num_nonnulls(${table.externalSystem}, ${table.externalLines}) in (0, 2) and (${table.externalSystem} is null or ${table.sandbox} is not null)`,
+    ),
+    check(
+      'delivery_external_document_chk',
+      sql`${table.externalSystem} is not null or num_nonnulls(${table.externalDocumentNumber}, ${table.externalYear}) = 0`,
     ),
     check(
       'delivery_delivered_chk',
-      sql`${table.status} not in ('delivered', 'marked_posted') or ${table.externalSystem} is not null`,
+      sql`${table.status} <> 'delivered' or num_nonnulls(${table.externalSystem}, ${table.unitMappingsVersion}) = 2`,
     ),
     check(
       'delivery_marked_posted_chk',
-      sql`${table.status} <> 'marked_posted' or ${table.externalDocumentNumber} is not null`,
+      sql`${table.status} <> 'marked_posted' or num_nonnulls(${table.externalSystem}, ${table.externalDocumentNumber}) = 2`,
+    ),
+  ];
+}
+
+/** What the claim writes: a worker that takes over a stopped send must know its target and mappings. */
+function claimChecks(
+  table: DeliveryColumns<'status' | 'leaseUntil' | 'sandbox' | 'unitMappingsVersion'>,
+) {
+  return [
+    check(
+      'delivery_lease_chk',
+      sql`(${table.status} = 'sending') = (${table.leaseUntil} is not null)`,
+    ),
+    check(
+      'delivery_claim_chk',
+      sql`${table.status} <> 'sending' or num_nonnulls(${table.sandbox}, ${table.unitMappingsVersion}) = 2`,
     ),
   ];
 }
@@ -144,12 +165,17 @@ export const delivery = integration.table(
     /** Null while it is not built, for example because an id has no code. */
     record: jsonb('record').$type<OutboundRecord>(),
     status: text('status', { enum: deliveryStatuses }).notNull(),
+    /** Data failures since a person last retried it. */
     dataTries: integer('data_tries').notNull().default(0),
+    /** Failures in a row without an answer from the external system. An answer sets it to 0. */
     transientFailures: integer('transient_failures').notNull().default(0),
     attemptCount: integer('attempt_count').notNull().default(0),
     nextAttemptAt: timestamp('next_attempt_at', { withTimezone: true, mode: 'date' }),
     /** After this instant a delivery that is still `sending` has an unknown outcome. */
     leaseUntil: timestamp('lease_until', { withTimezone: true, mode: 'date' }),
+    /** Set by the claim, and kept: where the last send went, and the mapping set version it used. */
+    sandbox: boolean('sandbox'),
+    unitMappingsVersion: integer('unit_mappings_version'),
     errorClass: text('error_class', { enum: errorClasses }),
     errorMessage: text('error_message'),
     /** The external system's answer. No length limit: refusing one would lose a posted document. */
@@ -157,8 +183,6 @@ export const delivery = integration.table(
     externalDocumentNumber: text('external_document_number'),
     externalYear: text('external_year'),
     externalLines: jsonb('external_lines').$type<ExternalReference['lines']>(),
-    externalSandbox: boolean('external_sandbox'),
-    unitMappingsVersion: integer('unit_mappings_version'),
     /** The person who ignored it or marked it posted. */
     closedById: uuid('closed_by_id'),
     closedByName: text('closed_by_name'),
@@ -200,11 +224,12 @@ export const delivery = integration.table(
       'delivery_next_attempt_chk',
       sql`(${table.status} = 'waiting') = (${table.nextAttemptAt} is not null)`,
     ),
-    check(
-      'delivery_lease_chk',
-      sql`(${table.status} = 'sending') = (${table.leaseUntil} is not null)`,
-    ),
+    ...claimChecks(table),
     check('delivery_error_class_chk', checkInList(table.errorClass, errorClasses)),
+    check(
+      'delivery_stopped_chk',
+      sql`${table.status} not in ('waiting', 'held', 'error') or ${table.errorClass} is not null`,
+    ),
     check('delivery_error_message_chk', textOfLength(table.errorMessage, MESSAGE_LENGTH)),
     ...answerChecks(table),
     ...closingChecks(table),
@@ -252,6 +277,10 @@ export const deliveryAttempt = integration.table(
     check(
       'delivery_attempt_failed_chk',
       sql`(${table.outcome} in ('failed', 'unknown_outcome')) = (${table.errorClass} is not null)`,
+    ),
+    check(
+      'delivery_attempt_payload_chk',
+      sql`${table.outcome} <> 'delivered' or ${table.payload} is not null`,
     ),
     check('delivery_attempt_message_chk', textOfLength(table.message, MESSAGE_LENGTH)),
   ],

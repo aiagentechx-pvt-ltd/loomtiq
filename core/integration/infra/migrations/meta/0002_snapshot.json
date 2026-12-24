@@ -1,5 +1,5 @@
 {
-  "id": "cd1bb9c0-e148-46e9-a8a0-a3871345003d",
+  "id": "67969302-725e-4bc8-90fa-8553f75d65b6",
   "prevId": "9f46bad4-2297-497b-9fb8-51daa94b70e8",
   "version": "7",
   "dialect": "postgresql",
@@ -723,6 +723,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "sandbox": {
+          "name": "sandbox",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "unit_mappings_version": {
+          "name": "unit_mappings_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "error_class": {
           "name": "error_class",
           "type": "text",
@@ -756,18 +768,6 @@
         "external_lines": {
           "name": "external_lines",
           "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "external_sandbox": {
-          "name": "external_sandbox",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "unit_mappings_version": {
-          "name": "unit_mappings_version",
-          "type": "integer",
           "primaryKey": false,
           "notNull": false
         },
@@ -932,9 +932,17 @@
           "name": "delivery_lease_chk",
           "value": "(\"integration\".\"delivery\".\"status\" = 'sending') = (\"integration\".\"delivery\".\"lease_until\" is not null)"
         },
+        "delivery_claim_chk": {
+          "name": "delivery_claim_chk",
+          "value": "\"integration\".\"delivery\".\"status\" <> 'sending' or num_nonnulls(\"integration\".\"delivery\".\"sandbox\", \"integration\".\"delivery\".\"unit_mappings_version\") = 2"
+        },
         "delivery_error_class_chk": {
           "name": "delivery_error_class_chk",
           "value": "\"integration\".\"delivery\".\"error_class\" in ('data', 'period_closed', 'throttled', 'system_down', 'unknown_outcome')"
+        },
+        "delivery_stopped_chk": {
+          "name": "delivery_stopped_chk",
+          "value": "\"integration\".\"delivery\".\"status\" not in ('waiting', 'held', 'error') or \"integration\".\"delivery\".\"error_class\" is not null"
         },
         "delivery_error_message_chk": {
           "name": "delivery_error_message_chk",
@@ -942,15 +950,19 @@
         },
         "delivery_external_reference_chk": {
           "name": "delivery_external_reference_chk",
-          "value": "num_nonnulls(\"integration\".\"delivery\".\"external_system\", \"integration\".\"delivery\".\"external_lines\", \"integration\".\"delivery\".\"external_sandbox\") in (0, 3) and (\"integration\".\"delivery\".\"external_system\" is not null or num_nonnulls(\"integration\".\"delivery\".\"external_document_number\", \"integration\".\"delivery\".\"external_year\", \"integration\".\"delivery\".\"unit_mappings_version\") = 0)"
+          "value": "num_nonnulls(\"integration\".\"delivery\".\"external_system\", \"integration\".\"delivery\".\"external_lines\") in (0, 2) and (\"integration\".\"delivery\".\"external_system\" is null or \"integration\".\"delivery\".\"sandbox\" is not null)"
+        },
+        "delivery_external_document_chk": {
+          "name": "delivery_external_document_chk",
+          "value": "\"integration\".\"delivery\".\"external_system\" is not null or num_nonnulls(\"integration\".\"delivery\".\"external_document_number\", \"integration\".\"delivery\".\"external_year\") = 0"
         },
         "delivery_delivered_chk": {
           "name": "delivery_delivered_chk",
-          "value": "\"integration\".\"delivery\".\"status\" not in ('delivered', 'marked_posted') or \"integration\".\"delivery\".\"external_system\" is not null"
+          "value": "\"integration\".\"delivery\".\"status\" <> 'delivered' or num_nonnulls(\"integration\".\"delivery\".\"external_system\", \"integration\".\"delivery\".\"unit_mappings_version\") = 2"
         },
         "delivery_marked_posted_chk": {
           "name": "delivery_marked_posted_chk",
-          "value": "\"integration\".\"delivery\".\"status\" <> 'marked_posted' or \"integration\".\"delivery\".\"external_document_number\" is not null"
+          "value": "\"integration\".\"delivery\".\"status\" <> 'marked_posted' or num_nonnulls(\"integration\".\"delivery\".\"external_system\", \"integration\".\"delivery\".\"external_document_number\") = 2"
         },
         "delivery_closed_by_chk": {
           "name": "delivery_closed_by_chk",
@@ -1187,6 +1199,10 @@
         "delivery_attempt_failed_chk": {
           "name": "delivery_attempt_failed_chk",
           "value": "(\"integration\".\"delivery_attempt\".\"outcome\" in ('failed', 'unknown_outcome')) = (\"integration\".\"delivery_attempt\".\"error_class\" is not null)"
+        },
+        "delivery_attempt_payload_chk": {
+          "name": "delivery_attempt_payload_chk",
+          "value": "\"integration\".\"delivery_attempt\".\"outcome\" <> 'delivered' or \"integration\".\"delivery_attempt\".\"payload\" is not null"
         },
         "delivery_attempt_message_chk": {
           "name": "delivery_attempt_message_chk",
