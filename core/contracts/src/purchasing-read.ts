@@ -263,6 +263,8 @@ export const inboundBoardRowSchema = z
     packageCounts: z.array(z.object({ typeKey: code, count })),
     /** An instant in UTC: the start of the newest goods receipt that is not discarded. Not the vehicle's arrival. */
     receivingStartedAt: z.iso.datetime().nullable(),
+    /** An instant in UTC: when unloading was completed and the review began. Null outside `in_review`. Absent from an older server. */
+    reviewStartedAt: z.iso.datetime().nullable().optional(),
     /** An instant in UTC: the newest gate-in of the expected receipt. Null when no vehicle has been gated in. */
     arrivedAt: z.iso.datetime().nullable(),
     /** An instant in UTC: when the newest goods receipt that is not discarded was confirmed. Null until then. */
