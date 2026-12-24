@@ -1,5 +1,7 @@
 import { useCallback } from 'react';
 import type { ArrivalPackages, StockMeasures } from '@loomtiq/contracts';
+import type { InventoryMeasuresApi } from '@loomtiq/inventory/ui';
+import type { PurchasingMeasuresApi } from '@loomtiq/purchasing/ui';
 import { BarList } from '@loomtiq/ui/form';
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
 import { LoadedCard } from './loaded-card';
@@ -93,9 +95,9 @@ function PipelineBars({ bars }: { bars: readonly PipelineBar[] }) {
 
 export interface PipelineCardProps {
   /** Left out when the person may not see arrivals. */
-  arrivalsApi?: { arrivalPackages: () => Promise<ArrivalPackages> };
+  arrivalsApi?: Pick<PurchasingMeasuresApi, 'arrivalPackages'>;
   /** Left out when the person may not see stock. */
-  stockApi?: { stockMeasures: () => Promise<StockMeasures> };
+  stockApi?: Pick<InventoryMeasuresApi, 'stockMeasures'>;
 }
 
 /** Where the active branch's packages are now. When one of its reads fails, the whole card says so. */

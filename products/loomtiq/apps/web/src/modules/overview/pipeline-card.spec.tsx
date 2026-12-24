@@ -24,7 +24,7 @@ const stockApi = (changes: Partial<StockMeasures> = {}) => ({
 });
 
 /** The text of each bar, in order, once the card has loaded. */
-async function barsOf(props: PipelineCardProps) {
+async function renderedBars(props: PipelineCardProps) {
   render(
     <UiKitProvider timeZone="UTC">
       <PipelineCard {...props} />
@@ -42,7 +42,7 @@ afterEach(cleanup);
 
 describe('material pipeline card', () => {
   it('#1282 TC1 shows the five stages in order with their packages and share of all bars', async () => {
-    expect(await barsOf({ arrivalsApi: arrivalsApi(), stockApi: stockApi() })).toEqual([
+    expect(await renderedBars({ arrivalsApi: arrivalsApi(), stockApi: stockApi() })).toEqual([
       'Expected in 7 days4,82056.9%',
       'At the gate or unloading6908.1%',
       'Received, receipt open1,06012.5%',
@@ -52,15 +52,15 @@ describe('material pipeline card', () => {
   });
 
   it('#1282 TC2 names the largest stage after the expected one, with its share of those four', async () => {
-    await barsOf({ arrivalsApi: arrivalsApi(), stockApi: stockApi() });
+    await renderedBars({ arrivalsApi: arrivalsApi(), stockApi: stockApi() });
 
     expect(bottleneck()).toBe(
-      'Bottleneck: In inspection, with 40.9% of the packages that arrived and are not put away yet.',
+      'Bottleneck: In inspection, with 40.9% of the packages in the last four stages.',
     );
   });
 
   it('#1282 TC2 names the earlier of two stages that hold as much', async () => {
-    await barsOf({
+    await renderedBars({
       arrivalsApi: arrivalsApi({ atGateOrUnloading: 5, receiptOpen: 20 }),
       stockApi: stockApi({ packagesInInspection: 20, packagesAwaitingPutAway: 5 }),
     });
@@ -74,7 +74,7 @@ describe('material pipeline card', () => {
   ])(
     '#1282 TC2 names no bottleneck when nothing has arrived and $expectedNextSevenDays are expected',
     async ({ expectedNextSevenDays, share }) => {
-      const bars = await barsOf({
+      const bars = await renderedBars({
         arrivalsApi: arrivalsApi({ expectedNextSevenDays, atGateOrUnloading: 0, receiptOpen: 0 }),
         stockApi: stockApi({ packagesInInspection: 0, packagesAwaitingPutAway: 0 }),
       });
@@ -86,7 +86,7 @@ describe('material pipeline card', () => {
   );
 
   it('#1282 TC3 shows the three arrival stages, says what is left out and names no bottleneck', async () => {
-    const bars = await barsOf({ arrivalsApi: arrivalsApi() });
+    const bars = await renderedBars({ arrivalsApi: arrivalsApi() });
 
     expect(bars).toEqual([
       'Expected in 7 days4,82073.4%',
@@ -98,7 +98,7 @@ describe('material pipeline card', () => {
   });
 
   it('#1282 TC3 shows the two stock stages to a person who cannot see arrivals', async () => {
-    const bars = await barsOf({ stockApi: stockApi() });
+    const bars = await renderedBars({ stockApi: stockApi() });
 
     expect(bars).toEqual(['In inspection1,49478.4%', 'Released, awaiting put-away41221.6%']);
     expect(screen.getByText(/because you cannot see arrivals/)).toBeVisible();

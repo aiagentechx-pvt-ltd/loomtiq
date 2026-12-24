@@ -5,14 +5,14 @@ import { UiKitProvider } from '@loomtiq/ui/shell';
 import { DockToStockCard } from './dock-to-stock-card';
 import { receivingSample } from './receiving-sample';
 
-function renderCard(measures: ReceivingMeasures = receivingSample) {
-  const api = { receivingMeasures: vi.fn(() => Promise.resolve(measures)) };
+const readOf = (measures: ReceivingMeasures) => vi.fn(() => Promise.resolve(measures));
+
+function renderCard(receivingMeasures = readOf(receivingSample)) {
   render(
     <UiKitProvider timeZone="UTC">
-      <DockToStockCard api={api} />
+      <DockToStockCard api={{ receivingMeasures }} />
     </UiKitProvider>,
   );
-  return api;
 }
 
 const chartTable = { name: 'Dock-to-stock, median hours by week' };
@@ -48,29 +48,27 @@ describe('dock-to-stock trend card', () => {
   });
 
   it('#1282 TC4 says so in words when no week has a figure', async () => {
-    renderCard({
-      ...receivingSample,
-      weeks: receivingSample.weeks.map((week) => ({
-        ...week,
-        medianMinutes: null,
-        receiptCount: 0,
-      })),
-    });
+    renderCard(
+      readOf({
+        ...receivingSample,
+        weeks: receivingSample.weeks.map((week) => ({
+          ...week,
+          medianMinutes: null,
+          receiptCount: 0,
+        })),
+      }),
+    );
 
     expect(
-      await screen.findByText('No receipt became available in the last 12 weeks.'),
+      await screen.findByText('No receipt of the last 12 weeks has a dock-to-stock time.'),
     ).toBeVisible();
     expect(screen.queryByRole('table', chartTable)).toBeNull();
   });
 
   it('#1282 TC5 shows Try again when the read fails, and the chart after it', async () => {
-    const api = { receivingMeasures: vi.fn(() => Promise.resolve(receivingSample)) };
-    api.receivingMeasures.mockRejectedValueOnce(new Error('The purchasing service is down.'));
-    render(
-      <UiKitProvider timeZone="UTC">
-        <DockToStockCard api={api} />
-      </UiKitProvider>,
-    );
+    const failingOnce = readOf(receivingSample);
+    failingOnce.mockRejectedValueOnce(new Error('The purchasing service is down.'));
+    renderCard(failingOnce);
 
     await userEvent.setup().click(await screen.findByRole('button', { name: 'Try again' }));
 

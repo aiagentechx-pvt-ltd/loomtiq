@@ -2037,7 +2037,7 @@ export const en = {
   'overview.executive.trend.title': 'Dock-to-stock, median hours by week',
   'overview.executive.trend.scope': 'Gate-in to available',
   'overview.executive.trend.hours': 'Median hours',
-  'overview.executive.trend.empty': 'No receipt became available in the last 12 weeks.',
+  'overview.executive.trend.empty': 'No receipt of the last 12 weeks has a dock-to-stock time.',
   'overview.executive.trend.error': 'The dock-to-stock trend could not be loaded.',
   'overview.executive.pipeline.title': 'Material pipeline right now',
   'overview.executive.pipeline.unit': 'Packages',
@@ -2047,7 +2047,7 @@ export const en = {
   'overview.executive.pipeline.inInspection': 'In inspection',
   'overview.executive.pipeline.awaitingPutAway': 'Released, awaiting put-away',
   'overview.executive.pipeline.bottleneck':
-    'Bottleneck: {stage}, with {percent}% of the packages that arrived and are not put away yet.',
+    'Bottleneck: {stage}, with {percent}% of the packages in the last four stages.',
   'overview.executive.pipeline.withoutArrivals':
     'Packages on the way and open receipts are left out, because you cannot see arrivals.',
   'overview.executive.pipeline.withoutStock':

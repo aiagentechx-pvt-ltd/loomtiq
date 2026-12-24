@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import type { ReceivingMeasures, ReportPeriod } from '@loomtiq/contracts';
+import type { PurchasingMeasuresApi } from '@loomtiq/purchasing/ui';
 import { EmptyState, formatPlainDate, TrendChart } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import { LoadedCard } from './loaded-card';
@@ -15,7 +16,7 @@ function hoursText(medianMinutes: number | null): string | null {
 }
 
 export interface DockToStockCardProps {
-  api: { receivingMeasures: (period: ReportPeriod) => Promise<ReceivingMeasures> };
+  api: Pick<PurchasingMeasuresApi, 'receivingMeasures'>;
 }
 
 /** The median time from gate-in to available stock, week by week, each week named by its Monday. */
