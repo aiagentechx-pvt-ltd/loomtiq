@@ -217,11 +217,12 @@ async function signInAtFloor(ctx: FloorContext, db: IamDatabase, context: FloorS
 export function floorSignIn(db: IamDatabase, options: FloorSignInOptions): BetterAuthPlugin {
   // Made once for the plugin's life: a limit made per request would count nothing.
   const { trustedProxyHops } = options;
-  const limit = createFloorSignInLimit(db, { path: FLOOR_SIGN_IN_PATH, trustedProxyHops });
+  const signInLimit = createFloorSignInLimit(db, { path: FLOOR_SIGN_IN_PATH, trustedProxyHops });
   const setPinLimit = createFloorSignInLimit(db, { path: FLOOR_SET_PIN_PATH, trustedProxyHops });
   return {
     id: 'floor-sign-in',
-    onRequest: async (request) => limit.refuseFlood(request) ?? setPinLimit.refuseFlood(request),
+    onRequest: async (request) =>
+      signInLimit.refuseFlood(request) ?? setPinLimit.refuseFlood(request),
     endpoints: {
       signInFloor: createAuthEndpoint(
         FLOOR_SIGN_IN_PATH,
@@ -230,7 +231,7 @@ export function floorSignIn(db: IamDatabase, options: FloorSignInOptions): Bette
           // Parsed in the handler, so a bad body is the same 401 as a wrong PIN, not a 400 that says which field.
           body: z.record(z.string(), z.unknown()),
         },
-        (ctx) => signInAtFloor(ctx, db, { options, limit }),
+        (ctx) => signInAtFloor(ctx, db, { options, limit: signInLimit }),
       ),
       setFloorPin: createAuthEndpoint(
         FLOOR_SET_PIN_PATH,

@@ -1,7 +1,7 @@
 import type { BetterAuthPlugin } from 'better-auth';
 import { createAddressLimit } from './address-limit.js';
 import { withoutLibraryLimit } from './library-limit.js';
-import { TOKEN_PATH } from './refresh-grace.js';
+import { REVOKE_PATH, TOKEN_PATH } from './refresh-grace.js';
 
 const WINDOW_SECONDS = 60;
 
@@ -13,7 +13,7 @@ const WINDOW_SECONDS = 60;
 const LIMITS = [
   { path: TOKEN_PATH, limit: 200 },
   { path: '/oauth2/authorize', limit: 200 },
-  { path: '/oauth2/revoke', limit: 200 },
+  { path: REVOKE_PATH, limit: 200 },
   // The field app reads it before each of the requests above.
   { path: '/.well-known/openid-configuration', limit: 600 },
 ];
@@ -23,14 +23,14 @@ const LIMITS = [
  * It must stand before `oauthProvider`: the library takes the first plugin with a rule for a path.
  */
 export function providerRequestLimit(options: { trustedProxyHops: number }): BetterAuthPlugin {
-  const refusals = LIMITS.map(({ path, limit }) =>
+  const addressLimits = LIMITS.map(({ path, limit }) =>
     createAddressLimit({ path, limit, windowSeconds: WINDOW_SECONDS, ...options }),
   );
   return {
     id: 'provider-request-limit',
     onRequest: async (request) => {
-      for (const refuse of refusals) {
-        const refusal = refuse(request);
+      for (const refuseFlood of addressLimits) {
+        const refusal = refuseFlood(request);
         if (refusal) {
           return refusal;
         }

@@ -222,6 +222,39 @@ describe('a refresh token sent again after a lost answer (integration)', () => {
     expect(statuses).toEqual([...allowed, 429]);
   });
 
+  it('#901 TC1 a field app refresh is counted once also when the minute began with a web request', async () => {
+    const address = '203.0.113.8';
+    const requestStatus = async (form: Record<string, string>): Promise<number> => {
+      const body = new URLSearchParams(form).toString();
+      return (await send(auth, 'token', { type: formType, body, address })).status;
+    };
+    const refreshStatus = (refreshToken: string) =>
+      requestStatus({
+        grant_type: 'refresh_token',
+        client_id: nativeClientId,
+        refresh_token: refreshToken,
+        resource: audience,
+      });
+    const minuteStart = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(minuteStart);
+    try {
+      expect(await requestStatus({ client_id: webClientId })).toBe(400);
+      clock.mockReturnValue(minuteStart + 50_000);
+      const refreshToken = await signIn(nativeClientId);
+      for (let sent = 1; sent < TOKEN_REQUESTS_PER_MINUTE; sent += 1) {
+        expect(await refreshStatus(refreshToken)).toBe(200);
+      }
+
+      // A new minute for the one count; a second count would have begun with the first refresh and be full.
+      clock.mockReturnValue(minuteStart + 61_000);
+      const nextToken = await signIn(nativeClientId);
+      expect(await refreshStatus(nextToken)).toBe(200);
+      expect(await refreshStatus(nextToken)).toBe(200);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it('#901 TC2 after the window the old token is refused and the family is gone', async () => {
     const old = await signIn(nativeClientId);
     const first = await refreshed(nativeClientId, old);

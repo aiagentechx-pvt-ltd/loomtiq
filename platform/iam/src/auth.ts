@@ -79,7 +79,7 @@ interface RefreshReuse {
   seconds: number;
   /** Runs before every endpoint. */
   before?: ReturnType<typeof refreshGraceHook>;
-  /** Left out: the library's default, on in production. */
+  /** Left out for the strict provider: the library's limits (on in production) and `providerRequestLimit`. When set, neither counts. */
   rateLimit?: { enabled: false };
 }
 
@@ -258,7 +258,7 @@ export function createAuth(db: IamDatabase, env: IamEnv) {
         // Made at the first use: a process that only calls IAM functions never needs it.
         reusing ??= buildAuth(db, env, {
           seconds: NATIVE_REFRESH_REUSE_SECONDS,
-          // The strict provider has counted the request already, in the same counters.
+          // The strict provider has counted the request already.
           rateLimit: { enabled: false },
           iam,
         });

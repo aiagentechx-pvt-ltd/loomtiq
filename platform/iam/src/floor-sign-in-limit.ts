@@ -29,9 +29,10 @@ export interface FloorCaller {
 }
 
 /**
- * How many floor sign-ins, or first PINs (#1220), may start in 10 seconds (#647), each path with its own counts. All handhelds of a site can share one
- * address, so the narrow limit is for each enrolled device and the address has a wide one, which the
- * customer's policy sets. It takes the place of the library's limit, which knows only the address.
+ * How many floor sign-ins (#647) or first PINs (#1220) may start in 10 seconds. Make one for each
+ * path: each has its own counts. All handhelds of a site can share one address, so the narrow limit
+ * is for each enrolled device and the address has a wide one, which the customer's policy sets. It
+ * takes the place of the library's limit, which knows only the address.
  */
 export function createFloorSignInLimit(
   db: IamDatabase,
