@@ -20,6 +20,7 @@ export {
 } from './application/move-to-inspection';
 export { readInspectionRun } from './application/read-inspection-run';
 export { readInspectionSetup } from './application/read-inspection-setup';
+export { readReceiptReleases } from './application/read-receipt-releases';
 export { recordDefectCommand, type RecordDefectFactoryInput } from './application/record-defect';
 export {
   recordReceiptResultCommand,

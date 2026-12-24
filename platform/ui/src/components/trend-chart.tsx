@@ -71,7 +71,9 @@ function ChartTable({
           <tr key={`${category}-${row}`}>
             <th scope="row">{category}</th>
             {series.map((member, index) => (
-              <td key={`${member.label}-${index}`}>{member.values[row]}</td>
+              <td key={`${member.label}-${index}`}>
+                {member.values[row] ?? t('form.trendChart.noValue')}
+              </td>
             ))}
           </tr>
         ))}
@@ -91,8 +93,8 @@ function ChartTable({
 interface Frame {
   series: readonly TrendSeries[];
   categories: readonly string[];
-  /** Each series' values as numbers, for drawing only. */
-  drawn: readonly (readonly number[])[];
+  /** Each series' values as numbers, for drawing only. Null leaves a gap. */
+  drawn: readonly (readonly (number | null)[])[];
   innerWidth: number;
   innerHeight: number;
   yScale: ReturnType<typeof scaleLinear<number>>;
@@ -119,9 +121,11 @@ function buildFrame(props: {
   }
   const innerWidth = Math.max(0, width - MARGIN.left - MARGIN.right);
   const innerHeight = Math.max(0, height - MARGIN.top - MARGIN.bottom);
-  const drawn = series.map((member) => member.values.map(drawingNumber));
+  const drawn = series.map((member) =>
+    member.values.map((value) => (value === null ? null : drawingNumber(value))),
+  );
   const targetNumber = target ? drawingNumber(target.value) : undefined;
-  const everyNumber = [...drawn.flat(), ...(targetNumber === undefined ? [] : [targetNumber])];
+  const everyNumber = [...drawn.flat(), targetNumber ?? null].filter((value) => value !== null);
   const yScale = scaleLinear<number>({
     domain: [Math.min(0, ...everyNumber), Math.max(0, ...everyNumber)],
     range: [innerHeight, 0],
@@ -163,8 +167,8 @@ function Columns({ frame }: { frame: Frame }) {
   const zeroY = yScale(0);
   return series.map((member, seriesIndex) =>
     categories.map((category, row) => {
-      const value = drawn[seriesIndex]?.[row] ?? 0;
-      return (
+      const value = drawn[seriesIndex]?.[row] ?? null;
+      return value === null ? null : (
         <Bar
           key={`${seriesIndex}-${category}-${row}`}
           x={xOf(category) + (groupScale(seriesIndex) ?? 0)}
@@ -185,18 +189,18 @@ function Lines({ frame }: { frame: Frame }) {
   return series.map((member, seriesIndex) => {
     const mark = chartSeriesMarks[seriesIndex];
     const colour = `var(--lq-chart-series-${seriesIndex + 1})`;
-    const points = categories.map((category, row) => ({
-      category,
-      x: xOf(category),
-      y: yScale(drawn[seriesIndex]?.[row] ?? 0),
-      row,
-    }));
+    const points = categories.map((category, row) => {
+      const value = drawn[seriesIndex]?.[row] ?? null;
+      return { category, x: xOf(category), y: value === null ? null : yScale(value), row };
+    });
     return (
       <g key={`${member.label}-${seriesIndex}`} style={{ color: colour }}>
         <LinePath
           data={points}
           x={(point) => point.x}
-          y={(point) => point.y}
+          // The 0 is never drawn: `defined` leaves such a point out.
+          y={(point) => point.y ?? 0}
+          defined={(point) => point.y !== null}
           fill="none"
           style={{
             stroke: colour,
@@ -204,17 +208,19 @@ function Lines({ frame }: { frame: Frame }) {
             strokeDasharray: mark?.dashArray,
           }}
         />
-        {points.map((point) => (
-          <MarkerGlyph
-            key={point.category + point.row}
-            marker={mark?.marker ?? 'circle'}
-            x={point.x}
-            y={point.y}
-            radius={MARKER_RADIUS}
-          >
-            <title>{`${point.category} · ${member.label} · ${member.values[point.row]}`}</title>
-          </MarkerGlyph>
-        ))}
+        {points.map(({ category, x, y, row }) =>
+          y === null ? null : (
+            <MarkerGlyph
+              key={category + row}
+              marker={mark?.marker ?? 'circle'}
+              x={x}
+              y={y}
+              radius={MARKER_RADIUS}
+            >
+              <title>{`${category} · ${member.label} · ${member.values[row]}`}</title>
+            </MarkerGlyph>
+          ),
+        )}
       </g>
     );
   });

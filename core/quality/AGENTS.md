@@ -20,4 +20,6 @@ Results are stored in `unit_result`, `lot_result`, `result_measure`, `dispositio
 
 Reading a run (`application/read-inspection-run.ts`) scores an open unit from lines already read, through `scoreLines` in `application/scoring-support.ts`, the same path as a finish; `infra/inspection-queries.ts` holds its reads and the grouped unit counts of the worklist.
 
+The dashboard's figures (`application/read-measures.ts`, `application/read-receipt-releases.ts`, `infra/measure-queries.ts`) are one statement each, however many decisions or receipts they cover. The route reads the business date before the read's transaction opens.
+
 Finishing a unit (`application/finish-unit.ts`) locks the unit row first, like a capture. Finishing an inspection (`application/finish-inspection.ts`) locks the request row, then the inspection row, then every unit row, and checks the request's version. Both score through `application/scoring-support.ts` with the parameters the inspection stored, never the pack's current ones, and refuse a method whose registered version differs from the stored one. A unit is scored from its current lines; the lot is scored from the finished units' stored figures, never from their lines. Both need the `standards` and `scoringMethods` ports and throw naming the one that is missing.

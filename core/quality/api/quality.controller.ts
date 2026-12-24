@@ -43,6 +43,7 @@ import {
   requestView,
 } from '../domain/permissions';
 import type { QualityDeps } from './deps';
+import { readerOf } from './read-session';
 import { signedInWithBranch, type QualityRequest, type SignedIn } from './request';
 import { QUALITY_DEPS } from './tokens';
 import { WriteErrorFilter } from './write-error.filter';
@@ -55,19 +56,25 @@ export class QualityController {
   @Get('worklist')
   @RequirePermission(permissionKey(requestView))
   async worklist(@Req() request: QualityRequest, @Query() query: unknown) {
-    return { ['data']: await readWorklist(this.reader(request), query) };
+    return {
+      ['data']: await readWorklist(this.reader(request), query),
+    };
   }
 
   @Get('requests/:requestId')
   @RequirePermission(permissionKey(requestView))
   async request(@Req() request: QualityRequest, @Param('requestId') requestId: string) {
-    return { ['data']: await readRequest(this.reader(request), requestId) };
+    return {
+      ['data']: await readRequest(this.reader(request), requestId),
+    };
   }
 
   @Get('requests/:requestId/findings')
   @RequirePermission(permissionKey(requestView))
   async findings(@Req() request: QualityRequest, @Param('requestId') requestId: string) {
-    return { ['data']: await readRequestFindings(this.reader(request), requestId) };
+    return {
+      ['data']: await readRequestFindings(this.reader(request), requestId),
+    };
   }
 
   @Post('requests/:requestId/disposition')
@@ -161,7 +168,9 @@ export class QualityController {
   @Get('requests/:requestId/inspection')
   @RequirePermission(permissionKey(inspectionView))
   async inspectionRun(@Req() request: QualityRequest, @Param('requestId') requestId: string) {
-    return { ['data']: await readInspectionRun(this.reader(request), requestId) };
+    return {
+      ['data']: await readInspectionRun(this.reader(request), requestId),
+    };
   }
 
   @Post('requests/:requestId/inspection/start')
@@ -280,14 +289,7 @@ export class QualityController {
   }
 
   private reader(request: QualityRequest): QualityReader {
-    const principal = signedInWithBranch(request);
-    return {
-      db: this.deps.db,
-      auth: principal.auth,
-      resolver: this.deps.resolver,
-      branchId: principal.branchId,
-      ports: this.deps.ports,
-    };
+    return readerOf(signedInWithBranch(request), this.deps);
   }
 }
 
