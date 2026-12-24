@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useEffect } from 'react';
 import {
   Button,
   EmptyState,
@@ -17,12 +17,22 @@ import { stateTilesOf, type StateTile } from './state-tiles';
 
 const OTHER_UNITS_SEPARATOR = ' · ';
 
+/** How the card's read stands, with the states it shows once it is ready. */
+export type StockByStateRead = ReturnType<typeof useLoaded<StateTile[]>>;
+
 export interface StockByStateCardProps {
   api: InventoryReadApi;
   /** Called with the state's key; the app opens the stock explorer filtered to it. */
   onOpenState: (stateKey: string) => void;
   /** Called by the Open stock explorer link; without it the link is not drawn. */
   onOpenStock?: () => void;
+  /** Called by Try again after a failed read; the app then mounts the card anew. Without it there is no button. */
+  onRetry?: () => void;
+  /**
+   * Called with the card's read while it loads and again when it changes, so that a page can save the
+   * figures the card shows. Wrap it in `useCallback`: a new function is called with the same read again.
+   */
+  onRead?: (read: StockByStateRead) => void;
 }
 
 async function loadStateTiles(api: InventoryReadApi): Promise<StateTile[]> {
@@ -61,12 +71,16 @@ function StateRows(props: {
 function StateBody(props: StockByStateCardProps) {
   const load = useCallback(() => loadStateTiles(props.api), [props.api]);
   const tiles = useLoaded(load);
+  const { onRead } = props;
+  useEffect(() => {
+    onRead?.(tiles);
+  }, [onRead, tiles]);
 
   if (tiles.kind === 'loading') {
     return <LoadingState />;
   }
   if (tiles.kind === 'failed') {
-    return <ErrorState titleKey="inventory.error.load" />;
+    return <ErrorState titleKey="inventory.error.load" onRetry={props.onRetry} />;
   }
   if (tiles.value.length === 0) {
     return <EmptyState kind="nothing-yet" titleKey="inventory.home.empty" compact />;
