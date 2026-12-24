@@ -544,6 +544,12 @@ describe('purchasing reads', () => {
     expect(inboundSummarySchema.safeParse({ ...summary, activeTotal: null }).success).toBe(false);
   });
 
+  it('#1270 TC4 reads a board row with and without the start of its review', () => {
+    const inReview = { ...fullRow, reviewStartedAt: '2026-12-10T09:30:00.000Z' };
+    expect(inboundBoardRowSchema.parse(fullRow)).toEqual(fullRow);
+    expect(inboundBoardRowSchema.parse(inReview)).toEqual(inReview);
+  });
+
   it('#741 TC5 types a row and a summary with the new fields', () => {
     const row: InboundBoardRow = inboundBoardRowSchema.parse(fullRow);
     const parsed: InboundSummary = inboundSummarySchema.parse(summary);
