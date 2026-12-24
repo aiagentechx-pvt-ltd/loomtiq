@@ -1,5 +1,5 @@
 {
-  "id": "877fa704-68cd-4dfc-b216-6a655aff8b71",
+  "id": "bd67cc4a-9b42-4c57-ad70-1efb82f55745",
   "prevId": "4bf95fcb-0fc5-4ccd-9e1b-3928d04605be",
   "version": "7",
   "dialect": "postgresql",
@@ -1437,6 +1437,33 @@
             },
             {
               "expression": "started_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "run_started_idx": {
+          "name": "run_started_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "started_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"

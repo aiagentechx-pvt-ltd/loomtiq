@@ -39,6 +39,16 @@ const store = <T>(write: (tx: AppDatabase) => Promise<T>) =>
 const storeRun = (connectionId: string, values: NewRun = {}) =>
   store((tx) => insertRun(tx, home(), { finishedAt, leaseUntil: null, ...values, connectionId }));
 
+/** Another branch with a connection, a delivery in error and a run. */
+async function connectSecondBranch() {
+  const branchId = branchOf(home(), 1);
+  const { connectionId } = await connectBranch({ name: 'Connection B' }, branchId);
+  const deliveryId = await store((tx) =>
+    insertDelivery(tx, home(), { ...inError, connectionId, branchId, flowKey: 'transfer' }),
+  );
+  return { connectionId, deliveryId, runId: await storeRun(connectionId, { branchId }) };
+}
+
 const list = async (query: Record<string, string> = {}) =>
   deliveriesSchema.parse(await readDeliveries(reader(), query));
 const detailOf = async (deliveryId: string) =>
@@ -90,14 +100,7 @@ describe('reading the deliveries', () => {
     const connectionId = await connectedToSend();
     const failed = await queueTransfer(connectionId, inError);
     await queueTransfer(connectionId, { ...inError, flowKey: 'adjustment' });
-    const other = await connectBranch({ name: 'Connection B' }, branchOf(home(), 1));
-    await store((tx) =>
-      insertDelivery(tx, home(), {
-        ...inError,
-        connectionId: other.connectionId,
-        branchId: branchOf(home(), 1),
-      }),
-    );
+    await connectSecondBranch();
 
     const { rows, openCount } = await list({ connectionId, flowKey: 'transfer' });
 
@@ -130,7 +133,7 @@ describe('reading the deliveries', () => {
     ['pageToken', { pageToken: 'next' }],
     ['connectionId', { connectionId: 'a' }],
   ])('#498 TC4 refuses a query whose %s is not valid', async (field, query) => {
-    expect(await refusalOf(Promise.resolve().then(() => list(query)))).toMatchObject({
+    expect(await refusalOf(list(query))).toMatchObject({
       fields: [{ field }],
     });
   });
@@ -192,25 +195,21 @@ describe('reading the deliveries', () => {
     });
   });
 
-  it('#498 TC7 finds no delivery of another branch, and none for an address that is no id', async () => {
+  it.each([
+    ['of another branch', (ofHome: string) => ofHome],
+    ['for an address that is no id', () => 'no-id'],
+  ])('#498 TC7 finds no delivery %s', async (_reason, addressOf) => {
     const deliveryId = await queueTransfer(await connectedToSend(), inError);
     const elsewhere = reader(home().users.branch[1]);
 
-    for (const refused of [readDelivery(elsewhere, deliveryId), readDelivery(reader(), 'no-id')]) {
-      expect(await refusalOf(refused)).toMatchObject({
-        code: integrationOperationErrors.deliveryNotFound.code,
-      });
-    }
-    expect(await readDeliveries(elsewhere, {})).toEqual({
-      rows: [],
-      nextPageToken: null,
-      openCount: 0,
+    expect(await refusalOf(readDelivery(elsewhere, addressOf(deliveryId)))).toMatchObject({
+      code: integrationOperationErrors.deliveryNotFound.code,
     });
   });
 });
 
 describe('reading the runs', () => {
-  it('#498 TC5 counts the attempts of a run in one row', async () => {
+  it('#498 TC5 shows a run with its connection, its times and its counts', async () => {
     const connectionId = await connectedToSend();
     const runId = await storeRun(connectionId, { read: 4, sent: 2, failed: 1, notRouted: 1 });
 
@@ -249,11 +248,19 @@ describe('reading the runs', () => {
   });
 
   it('#498 TC5 lists only the runs of the connection that is asked for', async () => {
-    await storeRun(await connectedToSend());
+    const connectionId = await connectedToSend();
+    const runId = await storeRun(connectionId);
+    await connectSecondBranch();
 
-    const { rows } = await runs({ since: startedAt.toISOString(), connectionId: uuidv7() });
+    const { rows } = await runs({ since: startedAt.toISOString(), connectionId });
 
-    expect(rows).toEqual([]);
+    expect(rows.map((row) => row.runId)).toEqual([runId]);
+  });
+
+  it('#498 TC5 refuses an instant that the database does not know', async () => {
+    const query = { since: '0000-01-01T00:00:00Z' };
+
+    expect(await refusalOf(runs(query))).toMatchObject({ fields: [{ field: 'since' }] });
   });
 });
 
@@ -319,31 +326,52 @@ describe('reading the health', () => {
       ],
     });
   });
+});
 
-  it('#498 TC7 shows only the connection of their branch to a branch user', async () => {
-    await connected('transfer');
+describe('the branch of the person who reads', () => {
+  it('#498 TC7 shows a branch user the deliveries, the runs and the health of their branch only', async () => {
+    const connectionId = await connectedToSend();
+    await queueTransfer(connectionId, inError);
+    await storeRun(connectionId);
+    const second = await connectSecondBranch();
+    const branchUser = reader(home().users.branch[1]);
 
-    expect((await readHealth(reader(home().users.branch[1]), now)).rows).toEqual([]);
+    const deliveries = await readDeliveries(branchUser, {});
+    const { rows: runRows } = await readRuns(branchUser, { since: startedAt.toISOString() });
+    const { rows: healthRows } = await readHealth(branchUser, now);
+
+    expect(deliveries.rows.map(({ deliveryId }) => deliveryId)).toEqual([second.deliveryId]);
+    expect(deliveries.openCount).toBe(1);
+    expect(runRows.map(({ runId }) => runId)).toEqual([second.runId]);
+    expect(healthRows).toEqual([
+      expect.objectContaining({
+        connection: { id: second.connectionId, name: 'Connection B' },
+        openErrors: 1,
+      }),
+    ]);
   });
 });
 
 describe('the statements of the reads', () => {
   it('#498 TC7 are as many for ten deliveries of two connections as for one', async () => {
-    const connectionId = await connected('transfer');
-    await queueTransfer(connectionId, inError);
+    const connectionId = await connectedToSend();
+    const deliveryId = await queueTransfer(connectionId, inError);
     const counting = countingDatabase(database.appUrl, 1);
     const statements = async () => {
       counting.reset();
       const caller = { ...reader(), db: counting.db };
       await readDeliveries(caller, {});
+      await readDelivery(caller, deliveryId);
+      await readRuns(caller, { since: startedAt.toISOString() });
       await readHealth(caller, now);
       return counting.statements();
     };
     try {
       const forOne = await statements();
-      await connectBranch({ name: 'Connection B' }, branchOf(home(), 1));
-      for (let index = 0; index < 9; index += 1) {
+      await connectSecondBranch();
+      for (let index = 0; index < 8; index += 1) {
         await queueTransfer(connectionId, inError);
+        await storeRun(connectionId);
       }
 
       expect(await statements()).toBe(forOne);

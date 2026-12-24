@@ -31,14 +31,14 @@ function flowsOf(
     const isOfFlow = (row: Pick<OpenErrors, 'connectionId' | 'flowKey'>) =>
       row.connectionId === id && row.flowKey === kind;
     const errorCount = openErrors.find(isOfFlow)?.deliveries ?? 0;
-    return flows.filter(isOfFlow).map(({ state, lastSentAt, sentSince }) => ({
+    return flows.filter(isOfFlow).map(({ state, lastSentAt, sentCount }) => ({
       flowKey: kind,
       health: flowHealth({
         state,
         isConnectionPaused: connectionState === 'paused',
         openErrors: errorCount,
       }),
-      sentLast24h: sentSince ?? 0,
+      sentLast24h: sentCount ?? 0,
       openErrors: errorCount,
       lastSentAt: lastSentAt?.toISOString() ?? null,
     }));
@@ -53,7 +53,11 @@ function healthOf(connection: ConnectionRow, facts: HealthFacts): ConnectionHeal
     throw new Error(`Branch ${connection.branchId} of connection ${connection.id} has no code.`);
   }
   const flows = flowsOf(connection, facts);
-  const lastSent = flows.flatMap(({ lastSentAt }) => lastSentAt ?? []).sort();
+  // Instants in UTC sort as text.
+  const sentInstants = flows
+    .map(({ lastSentAt }) => lastSentAt)
+    .filter((at) => at !== null)
+    .sort();
   return {
     connection: { id: connection.id, name: connection.name },
     adapterKey: connection.adapterKey,
@@ -61,7 +65,7 @@ function healthOf(connection: ConnectionRow, facts: HealthFacts): ConnectionHeal
     paused: connection.state === 'paused',
     sentLast24h: total(flows.map(({ sentLast24h }) => sentLast24h)),
     openErrors: total(flows.map(({ openErrors }) => openErrors)),
-    lastSentAt: lastSent.at(-1) ?? null,
+    lastSentAt: sentInstants.at(-1) ?? null,
     flows,
   };
 }

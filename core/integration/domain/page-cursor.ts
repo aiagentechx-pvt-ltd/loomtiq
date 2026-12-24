@@ -12,12 +12,13 @@ export type DeliveryCursor = z.output<typeof deliveryCursorSchema>;
 export const encodeDeliveryCursor = (place: DeliveryCursor): string =>
   Buffer.from(JSON.stringify(place)).toString('base64url');
 
-/** Null when the token is not one that `encodeDeliveryCursor` made. */
+/** Null when the token holds no valid place. */
 export function decodeDeliveryCursor(token: string): DeliveryCursor | null {
   try {
     const place: unknown = JSON.parse(Buffer.from(token, 'base64url').toString());
     return deliveryCursorSchema.safeParse(place).data ?? null;
   } catch {
+    // It is no JSON, so it is no page token: the caller refuses it.
     return null;
   }
 }

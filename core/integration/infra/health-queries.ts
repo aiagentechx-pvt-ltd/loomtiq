@@ -10,8 +10,8 @@ import { flow } from './schema';
 export type FlowWithSent = Pick<FlowRow, 'connectionId' | 'flowKey' | 'state'> & {
   /** Null when it sent nothing yet. */
   readonly lastSentAt: Date | null;
-  /** Null when it sent nothing since the instant. */
-  readonly sentSince: number | null;
+  /** Documents sent since the instant that is asked for. Null when there were none. */
+  readonly sentCount: number | null;
 };
 
 /**
@@ -39,13 +39,14 @@ export function findFlowsWithSent(tx: AppDatabase, since: Date): Promise<FlowWit
     .where(and(isSentByFlow, gte(delivery.updatedAt, since)))
     .groupBy(delivery.connectionId)
     .as('recent');
+  // The subqueries match the flow already. The joins need a condition all the same.
   return tx
     .select({
       connectionId: flow.connectionId,
       flowKey: flow.flowKey,
       state: flow.state,
       lastSentAt: last.sentAt,
-      sentSince: recent.deliveries,
+      sentCount: recent.deliveries,
     })
     .from(flow)
     .leftJoinLateral(last, eq(last.connectionId, flow.connectionId))

@@ -37,7 +37,7 @@ function placeOf(pageToken: string | undefined) {
   return { queuedAt: new Date(place.queuedAt), deliveryId: place.deliveryId };
 }
 
-const listedDelivery = (row: ListedDelivery): DeliveryRowView => ({
+const deliveryRowOf = (row: ListedDelivery): DeliveryRowView => ({
   deliveryId: row.id,
   connection: { id: row.connectionId, name: row.connectionName },
   flowKey: row.flowKey,
@@ -69,7 +69,7 @@ export function readDeliveries(caller: DeliveryReader, query: unknown): Promise<
     const page = found.slice(0, pageSize);
     const last = page.at(-1);
     return {
-      rows: page.map(listedDelivery),
+      rows: page.map(deliveryRowOf),
       nextPageToken:
         last && found.length > pageSize
           ? encodeDeliveryCursor({ queuedAt: last.createdAt.toISOString(), deliveryId: last.id })
@@ -124,7 +124,7 @@ export function readDelivery(caller: DeliveryReader, deliveryId: string): Promis
     const attempts = await findAttempts(tx, deliveryId);
     const { closedById, closedByName } = found;
     return {
-      ...listedDelivery({ ...found, lastAttemptAt: attempts.at(-1)?.finishedAt ?? null }),
+      ...deliveryRowOf({ ...found, lastAttemptAt: attempts.at(-1)?.finishedAt ?? null }),
       record: found.record,
       externalReference: externalReferenceOf(found),
       closedBy:

@@ -59,6 +59,7 @@ export const run = integration.table(
       .on(table.tenantId, table.connectionId)
       .where(sql`${table.finishedAt} is null`),
     index('run_connection_started_idx').on(table.tenantId, table.connectionId, table.startedAt),
+    index('run_started_idx').on(table.tenantId, table.startedAt, table.id),
     connectionForeignKey('run_connection_fk', table),
     check('run_kind_chk', checkInList(table.kind, runKinds)),
     check('run_finished_chk', sql`${table.finishedAt} >= ${table.startedAt}`),
@@ -212,7 +213,8 @@ export const delivery = integration.table(
       table.createdAt,
       table.id,
     ),
-    // Both serve reads that delivered rows, which are never deleted, would slow down each month.
+    // Delivered rows are never deleted, so the table only grows. These keep the delivery list and the
+    // health read fast.
     index('delivery_list_idx').on(table.tenantId, table.status, table.createdAt, table.id),
     index('delivery_flow_sent_idx').on(
       table.tenantId,

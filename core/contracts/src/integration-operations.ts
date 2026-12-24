@@ -144,7 +144,7 @@ export const attemptSchema = z.object({
 });
 
 export const deliveryDetailSchema = deliveryRowSchema.extend({
-  /** Null when it could not be built. The message says why. */
+  /** Null while it is not built. In status `error` the message says why; a retry clears the message. */
   record: outboundRecordSchema.nullable(),
   externalReference: externalReferenceSchema.nullable(),
   closedBy: person.nullable(),
@@ -177,7 +177,12 @@ export const markPostedManuallySchema = z.object({
 export const deliveryActionResultSchema = z.object({ commandId, deliveryIds: z.array(id) });
 
 /** Newest first, and no more than `runsShownMax`. */
-export const runsQuerySchema = z.object({ connectionId: id.optional(), since: z.iso.datetime() });
+export const runsQuerySchema = z.object({
+  connectionId: id.optional(),
+  since: z.iso
+    .datetime()
+    .refine((instant) => !instant.startsWith('0000-'), 'The database has no year 0.'),
+});
 /**
  * One pass of a worker over a connection: a pass of the intake and sending worker, or a stock check.
  * It counts what it read, sent, failed and could not route. Finished-at is null while the run is open.

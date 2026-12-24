@@ -1,2 +1,0 @@
-CREATE INDEX "delivery_list_idx" ON "integration"."delivery" USING btree ("tenant_id","status","created_at","id");--> statement-breakpoint
-CREATE INDEX "delivery_flow_sent_idx" ON "integration"."delivery" USING btree ("tenant_id","connection_id","flow_key","status","updated_at");
