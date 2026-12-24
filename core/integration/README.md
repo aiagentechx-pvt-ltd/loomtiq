@@ -39,21 +39,35 @@ The module sends the stock documents of a branch to the external system that kee
 
 ## Routes
 
-| Route                                                   | Permission                    | What it does                                                                                                                                                                |
-| ------------------------------------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /v1/integration/adapters`                          | `integration.connection.view` | The adapters this deployment installs, with the settings form of each.                                                                                                      |
-| `GET /v1/integration/connections`                       | `integration.connection.view` | The connections of the caller's branches, each with its flows.                                                                                                              |
-| `POST /v1/integration/connections/{id}/test`            | `integration.connection.save` | Tries the adapter with the stored settings and answers its steps. Stores nothing.                                                                                           |
-| `POST /v1/integration/connections`                      | `integration.connection.save` | Connects the active branch. Every flow of the adapter starts off.                                                                                                           |
-| `POST /v1/integration/connections/{id}`                 | `integration.connection.save` | Changes the name, the settings, the sandbox switch, the waits and the limits. The adapter never changes.                                                                    |
-| `POST /v1/integration/connections/{id}/state`           | `integration.connection.save` | Pauses or resumes the connection. While paused, documents queue and are not sent.                                                                                           |
-| `GET /v1/integration/connections/{id}/unit-mappings`    | `integration.mapping.view`    | The unit mappings in force, with who saved them and when.                                                                                                                   |
-| `POST /v1/integration/connections/{id}/unit-mappings`   | `integration.mapping.save`    | Saves the whole set of unit mappings as a new version. The `version` it answers is the connection's, raised by one, not the set's: read the set again before the next save. |
-| `POST /v1/integration/connections/{id}/flows/{flowKey}` | `integration.connection.save` | Switches one flow on, paused or off, and raises the connection's version.                                                                                                   |
+| Route                                                           | Permission                        | What it does                                                                                                                                                                |
+| --------------------------------------------------------------- | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /v1/integration/adapters`                                  | `integration.connection.view`     | The adapters this deployment installs, with the settings form of each.                                                                                                      |
+| `GET /v1/integration/connections`                               | `integration.connection.view`     | The connections of the caller's branches, each with its flows.                                                                                                              |
+| `POST /v1/integration/connections/{id}/test`                    | `integration.connection.save`     | Tries the adapter with the stored settings and answers its steps. Stores nothing.                                                                                           |
+| `POST /v1/integration/connections`                              | `integration.connection.save`     | Connects the active branch. Every flow of the adapter starts off.                                                                                                           |
+| `POST /v1/integration/connections/{id}`                         | `integration.connection.save`     | Changes the name, the settings, the sandbox switch, the waits and the limits. The adapter never changes.                                                                    |
+| `POST /v1/integration/connections/{id}/state`                   | `integration.connection.save`     | Pauses or resumes the connection. While paused, documents queue and are not sent.                                                                                           |
+| `GET /v1/integration/connections/{id}/unit-mappings`            | `integration.mapping.view`        | The unit mappings in force, with who saved them and when.                                                                                                                   |
+| `POST /v1/integration/connections/{id}/unit-mappings`           | `integration.mapping.save`        | Saves the whole set of unit mappings as a new version. The `version` it answers is the connection's, raised by one, not the set's: read the set again before the next save. |
+| `POST /v1/integration/connections/{id}/flows/{flowKey}`         | `integration.connection.save`     | Switches one flow on, paused or off, and raises the connection's version.                                                                                                   |
+| `POST /v1/integration/connections/{id}/stock-snapshots/preview` | `integration.reconciliation.save` | Names the problems of an uploaded stock file. Stores nothing.                                                                                                               |
+| `POST /v1/integration/connections/{id}/stock-snapshots`         | `integration.reconciliation.save` | Stores an uploaded stock file with its lines. Refuses a file with any problem.                                                                                              |
 
 A change finds its connection by id in any branch of the caller's scope, not only the active one. The api host does not register the module yet (#501), so these routes are not served until then.
 
-A refusal of this module answers 422 with a code of `integrationSetupErrors` in `@loomtiq/contracts`. A body that does not fit its schema or its address answers 400 (`WRITE-001`), a command id that is used again with other content 409 (`idempotency_conflict`), and a create without an active branch 403 (`AUTH-006`).
+A refusal of this module answers 422 with a code of `integrationSetupErrors` or `integrationOperationErrors` in `@loomtiq/contracts`. A body that does not fit its schema or its address answers 400 (`WRITE-001`), a command id that is used again with other content 409 (`idempotency_conflict`), and a create without an active branch 403 (`AUTH-006`).
+
+## Stock files
+
+A form upload with the fields `file`, `takenAt` and, for an import, `commandId`. At most 5 MB and 20,000 rows.
+
+- CSV or XLSX, told apart by the file's first bytes. A CSV is comma separated, in UTF-8, with a point before the decimals. An XLSX is read from its first sheet.
+- The headings are those of `stockSnapshotHeaders` in `@loomtiq/contracts`, in any order. Other columns are ignored.
+- Codes are loomtiq's, and match whatever their case. An item and location may appear once.
+- An item or location that loomtiq does not know is not a problem of the file: the stock check lists it as only there.
+- A CSV in another encoding is refused, because its codes would be stored with letters replaced.
+- In an XLSX, a code that became a date or a formula error is a problem of its row.
+- In an XLSX, a code of digits only must be stored as text. Stored as a number it has already lost its leading zeros.
 
 ## Ports and adapters
 
@@ -108,4 +122,10 @@ The screens are in `ui/` and talk to the server through one port, `IntegrationAp
 | `not_routed` for an event                               | Its movement type is in neither table of the design's section 5, or its event name is unknown. Nothing is sent. Add the type to `domain/routing.ts` once the design says where it goes. |
 | "The receipt names no goods receipt."                   | Stock was entered by hand as a receipt, or such a receipt was reversed. The external system cannot take it: ignore the delivery, or post it there and mark it posted.                   |
 | "Goods receipt … was posted by movement …"              | A hand-made receipt names a goods receipt that another movement posted. Ignore the delivery.                                                                                            |
+| `stock_snapshot_invalid`                                | The stock file has problems. Preview it: each problem names its row, field and value.                                                                                                   |
+| `stock_snapshot_headers_wrong`                          | A heading is missing or spelled differently. No row was read.                                                                                                                           |
+| `stock_snapshot_too_large`                              | The file has more than 20,000 rows. No row was read.                                                                                                                                    |
+| `stock_snapshot_row_repeated`                           | The file has this item and location twice, which may differ only in case. Add the rows up before the upload.                                                                            |
+| `stock_snapshot_row_repeated` after a clean preview     | Two codes differ only in a letter that the database reads as the same, such as a dotted capital I. Give one of them another code.                                                       |
+| `stock_snapshot_taken_in_future`                        | The time the stock was read is after the server's clock.                                                                                                                                |
 | `42501` when a stock file or check is updated           | Both are append-only. Upload the file again, or run a new check.                                                                                                                        |

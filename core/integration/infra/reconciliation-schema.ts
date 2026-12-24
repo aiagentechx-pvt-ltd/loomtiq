@@ -24,7 +24,9 @@ import { branchScopeColumns } from '@loomtiq/tenancy';
 import { checkInList, codeOfLength, textOfLength } from './check-sql';
 import { connectionForeignKey, integration } from './schema';
 
-const FILE_NAME_LENGTH_MAX = 200;
+export const FILE_NAME_LENGTH_MAX = 200;
+/** One line per item and location in a file, whatever the case of the codes. */
+export const SNAPSHOT_ITEM_LOCATION_INDEX = 'stock_snapshot_line_item_location_uidx';
 
 const instant = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
 
@@ -91,7 +93,7 @@ export const stockSnapshotLine = integration.table(
     quantityUnit: text('quantity_unit').notNull(),
   },
   (table) => [
-    uniqueIndex('stock_snapshot_line_item_location_uidx').on(
+    uniqueIndex(SNAPSHOT_ITEM_LOCATION_INDEX).on(
       table.tenantId,
       table.snapshotId,
       sql`lower(${table.itemCode})`,
