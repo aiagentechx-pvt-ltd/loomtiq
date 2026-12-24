@@ -18,7 +18,7 @@ Every movement passes `assertStockNotFrozen` in `storeMoveLedger` or `storeInbou
 
 Shared move helpers live in `application/move-stock.ts`. Status change, placement (`postPlacement` / `place-stock.ts`) and sink posting (`postSinkLines` / `sink-stock.ts`) use them for keys and the ledger; do not copy ledger writes into a new posting file. Inbound creates (`create-stock.ts`) are shared by receipt and opening balance; both leave the virtual side's balance untouched. Opening balance (`postOpening` / `opening-balance.ts`) creates keys like a receipt, from the virtual `opening` location. A production report (`postProduction` / `production-report.ts`) posts consumption (sink shape) and output (inbound shape) in one movement; genealogy of which inputs made which outputs arrives in M2. A reversal (`postReversal` / `reverse-movement.ts`) mirrors a posted movement's lines and nets balances to zero; at most one reversal per original (unique index). It labels each prepared base quantity with the item's base unit (via `ports.unitCodes`), not the entered unit. The ledger returns `reversalOf` and keeps a source document that has a type even when its id is null.
 
-To read known outbox events again, such as on a retry, use `readOutboxEventsByIds`: it leaves out an id the caller cannot see.
+To read known outbox events again, such as on a retry, use `readOutboxEventsByIds`: it leaves out an id the caller cannot see. `readVariantCodes` and `readLotCodes` (`application/read-codes.ts`) give the codes of the ids an event names, the same way.
 
 Only the posting writes movements and movement lines. Those tables are append-only: the application role may insert, never update or delete.
 
