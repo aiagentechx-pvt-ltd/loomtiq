@@ -24,6 +24,8 @@
             "platform-quantity",
             "platform-tenancy",
             "platform-auth",
+            "platform-audit",
+            "platform-write",
             "core-contracts",
             "platform-decimal"
           ],
