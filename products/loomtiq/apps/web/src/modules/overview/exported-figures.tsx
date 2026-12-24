@@ -10,7 +10,7 @@ import {
 import type { ExportedPart, ExportRow, FiguresOnPage, ShownFigures } from './executive-export';
 
 /** Null takes the part off the page. */
-type TellPage = (part: ExportedPart, shown: ShownFigures | null) => void;
+export type TellPage = (part: ExportedPart, shown: ShownFigures | null) => void;
 
 const TellPageContext = createContext<TellPage | null>(null);
 
@@ -25,15 +25,19 @@ export function ExportedFigures({
   return <TellPageContext value={tellPage}>{children}</TellPageContext>;
 }
 
-/** The figures that are on the page now, and whether all of them have loaded or failed. */
+/** The figures on the page now, when the last of them came, and whether all have loaded or failed. */
 export function useFiguresOnPage() {
   const [figures, setFigures] = useState<FiguresOnPage>({});
+  const [readAt, setReadAt] = useState(() => new Date());
   const tellPage = useCallback<TellPage>((part, shown) => {
     setFigures((previous) => ({ ...previous, [part]: shown ?? undefined }));
+    if (shown?.kind === 'ready') {
+      setReadAt(new Date());
+    }
   }, []);
-  const shown = Object.values(figures).filter((part) => part !== undefined);
-  const isComplete = shown.length > 0 && shown.every(({ kind }) => kind !== 'loading');
-  return { figures, tellPage, isComplete };
+  const partsOnPage = Object.values(figures).filter((shown) => shown !== undefined);
+  const isComplete = partsOnPage.length > 0 && partsOnPage.every(({ kind }) => kind !== 'loading');
+  return { figures, readAt, tellPage, isComplete };
 }
 
 type PartRead<Value> = { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; value: Value };

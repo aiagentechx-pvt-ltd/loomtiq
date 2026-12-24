@@ -12,10 +12,11 @@ export function useExecutiveExport(period?: ReportPeriod) {
   const t = useMessages();
   const { timeZone } = useBranchClock();
   const { menu } = useSession();
-  const { figures, tellPage, isComplete } = useFiguresOnPage();
+  const { figures, readAt, tellPage, isComplete } = useFiguresOnPage();
   const branchId = menu?.activeBranchId;
   const saveFigures = () => {
-    const businessDate = todayPlainDate(timeZone);
+    // The day the figures were read: a page left open overnight still shows those of the day before.
+    const businessDate = todayPlainDate(timeZone, readAt);
     downloadFile({
       fileName: `executive-mis-${businessDate}.csv`,
       contentType: 'text/csv;charset=utf-8',

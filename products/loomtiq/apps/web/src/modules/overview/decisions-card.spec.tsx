@@ -10,6 +10,7 @@ import {
   waitingLot,
 } from './decision-samples';
 import { DecisionsCard, type DecisionsCardProps } from './decisions-card';
+import { ExportedFigures, type TellPage } from './exported-figures';
 
 /** Each list as its server sends it, with rows that need no decision among the others. */
 function listsWith() {
@@ -120,6 +121,38 @@ describe('decisions card', () => {
 
     expect(await rowTexts()).toHaveLength(5);
     expect(screen.getByText(/older decision may be missing/)).toBeVisible();
+  });
+
+  it('#1285 TC3 exports that a list was longer than what was read, and which branches it covers', async () => {
+    const { lotApi, countApi } = listsWith();
+    lotApi.worklist.mockResolvedValue({
+      rows: [waitingLot],
+      nextPageToken: 'next',
+      countsByState: [],
+    });
+    const tellPage = vi.fn<TellPage>();
+    render(
+      <UiKitProvider timeZone="UTC">
+        <ExportedFigures tellPage={tellPage}>
+          <DecisionsCard
+            lotApi={lotApi}
+            countApi={countApi}
+            rights={{ canDecideLots: true, canOpenReceipts: true }}
+            onOpenPath={vi.fn()}
+          />
+        </ExportedFigures>
+      </UiKitProvider>,
+    );
+    await rowTexts();
+
+    const [part, shown] = tellPage.mock.lastCall ?? [];
+    expect(part).toBe('decisions');
+    expect(shown?.kind === 'ready' ? shown.rows.map(({ measure }) => measure) : shown).toEqual([
+      'Lot LOT-7 · Steel bolt M8: Awaiting decision',
+      'Count CNT-0007 · STO-B1, STO-B2: 2 lines differ',
+      'A list is longer than what was read here, so an older decision may be missing.',
+      'Oldest first. Lots are of the branch you work in, the rest of all your branches.',
+    ]);
   });
 
   it('#1284 TC3 asks only the lists it was given and links to those', async () => {
