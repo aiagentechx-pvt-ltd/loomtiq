@@ -1,10 +1,23 @@
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { test as setup, type Page } from '@playwright/test';
-import type { CreateBranchInput } from '@loomtiq/contracts';
-import { callApi, readBranches, readCompanies, signIn } from './app';
+import {
+  branchListSchema,
+  type CreateBranchInput,
+  type SetBranchActiveInput,
+} from '@loomtiq/contracts';
+import {
+  readBranches,
+  readFirstCompany,
+  readFromApi,
+  requiredSetting,
+  signIn,
+  writeToApi,
+} from './app';
 
 const API_FOLDER = resolve(__dirname, '../../apps/api');
+const BRANCHES_PATH = '/v1/master-data/organisation/branches';
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 const secondBranch = {
   code: 'SMOKE-2',
@@ -22,42 +35,69 @@ const secondBranch = {
 };
 
 setup('the tenant has two branches, and sign-in opens one of them', async ({ page }) => {
+  requireLocalDatabase();
   // The first person to sign in becomes the owner, whom the demo seed acts for.
   await signIn(page);
-  if ((await readBranches(page)).length === 0) {
-    seedDemo();
-  }
-  const [firstBranch, ...others] = await readBranches(page);
-  if (others.length === 0) {
-    await createSecondBranch(page);
-  }
-  // With no default, sign-in stops at a page that asks for the branch.
-  if (firstBranch && !(await readBranches(page)).some((branch) => branch.isDefault)) {
-    await callApi(page, {
-      method: 'PATCH',
-      path: '/auth/default-branch',
-      body: { branchId: firstBranch.id },
-    });
-  }
+  await ensureFirstBranch(page);
+  await ensureSecondBranch(page);
+  await ensureDefaultBranch(page);
 });
 
-/** Runs the built seed: `pnpm demo:seed` would rebuild the folder the API is running from. */
-function seedDemo(): void {
+/** The suite seeds data and changes the security policy, so it never runs on a shared database. */
+function requireLocalDatabase(): void {
+  const { hostname } = new URL(requiredSetting('DATABASE_URL'));
+  if (!LOCAL_HOSTS.has(hostname)) {
+    throw new Error(`The smoke test runs on a local database only, not on ${hostname}.`);
+  }
+}
+
+async function ensureFirstBranch(page: Page): Promise<void> {
+  if ((await readBranches(page)).length > 0) {
+    return;
+  }
+  // The built seed: `pnpm demo:seed` would rebuild the folder the API is running from.
   execFileSync(process.execPath, ['dist/demo-seed.js', '--yes'], {
     cwd: API_FOLDER,
     stdio: 'inherit',
   });
+  if ((await readBranches(page)).length === 0) {
+    throw new Error('The demo seed left the tenant without a branch.');
+  }
 }
 
-async function createSecondBranch(page: Page): Promise<void> {
-  const [company] = await readCompanies(page);
-  if (!company) {
-    throw new Error('The tenant has a branch and no company, so a second branch has no owner.');
+async function ensureSecondBranch(page: Page): Promise<void> {
+  if ((await readBranches(page)).length > 1) {
+    return;
   }
+  const inactive = await readFromApi(
+    page,
+    `${BRANCHES_PATH}?status=inactive&search=${secondBranch.code}`,
+    branchListSchema,
+  );
+  const deactivated = inactive.rows.find((branch) => branch.code === secondBranch.code);
+  if (deactivated) {
+    const activation: SetBranchActiveInput = { active: true, version: deactivated.version };
+    await writeToApi(page, {
+      method: 'POST',
+      path: `${BRANCHES_PATH}/${secondBranch.code}/status`,
+      body: activation,
+    });
+    return;
+  }
+  const company = await readFirstCompany(page);
   const branch: CreateBranchInput = { ...secondBranch, companyId: company.id };
-  await callApi(page, {
-    method: 'POST',
-    path: '/v1/master-data/organisation/branches',
-    body: branch,
+  await writeToApi(page, { method: 'POST', path: BRANCHES_PATH, body: branch });
+}
+
+/** With no default, sign-in stops at a page that asks for the branch. */
+async function ensureDefaultBranch(page: Page): Promise<void> {
+  const branches = await readBranches(page);
+  if (branches.some((branch) => branch.isDefault)) {
+    return;
+  }
+  await writeToApi(page, {
+    method: 'PATCH',
+    path: '/auth/default-branch',
+    body: { branchId: branches[0]?.id },
   });
 }

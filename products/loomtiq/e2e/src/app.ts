@@ -1,5 +1,11 @@
 import type { Page } from '@playwright/test';
-import type { BranchCompanyOption, BranchCompanyOptions } from '@loomtiq/contracts';
+import { z } from 'zod';
+import {
+  authorisedBranchSchema,
+  branchCompanyOptionsSchema,
+  type AuthorisedBranch,
+  type BranchCompanyOption,
+} from '@loomtiq/contracts';
 
 /** The login IAM creates on a development database. The values are in `.env.example`. */
 const seededLogin = {
@@ -7,7 +13,7 @@ const seededLogin = {
   password: requiredSetting('IAM_SEED_PASSWORD'),
 };
 
-function requiredSetting(name: string): string {
+export function requiredSetting(name: string): string {
   const value = process.env[name];
   if (!value) {
     throw new Error(`${name} is not set. Copy .env.example to .env, then run pnpm e2e.`);
@@ -36,35 +42,31 @@ export async function enterPassword(page: Page): Promise<void> {
   await page.getByLabel('Password', { exact: true }).fill(seededLogin.password);
 }
 
-interface Branch {
-  readonly id: string;
-  readonly name: string;
-  /** The branch a new tab opens: the last one used, or the person's own default. */
-  readonly isDefault: boolean;
-}
-
-/** The branches the signed-in person may work in. */
-export async function readBranches(page: Page): Promise<Branch[]> {
-  return callApi<Branch[]>(page, { method: 'GET', path: '/auth/branches' });
-}
-
-/** The companies of the tenant, as the branch form offers them. */
-export async function readCompanies(page: Page): Promise<readonly BranchCompanyOption[]> {
-  const companies = await callApi<BranchCompanyOptions>(page, {
-    method: 'GET',
-    path: '/v1/master-data/organisation/branches/company-options',
-  });
-  return companies.rows;
-}
-
-interface ApiCall {
-  readonly method: 'GET' | 'POST' | 'PATCH';
+interface ApiWrite {
+  readonly method: 'POST' | 'PATCH';
   readonly path: string;
-  readonly body?: unknown;
+  readonly body: unknown;
 }
 
-/** Calls the API from the page, as the person signed in there, and returns the answer's `data`. */
-export async function callApi<Answer>(page: Page, call: ApiCall): Promise<Answer> {
+/** Changes something through the API, as the person signed in on the page. */
+export async function writeToApi(page: Page, write: ApiWrite): Promise<void> {
+  await callApi(page, write);
+}
+
+/** Reads from the API, as the person signed in on the page, and checks the answer. */
+export async function readFromApi<Answer>(
+  page: Page,
+  path: string,
+  answerSchema: z.ZodType<Answer>,
+): Promise<Answer> {
+  const text = await callApi(page, { method: 'GET', path });
+  return z.object({ ['data']: answerSchema }).parse(JSON.parse(text)).data;
+}
+
+async function callApi(
+  page: Page,
+  call: ApiWrite | { method: 'GET'; path: string; body?: undefined },
+): Promise<string> {
   const answer = await page.evaluate(async ({ method, path, body }) => {
     const response = await fetch(path, {
       method,
@@ -76,7 +78,23 @@ export async function callApi<Answer>(page: Page, call: ApiCall): Promise<Answer
   if (!answer.ok) {
     throw new Error(`${call.method} ${call.path} answered ${answer.status}: ${answer.text}`);
   }
-  // A 204 has no body; its callers read no answer.
-  const envelope = answer.text === '' ? {} : JSON.parse(answer.text);
-  return envelope.data;
+  return answer.text;
+}
+
+/** The active branches the signed-in person may work in. `isDefault` marks the one a new tab opens. */
+export function readBranches(page: Page): Promise<AuthorisedBranch[]> {
+  return readFromApi(page, '/auth/branches', z.array(authorisedBranchSchema));
+}
+
+export async function readFirstCompany(page: Page): Promise<BranchCompanyOption> {
+  const { rows } = await readFromApi(
+    page,
+    '/v1/master-data/organisation/branches/company-options',
+    branchCompanyOptionsSchema,
+  );
+  const [company] = rows;
+  if (!company) {
+    throw new Error('The tenant has no active company.');
+  }
+  return company;
 }

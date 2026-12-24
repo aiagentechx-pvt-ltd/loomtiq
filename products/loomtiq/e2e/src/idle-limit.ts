@@ -1,35 +1,56 @@
 import { expect, type Page } from '@playwright/test';
-import type { PolicyView, UpdatePolicyInput } from '@loomtiq/contracts';
-import { callApi } from './app';
+import {
+  policyRanges,
+  policyViewSchema,
+  sessionViewSchema,
+  type PolicyView,
+  type UpdatePolicyInput,
+} from '@loomtiq/contracts';
+import { readFromApi, writeToApi } from './app';
 
 const POLICY_PATH = '/v1/access/policy';
-/** The API may use a policy it has read for 30 seconds more. */
+/** The API keeps a policy for 30 seconds (`POLICY_CACHE_MS` in `core/access`); this adds a margin. */
 const POLICY_REACHES_SESSIONS_MS = 40_000;
 
 /** `null` leaves the value to the default. */
-interface IdleLimit {
+export interface IdleLimit {
   readonly idleMinutes: number | null;
   readonly warnSeconds: number | null;
 }
 
-async function readPolicy(page: Page): Promise<PolicyView> {
-  return callApi<PolicyView>(page, { method: 'GET', path: POLICY_PATH });
+export const lowestIdleLimit = {
+  idleMinutes: policyRanges.idleMinutes.min,
+  warnSeconds: policyRanges.warnSeconds.min,
+};
+
+const defaultIdleLimit: IdleLimit = { idleMinutes: null, warnSeconds: null };
+
+function readPolicy(page: Page): Promise<PolicyView> {
+  return readFromApi(page, POLICY_PATH, policyViewSchema);
 }
 
-/** The limit the customer set, to hand back to `setIdleLimit` after a test. */
-export async function readIdleLimit(page: Page): Promise<IdleLimit> {
+/** The limit the customer set, to put back after the test. */
+export async function readCustomerIdleLimit(page: Page): Promise<IdleLimit> {
   const { values } = await readPolicy(page);
-  const ownValue = (name: string) => {
+  const customerValue = (name: keyof IdleLimit) => {
     const field = values[name];
     return field?.source === 'customer' ? Number(field.value) : null;
   };
-  return { idleMinutes: ownValue('idleMinutes'), warnSeconds: ownValue('warnSeconds') };
+  const limit = {
+    idleMinutes: customerValue('idleMinutes'),
+    warnSeconds: customerValue('warnSeconds'),
+  };
+  // A run that was killed leaves the lowest limit behind. It must not come back as the customer's own.
+  const leftBehind =
+    limit.idleMinutes === lowestIdleLimit.idleMinutes &&
+    limit.warnSeconds === lowestIdleLimit.warnSeconds;
+  return leftBehind ? defaultIdleLimit : limit;
 }
 
 export async function setIdleLimit(page: Page, limit: IdleLimit): Promise<void> {
   const { version } = await readPolicy(page);
   const change: UpdatePolicyInput = { application: null, version, values: limit };
-  await callApi(page, { method: 'PATCH', path: POLICY_PATH, body: change });
+  await writeToApi(page, { method: 'PATCH', path: POLICY_PATH, body: change });
 }
 
 export async function waitForIdleLimit(page: Page, minutes: number): Promise<void> {
@@ -39,9 +60,6 @@ export async function waitForIdleLimit(page: Page, minutes: number): Promise<voi
 }
 
 async function readIdleLimitSeconds(page: Page): Promise<number> {
-  const session = await callApi<{ idleLimitSeconds: number }>(page, {
-    method: 'GET',
-    path: '/auth/session',
-  });
+  const session = await readFromApi(page, '/auth/session', sessionViewSchema);
   return session.idleLimitSeconds;
 }
