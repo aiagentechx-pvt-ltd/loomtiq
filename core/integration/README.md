@@ -52,6 +52,8 @@ The module sends the stock documents of a branch to the external system that kee
 | `POST /v1/integration/connections/{id}/flows/{flowKey}`         | `integration.connection.save`     | Switches one flow on, paused or off, and raises the connection's version.                                                                                                   |
 | `POST /v1/integration/connections/{id}/stock-snapshots/preview` | `integration.reconciliation.save` | Names the problems of an uploaded stock file. Stores nothing.                                                                                                               |
 | `POST /v1/integration/connections/{id}/stock-snapshots`         | `integration.reconciliation.save` | Stores an uploaded stock file with its lines. Refuses a file with any problem.                                                                                              |
+| `POST /v1/integration/connections/{id}/stock-checks`            | `integration.reconciliation.save` | Compares the stock file uploaded last with the stock here, stores the check and answers it.                                                                                 |
+| `GET /v1/integration/connections/{id}/stock-checks/latest`      | `integration.reconciliation.view` | The latest check, a person's or the daily one. `null` when none ran yet.                                                                                                    |
 
 A change finds its connection by id in any branch of the caller's scope, not only the active one. The api host does not register the module yet (#501), so these routes are not served until then.
 
@@ -68,6 +70,14 @@ A form upload with the fields `file`, `takenAt` and, for an import, `commandId`.
 - A CSV in another encoding is refused, because its codes would be stored with letters replaced.
 - In an XLSX, a code that became a date or a formula error is a problem of its row.
 - In an XLSX, a code of digits only must be stored as text. Stored as a number it has already lost its leading zeros.
+
+## Stock checks
+
+A check reads the stock file uploaded last and the branch's stock now, and stores the counts and each item and location that does not match. It changes no stock. The host's worker runs it daily for each connection of `readConnectionsDueForStockCheck`, with `scheduledStockCheckCommand` (#501).
+
+- Only the branch's own stock counts, whatever its status. Places with the same location code are added up.
+- A balance that changed after the file was read, or in the 10 minutes before, is in flight and not a mismatch. The margin covers a posting that was still being saved and clocks that differ. Its price: a real difference on stock that moved in those minutes shows only at the next file.
+- A hold, a release or a reservation changes a balance too, so it also makes a difference in flight.
 
 ## Ports and adapters
 
@@ -128,4 +138,6 @@ The screens are in `ui/` and talk to the server through one port, `IntegrationAp
 | `stock_snapshot_row_repeated`                           | The file has this item and location twice, which may differ only in case. Add the rows up before the upload.                                                                            |
 | `stock_snapshot_row_repeated` after a clean preview     | Two codes differ only in a letter that the database reads as the same, such as a dotted capital I. Give one of them another code.                                                       |
 | `stock_snapshot_taken_in_future`                        | The time the stock was read is after the server's clock.                                                                                                                                |
+| `stock_snapshot_missing`                                | The connection has no stock file yet. Upload one, then run the check.                                                                                                                   |
+| A difference stays "in flight" at every check           | The item keeps changing here, or the file is old. Upload a newer file, read while the stock is quiet.                                                                                   |
 | `42501` when a stock file or check is updated           | Both are append-only. Upload the file again, or run a new check.                                                                                                                        |

@@ -267,7 +267,8 @@ export const stockCheckSchema = z.object({
     z.object({
       itemCode: z.string(),
       locationCode: z.string(),
-      here: quantitySchema.nullable(),
+      /** Can be below zero, as stock here can. */
+      here: signedQuantitySchema.nullable(),
       there: quantitySchema.nullable(),
       /** Here less there, when both are in one unit. */
       difference: signedQuantitySchema.nullable(),

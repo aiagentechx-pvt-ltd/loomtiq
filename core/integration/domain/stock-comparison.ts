@@ -103,7 +103,7 @@ function rowsByKey(rows: readonly StockFileRow[]): Map<string, StockFileRow> {
 function resultOf(
   here: StockTotal | undefined,
   there: StockFileRow | undefined,
-  takenAt: Date,
+  inFlightAfter: Date,
 ): StockResult | 'matched' {
   if (here && there && !sameUnit(here.quantity, there.quantity)) {
     return 'unit_differs';
@@ -112,7 +112,7 @@ function resultOf(
   if (compareDecimal(hereValue, there?.quantity.value ?? ZERO) === 0) {
     return 'matched';
   }
-  if (here && here.lastChangedAt > takenAt) {
+  if (here && here.lastChangedAt > inFlightAfter) {
     return 'in_flight';
   }
   if (!there) {
@@ -135,8 +135,8 @@ function differenceOf(here: SignedQuantity | null, there: Quantity | null): Sign
 export function compareStock(stock: {
   readonly here: readonly StockTotal[];
   readonly there: readonly StockFileRow[];
-  /** When the external system's stock was read. A balance that changed here since is in flight. */
-  readonly takenAt: Date;
+  /** A balance that changed here after this instant is in flight. */
+  readonly inFlightAfter: Date;
 }): StockComparison {
   const hereByKey = addUp(stock.here);
   const thereByKey = rowsByKey(stock.there);
@@ -160,7 +160,7 @@ export function compareStock(stock: {
       continue;
     }
     totals.compared += 1;
-    const result = resultOf(here, there, stock.takenAt);
+    const result = resultOf(here, there, stock.inFlightAfter);
     if (result === 'matched') {
       totals.matched += 1;
       continue;

@@ -10,5 +10,7 @@ export type {
 } from './application/adapter-port';
 export { entryDecimalsLimits, type EntryDecimalsLimit } from './application/entry-decimals';
 export type { IntegrationPorts, LoomtiqUnit, MasterIds, OutboxEvent } from './application/ports';
+export { readConnectionsDueForStockCheck } from './application/read-stock-check';
+export { scheduledStockCheckCommand } from './application/stock-check';
 export { moduleName, permissions, postgresSchema } from './domain';
 export { integration } from './infra';
