@@ -1,0 +1,30 @@
+import type { UnitOption } from '@loomtiq/contracts';
+import type { MappingScreenProps } from '@loomtiq/integration/ui';
+import { usePagedLoad } from '@loomtiq/ui/form';
+import { readUnitPage } from '../unit-lookup';
+
+/** Every active unit of the catalogue, of all its pages. */
+async function readAllUnits() {
+  const rows: UnitOption[] = [];
+  let page = 1;
+  let hasMore = true;
+  while (hasMore) {
+    const units = await readUnitPage({ page });
+    rows.push(...units.rows);
+    hasMore = units.rows.length > 0 && rows.length < units.total;
+    page += 1;
+  }
+  return { rows, nextPageToken: null };
+}
+
+/** The units to choose from on the mapping page. Until they are read there are none. */
+export function useUnits(): Pick<MappingScreenProps, 'units' | 'unitsFailed'> {
+  const { state, retry } = usePagedLoad(readAllUnits);
+  return {
+    units:
+      state.kind === 'ready'
+        ? state.rows.map(({ code, name }) => ({ value: code, label: name }))
+        : [],
+    unitsFailed: state.kind === 'failed' ? { onRetry: retry } : undefined,
+  };
+}

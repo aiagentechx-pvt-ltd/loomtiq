@@ -20,7 +20,11 @@ function togglePauseCommand(connection: Connection): SetupCommand {
 }
 
 /** The opened connection, its commands and its test, one at a time: `isLocked` while one runs. */
-export function useSetup(api: IntegrationApi, connectionId: string | null) {
+export function useSetup(
+  api: IntegrationApi,
+  connectionId: string | null,
+  onCreated?: (connectionId: string) => void,
+) {
   const { state, changeDraft, reopen, reload, refresh } = useOpenedConnection(api, connectionId);
   const [problems, setProblems] = useState<DraftProblems>({});
   const opened = state.kind === 'ready' ? state.opened : null;
@@ -28,6 +32,10 @@ export function useSetup(api: IntegrationApi, connectionId: string | null) {
   const commands = useSetupCommands(api, async (command, result) => {
     if (opened !== null && (command.kind === 'state' || command.kind === 'flow')) {
       await refresh(opened, result);
+      return;
+    }
+    if (command.kind === 'create' && onCreated) {
+      onCreated(result.connectionId);
       return;
     }
     await reopen(result.connectionId);

@@ -2,6 +2,7 @@ import type { ComponentType } from 'react';
 import type { Crumb, MessageKey } from '@loomtiq/ui/shell';
 import type { MenuResponse, ScopeAssignment } from '../session/menu';
 import { trailingRoutes } from './floor-routes';
+import { integrationRoutes } from './integration-routes';
 import { movementRoutes } from './inventory-routes';
 import { labellingRoutes } from './labelling-routes';
 import { overviewRoutes } from './overview-routes';
@@ -20,6 +21,8 @@ export interface WebRoute {
    * access leaves these pages out: that key belongs to one of the screens they gather.
    */
   anyOf?: readonly string[];
+  /** Further rights the page's own reads ask for, each with this exact action. */
+  alsoNeeds?: readonly string[];
   /** Menu place. Omit for a framed screen that has no link of its own. */
   nav?: { group: string; link: string };
   title: { moduleKey: MessageKey; screenKey: MessageKey };
@@ -90,9 +93,10 @@ export function allowsScreen(menu: MenuResponse | null, permission: string): boo
 
 /** The route may be opened: its own screen, or for a landing page any screen it gathers. */
 export function routeAllowed(menu: MenuResponse | null, route: WebRoute): boolean {
-  return route.anyOf
+  const opensScreen = route.anyOf
     ? route.anyOf.some((permission) => allowsScreen(menu, permission))
     : allowsScreen(menu, route.permission);
+  return opensScreen && (route.alsoNeeds ?? []).every((permission) => allows(menu, permission));
 }
 
 /** Eager registry. Page modules load only from `lazy`. */
@@ -282,6 +286,7 @@ export const webRoutes: readonly WebRoute[] = [
     },
     lazy: () => import('./inventory/raise-material-request-page'),
   },
+  ...integrationRoutes,
   {
     path: 'master-data/organisation',
     permission: 'master-data.organisation.view',
