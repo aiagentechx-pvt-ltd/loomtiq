@@ -9,7 +9,9 @@ import { OutboundRecordProblem } from './outbound-record-problem';
 
 type EventLine = StockMovedEvent['lines'][number];
 
-/** The codes of the ids an event names. A place also says whether it is virtual, such as the adjustment place. */
+type AdjustmentRecord = Extract<OutboundRecord, { kind: 'adjustment' }>;
+
+/** The codes of the ids an event names. A location also says whether it is virtual, such as the adjustment location. */
 export interface MasterCodes {
   readonly branch: { readonly id: string; readonly code: string };
   readonly items: ReadonlyMap<string, string>;
@@ -82,12 +84,15 @@ function movedLineOf(line: EventLine, masters: MasterCodes) {
   };
 }
 
-function adjustmentLineOf(line: EventLine, masters: MasterCodes) {
+function adjustmentLineOf(
+  line: EventLine,
+  masters: MasterCodes,
+): AdjustmentRecord['lines'][number] {
   const from = locationOf(masters, line.from.locationId);
   const to = locationOf(masters, line.to.locationId);
   if (from.virtual === to.virtual) {
     throw new OutboundRecordProblem(
-      `Line ${line.lineNumber} is an adjustment from ${from.ref.code} to ${to.ref.code}: exactly one of them must be a virtual place.`,
+      `Line ${line.lineNumber} is an adjustment from ${from.ref.code} to ${to.ref.code}: exactly one of them must be a virtual location.`,
     );
   }
   const gain = from.virtual;
@@ -125,41 +130,40 @@ function goodsReceiptOf({ event, masters, goodsReceipt }: RecordSource) {
   };
 }
 
-/** What a kind of record carries beside its header. */
-function contentOf(source: RecordSource) {
+function recordOf(source: RecordSource): OutboundRecord {
   const { event, flowKey, masters } = source;
+  const header = headerOf(source);
   switch (flowKey) {
     case 'goods_receipt':
-      return goodsReceiptOf(source);
-    case 'production_issue':
+      return { kind: flowKey, ...header, ...goodsReceiptOf(source) };
+    case 'production_issue': {
+      const lines = event.lines.map((line) => movedLineOf(line, masters));
+      return { kind: flowKey, ...header, sourceDocument: event.sourceDocument, lines };
+    }
+    case 'transfer':
       return {
-        sourceDocument: event.sourceDocument,
+        kind: flowKey,
+        ...header,
         lines: event.lines.map((line) => movedLineOf(line, masters)),
       };
-    case 'transfer':
-      return { lines: event.lines.map((line) => movedLineOf(line, masters)) };
-    case 'adjustment':
-      return {
-        reasonCode: event.reasonCode,
-        lines: event.lines.map((line) => adjustmentLineOf(line, masters)),
-      };
-    case 'status_change':
-      return {
-        reasonCode: event.reasonCode,
-        lines: event.lines.map((line) => statusChangeLineOf(line, masters)),
-      };
+    case 'adjustment': {
+      const lines = event.lines.map((line) => adjustmentLineOf(line, masters));
+      return { kind: flowKey, ...header, reasonCode: event.reasonCode, lines };
+    }
+    case 'status_change': {
+      const lines = event.lines.map((line) => statusChangeLineOf(line, masters));
+      return { kind: flowKey, ...header, reasonCode: event.reasonCode, lines };
+    }
   }
 }
 
 /**
  * The record of one event, with one line per movement line. A reversal is written as inventory
  * posted it, with its ends swapped: `reversalOf` tells the adapter to undo the first document.
- * Throws `OutboundRecordProblem` when the event cannot be written down.
+ * Throws `OutboundRecordProblem` when the event cannot be written down. A reversed receipt always
+ * ends there: only a receipt without a goods receipt can be reversed, and that one was never sent.
  */
 export function buildOutboundRecord(source: RecordSource): OutboundRecord {
-  return outboundRecordSchema.parse({
-    kind: source.flowKey,
-    ...headerOf(source),
-    ...contentOf(source),
-  });
+  // The codes come through ports, so the finished record is checked against its contract.
+  return outboundRecordSchema.parse(recordOf(source));
 }
