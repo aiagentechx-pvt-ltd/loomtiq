@@ -31,8 +31,8 @@ function useWorkingContext(): WorkingContext | undefined {
   useEffect(() => {
     let current = true;
     api.read(AUTH_CONTEXT_PATH, workingContextSchema).then(
-      (answered) => {
-        if (current) setWorkingContext(answered);
+      (loadedContext) => {
+        if (current) setWorkingContext(loadedContext);
       },
       // The connection strip already reports a failed call; the greeting falls back to the code and the device's clock.
       () => {
