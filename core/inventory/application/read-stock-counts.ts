@@ -108,6 +108,17 @@ function lineHasVariance(expectedBase: string, countedBase: string): boolean {
   return compareDecimal(countVariance(expectedBase, countedBase), '0') !== 0;
 }
 
+/**
+ * When counting finished and how many lines differ, for a finished count only: while a blind count
+ * is open, its counters must not learn that a line differs.
+ */
+function finishedFields(row: StockCountHeaderRow, varianceLineCount: number) {
+  const isFinished = row.state === 'review' || row.state === 'posted';
+  return isFinished
+    ? { finishedAt: row.finishedAt?.toISOString() ?? null, varianceLineCount }
+    : { finishedAt: null, varianceLineCount: null };
+}
+
 /** Stock counts of the caller's scope, newest first, optionally of one state. */
 export async function readStockCounts(
   reader: InventoryReader,
@@ -136,6 +147,7 @@ export async function readStockCounts(
           itemCount: itemCounts.get(row.id) ?? 0,
           lineCount: counts?.lineCount ?? 0,
           countedLineCount: counts?.countedLineCount ?? 0,
+          ...finishedFields(row, counts?.varianceLineCount ?? 0),
         };
       }),
       nextPageToken:
