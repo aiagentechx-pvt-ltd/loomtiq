@@ -42,7 +42,7 @@ export interface OutboxPruningResult {
   readonly deleted: number;
   /** Expired events that stay because they are still needed. */
   readonly kept: number;
-  /** More expired events may be left: the next run goes on. */
+  /** The limit left events behind that can go: the next run goes on. False also when `stop` ended the run. */
   readonly stoppedAtLimit: boolean;
 }
 
@@ -61,6 +61,7 @@ function prunedAudit(commandId: string, postedAt: readonly Date[]): AuditedRow {
     entityId: commandId,
     action: 'delete',
     branchId: null,
+    // No outcome says deleted, and without one the row would say created.
     outcome: 'updated',
     fields: [
       { field: 'events_deleted', after: postedAt.length },

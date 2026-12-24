@@ -1,13 +1,7 @@
 import { asc, eq } from 'drizzle-orm';
 import { AuthErrorCode, permissionKey } from '@loomtiq/auth';
 import type { AppDatabase } from '@loomtiq/db';
-import {
-  asUser,
-  auditEntryProbe,
-  expectNoRowChanged,
-  useTestDatabase,
-  type SeededUser,
-} from '@loomtiq/testing';
+import { asUser, auditEntryProbe, expectNoRowChanged, useTestDatabase } from '@loomtiq/testing';
 import { outboxEventSave } from '../../domain/permissions';
 import { pruneOutboxEvents, type ExpiredOutboxEvent } from '../../index';
 import { deleteOutboxEvents } from '../../infra/outbox-repository';
@@ -22,6 +16,8 @@ useFixtureDatabase(database);
 const cutOff = new Date('2026-09-01T00:00:00.000Z');
 const daysBeforeCutOff = (days: number) => new Date(cutOff.getTime() - days * 86_400_000);
 const GRANTED: ReadonlySet<string> = new Set([permissionKey(outboxEventSave)]);
+/** As in `prune-outbox-events.ts`. */
+const PAGE_EVENTS = 500;
 const neverStop = new AbortController().signal;
 const needNone = () => Promise.resolve(new Set<string>());
 
@@ -36,8 +32,8 @@ const postEvents = (occurredAt: readonly Date[], onBranch: 0 | 1 = 0) =>
     return eventIds;
   });
 
-const storedEventIds = (user: SeededUser = clerk()) =>
-  asUser(database, user, async (tx) => {
+const storedEventIds = () =>
+  asUser(database, clerk(), async (tx) => {
     const rows = await tx
       .select({ id: outboxEvent.id })
       .from(outboxEvent)
@@ -70,7 +66,7 @@ describe('pruning the outbox', () => {
     await database.reset();
   });
 
-  it('#1337 TC1 deletes the events posted before the cut-off and keeps one posted at it', async () => {
+  it('#1337 TC1 TC5 deletes the events posted before the cut-off and keeps one posted at it', async () => {
     const [, atCutOff, newer] = await postEvents([
       daysBeforeCutOff(1),
       cutOff,
@@ -102,12 +98,14 @@ describe('pruning the outbox', () => {
   });
 
   it('#1337 TC6 goes past more than a page of needed events of one instant to newer ones', async () => {
-    const needed = await postEvents(Array.from({ length: 501 }, () => daysBeforeCutOff(2)));
+    const needed = await postEvents(
+      Array.from({ length: PAGE_EVENTS + 1 }, () => daysBeforeCutOff(2)),
+    );
     await postEvents([daysBeforeCutOff(1)]);
 
     const result = await prune({ neededEventIds: () => Promise.resolve(new Set(needed)) });
 
-    expect(result).toEqual({ deleted: 1, kept: 501, stoppedAtLimit: false });
+    expect(result).toEqual({ deleted: 1, kept: PAGE_EVENTS + 1, stoppedAtLimit: false });
     expect(await storedEventIds()).toEqual([...needed].sort());
   });
 
@@ -119,10 +117,27 @@ describe('pruning the outbox', () => {
     expect(await prune({ limit: 2 })).toMatchObject({ deleted: 1, stoppedAtLimit: false });
   });
 
-  it('#1337 TC6 ends after the batch in hand when it is stopped', async () => {
-    await postEvents(Array.from({ length: 501 }, () => daysBeforeCutOff(1)));
+  it('#1337 TC6 counts the pages before it towards the limit', async () => {
+    const eventIds = await postEvents(
+      Array.from({ length: PAGE_EVENTS + 2 }, (_, index) => daysBeforeCutOff(1_000 - index)),
+    );
 
-    expect(await prune({ stop: AbortSignal.abort() })).toMatchObject({ deleted: 500 });
+    expect(await prune({ limit: PAGE_EVENTS + 1 })).toEqual({
+      deleted: PAGE_EVENTS + 1,
+      kept: 0,
+      stoppedAtLimit: true,
+    });
+    expect(await storedEventIds()).toEqual(eventIds.slice(-1));
+  });
+
+  it('#1337 TC6 ends after the batch in hand when it is stopped', async () => {
+    await postEvents(Array.from({ length: PAGE_EVENTS + 1 }, () => daysBeforeCutOff(1)));
+
+    expect(await prune({ stop: AbortSignal.abort() })).toEqual({
+      deleted: PAGE_EVENTS,
+      kept: 0,
+      stoppedAtLimit: false,
+    });
     expect(await storedEventIds()).toHaveLength(1);
   });
 

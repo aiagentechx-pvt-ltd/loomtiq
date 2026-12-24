@@ -68,6 +68,7 @@ export function findExpiredOutboxEvents(
     .where(
       and(
         lt(outboxEvent.createdAt, postedBefore),
+        // Repeats the first term of the comparison below, so that created_at is an index condition.
         after && gte(outboxEvent.createdAt, after.createdAt),
         after &&
           or(
