@@ -2,6 +2,9 @@ import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
 import { balance, itemCopy, stockKey } from './schema';
 
+/** The only stripe a posting writes until INV-T04. */
+const POSTING_STRIPE = 0;
+
 /** A stock key's status and what is reserved on it, summed over stripes. */
 export interface KeyStatusAndReserved {
   readonly status: string;
@@ -74,6 +77,36 @@ export async function readBalances(
     onHand: row.onHand,
     reserved: row.reserved,
   }));
+}
+
+/** The quantities of one balance row, held by this transaction until it ends. */
+export interface LockedBalance {
+  readonly onHand: string;
+  readonly reserved: string;
+}
+
+/** Locks the balances of a branch in stock key id order and reads them; a key with no row is absent. */
+export async function lockBalances(
+  tx: AppDatabase,
+  wanted: { readonly branchId: string; readonly stockKeyIds: readonly string[] },
+): Promise<ReadonlyMap<string, LockedBalance>> {
+  const rows = await tx
+    .select({
+      stockKeyId: balance.stockKeyId,
+      onHand: balance.qtyBase,
+      reserved: balance.reservedBase,
+    })
+    .from(balance)
+    .where(
+      and(
+        inArray(balance.stockKeyId, [...wanted.stockKeyIds]),
+        eq(balance.branchId, wanted.branchId),
+        eq(balance.stripe, POSTING_STRIPE),
+      ),
+    )
+    .orderBy(asc(balance.stockKeyId))
+    .for('no key update');
+  return new Map(rows.map(({ stockKeyId, ...locked }) => [stockKeyId, locked]));
 }
 
 /**
