@@ -3,6 +3,7 @@ import {
   chartSeriesColours,
   chromeSet,
   loomtiqTheme,
+  solidTones,
   fontFamily,
   type ChromeSet,
   type ColorScheme,
@@ -81,6 +82,7 @@ function appendSchemeExtras(
     vars[`--lq-tone-${name}-strong`] = tone.strong;
     vars[`--lq-tone-${name}-soft`] = tone.soft;
     vars[`--lq-tone-${name}-border`] = tone.border;
+    vars[`--lq-tone-${name}-solid`] = solidTones[scheme][name];
   }
   chartSeriesColours[scheme].forEach((colour, i) => {
     vars[`--lq-chart-series-${i + 1}`] = colour;

@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { ColumnPair, MainAside } from '../components/column-pair';
+import { Button } from '../form/entry';
 import { SectionCard } from '../components/section-card';
 
 const meta = { title: 'SectionCard', component: SectionCard } satisfies Meta<typeof SectionCard>;
@@ -72,4 +73,31 @@ export const MainWithAside: Story = {
       }
     />
   ),
+};
+/** A dashboard card: one padding, no line under the title. */
+export const Plain: Story = {
+  args: {
+    title: 'Material pipeline right now',
+    variant: 'plain',
+    headerEnd: 'Packages',
+    children: <p>{'Bars here.'}</p>,
+  },
+};
+/** Links to the full lists, where another card has its caption. */
+export const PlainWithLinks: Story = {
+  args: {
+    title: 'Needs a decision',
+    variant: 'plain',
+    headerEnd: (
+      <nav aria-label={'Full lists'}>
+        <Button kind="link" size="small">
+          {'Inbound'}
+        </Button>
+        <Button kind="link" size="small">
+          {'Stock counts'}
+        </Button>
+      </nav>
+    ),
+    children: <p>{'Rows here.'}</p>,
+  },
 };

@@ -196,6 +196,8 @@ export interface PlanTableCardProps {
   children?: ReactNode;
   /** `wrap` lets a cell break over lines; `single-line` keeps each cell on one line and scrolls sideways. */
   cells?: 'wrap' | 'single-line';
+  /** `compact` is for a short table inside a dashboard card: 13px text in lower rows. */
+  rows?: 'default' | 'compact';
 }
 
 /**
@@ -208,6 +210,7 @@ export function PlanTableCard({
   footer,
   children,
   cells = 'wrap',
+  rows = 'default',
 }: PlanTableCardProps) {
   const scrollClass =
     cells === 'single-line'
@@ -216,7 +219,13 @@ export function PlanTableCard({
   return (
     <div className="lq-list-card">
       {toolbar ? <div className="lq-card-toolbar">{toolbar}</div> : null}
-      <div className={scrollClass} role="region" aria-label={label} tabIndex={0}>
+      <div
+        className={scrollClass}
+        data-rows={rows === 'compact' ? 'compact' : undefined}
+        role="region"
+        aria-label={label}
+        tabIndex={0}
+      >
         {children}
       </div>
       {footer ? <div className="lq-card-footer">{footer}</div> : null}
