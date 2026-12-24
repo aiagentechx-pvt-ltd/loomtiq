@@ -1,0 +1,65 @@
+import { describe, expect, it } from 'vitest';
+import { createConnectionSchema, integrationSetupErrors } from '@loomtiq/contracts';
+import { integrationSampleIds, MemoryIntegrationApi } from '@loomtiq/integration/ui';
+
+const commandId = '0199b2a0-7c31-7abc-8def-000000000090';
+const secondCommandId = '0199b2a0-7c31-7abc-8def-000000000091';
+const connectionId = integrationSampleIds.healthyConnection;
+
+const newConnection = (folder: string, id = commandId) =>
+  createConnectionSchema.parse({
+    commandId: id,
+    name: 'Branch system',
+    adapterKey: 'file',
+    settings: { folder, format: 'json' },
+    sandbox: false,
+  });
+
+describe('memory integration api', () => {
+  it('#503 TC1 a new connection starts with every flow off, and the same command answers the same', async () => {
+    const api = new MemoryIntegrationApi();
+
+    const created = await api.createConnection(newConnection('stock'));
+    const sentAgain = await api.createConnection(newConnection('stock'));
+    const otherBody = await api.createConnection(newConnection('other'));
+
+    expect(sentAgain).toEqual(created);
+    expect(otherBody.ok ? null : otherBody.failure.code).toBe('idempotency_conflict');
+    const { rows } = await api.connections();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.flows.map((flow) => flow.state)).toEqual(['off', 'off', 'off', 'off']);
+  });
+
+  it('#503 TC2 refuses a folder that leaves the root, naming the setting', async () => {
+    const refused = await new MemoryIntegrationApi().createConnection(newConnection('../up'));
+
+    expect(refused.ok ? null : refused.failure).toEqual({
+      ...integrationSetupErrors.settingsInvalid,
+      fields: [
+        { field: 'settings.folder', message: integrationSetupErrors.settingsInvalid.message },
+      ],
+    });
+  });
+
+  it('#503 TC5 refuses a stale version and raises it with every change', async () => {
+    const api = new MemoryIntegrationApi({ withSampleConnections: true });
+
+    const switched = await api.switchFlow({
+      commandId,
+      connectionId,
+      flowKey: 'adjustment',
+      state: 'on',
+    });
+    const paused = await api.setConnectionState({
+      commandId: secondCommandId,
+      connectionId,
+      version: 3,
+      state: 'paused',
+    });
+
+    expect(switched.ok && switched.result.version).toBe(4);
+    expect(paused.ok ? null : paused.failure.code).toBe(
+      integrationSetupErrors.connectionChanged.code,
+    );
+  });
+});

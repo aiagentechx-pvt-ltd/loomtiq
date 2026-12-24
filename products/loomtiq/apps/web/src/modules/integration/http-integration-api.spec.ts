@@ -1,10 +1,23 @@
 import { describe, expect, it, vi } from 'vitest';
-import { integrationOperationsPaths } from '@loomtiq/contracts';
-import { httpIntegrationApi, MemoryIntegrationApi } from '@loomtiq/integration/ui';
+import {
+  createConnectionSchema,
+  integrationOperationsPaths,
+  integrationSetupErrors,
+  integrationSetupPaths,
+} from '@loomtiq/contracts';
+import {
+  connectionSamples,
+  httpIntegrationApi,
+  integrationSampleIds,
+  MemoryIntegrationApi,
+} from '@loomtiq/integration/ui';
 
 function reply(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status });
 }
+
+const commandId = '0199b2a0-7c31-7abc-8def-000000000090';
+const connectionId = integrationSampleIds.healthyConnection;
 
 describe('http integration api', () => {
   it('#502 TC1 reads the health of the connections from the contract path', async () => {
@@ -21,5 +34,68 @@ describe('http integration api', () => {
     await expect(httpIntegrationApi(fetchImpl).health()).rejects.toThrow(
       'The connections could not be loaded.',
     );
+  });
+
+  it('#503 TC1 reads the adapters and the connections from the contract paths', async () => {
+    const memory = new MemoryIntegrationApi({ withSampleConnections: true });
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(reply({ ['data']: await memory.adapters() }))
+      .mockResolvedValueOnce(reply({ ['data']: await memory.connections() }));
+    const api = httpIntegrationApi(fetchImpl);
+
+    expect((await api.adapters()).rows).toHaveLength(1);
+    expect((await api.connections()).rows).toEqual(connectionSamples);
+    expect(fetchImpl.mock.calls.map((call) => call[0])).toEqual([
+      integrationSetupPaths.adapters,
+      integrationSetupPaths.connections,
+    ]);
+  });
+
+  it('#503 TC1 posts each setup command to the path of its connection and flow', async () => {
+    const fetchImpl = vi.fn<typeof fetch>(() =>
+      Promise.resolve(reply({ ['data']: { commandId, connectionId, version: 4 } })),
+    );
+    const api = httpIntegrationApi(fetchImpl);
+    const setup = {
+      name: 'First system',
+      settings: { folder: 'first' },
+      sandbox: false,
+      retryWaitsMinutes: [5],
+      sendsInParallelMax: 1,
+      adapterTimeoutSeconds: 60,
+    };
+
+    await api.createConnection(
+      createConnectionSchema.parse({ ...setup, commandId, adapterKey: 'file' }),
+    );
+    await api.editConnection({ ...setup, commandId, connectionId, version: 3 });
+    await api.setConnectionState({ commandId, connectionId, version: 3, state: 'paused' });
+    const switched = await api.switchFlow({
+      commandId,
+      connectionId,
+      flowKey: 'transfer',
+      state: 'on',
+    });
+
+    expect(switched).toEqual({ ok: true, result: { commandId, connectionId, version: 4 } });
+    expect(fetchImpl.mock.calls.map((call) => [call[1]?.method, call[0]])).toEqual([
+      ['POST', '/v1/integration/connections'],
+      ['POST', `/v1/integration/connections/${connectionId}`],
+      ['POST', `/v1/integration/connections/${connectionId}/state`],
+      ['POST', `/v1/integration/connections/${connectionId}/flows/transfer`],
+    ]);
+  });
+
+  it('#503 TC4 a refused test keeps the code of the refusal', async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(reply(integrationSetupErrors.connectionNotFound, 422));
+
+    expect(await httpIntegrationApi(fetchImpl).testConnection(connectionId)).toEqual({
+      ok: false,
+      failure: { ...integrationSetupErrors.connectionNotFound },
+    });
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(`/v1/integration/connections/${connectionId}/test`);
   });
 });
