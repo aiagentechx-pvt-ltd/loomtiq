@@ -103,6 +103,21 @@ describe('the point limits screen', () => {
     expect(screen.queryByRole('button', { name: 'Reload the limits' })).toBeNull();
   });
 
+  it('#1222 TC17 drops an old refusal when the next save stops at a limit', async () => {
+    const { save, user } = await openScreen();
+    save.mockResolvedValueOnce(
+      refusal('WRITE-001', [{ field: 'validFrom', message: 'The date cannot be in the past.' }]),
+    );
+    await user.type(passField(), '24');
+    await chooseStart('2026-12-01');
+    await user.click(saveButton());
+    await screen.findByText('The date cannot be in the past.');
+    await user.type(passField(), 'x');
+    await user.click(saveButton());
+    expect(screen.getByText('Enter a number above 0, such as 28 or 28.5.')).toBeInTheDocument();
+    expect(screen.queryByText('The date cannot be in the past.')).toBeNull();
+  });
+
   it('#1222 TC17 refuses a pass limit that reaches the standard tolerance limit', async () => {
     const { save, user } = await openScreen();
     await user.type(passField(), '40');
@@ -142,6 +157,27 @@ describe('the point limits screen', () => {
     await user.click(await screen.findByRole('button', { name: 'Reload the limits' }));
     expect(read).toHaveBeenCalledTimes(1);
     expect(await screen.findByRole('textbox', { name: /A roll passes up to/ })).toHaveValue('');
+  });
+
+  it('#1222 TC17 offers to read the limits again when a start that fits them is refused', async () => {
+    const { save, user } = await openScreen();
+    save.mockResolvedValueOnce(
+      refusal('WRITE-001', [{ field: 'validFrom', message: 'Before the current value starts.' }]),
+    );
+    await user.type(passField(), '24');
+    await user.click(saveButton());
+    expect(await screen.findByRole('button', { name: 'Reload the limits' })).toBeInTheDocument();
+    expect(screen.queryByText('Before the current value starts.')).toBeNull();
+  });
+
+  it.each([
+    ['WRITE-001', [{ field: 'endsOn', message: 'Before the current value starts.' }]],
+    ['WRITE-002', undefined],
+  ])('#1222 TC17 offers to read the limits again when %s refuses a clear', async (code, fields) => {
+    const { clear, user } = await openScreen({ current: sampleOwnLimits });
+    clear.mockResolvedValueOnce(refusal(code, fields));
+    await user.click(screen.getByRole('button', { name: 'Use the standard values from today' }));
+    expect(await screen.findByRole('button', { name: 'Reload the limits' })).toBeInTheDocument();
   });
 
   it('#1222 TC17 sends the same change again when its answer was lost', async () => {

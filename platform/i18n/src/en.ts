@@ -4151,7 +4151,7 @@ export const en = {
   'inspection.limits.error.refused':
     'This limit was not accepted. It is too high or does not fit the other limits.',
   'inspection.limits.error.date': 'Enter a date.',
-  'inspection.limits.error.stale': 'Someone else changed these limits. Reload them and try again.',
+  'inspection.limits.error.stale': 'These limits have changed. Reload them and try again.',
   'inspection.limits.error.load': 'The point limits could not be loaded.',
   'labelling.printers.title': 'Printers',
   'labelling.printers.subtitle': 'The label printers of this branch.',
