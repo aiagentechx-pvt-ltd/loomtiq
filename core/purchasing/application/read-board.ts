@@ -6,6 +6,7 @@ import {
   type InboundStage,
 } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
+import { newestReceipt, stageOf } from '../domain/inbound-stage';
 import {
   countDeclaredPackagesByType,
   countDiscrepanciesByReceipt,
@@ -24,32 +25,6 @@ import {
   readInScope,
   type PurchasingReadCaller,
 } from './read-support';
-
-interface LiveReceipt {
-  id: string;
-  number: string | null;
-  status: string;
-  expectedReceiptId: string | null;
-  startedAt: Date;
-  confirmedAt: Date | null;
-  unloadingComplete: boolean;
-}
-
-/** A confirmed goods receipt wins; otherwise the newest draft. */
-function newestReceipt(receipts: readonly LiveReceipt[]): LiveReceipt | undefined {
-  const confirmed = receipts.find((receipt) => receipt.status === 'confirmed');
-  return confirmed ?? [...receipts].sort((a, b) => b.id.localeCompare(a.id))[0];
-}
-
-function stageOf(receipt: LiveReceipt | undefined): InboundStage {
-  if (!receipt) {
-    return 'expected';
-  }
-  if (receipt.status === 'confirmed') {
-    return 'confirmed';
-  }
-  return receipt.unloadingComplete ? 'in_review' : 'unloading';
-}
 
 /** The stages the query asks for: one, several, or undefined for all. */
 function requestedStages(query: InboundBoardQuery): readonly InboundStage[] | undefined {
@@ -151,6 +126,8 @@ export async function readInboundBoard(
           purchaseOrderNumbers: orderNumbers.get(receipt.id) ?? [],
           packageCounts: counts,
           receivingStartedAt: goods?.startedAt.toISOString() ?? null,
+          reviewStartedAt:
+            stage === 'in_review' ? (goods?.unloadingCompletedAt?.toISOString() ?? null) : null,
           arrivedAt: arrivals.get(receipt.id)?.gateInAt.toISOString() ?? null,
           confirmedAt: goods?.confirmedAt?.toISOString() ?? null,
           discrepancyCount: goods ? (discrepancyCounts.get(goods.id) ?? 0) : 0,
