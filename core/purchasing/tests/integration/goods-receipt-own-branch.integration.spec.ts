@@ -8,7 +8,7 @@ import {
   recordReceivedUnitCommand,
   recordUnloadingCommand,
   saveGoodsReceiptDraftCommand,
-  type PurchasingCommandOptions,
+  type DatedCommandOptions,
 } from '../../index';
 import { goodsReceiptPackageWeight } from '../../infra/declared-package-schema';
 import {
@@ -86,7 +86,7 @@ function storedReceiving() {
   }));
 }
 
-type DraftChange = (options: PurchasingCommandOptions, draft: Draft) => Promise<unknown>;
+type DraftChange = (options: DatedCommandOptions, draft: Draft) => Promise<unknown>;
 
 /** Each command as a request that is right in every way but its branch. */
 const CHANGES: readonly (readonly [string, DraftChange])[] = Object.entries({
