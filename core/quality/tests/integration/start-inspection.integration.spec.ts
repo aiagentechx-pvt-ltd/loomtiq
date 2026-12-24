@@ -205,7 +205,7 @@ describe('start an inspection on a ready request', () => {
   describe('#1222 limits the tenant set', () => {
     const settableLimits: SettableLimits = {
       read: () => ({}),
-      refuse: (_parameters, limits) =>
+      problemsWith: (_parameters, limits) =>
         limits['alpha'] === '0' ? [{ limitCode: 'alpha', message: 'Too low.' }] : [],
       apply: (parameters, limits) => ({ ...parameters, ...limits }),
     };

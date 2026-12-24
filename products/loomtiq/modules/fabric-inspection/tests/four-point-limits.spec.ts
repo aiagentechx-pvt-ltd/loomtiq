@@ -64,8 +64,8 @@ describe('#1222 the limits a tenant may set', () => {
   });
 
   it.each([
-    ['a pass limit equal to the tolerance limit', { unit_pass: '40' }, 'unit_tolerance'],
-    ['a pass limit above the tolerance limit', { unit_pass: '41' }, 'unit_tolerance'],
+    ['a pass limit equal to the tolerance limit', { unit_pass: '40' }, 'unit_pass'],
+    ['a pass limit above the tolerance limit', { unit_pass: '41' }, 'unit_pass'],
     ['a tolerance limit at the pack pass limit', { unit_tolerance: '28' }, 'unit_tolerance'],
     [
       'a tolerance limit no failing figure is above',
@@ -73,16 +73,19 @@ describe('#1222 the limits a tenant may set', () => {
       'unit_tolerance',
     ],
     ['a negative limit', { unit_pass: '-1' }, 'unit_pass'],
+    ['two limits that do not rise', { unit_pass: '9', unit_tolerance: '8' }, 'unit_tolerance'],
+    ['a unit limit that is no number', { unit_pass: 'abc' }, 'unit_pass'],
+    ['a lot limit with a comma', { lot_average: '1,5' }, 'lot_average'],
     ['a zero lot limit', { lot_average: '0' }, 'lot_average'],
     ['a leading zero', { lot_average: '015' }, 'lot_average'],
     ['a limit the standard does not have', { unit_other: '5' }, 'unit_other'],
-  ])('#1222 TC5 TC6 refuses %s and names it', (_name, limits, limitCode) => {
-    expect(fourPointLimits.refuse(parameters, limits)).toContainEqual(
-      expect.objectContaining({ limitCode }),
-    );
+  ])('#1222 TC5 TC6 refuse %s with one problem', (_name, limits, limitCode) => {
+    expect(fourPointLimits.problemsWith(parameters, limits)).toEqual([
+      { limitCode, message: expect.any(String) },
+    ]);
   });
 
-  it('#1222 TC15 accepts a lot limit below the pass limit', () => {
-    expect(fourPointLimits.refuse(parameters, { lot_average: '5' })).toEqual([]);
+  it('#1222 TC15 accept a lot limit below the pass limit', () => {
+    expect(fourPointLimits.problemsWith(parameters, { lot_average: '5' })).toEqual([]);
   });
 });

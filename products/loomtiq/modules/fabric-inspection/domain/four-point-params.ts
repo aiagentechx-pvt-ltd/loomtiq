@@ -8,15 +8,17 @@ import { z } from 'zod';
 
 const decimalMessage = `Write a decimal as a string such as "40" or "1.5", with up to ${inventoryReadLimits.decimalDigits} decimals.`;
 
-/** A decimal string with no leading zeros. A JSON number is refused: it would be read as a float. */
+const decimalPattern = new RegExp(
+  `^(0|[1-9][0-9]{0,${inventoryReadLimits.integerDigits - 1}})(\\.[0-9]{1,${inventoryReadLimits.decimalDigits}})?$`,
+);
+
+/**
+ * A decimal string with no leading zeros. A JSON number is refused: it would be read as a float.
+ * The checks after it read the text as a number, so they do not run on any other text.
+ */
 const decimalSchema = z
   .string(decimalMessage)
-  .regex(
-    new RegExp(
-      `^(0|[1-9][0-9]{0,${inventoryReadLimits.integerDigits - 1}})(\\.[0-9]{1,${inventoryReadLimits.decimalDigits}})?$`,
-    ),
-    decimalMessage,
-  );
+  .regex(decimalPattern, { message: decimalMessage, abort: true });
 
 const codeSchema = z
   .string()

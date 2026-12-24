@@ -129,7 +129,7 @@ async function parametersToStart(
     standardCode: standard.code,
     at: stamp.at,
   });
-  const problems = settableLimits.refuse(parameters, limits);
+  const problems = settableLimits.problemsWith(parameters, limits);
   if (problems.length > 0) {
     const details = problems.map((problem) => `${problem.limitCode}: ${problem.message}`);
     throw refusalOf(

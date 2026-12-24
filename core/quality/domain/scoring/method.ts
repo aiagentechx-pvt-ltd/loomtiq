@@ -59,9 +59,10 @@ export interface LimitProblem {
 
 /** The limits among a method's parameters that a tenant may set instead of the pack's. */
 export interface SettableLimits {
+  /** The limits the parameters hold, which stand until a tenant sets its own. */
   readonly read: (parameters: ScoringParameters) => ScoringLimits;
   /** What is wrong with these limits in place of the parameters' own. Empty when nothing is. */
-  readonly refuse: (
+  readonly problemsWith: (
     parameters: ScoringParameters,
     limits: ScoringLimits,
   ) => readonly LimitProblem[];

@@ -13,20 +13,20 @@ const bandLimitCodes = { pass: 'unit_pass', within_tolerance: 'unit_tolerance' }
 
 type UnitBand = FourPointParams['unitBands'][number];
 
-/** The limit a band's edge is, or null: only the last band of a verdict ends at that verdict's limit. */
-function limitCodeOf(unitBands: readonly UnitBand[], band: UnitBand): string | null {
-  if (band.verdict === 'fail') {
+/** The code of the limit the band at `index` ends at, or null: the last band of a verdict ends at its limit. */
+function limitCodeAt(unitBands: readonly UnitBand[], index: number): string | null {
+  const verdict = unitBands[index]?.verdict;
+  if (verdict === undefined || verdict === 'fail') {
     return null;
   }
-  return unitBands.filter((other) => other.verdict === band.verdict).at(-1) === band
-    ? bandLimitCodes[band.verdict]
-    : null;
+  const laterBands = unitBands.slice(index + 1);
+  return laterBands.some((band) => band.verdict === verdict) ? null : bandLimitCodes[verdict];
 }
 
 function readLimits(parameters: ScoringParameters): ScoringLimits {
   const { unitBands, lotAverageLimit } = fourPointParamsSchema.parse(parameters);
-  const bandLimits = unitBands.flatMap((band) => {
-    const limitCode = limitCodeOf(unitBands, band);
+  const bandLimits = unitBands.flatMap((band, index) => {
+    const limitCode = limitCodeAt(unitBands, index);
     return limitCode === null ? [] : [[limitCode, band.upTo]];
   });
   return { ...Object.fromEntries(bandLimits), [lotAverageCode]: lotAverageLimit };
@@ -36,8 +36,8 @@ function applyLimits(parameters: ScoringParameters, limits: ScoringLimits): Scor
   const params = fourPointParamsSchema.parse(parameters);
   return {
     ...params,
-    unitBands: params.unitBands.map((band) => {
-      const limitCode = limitCodeOf(params.unitBands, band);
+    unitBands: params.unitBands.map((band, index) => {
+      const limitCode = limitCodeAt(params.unitBands, index);
       const limit = limitCode === null ? undefined : limits[limitCode];
       return { ...band, upTo: limit ?? band.upTo };
     }),
@@ -46,19 +46,30 @@ function applyLimits(parameters: ScoringParameters, limits: ScoringLimits): Scor
 }
 
 /**
- * The limit a schema problem is about. A band that does not end above the one before it may be a
- * band no one can set; the limit set just below it is then the one to correct.
+ * The limit to correct for a schema problem. The pack's own bands rise, so a band problem comes from
+ * a limit that was set at that band or below it.
  */
-function limitOfProblem(unitBands: readonly UnitBand[], path: readonly PropertyKey[]): string {
-  const [topic, index] = path;
-  if (topic !== 'unitBands' || typeof index !== 'number') {
+function limitToCorrect(
+  path: readonly PropertyKey[],
+  unitBands: readonly UnitBand[],
+  limits: ScoringLimits,
+): string {
+  const [topic, bandIndex] = path;
+  if (topic !== 'unitBands' || typeof bandIndex !== 'number') {
     return lotAverageCode;
   }
-  const limitCodes = unitBands.slice(0, index + 1).map((band) => limitCodeOf(unitBands, band));
-  return limitCodes.filter((limitCode) => limitCode !== null).at(-1) ?? bandLimitCodes.pass;
+  const limitCode = unitBands
+    .slice(0, bandIndex + 1)
+    .map((_band, index) => limitCodeAt(unitBands, index))
+    .filter((code) => code !== null && Object.hasOwn(limits, code))
+    .at(-1);
+  if (!limitCode) {
+    throw new Error(`Unit band ${bandIndex} does not fit, and no limit was set at or below it.`);
+  }
+  return limitCode;
 }
 
-function refuseLimits(
+function problemsWith(
   parameters: ScoringParameters,
   limits: ScoringLimits,
 ): readonly LimitProblem[] {
@@ -72,7 +83,7 @@ function refuseLimits(
   return checked.success
     ? []
     : checked.error.issues.map(({ path, message }) => ({
-        limitCode: limitOfProblem(unitBands, path),
+        limitCode: limitToCorrect(path, unitBands, limits),
         message,
       }));
 }
@@ -80,6 +91,6 @@ function refuseLimits(
 /** The two unit limits and the lot limit, which a tenant may set instead of the pack's (ADR-0026). */
 export const fourPointLimits: SettableLimits = {
   read: readLimits,
-  refuse: refuseLimits,
+  problemsWith,
   apply: applyLimits,
 };
