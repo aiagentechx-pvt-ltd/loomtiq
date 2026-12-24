@@ -12,23 +12,9 @@ import {
   Req,
   UseFilters,
 } from '@nestjs/common';
-import { permissionKey, RequirePermission, type PermissionCatalogue } from '@loomtiq/auth';
-import type { AppDatabase } from '@loomtiq/db';
-import {
-  clearSetting,
-  readAttributeValues,
-  readEffective,
-  setSetting,
-  type SettingsDeps,
-} from '@loomtiq/settings';
-import type { ScopeResolver, VerifiedAuthContext } from '@loomtiq/tenancy';
-import {
-  fieldsFromIssues,
-  WriteError,
-  WriteErrorCode,
-  writeErrorMessage,
-  type WriteCaller,
-} from '@loomtiq/write';
+import { permissionKey, RequirePermission } from '@loomtiq/auth';
+import { clearSetting, readAttributeValues, readEffective, setSetting } from '@loomtiq/settings';
+import { WriteError, WriteErrorCode, writeErrorMessage } from '@loomtiq/write';
 import {
   attributeValuesSchema,
   effectiveSettingsSchema,
@@ -40,26 +26,12 @@ import {
   type EffectiveSettings,
   type SettingGroup,
   type SettingRecordData,
-  type SettingsQuery,
 } from '@loomtiq/contracts';
 import { settingsEdit, settingsView } from './permissions';
+import { parseInput } from './parse-input';
+import { readerOf, writerOf, type SettingsHost, type SettingsRequest } from './signed-in';
 import { SETTINGS_HOST } from './tokens';
 import { WriteErrorFilter } from './write-error.filter';
-
-export interface SettingsHost {
-  readonly db: AppDatabase;
-  readonly catalogue: PermissionCatalogue;
-  readonly resolver: ScopeResolver;
-  readonly settings: SettingsDeps;
-}
-
-interface SettingsRequest {
-  accessPrincipal?: {
-    loginId: string;
-    permissions: ReadonlySet<string>;
-    auth: VerifiedAuthContext | null;
-  };
-}
 
 const VIEW = permissionKey(settingsView);
 const EDIT = permissionKey(settingsEdit);
@@ -95,8 +67,8 @@ export class SettingsController {
     @Param('group') group: string,
     @Query() query: unknown,
   ): Promise<{ data: EffectiveSettings }> {
-    const parsed = parseQuery(query);
-    const result = await readEffective(this.reader(request), this.host.settings, {
+    const parsed = parseInput(settingsQuerySchema, query);
+    const result = await readEffective(readerOf(this.host, request), this.host.settings, {
       group,
       unitId: parsed.unitId ?? null,
       subject: parsed.subject,
@@ -113,8 +85,8 @@ export class SettingsController {
     @Param('attribute') attribute: string,
     @Query() query: unknown,
   ): Promise<{ data: AttributeValues }> {
-    const parsed = parseQuery(query);
-    const result = await readAttributeValues(this.reader(request), this.host.settings, {
+    const parsed = parseInput(settingsQuerySchema, query);
+    const result = await readAttributeValues(readerOf(this.host, request), this.host.settings, {
       group,
       attribute,
       unitId: parsed.unitId ?? null,
@@ -134,13 +106,13 @@ export class SettingsController {
     @Param('scope') scope: string,
     @Body() body: unknown,
   ): Promise<{ data: SettingRecordData }> {
-    const { caller, auth } = await this.writer(request);
+    const caller = await writerOf(this.host, request);
     const record = await setSetting(
       caller,
       {
         deps: this.host.settings,
         permissionKey: EDIT,
-        target: { group, attribute, unitId: scopeUnit(scope), tenantId: auth.tenantId },
+        target: { group, attribute, unitId: scopeUnit(scope), tenantId: caller.auth.tenantId },
       },
       body,
     );
@@ -157,62 +129,18 @@ export class SettingsController {
     @Param('scope') scope: string,
     @Body() body: unknown,
   ): Promise<{ data: SettingRecordData }> {
-    const { caller, auth } = await this.writer(request);
+    const caller = await writerOf(this.host, request);
     const record = await clearSetting(
       caller,
       {
         deps: this.host.settings,
         permissionKey: EDIT,
-        target: { group, attribute, unitId: scopeUnit(scope), tenantId: auth.tenantId },
+        target: { group, attribute, unitId: scopeUnit(scope), tenantId: caller.auth.tenantId },
       },
       body,
     );
     return { data: settingRecordSchema.parse(record) };
   }
-
-  private reader(request: SettingsRequest) {
-    return { db: this.host.db, auth: signedIn(request).auth, resolver: this.host.resolver };
-  }
-
-  private async writer(
-    request: SettingsRequest,
-  ): Promise<{ caller: WriteCaller; auth: VerifiedAuthContext }> {
-    const principal = signedIn(request);
-    return {
-      auth: principal.auth,
-      caller: {
-        db: this.host.db,
-        catalogue: this.host.catalogue,
-        resolver: this.host.resolver,
-        auth: principal.auth,
-        granted: principal.permissions,
-        scope: await this.host.resolver.resolve(principal.auth),
-        actor: { type: 'user', id: principal.auth.userId, label: principal.loginId },
-      },
-    };
-  }
-}
-
-function signedIn(request: SettingsRequest): {
-  loginId: string;
-  permissions: ReadonlySet<string>;
-  auth: VerifiedAuthContext;
-} {
-  const principal = request.accessPrincipal;
-  if (!principal?.auth) {
-    throw new WriteError(WriteErrorCode.notFound, writeErrorMessage(WriteErrorCode.notFound));
-  }
-  return { loginId: principal.loginId, permissions: principal.permissions, auth: principal.auth };
-}
-
-function parseQuery(query: unknown): SettingsQuery {
-  const parsed = settingsQuerySchema.safeParse(query);
-  if (!parsed.success) {
-    throw new WriteError(WriteErrorCode.invalid, writeErrorMessage(WriteErrorCode.invalid), {
-      fields: fieldsFromIssues(parsed.error.issues),
-    });
-  }
-  return parsed.data;
 }
 
 /** `tenant` is the tenant itself (null). Anything else must be a unit id. */
