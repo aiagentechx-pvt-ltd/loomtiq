@@ -118,9 +118,21 @@ export const packingListRowSchema = z.object({
   outcome: z.enum(packingListRowOutcomes),
   issues: z.array(packingListIssueSchema),
 });
+/** The rows that give no value for one optional field. A notice for the person, never a refusal. */
+export const missingValueSchemaOf = <const Fields extends readonly [string, ...string[]]>(
+  fields: Fields,
+) =>
+  z.object({
+    field: z.enum(fields),
+    rowNumbers: z.array(z.number().int().min(1)).min(1),
+  });
+/** The optional packing list fields whose empty cells the preview names. */
+export const packingListNoticeFields = ['netWeight', 'grossWeight'] as const;
 export const packingListPreviewSchema = z.object({
   /** Null when the rows carry none or more than one. */
   supplierDocumentNumber: z.string().nullable(),
+  /** The document's own date from the header block, or null when the file gives none or one that cannot be read. */
+  supplierDocumentDate: z.iso.date().nullable(),
   /** Derived from the branch, supplier, document number, its year and `replaces`; the commit sends it back. */
   commandId: commandId.nullable(),
   /** A live expected receipt of this supplier that already carries this document number in its year. */
@@ -135,6 +147,7 @@ export const packingListPreviewSchema = z.object({
   mapping: packingListMappingSchema,
   suggestedMapping: packingListMappingSchema.nullable(),
   rows: z.array(packingListRowSchema),
+  missingValues: z.array(missingValueSchemaOf(packingListNoticeFields)),
   readyCount: z.number().int().min(0),
   refusedCount: z.number().int().min(0),
   /** What the expected receipt would hold: each line is the exact sum of its packages. */

@@ -52,12 +52,14 @@ const previewLine = {
 };
 const preview = {
   supplierDocumentNumber: 'PL-100',
+  supplierDocumentDate: '2026-12-01',
   commandId: id,
   liveReceipt: null,
   headers: ['Package number', 'Quantity'],
   mapping: emptyMapping,
   suggestedMapping: null,
   rows: [readyRow],
+  missingValues: [{ field: 'netWeight', rowNumbers: [1] }],
   readyCount: 1,
   refusedCount: 0,
   lines: [previewLine],
