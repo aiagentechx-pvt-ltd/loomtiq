@@ -240,6 +240,7 @@ describe('file adapter', () => {
         { key: 'write', result: 'failed', message: expect.stringContaining('EACCES') as string },
       ]);
       expect(await readdir(setup.folderPath)).toEqual(['.work', 'sandbox']);
+      expect(await readdir(join(setup.folderPath, '.work'))).toEqual([]);
     },
   );
 
@@ -271,6 +272,20 @@ describe('file adapter', () => {
       { result: 'failed' },
     ]);
     expect(await readdir(elsewhere)).toEqual(['.work']);
+  });
+
+  it("#500 TC4 the test names the tenant's own folder when that is a link", async () => {
+    await rm(join(setup.rootPath, TENANT), { recursive: true });
+    await symlink(elsewhere, join(setup.rootPath, TENANT));
+
+    expect(await setup.adapter.test(setup.target, noTimeLimit())).toEqual([
+      {
+        key: 'folder',
+        result: 'failed',
+        message: expect.stringContaining('of this tenant') as string,
+      },
+    ]);
+    expect(await readdir(elsewhere)).toEqual([]);
   });
 
   it('#500 TC4 refuses a work folder that is a link', async () => {

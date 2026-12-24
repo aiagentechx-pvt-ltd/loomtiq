@@ -68,6 +68,7 @@ async function tenantRoot({ rootPath, tenantId }: FolderPlace): Promise<string> 
 async function realFolder(tenantPath: string, segments: readonly string[]): Promise<string> {
   const path = join(tenantPath, ...segments);
   if ((await realpath(path)) !== path) {
+    // No segments is the tenant's own folder, which has no name that a person would know.
     throw new LinkedFolderError(segments.join('/') || 'of this tenant');
   }
   return path;
