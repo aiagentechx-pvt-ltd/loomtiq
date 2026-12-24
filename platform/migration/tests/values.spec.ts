@@ -47,6 +47,11 @@ describe('dates', () => {
     expect(parseDateCell(new Date(Date.UTC(2025, 3, 1)), spec('serial'))).toEqual({ ok: true, value: '2025-04-01' });
     expect(parseDateCell(new Date(Date.UTC(2025, 3, 1, 9)), spec('serial')).ok).toBe(false);
   });
+
+  it('#1305 TC2 reads a native date from 1900-01-01 on, and refuses the day before', () => {
+    expect(parseDateCell(new Date(Date.UTC(1900, 0, 1)), spec('serial'))).toEqual({ ok: true, value: '1900-01-01' });
+    expect(parseDateCell(new Date(Date.UTC(1899, 11, 31)), spec('serial')).ok).toBe(false);
+  });
 });
 
 const price: TargetField = { name: 'unitPrice', type: 'decimal', scale: 2 };

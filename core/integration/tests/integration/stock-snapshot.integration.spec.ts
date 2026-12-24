@@ -44,6 +44,7 @@ const notWired = () => Promise.reject(new Error('This test does not wire the por
 const unwiredPorts: IntegrationPorts = {
   ...installed(testAdapter()),
   outboxEvents: notWired,
+  outboxEventsById: notWired,
   masters: notWired,
   goodsReceipts: notWired,
   stockTotals: notWired,
