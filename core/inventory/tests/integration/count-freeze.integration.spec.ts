@@ -67,7 +67,6 @@ const COUNT_NUMBER = 'CNT-00001';
 const BUSINESS_DATE = '2026-12-14';
 const FEW_LINES = 1;
 const MANY_LINES = 50;
-const TRANSFER_WRITES_PER_LINE = 2;
 
 let counting: CountingDatabase;
 
@@ -668,9 +667,7 @@ describe('count freeze', () => {
 
     const one = await statementsOfTransfer(FEW_LINES);
     const many = await statementsOfTransfer(MANY_LINES);
-    expect(many - one, `totals ${one} and ${many}`).toBe(
-      (MANY_LINES - FEW_LINES) * TRANSFER_WRITES_PER_LINE,
-    );
+    expect(many - one, `totals ${one} and ${many}`).toBe(0);
     await pool.end();
   });
 

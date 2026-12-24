@@ -10,8 +10,8 @@ import { checkMovementLine, coreMovementTypes, type MovementType } from '../doma
 import type { StockKeyDimensions } from '../domain/stock-key';
 import type { StoredHandlingUnit } from '../infra/handling-unit-repository';
 import { ensureVirtualLocation } from '../infra/location-repository';
-import { decreaseBalanceUnreserved, increaseBalance } from '../infra/posting.sql-escape';
 import { internStockKeysInOrder, requireInternedKeyId } from '../infra/stock-key-repository';
+import { changeBalancesTogether } from './balance-changes';
 import {
   asStockStatus,
   assertInboundVariantsBelong,
@@ -24,9 +24,10 @@ import { lockAndReadUnitContents } from './handling-unit-contents';
 import { lineUnitOf, type LineUnit } from './inbound-handling-units';
 import { baseQuantityOf } from './line-support';
 import {
+  addingStep,
   dimensionsWithLocation,
-  refuseInsufficientStock,
   storeMoveLedger,
+  takingStep,
   type PreparedMove,
 } from './move-stock';
 import type { InventoryPorts } from './ports';
@@ -252,7 +253,7 @@ async function finishProductionLines(
 }
 
 /**
- * Changes only physical keys: decreases consumed WIP, increases produced stock.
+ * Changes only physical keys: takes consumed WIP, adds produced stock.
  * Virtual consumption and production_output hold keys but never balances.
  */
 async function applyProductionBalances(
@@ -263,48 +264,10 @@ async function applyProductionBalances(
     produced: readonly PreparedProduced[];
   },
 ): Promise<void> {
-  const common = {
-    tenantId: session.stamp.tenantId,
-    branchId,
-    actorId: session.stamp.actorId,
-    at: session.stamp.at,
-  };
-  const steps = [
-    ...prepared.consumed.map((move) => ({
-      move,
-      stockKeyId: move.fromStockKeyId,
-      direction: 'decrease' as const,
-    })),
-    ...prepared.produced.map((move) => ({
-      move: {
-        index: move.index,
-        quantity: move.quantity,
-        base: move.base,
-        fromStockKeyId: move.fromStockKeyId,
-        toStockKeyId: move.toStockKeyId,
-      },
-      stockKeyId: move.toStockKeyId,
-      direction: 'increase' as const,
-    })),
-  ];
-  steps.sort((left, right) => {
-    const byKey = left.stockKeyId.localeCompare(right.stockKeyId);
-    return byKey !== 0 ? byKey : left.move.index - right.move.index;
-  });
-  for (const step of steps) {
-    const qtyBase = step.move.base.baseQuantity.value;
-    if (step.direction === 'increase') {
-      await increaseBalance(session.tx, { ...common, stockKeyId: step.stockKeyId, qtyBase });
-    } else if (
-      (await decreaseBalanceUnreserved(session.tx, {
-        ...common,
-        stockKeyId: step.stockKeyId,
-        qtyBase,
-      })) === null
-    ) {
-      await refuseInsufficientStock(session.tx, step.move);
-    }
-  }
+  await changeBalancesTogether(session, branchId, [
+    ...prepared.consumed.map(takingStep),
+    ...prepared.produced.map(addingStep),
+  ]);
 }
 
 async function storeProductionLedger(
