@@ -2,7 +2,7 @@ import { PayloadTooLargeException } from '@nestjs/common';
 import { AuthErrorCode } from '@loomtiq/auth';
 import { masterPartyLimits, orderImportErrors, orderImportLimits } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
-import type { MappedRow } from '@loomtiq/migration';
+import { writeXlsx, type MappedRow } from '@loomtiq/migration';
 import { ImportFileSizeFilter } from '../api/packing-list-file-size.filter';
 import {
   lookupNamedByCodesInChunks,
@@ -127,6 +127,16 @@ describe('purchase order import preview', () => {
     expect(preview.alreadyArrivedCount).toBe(0);
   });
 
+  it('#1326 TC4 refuses an order file with two price columns', async () => {
+    const fileBytes = await writeXlsx([
+      { name: 'Orders', headers: [...headers, 'Unit price', 'Unit Price'], rows: [] },
+    ]);
+
+    await expect(previewPurchaseOrderImport(caller, { payload, fileBytes })).rejects.toMatchObject({
+      fields: [{ field: 'file', message: expect.stringContaining('"Unit price", "Unit Price"') }],
+    });
+  });
+
   it('#1326 TC3 names the headings no order field reads and leaves the row ready', () => {
     const preview = orderImportPreviewOf({
       headers: [...headers, 'UNIT PRICE', 'Expected dat', 'Remarks'],
@@ -136,7 +146,7 @@ describe('purchase order import preview', () => {
       units: new Map([['EA', unit('EA', 0)]]),
       existingByExternalId: new Map(),
     });
-    expect(preview.unusedHeadings).toEqual(['Expected dat', 'Remarks']);
+    expect(preview.unusedHeaders).toEqual(['Expected dat', 'Remarks']);
     expect(preview.readyCount).toBe(1);
   });
 

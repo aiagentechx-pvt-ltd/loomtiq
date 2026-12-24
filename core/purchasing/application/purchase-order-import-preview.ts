@@ -17,7 +17,7 @@ import type { MappedRow, RawTable } from '@loomtiq/migration';
 import type { AppDatabase } from '@loomtiq/db';
 import { findPurchaseOrdersBySourceExternalIds } from '../infra/purchase-order-repository';
 import { PurchasingRefusal } from './errors';
-import { headingInFile, isSameHeading } from './import-headings';
+import { headerInFile, isSameHeader } from './import-headers';
 import { missingValuesOf } from './missing-values';
 import { parsePurchaseOrderImport } from './purchase-order-import-parse';
 import type { NamedRecord, UnitRecord } from './ports';
@@ -41,10 +41,10 @@ const issueOf = (args: {
 });
 
 function cellText(table: RawTable, rowNumber: number, field: string): string | null {
-  const templateHeader =
+  const templateHeader: string | undefined =
     orderImportTemplateHeaders[field as keyof typeof orderImportTemplateHeaders];
   if (templateHeader === undefined) return null;
-  const header = headingInFile(table.headers, templateHeader);
+  const header = headerInFile(table.headers, templateHeader);
   if (header === undefined) return null;
   const cell = table.rows.find((row) => row.rowNumber === rowNumber)?.cells[
     table.headers.indexOf(header)
@@ -299,16 +299,16 @@ function missingOrderValues({
   const fieldsInFile = orderImportNoticeFields.filter(
     (field) =>
       field !== 'currency' &&
-      headingInFile(headers, orderImportTemplateHeaders[field]) !== undefined,
+      headerInFile(headers, orderImportTemplateHeaders[field]) !== undefined,
   );
   const pricedRows = mapped.filter(({ values }) => values['unitPrice'] !== undefined);
   return [...missingValuesOf(mapped, fieldsInFile), ...missingValuesOf(pricedRows, ['currency'])];
 }
 
-/** The headings no order field reads, so a misspelt one is seen before the import. */
-function unusedOrderHeadings(headers: readonly string[]): string[] {
+/** The headers no order field reads, so a misspelt one is seen before the import. */
+function unusedOrderHeaders(headers: readonly string[]): string[] {
   const templateHeaders = Object.values(orderImportTemplateHeaders);
-  return headers.filter((header) => !templateHeaders.some((known) => isSameHeading(header, known)));
+  return headers.filter((header) => !templateHeaders.some((known) => isSameHeader(header, known)));
 }
 
 /** Build the preview from already-parsed rows and lookups (unit-tested for header and code refusals). */
@@ -333,7 +333,7 @@ export function orderImportPreviewOf(input: OrderImportPreviewInput): PurchaseOr
     headers: [...input.headers],
     rows,
     missingValues: missingOrderValues(input),
-    unusedHeadings: unusedOrderHeadings(input.headers),
+    unusedHeaders: unusedOrderHeaders(input.headers),
     orders,
     readyCount,
     refusedCount: rows.length - readyCount,

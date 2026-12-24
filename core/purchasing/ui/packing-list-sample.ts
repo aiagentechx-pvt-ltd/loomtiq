@@ -12,7 +12,7 @@ export const packingListSampleFiles = {
   clean: 'packing-list-clean.csv',
   bad: 'packing-list-bad.csv',
   noWeights: 'packing-list-no-weights.csv',
-  unusedHeadings: 'packing-list-unused-headings.csv',
+  unusedHeaders: 'packing-list-unused-headers.csv',
   liveReceipt: 'packing-list-live-receipt.csv',
   mappingIncomplete: 'packing-list-mapping.csv',
 } as const;
@@ -128,7 +128,7 @@ function previewOf(rows: PackingListRow[]): PackingListPreview {
     suggestedMapping: null,
     rows,
     missingValues: [],
-    unusedHeadings: [],
+    unusedHeaders: [],
     readyCount: ready.length,
     refusedCount: rows.length - ready.length,
     lines:
@@ -179,7 +179,7 @@ function mappingIncompletePreview(): PackingListPreview {
     suggestedMapping: packingListSampleSuggestedMapping,
     rows,
     missingValues: [],
-    unusedHeadings: [],
+    unusedHeaders: [],
     readyCount: 0,
     refusedCount: rows.length,
     lines: [],
@@ -213,8 +213,8 @@ export function packingListSamplePreview(
           { field: 'grossWeight', rowNumbers: [2] },
         ],
       };
-    case packingListSampleFiles.unusedHeadings:
-      return { ...previewOf(cleanRows), unusedHeadings: ['Net wieght'] };
+    case packingListSampleFiles.unusedHeaders:
+      return { ...previewOf(cleanRows), unusedHeaders: ['Net wieght'] };
     case packingListSampleFiles.liveReceipt:
       return {
         ...previewOf(cleanRows),

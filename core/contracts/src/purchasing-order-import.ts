@@ -100,8 +100,8 @@ export const purchaseOrderImportPreviewSchema = z.object({
   headers: z.array(z.string()),
   rows: z.array(orderImportRowSchema),
   missingValues: z.array(missingValueSchemaOf(orderImportNoticeFields)),
-  /** Headings of the file that the import does not read. A notice for the person, never a refusal. */
-  unusedHeadings: z.array(z.string()),
+  /** Headers of the file that the import does not read. A notice for the person, never a refusal. */
+  unusedHeaders: z.array(z.string()),
   orders: z.array(orderImportOrderSchema),
   readyCount: z.number().int().min(0),
   refusedCount: z.number().int().min(0),

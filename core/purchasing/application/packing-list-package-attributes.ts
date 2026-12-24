@@ -13,7 +13,7 @@ import {
   type RawTable,
 } from '@loomtiq/migration';
 import { PurchasingRefusal } from './errors';
-import { headingInFile } from './import-headings';
+import { chosenOrTemplateHeader } from './import-headers';
 import { assertPackageAttributes } from './package-attribute-check';
 import { issueOf } from './packing-list-matching';
 import { packingListAttributeHeader } from './packing-list-template';
@@ -54,17 +54,18 @@ export function attributeHeadersOf(
 ): AttributeColumn[] {
   const columns: AttributeColumn[] = [];
   for (const [code, definition] of attributeDefinitions(types)) {
-    const chosen = mapping.attributes[code];
-    const header =
-      (chosen === undefined ? undefined : headingInFile(headers, chosen)) ??
-      headingInFile(headers, packingListAttributeHeader(definition));
+    const header = chosenOrTemplateHeader(
+      headers,
+      mapping.attributes[code],
+      packingListAttributeHeader(definition),
+    );
     if (header !== undefined) columns.push({ code, header, definition });
   }
   return columns;
 }
 
-/** The headings that fill no field and no attribute, so a misspelt one is seen before the import. */
-export function unusedPackingListHeadings(
+/** The headers that fill no field and no attribute, so a misspelt one is seen before the import. */
+export function unusedPackingListHeaders(
   types: readonly PackageType[],
   mapping: PackingListMapping,
   headers: readonly string[],

@@ -4,7 +4,7 @@ import { writeXlsx } from '@loomtiq/migration';
 import { executeCommand } from '@loomtiq/write';
 import { commitPurchaseOrderImport } from '../../application/purchase-order-import-commit';
 import { importPurchaseOrderCommand } from '../../index';
-import { purchaseOrder } from '../../infra/schema';
+import { purchaseOrder, purchaseOrderLine } from '../../infra/schema';
 import {
   ALL_KEYS,
   callerWith,
@@ -124,6 +124,30 @@ describe('committing a purchase order import', () => {
       }),
     ]);
     expect(await storedOrders()).toHaveLength(2);
+  });
+
+  it('#1326 TC1 saves a price and a date whose headings differ in capitals and spaces', async () => {
+    const otherHeaders = headers.map((header) => ` ${header.toUpperCase().replace(' ', '  ')} `);
+    const priced = ['PO-H', '2026-12-01', 'SUP-1', 'USD', 'ITEM-1', '10', 'EA', '2026-12-20'];
+
+    await commitPurchaseOrderImport({
+      reader: readerFor(home().user, directory),
+      writer: await callerWith(home().user, ALL_KEYS),
+      options: optionsFor(home(), directory),
+      payload: payloadOf(),
+      fileBytes: await writeXlsx([
+        { name: 'Orders', headers: otherHeaders, rows: [[...priced, '2.50', null]] },
+      ]),
+    });
+
+    const lines = await readAs(home().user, (tx) => tx.select().from(purchaseOrderLine));
+    expect(lines).toEqual([
+      expect.objectContaining({
+        expectedDate: '2026-12-20',
+        unitPriceAmount: '2.500000',
+        unitPriceCurrency: 'USD',
+      }),
+    ]);
   });
 
   it('#289 TC3 one refused row: order_rows_refused and nothing written', async () => {

@@ -17,7 +17,7 @@ import {
   readPackingListDocument,
   type PackingListDocument,
 } from './packing-list-document';
-import { unusedPackingListHeadings } from './packing-list-package-attributes';
+import { unusedPackingListHeaders } from './packing-list-package-attributes';
 import { matchPackageRow, type MatchableOpenLine } from './packing-list-matching';
 import {
   checkPackingListPackageRows,
@@ -413,7 +413,7 @@ function previewResultOf(args: {
       args.mapped,
       packingListNoticeFields.filter((field) => args.mapping.fields[field] !== undefined),
     ),
-    unusedHeadings: unusedPackingListHeadings(args.packageTypes, args.mapping, args.table.headers),
+    unusedHeaders: unusedPackingListHeaders(args.packageTypes, args.mapping, args.table.headers),
     readyCount: readyRows.length,
     refusedCount: args.rows.length - readyRows.length,
     lines: packingListPreviewLines({

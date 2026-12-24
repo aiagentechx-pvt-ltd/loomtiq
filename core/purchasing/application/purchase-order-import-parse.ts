@@ -13,7 +13,7 @@ import {
   type TargetField,
 } from '@loomtiq/migration';
 import { PurchasingRefusal } from './errors';
-import { headingInFile } from './import-headings';
+import { headerInFile } from './import-headers';
 import {
   assertImportFileSize,
   assertImportRowCount,
@@ -65,7 +65,7 @@ export async function parsePurchaseOrderImport(
   });
   assertImportRowCount(table.rows.length, orderImportLimits.rowsMax);
   const columns = orderImportFields.flatMap((target) => {
-    const source = headingInFile(table.headers, orderImportTemplateHeaders[target]);
+    const source = headerInFile(table.headers, orderImportTemplateHeaders[target]);
     return source === undefined ? [] : [{ source, target }];
   });
   const missing = orderImportRequiredFields.find(

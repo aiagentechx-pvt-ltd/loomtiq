@@ -1,19 +1,19 @@
-import { headingInFile } from '../application/import-headings';
+import { headerInFile } from '../application/import-headers';
 
 describe('headings of an import file', () => {
   it.each(['Unit Price', 'UNIT PRICE', ' unit  price '])(
     '#1326 TC1 finds the unit price under the heading "%s"',
     (heading) => {
-      expect(headingInFile(['Quantity', heading], 'Unit price')).toBe(heading);
+      expect(headerInFile(['Quantity', heading], 'Unit price')).toBe(heading);
     },
   );
 
   it('#1326 TC1 finds nothing for a misspelt heading', () => {
-    expect(headingInFile(['Quantity', 'Unit prise'], 'Unit price')).toBeUndefined();
+    expect(headerInFile(['Quantity', 'Unit prise'], 'Unit price')).toBeUndefined();
   });
 
   it('#1326 TC4 refuses a file with two headings for one field and names both', () => {
-    expect(() => headingInFile(['Unit price', 'Unit Price'], 'Unit price')).toThrow(
+    expect(() => headerInFile(['Unit price', 'Unit Price'], 'Unit price')).toThrow(
       expect.objectContaining({
         code: 'WRITE-001',
         fields: [

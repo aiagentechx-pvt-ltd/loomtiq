@@ -48,7 +48,7 @@ const preview = {
   headers: ['Order number'],
   rows: [readyRow],
   missingValues: [{ field: 'unitPrice', rowNumbers: [2] }],
-  unusedHeadings: ['Shade'],
+  unusedHeaders: ['Shade'],
   orders: [previewOrder],
   readyCount: 1,
   refusedCount: 0,

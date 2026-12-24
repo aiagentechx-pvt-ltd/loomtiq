@@ -110,7 +110,7 @@ describe('purchase order import upload', () => {
   it('#1326 TC3 names the columns the import does not read, and still offers the commit', async () => {
     renderList();
     await openUpload();
-    await fillSourceAndFile(orderImportSampleFiles.unusedHeadings);
+    await fillSourceAndFile(orderImportSampleFiles.unusedHeaders);
 
     const notice = await screen.findByText('Columns the import does not read: 2');
     expect(notice.closest('[role="status"]')).toHaveTextContent('Unit prise, Remarks');
@@ -118,7 +118,8 @@ describe('purchase order import upload', () => {
   });
 
   it('#1326 TC4 shows which two columns stand for one field', async () => {
-    const twoColumns = 'The file has more than one column for "Unit price".';
+    const twoColumns =
+      'The file has more than one column for "Unit price": "Unit price", "Unit Price". Keep one.';
     const api = new MemoryPurchasingApi({ currentUserId: receivingSamplePeople.counter.id });
     vi.spyOn(api, 'previewOrderImport').mockResolvedValue({
       ok: false,

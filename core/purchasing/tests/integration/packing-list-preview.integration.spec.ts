@@ -11,7 +11,10 @@ import {
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { writeXlsx } from '@loomtiq/migration';
 import { asUser } from '@loomtiq/testing';
-import { previewPackingList } from '../../application/packing-list-preview';
+import {
+  previewPackingList,
+  previewPackingListForCommit,
+} from '../../application/packing-list-preview';
 import { expectedReceipt, expectedReceiptLine } from '../../infra/schema';
 import {
   database,
@@ -726,9 +729,32 @@ describe('packing list preview', () => {
       supplierDocumentDate: '2026-12-01',
       mapping: { fields: { netWeight: 'NET WEIGHT', grossWeight: 'GROSS WEIGHT' } },
       missingValues: [],
-      unusedHeadings: ['Remarks'],
+      unusedHeaders: ['Remarks'],
       readyCount: 1,
     });
+  });
+
+  it('#1326 TC2 reads an attribute whose heading differs in capitals', async () => {
+    const { number } = await openLine({ itemId: itemA, lineNumber: 1, orderedUnit: 'MTR' });
+    const row = { order: number, line: '1', item: 'ITEM-A', name: 'P1', qty: '10', unit: 'MTR' };
+    const fileBytes = await writeXlsx([
+      {
+        name: 'Packages',
+        headerBlock: [['Supplier document number', 'PL-1326'], ['Document date']],
+        headers: [...headers, 'ACTUAL LENGTH (MTR)', 'Dyed on'],
+        rows: [[...pkg({ ...row, type: 'roll' }), '12.5', '2026-12-01']],
+      },
+    ]);
+
+    const { preview, readyPackages } = await previewPackingListForCommit(
+      readerFor(home().user, directory),
+      { payload: payloadOf(), fileBytes },
+    );
+
+    expect(preview.unusedHeaders).toEqual([]);
+    expect(readyPackages.get(4)?.attributes).toContainEqual(
+      expect.objectContaining({ code: 'actual_length', value: '12.5' }),
+    );
   });
 
   it('#1326 TC2 reads a confirmed heading that the next file writes in capitals', async () => {

@@ -26,7 +26,7 @@ import {
   type TargetField,
 } from '@loomtiq/migration';
 import { invalid, PurchasingRefusal } from './errors';
-import { headingInFile, isSameHeading } from './import-headings';
+import { chosenOrTemplateHeader, isSameHeader } from './import-headers';
 import { documentDateHeader } from './packing-list-template';
 import { parseQuery, type PurchasingReadCaller } from './read-support';
 import { assertOwnSupplier } from './supplier-party';
@@ -92,7 +92,7 @@ async function suggestedPackingListMapping(
 
 /** The filled cell beside a label of the template's header block, or null. */
 function headerBlockCell(preamble: RawTable['preamble'], label: string): Cell {
-  const cell = preamble?.find((row) => isSameHeading(String(row[0] ?? ''), label))?.[1] ?? null;
+  const cell = preamble?.find((row) => isSameHeader(String(row[0] ?? ''), label))?.[1] ?? null;
   return cell === null || String(cell).trim() === '' ? null : cell;
 }
 
@@ -130,11 +130,12 @@ function effectiveMapping(
 ): PackingListMapping {
   const fields: PackingListMapping['fields'] = {};
   for (const field of packingListFields) {
-    const chosen = request.fields[field];
-    const heading =
-      (chosen === undefined ? undefined : headingInFile(headers, chosen)) ??
-      headingInFile(headers, packingListTemplateHeaders[field]);
-    if (heading !== undefined) fields[field] = heading;
+    const header = chosenOrTemplateHeader(
+      headers,
+      request.fields[field],
+      packingListTemplateHeaders[field],
+    );
+    if (header !== undefined) fields[field] = header;
   }
   return { fields, attributes: request.attributes };
 }

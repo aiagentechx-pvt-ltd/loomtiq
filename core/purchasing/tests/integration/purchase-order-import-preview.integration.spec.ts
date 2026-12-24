@@ -314,7 +314,7 @@ describe('purchase order import preview', () => {
 
     expect(preview.readyCount).toBe(1);
     expect(preview.missingValues).toEqual([]);
-    expect(preview.unusedHeadings).toEqual([]);
+    expect(preview.unusedHeaders).toEqual([]);
   });
 
   it('#288 TC5 writes no purchase order and no command receipt', async () => {

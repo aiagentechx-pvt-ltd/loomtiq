@@ -157,7 +157,7 @@ export const orderImportSampleFiles = {
   clean: 'order-import-clean.csv',
   bad: 'order-import-bad.csv',
   noPrices: 'order-import-no-prices.csv',
-  unusedHeadings: 'order-import-unused-headings.csv',
+  unusedHeaders: 'order-import-unused-headers.csv',
 } as const;
 
 /** One committed order, keyed later by source (system key + external number). */
@@ -201,7 +201,7 @@ const cleanOrderPreview: PurchaseOrderImportPreview = {
   headers: ['Order number'],
   rows: [readyOrderRow, { ...readyOrderRow, rowNumber: 2, itemCode: 'ITEM-002' }],
   missingValues: [],
-  unusedHeadings: [],
+  unusedHeaders: [],
   orders: [newOrder],
   readyCount: 2,
   refusedCount: 0,
@@ -222,8 +222,8 @@ function orderImportPreview(fileName: string): PurchaseOrderImportPreview | null
       ],
     };
   }
-  if (fileName === orderImportSampleFiles.unusedHeadings) {
-    return { ...cleanOrderPreview, unusedHeadings: ['Unit prise', 'Remarks'] };
+  if (fileName === orderImportSampleFiles.unusedHeaders) {
+    return { ...cleanOrderPreview, unusedHeaders: ['Unit prise', 'Remarks'] };
   }
   if (fileName !== orderImportSampleFiles.bad) return null;
   return {
@@ -246,7 +246,7 @@ function orderImportPreview(fileName: string): PurchaseOrderImportPreview | null
       },
     ],
     missingValues: [],
-    unusedHeadings: [],
+    unusedHeaders: [],
     orders: [{ ...newOrder, outcome: 'refused' }],
     readyCount: 1,
     refusedCount: 1,

@@ -124,7 +124,7 @@ describe('packing list upload', () => {
     renderBoard();
     await openUpload();
     await chooseArrival('2026-12-10');
-    await uploadNamed(packingListSampleFiles.unusedHeadings);
+    await uploadNamed(packingListSampleFiles.unusedHeaders);
 
     const notice = await screen.findByText('Columns the import does not read: 1');
     expect(notice.closest('[role="status"]')).toHaveTextContent('Net wieght');
@@ -132,7 +132,8 @@ describe('packing list upload', () => {
   });
 
   it('#1326 TC4 shows which two columns stand for one field', async () => {
-    const twoColumns = 'The file has more than one column for "Net weight".';
+    const twoColumns =
+      'The file has more than one column for "Net weight": "Net weight", "Net Weight". Keep one.';
     const api = new MemoryPurchasingApi({ currentUserId: receivingSamplePeople.counter.id });
     vi.spyOn(api, 'previewPackingList').mockResolvedValue({
       ok: false,
