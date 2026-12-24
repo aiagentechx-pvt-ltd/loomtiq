@@ -71,8 +71,8 @@ describe('stock count pages', () => {
   it('CNT-T12 TC1 shows Stock counts in the menu with view only and hides Open count', async () => {
     // The Executive page shows the record accuracy to the same right.
     expect(navigationLabels([viewRight])).toEqual([
-      'Inventory / Stock counts',
       'Overview / Executive MIS',
+      'Inventory / Stock counts',
     ]);
     expect(navigationLabels([])).toEqual([]);
 
