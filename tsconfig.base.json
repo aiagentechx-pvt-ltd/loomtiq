@@ -76,7 +76,8 @@
       "@loomtiq/fabric-inspection": ["products/loomtiq/modules/fabric-inspection/index.ts"],
       "@loomtiq/fabric-inspection/ui": ["products/loomtiq/modules/fabric-inspection/ui/index.ts"],
       "@loomtiq/integration": ["core/integration/index.ts"],
-      "@loomtiq/integration/ui": ["core/integration/ui/index.ts"]
+      "@loomtiq/integration/ui": ["core/integration/ui/index.ts"],
+      "@loomtiq/integration-file": ["products/loomtiq/modules/integration-file/index.ts"]
     },
     "target": "es2022",
     "lib": ["es2022"],
