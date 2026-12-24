@@ -12,6 +12,8 @@ pnpm e2e
 
 `pnpm e2e` builds IAM, the API and the web app, starts them and runs the tests, in about two minutes. Servers that already run on ports 3100, 3000 and 4200 are used as they are, also when they are older than your code. The browser comes from `pnpm exec playwright install chromium`.
 
+CI runs it on each pull request into `main`, and by hand from the Actions tab (`.github/workflows/e2e.yml`). The traces of failed attempts are kept for 7 days, under Artifacts on the page of the run.
+
 ## What it does to your database
 
 It runs on databases on your own machine only, and stops when `DATABASE_URL` or `IAM_DATABASE_URL` names another host. It cannot see which database a server that already runs is using.

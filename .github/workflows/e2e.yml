@@ -1,0 +1,78 @@
+# The browser smoke test (products/loomtiq/e2e) against the built IAM, API and web app.
+#
+# It runs on pull requests into main and by hand from the Actions tab, not on every push to
+# develop: Actions minutes are paid for once the repository is private. A draft pull request
+# runs nothing; marking it ready for review starts the run. Changes to documents only do not.
+
+name: End-to-end
+
+on:
+  pull_request:
+    branches: [main]
+    # GitHub's default types, plus ready_for_review: without it, marking a draft ready runs nothing.
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths-ignore:
+      - 'design/**'
+      - '**/*.md'
+  workflow_dispatch:
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: Browser smoke test
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.draft == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CI: 'true'
+      NX_NO_CLOUD: 'true'
+      NX_DAEMON: 'false'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      # The local development settings and passwords, not production secrets.
+      - name: Use the development settings
+        run: cp .env.example .env
+
+      # compose.yaml, as on a developer's machine: PostgreSQL 18 with the IAM role and database.
+      - name: Start the database
+        run: pnpm db:up
+
+      - name: Apply database migrations
+        run: pnpm db:migrate
+
+      - name: Browser smoke test
+        run: pnpm e2e
+
+      # The trace of each failed attempt: every step, the page and the network answers. Also after a
+      # run that passed on its retry, so a flaky test is not lost.
+      - name: Keep the traces of failed attempts
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results
+          path: test-results/
+          retention-days: 7
+          if-no-files-found: ignore
