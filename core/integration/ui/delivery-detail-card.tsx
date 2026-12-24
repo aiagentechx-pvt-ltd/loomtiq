@@ -10,6 +10,7 @@ import {
   ErrorState,
   FactList,
   FormDialog,
+  InlineAlert,
   LoadingState,
   SectionCard,
   StatusChip,
@@ -53,12 +54,17 @@ function DeliveryStatusChip({ detail }: { detail: DeliveryDetail }) {
   );
 }
 
+/** Null when the record could not be built: then nothing says how many lines there are. */
+function linesText({ record }: DeliveryDetail): string | null {
+  return record === null ? null : countText(record.lines.length);
+}
+
 function DeliveryFacts({ detail }: { detail: DeliveryDetail }) {
   const t = useMessages();
   const { formatDateTime } = useBranchClock();
   const facts: [MessageKey, string | null][] = [
     ['integration.flows.column.connection', detail.connection.name],
-    ['integration.delivery.lines', countText(detail.record.lines.length)],
+    ['integration.delivery.lines', linesText(detail)],
     ['integration.delivery.lastTry', detail.lastAttemptAt && formatDateTime(detail.lastAttemptAt)],
     ['integration.delivery.nextTry', detail.nextAttemptAt && formatDateTime(detail.nextAttemptAt)],
     ['integration.runs.markPosted.number', numberThere(detail)],
@@ -87,15 +93,24 @@ function DetailBody({
 }: DetailActions & { detail: DeliveryDetail }) {
   const t = useMessages();
   const [isRecordOpen, setIsRecordOpen] = useState(false);
+  const hasRecord = detail.record !== null;
   const canMarkPosted = onMarkPosted !== null && actionable.includes(detail.status);
   return (
     <>
       <DeliveryFacts detail={detail} />
+      {hasRecord ? null : (
+        <InlineAlert
+          tone="warning"
+          title={t('integration.delivery.noRecord', { message: detail.message ?? '' })}
+        />
+      )}
       <AttemptsTable attempts={detail.attempts} />
       <div className="lq-page-actions">
-        <Button onClick={() => setIsRecordOpen(true)}>
-          {t('integration.delivery.viewRecord')}
-        </Button>
+        {hasRecord ? (
+          <Button onClick={() => setIsRecordOpen(true)}>
+            {t('integration.delivery.viewRecord')}
+          </Button>
+        ) : null}
         {canMarkPosted ? (
           <Button disabled={isLocked} onClick={onMarkPosted}>
             {t('integration.runs.markPosted')}
