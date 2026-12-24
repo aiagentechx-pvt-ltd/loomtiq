@@ -161,6 +161,7 @@ export type { CountAwaitingReview, InventoryPorts } from './application/ports';
 export type { InventoryReadPorts, InventoryReader } from './application/read-deps';
 export { readLedger } from './application/read-ledger';
 export { readMovement } from './application/read-movement';
+export { readOutboxEvents, type OutboxEvent } from './application/read-outbox-events';
 export { readMovements } from './application/read-movements';
 export {
   readMaterialRequest,
@@ -198,6 +199,7 @@ export {
 export { readStockKeyLocationType } from './application/read-stock-key-location';
 export { readStockKeyPlaces, type StockKeyPlace } from './application/read-stock-key-places';
 export { readStockSummary } from './application/read-summary';
+export { readStockTotals, type StockTotal } from './application/read-stock-totals';
 export {
   recordAttributesCommand,
   type RecordAttributesFactoryInput,
