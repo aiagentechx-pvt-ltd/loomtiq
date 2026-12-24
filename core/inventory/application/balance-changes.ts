@@ -40,6 +40,10 @@ function addsStock(step: BalanceStep): boolean {
   return compareDecimal(step.onHandChange, NOTHING) > 0;
 }
 
+function onlyAddsStock(step: BalanceStep): boolean {
+  return addsStock(step) && compareDecimal(step.reservedChange, NOTHING) === 0;
+}
+
 /** On-hand stock that no reservation holds. */
 export function freeOf(balance: LockedBalance): string {
   return subtractDecimal(balance.onHand, balance.reserved);
@@ -165,7 +169,7 @@ export async function changeBalancesTogether(
   }
   const ordered = inKeyOrder(steps);
   const totals = totalsOf(ordered);
-  if (ordered.every(addsStock)) {
+  if (ordered.every(onlyAddsStock)) {
     await increaseTotals(session, branchId, totals);
     return;
   }
