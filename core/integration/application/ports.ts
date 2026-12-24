@@ -65,7 +65,7 @@ export interface IntegrationPorts {
     tx: AppDatabase,
     filter: { readonly branchId: string; readonly zeroTotalsChangedAfter: Date },
   ) => Promise<readonly StockTotal[]>;
-  /** Master data: units by code. A code not in the unit list is left out. */
+  /** Reference: units by the code as asked, whatever its case. A code not in the unit list is left out. */
   readonly loomtiqUnits: (
     tx: AppDatabase,
     unitCodes: readonly string[],

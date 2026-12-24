@@ -1,6 +1,8 @@
 import { AuthError, AuthErrorCode } from '@loomtiq/auth';
 import type { VerifiedAuthContext } from '@loomtiq/tenancy';
 import { WriteError, WriteErrorCode, writeErrorMessage } from '@loomtiq/write';
+import type { IntegrationReadCaller } from '../application/read-connections';
+import type { IntegrationDeps } from './deps';
 
 export interface IntegrationRequest {
   accessPrincipal?: {
@@ -29,6 +31,13 @@ export function signedIn(request: IntegrationRequest): SignedIn {
     auth: principal.auth,
     activeBranchId: principal.activeBranchId,
   };
+}
+
+export function readerOf(
+  { db, resolver, ports }: IntegrationDeps,
+  request: IntegrationRequest,
+): IntegrationReadCaller {
+  return { db, resolver, ports, auth: signedIn(request).auth };
 }
 
 /** A connection is made at the active branch. With none chosen it is refused. */
