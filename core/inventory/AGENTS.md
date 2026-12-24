@@ -20,6 +20,8 @@ Shared move helpers live in `application/move-stock.ts`. Status change, placemen
 
 Only the posting writes movements and movement lines. Those tables are append-only: the application role may insert, never update or delete.
 
+To read known outbox events again, such as on a retry, use `readOutboxEventsByIds`: it leaves out an id the caller cannot see.
+
 Only the posting may write `outbox_event`, in the movement's transaction. The table is append-only and holds no delivery state: that belongs to the consumer. `readOutboxEvents` (`application/read-outbox-events.ts`) reads it from an instant on, ordered by posted instant and id, and parses each payload by its event name; a consumer starts each pass some minutes back, because a slow posting can commit late. `readStockTotals` (`application/read-stock-totals.ts`) is one grouped query for a whole branch; it joins by primary key only, so check its plan as the application role before adding a table to it (#531).
 
 Ports are wired by the host (`InventoryPorts` for writes, `InventoryReadPorts` for reads); inventory imports no peer module. Only the posting path (`infra/posting.sql-escape.ts` and the commands that call it) writes balances and movements. Reads live in `application/read-*.ts` and `infra/*-queries.ts`; they run in the caller's scope and never open pack files (the host resolves labels).
