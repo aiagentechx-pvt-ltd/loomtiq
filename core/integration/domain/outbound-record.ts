@@ -25,7 +25,7 @@ export interface MasterCodes {
   readonly locations: ReadonlyMap<string, { readonly code: string; readonly virtual: boolean }>;
 }
 
-interface RecordSource {
+export interface RecordSource {
   /** A `status_changed` event has the same shape. */
   readonly event: StockMovedEvent;
   readonly flowKey: OutboundRecordKind;

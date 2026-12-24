@@ -1,6 +1,7 @@
 import { asc, eq } from 'drizzle-orm';
 import { AuthErrorCode, permissionKey } from '@loomtiq/auth';
 import {
+  integrationSetupErrors,
   inventoryEventNames,
   type OutboundRecordKind,
   type StockMovedEvent,
@@ -99,7 +100,7 @@ describe('one pass of intake', () => {
     sources = new Sources();
   });
 
-  it('#496 TC1 queues a goods receipt with its order link, and audits it for the worker', async () => {
+  it('#496 TC1 queues a goods receipt with its order link, and audits the new delivery', async () => {
     const connectionId = await connected('goods_receipt');
     const goodsReceiptId = uuidv7();
     const receipt = sources.post(
@@ -110,7 +111,7 @@ describe('one pass of intake', () => {
     const line = receiptLineOf();
     sources.receipts.set(goodsReceiptId, receiptOf(receipt, [line]));
 
-    expect(await pass(connectionId)).toEqual({ read: 1, notRouted: 0, queued: 1 });
+    expect(await pass(connectionId)).toEqual({ read: 1, notRouted: 0, deliveriesMade: 1 });
 
     const [queued] = await storedDeliveries();
     expect(queued).toMatchObject({
@@ -141,7 +142,7 @@ describe('one pass of intake', () => {
     await pass(connectionId);
     const audited = await auditCount();
 
-    expect(await pass(connectionId)).toEqual({ read: 0, notRouted: 0, queued: 0 });
+    expect(await pass(connectionId)).toEqual({ read: 0, notRouted: 0, deliveriesMade: 0 });
 
     expect(await storedDeliveries()).toHaveLength(1);
     expect(await auditCount()).toBe(audited);
@@ -162,7 +163,7 @@ describe('one pass of intake', () => {
     const connectionId = await connected();
     sources.post(eventOf('transfer'));
 
-    expect(await pass(connectionId)).toEqual({ read: 0, notRouted: 0, queued: 0 });
+    expect(await pass(connectionId)).toEqual({ read: 0, notRouted: 0, deliveriesMade: 0 });
     expect(await storedCursor()).toBeUndefined();
   });
 
@@ -172,7 +173,7 @@ describe('one pass of intake', () => {
     sources.post(change);
     sources.post(change, { eventName: statusChanged });
 
-    expect(await pass(connectionId)).toMatchObject({ queued: 1 });
+    expect(await pass(connectionId)).toMatchObject({ deliveriesMade: 1 });
 
     expect(await storedDeliveries()).toEqual([
       expect.objectContaining({ flowKey: 'status_change', sourceEventName: statusChanged }),
@@ -205,7 +206,7 @@ describe('one pass of intake', () => {
     await pass(connectionId);
     const late = sources.post(eventOf('transfer'), { occurredAt: minutesAfterSwitch(25) });
 
-    expect(await pass(connectionId)).toMatchObject({ queued: 1 });
+    expect(await pass(connectionId)).toMatchObject({ deliveriesMade: 1 });
 
     expect((await storedDeliveries()).map(({ sourceMovementId }) => sourceMovementId)).toContain(
       late.movementId,
@@ -222,7 +223,7 @@ describe('one pass of intake', () => {
         sources.post(eventOf('transfer'), { occurredAt: minutesAfterSwitch(minute) }),
       );
       counting.reset();
-      expect(await pass(connectionId, caller)).toMatchObject({ queued: count });
+      expect(await pass(connectionId, caller)).toMatchObject({ deliveriesMade: count });
       return counting.statements();
     };
     try {
@@ -233,17 +234,40 @@ describe('one pass of intake', () => {
     }
   });
 
-  it('#496 TC7 reads on over many pages, also when a page ends within one instant', async () => {
-    const connectionId = await connected('transfer');
-    for (let index = 0; index < 250; index += 1) {
+  /** Transfers posted one after another, this many milliseconds apart. */
+  const postTransfers = (count: number, apartMs: number) => {
+    for (let index = 0; index < count; index += 1) {
       sources.post(eventOf('transfer'), {
-        occurredAt: minutesAfterSwitch(1 + Math.floor(index / 120)),
+        occurredAt: new Date(minutesAfterSwitch(1).getTime() + index * apartMs),
       });
     }
+  };
 
-    expect(await pass(connectionId)).toEqual({ read: 250, notRouted: 0, queued: 250 });
+  it('#496 TC7 stops after about 1,000 new events, and the next pass takes the rest', async () => {
+    const connectionId = await connected('transfer');
+    postTransfers(1_150, 1);
 
-    expect(await storedDeliveries()).toHaveLength(250);
+    const first = await pass(connectionId);
+    const second = await pass(connectionId);
+
+    expect(first.read).toBeGreaterThanOrEqual(1_000);
+    expect(first.read).toBeLessThan(1_100);
+    expect(first.read + second.read).toBe(1_150);
+    expect(await storedDeliveries()).toHaveLength(1_150);
+  });
+
+  it('#496 TC7 reads past an instant that holds more events than a page', async () => {
+    const connectionId = await connected('transfer');
+    postTransfers(120, 0);
+
+    expect(await pass(connectionId)).toEqual({ read: 120, notRouted: 0, deliveriesMade: 120 });
+  });
+
+  it('#496 TC7 names the instant that holds more events than it can read', async () => {
+    const connectionId = await connected('transfer');
+    postTransfers(500, 0);
+
+    await expect(pass(connectionId)).rejects.toThrow(minutesAfterSwitch(1).toISOString());
   });
 
   it('#496 TC1 queues an event whose record cannot be built as an error, and the others as usual', async () => {
@@ -251,7 +275,7 @@ describe('one pass of intake', () => {
     sources.post(eventOf('receipt'));
     sources.post(eventOf('transfer'));
 
-    expect(await pass(connectionId)).toMatchObject({ queued: 2 });
+    expect(await pass(connectionId)).toMatchObject({ deliveriesMade: 2 });
 
     expect(await storedDeliveries()).toEqual([
       expect.objectContaining({
@@ -269,8 +293,8 @@ describe('one pass of intake', () => {
     const connectionId = await connected('transfer');
     sources.post(eventOf('recount'));
 
-    expect(await pass(connectionId)).toEqual({ read: 1, notRouted: 1, queued: 0 });
-    expect(await pass(connectionId)).toEqual({ read: 0, notRouted: 0, queued: 0 });
+    expect(await pass(connectionId)).toEqual({ read: 1, notRouted: 1, deliveriesMade: 0 });
+    expect(await pass(connectionId)).toEqual({ read: 0, notRouted: 0, deliveriesMade: 0 });
   });
 
   it('#496 TC3 stores nothing when a flow is switched off while the page is being read', async () => {

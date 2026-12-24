@@ -23,7 +23,7 @@ import {
   type ConnectionSetup,
 } from '../infra/connection-repository';
 import type { IntegrationAdapter } from './adapter-port';
-import { connectionAudit, flowAudit } from './audit-rows';
+import { connectionAudit, flowAudit } from './connection-audit';
 import type { IntegrationPorts } from './ports';
 import { IntegrationRefusal } from './refusal';
 

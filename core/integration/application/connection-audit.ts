@@ -95,7 +95,7 @@ export function unitMappingAudit(row: UnitMappingRow): AuditedRow {
   });
 }
 
-/** The record is on the delivery itself, which can be larger than one audit value may be. */
+/** Leaves the record out: it is on the delivery, and can be larger than one audit value may be. */
 export function newDeliveryAudit(
   row: Audited & Pick<DeliveryRow, 'sourceEventId' | 'flowKey' | 'status'>,
 ): AuditedRow {

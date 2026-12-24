@@ -3,8 +3,9 @@ import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { withScopedTransaction } from '@loomtiq/tenancy';
 import { executeCommand, type CommandDefinition, type WriteCaller } from '@loomtiq/write';
 import { z } from 'zod';
-import { planIntake } from '../domain/intake-plan';
+import { orderingKeyOf, planIntake } from '../domain/intake-plan';
 import { deliverySendSave } from '../domain/permissions';
+import { MS_PER_MINUTE } from '../domain/retry-plan';
 import { findFlows } from '../infra/connection-queries';
 import type { ConnectionRow, FlowRow } from '../infra/connection-repository';
 import {
@@ -17,13 +18,12 @@ import {
   saveIntakeCursor,
   type IntakeCursorRow,
 } from '../infra/intake-cursor-repository';
-import { cursorAudit, newDeliveryAudit } from './audit-rows';
+import { cursorAudit, newDeliveryAudit } from './connection-audit';
 import { lockedAtVersion } from './connections';
 import { draftDeliveries, type RecordPorts } from './delivery-drafts';
 import type { IntegrationPorts, OutboxEvent } from './ports';
 import { connectionInScope } from './read-connections';
 
-const MS_PER_MINUTE = 60_000;
 /** A posting that commits late has an earlier instant than ones already read, so each pass looks back. */
 const OVERLAP_MS = 10 * MS_PER_MINUTE;
 /** An event of 500 lines is about 430 KB, so a page stays small. */
@@ -37,20 +37,22 @@ const CURSOR_LAG_MS = MS_PER_MINUTE;
 
 type IntakePorts = Pick<IntegrationPorts, 'outboxEvents'> & RecordPorts;
 
-/** What one pass did, or one page of it. */
+/** What one pass did. */
 export interface IntakeCounts {
   /** Events of the branch that are newer than the cursor was when the pass began. */
   readonly read: number;
   /** Those of a type nobody knows, which are not sent. */
   readonly notRouted: number;
-  readonly queued: number;
+  /** Deliveries made, also those with status `error`. */
+  readonly deliveriesMade: number;
 }
 
-/** How far a pass has come after its first page. */
+/** Where the next page of a pass starts, and what the pass has read. */
 interface PassProgress {
   readonly since: Date;
   /** The cursor when the pass began. Null in the first pass of a connection. */
   readonly newAfter: Date | null;
+  /** The ids of the events of the page before. */
   readonly seen: ReadonlySet<string>;
 }
 
@@ -67,7 +69,10 @@ interface IntakePage {
 }
 
 /** Where a pass starts: some minutes before the cursor, but never before the first flow was switched on. */
-function startOfPass(flows: readonly FlowRow[], cursor: IntakeCursorRow | undefined): Date | null {
+function startOfPass(
+  flows: readonly FlowRow[],
+  cursor: IntakeCursorRow | undefined,
+): PassProgress | null {
   const switchedOn = flows.flatMap(({ state, switchedOnAt }) =>
     state === 'off' || switchedOnAt === null ? [] : [switchedOnAt.getTime()],
   );
@@ -75,7 +80,11 @@ function startOfPass(flows: readonly FlowRow[], cursor: IntakeCursorRow | undefi
     return null;
   }
   const overlap = cursor ? cursor.readUpTo.getTime() - OVERLAP_MS : 0;
-  return new Date(Math.max(overlap, Math.min(...switchedOn)));
+  return {
+    since: new Date(Math.max(overlap, Math.min(...switchedOn))),
+    newAfter: cursor?.readUpTo ?? null,
+    seen: new Set(),
+  };
 }
 
 /** Pages overlap by one instant, so a page that holds nothing else would come back for ever. */
@@ -92,7 +101,7 @@ async function eventsFrom(
     }
   }
   throw new Error(
-    `More than ${PAGE_EVENTS_MAX} outbox events were posted at ${since.toISOString()}.`,
+    `${PAGE_EVENTS_MAX} or more outbox events were posted at ${since.toISOString()}.`,
   );
 }
 
@@ -105,25 +114,24 @@ async function readPage(
   const connection = await connectionInScope(tx, pass.connectionId);
   const flows = await findFlows(tx, [connection.id]);
   const cursor = await findIntakeCursor(tx, connection.id);
-  const { progress } = pass;
-  const since = progress?.since ?? startOfPass(flows, cursor);
-  if (since === null) {
+  const progress = pass.progress ?? startOfPass(flows, cursor);
+  if (progress === null) {
     return null;
   }
-  const { events, last } = await eventsFrom(tx, ports, since);
+  const { newAfter, seen } = progress;
+  const { events, last } = await eventsFrom(tx, ports, progress.since);
   const lastEvent = events.at(-1);
   if (lastEvent === undefined) {
     return null;
   }
   const ofBranch = events.filter(
-    ({ branchId, eventId }) => branchId === connection.branchId && !progress?.seen.has(eventId),
+    ({ branchId, eventId }) => branchId === connection.branchId && !seen.has(eventId),
   );
   const existing = await findDeliveriesByOrderingKey(tx, {
     connectionId: connection.id,
-    orderingKeys: ofBranch.map(({ payload }) => payload.reversalOf ?? payload.movementId),
+    orderingKeys: ofBranch.map(({ payload }) => orderingKeyOf(payload)),
   });
   const { taken, notRouted } = planIntake({ events: ofBranch, flows, existing });
-  const newAfter = progress ? progress.newAfter : (cursor?.readUpTo ?? null);
   const isNew = ({ occurredAt }: OutboxEvent) => newAfter === null || occurredAt > newAfter;
   return {
     connection,
@@ -142,14 +150,14 @@ async function readPage(
   };
 }
 
-/** A pass runs every few seconds, so a page that brings nothing new is not written, nor audited. */
+/** A pass runs every few seconds, so a page that only moves the cursor a little is not written. */
 function hasNews({ cursor, deliveries, read, readUpTo }: IntakePage): boolean {
   const lagMs = cursor ? readUpTo.getTime() - cursor.readUpTo.getTime() : Infinity;
   return deliveries.length > 0 || read > 0 || lagMs > CURSOR_LAG_MS;
 }
 
 const queueDeliveriesSchema = z.object({ commandId: z.uuidv7(), connectionId: z.uuid() });
-const queueDeliveriesResultSchema = z.object({ queued: z.number().int().min(0) });
+const queueDeliveriesResultSchema = z.object({ deliveriesMade: z.number().int().min(0) });
 
 /**
  * Stores the deliveries of one page and moves the cursor, both or neither. The page was read before
@@ -179,7 +187,7 @@ function queueDeliveriesCommand(
       const readUpTo = before && before.readUpTo > page.readUpTo ? before.readUpTo : page.readUpTo;
       const cursorId = await saveIntakeCursor(tx, { connection, found: before, readUpTo, stamp });
       return {
-        result: { queued: inserted.length },
+        result: { deliveriesMade: inserted.length },
         auditedRows: [
           cursorAudit(
             { id: cursorId, branchId: connection.branchId },
@@ -195,14 +203,15 @@ function queueDeliveriesCommand(
 /**
  * One pass of intake for a connection: a delivery for every new outbox event that one of its flows
  * takes. Each page is a transaction of its own, and reading an event twice makes one delivery. It
- * calls no adapter.
+ * calls no adapter. Refused with `connection_changed` when the connection changed while a page was read:
+ * the pages before it stay stored, and the next pass reads the rest.
  */
 export async function takeOutboxEvents(
   caller: WriteCaller,
   ports: IntakePorts,
   connectionId: string,
 ): Promise<IntakeCounts> {
-  const counts = { read: 0, notRouted: 0, queued: 0 };
+  const counts = { read: 0, notRouted: 0, deliveriesMade: 0 };
   let progress: PassProgress | null = null;
   do {
     const page: IntakePage | null = await withScopedTransaction(
@@ -217,7 +226,7 @@ export async function takeOutboxEvents(
     if (hasNews(page)) {
       const body = { commandId: uuidv7(), connectionId };
       const written = await executeCommand(caller, queueDeliveriesCommand(page), body);
-      counts.queued += written.data.queued;
+      counts.deliveriesMade += written.data.deliveriesMade;
     }
     counts.read += page.read;
     counts.notRouted += page.notRouted;

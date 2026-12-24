@@ -1,11 +1,13 @@
 import type { AppDatabase } from '@loomtiq/db';
 import type { OutboundRecordKind } from '@loomtiq/contracts';
 import type { GoodsReceiptOfEvent } from '../domain/goods-receipt-lines';
+import { orderingKeyOf } from '../domain/intake-plan';
 import { masterIdsOf } from '../domain/master-ids';
 import {
   buildOutboundRecord,
   GOODS_RECEIPT_DOCUMENT,
   type MasterCodes,
+  type RecordSource,
 } from '../domain/outbound-record';
 import { OutboundRecordProblem } from '../domain/outbound-record-problem';
 import { MESSAGE_LENGTH } from '../infra/delivery-schema';
@@ -28,7 +30,7 @@ function goodsReceiptIdOf({ event, flowKey }: TakenEvent): string | null {
 }
 
 /** The record, or the reason it cannot be built: that is a fault of the document, for a person to see. */
-function builtRecord(source: Parameters<typeof buildOutboundRecord>[0]) {
+function builtRecord(source: RecordSource) {
   try {
     return { status: 'queued', record: buildOutboundRecord(source) } as const;
   } catch (error) {
@@ -50,14 +52,14 @@ function draftOf(
   goodsReceipts: ReadonlyMap<string, GoodsReceiptOfEvent>,
 ): NewDelivery {
   const { event, flowKey } = taken;
-  const { movementId, reversalOf, sourceDocument, businessDate } = event.payload;
+  const { movementId, sourceDocument, businessDate } = event.payload;
   const goodsReceiptId = goodsReceiptIdOf(taken);
   return {
     flowKey,
     sourceEventId: event.eventId,
     sourceEventName: event.eventName,
     sourceMovementId: movementId,
-    orderingKey: reversalOf ?? movementId,
+    orderingKey: orderingKeyOf(event.payload),
     documentCode: sourceDocument?.code ?? null,
     businessDate,
     record: null,
@@ -68,7 +70,7 @@ function draftOf(
       event: event.payload,
       flowKey,
       masters,
-      goodsReceipt: (goodsReceiptId && goodsReceipts.get(goodsReceiptId)) || null,
+      goodsReceipt: goodsReceiptId === null ? null : (goodsReceipts.get(goodsReceiptId) ?? null),
     }),
   };
 }
@@ -88,5 +90,5 @@ export async function draftDeliveries(
     tx,
     taken.map(goodsReceiptIdOf).filter((id) => id !== null),
   );
-  return taken.map((event) => draftOf(event, masters, goodsReceipts));
+  return taken.map((takenEvent) => draftOf(takenEvent, masters, goodsReceipts));
 }

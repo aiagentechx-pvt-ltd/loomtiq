@@ -31,6 +31,14 @@ interface IntakePlan<TEvent> {
   readonly notRouted: readonly TEvent[];
 }
 
+/** The movement a reversal undoes, or else the movement itself. Deliveries of one key go in order. */
+export function orderingKeyOf({
+  reversalOf,
+  movementId,
+}: Pick<StockMovedEvent, 'reversalOf' | 'movementId'>): string {
+  return reversalOf ?? movementId;
+}
+
 /** Paused takes events too: their deliveries wait (design section 11). */
 function takes(flow: FlowOfConnection | undefined, { occurredAt }: IntakeEvent): boolean {
   return (
