@@ -9,7 +9,7 @@ export const integrationBacklogSchema = z
   .object({
     /** On their way: queued, sending or waiting for the next try. */
     pending: count,
-    /** In the error queue: they need a person. */
+    /** In the error queue (`errorQueueStatuses`): they need a person. */
     failed: count,
     /** Of both, those queued more than 24 hours ago. */
     olderThanOneDay: count,
