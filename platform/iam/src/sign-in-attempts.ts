@@ -103,7 +103,7 @@ function customerIs(organizationId: string | null) {
  * The attempts of the same sender: its enrolled device, or else its client address. The rows of
  * enrolled devices are left out for an address: mistyped PINs at the handhelds of a site must not
  * slow the password sign-ins behind the same address. A row does not say whether its device was
- * enrolled, but a revoked one always settles as `unknown-device`. Until then its row is counted for
+ * enrolled, but a failure of a revoked one always settles as `unknown-device`. Until then its row is counted for
  * no address, which gives no guess away: no PIN is checked for a revoked device.
  */
 function senderIs({ device, ip }: AttemptSource) {
