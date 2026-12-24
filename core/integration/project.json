@@ -19,6 +19,8 @@
         {
           "projects": [
             "platform-db",
+            "platform-decimal",
+            "platform-migration",
             "platform-quantity",
             "platform-tenancy",
             "platform-auth",
