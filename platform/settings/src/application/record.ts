@@ -1,19 +1,21 @@
+import { z } from 'zod';
 import type { SettingRow } from '../../infra/repository';
 
 /** One stored value, as the API shows it. `subject` is null for a group with no subject. */
-export interface SettingRecord {
-  readonly id: string;
-  readonly group: string;
-  readonly attribute: string;
-  readonly subject: string | null;
-  readonly level: string;
-  readonly unitId: string;
-  readonly value: unknown;
-  readonly locked: boolean;
-  readonly validFrom: string;
-  readonly validTo: string | null;
-  readonly version: number;
-}
+export const settingRecordSchema = z.object({
+  id: z.string(),
+  group: z.string(),
+  attribute: z.string(),
+  subject: z.string().nullable(),
+  level: z.string(),
+  unitId: z.string(),
+  value: z.unknown(),
+  locked: z.boolean(),
+  validFrom: z.string(),
+  validTo: z.string().nullable(),
+  version: z.number().int(),
+});
+export type SettingRecord = Readonly<z.infer<typeof settingRecordSchema>>;
 
 export function toRecord(row: SettingRow): SettingRecord {
   return {

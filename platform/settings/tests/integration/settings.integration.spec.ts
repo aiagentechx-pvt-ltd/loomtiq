@@ -1,7 +1,8 @@
+import { listRecordHistory } from '@loomtiq/audit';
 import { PermissionCatalogue } from '@loomtiq/auth';
 import { uuidv7 } from '@loomtiq/db';
 import { useTestDatabase, type SeededUser } from '@loomtiq/testing';
-import type { VerifiedAuthContext } from '@loomtiq/tenancy';
+import { withScopedTransaction, type VerifiedAuthContext } from '@loomtiq/tenancy';
 import type { WriteCaller } from '@loomtiq/write';
 import {
   clearSetting,
@@ -9,6 +10,7 @@ import {
   GroupRegistry,
   readAttributeValues,
   readEffective,
+  resolveSettings,
   setSetting,
   type SettingsDeps,
 } from '../../src';
@@ -121,10 +123,12 @@ function put(
   return callerOf(user).then((caller) =>
     setSetting(
       caller,
-      w.deps,
-      { permissionKey: KEY },
-      { group: 'negative_stock', attribute, unitId, tenantId: w.tenantId },
-      { subject: 'main', ...body },
+      {
+        deps: w.deps,
+        permissionKey: KEY,
+        target: { group: 'negative_stock', attribute, unitId, tenantId: w.tenantId },
+      },
+      { commandId: uuidv7(), subject: 'main', ...body },
     ),
   );
 }
@@ -133,10 +137,12 @@ function clear(w: World, user: SeededUser, unitId: string | null, body: Record<s
   return callerOf(user).then((caller) =>
     clearSetting(
       caller,
-      w.deps,
-      { permissionKey: KEY },
-      { group: 'negative_stock', attribute: 'allowed', unitId, tenantId: w.tenantId },
-      { subject: 'main', ...body },
+      {
+        deps: w.deps,
+        permissionKey: KEY,
+        target: { group: 'negative_stock', attribute: 'allowed', unitId, tenantId: w.tenantId },
+      },
+      { commandId: uuidv7(), subject: 'main', ...body },
     ),
   );
 }
@@ -262,7 +268,7 @@ describe('scoped settings', () => {
       validFrom: addDays(10),
       version: first.version,
     });
-    expect(later).toMatchObject({ validFrom: addDays(10), validTo: null, version: 1 });
+    expect(later).toMatchObject({ validFrom: addDays(10), validTo: null, version: 3 });
     expect(allowedOf(await effective(w, w.corporate, w.companyId, today)).value).toBe(true);
     expect(allowedOf(await effective(w, w.corporate, w.companyId, addDays(9))).value).toBe(true);
     expect(allowedOf(await effective(w, w.corporate, w.companyId, addDays(10))).value).toBe(false);
@@ -305,7 +311,16 @@ describe('scoped settings', () => {
     // A new value can follow the ended one.
     await expect(
       put(w, w.corporate, w.companyId, { value: true, version: null }),
-    ).resolves.toMatchObject({ version: 1 });
+    ).resolves.toMatchObject({ validFrom: today, version: 3 });
+  });
+
+  it('#1222 TC12 refuses a command id used at another place', async () => {
+    const w = world();
+    const body = { commandId: uuidv7(), value: true, version: null };
+    await put(w, w.corporate, w.companyId, body);
+    await expect(put(w, w.corporate, w.branchId, body)).rejects.toMatchObject({
+      code: 'idempotency_conflict',
+    });
   });
 
   it('answers WRITE-003 for a stale version and for a create while a value applies', async () => {
@@ -373,5 +388,231 @@ describe('scoped settings', () => {
       value: false,
       origin: { kind: 'default' },
     });
+  });
+});
+
+const LIMITS_KEY = 'quality.limits.edit';
+const pair = defineGroup({
+  key: 'limits',
+  labelKey: 'g',
+  subject: { kind: 'standard', labelKey: 's' },
+  editPermission: LIMITS_KEY,
+  refuse: ({ subject, value }) => {
+    if (subject !== 'main') {
+      return [{ field: 'subject', message: 'unknown' }];
+    }
+    const { lower = '1', upper = '9' } = value as Partial<Record<string, string>>;
+    return lower < upper ? [] : [{ field: 'value.lower', message: 'not below upper' }];
+  },
+  attributes: {
+    limits: {
+      kind: 'decimals',
+      names: ['lower', 'upper'],
+      default: {},
+      labelKey: 'l',
+      levels: ['tenant'],
+    },
+  },
+});
+
+describe('values that are only right together', () => {
+  let w: World;
+  let caller: WriteCaller;
+
+  beforeEach(async () => {
+    await database.reset();
+    const base = world();
+    w = { ...base, deps: { ...base.deps, registry: new GroupRegistry([pair]) } };
+    const limitsCatalogue = new PermissionCatalogue();
+    limitsCatalogue.register([
+      {
+        module: 'quality',
+        menu: 'limits',
+        action: 'edit',
+        label: 'Edit limits',
+        group: 'master',
+        menuLabel: 'Limits',
+        moduleLabel: 'Quality',
+      },
+    ]);
+    caller = {
+      ...(await callerOf(w.corporate)),
+      catalogue: limitsCatalogue,
+      granted: new Set([LIMITS_KEY]),
+    };
+  });
+
+  function target(unitId: string | null = null) {
+    return { group: 'limits', attribute: 'limits', unitId, tenantId: w.tenantId };
+  }
+
+  function save(body: Record<string, unknown>, by = caller, unitId: string | null = null) {
+    return setSetting(
+      by,
+      { deps: w.deps, permissionKey: KEY, target: target(unitId) },
+      {
+        commandId: uuidv7(),
+        subject: 'main',
+        version: null,
+        ...body,
+      },
+    );
+  }
+
+  function clearLimits(body: Record<string, unknown>) {
+    return clearSetting(
+      caller,
+      { deps: w.deps, permissionKey: KEY, target: target() },
+      {
+        commandId: uuidv7(),
+        subject: 'main',
+        ...body,
+      },
+    );
+  }
+
+  async function limitsAt(asOf?: string) {
+    const reader = { db: database.app, auth: authOf(w.corporate), resolver: database.resolver };
+    const read = await readEffective(reader, w.deps, {
+      group: 'limits',
+      unitId: null,
+      subject: 'main',
+      asOf,
+    });
+    return read.attributes[0];
+  }
+
+  it('#1222 TC3 a command of a branch user reads the tenant value in its own transaction', async () => {
+    await save({ value: { lower: '3' } });
+    const values = await withScopedTransaction(
+      database.app,
+      authOf(w.branch),
+      database.resolver,
+      (tx) =>
+        resolveSettings(tx, w.deps, {
+          tenantId: w.tenantId,
+          group: 'limits',
+          unitId: w.branchId,
+          subject: 'main',
+          at: new Date(),
+        }),
+    );
+    expect(values).toEqual({ limits: { lower: '3' } });
+  });
+
+  it('#1222 TC5 TC13 a refused set changes nothing', async () => {
+    await save({ value: { lower: '3', upper: '7' } });
+    await expect(save({ value: { lower: '8', upper: '7' }, version: 1 })).rejects.toMatchObject({
+      code: 'WRITE-001',
+      fields: [{ field: 'value.lower' }],
+    });
+    expect((await limitsAt())?.value).toEqual({ lower: '3', upper: '7' });
+  });
+
+  it('#1222 TC9 leaving one out is checked against what stands in for it', async () => {
+    const first = await save({ value: { lower: '3', upper: '7' } });
+    const second = await save({ value: { lower: '3' }, version: first.version });
+    expect(second.value).toEqual({ lower: '3' });
+    await expect(save({ value: { upper: '1' }, version: second.version })).rejects.toMatchObject({
+      code: 'WRITE-001',
+    });
+  });
+
+  it.each([{ lower: 3 }, { other: '3' }, ['3'], '3', null])(
+    '#1222 TC6 refuses %j, which is not a set of its named decimals',
+    async (value) => {
+      await expect(save({ value })).rejects.toMatchObject({
+        code: 'WRITE-001',
+        fields: [{ field: 'value' }],
+      });
+    },
+  );
+
+  it('#1222 TC10 refuses an unknown subject and a level below the tenant', async () => {
+    await expect(save({ value: {}, subject: 'other' })).rejects.toMatchObject({
+      code: 'WRITE-001',
+      fields: [{ field: 'subject' }],
+    });
+    await expect(save({ value: {} }, caller, w.companyId)).rejects.toMatchObject({
+      code: 'WRITE-001',
+      fields: [{ field: 'scope' }],
+    });
+  });
+
+  it('#1222 TC11 the general settings permission does not open a group with its own', async () => {
+    const general = await callerOf(w.corporate);
+    await expect(save({ value: { lower: '3' } }, general)).rejects.toMatchObject({
+      code: 'AUTH-005',
+    });
+  });
+
+  it('#1222 TC12 a retry returns the first answer and changes nothing further', async () => {
+    const body = { commandId: uuidv7(), value: { lower: '3' } };
+    const first = await save(body);
+    expect(await save(body)).toEqual(first);
+    await expect(save({ ...body, value: { lower: '4' } })).rejects.toMatchObject({
+      code: 'idempotency_conflict',
+    });
+    expect((await limitsAt())?.own).toMatchObject({ id: first.id, version: 1 });
+  });
+
+  it('#1222 TC12 a version read before a value was replaced stays stale', async () => {
+    const seen = await save({ value: { lower: '3' } });
+    const cleared = await clearLimits({ version: seen.version });
+    const next = await save({ value: { lower: '4' } });
+    expect([seen.version, cleared.version, next.version]).toEqual([1, 2, 3]);
+    await expect(save({ value: { lower: '5' }, version: seen.version })).rejects.toMatchObject({
+      code: 'WRITE-003',
+    });
+  });
+
+  it('#1222 TC12 of two first values saved at once, one is stored and the other is stale', async () => {
+    const saved = await Promise.allSettled([
+      save({ value: { lower: '3' } }),
+      save({ value: { lower: '4' } }),
+    ]);
+    const refused = saved.filter((result) => result.status === 'rejected');
+    expect(refused).toHaveLength(1);
+    expect(refused[0]?.reason).toMatchObject({ code: 'WRITE-003' });
+  });
+
+  it('#1222 TC7 shows a planned value, and a cancelled one blocks no earlier change', async () => {
+    const first = await save({ value: { lower: '3' } });
+    const planned = await save({
+      value: { lower: '4' },
+      validFrom: addDays(10),
+      version: first.version,
+    });
+    expect(await limitsAt()).toMatchObject({ value: { lower: '3' }, planned: { id: planned.id } });
+    expect((await limitsAt(addDays(10)))?.value).toEqual({ lower: '4' });
+
+    await clearLimits({ version: planned.version, endsOn: addDays(10) });
+    const current = await limitsAt();
+    expect(current?.planned).toBeNull();
+    await save({ value: { lower: '5' }, version: current?.own?.version });
+    expect((await limitsAt(addDays(10)))?.value).toEqual({ lower: '5' });
+  });
+
+  it('#1222 TC16 a change is audited with the old and the new values', async () => {
+    const first = await save({ value: { lower: '3' } });
+    const second = await save({ value: { lower: '4' }, version: first.version });
+    const history = await withScopedTransaction(
+      database.app,
+      authOf(w.corporate),
+      database.resolver,
+      (tx) =>
+        listRecordHistory(
+          tx,
+          { module: 'settings', entity: 'setting_value', entityId: second.id, limit: 50 },
+          [],
+        ),
+    );
+    expect(history.items).toContainEqual(
+      expect.objectContaining({
+        fieldName: 'value',
+        before: { lower: '3' },
+        after: { lower: '4' },
+      }),
+    );
   });
 });

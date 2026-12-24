@@ -2,25 +2,29 @@ import { z } from 'zod';
 import type { AuditValue } from '@loomtiq/audit';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import {
-  executeWrite,
+  executeCommand,
+  hasSqlState,
   WriteError,
   WriteErrorCode,
   writeErrorMessage,
+  type AuditedRow,
+  type CommandDefinition,
+  type CommandSession,
   type WriteCaller,
-  type WriteCommand,
 } from '@loomtiq/write';
 import {
-  findLatest,
   insertValue,
+  listHistory,
   listRows,
   updateValue,
   type SettingRow,
+  type ValueKey,
 } from '../../infra/repository';
-import { checkValue } from '../domain/group';
-import { lockAbove, type ValueRow } from '../domain/resolve';
+import { checkValue, type GroupDefinition } from '../domain/group';
+import { everApplied, lockAbove, type ValueRow } from '../domain/resolve';
 import { assertInAssignment, chainFor, todayFor, type Chain, type SettingsDeps } from './hierarchy';
 import { requireAttribute, requireGroup, subjectKeyOf } from './read';
-import { toRecord, type SettingRecord } from './record';
+import { settingRecordSchema, toRecord, type SettingRecord } from './record';
 
 export const settingMessages = {
   scopeLevel: 'This attribute cannot be set at this level.',
@@ -40,6 +44,7 @@ const plainDate = z
   );
 
 export const setSettingSchema = z.object({
+  commandId: z.uuidv7(),
   value: z.unknown(),
   locked: z.boolean().default(false),
   validFrom: plainDate.optional(),
@@ -49,18 +54,12 @@ export const setSettingSchema = z.object({
 export type SetSettingInput = z.infer<typeof setSettingSchema>;
 
 export const clearSettingSchema = z.object({
+  commandId: z.uuidv7(),
   endsOn: plainDate.optional(),
   subject: z.string().max(100).optional(),
   version: z.number().int().positive(),
 });
 export type ClearSettingInput = z.infer<typeof clearSettingSchema>;
-
-/** The stored row, plus what the write did to its neighbours, for the audit rows. */
-export interface SettingWrite extends SettingRow {
-  readonly before: { value: unknown; locked: boolean; validTo: string | null } | null;
-  readonly ended: { id: string; validTo: string } | null;
-  readonly isNew: boolean;
-}
 
 export interface WriteTarget {
   readonly group: string;
@@ -70,8 +69,16 @@ export interface WriteTarget {
   readonly unitId: string | null;
 }
 
-export interface WriteOptions {
+interface Targeted {
+  readonly target: WriteTarget;
+}
+
+/** What a save or a clear is for, as the host wires it. */
+export interface SettingWrite {
+  readonly deps: SettingsDeps;
+  /** The permission the write needs, unless the group names its own (`editPermission`). */
   readonly permissionKey: string;
+  readonly target: WriteTarget;
 }
 
 function invalid(field: string, message: string): WriteError {
@@ -95,21 +102,14 @@ function valueRows(rows: readonly SettingRow[]): ValueRow[] {
 
 async function refuseBelowLock(
   tx: AppDatabase,
-  groupKey: string,
-  subjectKey: string,
-  attributeKey: string,
-  chain: Chain,
-  at: string,
+  key: ValueKey,
+  on: { chain: Chain; date: string },
 ): Promise<void> {
-  const rows = await listRows(
-    tx,
-    groupKey,
-    subjectKey,
-    chain.map((link) => link.unitId),
-  );
-  const mine = valueRows(rows.filter((row) => row.attributeKey === attributeKey));
-  if (lockAbove(chain, mine, at) !== null) {
-    throw invalid(attributeKey, settingMessages.locked);
+  const scopeUnitIds = on.chain.map((link) => link.unitId);
+  const rows = await listRows(tx, key.groupKey, key.subjectKey, scopeUnitIds);
+  const mine = valueRows(rows.filter((row) => row.attributeKey === key.attributeKey));
+  if (lockAbove(on.chain, mine, on.date) !== null) {
+    throw invalid(key.attributeKey, settingMessages.locked);
   }
 }
 
@@ -118,221 +118,303 @@ function asAudit(value: unknown): AuditValue {
   return value as AuditValue;
 }
 
-function auditable(row: SettingRow) {
-  return { value: row.value, locked: row.locked, validTo: row.validTo };
+function staleVersion(): WriteError {
+  return new WriteError(WriteErrorCode.conflict, writeErrorMessage(WriteErrorCode.conflict));
+}
+
+interface StoredValue {
+  readonly latest: SettingRow | null;
+  /** Above every version this key ever had, so a version read before a change never matches again. */
+  readonly nextVersion: number;
+}
+
+async function storedValue(tx: AppDatabase, key: ValueKey): Promise<StoredValue> {
+  const history = await listHistory(tx, key);
+  return {
+    latest: history.find(everApplied) ?? null,
+    nextVersion: Math.max(0, ...history.map((row) => row.version)) + 1,
+  };
+}
+
+/** Whether the latest value has not ended by `date`. */
+function runsOn(latest: SettingRow | null, date: string): latest is SettingRow {
+  return latest !== null && (latest.validTo === null || latest.validTo > date);
+}
+
+function requirePermission({ deps, permissionKey, target }: SettingWrite): {
+  kind: 'catalogue';
+  key: string;
+} {
+  const own = deps.registry.find(target.group)?.editPermission;
+  return { kind: 'catalogue', key: own ?? permissionKey };
+}
+
+/** The target is part of the payload, so one command id cannot stand for a save at another place. */
+function forTarget<Input extends object>(schema: z.ZodType<Input>, target: WriteTarget) {
+  return schema.transform((input) => ({ ...input, target }));
+}
+
+interface WriteScope {
+  readonly group: GroupDefinition;
+  readonly key: ValueKey;
+  readonly level: string;
+  readonly today: string;
+  readonly todayChain: Chain;
+}
+
+/** The scope a write is for, checked against the caller's assignment. */
+async function writeScope(
+  session: CommandSession<{ subject?: string | undefined }>,
+  { deps, target }: SettingWrite,
+): Promise<WriteScope> {
+  const { tx, auth, input, stamp } = session;
+  const group = requireGroup(deps, target.group);
+  const today = await todayFor(tx, deps, target.unitId, stamp.at);
+  const todayChain = await chainFor(tx, deps, auth.tenantId, target.unitId, today);
+  assertInAssignment(auth, todayChain);
+  const link = todayChain[todayChain.length - 1];
+  if (!link) {
+    throw new Error('The chain is never empty.');
+  }
+  return {
+    group,
+    key: {
+      groupKey: group.key,
+      attributeKey: target.attribute,
+      subjectKey: subjectKeyOf(group, input.subject),
+      scopeUnitId: link.unitId,
+    },
+    level: link.level,
+    today,
+    todayChain,
+  };
+}
+
+function refuseValue(scope: WriteScope, value: unknown): void {
+  const attribute = requireAttribute(scope.group, scope.key.attributeKey);
+  if (!attribute.levels.includes(scope.level)) {
+    throw invalid('scope', settingMessages.scopeLevel);
+  }
+  const problem = checkValue(attribute, value);
+  if (problem !== null) {
+    throw invalid('value', problem);
+  }
+  const fields = scope.group.refuse?.({
+    attribute: scope.key.attributeKey,
+    subject: scope.key.subjectKey,
+    value,
+  });
+  if (fields && fields.length > 0) {
+    throw new WriteError(WriteErrorCode.invalid, writeErrorMessage(WriteErrorCode.invalid), {
+      fields,
+    });
+  }
+}
+
+/** The date the value starts: not in the past, and not below a lock on that date. */
+async function startDate(
+  session: CommandSession<SetSettingInput>,
+  { deps, target }: SettingWrite,
+  scope: WriteScope,
+): Promise<string> {
+  const { tx, auth, input } = session;
+  const { key, today, todayChain } = scope;
+  const validFrom = input.validFrom ?? today;
+  if (validFrom < today) {
+    throw invalid('validFrom', settingMessages.past);
+  }
+  const chain =
+    validFrom === today
+      ? todayChain
+      : await chainFor(tx, deps, auth.tenantId, target.unitId, validFrom);
+  await refuseBelowLock(tx, key, { chain, date: validFrom });
+  return validFrom;
+}
+
+function auditedEnd(row: SettingRow, validTo: string): AuditedRow {
+  return {
+    entity: 'setting_value',
+    entityId: row.id,
+    action: 'update',
+    branchId: null,
+    fields: [{ field: 'valid_to', before: row.validTo, after: validTo }],
+  };
+}
+
+function auditedSet(
+  action: 'insert' | 'update',
+  row: SettingRow,
+  before: SettingRow | null,
+): AuditedRow {
+  return {
+    entity: 'setting_value',
+    entityId: row.id,
+    action,
+    branchId: null,
+    fields: [
+      { field: 'value', before: asAudit(before?.value ?? null), after: asAudit(row.value) },
+      { field: 'locked', before: before?.locked ?? null, after: row.locked },
+      {
+        field: 'valid_from',
+        before: action === 'insert' ? null : row.validFrom,
+        after: row.validFrom,
+      },
+      { field: 'valid_to', before: before?.validTo ?? null, after: row.validTo },
+    ],
+  };
+}
+
+interface Stored {
+  readonly row: SettingRow;
+  readonly auditedRows: readonly AuditedRow[];
 }
 
 /**
- * Set or replace a value at one scope. Runs through `executeWrite`: permission,
- * validation, the version check and the audit rows. History never changes: a later start ends
- * the running value on that date and adds a new one.
+ * The value applies from its start until a later one: a planned end of the row it replaces goes.
+ * Replaces the value that starts on the same date, or ends the running one and adds a new row.
+ */
+async function storeValue(
+  session: CommandSession<SetSettingInput>,
+  scope: WriteScope,
+  start: { validFrom: string; stored: StoredValue },
+): Promise<Stored> {
+  const { tx, input } = session;
+  const { validFrom, stored } = start;
+  const stamp = { ...session.stamp, version: stored.nextVersion };
+  const { latest } = stored;
+  const running = runsOn(latest, validFrom);
+  if (running && latest.validFrom === validFrom) {
+    const row = await updateValue(
+      tx,
+      latest,
+      { value: input.value, locked: input.locked, validTo: null },
+      stamp,
+    );
+    if (!row) {
+      throw staleVersion();
+    }
+    return { row, auditedRows: [auditedSet('update', row, latest)] };
+  }
+  if (running && !(await updateValue(tx, latest, { validTo: validFrom }, stamp))) {
+    throw staleVersion();
+  }
+  const row = await insertValue(
+    tx,
+    {
+      id: uuidv7(),
+      ...scope.key,
+      scopeLevel: scope.level,
+      value: input.value,
+      locked: input.locked,
+      validFrom,
+    },
+    { ...stamp, version: running ? stamp.version + 1 : stamp.version },
+  );
+  return {
+    row,
+    auditedRows: [
+      ...(running ? [auditedEnd(latest, validFrom)] : []),
+      auditedSet('insert', row, running ? latest : null),
+    ],
+  };
+}
+
+/**
+ * Set or replace a value at one scope. Runs through `executeCommand`: permission, validation, the
+ * receipt and the audit rows. History never changes: a later start ends the running value on that
+ * date and adds a new one.
  */
 export function setSettingCommand(
-  deps: SettingsDeps,
-  options: WriteOptions,
-  target: WriteTarget,
-): WriteCommand<SetSettingInput, SettingWrite> {
+  write: SettingWrite,
+): CommandDefinition<SetSettingInput & Targeted, SettingRecord> {
   return {
     module: 'settings',
-    entity: 'setting_value',
-    permission: { kind: 'catalogue', key: options.permissionKey },
-    schema: setSettingSchema,
-    expectedVersion: (input) => input.version,
-    load: async (tx, input) => {
-      const group = requireGroup(deps, target.group);
-      const latest = await findLatest(tx, {
-        groupKey: group.key,
-        attributeKey: target.attribute,
-        subjectKey: subjectKeyOf(group, input.subject),
-        scopeUnitId: target.unitId ?? target.tenantId,
-      });
-      return latest ? { ...latest, before: null, ended: null, isNew: false } : null;
-    },
-    write: async ({ tx, auth, input, existing, stamp }) => {
-      const group = requireGroup(deps, target.group);
-      const attribute = requireAttribute(group, target.attribute);
-      const subject = subjectKeyOf(group, input.subject);
-      const today = await todayFor(tx, deps, target.unitId, stamp.at);
-      const todayChain = await chainFor(tx, deps, auth.tenantId, target.unitId, today);
-      assertInAssignment(auth, todayChain);
-      const level = todayChain[todayChain.length - 1];
-      if (!level) {
-        throw new Error('The chain is never empty.');
-      }
-      if (!attribute.levels.includes(level.level)) {
-        throw invalid('scope', settingMessages.scopeLevel);
-      }
-      const problem = checkValue(attribute, input.value);
-      if (problem !== null) {
-        throw invalid('value', problem);
-      }
-      const validFrom = input.validFrom ?? today;
-      if (validFrom < today) {
-        throw invalid('validFrom', settingMessages.past);
-      }
-      const chain =
-        validFrom === today
-          ? todayChain
-          : await chainFor(tx, deps, auth.tenantId, target.unitId, validFrom);
-      await refuseBelowLock(tx, group.key, subject, target.attribute, chain, validFrom);
-
-      const key = {
-        groupKey: group.key,
-        attributeKey: target.attribute,
-        subjectKey: subject,
-        scopeUnitId: level.unitId,
-      };
-      const latest = await findLatest(tx, key);
-      const running = latest !== null && (latest.validTo === null || latest.validTo > validFrom);
-      if (existing === null ? running : latest?.id !== existing.id) {
-        return 'conflict';
+    name: 'set_setting',
+    permission: requirePermission(write),
+    schema: forTarget(setSettingSchema, write.target),
+    commandId: (input) => input.commandId,
+    resultSchema: settingRecordSchema,
+    handle: async (session) => {
+      const { tx, input } = session;
+      const scope = await writeScope(session, write);
+      refuseValue(scope, input.value);
+      const validFrom = await startDate(session, write, scope);
+      const stored = await storedValue(tx, scope.key);
+      const { latest } = stored;
+      if (input.version === null ? runsOn(latest, validFrom) : latest?.version !== input.version) {
+        throw staleVersion();
       }
       if (latest && validFrom < latest.validFrom) {
         throw invalid('validFrom', settingMessages.beforeLatest);
       }
-      if (latest && running && validFrom === latest.validFrom) {
-        const changed = await updateValue(
-          tx,
-          latest,
-          { value: input.value, locked: input.locked },
-          stamp,
-        );
-        return changed
-          ? { ...changed, before: auditable(latest), ended: null, isNew: false }
-          : 'conflict';
-      }
-      let ended: SettingWrite['ended'] = null;
-      if (latest && running) {
-        const closed = await updateValue(tx, latest, { validTo: validFrom }, stamp);
-        if (!closed) {
-          return 'conflict';
-        }
-        ended = { id: latest.id, validTo: validFrom };
-      }
-      const created = await insertValue(
-        tx,
-        {
-          id: uuidv7(),
-          ...key,
-          scopeLevel: level.level,
-          value: input.value,
-          locked: input.locked,
-          validFrom,
-        },
-        stamp,
-      );
-      return { ...created, before: null, ended, isNew: true };
+      const { row, auditedRows } = await storeValue(session, scope, { validFrom, stored });
+      return { result: toRecord(row), auditedRows };
     },
-    auditedRows: (_session, record) => [
-      ...(record.ended
-        ? [
-            {
-              entity: 'setting_value',
-              entityId: record.ended.id,
-              action: 'update' as const,
-              branchId: null,
-              fields: [{ field: 'valid_to', before: null, after: record.ended.validTo }],
-            },
-          ]
-        : []),
-      {
-        entity: 'setting_value',
-        entityId: record.id,
-        action: record.isNew ? ('insert' as const) : ('update' as const),
-        branchId: null,
-        fields: [
-          {
-            field: 'value',
-            before: asAudit(record.before?.value ?? null),
-            after: asAudit(record.value),
-          },
-          { field: 'locked', before: record.before?.locked ?? null, after: record.locked },
-          { field: 'valid_from', before: null, after: record.validFrom },
-        ],
-      },
-    ],
-    toData: (record): SettingRecord => toRecord(record),
   };
 }
 
 /** End the value at one scope on a date. The row stays as history. */
 export function clearSettingCommand(
-  deps: SettingsDeps,
-  options: WriteOptions,
-  target: WriteTarget,
-): WriteCommand<ClearSettingInput, SettingWrite> {
+  write: SettingWrite,
+): CommandDefinition<ClearSettingInput & Targeted, SettingRecord> {
   return {
     module: 'settings',
-    entity: 'setting_value',
-    permission: { kind: 'catalogue', key: options.permissionKey },
-    schema: clearSettingSchema,
-    expectedVersion: (input) => input.version,
-    load: async (tx, input) => {
-      const group = requireGroup(deps, target.group);
-      const latest = await findLatest(tx, {
-        groupKey: group.key,
-        attributeKey: target.attribute,
-        subjectKey: subjectKeyOf(group, input.subject),
-        scopeUnitId: target.unitId ?? target.tenantId,
-      });
-      return latest ? { ...latest, before: null, ended: null, isNew: false } : null;
-    },
-    write: async ({ tx, auth, input, existing, stamp }) => {
-      if (!existing) {
-        return 'conflict';
-      }
-      const group = requireGroup(deps, target.group);
-      requireAttribute(group, target.attribute);
-      const today = await todayFor(tx, deps, target.unitId, stamp.at);
-      assertInAssignment(auth, await chainFor(tx, deps, auth.tenantId, target.unitId, today));
-      if (existing.validTo !== null && existing.validTo <= today) {
+    name: 'clear_setting',
+    permission: requirePermission(write),
+    schema: forTarget(clearSettingSchema, write.target),
+    commandId: (input) => input.commandId,
+    resultSchema: settingRecordSchema,
+    handle: async (session) => {
+      const { tx, input } = session;
+      const scope = await writeScope(session, write);
+      requireAttribute(scope.group, scope.key.attributeKey);
+      const { latest, nextVersion } = await storedValue(tx, scope.key);
+      if (!runsOn(latest, scope.today)) {
         throw new WriteError(WriteErrorCode.notFound, settingMessages.nothingToClear);
       }
-      const endsOn = input.endsOn ?? today;
-      if (endsOn < today) {
+      if (latest.version !== input.version) {
+        throw staleVersion();
+      }
+      const endsOn = input.endsOn ?? scope.today;
+      if (endsOn < scope.today) {
         throw invalid('endsOn', settingMessages.past);
       }
-      if (endsOn < existing.validFrom) {
+      if (endsOn < latest.validFrom) {
         throw invalid('endsOn', settingMessages.beforeLatest);
       }
-      const changed = await updateValue(tx, existing, { validTo: endsOn }, stamp);
-      return changed
-        ? { ...changed, before: auditable(existing), ended: null, isNew: false }
-        : 'conflict';
+      const stamp = { ...session.stamp, version: nextVersion };
+      const row = await updateValue(tx, latest, { validTo: endsOn }, stamp);
+      if (!row) {
+        throw staleVersion();
+      }
+      return { result: toRecord(row), auditedRows: [auditedEnd(latest, endsOn)] };
     },
-    auditedRows: (_session, record) => [
-      {
-        entity: 'setting_value',
-        entityId: record.id,
-        action: 'update',
-        branchId: null,
-        fields: [
-          { field: 'valid_to', before: record.before?.validTo ?? null, after: record.validTo },
-        ],
-      },
-    ],
-    toData: (record): SettingRecord => toRecord(record),
   };
+}
+
+const EXCLUSION_VIOLATION = '23P01';
+
+/** Two first values saved at once meet at the no-overlap constraint: the second one is stale. */
+async function refuseOverlap<Result>(write: Promise<Result>): Promise<Result> {
+  try {
+    return await write;
+  } catch (error) {
+    throw hasSqlState(error, EXCLUSION_VIOLATION) ? staleVersion() : error;
+  }
 }
 
 export async function setSetting(
   caller: WriteCaller,
-  deps: SettingsDeps,
-  options: WriteOptions,
-  target: WriteTarget,
+  write: SettingWrite,
   body: unknown,
 ): Promise<SettingRecord> {
-  const result = await executeWrite(caller, setSettingCommand(deps, options, target), body);
-  return result.data as SettingRecord;
+  return (await refuseOverlap(executeCommand(caller, setSettingCommand(write), body))).data;
 }
 
 export async function clearSetting(
   caller: WriteCaller,
-  deps: SettingsDeps,
-  options: WriteOptions,
-  target: WriteTarget,
+  write: SettingWrite,
   body: unknown,
 ): Promise<SettingRecord> {
-  const result = await executeWrite(caller, clearSettingCommand(deps, options, target), body);
-  return result.data as SettingRecord;
+  return (await executeCommand(caller, clearSettingCommand(write), body)).data;
 }

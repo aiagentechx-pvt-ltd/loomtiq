@@ -35,9 +35,9 @@ export async function listRows(
     );
 }
 
-/** The row with the latest start at one scope, or null. */
-export async function findLatest(tx: AppDatabase, key: ValueKey): Promise<SettingRow | null> {
-  const rows = await tx
+/** Every row of one attribute at one scope, the latest start first. */
+export async function listHistory(tx: AppDatabase, key: ValueKey): Promise<SettingRow[]> {
+  return tx
     .select()
     .from(settingValue)
     .where(
@@ -48,9 +48,7 @@ export async function findLatest(tx: AppDatabase, key: ValueKey): Promise<Settin
         eq(settingValue.scopeUnitId, key.scopeUnitId),
       ),
     )
-    .orderBy(desc(settingValue.validFrom))
-    .limit(1);
-  return rows[0] ?? null;
+    .orderBy(desc(settingValue.validFrom));
 }
 
 export interface NewValue extends ValueKey {
@@ -68,7 +66,7 @@ export async function insertValue(
 ): Promise<SettingRow> {
   const [row] = await tx
     .insert(settingValue)
-    .values({ ...input, ...stampInsert(stamp), version: 1 })
+    .values({ ...input, ...stampInsert(stamp) })
     .returning();
   if (!row) {
     throw new Error('The setting value was not returned after insert.');
