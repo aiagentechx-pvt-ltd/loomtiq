@@ -9,7 +9,10 @@ export const measureMessages = {
   partAboveWhole: 'A part cannot be larger than its whole.',
 } as const;
 
-/** A figure of the period asked for, beside the same figure of the period before it. */
+/**
+ * A figure of the period asked for, beside the same figure of the period before it. A running week or
+ * quarter is compared with the same number of days from the start of the one before, not with all of it.
+ */
 export function comparedSchema<TFigure extends z.ZodType>(figure: TFigure) {
   return z.object({ current: figure, previous: figure });
 }

@@ -66,27 +66,54 @@ describe('dashboard measures', () => {
     expect(schema.parse(answer)).toEqual(answer);
   });
 
-  it.each([-1, 2.5])('#1270 TC1 refuses %s as a count', (count) => {
-    const refused = [
-      receivingMeasuresSchema.safeParse({
+  const withCount = [
+    {
+      read: 'receiving measures',
+      schema: receivingMeasuresSchema,
+      answer: (count: number) => ({
         ...receiving,
-        dockToStock: {
-          current: { ...dockToStock, medianMinutes: count },
-          previous: noReceipts,
-        },
+        dockToStock: { current: { ...dockToStock, medianMinutes: count }, previous: noReceipts },
       }),
-      arrivalPackagesSchema.safeParse({ ...arrivals, receiptOpen: count }),
-      qualityMeasuresSchema.safeParse({
+    },
+    {
+      read: 'arrival packages',
+      schema: arrivalPackagesSchema,
+      answer: (count: number) => ({ ...arrivals, receiptOpen: count }),
+    },
+    {
+      read: 'quality measures',
+      schema: qualityMeasuresSchema,
+      answer: (count: number) => ({
         firstPass: { ...quality.firstPass, current: { passed: 0, decided: count } },
       }),
-      stockMeasuresSchema.safeParse({ ...stock, packagesInInspection: count }),
-      countMeasuresSchema.safeParse({
+    },
+    {
+      read: 'stock measures',
+      schema: stockMeasuresSchema,
+      answer: (count: number) => ({ ...stock, packagesInInspection: count }),
+    },
+    {
+      read: 'count measures',
+      schema: countMeasuresSchema,
+      answer: (count: number) => ({
         accuracy: { ...counts.accuracy, current: { matchedLines: 0, countedLines: count } },
       }),
-      integrationBacklogSchema.safeParse({ ...backlog, failed: count }),
-    ];
-    expect(refused.map(({ success }) => success)).toEqual(refused.map(() => false));
-  });
+    },
+    {
+      read: 'integration backlog',
+      schema: integrationBacklogSchema,
+      answer: (count: number) => ({ ...backlog, failed: count }),
+    },
+  ];
+
+  it.each(withCount)(
+    '#1270 TC1 refuses a negative or a fractional count in the $read',
+    ({ schema, answer }) => {
+      expect(schema.safeParse(answer(5)).success).toBe(true);
+      expect(schema.safeParse(answer(-1)).success).toBe(false);
+      expect(schema.safeParse(answer(2.5)).success).toBe(false);
+    },
+  );
 
   it('#1270 TC1 refuses a trend that is not twelve weeks long', () => {
     expect(receivingMeasuresSchema.safeParse({ ...receiving, weeks: weeks.slice(1) }).success).toBe(
@@ -150,6 +177,7 @@ describe('dashboard measures', () => {
       frozenAt: '2026-12-21T09:30:00.000Z',
       openedBy: { id: '0199b2a0-7c31-7abc-8def-000000000002', name: 'Asha' },
     };
+    const counting = { ...row, finishedAt: null, varianceLineCount: null };
     const inReview = {
       ...row,
       state: 'review',
@@ -157,6 +185,7 @@ describe('dashboard measures', () => {
       varianceLineCount: 1,
     };
     expect(stockCountRowSchema.parse(row)).toEqual(row);
+    expect(stockCountRowSchema.parse(counting)).toEqual(counting);
     expect(stockCountRowSchema.parse(inReview)).toEqual(inReview);
   });
 });

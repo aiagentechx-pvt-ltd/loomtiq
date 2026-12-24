@@ -545,8 +545,14 @@ describe('purchasing reads', () => {
   });
 
   it('#1270 TC4 reads a board row with and without the start of its review', () => {
-    const inReview = { ...fullRow, reviewStartedAt: '2026-12-10T09:30:00.000Z' };
+    const expected = { ...fullRow, reviewStartedAt: null };
+    const inReview = {
+      ...fullRow,
+      stage: 'in_review',
+      reviewStartedAt: '2026-12-10T09:30:00.000Z',
+    };
     expect(inboundBoardRowSchema.parse(fullRow)).toEqual(fullRow);
+    expect(inboundBoardRowSchema.parse(expected)).toEqual(expected);
     expect(inboundBoardRowSchema.parse(inReview)).toEqual(inReview);
   });
 
