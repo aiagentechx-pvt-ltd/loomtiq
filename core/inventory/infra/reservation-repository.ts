@@ -1,7 +1,8 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
-import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
+import { stampInsert, type WriteStamp } from '@loomtiq/write';
 import { materialRequestLine, reservation } from './material-request-schema';
+import { updateReservations, type ReservationChange } from './reservation.sql-escape';
 import { itemCopy, stockKey } from './schema';
 
 export interface ReservationRecord {
@@ -115,42 +116,23 @@ export function findReleasableReservationsOfRequest(
   return releasableWhere(tx, inArray(reservation.materialRequestLineId, lineIds));
 }
 
-/** Writes new quantities on a reservation, only if the stored version is still the one read. */
-async function updateReservationRow(
+/**
+ * Locks the reservations by stock key id, then reservation id, and writes their new totals. Returns
+ * the ids written: a reservation changed since it was read is not among them.
+ */
+export async function changeReservations(
   tx: AppDatabase,
-  input: {
-    current: ReleasableReservation;
-    quantities: { releasedBase: string } | { consumedBase: string };
-    stamp: WriteStamp;
-  },
-): Promise<'conflict' | 'ok'> {
-  const updated = await tx
-    .update(reservation)
-    .set({
-      ...input.quantities,
-      ...stampUpdate({ ...input.stamp, version: input.current.version + 1 }),
-    })
-    .where(
-      and(eq(reservation.id, input.current.id), eq(reservation.version, input.current.version)),
-    )
-    .returning({ id: reservation.id });
-  return updated.length === 0 ? 'conflict' : 'ok';
-}
-
-/** Lets the rest of a reservation go, only if the stored version is still the one read. */
-export function releaseReservationRow(
-  tx: AppDatabase,
-  input: { current: ReleasableReservation; releasedBase: string; stamp: WriteStamp },
-): Promise<'conflict' | 'ok'> {
-  const { current, releasedBase, stamp } = input;
-  return updateReservationRow(tx, { current, quantities: { releasedBase }, stamp });
-}
-
-/** Records issued quantity on a reservation, only if the stored version is still the one read. */
-export function consumeReservationRow(
-  tx: AppDatabase,
-  input: { current: ReleasableReservation; consumedBase: string; stamp: WriteStamp },
-): Promise<'conflict' | 'ok'> {
-  const { current, consumedBase, stamp } = input;
-  return updateReservationRow(tx, { current, quantities: { consumedBase }, stamp });
+  input: { readonly stamp: WriteStamp; readonly changes: readonly ReservationChange[] },
+): Promise<ReadonlySet<string>> {
+  if (input.changes.length === 0) {
+    return new Set();
+  }
+  const ids = input.changes.map((change) => change.id);
+  await tx
+    .select({ id: reservation.id })
+    .from(reservation)
+    .where(inArray(reservation.id, ids))
+    .orderBy(asc(reservation.stockKeyId), asc(reservation.id))
+    .for('no key update');
+  return updateReservations(tx, input);
 }

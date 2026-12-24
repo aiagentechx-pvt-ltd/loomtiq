@@ -6,20 +6,19 @@ import {
   type AllocateResult,
 } from '@loomtiq/contracts';
 import { permissionKey } from '@loomtiq/auth';
-import { uuidv7, type AppDatabase } from '@loomtiq/db';
+import { uuidv7 } from '@loomtiq/db';
 import {
   WriteError,
   WriteErrorCode,
   writeErrorMessage,
   type AuditedRow,
   type CommandDefinition,
-  type WriteStamp,
 } from '@loomtiq/write';
 import { allocationSave } from '../domain/permissions';
 import { findRequestIdsOfLines, lockMaterialRequests } from '../infra/material-request-repository';
-import { reserveBalance } from '../infra/posting.sql-escape';
 import { insertReservations, type NewReservation } from '../infra/reservation-repository';
 import { planAllocation, type AllocationPorts, type PlannedLine } from './allocation-plan';
+import { changeBalancesTogether, type BalanceStep } from './balance-changes';
 import { refuse, refuseWith } from './line-support';
 
 export interface AllocateFactoryInput {
@@ -34,7 +33,7 @@ interface Hold {
   quantity: string;
 }
 
-/** Every stock key a plan takes, in stock key id order across all lines, so racing commands lock alike. */
+/** Every stock key a plan takes, in stock key id order across all lines. */
 function holdsOf(lines: readonly PlannedLine[]): Hold[] {
   const holds = lines.flatMap((line) =>
     line.taken.map((taken) => ({ line, stockKeyId: taken.stockKeyId, quantity: taken.quantity })),
@@ -42,28 +41,18 @@ function holdsOf(lines: readonly PlannedLine[]): Hold[] {
   return holds.sort((left, right) => left.stockKeyId.localeCompare(right.stockKeyId));
 }
 
-async function reserveHolds(
-  tx: AppDatabase,
-  stamp: WriteStamp,
-  holds: readonly Hold[],
-): Promise<void> {
-  for (const hold of holds) {
-    const reserved = await reserveBalance(tx, {
-      tenantId: stamp.tenantId,
-      branchId: hold.line.branchId,
-      stockKeyId: hold.stockKeyId,
-      qtyBase: hold.quantity,
-      actorId: stamp.actorId,
-      at: stamp.at,
-    });
-    if (reserved === null) {
+function reservingStep(hold: Hold): BalanceStep {
+  return {
+    stockKeyId: hold.stockKeyId,
+    onHandChange: '0',
+    reservedChange: hold.quantity,
+    refuse: () =>
       refuseWith(
         inventoryCommandErrors.insufficientStock,
         'requestLineIds',
         `stock key ${hold.stockKeyId} no longer has ${hold.quantity} unreserved`,
-      );
-    }
-  }
+      ),
+  };
 }
 
 function reservationOf(hold: Hold, reservedByName: string): NewReservation {
@@ -148,7 +137,7 @@ export function allocateCommand(
         throw new WriteError(WriteErrorCode.notFound, writeErrorMessage(WriteErrorCode.notFound));
       }
       const holds = holdsOf(plan.lines);
-      await reserveHolds(tx, stamp, holds);
+      await changeBalancesTogether({ tx, stamp }, factory.branchId, holds.map(reservingStep));
       const rows = holds.map((hold) => reservationOf(hold, actor.label));
       await insertReservations(tx, { stamp, reservations: rows });
       return {

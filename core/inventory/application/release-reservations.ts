@@ -17,12 +17,12 @@ import {
   type WriteStamp,
 } from '@loomtiq/write';
 import { allocationCancel } from '../domain/permissions';
-import { unreserveBalance } from '../infra/posting.sql-escape';
 import {
+  changeReservations,
   findReleasableReservations,
-  releaseReservationRow,
   type ReleasableReservation,
 } from '../infra/reservation-repository';
+import { changeBalancesTogether, type BalanceStep } from './balance-changes';
 import type { InventoryPorts } from './ports';
 import { refuse, refuseWith } from './line-support';
 
@@ -82,10 +82,24 @@ export function compareLockOrder(
   return left.stockKeyId.localeCompare(right.stockKeyId) || left.id.localeCompare(right.id);
 }
 
+/** Lowers what a balance holds for a reservation; less than that means the two disagree. */
+export function unreservingStep(reservation: ReleasableReservation, quantity: string): BalanceStep {
+  return {
+    stockKeyId: reservation.stockKeyId,
+    onHandChange: NOTHING,
+    reservedChange: subtractDecimal(NOTHING, quantity),
+    refuse: () => {
+      throw new Error(
+        `Stock key ${reservation.stockKeyId} holds less than ${quantity} reserved: the balance and reservation ${reservation.id} disagree.`,
+      );
+    },
+  };
+}
+
 /**
- * Lets go of what open reservations still hold, in stock key id order (then reservation id) so
- * racing commands lock alike, and lowers each balance's reserved quantity by the same amount. A
- * reservation changed since it was read is no longer open; the refusal names `conflictField`.
+ * Lets go of what open reservations of one branch still hold: the reservations first, by stock key id
+ * then reservation id, then their balances, so racing commands lock alike. A reservation changed
+ * since it was read is no longer open; the refusal names `conflictField`.
  */
 export async function releaseOpenReservations(
   tx: AppDatabase,
@@ -98,33 +112,32 @@ export async function releaseOpenReservations(
     conflictField: string;
   },
 ): Promise<{ released: ReleasedReservation[]; auditedRows: AuditedRow[] }> {
-  const ordered = [...input.reservations].sort(compareLockOrder);
-  const released: ReleasedReservation[] = [];
-  for (const reservation of ordered) {
-    const quantity = heldOf(reservation);
-    const written = await releaseReservationRow(tx, {
-      current: reservation,
+  const { stamp, branchId } = input;
+  const released = [...input.reservations]
+    .sort(compareLockOrder)
+    .map((reservation) => ({ reservation, quantity: heldOf(reservation) }));
+  const written = await changeReservations(tx, {
+    stamp,
+    changes: released.map(({ reservation, quantity }) => ({
+      id: reservation.id,
+      version: reservation.version,
+      consumedBase: reservation.consumedBase,
       releasedBase: addDecimal(reservation.releasedBase, quantity),
-      stamp: input.stamp,
-    });
-    if (written === 'conflict') {
-      refuseWith(allocationErrors.reservationNotOpen, input.conflictField, reservation.id);
-    }
-    const reserved = await unreserveBalance(tx, {
-      tenantId: input.stamp.tenantId,
-      branchId: reservation.branchId,
-      stockKeyId: reservation.stockKeyId,
-      qtyBase: quantity,
-      actorId: input.stamp.actorId,
-      at: input.stamp.at,
-    });
-    if (reserved === null) {
-      throw new Error(
-        `Stock key ${reservation.stockKeyId} holds less than ${quantity} reserved: the balance and reservation ${reservation.id} disagree.`,
-      );
-    }
-    released.push({ reservation, quantity });
+    })),
+  });
+  const changedSince = released.find(({ reservation }) => !written.has(reservation.id));
+  if (changedSince !== undefined) {
+    refuseWith(
+      allocationErrors.reservationNotOpen,
+      input.conflictField,
+      changedSince.reservation.id,
+    );
   }
+  await changeBalancesTogether(
+    { tx, stamp },
+    branchId,
+    released.map(({ reservation, quantity }) => unreservingStep(reservation, quantity)),
+  );
   return {
     released,
     auditedRows: released.map((one) => releasedRowOf(one, input.reasonCode, input.branchId)),

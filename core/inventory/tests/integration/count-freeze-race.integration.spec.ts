@@ -27,6 +27,7 @@ import {
   unitCodeOf,
   useFixtureDatabase,
 } from './inventory-fixtures';
+import { stillPending } from './still-pending';
 import { seedStockCountSeries } from './stock-count-fixture';
 
 const database = useTestDatabase();
@@ -79,20 +80,6 @@ async function storedLines(stockCountId: string) {
   return asUser(database, clerk(), (tx) =>
     tx.select().from(stockCountLine).where(eq(stockCountLine.stockCountId, stockCountId)),
   );
-}
-
-async function stillPending(attempt: Promise<unknown>, waitMs: number): Promise<boolean> {
-  const pending = Symbol('pending');
-  const outcome = await Promise.race([
-    attempt.then(
-      () => 'done',
-      () => 'done',
-    ),
-    new Promise<typeof pending>((resolve) => {
-      setTimeout(() => resolve(pending), waitMs);
-    }),
-  ]);
-  return outcome === pending;
 }
 
 async function expectFrozen(attempt: Promise<unknown>): Promise<void> {

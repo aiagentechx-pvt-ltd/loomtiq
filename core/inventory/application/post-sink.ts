@@ -6,12 +6,12 @@ import { locationTypeSchema, type VirtualLocationType } from '../domain/location
 import { checkMovementLine, coreMovementTypes, type MovementType } from '../domain/movement-type';
 import type { StockKeyDimensions } from '../domain/stock-key';
 import { ensureVirtualLocation } from '../infra/location-repository';
-import { decreaseBalanceUnreserved, increaseBalance } from '../infra/posting.sql-escape';
 import {
   internStockKeysInOrder,
   requireInternedKeyId,
   type StockKeyRecord,
 } from '../infra/stock-key-repository';
+import { changeBalancesTogether } from './balance-changes';
 import {
   lockAndReadUnitContents,
   refuseMovesIntoUnitsElsewhereOrFull,
@@ -20,10 +20,10 @@ import {
 import { baseQuantityOf, refuse, refuseWith } from './line-support';
 import type { PreparedMove } from './move-stock';
 import {
+  addingStep,
   dimensionsWithLocation,
-  increaseBalancesTogether,
-  refuseInsufficientStock,
   storeMoveLedger,
+  takingStep,
   type MoveSession,
 } from './move-stock';
 import type { InventoryPorts } from './ports';
@@ -193,50 +193,18 @@ async function finishSinkLines(
 
 /**
  * Changes only the physical key's balance; the virtual sink never holds stock. A posting that
- * only adds stock raises its keys in one statement; any decrease keeps one statement per key.
+ * only adds stock needs no lock of its own first.
  */
 async function applySinkBalances(
   session: MoveSession,
   branchId: string,
   prepared: readonly PreparedSinkMove[],
 ): Promise<void> {
-  if (prepared.every((move) => move.balance === 'increase_to')) {
-    await increaseBalancesTogether(
-      session,
-      branchId,
-      prepared.map((move) => ({
-        stockKeyId: move.toStockKeyId,
-        qtyBase: move.base.baseQuantity.value,
-      })),
-    );
-    return;
-  }
-  const common = {
-    tenantId: session.stamp.tenantId,
+  await changeBalancesTogether(
+    session,
     branchId,
-    actorId: session.stamp.actorId,
-    at: session.stamp.at,
-  };
-  const steps = [...prepared].sort((left, right) => {
-    const leftKey = left.balance === 'decrease_from' ? left.fromStockKeyId : left.toStockKeyId;
-    const rightKey = right.balance === 'decrease_from' ? right.fromStockKeyId : right.toStockKeyId;
-    const byKey = leftKey.localeCompare(rightKey);
-    return byKey !== 0 ? byKey : left.index - right.index;
-  });
-  for (const move of steps) {
-    const qtyBase = move.base.baseQuantity.value;
-    if (move.balance === 'increase_to') {
-      await increaseBalance(session.tx, { ...common, stockKeyId: move.toStockKeyId, qtyBase });
-    } else if (
-      (await decreaseBalanceUnreserved(session.tx, {
-        ...common,
-        stockKeyId: move.fromStockKeyId,
-        qtyBase,
-      })) === null
-    ) {
-      await refuseInsufficientStock(session.tx, move);
-    }
-  }
+    prepared.map((move) => (move.balance === 'increase_to' ? addingStep(move) : takingStep(move))),
+  );
 }
 
 /** What the ledger stored for a sink posting, in command line order. */

@@ -16,7 +16,7 @@ import { insertMovement, insertMovementLines } from '../infra/ledger-repository'
 import { internStockKeysInOrder, requireInternedKeyId } from '../infra/stock-key-repository';
 import { assertStockNotFrozen, freezeLinesOfInbound } from './count-freeze';
 import { baseQuantityOf, refuse, refuseWith } from './line-support';
-import { increaseBalancesTogether } from './move-stock';
+import { increaseBalancesTogether } from './balance-changes';
 
 const VARIANT_NOT_OF_ITEM = 'The variant does not belong to this item.';
 

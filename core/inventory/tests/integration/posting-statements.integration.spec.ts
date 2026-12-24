@@ -39,23 +39,6 @@ const MANY_MOVE_LINES = 20;
 const MANY_PRODUCED_LINES = 40;
 const UNIT = 'NAR';
 
-/**
- * Statements each extra line costs that are not lookups. New stock keys are one insert and one
- * select for any count (PERF-T07), and so are the balances of a posting that only adds stock. A
- * posting that takes stock changes one balance per key and line; the ledger lines are one insert
- * for any count.
- */
-const writesPerLine = {
-  receipt: 0,
-  transfer: 2,
-  statusChange: 2,
-  scrap: 1,
-  production: 1 + 1,
-  /** A produced line adds one balance statement; its unit adds none. */
-  producedIntoUnits: 1,
-  reversal: 2,
-} as const;
-
 let counting: CountingDatabase;
 
 beforeAll(() => {
@@ -153,7 +136,6 @@ async function damagedKeysOf(keyIds: readonly string[]): Promise<string[]> {
 const scenarios = [
   {
     name: 'transfer',
-    writes: writesPerLine.transfer,
     statements: async (lineCount: number) => {
       const { keyIds } = await stockOnRack(lineCount);
       const target = await seedLocation('storage');
@@ -165,7 +147,6 @@ const scenarios = [
   },
   {
     name: 'status change',
-    writes: writesPerLine.statusChange,
     statements: async (lineCount: number) => {
       const { keyIds } = await stockOnRack(lineCount);
       return statementsOf(changeStatusCommand({ branchId: branchId(), ports }), damageBody(keyIds));
@@ -173,7 +154,6 @@ const scenarios = [
   },
   {
     name: 'scrap',
-    writes: writesPerLine.scrap,
     statements: async (lineCount: number) => {
       const { keyIds } = await stockOnRack(lineCount);
       const damagedKeyIds = await damagedKeysOf(keyIds);
@@ -187,7 +167,6 @@ const scenarios = [
   },
   {
     name: 'production report',
-    writes: writesPerLine.production,
     statements: async (lineCount: number) => {
       const { keyIds } = await stockOnRack(lineCount);
       const floorId = await seedLocation('production');
@@ -217,7 +196,6 @@ const scenarios = [
   },
   {
     name: 'reversal',
-    writes: writesPerLine.reversal,
     statements: async (lineCount: number) => {
       const { keyIds } = await stockOnRack(lineCount);
       const target = await seedLocation('storage');
@@ -249,8 +227,7 @@ describe('posting statements', () => {
     const one = await receive(itemIds.slice(0, FEW_LINES));
     const many = await receive(itemIds.slice(FEW_LINES));
 
-    const extraLines = MANY_RECEIPT_LINES - FEW_LINES;
-    expect(many - one, `totals ${one} and ${many}`).toBe(extraLines * writesPerLine.receipt);
+    expect(many - one, `totals ${one} and ${many}`).toBe(0);
   });
 
   for (const scenario of scenarios) {
@@ -258,8 +235,7 @@ describe('posting statements', () => {
       const one = await scenario.statements(FEW_LINES);
       const many = await scenario.statements(MANY_MOVE_LINES);
 
-      const extraLines = MANY_MOVE_LINES - FEW_LINES;
-      expect(many - one, `totals ${one} and ${many}`).toBe(extraLines * scenario.writes);
+      expect(many - one, `totals ${one} and ${many}`).toBe(0);
     });
   }
 });
@@ -294,15 +270,12 @@ describe('production output into handling units statements', () => {
     });
   }
 
-  it('FGD-T18 TC6 a production report into handling units costs the same statements before balances for any line count', async () => {
+  it('FGD-T18 TC6 a production report into handling units costs the same statements for any line count', async () => {
     await producedStatements(FEW_LINES); // makes the production output place once
     const one = await producedStatements(FEW_LINES);
     const many = await producedStatements(MANY_PRODUCED_LINES);
 
-    const extraLines = MANY_PRODUCED_LINES - FEW_LINES;
-    expect(many - one, `totals ${one} and ${many}`).toBe(
-      extraLines * writesPerLine.producedIntoUnits,
-    );
+    expect(many - one, `totals ${one} and ${many}`).toBe(0);
   });
 });
 
@@ -334,12 +307,12 @@ describe('inbound posting statements', () => {
     expect(many - one, `totals ${one} and ${many}`).toBe(0);
   });
 
-  it('PERF-T07 TC5 an adjustment that takes and adds stock keeps one balance statement per line', async () => {
+  it('PERF-T07 TC5 an adjustment that takes and adds stock costs the same statements for any line count', async () => {
     const alternating = (index: number) => (index % 2 === 0 ? '1' : '-1');
     const two = await adjustmentStatements(2, alternating);
     const many = await adjustmentStatements(MANY_MOVE_LINES, alternating);
 
-    expect(many - two, `totals ${two} and ${many}`).toBe((MANY_MOVE_LINES - 2) * 1);
+    expect(many - two, `totals ${two} and ${many}`).toBe(0);
   });
 });
 

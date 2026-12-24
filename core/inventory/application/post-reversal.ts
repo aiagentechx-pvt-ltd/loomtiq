@@ -13,17 +13,13 @@ import {
 } from '@loomtiq/write';
 import { z } from 'zod';
 import { locationTypeSchema, virtualLocationTypes } from '../domain/location-type';
-import {
-  checkMovementLine,
-  coreMovementTypes,
-  type MovementType,
-} from '../domain/movement-type';
+import { checkMovementLine, coreMovementTypes, type MovementType } from '../domain/movement-type';
 import {
   findMovementWithLines,
   type MovementLineRecord,
   type MovementRecord,
 } from '../infra/ledger-repository';
-import { decreaseBalanceUnreserved, increaseBalance } from '../infra/posting.sql-escape';
+import { changeBalancesTogether, lockBalancesFirst, type BalanceStep } from './balance-changes';
 import { refuseMovementLineProblem } from './create-stock';
 import {
   handlingUnitOfKey,
@@ -32,11 +28,7 @@ import {
   type MoveIntoPlacedKey,
 } from './handling-unit-contents';
 import { refuseWith } from './line-support';
-import {
-  refuseInsufficientStock,
-  storeMoveLedger,
-  type PreparedMove,
-} from './move-stock';
+import { addingStep, storeMoveLedger, takingStep, type PreparedMove } from './move-stock';
 import type { InventoryPorts } from './ports';
 import { loadPostingLookups, type PostingLookups } from './posting-lookups';
 
@@ -187,48 +179,12 @@ function prepareMirrorLine(prepared: {
   };
 }
 
-async function applyReversalBalances(
-  session: ReverseSession,
-  branchId: string,
-  prepared: readonly PreparedReversalMove[],
-): Promise<void> {
-  const common = {
-    tenantId: session.stamp.tenantId,
-    branchId,
-    actorId: session.stamp.actorId,
-    at: session.stamp.at,
-  };
-  const byKey = (left: { stockKeyId: string }, right: { stockKeyId: string }) =>
-    left.stockKeyId.localeCompare(right.stockKeyId);
-  const decreases = prepared
-    .filter((move) => move.balanceFrom)
-    .map((move) => ({ move, stockKeyId: move.fromStockKeyId }))
-    .sort(byKey);
-  const increases = prepared
-    .filter((move) => move.balanceTo)
-    .map((move) => ({ move, stockKeyId: move.toStockKeyId }))
-    .sort(byKey);
-  // Interleave by stock key id so two commands cannot deadlock (same order as moveBalances).
-  const ordered = [...decreases.map((step) => ({ ...step, kind: 'out' as const })), ...increases.map((step) => ({ ...step, kind: 'in' as const }))];
-  ordered.sort((left, right) => {
-    const byStock = left.stockKeyId.localeCompare(right.stockKeyId);
-    return byStock !== 0 ? byStock : left.kind.localeCompare(right.kind);
-  });
-  for (const step of ordered) {
-    const qtyBase = step.move.base.baseQuantity.value;
-    if (step.kind === 'in') {
-      await increaseBalance(session.tx, { ...common, stockKeyId: step.stockKeyId, qtyBase });
-      continue;
-    }
-    const taken = await decreaseBalanceUnreserved(session.tx, {
-      ...common,
-      stockKeyId: step.stockKeyId,
-      qtyBase,
-    });
-    if (taken === null) {
-      await refuseInsufficientStock(session.tx, step.move);
-    }
-  }
+/** Adds before it takes on one key, so a line can take what another line of the mirror brings back. */
+function reversalStepsOf(prepared: readonly PreparedReversalMove[]): BalanceStep[] {
+  return [
+    ...prepared.filter((move) => move.balanceTo).map(addingStep),
+    ...prepared.filter((move) => move.balanceFrom).map(takingStep),
+  ];
 }
 
 /**
@@ -260,6 +216,44 @@ async function refuseMirrorIntoUnits(
   );
 }
 
+/** Writes the mirror movement; a movement that already has a reversal is refused. */
+async function storeReversalLedger(
+  session: ReverseSession,
+  context: ReverseContext,
+  reversal: {
+    readonly original: MovementRecord;
+    readonly prepared: readonly PreparedReversalMove[];
+  },
+): Promise<{ movementId: string; lineIds: string[] }> {
+  const { original, prepared } = reversal;
+  try {
+    return await storeMoveLedger(
+      { tx: session.tx, stamp: session.stamp, actor: session.actor },
+      {
+        branchId: context.branchId,
+        prepared,
+        fields: {
+          movementType: REVERSAL_KEY,
+          commandId: session.input.commandId,
+          businessDate: session.input.businessDate,
+          reasonCode: session.input.reasonCode,
+          note: null,
+          dispositionId: null,
+          sourceDocumentType: null,
+          sourceDocumentId: null,
+          sourceDocumentCode: null,
+          reversalOf: original.id,
+        },
+      },
+    );
+  } catch (error) {
+    if (isUniqueViolationOn(error, REVERSAL_ONCE_INDEX)) {
+      return refuseReversal(original.id);
+    }
+    throw error;
+  }
+}
+
 /**
  * Posts a mirror movement that nets the original to zero; a to-key's unit must sit at its place,
  * and a to-key new to its unit must fit it.
@@ -286,35 +280,19 @@ export async function postReversal(
     return prepareMirrorLine({ original: loaded.movement, type, line, baseUnit, lookups });
   });
   await refuseMirrorIntoUnits(session, prepared, { lookups, ports: context.ports });
-  // Ledger first so a second reversal hits the unique index before balances move.
-  let stored: { movementId: string; lineIds: string[] };
-  try {
-    stored = await storeMoveLedger(
-      { tx: session.tx, stamp: session.stamp, actor: session.actor },
-      {
-        branchId: context.branchId,
-        prepared,
-        fields: {
-          movementType: REVERSAL_KEY,
-          commandId: session.input.commandId,
-          businessDate: session.input.businessDate,
-          reasonCode: session.input.reasonCode,
-          note: null,
-          dispositionId: null,
-          sourceDocumentType: null,
-          sourceDocumentId: null,
-          sourceDocumentCode: null,
-          reversalOf: loaded.movement.id,
-        },
-      },
-    );
-  } catch (error) {
-    if (isUniqueViolationOn(error, REVERSAL_ONCE_INDEX)) {
-      return refuseReversal(loaded.movement.id);
-    }
-    throw error;
-  }
-  await applyReversalBalances(session, context.branchId, prepared);
+  // Locks before the ledger, whose freeze check a count opened meanwhile would slip past (ADR-0029 D5);
+  // the ledger before the balances, so a second reversal meets the unique index and not missing stock.
+  const steps = reversalStepsOf(prepared);
+  await lockBalancesFirst(
+    session,
+    context.branchId,
+    steps.map((step) => step.stockKeyId),
+  );
+  const stored = await storeReversalLedger(session, context, {
+    original: loaded.movement,
+    prepared,
+  });
+  await changeBalancesTogether(session, context.branchId, steps);
   return {
     commandId: session.input.commandId,
     movementId: stored.movementId,
