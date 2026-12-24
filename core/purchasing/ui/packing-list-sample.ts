@@ -11,6 +11,7 @@ import { receivingSampleIds } from './purchasing-receiving-sample';
 export const packingListSampleFiles = {
   clean: 'packing-list-clean.csv',
   bad: 'packing-list-bad.csv',
+  noWeights: 'packing-list-no-weights.csv',
   liveReceipt: 'packing-list-live-receipt.csv',
   mappingIncomplete: 'packing-list-mapping.csv',
 } as const;
@@ -118,12 +119,14 @@ function previewOf(rows: PackingListRow[]): PackingListPreview {
   const ready = rows.filter((row) => row.outcome === 'ready');
   return {
     supplierDocumentNumber: 'PL-100',
+    supplierDocumentDate: '2026-12-01',
     commandId: packingListSampleCommandId,
     liveReceipt: null,
     headers: ['Package number', 'Quantity'],
     mapping: emptyMapping,
     suggestedMapping: null,
     rows,
+    missingValues: [],
     readyCount: ready.length,
     refusedCount: rows.length - ready.length,
     lines:
@@ -166,12 +169,14 @@ function mappingIncompletePreview(): PackingListPreview {
   ];
   return {
     supplierDocumentNumber: 'PL-100',
+    supplierDocumentDate: '2026-12-01',
     commandId: null,
     liveReceipt: null,
     headers: ['Purchase order', 'Item code', 'Package number', 'Package type', 'Qty', 'Unit'],
     mapping: emptyMapping,
     suggestedMapping: packingListSampleSuggestedMapping,
     rows,
+    missingValues: [],
     readyCount: 0,
     refusedCount: rows.length,
     lines: [],
@@ -196,6 +201,15 @@ export function packingListSamplePreview(
       return previewOf(cleanRows);
     case packingListSampleFiles.bad:
       return previewOf([firstRow, decimalsRefused, unitRefused, lineNotOpen]);
+    case packingListSampleFiles.noWeights:
+      return {
+        ...previewOf(cleanRows),
+        supplierDocumentDate: null,
+        missingValues: [
+          { field: 'netWeight', rowNumbers: [1, 2] },
+          { field: 'grossWeight', rowNumbers: [2] },
+        ],
+      };
     case packingListSampleFiles.liveReceipt:
       return {
         ...previewOf(cleanRows),

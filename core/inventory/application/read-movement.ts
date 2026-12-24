@@ -16,7 +16,9 @@ import {
 } from './read-deps';
 import { quantityIn, unitCodesOf } from './read-quantities';
 
-export function sourceDocumentOf(header: MovementHeaderRow) {
+export function sourceDocumentOf(
+  header: Pick<MovementHeaderRow, 'sourceDocumentType' | 'sourceDocumentId' | 'sourceDocumentCode'>,
+) {
   if (header.sourceDocumentType === null) {
     return null;
   }
