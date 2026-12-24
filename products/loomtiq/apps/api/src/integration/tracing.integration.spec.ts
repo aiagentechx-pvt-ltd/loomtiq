@@ -17,6 +17,8 @@ import { TracingShutdown } from '../observability/tracing-shutdown';
 
 const CALLER_TRACE_ID = '0af7651916cd43dd8448eb211c80319c';
 const SECRET = 'secret-parameter';
+/** More requests at once than the pool has connections, so that some of them wait for one. */
+const CROWD_SIZE = 40;
 
 const database = useTestDatabase();
 const sent: ReadableSpan[] = [];
@@ -86,6 +88,14 @@ class RelationsController {
   }
 }
 
+@Controller('crowd')
+class CrowdController {
+  @Get()
+  read() {
+    return database.app.select().from(catalogue).where(eq(catalogue.relname, SECRET));
+  }
+}
+
 @Controller('calls')
 class CallsController {
   @Get()
@@ -105,7 +115,7 @@ class HealthController {
 }
 
 @Module({
-  controllers: [RelationsController, CallsController, HealthController],
+  controllers: [RelationsController, CallsController, CrowdController, HealthController],
   providers: [TracingShutdown],
 })
 class TracedModule {}
@@ -125,6 +135,8 @@ describe('tracing with a collector', () => {
     const require = createRequire(__filename);
     require('node:http');
     require('pg');
+    // The pool was loaded with the test database, before tracing started.
+    createRequire(require.resolve('pg'))('pg-pool');
     app = await NestFactory.create(TracedModule, { logger: false });
     app.use(requestLogging(logger));
     await app.listen(0, '127.0.0.1');
@@ -136,6 +148,7 @@ describe('tracing with a collector', () => {
     });
     await fetch(`${baseUrl}/relations/pages/${SECRET}`);
     await fetch(`${baseUrl}/calls`);
+    await Promise.all(Array.from({ length: CROWD_SIZE }, () => fetch(`${baseUrl}/crowd`)));
     // Closing sends the spans, as it does on SIGTERM.
     await app.close();
     await Promise.all([iam.stop(), pushProvider.stop()]);
@@ -168,10 +181,11 @@ describe('tracing with a collector', () => {
     }
   });
 
-  it('#170 TC3 the span of a request does not hold the address of the device', () => {
+  it('#170 TC3 the span of a request does not hold the address or the browser of the device', () => {
     for (const { attributes } of requestSpans()) {
       expect(attributes).not.toHaveProperty(['client.address']);
       expect(attributes).not.toHaveProperty(['network.peer.address']);
+      expect(attributes).not.toHaveProperty(['user_agent.original']);
     }
   });
 
@@ -185,6 +199,18 @@ describe('tracing with a collector', () => {
     expect(others).toEqual([]);
     expect(refused?.status).toEqual({ code: SpanStatusCode.ERROR });
     expect(refused?.events).toEqual([]);
+  });
+
+  it('#170 TC2 a query that waited for a connection stays in the trace of its own request', () => {
+    const crowd = requestSpans().filter((span) => span.name === 'GET /crowd');
+    const queriesPerRequest = crowd.map(
+      (request) =>
+        databaseSpans().filter(
+          (query) => query.parentSpanContext?.spanId === request.spanContext().spanId,
+        ).length,
+    );
+
+    expect(queriesPerRequest).toEqual(Array.from({ length: CROWD_SIZE }, () => 1));
   });
 
   it('#170 TC4 the log line of a request names its trace and span', () => {
@@ -201,15 +227,13 @@ describe('tracing with a collector', () => {
   });
 
   it('#170 TC5 the spans still waiting are sent when the app closes', () => {
-    expect(requestSpans().map((span) => span.name)).toEqual([
-      'GET /relations/:name',
-      'GET /relations/pages/:pages',
-      'GET /calls',
-    ]);
+    expect(new Set(requestSpans().map((span) => span.name))).toEqual(
+      new Set(['GET /relations/:name', 'GET /relations/pages/:pages', 'GET /calls', 'GET /crowd']),
+    );
   });
 
   it('#170 TC2 the health check has no span', () => {
     expect(requestSpans().map((span) => span.attributes['url.path'])).not.toContain('/health');
-    expect(databaseSpans()).toHaveLength(2);
+    expect(databaseSpans()).toHaveLength(2 + CROWD_SIZE);
   });
 });

@@ -6,6 +6,7 @@ import { createLogger } from './logger';
 import { requestLogIds } from './request-context';
 import { startTracing, stopTracing } from './tracing';
 
+// Vitest imports packages in a way the patches do not see. `require` is what the built API uses.
 const require = createRequire(__filename);
 
 async function answerOneRequest(): Promise<Record<string, string>> {

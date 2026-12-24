@@ -49,7 +49,9 @@ export function startTracing(
     tracerProvider: provider,
     instrumentations: [
       incomingRequests(),
-      new PgInstrumentation({ requireParentSpan: true, ignoreConnectSpans: true }),
+      // Spans for connections stay on: without them, a query that waited for a connection lands in
+      // the trace of the request that gave the connection back.
+      new PgInstrumentation({ requireParentSpan: true }),
       callsToIam(originOf(env.IAM_BASE_URL)),
     ],
   });
@@ -89,7 +91,7 @@ function originOf(address: string | undefined): string | undefined {
   return address && URL.canParse(address) ? new URL(address).origin : undefined;
 }
 
-/** Names the failure only: the error can carry the collector's whole answer. */
+/** Logs the message, not the error: that can carry the collector's whole answer. */
 function logExportFailure(logger: Logger, error: unknown): void {
   logger.warn(
     { reason: error instanceof Error ? error.message : typeof error },
@@ -102,18 +104,22 @@ function incomingRequests(): HttpInstrumentation {
     // Outgoing calls through `http` go to storage providers, which get no trace header.
     disableOutgoingRequestInstrumentation: true,
     ignoreIncomingRequestHook: (request) => withoutQuery(request.url ?? '').startsWith('/health'),
-    // The query can hold search text, and the addresses are those of a person's device.
+    // The query can hold search text, and the rest describes a person's device.
     startIncomingSpanHook: () => ({
       'url.query': undefined,
       'client.address': undefined,
       'network.peer.address': undefined,
       'network.peer.port': undefined,
+      'user_agent.original': undefined,
     }),
     applyCustomAttributesOnSpan: nameAfterRoute,
   });
 }
 
-/** `GET /v1/items/:id`, so all requests of one kind have one name. A request no route took keeps its method. */
+/**
+ * `GET /v1/auth/branches`, or with `:code` for a value in the path, so all requests of one kind
+ * have one name. A request no route took keeps its method.
+ */
 function nameAfterRoute(span: Span, request: object): void {
   // Express leaves the matched route on the request.
   const { method, route } = request as { method?: string; route?: { path?: unknown } };

@@ -51,7 +51,7 @@ describe('AppModule background workers', () => {
 });
 
 describe('AppModule shutdown', () => {
-  it('#170 TC5 sends the last spans when the app closes', () => {
+  it('#170 TC5 registers the shutdown that sends the last spans', () => {
     expect(AppModule.register(loadEnv(settings)).providers).toContain(TracingShutdown);
   });
 });

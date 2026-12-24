@@ -56,7 +56,7 @@ A pass that reads while `database.reset()` empties the tables can deadlock with 
 `src/observability/` holds the logging and the [traces](#traces). `main.ts` builds one `pino` logger, routes Nest's logger through it (`bufferLogs: true`) and mounts `requestLogging`, which gives each request an `X-Request-Id` and writes one `request completed` line per response.
 
 - A client `X-Request-Id` is kept only when it matches `^[A-Za-z0-9._-]{8,128}$`; anything else is replaced by a UUID.
-- Every line carries `request_id`, `trace_id` and `span_id` when tracing is on, and `tenant_id` and `user_id` once the access guard has verified the caller. They are read from the guard's verified auth, never from a header.
+- Every line of a request carries `request_id`. With tracing on, it also carries `trace_id` and `span_id`. Once the access guard has verified the caller, it carries `tenant_id` and `user_id`, read from the guard's verified auth, never from a header.
 - Never log a query string, a token, a password or a request body. The request line has the method, path, status and duration only.
 
 ## Traces
@@ -64,7 +64,8 @@ A pass that reads while `database.reset()` empties the tables can deadlock with 
 `src/observability/tracing.ts` sends OpenTelemetry traces when `OTEL_EXPORTER_OTLP_ENDPOINT` is set (see the [README](README.md#traces)).
 
 - `start-tracing.ts` stays the first import of `main.ts`, and nothing it imports may load `http` or `pg`: they are patched while they are loaded.
-- Never put a parameter value, a query string, an error text or a device's address on a span.
+- Never put a parameter value, a query string, an error text, or a device's address or browser on a span.
+- Leave the spans for connections of `pg` on. They are what keeps a query that waited for a connection in its own trace.
 - Only calls to IAM carry the trace header. A new service of our own is added in `callsToIam`; a third party never is.
 
 ## Push provider
