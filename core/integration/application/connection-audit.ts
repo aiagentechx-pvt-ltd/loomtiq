@@ -1,5 +1,6 @@
 import type { AuditedRow } from '@loomtiq/write';
 import type { ConnectionRow, FlowRow } from '../infra/connection-repository';
+import type { UnitMappingRow } from '../infra/unit-mapping-repository';
 
 interface Audited {
   readonly id: string;
@@ -23,6 +24,7 @@ type ConnectionValues = Partial<
     | 'sendsInParallelMax'
     | 'retryWaitsMinutes'
     | 'adapterTimeoutSeconds'
+    | 'unitMappingsVersion'
   >
 >;
 type FlowValues = Pick<FlowRow, 'flowKey' | 'state' | 'switchedOnAt'>;
@@ -37,6 +39,7 @@ function connectionFields({ settings = {}, ...values }: ConnectionValues) {
     sends_in_parallel_max: values.sendsInParallelMax,
     retry_waits_minutes: values.retryWaitsMinutes,
     adapter_timeout_seconds: values.adapterTimeoutSeconds,
+    unit_mappings_version: values.unitMappingsVersion,
     ...Object.fromEntries(
       Object.entries(settings).map(([key, value]) => [`setting_${key}`, value]),
     ),
@@ -77,4 +80,16 @@ export function connectionAudit(
 
 export function flowAudit(row: Audited, { before, after }: Change<FlowValues>): AuditedRow {
   return auditRow('flow', row, { before: before && flowFields(before), after: flowFields(after) });
+}
+
+/** A saved mapping is never changed, so it is only ever audited as new. */
+export function unitMappingAudit(row: UnitMappingRow): AuditedRow {
+  return auditRow('unit_mapping', row, {
+    after: {
+      set_version: row.setVersion,
+      unit_code: row.unitCode,
+      external_unit_code: row.externalUnitCode,
+      decimals: row.decimals,
+    },
+  });
 }

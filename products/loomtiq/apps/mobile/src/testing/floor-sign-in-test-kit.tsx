@@ -133,8 +133,11 @@ export async function enterPin(pin: string) {
 type ShownText = ReturnType<typeof screen.getByText>;
 export const shows = (key: MessageKey): Promise<ShownText> => screen.findByText(translate(key));
 export const emptyDots = (): ShownText[] => screen.queryAllByTestId('pin-dot-empty');
+/** The home's greeting at any time of day, so no spec depends on the hour it runs. */
+export const greetingOf = (employeeCode: string): RegExp =>
+  new RegExp(`^Good (morning|afternoon|evening), ${employeeCode}$`);
 export const homeOf = (employeeCode: string): Promise<ShownText> =>
-  screen.findByText(translate('floor.home.greeting', { name: employeeCode }));
+  screen.findByText(greetingOf(employeeCode));
 
 /** Scans the badge and enters the PIN. */
 export async function signInWithPin() {

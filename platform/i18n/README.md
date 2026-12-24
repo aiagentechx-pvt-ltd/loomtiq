@@ -54,6 +54,9 @@ pnpm exec nx test platform-i18n
 | bn, hi, ta, si                           | `shell.signIn.signingIn`                             |
 | bn, hi, ta, si                           | `shell.user.menu`                                    |
 | bn, hi, ta, si                           | `shell.user.signOut`                                 |
+| bn, hi, ta, si                           | `shell.home.greeting.morning`                        |
+| bn, hi, ta, si                           | `shell.home.greeting.afternoon`                      |
+| bn, hi, ta, si                           | `shell.home.greeting.evening`                        |
 | bn, hi, ta, si                           | `floor.frame.status`                                 |
 | bn, hi, ta, si                           | `floor.frame.back`                                   |
 | bn, hi, ta, si                           | `floor.frame.openMenu`                               |
@@ -77,7 +80,6 @@ pnpm exec nx test platform-i18n
 | bn, hi, ta, si                           | `floor.off.withInbox`                                |
 | bn, hi, ta, si                           | `floor.off.noHardware`                               |
 | bn, hi, ta, si                           | `floor.idle.signedOut`                               |
-| bn, hi, ta, si                           | `floor.home.greeting`                                |
 | bn, hi, ta, si                           | `floor.home.queue.title`                             |
 | bn, hi, ta, si                           | `floor.home.queue.gatePasses`                        |
 | bn, hi, ta, si                           | `floor.home.queue.vehicles`                          |
