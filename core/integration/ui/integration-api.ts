@@ -41,7 +41,7 @@ export type ConnectionResult = z.infer<typeof connectionResultSchema>;
 export type DeliveriesRequest = Partial<Pick<DeliveriesQuery, 'connectionId' | 'pageToken'>>;
 
 /** The external system's stock file, with the instant its stock was read. */
-export interface StockFileUpload {
+interface StockFileUpload {
   connectionId: string;
   takenAt: string;
   file: File;
