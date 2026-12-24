@@ -48,6 +48,8 @@ vi.mock('@loomtiq/master-data', async (importOriginal) => ({
   readItemFeed: () => Promise.resolve({ rows: [{ code: 'FAB-WOV-01' }] }),
 }));
 
+const pointLimitKeys = ['quality.standard-limit.view', 'quality.standard-limit.edit'];
+
 describe('HOST-2 demo seed contracts and grants', () => {
   it('HOST-2 TC2: sample data passes the contracts and PO lines use each item base unit', () => {
     const unitByCode = new Map(demoItems.map((item) => [item.code, item.unitCode]));
@@ -292,6 +294,23 @@ describe('HOST-2 demo seed contracts and grants', () => {
       ['quality.inspection.view', 'quality.inspection.save'].filter((key) => !registered.has(key)),
     ).toEqual([]);
   });
+
+  it('#1260 TC1 a fresh seed lets the quality inspector see and set the point limits', () => {
+    const inspector = demoRoles.find((role) => role.code === 'quality-inspector');
+    expect(inspector?.permissionKeys).toEqual(expect.arrayContaining(pointLimitKeys));
+    const registered = new Set(registeredPermissions.map(permissionKey));
+    expect(pointLimitKeys.filter((key) => !registered.has(key))).toEqual([]);
+  });
+
+  it.each(['receiving-clerk', 'storekeeper'])(
+    '#1260 TC2 a fresh seed keeps the point limits from the %s',
+    (roleCode) => {
+      const role = demoRoles.find(({ code }) => code === roleCode);
+      const keys: readonly string[] = role?.permissionKeys ?? [];
+      expect(keys).not.toHaveLength(0);
+      expect(pointLimitKeys.filter((key) => keys.includes(key))).toEqual([]);
+    },
+  );
 
   it('PUR-T08a TC10: the needed keys include the one that voids expected receipts', () => {
     expect(NEEDED_SEED_KEYS).toContain('purchasing.expected-receipt.cancel');

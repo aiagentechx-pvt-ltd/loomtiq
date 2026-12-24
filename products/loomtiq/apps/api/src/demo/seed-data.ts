@@ -353,6 +353,9 @@ export const demoRoles = [
       'quality.disposition.save',
       'quality.inspection.view',
       'quality.inspection.save',
+      // The limits hold for the whole tenant: only an inspector assigned as Corporate gets the screen.
+      'quality.standard-limit.view',
+      'quality.standard-limit.edit',
       'inventory.status-change.save',
     ],
   },
