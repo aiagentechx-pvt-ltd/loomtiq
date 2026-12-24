@@ -2694,6 +2694,8 @@ export const en = {
   'purchasing.error.too_many_decimals': 'The quantity has more decimals than its unit allows.',
   'purchasing.error.unit_unknown':
     'The unit is not in the unit list, so its decimals are not known.',
+  'purchasing.error.unit_not_mapped':
+    "The unit is not mapped to the branch's external system, so it cannot be entered here.",
   'purchasing.error.expected_receipt_in_use':
     'Receiving has started on this expected receipt, so it cannot be voided.',
   'purchasing.error.declared_beyond_tolerance':
