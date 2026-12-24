@@ -104,4 +104,12 @@ describe('packing list preview refusals', () => {
     expect(preview.suggestedMapping?.fields.quantity).toBe('Qty');
     expect(preview.rows[0]?.issues[0]?.code).toBe(packingListErrors.mappingIncomplete.code);
   }, 30_000);
+
+  it('#1312 TC7 gives the document date while the columns still wait for a mapping', async () => {
+    const body = await packagesSheet(['Purchase order', 'Item code'], [['PO-1', 'ITEM-A']]);
+
+    const preview = await previewPackingList(caller, { payload, fileBytes: body });
+
+    expect(preview.supplierDocumentDate).toBe('2026-12-01');
+  });
 });

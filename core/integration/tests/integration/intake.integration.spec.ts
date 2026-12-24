@@ -1,9 +1,8 @@
-import { asc, eq } from 'drizzle-orm';
-import { AuthErrorCode, permissionKey } from '@loomtiq/auth';
+import { eq } from 'drizzle-orm';
+import { AuthErrorCode } from '@loomtiq/auth';
 import {
   integrationSetupErrors,
   inventoryEventNames,
-  type OutboundRecordKind,
   type StockMovedEvent,
 } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
@@ -11,23 +10,14 @@ import { asUser, auditEntryProbe, countingDatabase } from '@loomtiq/testing';
 import type { WriteCaller } from '@loomtiq/write';
 import { takeOutboxEvents } from '../../application/intake';
 import type { GoodsReceiptOfEvent } from '../../domain/goods-receipt-lines';
-import { deliverySendSave } from '../../domain/permissions';
 import type { IntegrationPorts, OutboxEvent } from '../../index';
-import { delivery } from '../../infra/delivery-schema';
-import { flow, intakeCursor } from '../../infra/schema';
+import { intakeCursor } from '../../infra/schema';
 import { eventOf, lineOf, masters, receiptLineOf, receiptOf } from '../event-fixture';
-import {
-  administrator,
-  callerWith,
-  connectBranch,
-  refusalOf,
-  switchFlow,
-} from './connection-fixture';
+import { administrator, refusalOf, switchFlow } from './connection-fixture';
+import { connected, storedDeliveries, switchedOnAt, worker } from './sending-fixture';
 import { branchOf, database, home } from './setup-fixture';
-import { testAdapter } from './test-adapter';
 
 const { stockMoved, statusChanged } = inventoryEventNames;
-const switchedOnAt = new Date('2026-12-21T08:00:00Z');
 const minutesAfterSwitch = (minutes: number) => new Date(switchedOnAt.getTime() + minutes * 60_000);
 
 /** The events inventory holds and the goods receipts purchasing holds, as their ports give them. */
@@ -60,38 +50,10 @@ class Sources {
   }
 }
 
-/** The worker: a system actor that holds only the internal key. */
-async function worker({
-  granted = [permissionKey(deliverySendSave)],
-  db = database.app,
-} = {}): Promise<WriteCaller> {
-  const caller = await callerWith(administrator(), { granted, db });
-  return { ...caller, actor: { type: 'system', id: uuidv7(), label: 'system: sending' } };
-}
-
-const storedDeliveries = () =>
-  asUser(database, administrator(), (tx) =>
-    tx.select().from(delivery).orderBy(asc(delivery.createdAt), asc(delivery.id)),
-  );
-
 const storedCursor = () =>
   asUser(database, administrator(), async (tx) => (await tx.select().from(intakeCursor))[0]);
 
 const auditCount = () => asUser(database, administrator(), (tx) => tx.$count(auditEntryProbe));
-
-/** A branch with these flows switched on at 08:00. */
-async function connected(...flowKeys: OutboundRecordKind[]) {
-  const { connectionId } = await connectBranch();
-  const { capabilities } = testAdapter();
-  const adapter = testAdapter({ capabilities: { ...capabilities, flows: flowKeys } });
-  for (const flowKey of flowKeys) {
-    await switchFlow({ connectionId, flowKey, state: 'on' }, adapter);
-  }
-  await asUser(database, administrator(), (tx) =>
-    tx.update(flow).set({ switchedOnAt }).where(eq(flow.state, 'on')),
-  );
-  return connectionId;
-}
 
 describe('one pass of intake', () => {
   let sources: Sources;

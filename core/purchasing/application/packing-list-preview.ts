@@ -1,5 +1,6 @@
 import {
   packingListErrors,
+  packingListNoticeFields,
   packingListPreviewSchema,
   packingListTemplateBooleanWords,
   type PackingListMapping,
@@ -7,8 +8,7 @@ import {
   type PackingListRow,
 } from '@loomtiq/contracts';
 import type { ImportFileSpec, MappedRow, RawTable } from '@loomtiq/migration';
-import { sumReceivedByOrderLine } from '../infra/goods-receipt-repository';
-import { pageOpenLines, sumDeclaredByOrderLine } from '../infra/open-line-queries';
+import { missingValuesOf } from './missing-values';
 import {
   documentNumberOfRow,
   documentNumbersOf,
@@ -18,90 +18,28 @@ import {
 import { matchPackageRow, type MatchableOpenLine } from './packing-list-matching';
 import {
   checkPackingListPackageRows,
-  packageCheckUnitCodes,
   packingListPreviewLines,
   packingListYesNoTranslations,
   type PackingListDeclaredPackage,
 } from './packing-list-package-rows';
 import { incompleteMappingResult } from './packing-list-incomplete-mapping';
+import { loadOpenLines, lookupItemsAndUnits } from './packing-list-lookups';
 import {
   documentDateFromPreamble,
   documentFromPreamble,
   parseAndMap,
+  statedDateOf,
   type HeaderDocumentDate,
 } from './packing-list-parse';
-import {
-  readEntryUnitsForCaller,
-  type EntryLimitUnit,
-  type ListedAndEntryUnits,
-} from './quantity-decimals';
-import { openOf } from './read-purchase-order';
-import { lookupNamedByCodesInChunks } from './purchase-order-import-preview';
-import { named, quantityOf, readInScope, type PurchasingReadCaller } from './read-support';
+import type { EntryLimitUnit, ListedAndEntryUnits } from './quantity-decimals';
+import { quantityOf, type PurchasingReadCaller } from './read-support';
 
 type PackingListIssue = PackingListRow['issues'][number];
-
-const openLinePageSize = 500;
 
 function lineNumberOf(raw: string | undefined): number | null {
   if (raw === undefined || raw.trim() === '') return null;
   const n = Number(raw);
   return Number.isInteger(n) && n >= 1 ? n : null;
-}
-
-async function loadOpenLines(
-  caller: PurchasingReadCaller,
-  search: {
-    readonly supplierId: string;
-    readonly branchId: string;
-    /**
-     * The live receipt of the file's document, imported or not. Left out of the declared total, so
-     * the save answers with the stored result or "document in use", not "beyond tolerance".
-     */
-    readonly liveReceiptId: string | null;
-  },
-): Promise<MatchableOpenLine[]> {
-  const { supplierId, branchId, liveReceiptId } = search;
-  return readInScope(caller, async (tx) => {
-    const lines: MatchableOpenLine[] = [];
-    for (let afterId: string | undefined; ;) {
-      const found = await pageOpenLines(tx, {
-        branchId,
-        supplierId,
-        afterId,
-        limit: openLinePageSize + 1,
-      });
-      const page = found.slice(0, openLinePageSize);
-      if (page.length === 0) break;
-      const lineIds = page.map((line) => line.id);
-      const received = await sumReceivedByOrderLine(tx, lineIds);
-      const declared = await sumDeclaredByOrderLine(tx, lineIds, liveReceiptId);
-      const items = await caller.ports.lookupItems(
-        tx,
-        page.map((line) => line.itemId),
-      );
-      const units = await caller.ports.lookupUnits(tx, [
-        ...new Set(page.map((line) => line.orderedUnit)),
-      ]);
-      for (const line of page) {
-        const unit = units.get(line.orderedUnit);
-        lines.push({
-          purchaseOrderLineId: line.id,
-          purchaseOrderNumber: line.orderNumber ?? '',
-          lineNumber: line.lineNumber,
-          itemCode: named(items, line.itemId).code,
-          orderedUnit: line.orderedUnit,
-          openQuantityValue: openOf(line.orderedValue, received.get(line.id) ?? '0'),
-          alreadyDeclaredValue: declared.get(line.id) ?? '0',
-          unitDecimals: unit?.active === true ? unit.decimals : 0,
-          orderedUnitKnown: unit?.active === true,
-        });
-      }
-      if (found.length <= openLinePageSize) break;
-      afterId = page.at(-1)?.id;
-    }
-    return lines;
-  });
 }
 
 function issueValue(args: {
@@ -280,31 +218,9 @@ function statedDocumentOf(table: RawTable, mapped: readonly MappedRow[], fileSpe
   return {
     headerDocument,
     documentNumbers,
-    documentDate: headerDate.kind === 'date' ? headerDate.date : null,
+    documentDate: statedDateOf(headerDate),
     documentIssue: documentIssueOf(documentNumbers, headerDate),
   };
-}
-
-/**
- * The items and units the rows name by code. Weights and attributes are not sent to the external
- * system, so their units are looked up without the entry limit.
- */
-async function lookupItemsAndUnits(
-  caller: PurchasingReadCaller,
-  branchId: string,
-  mapped: readonly MappedRow[],
-) {
-  const itemCodes = distinctValues(mapped, 'itemCode');
-  const unitCodes = distinctValues(mapped, 'unit');
-  const itemsByCode = await readInScope(caller, (tx) =>
-    lookupNamedByCodesInChunks(caller.ports.lookupItemsByCode, tx, itemCodes),
-  );
-  const packageUnitCodes = packageCheckUnitCodes(mapped, caller.ports.packageTypes());
-  return readInScope(caller, async (tx) => ({
-    itemsByCode,
-    ...(await readEntryUnitsForCaller(caller, tx, { branchId, unitCodes })),
-    packageUnits: await caller.ports.lookupUnits(tx, packageUnitCodes),
-  }));
 }
 
 /** A preview with what the commit needs beside it. */
@@ -379,25 +295,20 @@ async function checkPackingList(
     units: lookedUp.packageUnits,
   });
   return {
-    preview: packingListPreviewSchema.parse(
-      previewResultOf({
-        document,
-        table,
-        mapping,
-        rows: checked.rows,
-        readyBeforeChecks: matched.filter((row) => row.outcome === 'ready'),
-        openLines,
-      }),
-    ),
+    preview: previewResultOf({
+      document,
+      documentDate: stated.documentDate,
+      table,
+      mapping,
+      mapped,
+      rows: checked.rows,
+      readyBeforeChecks: matched.filter((row) => row.outcome === 'ready'),
+      openLines,
+    }),
     replaces: document.replaces,
     documentDate: stated.documentDate,
     readyPackages: checked.readyPackages,
   };
-}
-
-/** The distinct non-blank values of one mapped field. */
-function distinctValues(mapped: readonly MappedRow[], field: string): string[] {
-  return [...new Set(mapped.map((row) => row.values[field]).filter((c): c is string => !!c))];
 }
 
 /**
@@ -416,26 +327,33 @@ const englishYesNoTranslations = packingListYesNoTranslations(packingListTemplat
 
 function previewResultOf(args: {
   document: PackingListDocument;
+  documentDate: string | null;
   table: RawTable;
   mapping: PackingListMapping;
+  mapped: readonly MappedRow[];
   rows: PackingListRow[];
   readyBeforeChecks: PackingListRow[];
   openLines: readonly MatchableOpenLine[];
 }): PackingListPreview {
   const readyRows = args.rows.filter((row) => row.outcome === 'ready');
-  return {
+  return packingListPreviewSchema.parse({
     supplierDocumentNumber: args.document.number,
+    supplierDocumentDate: args.documentDate,
     commandId: args.document.commandId,
     liveReceipt: args.document.liveReceipt,
     headers: args.table.headers,
     mapping: args.mapping,
     suggestedMapping: null,
     rows: args.rows,
+    missingValues: missingValuesOf(
+      args.mapped,
+      packingListNoticeFields.filter((field) => args.mapping.fields[field] !== undefined),
+    ),
     readyCount: readyRows.length,
     refusedCount: args.rows.length - readyRows.length,
     lines: packingListPreviewLines({
       readyRows: args.readyBeforeChecks,
       openLines: args.openLines,
     }),
-  };
+  });
 }

@@ -49,7 +49,9 @@ function takes(flow: FlowOfConnection | undefined, { occurredAt }: IntakeEvent):
   );
 }
 
-const movementKey = (eventName: string, movementId: string): string => `${eventName} ${movementId}`;
+/** One movement can write several events, each with a name of its own. */
+export const movementKey = (eventName: string, movementId: string): string =>
+  `${eventName} ${movementId}`;
 
 /**
  * Which events get a delivery on which flow. An event that undoes another follows the delivery of

@@ -10,8 +10,8 @@ import {
   type RecordSource,
 } from '../domain/outbound-record';
 import { OutboundRecordProblem } from '../domain/outbound-record-problem';
-import { MESSAGE_LENGTH } from '../infra/delivery-schema';
 import type { NewDelivery } from '../infra/delivery-repository';
+import { storedMessage } from './stored-message';
 import type { IntegrationPorts, OutboxEvent } from './ports';
 
 export type RecordPorts = Pick<IntegrationPorts, 'masters' | 'goodsReceipts'>;
@@ -40,7 +40,7 @@ function builtRecord(source: RecordSource) {
     return {
       status: 'error',
       errorClass: 'data',
-      errorMessage: error.message.slice(0, MESSAGE_LENGTH),
+      errorMessage: storedMessage(error.message),
       dataTries: 1,
     } as const;
   }

@@ -133,6 +133,56 @@ describe('purchase order import preview', () => {
     expect(preview.alreadyArrivedCount).toBe(0);
   });
 
+  describe('values the import would leave empty', () => {
+    const previewOf = (mapped: MappedRow[], optionalHeaders: string[]) =>
+      orderImportPreviewOf({
+        headers: [...headers, ...optionalHeaders],
+        mapped,
+        suppliers: [named('SUP-A')],
+        items: [named('ITEM-1')],
+        units: unitsOf(unit('EA', 0)),
+        existingByExternalId: new Map(),
+      });
+
+    it('#1312 TC1 names the rows without a price or an expected date, and keeps them ready', () => {
+      const preview = previewOf(
+        [
+          readyRow({ unitPrice: '2.50' }),
+          { ...readyRow({ expectedDate: '2026-12-20' }), rowNumber: 3 },
+          { ...readyRow(), rowNumber: 4 },
+        ],
+        ['Unit price', 'Expected date'],
+      );
+
+      expect(preview.missingValues).toEqual([
+        { field: 'unitPrice', rowNumbers: [3, 4] },
+        { field: 'expectedDate', rowNumbers: [2, 4] },
+      ]);
+      expect(preview.readyCount).toBe(3);
+    });
+
+    it('#1312 TC1 does not name a price that the row already reports as wrong', () => {
+      const wrongPrice = {
+        ...readyRow(),
+        issues: [{ rowNumber: 2, field: 'unitPrice', code: 'invalid' as const, message: 'Wrong.' }],
+      };
+
+      expect(previewOf([wrongPrice], ['Unit price']).missingValues).toEqual([]);
+    });
+
+    it('#1312 TC4 names nothing for a column the file does not have', () => {
+      expect(previewOf([readyRow()], []).missingValues).toEqual([]);
+    });
+
+    it('#1312 TC6 names a row whose price has no currency, also without a currency column', () => {
+      const { currency: _currency, ...values } = readyRow({ unitPrice: '2.50' }).values;
+
+      const preview = previewOf([{ rowNumber: 2, values, issues: [] }], ['Unit price']);
+
+      expect(preview.missingValues).toEqual([{ field: 'currency', rowNumbers: [2] }]);
+    });
+  });
+
   it('#288 TC4 maps multer LIMIT_FILE_SIZE to order_file_too_large', () => {
     const filter = new ImportFileSizeFilter(orderImportErrors.fileTooLarge);
     const json = vi.fn();
