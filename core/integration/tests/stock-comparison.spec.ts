@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import type { Quantity } from '@loomtiq/contracts';
-import { subtractDecimal } from '@loomtiq/decimal';
+import { addDecimal, compareDecimal } from '@loomtiq/decimal';
 import { compareStock, type StockTotal } from '../domain/stock-comparison';
 
 const takenAt = new Date('2026-12-21T10:00:00Z');
@@ -8,13 +8,13 @@ const before = new Date('2026-12-21T09:00:00Z');
 const after = new Date('2026-12-21T10:00:01Z');
 
 const pieces = (value: string): Quantity => ({ value, unit: 'H87' });
-const place = { itemCode: 'item_a', locationCode: 'RACK-01' };
+const stockKey = { itemCode: 'item_a', locationCode: 'RACK-01' };
 
 function here(value: string, overrides: Partial<StockTotal> = {}): StockTotal {
-  return { ...place, quantity: pieces(value), lastChangedAt: before, ...overrides };
+  return { ...stockKey, quantity: pieces(value), lastChangedAt: before, ...overrides };
 }
 
-const there = (value: string) => ({ ...place, quantity: pieces(value) });
+const there = (value: string) => ({ ...stockKey, quantity: pieces(value) });
 
 describe('stock comparison', () => {
   const cases: {
@@ -62,7 +62,7 @@ describe('stock comparison', () => {
     {
       name: 'another unit',
       here: [here('0')],
-      there: [{ ...place, quantity: { value: '0', unit: 'KGM' } }],
+      there: [{ ...stockKey, quantity: { value: '0', unit: 'KGM' } }],
       result: 'unit_differs',
       difference: null,
     },
@@ -81,7 +81,7 @@ describe('stock comparison', () => {
       difference: null,
     },
     {
-      name: 'stock only the file has, at a place long empty here',
+      name: 'stock only the file has, at a location long empty here',
       here: [here('0')],
       there: [there('3')],
       result: 'only_there',
@@ -94,7 +94,7 @@ describe('stock comparison', () => {
     expect(totals).toMatchObject({ compared: 1, matched: 0 });
     expect(rows).toEqual([
       {
-        ...place,
+        ...stockKey,
         here: ours[0]?.quantity ?? null,
         there: theirs[0]?.quantity ?? null,
         difference: listed.difference,
@@ -107,45 +107,58 @@ describe('stock comparison', () => {
     ['equal quantities', [here('10.50', { lastChangedAt: after })], [there('10.5')]],
     ['zero in the file and nothing here', [], [there('0')]],
     [
-      'codes that differ only in case',
-      [here('4', { itemCode: 'ITEM_A', locationCode: 'rack-01' })],
+      'codes and units that differ only in case',
+      [
+        here('4', {
+          itemCode: 'ITEM_A',
+          locationCode: 'rack-01',
+          quantity: { value: '4', unit: 'h87' },
+        }),
+      ],
       [there('4')],
     ],
-    ['two totals of one place code', [here('4'), here('6')], [there('10')]],
+    ['two totals of one location code', [here('4'), here('6')], [there('10')]],
   ])('#492 TC6 counts %s as matched', (_name, ours, theirs) => {
     const { totals, rows } = compareStock({ here: ours, there: theirs, takenAt });
     expect(totals).toMatchObject({ compared: 1, matched: 1 });
     expect(rows).toEqual([]);
   });
 
-  it('#492 takes the later change of two totals of one place code', () => {
+  it('#492 takes the later change of two totals of one location code', () => {
     const ours = [here('4', { lastChangedAt: after }), here('6')];
     const { rows } = compareStock({ here: ours, there: [there('9')], takenAt });
     expect(rows).toMatchObject([{ here: pieces('10'), result: 'in_flight' }]);
   });
 
-  it('#492 leaves out a place that is empty here and not in the file', () => {
+  it('#492 leaves out a location that is empty here and not in the file', () => {
     expect(compareStock({ here: [here('0')], there: [], takenAt }).totals.compared).toBe(0);
   });
 
-  it('#492 refuses two totals of one place in different units', () => {
+  it('#492 refuses two totals of one location in different units', () => {
     const ours = [here('4'), here('6', { quantity: { value: '6', unit: 'KGM' } })];
     expect(() => compareStock({ here: ours, there: [], takenAt })).toThrow(
       'Item item_a at RACK-01 is totalled in H87 and in KGM.',
     );
   });
 
-  it('#492 TC6 counts every compared place once, and each difference is exact', () => {
+  it('#492 refuses a file row that is there twice', () => {
+    const theirs = [there('4'), { ...there('6'), itemCode: 'ITEM_A' }];
+    expect(() => compareStock({ here: [], there: theirs, takenAt })).toThrow(
+      'Item ITEM_A at RACK-01 is twice in the stock file.',
+    );
+  });
+
+  it('#492 TC6 counts each item and location once, and here is there plus the difference', () => {
     const value = fc
       .tuple(fc.integer({ min: 0, max: 50 }), fc.constantFrom('', '.5', '.000001'))
       .map(([whole, decimals]) => `${whole}${decimals}`);
-    const rowsOf = (values: string[]) =>
-      values.map((quantity, index) => ({
-        itemCode: `item_${index % 5}`,
-        locationCode: `RACK-${Math.floor(index / 5)}`,
+    const values = fc.array(value, { maxLength: 20 });
+    const rowsOf = (quantities: string[]) =>
+      quantities.map((quantity, index) => ({
+        itemCode: `item_${index}`,
+        locationCode: 'RACK-01',
         quantity: pieces(quantity),
       }));
-    const values = fc.array(value, { maxLength: 20 });
     fc.assert(
       fc.property(values, values, fc.boolean(), (ours, theirs, changed) => {
         const { totals, rows } = compareStock({
@@ -153,17 +166,16 @@ describe('stock comparison', () => {
           there: rowsOf(theirs),
           takenAt,
         });
-        expect(totals.matched + rows.length).toBe(totals.compared);
-        expect(
-          totals.mismatched +
-            totals.inFlight +
-            totals.unitDiffers +
-            totals.onlyHere +
-            totals.onlyThere,
-        ).toBe(rows.length);
+        const onlyHere = ours.slice(theirs.length).filter((quantity) => quantity !== '0');
+        expect(totals.compared).toBe(theirs.length + onlyHere.length);
+        const { compared, matched, ...listed } = totals;
+        const listedCount = Object.values(listed).reduce((sum, count) => sum + count, 0);
+        expect(listedCount).toBe(rows.length);
+        expect(matched + rows.length).toBe(compared);
         for (const row of rows) {
-          if (row.here && row.there) {
-            expect(row.difference?.value).toBe(subtractDecimal(row.here.value, row.there.value));
+          if (row.here && row.there && row.difference) {
+            const sum = addDecimal(row.there.value, row.difference.value);
+            expect(compareDecimal(sum, row.here.value)).toBe(0);
           }
         }
       }),

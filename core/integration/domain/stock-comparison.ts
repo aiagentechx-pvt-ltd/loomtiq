@@ -1,34 +1,36 @@
-import type { Quantity, StockCheck } from '@loomtiq/contracts';
+import type { Quantity, SignedQuantity, StockCheck } from '@loomtiq/contracts';
 import { addDecimal, compareDecimal, subtractDecimal } from '@loomtiq/decimal';
 
 const ZERO = '0';
 
-interface StockOfPlace {
+interface StockKey {
   readonly itemCode: string;
   readonly locationCode: string;
-  /** The value can be below zero here, never in a file. */
+}
+
+interface StockFileRow extends StockKey {
   readonly quantity: Quantity;
 }
 
-export interface StockTotal extends StockOfPlace {
+export interface StockTotal extends StockKey {
+  /** The value can be below zero. */
+  readonly quantity: SignedQuantity;
   readonly lastChangedAt: Date;
 }
 
 type StockResult = StockCheck['rows'][number]['result'];
 
-interface StockDifference {
-  readonly itemCode: string;
-  readonly locationCode: string;
-  readonly here: Quantity | null;
+interface StockDifference extends StockKey {
+  readonly here: SignedQuantity | null;
   readonly there: Quantity | null;
   /** Here less there, when both are in one unit. */
-  readonly difference: Quantity | null;
+  readonly difference: SignedQuantity | null;
   readonly result: StockResult;
 }
 
 interface StockComparison {
   readonly totals: StockCheck['totals'];
-  /** Only the places that do not match. */
+  /** Only the items and locations that do not match. */
   readonly rows: readonly StockDifference[];
 }
 
@@ -41,20 +43,23 @@ const countOfResult = {
 } as const satisfies Record<StockResult, keyof StockCheck['totals']>;
 
 /** Master data keeps codes unique without regard to case. */
-const keyOf = ({ itemCode, locationCode }: StockOfPlace): string =>
+const keyOf = ({ itemCode, locationCode }: StockKey): string =>
   JSON.stringify([itemCode.toLowerCase(), locationCode.toLowerCase()]);
 
-const isZero = (quantity: Quantity): boolean => compareDecimal(quantity.value, ZERO) === 0;
+const sameUnit = (left: SignedQuantity, right: SignedQuantity): boolean =>
+  left.unit.toLowerCase() === right.unit.toLowerCase();
 
-function assertOneUnit(left: StockOfPlace, right: StockOfPlace): void {
-  if (left.quantity.unit !== right.quantity.unit) {
+const isZero = (quantity: SignedQuantity): boolean => compareDecimal(quantity.value, ZERO) === 0;
+
+function assertOneUnit(left: StockTotal, right: StockTotal): void {
+  if (!sameUnit(left.quantity, right.quantity)) {
     throw new Error(
       `Item ${left.itemCode} at ${left.locationCode} is totalled in ${left.quantity.unit} and in ${right.quantity.unit}.`,
     );
   }
 }
 
-/** One total per item and place code: a place code can repeat in a branch. */
+/** One total per item and location code: a location code can repeat in a branch. */
 function addUp(totals: readonly StockTotal[]): Map<string, StockTotal> {
   const byKey = new Map<string, StockTotal>();
   for (const total of totals) {
@@ -78,13 +83,29 @@ function addUp(totals: readonly StockTotal[]): Map<string, StockTotal> {
   return byKey;
 }
 
-/** The first rule that fits decides (design/integration-design.md section 15). */
+/** The file's rows by key. The import refuses a file that repeats one, so a second row is a fault. */
+function rowsByKey(rows: readonly StockFileRow[]): Map<string, StockFileRow> {
+  const byKey = new Map<string, StockFileRow>();
+  for (const row of rows) {
+    const key = keyOf(row);
+    if (byKey.has(key)) {
+      throw new Error(`Item ${row.itemCode} at ${row.locationCode} is twice in the stock file.`);
+    }
+    byKey.set(key, row);
+  }
+  return byKey;
+}
+
+/**
+ * The counts of design/integration-design.md section 15. In flight comes before only here and only
+ * there: stock that came or went after the file was read is not a difference yet.
+ */
 function resultOf(
   here: StockTotal | undefined,
-  there: StockOfPlace | undefined,
+  there: StockFileRow | undefined,
   takenAt: Date,
 ): StockResult | 'matched' {
-  if (here && there && here.quantity.unit !== there.quantity.unit) {
+  if (here && there && !sameUnit(here.quantity, there.quantity)) {
     return 'unit_differs';
   }
   const hereValue = here?.quantity.value ?? ZERO;
@@ -100,25 +121,25 @@ function resultOf(
   return compareDecimal(hereValue, ZERO) === 0 ? 'only_there' : 'mismatched';
 }
 
-function differenceOf(here: Quantity | null, there: Quantity | null): Quantity | null {
-  if (here === null || there === null || here.unit !== there.unit) {
+function differenceOf(here: SignedQuantity | null, there: Quantity | null): SignedQuantity | null {
+  if (here === null || there === null || !sameUnit(here, there)) {
     return null;
   }
   return { value: subtractDecimal(here.value, there.value), unit: here.unit };
 }
 
 /**
- * Compares the stock here with the rows of a stock file, by item and place code.
- * A place that is empty here and not in the file is left out.
+ * Compares the stock here with the rows of a stock file, by item and location code.
+ * An item and location that is empty here and not in the file is left out.
  */
 export function compareStock(stock: {
   readonly here: readonly StockTotal[];
-  readonly there: readonly StockOfPlace[];
-  /** When the external system's stock was read. A place that changed here since is in flight. */
+  readonly there: readonly StockFileRow[];
+  /** When the external system's stock was read. A balance that changed here since is in flight. */
   readonly takenAt: Date;
 }): StockComparison {
   const hereByKey = addUp(stock.here);
-  const thereByKey = new Map(stock.there.map((row) => [keyOf(row), row]));
+  const thereByKey = rowsByKey(stock.there);
   const totals = {
     compared: 0,
     matched: 0,
@@ -129,7 +150,10 @@ export function compareStock(stock: {
     onlyThere: 0,
   };
   const rows: StockDifference[] = [];
-  for (const [key, place] of new Map<string, StockOfPlace>([...thereByKey, ...hereByKey])) {
+  for (const [key, { itemCode, locationCode }] of new Map<string, StockKey>([
+    ...thereByKey,
+    ...hereByKey,
+  ])) {
     const here = hereByKey.get(key);
     const there = thereByKey.get(key);
     if (!there && here && isZero(here.quantity)) {
@@ -144,8 +168,8 @@ export function compareStock(stock: {
     totals[countOfResult[result]] += 1;
     const quantities = { here: here?.quantity ?? null, there: there?.quantity ?? null };
     rows.push({
-      itemCode: place.itemCode,
-      locationCode: place.locationCode,
+      itemCode,
+      locationCode,
       ...quantities,
       difference: differenceOf(quantities.here, quantities.there),
       result,

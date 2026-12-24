@@ -65,7 +65,11 @@ function afterTransientFailure(
   return { ...counts, transientFailures, status: 'waiting', waitMs };
 }
 
-/** What happens to a delivery after a try that failed (design/integration-design.md section 10). */
+/**
+ * What happens to a delivery after a try that failed (design/integration-design.md section 10).
+ * One difference: a data failure found before sending stops at once, because ADR-0012 (amendment of
+ * 21 December, point 6) says it is not repeated blindly.
+ */
 export function planNextTry(failed: FailedTry, counts: RetryCounts, waits: WaitList): NextTry {
   switch (failed.errorClass) {
     case 'data':
