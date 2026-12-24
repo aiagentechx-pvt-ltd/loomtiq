@@ -40,6 +40,7 @@ function addsStock(step: BalanceStep): boolean {
   return compareDecimal(step.onHandChange, NOTHING) > 0;
 }
 
+/** The one statement that only adds writes on-hand alone: a change of holds would be lost in it. */
 function onlyAddsStock(step: BalanceStep): boolean {
   return addsStock(step) && compareDecimal(step.reservedChange, NOTHING) === 0;
 }
