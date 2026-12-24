@@ -1422,15 +1422,15 @@ export {
 
 export {
   clearStandardLimitsSchema,
-  limitedStandardListSchema,
-  limitedStandardSchema,
+  standardPackLimitsListSchema,
+  standardPackLimitsSchema,
   limitsByCodeSchema,
   setStandardLimitsSchema,
   standardLimitsPaths,
   standardLimitsSchema,
   tenantLimitsSchema,
   type ClearStandardLimitsInput,
-  type LimitedStandard,
+  type StandardPackLimits,
   type SetStandardLimitsInput,
   type StandardLimits,
   type TenantLimits,

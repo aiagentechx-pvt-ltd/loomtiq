@@ -20,7 +20,7 @@ export interface SettingsModuleOptions {
   databaseUrl: string;
   catalogue: PermissionCatalogue;
   resolver: ScopeResolver;
-  /** The declared groups and the organisation, which quality's ports read by too. */
+  /** The settings quality's `tenantLimits` port reads too: pass `modulePorts.settings`, never a second registry. */
   settings: SettingsDeps;
   standardsWithLimits: readonly StandardWithLimits[];
   db?: AppDatabase;

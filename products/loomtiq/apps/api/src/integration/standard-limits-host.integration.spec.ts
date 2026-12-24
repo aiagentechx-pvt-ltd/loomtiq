@@ -3,12 +3,14 @@ import { permissionKey } from '@loomtiq/auth';
 import type { StandardLimits, TenantLimits } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import { orgScopeResolver } from '@loomtiq/org';
+import { addDaysToBusinessDate } from '@loomtiq/periods';
 import { withScopedTransaction, type VerifiedAuthContext } from '@loomtiq/tenancy';
 import { useTestDatabase } from '@loomtiq/testing';
 import { seedDemo } from '../demo/seed';
 import { demoReceivedRollOrder } from '../demo/seed-data';
 import { buildModulePorts } from '../modules/ports';
 import { registeredPermissions } from '../permissions';
+import { hostUsers } from './host-support';
 import { useInspectionHost, type InspectionShift } from './inspection-host-support';
 import { FOURTEEN_POINTS, rollInspectionSteps } from './roll-inspection-support';
 
@@ -20,7 +22,11 @@ const PACK_LIMITS = { unit_pass: '28', unit_tolerance: '40', lot_average: '20' }
 /** A roll of 14 points has 8.9 per 100 square yards: inside the pack's limits, over these. */
 const STRICT_LIMITS = { unit_pass: '5', unit_tolerance: '8', lot_average: '7' };
 const THREE_ROLLS = Array.from({ length: 3 }, () => FOURTEEN_POINTS);
-const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Midday UTC is the same date at the demo branch. */
+function middayOf(date: string): Date {
+  return new Date(`${date}T12:00:00Z`);
+}
 
 describe('#1222 the limits a tenant sets for a standard', () => {
   const host = useInspectionHost(database);
@@ -33,6 +39,19 @@ describe('#1222 the limits a tenant sets for a standard', () => {
       path: LIMITS_PATH,
       bearer: shift.owner,
       body: { commandId: uuidv7(), limits: STRICT_LIMITS, version: null, ...change },
+    };
+  }
+
+  function generalSaveRequest(scope: string) {
+    return {
+      method: 'PUT' as const,
+      path: `/v1/settings/inspection_standard_limits/limits/${scope}`,
+      body: {
+        commandId: uuidv7(),
+        value: STRICT_LIMITS,
+        subject: STANDARD_CODE,
+        version: null,
+      },
     };
   }
 
@@ -146,6 +165,7 @@ describe('#1222 the limits a tenant sets for a standard', () => {
     { test: 'TC6', refused: 'zero', limits: { lot_average: '0' } },
     { test: 'TC6', refused: 'a leading zero', limits: { unit_pass: '015' } },
     { test: 'TC6', refused: 'a lot limit of 999999', limits: { lot_average: '999999' } },
+    { test: 'TC6', refused: 'a limit the standard lacks', limits: { unit_other: '25' } },
     { test: 'TC6', refused: 'a tolerance of 999999', limits: { unit_tolerance: '999999' } },
   ])('#1222 $test TC13 refuse $refused at its field and change nothing', async ({ limits }) => {
     const shift = await startShift();
@@ -162,15 +182,14 @@ describe('#1222 the limits a tenant sets for a standard', () => {
 
   it('#1222 TC7 apply from their start date and not before, and the read shows the plan', async () => {
     const shift = await startShift();
-    const now = new Date();
-    const inTwoDays = new Date(now.getTime() + 2 * DAY_MS);
-    const validFrom = inTwoDays.toISOString().slice(0, 10);
+    const { asOf } = await readLimits(shift);
+    const dayBefore = addDaysToBusinessDate(asOf, 1);
+    const validFrom = addDaysToBusinessDate(asOf, 2);
     const planned = await saveLimits(shift, { validFrom });
 
     expect(await readLimits(shift)).toMatchObject({ current: null, planned });
-    expect(await limitsAtStart(ownTenant(shift), now)).toEqual({});
-    const dayAfter = new Date(inTwoDays.getTime() + DAY_MS);
-    expect(await limitsAtStart(ownTenant(shift), dayAfter)).toEqual(STRICT_LIMITS);
+    expect(await limitsAtStart(ownTenant(shift), middayOf(dayBefore))).toEqual({});
+    expect(await limitsAtStart(ownTenant(shift), middayOf(validFrom))).toEqual(STRICT_LIMITS);
   });
 
   it('#1222 TC8 TC9 may be set in part, and give way to the pack once cleared', async () => {
@@ -200,9 +219,8 @@ describe('#1222 the limits a tenant sets for a standard', () => {
     expect(refusal).toMatchObject({ status: 404, body: { code: 'WRITE-002' } });
   });
 
-  it('#1222 TC10 TC11 are closed to an inspector, also through the general settings route', async () => {
+  it('#1222 TC11 are closed to an inspector', async () => {
     const shift = await startShift();
-    const { body } = saveRequest(shift, {});
 
     const save = await attempt(shift, { ...saveRequest(shift, {}), bearer: shift.inspector });
     const read = await attempt(shift, {
@@ -210,20 +228,47 @@ describe('#1222 the limits a tenant sets for a standard', () => {
       path: LIMITS_PATH,
       bearer: shift.inspector,
     });
-    const atBranch = await attempt(shift, {
-      method: 'PUT',
-      path: `/v1/settings/inspection_standard_limits/limits/${shift.branchId}`,
-      bearer: shift.owner,
-      body: {
-        commandId: body.commandId,
-        value: body.limits,
-        subject: STANDARD_CODE,
-        version: null,
-      },
-    });
 
     expect([save.status, read.status]).toEqual([403, 403]);
-    expect(atBranch).toMatchObject({ status: 400, body: { fields: [{ field: 'scope' }] } });
+  });
+
+  it('#1222 TC10 are closed to a user of one branch who holds the quality permission', async () => {
+    const shift = await startShift();
+
+    const save = await attempt(shift, { ...saveRequest(shift, {}), bearer: shift.approver });
+    const read = await attempt(shift, { method: 'GET', path: LIMITS_PATH, bearer: shift.approver });
+
+    expect([save, read]).toMatchObject([
+      { status: 403, body: { code: 'AUTH-006' } },
+      { status: 403, body: { code: 'AUTH-006' } },
+    ]);
+  });
+
+  it('#1222 TC11 are not set through the general settings route without the quality permission', async () => {
+    const shift = await startShift();
+    const settingsEditor = await hostUsers(database, host.issuer).makeUser(
+      'SETTINGS-1',
+      ['master-data.settings.view', 'master-data.settings.edit'],
+      shift.branchId,
+    );
+
+    const refusal = await attempt(shift, {
+      ...generalSaveRequest('tenant'),
+      bearer: await settingsEditor.token(),
+    });
+
+    expect(refusal).toMatchObject({ status: 403, body: { code: 'AUTH-005' } });
+  });
+
+  it('#1222 TC10 cannot be set for one branch through the general settings route', async () => {
+    const shift = await startShift();
+
+    const refusal = await attempt(shift, {
+      ...generalSaveRequest(shift.branchId),
+      bearer: shift.owner,
+    });
+
+    expect(refusal).toMatchObject({ status: 400, body: { fields: [{ field: 'scope' }] } });
   });
 
   it('#1222 TC12 are saved once however often one save is sent, and refused on a stale version', async () => {

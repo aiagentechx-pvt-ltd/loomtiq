@@ -16,13 +16,13 @@ const version = z.number().int().positive();
 export const limitsByCodeSchema = z.record(code, quantitySchema.shape.value);
 
 /** A standard with limits a tenant may set, and the pack's value of each. */
-export const limitedStandardSchema = z.object({
+export const standardPackLimitsSchema = z.object({
   standardCode: code,
   label: z.string().min(1),
   packLimits: limitsByCodeSchema,
 });
-export const limitedStandardListSchema = z.array(limitedStandardSchema);
-export type LimitedStandard = z.infer<typeof limitedStandardSchema>;
+export const standardPackLimitsListSchema = z.array(standardPackLimitsSchema);
+export type StandardPackLimits = z.infer<typeof standardPackLimitsSchema>;
 
 /** Limits one tenant set. A limit left out keeps the pack's value. `validTo` is the first day without them. */
 export const tenantLimitsSchema = z.object({
@@ -34,7 +34,7 @@ export const tenantLimitsSchema = z.object({
 export type TenantLimits = z.infer<typeof tenantLimitsSchema>;
 
 /** `asOf` is today in UTC, the day a tenant's change starts on when it names no date. */
-export const standardLimitsSchema = limitedStandardSchema.extend({
+export const standardLimitsSchema = standardPackLimitsSchema.extend({
   asOf: plainDate,
   current: tenantLimitsSchema.nullable(),
   /** The change that starts later. A new one cannot start before it: clear it on its start date first. */

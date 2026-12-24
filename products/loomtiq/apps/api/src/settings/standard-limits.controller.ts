@@ -14,13 +14,15 @@ import {
 import { permissionKey, RequirePermission } from '@loomtiq/auth';
 import {
   clearStandardLimitsSchema,
-  limitedStandardListSchema,
+  standardPackLimitsListSchema,
   setStandardLimitsSchema,
   standardLimitsSchema,
   tenantLimitsSchema,
+  type StandardLimits,
+  type StandardPackLimits,
   type TenantLimits,
 } from '@loomtiq/contracts';
-import { standardLimitEdit, standardLimitView } from '@loomtiq/quality';
+import { standardLimitEdit, standardLimitView, type ScoringLimits } from '@loomtiq/quality';
 import {
   clearSetting,
   readEffective,
@@ -32,6 +34,7 @@ import { WriteError, WriteErrorCode, writeErrorMessage } from '@loomtiq/write';
 import { parseInput } from './parse-input';
 import { readerOf, writerOf, type SettingsHost, type SettingsRequest } from './signed-in';
 import {
+  limitProblemsOf,
   LIMITS_ATTRIBUTE,
   STANDARD_LIMITS_GROUP,
   type StandardWithLimits,
@@ -56,13 +59,16 @@ export class StandardLimitsController {
 
   @Get()
   @RequirePermission(VIEW)
-  list() {
-    return { ['data']: limitedStandardListSchema.parse(this.standards.map(packLimitsOf)) };
+  list(): { ['data']: StandardPackLimits[] } {
+    return { ['data']: standardPackLimitsListSchema.parse(this.standards.map(packLimitsOf)) };
   }
 
   @Get(':standardCode')
   @RequirePermission(VIEW)
-  async read(@Req() request: SettingsRequest, @Param('standardCode') standardCode: string) {
+  async read(
+    @Req() request: SettingsRequest,
+    @Param('standardCode') standardCode: string,
+  ): Promise<{ ['data']: StandardLimits }> {
     const chosen = this.requireStandard(standardCode);
     const effective = await readEffective(readerOf(this.host, request), this.host.settings, {
       group: STANDARD_LIMITS_GROUP,
@@ -90,9 +96,10 @@ export class StandardLimitsController {
     @Req() request: SettingsRequest,
     @Param('standardCode') standardCode: string,
     @Body() body: unknown,
-  ) {
-    this.requireStandard(standardCode);
+  ): Promise<{ ['data']: TenantLimits }> {
+    const chosen = this.requireStandard(standardCode);
     const { limits, ...change } = parseInput(setStandardLimitsSchema, body);
+    refuseLimits(chosen, limits);
     const caller = await writerOf(this.host, request);
     const record = await setSetting(caller, this.writeFor(caller.auth.tenantId), {
       ...change,
@@ -109,7 +116,7 @@ export class StandardLimitsController {
     @Req() request: SettingsRequest,
     @Param('standardCode') standardCode: string,
     @Body() body: unknown,
-  ) {
+  ): Promise<{ ['data']: TenantLimits }> {
     this.requireStandard(standardCode);
     const change = parseInput(clearStandardLimitsSchema, body);
     const caller = await writerOf(this.host, request);
@@ -139,6 +146,16 @@ export class StandardLimitsController {
         tenantId,
       },
     };
+  }
+}
+
+/** Before the setting's own check, which names no field of this body for a limit it does not know. */
+function refuseLimits(chosen: StandardWithLimits, limits: ScoringLimits): void {
+  const fields = limitProblemsOf(chosen, limits);
+  if (fields.length > 0) {
+    throw new WriteError(WriteErrorCode.invalid, writeErrorMessage(WriteErrorCode.invalid), {
+      fields,
+    });
   }
 }
 

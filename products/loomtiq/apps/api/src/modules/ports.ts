@@ -74,7 +74,7 @@ import type { FloorPushEvent } from '../push/floor-push';
 import { declaredGroups } from '../settings/groups';
 import { orgHierarchy } from '../settings/org-hierarchy';
 import {
-  standardsWithLimits,
+  selectStandardsWithLimits,
   tenantLimitsPort,
   type StandardWithLimits,
 } from '../settings/standard-limits';
@@ -125,9 +125,12 @@ export function buildModulePorts(input: ModulePortsInput): ModulePorts {
   const scoringMethods = createScoringRegistry();
   scoringMethods.register(fourPointMethod);
   const qualityPack = loadQualityPack(scoringMethods, input.apparelPackRoot);
-  const limited = standardsWithLimits(qualityPack?.standards ?? [], scoringMethods);
+  const standardsWithLimits = selectStandardsWithLimits(
+    qualityPack?.standards ?? [],
+    scoringMethods,
+  );
   const settings = {
-    registry: new GroupRegistry(declaredGroups(limited)),
+    registry: new GroupRegistry(declaredGroups(standardsWithLimits)),
     hierarchy: orgHierarchy,
   };
   const quality = qualityPorts(inventory, {
@@ -155,7 +158,7 @@ export function buildModulePorts(input: ModulePortsInput): ModulePorts {
     ),
     itemListeners,
     settings,
-    standardsWithLimits: limited,
+    standardsWithLimits,
     isActiveUnit,
   };
 }
