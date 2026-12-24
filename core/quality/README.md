@@ -32,6 +32,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 - **Inspection place:** a `quality` location of the branch where a lot waits for its inspection. The lot moves there as a whole; a sample quantity is not supported.
 - **Move to inspection:** the store's action that moves a request's whole lot to an inspection place. The request follows its stock to the new stock key.
 - **Unit result, lot result:** the verdict and grade of one finished unit and of the whole inspection, each stored once and never changed. Their measures are rows of `result_measure`, each with its decimals and the limit it was judged against.
+- **Decided on:** the branch's business date of a decision (`disposition.decided_on`), the same date its stock movement carries. It is null when the host gave no business date (the movement then falls back to the UTC date, the decision does not) and on decisions made before the column was added, and is never worked out from an instant.
 - **Partial release:** the stored action of a decision that gives different actions to different stock keys; its `disposition_line` rows hold each key's action and quantity.
 - **Concession:** a decision to use material that failed its standard, which needs a second person's approval.
 - **Receipt:** the goods receipt or ASN a request came from: its `source_module`, `source_type` and `source_id`, without the line. A request with no source document has no receipt.

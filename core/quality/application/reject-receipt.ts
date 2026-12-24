@@ -49,7 +49,7 @@ const REJECT_STATUS_REASON = 'rejected';
 export interface RejectReceiptFactoryInput {
   /** The principal's active branch; the body carries no branch (the write path strips scope keys). */
   readonly branchId: string;
-  /** The branch's business date. Without one, the date of the stamp in UTC. */
+  /** The branch's business date. Without one the stock moves on the date of the stamp in UTC, and the decision keeps no date. */
   readonly businessDate?: string;
   readonly ports: Pick<
     QualityPorts,
@@ -191,6 +191,7 @@ async function rejectOne(
     reason: dispositionReason(session.input),
     movementId,
     decidedByName: session.actor.label,
+    decidedOn: factory.businessDate ?? null,
   });
   await insertDispositionLines(session.tx, session.stamp, {
     dispositionId,
@@ -213,6 +214,7 @@ async function rejectOne(
       action: REJECT_ACTION,
       state,
       lineCount: planned.length,
+      decidedOn: factory.businessDate ?? null,
     }),
   };
 }

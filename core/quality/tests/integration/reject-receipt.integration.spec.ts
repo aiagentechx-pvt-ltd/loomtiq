@@ -67,11 +67,16 @@ describe('reject a whole receipt', () => {
 
   async function reject(
     body: unknown,
-    options: { granted?: ReadonlySet<string>; user?: ReturnType<typeof clerk> } = {},
+    options: {
+      granted?: ReadonlySet<string>;
+      user?: ReturnType<typeof clerk>;
+      businessDate?: string;
+    } = {},
   ) {
     const branch = branchOf(home(), 0);
     const command = rejectReceiptCommand({
       branchId: branch.id,
+      ...(options.businessDate ? { businessDate: options.businessDate } : {}),
       ports: status,
     });
     return executeCommand(await callerOf(options.user ?? clerk(), options.granted), command, body);
@@ -102,6 +107,14 @@ describe('reject a whole receipt', () => {
     expect(await storedInspectionRequest(second)).toMatchObject({ state: 'decided' });
     expect(await storedInspectionRequest(third)).toMatchObject({ state: 'decided' });
     expect(await auditedEntityIds('disposition')).toHaveLength(3);
+  });
+
+  it('#1273 TC2 stores the date on every decision of a rejected receipt, the same as its movements', async () => {
+    await threeRequestsOfOneReceipt();
+    await reject(rejectBody(), { businessDate: '2026-12-03' });
+    const dates = Array.from({ length: 3 }, () => '2026-12-03');
+    expect((await storedReceiptDispositions()).map((row) => row.decidedOn)).toEqual(dates);
+    expect(status.calls.map((call) => call.businessDate)).toEqual(dates);
   });
 
   it('QUA-RCV2 TC2 refuses a receipt whose request was already released, naming its number, and stores nothing', async () => {

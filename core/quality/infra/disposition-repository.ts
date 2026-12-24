@@ -49,8 +49,15 @@ export interface RequestToDecide {
 
 export type NewDisposition = Omit<
   typeof disposition.$inferInsert,
-  'createdAt' | 'createdBy' | 'updatedAt' | 'updatedBy' | 'version' | 'tenantId' | 'id'
-> & { id: string };
+  | 'createdAt'
+  | 'createdBy'
+  | 'updatedAt'
+  | 'updatedBy'
+  | 'version'
+  | 'tenantId'
+  | 'id'
+  | 'decidedOn'
+> & { id: string; decidedOn: string | null };
 
 /** The request must belong to the branch deciding it; the scope alone lets a user see several. */
 export async function findRequestToDecide(
