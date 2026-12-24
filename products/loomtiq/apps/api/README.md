@@ -54,6 +54,19 @@ The portal's address rate limit counts `request.ip` under `TRUSTED_PROXY_HOPS`. 
 
 The workers read the tenant lists (IAM's organisations, and those with a user) at most once every 5 minutes (`TENANT_LIST_REFRESH_MS`). A tenant that signs its first user in is picked up within that time.
 
+## Traces
+
+Set `OTEL_EXPORTER_OTLP_ENDPOINT` to the address of an OpenTelemetry collector, such as `http://localhost:4318`, and the API sends its traces there (OTLP over HTTP). Empty, the default: tracing is off, nothing is patched and nothing is sent.
+
+- **What a trace shows:** the request, named after its route (`GET /relations/:id`), its database queries, and its calls to IAM. The trace goes on from the caller's `traceparent` header, and calls to IAM carry it further. No other service gets the header.
+- **What is left out:** query parameter values, error texts (PostgreSQL repeats a refused value in its message), the query string and the client's address. `src/observability/span-privacy.ts` and `tracing.ts` do this. The path of a request stays, as in the log.
+- **What has no trace:** the health checks and the background workers.
+- **Logs:** each line written during a request has its `trace_id` and `span_id`.
+- **How many:** every request, unless the caller's `traceparent` says that its trace is not recorded.
+- `OTEL_RESOURCE_ATTRIBUTES` adds attributes, such as `deployment.environment.name=staging`. `OTEL_EXPORTER_OTLP_HEADERS` adds headers for the collector. Other `OTEL_*` settings are not read.
+
+`src/observability/start-tracing.ts` stays the first import of `main.ts`: `http` and `pg` are patched while they are loaded, so a package loaded before it has no spans.
+
 ## Body limits
 
 `src/body-limit.ts` accepts JSON up to 2 MB under `/v1/`, which holds a receipt of 2,000 packages with lots, weights and attributes. A larger command is refused with `command_too_large` (413) before the sign-in is checked. Every other route, so each one that needs no sign-in, keeps the framework's 100 KB. File uploads have limits of their own. Never lower the limit: see the note in the file.
@@ -74,6 +87,7 @@ A proxy in front of the API must accept 2 MB as well, or it refuses the command 
 | The API stops at start with `DATABASE_POOL_MAX` or `BACKGROUND_WORKERS` named | The value is not a whole number from 1 to 100, or not `on` or `off`. Correct it, or remove it for the default.                                                                                                                                                                                                                                                    |
 | Employment exits or sign-in events are not processed on a replica             | `BACKGROUND_WORKERS=off` is set there. Another replica must run the workers.                                                                                                                                                                                                                                                                                      |
 | The log says refresh tokens "could not be ended at IAM"                       | IAM did not answer. The ended session keeps its token, and the session pass tries again every hour, on the replica that runs the workers.                                                                                                                                                                                                                         |
+| The log says "Traces could not be sent"                                       | The collector did not answer within 3 seconds, or refused. Requests are not held up; the spans of that batch are lost. Check `OTEL_EXPORTER_OTLP_ENDPOINT` and the collector.                                                                                                                                                                                     |
 | Expired command receipts pile up                                              | The receipt prune worker (`src/system/receipt-prune-worker.ts`) did not run: `BACKGROUND_WORKERS=off` or `RECEIPT_PRUNE_INTERVAL_MINUTES=0` on every replica, or the tenant list read failed (the log says so and the next pass reads again). A tenant that fails is logged by id as `Receipt pruning failed for tenant ...`; the other tenants are still pruned. `Receipt pruning stopped at its limit` on every pass: that tenant makes more receipts than `RECEIPT_PRUNE_MAX_PER_TENANT` lets go, so raise it. |
 | A new tenant's sign-in events wait a few minutes                              | The workers keep the tenant list for 5 minutes. Wait, or restart the worker replica.                                                                                                                                                                                                                                                                              |
 | `GET /auth/branches` gets slower as a user's branches grow                    | The host gives access `branchNameList` (`orgBranchNameList` in `src/branch-context.ts`), which reads all names in one org call. If the option is missing, access falls back to one read per branch. `branchNames` stays for the single-branch label.                                                                                                              |
