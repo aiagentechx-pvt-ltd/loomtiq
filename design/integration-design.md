@@ -332,7 +332,7 @@ The file adapter declares `whole_document`, `look_up` true, `document_number` fa
 
 **The daily check.** Once every 24 hours per connection with a stock file, started by the hourly worker, with no time-zone setting (Q16). A fixed local hour per branch is a follow-up. It reuses the latest file, so a person uploads a fresh file for a check that means something.
 
-**The in-flight rule** (Q10). Reconciliation has no as-of read of balances. The rule depends on `balance.updated_at`, which the posting statements set (`increaseBalance`, `decreaseBalanceUnreserved` and `reserveBalance` in `core/inventory/infra/posting.sql-escape.ts`). **The limit:** a key that changes after every stock file is never compared, because it is always in flight. An as-of read is the follow-up (M4-T12, blocked).
+**The in-flight rule** (Q10). Reconciliation has no as-of read of balances. The rule depends on `balance.updated_at`, which the posting statements set (`increaseBalances` and `changeBalances` in `core/inventory/infra/posting.sql-escape.ts`). **The limit:** a key that changes after every stock file is never compared, because it is always in flight. An as-of read is the follow-up (M4-T12, blocked).
 
 **What shows up as a difference.** The movement types not sent (§5) change balances the external system does not hear about. They appear as differences, and the screen footnote names the types (Q6). Opening stock is cross-checked at cutover by uploading the external system's opening stock and running the check. Listing every balance with more decimals than the mapped unit takes (amendment point 5) is not part of this check: it is a follow-up (§18).
 

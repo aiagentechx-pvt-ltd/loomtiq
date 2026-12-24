@@ -10,7 +10,7 @@ Written by Claude Code (planner), 3 Dec 2026, as an **outline**. These are not r
 
 | Piece | What exists (paths checked) | What is missing |
 | --- | --- | --- |
-| Reserved quantity on a balance | `balance.reserved_base` with check `>= 0` (`core/inventory/infra/schema.ts`); `decreaseBalanceUnreserved` refuses to take reserved stock (`core/inventory/infra/posting.sql-escape.ts`); `readBalances` returns `reserved` (`core/inventory/infra/balance-repository.ts`) | Nothing writes `reserved_base`. There is no raw SQL to reserve, release, or take a pick from reserved stock |
+| Reserved quantity on a balance | `balance.reserved_base` with check `>= 0` (`core/inventory/infra/schema.ts`); `changeBalances` refuses to take reserved stock (`core/inventory/infra/posting.sql-escape.ts`); `readBalances` returns `reserved` (`core/inventory/infra/balance-repository.ts`) | Nothing writes `reserved_base`. There is no raw SQL to reserve, release, or take a pick from reserved stock |
 | Available to promise | `reserved` and `availableToPromise` are nullable in `core/contracts/src/inventory-read.ts`. `core/inventory/application/read-stock.ts` returns `reserved: null` and treats on-hand as available | The calculation (balance − hard reservations − open picks; soft reservations counted in available-to-promise only) and the `AvailableToPromise` query |
 | Reservation, allocation, picking | — | `reservation` and `pick_task` tables. Commands `Reserve`, `ReleaseReservation`, `Allocate`, `ConfirmPick`. The strategy registry. Decision key `inventory.allocation_policy`. Apparel default policy |
 | Counting | Adjustment posts in both directions (INV-T24) | `count_document` and `count_line`, the count commands, and variance approval |

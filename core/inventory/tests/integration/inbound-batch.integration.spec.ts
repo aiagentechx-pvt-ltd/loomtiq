@@ -3,7 +3,7 @@ import { uuidv7 } from '@loomtiq/db';
 import { withScopedTransaction } from '@loomtiq/tenancy';
 import { asUser, countingDatabase, useTestDatabase, type CountingDatabase } from '@loomtiq/testing';
 import { receiveStockCommand, transferCommand } from '../../index';
-import { increaseBalancesTogether } from '../../application/move-stock';
+import { increaseBalancesTogether } from '../../application/balance-changes';
 import type { StockKeyDimensions } from '../../domain/stock-key';
 import { balance, stockKey } from '../../infra/schema';
 import { internStockKey, internStockKeysInOrder } from '../../infra/stock-key-repository';

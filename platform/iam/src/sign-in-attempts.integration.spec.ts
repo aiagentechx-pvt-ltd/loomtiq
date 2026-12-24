@@ -33,7 +33,7 @@ describe('sign-in attempts and the events taken from them (integration)', () => 
       accountKey: `key-${randomUUID()}`,
       ip: nextIp(),
       userAgent: 'vitest',
-      deviceId,
+      device: deviceId === undefined ? undefined : { id: deviceId, isRevoked: false },
     };
     const attempt = await beginAttempt(db, source, LIMITS);
     await finishAttempt(db, attempt.id, source, { outcome: 'failure', category: 'wrong-pin' });

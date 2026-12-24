@@ -176,4 +176,22 @@ describe('committing a purchase order import', () => {
     expect(stored).toHaveLength(2);
     expect(stored.map((row) => row.sourceExternalId).sort()).toEqual(['4500001', '4500002']);
   });
+
+  it('#530 TC9 an order changed since its first import is refused as arrived, and the others still arrive', async () => {
+    await commitOf([line({ order: '4500002', qty: '10' })]);
+
+    const result = await commitOf([
+      line({ order: '4500001' }),
+      line({ order: '4500002', qty: '7' }),
+      line({ order: '4500003' }),
+    ]);
+
+    expect(result.orders.map((order) => [order.orderNumber, order.outcome])).toEqual([
+      ['4500001', 'created'],
+      ['4500002', 'refused'],
+      ['4500003', 'created'],
+    ]);
+    expect(result.orders[1]?.issue?.code).toBe(orderImportErrors.alreadyArrived.code);
+    expect(await storedOrders()).toHaveLength(3);
+  });
 });

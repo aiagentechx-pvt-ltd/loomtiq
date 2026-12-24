@@ -134,7 +134,7 @@ A badge of a disabled login is not found (`findBadgeUser` hides it), so on the b
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 404 on `/sign-in/floor` | `IAM_NATIVE_CLIENT_ID` is not set.                                                                                                                         |
 | 400 `invalid_signature` | The signed query was changed, or it expired (its lifetime is the provider's `codeExpiresIn`): start the authorisation request again.                       |
-| 401 with the right PIN  | The device is revoked, the way in is switched off by policy, or the person is throttled (`iam.sign_in_attempt`, category).                                 |
+| 401 with the right PIN  | The device is revoked, the way in is switched off by policy, or the person or the device is throttled (`iam.sign_in_attempt`, category).                   |
 | 429 `RATE_LIMITED`      | More than 3 sign-ins at one device in 10 seconds, or more from one address than `floor.signInsPerAddress`; behind a proxy, check `IAM_TRUSTED_PROXY_HOPS`. |
 
 ## Provider request limits
@@ -204,6 +204,6 @@ A badge of a disabled login is not found (`findBadgeUser` hides it), so on the b
 
 Not proven here: the behaviour of React Native `fetch` (Android may follow redirects despite `manual`; the authorize answer is JSON, so there is nothing to follow, but KIT-02 must check it on the emulator). The floor endpoint must send `oauth_query` the same way, and must end in the same session-setting call as the employee-code endpoint.
 
-Device id on attempts (migration 0012). `iam.sign_in_attempt.device_id` (uuid, null) is set from `AttemptSource.deviceId` by `beginAttempt` and `recordSuccess`, and `takeSignInEvents` returns it as `PendingSignInEvent.deviceId` (null for a browser sign-in). No throttle count reads it. `checkFloorCredential` passes it on every attempt for a known device, revoked ones included (`findDeviceByCredentialIncludingRevoked`: one read, no password hashing, same as for an unknown credential).
+Device id on attempts (migration 0012). `iam.sign_in_attempt.device_id` (uuid, null) is set from `AttemptSource.device` by `beginAttempt` and `recordSuccess`, and `takeSignInEvents` returns it as `PendingSignInEvent.deviceId` (null for a browser sign-in). The throttle counts the failures of an enrolled device by it, in place of the client address (#1226): four times `throttle.attempts` in the window, at any address. The count for an address leaves those rows out. `checkFloorCredential` passes the device on every attempt for a known device, revoked ones included (`findDeviceByCredentialIncludingRevoked`: one read, no password hashing, same as for an unknown credential).
 
-Troubleshooting, revoked device. Its attempts count under its customer (per device, per address and per customer limits), so a revoked device used on a shared network spends part of that address's budget. The device id reaches the product's security log only after ACC-S01 (#637).
+Troubleshooting, revoked device. Its attempts count under its customer (its own key, its address and the customer), so a revoked device used on a shared network spends part of the budget of the password sign-ins there. Enrolled devices are counted for themselves, so the count of the address does not slow them. The device id reaches the product's security log only after ACC-S01 (#637).

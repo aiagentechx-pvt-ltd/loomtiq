@@ -27,8 +27,12 @@ export interface AttemptSource {
   accountKey: string;
   ip: string;
   userAgent: string | null;
-  /** The enrolled floor device the attempt came from. Never part of a throttle count. */
-  deviceId?: string;
+  /**
+   * The floor device the attempt came from. The failures of an enrolled one are counted for it and
+   * not for the address, which all devices of a site can share (#1226). A revoked one is only noted
+   * for the audit log and is counted for its address.
+   */
+  device?: { id: string; isRevoked: boolean };
   /** The browser holds a live known-device entry for this account: the per-account counter does not delay it. */
   knownDevice?: boolean;
 }
@@ -40,11 +44,11 @@ export interface ThrottleLimits {
 
 /** The first wait, which then doubles for each failure past the limit. */
 const BASE_DELAY_MS = 10_000;
-/** A client address may fail this many times more than one account, within one customer, before it is slowed. */
-const IP_FACTOR = 4;
-/** When this many failures are seen across a customer, clients that have already failed are slowed. */
+/** A sender (an enrolled floor device, or else a client address) may fail this many times more than one account, within one customer, before it is slowed. */
+const SENDER_FACTOR = 4;
+/** When this many failures are seen across a customer, senders that have already failed are slowed. */
 const CUSTOMER_FACTOR = 50;
-/** One throttled row is kept per customer and address in this time, so refused attempts cannot flood the audit log. */
+/** One throttled row is kept per customer and device, or address, in this time, so refused attempts cannot flood the audit log. */
 const THROTTLED_ROW_INTERVAL_MS = 60_000;
 /** Delivered attempts, old counters and attempts that never finished are kept this long, then removed. Throttling never looks back further than a day. */
 const RETENTION_MS = 2 * 24 * 60 * 60 * 1000;
@@ -96,6 +100,30 @@ function customerIs(organizationId: string | null) {
 }
 
 /**
+ * The attempts of the same sender: its enrolled device, or else its client address. The rows of
+ * enrolled devices are left out for an address: mistyped PINs at the handhelds of a site must not
+ * slow the password sign-ins behind the same address. A row does not say whether its device was
+ * enrolled, but a failure of a revoked one always settles as `unknown-device`. Until then its row is counted for
+ * no address, which gives no guess away: no PIN is checked for a revoked device.
+ */
+function senderIs({ device, ip }: AttemptSource) {
+  if (device && !device.isRevoked) {
+    return eq(signInAttempt.deviceId, device.id);
+  }
+  return and(
+    eq(signInAttempt.ip, ip),
+    or(isNull(signInAttempt.deviceId), eq(signInAttempt.category, 'unknown-device')),
+  );
+}
+
+/** The throttled attempts that say the same in the audit log: one device, or one address with no device. */
+function throttledAlike({ device, ip }: AttemptSource) {
+  return device
+    ? eq(signInAttempt.deviceId, device.id)
+    : and(eq(signInAttempt.ip, ip), isNull(signInAttempt.deviceId));
+}
+
+/**
  * Whether the attempt `own` must wait. The attempt is already in the table as a failure, so
  * parallel attempts all see each other: the counts leave `own` out, and any one that sees the limit
  * reached by the others is refused. At most `limits.attempts` attempts per account are ever checked.
@@ -129,14 +157,14 @@ async function throttledBy(
         gt(signInAttempt.occurredAt, accountSince),
       ),
     );
-  const [ipFailures] = await db
+  const [senderFailures] = await db
     .select({ n: count(), last: max(signInAttempt.occurredAt) })
     .from(signInAttempt)
     .where(
       and(
         // Per customer: one customer's failures never slow another customer's people, even when a proxy gives them one address.
         customerIs(source.organizationId),
-        eq(signInAttempt.ip, source.ip),
+        senderIs(source),
         others,
         eq(signInAttempt.outcome, 'failure'),
         gt(signInAttempt.occurredAt, since),
@@ -156,8 +184,8 @@ async function throttledBy(
   return (
     (source.knownDevice !== true &&
       overLimit(accountFailures, limits.attempts, limits.windowMinutes, now)) ||
-    overLimit(ipFailures, limits.attempts * IP_FACTOR, limits.windowMinutes, now) ||
-    ((ipFailures?.n ?? 0) > 0 &&
+    overLimit(senderFailures, limits.attempts * SENDER_FACTOR, limits.windowMinutes, now) ||
+    ((senderFailures?.n ?? 0) > 0 &&
       overLimit(customerFailures, limits.attempts * CUSTOMER_FACTOR, limits.windowMinutes, now))
   );
 }
@@ -180,7 +208,7 @@ export async function beginAttempt(
       accountKey: source.accountKey,
       ip: source.ip,
       userAgent: source.userAgent?.slice(0, 400) ?? null,
-      deviceId: source.deviceId ?? null,
+      deviceId: source.device?.id ?? null,
       outcome: 'failure',
       occurredAt: now,
     })
@@ -203,7 +231,7 @@ export async function recordSuccess(
     accountKey: source.accountKey,
     ip: source.ip,
     userAgent: source.userAgent?.slice(0, 400) ?? null,
-    deviceId: source.deviceId ?? null,
+    deviceId: source.device?.id ?? null,
     userId,
     outcome: 'success',
     occurredAt: now,
@@ -212,7 +240,7 @@ export async function recordSuccess(
 
 /**
  * Settles an attempt as what it turned out to be. A throttled attempt is kept once per customer and
- * address a minute, and is not counted; the ones in between are removed.
+ * device, or address, a minute, and is not counted; the ones in between are removed.
  */
 export async function finishAttempt(
   db: IamDatabase,
@@ -229,7 +257,7 @@ export async function finishAttempt(
         and(
           customerIs(source.organizationId),
           ne(signInAttempt.id, id),
-          eq(signInAttempt.ip, source.ip),
+          throttledAlike(source),
           eq(signInAttempt.outcome, 'throttled'),
           gt(signInAttempt.occurredAt, new Date(now.getTime() - THROTTLED_ROW_INTERVAL_MS)),
         ),

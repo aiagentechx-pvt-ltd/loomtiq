@@ -15,16 +15,21 @@ import {
 const now = new Date('2026-12-22T10:30:00.000Z');
 const INSERT_CHUNK = 1_000;
 const MILLISECONDS_PER_DAY = 86_400_000;
+const DOCUMENT_COMMAND = 'write.document_import';
 
 function daysBefore(days: number): Date {
   return new Date(now.getTime() - days * MILLISECONDS_PER_DAY);
 }
 
-async function seedReceipts(user: SeededUser, ages: readonly number[]): Promise<string[]> {
+async function seedReceipts(
+  user: SeededUser,
+  ages: readonly number[],
+  commandType = 'write.fixture',
+): Promise<string[]> {
   const rows = ages.map((age) => ({
     tenantId: user.tenantId,
     commandId: uuidv7(),
-    commandType: 'write.fixture',
+    commandType,
     payloadHash: 'a'.repeat(64),
     result: { ok: true },
     createdAt: daysBefore(age),
@@ -135,6 +140,28 @@ describe('WRT-R02 receipt pruning', () => {
     await asTenant(user, (tx) => pruneReceiptBatch(tx, daysAfterNow(89)));
     await executeCommand(caller, command, body(commandId));
     expect(command.calls()).toBe(1);
+  });
+
+  it('#530 TC1 an expired receipt of a kept command type stays', async () => {
+    const user = corporateUser(0);
+    const [document] = await seedReceipts(user, [400], DOCUMENT_COMMAND);
+    await seedReceipts(user, [100, 91]);
+    const deleted = await asTenant(user, (tx) =>
+      pruneReceiptBatch(tx, now, { keepCommandTypes: [DOCUMENT_COMMAND] }),
+    );
+    expect(deleted).toBe(2);
+    expect(await remaining(user)).toEqual([document]);
+  });
+
+  it('#530 TC2 kept receipts older than the rest do not use up the batch', async () => {
+    const user = corporateUser(0);
+    const documents = await seedReceipts(user, [400, 400, 400], DOCUMENT_COMMAND);
+    await seedReceipts(user, [100, 100]);
+    const deleted = await asTenant(user, (tx) =>
+      pruneReceiptBatch(tx, now, { batchSize: 2, keepCommandTypes: [DOCUMENT_COMMAND] }),
+    );
+    expect(deleted).toBe(2);
+    expect((await remaining(user)).sort()).toEqual([...documents].sort());
   });
 });
 

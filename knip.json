@@ -22,7 +22,9 @@
     "platform/*/vitest*.config.ts",
     "tools/**/*.{mjs,js,ts}",
     "eslint.config.mjs",
-    "products/loomtiq/apps/mobile/run-android.mjs"
+    "products/loomtiq/apps/mobile/run-android.mjs",
+    "products/loomtiq/e2e/playwright.config.ts",
+    "products/loomtiq/e2e/src/*.setup.ts"
   ],
   "project": [
     "{platform,core,products,tools}/**/*.{ts,tsx,mjs,js}",

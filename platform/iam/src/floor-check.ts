@@ -225,7 +225,7 @@ export function deviceSourceOf(input: {
   return {
     organizationId: device.organizationId,
     accountKey: attemptKey(secret, device.organizationId, `device:${device.id}`),
-    deviceId: device.id,
+    device: { id: device.id, isRevoked: device.revokedAt !== null },
     ...client,
   };
 }
@@ -233,6 +233,7 @@ export function deviceSourceOf(input: {
 /** What every step of one check needs: who asks, from where, and the customer's throttle. */
 interface FloorCheckScope {
   organizationId: string;
+  /** An enrolled device: a revoked one is refused before. */
   deviceId: string;
   secret: string;
   client: { ip: string; userAgent: string | null };
@@ -249,7 +250,7 @@ function personSource(
   return {
     organizationId: scope.organizationId,
     accountKey: attemptKey(scope.secret, scope.organizationId, loginKey),
-    deviceId: scope.deviceId,
+    device: { id: scope.deviceId, isRevoked: false },
     ...scope.client,
   };
 }

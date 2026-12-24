@@ -1,4 +1,4 @@
-import { createServer, type Server, type ServerResponse } from 'node:http';
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { toNodeHandler } from 'better-auth/node';
 import type { IamAuth } from './auth.js';
 import { CLIENT_ADDRESS_HEADER, libraryClientAddress, PEER_HEADER } from './client-address.js';
@@ -40,14 +40,17 @@ export function createHttpServer(
   db: IamDatabase,
   options: HttpServerOptions,
 ): Server {
-  const handler = toNodeHandler(auth);
   const signInInfo = createSignInInfoHandler({
     db,
     trustedProxyHops: options.trustedProxyHops,
     environment: options.environment,
   });
   return createServer((req, res) => {
-    const url = new URL(req.url ?? '/', 'http://127.0.0.1');
+    const url = URL.parse(req.url ?? '/', 'http://127.0.0.1');
+    if (!url) {
+      sendError(res, 400, 'bad_request');
+      return;
+    }
     if (req.method === 'GET' && url.pathname === '/health') {
       res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
       res.end(JSON.stringify({ status: 'ok' }));
@@ -81,12 +84,56 @@ export function createHttpServer(
         peer: req.socket.remoteAddress,
         hops: options.trustedProxyHops,
       });
-      void handler(req, res);
+      void answerAuthRequest(auth, req, res);
       return;
     }
     res.writeHead(404, { 'content-type': 'application/json; charset=utf-8' });
     res.end(JSON.stringify({ error: 'not_found' }));
   });
+}
+
+/**
+ * Hands a request to Better Auth. The library makes a web request of it first, which fails for a
+ * malformed host, address or method: that is a 400. Every failure is answered here, because one
+ * that nothing catches ends the process, and with it the service for everyone.
+ */
+async function answerAuthRequest(
+  auth: IamAuth,
+  req: IncomingMessage,
+  res: ServerResponse,
+): Promise<void> {
+  let isWellFormed = false;
+  const handle = toNodeHandler((request: Request) => {
+    isWellFormed = true;
+    return auth.handler(request);
+  });
+  try {
+    await handle(req, res);
+  } catch (error) {
+    if (!isWellFormed) {
+      sendError(res, 400, 'bad_request');
+      return;
+    }
+    // Better Auth answers and logs most failures of its endpoints itself; this is for the rest.
+    // The name only: the message of a database error holds the values of its query.
+    const name = error instanceof Error ? error.constructor.name : typeof error;
+    const [path] = (req.url ?? '').split('?');
+    process.stderr.write(`[iam] ${req.method} ${path} failed error=${name}\n`);
+    sendError(res, 500, 'server_error');
+  }
+}
+
+/** Ends the answer with an error, or cuts it off when part of it has been sent. */
+function sendError(res: ServerResponse, status: number, error: string): void {
+  if (res.headersSent) {
+    res.destroy();
+    return;
+  }
+  res.writeHead(status, {
+    'content-type': 'application/json; charset=utf-8',
+    'cache-control': 'no-store',
+  });
+  res.end(JSON.stringify({ error }));
 }
 
 /** The sign-in page belongs to a customer. An unknown host gets the same not-found as an unknown path. */

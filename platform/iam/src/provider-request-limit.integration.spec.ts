@@ -232,6 +232,48 @@ describe('a whole shift signs in behind one address (integration)', () => {
     }
   });
 
+  it('#1226 TC1 thirty people behind one address enter the right PIN at the same moment', async () => {
+    const address = nextAddress();
+    const { oauthQuery } = await startAuthorisation(address);
+
+    const answers = await Promise.all(
+      (await newShift(SHIFT, { mustChange: false })).map((worker) =>
+        enterPin(worker, address, oauthQuery),
+      ),
+    );
+
+    expect(answers.map((answer) => answer.status)).toEqual(
+      Array.from({ length: SHIFT }, () => 200),
+    );
+  });
+
+  it('#1226 TC6 thirty people behind one address set their first PIN at the same moment', async () => {
+    const address = nextAddress();
+    const { oauthQuery } = await startAuthorisation(address);
+    const newcomers: { worker: FloorWorker; changeTicket: string }[] = [];
+    for (const worker of await newShift(SHIFT, { mustChange: true })) {
+      newcomers.push({
+        worker,
+        changeTicket: await changeTicketOf(worker, address, oauthQuery),
+      });
+    }
+
+    const answers = await Promise.all(
+      newcomers.map(({ worker, changeTicket }) =>
+        sendJson('/sign-in/floor/set-pin', address, {
+          deviceCredential: worker.deviceCredential,
+          changeTicket,
+          newPin: NEW_PIN,
+          oauth_query: oauthQuery,
+        }),
+      ),
+    );
+
+    expect(answers.map((answer) => answer.status)).toEqual(
+      Array.from({ length: SHIFT }, () => 200),
+    );
+  });
+
   it('#1220 TC2 a device may set three PINs in 10 seconds, and the fourth try is no failed attempt', async () => {
     const address = nextAddress();
     const [worker] = await newShift(1, { mustChange: true });

@@ -1,21 +1,16 @@
 import { inventoryCommandErrors } from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
-import { addDecimal, parseDecimal, plainString } from '@loomtiq/decimal';
+import { parseDecimal, plainString, subtractDecimal } from '@loomtiq/decimal';
 import { type WriteStamp } from '@loomtiq/write';
 import { type BaseQuantity } from '../domain/base-quantity';
 import { ownerKindSchema, type StockKeyDimensions } from '../domain/stock-key';
-import { readBalances } from '../infra/balance-repository';
 import { insertMovement, insertMovementLines } from '../infra/ledger-repository';
-import {
-  decreaseBalanceUnreserved,
-  increaseBalance,
-  increaseBalances,
-} from '../infra/posting.sql-escape';
 import {
   internStockKeysInOrder,
   requireInternedKeyId,
   type StockKeyRecord,
 } from '../infra/stock-key-repository';
+import { changeBalancesTogether, freeOf, type BalanceStep } from './balance-changes';
 import { assertStockNotFrozen, freezeLinesOfMoves } from './count-freeze';
 import { refuseWith } from './line-support';
 
@@ -64,24 +59,38 @@ export async function finishMoveLines(
   }));
 }
 
-/** Names the key and what is free to take, so the caller can see why the stock was refused. */
-export async function refuseInsufficientStock(
-  tx: AppDatabase,
-  move: PreparedMove,
-): Promise<never> {
-  const [read] = await readBalances(tx, [move.fromStockKeyId]);
-  const unreserved = read
-    ? plainString(parseDecimal(read.onHand).minus(parseDecimal(read.reserved)))
-    : '0';
-  return refuseWith(
-    inventoryCommandErrors.insufficientStock,
-    move.quantityField ?? `lines.${move.index}.quantity`,
-    `stock key ${move.fromStockKeyId} has ${unreserved} unreserved`,
-  );
+/** Takes a line's stock from its from key. The refusal names the key and what was free to take. */
+export function takingStep(move: PreparedMove): BalanceStep {
+  return {
+    stockKeyId: move.fromStockKeyId,
+    onHandChange: subtractDecimal('0', move.base.baseQuantity.value),
+    reservedChange: '0',
+    refuse: (balance) =>
+      refuseWith(
+        inventoryCommandErrors.insufficientStock,
+        move.quantityField ?? `lines.${move.index}.quantity`,
+        `stock key ${move.fromStockKeyId} has ${plainString(parseDecimal(freeOf(balance)))} unreserved`,
+      ),
+  };
+}
+
+/** Adds a line's stock to its to key. */
+export function addingStep(move: PreparedMove): BalanceStep {
+  return {
+    stockKeyId: move.toStockKeyId,
+    onHandChange: move.base.baseQuantity.value,
+    reservedChange: '0',
+    refuse: () => {
+      throw new Error(`Stock key ${move.toStockKeyId} refused stock that was added to it.`);
+    },
+  };
 }
 
 /** The named key's dimensions with another location (status and owner unchanged). */
-export function dimensionsWithLocation(key: StockKeyRecord, locationId: string): StockKeyDimensions {
+export function dimensionsWithLocation(
+  key: StockKeyRecord,
+  locationId: string,
+): StockKeyDimensions {
   return {
     branchId: key.branchId,
     itemId: key.itemId,
@@ -98,62 +107,17 @@ export function dimensionsWithLocation(key: StockKeyRecord, locationId: string):
   };
 }
 
-/** Takes from the from keys and adds to the to keys, each in stock key order. */
+/** Takes from the from keys and adds to the to keys. */
 export async function moveBalances(
   session: MoveSession,
   branchId: string,
   prepared: readonly PreparedMove[],
 ): Promise<void> {
-  const common = {
-    tenantId: session.stamp.tenantId,
+  await changeBalancesTogether(
+    session,
     branchId,
-    actorId: session.stamp.actorId,
-    at: session.stamp.at,
-  };
-  const steps = prepared.flatMap((move) => [
-    { move, stockKeyId: move.fromStockKeyId, direction: 'decrease' as const },
-    { move, stockKeyId: move.toStockKeyId, direction: 'increase' as const },
-  ]);
-  steps.sort((left, right) => left.stockKeyId.localeCompare(right.stockKeyId));
-  for (const { move, stockKeyId, direction } of steps) {
-    const qtyBase = move.base.baseQuantity.value;
-    if (direction === 'increase') {
-      await increaseBalance(session.tx, { ...common, stockKeyId, qtyBase });
-    } else if (
-      (await decreaseBalanceUnreserved(session.tx, { ...common, stockKeyId, qtyBase })) === null
-    ) {
-      await refuseInsufficientStock(session.tx, move);
-    }
-  }
-}
-
-/**
- * Raises every named key in one statement, for a posting that only adds stock. Lines on the same
- * key are summed, and the keys go in stock key order, the lock order of every posting.
- */
-export async function increaseBalancesTogether(
-  session: { tx: AppDatabase; stamp: WriteStamp },
-  branchId: string,
-  increases: readonly { readonly stockKeyId: string; readonly qtyBase: string }[],
-): Promise<void> {
-  const perKey = new Map<string, { qtyBase: string; lineCount: number }>();
-  for (const { stockKeyId, qtyBase } of increases) {
-    const earlier = perKey.get(stockKeyId);
-    perKey.set(stockKeyId, {
-      qtyBase: earlier ? addDecimal(earlier.qtyBase, qtyBase) : qtyBase,
-      lineCount: (earlier?.lineCount ?? 0) + 1,
-    });
-  }
-  const rows = [...perKey.entries()]
-    .sort(([left], [right]) => left.localeCompare(right))
-    .map(([stockKeyId, total]) => ({ stockKeyId, ...total }));
-  await increaseBalances(session.tx, {
-    tenantId: session.stamp.tenantId,
-    branchId,
-    actorId: session.stamp.actorId,
-    at: session.stamp.at,
-    rows,
-  });
+    prepared.flatMap((move) => [takingStep(move), addingStep(move)]),
+  );
 }
 
 export interface LedgerMovementFields {
