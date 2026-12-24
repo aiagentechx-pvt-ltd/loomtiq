@@ -100,6 +100,7 @@ describe('who may open the connector pages', () => {
     const grants = [grant('delivery', 'view')];
 
     expect(navigationLabels(grants)).toEqual([
+      'Overview / Executive MIS',
       'Connectors / Hub',
       'Connectors / Sync runs and errors',
     ]);

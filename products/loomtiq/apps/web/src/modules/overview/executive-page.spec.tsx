@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import type { InboundSummary, WorklistRow } from '@loomtiq/contracts';
+import { connectionSamples, MemoryIntegrationApi } from '@loomtiq/integration/ui';
 import { MemoryInventoryMeasuresApi, MemoryInventoryReadApi } from '@loomtiq/inventory/ui';
 import { MemoryPurchasingMeasuresApi, MemoryPurchasingReadApi } from '@loomtiq/purchasing/ui';
 import { MemoryQualityReadApi, readyRequestSample } from '@loomtiq/quality/ui';
@@ -11,7 +12,12 @@ import type { MenuResponse } from '../../session/menu';
 import ExecutivePage from './executive-page';
 import { receivingSample } from './receiving-sample';
 
-const session = vi.hoisted((): { grants: MenuResponse['menus'] } => ({ grants: [] }));
+const session = vi.hoisted(
+  (): Pick<MenuResponse, 'activeBranchId'> & { grants: MenuResponse['menus'] } => ({
+    grants: [],
+    activeBranchId: null,
+  }),
+);
 const ports = vi.hoisted(
   (): {
     purchasing: MemoryPurchasingReadApi | null;
@@ -19,12 +25,14 @@ const ports = vi.hoisted(
     inventory: MemoryInventoryReadApi | null;
     receivingMeasures: MemoryPurchasingMeasuresApi | null;
     stockMeasures: MemoryInventoryMeasuresApi | null;
+    integration: MemoryIntegrationApi | null;
   } => ({
     purchasing: null,
     quality: null,
     inventory: null,
     receivingMeasures: null,
     stockMeasures: null,
+    integration: null,
   }),
 );
 
@@ -42,15 +50,27 @@ vi.mock('@loomtiq/inventory/ui', async (importOriginal) => ({
   httpInventoryReadApi: () => ports.inventory,
   httpInventoryMeasuresApi: () => ports.stockMeasures,
 }));
+vi.mock('@loomtiq/integration/ui', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@loomtiq/integration/ui')>()),
+  httpIntegrationApi: () => ports.integration,
+}));
 vi.mock('../../session/session', () => ({
-  useSession: () => ({ menu: { menus: session.grants } satisfies Pick<MenuResponse, 'menus'> }),
+  useSession: () => ({
+    menu: { menus: session.grants, activeBranchId: session.activeBranchId } satisfies Pick<
+      MenuResponse,
+      'menus' | 'activeBranchId'
+    >,
+  }),
 }));
 
 const arrivalsRight = { module: 'purchasing', menu: 'expected-receipt', actions: ['view'] };
 const inspectionRight = { module: 'quality', menu: 'request', actions: ['view'] };
 const stockRight = { module: 'inventory', menu: 'stock', actions: ['view'] };
 const decideRight = { module: 'quality', menu: 'disposition', actions: ['save'] };
-const allRights = [arrivalsRight, inspectionRight, stockRight, decideRight];
+const postingsRight = { module: 'integration', menu: 'delivery', actions: ['view'] };
+const allRights = [arrivalsRight, inspectionRight, stockRight, decideRight, postingsRight];
+
+const [firstConnection] = connectionSamples;
 
 const summary: InboundSummary = {
   businessDate: '2026-12-23',
@@ -106,8 +126,10 @@ function usePorts(rows: readonly WorklistRow[] = sixToDecide) {
     },
   });
   const stockMeasures = new MemoryInventoryMeasuresApi();
-  Object.assign(ports, { purchasing, quality, inventory, receivingMeasures, stockMeasures });
-  return { purchasing, quality, inventory, receivingMeasures, stockMeasures };
+  const integration = new MemoryIntegrationApi({ withSampleConnections: true });
+  const apis = { purchasing, quality, inventory, receivingMeasures, stockMeasures, integration };
+  Object.assign(ports, apis);
+  return apis;
 }
 
 function OpenedPath() {
@@ -146,6 +168,7 @@ function cardNames() {
 afterEach(() => {
   cleanup();
   session.grants = [];
+  session.activeBranchId = connectionSamples[0]?.branch.id ?? null;
 });
 
 describe('executive page', () => {
@@ -185,7 +208,7 @@ describe('executive page', () => {
     ]);
     expect(card('Needs a decision').getAllByText('24 Dec 2026')).toHaveLength(5);
     expect(
-      screen.getByText('Not measured yet: first-pass yield, record accuracy and posting status.'),
+      screen.getByText('Not measured yet: first-pass yield and record accuracy.'),
     ).toBeVisible();
   });
 
@@ -288,7 +311,7 @@ describe('executive page', () => {
     expect(await screen.findByRole('button', { name: 'Open Quality pending' })).toBeVisible();
   });
 
-  it('#86 TC4 denies access without any of the three grants', () => {
+  it('#86 TC4 denies access without any of the four grants', () => {
     session.grants = [decideRight];
     usePorts();
     renderPage();
@@ -322,6 +345,43 @@ describe('executive page', () => {
     await userEvent.setup().click(await screen.findByRole('button', { name: tile }));
 
     expect(screen.getByText(`Opened ${path}`)).toBeInTheDocument();
+  });
+
+  it('#1283 TC4 opens the runs of the branch connection from the postings tile', async () => {
+    session.grants = [postingsRight];
+    usePorts();
+    renderPage();
+
+    await userEvent.setup().click(await screen.findByRole('button', { name: /^ERP postings/ }));
+
+    expect(
+      screen.getByText(`Opened /connectors/runs?connection=${firstConnection.id}`),
+    ).toBeInTheDocument();
+  });
+
+  it('#1283 TC3 neither draws nor reads the postings without the delivery grant', async () => {
+    session.grants = [stockRight];
+    const { integration } = usePorts();
+    const health = vi.spyOn(integration, 'health');
+    const backlog = vi.spyOn(integration, 'backlog');
+    renderPage();
+
+    await screen.findByText('Stock on hold: loaded');
+
+    expect(screen.queryByRole('button', { name: /^ERP postings/ })).toBeNull();
+    expect(health).not.toHaveBeenCalled();
+    expect(backlog).not.toHaveBeenCalled();
+  });
+
+  it('#1283 TC3 does not read the postings while no branch is active', () => {
+    session.grants = [postingsRight];
+    session.activeBranchId = null;
+    const { integration } = usePorts();
+    const health = vi.spyOn(integration, 'health');
+    renderPage();
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Executive MIS' })).toBeVisible();
+    expect(health).not.toHaveBeenCalled();
   });
 
   it('#86 TC5 shows the numbers as text to a person who may not decide', async () => {
@@ -359,6 +419,7 @@ describe('executive page', () => {
     await figuresOf('Inspection');
     await screen.findByText('Receiving measures: loaded');
     await screen.findByText('Stock on hold: loaded');
+    await screen.findByText('ERP postings pending / failed: loaded');
 
     const results = await axe.run(container, { resultTypes: ['violations'] });
 

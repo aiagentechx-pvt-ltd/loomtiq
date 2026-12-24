@@ -12,6 +12,7 @@ import {
   type TileFigures,
   type Translate,
 } from './measure-tile';
+import { PostingsTile, type PostingsTileProps } from './postings-tile';
 
 type StockMeasuresApi = Pick<InventoryMeasuresApi, 'stockMeasures'>;
 type ReceivingMeasuresApi = Pick<PurchasingMeasuresApi, 'receivingMeasures'>;
@@ -161,6 +162,8 @@ export interface ExecutiveTilesProps {
   receivingApi?: ReceivingMeasuresApi;
   /** Left out when the person may not see stock. */
   stockApi?: StockMeasuresApi;
+  /** Left out when the person may not see deliveries, or works at no branch. */
+  postings?: PostingsTileProps;
   onOpenInbound: () => void;
   onOpenStock: () => void;
 }
@@ -170,6 +173,7 @@ export function ExecutiveTiles({
   period,
   receivingApi,
   stockApi,
+  postings,
   onOpenInbound,
   onOpenStock,
 }: ExecutiveTilesProps) {
@@ -179,6 +183,7 @@ export function ExecutiveTiles({
         <ReceivingTiles api={receivingApi} period={period} onOpenInbound={onOpenInbound} />
       ) : null}
       {stockApi ? <StockOnHoldTile api={stockApi} onOpenStock={onOpenStock} /> : null}
+      {postings ? <PostingsTile {...postings} /> : null}
     </KpiTiles>
   );
 }
