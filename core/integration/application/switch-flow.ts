@@ -1,6 +1,7 @@
 import { integrationSetupErrors, switchFlowSchema, type SwitchFlowInput } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import type { AuditedRow, CommandDefinition, WriteStamp } from '@loomtiq/write';
+import { planFlowSwitch } from '../domain/flow-switch';
 import {
   findFlow,
   insertFlows,
@@ -21,20 +22,15 @@ import { IntegrationRefusal } from './refusal';
 
 type FlowKey = SwitchFlowInput['flowKey'];
 
-function flowNotSupported(flowKey: FlowKey): IntegrationRefusal {
-  return new IntegrationRefusal(integrationSetupErrors.flowNotSupported, [
-    { field: 'flowKey', detail: flowKey },
-  ]);
-}
-
-/** Holding a flow back never needs the adapter: it must also work when the adapter was removed. */
 function assertCanSend(
   ports: ConnectionPorts,
   { adapterKey }: ConnectionRow,
   flowKey: FlowKey,
 ): void {
   if (!installedAdapter(ports, adapterKey).capabilities.flows.includes(flowKey)) {
-    throw flowNotSupported(flowKey);
+    throw new IntegrationRefusal(integrationSetupErrors.flowNotSupported, [
+      { field: 'flowKey', detail: flowKey },
+    ]);
   }
 }
 
@@ -65,11 +61,7 @@ async function writeFlow(
   return flowAudit({ id: inserted.id, branchId: connection.branchId }, { after: next });
 }
 
-/**
- * Switches one flow on, paused or off. A flow that leaves off gets a new switch-on instant, because
- * it sends only what is posted from then on. A paused flow keeps its instant when it goes on again:
- * a new one would lose the events posted during the pause that intake has not read yet.
- */
+/** Switches one flow on, paused or off. The connection's version rises, so an open edit form is refused. */
 export function switchFlowCommand(options: {
   readonly ports: ConnectionPorts;
 }): CommandDefinition<SwitchFlowInput, ConnectionResult> {
@@ -82,13 +74,10 @@ export function switchFlowCommand(options: {
       const { commandId, connectionId, flowKey, state } = input;
       const connection = await lockedConnection(tx, connectionId);
       const found = await findFlow(tx, { connectionId, flowKey });
-      const leavesOff = state !== 'off' && (found?.state ?? 'off') === 'off';
-      if (state === 'on' || leavesOff) {
+      const { switchedOnAt, needsAdapter } = planFlowSwitch(found, { state, at: stamp.at });
+      if (needsAdapter) {
         assertCanSend(options.ports, connection, flowKey);
-      } else if (!found) {
-        throw flowNotSupported(flowKey);
       }
-      const switchedOnAt = leavesOff ? stamp.at : (found?.switchedOnAt ?? null);
       const auditedRow = await writeFlow(tx, connection, {
         found,
         next: { flowKey, state, switchedOnAt },

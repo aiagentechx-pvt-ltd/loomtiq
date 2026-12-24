@@ -10,7 +10,6 @@ import {
   type WriteCaller,
 } from '@loomtiq/write';
 import { createConnectionCommand } from '../../application/connections';
-import { IntegrationRefusal } from '../../application/refusal';
 import { switchFlowCommand } from '../../application/switch-flow';
 import { permissions, type IntegrationAdapter } from '../../index';
 import { connection, flow } from '../../infra/schema';
@@ -22,7 +21,7 @@ catalogue.register(permissions);
 const ALL_KEYS = permissions.map(permissionKey);
 
 /** Sees every branch of the first tenant. */
-export const administrator = (): SeededUser => home().users.corporate;
+const administrator = (): SeededUser => home().users.corporate;
 
 async function callerWith(user: SeededUser, granted: readonly string[]): Promise<WriteCaller> {
   const auth = { tenantId: user.tenantId, userId: user.id, assignment: user.assignment };
@@ -109,11 +108,8 @@ export async function refusalOf(refused: Promise<unknown>) {
   try {
     await refused;
   } catch (error) {
-    if (error instanceof IntegrationRefusal) {
-      return { code: error.refusalCode, fields: error.fields };
-    }
     if (error instanceof WriteError) {
-      return { code: error.code, fields: error.fields };
+      return error.toBody();
     }
     throw error;
   }

@@ -45,7 +45,7 @@ export type SendResult =
       readonly retryAfterSeconds: number | null;
     };
 
-export type LookUpResult =
+export type FindResult =
   | { readonly kind: 'found'; readonly externalReference: AdapterReference }
   | { readonly kind: 'absent' }
   | { readonly kind: 'cannot_tell' };
@@ -58,18 +58,22 @@ export interface SettingProblem {
 
 /**
  * The code that talks to one kind of external system. An adapter module implements it and the host
- * installs it. No call runs inside a database transaction. The signal is aborted at the time limit,
- * and the caller stops waiting then, whether or not the adapter does.
+ * installs it. A call with a signal never runs inside a database transaction. The signal is aborted at
+ * the time limit, and the caller stops waiting then, whether or not the adapter does.
  */
 export interface IntegrationAdapter {
   readonly key: string;
   readonly labelKey: string;
   readonly capabilities: AdapterCapabilities;
   readonly settingFields: readonly AdapterSettingField[];
-  /** Empty when every setting fits. Touches nothing outside. */
+  /**
+   * Empty when every setting fits. It runs inside the write transaction, so it only looks at the
+   * values: no disk and no network.
+   */
   readonly checkSettings: (settings: Readonly<Record<string, string>>) => readonly SettingProblem[];
   /** Tries the target and leaves nothing there. */
   readonly test: (target: AdapterTarget, signal: AbortSignal) => Promise<ConnectionTest['steps']>;
+  /** Also sends a reversal: the document then names its original. */
   readonly send: (
     target: AdapterTarget,
     document: OutboundDocument,
@@ -79,5 +83,5 @@ export interface IntegrationAdapter {
     target: AdapterTarget,
     document: OutboundDocument,
     signal: AbortSignal,
-  ) => Promise<LookUpResult>;
+  ) => Promise<FindResult>;
 }

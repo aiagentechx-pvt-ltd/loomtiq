@@ -3,7 +3,7 @@ export type {
   AdapterReference,
   AdapterTarget,
   IntegrationAdapter,
-  LookUpResult,
+  FindResult,
   OutboundDocument,
   SendResult,
   SettingProblem,

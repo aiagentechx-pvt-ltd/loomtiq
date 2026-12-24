@@ -19,18 +19,19 @@ export type ConnectionSetup = Pick<
   | 'adapterTimeoutSeconds'
 >;
 
-/** Writes an active connection. Returns its id. */
+/** Writes a connection. Returns its id. */
 export async function insertConnection(
   tx: AppDatabase,
   created: ConnectionSetup & {
     readonly branchId: string;
     readonly adapterKey: string;
+    readonly state: Connection['state'];
     readonly stamp: WriteStamp;
   },
 ): Promise<string> {
   const { stamp, ...values } = created;
   const id = uuidv7();
-  await tx.insert(connection).values({ ...stampInsert(stamp), ...values, id, state: 'active' });
+  await tx.insert(connection).values({ ...stampInsert(stamp), ...values, id });
   return id;
 }
 

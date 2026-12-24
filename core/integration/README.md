@@ -44,11 +44,13 @@ The module sends the stock documents of a branch to the external system that kee
 | `POST /v1/integration/connections/{id}/state`           | `integration.connection.save` | Pauses or resumes the connection. While paused, documents queue and are not sent.                        |
 | `POST /v1/integration/connections/{id}/flows/{flowKey}` | `integration.connection.save` | Switches one flow on, paused or off, and raises the connection's version.                                |
 
-A change finds its connection by id in any branch of the caller's scope, not only the active one. A refusal answers 422 with a code of `integrationSetupErrors` in `@loomtiq/contracts`.
+A change finds its connection by id in any branch of the caller's scope, not only the active one. The api host does not register the module yet (#501), so these routes are not served until then.
+
+A refusal of this module answers 422 with a code of `integrationSetupErrors` in `@loomtiq/contracts`. A body that does not fit its schema or its address answers 400 (`WRITE-001`), a command id that is used again with other content 409 (`idempotency_conflict`), and a create without an active branch 403 (`AUTH-006`).
 
 ## Ports and adapters
 
-`IntegrationModule.register({ ports })` takes what this module reads from others (`application/ports.ts`), and the installed adapters. An adapter implements `IntegrationAdapter` (`application/adapter-port.ts`) in a module of its own, which imports only `@loomtiq/integration` and `@loomtiq/contracts`.
+`IntegrationModule.register` takes the database, the permission catalogue, the scope resolver, and `ports`: what this module reads from others, and the installed adapters (`application/ports.ts`). An adapter implements `IntegrationAdapter` (`application/adapter-port.ts`) in a module of its own, which imports only `@loomtiq/integration` and `@loomtiq/contracts`.
 
 ## Permissions
 
@@ -67,7 +69,7 @@ The screens are in `ui/` and talk to the server through one port, `IntegrationAp
 | ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `branch_has_connection` (`connection_tenant_branch_uk`) | A branch has one connection, and this one already has it. Change that one instead.                                                                                                      |
 | `connection_name_taken`                                 | Another connection of the company has this name, also one in a branch you cannot see. Choose another name.                                                                              |
-| `adapter_unknown`                                       | The deployment does not install the adapter this connection names. Pausing and switching off still work.                                                                                |
+| `adapter_unknown`                                       | The deployment does not install the adapter this connection names. Pausing the connection, pausing a flow that is on, and switching a flow off still work.                              |
 | `adapter_settings_invalid`                              | The adapter refused a setting. The field is `settings.<key>`, and its message says why.                                                                                                 |
 | `connection_not_found`                                  | The id is wrong, or the connection is in a branch outside the caller's scope.                                                                                                           |
 | `connection_changed`                                    | Someone saved the connection, or switched a flow, after it was opened. Reload it and try again.                                                                                         |

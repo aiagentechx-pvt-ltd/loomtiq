@@ -1,11 +1,14 @@
-import { AuthError } from '@loomtiq/auth';
+import { AuthErrorCode } from '@loomtiq/auth';
 import type { EditConnectionInput, SetConnectionStateInput } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
+import type { SeededUser } from '@loomtiq/testing';
 import {
   createConnectionCommand,
   editConnectionCommand,
   setConnectionStateCommand,
+  type ConnectionResult,
 } from '../../application/connections';
+import { switchFlowCommand } from '../../application/switch-flow';
 import {
   auditedChanges,
   connectBranch,
@@ -20,13 +23,15 @@ import {
 import { branchOf, database, home } from './setup-fixture';
 import { FOLDER_MISSING, testAdapter } from './test-adapter';
 
+type Connected = Pick<ConnectionResult, 'connectionId' | 'version'>;
+
 const adapterPorts = installed(testAdapter());
 
 const create = (body: unknown, branchId = branchOf(home())) =>
   run(createConnectionCommand({ branchId, ports: adapterPorts }), body);
 
 const editOf = (
-  connection: Pick<EditConnectionInput, 'connectionId' | 'version'>,
+  connection: Connected,
   changes: Partial<EditConnectionInput> = {},
 ): EditConnectionInput => ({
   commandId: uuidv7(),
@@ -44,10 +49,7 @@ const editOf = (
 const edit = (input: EditConnectionInput) =>
   run(editConnectionCommand({ ports: adapterPorts }), input);
 
-const setState = (
-  connection: Pick<SetConnectionStateInput, 'connectionId' | 'version'>,
-  state: SetConnectionStateInput['state'],
-) =>
+const setState = (connection: Connected, state: SetConnectionStateInput['state']) =>
   run(setConnectionStateCommand(), {
     commandId: uuidv7(),
     connectionId: connection.connectionId,
@@ -134,17 +136,24 @@ describe('connecting a branch', () => {
     });
   });
 
-  it('#494 TC2 refuses a branch outside the scope, and a person without the permission', async () => {
+  it('#494 TC2 refuses a branch outside the scope', async () => {
     const [branchUser] = home().users.branch;
     const command = createConnectionCommand({
       branchId: branchOf(home(), 1),
       ports: adapterPorts,
     });
 
-    await expect(run(command, newConnection(), { user: branchUser })).rejects.toThrow(AuthError);
+    await expect(run(command, newConnection(), { user: branchUser })).rejects.toMatchObject({
+      code: AuthErrorCode.outsideScope,
+    });
+  });
+
+  it('#494 TC2 refuses a person without the permission', async () => {
+    const command = createConnectionCommand({ branchId: branchOf(home()), ports: adapterPorts });
+
     await expect(
       run(command, newConnection(), { granted: ['integration.connection.view'] }),
-    ).rejects.toThrow(AuthError);
+    ).rejects.toMatchObject({ code: AuthErrorCode.missingPermission });
   });
 
   it('#494 TC5 answers a repeated command with the stored result and refuses other content', async () => {
@@ -214,17 +223,44 @@ describe('changing a connection', () => {
     });
   });
 
-  it('#494 TC2 finds no connection outside the scope', async () => {
+  it.each([
+    {
+      change: 'an edit',
+      send: (connected: Connected, user: SeededUser | undefined) =>
+        run(editConnectionCommand({ ports: adapterPorts }), editOf(connected), { user }),
+    },
+    {
+      change: 'a pause',
+      send: ({ connectionId, version }: Connected, user: SeededUser | undefined) =>
+        run(
+          setConnectionStateCommand(),
+          { commandId: uuidv7(), connectionId, version, state: 'paused' },
+          { user },
+        ),
+    },
+    {
+      change: 'a switch of a flow',
+      send: ({ connectionId }: Connected, user: SeededUser | undefined) =>
+        run(
+          switchFlowCommand({ ports: adapterPorts }),
+          { commandId: uuidv7(), connectionId, flowKey: 'transfer', state: 'on' },
+          { user },
+        ),
+    },
+  ])('#494 TC2 finds no connection outside the scope for $change', async ({ send }) => {
     const connected = await connectBranch({}, branchOf(home(), 1));
     const [branchUser] = home().users.branch;
 
-    expect(
-      await refusalOf(
-        run(editConnectionCommand({ ports: adapterPorts }), editOf(connected), {
-          user: branchUser,
-        }),
-      ),
-    ).toMatchObject({ code: 'connection_not_found' });
+    expect(await refusalOf(send(connected, branchUser))).toMatchObject({
+      code: 'connection_not_found',
+    });
+  });
+
+  it('#494 TC5 answers a repeated edit with its result, although the version has moved on', async () => {
+    const input = editOf(await connectBranch(), { sendsInParallelMax: 2 });
+    const first = await edit(input);
+
+    expect(await edit(input)).toEqual(first);
   });
 
   it('#494 TC3 pauses and resumes a connection', async () => {
@@ -232,6 +268,11 @@ describe('changing a connection', () => {
 
     const paused = await setState(connected, 'paused');
     expect(await storedConnection(connected.connectionId)).toMatchObject({ state: 'paused' });
+    expect(await auditedChanges(connected.connectionId)).toContainEqual({
+      field: 'state',
+      before: 'active',
+      after: 'paused',
+    });
 
     await setState(paused, 'active');
     expect(await storedConnection(connected.connectionId)).toMatchObject({
@@ -310,6 +351,18 @@ describe('switching a flow', () => {
 
     expect(await storedFlows(connectionId)).toContainEqual(
       expect.objectContaining({ flowKey: 'status_change', state: 'on' }),
+    );
+  });
+
+  it('#494 TC4 switches off a flow the adapter learned later, which was never on', async () => {
+    const { connectionId } = await connectBranch();
+    const { capabilities } = testAdapter();
+    const newer = testAdapter({ capabilities: { ...capabilities, flows: ['status_change'] } });
+
+    await switchFlow({ connectionId, flowKey: 'status_change', state: 'off' }, newer);
+
+    expect(await storedFlows(connectionId)).toContainEqual(
+      expect.objectContaining({ flowKey: 'status_change', state: 'off', switchedOnAt: null }),
     );
   });
 

@@ -34,7 +34,7 @@ export type ConnectionPorts = Pick<IntegrationPorts, 'adapters'>;
 const ONE_CONNECTION_PER_BRANCH = 'connection_tenant_branch_uk';
 const ONE_CONNECTION_PER_NAME = 'connection_tenant_name_uk';
 
-/** What every command of this file shares. */
+/** What every command on a connection shares, switching a flow included. */
 export const connectionCommand = {
   module: 'integration',
   permission: { kind: 'catalogue', key: permissionKey(connectionSave) },
@@ -43,10 +43,7 @@ export const connectionCommand = {
 
 function assertBranchInScope(scope: ResolvedScope, branchId: string): void {
   if (!scope.branchIds.includes(branchId)) {
-    throw new AuthError(
-      AuthErrorCode.missingPermission,
-      `Branch ${branchId} is not in your scope.`,
-    );
+    throw new AuthError(AuthErrorCode.outsideScope, `Branch ${branchId} is not in your scope.`);
   }
 }
 
@@ -145,7 +142,7 @@ export function createConnectionCommand(options: {
       assertBranchInScope(scope, branchId);
       const adapter = installedAdapter(ports, input.adapterKey);
       assertSettingsFit(adapter, input.settings);
-      const created = { ...setupOf(input), adapterKey: adapter.key };
+      const created = { ...setupOf(input), adapterKey: adapter.key, state: 'active' as const };
       const connectionId = await refuseTaken({ branchId, name: input.name }, () =>
         insertConnection(tx, { ...created, branchId, stamp }),
       );
@@ -159,10 +156,7 @@ export function createConnectionCommand(options: {
       return {
         result: { commandId: input.commandId, connectionId, version: stamp.version },
         auditedRows: [
-          connectionAudit(
-            { id: connectionId, branchId },
-            { after: { ...created, state: 'active' } },
-          ),
+          connectionAudit({ id: connectionId, branchId }, { after: created }),
           ...flows.map(({ id, flowKey }): AuditedRow =>
             flowAudit({ id, branchId }, { after: { flowKey, state: 'off', switchedOnAt: null } }),
           ),

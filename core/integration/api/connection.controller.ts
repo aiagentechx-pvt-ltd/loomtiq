@@ -10,7 +10,6 @@ import {
   UseFilters,
 } from '@nestjs/common';
 import { permissionKey, RequirePermission } from '@loomtiq/auth';
-import { executeCommand, type CommandDefinition } from '@loomtiq/write';
 import {
   createConnectionCommand,
   editConnectionCommand,
@@ -20,6 +19,7 @@ import { switchFlowCommand } from '../application/switch-flow';
 import { connectionSave } from '../domain/permissions';
 import type { IntegrationDeps } from './deps';
 import { activeBranch, assertSameIds, signedIn, type IntegrationRequest } from './request';
+import { runCommand } from './run-command';
 import { INTEGRATION_DEPS } from './tokens';
 import { WriteErrorFilter } from './write-error.filter';
 
@@ -34,8 +34,8 @@ export class ConnectionController {
   @RequirePermission(permissionKey(connectionSave))
   async create(@Req() request: IntegrationRequest, @Body() body: unknown) {
     const branchId = activeBranch(signedIn(request));
-    return this.runCommand(
-      request,
+    return runCommand(
+      { deps: this.deps, request },
       createConnectionCommand({ branchId, ports: this.deps.ports }),
       body,
     );
@@ -50,7 +50,11 @@ export class ConnectionController {
     @Body() body: unknown,
   ) {
     assertSameIds(body, { connectionId });
-    return this.runCommand(request, editConnectionCommand({ ports: this.deps.ports }), body);
+    return runCommand(
+      { deps: this.deps, request },
+      editConnectionCommand({ ports: this.deps.ports }),
+      body,
+    );
   }
 
   @Post(':connectionId/state')
@@ -62,7 +66,7 @@ export class ConnectionController {
     @Body() body: unknown,
   ) {
     assertSameIds(body, { connectionId });
-    return this.runCommand(request, setConnectionStateCommand(), body);
+    return runCommand({ deps: this.deps, request }, setConnectionStateCommand(), body);
   }
 
   @Post(':connectionId/flows/:flowKey')
@@ -74,27 +78,9 @@ export class ConnectionController {
     @Body() body: unknown,
   ) {
     assertSameIds(body, address);
-    return this.runCommand(request, switchFlowCommand({ ports: this.deps.ports }), body);
-  }
-
-  private async runCommand<TInput, TResult>(
-    request: IntegrationRequest,
-    command: CommandDefinition<TInput, TResult>,
-    body: unknown,
-  ) {
-    const principal = signedIn(request);
-    const { db, catalogue, resolver } = this.deps;
-    return executeCommand(
-      {
-        db,
-        catalogue,
-        resolver,
-        auth: principal.auth,
-        granted: principal.permissions,
-        scope: await resolver.resolve(principal.auth),
-        actor: { type: 'user', id: principal.auth.userId, label: principal.loginId },
-      },
-      command,
+    return runCommand(
+      { deps: this.deps, request },
+      switchFlowCommand({ ports: this.deps.ports }),
       body,
     );
   }

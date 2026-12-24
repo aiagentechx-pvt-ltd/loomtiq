@@ -65,15 +65,16 @@ function auditRow(entity: string, row: Audited, { before, after }: Change<Fields
   };
 }
 
-export function connectionAudit(row: Audited, change: Change<ConnectionValues>): AuditedRow {
-  const before = change.before && connectionFields(change.before);
+export function connectionAudit(
+  row: Audited,
+  { before, after }: Change<ConnectionValues>,
+): AuditedRow {
   return auditRow('connection', row, {
-    ...(before && { before }),
-    after: connectionFields(change.after),
+    before: before && connectionFields(before),
+    after: connectionFields(after),
   });
 }
 
-export function flowAudit(row: Audited, change: Change<FlowValues>): AuditedRow {
-  const before = change.before && flowFields(change.before);
-  return auditRow('flow', row, { ...(before && { before }), after: flowFields(change.after) });
+export function flowAudit(row: Audited, { before, after }: Change<FlowValues>): AuditedRow {
+  return auditRow('flow', row, { before: before && flowFields(before), after: flowFields(after) });
 }
