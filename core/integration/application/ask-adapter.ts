@@ -72,6 +72,9 @@ interface AdapterCall {
 const NOBODY_CAN_TELL =
   'The document may have arrived, and the external system cannot say. Look for it there: retry when it is not there, mark it posted when it is.';
 
+const FOUND_BUT_UNREADABLE =
+  'The external system has the document, but its reference cannot be stored. Mark it posted, with its number.';
+
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
@@ -135,7 +138,12 @@ function endsBeforeSending(
   found: FindResult,
 ): TryAnswer | null {
   if (found.kind === 'found') {
-    return { kind: 'arrived', found: true, externalReference: found.externalReference };
+    const arrived = { kind: 'arrived', found: true, externalReference: found.externalReference };
+    const answer = tryAnswerSchema.safeParse(arrived);
+    // It would not fit the next time either, so a person settles it.
+    return answer.success
+      ? answer.data
+      : failed('unknown_outcome', FOUND_BUT_UNREADABLE, { arrivalCanBeLookedUp: false });
   }
   if (outcomeUnknown && found.kind === 'cannot_tell') {
     return failed('unknown_outcome', NOBODY_CAN_TELL, { arrivalCanBeLookedUp: false });
@@ -160,7 +168,7 @@ export async function askAdapter(call: AdapterCall, claimed: ClaimedDocument): P
         : ({ kind: 'cannot_tell' } as const);
       const answer = endsBeforeSending(claimed, found);
       if (answer) {
-        return tryAnswerSchema.parse(answer);
+        return answer;
       }
     } catch (error) {
       // Nothing was sent now, so an outcome that was known stays known.

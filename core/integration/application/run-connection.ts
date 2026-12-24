@@ -24,8 +24,9 @@ const NOTHING_READ: IntakeCounts = { read: 0, notRouted: 0, deliveriesMade: 0 };
 
 type RunPorts = ClaimPorts & Pick<IntegrationPorts, 'outboxEvents'>;
 
-/** Whether another worker is sending for the connection, or stopped only a moment ago. */
+/** Whether another worker is sending for the connection, or stopped only a moment ago. It refuses an unknown connection. */
 async function hasLiveRun(tx: AppDatabase, connectionId: string): Promise<boolean> {
+  await connectionInScope(tx, connectionId);
   const open = await findOpenRun(tx, connectionId);
   return open?.leaseUntil != null && open.leaseUntil > new Date();
 }
@@ -102,7 +103,9 @@ async function sendDue(
     caller.resolver,
     async (tx) => {
       const found = await connectionInScope(tx, connectionId);
-      return { connection: found, needsRun: counts.read > 0 || (await hasWork(tx, found)) };
+      const isDue = !stop.aborted && (await hasWork(tx, found));
+      // Also after `stop`: what intake counted would be lost without a run.
+      return { connection: found, needsRun: isDue || counts.read > 0 };
     },
   );
   if (needsRun) {

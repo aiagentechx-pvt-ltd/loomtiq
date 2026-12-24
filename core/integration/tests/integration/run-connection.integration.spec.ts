@@ -1,5 +1,6 @@
-import { inventoryEventNames } from '@loomtiq/contracts';
+import { integrationSetupErrors, inventoryEventNames } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
+import type { WriteCaller } from '@loomtiq/write';
 import { runConnection } from '../../index';
 import type {
   FindResult,
@@ -10,7 +11,7 @@ import type {
 } from '../../index';
 import { eventOf, masters } from '../event-fixture';
 import { transferRecord } from '../transfer-record';
-import { auditedChanges } from './connection-fixture';
+import { auditedChanges, refusalOf } from './connection-fixture';
 import {
   changeConnection,
   changeDeliveries,
@@ -78,9 +79,15 @@ describe('one pass for a connection', () => {
   let outboxEvents: () => Promise<OutboxEvent[]>;
   let outboxEventsById: () => Promise<OutboxEvent[]>;
 
-  const pass = async (connectionId: string, stop = new AbortController().signal) =>
+  const pass = async (
+    connectionId: string,
+    {
+      stop = new AbortController().signal,
+      caller,
+    }: { stop?: AbortSignal; caller?: WriteCaller } = {},
+  ) =>
     runConnection(
-      await worker(),
+      caller ?? (await worker()),
       {
         adapters: [system.adapter],
         outboxEvents: () => outboxEvents(),
@@ -427,7 +434,7 @@ describe('one pass for a connection', () => {
       return Promise.resolve(SENT);
     };
 
-    await pass(connectionId, server.signal);
+    await pass(connectionId, { stop: server.signal });
 
     expect((await storedDeliveries()).map(({ status }) => status)).toEqual(['delivered', 'queued']);
     expect(await storedRuns()).toEqual([expect.objectContaining({ finishedAt: expect.any(Date) })]);
@@ -474,7 +481,7 @@ describe('one pass for a connection', () => {
     expect(system.sentIds).toEqual([deliveryId]);
   });
 
-  it('#497 TC5 drops a late answer that did not arrive, after another worker took over', async () => {
+  it('#497 TC5 drops a late answer that the document did not arrive, after another worker took over', async () => {
     const connectionId = await connectedToSend();
     const deliveryId = await queueTransfer(connectionId);
     system.sendAnswer = async () => {
@@ -505,6 +512,66 @@ describe('one pass for a connection', () => {
       status: 'waiting',
       errorClass: 'unknown_outcome',
       errorMessage: expect.stringContaining('cannot be stored'),
+    });
+
+    await letWaitsPass();
+    system.findAnswer = () =>
+      Promise.resolve({ kind: 'found', externalReference: numbered(documentNumber) });
+    await pass(connectionId);
+
+    expect(await deliveryOf(deliveryId)).toMatchObject({
+      status: 'held',
+      errorMessage: expect.stringContaining('Mark it posted'),
+    });
+  });
+
+  it('#497 TC5 keeps where a late document went, when another worker has sent it to the sandbox since', async () => {
+    const connectionId = await connectedToSend();
+    const deliveryId = await queueTransfer(connectionId);
+    system.sendAnswer = async () => {
+      await changeDeliveries({ id: deliveryId }, { leaseUntil: longAgo });
+      await expireRuns();
+      await changeConnection({ sandbox: true });
+      system.sendAnswer = () => Promise.resolve(failure('data'));
+      await pass(connectionId);
+      expect(await deliveryOf(deliveryId)).toMatchObject({ status: 'waiting', sandbox: true });
+      return SENT;
+    };
+
+    await pass(connectionId);
+
+    expect(await deliveryOf(deliveryId)).toMatchObject({ status: 'delivered', sandbox: false });
+  });
+
+  it('#497 TC5 stores an answer again when the first try to store it fails', async () => {
+    const connectionId = await connectedToSend();
+    const deliveryId = await queueTransfer(connectionId);
+    const caller = await worker();
+    let failsNext = false;
+    system.sendAnswer = () => {
+      failsNext = true;
+      return Promise.resolve(SENT);
+    };
+    const resolver = {
+      resolve: (auth: Parameters<typeof caller.resolver.resolve>[0]) => {
+        if (failsNext) {
+          failsNext = false;
+          return Promise.reject(new Error('The database is busy.'));
+        }
+        return caller.resolver.resolve(auth);
+      },
+    };
+
+    await pass(connectionId, { caller: { ...caller, resolver } });
+
+    expect(failsNext).toBe(false);
+    expect(system.sent).toHaveLength(1);
+    expect(await deliveryOf(deliveryId)).toMatchObject({ status: 'delivered', attemptCount: 1 });
+  });
+
+  it.each([uuidv7(), 'no-id'])('#497 TC9 is refused for an unknown connection (%s)', async (id) => {
+    expect(await refusalOf(pass(id))).toMatchObject({
+      code: integrationSetupErrors.connectionNotFound.code,
     });
   });
 
