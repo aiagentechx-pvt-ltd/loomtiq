@@ -92,7 +92,7 @@ export interface ShellFrameProps {
   children?: ReactNode;
 }
 
-/** The rail's width, for the header that stands beside it. */
+/** The width of a rail of icons, for the header that stands beside it. A rail with names is wider. */
 function railWidthVariable(chrome: NavLayoutChrome | undefined): Record<'--lq-rail-width', string> {
   return { '--lq-rail-width': `${chrome?.railIconsWidth ?? shellMetrics.railIconsWidth}px` };
 }
@@ -463,6 +463,7 @@ export function ShellFrame({
         data-nav-side={navSide}
         data-rail={config.rail}
         data-rail-full={railFull}
+        data-preview={preview}
         style={{
           ...railWidthVariable(rowChrome),
           ...(preview ? { minHeight: 0, height: '100%' } : {}),

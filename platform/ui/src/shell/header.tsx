@@ -324,7 +324,7 @@ function BranchLabel({
       />
       <span className="lq-header-text">{branch}</span>
       {owner ? <span className="lq-header-text lq-branch-owner">{`· ${owner}`}</span> : null}
-      {corporate ? <span className="lq-branch-owner">{t('shell.scope.corporate')}</span> : null}
+      {corporate ? <span className="lq-branch-corporate">{t('shell.scope.corporate')}</span> : null}
     </span>
   );
 }

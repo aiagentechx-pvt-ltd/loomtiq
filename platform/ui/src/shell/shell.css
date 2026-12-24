@@ -1188,7 +1188,8 @@ a.lq-home-row:hover {
 
 /* The owner gives way before the branch. The number is this high because a branch that loses even a
    tenth of a pixel is drawn with an ellipsis. */
-.lq-branch-owner {
+.lq-branch-owner,
+.lq-branch-corporate {
   flex-shrink: 100000;
   color: var(--lq-chrome-text);
 }
@@ -1472,14 +1473,15 @@ a.lq-home-row:hover {
   }
 }
 
-/* On a phone the branch needs the logo's room to be read. */
+/* On a phone the branch needs the logo's room to be read. The layout preview is a wide stage, whatever
+   the window. */
 @media (max-width: 575px) {
-  .lq-brand {
+  .lq-frame:not([data-preview='true']) .lq-brand {
     display: none;
   }
 }
 
-/* Below 992px the box names the branch alone, because the menu button joins the header. */
+/* Below 992px the box leaves out the organisation, because the menu button joins the header. */
 @media (max-width: 991px) {
   .lq-branch-owner {
     display: none;

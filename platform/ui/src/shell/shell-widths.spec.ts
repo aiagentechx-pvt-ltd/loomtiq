@@ -51,7 +51,8 @@ describe('shell rules for narrow screens', () => {
 
   it('#1369 TC3 the header drops the organisation on a narrow frame and the logo on a phone, so the branch is read', () => {
     expect(valuesOf('.lq-branch-owner', 'display')).toEqual([[NARROW_FRAME, 'none']]);
-    expect(valuesOf('.lq-brand', 'display')).toEqual([[PHONE, 'none']]);
+    const realFrame = ".lq-frame:not([data-preview='true'])";
+    expect(valuesOf(`${realFrame} .lq-brand`, 'display')).toEqual([[PHONE, 'none']]);
   });
 
   it('#1349 TC3 the command search hides its key hints on a phone only', () => {

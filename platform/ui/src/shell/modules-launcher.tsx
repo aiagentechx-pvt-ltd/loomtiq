@@ -78,7 +78,7 @@ export function ModulesLauncherPanel({
     const outside = (target: EventTarget | null) =>
       target instanceof Element &&
       !target.closest('.lq-launcher') &&
-      // Its own click closes the sheet. Closed here first, that click would open it again.
+      // The grid button's own click closes the sheet. Closed here first, that click would open it again.
       !target.closest('.lq-launcher-trigger');
     const onPointer = (event: PointerEvent) => {
       if (outside(event.target)) {
