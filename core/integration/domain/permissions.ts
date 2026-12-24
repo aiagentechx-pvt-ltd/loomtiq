@@ -2,7 +2,7 @@ import type { PermissionDefinition } from '@loomtiq/auth';
 
 const MODULE_LABEL = 'Connectors';
 
-const connectionView = {
+export const connectionView = {
   module: 'integration',
   menu: 'connection',
   action: 'view',
