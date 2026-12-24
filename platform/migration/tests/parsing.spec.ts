@@ -62,7 +62,7 @@ describe('createXlsxParser', () => {
   });
 
   /** Writes one row under the headers A, B and C, and reads the workbook back. */
-  async function readRow(values: ExcelJS.CellValue[], prepare?: (sheet: ExcelJS.Worksheet) => void) {
+  async function parseSheetWithRow(values: ExcelJS.CellValue[], prepare?: (sheet: ExcelJS.Worksheet) => void) {
     const workbook = new ExcelJS.Workbook();
     const sheet = workbook.addWorksheet('Items');
     sheet.addRow(['A', 'B', 'C']);
@@ -72,54 +72,51 @@ describe('createXlsxParser', () => {
   }
 
   it('#1301 TC1 reads a formula that gives 0 as the number 0', async () => {
-    const table = await readRow([{ formula: 'B1-B1', result: 0 }, 'Yarn']);
+    const table = await parseSheetWithRow([{ formula: 'B1-B1', result: 0 }, 'Yarn']);
     expect(table.rows[0]?.cells).toEqual([0, 'Yarn', null]);
   });
 
   it('#1301 TC1 reads 0 in a cell that shares the formula of another', async () => {
-    const table = await readRow([{ formula: 'C2-C2', result: 0 }, { sharedFormula: 'A2', result: 0 }, 'Yarn']);
+    const table = await parseSheetWithRow([{ formula: 'C2-C2', result: 0 }, { sharedFormula: 'A2', result: 0 }, 'Yarn']);
     expect(table.rows[0]?.cells).toEqual([0, 0, 'Yarn']);
   });
 
   it('#1301 TC1 reads 0 in every cell of a merged formula', async () => {
-    const table = await readRow([{ formula: 'B1-B1', result: 0 }, null, 'Yarn'], (sheet) =>
+    const table = await parseSheetWithRow([{ formula: 'B1-B1', result: 0 }, null, 'Yarn'], (sheet) =>
       sheet.mergeCells('A2:B2'),
     );
     expect(table.rows[0]?.cells).toEqual([0, 0, 'Yarn']);
   });
 
-  it('#1301 TC2 a required field reports a formula that gives an empty text or was saved without a result', async () => {
-    const table = await readRow([{ formula: 'IF(C2="","",C2)', result: '' }, { formula: 'C2' }, 'Yarn']);
+  it('#1301 TC1 reads 0 in a formula cell that also has a link', async () => {
+    // exceljs cannot write a formula and a link on one cell, so this workbook is a fixture.
+    const table = await createXlsxParser().parse(fixture('linked-formula.xlsx'));
+    expect(table.rows[0]?.cells).toEqual([0, 'Yarn', 5]);
+  });
+
+  it('#1301 TC2 reads a formula that gives an empty text, or was saved without a result, as blank', async () => {
+    const table = await parseSheetWithRow([{ formula: 'IF(C2="","",C2)', result: '' }, { formula: 'C2' }, 'Yarn']);
     expect(table.rows[0]?.cells).toEqual([null, null, 'Yarn']);
+  });
+
+  it('#1301 TC2 reports a required field whose formula gives an empty text', async () => {
+    const table = await parseSheetWithRow([{ formula: 'IF(B2="","",B2)', result: '' }, 'Yarn']);
     const [row] = applyMapping(
       table,
-      {
-        sourceSystem: 'sheet',
-        entity: 'item',
-        columns: [
-          { source: 'A', target: 'code' },
-          { source: 'B', target: 'size' },
-        ],
-      },
-      [
-        { name: 'code', type: 'text', required: true },
-        { name: 'size', type: 'text', required: true },
-      ],
+      { sourceSystem: 'sheet', entity: 'item', columns: [{ source: 'A', target: 'code' }] },
+      [{ name: 'code', type: 'text', required: true }],
       isoSpec,
     );
-    expect(row?.issues).toMatchObject([
-      { field: 'code', code: 'required' },
-      { field: 'size', code: 'required' },
-    ]);
+    expect(row?.issues).toMatchObject([{ field: 'code', code: 'required' }]);
   });
 
   it('#1301 TC2 skips a row whose formulas all give an empty text', async () => {
     const blank = { formula: 'IF(D2="","",D2)', result: '' };
-    expect((await readRow([blank, blank, blank])).rows).toEqual([]);
+    expect((await parseSheetWithRow([blank, blank, blank])).rows).toEqual([]);
   });
 
   it('#1301 TC2 leaves out a last column whose header formula gives an empty text', async () => {
-    const table = await readRow(['YARN-C', 'Yarn'], (sheet) => {
+    const table = await parseSheetWithRow(['YARN-C', 'Yarn'], (sheet) => {
       sheet.getCell('C1').value = { formula: 'IF(D1="","",D1)', result: '' };
     });
     expect(table.headers).toEqual(['A', 'B']);
@@ -132,7 +129,7 @@ describe('createXlsxParser', () => {
     ['a date', new Date(Date.UTC(2025, 3, 1)), new Date(Date.UTC(2025, 3, 1))],
     ['an error', { error: '#DIV/0!' as const }, '#DIV/0!'],
   ])('#1301 TC3 reads a formula that gives %s as that value', async (_kind, result, expected) => {
-    const table = await readRow([{ formula: 'B2', result }, 'Yarn'], (sheet) => {
+    const table = await parseSheetWithRow([{ formula: 'B2', result }, 'Yarn'], (sheet) => {
       if (result instanceof Date) sheet.getCell('A2').numFmt = 'yyyy-mm-dd';
     });
     expect(table.rows[0]?.cells[0]).toEqual(expected);
@@ -141,8 +138,11 @@ describe('createXlsxParser', () => {
   it('#1301 TC3 reads the text of a link whose words are formatted', async () => {
     const richText = [{ text: 'YARN' }, { font: { bold: true }, text: '-C' }];
     // The types of exceljs allow only a plain text here, but it reads and writes both.
-    const link = Object.assign({ text: '', hyperlink: 'https://example.com' }, { text: { richText } });
-    const table = await readRow([link]);
+    const link = {
+      text: { richText },
+      hyperlink: 'https://example.com',
+    } as unknown as ExcelJS.CellHyperlinkValue;
+    const table = await parseSheetWithRow([link]);
     expect(table.rows[0]?.cells[0]).toBe('YARN-C');
   });
 

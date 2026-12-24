@@ -18,10 +18,13 @@ function plain(value: unknown): Cell {
   return String(value);
 }
 
-/** The value a cell shows. A merged cell shows its master's. */
-function readCell({ master }: SheetCell, formulaType: SheetCell['type']): Cell {
-  // `value` leaves out a result of 0 or false; `result` has it, and nothing when none was saved.
-  return plain(master.type === formulaType ? master.result : master.value);
+/**
+ * The value a cell shows. A merged cell shows its master's. The caller passes `ValueType.Formula`,
+ * because exceljs is loaded only on first use.
+ */
+function readCell({ master }: SheetCell, formulaValueType: SheetCell['type']): Cell {
+  // exceljs leaves a result of 0 or false out of a formula's `value`, but keeps it in `result`.
+  return plain(master.type === formulaValueType ? master.result : master.value);
 }
 
 function withoutTrailingBlanks(cells: Cell[]): Cell[] {
