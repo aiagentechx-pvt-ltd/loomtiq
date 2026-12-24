@@ -633,6 +633,33 @@ describe('values that are only right together', () => {
     expect(await limitsAt(addDays(10))).toMatchObject({ value: {}, origin: { kind: 'default' } });
   });
 
+  it('#1222 TC7 a plan that would start before an end already set is refused and the end stays', async () => {
+    const first = await save({ value: { lower: '3' } });
+    const ended = await clearLimits({ version: first.version, endsOn: addDays(20) });
+    await expect(
+      save({ value: { lower: '4' }, validFrom: addDays(10), version: ended.version }),
+    ).rejects.toMatchObject({
+      code: 'WRITE-001',
+      fields: [{ field: 'validFrom', message: expect.stringContaining(addDays(20)) }],
+    });
+    expect((await limitsAt(addDays(19)))?.value).toEqual({ lower: '3' });
+    expect((await limitsAt(addDays(20)))?.value).toEqual({});
+  });
+
+  it('#1222 TC7 an end moved to the start of a plan stays when the plan is cleared', async () => {
+    const first = await save({ value: { lower: '3' } });
+    const ended = await clearLimits({ version: first.version, endsOn: addDays(20) });
+    const endedEarlier = await clearLimits({ version: ended.version, endsOn: addDays(10) });
+    const planned = await save({
+      value: { lower: '4' },
+      validFrom: addDays(10),
+      version: endedEarlier.version,
+    });
+    await clearLimits({ version: planned.version, endsOn: addDays(10) });
+    expect((await limitsAt(addDays(9)))?.value).toEqual({ lower: '3' });
+    expect((await limitsAt(addDays(10)))?.value).toEqual({});
+  });
+
   it('#1222 TC9 names the date when a clear would end before a planned value starts', async () => {
     const first = await save({ value: { lower: '3' } });
     await save({ value: { lower: '4' }, validFrom: addDays(10), version: first.version });

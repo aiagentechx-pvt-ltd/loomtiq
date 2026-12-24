@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import type { AuditValue } from '@loomtiq/audit';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import {
   executeCommand,
@@ -24,6 +23,7 @@ import {
 } from '../../infra/repository';
 import { checkValue, type GroupDefinition } from '../domain/group';
 import { appliesOnSomeDay, lockAbove } from '../domain/resolve';
+import { auditedEnd, auditedValue } from './audited-rows';
 import { assertInAssignment, chainFor, todayFor, type Chain, type SettingsDeps } from './hierarchy';
 import { requireAttribute, requireGroup, subjectKeyOf } from './read';
 import { settingRecordSchema, toRecord, valueRow, type SettingRecord } from './record';
@@ -100,11 +100,6 @@ async function refuseBelowLock(
   if (lockAbove(on.chain, mine, on.date) !== null) {
     throw invalid(key.attributeKey, settingMessages.locked);
   }
-}
-
-/** A stored value is JSON, which is what an audit value holds. */
-function asAudit(value: unknown): AuditValue {
-  return value as AuditValue;
 }
 
 function staleVersion(): WriteError {
@@ -235,35 +230,6 @@ async function startDate(
   return validFrom;
 }
 
-function auditedEnd(row: SettingRow, validTo: string | null): AuditedRow {
-  return {
-    entity: 'setting_value',
-    entityId: row.id,
-    action: 'update',
-    outcome: 'updated',
-    branchId: null,
-    fields: [{ field: 'valid_to', before: row.validTo, after: validTo }],
-  };
-}
-
-/** `before` is the value this one takes over from, also for a new row, so one entry shows both. */
-function auditedValue(row: SettingRow, before: SettingRow | undefined): AuditedRow {
-  const isReplaced = row.id === before?.id;
-  return {
-    entity: 'setting_value',
-    entityId: row.id,
-    action: isReplaced ? 'update' : 'insert',
-    outcome: isReplaced ? 'updated' : 'created',
-    branchId: null,
-    fields: [
-      { field: 'value', before: asAudit(before?.value ?? null), after: asAudit(row.value) },
-      { field: 'locked', before: before?.locked ?? null, after: row.locked },
-      { field: 'valid_from', before: before?.validFrom ?? null, after: row.validFrom },
-      { field: 'valid_to', before: before?.validTo ?? null, after: row.validTo },
-    ],
-  };
-}
-
 interface Outcome {
   readonly row: SettingRow;
   readonly auditedRows: readonly AuditedRow[];
@@ -292,6 +258,19 @@ async function replaceValue(
     stamp: { ...stamp, version: nextVersion },
   });
   return { row, auditedRows: [auditedValue(row, latest)] };
+}
+
+/**
+ * Refuse a plan inside a value that already has an end. Dropping the plan would have to bring that
+ * end back, and the row no longer holds it. A value from today cannot be dropped that way.
+ */
+function refusePlanBeforeEnd(latest: SettingRow, validFrom: string, today: string): void {
+  if (validFrom > today && latest.validTo !== null && latest.validTo > validFrom) {
+    throw invalid(
+      'validFrom',
+      `The current value already ends on ${latest.validTo}. Start on that date or later, or end the current value earlier first.`,
+    );
+  }
 }
 
 /** A new row from `validFrom`. The value that runs until then ends on that date. */
@@ -356,6 +335,9 @@ export function setSettingCommand(
       if (isStale(input.version, latest, validFrom)) {
         throw staleVersion();
       }
+      if (latest && validFrom > latest.validFrom) {
+        refusePlanBeforeEnd(latest, validFrom, scope.today);
+      }
       const { row, auditedRows } =
         latest?.validFrom === validFrom
           ? await replaceValue(session, latest, history.nextVersion)
@@ -367,8 +349,8 @@ export function setSettingCommand(
 
 /**
  * The value that a planned one cut short runs on once the plan is gone, or the default would
- * silently stand in from that date. An end that was there before the plan stays: the plan's own
- * save, and no other, stamped both rows with the same instant.
+ * silently stand in from that date. It had no end of its own (`refusePlanBeforeEnd`). An end on the
+ * plan's date stays: the plan's own save, and no other, stamped both rows with the same instant.
  */
 async function resumeEarlierValue(
   { tx, stamp }: CommandSession<ClearSettingInput>,
