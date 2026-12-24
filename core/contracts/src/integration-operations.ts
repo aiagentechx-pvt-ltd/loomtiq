@@ -68,6 +68,7 @@ export const stockCheckTriggers = ['scheduled', 'person'] as const;
 
 export const integrationOperationLimits = {
   retryIdsMax: 100,
+  runsShownMax: 100,
   reasonLength: 200,
   yearLength: 10,
   snapshotRowsMax: 20_000,
@@ -143,7 +144,8 @@ export const attemptSchema = z.object({
 });
 
 export const deliveryDetailSchema = deliveryRowSchema.extend({
-  record: outboundRecordSchema,
+  /** Null when it could not be built. The message says why. */
+  record: outboundRecordSchema.nullable(),
   externalReference: externalReferenceSchema.nullable(),
   closedBy: person.nullable(),
   closeReason: z.string().nullable(),
@@ -174,6 +176,7 @@ export const markPostedManuallySchema = z.object({
 });
 export const deliveryActionResultSchema = z.object({ commandId, deliveryIds: z.array(id) });
 
+/** Newest first, and no more than `runsShownMax`. */
 export const runsQuerySchema = z.object({ connectionId: id.optional(), since: z.iso.datetime() });
 /**
  * One pass of a worker over a connection: a pass of the intake and sending worker, or a stock check.
@@ -281,6 +284,10 @@ export const integrationOperationErrors = {
   deliveryNotOpen: {
     code: 'delivery_not_open',
     message: 'Only a document in error, held or waiting can be retried, ignored or marked posted.',
+  },
+  deliveryNotFound: {
+    code: 'delivery_not_found',
+    message: 'This document is not in your branches, or the address is wrong.',
   },
   snapshotInvalid: {
     code: 'stock_snapshot_invalid',

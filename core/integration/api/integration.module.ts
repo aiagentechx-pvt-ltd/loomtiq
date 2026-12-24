@@ -14,6 +14,7 @@ import { AdapterController } from './adapter.controller';
 import { ConnectionController } from './connection.controller';
 import { DeliveryController } from './delivery.controller';
 import type { IntegrationDeps } from './deps';
+import { HealthController } from './health.controller';
 import { IntegrationController } from './integration.controller';
 import { MappingController } from './mapping.controller';
 import { ReconciliationController } from './reconciliation.controller';
@@ -48,6 +49,7 @@ export class IntegrationModule {
         ConnectionController,
         MappingController,
         DeliveryController,
+        HealthController,
         ReconciliationController,
       ],
       providers: [

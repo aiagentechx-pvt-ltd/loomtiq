@@ -212,6 +212,15 @@ export const delivery = integration.table(
       table.createdAt,
       table.id,
     ),
+    // Both serve reads that delivered rows, which are never deleted, would slow down each month.
+    index('delivery_list_idx').on(table.tenantId, table.status, table.createdAt, table.id),
+    index('delivery_flow_sent_idx').on(
+      table.tenantId,
+      table.connectionId,
+      table.flowKey,
+      table.status,
+      table.updatedAt,
+    ),
     connectionForeignKey('delivery_connection_fk', table),
     check('delivery_flow_key_chk', checkInList(table.flowKey, outboundRecordKinds)),
     check(

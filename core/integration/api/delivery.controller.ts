@@ -1,11 +1,13 @@
 import {
   Body,
   Controller,
+  Get,
   HttpCode,
   HttpStatus,
   Inject,
   Param,
   Post,
+  Query,
   Req,
   UseFilters,
 } from '@nestjs/common';
@@ -15,18 +17,31 @@ import {
   markPostedManuallyCommand,
   retryDeliveriesCommand,
 } from '../application/delivery-actions';
-import { deliverySave } from '../domain/permissions';
+import { readDeliveries, readDelivery } from '../application/read-deliveries';
+import { deliverySave, deliveryView } from '../domain/permissions';
 import type { IntegrationDeps } from './deps';
-import { assertSameIds, type IntegrationRequest } from './request';
+import { assertSameIds, readerOf, type IntegrationRequest } from './request';
 import { runCommand } from './run-command';
 import { INTEGRATION_DEPS } from './tokens';
 import { WriteErrorFilter } from './write-error.filter';
 
-/** The deliveries that need a person: retry, ignore, or mark as posted by hand. */
+/** The deliveries: the error queue, one with its attempts, and what a person does about it. */
 @UseFilters(new WriteErrorFilter())
 @Controller('integration/deliveries')
 export class DeliveryController {
   constructor(@Inject(INTEGRATION_DEPS) private readonly deps: IntegrationDeps) {}
+
+  @Get()
+  @RequirePermission(permissionKey(deliveryView))
+  async list(@Req() request: IntegrationRequest, @Query() query: unknown) {
+    return { ['data']: await readDeliveries(readerOf(this.deps, request), query) };
+  }
+
+  @Get(':deliveryId')
+  @RequirePermission(permissionKey(deliveryView))
+  async read(@Req() request: IntegrationRequest, @Param('deliveryId') deliveryId: string) {
+    return { ['data']: await readDelivery(readerOf(this.deps, request), deliveryId) };
+  }
 
   @Post('retry')
   @HttpCode(HttpStatus.OK)
