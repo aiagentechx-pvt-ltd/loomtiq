@@ -282,6 +282,24 @@ describe('error queue', () => {
     expect(record).toHaveTextContent('"value": "12.5"');
   });
 
+  it('#505 TC3 a document without a record says why, and has no data to view', async () => {
+    const api = new MemoryIntegrationApi({ withSampleConnections: true });
+    const detail = await api.delivery(firstReceipt);
+    vi.spyOn(api, 'delivery').mockResolvedValue(
+      Object.assign(detail, { record: null, attempts: [], message: 'Item item_a has no code.' }),
+    );
+    renderRuns({ api });
+
+    await openDetails('GR-00001');
+
+    const reason = 'The record could not be built, so nothing was sent. Item item_a has no code.';
+    expect(await screen.findByText(reason)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'View data sent' })).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'GR-00001: details' })).not.toHaveTextContent(
+      'Lines',
+    );
+  });
+
   it('#505 TC3 a document marked posted from its details shows its number and no more actions', async () => {
     renderRuns();
     await openDetails('GR-00001');

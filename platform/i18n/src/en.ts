@@ -4369,6 +4369,7 @@ export const en = {
   'integration.delivery.closedBy': 'Closed by',
   'integration.delivery.viewRecord': 'View data sent',
   'integration.delivery.record': 'Record',
+  'integration.delivery.noRecord': 'The record could not be built, so nothing was sent. {message}',
   'integration.delivery.status.queued': 'Queued',
   'integration.delivery.status.sending': 'Sending',
   'integration.delivery.status.waiting': 'Waits for the next attempt',
