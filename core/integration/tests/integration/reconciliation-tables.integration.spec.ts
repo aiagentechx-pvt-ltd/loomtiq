@@ -207,6 +207,17 @@ describe('integration reconciliation tables', () => {
     expect(line).toMatchObject({ hereValue: null, thereValue: '9.500000' });
   });
 
+  it('#493 TC1 keeps a line with two units and no difference', async () => {
+    const line = await asUser(database, user(), async (tx) => {
+      const { checkId } = await insertAll(tx, home());
+      const row = { checkId, itemCode: 'item_b', result: 'unit_differs' as const };
+      const twoUnits = { thereUnit: 'MTR', differenceValue: null };
+      return readCheckLine(tx, await insertCheckLine(tx, home(), { ...row, ...twoUnits }));
+    });
+
+    expect(line).toMatchObject({ hereUnit: 'KGM', thereUnit: 'MTR', differenceValue: null });
+  });
+
   type Ids = Awaited<ReturnType<typeof insertAll>>;
   const checkedFile = ({ connectionId, snapshotId }: Ids) => ({ connectionId, snapshotId });
   const refusals: {

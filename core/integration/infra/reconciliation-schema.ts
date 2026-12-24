@@ -214,6 +214,7 @@ export const stockCheckLine = integration.table(
       'stock_check_line_difference_chk',
       sql`(${table.differenceValue} is not null) = (${table.hereUnit} is not distinct from ${table.thereUnit})`,
     ),
+    // A null difference passes: the check above says when there is one. Never 0: equal sides are counted, not listed.
     check(
       'stock_check_line_difference_value_chk',
       sql`${table.differenceValue} = ${table.hereValue} - ${table.thereValue} and ${table.differenceValue} <> 0`,
