@@ -112,7 +112,9 @@ function movementEvent(
     lines,
   });
   if (!parsed.success) {
-    throw new Error(`Movement ${movement.id} does not fit the event ${eventName}.`, {
+    // The log keeps an error's message but not its cause, so the message names the fields.
+    const fields = parsed.error.issues.map((issue) => issue.path.join('.')).join(', ');
+    throw new Error(`Movement ${movement.id} does not fit the event ${eventName} at ${fields}.`, {
       cause: parsed.error,
     });
   }

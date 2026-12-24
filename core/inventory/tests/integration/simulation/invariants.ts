@@ -195,8 +195,12 @@ export function assertOneStockMovedEach(
   movements: readonly Pick<MovementRow, 'id'>[],
   stockMovedMovementIds: readonly string[],
 ): void {
+  const totals = new Map<string, number>();
+  for (const movementId of stockMovedMovementIds) {
+    totals.set(movementId, (totals.get(movementId) ?? 0) + 1);
+  }
   for (const { id } of movements) {
-    const total = stockMovedMovementIds.filter((movementId) => movementId === id).length;
+    const total = totals.get(id) ?? 0;
     if (total !== 1) {
       throw new Error(`Movement ${id} has ${total} stock_moved events (expected 1)`);
     }

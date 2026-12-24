@@ -139,7 +139,7 @@ describe('events of a movement', () => {
     const line = sampleLine({ lineNumber: 1, from: onRackA, to: onRackB, unit: 'kg%' });
 
     expect(() => movementEventsOf(sampleMovement, [line], keys)).toThrow(
-      `Movement ${sampleMovement.id} does not fit the event inventory.stock_moved.v1.`,
+      `Movement ${sampleMovement.id} does not fit the event inventory.stock_moved.v1 at lines.0.quantity.unit, lines.0.baseQuantity.unit.`,
     );
   });
 
