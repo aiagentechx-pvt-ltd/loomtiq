@@ -96,6 +96,101 @@ describe('TrendChart', () => {
     expect(within(table).getByRole('cell', { name: '214.5' })).toBeInTheDocument();
   });
 
+  describe('where a value is missing', () => {
+    const twelveWeeks = Array.from({ length: 12 }, (_, week) => `W${week + 1}`);
+    const fifthMissing = twelveWeeks.map((_, week) => (week === 4 ? null : String(week + 20)));
+    const drawingOf = (kind: 'line' | 'columns', values: TrendSeries['values']) =>
+      wrap(
+        <TrendChart
+          name="Dock-to-stock"
+          kind={kind}
+          categories={twelveWeeks}
+          series={[{ label: 'Median hours', values }]}
+          width={560}
+        />,
+      ).container;
+    /** The hover texts of what is drawn: one for each marker or column. */
+    const marksOf = (container: HTMLElement) =>
+      [...container.querySelectorAll('svg title')].map((title) => title.textContent);
+    const linePartsOf = (container: HTMLElement) =>
+      container.querySelector('.visx-linepath')?.getAttribute('d')?.match(/M/g) ?? [];
+
+    it('#1286 TC1 breaks the line in two parts and draws no marker', () => {
+      const container = drawingOf('line', fifthMissing);
+
+      expect(linePartsOf(container)).toHaveLength(2);
+      const marks = marksOf(container);
+      expect(marks).toHaveLength(11);
+      expect(marks.filter((mark) => mark?.startsWith('W5 '))).toEqual([]);
+    });
+
+    it('#1286 TC1 draws one unbroken line when only the first and last are missing', () => {
+      const container = drawingOf(
+        'line',
+        twelveWeeks.map((_, week) => (week === 0 || week === 11 ? null : '20')),
+      );
+
+      expect(linePartsOf(container)).toHaveLength(1);
+      expect(marksOf(container)).toHaveLength(10);
+    });
+
+    it('#1286 TC2 says so in the text table', () => {
+      drawingOf('line', fifthMissing);
+
+      const table = screen.getByRole('table', { name: 'Dock-to-stock' });
+      const [, ...rows] = within(table).getAllByRole('row');
+      expect(rows).toHaveLength(12);
+      expect(rows[4]).toHaveTextContent('W5No value');
+      expect(within(table).getAllByRole('cell', { name: 'No value' })).toHaveLength(1);
+    });
+
+    it('#1286 TC3 leaves the column out and keeps the others in their place', () => {
+      const placesOf = (values: TrendSeries['values']) => {
+        const container = drawingOf('columns', values);
+        return [...container.querySelectorAll('rect')].map((column) => column.getAttribute('x'));
+      };
+      const everyPlace = placesOf(twelveWeeks.map((_, week) => String(week + 20)));
+
+      expect(placesOf(fifthMissing)).toEqual(everyPlace.filter((_, week) => week !== 4));
+    });
+
+    it.each(['line', 'columns'] as const)(
+      '#1286 TC4 draws only the axes when no value exists, as %s',
+      (kind) => {
+        const container = drawingOf(
+          kind,
+          twelveWeeks.map(() => null),
+        );
+
+        expect(container.querySelector('.visx-axis-bottom')).toHaveTextContent('W1');
+        expect(marksOf(container)).toEqual([]);
+        expect(linePartsOf(container)).toEqual([]);
+      },
+    );
+
+    it('#1286 TC2 is left out of the sum in Other, which has no value when none of its series has one', () => {
+      const rest = [
+        { label: 'Line 6', values: ['1.5', null, null] },
+        { label: 'Line 7', values: ['2', '3', null] },
+      ];
+      wrap(
+        <TrendChart
+          name="Many"
+          kind="line"
+          categories={weeks}
+          series={[...seriesNamed(5), ...rest]}
+          width={560}
+        />,
+      );
+
+      const rows = within(screen.getByRole('table', { name: 'Many' })).getAllByRole('row');
+      const other = rows
+        .slice(1)
+        .map((row) => within(row).getAllByRole('cell').at(-1)?.textContent);
+      expect(other).toEqual(['3.5', '3', 'No value']);
+    });
+  });
+
   it('#544 TC2 refuses a series with the wrong number of values', () => {
     expect(() =>
       wrap(

@@ -184,6 +184,22 @@ export async function findStandardCodesOfRequests(
   return new Map(rows.map((row) => [row.requestId, row.standardCode]));
 }
 
+/** When the lot result of each finished inspection was stored; one statement. */
+export async function findLotResultTimes(
+  tx: AppDatabase,
+  requestIds: readonly string[],
+): Promise<ReadonlyMap<string, Date>> {
+  if (requestIds.length === 0) {
+    return new Map();
+  }
+  const rows = await tx
+    .select({ requestId: inspection.requestId, storedAt: lotResult.createdAt })
+    .from(inspection)
+    .innerJoin(lotResult, eq(lotResult.inspectionId, inspection.id))
+    .where(inArray(inspection.requestId, requestIds));
+  return new Map(rows.map((row) => [row.requestId, row.storedAt]));
+}
+
 export const FAIL_VERDICT = 'fail';
 
 /** What the stored results of a request say about releasing it. */

@@ -5,7 +5,6 @@ import {
   HttpCode,
   HttpStatus,
   Inject,
-  InternalServerErrorException,
   Post,
   Query,
   Req,
@@ -20,14 +19,11 @@ import { readAllocationProposal } from '../application/read-allocation-proposal'
 import { releaseReservationsCommand } from '../application/release-reservations';
 import { allocationCancel, allocationSave, materialRequestView } from '../domain/permissions';
 import type { InventoryDeps } from './deps';
-import { readerOf, readPortsOf } from './read-session';
-import { signedInWithBranch, type InventoryRequest, type SignedIn } from './request';
+import { businessDateOf, readerOf, readPortsOf } from './read-session';
+import { signedInWithBranch, type InventoryRequest } from './request';
 import { INVENTORY_DEPS } from './tokens';
 import { writeCaller, writePorts } from './write-session';
 import { WriteErrorFilter } from './write-error.filter';
-
-const NO_BUSINESS_DATE =
-  'The host gave inventory no businessDateOf, so the allocation board cannot date its window.';
 
 /** Allocation routes: proposal, allocate, release, and the board with its summary. */
 // Bound here, not only globally: in the full API every module registers a global
@@ -78,7 +74,7 @@ export class AllocationController {
   @RequirePermission(permissionKey(materialRequestView))
   async board(@Req() request: InventoryRequest, @Query() query: unknown) {
     const principal = signedInWithBranch(request);
-    const businessDate = await this.businessDateOf(principal);
+    const businessDate = await businessDateOf(principal, this.deps);
     return {
       ['data']: await readAllocationBoard(readerOf(principal, this.deps), readPortsOf(this.deps), {
         businessDate,
@@ -91,20 +87,12 @@ export class AllocationController {
   @RequirePermission(permissionKey(materialRequestView))
   async summary(@Req() request: InventoryRequest, @Query() query: unknown) {
     const principal = signedInWithBranch(request);
-    const businessDate = await this.businessDateOf(principal);
+    const businessDate = await businessDateOf(principal, this.deps);
     return {
       ['data']: await readAllocationBoardSummary(readerOf(principal, this.deps), {
         businessDate,
         query,
       }),
     };
-  }
-
-  private async businessDateOf(principal: SignedIn): Promise<string> {
-    const { businessDateOf } = this.deps;
-    if (businessDateOf === undefined) {
-      throw new InternalServerErrorException(NO_BUSINESS_DATE);
-    }
-    return businessDateOf(principal.branchId);
   }
 }

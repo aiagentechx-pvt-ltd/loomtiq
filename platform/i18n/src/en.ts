@@ -2005,6 +2005,7 @@ export const en = {
   'form.chartLegend.label': 'Legend',
   'form.tileMap.marked': 'marked',
   'form.trendChart.category': 'Category',
+  'form.trendChart.noValue': 'No value',
   'chip.direction.in': 'In',
   'chip.direction.out': 'Out',
 

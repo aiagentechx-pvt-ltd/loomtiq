@@ -40,10 +40,10 @@ export function readerOf(
   return { db, resolver, ports, auth: signedIn(request).auth };
 }
 
-/** A connection is made at the active branch. With none chosen it is refused. */
+/** A connection is made, and the backlog is counted, at the active branch. With none chosen both are refused. */
 export function activeBranch(principal: SignedIn): string {
   if (!principal.activeBranchId) {
-    throw new AuthError(AuthErrorCode.outsideScope, 'Choose a branch before you connect it.');
+    throw new AuthError(AuthErrorCode.outsideScope, 'Choose a branch to continue.');
   }
   return principal.activeBranchId;
 }

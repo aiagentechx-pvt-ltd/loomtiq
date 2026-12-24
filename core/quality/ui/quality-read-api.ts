@@ -6,17 +6,21 @@ import type {
   ReceiptRejected,
   ReceiptResultRecorded,
   RecordReceiptResultInput,
+  QualityMeasures,
   ReceivingFindings,
   RejectReceiptInput,
+  ReportPeriodQuery,
   WorklistPage,
   WorklistQuery,
   WorklistRow,
 } from '@loomtiq/contracts';
 import type { WriteFailureBody } from '@loomtiq/write/envelope';
 
-/** The inspector worklist talks to this port. The HTTP client and the sample store both fit. */
+/** The inspector worklist and the dashboard talk to this port. The HTTP client and the sample store both fit. */
 export interface QualityReadApi {
   worklist(query: WorklistQuery): Promise<WorklistPage>;
+  /** The branch's first-pass yield, beside the period before. A failed read throws. */
+  measures(query: ReportPeriodQuery): Promise<QualityMeasures>;
   /** A refusal comes back as a failure with the server's message. A send that was not judged throws. */
   moveToInspection(command: MoveToInspectionInput): Promise<MoveOutcome>;
 }

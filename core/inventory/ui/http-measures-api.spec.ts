@@ -23,4 +23,24 @@ describe('http inventory measures api', () => {
       'The stock measures could not be loaded.',
     );
   });
+
+  it('#1278 TC1 reads the count measures of a period from the contract path', async () => {
+    const measures = await new MemoryInventoryMeasuresApi().countMeasures();
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(reply({ ['data']: measures }));
+
+    expect(
+      await httpInventoryMeasuresApi(fetchImpl).countMeasures({ period: 'this_week' }),
+    ).toEqual(measures);
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(
+      `${inventoryMeasurePaths.countMeasures}?period=this_week`,
+    );
+  });
+
+  it('#1278 TC5 says that the count measures could not be loaded when the route refuses', async () => {
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(reply({}, 403));
+
+    await expect(
+      httpInventoryMeasuresApi(fetchImpl).countMeasures({ period: 'this_week' }),
+    ).rejects.toThrow('The count measures could not be loaded.');
+  });
 });
