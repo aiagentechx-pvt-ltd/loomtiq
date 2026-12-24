@@ -58,3 +58,19 @@ describe('tracing with a collector that never answers', () => {
     );
   });
 });
+
+describe('tracing with a collector that refuses', () => {
+  it('#170 TC5 the log line names the code when the error has no message', async () => {
+    const refused = Object.assign(new AggregateError([]), { code: 'ECONNREFUSED' });
+    const logger = createLogger();
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
+    startTracing({ OTEL_EXPORTER_OTLP_ENDPOINT: 'http://127.0.0.1:4318' }, logger, () => ({
+      export: () => undefined,
+      shutdown: () => Promise.reject(refused),
+    }));
+
+    await stopTracing();
+
+    expect(warn).toHaveBeenCalledWith({ reason: 'ECONNREFUSED' }, 'Traces could not be sent.');
+  });
+});

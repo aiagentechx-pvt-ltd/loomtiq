@@ -91,12 +91,18 @@ function originOf(address: string | undefined): string | undefined {
   return address && URL.canParse(address) ? new URL(address).origin : undefined;
 }
 
-/** Logs the message, not the error: that can carry the collector's whole answer. */
+/** Logs the reason, not the error: that can carry the collector's whole answer. */
 function logExportFailure(logger: Logger, error: unknown): void {
-  logger.warn(
-    { reason: error instanceof Error ? error.message : typeof error },
-    'Traces could not be sent.',
-  );
+  logger.warn({ reason: reasonOf(error) }, 'Traces could not be sent.');
+}
+
+/** A host with two addresses that both refuse gives an error with a code and no message. */
+function reasonOf(error: unknown): string {
+  if (!(error instanceof Error)) {
+    return typeof error;
+  }
+  const { code } = error as NodeJS.ErrnoException;
+  return error.message || code || error.name;
 }
 
 function incomingRequests(): HttpInstrumentation {
