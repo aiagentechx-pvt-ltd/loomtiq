@@ -147,6 +147,25 @@ describe('createXlsxParser', () => {
     expect(table.rows[0]?.cells[0]).toBe('YARN-C');
   });
 
+  it.each<{ kind: string; value: ExcelJS.CellValue }>([
+    { kind: 'the number 0', value: 0 },
+    { kind: 'a formula that gives 0', value: { formula: 'C2', result: 0 } },
+    { kind: 'a formula that gives false', value: { formula: 'FALSE()', result: false } },
+  ])('#1305 TC1 refuses $kind in a cell with a date format', async ({ value }) => {
+    const table = await parseSheetWithRow([value, 'Yarn'], (sheet) => {
+      sheet.getCell('A2').numFmt = 'yyyy-mm-dd';
+    });
+    const [row] = applyMapping(
+      table,
+      { sourceSystem: 'sheet', entity: 'item', columns: [{ source: 'A', target: 'openedOn' }] },
+      [{ name: 'openedOn', type: 'date' }],
+      isoSpec,
+    );
+    expect(row?.issues).toMatchObject([{ field: 'openedOn', code: 'invalid' }]);
+    expect(row?.issues[0]?.message).toContain('not a valid date');
+    expect(row?.values).toEqual({});
+  });
+
   it('rejects a file that is not a workbook and a missing sheet', async () => {
     await expect(createXlsxParser().parse(Buffer.from('not a zip'))).rejects.toThrow(ImportParseError);
     const wb = new ExcelJS.Workbook();
