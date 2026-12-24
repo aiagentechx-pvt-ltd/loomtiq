@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { purchasingCommandErrors } from '@loomtiq/contracts';
+import { documentNumberErrors, purchasingCommandErrors } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import { executeCommand } from '@loomtiq/write';
 import {
@@ -22,6 +22,11 @@ import {
   orderLineOf,
   readAs,
 } from './command-fixture';
+import {
+  insertDeclaredPackage,
+  insertExpectedLine,
+  insertExpectedReceipt,
+} from './purchasing-fixtures';
 
 const directory = new Directory();
 const supplierId = directory.add('SUP-1');
@@ -111,6 +116,31 @@ async function saveReceipt(lineId: string, value: string, units: object[]) {
   );
 }
 
+/** Stores a package of another expected receipt that already has this code. */
+async function holdPackageCode(purchaseOrderLineId: string, packageCode: string): Promise<void> {
+  const at = home();
+  const writer = { tenant: at.tenant, branchId: at.branch.id };
+  await readAs(at.user, async (tx) => {
+    const expectedReceiptId = await insertExpectedReceipt(tx, writer);
+    const expectedReceiptLineId = await insertExpectedLine(tx, writer, {
+      expectedReceiptId,
+      purchaseOrderLineId,
+    });
+    await insertDeclaredPackage(tx, writer, {
+      expectedReceiptId,
+      expectedReceiptLineId,
+      packageCode,
+    });
+  });
+}
+
+function storedCounts(): Promise<{ receipts: number; packages: number }> {
+  return readAs(home().user, async (tx) => ({
+    receipts: (await tx.select().from(expectedReceipt)).length,
+    packages: (await tx.select().from(expectedReceiptUnit)).length,
+  }));
+}
+
 describe('saving an expected receipt keeps its declared packages', () => {
   let lineId: string;
 
@@ -198,6 +228,32 @@ describe('saving an expected receipt keeps its declared packages', () => {
       })),
     ).toEqual(countsBefore);
   });
+
+  it.each([
+    { units: ['R-1'], named: 'declared_package PKG-000001' },
+    { units: ['R-1', 'R-2', 'R-3'], named: 'declared_package PKG-000001 to PKG-000003' },
+  ])(
+    '#1118 TC2 refuses an expected receipt when a package code of $units is taken, and stores nothing',
+    async ({ units, named }) => {
+      await holdPackageCode(lineId, 'PKG-000001');
+      const before = await leftBehind(home().user);
+      const countsBefore = await storedCounts();
+
+      await expect(
+        saveReceipt(
+          lineId,
+          String(units.length * 4),
+          units.map((label) => packageOf(label, '4')),
+        ),
+      ).rejects.toMatchObject({
+        refusalCode: documentNumberErrors.numberTaken.code,
+        fields: [{ field: 'number', message: expect.stringContaining(`(${named})`) }],
+      });
+
+      expect(await storedCounts()).toEqual(countsBefore);
+      expect(await leftBehind(home().user)).toEqual(before);
+    },
+  );
 
   it('#36 TC1 stores a roll length and dye date as typed supplier attributes', async () => {
     const saved = await saveReceipt(lineId, '4', [

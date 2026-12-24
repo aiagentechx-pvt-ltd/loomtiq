@@ -1,5 +1,6 @@
 import { permissionKey } from '@loomtiq/auth';
 import {
+  documentNumberErrors,
   expectedReceiptResultSchema,
   inventoryCommandErrors,
   packingListErrors,
@@ -14,12 +15,14 @@ import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { allocate, allocateBlock } from '@loomtiq/numbering';
 import {
   isUniqueViolationOn,
+  refuseUniqueViolation,
   type AuditedRow,
   type CommandDefinition,
   type WriteStamp,
 } from '@loomtiq/write';
 import { expectedReceiptEdit, expectedReceiptSave } from '../domain/permissions';
 import {
+  DECLARED_PACKAGE_CODE_INDEX,
   insertDeclaredPackages,
   type NewDeclaredPackage,
   type NewDeclaredPackageAttribute,
@@ -292,6 +295,32 @@ function declaredAttributeRows(options: {
   return attributes;
 }
 
+/**
+ * Names the codes allocated to this save. PostgreSQL does not say which of them another package
+ * already has, so several codes are named as a range.
+ */
+function refuseTakenPackageCode(packages: readonly NewDeclaredPackage[]): never {
+  const firstCode = packages.at(0)?.packageCode;
+  const lastCode = packages.at(-1)?.packageCode;
+  const allocatedCodes = firstCode === lastCode ? firstCode : `${firstCode} to ${lastCode}`;
+  refuseWith(
+    documentNumberErrors.numberTaken,
+    'number',
+    `${DECLARED_PACKAGE_NUMBER} ${allocatedCodes}`,
+  );
+}
+
+/** Two number series can print one code, so a code another package has is refused by name. */
+async function insertPackagesOrRefuse(
+  tx: AppDatabase,
+  rows: Parameters<typeof insertDeclaredPackages>[1],
+): Promise<void> {
+  await refuseUniqueViolation(insertDeclaredPackages(tx, rows), {
+    constraint: DECLARED_PACKAGE_CODE_INDEX,
+    refuse: () => refuseTakenPackageCode(rows.packages),
+  });
+}
+
 /** Allocates package codes and writes every declared package of a new expected receipt. */
 async function storeDeclaredPackages(
   options: PurchasingCommandOptions,
@@ -340,7 +369,7 @@ async function storeDeclaredPackages(
   if (packages.some((row) => row.packageCode === '')) {
     throw new Error('declared_package allocateBlock returned fewer numbers than packages.');
   }
-  await insertDeclaredPackages(tx, {
+  await insertPackagesOrRefuse(tx, {
     packages,
     attributes: declaredAttributeRows({
       branchId: options.branchId,
