@@ -66,9 +66,10 @@ jobs:
       - name: Browser smoke test
         run: pnpm e2e
 
-      # The trace of each failed test: every step, the page and the network answers.
-      - name: Keep the traces of a failed run
-        if: failure()
+      # The trace of each failed attempt: every step, the page and the network answers. Also after a
+      # run that passed on its retry, so a flaky test is not lost.
+      - name: Keep the traces of failed attempts
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
           name: test-results
