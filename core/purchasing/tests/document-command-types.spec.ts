@@ -14,7 +14,7 @@ const idleOptions = {
 };
 
 describe('document command types', () => {
-  it('#530 TC3 names every command whose id comes from a document number', () => {
+  it("#530 TC3 the document command types are the import, save and submit commands' names", () => {
     const commands = [
       importPurchaseOrderCommand(idleOptions),
       saveExpectedReceiptCommand(idleOptions),

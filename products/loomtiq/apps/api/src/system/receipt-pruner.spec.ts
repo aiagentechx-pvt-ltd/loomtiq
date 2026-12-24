@@ -3,8 +3,8 @@ import { ReceiptPruneWorker } from './receipt-prune-worker';
 import { ReceiptPruner } from './receipt-pruner';
 
 const BATCH = 1_000;
-const MAX_ROWS = 20_000;
-const MAX_BATCHES = 20;
+const MAX_BATCHES = 10;
+const MAX_ROWS = MAX_BATCHES * BATCH;
 
 function prunerWith(
   pruneBatch: (tenantId: string, limit: number) => Promise<number>,

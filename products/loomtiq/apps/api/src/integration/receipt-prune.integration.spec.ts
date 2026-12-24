@@ -1,8 +1,9 @@
+import { pgSchema, text } from 'drizzle-orm/pg-core';
 import { permissionKey } from '@loomtiq/auth';
 import { uuidv7, withTenantTransaction } from '@loomtiq/db';
 import { createLocationCommand } from '@loomtiq/inventory';
 import { applyOrgSeed, useTestDatabase, type SeededTenant } from '@loomtiq/testing';
-import { executeCommand, pruneReceiptBatch } from '@loomtiq/write';
+import { executeCommand } from '@loomtiq/write';
 import { orgScopeResolver } from '@loomtiq/org';
 import { seedDemo } from '../demo/seed';
 import { commandCaller, freshCatalogue } from '../demo/seed-context';
@@ -14,6 +15,11 @@ const database = useTestDatabase();
 const RETENTION_DAYS = 90;
 const MAX_ROWS_PER_TENANT = 10_000;
 const MILLISECONDS_PER_DAY = 86_400_000;
+
+/** Read-only probe of the command types that still have a receipt. */
+const receiptProbe = pgSchema('write').table('command_receipt', {
+  commandType: text('command_type').notNull(),
+});
 
 describe('receipt pruning in the host', () => {
   beforeEach(async () => {
@@ -111,7 +117,7 @@ describe('receipt pruning in the host', () => {
     }
     await seedReceipts(tenant.id);
     const afterRetention = new Date(Date.now() + (RETENTION_DAYS + 10) * MILLISECONDS_PER_DAY);
-    await new ReceiptPruner({
+    const pass = await new ReceiptPruner({
       tenants: () => Promise.resolve([tenant.id]),
       pruneBatch: receiptBatchPruner(database.app, RETENTION_DAYS, () => afterRetention),
       maxRowsPerTenant: MAX_ROWS_PER_TENANT,
@@ -120,10 +126,12 @@ describe('receipt pruning in the host', () => {
     const kept = await withTenantTransaction(
       database.app,
       { tenantId: tenant.id, userId: uuidv7(), branchIds: [], companyIds: [] },
-      (tx) => pruneReceiptBatch(tx, afterRetention),
+      (tx) => tx.selectDistinct({ commandType: receiptProbe.commandType }).from(receiptProbe),
     );
-    // Each expected receipt of the demo seed was saved and submitted.
-    expect(kept).toBeGreaterThan(0);
-    expect(kept % 2).toBe(0);
+    expect(pass.deleted).toBeGreaterThan(0);
+    expect(kept.map((receipt) => receipt.commandType).sort()).toEqual([
+      'purchasing.save_expected_receipt',
+      'purchasing.submit_expected_receipt',
+    ]);
   });
 });

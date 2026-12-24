@@ -21,10 +21,11 @@ import {
 const RECEIPT_RETENTION_DAYS_MIN = 8;
 /** Six hours. */
 export const RECEIPT_PRUNE_INTERVAL_MINUTES_DEFAULT = 360;
-/** One hour and one week. */
+/** An hour to a week: a pass reads every tenant, so more often is load, and less often is a backlog. */
 const RECEIPT_PRUNE_INTERVAL_MINUTES_MIN = 60;
 const RECEIPT_PRUNE_INTERVAL_MINUTES_MAX = 10_080;
 export const RECEIPT_PRUNE_MAX_PER_TENANT_DEFAULT = 1_000;
+/** The most keeps one tenant's backlog from holding up the others in a pass. */
 const RECEIPT_PRUNE_MAX_PER_TENANT_MIN = 100;
 const RECEIPT_PRUNE_MAX_PER_TENANT_MAX = 10_000;
 
@@ -192,7 +193,10 @@ const envSchema = z
       .number()
       .int()
       .max(RECEIPT_PRUNE_INTERVAL_MINUTES_MAX)
-      .refine((minutes) => minutes === 0 || minutes >= RECEIPT_PRUNE_INTERVAL_MINUTES_MIN)
+      .refine(
+        (minutes) => minutes === 0 || minutes >= RECEIPT_PRUNE_INTERVAL_MINUTES_MIN,
+        `must be 0 (no pruning) or at least ${RECEIPT_PRUNE_INTERVAL_MINUTES_MIN} minutes`,
+      )
       .default(RECEIPT_PRUNE_INTERVAL_MINUTES_DEFAULT),
     /** Most receipts one prune pass deletes for one tenant; the next pass continues. */
     RECEIPT_PRUNE_MAX_PER_TENANT: z.coerce

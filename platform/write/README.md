@@ -23,6 +23,7 @@ The envelope schemas are also exported from `@loomtiq/write/envelope` so a web a
 | Receipt | One row in `write.command_receipt` keyed by `(tenant_id, command_id)` |
 | Payload hash | SHA-256 of the validated command as canonical JSON |
 | Retention window | How long a receipt is kept: 90 days from `created_at`. A receipt exactly at the cut-off stays |
+| Kept command type | A `module.name` in `keepCommandTypes`: its receipts are never pruned, because its id can arrive again at any time |
 | Replay | Same `commandId` and hash: return the stored result |
 | Idempotency conflict | Same `commandId`, different hash or command type |
 | Retryable conflict | `write_conflict_retry` (409): the database rolled the write back to let a concurrent one finish. It is not a judged answer, so `readCommandRefusal` throws `CommandNotJudgedError` with outcome `notJudged` |
@@ -38,7 +39,7 @@ The envelope schemas are also exported from `@loomtiq/write/envelope` so a web a
 | `idempotency_conflict` on what looks like a retry | The validated body changed (including defaults), or the command type (`module.name`) differs |
 | Replay returns a thrown Error naming the command id | The stored `result` no longer matches `resultSchema` |
 | Handler ran twice for one id | The first call never inserted a receipt (it threw); that is expected |
-| A retry long after the first call ran the command again | The receipt was older than the retention window and `pruneReceiptBatch` deleted it; the command itself must reject a repeat (a unique key on its document) |
+| A retry long after the first call ran the command again | The receipt was older than the retention window and `pruneReceiptBatch` deleted it; the command itself must reject a repeat (a unique key on its document). If its id comes from a document number, list it in the host's `keepCommandTypes` |
 | `write_conflict_retry` keeps coming back for one pair of commands | They lock the same rows in opposite order. The error's `cause` is the driver error; take the locks in one sorted order in the module |
 | `AUTH-005` on a known id | Permission is checked before replay, so a result is never leaked |
 | A nested command fails with `idempotency_conflict` | The inner `commandId` was already used with other content |
