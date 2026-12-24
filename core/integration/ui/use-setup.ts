@@ -22,21 +22,15 @@ function togglePauseCommand(connection: Connection): SetupCommand {
 /** The opened connection, its commands and its test, one at a time: `isLocked` while one runs. */
 export function useSetup(api: IntegrationApi, connectionId: string | null) {
   const { state, changeDraft, reopen, reload, refresh } = useOpenedConnection(api, connectionId);
-  const test = useConnectionTest(api);
   const [problems, setProblems] = useState<DraftProblems>({});
   const opened = state.kind === 'ready' ? state.opened : null;
+  const test = useConnectionTest(api, opened?.connection ?? null);
   const commands = useSetupCommands(api, async (command, result) => {
-    const isOnlyChange = result.version === (opened?.connection?.version ?? 0) + 1;
-    if (opened === null || command.kind === 'create' || command.kind === 'edit') {
-      test.clear();
-      await reopen(result.connectionId);
+    if (opened !== null && (command.kind === 'state' || command.kind === 'flow')) {
+      await refresh(opened, result);
       return;
     }
-    if (!isOnlyChange) {
-      // Someone else may have saved other settings than the ones tested.
-      test.clear();
-    }
-    await refresh(opened, result);
+    await reopen(result.connectionId);
   });
 
   function run(command: SetupCommand) {
@@ -58,7 +52,6 @@ export function useSetup(api: IntegrationApi, connectionId: string | null) {
   function dropChanges(openedId: string) {
     setProblems({});
     commands.clearProblem();
-    test.clear();
     reload(openedId);
   }
 

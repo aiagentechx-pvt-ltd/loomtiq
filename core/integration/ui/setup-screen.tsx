@@ -138,7 +138,7 @@ function SetupForm({
             isRunning={test.isRunning}
             isLocked={setup.isLocked}
             offReasonKey={testOffReason(connection, isDraftChanged(draft, connection), canSave)}
-            onRun={() => connection !== null && void test.run(connection.connectionId)}
+            onRun={() => connection !== null && void test.run(connection)}
           />
         }
       />

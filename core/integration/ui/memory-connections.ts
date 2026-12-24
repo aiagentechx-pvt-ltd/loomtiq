@@ -24,7 +24,7 @@ interface ChangeCommand {
 }
 
 /** What the server says of a folder that does not fit; null when it does. */
-function setupRefusal(connection: Connection) {
+function folderRefusal(connection: Connection) {
   return RELATIVE_FOLDER.test(connection.settings['folder'] ?? '')
     ? null
     : writeRefusal(integrationSetupErrors.settingsInvalid, 'settings.folder');
@@ -105,7 +105,7 @@ export class MemoryConnections {
     connection: Connection,
   ): IntegrationWriteResult<ConnectionResult> {
     const { connectionId, version } = connection;
-    const refusal = setupRefusal(connection);
+    const refusal = folderRefusal(connection);
     if (refusal !== null) {
       return refusal;
     }

@@ -128,12 +128,19 @@ describe('connection setup', () => {
     ).toBeInTheDocument();
   });
 
-  it('#503 TC3 switches a flow on, and one the adapter lacks cannot be switched', async () => {
+  it('#503 TC3 a flow the adapter lacks cannot be switched', async () => {
+    renderSetup();
+    await savedPage();
+
+    expect(flowSwitch('Stock status change')).toBeDisabled();
+    expect(screen.getByText(/this adapter cannot send it/)).toBeInTheDocument();
+  });
+
+  it('#503 TC3 switches a flow on', async () => {
     const { api } = renderSetup();
     const switchFlow = vi.spyOn(api, 'switchFlow');
     await savedPage();
 
-    expect(flowSwitch('Stock status change')).toBeDisabled();
     expect(flowSwitch('Stock adjustment')).not.toBeChecked();
     await userEvent.click(flowSwitch('Stock adjustment'));
 
@@ -224,6 +231,54 @@ describe('connection setup', () => {
     expect(card).toHaveTextContent('Last test 1 Dec 2026, 10:20');
   });
 
+  it('#503 TC4 announces the result, and Run test keeps its place while it runs', async () => {
+    const { api } = renderSetup();
+    let answer: () => void = () => undefined;
+    vi.spyOn(api, 'testConnection').mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = () =>
+          void new MemoryIntegrationApi({ withSampleConnections: true })
+            .testConnection(connectionId)
+            .then(resolve);
+      }),
+    );
+    await savedPage();
+    const card = screen.getByRole('region', { name: 'Test connection' });
+    const status = within(card).getByRole('status');
+
+    await press('Run test');
+    expect(within(card).getByRole('button')).toBeEnabled();
+    expect(within(card).getByRole('button')).toHaveAttribute('aria-busy', 'true');
+    expect(button('Save changes')).toBeDisabled();
+    answer();
+
+    expect(await within(status).findByText('A file can be written')).toBeInTheDocument();
+  });
+
+  it("#503 TC4 drops the result once another person's settings are shown", async () => {
+    const { api } = renderSetup();
+    await savedPage();
+    await press('Run test');
+    await screen.findByText('A file can be written');
+    const { rows } = await api.connections();
+    const saved = rows.find((row) => row.connectionId === connectionId);
+    if (!saved) {
+      throw new Error(`The sample has no connection ${connectionId}.`);
+    }
+    await api.editConnection({
+      ...saved,
+      commandId: otherCommandId,
+      settings: { ...saved.settings, folder: 'moved' },
+    });
+
+    await userEvent.click(flowSwitch('Stock adjustment'));
+
+    await waitFor(() =>
+      expect(screen.getByRole('textbox', { name: /^Folder/ })).toHaveValue('moved'),
+    );
+    expect(screen.queryByText('A file can be written')).not.toBeInTheDocument();
+  });
+
   it('#503 TC4 says when no result arrived', async () => {
     const { api } = renderSetup();
     vi.spyOn(api, 'testConnection').mockRejectedValue(new Error('No answer in time'));
@@ -252,8 +307,6 @@ describe('connection setup', () => {
   it('#503 TC4 discarded changes cannot be saved while the connection is read again', async () => {
     const { api } = renderSetup();
     await savedPage();
-    await press('Run test');
-    await screen.findByText('A file can be written');
     await retype(/^Name/, 'Renamed system');
     vi.spyOn(api, 'connections').mockReturnValueOnce(new Promise(() => undefined));
 
@@ -322,6 +375,22 @@ describe('connection setup', () => {
     for (const field of [...screen.getAllByRole('textbox'), ...screen.getAllByRole('checkbox')]) {
       expect(field).toHaveAccessibleName();
     }
+  });
+
+  it('#503 TC1 another connection starts without what was typed for the last one', async () => {
+    const { api, rerender } = renderSetup();
+    await savedPage();
+    await retype(/^Name/, 'Renamed system');
+
+    rerender(
+      <UiKitProvider timeZone="UTC" colorScheme="light">
+        <SetupScreen api={api} connectionId={integrationSampleIds.failingConnection} canSave />
+      </UiKitProvider>,
+    );
+
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    await screen.findByRole('heading', { name: 'System connection: Second system' });
+    expect(screen.getByRole('textbox', { name: /^Name/ })).toHaveValue('Second system');
   });
 
   it('#503 TC6 a user who may only look can change nothing', async () => {
