@@ -14,7 +14,7 @@ import { addDecimal, compareDecimal } from '@loomtiq/decimal';
 import { AuthError, AuthErrorCode, permissionKey } from '@loomtiq/auth';
 import { allocate } from '@loomtiq/numbering';
 import {
-  isUniqueViolation,
+  isUniqueViolationOn,
   WriteError,
   WriteErrorCode,
   writeErrorMessage,
@@ -25,12 +25,18 @@ import {
 } from '@loomtiq/write';
 import { requestSave } from '../domain/permissions';
 import { findOpenRequestNumberOnKeys } from '../infra/disposition-repository';
-import { insertInspectionRequest, type NewInspectionRequest } from '../infra/request-repository';
+import {
+  INSPECTION_REQUEST_NUMBER_INDEX,
+  INSPECTION_REQUEST_SOURCE_LINE_INDEX,
+  insertInspectionRequest,
+  type NewInspectionRequest,
+} from '../infra/request-repository';
 import {
   insertRequestStockKeys,
   type RequestStockKey,
 } from '../infra/request-stock-key-repository';
 import { DecisionRefusal } from './decision-refusal';
+import { NumberTakenRefusal } from './number-taken-refusal';
 import type { NamedRecord, QualityPorts } from './ports';
 
 export const INSPECTION_REQUEST_NUMBER_TYPE = 'inspection_request';
@@ -236,7 +242,10 @@ async function storeRequest(
   try {
     await insertInspectionRequest(session.tx, session.stamp, row);
   } catch (error) {
-    if (isUniqueViolation(error)) {
+    if (isUniqueViolationOn(error, INSPECTION_REQUEST_NUMBER_INDEX)) {
+      throw new NumberTakenRefusal(`${INSPECTION_REQUEST_NUMBER_TYPE} ${row.number}`);
+    }
+    if (isUniqueViolationOn(error, INSPECTION_REQUEST_SOURCE_LINE_INDEX)) {
       refuse([{ field: 'sourceDocument', message: REQUEST_EXISTS_MESSAGE }]);
     }
     throw error;

@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { gatePassCode, gatePassErrors } from '@loomtiq/contracts';
+import { documentNumberErrors, gatePassCode, gatePassErrors } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import { saveSeries } from '@loomtiq/numbering';
 import { asUser } from '@loomtiq/testing';
@@ -18,7 +18,7 @@ import {
   optionsFor,
   readAs,
 } from './command-fixture';
-import { insertExpectedReceipt } from './purchasing-fixtures';
+import { insertExpectedReceipt, insertPass } from './purchasing-fixtures';
 
 const directory = new Directory();
 
@@ -118,6 +118,18 @@ describe('purchasing gate pass issue', () => {
     });
     const forRacing = (await storedPasses()).filter((pass) => pass.expectedReceiptId === racing);
     expect(forRacing).toHaveLength(1);
+  });
+
+  it('#370 TC3 refuses a gate pass whose number another pass holds, and stores none', async () => {
+    const at = home();
+    await readAs(at.user, (tx) =>
+      insertPass(tx, { tenant: at.tenant, branchId: at.branch.id }, { number: 'GP-00001' }),
+    );
+    await expect(issue(issueBody(await receiptWithStatus('submitted')))).rejects.toMatchObject({
+      refusalCode: documentNumberErrors.numberTaken.code,
+      fields: [{ field: 'number', message: expect.stringContaining('gate_pass GP-00001') }],
+    });
+    expect(await storedPasses()).toHaveLength(1);
   });
 
   it('RCV-T08 TC3 refuses a draft, voided or received expected receipt', async () => {

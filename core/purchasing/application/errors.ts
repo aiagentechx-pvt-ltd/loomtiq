@@ -1,5 +1,6 @@
 import { AuthError, AuthErrorCode } from '@loomtiq/auth';
 import {
+  documentNumberErrors,
   gatePassErrors,
   orderImportErrors,
   packageWeightErrors,
@@ -25,6 +26,7 @@ type PurchasingCommandError =
   | (typeof packageWeightErrors)[keyof typeof packageWeightErrors]
   | (typeof gatePassErrors)[keyof typeof gatePassErrors]
   | (typeof receivedUnitErrors)[keyof typeof receivedUnitErrors]
+  | (typeof documentNumberErrors)[keyof typeof documentNumberErrors]
   | (typeof supplierPortalErrors)['supplierNotYours' | 'notASupplierUser'];
 
 /** Union of every `purchasingCommandErrors[*].code`. */

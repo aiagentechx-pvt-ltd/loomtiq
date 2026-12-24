@@ -1,6 +1,7 @@
 import { permissionKey } from '@loomtiq/auth';
 import {
   confirmPurchaseOrderSchema,
+  documentNumberErrors,
   inventoryCommandErrors,
   itemMasterMessages,
   orderImportErrors,
@@ -13,15 +14,22 @@ import {
 } from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { allocate } from '@loomtiq/numbering';
-import { isUniqueViolationOn, type CommandDefinition } from '@loomtiq/write';
+import {
+  isUniqueViolationOn,
+  refuseUniqueViolation,
+  type CommandDefinition,
+  type WriteStamp,
+} from '@loomtiq/write';
 import { purchaseOrderApprove, purchaseOrderSave } from '../domain/permissions';
 import {
   confirmPurchaseOrderRow,
   findPurchaseOrder,
   insertPurchaseOrder,
+  PURCHASE_ORDER_NUMBER_INDEX,
   PURCHASE_ORDER_LINE_PRIMARY_KEY,
   PURCHASE_ORDER_SOURCE_INDEX,
   type NewPurchaseOrderLine,
+  type PurchaseOrderRecord,
 } from '../infra/purchase-order-repository';
 import { assertBranchInScope, invalid, notFound, refuseWith, versionConflict } from './errors';
 import type { PurchasingCommandOptions } from './options';
@@ -156,6 +164,28 @@ export function savePurchaseOrderCommand(
   };
 }
 
+async function storeConfirmation(
+  tx: AppDatabase,
+  confirmation: { order: PurchaseOrderRecord; number: string; stamp: WriteStamp },
+): Promise<void> {
+  const { order, number, stamp } = confirmation;
+  const written = await refuseUniqueViolation(
+    confirmPurchaseOrderRow(tx, { current: order, number, stamp }),
+    {
+      constraint: PURCHASE_ORDER_NUMBER_INDEX,
+      refuse: () =>
+        refuseWith(
+          documentNumberErrors.numberTaken,
+          'number',
+          `${PURCHASE_ORDER_NUMBER} ${number}`,
+        ),
+    },
+  );
+  if (written === 'conflict') {
+    throw versionConflict(order);
+  }
+}
+
 export function confirmPurchaseOrderCommand(
   options: PurchasingCommandOptions,
 ): CommandDefinition<ConfirmPurchaseOrderInput, PurchaseOrderResult> {
@@ -182,10 +212,7 @@ export function confirmPurchaseOrderCommand(
         companyId: options.companyId,
         documentType: PURCHASE_ORDER_NUMBER,
       });
-      const written = await confirmPurchaseOrderRow(tx, { current: order, number, stamp });
-      if (written === 'conflict') {
-        throw versionConflict(order);
-      }
+      await storeConfirmation(tx, { order, number, stamp });
       return {
         result: {
           commandId: input.commandId,

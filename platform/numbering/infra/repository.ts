@@ -1,4 +1,4 @@
-import { sql, type SQL } from 'drizzle-orm';
+import { eq, sql, type SQL } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
 import { numberSeries } from './schema';
 
@@ -31,6 +31,20 @@ export async function upsertSeries(
       ],
       set: settings,
     });
+}
+
+/** Every series of a document type in the caller's scope: row-level security hides other companies. */
+export async function findSeriesOfType(tx: AppDatabase, documentType: string) {
+  return tx
+    .select({
+      companyId: numberSeries.companyId,
+      branchId: numberSeries.branchId,
+      fiscalYearLabel: numberSeries.fiscalYearLabel,
+      prefix: numberSeries.prefix,
+      template: numberSeries.template,
+    })
+    .from(numberSeries)
+    .where(eq(numberSeries.documentType, documentType));
 }
 
 export interface BumpedCounter {

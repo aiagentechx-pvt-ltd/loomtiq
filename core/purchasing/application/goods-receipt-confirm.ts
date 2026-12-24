@@ -1,6 +1,7 @@
 import { permissionKey } from '@loomtiq/auth';
 import {
   confirmGoodsReceiptSchema,
+  documentNumberErrors,
   goodsReceiptResultSchema,
   packageWeightErrors,
   purchasingCommandErrors,
@@ -14,9 +15,11 @@ import { allocate } from '@loomtiq/numbering';
 import type { AppDatabase } from '@loomtiq/db';
 import {
   deriveCommandId,
+  refuseUniqueViolation,
   type AuditedRow,
   type CommandDefinition,
   type CommandSession,
+  type WriteStamp,
 } from '@loomtiq/write';
 import { checkTolerance } from '../domain/receipt-tolerance';
 import { differenceNeedsDiscrepancy } from '../domain/line-difference';
@@ -25,6 +28,7 @@ import { deriveUnloading } from '../domain/unloading-state';
 import {
   findDiscrepancies,
   findGoodsReceiptLines,
+  GOODS_RECEIPT_NUMBER_INDEX,
   moveGoodsReceipt,
   type GoodsReceiptRecord,
 } from '../infra/goods-receipt-repository';
@@ -298,6 +302,30 @@ function confirmedAudit(
   };
 }
 
+async function storeConfirmation(
+  tx: AppDatabase,
+  confirmation: {
+    receipt: GoodsReceiptRecord;
+    number: string;
+    movementId: string | null;
+    stamp: WriteStamp;
+  },
+): Promise<void> {
+  const { receipt, number, movementId, stamp } = confirmation;
+  const change = { status: 'confirmed', number, movementId } as const;
+  const written = await refuseUniqueViolation(
+    moveGoodsReceipt(tx, { current: receipt, change, stamp }),
+    {
+      constraint: GOODS_RECEIPT_NUMBER_INDEX,
+      refuse: () =>
+        refuseWith(documentNumberErrors.numberTaken, 'number', `${GOODS_RECEIPT_NUMBER} ${number}`),
+    },
+  );
+  if (written === 'conflict') {
+    throw staleDraft(receipt);
+  }
+}
+
 export function confirmGoodsReceiptCommand(
   options: PurchasingCommandOptions,
 ): CommandDefinition<ConfirmGoodsReceiptInput, GoodsReceiptResult> {
@@ -330,14 +358,7 @@ export function confirmGoodsReceiptCommand(
         number,
         toPost,
       });
-      const written = await moveGoodsReceipt(tx, {
-        current: receipt,
-        change: { status: 'confirmed', number, movementId },
-        stamp,
-      });
-      if (written === 'conflict') {
-        throw staleDraft(receipt);
-      }
+      await storeConfirmation(tx, { receipt, number, movementId, stamp });
       const chargeAudit = await recordWaitingCharge(options, tx, { receipt, stamp });
       return {
         result: {

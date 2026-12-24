@@ -10,6 +10,7 @@ import {
   receivingSamplePeople,
 } from '@loomtiq/purchasing/ui';
 import { WriteErrorCode, writeErrorMessage } from '@loomtiq/write/envelope';
+import { expectKitTable } from './kit-table-assertions';
 import { chooseArrival, openUpload, renderBoard, uploadNamed } from './packing-list-fixtures';
 
 afterEach(() => {
@@ -223,16 +224,7 @@ describe('packing list upload', () => {
       await chooseArrival('2026-12-10');
       await uploadNamed(packingListSampleFiles.clean);
 
-      const table = await screen.findByRole('table', { name });
-
-      expect(table).toHaveClass('lq-plan-table');
-      expect(within(screen.getByRole('region', { name })).getByRole('table')).toBe(table);
-      const headings = within(table).getAllByRole('columnheader');
-      const isAtTheEnd = (cell: Element) => cell.classList.contains('lq-qty');
-      expect(headings.filter(isAtTheEnd).map((heading) => heading.textContent)).toEqual(numbers);
-      const [firstRow] = within(table).getAllByRole('row').slice(1);
-      const cells = [...(firstRow?.children ?? [])];
-      expect(cells.map(isAtTheEnd)).toEqual(headings.map(isAtTheEnd));
+      await expectKitTable(name, numbers);
     },
   );
 

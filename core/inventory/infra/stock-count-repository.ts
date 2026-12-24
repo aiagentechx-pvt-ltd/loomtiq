@@ -210,6 +210,8 @@ export async function findStockToCount(
   }));
 }
 
+export const STOCK_COUNT_NUMBER_INDEX = 'stock_count_tenant_number_uidx';
+
 /** Stores the count, its places, items and snapshot lines. Places and lines go in chunks. */
 export async function insertStockCount(
   tx: AppDatabase,

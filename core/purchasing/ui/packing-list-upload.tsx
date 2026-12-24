@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import type { PackingListMapping, PackingListPreview } from '@loomtiq/contracts';
 import {
   Button,
@@ -9,13 +9,14 @@ import {
   InlineAlert,
   LookupSelect,
   PlainDateField,
-  Select,
   Stack,
   TextField,
   useIntentCommandId,
   type SelectOption,
 } from '@loomtiq/ui/form';
-import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
+import { useMessages } from '@loomtiq/ui/shell';
+import { ImportFileField } from './import-file-field';
+import { NamedSelect } from './named-select';
 import {
   canImport,
   mappingFieldLabels,
@@ -23,7 +24,6 @@ import {
   packingListDateFormatOptions,
   packingListDecimalOptions,
 } from './packing-list-upload-logic';
-import { PackingListFileField } from './packing-list-file-field';
 import { PackingListPreviewTable } from './packing-list-preview-table';
 import { PackingListReplace, type ReplaceReceiptApi } from './packing-list-replace';
 import {
@@ -122,33 +122,6 @@ function HeaderFields(props: {
   );
 }
 
-/** A `Select` under its visible name. `LookupSelect` would hand back a plain string, not the option's type. */
-function NamedSelect<T extends string>(props: {
-  labelKey: MessageKey;
-  value: T;
-  options: readonly SelectOption<T>[];
-  disabled: boolean;
-  onChange: (value: T) => void;
-}) {
-  const t = useMessages();
-  const id = useId();
-  return (
-    <div className="lq-field">
-      <label className="lq-field-label" htmlFor={id}>
-        {t(props.labelKey)}
-      </label>
-      <Select
-        id={id}
-        aria-label={t(props.labelKey)}
-        value={props.value}
-        disabled={props.disabled}
-        options={props.options}
-        onChange={props.onChange}
-      />
-    </div>
-  );
-}
-
 function FileFields(props: {
   draft: PackingListDraft;
   file: File | null;
@@ -158,7 +131,12 @@ function FileFields(props: {
 }) {
   return (
     <>
-      <PackingListFileField file={props.file} disabled={props.disabled} onFile={props.onFile} />
+      <ImportFileField
+        labelKey="purchasing.packingListUpload.file"
+        file={props.file}
+        disabled={props.disabled}
+        onFile={props.onFile}
+      />
       <NamedSelect
         labelKey="purchasing.packingListUpload.decimalSeparator"
         value={props.draft.decimalSeparator}

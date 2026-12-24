@@ -1,4 +1,5 @@
 import { eq } from 'drizzle-orm';
+import { documentNumberErrors } from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import {
   asUser,
@@ -7,7 +8,7 @@ import {
   type SeededTenant,
   type TenantIsolationSubject,
 } from '@loomtiq/testing';
-import { executeCommand } from '@loomtiq/write';
+import { executeCommand, WriteError } from '@loomtiq/write';
 import { decideDispositionCommand } from '../../application/decide-disposition';
 import type { InspectionRequested } from '../../application/ports';
 import { insertInspectionRequest } from '../../infra/request-repository';
@@ -193,6 +194,48 @@ describe('inspection request', () => {
     };
     const next = await create(clerk(), requestBody({ sourceDocument: otherLine }));
     expect((await storedRequest(next.data.requestId))?.number).toBe('INSP-00002');
+  });
+
+  it('#1118 TC1 refuses a request whose number another request holds, and stores none', async () => {
+    const heldId = uuidv7();
+    await asUser(database, clerk(), (tx) =>
+      insertRow(
+        tx,
+        { tenant: home(), branchId: branchOf(home(), 0).id },
+        { id: heldId, number: 'INSP-00001' },
+      ),
+    );
+
+    const refusal: unknown = await create(clerk(), requestBody()).catch((error: unknown) => error);
+
+    if (!(refusal instanceof WriteError)) {
+      throw new Error(`expected a refusal, got ${String(refusal)}`);
+    }
+    expect(refusal.status).toBe(422);
+    expect(refusal.toBody()).toMatchObject({
+      code: documentNumberErrors.numberTaken.code,
+      message: documentNumberErrors.numberTaken.message,
+      fields: [
+        { field: 'number', message: expect.stringContaining('inspection_request INSP-00001') },
+      ],
+    });
+    const stored = await asUser(database, clerk(), (tx) =>
+      tx.select({ id: inspectionRequest.id }).from(inspectionRequest),
+    );
+    expect(stored).toEqual([{ id: heldId }]);
+  });
+
+  it('#1118 TC1 still says that a request exists when the source document line has one', async () => {
+    await create(clerk(), requestBody());
+
+    await expect(create(clerk(), requestBody())).rejects.toMatchObject({
+      fields: [
+        {
+          field: 'sourceDocument',
+          message: 'An inspection request already exists for this document line.',
+        },
+      ],
+    });
   });
 
   it('PUSH-T04c TC1 tells the inspectors once after the request commits, not on a refusal or a replay', async () => {

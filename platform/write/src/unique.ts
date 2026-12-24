@@ -38,3 +38,18 @@ export function isUniqueViolationOn(
     );
   });
 }
+
+/** Runs a write. A violation of `constraint` calls `refuse`; any other error passes through. */
+export async function refuseUniqueViolation<Result>(
+  write: Promise<Result>,
+  { constraint, refuse }: { readonly constraint: string; readonly refuse: () => never },
+): Promise<Result> {
+  try {
+    return await write;
+  } catch (error) {
+    if (isUniqueViolationOn(error, constraint)) {
+      refuse();
+    }
+    throw error;
+  }
+}

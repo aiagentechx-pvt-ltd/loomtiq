@@ -43,6 +43,9 @@ export interface NewDeclaredPackageAttribute {
   valueBool: boolean | null;
 }
 
+/** One declared package per package code in a tenant. */
+export const DECLARED_PACKAGE_CODE_INDEX = 'expected_receipt_unit_package_code_uidx';
+
 async function insertInChunks<Row>(
   rows: readonly Row[],
   insertChunk: (chunk: Row[]) => Promise<unknown>,

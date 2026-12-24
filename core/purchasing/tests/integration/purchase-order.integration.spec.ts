@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm';
 import {
+  documentNumberErrors,
   itemMasterMessages,
   purchasingCommandErrors,
   inventoryCommandErrors,
@@ -22,6 +23,7 @@ import {
   orderBody,
   readAs,
 } from './command-fixture';
+import { insertOrder } from './purchasing-fixtures';
 
 const directory = new Directory();
 const supplierId = directory.add('SUP-1');
@@ -111,6 +113,20 @@ describe('purchasing purchase order commands', () => {
     await confirmOrder(third.data.purchaseOrderId, 1);
     expect((await storedOrder(second.data.purchaseOrderId)).order?.number).toBeNull();
     expect((await storedOrder(third.data.purchaseOrderId)).order?.number).toBe('PO-00002');
+  });
+
+  it('#370 TC3 refuses to confirm an order whose number another order holds, and leaves it a draft', async () => {
+    const at = home();
+    await readAs(at.user, (tx) =>
+      insertOrder(tx, { tenant: at.tenant, branchId: at.branch.id }, { number: 'PO-00001' }),
+    );
+    const saved = await saveOrder(orderBody(parties));
+    await expect(confirmOrder(saved.data.purchaseOrderId, 1)).rejects.toMatchObject({
+      refusalCode: documentNumberErrors.numberTaken.code,
+      fields: [{ field: 'number', message: expect.stringContaining('purchase_order PO-00001') }],
+    });
+    const stored = await storedOrder(saved.data.purchaseOrderId);
+    expect(stored.order).toMatchObject({ status: 'draft', number: null, version: 1 });
   });
 
   it('PUR-T03 TC2 replays the same command once and refuses a changed body', async () => {

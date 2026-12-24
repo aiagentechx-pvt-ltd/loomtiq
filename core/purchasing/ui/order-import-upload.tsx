@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ChangeEvent } from 'react';
+import { useRef, useState } from 'react';
 import type { OrderImportCommitResult, PurchaseOrderImportPreview } from '@loomtiq/contracts';
 import {
   Button,
@@ -7,10 +7,12 @@ import {
   ErrorState,
   FormDialog,
   InlineAlert,
-  Select,
+  Stack,
   TextField,
 } from '@loomtiq/ui/form';
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
+import { ImportFileField } from './import-file-field';
+import { NamedSelect } from './named-select';
 import { OrderImportPreviewTable } from './order-import-preview-table';
 import {
   canCommitOrderImport,
@@ -41,17 +43,11 @@ const commitOutcomeKeys = {
 function FileFields(props: {
   draft: Draft;
   file: File | null;
-  fileInputId: string;
   onDraft: (draft: Draft) => void;
   onFile: (file: File | null) => void;
   onDownload: () => void;
 }) {
   const t = useMessages();
-  function chooseFile(event: ChangeEvent<HTMLInputElement>) {
-    const next = event.target.files?.[0] ?? null;
-    event.target.value = '';
-    props.onFile(next);
-  }
   return (
     <>
       <TextField
@@ -63,29 +59,24 @@ function FileFields(props: {
           props.onDraft({ ...props.draft, sourceSystemKey });
         }}
       />
-      <Button onClick={props.onDownload}>{t('purchasing.orderImport.downloadTemplate')}</Button>
-      <div className="lq-field">
-        <label className="lq-field-label" htmlFor={props.fileInputId}>
-          {t('purchasing.orderImport.file')}
-        </label>
-        <input
-          id={props.fileInputId}
-          type="file"
-          accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
-          onChange={chooseFile}
-        />
-        {props.file ? <p>{props.file.name}</p> : null}
+      <div className="lq-actions">
+        <Button onClick={props.onDownload}>{t('purchasing.orderImport.downloadTemplate')}</Button>
       </div>
-      <Select
-        aria-label={t('purchasing.orderImport.decimalSeparator')}
+      <ImportFileField
+        labelKey="purchasing.orderImport.file"
+        file={props.file}
+        onFile={props.onFile}
+      />
+      <NamedSelect
+        labelKey="purchasing.orderImport.decimalSeparator"
         value={props.draft.decimalSeparator}
         options={packingListDecimalOptions}
         onChange={(decimalSeparator) => {
           props.onDraft({ ...props.draft, decimalSeparator });
         }}
       />
-      <Select
-        aria-label={t('purchasing.orderImport.dateFormat')}
+      <NamedSelect
+        labelKey="purchasing.orderImport.dateFormat"
         value={props.draft.dateFormat}
         options={packingListDateFormatOptions}
         onChange={(dateFormat) => {
@@ -259,7 +250,6 @@ function useOrderImportUpload(props: OrderImportUploadProps) {
 /** Upload dialog: template, source system, preview of rows and orders, then commit. */
 export function OrderImportUpload(props: OrderImportUploadProps) {
   const t = useMessages();
-  const fileInputId = useId();
   const upload = useOrderImportUpload(props);
   return (
     <FormDialog
@@ -273,17 +263,18 @@ export function OrderImportUpload(props: OrderImportUploadProps) {
       }}
       onCancel={props.onClose}
     >
-      <FileFields
-        draft={upload.draft}
-        file={upload.file}
-        fileInputId={fileInputId}
-        onDraft={upload.applyDraft}
-        onFile={upload.onFileChosen}
-        onDownload={() => {
-          void upload.downloadTemplate();
-        }}
-      />
-      <PreviewBody preview={upload.preview} failure={upload.failure} file={upload.file} />
+      <Stack gap="small">
+        <FileFields
+          draft={upload.draft}
+          file={upload.file}
+          onDraft={upload.applyDraft}
+          onFile={upload.onFileChosen}
+          onDownload={() => {
+            void upload.downloadTemplate();
+          }}
+        />
+        <PreviewBody preview={upload.preview} failure={upload.failure} file={upload.file} />
+      </Stack>
     </FormDialog>
   );
 }

@@ -51,7 +51,17 @@ The package returns the rendered number only. Document tables keep their own uni
 | `{company}`            | `companyCode` passed to `allocate`                     |
 | `{seq}`, `{seq:6}`     | the sequence, optionally zero-padded to 1 to 18 digits |
 
-Other text is literal: letters, digits, space and `/ - _ . # :`. A template needs exactly one `{seq}`. `saveSeries` validates it when saved (unknown tokens, unmatched braces, `{fy}` on a series with no fiscal year, a fixed part longer than `maxLength`). A branch, company or fiscal year the template needs but the caller did not pass is `missing_context`. Every allocation checks `maxLength` again, because branch codes vary, and refuses with `number_too_long`.
+Other text is literal: letters, digits, space and `/ - _ . # :`. A template needs exactly one `{seq}`. `saveSeries` validates it when saved (unknown tokens, unmatched braces, `{fy}` on a series with no fiscal year, a fiscal year with no `{fy}`, a fixed part longer than `maxLength`). A branch, company or fiscal year the template needs but the caller did not pass is `missing_context`. Every allocation checks `maxLength` again, because branch codes vary, and refuses with `number_too_long`.
+
+Document numbers are unique per tenant, while a series belongs to one company, branch and fiscal year. So `saveSeries` also refuses a template that can print the numbers of another series of the same document type (`template_clash`). Two series are kept apart by their fixed text, by `{company}` or `{branch}` in both templates, or by `{fy}` within one company. Padding does not keep them apart, and neither do digits next to `{seq}`: `MR{seq}` and `MR1{seq}` both print `MR11`. The check may refuse two series that padding or their years would keep apart in practice; choose another prefix then.
+
+The check does not catch everything:
+
+- It sees only the companies in the caller's scope, and two saves at the same moment do not see each other.
+- It does not know branch and company codes, so it misses one typed as text (`MR/KNIT/{seq}` and `MR/{branch}/{seq}`) and one that runs into the sequence (`{branch}{seq}`).
+- It misses two templates with the sequence in a different place (`{seq}/{fy:yy}` and `{fy:yy}/{seq}`).
+
+A document module must therefore turn a violation of its unique number index into the refusal `documentNumberErrors.numberTaken` of `@loomtiq/contracts`.
 
 Saving a series again changes its template, prefix and limit and leaves the counter alone. Failures are `NumberingError` with a stable `code`.
 
@@ -66,4 +76,4 @@ pnpm exec nx run platform-numbering:test --output-style=static
 pnpm exec nx run platform-numbering:integration-test --output-style=static   # needs PostgreSQL
 ```
 
-The integration tests cover 50 concurrent allocations, rollback without a gap, block allocation, series isolation by branch, document type and fiscal year, master codes, imported seeding, the length limit, and tenant and company isolation.
+The integration tests cover clashing series, 50 concurrent allocations, rollback without a gap, block allocation, series isolation by branch, document type and fiscal year, master codes, imported seeding, the length limit, and tenant and company isolation.

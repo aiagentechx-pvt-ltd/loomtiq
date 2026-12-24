@@ -1,5 +1,5 @@
 import { and, eq } from 'drizzle-orm';
-import { itemMasterMessages, stockCountErrors } from '@loomtiq/contracts';
+import { documentNumberErrors, itemMasterMessages, stockCountErrors } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import {
   asUser,
@@ -247,6 +247,27 @@ describe('CNT-T03 open a stock count', () => {
     await seedStockCountSeries(database);
     const fourKeys = await statementsOfOpen(4);
     expect(fourKeys).toBe(twoKeys);
+  });
+
+  it('#370 TC3 refuses a count whose number another count holds, and freezes nothing', async () => {
+    const place = await seedLocation('storage');
+    const heldPlace = await seedLocation('storage');
+    await receiveAt(await seedItem({ unit: UNIT }), place, '5');
+    await insertStockCount(database, {
+      state: 'posted',
+      locationIds: [heldPlace],
+      number: 'CNT-00001',
+    });
+
+    await expect(runOpen(openBody([place]))).rejects.toMatchObject({
+      refusalCode: documentNumberErrors.numberTaken.code,
+      fields: [{ field: 'number', message: expect.stringContaining('stock_count CNT-00001') }],
+    });
+
+    const frozen = await asUser(database, clerk(), (tx) =>
+      tx.select().from(stockCountLocation).where(eq(stockCountLocation.locationId, place)),
+    );
+    expect(frozen).toEqual([]);
   });
 
   it('CNT-T03 TC3 opens lines only for the named item', async () => {

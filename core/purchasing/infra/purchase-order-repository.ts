@@ -84,6 +84,9 @@ export const PURCHASE_ORDER_LINE_PRIMARY_KEY = 'purchase_order_line_pkey';
 /** The unique index that lets one source document make only one order per tenant. */
 export const PURCHASE_ORDER_SOURCE_INDEX = 'purchase_order_tenant_source_uidx';
 
+/** One purchase order per number in a tenant. */
+export const PURCHASE_ORDER_NUMBER_INDEX = 'purchase_order_tenant_number_uidx';
+
 /** The order already made from this source document, or null. */
 export async function findPurchaseOrderBySource(
   tx: AppDatabase,

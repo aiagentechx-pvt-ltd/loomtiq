@@ -1,7 +1,13 @@
 import { and, eq, isNull, type SQL } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
-import { bumpCounter, raiseCounterTo, upsertSeries } from '../../infra/repository';
+import {
+  bumpCounter,
+  findSeriesOfType,
+  raiseCounterTo,
+  upsertSeries,
+} from '../../infra/repository';
 import { numberSeries } from '../../infra/schema';
+import { canPrintSameNumber, type SeriesTemplate } from '../domain/clash';
 import { NumberingError } from '../domain/errors';
 import { parseTemplate, renderTemplate } from '../domain/template';
 
@@ -46,17 +52,51 @@ function keyFilter(key: SeriesKey): SQL | undefined {
   );
 }
 
+function isSameSeries(one: SeriesTemplate, other: SeriesTemplate): boolean {
+  return (
+    one.companyId === other.companyId &&
+    one.branchId === other.branchId &&
+    one.fiscalYearLabel === other.fiscalYearLabel
+  );
+}
+
+/** Document numbers are unique per tenant, so no two series of one type may print the same one. */
+async function refuseClash(
+  tx: AppDatabase,
+  documentType: string,
+  saved: SeriesTemplate,
+): Promise<void> {
+  const stored = await findSeriesOfType(tx, documentType);
+  const clashing = stored.find(
+    (series) => !isSameSeries(series, saved) && canPrintSameNumber(series, saved),
+  );
+  if (clashing) {
+    throw new NumberingError(
+      'template_clash',
+      `The ${documentType} template "${saved.template}" with prefix "${saved.prefix}" can print the same numbers as the series of company ${clashing.companyId} with template "${clashing.template}" and prefix "${clashing.prefix}". Change the prefix or the fixed text of this template.`,
+    );
+  }
+}
+
 /**
  * Creates a series, or replaces the template, prefix and maximum length of an
  * existing one without moving its counter. The template is validated here:
  * unknown tokens, a missing `{seq}`, `{fy:...}` on a series with no fiscal
- * year, and a template whose fixed text cannot fit `maxLength` are refused.
+ * year or a series with a fiscal year and no `{fy}`, and a template whose fixed
+ * text cannot fit `maxLength` are refused. So is one that can print the numbers
+ * of another series of the same document type that the caller may see.
  */
 export async function saveSeries(tx: AppDatabase, input: SaveSeriesInput): Promise<void> {
   const parsed = parseTemplate(input.template);
   const startAt = input.startAt ?? 1;
   if (parsed.usesFiscalYear && !input.fiscalYear) {
     throw new NumberingError('invalid_template', 'A series without a fiscal year cannot use {fy}.');
+  }
+  if (input.fiscalYear && !parsed.usesFiscalYear) {
+    throw new NumberingError(
+      'invalid_template',
+      `The ${input.documentType} series restarts each fiscal year, so its template "${input.template}" needs {fy:yy} or {fy:yyyy}.`,
+    );
   }
   if (!Number.isSafeInteger(startAt) || startAt < 1) {
     throw new NumberingError('invalid_input', 'startAt must be a positive integer.');
@@ -82,14 +122,18 @@ export async function saveSeries(tx: AppDatabase, input: SaveSeriesInput): Promi
       );
     }
   }
+  const seriesScope = {
+    companyId: input.companyId,
+    branchId: input.branchId ?? null,
+    fiscalYearLabel: input.fiscalYear?.label ?? null,
+  };
+  await refuseClash(tx, input.documentType, { ...seriesScope, prefix, template: input.template });
   await upsertSeries(
     tx,
     {
       tenantId: input.tenantId,
-      companyId: input.companyId,
-      branchId: input.branchId ?? null,
+      ...seriesScope,
       documentType: input.documentType,
-      fiscalYearLabel: input.fiscalYear?.label ?? null,
       nextValue: startAt,
       createdBy: input.actorId,
     },
