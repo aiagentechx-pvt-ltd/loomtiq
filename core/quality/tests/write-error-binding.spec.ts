@@ -1,10 +1,11 @@
 import 'reflect-metadata';
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { MeasuresController } from '../api/measures.controller';
 import { QualityController } from '../api/quality.controller';
 import { WriteErrorFilter } from '../api/write-error.filter';
 
-const controllers = [QualityController];
+const controllers = [MeasuresController, QualityController];
 
 describe('quality controllers answer their own refusals', () => {
   it('#385 TC1 lists every controller file in api/', () => {
