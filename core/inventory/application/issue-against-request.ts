@@ -170,6 +170,7 @@ async function issueLinesOf(
  * Locks every balance the command changes, in one stock key order: the held keys, and the keys at the
  * request's place that the nested issue adds to. Locked apart, a return onto the same keys could hold
  * one of the second set while it waits for one of the first.
+ * Keys that place does not have yet are made first, because only a key that exists can be locked.
  */
 async function lockBalancesOfIssue(
   tx: AppDatabase,

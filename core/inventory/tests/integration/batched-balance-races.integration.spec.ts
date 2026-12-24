@@ -213,18 +213,18 @@ describe('postings that meet on the same balances', () => {
     const { requestId, lineIds, floor } = await raise(
       itemIds.map((itemId) => ({ itemId, value: '4' })),
     );
+    const sourceRackId = await seedLocation('storage');
+    const sourceKeyIds: string[] = [];
+    for (const itemId of itemIds) {
+      sourceKeyIds.push(await stockAt(itemId, sourceRackId, '2'));
+    }
     // The floor keys are made first, so they sort before the held keys: the issue adds to what the
     // return locks first, and the return adds to what the issue holds.
-    const passageId = await seedLocation('storage');
-    const passageKeyIds: string[] = [];
-    for (const itemId of itemIds) {
-      passageKeyIds.push(await stockAt(itemId, passageId, '2'));
-    }
     const onFloor = await runCommand(issueToProductionCommand({ branchId: branchId(), ports }), {
       commandId: uuidv7(),
       businessDate: BUSINESS_DATE,
       sourceDocument: null,
-      lines: passageKeyIds.map((stockKeyId) => ({
+      lines: sourceKeyIds.map((stockKeyId) => ({
         stockKeyId,
         quantity: qty('2', UNIT),
         toLocationId: floor,
