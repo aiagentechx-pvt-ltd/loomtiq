@@ -67,6 +67,8 @@ gitleaks is pinned in `tools/gitleaks/gitleaks.mjs` by version and sha256. The f
 
 pnpm does not report an exception that is no longer needed, so remove it in the change that moves the dependency.
 
+`pnpm.overrides` in `package.json` moves a package that comes in through another one to a fixed version. `plist` is forced two major versions up for `simple-plist`, part of Expo's native build configuration. Before you change that line, run `expo config`, `expo prebuild`, a `simple-plist` read and write, and the Android build.
+
 ## Worktrees
 
 `pnpm worktree:link`, run in a new worktree, links the `node_modules` folders of the main checkout, so lint, type checks, tests and builds run without `pnpm install`. It refuses when that install was made from another `pnpm-lock.yaml`. `pnpm worktree:unlink` removes the links, and `pnpm worktree:remove <path>` removes a worktree that has none.
