@@ -73,11 +73,11 @@ describe('loadEnv', () => {
     );
   });
 
-  it('WRT-R03 receipt pruning settings default to 90 days, every 6 hours, 20,000 rows, and refuse bad values', () => {
+  it('WRT-R03 receipt pruning settings default to 90 days, every 6 hours, 1,000 rows, and refuse bad values', () => {
     const defaults = loadEnv(validSource());
     expect(defaults.RECEIPT_RETENTION_DAYS).toBe(90);
     expect(defaults.RECEIPT_PRUNE_INTERVAL_MINUTES).toBe(360);
-    expect(defaults.RECEIPT_PRUNE_MAX_PER_TENANT).toBe(20_000);
+    expect(defaults.RECEIPT_PRUNE_MAX_PER_TENANT).toBe(1_000);
     const set = loadEnv(
       validSource({
         RECEIPT_RETENTION_DAYS: '30',
@@ -97,6 +97,24 @@ describe('loadEnv', () => {
     expect(() => loadEnv(validSource({ RECEIPT_PRUNE_MAX_PER_TENANT: '1.5' }))).toThrow(
       /RECEIPT_PRUNE_MAX_PER_TENANT/,
     );
+  });
+
+  it.each([
+    ['RECEIPT_PRUNE_INTERVAL_MINUTES', '59'],
+    ['RECEIPT_PRUNE_INTERVAL_MINUTES', '10081'],
+    ['RECEIPT_PRUNE_MAX_PER_TENANT', '99'],
+    ['RECEIPT_PRUNE_MAX_PER_TENANT', '10001'],
+  ])('#530 TC5 refuses %s=%s, outside the accepted bounds', (name, value) => {
+    expect(() => loadEnv(validSource({ [name]: value }))).toThrow(name);
+  });
+
+  it.each([
+    ['RECEIPT_PRUNE_INTERVAL_MINUTES', '60'],
+    ['RECEIPT_PRUNE_INTERVAL_MINUTES', '10080'],
+    ['RECEIPT_PRUNE_MAX_PER_TENANT', '100'],
+    ['RECEIPT_PRUNE_MAX_PER_TENANT', '10000'],
+  ] as const)('#530 TC5 accepts %s=%s, at the edge of the bounds', (name, value) => {
+    expect(loadEnv(validSource({ [name]: value }))[name]).toBe(Number(value));
   });
 
   it('refuses to start in production without an explicit proxy hop count, and accepts 0 set on purpose', () => {

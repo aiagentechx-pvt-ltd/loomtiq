@@ -1,5 +1,6 @@
+import { pgSchema, text } from 'drizzle-orm/pg-core';
 import { permissionKey } from '@loomtiq/auth';
-import { uuidv7 } from '@loomtiq/db';
+import { uuidv7, withTenantTransaction } from '@loomtiq/db';
 import { createLocationCommand } from '@loomtiq/inventory';
 import { applyOrgSeed, useTestDatabase, type SeededTenant } from '@loomtiq/testing';
 import { executeCommand } from '@loomtiq/write';
@@ -8,12 +9,17 @@ import { seedDemo } from '../demo/seed';
 import { commandCaller, freshCatalogue } from '../demo/seed-context';
 import { registeredPermissions } from '../permissions';
 import { receiptBatchPruner } from '../system/receipt-prune-providers';
-import { ReceiptPruner, batchesFor } from '../system/receipt-pruner';
-import { RECEIPT_PRUNE_MAX_PER_TENANT_DEFAULT } from '../env';
+import { ReceiptPruner } from '../system/receipt-pruner';
 
 const database = useTestDatabase();
 const RETENTION_DAYS = 90;
+const MAX_ROWS_PER_TENANT = 10_000;
 const MILLISECONDS_PER_DAY = 86_400_000;
+
+/** Read-only probe of the command types that still have a receipt. */
+const receiptProbe = pgSchema('write').table('command_receipt', {
+  commandType: text('command_type').notNull(),
+});
 
 describe('receipt pruning in the host', () => {
   beforeEach(async () => {
@@ -79,12 +85,12 @@ describe('receipt pruning in the host', () => {
       const prune = receiptBatchPruner(database.app, RETENTION_DAYS, now);
       return new ReceiptPruner({
         tenants: () => Promise.resolve(tenants),
-        pruneBatch: async (tenantId) => {
-          const count = await prune(tenantId);
+        pruneBatch: async (tenantId, limit) => {
+          const count = await prune(tenantId, limit);
           deletedBy.set(tenantId, (deletedBy.get(tenantId) ?? 0) + count);
           return count;
         },
-        maxBatchesPerTenant: batchesFor(RECEIPT_PRUNE_MAX_PER_TENANT_DEFAULT),
+        maxRowsPerTenant: MAX_ROWS_PER_TENANT,
       });
     }
     const afterRetention = () =>
@@ -102,5 +108,30 @@ describe('receipt pruning in the host', () => {
     deletedBy.clear();
     expect(await passAt(afterRetention).runOnce()).toEqual({ deleted: 0, failedTenants: [] });
     expect([...deletedBy.values()].every((count) => count === 0)).toBe(true);
+  });
+
+  it('#530 TC6 a pass keeps the receipts of expected receipts, which a document can send again', async () => {
+    const [tenant] = database.fixture.tenants;
+    if (!tenant) {
+      throw new Error('#530 TC6 needs a fixture tenant');
+    }
+    await seedReceipts(tenant.id);
+    const afterRetention = new Date(Date.now() + (RETENTION_DAYS + 10) * MILLISECONDS_PER_DAY);
+    const pass = await new ReceiptPruner({
+      tenants: () => Promise.resolve([tenant.id]),
+      pruneBatch: receiptBatchPruner(database.app, RETENTION_DAYS, () => afterRetention),
+      maxRowsPerTenant: MAX_ROWS_PER_TENANT,
+    }).runOnce();
+
+    const kept = await withTenantTransaction(
+      database.app,
+      { tenantId: tenant.id, userId: uuidv7(), branchIds: [], companyIds: [] },
+      (tx) => tx.selectDistinct({ commandType: receiptProbe.commandType }).from(receiptProbe),
+    );
+    expect(pass.deleted).toBeGreaterThan(0);
+    expect(kept.map((receipt) => receipt.commandType).sort()).toEqual([
+      'purchasing.save_expected_receipt',
+      'purchasing.submit_expected_receipt',
+    ]);
   });
 });

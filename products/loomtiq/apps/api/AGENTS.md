@@ -27,7 +27,7 @@ A new purpose adds its own internal key to the owning module's `permissions`, a 
 
 ## Receipt pruning
 
-`src/system/receipt-pruner.ts` deletes every tenant's expired command receipts (`pruneReceiptBatch`, one tenant transaction per batch of 1,000, at most `RECEIPT_PRUNE_MAX_PER_TENANT` rows per tenant per pass). `ReceiptPruneWorker` runs it every `RECEIPT_PRUNE_INTERVAL_MINUTES` while `BACKGROUND_WORKERS` is not `off`, on its own pool; it writes no audit rows and logs counts only. The three settings live in `env.ts`; never hard-code them.
+`src/system/receipt-pruner.ts` deletes every tenant's expired command receipts (`pruneReceiptBatch`, one tenant transaction per batch of at most 1,000, at most `RECEIPT_PRUNE_MAX_PER_TENANT` rows per tenant per pass, with a warning that names a tenant at that limit). It keeps the receipts of `documentCommandTypes` (`@loomtiq/purchasing`). `ReceiptPruneWorker` runs it every `RECEIPT_PRUNE_INTERVAL_MINUTES` while `BACKGROUND_WORKERS` is not `off`, on its own pool; it writes no audit rows and logs counts only. The three settings live in `env.ts`; never hard-code them.
 
 ## Session pass
 

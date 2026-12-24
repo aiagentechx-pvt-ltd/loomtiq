@@ -11,6 +11,8 @@ const MILLISECONDS_PER_DAY = 86_400_000;
 const pruneOptionsSchema = z.object({
   retentionDays: z.int().positive().default(COMMAND_RECEIPT_RETENTION_DAYS),
   batchSize: z.int().positive().default(RECEIPT_PRUNE_BATCH_SIZE),
+  /** Types (`module.name`) whose receipts never expire, because their id can arrive again at any time. */
+  keepCommandTypes: z.array(z.string().min(1)).readonly().default([]),
 });
 export type PruneReceiptOptions = z.input<typeof pruneOptionsSchema>;
 
@@ -32,6 +34,10 @@ export async function pruneReceiptBatch(
   now: Date,
   options: PruneReceiptOptions = {},
 ): Promise<number> {
-  const { retentionDays, batchSize } = pruneOptionsSchema.parse(options);
-  return deleteExpiredReceipts(tx, { cutoff: receiptCutoff(now, retentionDays), limit: batchSize });
+  const { retentionDays, batchSize, keepCommandTypes } = pruneOptionsSchema.parse(options);
+  return deleteExpiredReceipts(tx, {
+    cutoff: receiptCutoff(now, retentionDays),
+    limit: batchSize,
+    keepCommandTypes,
+  });
 }

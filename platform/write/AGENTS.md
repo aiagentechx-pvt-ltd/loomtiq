@@ -6,4 +6,4 @@ A module calls `executeWrite` for one versioned record, or `executeCommand` when
 
 Where-used providers are registered on `WhereUsedRegistry` and read through the caller's transaction. They do not take locks and they do not open a second transaction. The using side must reject a link to an inactive record in its own write.
 
-The only delete of `command_receipt` is `pruneReceiptBatch`.
+The only delete of `command_receipt` is `pruneReceiptBatch`. A command whose id comes from something that can arrive again at any time, such as a document number, must be in the host's `keepCommandTypes`. Its receipts are kept for good, so its result schema must keep accepting old results, and a new input field or default changes the payload hash, so an unchanged document sent again is then refused as a conflict.

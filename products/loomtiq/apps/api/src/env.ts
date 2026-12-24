@@ -21,7 +21,13 @@ import {
 const RECEIPT_RETENTION_DAYS_MIN = 8;
 /** Six hours. */
 export const RECEIPT_PRUNE_INTERVAL_MINUTES_DEFAULT = 360;
-export const RECEIPT_PRUNE_MAX_PER_TENANT_DEFAULT = 20_000;
+/** An hour to a week: a pass reads every tenant, so more often is load, and less often is a backlog. */
+const RECEIPT_PRUNE_INTERVAL_MINUTES_MIN = 60;
+const RECEIPT_PRUNE_INTERVAL_MINUTES_MAX = 10_080;
+export const RECEIPT_PRUNE_MAX_PER_TENANT_DEFAULT = 1_000;
+const RECEIPT_PRUNE_MAX_PER_TENANT_MIN = 100;
+/** A higher limit would let one tenant's backlog hold up the others in a pass. */
+const RECEIPT_PRUNE_MAX_PER_TENANT_MAX = 10_000;
 
 const postgresUrl = z
   .string()
@@ -182,17 +188,22 @@ const envSchema = z
       .int()
       .min(RECEIPT_RETENTION_DAYS_MIN)
       .default(COMMAND_RECEIPT_RETENTION_DAYS),
-    /** Minutes between prune passes. 0 starts no prune timer. */
+    /** Minutes between prune passes, from an hour to a week. 0 starts no prune timer. */
     RECEIPT_PRUNE_INTERVAL_MINUTES: z.coerce
       .number()
       .int()
-      .min(0)
+      .max(RECEIPT_PRUNE_INTERVAL_MINUTES_MAX)
+      .refine(
+        (minutes) => minutes === 0 || minutes >= RECEIPT_PRUNE_INTERVAL_MINUTES_MIN,
+        `must be 0 (no pruning) or at least ${RECEIPT_PRUNE_INTERVAL_MINUTES_MIN} minutes`,
+      )
       .default(RECEIPT_PRUNE_INTERVAL_MINUTES_DEFAULT),
     /** Most receipts one prune pass deletes for one tenant; the next pass continues. */
     RECEIPT_PRUNE_MAX_PER_TENANT: z.coerce
       .number()
       .int()
-      .positive()
+      .min(RECEIPT_PRUNE_MAX_PER_TENANT_MIN)
+      .max(RECEIPT_PRUNE_MAX_PER_TENANT_MAX)
       .default(RECEIPT_PRUNE_MAX_PER_TENANT_DEFAULT),
     /**
      * When `true`, the first user who signs in becomes the owner (same one-user-no-role rule as
