@@ -34,26 +34,50 @@ The module sends the stock documents of a branch to the external system that kee
 | Error queue         | The deliveries that stopped and wait for a person: status `error` or `held`.                                                                                                                                                                |
 | Stock file          | The external system's stock by item and location, which a person uploads, with the time it was read. Insert-only. Tables `stock_snapshot` and `stock_snapshot_line`.                                                                        |
 | Stock check         | The comparison of the stock file uploaded last with the balances here, daily or when a person starts it. Insert-only. Tables `stock_check` and `stock_check_line`.                                                                          |
-| In flight           | An item and location whose balance changed after the stock file was read, so a difference is not a mismatch.                                                                                                                                |
+| In flight           | An item and location whose balance changed after the stock file was read, or in the 10 minutes before, so a difference is not a mismatch.                                                                                                   |
 | Reconciliation      | The screen where a person uploads a stock file, runs a stock check and reads the result.                                                                                                                                                    |
 
 ## Routes
 
-| Route                                                   | Permission                    | What it does                                                                                                                                                                |
-| ------------------------------------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /v1/integration/adapters`                          | `integration.connection.view` | The adapters this deployment installs, with the settings form of each.                                                                                                      |
-| `GET /v1/integration/connections`                       | `integration.connection.view` | The connections of the caller's branches, each with its flows.                                                                                                              |
-| `POST /v1/integration/connections/{id}/test`            | `integration.connection.save` | Tries the adapter with the stored settings and answers its steps. Stores nothing.                                                                                           |
-| `POST /v1/integration/connections`                      | `integration.connection.save` | Connects the active branch. Every flow of the adapter starts off.                                                                                                           |
-| `POST /v1/integration/connections/{id}`                 | `integration.connection.save` | Changes the name, the settings, the sandbox switch, the waits and the limits. The adapter never changes.                                                                    |
-| `POST /v1/integration/connections/{id}/state`           | `integration.connection.save` | Pauses or resumes the connection. While paused, documents queue and are not sent.                                                                                           |
-| `GET /v1/integration/connections/{id}/unit-mappings`    | `integration.mapping.view`    | The unit mappings in force, with who saved them and when.                                                                                                                   |
-| `POST /v1/integration/connections/{id}/unit-mappings`   | `integration.mapping.save`    | Saves the whole set of unit mappings as a new version. The `version` it answers is the connection's, raised by one, not the set's: read the set again before the next save. |
-| `POST /v1/integration/connections/{id}/flows/{flowKey}` | `integration.connection.save` | Switches one flow on, paused or off, and raises the connection's version.                                                                                                   |
+| Route                                                           | Permission                        | What it does                                                                                                                                                                |
+| --------------------------------------------------------------- | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /v1/integration/adapters`                                  | `integration.connection.view`     | The adapters this deployment installs, with the settings form of each.                                                                                                      |
+| `GET /v1/integration/connections`                               | `integration.connection.view`     | The connections of the caller's branches, each with its flows.                                                                                                              |
+| `POST /v1/integration/connections/{id}/test`                    | `integration.connection.save`     | Tries the adapter with the stored settings and answers its steps. Stores nothing.                                                                                           |
+| `POST /v1/integration/connections`                              | `integration.connection.save`     | Connects the active branch. Every flow of the adapter starts off.                                                                                                           |
+| `POST /v1/integration/connections/{id}`                         | `integration.connection.save`     | Changes the name, the settings, the sandbox switch, the waits and the limits. The adapter never changes.                                                                    |
+| `POST /v1/integration/connections/{id}/state`                   | `integration.connection.save`     | Pauses or resumes the connection. While paused, documents queue and are not sent.                                                                                           |
+| `GET /v1/integration/connections/{id}/unit-mappings`            | `integration.mapping.view`        | The unit mappings in force, with who saved them and when.                                                                                                                   |
+| `POST /v1/integration/connections/{id}/unit-mappings`           | `integration.mapping.save`        | Saves the whole set of unit mappings as a new version. The `version` it answers is the connection's, raised by one, not the set's: read the set again before the next save. |
+| `POST /v1/integration/connections/{id}/flows/{flowKey}`         | `integration.connection.save`     | Switches one flow on, paused or off, and raises the connection's version.                                                                                                   |
+| `POST /v1/integration/connections/{id}/stock-snapshots/preview` | `integration.reconciliation.save` | Names the problems of an uploaded stock file. Stores nothing.                                                                                                               |
+| `POST /v1/integration/connections/{id}/stock-snapshots`         | `integration.reconciliation.save` | Stores an uploaded stock file with its lines. Refuses a file with any problem.                                                                                              |
+| `POST /v1/integration/connections/{id}/stock-checks`            | `integration.reconciliation.save` | Compares the stock file uploaded last with the stock here, stores the check and answers it.                                                                                 |
+| `GET /v1/integration/connections/{id}/stock-checks/latest`      | `integration.reconciliation.view` | The latest check, a person's or the daily one. `null` when none ran yet.                                                                                                    |
 
 A change finds its connection by id in any branch of the caller's scope, not only the active one. The api host does not register the module yet (#501), so these routes are not served until then.
 
-A refusal of this module answers 422 with a code of `integrationSetupErrors` in `@loomtiq/contracts`. A body that does not fit its schema or its address answers 400 (`WRITE-001`), a command id that is used again with other content 409 (`idempotency_conflict`), and a create without an active branch 403 (`AUTH-006`).
+A refusal of this module answers 422 with a code of `integrationSetupErrors` or `integrationOperationErrors` in `@loomtiq/contracts`. A body that does not fit its schema or its address answers 400 (`WRITE-001`), a command id that is used again with other content 409 (`idempotency_conflict`), and a create without an active branch 403 (`AUTH-006`).
+
+## Stock files
+
+A form upload with the fields `file`, `takenAt` and, for an import, `commandId`. At most 5 MB and 20,000 rows.
+
+- CSV or XLSX, told apart by the file's first bytes. A CSV is comma separated, in UTF-8, with a point before the decimals. An XLSX is read from its first sheet.
+- The headings are those of `stockSnapshotHeaders` in `@loomtiq/contracts`, in any order. Other columns are ignored.
+- Codes are loomtiq's, and match whatever their case. An item and location may appear once.
+- An item or location that loomtiq does not know is not a problem of the file: the stock check lists it as only there.
+- A CSV in another encoding is refused, because its codes would be stored with letters replaced.
+- In an XLSX, a code that became a date or a formula error is a problem of its row.
+- In an XLSX, a code of digits only must be stored as text. Stored as a number it has already lost its leading zeros.
+
+## Stock checks
+
+A check reads the stock file uploaded last and the branch's stock now, and stores the counts and each item and location that does not match. It changes no stock. The host's worker runs it daily for each connection of `readConnectionsDueForStockCheck`, with `scheduledStockCheckCommand` (#501).
+
+- Only the branch's own stock counts, whatever its status. Places with the same location code are added up.
+- A balance that changed after the file was read, or in the 10 minutes before, is in flight and not a mismatch. The margin covers a posting that was still being saved and clocks that differ. Its price: a real difference on stock that moved in those minutes shows only at the next file.
+- A hold, a release or a reservation changes a balance too, so it also makes a difference in flight.
 
 ## Ports and adapters
 
@@ -68,6 +92,18 @@ A refusal of this module answers 422 with a code of `integrationSetupErrors` in 
 - `unit_not_mapped`: the branch is connected and the unit has no mapping. The caller refuses the quantity, because it could never be sent.
 
 A connected branch therefore refuses every unit until its mappings are saved, also while the connection is paused or its flows are off. Map the units when you connect a branch.
+
+## Intake
+
+`takeOutboxEvents(caller, ports, connectionId)` runs one pass for a connection. The worker of #497 calls it; it calls no adapter.
+
+- It starts 10 minutes before the cursor, because a posting that commits late has an earlier instant than ones already read. An event that has a delivery on its flow already is left alone. It never reads from before the first flow was switched on.
+- It reads pages of 100 events. Each page is read first, and then stored with the cursor in one command. A pass stops after about 1,000 new events, and the next one goes on from there. A pass that finds nothing new writes nothing, unless there is no cursor yet or the last event it read is more than a minute past it.
+- When someone changes the connection, its unit mappings or a flow before a page is stored, the pass is refused with `connection_changed`. The pages before it stay stored, and the next pass reads the rest.
+- The answer counts events of an unknown type (`notRouted`) once, in the pass that moves the cursor past them. It misses one that commits late, one read by a pass that failed on a later page, and one posted at the very instant where the pass before stopped.
+- A flow that is on or paused takes the events posted since it was last switched on. What was posted while it was off is never sent, also after it is switched on again.
+- A reversal is taken only when its original has a delivery on this connection.
+- An event whose record cannot be built becomes a delivery with status `error` and no record, so one bad document does not stop the others.
 
 ## Permissions
 
@@ -90,22 +126,32 @@ The screens are in `ui/` and talk to the server through one port, `IntegrationAp
 
 ## Troubleshooting
 
-| What you see                                            | Cause and fix                                                                                                                                                                           |
-| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `branch_has_connection` (`connection_tenant_branch_uk`) | A branch has one connection, and this one already has it. Change that one instead.                                                                                                      |
-| `connection_name_taken`                                 | Another connection of the company has this name, also one in a branch you cannot see. Choose another name.                                                                              |
-| `adapter_unknown`                                       | The deployment does not install the adapter this connection names. Pausing the connection, pausing a flow that is on, and switching a flow off still work.                              |
-| `adapter_settings_invalid`                              | The adapter refused a setting. The field is `settings.<key>`, and its message says why.                                                                                                 |
-| `connection_not_found`                                  | The id is wrong, or the connection is in a branch outside the caller's scope.                                                                                                           |
-| `connection_changed`                                    | Someone saved the connection or its unit mappings, or switched a flow, after it was opened. Reload it and try again.                                                                    |
-| A test answers one failed step, `connection_test`       | The adapter failed, or gave no answer within 25 seconds or the connection's own limit when that is shorter. The step's message says which.                                              |
-| `unit_unknown`                                          | The unit is not in our unit list. The refused row is named, `rows.<index>.unit`.                                                                                                        |
-| `unit_mappings_changed`                                 | Someone saved the set after it was opened. Reload it and try again.                                                                                                                     |
-| A quantity is refused because its unit is not mapped    | The branch is connected and the set in force has no mapping for the unit. Add it and save the set.                                                                                      |
-| `flow_not_supported`                                    | The adapter does not list this flow in its capabilities.                                                                                                                                |
-| `42501` when a unit mapping or an attempt is updated    | Both tables are append-only. Save a new version of the set, or a new attempt.                                                                                                           |
-| `run_open_connection_uidx`                              | The connection has an open run. When its `lease_until` has passed, close that run first.                                                                                                |
-| `not_routed` for an event                               | Its movement type is in neither table of the design's section 5, or its event name is unknown. Nothing is sent. Add the type to `domain/routing.ts` once the design says where it goes. |
-| "The receipt names no goods receipt."                   | Stock was entered by hand as a receipt, or such a receipt was reversed. The external system cannot take it: ignore the delivery, or post it there and mark it posted.                   |
-| "Goods receipt … was posted by movement …"              | A hand-made receipt names a goods receipt that another movement posted. Ignore the delivery.                                                                                            |
-| `42501` when a stock file or check is updated           | Both are append-only. Upload the file again, or run a new check.                                                                                                                        |
+| What you see                                            | Cause and fix                                                                                                                                                                                                       |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `branch_has_connection` (`connection_tenant_branch_uk`) | A branch has one connection, and this one already has it. Change that one instead.                                                                                                                                  |
+| `connection_name_taken`                                 | Another connection of the company has this name, also one in a branch you cannot see. Choose another name.                                                                                                          |
+| `adapter_unknown`                                       | The deployment does not install the adapter this connection names. Pausing the connection, pausing a flow that is on, and switching a flow off still work.                                                          |
+| `adapter_settings_invalid`                              | The adapter refused a setting. The field is `settings.<key>`, and its message says why.                                                                                                                             |
+| `connection_not_found`                                  | The id is wrong, or the connection is in a branch outside the caller's scope.                                                                                                                                       |
+| `connection_changed`                                    | Someone saved the connection or its unit mappings, or switched a flow, after it was opened. Reload it and try again.                                                                                                |
+| A test answers one failed step, `connection_test`       | The adapter failed, or gave no answer within 25 seconds or the connection's own limit when that is shorter. The step's message says which.                                                                          |
+| `unit_unknown`                                          | The unit is not in our unit list. The refused row is named, `rows.<index>.unit`.                                                                                                                                    |
+| `unit_mappings_changed`                                 | Someone saved the set after it was opened. Reload it and try again.                                                                                                                                                 |
+| A quantity is refused because its unit is not mapped    | The branch is connected and the set in force has no mapping for the unit. Add it and save the set.                                                                                                                  |
+| `flow_not_supported`                                    | The adapter does not list this flow in its capabilities.                                                                                                                                                            |
+| `42501` when a unit mapping or an attempt is updated    | Both tables are append-only. Save a new version of the set, or a new attempt.                                                                                                                                       |
+| `run_open_connection_uidx`                              | The connection has an open run. When its `lease_until` has passed, close that run first.                                                                                                                            |
+| `not_routed` for an event                               | Its movement type is in neither table of the design's section 5, or its event name is unknown. Nothing is sent. Add the type to `domain/routing.ts` once the design says where it goes.                             |
+| "The receipt names no goods receipt."                   | Stock was entered by hand as a receipt, or such a receipt was reversed. The external system cannot take it: ignore the delivery, or post it there and mark it posted.                                               |
+| "Goods receipt … was posted by movement …"              | A hand-made receipt names a goods receipt that another movement posted. Ignore the delivery.                                                                                                                        |
+| A delivery with status `error` and no record            | A master has no code, a goods receipt is not known, or the record does not fit its contract. `error_message` names it. Correct the master data, then retry the delivery.                                            |
+| "500 or more outbox events were posted at …"            | Intake cannot read past one instant that holds so many events. One posting makes one or two, so look for a job that posts them all in one transaction.                                                              |
+| `stock_snapshot_invalid`                                | The stock file has problems. Preview it: each problem names its row, field and value.                                                                                                                               |
+| `stock_snapshot_headers_wrong`                          | A heading is missing or spelled differently. No row was read.                                                                                                                                                       |
+| `stock_snapshot_too_large`                              | The file has more than 20,000 rows. No row was read.                                                                                                                                                                |
+| `stock_snapshot_row_repeated`                           | The file has this item and location twice, which may differ only in case. Add the rows up before the upload.                                                                                                        |
+| `stock_snapshot_row_repeated` after a clean preview     | An import or a check found two codes, in the file or here, that differ only in a letter that the database reads as the same, such as a dotted capital I. Correct the code in the file, or rename the location here. |
+| `stock_snapshot_taken_in_future`                        | The time the stock was read is after the server's clock.                                                                                                                                                            |
+| `stock_snapshot_missing`                                | The connection has no stock file yet. Upload one, then run the check.                                                                                                                                               |
+| A difference stays "in flight" at every check           | The item keeps changing here, or the file is old. Upload a newer file, read while the stock is quiet.                                                                                                               |
+| `42501` when a stock file or check is updated           | Both are append-only. Upload the file again, or run a new check.                                                                                                                                                    |

@@ -62,7 +62,7 @@ const deliverySave = {
   moduleLabel: MODULE_LABEL,
 } as const satisfies PermissionDefinition;
 
-const reconciliationView = {
+export const reconciliationView = {
   module: 'integration',
   menu: 'reconciliation',
   action: 'view',
@@ -72,7 +72,7 @@ const reconciliationView = {
   moduleLabel: MODULE_LABEL,
 } as const satisfies PermissionDefinition;
 
-const reconciliationSave = {
+export const reconciliationSave = {
   module: 'integration',
   menu: 'reconciliation',
   action: 'save',
@@ -83,7 +83,7 @@ const reconciliationSave = {
 } as const satisfies PermissionDefinition;
 
 /** System key: held by the worker that takes in events and sends deliveries. No role can carry it. */
-const deliverySendSave = {
+export const deliverySendSave = {
   module: 'integration',
   menu: 'delivery-send',
   action: 'save',
@@ -95,7 +95,7 @@ const deliverySendSave = {
 } as const satisfies PermissionDefinition;
 
 /** System key: held by the worker that runs the daily stock check. No role can carry it. */
-const stockCheckSave = {
+export const stockCheckSave = {
   module: 'integration',
   menu: 'stock-check',
   action: 'save',

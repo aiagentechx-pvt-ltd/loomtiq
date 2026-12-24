@@ -24,10 +24,13 @@ const ALL_KEYS = permissions.map(permissionKey);
 /** Sees every branch of the first tenant. */
 export const administrator = (): SeededUser => home().users.corporate;
 
-async function callerWith(user: SeededUser, granted: readonly string[]): Promise<WriteCaller> {
+export async function callerWith(
+  user: SeededUser,
+  { granted, db }: { readonly granted: readonly string[]; readonly db: AppDatabase },
+): Promise<WriteCaller> {
   const auth = { tenantId: user.tenantId, userId: user.id, assignment: user.assignment };
   return {
-    db: database.app,
+    db,
     catalogue,
     resolver: database.resolver,
     auth,
@@ -41,9 +44,13 @@ async function callerWith(user: SeededUser, granted: readonly string[]): Promise
 export async function run<TInput, TResult>(
   command: CommandDefinition<TInput, TResult>,
   body: unknown,
-  { user = administrator(), granted = ALL_KEYS }: { user?: SeededUser; granted?: string[] } = {},
+  {
+    user = administrator(),
+    granted = ALL_KEYS,
+    db = database.app,
+  }: { user?: SeededUser; granted?: string[]; db?: AppDatabase } = {},
 ): Promise<TResult> {
-  return (await executeCommand(await callerWith(user, granted), command, body)).data;
+  return (await executeCommand(await callerWith(user, { granted, db }), command, body)).data;
 }
 
 export const installed = (...adapters: IntegrationAdapter[]) => ({ adapters });

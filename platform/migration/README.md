@@ -77,7 +77,7 @@ All methods take the tenant id first.
 | `CrosswalkRepository` | `(entity, legacy key)` to new id. `put` is idempotent for the same id and throws for a different one. |
 | `ReferenceLookup` | Which keys exist for an entity (a module query, the crosswalk, or keys from another file). |
 | `CommitRow` | A function that writes one row through the write pipeline (permissions, numbering, audit actor `integration`) and returns the new id. |
-| `SheetParser` | Workbook to table. `createXlsxParser()` uses exceljs, loaded on first use. |
+| `SheetParser` | Workbook to table. `createXlsxParser()` uses exceljs, loaded on first use. A formula is read as the result saved in the file; one that gives an empty text, or was saved without a result, is blank. |
 | `MappingSuggester` | Proposes a mapping for a person to confirm. |
 
 `InMemoryJobRepository`, `InMemoryRowRepository`, `InMemoryMappingRepository` and `InMemoryCrosswalkRepository` implement the repositories for tests.

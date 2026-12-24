@@ -4,7 +4,7 @@ const DATA_TRIES_MAX = 3;
 /** Spreads the retries of deliveries that failed together: plus or minus 20%. */
 const JITTER = 0.2;
 const MS_PER_SECOND = 1_000;
-const MS_PER_MINUTE = 60_000;
+export const MS_PER_MINUTE = 60_000;
 
 export interface FailedTry {
   readonly errorClass: ErrorClass;
