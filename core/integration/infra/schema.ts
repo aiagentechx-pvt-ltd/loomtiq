@@ -84,7 +84,7 @@ export const connection = integration.table(
 );
 
 /** The row belongs to a connection of its own tenant and branch. */
-function connectionForeignKey(
+export function connectionForeignKey(
   name: string,
   table: { tenantId: PgColumn; branchId: PgColumn; connectionId: PgColumn },
 ) {

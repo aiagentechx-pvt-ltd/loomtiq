@@ -1,4 +1,4 @@
-import { eq, sql } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import {
   asUser,
@@ -18,6 +18,7 @@ import {
   insertIntakeCursor,
   insertUnitMapping,
   savedAt,
+  unlisted,
 } from './setup-fixture';
 
 const readConnection = async (tx: AppDatabase, id: string) =>
@@ -28,9 +29,6 @@ const readUnitMapping = async (tx: AppDatabase, id: string) =>
   (await tx.select().from(unitMapping).where(eq(unitMapping.id, id)))[0] ?? null;
 const readIntakeCursor = async (tx: AppDatabase, id: string) =>
   (await tx.select().from(intakeCursor).where(eq(intakeCursor.id, id)))[0] ?? null;
-
-/** A value the column's type does not list, sent as it is so that the database has to refuse it. */
-const unlisted = (value: string) => sql.param(value).getSQL();
 
 type InsertRow = (tx: AppDatabase, tenant: SeededTenant) => Promise<string>;
 

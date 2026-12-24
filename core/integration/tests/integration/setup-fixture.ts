@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import type { PgInsertValue } from 'drizzle-orm/pg-core';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { useTestDatabase, type SeededTenant } from '@loomtiq/testing';
@@ -25,7 +26,7 @@ export function branchOf(tenant: SeededTenant, position = 0): string {
 }
 
 /** The columns every row of a branch table carries. */
-function rowOf(tenant: SeededTenant) {
+export function rowOf(tenant: SeededTenant) {
   return {
     ...stampInsert({
       tenantId: tenant.id,
@@ -111,3 +112,6 @@ export async function insertIntakeCursor(
   await tx.insert(intakeCursor).values(row);
   return row.id;
 }
+
+/** A value the column's type does not list, sent as it is so that the database has to refuse it. */
+export const unlisted = (value: string) => sql.param(value).getSQL();
