@@ -30,7 +30,6 @@ function patternFor(format: Exclude<DateFormat, 'serial'>): { re: RegExp; order:
   return { re: new RegExp(`^${src}$`), order };
 }
 
-/** The first day a spreadsheet knows: 1900-01-01. */
 const FIRST_SPREADSHEET_DAY = new Date(Date.UTC(1900, 0, 1));
 
 /** Excel 1900 date system. Serial 60 is the non-existent 1900-02-29 and is rejected. */
@@ -50,7 +49,7 @@ export function parseDateCell(cell: Cell, spec: ImportFileSpec): Parsed {
     if (cell.getUTCHours() + cell.getUTCMinutes() + cell.getUTCSeconds() + cell.getUTCMilliseconds() !== 0) {
       return fail('the date has a time part');
     }
-    // exceljs reads a 0 or a false in a cell with a date format as 30 Dec 1899.
+    // exceljs reads a 0, or a formula giving false, in a cell with a date format as 30 Dec 1899.
     if (cell < FIRST_SPREADSHEET_DAY) return fail('a 0 or a date before 1900-01-01 is not a valid date');
     return ok(isoDate(cell.getUTCFullYear(), cell.getUTCMonth() + 1, cell.getUTCDate()) as string);
   }
