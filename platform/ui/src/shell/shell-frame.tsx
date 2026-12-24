@@ -8,6 +8,7 @@ import {
   useState,
   type CSSProperties,
   type ReactNode,
+  type RefObject,
 } from 'react';
 import { useMediaQuery } from '../provider/ui-provider';
 import { useMessages, useUiKit } from '../provider/use-ui';
@@ -23,7 +24,7 @@ import { hasPart, resolveNavLayout, showsScreens, type NavRegion } from './layou
 import { deriveNav } from './layout/nav-model';
 import { navParts } from './layout/parts';
 import { MenuButton } from './layout/parts/menu-button';
-import type { NavPartProps } from './layout/parts/types';
+import type { NavPartProps, RailFootActions } from './layout/parts/types';
 import { Resizer } from './layout/resizer';
 import { TabsBar, type OpenScreen } from './layout/tabs-bar';
 import { SidePanelRegion, SidePanelSheet } from './layout/side-panel';
@@ -80,7 +81,32 @@ export interface ShellFrameProps {
   railKeys?: readonly string[];
   /** Adds "More" to the rail, which opens the All modules launcher. */
   onMore?: () => void;
+  /** The view and help buttons at the foot of the rail, and of the drawer. */
+  railFoot?: RailFootActions;
   children?: ReactNode;
+}
+
+/** Help opens a dialog or a page, so the drawer closes first and focus belongs to its opener. */
+function footInDrawer(
+  foot: RailFootActions,
+  closeDrawer: () => void,
+  opener: RefObject<HTMLElement | null>,
+): RailFootActions {
+  const { help, onShortcuts } = foot;
+  return {
+    ...foot,
+    help: help && {
+      ...help,
+      onChoose: (key) => {
+        closeDrawer();
+        help.onChoose(key, opener.current);
+      },
+    },
+    onShortcuts: () => {
+      closeDrawer();
+      onShortcuts();
+    },
+  };
 }
 
 /** The shell's regions, laid out from one `LayoutConfig`. */
@@ -99,6 +125,7 @@ export function ShellFrame({
   onCloseScreen,
   railKeys,
   onMore,
+  railFoot,
   children,
 }: ShellFrameProps) {
   const t = useMessages();
@@ -185,6 +212,7 @@ export function ShellFrame({
     railKeys,
     onMore,
     fly,
+    foot: railFoot,
     chrome: chromeForViewport(rowChrome, autoFold),
   };
   // The header's parts take the header's colour; the others the rail's.
@@ -206,6 +234,7 @@ export function ShellFrame({
     railKeys: undefined,
     onMore: undefined,
     fly: undefined,
+    foot: railFoot && footInDrawer(railFoot, () => setDrawerOpen(false), opener),
   };
   // The drawer is the way to switch module on a narrow screen, so it lists them whatever the row.
   const DrawerRail = navParts.rail;

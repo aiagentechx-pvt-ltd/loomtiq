@@ -1086,24 +1086,20 @@ a.lq-home-row:hover {
   }
 }
 
-
 /* Customise: a card is picked up and dropped onto another, as widgets are on a phone. */
 .lq-home-tile--movable {
   cursor: grab;
 }
 
-
 .lq-home-tile--dragging {
   opacity: 0.4;
 }
-
 
 .lq-home-tile--drop {
   border-radius: 8px;
   outline: 2px dashed var(--lq-primary);
   outline-offset: 2px;
 }
-
 
 /* All modules: a sheet under the header; its content is centred, tiles fill the row. */
 .lq-launcher-inner {
@@ -1114,13 +1110,11 @@ a.lq-home-row:hover {
   padding-inline: 16px;
 }
 
-
 .lq-launcher-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(208px, 1fr));
   gap: 2px 4px;
 }
-
 
 @media (max-width: 575px) {
   .lq-launcher-grid {
@@ -1128,19 +1122,64 @@ a.lq-home-row:hover {
   }
 }
 
-
 .lq-launcher-trigger.is-open {
   background: var(--lq-chrome-hover);
 }
 
+/* The branch button of the header, in a box like the search. */
+.lq-branch,
+.lq-branch-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-weight: var(--lq-font-weight-label);
+}
+
+.lq-branch {
+  box-sizing: border-box;
+  max-width: 100%;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 8px;
+  color: var(--lq-chrome-text-active);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+/* The owner gives way before the branch. The number is this high because a branch that loses even a
+   tenth of a pixel is drawn with an ellipsis. */
+.lq-branch-owner {
+  flex-shrink: 100000;
+  color: var(--lq-chrome-text);
+}
+
+.lq-branch-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+/* The foot of the rail stays in view while a long page scrolls under the header. */
+.lq-rail-foot {
+  position: sticky;
+  bottom: 0;
+}
+
+/* Room for the foot, so a module that takes the focus on a short window scrolls clear of it. */
+.lq-frame-rail button {
+  scroll-margin-bottom: 200px;
+}
 
 /* The header's search trigger: a quiet field-like button on the chrome. Its fill and borders come
-   from the chrome theme's tokens, inline. */
+   from the chrome theme's tokens, inline. It gives way before the branch button does. */
 .lq-search-trigger {
-  flex: 0 1 340px;
+  flex: 0 4 560px;
   min-width: 0;
-  height: 32px;
-  margin: 0 auto;
+  height: 36px;
+  margin: 0;
+  margin-inline-end: auto;
   padding: 0 6px 0 10px;
   display: flex;
   align-items: center;
@@ -1154,17 +1193,14 @@ a.lq-home-row:hover {
   cursor: pointer;
 }
 
-
 .lq-search-trigger:hover {
   color: var(--lq-chrome-text-active);
 }
-
 
 .lq-search-trigger:focus-visible {
   outline: 2px solid var(--lq-color-focus-ring);
   outline-offset: 1px;
 }
-
 
 .lq-search-trigger-text {
   flex: 1;
@@ -1175,7 +1211,6 @@ a.lq-home-row:hover {
   text-overflow: ellipsis;
 }
 
-
 .lq-search-trigger-key {
   flex: none;
   padding: 1px 6px;
@@ -1185,7 +1220,6 @@ a.lq-home-row:hover {
   border-radius: 5px;
 }
 
-
 /* The command search dialog. */
 .lq-command {
   display: flex;
@@ -1193,7 +1227,6 @@ a.lq-home-row:hover {
   height: min(484px, calc(100vh - 120px));
   color: var(--lq-text);
 }
-
 
 .lq-command-field {
   flex: none;
@@ -1205,17 +1238,14 @@ a.lq-home-row:hover {
   border-bottom: 1px solid var(--lq-border);
 }
 
-
 .lq-root .lq-command-input:focus-visible {
   outline: none;
 }
-
 
 /* The field fills the top of the dialog, so its focus ring is a 2px line under it. */
 .lq-command-field:has(.lq-command-input:focus-visible) {
   box-shadow: inset 0 -2px 0 var(--lq-color-focus-ring);
 }
-
 
 .lq-command-scopes {
   flex: none;
@@ -1224,7 +1254,6 @@ a.lq-home-row:hover {
   gap: 6px;
   padding: 8px 16px;
 }
-
 
 .lq-command-scope {
   height: 28px;
@@ -1239,19 +1268,16 @@ a.lq-home-row:hover {
   cursor: pointer;
 }
 
-
 .lq-command-scope[aria-pressed='true'] {
   border-color: var(--lq-primary-tint);
   background: var(--lq-primary-soft);
   color: var(--lq-primary);
 }
 
-
 .lq-command-scope:focus-visible {
   outline: 2px solid var(--lq-color-focus-ring);
   outline-offset: 1px;
 }
-
 
 .lq-command-results {
   flex: 1;
@@ -1260,14 +1286,12 @@ a.lq-home-row:hover {
   padding: 0 8px 8px;
 }
 
-
 .lq-command-heading {
   padding: 12px 12px 6px;
   font-size: 12px;
   font-weight: 600;
   color: var(--lq-text-secondary);
 }
-
 
 .lq-command-option {
   min-height: 44px;
@@ -1279,11 +1303,9 @@ a.lq-home-row:hover {
   cursor: pointer;
 }
 
-
 .lq-command-option[aria-selected='true'] {
   background: var(--lq-primary-soft);
 }
-
 
 .lq-command-well {
   flex: none;
@@ -1295,23 +1317,19 @@ a.lq-home-row:hover {
   border-radius: 8px;
 }
 
-
 .lq-command-well.is-screen {
   background: var(--lq-tone-cyan-soft);
   color: var(--lq-tone-cyan-strong);
 }
 
-
 .lq-command-option[aria-selected='true'] .lq-command-well.is-screen {
   background: var(--lq-surface);
 }
-
 
 .lq-command-well.is-document {
   background: var(--lq-tone-violet-soft);
   color: var(--lq-tone-violet-strong);
 }
-
 
 .lq-command-text {
   flex: 1;
@@ -1321,7 +1339,6 @@ a.lq-home-row:hover {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-
 
 .lq-command-meta {
   flex: none;
@@ -1333,7 +1350,6 @@ a.lq-home-row:hover {
   text-overflow: ellipsis;
 }
 
-
 .lq-command-mark {
   padding: 0;
   background: transparent;
@@ -1341,12 +1357,10 @@ a.lq-home-row:hover {
   font-weight: 600;
 }
 
-
 .lq-command-enter {
   flex: none;
   display: flex;
 }
-
 
 .lq-command-key {
   min-width: 20px;
@@ -1366,13 +1380,11 @@ a.lq-home-row:hover {
   font-weight: 600;
 }
 
-
 .lq-command-note {
   padding: 8px 12px;
   font-size: 12px;
   color: var(--lq-text-secondary);
 }
-
 
 .lq-command-empty {
   height: 100%;
@@ -1385,7 +1397,6 @@ a.lq-home-row:hover {
   text-align: center;
 }
 
-
 .lq-command-empty-icon {
   width: 40px;
   height: 40px;
@@ -1396,7 +1407,6 @@ a.lq-home-row:hover {
   background: var(--lq-tone-teal-soft);
   color: var(--lq-tone-teal-strong);
 }
-
 
 .lq-command-keys {
   flex: none;
@@ -1411,13 +1421,11 @@ a.lq-home-row:hover {
   color: var(--lq-text-secondary);
 }
 
-
 .lq-command-keys > span {
   display: flex;
   align-items: center;
   gap: 4px;
 }
-
 
 @media (max-width: 575px) {
   .lq-command-keys {
@@ -1425,14 +1433,13 @@ a.lq-home-row:hover {
   }
 }
 
-
 /* Below 992px the menu button joins the header, and the branch name needs the room: an icon button.
    Only the button: the layout preview's search is a span on a wide stage, whatever the window. The module
    launcher's Esc hint shares the key class and stays. */
 @media (max-width: 991px) {
   button.lq-search-trigger {
     flex: none;
-    width: 32px;
+    width: 36px;
     margin: 0 0 0 auto;
     padding: 0;
     justify-content: center;
@@ -1444,7 +1451,6 @@ a.lq-home-row:hover {
   }
 }
 
-
 /* A screen still loading inside the app: the ring mark breathing in the middle of the work area. */
 .lq-page-loading {
   display: flex;
@@ -1454,12 +1460,10 @@ a.lq-home-row:hover {
   color: var(--lq-text-secondary);
 }
 
-
 .lq-page-loading-mark {
   display: inline-flex;
   animation: lq-page-loading 1.6s ease-in-out infinite;
 }
-
 
 @keyframes lq-page-loading {
   0%,
@@ -1473,7 +1477,6 @@ a.lq-home-row:hover {
   }
 }
 
-
 /* The not-found page under the frame's heading: a line of help, then the way back. */
 .lq-not-found {
   display: flex;
@@ -1481,7 +1484,6 @@ a.lq-home-row:hover {
   align-items: flex-start;
   gap: 12px;
 }
-
 
 .lq-not-found p {
   margin: 0;

@@ -46,7 +46,6 @@ function branchOptions(menu: MenuResponse, gone: readonly string[]): ScopeOption
 /** The organisation name is the label in the scope switcher. The company name stays generic. */
 export function toScopeSwitcher(
   menu: MenuResponse,
-  wide: boolean,
   gone: readonly string[] = [],
 ): ScopeSwitcherProps {
   const organisationName = menu.organisationName ?? '';
@@ -59,7 +58,6 @@ export function toScopeSwitcher(
     branches: branchOptions(menu, gone),
     activeBranchId: menu.activeBranchId,
     corporate: menu.assignment?.level === 'corporate',
-    wide,
   };
 }
 

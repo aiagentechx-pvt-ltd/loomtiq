@@ -6,24 +6,20 @@ import { chromeSet } from '../../../theme/palette';
 import { shellMetrics } from '../../../theme/shell-metrics';
 import { buildChromeTheme } from '../../../theme/themes';
 import { RailItemList, railWidthStyle } from './rail-g';
+import { RailFoot } from './rail-foot';
 import type { NavPartProps } from './types';
 
-function railShellStyle(options: {
-  rail: NavPartProps['rail'];
+/** The rail's colours and its edge towards the page. */
+function railSurface(options: {
   side: NavPartProps['side'];
   inDrawer: boolean | undefined;
   onPage: boolean;
   colour: NavPartProps['colour'];
   colorScheme: ReturnType<typeof useUiKit>['colorScheme'];
   token: ReturnType<typeof theme.useToken>['token'];
-  iconsWidth: number;
 }): CSSProperties {
-  const { rail, side, inDrawer, onPage, colour, colorScheme, token, iconsWidth } = options;
+  const { side, inDrawer, onPage, colour, colorScheme, token } = options;
   return {
-    flex: 'none',
-    ...railWidthStyle(rail, iconsWidth),
-    boxSizing: 'border-box',
-    padding: `${shellMetrics.railPaddingBlock}px ${shellMetrics.railPaddingInline}px`,
     background: onPage ? token.colorBgLayout : token.colorBgContainer,
     ...(onPage ? {} : chromeVars(chromeSet(colour, colorScheme))),
     ...(inDrawer
@@ -32,9 +28,14 @@ function railShellStyle(options: {
   };
 }
 
+const railPadding: CSSProperties = {
+  boxSizing: 'border-box',
+  padding: `${shellMetrics.railPaddingBlock}px ${shellMetrics.railPaddingInline}px`,
+};
+
 /** The module switcher: one button per module, labelled or icons only. */
 function RailBody(props: NavPartProps & { onPage: boolean }) {
-  const { rail, colour, side, inDrawer, onPage, chrome } = props;
+  const { rail, colour, side, inDrawer, onPage, chrome, foot } = props;
   const t = useMessages();
   const { token } = theme.useToken();
   const { colorScheme } = useUiKit();
@@ -42,30 +43,41 @@ function RailBody(props: NavPartProps & { onPage: boolean }) {
   const itemMinHeight = chrome?.railItemMinHeight ?? shellMetrics.railItemMinHeight;
   const markerWidth = chrome?.railMarkerWidth ?? shellMetrics.railMarkerWidth;
 
+  const surface = railSurface({ side, inDrawer, onPage, colour, colorScheme, token });
   return (
-    <Flex
-      component="nav"
-      aria-label={t('shell.nav.label')}
-      className={onPage ? 'lq-frame-rail' : 'lq-frame-rail lq-chrome'}
-      style={railShellStyle({
-        rail,
-        side,
-        inDrawer,
-        onPage,
-        colour,
-        colorScheme,
-        token,
-        iconsWidth,
-      })}
-    >
+    <Flex vertical style={{ flex: 'none' }}>
       <Flex
-        component="ul"
-        vertical
-        gap={token.sizeXXS}
-        style={{ flex: 1, margin: 0, padding: 0, listStyle: 'none' }}
+        component="nav"
+        aria-label={t('shell.nav.label')}
+        className={onPage ? 'lq-frame-rail' : 'lq-frame-rail lq-chrome'}
+        // Takes the free height, so the foot stands at the foot of the rail.
+        style={{ ...railPadding, ...surface, ...railWidthStyle(rail, iconsWidth), flex: 1 }}
       >
-        <RailItemList {...props} itemMinHeight={itemMinHeight} markerWidth={markerWidth} />
+        <Flex
+          component="ul"
+          vertical
+          gap={token.sizeXXS}
+          style={{ flex: 1, margin: 0, padding: 0, listStyle: 'none' }}
+        >
+          <RailItemList {...props} itemMinHeight={itemMinHeight} markerWidth={markerWidth} />
+        </Flex>
       </Flex>
+      {foot ? (
+        <section
+          aria-label={t('shell.view.label')}
+          className={onPage ? 'lq-rail-foot' : 'lq-rail-foot lq-chrome'}
+          // Its own surface, because the modules scroll under it.
+          style={{ ...railPadding, ...surface }}
+        >
+          <RailFoot
+            foot={foot}
+            rail={rail}
+            side={side}
+            onPage={onPage}
+            itemMinHeight={itemMinHeight}
+          />
+        </section>
+      ) : null}
     </Flex>
   );
 }

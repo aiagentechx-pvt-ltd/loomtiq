@@ -21,7 +21,6 @@ describe('scope switcher branch names', () => {
           { id: 'branch-a', code: 'MAR', name: 'Marina', companyName: 'Northwind Textiles' },
         ],
       }),
-      false,
     );
     expect(view.branch).toBe('Marina');
     expect(view.branches).toEqual([
@@ -40,7 +39,7 @@ describe('scope switcher branch list', () => {
   });
 
   it('lists the branches from GET /auth/branches by name and code', () => {
-    const view = toScopeSwitcher(listed, false);
+    const view = toScopeSwitcher(listed);
     expect(view.branch).toBe('Riverside plant');
     expect(view.branches).toEqual([
       { id: 'branch-a', label: 'Riverside plant', code: '1001' },
@@ -49,7 +48,7 @@ describe('scope switcher branch list', () => {
   });
 
   it('shows a branch this tab was refused as unavailable', () => {
-    expect(toScopeSwitcher(listed, false, ['branch-b']).branches).toEqual([
+    expect(toScopeSwitcher(listed, ['branch-b']).branches).toEqual([
       { id: 'branch-a', label: 'Riverside plant', code: '1001' },
       { id: 'branch-b', label: 'Hillside plant', code: '1002', unavailable: true },
     ]);
@@ -59,13 +58,18 @@ describe('scope switcher branch list', () => {
     const view = toScopeSwitcher(
       menu({
         branchOptions: [
-          { id: 'branch-a', code: '1001', name: 'Riverside plant', isDefault: true, division: null },
+          {
+            id: 'branch-a',
+            code: '1001',
+            name: 'Riverside plant',
+            isDefault: true,
+            division: null,
+          },
         ],
         branchLabels: [
           { id: 'branch-b', code: '1002', name: 'Hillside plant', companyName: 'Demo Tenant' },
         ],
       }),
-      false,
       ['branch-b'],
     );
     expect(view.branches).toEqual([
@@ -77,7 +81,7 @@ describe('scope switcher branch list', () => {
 
 describe('scope switcher organisation name', () => {
   it('leaves the switcher unchanged when the organisation has no name yet', () => {
-    expect(toScopeSwitcher(menu(), false)).toMatchObject({
+    expect(toScopeSwitcher(menu())).toMatchObject({
       organisation: undefined,
       company: '',
       branch: 'branch-a',
@@ -86,8 +90,8 @@ describe('scope switcher organisation name', () => {
 
   it('shows the organisation name in the compact switcher for corporate and branch', () => {
     const named = menu({ organisationName: 'Northwind' });
-    expect(toScopeSwitcher(named, false).company).toBe('Northwind');
-    expect(toScopeSwitcher({ ...named, assignment: { level: 'corporate' } }, false).company).toBe(
+    expect(toScopeSwitcher(named).company).toBe('Northwind');
+    expect(toScopeSwitcher({ ...named, assignment: { level: 'corporate' } }).company).toBe(
       'Northwind',
     );
   });
@@ -98,7 +102,6 @@ describe('scope switcher organisation name', () => {
         organisationName: 'Northwind',
         assignment: { level: 'company', companyId: 'company-a' },
       }),
-      true,
     );
     expect(view.organisation).toBe('Northwind');
     expect(view.company).toBe('Company');
