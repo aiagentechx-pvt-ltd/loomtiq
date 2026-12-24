@@ -14,7 +14,8 @@ export function useExecutiveExport(period?: ReportPeriod) {
   const { timeZone } = useBranchClock();
   const { menu } = useSession();
   const { figures, tellPage, awaitNewPeriod, isComplete } = useFiguresOnPage();
-  // Most cards are read only when the page opens, so left open overnight it shows the day before.
+  // Most cards are read only when the page opens. The tiles of a period can be of a later day: those
+  // are read again when the period changes.
   const [openedAt] = useState(() => new Date());
   const branchId = menu?.activeBranchId;
   const saveFigures = () => {

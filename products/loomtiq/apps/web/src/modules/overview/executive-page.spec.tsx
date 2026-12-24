@@ -469,6 +469,8 @@ describe('executive page', () => {
         'Key measures,Receipts confirmed same day,78.0,%,72.0',
         'Key measures,First-pass inspection yield,94.0,%,91.7',
         'Key measures,Stock on hold,2.5,%,',
+        expect.stringMatching(/^Key measures,Record accuracy,98\.0,%,/),
+        expect.stringMatching(/^Key measures,Postings pending \/ failed,\d+,documents,$/),
         'Material pipeline right now,Expected in 7 days,320,packages,',
       ]),
     );

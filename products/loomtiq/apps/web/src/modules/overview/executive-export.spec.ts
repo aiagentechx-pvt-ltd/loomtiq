@@ -57,6 +57,7 @@ describe('executive export file', () => {
   it.each([
     { name: '=1+1', cell: "'=1+1" },
     { name: '+A1', cell: "'+A1" },
+    { name: '-A1', cell: "'-A1" },
     { name: '@SUM(A1)', cell: "'@SUM(A1)" },
     { name: `${NARROW_SPACE}=1+1`, cell: `'${NARROW_SPACE}=1+1` },
     { name: `${FULL_WIDTH_EQUALS}1+1`, cell: `'${FULL_WIDTH_EQUALS}1+1` },

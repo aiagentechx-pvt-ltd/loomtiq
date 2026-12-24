@@ -146,7 +146,7 @@ function ReceivingTiles({ api, period, onOpenPath }: PeriodTilesProps<ReceivingM
         part="sameDay"
         labelKey="overview.executive.tile.sameDay"
         measures={measures}
-        figuresOf={(t, measures) => shareFigures(t, sameDayShare(measures))}
+        figuresOf={(t, receiving) => shareFigures(t, sameDayShare(receiving))}
         rowsOf={sameDayRows}
         onOpen={openInbound}
       />
