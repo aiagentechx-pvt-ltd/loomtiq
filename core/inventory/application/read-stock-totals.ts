@@ -11,7 +11,10 @@ export interface StockTotal {
   readonly locationCode: string;
   /** In the item's base unit. Below zero when the balances are. */
   readonly quantity: SignedQuantity;
-  /** The latest change of a balance in the total. A reservation changes one too. */
+  /**
+   * The latest change of a balance in the total. A reservation changes one too. It is the instant
+   * the command started, so a change that waited for a lock can be saved some time after it.
+   */
   readonly lastChangedAt: Date;
 }
 
