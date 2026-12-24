@@ -4,18 +4,19 @@ import { mkdir, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { eq } from 'drizzle-orm';
-import { pgSchema, text, uuid } from 'drizzle-orm/pg-core';
+import { boolean, pgSchema, text, uuid } from 'drizzle-orm/pg-core';
 import {
   BRANCH_HEADER,
   connectionResultSchema,
   deliveriesSchema,
+  movementResultSchema,
   outboundRecordSchema,
   stockCheckSchema,
   stockPageSchema,
   type OutboundRecordKind,
   type StockLine,
 } from '@loomtiq/contracts';
-import { uuidv7, withTenantTransaction } from '@loomtiq/db';
+import { uuidv7, withTenantTransaction, type AppDatabase } from '@loomtiq/db';
 import type { IntegrationHttpPorts } from '@loomtiq/integration';
 import { orgScopeResolver } from '@loomtiq/org';
 import type { PurchasingPorts } from '@loomtiq/purchasing';
@@ -32,6 +33,7 @@ import {
   INTEGRATION_DISPATCH_ACTOR_ID,
   STOCK_CHECK_ACTOR_ID,
 } from '../system/integration-jobs';
+import { OUTBOX_PRUNER_ACTOR_ID, outboxTenantPruner } from '../system/outbox-prune-providers';
 import {
   confirmedFabricReceipt,
   draftFabricReceipt,
@@ -50,6 +52,17 @@ const auditActorProbe = pgSchema('audit').table('audit_entry', {
   actorId: uuid('actor_id').notNull(),
   actorType: text('actor_type').notNull(),
   actorLabel: text('actor_label').notNull(),
+});
+
+/** Read-only probe of the outbox events that are left. */
+const outboxProbe = pgSchema('inventory').table('outbox_event', {
+  movementId: uuid('movement_id').notNull(),
+});
+
+/** Switches a branch off, as its screen does. */
+const branchProbe = pgSchema('org').table('branch', {
+  id: uuid('id').notNull(),
+  active: boolean('active').notNull(),
 });
 
 describe('#501 the file exchange through the host', () => {
@@ -128,8 +141,9 @@ describe('#501 the file exchange through the host', () => {
     return line;
   }
 
-  async function transferOne(shift: InspectionShift, line: StockLine): Promise<void> {
-    await post(shift, '/v1/inventory/movements/transfer', {
+  /** Returns the id of the movement. */
+  async function transferOne(shift: InspectionShift, line: StockLine): Promise<string> {
+    const posted = await post(shift, '/v1/inventory/movements/transfer', {
       businessDate: shift.seeded.businessDate,
       lines: [
         {
@@ -139,6 +153,7 @@ describe('#501 the file exchange through the host', () => {
         },
       ],
     });
+    return movementResultSchema.parse(posted).movementId;
   }
 
   /** The records in the files of the tenant's folder. */
@@ -314,6 +329,167 @@ describe('#501 the file exchange through the host', () => {
 
     await checkStock(new Date(Date.now() + DAY_MS));
     expect((await latestCheck()).checkId).not.toBe(first.checkId);
+  });
+
+  describe('#1337 when old outbox events are deleted', () => {
+    const RETENTION_DAYS = 90;
+    const QUARTER_HOUR_MS = 15 * 60 * 1000;
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    /** The host posts with this clock. Only the date is set, so that nothing waits for a timer. */
+    const setClock = (now: Date) => vi.useFakeTimers({ toFake: ['Date'], now });
+
+    /** The pruning of the tenant, 100 days from now. */
+    const pruneLater = ({ seeded }: InspectionShift) =>
+      outboxTenantPruner(
+        { db: database.app, catalogue, resolver: orgScopeResolver(database.app) },
+        { retentionDays: RETENTION_DAYS, maxRowsPerTenant: 1_000 },
+        () => new Date(Date.now() + 100 * DAY_MS),
+      )(seeded.tenantId, new AbortController().signal);
+
+    /** With the scope of the pruner: every branch of the tenant. */
+    const asPruner = <T>({ seeded }: InspectionShift, work: (tx: AppDatabase) => Promise<T>) =>
+      withScopedTransaction(
+        database.app,
+        {
+          tenantId: seeded.tenantId,
+          userId: OUTBOX_PRUNER_ACTOR_ID,
+          assignment: { level: 'corporate' },
+        },
+        orgScopeResolver(database.app),
+        work,
+      );
+
+    /** The movements of these that still have an event. */
+    const withEvent = (shift: InspectionShift, movementIds: readonly string[]) =>
+      asPruner(shift, async (tx) => {
+        const left = (await tx.select().from(outboxProbe)).map(({ movementId }) => movementId);
+        return movementIds.filter((movementId) => left.includes(movementId));
+      });
+
+    it('#1337 TC1 #1337 TC11 deletes what was sent, and the reversal of it is still sent, once', async () => {
+      const shift = await host.startShift();
+      const line = await looseFinishedStock(shift);
+      await connectBranch(shift, { flowKey: 'transfer', units: [line.onHand.unit] });
+      const first = await transferOne(shift, line);
+      await dispatch(shift);
+      setClock(new Date(Date.now() + QUARTER_HOUR_MS));
+      const second = await transferOne(shift, line);
+      await dispatch(shift);
+
+      expect((await pruneLater(shift)).deleted).toBeGreaterThan(0);
+
+      // The next pass looks back ten minutes, so it reads the second one again.
+      expect(await withEvent(shift, [first, second])).toEqual([second]);
+      expect(await auditActorsOf(shift, OUTBOX_PRUNER_ACTOR_ID)).toEqual([
+        { type: 'system', label: 'system: outbox pruning' },
+      ]);
+
+      await post(shift, '/v1/inventory/movements/reversal', {
+        businessDate: shift.seeded.businessDate,
+        movementId: first,
+        reasonCode: 'correction',
+      });
+      await dispatch(shift);
+
+      const sent = await sentRecords(shift);
+      expect(sent).toHaveLength(3);
+      expect(sent.filter(({ reversalOf }) => reversalOf !== null)).toHaveLength(1);
+      expect(await deliveriesOf(shift, 'delivered')).toHaveLength(3);
+    });
+
+    /** A dispatch while the items have no code, so no record can be built. */
+    const dispatchWithoutCodes = (shift: InspectionShift) =>
+      runOnce(
+        shift,
+        integrationDispatch(catalogue, {
+          ...ports,
+          integration: {
+            ...ports.integration,
+            masters: async (tx, wanted) => ({
+              ...(await ports.integration.masters(tx, wanted)),
+              items: new Map(),
+            }),
+          },
+        }),
+      );
+
+    it('#1337 TC2 #1337 TC3 keeps the events of failed deliveries and unread ones, and all are sent later', async () => {
+      const shift = await host.startShift();
+      const line = await looseFinishedStock(shift);
+      await connectBranch(shift, { flowKey: 'transfer', units: [line.onHand.unit] });
+      const failedFirst = await transferOne(shift, line);
+      await dispatchWithoutCodes(shift);
+      setClock(new Date(Date.now() + QUARTER_HOUR_MS));
+      const failedNext = await transferOne(shift, line);
+      await dispatchWithoutCodes(shift);
+      const unread = await transferOne(shift, line);
+      const all = [failedFirst, failedNext, unread];
+
+      await pruneLater(shift);
+
+      expect(await withEvent(shift, all)).toEqual(all);
+      const failed = await deliveriesOf(shift, 'error');
+      expect(failed).toHaveLength(2);
+      // They have no record yet, so sending them reads their events again.
+      await post(shift, '/v1/integration/deliveries/retry', {
+        deliveryIds: failed.map(({ deliveryId }) => deliveryId),
+      });
+      await dispatch(shift);
+      expect(await sentRecords(shift)).toHaveLength(3);
+      expect(await deliveriesOf(shift, 'delivered')).toHaveLength(3);
+    });
+
+    it('#1337 TC3 treats a branch that is switched off like any other', async () => {
+      const shift = await host.startShift();
+      const line = await looseFinishedStock(shift);
+      await connectBranch(shift, { flowKey: 'transfer', units: [line.onHand.unit] });
+      const sent = await transferOne(shift, line);
+      await dispatch(shift);
+      setClock(new Date(Date.now() + QUARTER_HOUR_MS));
+      await transferOne(shift, line);
+      await dispatch(shift);
+      const unread = await transferOne(shift, line);
+      await asPruner(shift, (tx) =>
+        tx
+          .update(branchProbe)
+          .set({ active: false })
+          .where(eq(branchProbe.id, shift.branchId))
+          .returning({ id: branchProbe.id }),
+      );
+
+      await pruneLater(shift);
+
+      expect(await withEvent(shift, [sent, unread])).toEqual([unread]);
+    });
+
+    it('#1337 TC5 deletes the events of a branch without a connection', async () => {
+      const shift = await host.startShift();
+      const movementId = await transferOne(shift, await looseFinishedStock(shift));
+
+      expect(await pruneLater(shift)).toMatchObject({ kept: 0, stoppedAtLimit: false });
+
+      expect(await withEvent(shift, [movementId])).toEqual([]);
+    });
+
+    it('#1337 TC1 deletes nothing that is younger than the days kept', async () => {
+      const shift = await host.startShift();
+      const movementId = await transferOne(shift, await looseFinishedStock(shift));
+      const prune = outboxTenantPruner(
+        { db: database.app, catalogue, resolver: orgScopeResolver(database.app) },
+        { retentionDays: RETENTION_DAYS, maxRowsPerTenant: 1_000 },
+      );
+
+      expect(await prune(shift.seeded.tenantId, new AbortController().signal)).toEqual({
+        deleted: 0,
+        kept: 0,
+        stoppedAtLimit: false,
+      });
+      expect(await withEvent(shift, [movementId])).toEqual([movementId]);
+    });
   });
 
   async function uploadStockFile(

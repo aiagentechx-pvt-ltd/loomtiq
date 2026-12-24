@@ -29,6 +29,13 @@ A new purpose adds its own internal key to the owning module's `permissions`, a 
 
 `src/system/receipt-pruner.ts` deletes every tenant's expired command receipts (`pruneReceiptBatch`, one tenant transaction per batch of at most 1,000, at most `RECEIPT_PRUNE_MAX_PER_TENANT` rows per tenant per pass, with a warning that names a tenant at that limit). It keeps the receipts of `documentCommandTypes` (`@loomtiq/purchasing`). `ReceiptPruneWorker` runs it every `RECEIPT_PRUNE_INTERVAL_MINUTES` while `BACKGROUND_WORKERS` is not `off`, on its own pool; it writes no audit rows and logs counts only. The three settings live in `env.ts`; never hard-code them.
 
+## Outbox pruning
+
+`src/system/outbox-prune-providers.ts` deletes every tenant's outbox events that are older than `OUTBOX_RETENTION_DAYS`, with `pruneOutboxEvents` (`@loomtiq/inventory`) and the purpose `outbox pruning` (internal key `inventory.outbox-event.save`). `readNeededEventIds` (`@loomtiq/integration`) says which events a connection still needs. If it fails, that page of events and the tenant's later ones stay until the next pass. `OutboxPruner` goes through the tenants on its own pool, every `OUTBOX_PRUNE_INTERVAL_MINUTES`, while `BACKGROUND_WORKERS` is not `off`; it needs no adapter.
+
+- A second reader of outbox events must add the ids it still needs to `neededEventIds` in `outboxTenantPruner`, beside those of `readNeededEventIds`, or they are deleted before it reads them.
+- Each batch writes one audit row, so never change the actor id.
+
 ## Session pass
 
 `src/system/session-end-providers.ts` runs access's `SessionEndPass` every hour, and at API start, while `BACKGROUND_WORKERS` is not `off`, on its own pool. The pass ends sessions past their longest time that nobody used again, and the refresh tokens IAM did not end. Its audit rows name the system actor `system: session end`, and the person in `user_id`. It writes only session rows, which need no permission key, so it has no `systemPurpose`. `PassWorker` (`pass-worker.ts`) is the timer: use it for the next job of this kind.
@@ -47,7 +54,7 @@ A new purpose adds its own internal key to the owning module's `permissions`, a 
 
 ## Background workers in specs
 
-A pass that reads while `database.reset()` empties the tables can deadlock with it. So a spec that empties tables starts no worker: it passes no `employmentExit.tenants`, and sets `BACKGROUND_WORKERS: 'off'` when it does not inject `access.identity`. `employmentExit.intervalMs: 0` stops only the exit timer; the session, receipt and stock check passes still run at start (`integration.stockCheckIntervalMs: 0` stops the last). A test that needs the consumer takes it from a second host that is never started. A test of the worker itself starts its own host and closes it before the test ends.
+A pass that reads while `database.reset()` empties the tables can deadlock with it. So a spec that empties tables starts no worker: it passes no `employmentExit.tenants`, and sets `BACKGROUND_WORKERS: 'off'` when it does not inject `access.identity`. `employmentExit.intervalMs: 0` stops only the exit timer; the session, receipt, outbox and stock check passes still run at start (`integration.stockCheckIntervalMs: 0` stops the last). A test that needs the consumer takes it from a second host that is never started. A test of the worker itself starts its own host and closes it before the test ends.
 
 ## Seats, sites and the access-request mark
 

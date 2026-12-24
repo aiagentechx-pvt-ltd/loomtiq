@@ -10,6 +10,7 @@ export type {
 } from './application/adapter-port';
 export { runConnection } from './application/run-connection';
 export { entryDecimalsLimits, type EntryDecimalsLimit } from './application/entry-decimals';
+export { readNeededEventIds } from './application/needed-events';
 export type {
   IntegrationHttpPorts,
   IntegrationPorts,
