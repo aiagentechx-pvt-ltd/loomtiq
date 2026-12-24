@@ -1,5 +1,12 @@
 {
   "module": "integration",
   "schema": "integration",
-  "appendOnlyTables": ["unit_mapping"]
+  "appendOnlyTables": [
+    "unit_mapping",
+    "delivery_attempt",
+    "stock_snapshot",
+    "stock_snapshot_line",
+    "stock_check",
+    "stock_check_line"
+  ]
 }
