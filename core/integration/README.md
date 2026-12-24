@@ -74,9 +74,9 @@ A connected branch therefore refuses every unit until its mappings are saved, al
 `takeOutboxEvents(caller, ports, connectionId)` runs one pass for a connection. The worker of #497 calls it; it calls no adapter.
 
 - It starts 10 minutes before the cursor, because a posting that commits late has an earlier instant than ones already read. An event that has a delivery on its flow already is left alone. It never reads from before the first flow was switched on.
-- It reads pages of 100 events. Each page is read first, and then stored with the cursor in one command. A pass stops after about 1,000 new events, and the next one goes on from there. A pass that finds nothing new writes nothing, unless the cursor is more than a minute behind.
-- When someone changes the connection or a flow while a page is read, the pass is refused with `connection_changed`. The pages before it stay stored, and the next pass reads the rest.
-- The answer counts events of an unknown type (`notRouted`) once, in the pass that moves the cursor past them. One that commits late, or was read by a pass that failed on a later page, is not counted.
+- It reads pages of 100 events. Each page is read first, and then stored with the cursor in one command. A pass stops after about 1,000 new events, and the next one goes on from there. A pass that finds nothing new writes nothing, unless there is no cursor yet or the last event it read is more than a minute past it.
+- When someone changes the connection, its unit mappings or a flow before a page is stored, the pass is refused with `connection_changed`. The pages before it stay stored, and the next pass reads the rest.
+- The answer counts events of an unknown type (`notRouted`) once, in the pass that moves the cursor past them. It misses one that commits late, one read by a pass that failed on a later page, and one posted at the very instant where the pass before stopped.
 - A flow that is on or paused takes the events posted since it was last switched on. What was posted while it was off is never sent, also after it is switched on again.
 - A reversal is taken only when its original has a delivery on this connection.
 - An event whose record cannot be built becomes a delivery with status `error` and no record, so one bad document does not stop the others.

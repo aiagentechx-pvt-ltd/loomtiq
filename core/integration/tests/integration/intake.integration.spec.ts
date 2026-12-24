@@ -259,8 +259,9 @@ describe('one pass of intake', () => {
   it('#496 TC7 reads past an instant that holds more events than a page', async () => {
     const connectionId = await connected('transfer');
     postTransfers(120, 0);
+    sources.post(eventOf('transfer'), { occurredAt: minutesAfterSwitch(2) });
 
-    expect(await pass(connectionId)).toEqual({ read: 120, notRouted: 0, deliveriesMade: 120 });
+    expect(await pass(connectionId)).toEqual({ read: 121, notRouted: 0, deliveriesMade: 121 });
   });
 
   it('#496 TC7 names the instant that holds more events than it can read', async () => {

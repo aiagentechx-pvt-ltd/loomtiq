@@ -203,7 +203,7 @@ function queueDeliveriesCommand(
 /**
  * One pass of intake for a connection: a delivery for every new outbox event that one of its flows
  * takes. Each page is a transaction of its own, and reading an event twice makes one delivery. It
- * calls no adapter. Refused with `connection_changed` when the connection changed while a page was read:
+ * calls no adapter. Refused with `connection_changed` when the connection changed before a page was stored:
  * the pages before it stay stored, and the next pass reads the rest.
  */
 export async function takeOutboxEvents(
