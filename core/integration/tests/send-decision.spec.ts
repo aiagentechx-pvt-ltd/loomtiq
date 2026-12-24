@@ -10,7 +10,6 @@ const rules: SendingRules = {
 const due = {
   documentCode: null,
   record: transferRecord(),
-  noRecordReason: 'No code.',
   errorClass: null,
   sandbox: null,
   unitMappingsVersion: null,

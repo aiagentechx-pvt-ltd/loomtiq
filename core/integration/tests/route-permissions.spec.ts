@@ -41,11 +41,13 @@ describe('integration routes', () => {
 });
 
 describe('reconciliation routes', () => {
-  const { preview, importFile } = ReconciliationController.prototype;
+  const { preview, importFile, runCheck, latestCheck } = ReconciliationController.prototype;
 
   it.each([
     ['preview', preview, 'integration.reconciliation.save'],
     ['importFile', importFile, 'integration.reconciliation.save'],
+    ['runCheck', runCheck, 'integration.reconciliation.save'],
+    ['latestCheck', latestCheck, 'integration.reconciliation.view'],
   ])('#499 TC5 %s needs a registered permission', (_name, handler, key) => {
     expect(Reflect.getMetadata(REQUIRED_PERMISSION, handler)).toBe(key);
     expect(permissions.map(permissionKey)).toContain(key);

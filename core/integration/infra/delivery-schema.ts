@@ -239,7 +239,7 @@ export const delivery = integration.table(
   ],
 );
 
-/** Append-only: one call of the adapter for one delivery, with what was sent and what came back. */
+/** Append-only: one try of a delivery, with what was sent and what came back. It can stop before the adapter is called. */
 export const deliveryAttempt = integration.table(
   'delivery_attempt',
   {

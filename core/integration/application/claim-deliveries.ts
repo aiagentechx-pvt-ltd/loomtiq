@@ -2,7 +2,12 @@ import type { AppDatabase } from '@loomtiq/db';
 import type { CommandDefinition, WriteStamp } from '@loomtiq/write';
 import { z } from 'zod';
 import { movementKey } from '../domain/intake-plan';
-import { decideSend, type OriginalDelivery, type SendingRules } from '../domain/send-decision';
+import {
+  decideSend,
+  type DueRecord,
+  type OriginalDelivery,
+  type SendingRules,
+} from '../domain/send-decision';
 import { findFlows } from '../infra/connection-queries';
 import type { ConnectionRow } from '../infra/connection-repository';
 import { insertAttempts, type NewAttempt } from '../infra/delivery-attempt-repository';
@@ -176,7 +181,9 @@ function originalOf(head: DeliveryRow, { ofTheirKeys }: SendingFacts): OriginalD
   }
   const original = ofTheirKeys.get(movementKey(head.sourceEventName, head.orderingKey));
   if (!original) {
-    throw new Error(`Delivery ${head.id} reverses movement ${head.orderingKey}, which has none.`);
+    throw new Error(
+      `Delivery ${head.id} reverses movement ${head.orderingKey}, which has no delivery here.`,
+    );
   }
   return original;
 }
@@ -184,9 +191,9 @@ function originalOf(head: DeliveryRow, { ofTheirKeys }: SendingFacts): OriginalD
 function settleOrClaim(head: DeliveryRow, facts: SendingFacts, context: ClaimContext): ClaimChange {
   const draft = facts.drafts.get(head.sourceEventId);
   const record = head.record ?? draft?.record ?? null;
-  const noRecordReason = draft?.errorMessage ?? EVENT_GONE;
-  const due = { ...head, record, noRecordReason };
-  const decision = decideSend(due, originalOf(head, facts), facts.rules);
+  const content: DueRecord =
+    record === null ? { record, noRecordReason: draft?.errorMessage ?? EVENT_GONE } : { record };
+  const decision = decideSend({ ...head, ...content }, originalOf(head, facts), facts.rules);
   switch (decision.kind) {
     case 'skip':
       return {

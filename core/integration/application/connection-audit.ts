@@ -126,6 +126,7 @@ type DeliveryValues = Pick<
   | 'errorMessage'
 >;
 
+/** The record goes in as its hash: it can be larger than one audit value may be. */
 function deliveryFields(values: DeliveryValues) {
   return {
     record_hash: values.record && payloadHash(values.record),

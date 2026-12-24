@@ -294,7 +294,7 @@ describe('a stock file', () => {
           databaseUrl: database.appUrl,
           catalogue,
           resolver: database.resolver,
-          ports: unwiredPorts,
+          ports: { ...unwiredPorts, stockTotals: () => Promise.resolve([]) },
         }),
         { logger: false },
       );
@@ -333,6 +333,26 @@ describe('a stock file', () => {
         body: { ['data']: { rowCount: 2 } },
       });
       expect((await readAll()).files).toMatchObject([{ fileName: 'Stück.csv' }]);
+    });
+
+    it('#499 TC3 a check of an imported file is answered, and is then the latest', async () => {
+      const url = `${address}/integration/connections/${connectionId}/stock-checks`;
+      const latest = async () => (await fetch(`${url}/latest`)).json();
+      expect(await latest()).toEqual({ ['data']: null });
+      await upload('stock-snapshots', cleanFile);
+
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ commandId: uuidv7() }),
+      });
+
+      expect(response.status).toBe(200);
+      const answer = await response.json();
+      expect(answer).toMatchObject({
+        ['data']: { connectionId, totals: { compared: 2, matched: 1, onlyThere: 1 } },
+      });
+      expect(await latest()).toEqual(answer);
     });
 
     it.each([

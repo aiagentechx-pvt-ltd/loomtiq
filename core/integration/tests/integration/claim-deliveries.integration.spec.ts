@@ -83,7 +83,7 @@ beforeEach(async () => {
 });
 
 describe('claiming the deliveries of a round', () => {
-  it('#497 TC1 takes only the oldest open delivery of an ordering key', async () => {
+  it('#497 TC1 takes the original and leaves its reversal queued', async () => {
     const connectionId = await connectedToSend({ sendsInParallelMax: 5 });
     const { originalId, reversalId } = await queueReversal(connectionId);
 
@@ -363,6 +363,11 @@ describe('a delivery whose record could not be built', () => {
     expect(await deliveryOf(deliveryId)).toMatchObject({
       status: 'sending',
       record: { kind: 'transfer', movementId: event.payload.movementId },
+    });
+    expect(await auditedChanges(deliveryId)).toContainEqual({
+      field: 'record_hash',
+      before: null,
+      after: expect.any(String),
     });
   });
 

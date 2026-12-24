@@ -25,7 +25,7 @@ The module sends the stock documents of a branch to the external system that kee
 | Delivery            | The record that one outbox event must reach the external system on one flow, with its status and its retries. Table `integration.delivery`.                                                                                                 |
 | Reference           | The delivery's id. The adapter writes it into the external document, so the document can be found before it is sent again. The design calls it the delivery's command id. It is not the `commandId` in the record, which is the movement's. |
 | External reference  | What the external system answered: its document number, its year and its line numbers, and whether it was the sandbox.                                                                                                                      |
-| Ordering key        | The movement a reversal undoes, or else the movement itself. Deliveries with one key are sent one at a time, oldest first.                                                                                                                  |
+| Ordering key        | The movement a reversal undoes, or else the movement itself. Deliveries with one key are sent one at a time: a reversal waits until its original is final.                                                                                  |
 | Attempt             | One try of a delivery, with what was sent and the result. Also one that stopped before the adapter was called. Insert-only. Table `integration.delivery_attempt`.                                                                           |
 | Claim               | The worker takes a delivery for itself: status `sending`, until its lease ends.                                                                                                                                                             |
 | Round               | One claim, the adapter calls for what it took, and their answers. A run has as many as it needs.                                                                                                                                            |
@@ -36,7 +36,7 @@ The module sends the stock documents of a branch to the external system that kee
 | Error queue         | The deliveries that stopped and wait for a person: status `error` or `held`.                                                                                                                                                                |
 | Stock file          | The external system's stock by item and location, which a person uploads, with the time it was read. Insert-only. Tables `stock_snapshot` and `stock_snapshot_line`.                                                                        |
 | Stock check         | The comparison of the stock file uploaded last with the balances here, daily or when a person starts it. Insert-only. Tables `stock_check` and `stock_check_line`.                                                                          |
-| In flight           | An item and location whose balance changed after the stock file was read, so a difference is not a mismatch.                                                                                                                                |
+| In flight           | An item and location whose balance changed after the stock file was read, or in the 10 minutes before, so a difference is not a mismatch.                                                                                                   |
 | Reconciliation      | The screen where a person uploads a stock file, runs a stock check and reads the result.                                                                                                                                                    |
 
 ## Routes
@@ -54,6 +54,8 @@ The module sends the stock documents of a branch to the external system that kee
 | `POST /v1/integration/connections/{id}/flows/{flowKey}`         | `integration.connection.save`     | Switches one flow on, paused or off, and raises the connection's version.                                                                                                   |
 | `POST /v1/integration/connections/{id}/stock-snapshots/preview` | `integration.reconciliation.save` | Names the problems of an uploaded stock file. Stores nothing.                                                                                                               |
 | `POST /v1/integration/connections/{id}/stock-snapshots`         | `integration.reconciliation.save` | Stores an uploaded stock file with its lines. Refuses a file with any problem.                                                                                              |
+| `POST /v1/integration/connections/{id}/stock-checks`            | `integration.reconciliation.save` | Compares the stock file uploaded last with the stock here, stores the check and answers it.                                                                                 |
+| `GET /v1/integration/connections/{id}/stock-checks/latest`      | `integration.reconciliation.view` | The latest check, a person's or the daily one. `null` when none ran yet.                                                                                                    |
 
 A change finds its connection by id in any branch of the caller's scope, not only the active one. The api host does not register the module yet (#501), so these routes are not served until then.
 
@@ -70,6 +72,14 @@ A form upload with the fields `file`, `takenAt` and, for an import, `commandId`.
 - A CSV in another encoding is refused, because its codes would be stored with letters replaced.
 - In an XLSX, a code that became a date or a formula error is a problem of its row.
 - In an XLSX, a code of digits only must be stored as text. Stored as a number it has already lost its leading zeros.
+
+## Stock checks
+
+A check reads the stock file uploaded last and the branch's stock now, and stores the counts and each item and location that does not match. It changes no stock. The host's worker runs it daily for each connection of `readConnectionsDueForStockCheck`, with `scheduledStockCheckCommand` (#501).
+
+- Only the branch's own stock counts, whatever its status. Places with the same location code are added up.
+- A balance that changed after the file was read, or in the 10 minutes before, is in flight and not a mismatch. The margin covers a posting that was still being saved and clocks that differ. Its price: a real difference on stock that moved in those minutes shows only at the next file.
+- A hold, a release or a reservation changes a balance too, so it also makes a difference in flight.
 
 ## Ports and adapters
 
@@ -169,4 +179,6 @@ The screens are in `ui/` and talk to the server through one port, `IntegrationAp
 | "The external system cannot reverse a document from here."                                 | The adapter does not list `reverses`. Reverse the document in the external system, then mark this delivery posted.                                                                                            |
 | "The stock event of this document is no longer there."                                     | The outbox event the delivery came from cannot be read. Ask support: the event was removed, or belongs to another branch.                                                                                     |
 | `RunTakenError`                                                                            | Another worker sends for the connection, or closed this run after its lease ended. Nothing to do: the next pass goes on.                                                                                      |
+| `stock_snapshot_missing`                                                                   | The connection has no stock file yet. Upload one, then run the check.                                                                                                                                         |
+| A difference stays "in flight" at every check                                              | The item keeps changing here, or the file is old. Upload a newer file, read while the stock is quiet.                                                                                                         |
 | `42501` when a stock file or check is updated                                              | Both are append-only. Upload the file again, or run a new check.                                                                                                                                              |
