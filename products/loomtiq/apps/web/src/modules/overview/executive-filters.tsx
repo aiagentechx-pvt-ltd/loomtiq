@@ -25,7 +25,6 @@ export function ExecutiveFilters({
         <ReportFilterField labelKey="overview.executive.period">
           <Select<ReportPeriod>
             aria-label={t('overview.executive.period')}
-            variant="filled"
             value={period}
             options={reportPeriods.map((value) => ({
               value,
