@@ -210,11 +210,11 @@ describe('finish a unit and finish the inspection', () => {
     if (!first) {
       throw new Error('the run has no unit');
     }
-    const changedLimits = finishPorts({ minimumUnits: 1, limit: '20' });
+    const portsWithChangedLimit = finishPorts({ minimumUnits: 1, limit: '20' });
     await captureUnit(first.id);
 
-    await finishUnit(finishUnitBody(first.id), changedLimits);
-    await finishInspection(finishInspectionBody(requestId), changedLimits);
+    await finishUnit(finishUnitBody(first.id), portsWithChangedLimit);
+    await finishInspection(finishInspectionBody(requestId), portsWithChangedLimit);
 
     expect(await unitResults()).toMatchObject([{ grade: '16' }]);
     expect(await lotResults()).toMatchObject([{ grade: '16|0.500000' }]);
