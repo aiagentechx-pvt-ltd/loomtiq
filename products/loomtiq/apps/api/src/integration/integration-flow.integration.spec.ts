@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import { mkdtempSync } from 'node:fs';
-import { readdir, readFile, rm } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { eq } from 'drizzle-orm';
@@ -16,7 +16,9 @@ import {
   type StockLine,
 } from '@loomtiq/contracts';
 import { uuidv7, withTenantTransaction } from '@loomtiq/db';
+import type { IntegrationHttpPorts } from '@loomtiq/integration';
 import { orgScopeResolver } from '@loomtiq/org';
+import type { PurchasingPorts } from '@loomtiq/purchasing';
 import { useTestDatabase } from '@loomtiq/testing';
 import { freshCatalogue } from '../demo/seed-context';
 import { demoFinishedGoods } from '../demo/seed-data';
@@ -50,26 +52,32 @@ const auditActorProbe = pgSchema('audit').table('audit_entry', {
 describe('#501 the file exchange through the host', () => {
   const host = useInspectionHost(database, { integrationFileRoot: fileRoot });
 
+  beforeEach(async () => {
+    await rm(fileRoot, { recursive: true, force: true });
+    await mkdir(fileRoot);
+  });
+
   afterAll(async () => {
     await rm(fileRoot, { recursive: true });
   });
 
-  const db = database.app;
-  const resolver = orgScopeResolver(db);
-  const { inventory, purchasing } = buildModulePorts({ db, resolver });
-  const integration = integrationPorts({ inventory, fileRoot });
   const catalogue = freshCatalogue();
+  let ports: { integration: IntegrationHttpPorts; purchasing: PurchasingPorts };
+
+  beforeAll(() => {
+    const resolver = orgScopeResolver(database.app);
+    const { inventory, purchasing } = buildModulePorts({ db: database.app, resolver });
+    ports = { integration: integrationPorts({ inventory, fileRoot }), purchasing };
+  });
 
   /** One pass of a worker's job, as the host's worker runs it. */
-  const runOnce = (shift: InspectionShift, job: ConnectionJob) =>
-    new ConnectionPass(
-      { db, catalogue, resolver },
-      () => Promise.resolve([shift.seeded.tenantId]),
-      job,
-    ).runOnce();
+  function runOnce(shift: InspectionShift, job: ConnectionJob): Promise<void> {
+    const env = { db: database.app, catalogue, resolver: orgScopeResolver(database.app) };
+    return new ConnectionPass(env, () => Promise.resolve([shift.seeded.tenantId]), job).runOnce();
+  }
 
   const dispatch = (shift: InspectionShift) =>
-    runOnce(shift, integrationDispatch(catalogue, { integration, purchasing }));
+    runOnce(shift, integrationDispatch(catalogue, ports));
 
   const post = <T>(shift: InspectionShift, path: string, body: object = {}) =>
     host.step<T>(shift, {
@@ -94,11 +102,12 @@ describe('#501 the file exchange through the host', () => {
     );
     const connectionPath = `/v1/integration/connections/${connectionId}`;
     await post(shift, `${connectionPath}/unit-mappings`, {
+      connectionId,
       basedOnVersion: 0,
       rows: units.map((unit) => ({ unit, externalUnitCode: `EXT-${unit}`, decimals: 6 })),
     });
     await post(shift, `${connectionPath}/test`);
-    await post(shift, `${connectionPath}/flows/${flowKey}`, { state: 'on' });
+    await post(shift, `${connectionPath}/flows/${flowKey}`, { connectionId, flowKey, state: 'on' });
     return connectionId;
   }
 
@@ -165,15 +174,15 @@ describe('#501 the file exchange through the host', () => {
         lines: [
           {
             item: { code: demoFinishedGoods.itemCode },
-            from: { code: demoFinishedGoods.locationCode },
-            to: { code: 'FG-02' },
+            fromLocation: { code: demoFinishedGoods.locationCode },
+            toLocation: { code: 'FG-02' },
           },
         ],
       },
     ]);
     expect(await deliveriesOf(shift, 'delivered')).toHaveLength(1);
     const actors = await withTenantTransaction(
-      db,
+      database.app,
       { tenantId: shift.seeded.tenantId, userId: uuidv7(), branchIds: [], companyIds: [] },
       (tx) =>
         tx
@@ -187,14 +196,20 @@ describe('#501 the file exchange through the host', () => {
 
   it('#501 TC2 writes a confirmed goods receipt with its supplier and purchase orders', async () => {
     const shift = await host.startShift();
-    await connectBranch(shift, { flowKey: 'goods_receipt', units: ['MTR', 'NAR', 'KGM', 'CNE'] });
+    await connectBranch(shift, { flowKey: 'goods_receipt', units: ['MTR', 'H87'] });
     const goodsReceiptId = await confirmedFabricReceipt(host, shift, 'The seed made no delivery.');
 
     await dispatch(shift);
 
+    const orderedLine = { purchaseOrder: { lineId: expect.any(String) } };
     expect(await deliveriesOf(shift, 'error')).toEqual([]);
     expect(await sentRecords(shift)).toMatchObject([
-      { kind: 'goods_receipt', goodsReceipt: { id: goodsReceiptId } },
+      {
+        kind: 'goods_receipt',
+        goodsReceipt: { id: goodsReceiptId },
+        supplier: { code: 'SUP-BG-01' },
+        lines: [orderedLine, orderedLine, orderedLine],
+      },
     ]);
   });
 
@@ -209,7 +224,7 @@ describe('#501 the file exchange through the host', () => {
     const checkStock = (now: Date) =>
       runOnce(
         shift,
-        dailyStockCheck(catalogue, integration, () => now),
+        dailyStockCheck(catalogue, ports.integration, () => now),
       );
     const latestCheck = async () =>
       stockCheckSchema.parse(
