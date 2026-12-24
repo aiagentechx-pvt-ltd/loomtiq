@@ -28,7 +28,9 @@ import {
   lotById,
   lotNameAsOwner,
   lotNames,
+  lotNamesOfOnePlan,
   materialNames,
+  moveLot,
   deleteLot,
   dropUnprotectedTables,
   insertLot,
@@ -36,6 +38,7 @@ import {
   recreateDatabase,
   renameLot,
   seedScopeRows,
+  upsertLot,
   warehouseNames,
 } from '../probes.sql-escape';
 
@@ -401,6 +404,37 @@ describe('row level security', () => {
     } finally {
       await parallelPool.end();
     }
+  });
+
+  it('#531 TC2 one plan kept for many runs follows the scope of each run', async () => {
+    const seen = await lotNamesOfOnePlan(appUrl, [
+      [{ tenantId: tenantA, branchIds: [branch1] }],
+      [{ tenantId: tenantB, branchIds: [branch9] }],
+      [
+        { tenantId: tenantA, branchIds: [branch2] },
+        { tenantId: tenantA, branchIds: [branch2, branch3] },
+        { tenantId: tenantA, branchIds: [] },
+        { tenantId: tenantA, branchIds: [branch9] },
+      ],
+    ]);
+
+    expect(seen).toEqual([['a1'], ['b9'], ['a2'], ['a2', 'a3'], [], []]);
+  });
+
+  it('#531 TC3 a write of another branch is refused or changes nothing', async () => {
+    await withScopedTransaction(db, asBranch(branch1), resolver, async (tx) => {
+      expect(await renameLot(tx, lotA1, 'a1')).toBe(1);
+      expect(await renameLot(tx, lotA2, 'taken')).toBe(0);
+      await expect(
+        tx.transaction((nested) =>
+          upsertLot(nested, { id: lotA2, tenantId: tenantA, branchId: branch1, name: 'taken' }),
+        ),
+      ).rejects.toSatisfy((error: unknown) => postgresCode(error) === '42501');
+      await expect(tx.transaction((nested) => moveLot(nested, lotA1, branch2))).rejects.toSatisfy(
+        (error: unknown) => postgresCode(error) === '42501',
+      );
+    });
+    expect(await lotNameAsOwner(migrationUrl, lotA2)).toBe('a2');
   });
 
   it('ignores request-supplied tenant, company, and branch values', async () => {

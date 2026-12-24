@@ -58,6 +58,11 @@ function predicateFor(ownership: RowOwnership): string {
   }
 }
 
+/**
+ * The ids of a list setting, read in a subselect, so that PostgreSQL splits the list once for each
+ * statement and not again for every row it filters. The tenant stays outside one on purpose: the
+ * planner uses its value to judge how many rows that tenant has, and a subselect would hide it (#531).
+ */
 function uuidList(setting: 'app.branch_ids' | 'app.company_ids'): string {
-  return `coalesce(string_to_array(nullif(current_setting('${setting}', true), ''), ',')::uuid[], array[]::uuid[])`;
+  return `(select coalesce(string_to_array(nullif(current_setting('${setting}', true), ''), ',')::uuid[], array[]::uuid[]))::uuid[]`;
 }

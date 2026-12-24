@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { escapeIdentifier, Pool } from 'pg';
+import { Client, escapeIdentifier, Pool } from 'pg';
 import { ignoreAdminShutdown, type AppDatabase } from '@loomtiq/db';
 
 export async function recreateDatabase(maintenanceUrl: string, name: string): Promise<void> {
@@ -129,9 +129,67 @@ export async function renameLot(db: AppDatabase, id: string, name: string): Prom
   return result.rows.length;
 }
 
+/** Inserts the lot, or renames the one that has its id. */
+export async function upsertLot(
+  db: AppDatabase,
+  row: { id: string; tenantId: string; branchId: string; name: string },
+): Promise<void> {
+  await db.execute(sql`
+    insert into rls_probe.lot (id, tenant_id, branch_id, name)
+    values (${row.id}::uuid, ${row.tenantId}::uuid, ${row.branchId}::uuid, ${row.name})
+    on conflict (id) do update set name = excluded.name
+  `);
+}
+
+export async function moveLot(db: AppDatabase, id: string, branchId: string): Promise<void> {
+  await db.execute(
+    sql`update rls_probe.lot set branch_id = ${branchId}::uuid where id = ${id}::uuid`,
+  );
+}
+
 export async function deleteLot(db: AppDatabase, id: string): Promise<number> {
   const result = await db.execute<{ id: string }>(
     sql`delete from rls_probe.lot where id = ${id}::uuid returning id`,
   );
   return result.rows.length;
+}
+
+export interface SessionScope {
+  readonly tenantId: string;
+  readonly branchIds: readonly string[];
+}
+
+/**
+ * Runs one prepared statement for each scope in turn, on one connection, and returns the lot names
+ * each run saw. The scopes of one inner list share a transaction. PostgreSQL is told to plan the
+ * statement once for all runs, so a scope kept in the plan would show.
+ */
+export async function lotNamesOfOnePlan(
+  appUrl: string,
+  transactions: readonly (readonly SessionScope[])[],
+): Promise<string[][]> {
+  const client = new Client({ connectionString: appUrl });
+  await client.connect();
+  try {
+    await client.query('set plan_cache_mode = force_generic_plan');
+    const seen: string[][] = [];
+    for (const scopes of transactions) {
+      await client.query('begin');
+      for (const { tenantId, branchIds } of scopes) {
+        await client.query(
+          "select set_config('app.tenant_id', $1, true), set_config('app.branch_ids', $2, true)",
+          [tenantId, branchIds.join(',')],
+        );
+        const { rows } = await client.query<{ name: string }>({
+          name: 'lot_names',
+          text: 'select name from rls_probe.lot order by name',
+        });
+        seen.push(rows.map((row) => row.name));
+      }
+      await client.query('commit');
+    }
+    return seen;
+  } finally {
+    await client.end();
+  }
 }
