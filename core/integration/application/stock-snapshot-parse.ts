@@ -57,7 +57,7 @@ const codeSchema = (lengthMax: number) =>
       (code) => !CONTROL_CHARACTER.test(code),
       'the code has a character that cannot be shown',
     )
-    .refine((code) => !UNREADABLE_CELL.test(code), 'the cell holds a formula error and not a code');
+    .refine((code) => !UNREADABLE_CELL.test(code), 'the cell holds a formula that gives no code');
 
 /** What the mapping does not check. The mapping has already made the quantity a plain decimal. */
 const parsedStockRowSchema = z
@@ -210,9 +210,11 @@ export async function parseStockFile(bytes: Uint8Array): Promise<StockFile> {
     if (!rawRow) throw new Error(`Mapped row ${rowNumber} is not in the stock file.`);
     const cells = cellsByField(table, rawRow);
     const dates = dateProblems(rowNumber, cells);
+    // The mapping can refuse a date cell too, for its time part. The problem that says what to do stays.
     const dateFields = new Set(dates.map(({ field }) => field));
     const { row, problems } = checkRow(mapped);
-    const repeated = repeatedRowProblem(mapped, firstRowNumbers);
+    // One date can stand for different codes, so its row is not compared.
+    const repeated = dates.length > 0 ? null : repeatedRowProblem(mapped, firstRowNumbers);
     const allProblems = [
       ...problems.filter(({ field }) => !dateFields.has(field)),
       ...dates,

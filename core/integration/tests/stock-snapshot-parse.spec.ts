@@ -9,6 +9,8 @@ import { parseStockFile } from '../application/stock-snapshot-parse';
 const HEADINGS = 'Item code,Location code,Quantity,Unit';
 const csv = (...lines: string[]) => new TextEncoder().encode([HEADINGS, ...lines].join('\n'));
 
+const QUANTITY_TOO_LARGE = '1'.padEnd(inventoryReadLimits.integerDigits + 1, '0');
+
 async function workbook(...rows: CellValue[][]): Promise<Uint8Array> {
   const book = new Workbook();
   book.addWorksheet('Stock').addRows([HEADINGS.split(','), ...rows]);
@@ -91,9 +93,9 @@ describe('parseStockFile', () => {
       name: 'a quantity too large to keep',
       code: 'invalid',
       reason: `${inventoryReadLimits.integerDigits} digits`,
-      line: 'ITEM-1,LOC-1,100000000000000,KGM',
+      line: `ITEM-1,LOC-1,${QUANTITY_TOO_LARGE},KGM`,
       field: 'quantity',
-      value: '100000000000000',
+      value: QUANTITY_TOO_LARGE,
     },
     {
       name: 'more decimals than the unit allows',
@@ -197,13 +199,13 @@ describe('parseStockFile', () => {
     {
       name: 'a formula error',
       code: { formula: 'NA()', result: { error: '#N/A' } },
-      reason: 'holds a formula error',
+      reason: 'formula that gives no code',
       value: '#N/A',
     },
     {
       name: 'a formula with an empty result',
       code: { formula: '""', result: '' },
-      reason: 'holds a formula error',
+      reason: 'formula that gives no code',
       value: '[object Object]',
     },
   ])(
@@ -223,8 +225,13 @@ describe('parseStockFile', () => {
     },
   );
 
-  it('#499 TC1 does not call two formula errors a repeated item', async () => {
-    const { issues } = await parseStockFile(csv('#N/A,LOC-1,1,KGM', '#N/A,LOC-1,2,KGM'));
+  it.each<{ name: string; code: CellValue }>([
+    { name: 'formula errors', code: '#N/A' },
+    { name: 'dates', code: new Date('2026-12-01T00:00:00Z') },
+  ])('#499 TC1 does not call two equal $name a repeated item', async ({ code: cell }) => {
+    const { issues } = await parseStockFile(
+      await workbook([cell, 'LOC-1', 1, 'KGM'], [cell, 'LOC-1', 2, 'KGM']),
+    );
 
     expect(issues.map(({ rowNumber, code }) => ({ rowNumber, code }))).toEqual([
       { rowNumber: 2, code: 'invalid' },
