@@ -10,6 +10,7 @@ import {
 import { quantitySchema } from './inventory-read';
 import { currencyCode, unitPriceSchema } from './money';
 import {
+  missingValueSchemaOf,
   packingListDateFormats,
   packingListFileFormats,
   packingListIssueSchema,
@@ -93,9 +94,12 @@ export const orderImportOrderSchema = z.object({
   /** The order of this source that already arrived, or null. */
   existingOrder: z.object({ id: z.uuid(), number: z.string().nullable() }).nullable(),
 });
+/** The optional order fields the preview names; `currency` only where a price needs it. */
+export const orderImportNoticeFields = ['unitPrice', 'currency', 'expectedDate'] as const;
 export const purchaseOrderImportPreviewSchema = z.object({
   headers: z.array(z.string()),
   rows: z.array(orderImportRowSchema),
+  missingValues: z.array(missingValueSchemaOf(orderImportNoticeFields)),
   orders: z.array(orderImportOrderSchema),
   readyCount: z.number().int().min(0),
   refusedCount: z.number().int().min(0),

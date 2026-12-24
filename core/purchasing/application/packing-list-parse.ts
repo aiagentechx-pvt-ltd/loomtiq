@@ -118,6 +118,10 @@ export function documentDateFromPreamble(
     : { kind: 'unreadable', text: String(cell) };
 }
 
+/** The date the file states, or null when it states none or one that nobody can read. */
+export const statedDateOf = (headerDate: HeaderDocumentDate): string | null =>
+  headerDate.kind === 'date' ? headerDate.date : null;
+
 /** Drop stale headers so a missing column becomes mapping_incomplete, never ImportMappingError. */
 function effectiveMapping(
   request: PackingListMapping,
