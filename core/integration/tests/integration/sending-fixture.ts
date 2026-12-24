@@ -8,7 +8,8 @@ import { deliverySendSave } from '../../domain/permissions';
 import { delivery, deliveryAttempt, run } from '../../infra/delivery-schema';
 import { connection, flow } from '../../infra/schema';
 import { administrator, callerWith, connectBranch, switchFlow } from './connection-fixture';
-import { insertDelivery, transferRecord, type NewDelivery } from './delivery-fixture';
+import { transferRecord } from '../transfer-record';
+import { insertDelivery, type NewDelivery } from './delivery-fixture';
 import { database, home, insertUnitMapping } from './setup-fixture';
 import { testAdapter } from './test-adapter';
 
@@ -96,10 +97,11 @@ export const sentTo = (target: { readonly sandbox: boolean }): NewDelivery => ({
   ...target,
 });
 
-/** A transfer that ended as given, and the queued reversal of it. */
+/** A transfer, queued unless the test says how it ended, and the queued reversal of it. */
 export async function queueReversal(
   connectionId: string,
-  original: NewDelivery = sentTo({ sandbox: false }),
+  original: NewDelivery = {},
+  reversal: NewDelivery = {},
 ): Promise<{ originalId: string; reversalId: string }> {
   const movementId = uuidv7();
   const keys = { orderingKey: movementId };
@@ -109,6 +111,6 @@ export async function queueReversal(
       sourceMovementId: movementId,
       ...original,
     }),
-    reversalId: await queueTransfer(connectionId, keys),
+    reversalId: await queueTransfer(connectionId, { ...keys, ...reversal }),
   };
 }

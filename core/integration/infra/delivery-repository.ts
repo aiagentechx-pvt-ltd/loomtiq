@@ -83,7 +83,11 @@ export function findDeliveriesByOrderingKey(
     );
 }
 
-/** Changes locked deliveries, each to its own values, in one statement. The caller has raised their version. */
+/**
+ * Changes locked deliveries in one statement. It is an upsert because each row gets its own values;
+ * the rows are always there. Only the columns in `set` are written: add one here when a caller
+ * starts to change it. The caller has raised the version of each row.
+ */
 export async function updateDeliveries(
   tx: AppDatabase,
   changed: readonly DeliveryRow[],

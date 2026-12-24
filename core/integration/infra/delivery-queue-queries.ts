@@ -1,11 +1,11 @@
-import { and, asc, eq, inArray, lt, lte, notExists, notInArray, or } from 'drizzle-orm';
+import { and, asc, eq, inArray, lte, ne, notExists, notInArray, or } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { OutboundRecordKind } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import { delivery } from './delivery-schema';
 import type { DeliveryRow } from './delivery-repository';
 
-/** The delivery needs nothing more, so the next one of its key may go. */
+/** The delivery needs nothing more, so its reversal may go. */
 const finalStatuses = ['delivered', 'ignored', 'marked_posted', 'skipped'] as const;
 
 export interface DueFilter {
@@ -16,24 +16,24 @@ export interface DueFilter {
 }
 
 /**
- * Due, and the oldest delivery of its ordering key that is not final. One that waits, or stopped,
- * holds back the ones after it: a reversal never overtakes its original (design section 8).
+ * Due, and no reversal of a delivery that is still open. An original that waits, or stopped, holds
+ * its reversal back, so the reversal never overtakes it (design section 8). An ordering key has no
+ * other deliveries than those two, so creation times, which two servers can stamp out of order,
+ * are not needed.
  */
 function isDueHead(tx: AppDatabase, { connectionId, flowKeys, at }: DueFilter) {
-  const earlier = alias(delivery, 'earlier');
-  const unfinishedEarlier = tx
-    .select({ id: earlier.id })
-    .from(earlier)
+  const original = alias(delivery, 'original');
+  const openOriginal = tx
+    .select({ id: original.id })
+    .from(original)
     .where(
       and(
-        eq(earlier.tenantId, delivery.tenantId),
-        eq(earlier.connectionId, delivery.connectionId),
-        eq(earlier.orderingKey, delivery.orderingKey),
-        notInArray(earlier.status, [...finalStatuses]),
-        or(
-          lt(earlier.createdAt, delivery.createdAt),
-          and(eq(earlier.createdAt, delivery.createdAt), lt(earlier.id, delivery.id)),
-        ),
+        eq(original.tenantId, delivery.tenantId),
+        eq(original.connectionId, delivery.connectionId),
+        eq(original.orderingKey, delivery.orderingKey),
+        eq(original.sourceMovementId, delivery.orderingKey),
+        ne(original.id, delivery.id),
+        notInArray(original.status, [...finalStatuses]),
       ),
     );
   return and(
@@ -43,7 +43,7 @@ function isDueHead(tx: AppDatabase, { connectionId, flowKeys, at }: DueFilter) {
       eq(delivery.status, 'queued'),
       and(eq(delivery.status, 'waiting'), lte(delivery.nextAttemptAt, at)),
     ),
-    notExists(unfinishedEarlier),
+    notExists(openOriginal),
   );
 }
 

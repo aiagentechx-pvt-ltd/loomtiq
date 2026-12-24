@@ -1,4 +1,4 @@
-import type { AuditedRow } from '@loomtiq/write';
+import { payloadHash, type AuditedRow } from '@loomtiq/write';
 import type { ConnectionRow, FlowRow } from '../infra/connection-repository';
 import type { DeliveryRow } from '../infra/delivery-repository';
 import type { RunRow } from '../infra/run-repository';
@@ -114,6 +114,7 @@ export function cursorAudit(row: Audited, { before, after }: Change<Date>): Audi
 
 type DeliveryValues = Pick<
   DeliveryRow,
+  | 'record'
   | 'status'
   | 'dataTries'
   | 'transientFailures'
@@ -127,6 +128,7 @@ type DeliveryValues = Pick<
 
 function deliveryFields(values: DeliveryValues) {
   return {
+    record_hash: values.record && payloadHash(values.record),
     status: values.status,
     data_tries: values.dataTries,
     transient_failures: values.transientFailures,

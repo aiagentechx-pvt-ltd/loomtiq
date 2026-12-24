@@ -1,8 +1,9 @@
 import type { PgInsertValue } from 'drizzle-orm/pg-core';
-import { inventoryEventNames, type OutboundRecord } from '@loomtiq/contracts';
+import { inventoryEventNames } from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import type { SeededTenant } from '@loomtiq/testing';
 import { delivery, deliveryAttempt, run } from '../../infra/delivery-schema';
+import { transferRecord } from '../transfer-record';
 import { rowOf } from './setup-fixture';
 
 export const startedAt = new Date('2026-12-21T10:00:00Z');
@@ -22,34 +23,6 @@ export const externalReference = {
   sandbox: false,
   unitMappingsVersion: 1,
 };
-
-/** A transfer of 12.5 H87 on one line, unless the test names another quantity. */
-export function transferRecord(value = '12.500000'): OutboundRecord {
-  const codedRef = (code: string) => ({ id: uuidv7(), code });
-  return {
-    kind: 'transfer',
-    movementId: uuidv7(),
-    commandId: uuidv7(),
-    branch: codedRef('BR-01'),
-    businessDate: '2026-12-21',
-    occurredAt: '2026-12-21T09:58:00.000Z',
-    reversalOf: null,
-    lines: [
-      {
-        lineNumber: 1,
-        item: codedRef('item_a'),
-        variant: null,
-        quantity: { value, unit: 'H87' },
-        baseQuantity: { value, unit: 'H87' },
-        lotCode: null,
-        owner: { kind: 'own', party: null },
-        fromLocation: codedRef('RACK-01'),
-        toLocation: codedRef('RACK-02'),
-        status: 'available',
-      },
-    ],
-  };
-}
 
 /** An open run that sends. */
 export async function insertRun(

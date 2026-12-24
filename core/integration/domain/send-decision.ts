@@ -4,7 +4,9 @@ import { checkRecordDecimals, type UnitDecimalsProblem } from './unit-decimals';
 /** A delivery whose turn has come. */
 interface DueDelivery {
   readonly documentCode: string | null;
-  readonly record: OutboundRecord;
+  readonly record: OutboundRecord | null;
+  /** Why there is none, when there is none. */
+  readonly noRecordReason: string;
   readonly errorClass: ErrorClass | null;
   /** Where the last send went. Null before the first one. */
   readonly sandbox: boolean | null;
@@ -12,7 +14,7 @@ interface DueDelivery {
 }
 
 /** The final delivery of the movement that a reversal undoes. */
-interface OriginalDelivery {
+export interface OriginalDelivery {
   readonly status: DeliveryStatus;
   readonly sandbox: boolean | null;
 }
@@ -31,7 +33,7 @@ type SendDecision =
   /** The external system never had the original, so there is nothing to undo. */
   | { readonly kind: 'skip' }
   /** It cannot be sent as it is. A person reads the reason. */
-  | { readonly kind: 'stop'; readonly reason: string }
+  | { readonly kind: 'stop'; readonly reason: string; readonly sandbox: boolean }
   /** The last send may have arrived, and a send of today would differ from it. */
   | { readonly kind: 'look_up' }
   | { readonly kind: 'send'; readonly sandbox: boolean };
@@ -63,18 +65,22 @@ function decideSendNow(
   due: DueDelivery,
   original: OriginalDelivery | null,
   rules: SendingRules,
-): Exclude<SendDecision, { kind: 'skip' }> {
+): Extract<SendDecision, { kind: 'stop' | 'send' }> {
+  // The real system never had an original that went to the sandbox.
+  const sandbox = rules.sandbox || original?.sandbox === true;
   const reversalStops = original && whyReversalStops(original, rules);
   if (reversalStops) {
-    return { kind: 'stop', reason: reversalStops };
+    return { kind: 'stop', reason: reversalStops, sandbox };
+  }
+  if (due.record === null) {
+    return { kind: 'stop', reason: due.noRecordReason, sandbox };
   }
   const problems = checkRecordDecimals(due.record, rules.decimalsOfUnit);
   if (problems.length > 0) {
     const reasons = problems.map((problem) => decimalsReason(due.documentCode, problem));
-    return { kind: 'stop', reason: reasons.join(' ') };
+    return { kind: 'stop', reason: reasons.join(' '), sandbox };
   }
-  // The real system never had an original that went to the sandbox.
-  return { kind: 'send', sandbox: rules.sandbox || original?.sandbox === true };
+  return { kind: 'send', sandbox };
 }
 
 /**

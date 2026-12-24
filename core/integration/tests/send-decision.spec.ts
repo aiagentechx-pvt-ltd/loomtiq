@@ -1,5 +1,5 @@
 import { decideSend, type SendingRules } from '../domain/send-decision';
-import { transferRecord } from './integration/delivery-fixture';
+import { transferRecord } from './transfer-record';
 
 const rules: SendingRules = {
   sandbox: false,
@@ -10,6 +10,7 @@ const rules: SendingRules = {
 const due = {
   documentCode: null,
   record: transferRecord(),
+  noRecordReason: 'No code.',
   errorClass: null,
   sandbox: null,
   unitMappingsVersion: null,
@@ -32,6 +33,7 @@ describe('the decision on a delivery whose turn has come', () => {
     expect(decideSend(due, null, { ...rules, decimalsOfUnit: new Map([['H87', 0]]) })).toEqual({
       kind: 'stop',
       reason: 'Line 1: 12.500000 H87 has more decimals than the 0 the external system takes.',
+      sandbox: false,
     });
   });
 

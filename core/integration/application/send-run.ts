@@ -14,6 +14,8 @@ import { MS_PER_SECOND } from './time-limit';
 
 /** Time to store the answers after the last adapter call. */
 const RECORDING_MS = 30 * MS_PER_SECOND;
+/** The run outlives the deliveries it claims, so nobody closes it while they are being sent. */
+const RUN_LEASE_MARGIN_MS = MS_PER_MINUTE;
 
 /** What every command of the sending worker shares. */
 export const sendingCommand = {
@@ -34,9 +36,8 @@ export function deliveryLeaseMs(adapterTimeoutSeconds: number): number {
   return 2 * adapterTimeoutSeconds * MS_PER_SECOND + RECORDING_MS;
 }
 
-/** The run outlives the deliveries it claims, so nobody closes it while they are being sent. */
 const runLeaseEnd = (at: Date, adapterTimeoutSeconds: number): Date =>
-  new Date(at.getTime() + deliveryLeaseMs(adapterTimeoutSeconds) + MS_PER_MINUTE);
+  new Date(at.getTime() + deliveryLeaseMs(adapterTimeoutSeconds) + RUN_LEASE_MARGIN_MS);
 
 /** The flows whose deliveries go out. While the connection is paused, there are none (design section 11). */
 export function sendingFlowKeys(
@@ -77,11 +78,11 @@ export function openRunCommand(): CommandDefinition<
     handle: async ({ tx, input, stamp }) => {
       const { connectionId, read, notRouted } = input;
       const connection = await lockedConnection(tx, connectionId);
-      const stopped = await findOpenRun(tx, connectionId);
-      if (stopped?.leaseUntil && stopped.leaseUntil > stamp.at) {
+      const open = await findOpenRun(tx, connectionId);
+      if (open?.leaseUntil && open.leaseUntil > stamp.at) {
         throw new RunTakenError(connectionId);
       }
-      const closed = stopped ? [await closeRun(tx, stopped, stamp)] : [];
+      const closed = open ? [await closeRun(tx, open, stamp)] : [];
       const opened = await insertRun(tx, {
         branchId: connection.branchId,
         connectionId,

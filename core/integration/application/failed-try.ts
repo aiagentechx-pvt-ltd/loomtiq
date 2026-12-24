@@ -1,26 +1,17 @@
-import type { ErrorClass } from '@loomtiq/contracts';
-import { planNextTry } from '../domain/retry-plan';
+import { planNextTry, type FailedTry } from '../domain/retry-plan';
 import type { NewAttempt } from '../infra/delivery-attempt-repository';
 import type { DeliveryRow } from '../infra/delivery-repository';
 import { storedMessage } from './stored-message';
 
-/** A try that did not deliver the document, and what is known about it. */
-export interface TryFailure {
-  readonly errorClass: ErrorClass;
+/** A failed try, with what its attempt keeps. */
+export interface TryFailure extends FailedTry {
   readonly message: string;
   readonly startedAt: Date;
   /** Where it went, or would have gone. */
   readonly sandbox: boolean;
-  /** Found before the adapter was called to send. The same try would fail the same way. */
-  readonly foundBeforeSending: boolean;
-  /** The wait the external system asked for. */
-  readonly retryAfterSeconds: number | null;
-  /** False when nothing can tell whether the document arrived. */
-  readonly arrivalCanBeLookedUp: boolean;
 }
 
-interface FailedTry {
-  readonly before: DeliveryRow;
+interface FailedDelivery {
   readonly after: DeliveryRow;
   readonly attempt: NewAttempt;
 }
@@ -30,13 +21,12 @@ export function failTry(
   before: DeliveryRow,
   failure: TryFailure,
   { at, waitsMinutes }: { readonly at: Date; readonly waitsMinutes: readonly number[] },
-): FailedTry {
+): FailedDelivery {
   const { errorClass, foundBeforeSending, sandbox, startedAt } = failure;
   const { waitMs, ...next } = planNextTry(failure, before, { waitsMinutes, random: Math.random() });
   const message = storedMessage(failure.message);
   const attemptNumber = before.attemptCount + 1;
   return {
-    before,
     after: {
       ...before,
       ...next,

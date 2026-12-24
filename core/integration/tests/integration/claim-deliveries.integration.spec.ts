@@ -7,8 +7,8 @@ import { claimDeliveriesCommand, type ClaimPorts } from '../../application/claim
 import { closeRunCommand, openRunCommand, RunTakenError } from '../../application/send-run';
 import type { OutboxEvent } from '../../index';
 import { eventOf, masters } from '../event-fixture';
+import { transferRecord } from '../transfer-record';
 import { auditedChanges, switchFlow } from './connection-fixture';
-import { transferRecord } from './delivery-fixture';
 import {
   changeConnection,
   connectedToSend,
@@ -27,18 +27,26 @@ import { testAdapter } from './test-adapter';
 const longAgo = new Date('2026-12-21T08:00:00Z');
 const farAhead = new Date('2126-12-21T08:00:00Z');
 
+const IGNORED = {
+  status: 'ignored',
+  closedById: uuidv7(),
+  closedByName: 'Clerk A',
+  closeReason: 'Not needed',
+} as const;
+
 interface Scripted {
   readonly capabilities?: Partial<AdapterCapabilities>;
   readonly events?: readonly OutboxEvent[];
+  readonly codes?: typeof masters;
 }
 
-function portsOf({ capabilities, events = [] }: Scripted = {}): ClaimPorts {
+function portsOf({ capabilities, events = [], codes = masters }: Scripted = {}): ClaimPorts {
   const adapter = testAdapter();
   return {
     adapters: [{ ...adapter, capabilities: { ...adapter.capabilities, ...capabilities } }],
     outboxEventsById: (_tx, ids) =>
       Promise.resolve(events.filter(({ eventId }) => ids.includes(eventId))),
-    masters: () => Promise.resolve(masters),
+    masters: () => Promise.resolve(codes),
     goodsReceipts: () => Promise.resolve(new Map()),
   };
 }
@@ -77,27 +85,39 @@ beforeEach(async () => {
 describe('claiming the deliveries of a round', () => {
   it('#497 TC1 takes only the oldest open delivery of an ordering key', async () => {
     const connectionId = await connectedToSend({ sendsInParallelMax: 5 });
-    const { originalId, reversalId } = await queueReversal(connectionId, {});
+    const { originalId, reversalId } = await queueReversal(connectionId);
 
     expect(claimedIds(await claim(connectionId))).toEqual([originalId]);
     expect(await deliveryOf(reversalId)).toMatchObject({ status: 'queued' });
   });
 
-  it.each(['error', 'held'] as const)(
-    '#497 TC1 holds a delivery back while the one before it is in status %s',
-    async (status) => {
+  it.each([
+    { status: 'error' },
+    { status: 'held' },
+    { status: 'waiting', nextAttemptAt: farAhead },
+    { status: 'sending', leaseUntil: farAhead, sandbox: false, unitMappingsVersion: 1 },
+  ] as const)(
+    '#497 TC1 holds a reversal back while its original is in status $status',
+    async (original) => {
       const connectionId = await connectedToSend();
-      await queueReversal(connectionId, { status, errorClass: 'data' });
+      await queueReversal(connectionId, { errorClass: 'data', ...original });
 
       expect(await claim(connectionId)).toEqual({ claimed: [], settled: 0 });
     },
   );
 
+  it('#497 TC1 holds a reversal back also when a server with a slow clock stamped it earlier', async () => {
+    const connectionId = await connectedToSend({ sendsInParallelMax: 5 });
+    const { originalId } = await queueReversal(connectionId, {}, { createdAt: longAgo });
+
+    expect(claimedIds(await claim(connectionId))).toEqual([originalId]);
+  });
+
   it('#497 TC2 takes as many ordering keys as the connection sends in parallel, oldest first', async () => {
     const connectionId = await connectedToSend({ sendsInParallelMax: 2 });
-    const first = await queueTransfer(connectionId);
     const second = await queueTransfer(connectionId);
     await queueTransfer(connectionId);
+    const first = await queueTransfer(connectionId, { createdAt: longAgo });
 
     expect(claimedIds(await claim(connectionId))).toEqual([first, second]);
   });
@@ -129,20 +149,25 @@ describe('claiming the deliveries of a round', () => {
     expect(claimedIds(await claim(connectionId))).toEqual([due]);
   });
 
-  it.each(['ignored', 'skipped'] as const)(
-    '#497 TC6 skips the reversal of a delivery that is %s',
-    async (status) => {
+  it.each([IGNORED, { status: 'skipped' } as const])(
+    '#497 TC6 skips the reversal of a delivery that is $status',
+    async (original) => {
       const connectionId = await connectedToSend();
-      const closed =
-        status === 'ignored'
-          ? { closedById: uuidv7(), closedByName: 'Clerk A', closeReason: 'Not needed' }
-          : {};
-      const { reversalId } = await queueReversal(connectionId, { status, ...closed });
+      const { reversalId } = await queueReversal(connectionId, original);
 
       expect(await claim(connectionId)).toEqual({ claimed: [], settled: 1 });
       expect(await deliveryOf(reversalId)).toMatchObject({ status: 'skipped', attemptCount: 0 });
     },
   );
+
+  it('#497 TC6 skips the reversal of an ignored delivery also when no record could be built', async () => {
+    const connectionId = await connectedToSend();
+    const { reversalId } = await queueReversal(connectionId, IGNORED, { record: null });
+
+    await claim(connectionId);
+
+    expect(await deliveryOf(reversalId)).toMatchObject({ status: 'skipped' });
+  });
 
   it('#497 TC6 sends a reversal to the sandbox when its original went there', async () => {
     const connectionId = await connectedToSend();
@@ -341,7 +366,21 @@ describe('a delivery whose record could not be built', () => {
     });
   });
 
-  it('#497 TC3 stops again when the event still gives no record', async () => {
+  it('#497 TC3 stops again with the reason when a code is still missing', async () => {
+    const connectionId = await connectedToSend();
+    const deliveryId = await queueTransfer(connectionId, withoutRecord);
+    const events = [{ ...event, branchId: branchOf(home()) }];
+
+    await claim(connectionId, { events, codes: { ...masters, items: new Map() } });
+
+    expect(await deliveryOf(deliveryId)).toMatchObject({
+      status: 'error',
+      errorMessage: expect.stringContaining('has no code'),
+      record: null,
+    });
+  });
+
+  it('#497 TC3 stops when its event is no longer there', async () => {
     const connectionId = await connectedToSend();
     const deliveryId = await queueTransfer(connectionId, {
       ...withoutRecord,
@@ -357,6 +396,17 @@ describe('a delivery whose record could not be built', () => {
 });
 
 describe('the run of a pass', () => {
+  it('#497 TC9 is held longer with every claim', async () => {
+    const connectionId = await connectedToSend();
+    const runId = await openRun(connectionId);
+    await expireRuns();
+
+    await claimIn({ connectionId, runId });
+
+    const [run] = await storedRuns();
+    expect(run?.leaseUntil?.getTime()).toBeGreaterThan(Date.now());
+  });
+
   it('#497 TC10 counts what its tries came to when it is closed', async () => {
     const connectionId = await connectedToSend({ unitMappingsVersion: 2 });
     await queueTransfer(connectionId);

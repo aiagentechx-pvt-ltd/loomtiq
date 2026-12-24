@@ -1,7 +1,8 @@
 import type { AppDatabase } from '@loomtiq/db';
 import type { CommandDefinition, WriteStamp } from '@loomtiq/write';
 import { z } from 'zod';
-import { decideSend, type SendingRules } from '../domain/send-decision';
+import { movementKey } from '../domain/intake-plan';
+import { decideSend, type OriginalDelivery, type SendingRules } from '../domain/send-decision';
 import { findFlows } from '../infra/connection-queries';
 import type { ConnectionRow } from '../infra/connection-repository';
 import { insertAttempts, type NewAttempt } from '../infra/delivery-attempt-repository';
@@ -33,7 +34,10 @@ const EVENT_GONE = 'The stock event of this document is no longer there.';
 
 export type ClaimPorts = Pick<IntegrationPorts, 'adapters' | 'outboxEventsById'> & RecordPorts;
 
-/** What the worker has to do with a claimed delivery: send it, or only find out whether it arrived. */
+/**
+ * What the worker has to do with a claimed delivery: only find out whether it arrived, or send it.
+ * One that was tried before is looked up first in either case.
+ */
 const claimActions = ['send', 'look_up'] as const;
 
 /** A locked delivery before and after the claim, with the try that ended here, if one did. */
@@ -74,22 +78,23 @@ function takeOver(before: DeliveryRow, { connection, adapter, stamp }: ClaimCont
 
 function stop(
   before: DeliveryRow,
-  message: string,
+  { reason, sandbox, record }: { reason: string; sandbox: boolean } & Pick<DeliveryRow, 'record'>,
   { connection, stamp: { at } }: ClaimContext,
 ): ClaimChange {
-  return failTry(
+  const { after, attempt } = failTry(
     before,
     {
       errorClass: 'data',
-      message,
+      message: reason,
       startedAt: at,
-      sandbox: connection.sandbox,
+      sandbox,
       foundBeforeSending: true,
       retryAfterSeconds: null,
       arrivalCanBeLookedUp: true,
     },
     { at, waitsMinutes: connection.retryWaitsMinutes },
   );
+  return { before, after: { ...after, record }, attempt };
 }
 
 function claim(
@@ -156,6 +161,52 @@ async function sendingRules(
   };
 }
 
+interface SendingFacts {
+  readonly rules: SendingRules;
+  /** The records that were built now, by event. */
+  readonly drafts: ReadonlyMap<string, NewDelivery>;
+  /** The deliveries of the same keys, by the event and movement they came from. */
+  readonly ofTheirKeys: ReadonlyMap<string, OriginalDelivery>;
+}
+
+/** The delivery that a reversal undoes. Null when the delivery reverses nothing. */
+function originalOf(head: DeliveryRow, { ofTheirKeys }: SendingFacts): OriginalDelivery | null {
+  if (head.orderingKey === head.sourceMovementId) {
+    return null;
+  }
+  const original = ofTheirKeys.get(movementKey(head.sourceEventName, head.orderingKey));
+  if (!original) {
+    throw new Error(`Delivery ${head.id} reverses movement ${head.orderingKey}, which has none.`);
+  }
+  return original;
+}
+
+function settleOrClaim(head: DeliveryRow, facts: SendingFacts, context: ClaimContext): ClaimChange {
+  const draft = facts.drafts.get(head.sourceEventId);
+  const record = head.record ?? draft?.record ?? null;
+  const noRecordReason = draft?.errorMessage ?? EVENT_GONE;
+  const due = { ...head, record, noRecordReason };
+  const decision = decideSend(due, originalOf(head, facts), facts.rules);
+  switch (decision.kind) {
+    case 'skip':
+      return {
+        before: head,
+        after: { ...head, status: 'skipped', nextAttemptAt: null, version: head.version + 1 },
+      };
+    case 'stop':
+      return stop(head, { ...decision, record }, context);
+    case 'look_up': {
+      const { sandbox, unitMappingsVersion } = head;
+      return claim(head, context, { record, sandbox, unitMappingsVersion, action: 'look_up' });
+    }
+    case 'send': {
+      const { unitMappingsVersion } = facts.rules;
+      const { sandbox } = decision;
+      return claim(head, context, { record, sandbox, unitMappingsVersion, action: 'send' });
+    }
+  }
+}
+
 /** Decides each delivery whose turn it is, up to what the connection sends in parallel. */
 async function takeDue(
   tx: AppDatabase,
@@ -173,38 +224,16 @@ async function takeDue(
   if (heads.length === 0) {
     return [];
   }
-  const { branchId } = connection;
-  const drafts = await draftsOfMissingRecords(tx, ports, { branchId, heads });
   const orderingKeys = heads.map(({ orderingKey }) => orderingKey);
   const ofTheirKeys = await findDeliveriesByOrderingKey(tx, { connectionId, orderingKeys });
-  const originals = new Map(ofTheirKeys.map((row) => [row.sourceMovementId, row]));
-  const rules = await sendingRules(tx, context);
-  return heads.map((head) => {
-    const draft = drafts.get(head.sourceEventId);
-    const record = head.record ?? draft?.record ?? null;
-    if (record === null) {
-      return stop(head, draft?.errorMessage ?? EVENT_GONE, context);
-    }
-    const reverses = head.orderingKey !== head.sourceMovementId;
-    const original = reverses ? (originals.get(head.orderingKey) ?? null) : null;
-    const decision = decideSend({ ...head, record }, original, rules);
-    switch (decision.kind) {
-      case 'skip':
-        return {
-          before: head,
-          after: { ...head, status: 'skipped', nextAttemptAt: null, version: head.version + 1 },
-        };
-      case 'stop':
-        return stop({ ...head, record }, decision.reason, context);
-      case 'look_up':
-        return claim(head, context, { ...head, action: 'look_up' });
-      case 'send': {
-        const { sandbox } = decision;
-        const { unitMappingsVersion } = rules;
-        return claim(head, context, { record, sandbox, unitMappingsVersion, action: 'send' });
-      }
-    }
-  });
+  const facts = {
+    rules: await sendingRules(tx, context),
+    drafts: await draftsOfMissingRecords(tx, ports, { branchId: connection.branchId, heads }),
+    ofTheirKeys: new Map(
+      ofTheirKeys.map((row) => [movementKey(row.sourceEventName, row.sourceMovementId), row]),
+    ),
+  };
+  return heads.map((head) => settleOrClaim(head, facts, context));
 }
 
 const claimSchema = z.object({
@@ -246,8 +275,9 @@ export function claimDeliveriesCommand(
       const adapter = installedAdapter(ports, connection.adapterKey);
       const context = { connection, adapter, stamp };
 
-      const left = await lockInterrupted(tx, { connectionId: connection.id, at: stamp.at });
-      const takenOver = left.map((row) => takeOver(row, context));
+      const interrupted = await lockInterrupted(tx, { connectionId: connection.id, at: stamp.at });
+      const takenOver = interrupted.map((row) => takeOver(row, context));
+      // Stored before the next read, which can claim them again in this round.
       await updateDeliveries(
         tx,
         takenOver.map(({ after }) => after),
