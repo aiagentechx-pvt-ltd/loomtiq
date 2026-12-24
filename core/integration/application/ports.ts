@@ -41,6 +41,11 @@ export interface IntegrationPorts {
     tx: AppDatabase,
     range: { readonly since: Date; readonly limit: number },
   ) => Promise<readonly OutboxEvent[]>;
+  /** Inventory: these events, in no set order. One that is unknown or of another branch is left out. */
+  readonly outboxEventsById: (
+    tx: AppDatabase,
+    eventIds: readonly string[],
+  ) => Promise<readonly OutboxEvent[]>;
   /** Master data, inventory and org: the codes of the ids, and of the branch. An id without a code is left out. */
   readonly masters: (
     tx: AppDatabase,
