@@ -1,6 +1,7 @@
 import type { AuditedRow } from '@loomtiq/write';
 import type { ConnectionRow, FlowRow } from '../infra/connection-repository';
 import type { DeliveryRow } from '../infra/delivery-repository';
+import type { RunRow } from '../infra/run-repository';
 import type { UnitMappingRow } from '../infra/unit-mapping-repository';
 
 interface Audited {
@@ -109,4 +110,62 @@ export function cursorAudit(row: Audited, { before, after }: Change<Date>): Audi
     before: before && { read_up_to: before.toISOString() },
     after: { read_up_to: after.toISOString() },
   });
+}
+
+type DeliveryValues = Pick<
+  DeliveryRow,
+  | 'status'
+  | 'dataTries'
+  | 'transientFailures'
+  | 'attemptCount'
+  | 'nextAttemptAt'
+  | 'sandbox'
+  | 'unitMappingsVersion'
+  | 'errorClass'
+  | 'errorMessage'
+>;
+
+function deliveryFields(values: DeliveryValues) {
+  return {
+    status: values.status,
+    data_tries: values.dataTries,
+    transient_failures: values.transientFailures,
+    attempt_count: values.attemptCount,
+    next_attempt_at: values.nextAttemptAt?.toISOString() ?? null,
+    sandbox: values.sandbox,
+    unit_mappings_version: values.unitMappingsVersion,
+    error_class: values.errorClass,
+    error_message: values.errorMessage,
+  };
+}
+
+export function deliveryAudit(
+  row: Audited,
+  { before, after }: { readonly before: DeliveryValues; readonly after: DeliveryValues },
+): AuditedRow {
+  return auditRow('delivery', row, {
+    before: deliveryFields(before),
+    after: deliveryFields(after),
+  });
+}
+
+type RunValues = Pick<
+  RunRow,
+  'startedAt' | 'finishedAt' | 'leaseUntil' | 'read' | 'sent' | 'failed' | 'notRouted'
+>;
+
+function runFields(values: RunValues) {
+  return {
+    started_at: values.startedAt.toISOString(),
+    finished_at: values.finishedAt?.toISOString() ?? null,
+    lease_until: values.leaseUntil?.toISOString() ?? null,
+    read: values.read,
+    sent: values.sent,
+    failed: values.failed,
+    not_routed: values.notRouted,
+  };
+}
+
+export function runAudit(row: Audited, { before, after }: Change<RunValues>): AuditedRow {
+  return auditRow('run', row, { before: before && runFields(before), after: runFields(after) });
 }

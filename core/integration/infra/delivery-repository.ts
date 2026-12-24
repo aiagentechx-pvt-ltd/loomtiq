@@ -1,6 +1,6 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
-import { stampInsert, type WriteStamp } from '@loomtiq/write';
+import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
 import { delivery } from './delivery-schema';
 
 export type DeliveryRow = typeof delivery.$inferSelect;
@@ -71,6 +71,8 @@ export function findDeliveriesByOrderingKey(
       sourceEventName: delivery.sourceEventName,
       sourceMovementId: delivery.sourceMovementId,
       flowKey: delivery.flowKey,
+      status: delivery.status,
+      sandbox: delivery.sandbox,
     })
     .from(delivery)
     .where(
@@ -79,4 +81,37 @@ export function findDeliveriesByOrderingKey(
         inArray(delivery.orderingKey, [...wanted.orderingKeys]),
       ),
     );
+}
+
+/** Changes locked deliveries, each to its own values, in one statement. The caller has raised their version. */
+export async function updateDeliveries(
+  tx: AppDatabase,
+  changed: readonly DeliveryRow[],
+  stamp: WriteStamp,
+): Promise<void> {
+  if (changed.length === 0) {
+    return;
+  }
+  await tx
+    .insert(delivery)
+    .values(changed.map((row) => ({ ...row, ...stampUpdate({ ...stamp, version: row.version }) })))
+    .onConflictDoUpdate({
+      target: delivery.id,
+      set: {
+        record: sql`excluded.record`,
+        status: sql`excluded.status`,
+        dataTries: sql`excluded.data_tries`,
+        transientFailures: sql`excluded.transient_failures`,
+        attemptCount: sql`excluded.attempt_count`,
+        nextAttemptAt: sql`excluded.next_attempt_at`,
+        leaseUntil: sql`excluded.lease_until`,
+        sandbox: sql`excluded.sandbox`,
+        unitMappingsVersion: sql`excluded.unit_mappings_version`,
+        errorClass: sql`excluded.error_class`,
+        errorMessage: sql`excluded.error_message`,
+        version: sql`excluded.version`,
+        updatedAt: sql`excluded.updated_at`,
+        updatedBy: sql`excluded.updated_by`,
+      },
+    });
 }

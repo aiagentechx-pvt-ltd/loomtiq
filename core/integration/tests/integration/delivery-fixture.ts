@@ -23,8 +23,8 @@ export const externalReference = {
   unitMappingsVersion: 1,
 };
 
-/** A transfer of 12.5 H87 on one line. */
-export function transferRecord(): OutboundRecord {
+/** A transfer of 12.5 H87 on one line, unless the test names another quantity. */
+export function transferRecord(value = '12.500000'): OutboundRecord {
   const codedRef = (code: string) => ({ id: uuidv7(), code });
   return {
     kind: 'transfer',
@@ -39,8 +39,8 @@ export function transferRecord(): OutboundRecord {
         lineNumber: 1,
         item: codedRef('item_a'),
         variant: null,
-        quantity: { value: '12.500000', unit: 'H87' },
-        baseQuantity: { value: '12.500000', unit: 'H87' },
+        quantity: { value, unit: 'H87' },
+        baseQuantity: { value, unit: 'H87' },
         lotCode: null,
         owner: { kind: 'own', party: null },
         fromLocation: codedRef('RACK-01'),
