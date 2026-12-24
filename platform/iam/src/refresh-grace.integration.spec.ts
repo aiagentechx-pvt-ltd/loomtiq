@@ -245,7 +245,7 @@ describe('a refresh token sent again after a lost answer (integration)', () => {
         expect(await refreshStatus(refreshToken)).toBe(200);
       }
 
-      // A new minute for the one count; a second count would have begun with the first refresh and be full.
+      // A new minute for the one count; a second count would have begun with the first refresh, with room for one more.
       clock.mockReturnValue(minuteStart + 61_000);
       const nextToken = await signIn(nativeClientId);
       expect(await refreshStatus(nextToken)).toBe(200);
