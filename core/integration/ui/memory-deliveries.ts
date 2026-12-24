@@ -54,7 +54,7 @@ export class MemoryDeliveries {
   }
 
   /** The health rows with the open errors that are in the queue now. */
-  counted(rows: Health['rows']): Health['rows'] {
+  withOpenErrorCounts(rows: Health['rows']): Health['rows'] {
     const open = this.open();
     return rows.map((row) => {
       const ofConnection = open.filter(({ connection }) => connection.id === row.connection.id);

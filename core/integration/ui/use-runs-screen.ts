@@ -8,7 +8,7 @@ import { useDeliveryDetail } from './use-delivery-detail';
 import { useErrorQueue } from './use-error-queue';
 
 /** What the page of runs and errors shows, and how its parts follow an action or another filter. */
-export function useRuns(api: IntegrationApi, startConnectionId: string | undefined) {
+export function useRunsScreen(api: IntegrationApi, startConnectionId: string | undefined) {
   const [connectionId, setConnectionId] = useState(startConnectionId);
   const [closing, setClosing] = useState<ClosingDelivery | null>(null);
   const health = useConnectionHealth(api);

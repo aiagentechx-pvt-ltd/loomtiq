@@ -78,7 +78,7 @@ export interface CloseDeliveryDialogProps {
   onCancel: () => void;
 }
 
-/** Asks for the reason, or for the number in the other system. The document then leaves the queue. */
+/** Asks for the reason, or for the number in the external system. The document then leaves the queue. */
 export function CloseDeliveryDialog({ closing, commands, onCancel }: CloseDeliveryDialogProps) {
   const t = useMessages();
   const { kind, delivery } = closing;

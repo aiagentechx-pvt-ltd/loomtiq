@@ -9,7 +9,7 @@ import { ErrorQueueCard } from './error-queue-card';
 import type { IntegrationApi } from './integration-api';
 import { OpenErrorsCard } from './open-errors-card';
 import { RecentRunsCard } from './recent-runs-card';
-import { useRuns } from './use-runs';
+import { useRunsScreen } from './use-runs-screen';
 
 const runsCrumbs: Crumb[] = [
   { labelKey: 'integration.crumb' },
@@ -69,10 +69,10 @@ function ConnectionFilter({
   );
 }
 
-/** The documents that did not reach the other system with what a person can do about each, and the recent runs. */
+/** The documents that did not reach the external system with what a person can do about each, and the recent runs. */
 export function RunsScreen({ api, connectionId: startConnectionId, canAct }: RunsScreenProps) {
   const t = useMessages();
-  const page = useRuns(api, startConnectionId);
+  const page = useRunsScreen(api, startConnectionId);
   const { closing, commands, opened } = page;
   return (
     <PageFrame
@@ -96,7 +96,7 @@ export function RunsScreen({ api, connectionId: startConnectionId, canAct }: Run
           canAct={canAct}
           openedId={opened?.deliveryId}
           onOpen={page.open}
-          onClose={page.openDialog}
+          onAskToClose={page.openDialog}
         />
         <div style={cardPairStyle}>
           {opened === null ? null : (

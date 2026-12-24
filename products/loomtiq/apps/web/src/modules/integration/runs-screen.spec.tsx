@@ -186,6 +186,50 @@ describe('error queue', () => {
     expect(ignore.mock.calls[1]?.[0]).toEqual(ignore.mock.calls[0]?.[0]);
   });
 
+  it('#505 TC2 a lost answer stays on the page after Cancel', async () => {
+    const { api } = renderRuns();
+    const ignore = vi.spyOn(api, 'ignoreDelivery').mockRejectedValueOnce(new Error('No answer'));
+    await pick('GR-00001');
+    await press('Ignore');
+    await userEvent.type(screen.getByRole('textbox', { name: /^Reason/ }), 'Sent on paper');
+    await confirmDialog('Ignore');
+    await screen.findByRole('button', { name: 'Send it again' });
+
+    await confirmDialog('Cancel');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await press('Send it again');
+
+    await queueHeading(13);
+    expect(ignore.mock.calls[1]?.[0]).toEqual(ignore.mock.calls[0]?.[0]);
+  });
+
+  it('#505 TC4 a refusal that comes after the dialog was closed shows on the page', async () => {
+    const { api } = renderRuns();
+    let refuse = () => {};
+    vi.spyOn(api, 'ignoreDelivery').mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          refuse = () =>
+            resolve({
+              ok: false,
+              failure: {
+                ...integrationOperationErrors.deliveryNotOpen,
+                fields: [{ field: 'deliveryId', message: notOpen }],
+              },
+            });
+        }),
+    );
+    await pick('GR-00001');
+    await press('Ignore');
+    await userEvent.type(screen.getByRole('textbox', { name: /^Reason/ }), 'Sent on paper');
+    await confirmDialog('Ignore');
+    await confirmDialog('Cancel');
+
+    refuse();
+
+    expect(await screen.findByText(`GR-00001: ${notOpen}`)).toBeInTheDocument();
+  });
+
   it('#505 TC4 names the document that is no longer open, and sends none', async () => {
     const { api } = renderRuns();
     await pick('GR-00001');
@@ -218,9 +262,9 @@ describe('error queue', () => {
 
     await openDetails('GR-00001');
 
-    const [, ...tries] = within(await screen.findByRole('table', { name: 'Tries' })).getAllByRole(
-      'row',
-    );
+    const [, ...tries] = within(
+      await screen.findByRole('table', { name: 'Attempts' }),
+    ).getAllByRole('row');
     expect(tries).toHaveLength(3);
     for (const attempt of tries) {
       expect(attempt).toHaveTextContent('FailedDocument refusedThe unit KGM is not mapped.');
@@ -249,7 +293,7 @@ describe('error queue', () => {
     await userEvent.type(screen.getByRole('textbox', { name: /^Document number/ }), 'X-77');
     await confirmDialog('Mark posted manually');
 
-    expect(await within(details).findByText('Posted by hand')).toBeInTheDocument();
+    expect(await within(details).findByText('Posted manually')).toBeInTheDocument();
     expect(within(details).getByText('X-77')).toBeInTheDocument();
     expect(
       within(details).queryByRole('button', { name: 'Mark posted manually' }),
@@ -356,6 +400,36 @@ describe('error queue', () => {
     expect(screen.queryByRole('button', { name: /^Retry selected/ })).not.toBeInTheDocument();
   });
 
+  it('#505 TC5 a user who may only look has no action in its details', async () => {
+    renderRuns({ canAct: false });
+    await openDetails('GR-00001');
+    await screen.findByRole('table', { name: 'Attempts' });
+
+    expect(screen.queryByRole('button', { name: 'Mark posted manually' })).not.toBeInTheDocument();
+  });
+
+  it('#505 TC5 a slow health answer does not replace a newer one', async () => {
+    const api = new MemoryIntegrationApi({ withSampleConnections: true });
+    const before = await api.health();
+    let answerLate = () => {};
+    vi.spyOn(api, 'health').mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          answerLate = () => resolve(before);
+        }),
+    );
+    renderRuns({ api });
+    await pick('GR-00001');
+    await press('Retry selected (1)');
+    const openErrors = screen.getByRole('region', { name: 'Open errors by connection' });
+    await waitFor(() => expect(openErrors).toHaveTextContent('Second system13'));
+
+    answerLate();
+    await queueHeading(13);
+
+    expect(openErrors).toHaveTextContent('Second system13');
+  });
+
   it('#505 TC5 a failed health read does not hide the queue', async () => {
     const api = new MemoryIntegrationApi({ withSampleConnections: true });
     vi.spyOn(api, 'health').mockRejectedValue(new Error('No answer'));
@@ -378,7 +452,7 @@ describe('error queue', () => {
   it('#505 TC5 axe finds no violation', async () => {
     const { container } = renderRuns();
     await openDetails('GR-00001');
-    await screen.findByRole('table', { name: 'Tries' });
+    await screen.findByRole('table', { name: 'Attempts' });
     await screen.findByRole('table', { name: 'What each run did' });
 
     const results = await axe.run(container, { resultTypes: ['violations'] });

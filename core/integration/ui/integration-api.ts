@@ -50,7 +50,7 @@ export interface IntegrationApi {
   retryDeliveries(command: RetryDeliveries): Promise<IntegrationWriteResult<DeliveryActionResult>>;
   /** Closes a document that will not be sent. */
   ignoreDelivery(command: IgnoreDelivery): Promise<IntegrationWriteResult<DeliveryActionResult>>;
-  /** Closes a document that a person posted in the other system by hand. */
+  /** Closes a document that a person posted in the external system by hand. */
   markPostedManually(
     command: MarkPostedManually,
   ): Promise<IntegrationWriteResult<DeliveryActionResult>>;

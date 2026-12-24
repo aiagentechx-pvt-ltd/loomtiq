@@ -1,7 +1,5 @@
-import type { Runs } from '@loomtiq/contracts';
 import { integrationSampleIds, sampleId } from './integration-sample';
-
-type Run = Runs['rows'][number];
+import type { Run } from './run-words';
 
 const MS_PER_MINUTE = 60_000;
 

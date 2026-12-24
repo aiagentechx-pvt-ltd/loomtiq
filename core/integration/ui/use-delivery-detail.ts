@@ -14,6 +14,7 @@ export function useDeliveryDetail(
     }),
     [api, deliveryId],
   );
+  // `useLoaded` has no retry, so the one document is read as a page of one row.
   const { state, retry } = usePagedLoad(readDetail);
   return {
     kind: state.kind,

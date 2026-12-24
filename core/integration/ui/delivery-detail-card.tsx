@@ -41,7 +41,7 @@ function numberThere({ externalReference }: DeliveryDetail): string | null {
   return externalReference === null ? null : externalReference.documentNumber;
 }
 
-/** With a number from the other system a document is posted there. Without one it only arrived. */
+/** With a number from the external system a document is posted there. Without one it only arrived. */
 function DeliveryStatusChip({ detail }: { detail: DeliveryDetail }) {
   const t = useMessages();
   const look = statusLooks[detail.status];

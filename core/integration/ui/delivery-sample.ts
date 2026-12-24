@@ -75,7 +75,7 @@ function stoppedReceipt(index: number): DeliveryDetail {
   return { ...delivery, documentCode: number };
 }
 
-/** It has no number of its own, and the other system's period is closed. */
+/** It has no number of its own, and the external system's period is closed. */
 function heldIssue(index: number): DeliveryDetail {
   const delivery = sampleDelivery(index, {
     ...recordHeader,

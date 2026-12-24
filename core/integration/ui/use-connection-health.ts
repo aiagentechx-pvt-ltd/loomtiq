@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Health } from '@loomtiq/contracts';
 import type { IntegrationApi } from './integration-api';
 
@@ -7,14 +7,24 @@ export function useConnectionHealth(api: Pick<IntegrationApi, 'health'>) {
   const [rows, setRows] = useState<Health['rows']>([]);
   const [hasFailed, setHasFailed] = useState(false);
 
+  const latestRead = useRef(0);
+
   const read = useCallback(async () => {
+    latestRead.current += 1;
+    const thisRead = latestRead.current;
+    // A slow answer must not replace the one of a later read.
+    const isLatest = () => thisRead === latestRead.current;
     try {
       const health = await api.health();
-      setRows(health.rows);
-      setHasFailed(false);
+      if (isLatest()) {
+        setRows(health.rows);
+        setHasFailed(false);
+      }
     } catch {
       // The queue does not need the health, so the page only says that this part is missing.
-      setHasFailed(true);
+      if (isLatest()) {
+        setHasFailed(true);
+      }
     }
   }, [api]);
 
