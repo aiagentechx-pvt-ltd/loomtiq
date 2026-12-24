@@ -111,7 +111,8 @@ function shippedAudit(
 /**
  * Takes the whole units and then the loose lines out to the customer; null for a kind not listed.
  * Units go first because inventory locks units before balances in every posting: the other order
- * could deadlock with someone packing the same stock.
+ * could deadlock with someone packing the same stock. A dispatch of both kinds posts twice, so it
+ * first locks the stock of both.
  */
 async function shipLines(
   options: CreateDispatchOptions,

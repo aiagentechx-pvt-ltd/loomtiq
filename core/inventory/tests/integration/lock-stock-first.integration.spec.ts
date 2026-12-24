@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { inventoryCommandErrors, stockCountLimits } from '@loomtiq/contracts';
+import { allocationErrors, inventoryCommandErrors, stockCountLimits } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import { asUser, useTestDatabase } from '@loomtiq/testing';
 import { deriveCommandId, executeCommand, type CommandDefinition } from '@loomtiq/write';
@@ -16,6 +16,7 @@ import {
   postStockCountCommand,
   raiseMaterialRequestCommand,
   recordCountedQuantitiesCommand,
+  releaseReservationsCommand,
   returnHandlingUnitsFromProductionCommand,
   scrapCommand,
   setTrackingDimensionsCommand,
@@ -24,10 +25,10 @@ import {
   transferCommand,
   unpackCommand,
 } from '../../index';
-import { movementLine } from '../../infra/schema';
+import { balance, movementLine } from '../../infra/schema';
 import { allocate, reservedAt } from './allocation-fixtures';
 import { homeTenant, tenantBranchUser } from './branch-fixture';
-import { DAY, factoryAt, nar, receiveAt, unitReads } from './handling-unit-fixtures';
+import { DAY, factoryAt, nar, receiveAt, unitItem, unitReads } from './handling-unit-fixtures';
 import { holdMovementOf } from './held-movement';
 import {
   balanceOf,
@@ -63,6 +64,7 @@ useFixtureDatabase(database);
 
 const UNIT = 'KGM';
 const WAIT_MS = 250;
+const LOCKED_WITHIN = { timeout: 10_000, interval: 25 };
 const TWO_BATCHES_TIMEOUT_MS = 60_000;
 const kgm = (value: string) => qty(value, UNIT);
 
@@ -133,23 +135,40 @@ function transfer(stockKeyIds: readonly string[], toLocationId: string, unit = U
   });
 }
 
+/** Resolves once another transaction holds the balance of the key; fails when none takes it. */
+function untilBalanceIsLocked(stockKeyId: string) {
+  return vi.waitFor(async () => {
+    const free = await asUser(database, clerk(), (tx) =>
+      tx
+        .select({ stockKeyId: balance.stockKeyId })
+        .from(balance)
+        .where(eq(balance.stockKeyId, stockKeyId))
+        .for('update', { skipLocked: true }),
+    );
+    expect(free).toEqual([]);
+  }, LOCKED_WITHIN);
+}
+
 /**
- * Stops the command after its posting `heldCommandId` has changed its balances, starts the other
- * command, then lets both go on. Both must be waiting before that, or the test fails.
+ * Stops the command at its posting `at.commandId`, which has locked the balance of `at.stockKeyId`
+ * by then, starts the other command, then lets both go on. Both must meet, or the test fails.
  */
 async function meetBetweenPostings(
-  heldCommandId: string,
+  at: { commandId: string; stockKeyId: string },
   attempts: { command: () => Promise<unknown>; other: () => Promise<unknown> },
 ) {
-  const held = await holdMovementOf(database, heldCommandId);
-  const command = attempts.command();
-  const commandWaited = await stillPending(command, WAIT_MS);
-  const other = attempts.other();
-  const otherWaited = await stillPending(other, WAIT_MS);
-  await held.release();
-  const [commandOutcome, otherOutcome] = await Promise.allSettled([command, other]);
-  expect({ commandWaited, otherWaited }).toEqual({ commandWaited: true, otherWaited: true });
-  return { commandOutcome, otherOutcome };
+  const held = await holdMovementOf(database, at.commandId);
+  try {
+    const command = attempts.command();
+    await untilBalanceIsLocked(at.stockKeyId);
+    const other = attempts.other();
+    expect(await stillPending(other, WAIT_MS)).toBe(true);
+    await held.release();
+    const [commandOutcome, otherOutcome] = await Promise.allSettled([command, other]);
+    return { commandOutcome, otherOutcome };
+  } finally {
+    await held.release();
+  }
 }
 
 async function toKeyOfLine(lineId: string): Promise<string> {
@@ -192,23 +211,24 @@ async function runTogether(
 }
 
 describe('commands that post more than once', () => {
-  it('#1233 TC1 an issue of a roll with a hold left over and a scrap of the same stock both finish', async () => {
+  /** An open request for 40 kilograms held on loose stock, and a roll that can cover it alone. */
+  async function requestHeldOnLooseStock() {
     const itemId = await rollItem();
     const store = await seedLocation('storage');
     const floor = await seedLocation('production');
     const looseKeyId = await unpackedStock(itemId, store);
-    const { unitId } = await receiveRoll(itemId, store, 'ROLL-1');
+    const roll = await receiveRoll(itemId, store, 'ROLL-1');
     // The roll has been on the floor before, so its key there exists and sorts after the loose key.
-    const moveUnit = { commandId: uuidv7(), businessDate: DAY, sourceDocument: null };
+    const moveUnit = { businessDate: DAY, sourceDocument: null };
     const { data: onFloor } = await runCommand(issueHandlingUnitsToProductionCommand(factoryAt()), {
       ...moveUnit,
-      lines: [{ handlingUnitId: unitId, toLocationId: floor }],
+      commandId: uuidv7(),
+      lines: [{ handlingUnitId: roll.unitId, toLocationId: floor }],
     });
-    const floorKeyId = onFloor.lines[0]?.toStockKeyId ?? '';
     await runCommand(returnHandlingUnitsFromProductionCommand(factoryAt()), {
       ...moveUnit,
       commandId: uuidv7(),
-      lines: [{ handlingUnitId: unitId, toLocationId: store }],
+      lines: [{ handlingUnitId: roll.unitId, toLocationId: store }],
     });
     const { data: request } = await runCommand(raiseMaterialRequestCommand(factoryAt()), {
       commandId: uuidv7(),
@@ -218,51 +238,106 @@ describe('commands that post more than once', () => {
       lines: [{ itemId, variantId: null, quantity: kgm('40') }],
     });
     const requestLineId = request.lineIds[0] ?? '';
-    await allocate([requestLineId]);
+    const reservationIds = await allocate([requestLineId]);
     expect(await reservedAt(database, looseKeyId)).toBe('40.000000');
-
     const commandId = uuidv7();
-    const outcome = await meetBetweenPostings(deriveCommandId(commandId, 'issue_handling_units'), {
-      command: () =>
+    return {
+      looseKeyId,
+      floorKeyId: onFloor.lines[0]?.toStockKeyId ?? '',
+      reservationIds,
+      rollMovement: {
+        commandId: deriveCommandId(commandId, 'issue_handling_units'),
+        stockKeyId: roll.stockKeyId,
+      },
+      issueRoll: () =>
         runCommand(issueUnitsAgainstRequestCommand(factoryAt()), {
           commandId,
           businessDate: DAY,
           materialRequestId: request.materialRequestId,
-          lines: [{ requestLineId, handlingUnitId: unitId }],
+          lines: [{ requestLineId, handlingUnitId: roll.unitId }],
         }),
-      other: () => scrap([looseKeyId, floorKeyId]),
+    };
+  }
+
+  it('#1233 TC1 an issue of a roll with a hold left over and a scrap of the same stock both finish', async () => {
+    const held = await requestHeldOnLooseStock();
+
+    const outcome = await meetBetweenPostings(held.rollMovement, {
+      command: held.issueRoll,
+      other: () => scrap([held.looseKeyId, held.floorKeyId]),
     });
 
     expect(outcome).toMatchObject({
       commandOutcome: { status: 'fulfilled' },
       otherOutcome: { status: 'fulfilled' },
     });
-    expect(await reservedAt(database, looseKeyId)).toBe('0.000000');
-    expect(await balanceOf(looseKeyId)).toBe('49.000000');
-    expect(await balanceOf(floorKeyId)).toBe('49.000000');
+    expect(await reservedAt(database, held.looseKeyId)).toBe('0.000000');
+    expect(await balanceOf(held.looseKeyId)).toBe('49.000000');
+    expect(await balanceOf(held.floorKeyId)).toBe('49.000000');
+  });
+
+  it('#1233 TC1 an issue of a roll finishes, and a release of its leftover hold is refused as no longer open', async () => {
+    const held = await requestHeldOnLooseStock();
+
+    const outcome = await meetBetweenPostings(held.rollMovement, {
+      command: held.issueRoll,
+      other: () =>
+        runCommand(
+          releaseReservationsCommand(factoryAt()),
+          {
+            commandId: uuidv7(),
+            reasonCode: 'no_longer_needed',
+            reservationIds: held.reservationIds,
+          },
+          new Set(['inventory.allocation.cancel']),
+        ),
+    });
+
+    expect(outcome).toMatchObject({
+      commandOutcome: { status: 'fulfilled' },
+      otherOutcome: {
+        status: 'rejected',
+        reason: { refusalCode: allocationErrors.reservationNotOpen.code },
+      },
+    });
+    expect(await reservedAt(database, held.looseKeyId)).toBe('0.000000');
   });
 
   describe('a count posted in two batches', () => {
-    const factory = () => ({ branchId: branchId(), ports });
+    interface CountedKeys {
+      readonly firstBatchKeyId: string;
+      readonly lastBatchKeyId: string;
+      /** In the last batch too, in a box. */
+      readonly boxedKeyId: string;
+    }
 
-    const adjustDown = (stockKeyIds: readonly string[]) =>
-      runCommand(adjustCommand(factory()), {
+    const adjust = (changes: readonly { stockKeyId: string; by: string }[]) =>
+      runCommand(adjustCommand(factoryAt()), {
         commandId: uuidv7(),
         businessDate: DAY,
         reasonCode: 'recount',
-        lines: stockKeyIds.map((stockKeyId) => ({ stockKeyId, quantity: nar('-1') })),
+        lines: changes.map(({ stockKeyId, by }) => ({ stockKeyId, quantity: nar(by) })),
       });
 
-    /** A reviewed count with one variance more than a batch holds, and a key of each batch. */
+    /** A reviewed count with two variances more than a batch holds: a loose key and a box. */
     async function reviewedCount() {
       const placeId = await seedLocation('storage');
       const oldest = await receiveStockAt(await seedItem({ unit: 'NAR' }), placeId, nar('2'));
       const firstBatchKeyId = oldest.data.lines[0]?.toStockKeyId ?? '';
       // Adjusted before, so only the last batch has an adjustment key still to make for the other command.
-      await adjustDown([firstBatchKeyId]);
+      await adjust([{ stockKeyId: firstBatchKeyId, by: '-1' }]);
       await receiveMany(placeId, stockCountLimits.adjustmentLinesMax);
+      await receiveAt(0, [
+        {
+          itemId: await unitItem(),
+          variantId: null,
+          quantity: nar('1'),
+          toLocationId: placeId,
+          handlingUnit: { code: 'BOX-1', typeKey: 'type_box', parent: null },
+        },
+      ]);
       const { data: opened } = await runCommand(
-        openStockCountCommand(factory()),
+        openStockCountCommand(factoryAt()),
         openBody([placeId]),
         COUNT_SAVE,
       );
@@ -270,7 +345,7 @@ describe('commands that post more than once', () => {
       const lines = await readStoredLines(database, stockCountId);
       await recordAllLines({
         runRecord: (body) =>
-          runCommand(recordCountedQuantitiesCommand(factory()), body, COUNT_EDIT),
+          runCommand(recordCountedQuantitiesCommand(factoryAt()), body, COUNT_EDIT),
         stockCountId,
         lines,
         counted: nar('3'),
@@ -287,11 +362,13 @@ describe('commands that post more than once', () => {
         .map((line) => line.stockKeyId)
         .sort((left, right) => left.localeCompare(right));
       expect(keyIds[0]).toBe(firstBatchKeyId);
+      const [lastBatchKeyId = '', boxedKeyId = ''] = keyIds.slice(-2);
       return {
         stockCountId,
         version: reviewed?.version ?? 0,
         firstBatchKeyId,
-        lastBatchKeyId: keyIds.at(-1) ?? '',
+        lastBatchKeyId,
+        boxedKeyId,
       };
     }
 
@@ -299,35 +376,61 @@ describe('commands that post more than once', () => {
       const approver = tenantBranchUser(homeTenant(database), 0);
       return executeCommand(
         await callerOf(approver, new Set(['inventory.stock-count.approve'])),
-        postStockCountCommand(factory()),
+        postStockCountCommand(factoryAt()),
         postBody(stockCountId, version, { commandId }),
       );
     }
 
     it.each([
       {
+        // Finished before #1233 too, because the variances of all batches go in stock key order.
         name: 'a transfer',
-        other: async (stockKeyIds: readonly string[]) =>
-          transfer(stockKeyIds, await seedLocation('storage'), 'NAR'),
+        other: async ({ firstBatchKeyId, lastBatchKeyId }: CountedKeys) =>
+          transfer([lastBatchKeyId, firstBatchKeyId], await seedLocation('storage'), 'NAR'),
+        left: { firstBatch: '2.000000', lastBatch: '2.000000', boxed: '3.000000' },
       },
-      { name: 'an adjustment that needs a new key', other: adjustDown },
+      {
+        name: 'an adjustment that needs a new key',
+        other: ({ firstBatchKeyId, lastBatchKeyId }: CountedKeys) =>
+          adjust([
+            { stockKeyId: lastBatchKeyId, by: '-1' },
+            { stockKeyId: firstBatchKeyId, by: '-1' },
+          ]),
+        left: { firstBatch: '2.000000', lastBatch: '2.000000', boxed: '3.000000' },
+      },
+      {
+        name: 'an adjustment that adds to a box',
+        other: ({ firstBatchKeyId, boxedKeyId }: CountedKeys) =>
+          adjust([
+            { stockKeyId: boxedKeyId, by: '1' },
+            { stockKeyId: firstBatchKeyId, by: '-1' },
+          ]),
+        left: { firstBatch: '2.000000', lastBatch: '3.000000', boxed: '4.000000' },
+      },
     ])(
       '#1233 TC2 and $name of keys of both batches both finish',
-      async ({ other }) => {
+      async ({ other, left }) => {
         const count = await reviewedCount();
         const commandId = uuidv7();
+        const firstBatch = {
+          commandId: deriveCommandId(commandId, 'count-variance-1'),
+          stockKeyId: count.firstBatchKeyId,
+        };
 
-        const outcome = await meetBetweenPostings(deriveCommandId(commandId, 'count-variance-1'), {
+        const outcome = await meetBetweenPostings(firstBatch, {
           command: () => postCount(count.stockCountId, count.version, commandId),
-          other: () => other([count.lastBatchKeyId, count.firstBatchKeyId]),
+          other: () => other(count),
         });
 
         expect(outcome).toMatchObject({
           commandOutcome: { status: 'fulfilled' },
           otherOutcome: { status: 'fulfilled' },
         });
-        expect(await balanceOf(count.firstBatchKeyId)).toBe('2.000000');
-        expect(await balanceOf(count.lastBatchKeyId)).toBe('2.000000');
+        expect({
+          firstBatch: await balanceOf(count.firstBatchKeyId),
+          lastBatch: await balanceOf(count.lastBatchKeyId),
+          boxed: await balanceOf(count.boxedKeyId),
+        }).toEqual(left);
       },
       TWO_BATCHES_TIMEOUT_MS,
     );
@@ -340,12 +443,13 @@ describe('commands that post more than once', () => {
     const roll = await receiveRoll(await rollItem(), store, 'ROLL-1');
     const commandId = uuidv7();
     const unitsCommandId = deriveCommandId(commandId, 'ship_units');
+    const unitsMovement = { commandId: unitsCommandId, stockKeyId: roll.stockKeyId };
     const document = {
       businessDate: DAY,
       sourceDocument: { type: 'dispatch', id: uuidv7(), code: 'DSP-00001' },
     };
 
-    const outcome = await meetBetweenPostings(unitsCommandId, {
+    const outcome = await meetBetweenPostings(unitsMovement, {
       command: () =>
         runTogether(commandId, async (session) => {
           await lockStockToShip(session, {
@@ -411,8 +515,9 @@ describe('commands that post more than once', () => {
     const [laterSource = '', earlierSource = ''] = sourceKeyIds;
     const commandId = uuidv7();
     const firstCommandId = deriveCommandId(commandId, 'first');
+    const firstChange = { commandId: firstCommandId, stockKeyId: earlierSource };
 
-    const outcome = await meetBetweenPostings(firstCommandId, {
+    const outcome = await meetBetweenPostings(firstChange, {
       command: () =>
         runTogether(commandId, async (session) => {
           await lockStockToChangeStatus(

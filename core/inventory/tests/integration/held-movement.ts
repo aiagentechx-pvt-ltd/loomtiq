@@ -9,7 +9,8 @@ class ReleasedMovement extends Error {}
 
 /**
  * Holds the command id of a movement that is never stored, until `release` runs. The posting with
- * that id changes its balances and then waits, so another command can meet it there.
+ * that id changes its balances and then waits, so another command can meet it there. The hold rolls
+ * back, unlike `holdUntilReleased`, so the waiting posting can then store its movement.
  */
 export async function holdMovementOf(database: TestDatabase, commandId: string) {
   let letGo: () => void = () => undefined;

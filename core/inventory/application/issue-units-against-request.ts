@@ -36,6 +36,7 @@ import {
   requestRowOf,
 } from './issue-against-request';
 import { refuse, refuseWith } from './line-support';
+import type { BalanceSession } from './balance-changes';
 import { lockStockToIssueUnits } from './lock-stock-first';
 import { issueHandlingUnitsToProductionCommand } from './move-handling-units';
 import type { InventoryPorts } from './ports';
@@ -192,7 +193,7 @@ async function issuedKeysOf(
  * the holds may be let go after it, so their balances are locked together with the units' stock.
  */
 async function lockUnitsAndHeldStock(
-  session: { readonly tx: AppDatabase; readonly stamp: WriteStamp },
+  session: BalanceSession,
   issue: {
     readonly request: MaterialRequestRecord;
     readonly openHolds: readonly ReleasableReservation[];

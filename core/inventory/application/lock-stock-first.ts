@@ -31,7 +31,10 @@ async function findKeysHere(
   return [...found.values()].filter((key) => key.branchId === branchId);
 }
 
-/** For a dispatch that ships whole units and loose stock. A unit nested elsewhere meanwhile is refused. */
+/**
+ * Call before the first posting of a dispatch that ships whole units and loose stock: takes every lock
+ * both postings need. Refuses a unit that was nested elsewhere meanwhile.
+ */
 export async function lockStockToShip(
   session: BalanceSession,
   stock: {
@@ -58,7 +61,10 @@ export async function lockStockToShip(
   );
 }
 
-/** For a count that posts its variances in batches. Only a key that gains stock locks its unit. */
+/**
+ * Call before the first batch of a count that posts its variances in several: takes every lock all
+ * batches need. Only a key that gains stock locks its unit.
+ */
 export async function lockStockToAdjust(
   session: BalanceSession,
   branchId: string,
@@ -82,7 +88,7 @@ export async function lockStockToAdjust(
   );
 }
 
-/** For a decision that changes the status of stock in several movements. */
+/** Call before the first of several status changes in one command: takes every lock all of them need. */
 export async function lockStockToChangeStatus(
   session: BalanceSession,
   branchId: string,
@@ -105,7 +111,10 @@ export async function lockStockToChangeStatus(
   await lockBalancesFirst(session, branchId, [...keyById.keys(), ...changedKeyIds.values()]);
 }
 
-/** For an issue of whole units that may also let go of holds on `heldKeyIds`. */
+/**
+ * Call before an issue of whole units that may also let go of the holds on `heldKeyIds`: takes every
+ * lock both steps need.
+ */
 export async function lockStockToIssueUnits(
   session: BalanceSession,
   issue: {

@@ -243,10 +243,11 @@ async function rejectUndecided(
   const rejected: RejectedRequest[] = [];
   const auditedRows: AuditedRow[] = [];
   const requestsToReject = toDecide.map(({ id }) => loadDecidable(byId.get(id)));
-  const moved = requestsToReject.flatMap(heldStock);
-  const movementCount = requestsToReject.filter((request) => heldStock(request).length > 0).length;
-  if (movementCount > 1) {
-    await factory.ports.lockStockToReject(session, factory.branchId, statusLinesOf(moved));
+  const stockToReject = requestsToReject.flatMap(heldStock);
+  const requestsWithStock = requestsToReject.filter((request) => heldStock(request).length > 0);
+  // A single status change takes its own locks.
+  if (requestsWithStock.length > 1) {
+    await factory.ports.lockStockToReject(session, factory.branchId, statusLinesOf(stockToReject));
   }
   for (const request of requestsToReject) {
     const outcome = await rejectOne(session, factory, request);
@@ -255,7 +256,7 @@ async function rejectUndecided(
   }
   await refuseUncoveredStock(session.tx, factory.ports, {
     branchId: factory.branchId,
-    moved,
+    moved: stockToReject,
     field: 'receipt',
   });
   return { rejected, skipped, auditedRows };
