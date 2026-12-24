@@ -46,7 +46,7 @@ interface WorkbookPartReader {
   parseWorkbook(part: Readable): Promise<{ properties: { date1904?: boolean } }>;
 }
 
-const USES_1904_SYSTEM = /<(?:\w+:)?workbookPr\b[^>]*\sdate1904=["'](?:1|true)["']/;
+const USES_1904_SYSTEM = /<(?:\w+:)?workbookPr\b[^<>]*\sdate1904=["'](?:1|true)["']/;
 
 /** exceljs knows only `date1904="1"`. LibreOffice writes "true", and every date came out four years early. */
 function recognizeDateSystem(workbook: Workbook): void {
