@@ -6,7 +6,6 @@ import {
   HttpStatus,
   Inject,
   Param,
-  ParseUUIDPipe,
   Post,
   Req,
   UseFilters,
@@ -99,10 +98,7 @@ export class ConnectionController {
   @Post(':connectionId/test')
   @HttpCode(HttpStatus.OK)
   @RequirePermission(permissionKey(connectionSave))
-  async test(
-    @Req() request: IntegrationRequest,
-    @Param('connectionId', ParseUUIDPipe) connectionId: string,
-  ) {
+  async test(@Req() request: IntegrationRequest, @Param('connectionId') connectionId: string) {
     return { ['data']: await testConnection(this.reader(request), connectionId) };
   }
 

@@ -1,4 +1,4 @@
-const MS_PER_SECOND = 1_000;
+export const MS_PER_SECOND = 1_000;
 
 /** An adapter did not answer in time, so nobody knows what it did. */
 class TimeLimitError extends Error {
@@ -20,5 +20,10 @@ export async function withinTimeLimit<T>(
       reject(new TimeLimitError(limitMs));
     });
   });
-  return Promise.race([answer, limit]);
+  try {
+    return await Promise.race([answer, limit]);
+  } catch (error) {
+    // A call that heeds its signal fails first, with a text of its own for the same cause.
+    throw signal.aborted ? new TimeLimitError(limitMs) : error;
+  }
 }

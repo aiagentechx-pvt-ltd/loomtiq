@@ -127,16 +127,29 @@ describe('testing a connection', () => {
     );
   });
 
-  it('#494 TC6 refuses a connection that is not in the scope', async () => {
+  it.each([
+    { missing: 'an unknown id', id: uuidv7() },
+    { missing: 'an id that is no uuid', id: 'connection_a' },
+  ])('#494 TC6 finds no connection for $missing', async ({ id }) => {
+    expect(await refusalOf(testConnection(reader(), id))).toMatchObject({
+      code: 'connection_not_found',
+    });
+  });
+
+  it('#494 TC6 finds no connection outside the scope', async () => {
     const { connectionId } = await connectBranch({}, branchOf(home(), 1));
 
-    for (const [user, id] of [
-      [home().users.branch[0], connectionId],
-      [administrator(), uuidv7()],
-    ] as const) {
-      expect(await refusalOf(testConnection(reader(user), id))).toMatchObject({
-        code: 'connection_not_found',
-      });
-    }
+    expect(
+      await refusalOf(testConnection(reader(home().users.branch[0]), connectionId)),
+    ).toMatchObject({ code: 'connection_not_found' });
+  });
+
+  it('#494 TC6 is refused once the adapter is no longer installed', async () => {
+    const { connectionId } = await connectBranch();
+    const other = reader(administrator(), testAdapter({ key: 'adapter_z' }));
+
+    expect(await refusalOf(testConnection(other, connectionId))).toMatchObject({
+      code: 'adapter_unknown',
+    });
   });
 });

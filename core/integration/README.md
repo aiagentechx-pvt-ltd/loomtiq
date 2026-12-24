@@ -6,7 +6,7 @@ Other modules import only `index.ts` (`@loomtiq/integration`).
 
 Migrations live in `infra/migrations` and are applied by the platform migration runner. See `platform/db/README.md`.
 
-The module sends the stock documents of a branch to the external system that keeps the books. The design is [design/integration-design.md](../../design/integration-design.md). `domain/` holds the rules: where an event goes, the record that is sent, unit decimals, retries and the stock comparison. `application/` holds the commands and the ports, `api/` the routes.
+The module sends the stock documents of a branch to the external system that keeps the books. The design is [design/integration-design.md](../../design/integration-design.md). `domain/` holds the rules: where an event goes, the record that is sent, unit decimals, retries and the stock comparison. `application/` holds the commands, the reads, the connection test and the ports, `api/` the routes.
 
 ## Glossary
 
@@ -14,6 +14,7 @@ The module sends the stock documents of a branch to the external system that kee
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Connection          | The setup of one branch's link to one external system: its adapter, settings, retry waits, sandbox switch and state. One per branch. Table `integration.connection`.                                                                        |
 | Adapter             | The code that talks to one kind of external system. It lives outside this module, and a connection names it by its key.                                                                                                                     |
+| Connection test     | A try of the stored settings by the adapter, as a list of steps that each say ok or failed. It is not stored.                                                                                                                               |
 | Flow                | One kind of document sent on a connection, such as goods receipts or transfers. It is on, paused or off, and sends only events posted since it was switched on. Table `integration.flow`.                                                   |
 | Sandbox switch      | While on, documents go to the adapter's sandbox and nothing reaches the real target.                                                                                                                                                        |
 | Unit mapping        | The external system's code for one unit, and the decimals it keeps for it. Insert-only. Table `integration.unit_mapping`.                                                                                                                   |

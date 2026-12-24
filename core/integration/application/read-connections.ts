@@ -37,6 +37,19 @@ export function readAdapters({
   };
 }
 
+/** In the contract's order, so that a screen always lists the flows the same way. */
+function flowsInOrder(flows: readonly FlowRow[]): Connection['flows'] {
+  return outboundRecordKinds.flatMap((kind) =>
+    flows
+      .filter(({ flowKey }) => flowKey === kind)
+      .map(({ flowKey, state, switchedOnAt }) => ({
+        flowKey,
+        state,
+        switchedOnAt: switchedOnAt?.toISOString() ?? null,
+      })),
+  );
+}
+
 function connectionOf(
   row: ConnectionRow,
   related: { readonly branchCode: string | undefined; readonly flows: readonly FlowRow[] },
@@ -57,15 +70,7 @@ function connectionOf(
     sendsInParallelMax: row.sendsInParallelMax,
     adapterTimeoutSeconds: row.adapterTimeoutSeconds,
     unitMappingsVersion: row.unitMappingsVersion,
-    flows: outboundRecordKinds.flatMap((kind) =>
-      related.flows
-        .filter(({ flowKey }) => flowKey === kind)
-        .map(({ flowKey, state, switchedOnAt }) => ({
-          flowKey,
-          state,
-          switchedOnAt: switchedOnAt?.toISOString() ?? null,
-        })),
-    ),
+    flows: flowsInOrder(related.flows),
   };
 }
 
