@@ -65,6 +65,39 @@ describe('purchase order import upload', () => {
     });
   });
 
+  it('#1312 TC5 names the rows without a price or an expected date, and still offers the commit', async () => {
+    renderList();
+    await openUpload();
+    await fillSourceAndFile(orderImportSampleFiles.noPrices);
+
+    const noPrice = await screen.findByText('Rows without a unit price: 12');
+    expect(noPrice.closest('[role="status"]')).toHaveTextContent(
+      'Row numbers: 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 and 2 more',
+    );
+    expect(screen.getByText('Row numbers: 3, 5')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Commit' })).toBeEnabled();
+  });
+
+  it('#1312 TC6 says that a price without a currency will not be saved', async () => {
+    renderList();
+    await openUpload();
+    await fillSourceAndFile(orderImportSampleFiles.noPrices);
+
+    const noCurrency = await screen.findByText(
+      'Rows whose unit price will not be saved, because they have no currency: 1',
+    );
+    expect(noCurrency.closest('[role="status"]')).toHaveTextContent('Row numbers: 14');
+  });
+
+  it('#1312 TC5 shows no such warning for a complete file', async () => {
+    renderList();
+    await openUpload();
+    await fillSourceAndFile(orderImportSampleFiles.clean);
+
+    await screen.findByRole('table', { name: 'Import rows' });
+    expect(screen.queryByText(/Row numbers:/)).not.toBeInTheDocument();
+  });
+
   it('#294 TC3 a replayed file shows already arrived', async () => {
     const api = new MemoryPurchasingApi({ currentUserId: receivingSamplePeople.counter.id });
     renderList(api);

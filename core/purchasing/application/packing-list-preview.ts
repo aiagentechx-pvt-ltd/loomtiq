@@ -1,5 +1,6 @@
 import {
   packingListErrors,
+  packingListNoticeFields,
   packingListPreviewSchema,
   packingListTemplateBooleanWords,
   type PackingListMapping,
@@ -9,6 +10,7 @@ import {
 import type { ImportFileSpec, MappedRow, RawTable } from '@loomtiq/migration';
 import { sumReceivedByOrderLine } from '../infra/goods-receipt-repository';
 import { pageOpenLines, sumDeclaredByOrderLine } from '../infra/open-line-queries';
+import { missingValuesOf } from './missing-values';
 import {
   documentNumberOfRow,
   documentNumbersOf,
@@ -354,8 +356,10 @@ export async function previewPackingListForCommit(
     preview: packingListPreviewSchema.parse(
       previewResultOf({
         document,
+        documentDate: stated.documentDate,
         table,
         mapping,
+        mapped,
         rows: checked.rows,
         readyBeforeChecks: matched.filter((row) => row.outcome === 'ready'),
         openLines,
@@ -384,8 +388,10 @@ const englishYesNoTranslations = packingListYesNoTranslations(packingListTemplat
 
 function previewResultOf(args: {
   document: PackingListDocument;
+  documentDate: string | null;
   table: RawTable;
   mapping: PackingListMapping;
+  mapped: readonly MappedRow[];
   rows: PackingListRow[];
   readyBeforeChecks: PackingListRow[];
   openLines: readonly MatchableOpenLine[];
@@ -393,12 +399,17 @@ function previewResultOf(args: {
   const readyRows = args.rows.filter((row) => row.outcome === 'ready');
   return {
     supplierDocumentNumber: args.document.number,
+    supplierDocumentDate: args.documentDate,
     commandId: args.document.commandId,
     liveReceipt: args.document.liveReceipt,
     headers: args.table.headers,
     mapping: args.mapping,
     suggestedMapping: null,
     rows: args.rows,
+    missingValues: missingValuesOf(
+      args.mapped,
+      packingListNoticeFields.filter((field) => args.mapping.fields[field] !== undefined),
+    ),
     readyCount: readyRows.length,
     refusedCount: args.rows.length - readyRows.length,
     lines: packingListPreviewLines({

@@ -47,6 +47,7 @@ const previewOrder = {
 const preview = {
   headers: ['Order number'],
   rows: [readyRow],
+  missingValues: [{ field: 'unitPrice', rowNumbers: [2] }],
   orders: [previewOrder],
   readyCount: 1,
   refusedCount: 0,
