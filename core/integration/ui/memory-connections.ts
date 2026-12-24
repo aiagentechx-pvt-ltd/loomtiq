@@ -87,6 +87,17 @@ export class MemoryConnections {
     }));
   }
 
+  find(connectionId: string): Connection | undefined {
+    return this.byId.get(connectionId);
+  }
+
+  /** A saved mapping set is a change of its connection, so the version goes up. */
+  mappingsSaved(connection: Connection, unitMappingsVersion: number): number {
+    const version = connection.version + 1;
+    this.byId.set(connection.connectionId, { ...connection, version, unitMappingsVersion });
+    return version;
+  }
+
   private change(command: ChangeCommand, apply: (saved: Connection) => Connection): SetupAnswer {
     return this.receipts.answer(command, () => {
       const saved = this.byId.get(command.connectionId);

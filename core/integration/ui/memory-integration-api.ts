@@ -5,6 +5,7 @@ import type {
   EditConnectionInput,
   Health,
   SetConnectionStateInput,
+  SaveUnitMappingsInput,
   SwitchFlowInput,
 } from '@loomtiq/contracts';
 import { integrationSetupErrors } from '@loomtiq/contracts';
@@ -20,8 +21,10 @@ import {
   connectionTestSample,
   healthSample,
   sampleAdapter,
+  unitMappingsSample,
 } from './integration-sample';
 import { MemoryConnections } from './memory-connections';
+import { MemoryUnitMappings } from './memory-unit-mappings';
 
 export interface MemoryIntegrationApiOptions {
   /** Seed with the two sample connections. */
@@ -32,10 +35,12 @@ export interface MemoryIntegrationApiOptions {
 export class MemoryIntegrationApi implements IntegrationApi {
   private readonly healthRows: Health['rows'];
   private readonly setup: MemoryConnections;
+  private readonly mappings: MemoryUnitMappings;
 
   constructor(options: MemoryIntegrationApiOptions = {}) {
     this.healthRows = options.withSampleConnections ? healthSample.rows : [];
     this.setup = new MemoryConnections(options.withSampleConnections ? connectionSamples : []);
+    this.mappings = new MemoryUnitMappings(this.setup, [unitMappingsSample]);
   }
 
   health(): Promise<Health> {
@@ -64,6 +69,14 @@ export class MemoryIntegrationApi implements IntegrationApi {
 
   switchFlow(command: SwitchFlowInput) {
     return this.setup.switchFlow(command);
+  }
+
+  unitMappings(connectionId: Connection['connectionId']) {
+    return this.mappings.read(connectionId);
+  }
+
+  saveUnitMappings(command: SaveUnitMappingsInput) {
+    return this.mappings.save(command);
   }
 
   testConnection(

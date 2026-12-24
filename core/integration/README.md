@@ -62,6 +62,7 @@ The screens are in `ui/` and talk to the server through one port, `IntegrationAp
 
 - `HubScreen` is the connector hub: a card for each connection (its state, documents sent in the last 24 hours, open errors, last success), then a table of the outward flows with the health of each. A caller passes `onConnect`, `onOpenSettings` and `onOpenErrors` only when the user holds the permission; without one, its button is not shown.
 - `SetupScreen` sets up one connection: adapter, settings, test, flows, retries, pause and resume. `connectionId` is null for a new one. Commands go one at a time. While the result of one is not known, the page is locked and offers to send the same command again. A flow switch or a pause keeps what is typed; the changes stay on the version they started from when someone else changed the connection too, so saving them is refused.
+- `MappingScreen` maps Loomtiq's units to the codes and decimals of the external system. A save replaces the whole set with a new version. The caller passes the unit list (`units`), because this module does not import the one that owns it. "Check a mapping" tries a quantity against the rows on screen and sends nothing.
 - An adapter's name comes from the catalogue key `integration.adapter.<adapter key>.label`. An adapter without that text shows its key. Its settings use the keys the adapter gives, and its test steps `integration.test.step.<step key>`.
 
 ### Sync rules
@@ -88,3 +89,5 @@ The screens are in `ui/` and talk to the server through one port, `IntegrationAp
 | "The receipt names no goods receipt."                   | Stock was entered by hand as a receipt, or such a receipt was reversed. The external system cannot take it: ignore the delivery, or post it there and mark it posted.                   |
 | "Goods receipt … was posted by movement …"              | A hand-made receipt names a goods receipt that another movement posted. Ignore the delivery.                                                                                            |
 | `42501` when a stock file or check is updated           | Both are append-only. Upload the file again, or run a new check.                                                                                                                        |
+| `unit_mappings_changed`                                 | Someone saved the set after it was opened. Reload, then make the change again.                                                                                                          |
+| `unit_unknown`                                          | The unit is not in Loomtiq's unit list. Choose one that is, or add it there first.                                                                                                      |

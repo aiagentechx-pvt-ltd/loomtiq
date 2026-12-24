@@ -74,4 +74,24 @@ describe('memory integration api', () => {
       integrationSetupErrors.connectionChanged.code,
     );
   });
+
+  it('#504 TC2 saves a set as the next version of its connection and refuses a stale one', async () => {
+    const api = new MemoryIntegrationApi({ withSampleConnections: true });
+    const rows = [{ unit: 'KGM', externalUnitCode: 'KG', decimals: 3 }];
+
+    const saved = await api.saveUnitMappings({ commandId, connectionId, basedOnVersion: 2, rows });
+    const stale = await api.saveUnitMappings({
+      commandId: '0199b2a0-7c31-7abc-8def-000000000092',
+      connectionId,
+      basedOnVersion: 2,
+      rows,
+    });
+
+    expect(saved.ok).toBe(true);
+    expect(await api.unitMappings(connectionId)).toMatchObject({ version: 3, rows });
+    expect((await api.connections()).rows[0]?.unitMappingsVersion).toBe(3);
+    expect(stale.ok ? null : stale.failure.code).toBe(
+      integrationSetupErrors.unitMappingsChanged.code,
+    );
+  });
 });
