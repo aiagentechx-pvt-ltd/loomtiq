@@ -130,9 +130,17 @@ A connected branch therefore refuses every unit until its mappings are saved, al
 - When it was asked to send, an error, no answer within the adapter timeout, or an answer that cannot be stored is an unknown outcome.
 - When only the look-up fails, nothing was sent. An unknown outcome stays unknown, and a known one counts as `system_down`.
 
-**The record** (`recordAnswerCommand`) stores the attempt and the next status by the retry plan. The answer counts while the delivery has the version the claim gave it. A late answer that the document arrived also settles a delivery that is queued, waiting, held or in error. The counts of its closed run do not include it. Any other late answer is dropped, because the worker that took over looks the document up.
+**The record** (`recordAnswerCommand`) stores the attempt and the next status by the retry plan. The answer counts while the delivery has the version the claim gave it. A late answer that the document arrived also settles a delivery that is queued, waiting, held or in error. The counts of its closed run do not include it. A person's decision stays: when the delivery was ignored or marked posted meanwhile, only the attempt is added. Any other late answer is dropped, because the worker that took over looks the document up.
 
 `runConnection(caller, ports, { connectionId, stop })` is the whole pass: intake, then rounds until nothing is due, the external system is in trouble, 5 minutes have passed, or `stop` is given. A pass that finds nothing makes no run. While another worker's run is open, a pass does nothing, intake included. After an error the run stays open until its lease ends, so a fault is not repeated every few seconds.
+
+## The error queue
+
+A person can act on a delivery that is `error`, `held` or `waiting`. Any other is refused with `delivery_not_open`. Each action writes one audit row per delivery.
+
+- **Retry** (`retryDeliveriesCommand`) queues up to 100 deliveries again, or none when one is refused. They keep their place in the queue, and their data tries start at 0. A `waiting` delivery with an unknown outcome is still only sent as it went the last time, or looked up. Retrying a `held` one says that the document did not arrive: look in the external system first.
+- **Ignore** (`ignoreDeliveryCommand`) needs a reason. The document is never sent, and neither is its reversal.
+- **Mark posted** (`markPostedManuallyCommand`) keeps the number and year that the document got in the external system, so that a reversal can name it.
 
 ## Permissions
 

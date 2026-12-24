@@ -45,30 +45,36 @@ interface Try {
   readonly waitsMinutes: readonly number[];
 }
 
+/** A person has settled it. */
+const closedStatuses: readonly DeliveryStatus[] = ['ignored', 'marked_posted'];
+
 function arrived(
   before: DeliveryRow,
   { found, externalReference }: Extract<TryAnswer, { kind: 'arrived' }>,
   { startedAt, at, sandbox, unitMappingsVersion }: Try,
 ): TriedDelivery {
   const attemptNumber = before.attemptCount + 1;
+  const counted = { ...before, version: before.version + 1, attemptCount: attemptNumber };
+  // What a person decided is final. The attempt shows that the document is there all the same.
+  const settled: DeliveryRow = closedStatuses.includes(before.status)
+    ? counted
+    : {
+        ...counted,
+        status: 'delivered',
+        transientFailures: 0,
+        nextAttemptAt: null,
+        leaseUntil: null,
+        errorClass: null,
+        errorMessage: null,
+        sandbox,
+        unitMappingsVersion,
+        externalSystem: externalReference.system,
+        externalDocumentNumber: externalReference.documentNumber,
+        externalYear: externalReference.year,
+        externalLines: externalReference.lines,
+      };
   return {
-    after: {
-      ...before,
-      version: before.version + 1,
-      status: 'delivered',
-      attemptCount: attemptNumber,
-      transientFailures: 0,
-      nextAttemptAt: null,
-      leaseUntil: null,
-      errorClass: null,
-      errorMessage: null,
-      sandbox,
-      unitMappingsVersion,
-      externalSystem: externalReference.system,
-      externalDocumentNumber: externalReference.documentNumber,
-      externalYear: externalReference.year,
-      externalLines: externalReference.lines,
-    },
+    after: settled,
     attempt: {
       deliveryId: before.id,
       attemptNumber,
@@ -119,10 +125,13 @@ function recordedTry(before: DeliveryRow, answer: TryAnswer, tried: Try): TriedD
 /** Not settled, and no worker is sending it. */
 const openStatuses: readonly DeliveryStatus[] = ['queued', 'waiting', 'held', 'error'];
 
-/** A document that arrived is settled also when the answer came late, unless someone else has settled it. */
+/** That a document arrived counts also when the answer came late, unless it is known already. */
 function mayRecord(row: DeliveryRow, { version, answer }: RecordAnswerInput): boolean {
   const isOurs = row.status === 'sending' && row.version === version;
-  return isOurs || (answer.kind === 'arrived' && openStatuses.includes(row.status));
+  return (
+    isOurs ||
+    (answer.kind === 'arrived' && [...openStatuses, ...closedStatuses].includes(row.status))
+  );
 }
 
 /** Stores what a try came to: the attempt, and the delivery's next status. */

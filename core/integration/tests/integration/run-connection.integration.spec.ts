@@ -1,6 +1,7 @@
 import { integrationSetupErrors, inventoryEventNames } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import type { WriteCaller } from '@loomtiq/write';
+import { markPostedManuallyCommand } from '../../application/delivery-actions';
 import { runConnection } from '../../index';
 import type {
   FindResult,
@@ -11,7 +12,7 @@ import type {
 } from '../../index';
 import { eventOf, masters } from '../event-fixture';
 import { transferRecord } from '../transfer-record';
-import { auditedChanges, refusalOf } from './connection-fixture';
+import { auditedChanges, refusalOf, run } from './connection-fixture';
 import {
   changeConnection,
   changeDeliveries,
@@ -382,6 +383,55 @@ describe('one pass for a connection', () => {
     expect(system.sent).toHaveLength(1);
     expect(await deliveryOf(deliveryId)).toMatchObject({ status: 'delivered' });
     expect((await storedRuns()).every(({ finishedAt }) => finishedAt !== null)).toBe(true);
+  });
+
+  it.each<Parameters<typeof changeDeliveries>[1]>([
+    { status: 'ignored', closeReason: 'Not needed.' },
+    {
+      status: 'marked_posted',
+      externalSystem: 'adapter_a',
+      externalDocumentNumber: '5000123',
+      externalLines: [],
+      unitMappingsVersion: null,
+    },
+  ])(
+    '#498 TC2 leaves a delivery $status when its late answer says that it arrived',
+    async (settled) => {
+      const connectionId = await connectedToSend();
+      const deliveryId = await queueTransfer(connectionId);
+      system.sendAnswer = async () => {
+        const person = { closedById: uuidv7(), closedByName: 'Clerk A' };
+        await changeDeliveries({ id: deliveryId }, { ...settled, ...person, leaseUntil: null });
+        return SENT;
+      };
+
+      await pass(connectionId);
+
+      expect(await deliveryOf(deliveryId)).toMatchObject({ ...settled, attemptCount: 1 });
+      expect(await storedAttempts()).toEqual([expect.objectContaining({ outcome: 'delivered' })]);
+    },
+  );
+
+  it('#498 TC2 sends the reversal of a document marked posted with its number, and the others with it', async () => {
+    const connectionId = await connectedToSend({ sendsInParallelMax: 2 });
+    const { originalId, reversalId } = await queueReversal(connectionId, {
+      status: 'error',
+      errorClass: 'data',
+    });
+    const otherId = await queueTransfer(connectionId);
+    await run(markPostedManuallyCommand(), {
+      commandId: uuidv7(),
+      deliveryId: originalId,
+      documentNumber: '5000123',
+    });
+
+    await pass(connectionId);
+
+    expect(system.sent.map(({ document }) => document.reference)).toEqual([reversalId, otherId]);
+    expect(system.sent[0]?.document.original).toEqual({
+      reference: originalId,
+      externalReference: expect.objectContaining({ documentNumber: '5000123', lines: [] }),
+    });
   });
 
   it('#497 TC6 sends the reversal of a document that a person marked posted', async () => {

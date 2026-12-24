@@ -129,6 +129,19 @@ export async function lockDelivery(
   return locked;
 }
 
+/** Locks these deliveries of any connection, in the order of their ids, so that two calls never block each other. */
+export function lockDeliveries(
+  tx: AppDatabase,
+  deliveryIds: readonly string[],
+): Promise<DeliveryRow[]> {
+  return tx
+    .select()
+    .from(delivery)
+    .where(inArray(delivery.id, [...deliveryIds]))
+    .orderBy(asc(delivery.id))
+    .for('update');
+}
+
 /**
  * Changes locked deliveries in one statement. It is an upsert because each row gets its own values;
  * the rows are always there. Only the columns in `set` are written: add one here when a caller
@@ -163,6 +176,9 @@ export async function updateDeliveries(
         externalDocumentNumber: sql`excluded.external_document_number`,
         externalYear: sql`excluded.external_year`,
         externalLines: sql`excluded.external_lines`,
+        closedById: sql`excluded.closed_by_id`,
+        closedByName: sql`excluded.closed_by_name`,
+        closeReason: sql`excluded.close_reason`,
         version: sql`excluded.version`,
         updatedAt: sql`excluded.updated_at`,
         updatedBy: sql`excluded.updated_by`,
