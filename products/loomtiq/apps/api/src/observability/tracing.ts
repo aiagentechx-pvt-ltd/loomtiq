@@ -117,8 +117,8 @@ function incomingRequests(): HttpInstrumentation {
 }
 
 /**
- * `GET /v1/auth/branches`, or with `:code` for a value in the path, so all requests of one kind
- * have one name. A request no route took keeps its method.
+ * `GET /v1/master-data/organisation/branches/:code`, so all requests of one kind have one name.
+ * A request no route took keeps its method.
  */
 function nameAfterRoute(span: Span, request: object): void {
   // Express leaves the matched route on the request.
