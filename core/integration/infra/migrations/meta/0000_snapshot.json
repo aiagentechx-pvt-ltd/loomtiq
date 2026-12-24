@@ -1,0 +1,592 @@
+{
+  "id": "642a56ce-964a-4272-8152-5d56138e9514",
+  "prevId": "00000000-0000-0000-0000-000000000000",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "integration.connection": {
+      "name": "connection",
+      "schema": "integration",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "branch_id": {
+          "name": "branch_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "adapter_key": {
+          "name": "adapter_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "settings": {
+          "name": "settings",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sandbox": {
+          "name": "sandbox",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sends_in_parallel_max": {
+          "name": "sends_in_parallel_max",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "retry_waits_minutes": {
+          "name": "retry_waits_minutes",
+          "type": "integer[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "adapter_timeout_seconds": {
+          "name": "adapter_timeout_seconds",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "unit_mappings_version": {
+          "name": "unit_mappings_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "connection_tenant_branch_uk": {
+          "name": "connection_tenant_branch_uk",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "branch_id"
+          ]
+        },
+        "connection_tenant_branch_id_uk": {
+          "name": "connection_tenant_branch_id_uk",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "branch_id",
+            "id"
+          ]
+        },
+        "connection_tenant_name_uk": {
+          "name": "connection_tenant_name_uk",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "name"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "connection_name_chk": {
+          "name": "connection_name_chk",
+          "value": "char_length(\"integration\".\"connection\".\"name\") between 1 and 80 and btrim(\"integration\".\"connection\".\"name\") <> ''"
+        },
+        "connection_adapter_key_chk": {
+          "name": "connection_adapter_key_chk",
+          "value": "\"integration\".\"connection\".\"adapter_key\" ~ '^[a-z0-9_]{1,40}$'"
+        },
+        "connection_state_chk": {
+          "name": "connection_state_chk",
+          "value": "\"integration\".\"connection\".\"state\" in ('active', 'paused')"
+        },
+        "connection_sends_in_parallel_max_chk": {
+          "name": "connection_sends_in_parallel_max_chk",
+          "value": "\"integration\".\"connection\".\"sends_in_parallel_max\" between 1 and 10"
+        },
+        "connection_retry_waits_count_chk": {
+          "name": "connection_retry_waits_count_chk",
+          "value": "cardinality(\"integration\".\"connection\".\"retry_waits_minutes\") between 1 and 5"
+        },
+        "connection_retry_waits_minutes_chk": {
+          "name": "connection_retry_waits_minutes_chk",
+          "value": "array_position(\"integration\".\"connection\".\"retry_waits_minutes\", null) is null and 1 <= all (\"integration\".\"connection\".\"retry_waits_minutes\") and 1440 >= all (\"integration\".\"connection\".\"retry_waits_minutes\")"
+        },
+        "connection_adapter_timeout_seconds_chk": {
+          "name": "connection_adapter_timeout_seconds_chk",
+          "value": "\"integration\".\"connection\".\"adapter_timeout_seconds\" between 5 and 600"
+        },
+        "connection_unit_mappings_version_chk": {
+          "name": "connection_unit_mappings_version_chk",
+          "value": "\"integration\".\"connection\".\"unit_mappings_version\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "integration.flow": {
+      "name": "flow",
+      "schema": "integration",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "branch_id": {
+          "name": "branch_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "connection_id": {
+          "name": "connection_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "flow_key": {
+          "name": "flow_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "switched_on_at": {
+          "name": "switched_on_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "flow_connection_fk": {
+          "name": "flow_connection_fk",
+          "tableFrom": "flow",
+          "tableTo": "connection",
+          "schemaTo": "integration",
+          "columnsFrom": [
+            "tenant_id",
+            "branch_id",
+            "connection_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "branch_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "flow_connection_key_uk": {
+          "name": "flow_connection_key_uk",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "connection_id",
+            "flow_key"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "flow_key_chk": {
+          "name": "flow_key_chk",
+          "value": "\"integration\".\"flow\".\"flow_key\" in ('goods_receipt', 'production_issue', 'transfer', 'adjustment', 'status_change')"
+        },
+        "flow_state_chk": {
+          "name": "flow_state_chk",
+          "value": "\"integration\".\"flow\".\"state\" in ('on', 'paused', 'off')"
+        },
+        "flow_switched_on_chk": {
+          "name": "flow_switched_on_chk",
+          "value": "\"integration\".\"flow\".\"state\" = 'off' or \"integration\".\"flow\".\"switched_on_at\" is not null"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "integration.intake_cursor": {
+      "name": "intake_cursor",
+      "schema": "integration",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "branch_id": {
+          "name": "branch_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "connection_id": {
+          "name": "connection_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "read_up_to": {
+          "name": "read_up_to",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "intake_cursor_connection_fk": {
+          "name": "intake_cursor_connection_fk",
+          "tableFrom": "intake_cursor",
+          "tableTo": "connection",
+          "schemaTo": "integration",
+          "columnsFrom": [
+            "tenant_id",
+            "branch_id",
+            "connection_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "branch_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "intake_cursor_connection_uk": {
+          "name": "intake_cursor_connection_uk",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "connection_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "integration.unit_mapping": {
+      "name": "unit_mapping",
+      "schema": "integration",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "branch_id": {
+          "name": "branch_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "connection_id": {
+          "name": "connection_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "set_version": {
+          "name": "set_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "unit_code": {
+          "name": "unit_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "external_unit_code": {
+          "name": "external_unit_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "decimals": {
+          "name": "decimals",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "saved_at": {
+          "name": "saved_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "saved_by_id": {
+          "name": "saved_by_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "saved_by_name": {
+          "name": "saved_by_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "unit_mapping_connection_fk": {
+          "name": "unit_mapping_connection_fk",
+          "tableFrom": "unit_mapping",
+          "tableTo": "connection",
+          "schemaTo": "integration",
+          "columnsFrom": [
+            "tenant_id",
+            "branch_id",
+            "connection_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "branch_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "unit_mapping_version_unit_uk": {
+          "name": "unit_mapping_version_unit_uk",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "connection_id",
+            "set_version",
+            "unit_code"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "unit_mapping_set_version_chk": {
+          "name": "unit_mapping_set_version_chk",
+          "value": "\"integration\".\"unit_mapping\".\"set_version\" >= 1"
+        },
+        "unit_mapping_unit_code_chk": {
+          "name": "unit_mapping_unit_code_chk",
+          "value": "\"integration\".\"unit_mapping\".\"unit_code\" ~ '^[A-Za-z0-9]{1,10}$'"
+        },
+        "unit_mapping_external_unit_code_chk": {
+          "name": "unit_mapping_external_unit_code_chk",
+          "value": "char_length(\"integration\".\"unit_mapping\".\"external_unit_code\") between 1 and 20 and btrim(\"integration\".\"unit_mapping\".\"external_unit_code\") <> ''"
+        },
+        "unit_mapping_decimals_chk": {
+          "name": "unit_mapping_decimals_chk",
+          "value": "\"integration\".\"unit_mapping\".\"decimals\" between 0 and 6"
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {
+    "integration": "integration"
+  },
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}
