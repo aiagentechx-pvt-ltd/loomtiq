@@ -18,10 +18,11 @@ import {
   inspectionUnit,
 } from './schema';
 
-const RELEASE_ACTION = 'release';
-const PARTIAL_RELEASE_ACTION = 'partial_release';
+export const RELEASE_ACTION = 'release';
+/** The actions that make stock of a lot available. */
+export const RELEASE_ACTIONS = [RELEASE_ACTION, 'partial_release'] as const;
 /** Its inspection is finished: the lot has a result, and so does each unit that was inspected. */
-const JUDGED_STATE = 'awaiting_decision';
+export const JUDGED_STATE = 'awaiting_decision';
 /** Until it is decided or cancelled, a request waits for its stock. */
 const WAITING_STATES: readonly (typeof inspectionRequestStates)[number][] = [
   'needs_standard',
@@ -374,7 +375,7 @@ export async function findReleasedStockKeyIds(
       and(
         eq(disposition.id, wanted.dispositionId),
         eq(disposition.branchId, wanted.branchId),
-        inArray(disposition.action, [RELEASE_ACTION, PARTIAL_RELEASE_ACTION]),
+        inArray(disposition.action, [...RELEASE_ACTIONS]),
         eq(dispositionLine.action, RELEASE_ACTION),
       ),
     );

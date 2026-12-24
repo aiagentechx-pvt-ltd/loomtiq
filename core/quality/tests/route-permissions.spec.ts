@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import { permissionKey, REQUIRED_PERMISSION } from '@loomtiq/auth';
+import { MeasuresController } from '../api/measures.controller';
 import { QualityController } from '../api/quality.controller';
 import { permissions } from '../domain/permissions';
 
@@ -50,9 +51,15 @@ describe('quality routes check their own action', () => {
     expect(permissionOf('inspectionRun')).toBe('quality.inspection.view');
   });
 
+  it('#1274 TC6 the measures are read behind the request view permission', () => {
+    expect(Reflect.getMetadata(REQUIRED_PERMISSION, MeasuresController.prototype.measures)).toBe(
+      'quality.request.view',
+    );
+  });
+
   it('QA-T03 TC9 every handler has a permission', () => {
     const handlers = Object.getOwnPropertyNames(QualityController.prototype).filter(
-      (name) => name !== 'constructor' && name !== 'reader' && name !== 'callerOf',
+      (name) => name !== 'constructor' && name !== 'callerOf',
     );
     expect(handlers.sort()).toEqual([
       'decide',
