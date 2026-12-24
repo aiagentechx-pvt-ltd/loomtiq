@@ -15,6 +15,7 @@
       "dependsOn": [
         {
           "projects": [
+            "platform-csv",
             "platform-decimal"
           ],
           "target": "build"
