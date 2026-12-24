@@ -11,6 +11,7 @@ import {
   createSeries,
   database,
   Directory,
+  EntryLimits,
   home,
   optionsFor,
   orderLineOf,
@@ -58,11 +59,12 @@ const line = (args: { order: string; item?: string; qty?: string }) => [
 const workbook = (rows: (string | null)[][]) =>
   writeXlsx([{ name: 'Orders', headers, rows, textColumns: [5, 8] }]);
 
-async function commitOf(rows: (string | null)[][]) {
+async function commitOf(rows: (string | null)[][], limits = new EntryLimits()) {
+  const reader = readerFor(home().user, directory);
   return commitPurchaseOrderImport({
-    reader: readerFor(home().user, directory),
+    reader: { ...reader, ports: { ...reader.ports, entryDecimals: limits.read } },
     writer: await callerWith(home().user, ALL_KEYS),
-    options: optionsFor(home(), directory),
+    options: optionsFor(home(), directory, { limits }),
     payload: payloadOf(),
     fileBytes: await workbook(rows),
   });
@@ -148,6 +150,18 @@ describe('committing a purchase order import', () => {
         unitPriceCurrency: 'USD',
       }),
     ]);
+  });
+
+  it('#1292 TC5 replays an arrived order and takes a new one after the branch was connected', async () => {
+    const arrived = line({ order: '4500001', qty: '1.235' });
+    await commitOf([arrived]);
+
+    const { orders } = await commitOf(
+      [arrived, line({ order: '4500002', qty: '1.23' })],
+      new EntryLimits().connect({ EA: 2 }),
+    );
+
+    expect(orders.map((order) => order.outcome)).toEqual(['replayed', 'created']);
   });
 
   it('#289 TC3 one refused row: order_rows_refused and nothing written', async () => {

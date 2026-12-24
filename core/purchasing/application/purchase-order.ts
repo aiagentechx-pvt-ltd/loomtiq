@@ -18,6 +18,7 @@ import {
   isUniqueViolationOn,
   refuseUniqueViolation,
   type CommandDefinition,
+  type CommandSession,
   type WriteStamp,
 } from '@loomtiq/write';
 import { purchaseOrderApprove, purchaseOrderSave } from '../domain/permissions';
@@ -33,7 +34,7 @@ import {
 } from '../infra/purchase-order-repository';
 import { assertBranchInScope, invalid, notFound, refuseWith, versionConflict } from './errors';
 import type { PurchasingCommandOptions } from './options';
-import { assertQuantityDecimals } from './quantity-decimals';
+import { assertEntryDecimals } from './quantity-decimals';
 import { refuseStoredLineId } from './stored-line-id';
 
 const DEFAULT_SOURCE_SYSTEM = 'loomtiq';
@@ -66,9 +67,9 @@ async function insertOrderOrRefuse(
 
 async function checkSuppliersAndItems(
   options: PurchasingCommandOptions,
-  tx: AppDatabase,
-  input: SavePurchaseOrderInput,
+  session: Pick<CommandSession<SavePurchaseOrderInput>, 'tx' | 'input' | 'scope'>,
 ): Promise<void> {
+  const { tx, input, scope } = session;
   const suppliers = await options.ports.lookupSuppliers(tx, [input.supplierId]);
   if (suppliers.get(input.supplierId)?.active !== true) {
     refuseWith(purchasingCommandErrors.supplierInactive, 'supplierId');
@@ -85,14 +86,14 @@ async function checkSuppliersAndItems(
       throw invalid(`lines.${index}.variantId`, inventoryCommandErrors.notSupportedYet.message);
     }
   });
-  await assertQuantityDecimals(
-    options.ports,
-    tx,
-    input.lines.map((line, index) => ({
+  await assertEntryDecimals(options.ports, tx, {
+    scope,
+    branchId: options.branchId,
+    lines: input.lines.map((line, index) => ({
       field: `lines.${index}.orderedQuantity`,
       quantity: line.orderedQuantity,
     })),
-  );
+  });
 }
 
 function toNewLine(
@@ -127,7 +128,7 @@ export function savePurchaseOrderCommand(
       if (input.purchaseOrderId !== null) {
         throw invalid('purchaseOrderId', inventoryCommandErrors.notSupportedYet.message);
       }
-      await checkSuppliersAndItems(options, tx, input);
+      await checkSuppliersAndItems(options, { tx, input, scope });
       const id = uuidv7();
       await insertOrderOrRefuse(tx, input.source, {
         order: {

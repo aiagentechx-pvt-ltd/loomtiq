@@ -4,6 +4,7 @@ import {
   assertI2,
   assertI3,
   assertI5,
+  assertOneStockMovedEach,
   InvariantBreach,
   throwIfDeadlockOrLockTimeout,
   type KeyRow,
@@ -84,12 +85,12 @@ describe('simulation invariant breaches', () => {
   });
 
   it('INV-T33 TC6 I3 names the key when on-hand or reserved breaks', () => {
-    expect(() =>
-      assertI3([{ stockKeyId: keyPhysical, qtyBase: '-1', reservedBase: '0' }]),
-    ).toThrow(/I3:.*key .*b1.*on-hand/);
-    expect(() =>
-      assertI3([{ stockKeyId: keyPhysical, qtyBase: '2', reservedBase: '3' }]),
-    ).toThrow(/I3:.*key .*b1.*reserved/);
+    expect(() => assertI3([{ stockKeyId: keyPhysical, qtyBase: '-1', reservedBase: '0' }])).toThrow(
+      /I3:.*key .*b1.*on-hand/,
+    );
+    expect(() => assertI3([{ stockKeyId: keyPhysical, qtyBase: '2', reservedBase: '3' }])).toThrow(
+      /I3:.*key .*b1.*reserved/,
+    );
   });
 
   it('INV-T33 TC6 I5 names the reversal and key when the pair does not net', () => {
@@ -112,6 +113,25 @@ describe('simulation invariant breaches', () => {
       }),
     ];
     expect(() => assertI5(movements, lines)).toThrow(/I5:.*reversal .*c2.*key/);
+  });
+});
+
+describe('#490 INT-T06 TC1 one stock_moved event for each movement', () => {
+  const movements = [{ id: movementOriginal }, { id: movementReversal }];
+
+  it('names the movement whose event is missing or doubled', () => {
+    expect(() => assertOneStockMovedEach(movements, [movementOriginal])).toThrow(
+      `Movement ${movementReversal} has 0 stock_moved events (expected 1)`,
+    );
+    expect(() =>
+      assertOneStockMovedEach(movements, [movementOriginal, movementOriginal, movementReversal]),
+    ).toThrow(`Movement ${movementOriginal} has 2 stock_moved events (expected 1)`);
+  });
+
+  it('accepts one event for each movement', () => {
+    expect(() =>
+      assertOneStockMovedEach(movements, [movementReversal, movementOriginal]),
+    ).not.toThrow();
   });
 });
 

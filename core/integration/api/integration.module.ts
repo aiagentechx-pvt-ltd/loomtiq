@@ -12,6 +12,7 @@ import type { Pool } from 'pg';
 import type { IntegrationPorts } from '../application/ports';
 import { AdapterController } from './adapter.controller';
 import { ConnectionController } from './connection.controller';
+import { DeliveryController } from './delivery.controller';
 import type { IntegrationDeps } from './deps';
 import { IntegrationController } from './integration.controller';
 import { MappingController } from './mapping.controller';
@@ -46,6 +47,7 @@ export class IntegrationModule {
         AdapterController,
         ConnectionController,
         MappingController,
+        DeliveryController,
         ReconciliationController,
       ],
       providers: [

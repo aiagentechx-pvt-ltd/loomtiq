@@ -34,6 +34,12 @@ const unit = (code: string, decimals: number): UnitRecord => ({
   active: true,
 });
 
+/** The unit list of a branch without a connection. */
+const unitsOf = (...listed: UnitRecord[]) => {
+  const units = new Map(listed.map((record) => [record.code, record]));
+  return { listedUnits: units, entryUnits: units };
+};
+
 const readyRow = (overrides: Record<string, string> = {}): MappedRow => ({
   rowNumber: 2,
   values: {
@@ -59,7 +65,7 @@ describe('purchase order import preview', () => {
       ],
       suppliers: [named('SUP-A'), named('SUP-B')],
       items: [named('ITEM-1'), named('ITEM-2')],
-      units: new Map([['EA', unit('EA', 0)]]),
+      units: unitsOf(unit('EA', 0)),
       existingByExternalId: new Map(),
     });
     expect(refused.orders[0]).toEqual(
@@ -77,7 +83,7 @@ describe('purchase order import preview', () => {
       ],
       suppliers: [named('SUP-A')],
       items: [named('ITEM-1'), named('ITEM-2')],
-      units: new Map([['EA', unit('EA', 0)]]),
+      units: unitsOf(unit('EA', 0)),
       existingByExternalId: new Map(),
     });
     expect(sameSupplier.orders[0]?.outcome).toBe('new');
@@ -104,7 +110,7 @@ describe('purchase order import preview', () => {
       ],
       suppliers: [named('SUP-A')],
       items: [named('ITEM-1'), named('ITEM-2')],
-      units: new Map([['EA', unit('EA', 0)]]),
+      units: unitsOf(unit('EA', 0)),
       existingByExternalId: new Map(),
     });
     expect(preview.rows[0]?.outcome).toBe('ready');
@@ -118,7 +124,7 @@ describe('purchase order import preview', () => {
       mapped: [readyRow({ orderNumber: '4500001' })],
       suppliers: [named('SUP-A')],
       items: [named('ITEM-1')],
-      units: new Map([['EA', unit('EA', 0)]]),
+      units: unitsOf(unit('EA', 0)),
       existingByExternalId: new Map(),
     });
     expect(preview.orders[0]).toEqual(
@@ -143,7 +149,7 @@ describe('purchase order import preview', () => {
       mapped: [readyRow({ unitPrice: '2.50' })],
       suppliers: [named('SUP-A')],
       items: [named('ITEM-1')],
-      units: new Map([['EA', unit('EA', 0)]]),
+      units: unitsOf(unit('EA', 0)),
       existingByExternalId: new Map(),
     });
     expect(preview.unusedHeaders).toEqual(['Expected dat', 'Remarks']);
@@ -157,7 +163,7 @@ describe('purchase order import preview', () => {
         mapped,
         suppliers: [named('SUP-A')],
         items: [named('ITEM-1')],
-        units: new Map([['EA', unit('EA', 0)]]),
+        units: unitsOf(unit('EA', 0)),
         existingByExternalId: new Map(),
       });
 
@@ -249,7 +255,7 @@ describe('purchase order import preview', () => {
       },
       suppliers: [named('SUP-A')],
       items: [named('ITEM-1')],
-      units: new Map([['EA', unit('EA', 0)]]),
+      units: unitsOf(unit('EA', 0)),
       existingByExternalId: new Map(),
     });
     expect(preview.rows[0]?.issues[0]).toEqual(
