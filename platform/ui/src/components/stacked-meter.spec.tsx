@@ -151,6 +151,19 @@ describe('StackedMeter', () => {
     expect(swatch?.getAttribute('style')).toBe('background: var(--lq-tone-teal-solid);');
   });
 
+  it('#1367 TC3 takes shares in tenths that add up to 100', () => {
+    wrap(
+      <StackedMeter
+        segments={[
+          { tone: 'teal', label: 'Available', percent: 2.2 },
+          { tone: 'amber', label: 'Held', percent: 85.9 },
+          { tone: 'rose', label: 'Rejected', percent: 11.9 },
+        ]}
+      />,
+    );
+    expect(screen.getByRole('img', { name: 'Available, Held, Rejected' })).toBeVisible();
+  });
+
   it('#1367 TC4 opens a segment from its word in the legend, by mouse and by keyboard', async () => {
     const onOpen = vi.fn();
     const user = userEvent.setup();

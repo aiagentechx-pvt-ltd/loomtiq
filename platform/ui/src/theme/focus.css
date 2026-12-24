@@ -1171,6 +1171,10 @@
   border-bottom: 0;
 }
 
+.lq-section-plain .lq-section-note {
+  font-size: 12px;
+}
+
 .lq-section-inset {
   background: var(--lq-muted);
   border-radius: 8px;
