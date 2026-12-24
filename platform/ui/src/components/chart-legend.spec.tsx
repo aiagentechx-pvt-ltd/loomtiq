@@ -1,5 +1,6 @@
 import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { UiKitProvider } from '../provider/ui-provider';
 import { ChartLegend } from './chart-legend';
 
@@ -49,5 +50,20 @@ describe('ChartLegend', () => {
       ?.getAttribute('style');
     expect(style).toContain('background: var(--lq-tone-blue-soft)');
     expect(style).toContain('var(--lq-tone-blue-strong)');
+  });
+
+  it('#1367 TC4 opens an item from its word, and draws its swatch in the solid colour', async () => {
+    const onOpen = vi.fn();
+    wrap(
+      <ChartLegend
+        items={[
+          { label: 'Rejected', value: '1.2%', swatch: { tone: 'rose', fill: 'solid' }, onOpen },
+        ]}
+      />,
+    );
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Rejected 1.2%' }));
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    const swatch = screen.getByRole('listitem').querySelector('.lq-chart-swatch');
+    expect(swatch?.getAttribute('style')).toContain('var(--lq-tone-rose-solid)');
   });
 });
