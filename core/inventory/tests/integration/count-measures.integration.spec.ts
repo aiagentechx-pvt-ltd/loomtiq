@@ -173,22 +173,18 @@ describe('count measures', () => {
     expect((await readAccuracy()).current).toEqual({ matchedLines: 1, countedLines: 1 });
   });
 
-  it('#1278 TC3 leaves out counts in review and cancelled, and puts the week before in previous', async () => {
+  it('#1278 TC3 leaves out counts in review and cancelled counts', async () => {
     await seedMatchedCount({ state: 'review' });
     await seedMatchedCount({ state: 'cancelled' });
-    await seedMatchedCount({ postedOn: '2026-12-16' });
 
-    expect(await readAccuracy()).toEqual({
-      current: NO_LINES,
-      previous: { matchedLines: 1, countedLines: 1 },
-    });
+    expect(await readAccuracy()).toEqual({ current: NO_LINES, previous: NO_LINES });
   });
 
   it('#1278 TC3 counts the first and the last day of each window, and no day outside them', async () => {
-    for (const postedOn of ['2026-12-13', '2026-12-14', '2026-12-17']) {
-      await seedMatchedCount({ postedOn });
-    }
-    for (const postedOn of ['2026-12-18', '2026-12-20', '2026-12-21', '2026-12-24']) {
+    const lastWeek = ['2026-12-14', '2026-12-17'];
+    const thisWeek = ['2026-12-21', '2026-12-24'];
+    const outside = ['2026-12-13', '2026-12-18', '2026-12-20'];
+    for (const postedOn of [...lastWeek, ...thisWeek, ...outside]) {
       await seedMatchedCount({ postedOn });
     }
 

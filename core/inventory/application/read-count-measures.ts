@@ -40,14 +40,12 @@ export function readCountMeasures(
       tx,
       counts.map(({ id }) => id),
     );
-    const accuracyIn = ({ from, to }: DateWindow) =>
-      accuracyOf(
-        counts.flatMap(({ id, postedOn }) => {
-          const count = totals.get(id);
-          const isInWindow = postedOn !== null && from <= postedOn && postedOn <= to;
-          return count !== undefined && isInWindow ? [count] : [];
-        }),
+    const accuracyIn = ({ from, to }: DateWindow) => {
+      const postedInWindow = counts.filter(
+        ({ postedOn }) => postedOn !== null && from <= postedOn && postedOn <= to,
       );
+      return accuracyOf(postedInWindow.flatMap(({ id }) => totals.get(id) ?? []));
+    };
     return countMeasuresSchema.parse({
       accuracy: { current: accuracyIn(windows.current), previous: accuracyIn(windows.previous) },
     });

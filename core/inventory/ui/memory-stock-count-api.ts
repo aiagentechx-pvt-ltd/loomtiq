@@ -261,7 +261,10 @@ export class MemoryStockCountApi implements StockCountApi {
   }
 }
 
-/** A list row says when counting finished and how many lines differ only once it has finished. */
+/**
+ * A list row says when counting finished and how many lines differ only once it has finished. The
+ * sample stores no finish time, so the time of the last counted line stands in.
+ */
 function rowOf(count: StockCountReview): StockCountRow {
   const isFinished = count.state === 'review' || count.state === 'posted';
   const countedAt = count.lines.flatMap((line) => line.countedAt ?? []).sort();
