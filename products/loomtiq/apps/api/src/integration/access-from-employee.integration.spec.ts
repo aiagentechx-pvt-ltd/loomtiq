@@ -187,7 +187,9 @@ describe('giving access from the employee record', () => {
   /** Hires an employee and has Workforce ask for access. Returns the request id. */
   async function requested(code: string, tenant: SeededTenant = home()): Promise<string> {
     await hire(code, tenant);
-    const asked = await requestAccess(workforceDeps(tenant), code, { note: `Needs ERP for ${code}` });
+    const asked = await requestAccess(workforceDeps(tenant), code, {
+      note: `Needs ERP for ${code}`,
+    });
     const id = asked.data.accessRequest?.id;
     if (!id) {
       throw new Error('the request was not made');
@@ -313,9 +315,10 @@ describe('giving access from the employee record', () => {
   }
 
   async function requestState(id: string): Promise<string | undefined> {
-    const rows = await sql<{ state: string }>('select state from workforce.access_request where id = $1', [
-      id,
-    ]);
+    const rows = await sql<{ state: string }>(
+      'select state from workforce.access_request where id = $1',
+      [id],
+    );
     return rows[0]?.state;
   }
 
@@ -1213,6 +1216,7 @@ describe('giving access from the employee record', () => {
           'access',
           'audit',
           'gate',
+          'integration',
           'inventory',
           'labelling',
           'workforce',
@@ -1236,7 +1240,16 @@ describe('giving access from the employee record', () => {
       expect(menu.status).toBe(200);
       const modules = new Set((menu.body.menus as { module: string }[]).map((item) => item.module));
       expect(modules).toEqual(
-        new Set(['access', 'gate', 'inventory', 'labelling', 'purchasing', 'quality', 'shipping']),
+        new Set([
+          'access',
+          'gate',
+          'integration',
+          'inventory',
+          'labelling',
+          'purchasing',
+          'quality',
+          'shipping',
+        ]),
       );
 
       const refused = await call('GET', '/v1/workforce/employees', bearer);

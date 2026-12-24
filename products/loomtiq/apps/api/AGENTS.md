@@ -33,9 +33,21 @@ A new purpose adds its own internal key to the owning module's `permissions`, a 
 
 `src/system/session-end-providers.ts` runs access's `SessionEndPass` every hour, and at API start, while `BACKGROUND_WORKERS` is not `off`, on its own pool. The pass ends sessions past their longest time that nobody used again, and the refresh tokens IAM did not end. Its audit rows name the system actor `system: session end`, and the person in `user_id`. It writes only session rows, which need no permission key, so it has no `systemPurpose`. `PassWorker` (`pass-worker.ts`) is the timer: use it for the next job of this kind.
 
+## Integration dispatch
+
+`IntegrationModule` serves the connection routes, and `src/modules/integration-ports.ts` wires its ports. `integrationDispatch` (`src/system/integration-jobs.ts`) takes in each connection's new stock events and sends what is due, with the purpose `integration dispatch` (internal key `integration.delivery-send.save`). `ConnectionPass` runs it for each connection of each tenant that has a user, one after the other, and `PassWorker` starts a pass every 15 seconds. Core's `runConnection` keeps two workers off one connection, so an extra replica is safe.
+
+- It starts only when `BACKGROUND_WORKERS` is not `off` and `INTEGRATION_FILE_ROOT` is set. Without a root no adapter is installed, which is logged once at start.
+- Only this job reads goods receipts, as its own system caller (`goodsReceiptsFor`), so the routes' ports have none.
+- Shutdown waits for the documents being sent. That can take as long as a connection's time limit (60 seconds unless set). A process killed before then leaves the document to the next run, which looks it up first.
+
+## Daily stock check
+
+`dailyStockCheck` (`src/system/integration-jobs.ts`) runs the scheduled stock check of each connection that has a stock file and no check of the last 24 hours, with the purpose `stock check` (internal key `integration.stock-check.save`). It runs every hour, where `BACKGROUND_WORKERS` is not `off`. It needs no adapter, so it also runs without `INTEGRATION_FILE_ROOT`. Each of the two workers has its own pool, which it closes after its last pass.
+
 ## Background workers in specs
 
-A pass that reads while `database.reset()` empties the tables can deadlock with it. So a spec that empties tables starts no worker: it passes no `employmentExit.tenants`, and sets `BACKGROUND_WORKERS: 'off'` when it does not inject `access.identity`. `employmentExit.intervalMs: 0` stops only the exit timer; the session and receipt passes still run at start. A test that needs the consumer takes it from a second host that is never started. A test of the worker itself starts its own host and closes it before the test ends.
+A pass that reads while `database.reset()` empties the tables can deadlock with it. So a spec that empties tables starts no worker: it passes no `employmentExit.tenants`, and sets `BACKGROUND_WORKERS: 'off'` when it does not inject `access.identity`. `employmentExit.intervalMs: 0` stops only the exit timer; the session, receipt and stock check passes still run at start (`integration.stockCheckIntervalMs: 0` stops the last). A test that needs the consumer takes it from a second host that is never started. A test of the worker itself starts its own host and closes it before the test ends.
 
 ## Seats, sites and the access-request mark
 

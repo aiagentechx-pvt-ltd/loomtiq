@@ -9,7 +9,7 @@ import type { PermissionCatalogue } from '@loomtiq/auth';
 import { createDatabase, createPool, type AppDatabase } from '@loomtiq/db';
 import type { ScopeResolver } from '@loomtiq/tenancy';
 import type { Pool } from 'pg';
-import type { IntegrationPorts } from '../application/ports';
+import type { IntegrationHttpPorts } from '../application/ports';
 import { AdapterController } from './adapter.controller';
 import { ConnectionController } from './connection.controller';
 import { DeliveryController } from './delivery.controller';
@@ -25,7 +25,7 @@ export interface IntegrationModuleOptions {
   catalogue: PermissionCatalogue;
   resolver: ScopeResolver;
   /** The host wires each port to the module that owns the data. */
-  ports: IntegrationPorts;
+  ports: IntegrationHttpPorts;
   db?: AppDatabase;
   pool?: Pool;
 }
