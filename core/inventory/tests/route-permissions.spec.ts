@@ -5,6 +5,7 @@ import { HandlingUnitController } from '../api/handling-unit.controller';
 import { WriteErrorFilter } from '../api/write-error.filter';
 import { InventoryController } from '../api/inventory.controller';
 import { MaterialRequestController } from '../api/material-request.controller';
+import { MeasuresController } from '../api/measures.controller';
 import { MovementController } from '../api/movement.controller';
 import { StockCountController } from '../api/stock-count.controller';
 import { coreMovementTypes } from '../domain/movement-type';
@@ -105,6 +106,16 @@ describe('inventory routes check their own action', () => {
   it('FGD-T20 TC4 the item picker is read behind the stock view permission, which a finishing user holds', () => {
     expect(requiredKey(InventoryController.prototype, 'items')).toBe('inventory.stock.view');
     expect(byKey.get('inventory.stock.view')?.group).toBe('report');
+  });
+
+  it('#1277 TC5 the stock measures are read behind the stock view permission', () => {
+    expect(requiredKey(MeasuresController.prototype, 'stockMeasures')).toBe('inventory.stock.view');
+  });
+
+  it('#1278 TC5 the count measures are read behind the stock count view permission', () => {
+    expect(requiredKey(MeasuresController.prototype, 'countMeasures')).toBe(
+      'inventory.stock-count.view',
+    );
   });
 
   it('INS-T03 TC4 a request history is read behind the request view permission', () => {

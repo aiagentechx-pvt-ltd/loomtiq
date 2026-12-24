@@ -5,6 +5,7 @@ import { AllocationController } from '../api/allocation.controller';
 import { HandlingUnitController } from '../api/handling-unit.controller';
 import { InventoryController } from '../api/inventory.controller';
 import { MaterialRequestController } from '../api/material-request.controller';
+import { MeasuresController } from '../api/measures.controller';
 import { MovementController } from '../api/movement.controller';
 import { StockCountController } from '../api/stock-count.controller';
 import { WriteErrorFilter } from '../api/write-error.filter';
@@ -14,6 +15,7 @@ const controllers = [
   HandlingUnitController,
   InventoryController,
   MaterialRequestController,
+  MeasuresController,
   MovementController,
   StockCountController,
 ];

@@ -1079,10 +1079,12 @@ a.lq-home-row:hover {
 
 /* --- remapped from shell sync: launcher / search / not-found / home pager --- */
 
+@media (pointer: coarse) {
   .lq-home-pager .lq-grid-pager-step {
     width: 44px;
     height: 44px;
   }
+}
 
 
 /* Customise: a card is picked up and dropped onto another, as widgets are on a phone. */
@@ -1120,9 +1122,11 @@ a.lq-home-row:hover {
 }
 
 
+@media (max-width: 575px) {
   .lq-launcher-grid {
     grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
   }
+}
 
 
 .lq-launcher-trigger.is-open {
@@ -1415,12 +1419,18 @@ a.lq-home-row:hover {
 }
 
 
+@media (max-width: 575px) {
   .lq-command-keys {
     display: none;
   }
+}
 
 
-  .lq-search-trigger {
+/* Below 992px the menu button joins the header, and the branch name needs the room: an icon button.
+   Only the button: the layout preview's search is a span on a wide stage, whatever the window. The module
+   launcher's Esc hint shares the key class and stays. */
+@media (max-width: 991px) {
+  button.lq-search-trigger {
     flex: none;
     width: 32px;
     margin: 0 0 0 auto;
@@ -1428,10 +1438,11 @@ a.lq-home-row:hover {
     justify-content: center;
   }
 
-
-  .lq-search-trigger-key {
+  button.lq-search-trigger .lq-search-trigger-text,
+  button.lq-search-trigger .lq-search-trigger-key {
     display: none;
   }
+}
 
 
 /* A screen still loading inside the app: the ring mark breathing in the middle of the work area. */

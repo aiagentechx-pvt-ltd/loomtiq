@@ -1,5 +1,10 @@
-import { and, asc, desc, eq, gt, gte, inArray, or } from 'drizzle-orm';
-import { errorQueueStatuses, type DeliveriesQuery, type DeliveryStatus } from '@loomtiq/contracts';
+import { and, asc, desc, eq, gt, gte, inArray, lt, or, sql, type SQL } from 'drizzle-orm';
+import {
+  errorQueueStatuses,
+  type DeliveriesQuery,
+  type DeliveryStatus,
+  type IntegrationBacklog,
+} from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import { delivery, deliveryAttempt, run } from './delivery-schema';
 import type { AttemptRow } from './delivery-attempt-repository';
@@ -78,6 +83,33 @@ export function pageDeliveries(
 /** How many deliveries need a person. */
 export const countErrorQueue = (tx: AppDatabase, filter: DeliveryFilter): Promise<number> =>
   tx.$count(delivery, matches(filter, errorQueueStatuses));
+
+/** On their way: the worker sends them without a person. */
+const PENDING_STATUSES = ['queued', 'sending', 'waiting'] as const;
+
+const countWhere = (condition: SQL) =>
+  sql<number>`count(*) filter (where ${condition})`.mapWith(Number);
+
+/** The deliveries of a branch that are on their way or need a person, and how many are old. */
+export async function countBacklog(
+  tx: AppDatabase,
+  { branchId, oldBefore }: { readonly branchId: string; readonly oldBefore: Date },
+): Promise<IntegrationBacklog> {
+  const [counts] = await tx
+    .select({
+      pending: countWhere(inArray(delivery.status, PENDING_STATUSES)),
+      failed: countWhere(inArray(delivery.status, errorQueueStatuses)),
+      olderThanOneDay: countWhere(lt(delivery.createdAt, oldBefore)),
+    })
+    .from(delivery)
+    .where(
+      and(
+        eq(delivery.branchId, branchId),
+        inArray(delivery.status, [...PENDING_STATUSES, ...errorQueueStatuses]),
+      ),
+    );
+  return counts ?? { pending: 0, failed: 0, olderThanOneDay: 0 };
+}
 
 /** A delivery with everything it holds, and the name of its connection. */
 export async function findDelivery(
