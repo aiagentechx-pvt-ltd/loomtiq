@@ -35,11 +35,11 @@ A new purpose adds its own internal key to the owning module's `permissions`, a 
 
 ## Integration dispatch
 
-`IntegrationModule` serves the connection routes, and `src/modules/integration-ports.ts` wires its ports. `integrationDispatch` (`src/system/integration-jobs.ts`) takes in each connection's new stock events and sends what is due, with the purpose `integration dispatch` (internal key `integration.delivery-send.save`). `ConnectionPass` runs it for each connection of each tenant that has a user, one after the other, and `PassWorker` starts a pass every 15 seconds. Core's `runConnection` keeps two workers off one connection, so an extra replica is safe.
+`IntegrationModule` serves the connection routes, and `src/modules/integration-ports.ts` wires its ports. `integrationDispatch` (`src/system/integration-jobs.ts`) takes in each connection's new stock events and sends what is due, with the purpose `integration dispatch` (internal key `integration.delivery-send.save`). `ConnectionPass` runs it for each connection of each tenant that has a user, one after the other, and `PassWorker` starts a pass every 15 seconds, or when the pass before it is over. A connection with a long queue sends for about 5 minutes and then lets the others go on. Core's `runConnection` keeps two workers off one connection, so an extra replica is safe.
 
 - It starts only when `BACKGROUND_WORKERS` is not `off` and `INTEGRATION_FILE_ROOT` is set. Without a root no adapter is installed, which is logged once at start.
 - Only this job reads goods receipts, as its own system caller (`goodsReceiptsFor`), so the routes' ports have none.
-- Shutdown waits for the documents being sent. That can take as long as a connection's time limit (60 seconds unless set). A process killed before then leaves the document to the next run, which looks it up first.
+- Shutdown waits for the documents being sent. That can take up to twice a connection's time limit (60 seconds unless set), because a retry looks the document up before it sends it. A process killed before then leaves the document to the next run, which looks it up first.
 
 ## Daily stock check
 

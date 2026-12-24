@@ -1,6 +1,6 @@
 import { masterPartyLimits } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
-import { readItemsByIds } from '@loomtiq/master-data';
+import { readItemsByIds, readPartiesByIds } from '@loomtiq/master-data';
 import type { NamedRecord } from '@loomtiq/purchasing';
 
 type ReadNamed = (tx: AppDatabase, ids: readonly string[]) => Promise<readonly NamedRecord[]>;
@@ -10,7 +10,7 @@ type ReadNamed = (tx: AppDatabase, ids: readonly string[]) => Promise<readonly N
  * asked for once, and master data answers at most `lookupIdsMax` ids per query. Unknown ids are left
  * out.
  */
-export function namedLookup(readRecords: ReadNamed) {
+function namedLookup(readRecords: ReadNamed) {
   return async (tx: AppDatabase, ids: readonly string[]): Promise<Map<string, NamedRecord>> => {
     const distinctIds = [...new Set(ids)];
     const found = new Map<string, NamedRecord>();
@@ -25,3 +25,4 @@ export function namedLookup(readRecords: ReadNamed) {
 }
 
 export const itemLookup = (readItems: ReadNamed = readItemsByIds) => namedLookup(readItems);
+export const partyLookup = () => namedLookup(readPartiesByIds);

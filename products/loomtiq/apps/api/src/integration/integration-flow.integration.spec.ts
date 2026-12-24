@@ -19,19 +19,22 @@ import { uuidv7, withTenantTransaction } from '@loomtiq/db';
 import type { IntegrationHttpPorts } from '@loomtiq/integration';
 import { orgScopeResolver } from '@loomtiq/org';
 import type { PurchasingPorts } from '@loomtiq/purchasing';
+import { withScopedTransaction } from '@loomtiq/tenancy';
 import { useTestDatabase } from '@loomtiq/testing';
 import { freshCatalogue } from '../demo/seed-context';
 import { demoFinishedGoods } from '../demo/seed-data';
-import { integrationPorts } from '../modules/integration-ports';
+import { goodsReceiptsFor, integrationPorts } from '../modules/integration-ports';
 import { buildModulePorts } from '../modules/ports';
 import { ConnectionPass, type ConnectionJob } from '../system/connection-pass';
 import {
   dailyStockCheck,
   integrationDispatch,
   INTEGRATION_DISPATCH_ACTOR_ID,
+  STOCK_CHECK_ACTOR_ID,
 } from '../system/integration-jobs';
 import {
   confirmedFabricReceipt,
+  draftFabricReceipt,
   locationIdOf,
   useInspectionHost,
   type InspectionShift,
@@ -159,6 +162,18 @@ describe('#501 the file exchange through the host', () => {
     return deliveriesSchema.parse(page).rows;
   }
 
+  /** Who the audit names for this actor id. */
+  const auditActorsOf = (shift: InspectionShift, actorId: string) =>
+    withTenantTransaction(
+      database.app,
+      { tenantId: shift.seeded.tenantId, userId: actorId, branchIds: [], companyIds: [] },
+      (tx) =>
+        tx
+          .selectDistinct({ type: auditActorProbe.actorType, label: auditActorProbe.actorLabel })
+          .from(auditActorProbe)
+          .where(eq(auditActorProbe.actorId, actorId)),
+    );
+
   it('#501 TC2 #501 TC3 writes a posted transfer to one file, however often the worker runs', async () => {
     const shift = await host.startShift();
     const line = await looseFinishedStock(shift);
@@ -181,17 +196,9 @@ describe('#501 the file exchange through the host', () => {
       },
     ]);
     expect(await deliveriesOf(shift, 'delivered')).toHaveLength(1);
-    const actors = await withTenantTransaction(
-      database.app,
-      { tenantId: shift.seeded.tenantId, userId: uuidv7(), branchIds: [], companyIds: [] },
-      (tx) =>
-        tx
-          .select({ type: auditActorProbe.actorType, label: auditActorProbe.actorLabel })
-          .from(auditActorProbe)
-          .where(eq(auditActorProbe.actorId, INTEGRATION_DISPATCH_ACTOR_ID))
-          .groupBy(auditActorProbe.actorType, auditActorProbe.actorLabel),
-    );
-    expect(actors).toEqual([{ type: 'system', label: 'system: integration dispatch' }]);
+    expect(await auditActorsOf(shift, INTEGRATION_DISPATCH_ACTOR_ID)).toEqual([
+      { type: 'system', label: 'system: integration dispatch' },
+    ]);
   });
 
   it('#501 TC2 writes a confirmed goods receipt with its supplier and purchase orders', async () => {
@@ -211,6 +218,42 @@ describe('#501 the file exchange through the host', () => {
         lines: [orderedLine, orderedLine, orderedLine],
       },
     ]);
+  });
+
+  it('#501 TC2 writes an adjustment as a loss, because the adjustment location is virtual', async () => {
+    const shift = await host.startShift();
+    const line = await looseFinishedStock(shift);
+    await connectBranch(shift, { flowKey: 'adjustment', units: [line.onHand.unit] });
+    await post(shift, '/v1/inventory/movements/adjustment', {
+      businessDate: shift.seeded.businessDate,
+      reasonCode: 'correction',
+      lines: [{ stockKeyId: line.stockKeyId, quantity: { value: '-1', unit: line.onHand.unit } }],
+    });
+
+    await dispatch(shift);
+
+    expect(await deliveriesOf(shift, 'error')).toEqual([]);
+    expect(await sentRecords(shift)).toMatchObject([
+      { kind: 'adjustment', lines: [{ direction: 'loss' }] },
+    ]);
+  });
+
+  it('#501 TC1 leaves out a goods receipt that is a draft or unknown', async () => {
+    const shift = await host.startShift();
+    const draft = await draftFabricReceipt(host, shift, 'The seed made no delivery.');
+    const resolver = orgScopeResolver(database.app);
+    const auth = {
+      tenantId: shift.seeded.tenantId,
+      userId: INTEGRATION_DISPATCH_ACTOR_ID,
+      assignment: { level: 'corporate' as const },
+    };
+    const goodsReceipts = goodsReceiptsFor(ports.purchasing, { auth, resolver });
+
+    const found = await withScopedTransaction(database.app, auth, resolver, (tx) =>
+      goodsReceipts(tx, [draft.goodsReceiptId, uuidv7()]),
+    );
+
+    expect(found).toEqual(new Map());
   });
 
   it('#501 TC5 checks the stock against the file once a day', async () => {
@@ -238,6 +281,9 @@ describe('#501 the file exchange through the host', () => {
     await checkStock(new Date());
     const first = await latestCheck();
     expect(first.trigger).toBe('scheduled');
+    expect(await auditActorsOf(shift, STOCK_CHECK_ACTOR_ID)).toEqual([
+      { type: 'system', label: 'system: stock check' },
+    ]);
 
     await checkStock(new Date());
     expect((await latestCheck()).checkId).toBe(first.checkId);

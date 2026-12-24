@@ -12,12 +12,11 @@ import {
   virtualLocationTypes,
   type InventoryReadPorts,
 } from '@loomtiq/inventory';
-import { readPartiesByIds } from '@loomtiq/master-data';
 import { findBranchCodes } from '@loomtiq/org';
 import { readGoodsReceipt, type PurchasingPorts } from '@loomtiq/purchasing';
 import { readUnitsByCodes } from '@loomtiq/reference';
 import { WriteError, WriteErrorCode, type WriteCaller } from '@loomtiq/write';
-import { itemLookup, namedLookup } from './named-items';
+import { itemLookup, partyLookup } from './named-items';
 
 type GoodsReceipts = IntegrationPorts['goodsReceipts'];
 type GoodsReceiptOfEvent = NonNullable<ReturnType<Awaited<ReturnType<GoodsReceipts>>['get']>>;
@@ -26,7 +25,7 @@ type GoodsReceiptReader = Parameters<typeof readGoodsReceipt>[0];
 const virtualTypes: ReadonlySet<string> = new Set(virtualLocationTypes);
 
 const lookupItems = itemLookup();
-const lookupParties = namedLookup(readPartiesByIds);
+const lookupParties = partyLookup();
 
 const codesOf = (records: ReadonlyMap<string, { readonly code: string }>) =>
   new Map([...records].map(([id, { code }]) => [id, code]));
@@ -106,7 +105,8 @@ async function receiptOrNull(
 
 /**
  * The goods receipts port, reading as `caller` on the port's own transaction. It reads one receipt
- * at a time: design/integration-design.md §6 takes purchasing's one read of a goods receipt.
+ * at a time, for at most one page of events, because design/integration-design.md §6 takes the
+ * receipt from purchasing's one read of it.
  */
 export function goodsReceiptsFor(
   purchasing: PurchasingPorts,

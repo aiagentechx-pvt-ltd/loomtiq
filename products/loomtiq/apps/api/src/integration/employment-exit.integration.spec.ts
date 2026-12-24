@@ -618,6 +618,7 @@ describe('Workforce exit blocks access', () => {
       AppModule.register(env, {
         access: { verifier, resolver, identity },
         employmentExit: { tenants: () => Promise.resolve([home().id]), intervalMs: 3_600_000 },
+        integration: { intervalMs: 0, stockCheckIntervalMs: 0 },
       }),
       { logger: false },
     );

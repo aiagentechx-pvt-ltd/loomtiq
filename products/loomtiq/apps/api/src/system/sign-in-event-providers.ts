@@ -9,7 +9,7 @@ import { cachedTenantList, TENANT_LIST_REFRESH_MS } from './cached-tenants';
 import { productTenants } from './product-tenants';
 import { SIGN_IN_EVENT_ACTOR_ID, SignInEventDrain, SignInEventWorker } from './sign-in-events';
 
-export const SIGN_IN_EVENT_DRAIN = Symbol('SIGN_IN_EVENT_DRAIN');
+const SIGN_IN_EVENT_DRAIN = Symbol('SIGN_IN_EVENT_DRAIN');
 export const SIGN_IN_EVENT_WORKER = Symbol('SIGN_IN_EVENT_WORKER');
 
 /** The pass uses one connection, and borrows one more for each scope read. */

@@ -78,8 +78,8 @@ import { signInEventProviders } from './system/sign-in-event-providers';
 import { SIGN_IN_EVENT_POLL_MS } from './system/sign-in-events';
 
 /**
- * The exit pass holds its claim transaction and borrows one more connection for each scope read;
- * the sign-in pass uses one. Two is exactly enough: never set it lower.
+ * The exit pass holds its claim transaction and borrows one more connection for each scope read.
+ * Two is exactly enough: never set it lower.
  */
 const WORKER_POOL_MAX = 2;
 
