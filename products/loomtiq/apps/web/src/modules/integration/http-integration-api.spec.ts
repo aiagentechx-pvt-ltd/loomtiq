@@ -98,4 +98,33 @@ describe('http integration api', () => {
     });
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(`/v1/integration/connections/${connectionId}/test`);
   });
+
+  const mappingsPath = `/v1/integration/connections/${connectionId}/unit-mappings`;
+
+  it('#504 TC1 reads the unit mapping of a connection', async () => {
+    const saved = await new MemoryIntegrationApi({ withSampleConnections: true }).unitMappings(
+      connectionId,
+    );
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(reply({ ['data']: saved }));
+
+    expect(await httpIntegrationApi(fetchImpl).unitMappings(connectionId)).toEqual(saved);
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(mappingsPath);
+  });
+
+  it('#504 TC2 posts a new unit mapping set to its connection', async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(reply({ ['data']: { commandId, connectionId, version: 3 } }));
+
+    const outcome = await httpIntegrationApi(fetchImpl).saveUnitMappings({
+      commandId,
+      connectionId,
+      basedOnVersion: 2,
+      rows: [{ unit: 'KGM', externalUnitCode: 'KG', decimals: 2 }],
+    });
+
+    expect(outcome.ok).toBe(true);
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(mappingsPath);
+    expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('POST');
+  });
 });

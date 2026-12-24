@@ -17,6 +17,7 @@ import {
   refuseUniqueViolation,
   type AuditedRow,
   type CommandDefinition,
+  type CommandSession,
   type WriteStamp,
 } from '@loomtiq/write';
 import { expectedReceiptEdit, expectedReceiptSave } from '../domain/permissions';
@@ -40,7 +41,7 @@ import { assertDeclaredWithinTolerance } from './declared-quantity-check';
 import { assertBranchInScope, invalid, notFound, refuseWith, versionConflict } from './errors';
 import type { PurchasingCommandOptions } from './options';
 import { typedAttributeValue } from './package-attribute-check';
-import { assertQuantityDecimals } from './quantity-decimals';
+import { assertEntryDecimals } from './quantity-decimals';
 import { settleSupplierDocumentYear } from './supplier-document-check';
 import { assertOwnSupplier, submitterOf } from './supplier-party';
 
@@ -73,7 +74,7 @@ export function orderLineRefusal(
   return orderLineError(line, supplierId, unit)?.message ?? null;
 }
 
-async function checkSupplierAndLines(
+async function checkSupplier(
   options: PurchasingCommandOptions,
   tx: AppDatabase,
   input: SaveExpectedReceiptInput,
@@ -83,15 +84,22 @@ async function checkSupplierAndLines(
   if (suppliers.get(input.supplierId)?.active !== true) {
     refuseWith(purchasingCommandErrors.supplierInactive, 'supplierId');
   }
+}
+
+async function checkLines(
+  options: PurchasingCommandOptions,
+  session: Pick<CommandSession<SaveExpectedReceiptInput>, 'tx' | 'input' | 'scope'>,
+): Promise<void> {
+  const { tx, input, scope } = session;
   // The unit list first: an unknown unit is refused as unknown, not as the wrong unit for the line.
-  await assertQuantityDecimals(
-    options.ports,
-    tx,
-    input.lines.map((line, index) => ({
+  const lineUnits = await assertEntryDecimals(options.ports, tx, {
+    scope,
+    branchId: options.branchId,
+    lines: input.lines.map((line, index) => ({
       field: `lines.${index}.quantity`,
       quantity: line.quantity,
     })),
-  );
+  });
   const orderLines = await findOrderLines(
     tx,
     options.branchId,
@@ -107,7 +115,7 @@ async function checkSupplierAndLines(
       refuseWith(refusal, `lines.${index}.purchaseOrderLineId`);
     }
   });
-  await assertDeclaredPackages(options.ports, tx, input.lines);
+  await assertDeclaredPackages(options.ports, tx, { lines: input.lines, lineUnits });
 }
 
 async function insertReceiptOrRefuse(
@@ -192,9 +200,10 @@ export function saveExpectedReceiptCommand(
       if (input.expectedReceiptId !== null) {
         throw invalid('expectedReceiptId', inventoryCommandErrors.notSupportedYet.message);
       }
-      await checkSupplierAndLines(options, tx, input);
-      // The document first: one in use is refused as in use, not as beyond tolerance.
+      await checkSupplier(options, tx, input);
+      // The document first: one in use is refused as in use, not for its lines.
       const supplierDocumentYear = await settleSupplierDocumentYear(options, tx, input);
+      await checkLines(options, { tx, input, scope });
       await assertDeclaredWithinTolerance(tx, input.lines);
       const id = uuidv7();
       const lines = input.lines.map(toNewLine);

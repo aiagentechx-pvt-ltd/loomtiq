@@ -28,6 +28,7 @@ import {
   createSeries,
   database,
   Directory,
+  EntryLimits,
   home,
   optionsFor,
   otherBranch,
@@ -108,6 +109,7 @@ interface PackingListFile {
   order: string;
   packages: [string, string][];
   units?: UnitList;
+  limits?: EntryLimits;
   replaces?: string | null;
   supplierId?: string;
   importHome?: Home;
@@ -122,10 +124,11 @@ function readerOf(file: PackingListFile) {
   const importHome = file.importHome ?? home();
   const base = readerFor(home().user, directory, () => Promise.resolve('2026-12-10'));
   const units = file.units ?? new UnitList();
+  const limits = file.limits ?? new EntryLimits();
   return {
     ...base,
     activeBranchId: importHome.branch.id,
-    ports: { ...base.ports, lookupUnits: units.lookup },
+    ports: { ...base.ports, lookupUnits: units.lookup, entryDecimals: limits.read },
   };
 }
 
@@ -192,7 +195,7 @@ async function commitOf(
   return commitPackingList({
     reader: readerOf(args),
     writer: await callerWith(home().user, args.granted),
-    options: optionsFor(importHome, directory, { units: args.units ?? new UnitList() }),
+    options: optionsFor(importHome, directory, { units: args.units, limits: args.limits }),
     payload: { ...previewPayloadOf(args), commandId },
     fileBytes: await fileBytesOf(args),
   });
@@ -322,6 +325,41 @@ describe('committing a packing list', () => {
     expect(board.rows).toContainEqual(
       expect.objectContaining({ expectedReceiptId: result.expectedReceiptId, stage: 'expected' }),
     );
+  });
+
+  it('#1292 TC5 answers a list sent again after the branch was connected with its receipt', async () => {
+    const order = await orderOfLines(1);
+    const sent: PackingListFile = { document: 'PL-FINE', order, packages: [['P1', '1.235']] };
+    const first = await commitOf(sent);
+    const limits = new EntryLimits().connect({ MTR: 2 });
+
+    const again = await commitOf({ ...sent, limits });
+
+    expect(again.expectedReceiptId).toBe(first.expectedReceiptId);
+    await expect(commitOf({ ...sent, document: 'PL-NEW', limits })).rejects.toMatchObject({
+      refusalCode: packingListErrors.rowsRefused.code,
+      fields: [
+        expect.objectContaining({
+          message: expect.stringContaining(purchasingCommandErrors.tooManyDecimals.code),
+        }),
+      ],
+    });
+  });
+
+  it('#1292 TC5 previews a finer list of an arrived document as refused, so it replaces nothing', async () => {
+    const order = await orderOfLines(1);
+    await commitOf({ document: 'PL-LIVE', order, packages: [['P1', '1.23']] });
+
+    const preview = await previewOf({
+      document: 'PL-LIVE',
+      order,
+      packages: [['P1', '1.235']],
+      limits: new EntryLimits().connect({ MTR: 2 }),
+    });
+
+    expect(preview.rows.map((row) => row.issues.map((issue) => issue.code))).toEqual([
+      [purchasingCommandErrors.tooManyDecimals.code],
+    ]);
   });
 
   it('#45 TC2 and TC3 keep one receipt on replay and refuse a changed body', async () => {
@@ -700,6 +738,19 @@ describe('committing a packing list', () => {
     await saveDraftReceipt({ lineId: first.lineId, document: 'PL-IN-USE' });
     await expect(
       commitOf({ document: 'PL-IN-USE', order: first.number, packages: [['P1', '10']] }),
+    ).rejects.toMatchObject({ refusalCode: purchasingCommandErrors.supplierDocumentInUse.code });
+  });
+
+  it('#1292 TC5 refuses a document in use as in use, not for a quantity beyond the entry limit', async () => {
+    const first = await openLine();
+    await saveDraftReceipt({ lineId: first.lineId, document: 'PL-IN-USE' });
+    await expect(
+      commitOf({
+        document: 'PL-IN-USE',
+        order: first.number,
+        packages: [['P1', '1.235']],
+        limits: new EntryLimits().connect({ MTR: 2 }),
+      }),
     ).rejects.toMatchObject({ refusalCode: purchasingCommandErrors.supplierDocumentInUse.code });
   });
 

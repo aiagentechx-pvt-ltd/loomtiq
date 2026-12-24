@@ -21,6 +21,7 @@ function notReached(): never {
 const unreachablePorts: PurchasingPorts = {
   lookupItems: notReached,
   lookupUnits: notReached,
+  entryDecimals: notReached,
   lookupSuppliers: notReached,
   lookupItemsByCode: notReached,
   lookupSuppliersByCode: notReached,

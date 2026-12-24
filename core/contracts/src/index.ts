@@ -1513,6 +1513,7 @@ export {
 } from './document-history';
 
 export { documentNumberErrors } from './document-number';
+export { entryDecimalsErrors } from './entry-decimals';
 export {
   inviteSupplierUserResultSchema,
   inviteSupplierUserSchema,

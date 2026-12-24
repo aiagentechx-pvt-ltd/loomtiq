@@ -3,6 +3,12 @@ import { InlineAlert } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import type { CommandProblem } from './use-setup-commands';
 
+/** Someone else saved first. Only a fresh read shows what they changed. */
+const staleCodes: readonly string[] = [
+  integrationSetupErrors.connectionChanged.code,
+  integrationSetupErrors.unitMappingsChanged.code,
+];
+
 export interface SetupProblemProps {
   problem: CommandProblem | null;
   /** The refusal's own words, or a general line when only fields have messages. Null when all is well. */
@@ -21,7 +27,7 @@ export function SetupProblem({ problem, summary, onSendAgain, onReload }: SetupP
       : undefined;
     return <InlineAlert tone="error" title={problem.words} action={action} />;
   }
-  if (problem?.failure.code === integrationSetupErrors.connectionChanged.code) {
+  if (problem !== null && staleCodes.includes(problem.failure.code)) {
     return (
       <InlineAlert
         tone="error"
