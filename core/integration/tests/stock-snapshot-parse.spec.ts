@@ -208,6 +208,12 @@ describe('parseStockFile', () => {
       reason: 'Item code is required',
       value: null,
     },
+    {
+      name: 'a value the reader does not know',
+      code: '[object Object]',
+      reason: 'formula that gives no code',
+      value: '[object Object]',
+    },
   ])(
     '#499 TC1 names an item code that is $name in the workbook',
     async ({ code, reason, value }) => {
