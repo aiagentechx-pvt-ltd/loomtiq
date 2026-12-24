@@ -75,7 +75,7 @@ describe('SUP-H01 supplier portal end to end', () => {
   let asOwnReceipts: { bearer: string; branch: string };
   let asBuyer: { bearer: string; branch: string };
   let openOrderSupplierId: string;
-  let itemId: string | undefined;
+  let itemId: string;
   let companyId: string;
   // Set by the steps that make them; later steps read them, so the cases keep their order.
   let orderNumber = '';
@@ -185,7 +185,11 @@ describe('SUP-H01 supplier portal end to end', () => {
       }
       return id;
     };
-    itemId = seeded.itemIds[ITEM_CODE];
+    const seededItemId = seeded.itemIds[ITEM_CODE];
+    if (!seededItemId) {
+      throw new Error(`The demo has no item ${ITEM_CODE}.`);
+    }
+    itemId = seededItemId;
     companyId = seeded.companyId;
     openOrderSupplierId = supplierId(SUPPLIER_WITH_OPEN_ORDER);
     asOpenOrder = {

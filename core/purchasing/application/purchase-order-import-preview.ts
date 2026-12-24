@@ -20,7 +20,7 @@ import { PurchasingRefusal } from './errors';
 import { parsePurchaseOrderImport } from './purchase-order-import-parse';
 import type { NamedRecord } from './ports';
 import {
-  readEntryUnitsFor,
+  readEntryUnitsForCaller,
   unitNotMappedMessage,
   type EntryLimitUnit,
   type ListedAndEntryUnits,
@@ -374,7 +374,7 @@ export async function previewPurchaseOrderImport(
     const [suppliers, items, units, arrived] = await Promise.all([
       lookupNamedByCodesInChunks(caller.ports.lookupSuppliersByCode, tx, codesOf('supplierCode')),
       lookupNamedByCodesInChunks(caller.ports.lookupItemsByCode, tx, codesOf('itemCode')),
-      readEntryUnitsFor(caller, tx, { branchId, unitCodes: codesOf('unit') }),
+      readEntryUnitsForCaller(caller, tx, { branchId, unitCodes: codesOf('unit') }),
       findPurchaseOrdersBySourceExternalIds(tx, {
         systemKey: request.sourceSystemKey,
         externalIds: orderNumbers,

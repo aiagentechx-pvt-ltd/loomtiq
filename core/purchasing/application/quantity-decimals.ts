@@ -84,7 +84,7 @@ export async function readEntryUnits(
 }
 
 /** The same read for a list or a preview, which has a caller and no command session. */
-export async function readEntryUnitsFor(
+export async function readEntryUnitsForCaller(
   caller: PurchasingReadCaller,
   tx: AppDatabase,
   asked: Omit<EnteredUnits, 'scope'>,

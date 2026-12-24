@@ -336,7 +336,30 @@ describe('committing a packing list', () => {
     const again = await commitOf({ ...sent, limits });
 
     expect(again.expectedReceiptId).toBe(first.expectedReceiptId);
-    await expect(commitOf({ ...sent, document: 'PL-NEW', limits })).rejects.toThrow();
+    await expect(commitOf({ ...sent, document: 'PL-NEW', limits })).rejects.toMatchObject({
+      refusalCode: packingListErrors.rowsRefused.code,
+      fields: [
+        expect.objectContaining({
+          message: expect.stringContaining(purchasingCommandErrors.tooManyDecimals.code),
+        }),
+      ],
+    });
+  });
+
+  it('#1292 TC5 previews a finer list of an arrived document as refused, so it replaces nothing', async () => {
+    const order = await orderOfLines(1);
+    await commitOf({ document: 'PL-LIVE', order, packages: [['P1', '1.23']] });
+
+    const preview = await previewOf({
+      document: 'PL-LIVE',
+      order,
+      packages: [['P1', '1.235']],
+      limits: new EntryLimits().connect({ MTR: 2 }),
+    });
+
+    expect(preview.rows.map((row) => row.issues.map((issue) => issue.code))).toEqual([
+      [purchasingCommandErrors.tooManyDecimals.code],
+    ]);
   });
 
   it('#45 TC2 and TC3 keep one receipt on replay and refuse a changed body', async () => {
@@ -715,6 +738,19 @@ describe('committing a packing list', () => {
     await saveDraftReceipt({ lineId: first.lineId, document: 'PL-IN-USE' });
     await expect(
       commitOf({ document: 'PL-IN-USE', order: first.number, packages: [['P1', '10']] }),
+    ).rejects.toMatchObject({ refusalCode: purchasingCommandErrors.supplierDocumentInUse.code });
+  });
+
+  it('#1292 TC5 refuses a document in use as in use, not for a quantity beyond the entry limit', async () => {
+    const first = await openLine();
+    await saveDraftReceipt({ lineId: first.lineId, document: 'PL-IN-USE' });
+    await expect(
+      commitOf({
+        document: 'PL-IN-USE',
+        order: first.number,
+        packages: [['P1', '1.235']],
+        limits: new EntryLimits().connect({ MTR: 2 }),
+      }),
     ).rejects.toMatchObject({ refusalCode: purchasingCommandErrors.supplierDocumentInUse.code });
   });
 

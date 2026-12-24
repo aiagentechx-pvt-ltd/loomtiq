@@ -30,7 +30,11 @@ import {
   parseAndMap,
   type HeaderDocumentDate,
 } from './packing-list-parse';
-import { readEntryUnitsFor, type EntryLimitUnit } from './quantity-decimals';
+import {
+  readEntryUnitsForCaller,
+  type EntryLimitUnit,
+  type ListedAndEntryUnits,
+} from './quantity-decimals';
 import { openOf } from './read-purchase-order';
 import { lookupNamedByCodesInChunks } from './purchase-order-import-preview';
 import { named, quantityOf, readInScope, type PurchasingReadCaller } from './read-support';
@@ -282,8 +286,8 @@ function statedDocumentOf(table: RawTable, mapped: readonly MappedRow[], fileSpe
 }
 
 /**
- * The items and units the rows name by code: the units of the quantities with the entry limit of the
- * branch and as the unit list has them, and the units of weights and attributes.
+ * The items and units the rows name by code. Weights and attributes are not sent to the external
+ * system, so their units are looked up without the entry limit.
  */
 async function lookupItemsAndUnits(
   caller: PurchasingReadCaller,
@@ -298,7 +302,7 @@ async function lookupItemsAndUnits(
   const packageUnitCodes = packageCheckUnitCodes(mapped, caller.ports.packageTypes());
   return readInScope(caller, async (tx) => ({
     itemsByCode,
-    ...(await readEntryUnitsFor(caller, tx, { branchId, unitCodes })),
+    ...(await readEntryUnitsForCaller(caller, tx, { branchId, unitCodes })),
     packageUnits: await caller.ports.lookupUnits(tx, packageUnitCodes),
   }));
 }
@@ -313,15 +317,29 @@ interface PackingListForCommit {
   readonly readyPackages: ReadonlyMap<number, PackingListDeclaredPackage>;
 }
 
+interface PackingListUpload {
+  readonly payload: unknown;
+  readonly fileBytes: Uint8Array;
+}
+
 /**
  * Preview plus the declared packages for ready rows. Commit saves those packages so attributes are
- * not parsed a second time.
+ * not parsed a second time. A document that already arrived is not entered again but answered with
+ * the stored result, so its rows are checked against the unit list alone.
  */
-export async function previewPackingListForCommit(
+export function previewPackingListForCommit(
   caller: PurchasingReadCaller,
-  input: { readonly payload: unknown; readonly fileBytes: Uint8Array },
+  upload: PackingListUpload,
 ): Promise<PackingListForCommit> {
-  const parsed = await parseAndMap(caller, input);
+  return checkPackingList(caller, upload, 'listedUnits');
+}
+
+async function checkPackingList(
+  caller: PurchasingReadCaller,
+  upload: PackingListUpload,
+  unitsOfArrivedDocument: keyof ListedAndEntryUnits,
+): Promise<PackingListForCommit> {
+  const parsed = await parseAndMap(caller, upload);
   if (parsed.status === 'mapping_incomplete') return incompleteMappingResult(parsed);
   const { request, table, mapping, mapped, branchId } = parsed;
   const supplierAtBranch = { supplierId: request.supplierId, branchId };
@@ -345,8 +363,7 @@ export async function previewPackingListForCommit(
     headerDocument: stated.headerDocument,
     documentIssue: stated.documentIssue,
     openLines,
-    // A document that already arrived is not entered again: the save answers with the stored result.
-    units: document.liveReceipt === null ? lookedUp.entryUnits : lookedUp.listedUnits,
+    units: lookedUp[document.liveReceipt === null ? 'entryUnits' : unitsOfArrivedDocument],
     itemsByCode: lookedUp.itemsByCode,
   });
   const checked = checkPackingListPackageRows({
@@ -382,12 +399,16 @@ function distinctValues(mapped: readonly MappedRow[], field: string): string[] {
   return [...new Set(mapped.map((row) => row.values[field]).filter((c): c is string => !!c))];
 }
 
-/** Preview of an uploaded packing list: every row is matched or refused; nothing is written. */
+/**
+ * Preview of an uploaded packing list: every row is matched or refused; nothing is written. The entry
+ * limit also holds for a document that already arrived: the screen offers to replace its receipt only
+ * when no row is refused, and the replacement is entered anew.
+ */
 export async function previewPackingList(
   caller: PurchasingReadCaller,
-  input: { readonly payload: unknown; readonly fileBytes: Uint8Array },
+  upload: PackingListUpload,
 ): Promise<PackingListPreview> {
-  return (await previewPackingListForCommit(caller, input)).preview;
+  return (await checkPackingList(caller, upload, 'entryUnits')).preview;
 }
 
 const englishYesNoTranslations = packingListYesNoTranslations(packingListTemplateBooleanWords);

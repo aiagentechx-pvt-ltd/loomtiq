@@ -74,16 +74,23 @@ export function orderLineRefusal(
   return orderLineError(line, supplierId, unit)?.message ?? null;
 }
 
-async function checkSupplierAndLines(
+async function checkSupplier(
   options: PurchasingCommandOptions,
-  session: Pick<CommandSession<SaveExpectedReceiptInput>, 'tx' | 'input' | 'scope'>,
+  tx: AppDatabase,
+  input: SaveExpectedReceiptInput,
 ): Promise<void> {
-  const { tx, input, scope } = session;
   assertOwnSupplier(options.partyId, input.supplierId);
   const suppliers = await options.ports.lookupSuppliers(tx, [input.supplierId]);
   if (suppliers.get(input.supplierId)?.active !== true) {
     refuseWith(purchasingCommandErrors.supplierInactive, 'supplierId');
   }
+}
+
+async function checkLines(
+  options: PurchasingCommandOptions,
+  session: Pick<CommandSession<SaveExpectedReceiptInput>, 'tx' | 'input' | 'scope'>,
+): Promise<void> {
+  const { tx, input, scope } = session;
   // The unit list first: an unknown unit is refused as unknown, not as the wrong unit for the line.
   const lineUnits = await assertEntryDecimals(options.ports, tx, {
     scope,
@@ -193,9 +200,10 @@ export function saveExpectedReceiptCommand(
       if (input.expectedReceiptId !== null) {
         throw invalid('expectedReceiptId', inventoryCommandErrors.notSupportedYet.message);
       }
-      await checkSupplierAndLines(options, { tx, input, scope });
-      // The document first: one in use is refused as in use, not as beyond tolerance.
+      await checkSupplier(options, tx, input);
+      // The document first: one in use is refused as in use, not for its lines.
       const supplierDocumentYear = await settleSupplierDocumentYear(options, tx, input);
+      await checkLines(options, { tx, input, scope });
       await assertDeclaredWithinTolerance(tx, input.lines);
       const id = uuidv7();
       const lines = input.lines.map(toNewLine);
