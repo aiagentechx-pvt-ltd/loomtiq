@@ -96,43 +96,36 @@ function dockToStockFigures(t: Translate, { dockToStock }: ReceivingMeasures): T
   });
 }
 
-interface Share {
-  part: number;
-  whole: number;
-}
-
-/** A share of which more is better, with its change. */
-function shareFigures(t: Translate, current: Share, previous: Share): TileFigures {
-  return periodFigures(t, {
-    unit: 'percent',
-    betterWhen: 'up',
-    current: tenthsOfPercent(current.part, current.whole),
-    previous: tenthsOfPercent(previous.part, previous.whole),
-  });
+/** A share of which more is better, with its change. In tenths of a percent. */
+function shareFigures(t: Translate, current: number | null, previous: number | null): TileFigures {
+  return periodFigures(t, { unit: 'percent', betterWhen: 'up', current, previous });
 }
 
 function sameDayFigures(t: Translate, { confirmedSameDay }: ReceivingMeasures): TileFigures {
-  const shareOf = ({ sameDay, confirmed }: ReceivingMeasures['confirmedSameDay']['current']) => ({
-    part: sameDay,
-    whole: confirmed,
-  });
-  return shareFigures(t, shareOf(confirmedSameDay.current), shareOf(confirmedSameDay.previous));
+  const { current, previous } = confirmedSameDay;
+  return shareFigures(
+    t,
+    tenthsOfPercent(current.sameDay, current.confirmed),
+    tenthsOfPercent(previous.sameDay, previous.confirmed),
+  );
 }
 
 function firstPassFigures(t: Translate, { firstPass }: QualityMeasures): TileFigures {
-  const shareOf = ({ passed, decided }: QualityMeasures['firstPass']['current']) => ({
-    part: passed,
-    whole: decided,
-  });
-  return shareFigures(t, shareOf(firstPass.current), shareOf(firstPass.previous));
+  const { current, previous } = firstPass;
+  return shareFigures(
+    t,
+    tenthsOfPercent(current.passed, current.decided),
+    tenthsOfPercent(previous.passed, previous.decided),
+  );
 }
 
-function accuracyFigures(t: Translate, { accuracy }: CountMeasures): TileFigures {
-  const shareOf = ({ matchedLines, countedLines }: CountMeasures['accuracy']['current']) => ({
-    part: matchedLines,
-    whole: countedLines,
-  });
-  return shareFigures(t, shareOf(accuracy.current), shareOf(accuracy.previous));
+function recordAccuracyFigures(t: Translate, { accuracy }: CountMeasures): TileFigures {
+  const { current, previous } = accuracy;
+  return shareFigures(
+    t,
+    tenthsOfPercent(current.matchedLines, current.countedLines),
+    tenthsOfPercent(previous.matchedLines, previous.countedLines),
+  );
 }
 
 function stockOnHoldFigures(
@@ -182,10 +175,11 @@ function ReceivingTiles({ api, period, onOpenPath }: PeriodTilesProps<ReceivingM
 }
 
 function FirstPassTile({ api, period, onOpenPath }: PeriodTilesProps<QualityMeasuresApi>) {
+  const load = useCallback(() => api.measures({ period }), [api, period]);
   return (
     <OneMeasureTile
       labelKey="overview.executive.tile.firstPass"
-      load={useCallback(() => api.measures({ period }), [api, period])}
+      load={load}
       figuresOf={firstPassFigures}
       onOpen={() => {
         onOpenPath(executivePaths.worklist);
@@ -195,10 +189,11 @@ function FirstPassTile({ api, period, onOpenPath }: PeriodTilesProps<QualityMeas
 }
 
 function StockOnHoldTile({ api, onOpenPath }: { api: StockMeasuresApi; onOpenPath: OpenPath }) {
+  const load = useCallback(() => api.stockMeasures(), [api]);
   return (
     <OneMeasureTile
       labelKey="overview.executive.tile.stockOnHold"
-      load={useCallback(() => api.stockMeasures(), [api])}
+      load={load}
       figuresOf={stockOnHoldFigures}
       onOpen={() => {
         onOpenPath(executivePaths.stock);
@@ -208,11 +203,12 @@ function StockOnHoldTile({ api, onOpenPath }: { api: StockMeasuresApi; onOpenPat
 }
 
 function RecordAccuracyTile({ api, period, onOpenPath }: PeriodTilesProps<CountMeasuresApi>) {
+  const load = useCallback(() => api.countMeasures({ period }), [api, period]);
   return (
     <OneMeasureTile
       labelKey="overview.executive.tile.recordAccuracy"
-      load={useCallback(() => api.countMeasures({ period }), [api, period])}
-      figuresOf={accuracyFigures}
+      load={load}
+      figuresOf={recordAccuracyFigures}
       onOpen={() => {
         onOpenPath(executivePaths.stockCounts);
       }}
