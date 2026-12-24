@@ -68,17 +68,19 @@ function bottleneckOf(
   return { stage: largest.stage, share: shareText(largest.packages, total) };
 }
 
+/** Each bar is drawn against the longest one. */
 function PipelineBars({ bars }: { bars: readonly PipelineBar[] }) {
   const t = useMessages();
-  const total = totalOf(bars);
+  const longest = Math.max(...bars.map(({ packages }) => packages));
   const bottleneck = bottleneckOf(bars);
   return (
     <>
       <BarList
+        shares="hidden"
         rows={bars.map(({ stage, packages }) => ({
           label: t(stageKeys[stage]),
           value: countText(packages),
-          percent: shareText(packages, total),
+          percent: shareText(packages, longest),
         }))}
       />
       {bottleneck ? (

@@ -41,7 +41,7 @@ const bottleneck = () => screen.queryByText(/^Bottleneck/)?.textContent ?? null;
 afterEach(cleanup);
 
 describe('material pipeline card', () => {
-  it('#1282 TC1 shows the five stages in order with their packages and share of all bars', async () => {
+  it('#1282 TC1 shows the five stages in order with their packages, each bar against the longest', async () => {
     expect(await renderedBars({ arrivalsApi: arrivalsApi(), stockApi: stockApi() })).toEqual([
       'Expected in 7 days4,82056.9%',
       'At the gate or unloading6908.1%',

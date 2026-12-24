@@ -45,7 +45,7 @@ export function LoadedCard<Value>({ titleKey, headerEnd, ...body }: LoadedCardPr
   const t = useMessages();
   const { attempt, retry } = useRetry();
   return (
-    <SectionCard title={t(titleKey)} headerEnd={headerEnd}>
+    <SectionCard variant="plain" title={t(titleKey)} headerEnd={headerEnd}>
       <CardBody key={attempt} {...body} onRetry={retry} />
     </SectionCard>
   );

@@ -1,5 +1,12 @@
 import { useCallback } from 'react';
-import { Button, EmptyState, InlineAlert, StatusChip, textOrDash } from '@loomtiq/ui/form';
+import {
+  Button,
+  EmptyState,
+  InlineAlert,
+  PlanTableCard,
+  StatusChip,
+  textOrDash,
+} from '@loomtiq/ui/form';
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
 import { runsAddress } from '../integration/connector-addresses';
 import { executivePaths } from './executive-paths';
@@ -14,6 +21,11 @@ import { readOpenDecisions, type DecisionApis, type OpenDecisions } from './read
 
 const NAME_SEPARATOR = ', ';
 
+interface DecisionList {
+  nameKey: MessageKey;
+  address: string;
+}
+
 /** The full list behind each kind of decision. */
 const lists = {
   lot: { nameKey: 'overview.executive.decisions.list.lots', address: executivePaths.worklist },
@@ -26,7 +38,7 @@ const lists = {
     address: executivePaths.stockCounts,
   },
   posting: { nameKey: 'overview.executive.decisions.list.postings', address: runsAddress() },
-} as const satisfies Record<DecisionKind, { nameKey: MessageKey; address: string }>;
+} as const satisfies Record<DecisionKind, DecisionList>;
 
 type OpenPath = (path: string) => void;
 
@@ -66,22 +78,50 @@ function DecisionTable({
 }) {
   const t = useMessages();
   return (
-    <table className="lq-plan-table" aria-label={t('overview.executive.decisions.title')}>
-      <thead>
-        <tr>
-          <th scope="col">{t('overview.executive.decisions.item')}</th>
-          <th scope="col">{t('overview.executive.decisions.why')}</th>
-          <th scope="col" className="lq-qty">
-            {t('overview.executive.decisions.age')}
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((row) => (
-          <DecisionRow key={row.key} row={row} onOpenPath={onOpenPath} />
-        ))}
-      </tbody>
-    </table>
+    <PlanTableCard label={t('overview.executive.decisions.table')} rows="compact">
+      <table className="lq-plan-table" aria-label={t('overview.executive.decisions.title')}>
+        <thead>
+          <tr>
+            <th scope="col">{t('overview.executive.decisions.item')}</th>
+            <th scope="col">{t('overview.executive.decisions.why')}</th>
+            <th scope="col" className="lq-qty">
+              {t('overview.executive.decisions.age')}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <DecisionRow key={row.key} row={row} onOpenPath={onOpenPath} />
+          ))}
+        </tbody>
+      </table>
+    </PlanTableCard>
+  );
+}
+
+function ListLinks({
+  lists,
+  onOpenPath,
+}: {
+  lists: readonly DecisionList[];
+  onOpenPath: OpenPath;
+}) {
+  const t = useMessages();
+  return (
+    <nav aria-label={t('overview.executive.decisions.lists')}>
+      {lists.map(({ nameKey, address }) => (
+        <Button
+          key={nameKey}
+          kind="link"
+          size="small"
+          onClick={() => {
+            onOpenPath(address);
+          }}
+        >
+          {t(nameKey)}
+        </Button>
+      ))}
+    </nav>
   );
 }
 
@@ -146,7 +186,7 @@ export function DecisionsCard({
   return (
     <LoadedCard<OpenDecisions>
       titleKey="overview.executive.decisions.title"
-      headerEnd={t('overview.executive.decisions.oldestFirst')}
+      headerEnd={<ListLinks lists={shownLists} onOpenPath={onOpenPath} />}
       load={load}
       errorKey="overview.executive.decisions.error"
     >
@@ -161,20 +201,6 @@ export function DecisionsCard({
           {isOfAllBranches ? (
             <p className="lq-section-note">{t('overview.executive.decisions.scope')}</p>
           ) : null}
-          <nav aria-label={t('overview.executive.decisions.lists')}>
-            {shownLists.map(({ nameKey, address }) => (
-              <Button
-                key={nameKey}
-                kind="link"
-                size="small"
-                onClick={() => {
-                  onOpenPath(address);
-                }}
-              >
-                {t(nameKey)}
-              </Button>
-            ))}
-          </nav>
         </>
       )}
     </LoadedCard>

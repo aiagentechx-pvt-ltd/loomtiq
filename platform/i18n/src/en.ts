@@ -2009,8 +2009,10 @@ export const en = {
   'chip.direction.in': 'In',
   'chip.direction.out': 'Out',
 
+  'overview.executive.title': 'Material readiness',
+  'overview.executive.titleOf': 'Material readiness — {branch}',
   'overview.executive.subtitle':
-    'Tiles, charts and inspections cover the branch you work in. Arrivals and stock by state cover all your branches.',
+    'Every figure is of the branch you work in, unless its card says otherwise.',
   'overview.executive.period': 'Period',
   'overview.executive.period.last_30_days': 'Last 30 days',
   'overview.executive.period.this_week': 'This week',
@@ -2028,9 +2030,9 @@ export const en = {
   'overview.executive.tile.failedAndOld': '{failed} failed, {older} older than 24 h',
   'overview.executive.tile.hours': '{figure} h',
   'overview.executive.tile.percent': '{figure}%',
-  'overview.executive.tile.hoursChange': '{figure} h vs the period before',
-  'overview.executive.tile.pointsChange': '{figure} points vs the period before',
-  'overview.executive.tile.noChange': 'No change from the period before',
+  'overview.executive.tile.hoursChange': '{figure} h vs last period',
+  'overview.executive.tile.pointsChange': '{figure} pts vs last period',
+  'overview.executive.tile.noChange': 'No change from last period',
   'overview.executive.tile.nothingToMeasure': 'Nothing to measure in this period',
   'overview.executive.tile.waiting.one': '1 receipt still in inspection',
   'overview.executive.tile.waiting.other': '{count} receipts still in inspection',
@@ -2056,7 +2058,7 @@ export const en = {
     'Packages in inspection and awaiting put-away are left out, because you cannot see stock.',
   'overview.executive.pipeline.error': 'The material pipeline could not be loaded.',
   'overview.executive.decisions.title': 'Needs a decision',
-  'overview.executive.decisions.oldestFirst': 'Oldest first',
+  'overview.executive.decisions.table': 'Open decisions',
   'overview.executive.decisions.item': 'Item',
   'overview.executive.decisions.why': 'Why',
   'overview.executive.decisions.age': 'Age',
@@ -2081,7 +2083,7 @@ export const en = {
   'overview.executive.decisions.hasMore':
     'A list is longer than what was read here, so an older decision may be missing.',
   'overview.executive.decisions.scope':
-    'Lots are of the branch you work in. The other decisions are of all your branches.',
+    'Oldest first. Lots are of the branch you work in, the rest of all your branches.',
 
   'inventory.title': 'Stock',
   'inventory.subtitle': 'Every stock line with one clear state. Select a line to see its history.',
@@ -2106,6 +2108,9 @@ export const en = {
   'inventory.home.byState.open': 'Open',
   'inventory.home.byState.openState': 'Open {state}',
   'inventory.home.byState.openStock': 'Open stock explorer',
+  'inventory.shareByState.title': 'Stock by state',
+  'inventory.shareByState.measure': 'Share of stock lines',
+  'inventory.shareByState.note': 'Every stock line has one state. All your branches.',
   'inventory.home.work.loading': 'Loading',
   'inventory.home.work.failed': 'Could not load',
   'inventory.home.work.needsRequests': 'Needs access to material requests',
