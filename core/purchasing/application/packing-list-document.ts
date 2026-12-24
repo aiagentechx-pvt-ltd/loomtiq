@@ -73,7 +73,7 @@ export async function readPackingListDocument(
     readonly branchId: string;
     readonly replaces: string | null;
     readonly documentNumbers: readonly string[];
-    /** Decides the year the number belongs to. */
+    /** The document's own date, or the arrival date when it has none. It decides the year. */
     readonly documentDate: string;
   },
 ): Promise<PackingListDocument> {

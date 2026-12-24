@@ -51,7 +51,7 @@ export const packingListTemplateHeaders = {
 /** The words a yes/no attribute cell holds in the template. */
 export const packingListTemplateBooleanWords = { yes: 'Yes', no: 'No' } as const;
 export const packingListFileFormats = ['xlsx', 'csv'] as const;
-/** The import toolkit's date formats (platform/migration DateFormat); for date attributes. */
+/** The import toolkit's date formats (platform/migration DateFormat); for date attributes and the document date. */
 export const packingListDateFormats = [
   'YYYY-MM-DD',
   'DD/MM/YYYY',
