@@ -28,7 +28,10 @@ export interface StockByStateCardProps {
   onOpenStock?: () => void;
   /** Called by Try again after a failed read; the app then mounts the card anew. Without it there is no button. */
   onRetry?: () => void;
-  /** Told each time the read changes, for a page that saves its figures. Wrap it in `useCallback`. */
+  /**
+   * Called with the card's read while it loads and again when it changes, so that a page can save the
+   * figures the card shows. Wrap it in `useCallback`: a new function is called with the same read again.
+   */
   onRead?: (read: StockByStateRead) => void;
 }
 
