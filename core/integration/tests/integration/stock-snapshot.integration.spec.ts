@@ -36,6 +36,17 @@ async function workbook(): Promise<Uint8Array> {
   return new Uint8Array(await book.xlsx.writeBuffer());
 }
 
+const notWired = () => Promise.reject(new Error('This test does not wire the port.'));
+const unwiredPorts: IntegrationPorts = {
+  ...installed(testAdapter()),
+  outboxEvents: notWired,
+  masters: notWired,
+  goodsReceipts: notWired,
+  stockTotals: notWired,
+  loomtiqUnits: notWired,
+  branchCodes: notWired,
+};
+
 const readAll = () =>
   asUser(database, administrator(), async (tx) => ({
     files: await tx.select().from(stockSnapshot).orderBy(asc(stockSnapshot.id)),
@@ -73,7 +84,11 @@ describe('a stock file', () => {
   ) =>
     previewStockSnapshot(
       { db: database.app, resolver: database.resolver, auth: { tenantId, userId, assignment } },
-      { request: { connectionId, takenAt: TAKEN_AT, ...request }, bytes, now: new Date() },
+      {
+        request: { connectionId, takenAt: TAKEN_AT, fileName: 'stock.csv', ...request },
+        bytes,
+        now: new Date(),
+      },
     );
 
   it('#499 TC1 a preview names row, field and value of each problem, and stores nothing', async () => {
@@ -110,16 +125,26 @@ describe('a stock file', () => {
     ]);
   });
 
-  it('#499 TC1 a preview refuses a connection of another branch, and an id that is none', async () => {
-    const other = await connectBranch({ name: 'Connection B' }, branchOf(home(), 1));
+  it('#499 TC1 a preview refuses a connection of another branch', async () => {
+    const { connectionId: otherId } = await connectBranch(
+      { name: 'Connection B' },
+      branchOf(home(), 1),
+    );
     const [branchUser] = home().users.branch;
 
     expect(
-      await refusalOf(preview(cleanFile, { connectionId: other.connectionId }, branchUser)),
+      await refusalOf(preview(cleanFile, { connectionId: otherId }, branchUser)),
     ).toMatchObject({ code: 'connection_not_found' });
-    expect(await refusalOf(preview(cleanFile, { connectionId: 'x' }))).toMatchObject({
+  });
+
+  it.each([
+    { field: 'connectionId', value: 'x' },
+    { field: 'fileName', value: 'n'.repeat(201) },
+    { field: 'takenAt', value: '0000-01-01T00:00:00Z' },
+  ])('#499 TC1 a preview refuses what an import would: $field', async ({ field, value }) => {
+    expect(await refusalOf(preview(cleanFile, { [field]: value }))).toMatchObject({
       code: 'WRITE-001',
-      fields: [{ field: 'connectionId' }],
+      fields: [{ field }],
     });
   });
 
@@ -165,45 +190,73 @@ describe('a stock file', () => {
     expect((await readAll()).files).toHaveLength(2);
   });
 
-  it('#499 TC2 a repeated command stores one file, and refuses another file', async () => {
+  it('#499 TC2 a repeated command stores one file', async () => {
     const request = requestFor(connectionId);
     const first = await importFile(request);
 
     expect(await importFile(request)).toEqual(first);
-    expect(await refusalOf(importFile({ ...request, fileSha256: 'b'.repeat(64) }))).toMatchObject({
-      code: 'idempotency_conflict',
-    });
     expect((await readAll()).files).toHaveLength(1);
   });
 
-  it('#499 TC2 refuses a file with problems, a time in the future and an unknown connection', async () => {
+  it('#499 TC2 a command id that comes back with another file is refused', async () => {
     const request = requestFor(connectionId);
-    const takenAt = new Date(Date.now() + 60_000).toISOString();
+    await importFile(request);
 
-    expect(await refusalOf(importFile(request, csv('ITEM-1,LOC-1,-1,KGM')))).toMatchObject({
-      code: 'stock_snapshot_invalid',
+    expect(await refusalOf(importFile({ ...request, fileSha256: 'b'.repeat(64) }))).toMatchObject({
+      code: 'idempotency_conflict',
     });
-    expect(await refusalOf(importFile({ ...request, takenAt }))).toMatchObject({
+  });
+
+  it.each([
+    { name: 'a file with problems', code: 'stock_snapshot_invalid', changes: {}, line: ',L,1,KGM' },
+    {
+      name: 'a time in the future',
       code: 'stock_snapshot_taken_in_future',
-    });
-    expect(await refusalOf(importFile({ ...request, connectionId: uuidv7() }))).toMatchObject({
+      changes: { takenAt: new Date(Date.now() + 3_600_000).toISOString() },
+      line: 'ITEM-1,L,1,KGM',
+    },
+    {
+      name: 'an unknown connection',
       code: 'connection_not_found',
-    });
+      changes: { connectionId: uuidv7() },
+      line: 'ITEM-1,L,1,KGM',
+    },
+  ])('#499 TC2 an import refuses $name and stores nothing', async ({ code, changes, line }) => {
+    const request = { ...requestFor(connectionId), ...changes };
+
+    expect(await refusalOf(importFile(request, csv(line)))).toMatchObject({ code });
     expect(await readAll()).toEqual({ files: [], lines: [] });
   });
 
-  it('#499 TC2 an import needs the key to save and a connection of its branch', async () => {
-    const other = await connectBranch({ name: 'Connection B' }, branchOf(home(), 1));
-    const [branchUser] = home().users.branch;
+  it('#499 TC2 an import refuses two codes that only the database sees as one', async () => {
+    const parsed = await parseStockFile(csv('ITEM-1,LOC-1,1,KGM', 'ITEM-2,LOC-1,1,KGM'));
+    const rows = parsed.rows.map((row) => ({ ...row, itemCode: 'ITEM-1' }));
+
+    expect(
+      await refusalOf(
+        run(importStockSnapshotCommand({ ...parsed, rows }), requestFor(connectionId)),
+      ),
+    ).toMatchObject({ code: 'stock_snapshot_row_repeated' });
+  });
+
+  it('#499 TC5 an import needs the key to save', async () => {
+    const granted = ['integration.reconciliation.view'];
 
     await expect(
-      importFile(requestFor(connectionId), cleanFile, {
-        granted: ['integration.reconciliation.view'],
-      }),
+      importFile(requestFor(connectionId), cleanFile, { granted }),
     ).rejects.toMatchObject({ code: AuthErrorCode.missingPermission });
-    expect(
-      await refusalOf(importFile(requestFor(other.connectionId), cleanFile, { user: branchUser })),
-    ).toMatchObject({ code: 'connection_not_found' });
+  });
+
+  it('#499 TC2 an import refuses a connection of another branch', async () => {
+    const { connectionId: otherId } = await connectBranch(
+      { name: 'Connection B' },
+      branchOf(home(), 1),
+    );
+    const [user] = home().users.branch;
+
+    expect(await refusalOf(importFile(requestFor(otherId), cleanFile, { user }))).toMatchObject({
+      code: 'connection_not_found',
+    });
   });
 
   it('#499 TC6 an import takes the same number of statements for 3 and for 300 rows', async () => {
@@ -234,7 +287,7 @@ describe('a stock file', () => {
           databaseUrl: database.appUrl,
           catalogue,
           resolver: database.resolver,
-          ports: installed(testAdapter()) as unknown as IntegrationPorts,
+          ports: unwiredPorts,
         }),
         { logger: false },
       );

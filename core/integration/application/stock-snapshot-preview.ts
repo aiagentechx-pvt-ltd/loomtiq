@@ -1,30 +1,23 @@
 import {
   integrationOperationErrors,
   integrationOperationLimits,
-  stockSnapshotFieldsSchema,
   type StockSnapshotIssue,
   type StockSnapshotPreview,
 } from '@loomtiq/contracts';
 import { withScopedTransaction } from '@loomtiq/tenancy';
 import { fieldsFromIssues } from '@loomtiq/write';
-import { z } from 'zod';
 import { findConnection } from '../infra/connection-queries';
 import { connectionNotFound } from './connections';
 import type { IntegrationReadCaller } from './read-connections';
 import { invalidRequest } from './refusal';
-import { parseStockFile } from './stock-snapshot-parse';
+import { HEADER_ROW_NUMBER, parseStockFile } from './stock-snapshot-parse';
+import { stockSnapshotRequestSchema } from './stock-snapshot-request';
 
-const previewRequestSchema = z.object({
-  connectionId: z.uuid(),
-  takenAt: stockSnapshotFieldsSchema.shape.takenAt,
-});
-
-/** The contract gives every issue a row, and the time stands for the whole file, so it is shown on row 1. */
 function takenAtIssues(takenAt: string, now: Date): StockSnapshotIssue[] {
   if (new Date(takenAt) <= now) return [];
   return [
     {
-      rowNumber: 1,
+      rowNumber: HEADER_ROW_NUMBER,
       field: 'takenAt',
       ...integrationOperationErrors.takenAtInFuture,
       value: takenAt,
@@ -37,7 +30,7 @@ export async function previewStockSnapshot(
   caller: Pick<IntegrationReadCaller, 'db' | 'auth' | 'resolver'>,
   upload: { readonly request: unknown; readonly bytes: Uint8Array; readonly now: Date },
 ): Promise<StockSnapshotPreview> {
-  const request = previewRequestSchema.safeParse(upload.request);
+  const request = stockSnapshotRequestSchema.safeParse(upload.request);
   if (!request.success) throw invalidRequest(fieldsFromIssues(request.error.issues));
   const { connectionId, takenAt } = request.data;
   const connection = await withScopedTransaction(caller.db, caller.auth, caller.resolver, (tx) =>

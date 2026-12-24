@@ -5,19 +5,19 @@ import {
   stockSnapshotResultSchema,
   type StockSnapshotResult,
 } from '@loomtiq/contracts';
-import type { CommandDefinition } from '@loomtiq/write';
+import { refuseUniqueViolation, type CommandDefinition } from '@loomtiq/write';
 import { z } from 'zod';
 import { reconciliationSave } from '../domain/permissions';
 import { findConnection } from '../infra/connection-queries';
-import { FILE_NAME_LENGTH_MAX } from '../infra/reconciliation-schema';
+import { SNAPSHOT_ITEM_LOCATION_INDEX } from '../infra/reconciliation-schema';
 import { insertStockSnapshot } from '../infra/stock-snapshot-repository';
 import { connectionNotFound } from './connections';
 import { IntegrationRefusal } from './refusal';
 import type { StockFile } from './stock-snapshot-parse';
+import { stockSnapshotRequestSchema } from './stock-snapshot-request';
 
-const importStockSnapshotSchema = stockSnapshotFieldsSchema.extend({
-  connectionId: z.uuid(),
-  fileName: z.string().trim().min(1).max(FILE_NAME_LENGTH_MAX),
+const importStockSnapshotSchema = stockSnapshotRequestSchema.extend({
+  commandId: stockSnapshotFieldsSchema.shape.commandId,
   /** Stands for the file, so that a command id that is used again with another file is refused. */
   fileSha256: z.hash('sha256'),
 });
@@ -59,7 +59,7 @@ export function importStockSnapshotCommand(
       assertImportable(file, { takenAt, now: stamp.at });
 
       const { branchId } = connection;
-      const snapshotId = await insertStockSnapshot(tx, {
+      const insert = insertStockSnapshot(tx, {
         branchId,
         connectionId,
         takenAt,
@@ -67,6 +67,15 @@ export function importStockSnapshotCommand(
         importedBy: { id: actor.id, name: actor.label },
         lines: file.rows,
         stamp,
+      });
+      // The database can see two codes as one where the parser does not, such as a dotted capital I.
+      const snapshotId = await refuseUniqueViolation(insert, {
+        constraint: SNAPSHOT_ITEM_LOCATION_INDEX,
+        refuse: () => {
+          throw new IntegrationRefusal(integrationOperationErrors.snapshotRowRepeated, [
+            { field: 'file', detail: fileName },
+          ]);
+        },
       });
       return {
         result: { commandId, snapshotId, rowCount: file.rowCount },

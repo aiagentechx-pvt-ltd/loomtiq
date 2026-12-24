@@ -1,8 +1,15 @@
-import { integrationOperationLimits } from '@loomtiq/contracts';
+import { integrationOperationLimits, itemMasterLimits } from '@loomtiq/contracts';
+import { Workbook, type CellValue } from 'exceljs';
 import { parseStockFile } from '../application/stock-snapshot-parse';
 
 const HEADINGS = 'Item code,Location code,Quantity,Unit';
 const csv = (...lines: string[]) => new TextEncoder().encode([HEADINGS, ...lines].join('\n'));
+
+async function workbook(...rows: CellValue[][]): Promise<Uint8Array> {
+  const book = new Workbook();
+  book.addWorksheet('Stock').addRows([HEADINGS.split(','), ...rows]);
+  return new Uint8Array(await book.xlsx.writeBuffer());
+}
 
 describe('parseStockFile', () => {
   it('#499 TC1 reads the rows of a clean CSV file', async () => {
@@ -17,14 +24,7 @@ describe('parseStockFile', () => {
   });
 
   it('#499 TC2 reads an XLSX file, with its numbers as numbers', async () => {
-    const { default: ExcelJS } = await import('exceljs');
-    const workbook = new ExcelJS.Workbook();
-    const sheet = workbook.addWorksheet('Stock');
-    sheet.addRow(HEADINGS.split(','));
-    sheet.addRow(['ITEM-1', 'LOC-1', 9.5, 'KGM']);
-    const bytes = new Uint8Array(await workbook.xlsx.writeBuffer());
-
-    expect(await parseStockFile(bytes)).toEqual({
+    expect(await parseStockFile(await workbook(['ITEM-1', 'LOC-1', 9.5, 'KGM']))).toEqual({
       rowCount: 1,
       rows: [
         { rowNumber: 2, itemCode: 'ITEM-1', locationCode: 'LOC-1', quantity: '9.5', unit: 'KGM' },
@@ -51,54 +51,95 @@ describe('parseStockFile', () => {
   });
 
   it.each([
-    { name: 'a blank item code', line: ',LOC-1,1,KGM', field: 'itemCode', value: '' },
-    { name: 'a blank unit', line: 'ITEM-1,LOC-1,1,', field: 'unit', value: '' },
+    {
+      name: 'a blank item code',
+      code: 'required',
+      reason: 'is required',
+      line: ',LOC-1,1,KGM',
+      field: 'itemCode',
+      value: '',
+    },
+    {
+      name: 'a blank unit',
+      code: 'required',
+      reason: 'is required',
+      line: 'ITEM-1,LOC-1,1,',
+      field: 'unit',
+      value: '',
+    },
     {
       name: 'a word for a quantity',
+      code: 'invalid',
+      reason: 'not a number',
       line: 'ITEM-1,LOC-1,ten,KGM',
       field: 'quantity',
       value: 'ten',
     },
-    { name: 'a quantity below zero', line: 'ITEM-1,LOC-1,-1,KGM', field: 'quantity', value: '-1' },
+    {
+      name: 'a quantity below zero',
+      code: 'invalid',
+      reason: 'below zero',
+      line: 'ITEM-1,LOC-1,-1,KGM',
+      field: 'quantity',
+      value: '-1',
+    },
     {
       name: 'a quantity too large to keep',
+      code: 'invalid',
+      reason: '14 digits',
       line: 'ITEM-1,LOC-1,100000000000000,KGM',
       field: 'quantity',
       value: '100000000000000',
     },
     {
       name: 'more decimals than the unit allows',
+      code: 'invalid',
+      reason: 'more decimals',
       line: 'ITEM-1,LOC-1,1.5,NAR',
       field: 'quantity',
       value: '1.5',
     },
-    { name: 'an unknown unit', line: 'ITEM-1,LOC-1,1.5,ZZ', field: 'unit', value: 'ZZ' },
+    {
+      name: 'an unknown unit',
+      code: 'invalid',
+      reason: 'not known',
+      line: 'ITEM-1,LOC-1,1.5,ZZ',
+      field: 'unit',
+      value: 'ZZ',
+    },
     {
       name: 'an item code too long',
-      line: `${'A'.repeat(41)},LOC-1,1,KGM`,
+      code: 'invalid',
+      reason: 'at most 40',
+      line: `${'A'.repeat(itemMasterLimits.codeLength + 1)},LOC-1,1,KGM`,
       field: 'itemCode',
-      value: 'A'.repeat(41),
+      value: 'A'.repeat(itemMasterLimits.codeLength + 1),
     },
     {
       name: 'a code with a character that cannot be stored',
+      code: 'invalid',
+      reason: 'cannot be shown',
       line: 'ITEM-1,LOC\u00001,1,KGM',
       field: 'locationCode',
       value: 'LOC\u00001',
     },
-  ])('#499 TC1 names the row, field and value of $name', async ({ line, field, value }) => {
-    const file = await parseStockFile(csv('ITEM-9,LOC-9,1,KGM', line));
+  ])(
+    '#499 TC1 names the row, field and value of $name',
+    async ({ line, field, value, code, reason }) => {
+      const file = await parseStockFile(csv('ITEM-9,LOC-9,1,KGM', line));
 
-    expect(file.rows).toHaveLength(1);
-    expect(file.issues).toEqual([
-      {
-        rowNumber: 3,
-        field,
-        code: expect.any(String) as string,
-        message: expect.stringContaining('Row 3') as string,
-        value,
-      },
-    ]);
-  });
+      expect(file.rows).toHaveLength(1);
+      expect(file.issues).toEqual([
+        {
+          rowNumber: 3,
+          field,
+          code,
+          message: expect.stringMatching(new RegExp(`^Row 3.*${reason}`)) as string,
+          value,
+        },
+      ]);
+    },
+  );
 
   it('#499 TC1 names a repeated item and location, whatever the case, and the first row', async () => {
     const file = await parseStockFile(
@@ -126,12 +167,41 @@ describe('parseStockFile', () => {
     const { issues } = await parseStockFile(csv(...lines));
 
     expect(issues).toEqual([
-      expect.objectContaining({ code: 'stock_snapshot_too_large', value: '20001' }),
+      expect.objectContaining({
+        code: 'stock_snapshot_too_large',
+        value: String(integrationOperationLimits.snapshotRowsMax + 1),
+      }),
+    ]);
+  });
+
+  it.each<{ name: string; code: CellValue; reason: string }>([
+    { name: 'a date', code: new Date('2026-12-01T00:00:00Z'), reason: 'into a date' },
+    {
+      name: 'a formula error',
+      code: { formula: 'NA()', result: { error: '#N/A' } },
+      reason: 'holds a formula',
+    },
+    {
+      name: 'a formula with an empty result',
+      code: { formula: '""', result: '' },
+      reason: 'holds a formula',
+    },
+  ])('#499 TC1 names an item code that is $name in the workbook', async ({ code, reason }) => {
+    const file = await parseStockFile(await workbook([code, 'LOC-1', 1, 'KGM']));
+
+    expect(file.rows).toEqual([]);
+    expect(file.issues).toEqual([
+      expect.objectContaining({
+        rowNumber: 2,
+        field: 'itemCode',
+        message: expect.stringContaining(reason) as string,
+      }),
     ]);
   });
 
   it.each([
     { name: 'an empty file', bytes: new Uint8Array() },
+    { name: 'a CSV that is not in UTF-8', bytes: new Uint8Array([...csv('M'), 0xdc]) },
     { name: 'a damaged workbook', bytes: new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0]) },
   ])('#499 TC1 refuses $name', async ({ bytes }) => {
     await expect(parseStockFile(bytes)).rejects.toMatchObject({

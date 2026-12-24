@@ -62,6 +62,8 @@ A form upload with the fields `file`, `takenAt` and, for an import, `commandId`.
 - The headings are those of `stockSnapshotHeaders` in `@loomtiq/contracts`, in any order. Other columns are ignored.
 - Codes are loomtiq's, and match whatever their case. An item and location may appear once.
 - An item or location that loomtiq does not know is not a problem of the file: the stock check lists it as only there.
+- A CSV in another encoding is refused, because its codes would be stored with letters replaced.
+- In an XLSX, a code that became a date or a formula error is a problem of its row.
 - In an XLSX, a code of digits only must be stored as text. Stored as a number it has already lost its leading zeros.
 
 ## Ports and adapters

@@ -53,8 +53,13 @@ export class ReconciliationController {
     const file = uploadedFile(request);
     const { db, resolver } = this.deps;
     const caller = { db, resolver, auth: signedIn(request).auth };
-    const upload = { request: { connectionId, takenAt }, bytes: file.buffer, now: new Date() };
-    return { ['data']: await previewStockSnapshot(caller, upload) };
+    return {
+      ['data']: await previewStockSnapshot(caller, {
+        request: { connectionId, takenAt, fileName: fileNameOf(file) },
+        bytes: file.buffer,
+        now: new Date(),
+      }),
+    };
   }
 
   @Post('stock-snapshots')

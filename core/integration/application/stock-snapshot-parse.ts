@@ -13,21 +13,27 @@ import {
   createXlsxParser,
   ImportParseError,
   parseCsv,
+  type Cell,
   type MappedRow,
+  type RawRow,
   type RawTable,
   type TargetField,
 } from '@loomtiq/migration';
 import { isKnownUnit, unitDecimals } from '@loomtiq/quantity';
 import { z } from 'zod';
+import { stockKeyOf } from '../domain/stock-comparison';
 import { invalidRequest } from './refusal';
 
 type StockFileField = keyof typeof stockSnapshotHeaders;
 
 const stockFileFields: readonly StockFileField[] = ['itemCode', 'locationCode', 'quantity', 'unit'];
-const HEADER_ROW_NUMBER = 1;
+/** Where an issue of the whole file is shown: the contract gives every issue a row. */
+export const HEADER_ROW_NUMBER = 1;
 /** Every XLSX file is a ZIP file, and starts with these bytes. */
 const ZIP_SIGNATURE = [0x50, 0x4b, 0x03, 0x04];
 const CONTROL_CHARACTER = /\p{Cc}/u;
+/** What the workbook reader gives for a cell whose formula failed, or whose result it cannot read. */
+const UNREADABLE_CELL = /^(#(N\/A|REF!|NAME\?|VALUE!|DIV\/0!|NULL!|NUM!)|\[object Object\])$/;
 
 const targetFields: TargetField[] = stockFileFields.map((field) => ({
   name: field,
@@ -50,10 +56,11 @@ const codeSchema = (lengthMax: number) =>
     .refine(
       (code) => !CONTROL_CHARACTER.test(code),
       'the code has a character that cannot be shown',
-    );
+    )
+    .refine((code) => !UNREADABLE_CELL.test(code), 'the cell holds a formula and not a code');
 
 /** What the mapping does not check. The mapping has already made the quantity a plain decimal. */
-const stockFileRowSchema = z
+const parsedStockRowSchema = z
   .object({
     itemCode: codeSchema(itemMasterLimits.codeLength),
     locationCode: codeSchema(inventoryCommandLimits.codeLength),
@@ -75,19 +82,29 @@ const stockFileRowSchema = z
     error: 'the quantity has more decimals than its unit allows',
   });
 
-type StockFileRow = z.output<typeof stockFileRowSchema> & { readonly rowNumber: number };
+type ParsedStockRow = z.output<typeof parsedStockRowSchema> & { readonly rowNumber: number };
 
 /** `rows` leaves out each row that has an issue; `rowCount` counts it. */
 export interface StockFile {
   readonly rowCount: number;
-  readonly rows: readonly StockFileRow[];
+  readonly rows: readonly ParsedStockRow[];
   readonly issues: readonly StockSnapshotIssue[];
+}
+
+/** Strict, because a code in another encoding would be stored with its letters replaced. */
+function utf8Text(bytes: Uint8Array): string {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    const message = 'The file is not in UTF-8. Save it as "CSV UTF-8", or as XLSX.';
+    throw invalidRequest([{ field: 'file', message }]);
+  }
 }
 
 async function readTable(bytes: Uint8Array): Promise<RawTable> {
   const isWorkbook = ZIP_SIGNATURE.every((byte, index) => bytes[index] === byte);
   try {
-    return isWorkbook ? await createXlsxParser().parse(bytes) : parseCsv(bytes);
+    return isWorkbook ? await createXlsxParser().parse(bytes) : parseCsv(utf8Text(bytes));
   } catch (error) {
     if (!(error instanceof ImportParseError)) throw error;
     throw invalidRequest([{ field: 'file', message: error.message }]);
@@ -108,24 +125,28 @@ function tableIssues({ headers, rows }: RawTable): StockSnapshotIssue[] {
   if (rows.length <= integrationOperationLimits.snapshotRowsMax) return missingHeadings;
   const tooLarge = integrationOperationErrors.snapshotTooLarge;
   const value = String(rows.length);
-  return [...missingHeadings, { rowNumber: HEADER_ROW_NUMBER, field: null, ...tooLarge, value }];
+  const message = `${tooLarge.message} At most ${integrationOperationLimits.snapshotRowsMax}.`;
+  return [
+    ...missingHeadings,
+    { rowNumber: HEADER_ROW_NUMBER, field: null, code: tooLarge.code, message, value },
+  ];
 }
 
-/** The cell as the file has it, for a person to find it by. */
-function cellText({ headers, rows }: RawTable, rowIndex: number, field: string): string | null {
-  const column = mapping.columns.find(({ target }) => target === field);
-  const cell = column && rows[rowIndex]?.cells[headers.indexOf(column.source)];
-  return cell === undefined || cell === null ? null : String(cell);
+/** The cells of a row by field, as the file has them. */
+function cellsByField({ headers }: RawTable, { cells }: RawRow): Map<string, Cell> {
+  return new Map(
+    mapping.columns.map(({ source, target }) => [target, cells[headers.indexOf(source)] ?? null]),
+  );
 }
 
 type RowProblem = Pick<StockSnapshotIssue, 'field' | 'code' | 'message'>;
 
 function checkRow({ rowNumber, values, issues }: MappedRow): {
-  row: StockFileRow | null;
+  row: ParsedStockRow | null;
   problems: readonly RowProblem[];
 } {
   if (issues.length > 0) return { row: null, problems: issues };
-  const checked = stockFileRowSchema.safeParse(values);
+  const checked = parsedStockRowSchema.safeParse(values);
   if (checked.success) return { row: { rowNumber, ...checked.data }, problems: [] };
   return {
     row: null,
@@ -137,13 +158,24 @@ function checkRow({ rowNumber, values, issues }: MappedRow): {
   };
 }
 
-/** An item and location is one, whatever the case of its codes, as in master data. */
+/** A spreadsheet can turn a code such as 12-1 into a date as it is typed. The code itself is lost. */
+function dateProblems(rowNumber: number, cells: ReadonlyMap<string, Cell>): RowProblem[] {
+  return ['itemCode', 'locationCode']
+    .filter((field) => cells.get(field) instanceof Date)
+    .map((field) => ({
+      field,
+      code: 'invalid',
+      message: `Row ${rowNumber}: the spreadsheet turned this code into a date. Format the column as text.`,
+    }));
+}
+
+/** Writes the first row of each item and location into `firstRowNumbers`, and names every later one. */
 function repeatedRowProblem(
   { rowNumber, values: { itemCode, locationCode } }: MappedRow,
   firstRowNumbers: Map<string, number>,
 ): RowProblem | null {
   if (itemCode === undefined || locationCode === undefined) return null;
-  const key = JSON.stringify([itemCode.toLowerCase(), locationCode.toLowerCase()]);
+  const key = stockKeyOf({ itemCode, locationCode });
   const firstRowNumber = firstRowNumbers.get(key);
   if (firstRowNumber === undefined) {
     firstRowNumbers.set(key, rowNumber);
@@ -160,17 +192,23 @@ export async function parseStockFile(bytes: Uint8Array): Promise<StockFile> {
   const wholeFileIssues = tableIssues(table);
   if (wholeFileIssues.length > 0) return { rowCount, rows: [], issues: wholeFileIssues };
 
-  const rows: StockFileRow[] = [];
+  const rows: ParsedStockRow[] = [];
   const issues: StockSnapshotIssue[] = [];
   const firstRowNumbers = new Map<string, number>();
   applyMapping(table, mapping, targetFields, fileSpec).forEach((mapped, index) => {
+    const { rowNumber } = mapped;
+    const cells = cellsByField(table, table.rows[index] ?? { rowNumber, cells: [] });
     const { row, problems } = checkRow(mapped);
     const repeated = repeatedRowProblem(mapped, firstRowNumbers);
-    const allProblems = repeated ? [...problems, repeated] : problems;
-    if (row && !repeated) rows.push(row);
+    const allProblems = [
+      ...problems,
+      ...dateProblems(rowNumber, cells),
+      ...(repeated ? [repeated] : []),
+    ];
+    if (row && allProblems.length === 0) rows.push(row);
     for (const { field, code, message } of allProblems) {
-      const value = field === null ? null : cellText(table, index, field);
-      issues.push({ rowNumber: mapped.rowNumber, field, code, message, value });
+      const cell = cells.get(field ?? '') ?? null;
+      issues.push({ rowNumber, field, code, message, value: cell === null ? null : String(cell) });
     }
   });
   return { rowCount, rows, issues };
