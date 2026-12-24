@@ -74,7 +74,7 @@ describe('executive export rows', () => {
       stateKey: 'available',
       label: 'Available',
       tone: 'teal',
-      length: 94.6,
+      percent: 94.6,
       shownPercent: '94.6',
     };
 

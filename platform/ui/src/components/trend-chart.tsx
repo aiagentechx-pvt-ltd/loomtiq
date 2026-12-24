@@ -22,6 +22,8 @@ const MIN_LABEL_WIDTH = 56;
 const MARKER_RADIUS = 4;
 const TARGET_DASH = '5 4';
 const TARGET_LABEL_GAP = 6;
+/** The target's label above its line, with its gap. */
+const TARGET_LABEL_ROOM = 20;
 const LAST_VALUE_BELOW = 18;
 const LAST_VALUE_ABOVE = 10;
 const COLUMN_BAND_PADDING = 0.25;
@@ -41,7 +43,7 @@ export interface TrendChartProps {
   /** Up to six; from the sixth on they are added together into Other. */
   series: readonly TrendSeries[];
   target?: TrendTarget;
-  /** `labelled` writes each line's last value at its point. Lines only. */
+  /** `labelled` writes each line's last value at its point. Columns ignore it. */
   lastValue?: 'labelled';
   /** Pixels. Measured from the container when absent. */
   width?: number;
@@ -230,29 +232,29 @@ function Lines({ frame }: { frame: Frame }) {
   });
 }
 
-/** Below its point, or above it when the axis is too close; ends at the point, so it stays inside the drawing. */
+/** Below its point, or above it when the axis or the target's label is there; ends at the point, so it stays inside the drawing. */
 function LastValues({ frame }: { frame: Frame }) {
-  const { series, categories, drawn, innerHeight, yScale, xOf } = frame;
+  const { series, categories, drawn, innerHeight, yScale, xOf, targetNumber } = frame;
   return series.map((member, seriesIndex) => {
     const lastPoint = categories
-      .map((category, row) => ({
-        category,
-        value: drawn[seriesIndex]?.[row] ?? null,
-        label: member.values[row],
-      }))
-      .filter(({ value }) => value !== null)
+      .flatMap((category, row) => {
+        const value = drawn[seriesIndex]?.[row] ?? null;
+        return value === null ? [] : [{ category, value, label: member.values[row] }];
+      })
       .at(-1);
     if (!lastPoint) {
       return null;
     }
-    const pointY = yScale(lastPoint.value ?? 0);
+    const pointY = yScale(lastPoint.value);
     const isNearAxis = pointY + LAST_VALUE_BELOW > innerHeight;
+    const targetBelow = targetNumber === undefined ? -1 : yScale(targetNumber) - pointY;
+    const meetsTarget = targetBelow >= 0 && targetBelow < LAST_VALUE_BELOW + TARGET_LABEL_ROOM;
     return (
       <text
         key={`${member.label}-${seriesIndex}`}
         className="lq-trend-last-value"
         x={xOf(lastPoint.category)}
-        y={isNearAxis ? pointY - LAST_VALUE_ABOVE : pointY + LAST_VALUE_BELOW}
+        y={isNearAxis || meetsTarget ? pointY - LAST_VALUE_ABOVE : pointY + LAST_VALUE_BELOW}
         textAnchor="end"
       >
         {lastPoint.label}

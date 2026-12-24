@@ -6,9 +6,9 @@ const TENTHS_PER_PERCENT = 10;
 
 /** One state's part of all stock lines. */
 export interface StateShare extends Pick<StateTile, 'stateKey' | 'label' | 'tone'> {
-  /** In percent, rounded down to a tenth, so that the parts never sum over 100. */
-  length: number;
-  /** The number shown, in percent and rounded to a tenth, such as "5.4" and "62". */
+  /** Rounded down to a tenth, so that the parts never sum over 100. */
+  percent: number;
+  /** The number shown, rounded to a tenth, such as "5.4" and "62". */
   shownPercent: string;
 }
 
@@ -38,7 +38,7 @@ export function stateSharesOf(
       const tenths = (lines * TENTHS_PER_WHOLE) / allLines;
       return {
         ...state,
-        length: Math.floor(tenths) / TENTHS_PER_PERCENT,
+        percent: Math.floor(tenths) / TENTHS_PER_PERCENT,
         shownPercent: String(Math.round(tenths) / TENTHS_PER_PERCENT),
       };
     });

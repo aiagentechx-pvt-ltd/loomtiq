@@ -10,7 +10,7 @@ import {
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
 import { runsAddress } from '../integration/connector-addresses';
 import { decisionRows } from './executive-export-rows';
-import { executivePaths } from './executive-paths';
+import { executivePaths, type OpenPath } from './executive-paths';
 import { LoadedCard } from './loaded-card';
 import type { Translate } from './measure-tile';
 import {
@@ -29,7 +29,7 @@ interface DecisionList {
 }
 
 /** The full list behind each kind of decision. */
-const lists = {
+const listOfKind = {
   lot: { nameKey: 'overview.executive.decisions.list.lots', address: executivePaths.worklist },
   receipt: {
     nameKey: 'overview.executive.decisions.list.receipts',
@@ -41,8 +41,6 @@ const lists = {
   },
   posting: { nameKey: 'overview.executive.decisions.list.postings', address: runsAddress() },
 } as const satisfies Record<DecisionKind, DecisionList>;
-
-type OpenPath = (path: string) => void;
 
 function DecisionRow({ row, onOpenPath }: { row: DecisionText; onOpenPath: OpenPath }) {
   const { name, why, tone, age, address } = row;
@@ -143,7 +141,7 @@ function Decisions({ decisions, rights, onRetry, onOpenPath }: DecisionsProps) {
   const t = useMessages();
   const { failed, hasMore } = decisions;
   const rows = decisionTexts(t, decisions, rights);
-  const failedNames = failed.map((kind) => t(lists[kind].nameKey)).join(NAME_SEPARATOR);
+  const failedNames = failed.map((kind) => t(listOfKind[kind].nameKey)).join(NAME_SEPARATOR);
   return (
     <>
       {failed.length > 0 ? (
@@ -167,18 +165,19 @@ function Decisions({ decisions, rights, onRetry, onOpenPath }: DecisionsProps) {
 interface ExportedDecisions {
   decisions: OpenDecisions;
   rights: DecisionRights;
-  isOfAllBranches: boolean;
+  /** Which branches the lists cover. Undefined when all are of the branch the person works in. */
+  scopeNote?: string;
 }
 
-function exportRowsOf(t: Translate, { decisions, rights, isOfAllBranches }: ExportedDecisions) {
+function exportRowsOf(t: Translate, { decisions, rights, scopeNote }: ExportedDecisions) {
   const { failed, hasMore } = decisions;
   return decisionRows(t, {
     decisions: decisionTexts(t, decisions, rights),
-    failedLists: failed.map((kind) => t(lists[kind].nameKey)),
+    failedLists: failed.map((kind) => t(listOfKind[kind].nameKey)),
     notes: [
       ...(isNothingOpen(decisions) ? [t('overview.executive.decisions.empty')] : []),
       ...(hasMore ? [t('overview.executive.decisions.hasMore')] : []),
-      ...(isOfAllBranches ? [t('overview.executive.decisions.scope')] : []),
+      ...(scopeNote === undefined ? [] : [scopeNote]),
     ],
   });
 }
@@ -202,12 +201,16 @@ export function DecisionsCard({
     () => readOpenDecisions({ lotApi, receiptApi, countApi, postingApi }),
     [lotApi, receiptApi, countApi, postingApi],
   );
-  const isOfAllBranches = [receiptApi, countApi, postingApi].some((api) => api !== undefined);
+  const hasListOfAllBranches = [receiptApi, countApi, postingApi].some((api) => api !== undefined);
+  const scopeKey = lotApi
+    ? 'overview.executive.decisions.scope.withLots'
+    : 'overview.executive.decisions.scope.withoutLots';
+  const scopeNote = hasListOfAllBranches ? t(scopeKey) : undefined;
   const shownLists = [
-    lotApi && lists.lot,
-    receiptApi && lists.receipt,
-    countApi && lists.count,
-    postingApi && lists.posting,
+    lotApi && listOfKind.lot,
+    receiptApi && listOfKind.receipt,
+    countApi && listOfKind.count,
+    postingApi && listOfKind.posting,
   ].filter((list) => list !== undefined);
   return (
     <LoadedCard<OpenDecisions>
@@ -215,7 +218,7 @@ export function DecisionsCard({
       titleKey="overview.executive.decisions.title"
       headerEnd={<ListLinks lists={shownLists} onOpenPath={onOpenPath} />}
       load={load}
-      rowsOf={(decisions) => exportRowsOf(t, { decisions, rights, isOfAllBranches })}
+      rowsOf={(decisions) => exportRowsOf(t, { decisions, rights, scopeNote })}
       errorKey="overview.executive.decisions.error"
     >
       {(decisions, retry) => (
@@ -226,9 +229,7 @@ export function DecisionsCard({
             onRetry={retry}
             onOpenPath={onOpenPath}
           />
-          {isOfAllBranches ? (
-            <p className="lq-section-note">{t('overview.executive.decisions.scope')}</p>
-          ) : null}
+          {scopeNote === undefined ? null : <p className="lq-section-note">{scopeNote}</p>}
         </>
       )}
     </LoadedCard>

@@ -17,7 +17,7 @@ function barWidth(row: BarListRow): number {
   const width = parseDecimal(row.percent).toNumber();
   if (width < 0 || width > FULL_BAR) {
     throw new Error(
-      `BarList share for "${row.label}" is ${row.percent}, which is outside 0 to 100`,
+      `BarList percent for "${row.label}" is ${row.percent}, which is outside 0 to 100`,
     );
   }
   return width;

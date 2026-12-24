@@ -31,27 +31,27 @@ describe('stateSharesOf', () => {
         stateKey: 'available',
         label: 'Available',
         tone: 'teal',
-        length: 94.6,
+        percent: 94.6,
         shownPercent: '94.6',
       },
       {
         stateKey: 'pending',
         label: 'Quality pending',
         tone: 'amber',
-        length: 5.4,
+        percent: 5.4,
         shownPercent: '5.4',
       },
     ]);
   });
 
-  it('#1284 TC6 rounds the number shown and never lets the lengths sum over 100', () => {
+  it('#1284 TC6 rounds the number shown and never lets the percents sum over 100', () => {
     const shares = stateSharesOf(
       { rows: [heldIn('pending', 'PCE', 1), heldIn('available', 'PCE', 2)] },
       labels,
     );
 
     expect(shares.map(({ shownPercent }) => shownPercent)).toEqual(['66.7', '33.3']);
-    expect(shares.map(({ length }) => length)).toEqual([66.6, 33.3]);
+    expect(shares.map(({ percent }) => percent)).toEqual([66.6, 33.3]);
   });
 
   it('#1284 TC6 names a state without a label by its key, and has no share for one without lines', () => {
@@ -62,7 +62,7 @@ describe('stateSharesOf', () => {
         stateKey: 'scrapped',
         label: 'scrapped',
         tone: undefined,
-        length: 100,
+        percent: 100,
         shownPercent: '100',
       },
     ]);

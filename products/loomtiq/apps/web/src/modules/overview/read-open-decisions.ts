@@ -60,6 +60,7 @@ async function readCounts(api: Pick<StockCountApi, 'counts'>): Promise<DecisionP
 }
 
 async function readPostings(api: Pick<IntegrationApi, 'deliveries'>): Promise<DecisionPage> {
+  // This read has the error queue only, stopped or held, in pages of the server's size.
   const page = await api.deliveries({});
   return {
     decisions: page.rows.map((row) => ({ kind: 'posting', row })),
@@ -79,7 +80,10 @@ export async function readOpenDecisions(apis: DecisionApis): Promise<OpenDecisio
   const answers = await Promise.allSettled(reads.map(({ page }) => page));
   const failed = reads.filter((_, index) => answers[index]?.status === 'rejected');
   if (failed.length === reads.length) {
-    throw new Error('None of the lists of open decisions could be loaded.');
+    const reasons: unknown[] = answers.flatMap((answer) =>
+      answer.status === 'rejected' ? [answer.reason] : [],
+    );
+    throw new AggregateError(reasons, 'None of the lists of open decisions could be loaded.');
   }
   const pages = answers.flatMap((answer) => (answer.status === 'fulfilled' ? [answer.value] : []));
   return {

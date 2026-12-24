@@ -27,7 +27,7 @@ import { DecisionsCard } from './decisions-card';
 import { DockToStockCard } from './dock-to-stock-card';
 import { ExecutiveFilters } from './executive-filters';
 import { stockByStateRows } from './executive-export-rows';
-import { executivePaths } from './executive-paths';
+import { executivePaths, type OpenPath } from './executive-paths';
 import { ExecutiveTiles } from './executive-tiles';
 import { TellPageProvider, useExportedPart } from './exported-figures';
 import { useRetry } from './loaded-card';
@@ -111,7 +111,7 @@ function ExecutiveCharts({ apis, rights }: ExecutiveChartsProps) {
 }
 
 interface ExecutiveCardsProps extends ExecutiveChartsProps {
-  onOpenPath: (path: string) => void;
+  onOpenPath: OpenPath;
 }
 
 function ExecutiveCards({ apis, rights, onOpenPath }: ExecutiveCardsProps) {
