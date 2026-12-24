@@ -66,8 +66,11 @@ export function allocationController(
   return new AllocationController(inventoryHttpDeps(database, extra));
 }
 
-export function measuresController(database: TestDatabase): MeasuresController {
-  return new MeasuresController(inventoryHttpDeps(database));
+export function measuresController(
+  database: TestDatabase,
+  extra: Partial<InventoryDeps> = {},
+): MeasuresController {
+  return new MeasuresController(inventoryHttpDeps(database, extra));
 }
 
 export function stockCountController(

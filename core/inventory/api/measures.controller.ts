@@ -1,10 +1,11 @@
-import { Controller, Get, Inject, Req, UseFilters } from '@nestjs/common';
+import { Controller, Get, Inject, Query, Req, UseFilters } from '@nestjs/common';
 import { permissionKey, RequirePermission } from '@loomtiq/auth';
 import { inventoryMeasurePaths } from '@loomtiq/contracts';
+import { readCountMeasures } from '../application/read-count-measures';
 import { readStockMeasures } from '../application/read-stock-measures';
-import { stockView } from '../domain/permissions';
+import { stockCountView, stockView } from '../domain/permissions';
 import type { InventoryDeps } from './deps';
-import { readerOf } from './read-session';
+import { businessDateOf, readerOf } from './read-session';
 import { routeOf, signedInWithBranch, type InventoryRequest } from './request';
 import { INVENTORY_DEPS } from './tokens';
 import { WriteErrorFilter } from './write-error.filter';
@@ -22,6 +23,21 @@ export class MeasuresController {
     const principal = signedInWithBranch(request);
     return {
       ['data']: await readStockMeasures(readerOf(principal, this.deps), principal.branchId),
+    };
+  }
+
+  @Get(routeOf(inventoryMeasurePaths.countMeasures))
+  @RequirePermission(permissionKey(stockCountView))
+  async countMeasures(@Req() request: InventoryRequest, @Query() query: unknown) {
+    const principal = signedInWithBranch(request);
+    const businessDate = await businessDateOf(principal, this.deps);
+    const { branchId } = principal;
+    return {
+      ['data']: await readCountMeasures(readerOf(principal, this.deps), {
+        branchId,
+        businessDate,
+        query,
+      }),
     };
   }
 }

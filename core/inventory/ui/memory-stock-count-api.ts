@@ -17,6 +17,7 @@ import {
   type StockCountListQuery,
   type StockCountPage,
   type StockCountReview,
+  type StockCountRow,
   type StockCountSheet,
 } from '@loomtiq/contracts';
 import { InventoryCommandFailure } from './http-inventory-command-api';
@@ -78,7 +79,7 @@ export class MemoryStockCountApi implements StockCountApi {
   counts(query: StockCountListQuery): Promise<StockCountPage> {
     const rows = this.stored
       .filter((count) => query.state === undefined || count.state === query.state)
-      .map((count) => stockCountRowSchema.parse(count));
+      .map(rowOf);
     return Promise.resolve(memoryPage(rows, query.pageToken, query.pageSize));
   }
 
@@ -258,6 +259,17 @@ export class MemoryStockCountApi implements StockCountApi {
     );
     return saved;
   }
+}
+
+/** A list row says when counting finished and how many lines differ only once it has finished. */
+function rowOf(count: StockCountReview): StockCountRow {
+  const isFinished = count.state === 'review' || count.state === 'posted';
+  const countedAt = count.lines.flatMap((line) => line.countedAt ?? []).sort();
+  return stockCountRowSchema.parse({
+    ...count,
+    finishedAt: isFinished ? (countedAt.at(-1) ?? null) : null,
+    varianceLineCount: isFinished ? count.varianceLineCount : null,
+  });
 }
 
 /** What counters see: a blind count hides the expected quantity, and the parse drops the review's fields. */

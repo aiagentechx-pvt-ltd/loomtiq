@@ -1,5 +1,6 @@
-import { and, asc, desc, eq, inArray, lt, sql } from 'drizzle-orm';
+import { and, asc, between, desc, eq, inArray, lt, or, sql } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
+import type { DateWindow } from '@loomtiq/periods';
 import {
   findItemCopies,
   findItemVariantCopies,
@@ -28,6 +29,7 @@ export interface StockCountHeaderRow {
   readonly openedByName: string;
   readonly note: string | null;
   readonly cancelReasonCode: string | null;
+  readonly finishedAt: Date | null;
   readonly postedOn: string | null;
   readonly postedMovementIds: readonly string[];
 }
@@ -36,6 +38,8 @@ export interface StockCountLineTotalsRow {
   readonly stockCountId: string;
   readonly lineCount: number;
   readonly countedLineCount: number;
+  /** Counted lines whose quantity differs from the expected one, however either is written. */
+  readonly varianceLineCount: number;
 }
 
 export interface StockCountNamedPlaceRow {
@@ -80,6 +84,7 @@ const headerColumns = {
   openedByName: stockCount.openedByName,
   note: stockCount.note,
   cancelReasonCode: stockCount.cancelReasonCode,
+  finishedAt: stockCount.finishedAt,
   postedOn: stockCount.postedOn,
   postedMovementIds: stockCount.postedMovementIds,
 };
@@ -114,7 +119,27 @@ export async function findStockCountHeader(
   return rows[0] ?? null;
 }
 
-/** Line and counted counts per count, from one grouped query. */
+/** The branch's counts posted on a business date of one of the windows, both ends included. */
+export function findPostedCounts(
+  tx: AppDatabase,
+  filter: {
+    readonly branchId: string;
+    readonly windows: readonly DateWindow[];
+  },
+) {
+  return tx
+    .select({ id: stockCount.id, postedOn: stockCount.postedOn })
+    .from(stockCount)
+    .where(
+      and(
+        eq(stockCount.branchId, filter.branchId),
+        eq(stockCount.state, 'posted'),
+        or(...filter.windows.map(({ from, to }) => between(stockCount.postedOn, from, to))),
+      ),
+    );
+}
+
+/** Line, counted and variance counts per count, from one grouped query. */
 export async function lineTotalsByCount(
   tx: AppDatabase,
   stockCountIds: readonly string[],
@@ -128,6 +153,10 @@ export async function lineTotalsByCount(
       lineCount: sql<number>`count(*)::int`.mapWith(Number),
       countedLineCount:
         sql<number>`count(*) filter (where ${stockCountLine.countedBase} is not null)::int`.mapWith(
+          Number,
+        ),
+      varianceLineCount:
+        sql<number>`count(*) filter (where ${stockCountLine.countedBase} <> ${stockCountLine.expectedBase})::int`.mapWith(
           Number,
         ),
     })
