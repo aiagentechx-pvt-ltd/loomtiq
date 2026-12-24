@@ -52,6 +52,9 @@ The module sends the stock documents of a branch to the external system that kee
 | `GET /v1/integration/connections/{id}/unit-mappings`            | `integration.mapping.view`        | The unit mappings in force, with who saved them and when.                                                                                                                   |
 | `POST /v1/integration/connections/{id}/unit-mappings`           | `integration.mapping.save`        | Saves the whole set of unit mappings as a new version. The `version` it answers is the connection's, raised by one, not the set's: read the set again before the next save. |
 | `POST /v1/integration/connections/{id}/flows/{flowKey}`         | `integration.connection.save`     | Switches one flow on, paused or off, and raises the connection's version.                                                                                                   |
+| `POST /v1/integration/deliveries/retry`                         | `integration.delivery.save`       | Queues up to 100 deliveries again, or none when one is refused.                                                                                                             |
+| `POST /v1/integration/deliveries/{id}/ignore`                   | `integration.delivery.save`       | Closes a delivery that is not to be sent, with a reason.                                                                                                                    |
+| `POST /v1/integration/deliveries/{id}/posted-manually`          | `integration.delivery.save`       | Closes a delivery that a person posted in the external system, with its number.                                                                                             |
 | `POST /v1/integration/connections/{id}/stock-snapshots/preview` | `integration.reconciliation.save` | Names the problems of an uploaded stock file. Stores nothing.                                                                                                               |
 | `POST /v1/integration/connections/{id}/stock-snapshots`         | `integration.reconciliation.save` | Stores an uploaded stock file with its lines. Refuses a file with any problem.                                                                                              |
 | `POST /v1/integration/connections/{id}/stock-checks`            | `integration.reconciliation.save` | Compares the stock file uploaded last with the stock here, stores the check and answers it.                                                                                 |
@@ -97,19 +100,19 @@ A connected branch therefore refuses every unit until its mappings are saved, al
 
 ## Intake
 
-`takeOutboxEvents(caller, ports, connectionId)` runs one pass for a connection. The worker of #497 calls it; it calls no adapter.
+`takeOutboxEvents(caller, ports, connectionId)` takes in what is new for a connection. `runConnection` calls it first; it calls no adapter.
 
 - It starts 10 minutes before the cursor, because a posting that commits late has an earlier instant than ones already read. An event that has a delivery on its flow already is left alone. It never reads from before the first flow was switched on.
 - It reads pages of 100 events. Each page is read first, and then stored with the cursor in one command. A pass stops after about 1,000 new events, and the next one goes on from there. A pass that finds nothing new writes nothing, unless there is no cursor yet or the last event it read is more than a minute past it.
 - When someone changes the connection, its unit mappings or a flow before a page is stored, the pass is refused with `connection_changed`. The pages before it stay stored, and the next pass reads the rest.
-- The answer counts events of an unknown type (`notRouted`) once, in the pass that moves the cursor past them. It misses one that commits late, one read by a pass that failed on a later page, and one posted at the very instant where the pass before stopped.
+- The answer counts events of an unknown type (`notRouted`) once, in the pass that moves the cursor past them. It misses one that commits late, one read by a pass that failed on a later page, one posted at the very instant where the pass before stopped, and those of a pass that then finds another worker's run.
 - A flow that is on or paused takes the events posted since it was last switched on. What was posted while it was off is never sent, also after it is switched on again.
 - A reversal is taken only when its original has a delivery on this connection.
 - An event whose record cannot be built becomes a delivery with status `error` and no record, so one bad document does not stop the others.
 
 ## Sending
 
-A pass of the worker sends for one connection in a run of its own. Each round of the run claims deliveries, calls the adapter outside any transaction, and records the answers.
+`runConnection` is one pass of the worker for a connection, in a run of its own. Each round of the run claims deliveries, calls the adapter outside any transaction, and records the answers.
 
 **The run** (`openRunCommand`, `closeRunCommand`). A connection has one open run. Every claim extends its lease. When the lease has ended, the worker has stopped: the next pass closes that run and opens its own, and the stopped worker can claim nothing more. The sent and failed counts come from the attempts of the run.
 
@@ -123,7 +126,24 @@ A pass of the worker sends for one connection in a run of its own. Each round of
 - After an unknown outcome a delivery goes out again only as it went the last time. When the sandbox switch or the unit mappings have changed since, the worker only looks it up.
 - The lease of a delivery is twice the adapter timeout plus 30 seconds, because a retry makes two calls.
 
-The worker that calls the adapter and records the answers is the second half of #497.
+**The try** (`askAdapter`) runs outside any transaction, and what goes wrong in it is an answer too:
+
+- A delivery that was tried before is looked up by its reference first. Found: it is `delivered`, and nothing is sent.
+- When the last outcome is unknown and the adapter cannot tell either, it is `held` for a person.
+- When it was asked to send, an error, no answer within the adapter timeout, or an answer that cannot be stored is an unknown outcome.
+- When only the look-up fails, nothing was sent. An unknown outcome stays unknown, and a known one counts as `system_down`.
+
+**The record** (`recordAnswerCommand`) stores the attempt and the next status by the retry plan. The answer counts while the delivery has the version the claim gave it. A late answer that the document arrived also settles a delivery that is queued, waiting, held or in error. The counts of its closed run do not include it. A person's decision stays: when the delivery was ignored or marked posted meanwhile, only the attempt is added, and its message gives the number of the document that arrived. Any other late answer is dropped, because the worker that took over looks the document up.
+
+`runConnection(caller, ports, { connectionId, stop })` is the whole pass: intake, then rounds until nothing is due, the external system is in trouble, 5 minutes have passed, or `stop` is given. A pass that finds nothing makes no run. While another worker's run is open, a pass does nothing, intake included. After an error the run stays open until its lease ends, so a fault is not repeated every few seconds.
+
+## Acting on a delivery
+
+A person can act on a delivery in the error queue (`error` or `held`), and on one that is `waiting`. Any other, also a `queued` one, is refused with `delivery_not_open`. Each action writes one audit row per delivery.
+
+- **Retry** (`retryDeliveriesCommand`) queues up to 100 deliveries again, or none when one is refused. They keep their place in the queue, and their data tries start at 0. A `waiting` delivery with an unknown outcome is still only sent as it went the last time, or looked up. Retrying a `held` one says that the document did not arrive: look in the external system first.
+- **Ignore** (`ignoreDeliveryCommand`) needs a reason. The document is not sent again, and neither is its reversal. When the outcome is unknown, look in the external system first: when the document is there, mark it posted instead.
+- **Mark posted** (`markPostedManuallyCommand`) keeps the number and year that the document got in the external system, so that a reversal can name it.
 
 ## Permissions
 
@@ -156,6 +176,7 @@ The screens are in `ui/` and talk to the server through one port, `IntegrationAp
 | `adapter_unknown`                                                                          | The deployment does not install the adapter this connection names. Pausing the connection, pausing a flow that is on, and switching a flow off still work.                                                          |
 | `adapter_settings_invalid`                                                                 | The adapter refused a setting. The field is `settings.<key>`, and its message says why.                                                                                                                             |
 | `connection_not_found`                                                                     | The id is wrong, or the connection is in a branch outside the caller's scope.                                                                                                                                       |
+| `delivery_not_open`                                                                        | The delivery is not `error`, `held` or `waiting` any more, or it is in a branch outside the caller's scope ("not found"). Reload the list.                                                                          |
 | `connection_changed`                                                                       | Someone saved the connection or its unit mappings, or switched a flow, after it was opened. Reload it and try again.                                                                                                |
 | A test answers one failed step, `connection_test`                                          | The adapter failed, or gave no answer within 25 seconds or the connection's own limit when that is shorter. The step's message says which.                                                                          |
 | `unit_unknown`                                                                             | The unit is not in our unit list. The refused row is named, `rows.<index>.unit`.                                                                                                                                    |
@@ -181,6 +202,10 @@ The screens are in `ui/` and talk to the server through one port, `IntegrationAp
 | "The server stopped while it was sending, so the document may have arrived."               | The lease of the delivery ended without an answer. It is looked up in the next round. When it is `held`, look for the document in the external system: retry when it is not there, mark it posted when it is.       |
 | "The external system cannot reverse a document from here."                                 | The adapter does not list `reverses`. Reverse the document in the external system, then mark this delivery posted.                                                                                                  |
 | "The stock event of this document is no longer there."                                     | The outbox event the delivery came from cannot be read. Ask support: the event was removed, or belongs to another branch.                                                                                           |
+| "The document may have arrived, and the external system cannot say. …"                     | The adapter could not look the document up. Look for it in the external system: retry when it is not there, mark it posted when it is.                                                                              |
+| "No answer within … seconds."                                                              | The adapter took longer than the adapter timeout of the connection. The delivery is looked up before it is sent again. Raise the timeout when it happens often.                                                     |
+| "The document did not arrive. It is sent again."                                           | The last outcome was unknown, and the look-up did not find the document. Nothing to do.                                                                                                                             |
+| "The external system has the document, but its reference cannot be stored. …"              | The adapter found it, and answered a number that is too long or is no text. Look the number up there, and mark the delivery posted.                                                                                 |
 | `RunTakenError`                                                                            | Another worker sends for the connection, or closed this run after its lease ended. Nothing to do: the next pass goes on.                                                                                            |
 | `stock_snapshot_missing`                                                                   | The connection has no stock file yet. Upload one, then run the check.                                                                                                                                               |
 | A difference stays "in flight" at every check                                              | The item keeps changing here, or the file is old. Upload a newer file, read while the stock is quiet.                                                                                                               |

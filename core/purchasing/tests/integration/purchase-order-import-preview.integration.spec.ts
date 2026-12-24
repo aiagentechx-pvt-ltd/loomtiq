@@ -1,3 +1,4 @@
+import ExcelJS from 'exceljs';
 import {
   itemMasterMessages,
   orderImportErrors,
@@ -283,6 +284,20 @@ describe('purchase order import preview', () => {
         fileBytes: new TextEncoder().encode(header + rows.join('')),
       }),
     ).rejects.toMatchObject({ refusalCode: orderImportErrors.tooManyOrders.code });
+  });
+
+  it('#1312 TC3 names the row of a price formula that was saved without its result', async () => {
+    const book = new ExcelJS.Workbook();
+    const priced = ['PO-F', '2026-12-01', 'SUP-1', 'USD', 'ITEM-1', '10', 'EA', '2026-12-20'];
+    book.addWorksheet('Orders').addRows([headers, [...priced, { formula: '5/2' }]]);
+
+    const preview = await previewPurchaseOrderImport(readerFor(home().user, directory), {
+      payload: payloadOf(),
+      fileBytes: new Uint8Array(await book.xlsx.writeBuffer()),
+    });
+
+    expect(preview.missingValues).toEqual([{ field: 'unitPrice', rowNumbers: [2] }]);
+    expect(preview.readyCount).toBe(1);
   });
 
   it('#288 TC5 writes no purchase order and no command receipt', async () => {

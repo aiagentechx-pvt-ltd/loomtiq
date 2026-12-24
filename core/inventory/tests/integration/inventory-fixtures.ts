@@ -7,6 +7,7 @@ import { executeCommand, type CommandDefinition, type WriteCaller } from '@loomt
 import { applyItemChange, locationPath, permissions, receiveStockCommand } from '../../index';
 import { readBalances } from '../../infra/balance-repository';
 import { insertLocation } from '../../infra/location-repository';
+import type { outboxEvent } from '../../infra/outbox-schema';
 import type { balance, movement, movementLine, stockKey } from '../../infra/schema';
 import { homeTenant, tenantBranchId } from './branch-fixture';
 import { sampleItem, sampleVariant } from './item-copy-fixtures';
@@ -153,7 +154,8 @@ export async function callerOf(
 }
 
 export async function countRows(
-  table: typeof movement | typeof balance | typeof stockKey | typeof movementLine,
+  table:
+    typeof movement | typeof balance | typeof stockKey | typeof movementLine | typeof outboxEvent,
 ) {
   const [row] = await asUser(db(), clerk(), (tx) => tx.select({ total: count() }).from(table));
   return row?.total ?? 0;
