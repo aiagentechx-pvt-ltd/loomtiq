@@ -38,8 +38,11 @@ A role can hold `integration.connection`, `integration.mapping`, `integration.de
 
 ## Troubleshooting
 
-| What you see                                         | Cause and fix                                                                            |
-| ---------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `connection_tenant_branch_uk`                        | The branch already has a connection. A branch has one: change it instead.                |
-| `42501` when a unit mapping or an attempt is updated | Both tables are append-only. Save a new version of the set, or a new attempt.            |
-| `run_open_connection_uidx`                           | The connection has an open run. When its `lease_until` has passed, close that run first. |
+| What you see                                         | Cause and fix                                                                                                                                             |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `connection_tenant_branch_uk`                        | The branch already has a connection. A branch has one: change it instead.                                                                                 |
+| `42501` when a unit mapping or an attempt is updated | Both tables are append-only. Save a new version of the set, or a new attempt.                                                                             |
+| `run_open_connection_uidx`                           | The connection has an open run. When its `lease_until` has passed, close that run first.                                                                  |
+| `not_routed` for an event                            | Its movement type is in neither table of the design's section 5. Nothing is sent. Add the type to `domain/routing.ts` once the design says where it goes. |
+| "The receipt names no goods receipt."                | Stock was entered by hand as a receipt. The external system cannot take it: ignore the delivery, or post it there and mark it posted.                     |
+| "Goods receipt … was posted by movement …"           | A hand-made receipt names a goods receipt that another movement posted. Ignore the delivery.                                                              |

@@ -4,7 +4,7 @@ import { OutboundRecordProblem } from './outbound-record-problem';
 
 type EventLine = StockMovedEvent['lines'][number];
 
-export interface GoodsReceiptLineOfEvent {
+interface GoodsReceiptLineOfEvent {
   readonly lineNumber: number;
   readonly itemId: string;
   readonly toLocationId: string;
