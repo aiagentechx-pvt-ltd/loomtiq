@@ -15,6 +15,7 @@ import {
   readPackingListDocument,
   type PackingListDocument,
 } from './packing-list-document';
+import { unusedPackingListHeaders } from './packing-list-package-attributes';
 import { matchPackageRow, type MatchableOpenLine } from './packing-list-matching';
 import {
   checkPackingListPackageRows,
@@ -31,6 +32,7 @@ import {
   statedDateOf,
   type HeaderDocumentDate,
 } from './packing-list-parse';
+import type { PackageType } from './ports';
 import type { EntryLimitUnit, ListedAndEntryUnits } from './quantity-decimals';
 import { quantityOf, type PurchasingReadCaller } from './read-support';
 
@@ -259,8 +261,7 @@ async function checkPackingList(
   if (parsed.status === 'mapping_incomplete') return incompleteMappingResult(parsed);
   const { request, table, mapping, mapped, branchId } = parsed;
   const supplierAtBranch = { supplierId: request.supplierId, branchId };
-  const fileSpec = { dateFormat: request.dateFormat, decimalSeparator: request.decimalSeparator };
-  const stated = statedDocumentOf(table, mapped, fileSpec);
+  const stated = statedDocumentOf(table, mapped, request);
   const document = await readPackingListDocument(caller, {
     ...supplierAtBranch,
     replaces: request.replaces,
@@ -288,7 +289,7 @@ async function checkPackingList(
     mapped,
     table,
     mapping,
-    fileSpec,
+    fileSpec: request,
     booleanTranslations: englishYesNoTranslations,
     openLines,
     ports: caller.ports,
@@ -300,6 +301,7 @@ async function checkPackingList(
       documentDate: stated.documentDate,
       table,
       mapping,
+      packageTypes: caller.ports.packageTypes(),
       mapped,
       rows: checked.rows,
       readyBeforeChecks: matched.filter((row) => row.outcome === 'ready'),
@@ -330,6 +332,7 @@ function previewResultOf(args: {
   documentDate: string | null;
   table: RawTable;
   mapping: PackingListMapping;
+  packageTypes: readonly PackageType[];
   mapped: readonly MappedRow[];
   rows: PackingListRow[];
   readyBeforeChecks: PackingListRow[];
@@ -349,6 +352,7 @@ function previewResultOf(args: {
       args.mapped,
       packingListNoticeFields.filter((field) => args.mapping.fields[field] !== undefined),
     ),
+    unusedHeaders: unusedPackingListHeaders(args.packageTypes, args.mapping, args.table.headers),
     readyCount: readyRows.length,
     refusedCount: args.rows.length - readyRows.length,
     lines: packingListPreviewLines({
