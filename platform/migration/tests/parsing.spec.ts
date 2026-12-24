@@ -90,6 +90,7 @@ describe('createXlsxParser', () => {
 
   it('#1301 TC1 reads 0 in a formula cell that also has a link', async () => {
     // exceljs cannot write a formula and a link on one cell, so this workbook is a fixture.
+    // Its row 2 holds a formula giving 0 with a link in A, the text Yarn in B and the number 5 in C.
     const table = await createXlsxParser().parse(fixture('linked-formula.xlsx'));
     expect(table.rows[0]?.cells).toEqual([0, 'Yarn', 5]);
   });
