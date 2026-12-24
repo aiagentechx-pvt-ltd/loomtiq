@@ -16,6 +16,18 @@ export async function findConnection(
   return found;
 }
 
+/** The connection of a branch, with the version of its unit mappings that is in force. */
+export async function findConnectionOfBranch(
+  tx: AppDatabase,
+  branchId: string,
+): Promise<{ id: string; unitMappingsVersion: number } | undefined> {
+  const [found] = await tx
+    .select({ id: connection.id, unitMappingsVersion: connection.unitMappingsVersion })
+    .from(connection)
+    .where(eq(connection.branchId, branchId));
+  return found;
+}
+
 /** The flows of these connections. */
 export function findFlows(tx: AppDatabase, connectionIds: readonly string[]): Promise<FlowRow[]> {
   return tx

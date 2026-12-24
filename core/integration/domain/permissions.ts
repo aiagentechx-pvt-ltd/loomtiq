@@ -22,7 +22,7 @@ export const connectionSave = {
   moduleLabel: MODULE_LABEL,
 } as const satisfies PermissionDefinition;
 
-const mappingView = {
+export const mappingView = {
   module: 'integration',
   menu: 'mapping',
   action: 'view',
@@ -32,7 +32,7 @@ const mappingView = {
   moduleLabel: MODULE_LABEL,
 } as const satisfies PermissionDefinition;
 
-const mappingSave = {
+export const mappingSave = {
   module: 'integration',
   menu: 'mapping',
   action: 'save',
