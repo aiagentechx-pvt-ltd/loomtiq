@@ -143,8 +143,8 @@ describe('connector hub', () => {
   it('#502 TC3 with no connection offers Connect once', async () => {
     const { onConnect } = renderHub({ api: new MemoryIntegrationApi() });
 
-    expect(await screen.findByText('No ERP is connected yet')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: '+ Connect an ERP' }));
+    expect(await screen.findByText('No system is connected yet')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: '+ Connect a system' }));
 
     expect(onConnect).toHaveBeenCalledOnce();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
@@ -168,6 +168,6 @@ describe('connector hub', () => {
 
     expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
     expect(screen.getByRole('heading', { level: 1, name: 'Connector hub' })).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'ERP connections' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'System connections' })).toBeInTheDocument();
   });
 });
