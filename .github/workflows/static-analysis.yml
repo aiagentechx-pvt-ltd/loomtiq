@@ -1,0 +1,61 @@
+# Static security analysis with Semgrep, an open-source command-line tool.
+#
+# It runs on pull requests into main and by hand from the Actions tab. A draft pull request
+# runs nothing; marking it ready for review starts the run. Changes to documents only do not.
+# Nothing is sent to Semgrep: metrics are off and no account is used.
+#
+# Any finding fails the job. Fix it, or silence that one line with its reason, never a whole rule:
+#   // <why this line is safe>
+#   // nosemgrep: <the rule id from the output>
+
+name: Static analysis
+
+on:
+  pull_request:
+    branches: [main]
+    # GitHub's default types, plus ready_for_review: without it, marking a draft ready runs nothing.
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths-ignore:
+      - 'design/**'
+      - '**/*.md'
+  workflow_dispatch:
+
+concurrency:
+  group: static-analysis-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  SEMGREP_VERSION: 1.190.0
+
+jobs:
+  semgrep:
+    name: Static analysis
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.draft == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install Semgrep
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/semgrep"
+          "$RUNNER_TEMP/semgrep/bin/pip" install --quiet "semgrep==${SEMGREP_VERSION}"
+          echo "$RUNNER_TEMP/semgrep/bin" >> "$GITHUB_PATH"
+
+      # The rule packs have no version to pin, so a new rule can fail a pull request that did
+      # not cause it. Semgrep itself leaves out folders named test and tests.
+      - name: Scan the code
+        run: |
+          semgrep scan --metrics=off --error \
+            --config p/owasp-top-ten \
+            --config p/typescript \
+            --config p/nodejs \
+            --config p/react \
+            --exclude '*.spec.*' \
+            --exclude '*.test.*' \
+            products platform core tools
