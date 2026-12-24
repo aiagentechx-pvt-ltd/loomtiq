@@ -1,4 +1,6 @@
-import type { ColorScheme, ToneName } from './palette';
+import { loomtiqTheme, type ColorScheme, type ToneName } from './palette';
+
+const darkTones = loomtiqTheme.dark.tones;
 
 /**
  * Each tone for a filled chart part: 3:1 on the surface and on a muted track. In the dark scheme
@@ -16,13 +18,13 @@ export const solidTones: Record<ColorScheme, Record<ToneName, string>> = {
     indigo: '#4757B8',
   },
   dark: {
-    cyan: '#35B3C7',
-    orange: '#F8A269',
-    violet: '#AD97D8',
-    amber: '#E4BD73',
-    teal: '#6CDCC0',
-    blue: '#7DAEDD',
-    rose: '#F78587',
-    indigo: '#8B9DCC',
+    cyan: darkTones.cyan.base,
+    orange: darkTones.orange.base,
+    violet: darkTones.violet.base,
+    amber: darkTones.amber.base,
+    teal: darkTones.teal.base,
+    blue: darkTones.blue.base,
+    rose: darkTones.rose.base,
+    indigo: darkTones.indigo.base,
   },
 };

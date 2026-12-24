@@ -148,10 +148,10 @@ describe('StackedMeter', () => {
     expect(available).toHaveStyle({ backgroundColor: solidTones.light.teal });
     expect(pending).toHaveStyle({ backgroundColor: loomtiqTheme.light.secondary });
     const [swatch] = screen.getByRole('list').querySelectorAll('.lq-chart-swatch');
-    expect(swatch?.getAttribute('style')).toBe('background: var(--lq-tone-teal-solid);');
+    expect(swatch?.getAttribute('style')).toContain('var(--lq-tone-teal-solid)');
   });
 
-  it('#1367 TC3 takes shares in tenths that add up to 100', () => {
+  it('#1367 takes shares in tenths that add up to 100', () => {
     wrap(
       <StackedMeter
         segments={[

@@ -1,9 +1,17 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { cleanup, render, screen } from '@testing-library/react';
 import axe from 'axe-core';
 import { afterEach, describe, expect, it } from 'vitest';
 import { UiKitProvider } from '../provider/ui-provider';
 import { ColumnPair, MainAside } from './column-pair';
 import { SectionCard } from './section-card';
+
+const focusCss = readFileSync(
+  join(dirname(fileURLToPath(import.meta.url)), '../theme/focus.css'),
+  'utf8',
+);
 
 afterEach(cleanup);
 
@@ -51,12 +59,18 @@ describe('SectionCard', () => {
     expect(root).not.toHaveClass('lq-section-card');
   });
 
-  it('#1367 TC1 draws a plain card as a region named by its h2, marked to have no title line', () => {
+  it('#1367 TC1 draws a plain card as a region named by its h2', () => {
     render(<SectionCard title="Pipeline" variant="plain" headerEnd="Packages" />);
     const region = screen.getByRole('region', { name: 'Pipeline' });
     expect(region).toHaveClass('lq-section-card', 'lq-section-plain');
     expect(screen.getByRole('heading', { level: 2, name: 'Pipeline' })).toBeVisible();
     expect(region).toHaveTextContent('Packages');
+  });
+
+  it('#1367 TC1 takes the line under the title off a plain card', () => {
+    expect(focusCss).toMatch(
+      /\.lq-section-plain > \.lq-section-card-head,[^{]*\{[^}]*border-bottom: 0;/,
+    );
   });
 });
 

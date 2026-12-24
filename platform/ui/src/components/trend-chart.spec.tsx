@@ -224,6 +224,29 @@ describe('TrendChart', () => {
     expect(texts.map((text) => text.textContent)).toEqual(written);
   });
 
+  it.each([
+    ['below its point', undefined],
+    [
+      'above its point when the label of the target is just below',
+      { label: 'Target', value: '24' },
+    ],
+  ])('#1367 TC5 writes the last value %s', (place, target) => {
+    const { container } = wrap(
+      <TrendChart
+        name="Dock-to-stock by week"
+        kind="line"
+        lastValue="labelled"
+        categories={weeks}
+        series={[{ label: 'Median hours', values: ['42.0', '37.9', '31.5'] }]}
+        target={target}
+        width={560}
+      />,
+    );
+    // The scale runs from 0 to 45 over 180 pixels, so 31.5 is drawn 54 pixels from the top.
+    const textY = Number(container.querySelector('.lq-trend-last-value')?.getAttribute('y'));
+    expect(textY > 54).toBe(place === 'below its point');
+  });
+
   it('#1367 TC5 writes no last value unless it is asked for', () => {
     const { container } = wrap(
       <TrendChart name="By week" kind="line" categories={weeks} series={seriesNamed(1)} />,

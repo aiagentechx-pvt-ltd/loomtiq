@@ -12,13 +12,13 @@ export interface StackedMeterSegment {
   percent: number;
   /** Already formatted by the caller; shown in the legend. */
   value?: string;
-  /** Opens what the segment stands for, from its word in the legend. */
+  /** Opens what the segment stands for, from its word in the legend. Needs `legend`. */
   onOpen?: () => void;
 }
 
-const WHOLE = 100;
+const FULL_PERCENT = 100;
 /** Tenths that add up to 100 can sum to a hair more, such as 2.2 + 85.9 + 11.9. */
-const SUM_ERROR = 1e-9;
+const ROUNDING_TOLERANCE = 1e-9;
 
 type MeterSize = 'default' | 'cell' | 'large';
 
@@ -47,8 +47,8 @@ export function StackedMeter({
 }) {
   const { colorScheme } = useUiKit();
   const total = segments.reduce((sum, segment) => sum + segment.percent, 0);
-  if (total > WHOLE + SUM_ERROR) {
-    throw new Error(`StackedMeter total is ${total}, which is over 100`);
+  if (total > FULL_PERCENT + ROUNDING_TOLERANCE) {
+    throw new Error(`StackedMeter total is ${total}, which is over ${FULL_PERCENT}`);
   }
   const name = segments.map((segment) => segment.label).join(', ');
   const meter = (
