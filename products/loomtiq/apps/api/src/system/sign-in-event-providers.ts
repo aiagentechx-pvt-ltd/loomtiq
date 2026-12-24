@@ -9,7 +9,6 @@ import { cachedTenantList, TENANT_LIST_REFRESH_MS } from './cached-tenants';
 import { productTenants } from './product-tenants';
 import { SIGN_IN_EVENT_ACTOR_ID, SignInEventDrain, SignInEventWorker } from './sign-in-events';
 
-const SIGN_IN_EVENT_DRAIN = Symbol('SIGN_IN_EVENT_DRAIN');
 export const SIGN_IN_EVENT_WORKER = Symbol('SIGN_IN_EVENT_WORKER');
 
 /** The pass uses one connection, and borrows one more for each scope read. */
@@ -52,8 +51,5 @@ export function signInEventProviders(env: AppEnv, setup: SignInEventSetup): Prov
     },
   );
   const worker = new SignInEventWorker(drain, intervalMs, () => pool.end());
-  return [
-    { provide: SIGN_IN_EVENT_DRAIN, useValue: drain },
-    { provide: SIGN_IN_EVENT_WORKER, useValue: worker },
-  ];
+  return [{ provide: SIGN_IN_EVENT_WORKER, useValue: worker }];
 }

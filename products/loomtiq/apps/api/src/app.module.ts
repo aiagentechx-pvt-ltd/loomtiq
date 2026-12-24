@@ -132,7 +132,7 @@ export interface AppModuleOptions {
   /**
    * The writer that moves IAM's sign-in events into the security audit log. It runs when the API
    * opens IAM itself. A test that injects its own identity gets none unless it gives this;
-   * `intervalMs: 0` creates the drain without the timer, for a test that calls `runOnce` itself.
+   * `intervalMs: 0` creates the worker without the timer.
    */
   signInEvents?: { intervalMs?: number; tenants?: () => Promise<readonly string[]> };
   /** How often the file exchange's two workers run, where the workers above run. 0: no timer. */

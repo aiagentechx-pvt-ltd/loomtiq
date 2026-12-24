@@ -256,6 +256,30 @@ describe('#501 the file exchange through the host', () => {
     expect(found).toEqual(new Map());
   });
 
+  it('#501 TC5 stores one check when two replicas find the same connection due', async () => {
+    const shift = await host.startShift();
+    const line = await looseFinishedStock(shift);
+    const connectionId = await connectBranch(shift, {
+      flowKey: 'transfer',
+      units: [line.onHand.unit],
+    });
+    await uploadStockFile(shift, connectionId, line);
+    const today = new Date();
+    const job = dailyStockCheck(catalogue, ports.integration, () => today);
+    const checks: unknown[] = [];
+
+    await runOnce(shift, {
+      ...job,
+      connectionIds: () => Promise.resolve([connectionId, connectionId]),
+      runConnection: async (caller, pass) => {
+        checks.push(await job.runConnection(caller, pass));
+      },
+    });
+
+    expect(checks).toHaveLength(2);
+    expect(checks[1]).toEqual(checks[0]);
+  });
+
   it('#501 TC5 checks the stock against the file once a day', async () => {
     const shift = await host.startShift();
     const line = await looseFinishedStock(shift);

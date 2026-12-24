@@ -9,6 +9,7 @@ import {
   type IntegrationHttpPorts,
 } from '@loomtiq/integration';
 import type { PurchasingPorts } from '@loomtiq/purchasing';
+import { utcDate } from '@loomtiq/settings';
 import { deriveCommandId, executeCommand } from '@loomtiq/write';
 import { goodsReceiptsFor } from '../modules/integration-ports';
 import type { ConnectionJob } from './connection-pass';
@@ -39,8 +40,6 @@ export function integrationDispatch(
   };
 }
 
-const utcDayOf = (instant: Date): string => instant.toISOString().slice(0, 'YYYY-MM-DD'.length);
-
 /** Checks the stock of each connection that has a stock file and no check of the last 24 hours. */
 export function dailyStockCheck(
   catalogue: PermissionCatalogue,
@@ -57,7 +56,7 @@ export function dailyStockCheck(
     // One id for each day, so that two replicas that find the connection due store one check.
     runConnection: (caller, { connectionId }) =>
       executeCommand(caller, scheduledStockCheckCommand(integration), {
-        commandId: deriveCommandId(connectionId, `stock check ${utcDayOf(now())}`),
+        commandId: deriveCommandId(connectionId, `stock check ${utcDate(now())}`),
         connectionId,
       }),
   };
