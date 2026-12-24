@@ -39,6 +39,9 @@ The module sends the stock documents of a branch to the external system that kee
 
 | Route                                                   | Permission                    | What it does                                                                                             |
 | ------------------------------------------------------- | ----------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `GET /v1/integration/adapters`                          | `integration.connection.view` | The adapters this deployment installs, with the settings form of each.                                   |
+| `GET /v1/integration/connections`                       | `integration.connection.view` | The connections of the caller's branches, each with its flows.                                           |
+| `POST /v1/integration/connections/{id}/test`            | `integration.connection.save` | Tries the adapter with the stored settings and answers its steps. Stores nothing.                        |
 | `POST /v1/integration/connections`                      | `integration.connection.save` | Connects the active branch. Every flow of the adapter starts off.                                        |
 | `POST /v1/integration/connections/{id}`                 | `integration.connection.save` | Changes the name, the settings, the sandbox switch, the waits and the limits. The adapter never changes. |
 | `POST /v1/integration/connections/{id}/state`           | `integration.connection.save` | Pauses or resumes the connection. While paused, documents queue and are not sent.                        |
@@ -73,6 +76,7 @@ The screens are in `ui/` and talk to the server through one port, `IntegrationAp
 | `adapter_settings_invalid`                              | The adapter refused a setting. The field is `settings.<key>`, and its message says why.                                                                                                 |
 | `connection_not_found`                                  | The id is wrong, or the connection is in a branch outside the caller's scope.                                                                                                           |
 | `connection_changed`                                    | Someone saved the connection, or switched a flow, after it was opened. Reload it and try again.                                                                                         |
+| A test answers one failed step, `connection_test`       | The adapter failed, or gave no answer within 25 seconds or the connection's own limit when that is shorter. The step's message says which.                                              |
 | `flow_not_supported`                                    | The adapter does not list this flow in its capabilities.                                                                                                                                |
 | `42501` when a unit mapping or an attempt is updated    | Both tables are append-only. Save a new version of the set, or a new attempt.                                                                                                           |
 | `run_open_connection_uidx`                              | The connection has an open run. When its `lease_until` has passed, close that run first.                                                                                                |
