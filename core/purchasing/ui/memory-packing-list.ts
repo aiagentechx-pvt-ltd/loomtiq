@@ -156,6 +156,7 @@ export function recordPackingListOnBoard(args: {
 export const orderImportSampleFiles = {
   clean: 'order-import-clean.csv',
   bad: 'order-import-bad.csv',
+  noPrices: 'order-import-no-prices.csv',
 } as const;
 
 /** One committed order, keyed later by source (system key + external number). */
@@ -175,45 +176,57 @@ function orderImportId(index: number): string {
   return `0199b2a0-7c31-7abc-8def-${String(ORDER_IMPORT_ID_KIND).padStart(2, '0')}${String(index).padStart(10, '0')}`;
 }
 
+const readyOrderRow = {
+  rowNumber: 1,
+  orderNumber: 'PO-77',
+  itemCode: 'ITEM-001',
+  quantity: { value: '10.000', unit: 'PCS' },
+  outcome: 'ready' as const,
+  issues: [],
+};
+const newOrder = {
+  orderNumber: 'PO-77',
+  supplier: {
+    id: '0199b2a0-7c31-7abc-8def-030000000000',
+    code: 'SUP-001',
+    name: 'First Supplier',
+  },
+  orderDate: '2026-12-08',
+  lineCount: 2,
+  outcome: 'new' as const,
+  existingOrder: null,
+};
+const cleanOrderPreview: PurchaseOrderImportPreview = {
+  headers: ['Order number'],
+  rows: [readyOrderRow, { ...readyOrderRow, rowNumber: 2, itemCode: 'ITEM-002' }],
+  missingValues: [],
+  orders: [newOrder],
+  readyCount: 2,
+  refusedCount: 0,
+  newOrderCount: 1,
+  alreadyArrivedCount: 0,
+};
+
 function orderImportPreview(fileName: string): PurchaseOrderImportPreview | null {
-  const ready = {
-    rowNumber: 1,
-    orderNumber: 'PO-77',
-    itemCode: 'ITEM-001',
-    quantity: { value: '10.000', unit: 'PCS' },
-    outcome: 'ready' as const,
-    issues: [],
-  };
-  const order = {
-    orderNumber: 'PO-77',
-    supplier: {
-      id: '0199b2a0-7c31-7abc-8def-030000000000',
-      code: 'SUP-001',
-      name: 'First Supplier',
-    },
-    orderDate: '2026-12-08',
-    lineCount: 2,
-    outcome: 'new' as const,
-    existingOrder: null,
-  };
-  if (fileName === orderImportSampleFiles.clean) {
+  if (fileName === orderImportSampleFiles.clean) return cleanOrderPreview;
+  if (fileName === orderImportSampleFiles.noPrices) {
     return {
-      headers: ['Order number'],
-      rows: [ready, { ...ready, rowNumber: 2, itemCode: 'ITEM-002' }],
-      orders: [order],
-      readyCount: 2,
-      refusedCount: 0,
-      newOrderCount: 1,
-      alreadyArrivedCount: 0,
+      ...cleanOrderPreview,
+      missingValues: [
+        // More rows than the notice lists by number; the sample's own table stays at two rows.
+        { field: 'unitPrice', rowNumbers: Array.from({ length: 12 }, (_, index) => index + 2) },
+        { field: 'currency', rowNumbers: [14] },
+        { field: 'expectedDate', rowNumbers: [3, 5] },
+      ],
     };
   }
   if (fileName !== orderImportSampleFiles.bad) return null;
   return {
     headers: ['Order number'],
     rows: [
-      ready,
+      readyOrderRow,
       {
-        ...ready,
+        ...readyOrderRow,
         rowNumber: 2,
         itemCode: 'ITEM-999',
         outcome: 'refused',
@@ -227,7 +240,8 @@ function orderImportPreview(fileName: string): PurchaseOrderImportPreview | null
         ],
       },
     ],
-    orders: [{ ...order, outcome: 'refused' }],
+    missingValues: [],
+    orders: [{ ...newOrder, outcome: 'refused' }],
     readyCount: 1,
     refusedCount: 1,
     newOrderCount: 0,
