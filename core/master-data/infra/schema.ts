@@ -12,6 +12,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import {
+  inventoryReadLimits,
   itemAttributeValueTypes,
   itemMasterLimits,
   itemRoundModes,
@@ -35,6 +36,9 @@ export const ITEM_CODE_INDEX = 'item_tenant_code_lower_uidx';
 
 /** The shape of a code from the pack, such as an attribute code or an item class (`domain/pack.ts`). */
 const packCodePattern = sql.raw(`'^[a-z0-9][a-z0-9_]{0,${itemMasterLimits.codeLength - 1}}$'`);
+
+/** The shape of a unit code beside a quantity (`quantitySchema`). */
+const unitCodeShape = sql.raw(`'^[A-Za-z0-9]{1,${inventoryReadLimits.unitCodeLength}}$'`);
 
 /**
  * An item shared by every branch. `base_unit_id` names `reference.unit_of_measure`.
@@ -203,6 +207,15 @@ export const attributeValue = masterData.table(
       checkInList(sql`${table.valueType}`, itemAttributeValueTypes),
     ),
     check('attribute_value_columns_chk', attributeValueColumnsMatch(table)),
+    // The reads parse a stored value with the contract, so the table takes no text or unit it refuses.
+    check(
+      'attribute_value_text_len_chk',
+      sql`${table.valueText} is null or (${table.valueText} ~ '[^[:space:]]' and char_length(${table.valueText}) <= ${sql.raw(String(itemMasterLimits.attributeTextLength))})`,
+    ),
+    check(
+      'attribute_value_unit_chk',
+      sql`${table.valueUnit} is null or ${table.valueUnit} ~ ${unitCodeShape}`,
+    ),
     check('attribute_value_version_chk', sql`${table.subjectVersion} >= 1`),
     check(
       'attribute_value_reason_len_chk',

@@ -25,7 +25,7 @@ HEALTHCHECK --interval=10s --timeout=5s --start-period=30s --retries=3 \
   CMD ["node", "-e", "fetch(`http://127.0.0.1:${process.env.PORT || 3000}/health/live`).then((response) => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))"]
 
 # The migration runner discovers each module's migrations from the source tree,
-# and the API reads packs/industry/apparel at start, so the image keeps the
+# and the API reads the chosen packs at start, so the image keeps the
 # whole workspace (including packs/). Run migrations before each rollout with:
 #   node platform/db/dist/migrate-cli.js
 CMD ["node", "products/loomtiq/apps/api/dist/main.js"]

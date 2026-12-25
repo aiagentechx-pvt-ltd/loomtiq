@@ -1,4 +1,5 @@
 import { and, eq, inArray, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
+import { lifeSpanSchema, type LifeSpan } from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
 import { balance, stockKey, trackingPolicy } from './schema';
@@ -84,21 +85,80 @@ export async function findTrackingDimensionsForItems(
   return dimensions;
 }
 
-/** Sets the three flags, creating the policy row for the item or bumping its version. */
+/** How long an item's lots last, and the least life they need at receipt and at dispatch (ADR-0038 D1, D4). */
+export interface LifeRules {
+  shelfLife: LifeSpan | null;
+  receiptMinimumLife: LifeSpan | null;
+  dispatchMinimumLife: LifeSpan | null;
+}
+
+function noLifeRules(): LifeRules {
+  return { shelfLife: null, receiptMinimumLife: null, dispatchMinimumLife: null };
+}
+
+/** The database keeps an amount and its unit together, so no amount means no span. */
+function lifeSpanOf(amount: number | null, unit: string | null): LifeSpan | null {
+  return amount === null ? null : lifeSpanSchema.parse({ amount, unit });
+}
+
+/** The life rules of each item. An item with no policy row has none. One query for the whole list. */
+export async function findLifeRulesForItems(
+  tx: AppDatabase,
+  itemIds: readonly string[],
+): Promise<ReadonlyMap<string, LifeRules>> {
+  const rules = new Map<string, LifeRules>();
+  for (const itemId of itemIds) {
+    rules.set(itemId, noLifeRules());
+  }
+  if (rules.size === 0) {
+    return rules;
+  }
+  const rows = await tx
+    .select({
+      itemId: trackingPolicy.itemId,
+      shelfLifeAmount: trackingPolicy.shelfLifeAmount,
+      shelfLifeUnit: trackingPolicy.shelfLifeUnit,
+      receiptMinLifeAmount: trackingPolicy.receiptMinLifeAmount,
+      receiptMinLifeUnit: trackingPolicy.receiptMinLifeUnit,
+      dispatchMinLifeAmount: trackingPolicy.dispatchMinLifeAmount,
+      dispatchMinLifeUnit: trackingPolicy.dispatchMinLifeUnit,
+    })
+    .from(trackingPolicy)
+    .where(inArray(trackingPolicy.itemId, [...rules.keys()]));
+  for (const row of rows) {
+    rules.set(row.itemId, {
+      shelfLife: lifeSpanOf(row.shelfLifeAmount, row.shelfLifeUnit),
+      receiptMinimumLife: lifeSpanOf(row.receiptMinLifeAmount, row.receiptMinLifeUnit),
+      dispatchMinimumLife: lifeSpanOf(row.dispatchMinLifeAmount, row.dispatchMinLifeUnit),
+    });
+  }
+  return rules;
+}
+
+/** Sets the three flags and the life rules, creating the policy row for the item or bumping its version. */
 export async function upsertTrackingDimensions(
   tx: AppDatabase,
   stamp: WriteStamp,
-  policy: { itemId: string } & TrackingDimensions,
+  policy: { itemId: string } & TrackingDimensions & LifeRules,
 ): Promise<void> {
+  const saved = {
+    lotTracked: policy.lotTracked,
+    expiryRequired: policy.expiryRequired,
+    handlingUnitTracked: policy.handlingUnitTracked,
+    shelfLifeAmount: policy.shelfLife?.amount ?? null,
+    shelfLifeUnit: policy.shelfLife?.unit ?? null,
+    receiptMinLifeAmount: policy.receiptMinimumLife?.amount ?? null,
+    receiptMinLifeUnit: policy.receiptMinimumLife?.unit ?? null,
+    dispatchMinLifeAmount: policy.dispatchMinimumLife?.amount ?? null,
+    dispatchMinLifeUnit: policy.dispatchMinimumLife?.unit ?? null,
+  };
   await tx
     .insert(trackingPolicy)
-    .values({ id: uuidv7(), ...stampInsert(stamp), ...policy })
+    .values({ id: uuidv7(), ...stampInsert(stamp), itemId: policy.itemId, ...saved })
     .onConflictDoUpdate({
       target: [trackingPolicy.tenantId, trackingPolicy.itemId],
       set: {
-        lotTracked: policy.lotTracked,
-        expiryRequired: policy.expiryRequired,
-        handlingUnitTracked: policy.handlingUnitTracked,
+        ...saved,
         ...stampUpdate(stamp),
         version: sql`${trackingPolicy.version} + 1`,
       },

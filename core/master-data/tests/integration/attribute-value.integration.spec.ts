@@ -146,6 +146,17 @@ describe('master-data attribute values', () => {
     ['no value that is not cleared', { valueText: null }],
     ['a cleared row with a value', { cleared: true }],
     ['a code with a capital letter', { attributeCode: 'Attr_a' }],
+    ['an empty text', { valueText: '' }],
+    ['a text of spaces only', { valueText: '   ' }],
+    ['a text of 1001 characters', { valueText: 'x'.repeat(1001) }],
+    [
+      'a unit with an underscore',
+      { valueType: 'decimal', valueText: null, valueDecimal: '1.5', valueUnit: 'kg_x' },
+    ],
+    [
+      'a unit of 11 characters',
+      { valueType: 'decimal', valueText: null, valueDecimal: '1.5', valueUnit: 'k'.repeat(11) },
+    ],
     ['a reason of 201 characters', { reason: 'r'.repeat(201) }],
   ];
 
