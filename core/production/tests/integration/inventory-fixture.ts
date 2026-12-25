@@ -12,6 +12,7 @@ import {
   readMaterialRequest,
   readMaterialRequests,
   type InventoryPorts,
+  type InventoryReadPorts,
 } from '@loomtiq/inventory';
 import { saveSeries } from '@loomtiq/numbering';
 import { executeCommand, type CommandDefinition } from '@loomtiq/write';
@@ -52,7 +53,18 @@ export const inventoryPorts: InventoryPorts = {
   entryDecimals: async (_tx, { unitCodes }) =>
     new Map(unitCodes.map((unitCode) => [unitCode, { kind: 'not_listed' }])),
   branchToday: async () => TODAY,
-  trackingDefinitions: () => ({ attributes: [], handlingUnitTypes: [] }),
+  trackingDefinitions: () => ({
+    attributes: [],
+    handlingUnitTypes: [
+      {
+        key: 'type_drum',
+        messageKey: 'inventory.handlingUnit.type.drum',
+        maxContentKeys: 1,
+        mayContain: [],
+        requiredAttributes: [],
+      },
+    ],
+  }),
 };
 
 const stamp = () => ({
@@ -127,15 +139,21 @@ const seedSeries = (documentType: string, prefix: string) =>
     await saveSeries(tx, { tenantId, actorId, companyId, documentType, prefix, template });
   });
 
-/** Every material request inventory has, with its lines. */
-export async function storedRequests(): Promise<MaterialRequest[]> {
+export const readPorts: InventoryReadPorts = {
+  unitCodes: async () => codesByUnitId,
+  stockStates: () => ({ labels: [], rules: [] }),
+};
+
+/** Reads inventory as the planner. */
+export function inventoryReader() {
   const { tenantId, id: userId, assignment } = author();
   const { app: db, resolver } = database;
-  const reader = { db, resolver, auth: { tenantId, userId, assignment } };
-  const readPorts = {
-    unitCodes: async () => codesByUnitId,
-    stockStates: () => ({ labels: [], rules: [] }),
-  };
+  return { db, resolver, auth: { tenantId, userId, assignment } };
+}
+
+/** Every material request inventory has, with its lines. */
+export async function storedRequests(): Promise<MaterialRequest[]> {
+  const reader = inventoryReader();
   const { rows } = await readMaterialRequests(reader, {});
   const found = await Promise.all(
     rows.map(({ materialRequestId }) => readMaterialRequest(reader, readPorts, materialRequestId)),

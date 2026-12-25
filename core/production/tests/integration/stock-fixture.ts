@@ -6,13 +6,15 @@ import {
   type InventoryPorts,
 } from '@loomtiq/inventory';
 import { createPlace, inventoryPorts, runInInventory, TODAY } from './inventory-fixture';
+import { releaseNewOrder, type Wired } from './order-command-fixture';
 import { branchOf } from './order-fixture';
+import { items } from './recipe-command-fixture';
 import { home } from './recipe-fixture';
 
 const kilograms = (value: string) => ({ value, unit: 'KGM' });
 
 /** Receives kilograms of an item into a new storage place. */
-export async function receive(itemId: string, value: string): Promise<void> {
+async function receive(itemId: string, value: string): Promise<void> {
   const toLocationId = await createPlace('storage', `STORE-${itemId.slice(-8)}`);
   const command = receiveStockCommand({ branchId: branchOf(home()), ports: inventoryPorts });
   await runInInventory(command, {
@@ -23,7 +25,7 @@ export async function receive(itemId: string, value: string): Promise<void> {
 }
 
 /** Holds stock for the lines of a request and gives the ids of the holds. */
-export async function allocate(requestLineIds: readonly string[]): Promise<string[]> {
+async function allocate(requestLineIds: readonly string[]): Promise<string[]> {
   const policy = {
     id: 'policy_a',
     version: 1,
@@ -39,6 +41,18 @@ export async function allocate(requestLineIds: readonly string[]): Promise<strin
   });
   const { lines } = await runInInventory(command, { businessDate: TODAY, requestLineIds });
   return lines.flatMap(({ taken }) => taken.map(({ reservationId }) => reservationId));
+}
+
+/** A released order with 100 kilograms of the binder held for it, and an issue of 40 of them. */
+export async function releaseWithHeldStock(wired: Wired) {
+  await receive(items.binder.id, '100');
+  const { body, request } = await releaseNewOrder(wired);
+  const [reservationId] = await allocate(request.lines.map(({ lineId }) => lineId));
+  if (reservationId === undefined) {
+    throw new Error('inventory held no stock');
+  }
+  const { materialRequestId } = request;
+  return { body, request, toIssue: { materialRequestId, reservationId, value: '40' } };
 }
 
 /** A store issues kilograms from one hold of a request. */

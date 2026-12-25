@@ -10,7 +10,7 @@ import type { AppDatabase } from '@loomtiq/db';
 import { deriveCommandId, type CommandDefinition, type CommandSession } from '@loomtiq/write';
 import { judgeMove } from '../domain';
 import { orderCancel } from '../domain/permissions';
-import { cancelOrder, startReasonOf, type OrderRow } from '../infra/order-repository';
+import { moveOrder, startReasonOf, type OrderRow } from '../infra/order-repository';
 import { auditedUpdate } from './audited-row';
 import { assertAsRead, holdOrderWithRequest, ORDER_FIELD, statusOf } from './held-order';
 import type { HeldRequest, ProductionPorts } from './ports';
@@ -84,12 +84,14 @@ export function cancelOrderCommand(
       await assertNotStarted(tx, order, request);
       assertAsRead(order, expectedVersion);
       await cancelRequest(session, options, request);
-      await cancelOrder(tx, order, {
+      const status = 'cancelled';
+      await moveOrder(tx, order, {
+        toStatus: status,
+        reason: 'cancelled',
         reasonCode,
         createdByName: actor.label,
         stamp,
       });
-      const status = 'cancelled';
       return {
         result: { commandId, orderId: order.id, status, version: order.version + 1 },
         auditedRows: [
