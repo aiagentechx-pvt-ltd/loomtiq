@@ -10,6 +10,8 @@ export function writePorts(deps: { readonly ports: InventoryPorts }): InventoryP
     entryDecimals: deps.ports.entryDecimals,
     ...(deps.ports.confirmRelease && { confirmRelease: deps.ports.confirmRelease }),
     companyOfBranch: deps.ports.companyOfBranch,
+    branchToday: deps.ports.branchToday,
+    ...(deps.ports.shelfLifeRules && { shelfLifeRules: deps.ports.shelfLifeRules }),
     trackingDefinitions: deps.ports.trackingDefinitions,
     ...(deps.ports.allocationPolicy && { allocationPolicy: deps.ports.allocationPolicy }),
     ...(deps.ports.stockCountRules && { stockCountRules: deps.ports.stockCountRules }),

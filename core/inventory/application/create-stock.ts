@@ -307,6 +307,20 @@ export function assertBranchInScope(
   }
 }
 
+/** One audit row for each lot a posting made. */
+export function madeLotAuditRows(lotsMade: readonly MadeLotAudit[]) {
+  return lotsMade.map((made) => ({
+    entity: 'lot' as const,
+    entityId: made.id,
+    action: 'insert' as const,
+    branchId: null,
+    fields: [
+      { field: 'code', after: made.code },
+      { field: 'item_id', after: made.itemId },
+    ],
+  }));
+}
+
 /** One audit row for each handling unit a posting made. */
 export function madeUnitAuditRows(unitsMade: readonly MadeUnitAudit[]) {
   return unitsMade.map((made) => ({
@@ -350,16 +364,7 @@ export function inboundCommandOutcome(options: {
           ...(options.auditFields ?? []),
         ],
       },
-      ...options.posted.lotsMade.map((made) => ({
-        entity: 'lot' as const,
-        entityId: made.id,
-        action: 'insert' as const,
-        branchId: null,
-        fields: [
-          { field: 'code', after: made.code },
-          { field: 'item_id', after: made.itemId },
-        ],
-      })),
+      ...madeLotAuditRows(options.posted.lotsMade),
       ...madeUnitAuditRows(options.posted.unitsMade),
     ],
   };
