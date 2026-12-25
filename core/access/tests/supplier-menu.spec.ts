@@ -34,13 +34,13 @@ const keysOf = (menu: ReturnType<typeof toMenu>) =>
 
 describe('the menu of a supplier user (SUP-A02)', () => {
   it('SUP-A02 TC3 a supplier user sees only the supplier portal menus and its supplier', () => {
-    const menu = toMenu(principal(supplier), catalogue, portalKeys);
+    const menu = toMenu(principal(supplier), catalogue, { portalKeys });
     expect(keysOf(menu)).toEqual(['purchasing.supplier-portal']);
     expect(menu.user.party).toEqual(supplier);
   });
 
   it('SUP-A02 TC3 a staff menu keeps every screen and has no supplier', () => {
-    const menu = toMenu(principal(null), catalogue, portalKeys);
+    const menu = toMenu(principal(null), catalogue, { portalKeys });
     expect(keysOf(menu)).toEqual(
       expect.arrayContaining(['purchasing.expected-receipt', 'purchasing.supplier-portal']),
     );

@@ -333,7 +333,8 @@ describe('#501 the file exchange through the host', () => {
 
   describe('#1337 when old outbox events are deleted', () => {
     const RETENTION_DAYS = 90;
-    const QUARTER_HOUR_MS = 15 * 60 * 1000;
+    /** Past the ten minutes the next pass looks back, and well within the 15 the sign-in lasts. */
+    const PAST_LOOK_BACK_MS = 12 * 60 * 1000;
 
     afterEach(() => {
       vi.useRealTimers();
@@ -376,7 +377,7 @@ describe('#501 the file exchange through the host', () => {
       await connectBranch(shift, { flowKey: 'transfer', units: [line.onHand.unit] });
       const first = await transferOne(shift, line);
       await dispatch(shift);
-      setClock(new Date(Date.now() + QUARTER_HOUR_MS));
+      setClock(new Date(Date.now() + PAST_LOOK_BACK_MS));
       const second = await transferOne(shift, line);
       await dispatch(shift);
 
@@ -423,7 +424,7 @@ describe('#501 the file exchange through the host', () => {
       await connectBranch(shift, { flowKey: 'transfer', units: [line.onHand.unit] });
       const failedFirst = await transferOne(shift, line);
       await dispatchWithoutCodes(shift);
-      setClock(new Date(Date.now() + QUARTER_HOUR_MS));
+      setClock(new Date(Date.now() + PAST_LOOK_BACK_MS));
       const failedNext = await transferOne(shift, line);
       await dispatchWithoutCodes(shift);
       const unread = await transferOne(shift, line);
@@ -449,7 +450,7 @@ describe('#501 the file exchange through the host', () => {
       await connectBranch(shift, { flowKey: 'transfer', units: [line.onHand.unit] });
       const sent = await transferOne(shift, line);
       await dispatch(shift);
-      setClock(new Date(Date.now() + QUARTER_HOUR_MS));
+      setClock(new Date(Date.now() + PAST_LOOK_BACK_MS));
       await transferOne(shift, line);
       await dispatch(shift);
       const unread = await transferOne(shift, line);

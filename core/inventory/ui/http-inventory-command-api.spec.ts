@@ -47,6 +47,7 @@ const receiveResult: ReceiveResult = {
       statusReason: null,
     },
   ],
+  shortLifeWarnings: [],
 };
 
 const productionResult: ProductionResult = {
@@ -139,6 +140,7 @@ const productionReportCommand: ProductionReportCommand = {
       quantity: { value: '1', unit: 'NAR' },
       toLocationId: sampleId,
       status: 'available',
+      statusReason: null,
     },
   ],
 };

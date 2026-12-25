@@ -1,4 +1,4 @@
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import {
   boolean,
   check,
@@ -25,8 +25,8 @@ import {
 import { standardColumns, uuidV7PrimaryKey } from '@loomtiq/db';
 import { quantityColumn } from '@loomtiq/quantity/columns';
 import { branchScopeColumns } from '@loomtiq/tenancy';
-import type { CompletionFigures } from '../domain/completion-figures';
-import { inList, isCode, isStage, isUnitCode } from './column-checks';
+import type { FinalFigures } from '../domain/final-figures';
+import { bothOrNeither, inList, isCode, isStage, isUnitCode } from './column-checks';
 import { production, recipeVersion } from './schema';
 
 /**
@@ -103,6 +103,11 @@ export const productionOrderLine = production.table(
     lineNumber: integer('line_number').notNull(),
     /** The packed output whose own recipe the line comes from. */
     packedOutputNumber: integer('packed_output_number'),
+    /** Written by the database. In the key to the output, so that a line names a packed one and no other. */
+    packedOutputRole: text('packed_output_role').generatedAlwaysAs(
+      (): SQL =>
+        sql`case when ${productionOrderLine.packedOutputNumber} is not null then 'packed' end`,
+    ),
     itemId: uuid('item_id').notNull(),
     variantId: uuid('variant_id'),
     stage: text('stage'),
@@ -146,11 +151,12 @@ export const productionOrderLine = production.table(
     }).onDelete('restrict'),
     foreignKey({
       name: 'production_order_line_packed_output_fk',
-      columns: [table.tenantId, table.orderId, table.packedOutputNumber],
+      columns: [table.tenantId, table.orderId, table.packedOutputNumber, table.packedOutputRole],
       foreignColumns: [
         productionOrderOutput.tenantId,
         productionOrderOutput.orderId,
         productionOrderOutput.outputNumber,
+        productionOrderOutput.role,
       ],
     }).onDelete('restrict'),
     check('production_order_line_number_chk', sql`${table.lineNumber} >= 1`),
@@ -166,17 +172,14 @@ export const productionOrderLine = production.table(
     check('production_order_line_base_unit_chk', isUnitCode(sql`${table.baseUnit}`)),
     check(
       'production_order_line_residue_chk',
-      sql`(${table.residueValue} is null) = (${table.residueUnit} is null)`,
+      bothOrNeither(table.residueValue, table.residueUnit),
     ),
     check('production_order_line_residue_unit_chk', isUnitCode(sql`${table.residueUnit}`)),
     check(
       'production_order_line_tolerance_chk',
       sql`${table.underPercent} between 0 and 100 and ${table.overPercent} >= 0`,
     ),
-    check(
-      'production_order_line_link_chk',
-      sql`(${table.linkAttributeKey} is null) = (${table.linkRule} is null)`,
-    ),
+    check('production_order_line_link_chk', bothOrNeither(table.linkAttributeKey, table.linkRule)),
     check(
       'production_order_line_linked_chk',
       sql`(${table.linkAttributeKey} is not null) = (${table.roundedValue} is null)`,
@@ -212,12 +215,24 @@ export const productionOrderOutput = production.table(
     expectedUnit: text('expected_unit').notNull(),
     /** The version of the packed item's own recipe, copied at release. Null until then, and on every other output. */
     packedRecipeVersionId: uuid('packed_recipe_version_id'),
+    /** Written by the database. In the key to that version, because a packed item's recipe is by quantity (ADR-0039 D6). */
+    packedRecipeBasis: text('packed_recipe_basis').generatedAlwaysAs(
+      (): SQL =>
+        sql`case when ${productionOrderOutput.packedRecipeVersionId} is not null then 'by_quantity' end`,
+    ),
   },
   (table) => [
     unique('production_order_output_number_uk').on(
       table.tenantId,
       table.orderId,
       table.outputNumber,
+    ),
+    /** What a line of a packed output points at. */
+    unique('production_order_output_number_role_uk').on(
+      table.tenantId,
+      table.orderId,
+      table.outputNumber,
+      table.role,
     ),
     unique('production_order_output_item_uk')
       .on(table.tenantId, table.orderId, table.itemId, table.variantId)
@@ -232,8 +247,8 @@ export const productionOrderOutput = production.table(
     }).onDelete('restrict'),
     foreignKey({
       name: 'production_order_output_packed_recipe_version_fk',
-      columns: [table.tenantId, table.packedRecipeVersionId],
-      foreignColumns: [recipeVersion.tenantId, recipeVersion.id],
+      columns: [table.tenantId, table.packedRecipeVersionId, table.packedRecipeBasis],
+      foreignColumns: [recipeVersion.tenantId, recipeVersion.id, recipeVersion.basis],
     }).onDelete('restrict'),
     check('production_order_output_number_chk', sql`${table.outputNumber} >= 1`),
     check(
@@ -269,20 +284,21 @@ export const productionOrderStatusEvent = production.table(
     fromStatus: text('from_status'),
     toStatus: text('to_status').notNull(),
     reason: text('reason').notNull(),
-    /** What the person gave as the reason of a cancel or a reversal. */
-    reasonGiven: text('reason_given'),
+    /** What the person chose as the reason of a cancel or a reversal. */
+    reasonCode: text('reason_code'),
     /** The stock movement that started the order, or the one that was reversed. */
     movementId: uuid('movement_id'),
-    /** Yield and loss, worked out once at completion. */
-    completionFigures: jsonb('completion_figures').$type<CompletionFigures>(),
+    /** Yield and loss, stored once when the order is closed. Nothing is posted after that. */
+    finalFigures: jsonb('final_figures').$type<FinalFigures>(),
     /** Kept as text, so a read shows the person without a lookup. */
     createdByName: text('created_by_name').notNull(),
   },
   (table) => [
     index('production_order_status_event_order_idx').on(table.tenantId, table.orderId),
-    uniqueIndex('production_order_status_event_completed_uidx')
-      .on(table.tenantId, table.orderId)
-      .where(sql`${table.reason} = 'completed'`),
+    // No move goes back, so an order enters a status once. A reversal enters none.
+    uniqueIndex('production_order_status_event_to_uidx')
+      .on(table.tenantId, table.orderId, table.toStatus)
+      .where(sql`${table.reason} <> 'posting_reversed'`),
     foreignKey({
       name: 'production_order_status_event_order_fk',
       columns: [table.tenantId, table.branchId, table.orderId],
@@ -311,20 +327,17 @@ export const productionOrderStatusEvent = production.table(
       sql`(${table.fromStatus} is null) = (${table.reason} = 'saved')`,
     ),
     check(
-      'production_order_status_event_reason_given_chk',
-      sql`(${table.reasonGiven} is not null) = (${table.reason} in ('cancelled', 'posting_reversed'))`,
+      'production_order_status_event_reason_code_given_chk',
+      sql`(${table.reasonCode} is not null) = (${table.reason} in ('cancelled', 'posting_reversed'))`,
     ),
-    check(
-      'production_order_status_event_reason_length_chk',
-      sql`char_length(${table.reasonGiven}) between 1 and ${sql.raw(String(inventoryCommandLimits.noteLength))}`,
-    ),
+    check('production_order_status_event_reason_code_chk', isCode(sql`${table.reasonCode}`)),
     check(
       'production_order_status_event_movement_chk',
       sql`(${table.movementId} is not null) = (${table.reason} in ('first_issue', 'first_dispensing', 'first_output', 'posting_reversed'))`,
     ),
     check(
       'production_order_status_event_figures_chk',
-      sql`(${table.completionFigures} is not null) = (${table.reason} = 'completed')`,
+      sql`(${table.finalFigures} is not null) = (${table.reason} = 'closed') and jsonb_typeof(${table.finalFigures}) = 'object'`,
     ),
   ],
 );

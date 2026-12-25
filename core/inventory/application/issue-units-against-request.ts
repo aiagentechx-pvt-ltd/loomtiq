@@ -14,6 +14,7 @@ import {
   type WriteStamp,
 } from '@loomtiq/write';
 import { issueProductionSave } from '../domain/permissions';
+import { materialRequestDocument } from '../domain/reserved-document-type';
 import { findMovementWithLines } from '../infra/ledger-repository';
 import {
   lockMaterialRequests,
@@ -27,6 +28,7 @@ import {
   type ReleasableReservation,
 } from '../infra/reservation-repository';
 import { reservationInsertRowOf } from './allocate-stock';
+import { assertBranchInScope } from './create-stock';
 import { refuseUnitsUnknownOrElsewhere } from './handling-unit-contents';
 import {
   closeWhenIssued,
@@ -34,6 +36,7 @@ import {
   REQUEST_CLOSED_STATE,
   REQUEST_OPEN_STATE,
   requestRowOf,
+  tellRequestOwner,
 } from './issue-against-request';
 import { refuse, refuseWith } from './line-support';
 import type { BalanceSession } from './balance-changes';
@@ -296,9 +299,7 @@ export function issueUnitsAgainstRequestCommand(
     commandId: (input) => input.commandId,
     resultSchema: issueUnitsAgainstRequestResultSchema,
     handle: async ({ tx, input, scope, stamp, actor, executeNested }) => {
-      if (!scope.branchIds.includes(factory.branchId)) {
-        refuse('branch', 'The branch is outside your scope.', factory.branchId);
-      }
+      assertBranchInScope(scope, factory.branchId);
       const request = await lockOpenRequest(tx, factory.branchId, input.materialRequestId);
       const openHolds = (await lockReservationsOfRequest(tx, request.id)).filter(isOpen);
       const unitLines = await unitLinesOfBody(tx, input, {
@@ -309,7 +310,7 @@ export function issueUnitsAgainstRequestCommand(
       const posted = await executeNested(issueHandlingUnitsToProductionCommand(factory), {
         commandId: deriveCommandId(input.commandId, NESTED_STEP),
         businessDate: input.businessDate,
-        sourceDocument: { type: 'material_request', id: request.id, code: request.number },
+        sourceDocument: materialRequestDocument(request),
         lines: input.lines.map((line) => ({
           handlingUnitId: line.handlingUnitId,
           toLocationId: request.toLocationId,
@@ -329,6 +330,7 @@ export function issueUnitsAgainstRequestCommand(
         ? await releaseLeftoverHolds(tx, stamp, { request, openHolds })
         : [];
       const requestState = closing ? REQUEST_CLOSED_STATE : REQUEST_OPEN_STATE;
+      await tellRequestOwner(factory.ports, { tx, stamp, request, movementId: posted.movementId });
       return {
         result: {
           commandId: input.commandId,

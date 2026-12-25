@@ -280,12 +280,13 @@ describe('host wiring over the apparel pack', () => {
         vehicleRef: null,
         goodsReceiptId: null,
         expectedVersion: null,
-        lines: detail.lines.map((line) => ({
+        // The fabric, the first line, is the only item here that is tracked by lot.
+        lines: detail.lines.map((line, index) => ({
           lineId: null,
           purchaseOrderLineId: line.purchaseOrderLineId,
           countedQuantity: line.quantity,
           toLocationId: quarantineId,
-          lot: null,
+          lot: index === 0 ? { code: 'WOV-LOT-2', attributes: [] } : null,
           units: [],
           discrepancies: [],
         })),

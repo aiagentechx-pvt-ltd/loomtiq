@@ -34,6 +34,7 @@ function unitOf(code: string): ReceivedUnitToPost {
     quantityUnit: 'EA',
     purchaseOrderLineId: 'ol-1',
     pallet: { code: 'PAL-1', typeKey: 'pallet' },
+    lotCode: null,
     attributes: [],
   };
 }
