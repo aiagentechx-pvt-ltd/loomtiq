@@ -4,6 +4,7 @@ import {
   inspectionRequestStates,
   inspectionSources,
   markRequestReadySchema,
+  qualityMessages,
   qualityReadPaths,
   qualityStockKeyErrors,
   requestStockKeySchema,
@@ -71,6 +72,36 @@ describe('create inspection request', () => {
     const result = createInspectionRequestSchema.safeParse({ ...request, source: 'goods_receipt' });
     expect(issuePaths(result)).toContain('sourceDocument');
     expect(createInspectionRequestSchema.safeParse(request).success).toBe(true);
+  });
+
+  it.each([
+    ['no source document', null],
+    [
+      'a source document of another module',
+      { module: 'purchasing', type: 'doc_a', id: 'D-1', lineId: null },
+    ],
+  ])('#1481 TC1 refuses production output with %s', (_name, sourceDocument) => {
+    const result = createInspectionRequestSchema.safeParse({
+      ...request,
+      source: 'production_output',
+      sourceDocument,
+    });
+    expect(issuePaths(result)).toEqual(['sourceDocument']);
+    expect(result.error?.issues[0]?.message).toBe(qualityMessages.productionDocumentRequired);
+  });
+
+  it('#1481 TC2 accepts production output that names its production document', () => {
+    const output = {
+      ...request,
+      source: 'production_output',
+      sourceDocument: { module: 'production', type: 'doc_a', id: 'D-1', lineId: null },
+    };
+    expect(createInspectionRequestSchema.safeParse(output).success).toBe(true);
+  });
+
+  it('#1481 TC5 still refuses an unknown source', () => {
+    const result = createInspectionRequestSchema.safeParse({ ...request, source: 'found' });
+    expect(issuePaths(result)).toEqual(['source']);
   });
 
   it('QA-T00 TC3 accepts a request with no supplier and no variant', () => {
@@ -225,7 +256,7 @@ describe('place on a worklist row', () => {
 });
 
 describe('constants', () => {
-  it('QA-T00 TC7 keeps the design states in order and the three sources', () => {
+  it('QA-T00 TC7 keeps the design states in order and the four sources', () => {
     expect(inspectionRequestStates).toEqual([
       'needs_standard',
       'requested',
@@ -235,7 +266,7 @@ describe('constants', () => {
       'decided',
       'cancelled',
     ]);
-    expect(inspectionSources).toEqual(['goods_receipt', 'manual', 'import']);
+    expect(inspectionSources).toEqual(['goods_receipt', 'manual', 'import', 'production_output']);
   });
 });
 

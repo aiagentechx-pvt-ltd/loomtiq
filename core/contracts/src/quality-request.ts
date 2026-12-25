@@ -22,6 +22,7 @@ export const qualityMessages = {
   reasonTooLong: `A reason is at most ${qualityLimits.reasonLength} characters.`,
   version: 'The version is a whole number from 1.',
   sourceDocumentRequired: 'A request from a goods receipt names its document.',
+  productionDocumentRequired: 'A request from production output names its production document.',
   stockKeyAndStockKeys: 'Name one stock key or a list of stock keys, not both.',
   stockKeysRepeat: 'A stock key appears once in a request.',
   stockKeyUnitDiffers: 'A stock key is in the unit of the lot.',
@@ -30,8 +31,17 @@ export const qualityMessages = {
 
 /** incoming: new material. retest: material inspected again. ad_hoc: someone asked. */
 export const inspectionKinds = ['incoming', 'retest', 'ad_hoc'] as const;
-/** A daily retest-date job would be a fourth source; it is added when a task needs it. */
-export const inspectionSources = ['goods_receipt', 'manual', 'import'] as const;
+/**
+ * production_output: what a production order made (ADR-0039 D6). A daily retest-date job would be
+ * one more source; it is added when a task needs it.
+ */
+export const inspectionSources = [
+  'goods_receipt',
+  'manual',
+  'import',
+  'production_output',
+] as const;
+const PRODUCTION_MODULE = 'production';
 export const inspectionRequestStates = [
   'needs_standard',
   'requested',
@@ -121,6 +131,12 @@ export const createInspectionRequestSchema = z
     message: qualityMessages.sourceDocumentRequired,
     path: ['sourceDocument'],
   })
+  .refine(
+    (command) =>
+      command.source !== 'production_output' ||
+      command.sourceDocument?.module === PRODUCTION_MODULE,
+    { message: qualityMessages.productionDocumentRequired, path: ['sourceDocument'] },
+  )
   .superRefine((command, context) => {
     if (command.stockKeys.length > 0 && command.stockKeyId !== null) {
       context.addIssue({
@@ -264,10 +280,10 @@ export const worklistRowSchema = z.object({
     .optional(),
   /**
    * The receipt-level result of this request's source, or null when none is recorded.
-   * Absent on a worklist row that did not load it. A manual or import request has none.
+   * Absent on a worklist row that did not load it. Only a goods receipt request has one.
    */
   receiptResult: requestReceiptResultSchema.nullable().optional(),
-  /** The receipt this request belongs to. Absent for a manual or import request. */
+  /** The receipt this request belongs to. Absent unless the source is a goods receipt. */
   receipt: receiptRefSchema.optional(),
   /** When the lot result was stored. Null unless the request is awaiting a decision. Absent from an older server. */
   decisionWaitingSince: z.iso.datetime().nullable().optional(),
