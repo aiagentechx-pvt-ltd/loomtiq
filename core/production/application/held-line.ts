@@ -11,7 +11,7 @@ import { ProductionRefusal, refuseField } from './refusal';
 export const LINE_FIELD = 'orderLineId';
 
 /** The order to hold before the line is read. */
-export async function orderOfLine(
+export async function requireOrderIdOfLine(
   tx: AppDatabase,
   named: { readonly orderLineId: string; readonly branchId: string },
 ): Promise<string> {
@@ -42,12 +42,15 @@ export async function openLineOf(tx: AppDatabase, order: OrderRow, orderLineId: 
   return { line, statusAfter: posting.statusAfter };
 }
 
-/** The open line of a command that moves no stock. It holds the order alone, not its material request. */
+/**
+ * The open line of a command that moves no stock: it holds the order alone. A command that posts stock
+ * calls `holdOrderWithRequest` first, or it could wait for a store's issue that waits for it.
+ */
 export async function holdOpenLine(
   tx: AppDatabase,
   { orderLineId, branchId }: { readonly orderLineId: string; readonly branchId: string },
 ): Promise<OrderLineRow> {
-  const orderId = await orderOfLine(tx, { orderLineId, branchId });
+  const orderId = await requireOrderIdOfLine(tx, { orderLineId, branchId });
   const order = await holdOrder(tx, { orderId, branchId }, LINE_FIELD);
   const { line } = await openLineOf(tx, order, orderLineId);
   return line;
@@ -59,7 +62,7 @@ export function baseQuantityFor(entered: Quantity, line: OrderLineRow, field: st
   if (quantity === null) {
     refuseField(
       field,
-      `${entered.value} ${entered.unit} is not an exact quantity in ${line.baseUnit}. Enter it in ${line.baseUnit}.`,
+      `${entered.value} ${entered.unit} does not come out exactly in ${line.baseUnit}, or is too large. Enter it in ${line.baseUnit}.`,
     );
   }
   return quantity;

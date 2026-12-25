@@ -6,9 +6,10 @@ import {
   type AcceptDeviationCommand,
   type OrderLineResult,
 } from '@loomtiq/contracts';
+import { parseDecimal } from '@loomtiq/decimal';
 import type { Quantity } from '@loomtiq/quantity';
 import type { CommandDefinition, CommandSession } from '@loomtiq/write';
-import { limitsWith } from '../domain';
+import { judgeNewLimit } from '../domain';
 import { dispensingApprove } from '../domain/permissions';
 import { insertDeviation } from '../infra/dispensing-repository';
 import type { OrderLineRow } from '../infra/order-repository';
@@ -27,14 +28,22 @@ interface AcceptDeviationOptions {
 
 type DeviationSession = CommandSession<AcceptDeviationCommand>;
 
-/** The new limit in the base unit, when it leaves the lower limit at or below the upper one. */
+/** The new limit in the base unit, when the item can be weighed to it and the lower limit stays at or below the upper one. */
 async function acceptableLimit(
   { tx, input: { limit } }: DeviationSession,
   line: OrderLineRow,
   ports: ProductionPorts,
 ): Promise<Quantity> {
   const quantity = baseQuantityFor(limit.quantity, line, LIMIT_FIELD);
-  const judged = limitsWith(await judgedLineOf(tx, line, ports), limit.side, quantity);
+  const judgedLine = await judgedLineOf(tx, line, ports);
+  const { baseDecimals } = judgedLine;
+  if (parseDecimal(quantity.value).decimalPlaces() > baseDecimals) {
+    refuseField(
+      LIMIT_FIELD,
+      `${quantity.value} ${quantity.unit} has more than the ${baseDecimals} decimals of this item.`,
+    );
+  }
+  const judged = judgeNewLimit(judgedLine, limit.side, quantity);
   if (judged.kind === 'no_limits') {
     refuseField(
       LINE_FIELD,

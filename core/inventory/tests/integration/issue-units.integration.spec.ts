@@ -16,7 +16,7 @@ import {
 } from '../../index';
 import { handlingUnitTypesPackSchema } from '../../domain';
 import { handlingUnit } from '../../infra/handling-unit-schema';
-import { stockKey } from '../../infra/schema';
+import { movement, stockKey } from '../../infra/schema';
 import { findReservationsOfLine } from '../../infra/reservation-repository';
 import {
   balanceOf,
@@ -210,6 +210,31 @@ describe('issue whole units against a material request', () => {
       expect(reservation.reservedBase).toBe(reservation.consumedBase);
       expect(reservation.policyId).toBe('whole_unit_issue');
     }
+  });
+
+  it('#1642 TC3 still names the request as the source document of its movement', async () => {
+    const itemId = await rollItem();
+    const roll = await receiveRoll({
+      itemId,
+      placeId: await seedLocation('storage'),
+      code: 'R1',
+      value: '50',
+    });
+    const request = await raise([{ itemId, value: '50' }]);
+    const [requestLineId = ''] = request.lineIds;
+
+    const { data: issued } = await issueUnits({
+      materialRequestId: request.materialRequestId,
+      lines: [{ requestLineId, handlingUnitId: roll }],
+    });
+
+    const [posted] = await asUser(database, clerk(), (tx) =>
+      tx.select().from(movement).where(eq(movement.id, issued.movementId)),
+    );
+    expect(posted).toMatchObject({
+      sourceDocumentType: 'material_request',
+      sourceDocumentId: request.materialRequestId,
+    });
   });
 
   it('INV-M2-T23b TC2 leaves the request open when the rolls do not cover the line', async () => {

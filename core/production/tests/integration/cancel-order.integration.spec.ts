@@ -4,6 +4,7 @@ import { deriveCommandId } from '@loomtiq/write';
 import { productionOrder } from '../../infra/order-schema';
 import type { ProductionPorts } from '../../index';
 import { storedRequests, wiredToInventory } from './inventory-fixture';
+import { reachTheLock, signal } from './lock-fixture';
 import {
   nextStep,
   planner,
@@ -35,18 +36,6 @@ async function saveNewDraft() {
   const { recipeVersionId } = await publish();
   return saveDraft(wired, { recipeVersionId });
 }
-
-/** A promise and the function that keeps it. */
-function signal() {
-  let give = () => {};
-  const given = new Promise<void>((resolve) => {
-    give = resolve;
-  });
-  return { given, give };
-}
-
-/** Long enough for a command that was just sent to come to the lock it has to wait for. */
-const reachTheLock = () => new Promise((resolve) => setTimeout(resolve, 200));
 
 const orderRow = (orderId: string) => eq(productionOrder.id, orderId);
 
@@ -192,7 +181,7 @@ describe('cancelling an order', () => {
         fromStatus: 'draft',
         toStatus: 'cancelled',
         reason: 'cancelled',
-        reasonGiven: 'material_not_available',
+        reasonCode: 'material_not_available',
         createdBy: author().id,
         createdByName: author().email,
       },

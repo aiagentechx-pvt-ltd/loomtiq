@@ -1,5 +1,5 @@
-import { productionFloorErrors } from '@loomtiq/contracts';
-import { judgeDispensing, judgeFinish, limitsWith, lineLimits } from '../domain';
+import { productionFloorErrors, shelfLifeErrors } from '@loomtiq/contracts';
+import { judgeDispensing, judgeFinish, judgeNewLimit, lineLimits } from '../domain';
 
 type Dispensing = Parameters<typeof judgeDispensing>[0];
 
@@ -95,7 +95,7 @@ describe('judging what is dispensed against an order line', () => {
     const expiring = (expiresOn: string) => ({ stock: { ...usableStock, expiresOn } });
     expect(dispense('1', expiring('2026-12-25'))).toBeNull();
     expect(dispense('1', expiring('2026-12-24'))).toEqual({
-      refusal: productionFloorErrors.stockExpired,
+      refusal: shelfLifeErrors.stockExpired,
       detail: 'LOT-1: 2026-12-24',
     });
   });
@@ -146,18 +146,18 @@ describe('judging what is dispensed against an order line', () => {
   });
 
   it('#1507 takes a new limit up to the other one, and none beyond it', () => {
-    expect(limitsWith(line, 'upper', kilograms('36.63'))).toEqual({ kind: 'accepted' });
-    expect(limitsWith(line, 'upper', kilograms('36.629'))).toEqual({
+    expect(judgeNewLimit(line, 'upper', kilograms('36.63'))).toEqual({ kind: 'accepted' });
+    expect(judgeNewLimit(line, 'upper', kilograms('36.629'))).toEqual({
       kind: 'reversed',
       detail: 'line 1: 36.630 KGM above 36.629 KGM',
     });
     const higher = { ...line, deviations: [accepted('upper', '40')] };
-    expect(limitsWith(higher, 'lower', kilograms('40'))).toEqual({ kind: 'accepted' });
-    expect(limitsWith(higher, 'lower', kilograms('40.001'))).toMatchObject({ kind: 'reversed' });
+    expect(judgeNewLimit(higher, 'lower', kilograms('40'))).toEqual({ kind: 'accepted' });
+    expect(judgeNewLimit(higher, 'lower', kilograms('40.001'))).toMatchObject({ kind: 'reversed' });
   });
 
   it('#1507 has no use for a new limit on a line without limits', () => {
     const linked = { ...line, rounded: null };
-    expect(limitsWith(linked, 'upper', kilograms('1'))).toEqual({ kind: 'no_limits' });
+    expect(judgeNewLimit(linked, 'upper', kilograms('1'))).toEqual({ kind: 'no_limits' });
   });
 });

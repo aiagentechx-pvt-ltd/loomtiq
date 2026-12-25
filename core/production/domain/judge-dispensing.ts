@@ -1,5 +1,6 @@
 import {
   productionFloorErrors,
+  shelfLifeErrors,
   type productionOrderLimitSides,
   type stockStatuses,
 } from '@loomtiq/contracts';
@@ -50,7 +51,9 @@ interface LineLimits {
 }
 
 interface DispensingRefusal {
-  readonly refusal: (typeof productionFloorErrors)[keyof typeof productionFloorErrors];
+  readonly refusal:
+    | (typeof productionFloorErrors)[keyof typeof productionFloorErrors]
+    | typeof shelfLifeErrors.stockExpired;
   /** The line or the lot, with the figures it was judged on. */
   readonly detail: string;
 }
@@ -91,7 +94,7 @@ function judgeStock(stock: StockToDispense, today: string): DispensingRefusal | 
     return { refusal: productionFloorErrors.stockHeld, detail: `${lot}: ${status}` };
   }
   if (expiresOn !== null && expiresOn < today) {
-    return { refusal: productionFloorErrors.stockExpired, detail: `${lot}: ${expiresOn}` };
+    return { refusal: shelfLifeErrors.stockExpired, detail: `${lot}: ${expiresOn}` };
   }
   return null;
 }
@@ -138,18 +141,18 @@ export function judgeFinish(line: JudgedLine): DispensingRefusal | null {
   };
 }
 
-type LimitsWithNew =
+type NewLimitVerdict =
   | { readonly kind: 'accepted' }
   /** A linked line is not judged, so a limit would do nothing. */
   | { readonly kind: 'no_limits' }
   | { readonly kind: 'reversed'; readonly detail: string };
 
 /** Whether a line may get this limit in place of the one it has on that side. */
-export function limitsWith(
+export function judgeNewLimit(
   line: JudgedLine,
   side: Deviation['side'],
   quantity: Quantity,
-): LimitsWithNew {
+): NewLimitVerdict {
   const limits = lineLimits(line);
   if (limits === null) {
     return { kind: 'no_limits' };

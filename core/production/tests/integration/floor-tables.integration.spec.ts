@@ -100,17 +100,50 @@ describe('production order dispensing', () => {
     );
   });
 
+  it('#1492 TC5 refuses to change a dispensing', async () => {
+    const id = await dispense(await newLine());
+    await expectPostgres(PERMISSION_DENIED, () =>
+      asPlanner((tx) =>
+        tx
+          .update(productionOrderDispensing)
+          .set({ quantityValue: '1' })
+          .where(eq(productionOrderDispensing.id, id)),
+      ),
+    );
+  });
+
+  /** A dispensing of 10 KGM, and the reversal that undoes it. */
+  const dispenseToReverse = async () => {
+    const dispensing = { ...(await newLine()), stockKeyId: uuidv7() };
+    const reversesId = await dispense(dispensing);
+    return { ...dispensing, reversesId };
+  };
+
   it('#1492 TC6 takes one reversal of a dispensing and refuses a second', async () => {
-    const line = await newLine();
-    const reversesId = await dispense(line);
-    await dispense({ ...line, reversesId });
-    await expectPostgres(UNIQUE_VIOLATION, () => dispense({ ...line, reversesId }));
+    const reversal = await dispenseToReverse();
+    await dispense(reversal);
+    await expectPostgres(UNIQUE_VIOLATION, () => dispense(reversal));
+  });
+
+  it('#1492 TC6 refuses a reversal of a reversal', async () => {
+    const reversal = await dispenseToReverse();
+    const reversesId = await dispense(reversal);
+    await expectPostgres(FOREIGN_KEY_VIOLATION, () => dispense({ ...reversal, reversesId }));
+  });
+
+  it.each<[string, Partial<NewDispensing>]>([
+    ['another stock', { stockKeyId: uuidv7() }],
+    ['a part of the quantity', { quantityValue: '9' }],
+    ['another unit', { quantityUnit: 'GRM' }],
+  ])('#1492 TC6 refuses a reversal of %s', async (_name, change) => {
+    const reversal = await dispenseToReverse();
+    await expectPostgres(FOREIGN_KEY_VIOLATION, () => dispense({ ...reversal, ...change }));
   });
 
   it('#1492 TC6 refuses a reversal on another line than the dispensing', async () => {
-    const reversesId = await dispense(await newLine());
+    const reversal = await dispenseToReverse();
     const otherLine = await newLine();
-    await expectPostgres(FOREIGN_KEY_VIOLATION, () => dispense({ ...otherLine, reversesId }));
+    await expectPostgres(FOREIGN_KEY_VIOLATION, () => dispense({ ...reversal, ...otherLine }));
   });
 
   it('#1492 TC7 refuses a line of another order', async () => {
@@ -171,7 +204,30 @@ describe('production order deviations', () => {
     );
   });
 
+  it('#1492 TC5 refuses to change a deviation', async () => {
+    const id = await accept({});
+    await expectPostgres(PERMISSION_DENIED, () =>
+      asPlanner((tx) =>
+        tx
+          .update(productionOrderDeviation)
+          .set({ limitValue: '39' })
+          .where(eq(productionOrderDeviation.id, id)),
+      ),
+    );
+  });
+
+  it('#1492 TC4 numbers the limits of each side of a line, and refuses a number twice', async () => {
+    const line = await asPlanner((tx) => insertLineOfNewOrder(tx, home()));
+    const acceptAs = (deviation: DeviationOfLine) =>
+      asPlanner((tx) => insertDeviation(tx, home(), { ...line, ...deviation }));
+    await acceptAs({ side: 'upper', deviationNumber: 1 });
+    await acceptAs({ side: 'upper', deviationNumber: 2 });
+    await acceptAs({ side: 'lower', deviationNumber: 1 });
+    await expectPostgres(UNIQUE_VIOLATION, () => acceptAs({ side: 'upper', deviationNumber: 2 }));
+  });
+
   it.each<[string, DeviationOfLine]>([
+    ['a number below one', { deviationNumber: 0 }],
     ['another side', { side: 'middle' }],
     ['an upper limit of zero', { side: 'upper', limitValue: '0' }],
     ['a lower limit below zero', { side: 'lower', limitValue: '-1' }],

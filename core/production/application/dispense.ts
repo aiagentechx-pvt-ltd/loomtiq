@@ -3,6 +3,7 @@ import {
   dispenseCommandSchema,
   dispenseResultSchema,
   productionFloorErrors,
+  shelfLifeErrors,
   type DispenseCommand,
   type DispenseResult,
 } from '@loomtiq/contracts';
@@ -13,7 +14,7 @@ import { dispensingSave } from '../domain/permissions';
 import { insertDispensing } from '../infra/dispensing-repository';
 import type { OrderLineRow, OrderRow } from '../infra/order-repository';
 import { holdOrderWithRequest, ORDER_DOCUMENT_TYPE } from './held-order';
-import { baseQuantityFor, LINE_FIELD, openLineOf, orderOfLine } from './held-line';
+import { baseQuantityFor, LINE_FIELD, openLineOf, requireOrderIdOfLine } from './held-line';
 import { itemText } from './item-lookup';
 import { judgedLineOf } from './judged-line';
 import { auditedDispensing } from './order-audit';
@@ -39,7 +40,7 @@ async function takeLineToDispense(
   { tx, input }: DispenseSession,
   { branchId, ports }: DispenseOptions,
 ) {
-  const orderId = await orderOfLine(tx, { orderLineId: input.orderLineId, branchId });
+  const orderId = await requireOrderIdOfLine(tx, { orderLineId: input.orderLineId, branchId });
   const { order } = await holdOrderWithRequest(tx, { orderId, branchId, ports }, LINE_FIELD);
   return { order, ...(await openLineOf(tx, order, input.orderLineId)) };
 }
@@ -68,8 +69,8 @@ async function stockForLine(
 }
 
 function fieldOf(refusal: ProductionError): string {
-  const { stockHeld, stockExpired, aboveUpperLimit } = productionFloorErrors;
-  if (refusal === stockHeld || refusal === stockExpired) {
+  const { stockHeld, aboveUpperLimit } = productionFloorErrors;
+  if (refusal === stockHeld || refusal === shelfLifeErrors.stockExpired) {
     return STOCK_FIELD;
   }
   return refusal === aboveUpperLimit ? QUANTITY_FIELD : LINE_FIELD;

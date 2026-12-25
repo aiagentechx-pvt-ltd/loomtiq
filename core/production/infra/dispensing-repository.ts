@@ -46,7 +46,7 @@ export function deviationsOfLine(tx: AppDatabase, orderLineId: string): Promise<
     .select()
     .from(productionOrderDeviation)
     .where(eq(productionOrderDeviation.orderLineId, orderLineId))
-    .orderBy(desc(productionOrderDeviation.id));
+    .orderBy(desc(productionOrderDeviation.deviationNumber));
 }
 
 type NewDispensing = Pick<
@@ -76,13 +76,19 @@ type NewDeviation = Pick<
   'side' | 'limitValue' | 'limitUnit' | 'reason' | 'createdByName'
 > & { readonly stamp: WriteStamp };
 
-/** A limit that a person accepted for a line. The row never changes: a later one takes its place. */
+/**
+ * A limit that a person accepted for a line, with the next number of its side. The row never changes:
+ * a later one takes its place. The caller holds the order, so no two limits get one number.
+ */
 export async function insertDeviation(
   tx: AppDatabase,
   { id: orderLineId, orderId, branchId }: Pick<OrderLineRow, 'id' | 'orderId' | 'branchId'>,
   { stamp, ...deviation }: NewDeviation,
 ): Promise<DeviationRow> {
-  const row = { ...deviation, id: uuidv7(), branchId, orderId, orderLineId };
+  const accepted = await deviationsOfLine(tx, orderLineId);
+  const newest = accepted.find(({ side }) => side === deviation.side);
+  const deviationNumber = (newest?.deviationNumber ?? 0) + 1;
+  const row = { ...deviation, deviationNumber, id: uuidv7(), branchId, orderId, orderLineId };
   const [inserted] = await tx
     .insert(productionOrderDeviation)
     .values({ ...stampInsert({ ...stamp, version: 1 }), ...row })

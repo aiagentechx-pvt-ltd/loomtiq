@@ -46,6 +46,12 @@ export interface RaiseMaterialRequestFactoryInput {
   /** The principal's active branch, never a body field. */
   readonly branchId: string;
   readonly ports: InventoryPorts;
+  /**
+   * Set by a host whose caller worked out the quantities itself, such as the release of an order:
+   * nobody typed them, so nobody could correct a refused one. It is never a body field and no route
+   * sets it.
+   */
+  readonly quantitiesAlreadyChecked?: true;
 }
 
 type Session = CommandSession<RaiseMaterialRequestCommand>;
@@ -157,7 +163,7 @@ function auditedRows(
   ];
 }
 
-/** The items of the lines and their base units, once every requested quantity passed its check. */
+/** The items of the lines and their base units, once every entered quantity passed its check. */
 async function loadCheckedLookups(
   session: Session,
   factory: RaiseMaterialRequestFactoryInput,
@@ -168,11 +174,13 @@ async function loadCheckedLookups(
     itemIds: lines.map((line) => line.itemId),
     locationIds: [],
   });
-  await refuseTooManyDecimals(
-    session,
-    { ...factory, unitCodes: lookups.unitCodes },
-    newQuantities(lines, lookups),
-  );
+  if (factory.quantitiesAlreadyChecked !== true) {
+    await refuseTooManyDecimals(
+      session,
+      { ...factory, unitCodes: lookups.unitCodes },
+      newQuantities(lines, lookups),
+    );
+  }
   return lookups;
 }
 

@@ -83,6 +83,7 @@ export const auditedDeviation = ({ id, branchId, ...deviation }: DeviationRow): 
       order_id: deviation.orderId,
       order_line_id: deviation.orderLineId,
       side: deviation.side,
+      deviation_number: deviation.deviationNumber,
       limit_value: plainFigure(deviation.limitValue),
       limit_unit: deviation.limitUnit,
       reason: deviation.reason,

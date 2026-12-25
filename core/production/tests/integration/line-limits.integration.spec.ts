@@ -14,6 +14,7 @@ import {
 } from './floor-command-fixture';
 import { insertDispensing } from './floor-fixture';
 import { wiredToInventory } from './inventory-fixture';
+import { reachTheLock, signal } from './lock-fixture';
 import { storedEvents, storedOrders, type Wired } from './order-command-fixture';
 import { asPlanner, branchOf } from './order-fixture';
 import { author, colleague, otherBranch, refusalOf, requestBy } from './recipe-command-fixture';
@@ -54,7 +55,10 @@ const finish = (change: object = {}) =>
 
 const storedDeviations = () =>
   asPlanner((tx) =>
-    tx.select().from(productionOrderDeviation).orderBy(productionOrderDeviation.id),
+    tx
+      .select()
+      .from(productionOrderDeviation)
+      .orderBy(productionOrderDeviation.side, productionOrderDeviation.deviationNumber),
   );
 
 const setLine = (change: Partial<typeof productionOrderLine.$inferInsert>) =>
@@ -87,9 +91,13 @@ describe('accepting a deviation', () => {
     expect(dispensed.dispensed).toEqual(kilograms('610'));
   });
 
-  it('#1507 TC2 needs its own right and a reason', async () => {
+  it('#1507 TC2 needs its own right', async () => {
     const attempt = floor(wired.ports).acceptDeviation(operator(), deviationTo(upperLimit('610')));
     await expect(attempt).rejects.toThrow('production.dispensing.approve');
+    expect(await storedDeviations()).toEqual([]);
+  });
+
+  it('#1507 TC2 needs a reason', async () => {
     expect(await refusalOf(accept(upperLimit('610'), { reason: ' ' }))).toMatchObject({
       fields: [{ field: 'reason' }],
     });
@@ -113,6 +121,7 @@ describe('accepting a deviation', () => {
         orderId: atTheLine.orderId,
         orderLineId: atTheLine.binderLine.id,
         side: 'upper',
+        deviationNumber: 2,
         limitValue: '612.500000',
         limitUnit: 'KGM',
         reason: 'The lot is weaker than usual',
@@ -154,13 +163,35 @@ describe('accepting a deviation', () => {
   });
 
   it.each([
-    ['of another kind', { value: '610', unit: 'LTR' }],
-    ['too large to keep in the base unit', { value: '99999999999999', unit: 'TNE' }],
-  ])('#1507 refuses a limit that is %s', async (_case, quantity) => {
+    ['of another kind', { value: '610', unit: 'LTR' }, 'exactly in KGM'],
+    ['too large to keep', { value: '99999999999999', unit: 'TNE' }, 'or is too large'],
+    ['finer than the item is weighed', kilograms('610.0001'), '3 decimals'],
+  ])('#1507 refuses a limit that is %s', async (_case, quantity, message) => {
     expect(await refusalOf(accept({ side: 'upper', quantity }))).toMatchObject({
       code: 'WRITE-001',
-      fields: [{ field: 'limit.quantity' }],
+      fields: [{ field: 'limit.quantity', message: expect.stringContaining(message) }],
     });
+  });
+
+  it('#1507 accepts an upper limit below what is dispensed, and then takes nothing more', async () => {
+    await dispense('600');
+    await accept(upperLimit('595'));
+    expect(await refusalOf(dispense('0.001'))).toMatchObject({ code: 'order_line_above_limit' });
+    await finish();
+  });
+
+  it('#1507 numbers the limits of each side by themselves, also when two are accepted at once', async () => {
+    await accept(lowerLimit('500'));
+    await Promise.all([accept(upperLimit('650')), accept(upperLimit('660'))]);
+    const numbers = (await storedDeviations()).map(({ side, deviationNumber }) => [
+      side,
+      deviationNumber,
+    ]);
+    expect(numbers).toEqual([
+      ['lower', 1],
+      ['upper', 1],
+      ['upper', 2],
+    ]);
   });
 
   it('#1507 audits the limit and its reason', async () => {
@@ -253,23 +284,57 @@ describe('finishing a line', () => {
   it('#1507 counts what was reversed as not dispensed', async () => {
     await dispense('600');
     const [taken] = await storedDispensings();
-    const reversal = { reversesId: taken?.id ?? null, quantityValue: '600' };
+    const { id: reversesId, stockKeyId } = taken ?? {};
+    const reversal = { reversesId, stockKeyId, quantityValue: '600' };
     const orderLine = { orderId: atTheLine.orderId, orderLineId: atTheLine.binderLine.id };
     await asPlanner((tx) => insertDispensing(tx, home(), { ...orderLine, ...reversal }));
     expect(await refusalOf(finish())).toMatchObject({ code: 'order_line_below_limit' });
   });
 
-  it('#1507 finishes a linked line at any total, and accepts no limit for it', async () => {
-    await setLine({
-      roundedValue: null,
-      linkAttributeKey: 'density',
-      linkRule: 'multiply',
+  it('#1507 lets the person who accepted a limit finish the line', async () => {
+    await dispense('500');
+    await accept(lowerLimit('500'));
+    await floor(wired.ports).finishLine(approver(), finishing());
+    expect((await storedLines())[0]?.finishedByName).toBe(author().email);
+  });
+
+  it('#1507 refuses a dispensing that waited while the line was finished', async () => {
+    await dispense('600');
+    const held = signal();
+    const mayCommit = signal();
+    const holding = asPlanner(async (tx) => {
+      await tx.select().from(productionOrder).for('update');
+      held.give();
+      await mayCommit.given;
     });
-    expect(await refusalOf(accept(upperLimit('610')))).toMatchObject({
-      code: 'WRITE-001',
-      fields: [{ field: 'orderLineId', message: expect.stringContaining('no limits') }],
+    await held.given;
+    const finishes = finish();
+    await reachTheLock();
+    const dispensing = refusalOf(dispense('1'));
+    await reachTheLock();
+    mayCommit.give();
+    await holding;
+    await finishes;
+    expect(await dispensing).toMatchObject({ code: 'order_line_finished' });
+    expect(await storedDispensings()).toHaveLength(1);
+  });
+
+  describe('of a line that a lot attribute links', () => {
+    beforeEach(() =>
+      setLine({ roundedValue: null, linkAttributeKey: 'density', linkRule: 'multiply' }),
+    );
+
+    it('#1507 accepts no limit', async () => {
+      expect(await refusalOf(accept(upperLimit('610')))).toMatchObject({
+        code: 'WRITE-001',
+        fields: [{ field: 'orderLineId', message: expect.stringContaining('no limits') }],
+      });
     });
-    await finish();
+
+    it('#1507 stores the finish at any total', async () => {
+      await finish();
+      expect((await storedLines())[0]?.finishedAt).toBeInstanceOf(Date);
+    });
   });
 });
 

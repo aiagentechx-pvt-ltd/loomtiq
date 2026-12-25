@@ -22,7 +22,14 @@ import {
   variants,
   type PlaceKey,
 } from './recipe-command-fixture';
-import { database, home, insertRecipe, insertVersion, otherTenant } from './recipe-fixture';
+import {
+  database,
+  home,
+  insertOutput,
+  insertRecipe,
+  insertVersion,
+  otherTenant,
+} from './recipe-fixture';
 
 let recipeVersionId: string;
 
@@ -172,8 +179,8 @@ describe('saving a new order', () => {
 
   it('#1499 refuses a quantity that does not convert to the unit of the recipe', async () => {
     expect(await refusedSave({ quantity: { value: '5', unit: 'LTR' } })).toMatchObject({
-      code: 'WRITE-001',
-      fields: [{ field: 'quantity.unit' }],
+      code: 'order_quantity_unit_mismatch',
+      fields: [{ field: 'quantity.unit', message: expect.stringContaining('LTR, KGM') }],
     });
     expect(await save({ quantity: { value: '5000', unit: 'GRM' } })).toMatchObject({ version: 1 });
   });
@@ -211,9 +218,21 @@ describe('saving a new order', () => {
     expect(await refusedSave({ packedOutputs: [packedItem, again] })).toMatchObject({
       fields: [{ field: 'packedOutputs' }],
     });
-    const made = { itemId: items.made.id.toUpperCase(), quantity: pieces };
-    expect(await refusedSave({ packedOutputs: [made] })).toMatchObject({
+  });
+
+  it('#1499 refuses a packed item that is an output of the recipe already', async () => {
+    const withCoProduct = await asPlanner(async (tx) => {
+      const recipeId = await insertRecipe(tx, home(), { outputItemId: items.binder.id });
+      const id = await insertVersion(tx, home(), { recipeId, status: 'published' });
+      const coProduct = { role: 'co_product', itemId: items.packed.id } as const;
+      await insertOutput(tx, home(), { recipeVersionId: id, outputNumber: 2, ...coProduct });
+      return id;
+    });
+    const change = { itemId: items.binder.id, recipeVersionId: withCoProduct };
+    const inCapitals = { ...packedItem, itemId: items.packed.id.toUpperCase() };
+    expect(await refusedSave({ ...change, packedOutputs: [inCapitals] })).toMatchObject({
       code: 'order_output_repeated',
+      fields: [{ field: 'packedOutputs.0.itemId' }],
     });
   });
 

@@ -33,18 +33,18 @@ Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The modu
 
 ## Tables
 
-| Table                           | Holds                                                                                                                  |
-| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `recipe`                        | The item and variant a recipe makes. One recipe for each                                                               |
-| `recipe_version`                | A numbered version on one basis: by quantity, for a base batch, or by percentage. Its author made it                   |
-| `recipe_line`                   | A material of a version: a quantity or a percentage, as its version's basis says, and its tolerance                    |
-| `recipe_output`                 | What a version brings in, with the share of the batch or the quantity expected                                         |
-| `production_order`              | How much of one item is made, where, by when and from which recipe version                                             |
-| `production_order_line`         | The order's own copy of a recipe line, scaled: exact and rounded, with its limits, and who finished it                 |
-| `production_order_output`       | What an order is expected to bring in, packed pieces included. What it brought in is read from inventory               |
-| `production_order_status_event` | Append-only: every change of an order's status and every reversed posting, and at completion its yield and loss        |
-| `production_order_dispensing`   | Append-only: what was consumed against a line, by which movement, and every reversal of it                             |
-| `production_order_deviation`    | Append-only: each new limit accepted for a line, with its reason. The one with the highest id of each side is in force |
+| Table                           | Holds                                                                                                                      |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `recipe`                        | The item and variant a recipe makes. One recipe for each                                                                   |
+| `recipe_version`                | A numbered version on one basis: by quantity, for a base batch, or by percentage. Its author made it                       |
+| `recipe_line`                   | A material of a version: a quantity or a percentage, as its version's basis says, and its tolerance                        |
+| `recipe_output`                 | What a version brings in, with the share of the batch or the quantity expected                                             |
+| `production_order`              | How much of one item is made, where, by when and from which recipe version                                                 |
+| `production_order_line`         | The order's own copy of a recipe line, scaled: exact and rounded, with its limits, and who finished it                     |
+| `production_order_output`       | What an order is expected to bring in, packed pieces included. What it brought in is read from inventory                   |
+| `production_order_status_event` | Append-only: every change of an order's status and every reversed posting, and at the close its yield and loss             |
+| `production_order_dispensing`   | Append-only: what was consumed against a line, by which movement, and every reversal of it                                 |
+| `production_order_deviation`    | Append-only: each new limit accepted for a line, with its reason. The one with the highest number of each side is in force |
 
 Recipes belong to the tenant, orders to a branch. A draft's lines and outputs may be rewritten, so the recipe tables are not append-only: the recipe repository refuses a change to a published or retired version, and the order repository writes the lines and outputs of an order only while it is a draft. The database does not.
 
@@ -77,7 +77,7 @@ The host gives the module its lookups (`application/ports.ts`), because producti
 
 - **Limits** (`domain/judge-dispensing.ts`): the percentages of a line applied to its rounded quantity, and cut inwards to the decimals of the item. Ten pieces with 15 percent either way are 9 to 11. An accepted deviation replaces one limit. The total dispensed is judged, never one dispensing alone.
 - **Yield and loss** (`domain/yield-and-loss.ts`): the yield is a percentage for each output. The loss is the bulk consumed beyond what the pieces should have taken, and is below zero when they took less. Neither posts stock.
-- **A bulk line in another unit** is compared through the value of each lot that was packed: a mass per volume, such as kilograms per litre, or a mass per area. If one lot has no value, zero, or a value of anything else, there is no figure at all.
+- **Packing is compared for each bulk lot alone.** A bulk line in another unit is compared through the value of the lot: a mass per volume, such as kilograms per litre, or a mass per area. A lot that has no value, zero, or a value of anything else gets no figure; the other lots do.
 
 ## Saving an order
 
@@ -133,9 +133,9 @@ A store may issue against the request of an order in inventory's own screen. `no
 `POST /v1/production/orders/accept-deviation` gives one line a new lower or upper limit, with a reason. It moves no stock. What it was accepted for is dispensed or finished afterwards.
 
 - The newest limit of each side is in force. A new upper limit leaves the lower one as it is, and the other way round. Every row is kept as it was written.
-- A new limit that would leave the lower one above the upper one is refused with `order_line_limits_reversed`.
+- A new limit that would put the lower limit above the upper one is refused with `order_line_limits_reversed`.
 - An upper limit below what is dispensed already is accepted: nothing more can be dispensed then.
-- The limit must come out exactly in the base unit of the item. A line that is linked by a lot attribute has no limits, so it takes none.
+- The limit must come out exactly in the base unit of the item, with no more decimals than the item has. A line that is linked by a lot attribute has no limits, so it takes none.
 - The caller needs `production.dispensing.approve`, and cannot dispense against the line while the limit is in force.
 
 ## Finishing a line
@@ -143,7 +143,7 @@ A store may issue against the request of an order in inventory's own screen. `no
 `POST /v1/production/orders/finish-line` stores who finished the line and when. Nothing more is dispensed against it, and it takes no new limit. The order keeps its status.
 
 - A line below its lower limit is refused with `order_line_below_limit`. Accept a lower limit first, or dispense the rest.
-- Only the lower limit is judged. The upper one was judged with every dispensing.
+- Only the lower limit is judged. The upper one was judged with every dispensing, so an upper limit lowered afterwards does not stop the finish.
 - The caller needs `production.dispensing.save`. Whoever accepted a limit of the line may finish it.
 
 Both need an order that is released or in progress, and a line that is not finished.
