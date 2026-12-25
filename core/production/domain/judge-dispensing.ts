@@ -15,7 +15,7 @@ interface Deviation {
 }
 
 /** An order line as it is judged. Every quantity is in the base unit of its item. */
-interface JudgedLine {
+export interface JudgedLine {
   readonly lineNumber: number;
   /** What the line asks for. Null on a linked line, which has no limits: only a lot's value gives its base quantity. */
   readonly rounded: Quantity | null;

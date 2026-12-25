@@ -1,4 +1,5 @@
 import type { AuditedRow } from '@loomtiq/write';
+import type { DispensingRow } from '../infra/dispensing-repository';
 import type { OrderContent, OrderLineRow, OrderOutputRow } from '../infra/order-repository';
 import { auditedInsertOrDelete, type AuditedValues } from './audited-row';
 import { plainFigure } from './plain-figure';
@@ -58,4 +59,19 @@ export const auditedLines = (lines: readonly OrderLineRow[]): AuditedRow[] =>
         link_rule: line.linkRule,
       },
     ),
+  );
+
+export const auditedDispensing = ({ id, branchId, ...dispensing }: DispensingRow): AuditedRow =>
+  auditedInsertOrDelete(
+    { entity: 'production_order_dispensing', entityId: id, branchId, action: 'insert' },
+    {
+      order_id: dispensing.orderId,
+      order_line_id: dispensing.orderLineId,
+      stock_key_id: dispensing.stockKeyId,
+      lot_id: dispensing.lotId,
+      quantity_value: plainFigure(dispensing.quantityValue),
+      quantity_unit: dispensing.quantityUnit,
+      movement_id: dispensing.movementId,
+      reverses_id: dispensing.reversesId,
+    },
   );

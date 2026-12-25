@@ -1,4 +1,9 @@
-import { documentNumberErrors, productionOrderErrors, recipeErrors } from '@loomtiq/contracts';
+import {
+  documentNumberErrors,
+  productionFloorErrors,
+  productionOrderErrors,
+  recipeErrors,
+} from '@loomtiq/contracts';
 import {
   WriteError,
   WriteErrorCode,
@@ -17,6 +22,7 @@ const setupErrors = {
 export type ProductionError =
   | (typeof recipeErrors)[keyof typeof recipeErrors]
   | (typeof productionOrderErrors)[keyof typeof productionOrderErrors]
+  | (typeof productionFloorErrors)[keyof typeof productionFloorErrors]
   | typeof documentNumberErrors.numberTaken
   | (typeof setupErrors)[keyof typeof setupErrors];
 
@@ -45,6 +51,21 @@ const STATUS_CODE: Record<ProductionError['code'], WriteErrorCode> = {
   order_already_started: WriteErrorCode.conflict,
   order_main_output_not_reported: WriteErrorCode.conflict,
   order_output_not_settled: WriteErrorCode.conflict,
+  order_line_not_found: WriteErrorCode.notFound,
+  order_line_finished: WriteErrorCode.conflict,
+  order_line_stock_mismatch: WriteErrorCode.invalid,
+  order_stock_held: WriteErrorCode.conflict,
+  order_stock_expired: WriteErrorCode.conflict,
+  order_line_above_limit: WriteErrorCode.conflict,
+  order_line_below_limit: WriteErrorCode.conflict,
+  order_deviation_accepted_by_self: WriteErrorCode.invalid,
+  order_line_limits_reversed: WriteErrorCode.invalid,
+  order_extra_reason_unknown: WriteErrorCode.invalid,
+  order_output_mismatch: WriteErrorCode.invalid,
+  order_leftover_too_much: WriteErrorCode.conflict,
+  order_leftover_unit_mismatch: WriteErrorCode.invalid,
+  order_posting_mismatch: WriteErrorCode.invalid,
+  order_output_under_inspection: WriteErrorCode.conflict,
   number_taken: WriteErrorCode.conflict,
   port_not_wired: WriteErrorCode.conflict,
 };

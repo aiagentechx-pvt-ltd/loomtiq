@@ -2,10 +2,20 @@ import {
   allocateCommand,
   cancelMaterialRequestCommand,
   issueAgainstRequestCommand,
+  openingBalanceCommand,
+  readStock,
   receiveStockCommand,
+  setTrackingDimensionsCommand,
   type InventoryPorts,
 } from '@loomtiq/inventory';
-import { createPlace, inventoryPorts, runInInventory, TODAY } from './inventory-fixture';
+import {
+  createPlace,
+  inventoryPorts,
+  inventoryReader,
+  readPorts,
+  runInInventory,
+  TODAY,
+} from './inventory-fixture';
 import { releaseNewOrder, type Wired } from './order-command-fixture';
 import { branchOf } from './order-fixture';
 import { items } from './recipe-command-fixture';
@@ -78,3 +88,36 @@ export const cancelInStore = (request: { materialRequestId: string; expectedVers
     ...request,
     reasonCode: 'not_needed',
   });
+
+/** Keeps an item by lot, and in drums when it is said. Do this before the item has stock. */
+export async function trackByLot(itemId: string, { inDrums = false } = {}): Promise<void> {
+  const policy = { itemId, lotTracked: true, expiryRequired: false, handlingUnitTracked: inDrums };
+  await runInInventory(setTrackingDimensionsCommand, policy);
+}
+
+/** Puts kilograms of an item down at a place, as its opening balance, and gives the stock key. */
+export async function putDown(
+  itemId: string,
+  toLocationId: string,
+  line: { value: string; status?: string; lot?: object; handlingUnit?: object },
+): Promise<string> {
+  const { value, ...rest } = line;
+  const command = openingBalanceCommand({ branchId: branchOf(home()), ports: inventoryPorts });
+  const before = await stockAt(toLocationId);
+  await runInInventory(command, {
+    businessDate: TODAY,
+    lines: [{ itemId, variantId: null, quantity: kilograms(value), toLocationId, ...rest }],
+  });
+  const known = new Set(before.map(({ stockKeyId }) => stockKeyId));
+  const added = (await stockAt(toLocationId)).find(({ stockKeyId }) => !known.has(stockKeyId));
+  if (added === undefined) {
+    throw new Error('the opening balance made no new stock key');
+  }
+  return added.stockKeyId;
+}
+
+/** What lies at a place now. */
+export async function stockAt(locationId: string) {
+  const { rows } = await readStock(inventoryReader(), readPorts, { locationId });
+  return rows;
+}

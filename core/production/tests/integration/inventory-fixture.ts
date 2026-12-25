@@ -5,17 +5,20 @@ import {
   applyItemChange,
   cancelMaterialRequestCommand,
   createLocationCommand,
+  describeStockLines,
   lockMaterialRequests,
+  productionReportCommand,
   permissions as inventoryPermissions,
   raiseMaterialRequestCommand,
   readMaterialRequest,
   readMaterialRequestInTransaction,
   readMaterialRequests,
   type InventoryPorts,
+  type InventoryReadPorts,
 } from '@loomtiq/inventory';
 import { saveSeries } from '@loomtiq/numbering';
 import { executeCommand, type CommandDefinition } from '@loomtiq/write';
-import type { HeldRequest, ProductionPorts } from '../../index';
+import type { HeldRequest, ProductionPorts, StockRecord } from '../../index';
 import { asPlanner, branchOf } from './order-fixture';
 import { author, catalogue, items, ports, variants } from './recipe-command-fixture';
 import { database, home } from './recipe-fixture';
@@ -52,7 +55,18 @@ export const inventoryPorts: InventoryPorts = {
   entryDecimals: async (_tx, { unitCodes }) =>
     new Map(unitCodes.map((unitCode) => [unitCode, { kind: 'not_listed' }])),
   branchToday: async () => TODAY,
-  trackingDefinitions: () => ({ attributes: [], handlingUnitTypes: [] }),
+  trackingDefinitions: () => ({
+    attributes: [],
+    handlingUnitTypes: [
+      {
+        key: 'type_drum',
+        messageKey: 'inventory.handlingUnit.type.drum',
+        maxContentKeys: 1,
+        mayContain: [],
+        requiredAttributes: [],
+      },
+    ],
+  }),
 };
 
 const stamp = () => ({
@@ -127,15 +141,21 @@ const seedSeries = (documentType: string, prefix: string) =>
     await saveSeries(tx, { tenantId, actorId, companyId, documentType, prefix, template });
   });
 
-/** Every material request inventory has, with its lines. */
-export async function storedRequests(): Promise<MaterialRequest[]> {
+export const readPorts: InventoryReadPorts = {
+  unitCodes: async () => codesByUnitId,
+  stockStates: () => ({ labels: [], rules: [] }),
+};
+
+/** Reads inventory as the planner. */
+export function inventoryReader() {
   const { tenantId, id: userId, assignment } = author();
   const { app: db, resolver } = database;
-  const reader = { db, resolver, auth: { tenantId, userId, assignment } };
-  const readPorts = {
-    unitCodes: async () => codesByUnitId,
-    stockStates: () => ({ labels: [], rules: [] }),
-  };
+  return { db, resolver, auth: { tenantId, userId, assignment } };
+}
+
+/** Every material request inventory has, with its lines. */
+export async function storedRequests(): Promise<MaterialRequest[]> {
+  const reader = inventoryReader();
   const { rows } = await readMaterialRequests(reader, {});
   const found = await Promise.all(
     rows.map(({ materialRequestId }) => readMaterialRequest(reader, readPorts, materialRequestId)),
@@ -152,6 +172,18 @@ async function holdMaterialRequest(tx: AppDatabase, requestId: string): Promise<
   const { materialRequestId, number, version, state, lines } = held;
   const hasIssues = lines.some(({ issued }) => issued.value !== '0');
   return { materialRequestId, number, version, isOpen: state === 'open', hasIssues };
+}
+
+/** No lot has an expiry date here: a test that needs one gives it. */
+async function lookupStock(tx: AppDatabase, stockKeyIds: readonly string[]) {
+  const lines = await describeStockLines(tx, readPorts, stockKeyIds);
+  return new Map(
+    lines.map(({ stockKeyId: id, branchId, item, variant, location, status, lot }) => {
+      const what = { itemId: item.id, variantId: variant?.id ?? null, placeId: location.id };
+      const lotOf = { lotId: lot?.id ?? null, lotCode: lot?.code ?? null, expiresOn: null };
+      return [id, { id, branchId, ...what, status, ...lotOf } satisfies StockRecord];
+    }),
+  );
 }
 
 /** Inventory with the items, a production place and the number series, and production wired to it as a host does. */
@@ -181,6 +213,9 @@ export async function wiredToInventory({ hasOrderSeries = true } = {}): Promise<
       businessDateOf: async () => TODAY,
       raiseMaterialRequest: ({ executeNested, branchId, command }) =>
         executeNested(raiseMaterialRequestCommand({ branchId, ports: inventoryPorts }), command),
+      lookupStock,
+      reportProduction: ({ executeNested, branchId, command }) =>
+        executeNested(productionReportCommand({ branchId, ports: inventoryPorts }), command),
       holdMaterialRequest,
       cancelMaterialRequest: ({ executeNested, branchId, command }) =>
         executeNested(cancelMaterialRequestCommand({ branchId }), command),

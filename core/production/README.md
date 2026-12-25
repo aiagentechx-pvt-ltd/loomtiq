@@ -6,7 +6,7 @@ Other modules import only `index.ts` (`@loomtiq/production`).
 
 Migrations live in `infra/migrations` and are applied by the platform migration runner. See `platform/db/README.md`.
 
-Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The module has its permissions and the tables of recipes and orders so far. It saves, publishes and retires recipe versions, and saves, releases and cancels orders; the other commands and the screens come in later tasks.
+Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The module has its permissions and the tables of recipes and orders so far. It saves, publishes and retires recipe versions, saves, releases and cancels orders, and dispenses materials; the other commands and the screens come in later tasks.
 
 ## Glossary
 
@@ -116,6 +116,17 @@ A store may issue against the request of an order in inventory's own screen. `no
 - The first issue writes the event `first_issue` with the movement and the person. Later ones change nothing.
 - An issue for an order that is completed, closed or cancelled is refused, and nothing is issued.
 - A request that serves no production order is ignored.
+
+## Dispensing against a line
+
+`POST /v1/production/orders/dispense` consumes a weighed or counted quantity from stock at the production place of the order, against one line. Inventory posts it as a production report with the order as its source document. What is left stays where it is, also in a drum or another handling unit.
+
+- **The total of the line is judged, not the single weight:** its dispensings, less their reversals, and this one. A total above the upper limit is refused. A limit that somebody accepted replaces the line's own, and that person cannot dispense against the line.
+- Stock on hold is refused whatever the reason, and so is a lot after its last day. That day is compared with today at the branch, not with the date in the request.
+- The stock must be of the item and variant of the line. Any stock at the production place may be used, also what was brought for another order there.
+- A quantity in another unit must come out exactly in the base unit of the item: grams into kilograms do, most pounds do not. The person then enters it in the base unit.
+- A line that is linked by a lot attribute has no limits: its dispensings are only added up.
+- The caller needs `production.dispensing.save`, and inventory's `inventory.production.save`.
 
 ## Permissions
 
