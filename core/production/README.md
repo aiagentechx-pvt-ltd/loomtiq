@@ -61,7 +61,7 @@ Recipes belong to the tenant, orders to a branch. A draft's lines and outputs ma
 
 `GET /v1/production/recipes` lists the recipes, the newest first, with the newest version of each and the newest that orders may use. The status filter finds a recipe by any of its versions. `GET /v1/production/recipes/{recipeId}` gives one recipe with every version. Items that are inactive by now are still named.
 
-The host gives the module its lookups (`application/ports.ts`), because production does not import master data. Both answer inactive records too.
+The host gives the module its lookups (`application/ports.ts`), because production does not import master data. They answer inactive records too.
 
 ## Scaling and rounding
 
@@ -84,7 +84,7 @@ The host gives the module its lookups (`application/ports.ts`), because producti
 `POST /v1/production/orders` saves an order of the active branch as a draft: what it makes, how much, at which production place, by when, from which recipe version, and the items it is packed in. It has no number until its release. Anyone with `production.order.save` may write a draft over; a released order never changes.
 
 - The recipe version must be published and make this item and variant. It cannot be retired while the save runs.
-- The quantity may be in any unit that converts to the unit of the recipe. Pieces of a packed item are counted in its own base unit alone, such as pieces, bags or boxes, and never in a weight.
+- The quantity may be in any unit that converts to the unit of the recipe, and has no more decimals than that unit takes: no half pieces. Pieces of a packed item are counted in its own base unit alone, such as pieces, bags or boxes, and never in a weight.
 - The packed items are numbered after the outputs of the recipe, which join them at the release.
 - A new order gets the event `saved`. An edit has no event; the audit shows it field by field.
 - An order of another branch is not found, also by someone who works in both.

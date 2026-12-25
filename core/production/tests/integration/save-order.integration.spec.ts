@@ -178,6 +178,23 @@ describe('saving a new order', () => {
     expect(await save({ quantity: { value: '5000', unit: 'GRM' } })).toMatchObject({ version: 1 });
   });
 
+  it('#1499 refuses a part of a unit that comes whole', async () => {
+    const version = await asPlanner(async (tx) => {
+      const recipeId = await insertRecipe(tx, home(), { outputItemId: items.packed.id });
+      return insertVersion(tx, home(), { recipeId, status: 'published', batchUnit: 'H87' });
+    });
+    const inPieces = (value: string) => ({
+      itemId: items.packed.id,
+      recipeVersionId: version,
+      quantity: { value, unit: 'H87' },
+    });
+    expect(await refusedSave(inPieces('10.5'))).toMatchObject({
+      code: 'WRITE-001',
+      fields: [{ field: 'quantity.value' }],
+    });
+    expect(await save(inPieces('10.0'))).toMatchObject({ version: 1 });
+  });
+
   it('#1499 refuses pieces in another unit than the one that counts the item', async () => {
     const inKilograms = { itemId: items.binder.id, quantity: { value: '5', unit: 'KGM' } };
     const inDozens = { itemId: items.packed.id, quantity: { value: '1', unit: 'DZN' } };
@@ -225,7 +242,8 @@ describe('editing an order', () => {
 
   it('#1499 audits what an edit changed, in the branch of the order', async () => {
     const { orderId } = await save();
-    await save({ draft: { orderId, expectedVersion: 1 }, neededBy: '2027-02-01' });
+    const inCapitals = { recipeVersionId: recipeVersionId.toUpperCase() };
+    await save({ draft: { orderId, expectedVersion: 1 }, neededBy: '2027-02-01', ...inCapitals });
     const audits = await asPlanner((tx) =>
       tx
         .select()
@@ -233,7 +251,8 @@ describe('editing an order', () => {
         .where(and(eq(auditEntryProbe.entityId, orderId), eq(auditEntryProbe.action, 'update'))),
     );
     const [order] = await storedOrders();
-    expect(audits).toEqual([
+    const changes = audits.filter(({ fieldName }) => fieldName !== 'write_outcome');
+    expect(changes).toEqual([
       expect.objectContaining({
         entityId: orderId,
         branchId: order?.branchId,

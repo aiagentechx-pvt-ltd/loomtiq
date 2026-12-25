@@ -12,7 +12,7 @@ type Line = SaveRecipeVersionCommand['lines'][number];
 type BasisProblem = ReturnType<typeof recipeBasisProblems>[number];
 
 /** As the database gives ids back, so that they compare: a client may send capitals. */
-const storedId = (id: string) => id.toLowerCase();
+export const storedId = (id: string) => id.toLowerCase();
 
 export const storedRef = ({ itemId, variantId }: { itemId: string; variantId: string | null }) => ({
   itemId: storedId(itemId),

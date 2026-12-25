@@ -4,14 +4,16 @@ import {
   type SaveProductionOrderCommand,
 } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
+import { parseDecimal } from '@loomtiq/decimal';
 import { isKnownUnit, unitInfo } from '@loomtiq/quantity';
 import { WriteError, WriteErrorCode, writeErrorMessage } from '@loomtiq/write';
 import { convertsTo } from '../domain/exact-conversion';
 import type { OrderContent, PackedOutput } from '../infra/order-repository';
 import { holdVersionWithRecipe, outputsOf } from '../infra/recipe-queries';
+import type { RecipeOutputRow } from '../infra/recipe-repository';
 import { itemText, requireUsableItems } from './item-lookup';
 import type { ItemRecord, ProductionPorts } from './ports';
-import { storedRef } from './recipe-content';
+import { storedId, storedRef } from './recipe-content';
 import { ProductionRefusal, requirePort } from './refusal';
 
 interface CheckedOrder {
@@ -86,6 +88,43 @@ function assertPackedOnce(packed: readonly PackedOutput[]): void {
   }
 }
 
+/** A published version never changes, so a packed item that is not an output now is none at the release. */
+function assertNoneOfRecipe(
+  packed: readonly PackedOutput[],
+  recipeOutputs: readonly RecipeOutputRow[],
+): void {
+  const ofRecipe = new Set(recipeOutputs.map(itemText));
+  for (const [index, output] of packed.entries()) {
+    if (ofRecipe.has(itemText(output))) {
+      throw new ProductionRefusal(
+        productionOrderErrors.outputRepeated,
+        `packedOutputs.${index}.itemId`,
+        itemText(output),
+      );
+    }
+  }
+}
+
+/** The recipe can be scaled to it, and it has no part of a unit that comes whole, such as half a piece. */
+function assertQuantityFits(
+  { quantityValue, quantityUnit }: OrderContent,
+  batchUnit: string,
+): void {
+  if (!convertsTo(quantityUnit, batchUnit)) {
+    refuseField(
+      'quantity.unit',
+      `${quantityUnit} does not convert to ${batchUnit}, the unit of the recipe.`,
+    );
+  }
+  const decimals = isKnownUnit(quantityUnit) ? unitInfo(quantityUnit).decimals : null;
+  if (decimals !== null && parseDecimal(quantityValue).decimalPlaces() > decimals) {
+    refuseField(
+      'quantity.value',
+      `${quantityUnit} takes at most ${decimals} decimals, and ${quantityValue} has more.`,
+    );
+  }
+}
+
 /** What the request says, as the tables hold it, once every id and unit in it is known to be usable. */
 export async function checkedOrderOf(
   tx: AppDatabase,
@@ -96,17 +135,12 @@ export async function checkedOrderOf(
     ...storedRef(input),
     quantityValue: input.quantity.value,
     quantityUnit: input.quantity.unit,
-    productionPlaceId: input.productionPlaceId.toLowerCase(),
+    productionPlaceId: storedId(input.productionPlaceId),
     neededBy: input.neededBy,
-    recipeVersionId: input.recipeVersionId,
+    recipeVersionId: storedId(input.recipeVersionId),
   };
   const version = await requirePublishedVersion(tx, content);
-  if (!convertsTo(content.quantityUnit, version.batchUnit)) {
-    refuseField(
-      'quantity.unit',
-      `${content.quantityUnit} does not convert to ${version.batchUnit}, the unit of the recipe.`,
-    );
-  }
+  assertQuantityFits(content, version.batchUnit);
   const recipeOutputs = await outputsOf(tx, [version.id]);
   const packedOutputs = input.packedOutputs.map(({ quantity, ...item }, index) => ({
     ...storedRef(item),
@@ -116,16 +150,7 @@ export async function checkedOrderOf(
     expectedUnit: quantity.unit,
   }));
   assertPackedOnce(packedOutputs);
-  const ofRecipe = new Set(recipeOutputs.map(itemText));
-  const repeated = packedOutputs.findIndex((packed) => ofRecipe.has(itemText(packed)));
-  const repeatedOutput = packedOutputs[repeated];
-  if (repeatedOutput !== undefined) {
-    throw new ProductionRefusal(
-      productionOrderErrors.outputRepeated,
-      `packedOutputs.${repeated}.itemId`,
-      itemText(repeatedOutput),
-    );
-  }
+  assertNoneOfRecipe(packedOutputs, recipeOutputs);
   const refs = [
     { ...content, field: 'itemId' },
     ...packedOutputs.map((packed, index) => ({

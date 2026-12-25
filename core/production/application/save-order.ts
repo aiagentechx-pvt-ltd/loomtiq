@@ -37,9 +37,7 @@ export function saveOrderCommand(
     resultSchema: saveProductionOrderResultSchema,
     handle: async ({ tx, input, actor, stamp }) => {
       const { commandId } = input;
-      const current =
-        input.draft &&
-        (await takeDraftOrder(tx, branchId, { ...input.draft, field: 'draft.orderId' }));
+      const current = input.draft && (await takeDraftOrder(tx, branchId, input.draft));
       const { content, packedOutputs } = await checkedOrderOf(tx, input, options);
       const id = current?.id ?? uuidv7();
       const draft = { id, branchId, content, packedOutputs, stamp };
@@ -56,6 +54,7 @@ export function saveOrderCommand(
         };
       }
       const replaced = await overwriteDraftOrder(tx, { ...draft, readVersion: current.version });
+      // `takeDraftOrder` holds the lock, so this is only for a caller that skipped it.
       if (replaced === 'refused') {
         throw new Error(`Order ${id} changed while this command held it.`);
       }
