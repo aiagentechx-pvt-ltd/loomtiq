@@ -4,6 +4,7 @@ import { Button, InlineAlert, Stack, StatusChip } from '@loomtiq/ui/form';
 import { PageFrame, useMessages, type Crumb, type PageFrameProps } from '@loomtiq/ui/shell';
 import { ReceivingActionError, SavedStamp } from './receiving-actions';
 import type { ReceivingSession } from './receiving-session';
+import { ShortLifeStep } from './short-life-step';
 import { ReviewConfirmCards } from './review-confirm-cards';
 import { ReviewDecisionsCard } from './review-decisions-card';
 import { ReviewTiles } from './review-tiles';
@@ -94,6 +95,7 @@ export function ReceivingReview(props: {
       <Stack>
         <ReceivingConfirmedAlert session={session} ref={confirmedRef} />
         <ReceivingActionError session={session} />
+        <ShortLifeStep session={session} />
         <ReceivingApprovalHint session={session} canApprove={props.canApprove} />
         {props.progress}
         <ReviewTiles draft={props.draft} packages={props.packages.state} />

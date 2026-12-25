@@ -35,6 +35,7 @@ function lineOf(args: { counted: string; discrepancies?: DiscrepancyDraft[] }): 
     openQuantity: quantity,
     countedValue: args.counted,
     lotCode: '',
+    savedLot: null,
     toLocationId: 'loc-1',
     declaredUnits: [],
     discrepancies: args.discrepancies ?? [],

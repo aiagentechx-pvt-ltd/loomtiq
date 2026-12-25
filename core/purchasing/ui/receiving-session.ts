@@ -17,16 +17,13 @@ import {
   type DraftHandles,
 } from './receiving-actions-logic';
 import { usePhotoList, type PhotoList } from './photo-picker';
-import {
-  applyDraft,
-  discrepancyPhotoCount,
-  linesFromExpected,
-  withTolerance,
-} from './receiving-draft';
+import { applyDraft, discrepancyPhotoCount, linesFromExpected } from './receiving-draft';
+import { lineEditors } from './receiving-line-editors';
 import type { ReceivingLineState } from './receiving-line';
+import type { ShortLifeRefusal } from './short-life-refusal';
 import { useReceivingUiState, type ReceivingView } from './receiving-ui-state';
 import { useReviewState } from './receiving-view-effects';
-import { withDisposition, type DiscrepancyDisposition } from './review-decision-rows';
+import type { DiscrepancyDisposition } from './review-decision-rows';
 
 type ReceivingLoadState =
   | { kind: 'loading' }
@@ -65,6 +62,8 @@ export interface ReceivingSession {
   draftDiscarded: boolean;
   busy: boolean;
   actionError: string | null;
+  /** The lines the last confirm was refused for because of short life; null for none. */
+  shortLifeRefusal: ShortLifeRefusal | null;
   confirmedNumber: string | null;
   discardOpen: boolean;
   discardReason: string;
@@ -90,6 +89,8 @@ export interface ReceivingSession {
   ) => void;
   saveDraft: () => Promise<string | null>;
   confirmReceipt: () => Promise<void>;
+  /** Confirms again, accepting the lines `shortLifeRefusal` names and those accepted before them. */
+  confirmShortLife: () => Promise<void>;
   discardDraft: () => Promise<void>;
   /** Saves the draft when something changed, then shows the review page. A refused save keeps the receiving page and says why. */
   openReview: () => Promise<void>;
@@ -152,6 +153,13 @@ function useLoadedReceiving(
   return { loadState, draft, lines, setLines, reload: () => setLoadCount((count) => count + 1) };
 }
 
+function draftWords(t: ReturnType<typeof useMessages>) {
+  return {
+    invalidQuantity: t('purchasing.receiving.invalidQuantity'),
+    reasonsMissingText: (packages: string) => t('purchasing.packages.confirmRefused', { packages }),
+  };
+}
+
 function draftHandlesFor(args: {
   api: PurchasingReceivingApi;
   loaded: {
@@ -185,6 +193,7 @@ function draftHandlesFor(args: {
     },
     setBusy: args.ui.setBusy,
     setActionError: args.ui.setActionError,
+    setShortLifeRefusal: args.ui.setShortLifeRefusal,
     setGoodsReceiptId: args.ui.setGoodsReceiptId,
     setVersion: args.ui.setVersion,
     setLines: args.loaded.setLines,
@@ -192,15 +201,48 @@ function draftHandlesFor(args: {
   };
 }
 
-function sessionCommands(args: {
+interface ConfirmCommandArgs {
   loadState: ReceivingLoadState;
   draftHandles: (expected: ExpectedReceiptDetail) => DraftHandles;
   ui: ReturnType<typeof useReceivingUiState>;
   onConfirmed: (goodsReceiptId: string) => void;
-  loadError: string;
-  reload: () => void;
-  setView: (view: ReceivingView) => void;
-}) {
+}
+
+/** The first confirm, and the one that accepts the lines it was refused for because of short life. */
+function confirmCommands({ loadState, draftHandles, ui, onConfirmed }: ConfirmCommandArgs) {
+  async function confirmAccepting(acceptedLineIds: readonly string[], confirmCommandId: string) {
+    if (loadState.kind !== 'ready') return;
+    await runConfirm({
+      handles: draftHandles(loadState.value.expected),
+      confirmCommandId,
+      acceptedLineIds,
+      confirmLock: ui.confirmLock,
+      confirmedOnce: ui.confirmedOnce,
+      onConfirmed,
+      setConfirmedOnce: ui.setConfirmedOnce,
+    });
+  }
+  return {
+    confirmReceipt: () => confirmAccepting([], ui.confirmCommandId),
+    confirmShortLife: async () => {
+      const { shortLifeRefusal, shortLifeIntent } = ui;
+      if (shortLifeRefusal === null || ui.busy) return;
+      const accepted = [
+        ...shortLifeRefusal.acceptedLineIds,
+        ...shortLifeRefusal.lines.map(({ lineId }) => lineId),
+      ];
+      await confirmAccepting(accepted, shortLifeIntent.commandIdFor(accepted.join()));
+    },
+  };
+}
+
+function sessionCommands(
+  args: ConfirmCommandArgs & {
+    loadError: string;
+    reload: () => void;
+    setView: (view: ReceivingView) => void;
+  },
+) {
   async function saveWith(run: (handles: DraftHandles) => Promise<string | null>) {
     if (args.loadState.kind !== 'ready') {
       args.ui.setActionError(args.loadError);
@@ -211,6 +253,7 @@ function sessionCommands(args: {
   return {
     reload: () => {
       args.ui.setActionError(null);
+      args.ui.setShortLifeRefusal(null);
       args.ui.setSavedAt(null);
       args.ui.setSavedDraft(null);
       args.ui.setDraftDiscarded(false);
@@ -223,17 +266,7 @@ function sessionCommands(args: {
       args.setView('review');
     },
     closeReview: () => args.setView('work'),
-    confirmReceipt: async () => {
-      if (args.loadState.kind !== 'ready') return;
-      await runConfirm({
-        handles: args.draftHandles(args.loadState.value.expected),
-        confirmCommandId: args.ui.confirmCommandId,
-        confirmLock: args.ui.confirmLock,
-        confirmedOnce: args.ui.confirmedOnce,
-        onConfirmed: args.onConfirmed,
-        setConfirmedOnce: args.ui.setConfirmedOnce,
-      });
-    },
+    ...confirmCommands(args),
     discardDraft: async () => {
       if (args.loadState.kind !== 'ready') {
         args.ui.setDiscardOpen(false);
@@ -246,41 +279,6 @@ function sessionCommands(args: {
       });
     },
   };
-}
-
-function lineEditors(
-  lines: ReceivingLineState[],
-  setLines: (update: (current: ReceivingLineState[]) => ReceivingLineState[]) => void,
-  clearDiscrepancy: () => void,
-) {
-  function updateLine(next: ReceivingLineState) {
-    const updated = withTolerance(next);
-    setLines((current) =>
-      current.map((line) =>
-        line.purchaseOrderLineId === updated.purchaseOrderLineId ? updated : line,
-      ),
-    );
-  }
-  function addDiscrepancy(lineId: string, discrepancy: DiscrepancyDraft) {
-    const current = lines.find((line) => line.purchaseOrderLineId === lineId);
-    if (!current) return;
-    updateLine({ ...current, discrepancies: [...current.discrepancies, discrepancy] });
-    clearDiscrepancy();
-  }
-  function setDisposition(
-    lineId: string,
-    discrepancyIndex: number,
-    disposition: DiscrepancyDisposition,
-  ) {
-    setLines((current) =>
-      current.map((line) =>
-        line.purchaseOrderLineId === lineId
-          ? withDisposition(line, discrepancyIndex, disposition)
-          : line,
-      ),
-    );
-  }
-  return { updateLine, addDiscrepancy, setDisposition };
 }
 
 function photoRoomForDiscrepancy(onDiscrepancies: number, onReceipt: number): number {
@@ -369,8 +367,7 @@ export function useReceivingSession(args: {
         expected,
         ui,
         savedDraft,
-        invalidQuantity: t('purchasing.receiving.invalidQuantity'),
-        reasonsMissingText: (packages) => t('purchasing.packages.confirmRefused', { packages }),
+        ...draftWords(t),
         photos: receiptPhotos,
         closeReview: () => setView('work'),
       }),
@@ -393,6 +390,7 @@ export function useReceivingSession(args: {
     draftDiscarded: ui.draftDiscarded,
     busy: ui.busy,
     actionError: ui.actionError,
+    shortLifeRefusal: ui.shortLifeRefusal,
     confirmedNumber: ui.confirmedNumber,
     discardOpen: ui.discardOpen,
     discardReason: ui.discardReason,
@@ -403,7 +401,7 @@ export function useReceivingSession(args: {
     setDiscrepancyLineId: ui.setDiscrepancyLineId,
     setDiscardOpen: ui.setDiscardOpen,
     setDiscardReason: ui.setDiscardReason,
-    ...lineEditors(loaded.lines, loaded.setLines, () => ui.setDiscrepancyLineId(null)),
+    ...lineEditors(loaded.lines, loaded.setLines, ui),
     ...commands,
   };
 }
