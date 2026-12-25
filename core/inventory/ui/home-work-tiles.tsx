@@ -56,7 +56,7 @@ export function HomeWorkTiles({ work, ...props }: HomeWorkTilesProps) {
       <WorkTile
         labelKey="inventory.home.work.putAway.label"
         read={work.putAway}
-        figuresOf={(counts) => ({
+        figuresOf={({ counts }) => ({
           value: String(counts.released),
           detail: t('inventory.home.work.putAway.detail', {
             toInspection: counts.to_inspection,
