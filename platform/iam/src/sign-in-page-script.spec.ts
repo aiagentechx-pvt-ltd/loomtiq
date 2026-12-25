@@ -3,9 +3,10 @@ import { renderSignInPage, type SignInPageOptions } from './sign-in-page.js';
 
 type SignInAnswer = { status: number; body: unknown };
 
-/** Opens the page in a frame of its own, with its script running, the server's answer to a sign-in, and the query of its address. */
+/** Opens the page in a frame of its own, with its script running and the server's answer to a sign-in. */
 function openPage(options: Partial<SignInPageOptions>, answer: SignInAnswer, query = ''): Document {
   const frame = document.createElement('iframe');
+  // The page is written into a blank frame, so its script reads `?reason=` from the frame's own address.
   frame.src = `about:blank${query}`;
   document.body.replaceChildren(frame);
   const page = frame.contentDocument;

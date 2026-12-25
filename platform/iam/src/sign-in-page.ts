@@ -177,6 +177,7 @@ const formCss = `
     }
     .field:focus-within .field-box { border-color: var(--lq-color-focus); box-shadow: 0 0 0 1px var(--lq-color-focus), 0 0 0 4px var(--lq-color-focus-ring); }
     .field.bad .field-box { border-color: var(--lq-color-error); box-shadow: 0 0 0 1px var(--lq-color-error); }
+    /* The error rule above replaces the focus shadow, so an error field with the focus draws both: the error edge, then the focus ring outside it. */
     .field.bad:focus-within .field-box { box-shadow: 0 0 0 1px var(--lq-color-error), 0 0 0 3px var(--lq-color-focus), 0 0 0 6px var(--lq-color-focus-ring); }
     .field-icon { flex: none; width: 18px; height: 18px; color: var(--lq-color-text-secondary); }
     .field input {
