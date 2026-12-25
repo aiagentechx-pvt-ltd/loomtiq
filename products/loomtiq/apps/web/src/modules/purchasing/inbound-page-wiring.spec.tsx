@@ -157,7 +157,8 @@ describe('inbound page wiring', () => {
     renderInbound();
 
     expect(await screen.findByText(row.expectedReceiptNumber ?? '')).toBeInTheDocument();
-    expect(screen.getAllByText('You do not have access to this figure')).toHaveLength(2);
+    // At gate, Awaiting put-away and Posting issues.
+    expect(screen.getAllByText('You do not have access to this figure')).toHaveLength(3);
     expect(screen.queryByRole('button', { name: /At gate/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Awaiting put-away/ })).not.toBeInTheDocument();
     expect(
@@ -178,7 +179,8 @@ describe('inbound page wiring', () => {
 
     const putAwayTile = await screen.findByRole('button', { name: /Awaiting put-away/ });
     expect(await within(putAwayTile).findByText(String(queue.counts.released))).toBeInTheDocument();
-    expect(screen.getAllByText('You do not have access to this figure')).toHaveLength(1);
+    // The other one is the Posting issues tile: nobody here may read the connector.
+    expect(screen.getAllByText('You do not have access to this figure')).toHaveLength(2);
     expect(screen.queryByRole('button', { name: /At gate/ })).not.toBeInTheDocument();
     expect(wiring.onSite).not.toHaveBeenCalled();
   });
@@ -193,7 +195,8 @@ describe('inbound page wiring', () => {
 
     const gateTile = await screen.findByRole('button', { name: /At gate/ });
     expect(await within(gateTile).findByText(String(gateInTotal))).toBeInTheDocument();
-    expect(screen.getAllByText('You do not have access to this figure')).toHaveLength(1);
+    // The other one is the Posting issues tile: nobody here may read the connector.
+    expect(screen.getAllByText('You do not have access to this figure')).toHaveLength(2);
     expect(screen.queryByRole('button', { name: /Awaiting put-away/ })).not.toBeInTheDocument();
     expect(putAwayQueue).not.toHaveBeenCalled();
   });
