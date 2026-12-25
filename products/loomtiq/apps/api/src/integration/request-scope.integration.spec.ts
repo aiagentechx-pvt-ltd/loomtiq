@@ -128,6 +128,7 @@ describe('PERF-T04 the host resolves each scope once per request', () => {
             variantId: null,
             quantity: { value: '40', unit: 'MTR' },
             toLocationId,
+            lot: { code: 'WOV-LOT-1' },
           },
         ],
       },

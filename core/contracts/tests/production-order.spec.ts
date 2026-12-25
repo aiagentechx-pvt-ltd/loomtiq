@@ -77,16 +77,23 @@ describe('save a production order', () => {
     expect(refusals({ ...saveBody, packedOutputs: [packed, packed] })).toEqual([
       `packedOutputs: ${productionOrderMessages.packedRepeated}`,
     ]);
+    const inCapitals = { ...packed, itemId: secondId.toUpperCase() };
+    expect(refusals({ ...saveBody, packedOutputs: [packed, inCapitals] })).toEqual([
+      `packedOutputs: ${productionOrderMessages.packedRepeated}`,
+    ]);
     const variants = [packed, { ...packed, variantId: id }];
     expect(refusals({ ...saveBody, packedOutputs: variants })).toEqual([]);
   });
 
-  it('#1487 refuses the item the order makes as a packed item too', () => {
-    const packed = { itemId: id, quantity: pieces('10') };
-    expect(refusals({ ...saveBody, packedOutputs: [packed] })).toEqual([
-      `packedOutputs: ${productionOrderMessages.packedIsMade}`,
-    ]);
-  });
+  it.each([id, id.toUpperCase()])(
+    '#1487 refuses the item the order makes as a packed item too, written as %s',
+    (itemId) => {
+      const packed = { itemId, quantity: pieces('10') };
+      expect(refusals({ ...saveBody, packedOutputs: [packed] })).toEqual([
+        `packedOutputs: ${productionOrderMessages.packedIsMade}`,
+      ]);
+    },
+  );
 });
 
 describe('change the status of a production order', () => {
@@ -159,7 +166,7 @@ describe('production order reads', () => {
     lines: [line],
     residue: { quantity: kilograms('-0.001'), lineNo: 1 },
     outputs: [],
-    packingUse: null,
+    packingUse: [],
     postings: [],
     history: [],
   };
@@ -177,26 +184,52 @@ describe('production order reads', () => {
     };
     const packingUse = {
       kind: 'compared',
+      bulkLot: { id, code: 'B-1' },
       expected: kilograms('1000'),
       consumed: kilograms('1004'),
       loss: kilograms('4'),
     };
-    const order = { ...draftOrder, outputs: [output], packingUse };
+    const order = { ...draftOrder, outputs: [output], packingUse: [packingUse] };
     expect(productionOrderSchema.parse(order)).toEqual(order);
     const money = { amount: '4', currency: 'EUR' };
-    expect(parsesAs({ ...order, packingUse: { ...packingUse, loss: money } })).toBe(false);
+    expect(parsesAs({ ...order, packingUse: [{ ...packingUse, loss: money }] })).toBe(false);
     expect(parsesAs({ ...order, outputs: [{ ...output, yield: money }] })).toBe(false);
   });
 
-  it('#1487 TC6 names the attribute when packing cannot be compared', () => {
-    const packingUse = {
-      kind: 'not_comparable',
-      consumed: kilograms('1004'),
-      attributeKey: 'density',
-    };
+  it('#1487 TC6 compares each bulk lot alone, and names the attribute that one has no value for', () => {
+    const packingUse = [
+      {
+        kind: 'compared',
+        bulkLot: { id, code: 'B-1' },
+        expected: kilograms('500'),
+        consumed: kilograms('502'),
+        loss: kilograms('2'),
+      },
+      {
+        kind: 'not_comparable',
+        bulkLot: { id: secondId, code: 'B-2' },
+        consumed: kilograms('498'),
+        attributeKey: 'density',
+      },
+    ];
     expect(productionOrderSchema.parse({ ...draftOrder, packingUse }).packingUse).toEqual(
       packingUse,
     );
+  });
+
+  it('#1487 gives the reason of a cancel as a code, never as text', () => {
+    const cancelled = {
+      by: { id, name: 'Planner A' },
+      at: instant,
+      from: 'released',
+      to: 'cancelled',
+      reason: 'cancelled',
+      reasonCode: 'entered_in_error',
+      movementId: null,
+    };
+    expect(parsesAs({ ...draftOrder, history: [cancelled] })).toBe(true);
+    const inWords = { ...cancelled, reasonCode: 'Entered in error' };
+    expect(parsesAs({ ...draftOrder, history: [inWords] })).toBe(false);
   });
 
   it('#1487 TC7 shows the preview lines of a draft', () => {

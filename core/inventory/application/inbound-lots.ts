@@ -36,21 +36,24 @@ const STATED_LOT_FACTS = [
   'retestDate',
 ] as const;
 
+/** The command array a refusal names unless the posting says otherwise. */
+export const DEFAULT_LINES_FIELD = 'lines';
+
 type StatedLotFact = (typeof STATED_LOT_FACTS)[number];
 
-/** A receipt or opening line, as far as lot resolution needs to see it. */
+/** A receipt, opening or produced line, as far as lot resolution needs to see it. */
 interface InboundLotLine {
   readonly itemId: string;
   readonly lot?: LotInput;
 }
 
-interface MadeLot {
+export interface MadeLot {
   readonly id: string;
   readonly code: string;
   readonly itemId: string;
 }
 
-interface ResolvedInboundLots {
+export interface ResolvedInboundLots {
   readonly lotIds: readonly (string | null)[];
   readonly lotsMade: readonly MadeLot[];
 }
@@ -67,12 +70,21 @@ export function lotIdOf(lotIds: readonly (string | null)[], index: number): stri
 interface LotSession {
   readonly tx: AppDatabase;
   readonly stamp: WriteStamp;
+  /** The command array the lines come from, for refusal fields; `lines` unless stated. */
+  readonly linesField?: string;
 }
 
 /** The pack definitions and each item's tracking policy, read once per posting. */
 export interface InboundTracking {
   readonly definitions: TrackingDefinitions;
   readonly policies: ReadonlyMap<string, TrackingDimensions>;
+}
+
+/** What the lines of one posting are checked against, and the array a refusal names. */
+interface LotChecks {
+  readonly policies: ReadonlyMap<string, TrackingDimensions>;
+  readonly definitions: readonly AttributeDefinition[];
+  readonly linesField: string;
 }
 
 /**
@@ -84,17 +96,17 @@ export async function resolveInboundLots(
   tracking: InboundTracking,
   lines: readonly InboundLotLine[],
 ): Promise<ResolvedInboundLots> {
-  const { definitions, policies } = tracking;
-  refuseInboundLotShape(lines, policies, definitions.attributes);
+  const checks: LotChecks = {
+    policies: tracking.policies,
+    definitions: tracking.definitions.attributes,
+    linesField: session.linesField ?? DEFAULT_LINES_FIELD,
+  };
+  refuseInboundLotShape(lines, checks);
   const stored = await findOrCreateLots(session.tx, session.stamp, lotsToStore(lines));
-  refuseJoinedLotFacts(lines, stored);
-  refuseMissingRequiredAttributes(lines, stored, definitions.attributes);
+  refuseJoinedLotFacts(lines, stored, checks.linesField);
+  refuseMissingRequiredAttributes(lines, stored, checks);
   const lotIds = lotIdsOf(lines, stored);
-  await appendAttributeValues(
-    session.tx,
-    session.stamp,
-    attributeRows(lines, lotIds, definitions.attributes),
-  );
+  await appendAttributeValues(session.tx, session.stamp, attributeRows(lines, lotIds, checks));
   return { lotIds, lotsMade: madeLots(stored) };
 }
 
@@ -107,11 +119,10 @@ export function policyOf(
 
 function refuseInboundLotShape(
   lines: readonly InboundLotLine[],
-  policies: ReadonlyMap<string, TrackingDimensions>,
-  definitions: readonly AttributeDefinition[],
+  { policies, definitions, linesField }: LotChecks,
 ): void {
   for (const [index, line] of lines.entries()) {
-    const field = `lines.${index}`;
+    const field = `${linesField}.${index}`;
     const policy = policyOf(policies, line.itemId);
     refuseLotPresence(field, line, policy);
     if (line.lot !== undefined) {
@@ -219,13 +230,14 @@ function requireStored(
 function refuseJoinedLotFacts(
   lines: readonly InboundLotLine[],
   stored: ReadonlyMap<string, ReadonlyMap<string, StoredLot>>,
+  linesField: string,
 ): void {
   for (const [index, line] of lines.entries()) {
     if (line.lot === undefined) {
       continue;
     }
     refuseDifferentFacts(
-      `lines.${index}.lot`,
+      `${linesField}.${index}.lot`,
       line.lot,
       requireStored(stored, line.itemId, line.lot.code),
     );
@@ -249,7 +261,7 @@ function storedFact(stored: StoredLot, fact: StatedLotFact): string | null {
 function refuseMissingRequiredAttributes(
   lines: readonly InboundLotLine[],
   stored: ReadonlyMap<string, ReadonlyMap<string, StoredLot>>,
-  definitions: readonly AttributeDefinition[],
+  { definitions, linesField }: LotChecks,
 ): void {
   for (const [index, line] of lines.entries()) {
     if (line.lot === undefined) {
@@ -264,7 +276,11 @@ function refuseMissingRequiredAttributes(
       line.lot.attributes.map((attribute) => attribute.code),
     );
     if (missing !== undefined) {
-      refuseWith(trackingErrors.attributeRequired, `lines.${index}.lot.attributes`, missing);
+      refuseWith(
+        trackingErrors.attributeRequired,
+        `${linesField}.${index}.lot.attributes`,
+        missing,
+      );
     }
   }
 }
@@ -297,11 +313,11 @@ function madeLots(stored: ReadonlyMap<string, ReadonlyMap<string, StoredLot>>): 
 function attributeRows(
   lines: readonly InboundLotLine[],
   lotIds: readonly (string | null)[],
-  definitions: readonly AttributeDefinition[],
+  { definitions, linesField }: LotChecks,
 ): AttributeValueToAppend[] {
   const rows: AttributeValueToAppend[] = [];
   for (const [index, line] of lines.entries()) {
-    rows.push(...rowsOfLine({ line, lotId: lotIds[index], index, definitions }));
+    rows.push(...rowsOfLine({ line, lotId: lotIds[index], index, definitions, linesField }));
   }
   return rows;
 }
@@ -311,8 +327,9 @@ function rowsOfLine(placed: {
   lotId: string | null | undefined;
   index: number;
   definitions: readonly AttributeDefinition[];
+  linesField: string;
 }): AttributeValueToAppend[] {
-  const { line, lotId, index, definitions } = placed;
+  const { line, lotId, index, definitions, linesField } = placed;
   if (line.lot === undefined) {
     return [];
   }
@@ -324,7 +341,7 @@ function rowsOfLine(placed: {
       owner: { lotId, handlingUnitId: null },
       definition: definitionOf(definitions, attribute.code),
       attribute,
-      field: `lines.${index}.lot.attributes.${attributeIndex}`,
+      field: `${linesField}.${index}.lot.attributes.${attributeIndex}`,
       reasonCode: null,
     }),
   );
@@ -347,7 +364,7 @@ export function attributeRow(placed: {
   definition: AttributeDefinition;
   attribute: StockAttribute;
   field: string;
-  /** Null at receipt and opening; a measured value later states why it was recorded. */
+  /** Null when a posting states the value; a measured value later states why it was recorded. */
   reasonCode: string | null;
 }): AttributeValueToAppend {
   const { owner, definition, attribute, field, reasonCode } = placed;

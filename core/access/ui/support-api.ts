@@ -125,10 +125,11 @@ function uploadFailure(failed: Extract<UploadFileResult, { ok: false }>): AdminF
 
 /**
  * Where a ticket's attachment downloads. A plain link works: the session cookie goes with it, and
- * the API answers with the file or a short-lived redirect to it.
+ * the API answers with the file or a short-lived redirect to it. The link names `/v1`
+ * itself: the shell adds the version only to `fetch` calls.
  */
 export function ticketAttachmentHref(ticketId: string, attachmentId: string): string {
-  return `/support/tickets/${encodeURIComponent(ticketId)}/attachments/${encodeURIComponent(attachmentId)}`;
+  return `/v1/support/tickets/${encodeURIComponent(ticketId)}/attachments/${encodeURIComponent(attachmentId)}`;
 }
 
 /** Browser client for the support ticket and file upload routes. */

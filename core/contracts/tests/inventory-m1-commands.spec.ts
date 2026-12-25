@@ -1,6 +1,7 @@
 import {
   generalIssueCommandSchema,
   inventoryCommandLimits,
+  inventoryCommandMessages,
   inventoryMovementPaths,
   issueToProductionCommandSchema,
   openingBalanceCommandSchema,
@@ -89,6 +90,15 @@ function withQuantity(body: { lines: readonly object[] }, quantity: unknown) {
   return {
     ...body,
     lines: [{ ...line, quantity: { value: quantity, unit: 'KGM' } }],
+  };
+}
+
+const [availableOutput] = m1Commands.productionReport.body.produced;
+
+function reportProducing(line: object) {
+  return {
+    ...m1Commands.productionReport.body,
+    produced: [{ ...availableOutput, ...line }],
   };
 }
 
@@ -240,5 +250,36 @@ describe('inventory M1 movement commands', () => {
     expect(withUnit.success).toBe(true);
     expect(productionReportCommandSchema.safeParse(body).success).toBe(true);
     expect(withUnit.data?.produced[0]?.handlingUnit?.parent).toEqual(handlingUnit.parent);
+  });
+
+  it('#1423 TC1 refuses a status reason on an available produced line at the reason', () => {
+    const result = productionReportCommandSchema.safeParse(
+      reportProducing({ status: 'available', statusReason: 'retest' }),
+    );
+
+    expect(result.error?.issues).toMatchObject([
+      {
+        path: ['produced', 0, 'statusReason'],
+        message: inventoryCommandMessages.statusReasonNeedsHold,
+      },
+    ]);
+  });
+
+  it('#1423 TC2 parses a held produced line with a reason and a lot with its dates', () => {
+    const held = {
+      status: 'quality_hold',
+      statusReason: 'retest',
+      lot: { code: 'B-1', manufactureDate: '2026-12-20', expiryDate: '2028-12-20' },
+    };
+
+    const report = productionReportCommandSchema.parse(reportProducing(held));
+
+    expect(report.produced).toMatchObject([held]);
+  });
+
+  it('#1423 TC3 still parses a produced line with no lot and no reason, and reads the reason as null', () => {
+    const report = productionReportCommandSchema.parse(m1Commands.productionReport.body);
+
+    expect(report.produced).toEqual([{ ...availableOutput, statusReason: null }]);
   });
 });
