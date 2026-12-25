@@ -21,6 +21,7 @@ import {
   readMaterialRequestInTransaction,
   readMaterialRequests,
   readRequestReservations,
+  readStock,
   returnFromProductionCommand,
   returnHandlingUnitsFromProductionCommand,
   type InventoryPorts,
@@ -250,7 +251,15 @@ async function lookupHandlingUnits(tx: AppDatabase, unitIds: readonly string[]) 
   );
 }
 
-const readMovementsOf: Required<ProductionPorts>['readDocumentMovements'] = async (
+/** Read beside the caller's transaction, and only of lots that have stock. A host asks inventory for the lots themselves. */
+const lookupLots: Required<ProductionPorts>['lookupLots'] = async (_tx, named) => {
+  const { rows } = await readStock(inventoryReader(), readPorts, {});
+  return named.filter(({ itemId, code }) =>
+    rows.some(({ item, lot }) => item.id === itemId && lot?.code === code),
+  );
+};
+
+export const readMovementsOf: Required<ProductionPorts>['readDocumentMovements'] = async (
   tx,
   document,
 ) => {
@@ -314,6 +323,7 @@ export async function wiredToInventory({ hasOrderSeries = true } = {}): Promise<
           command,
         ),
       lookupHandlingUnits,
+      lookupLots,
       readDocumentMovements: readMovementsOf,
       returnFromProduction: ({ executeNested, branchId, command }) =>
         executeNested(returnFromProductionCommand({ branchId, ports: inventoryPorts }), command),

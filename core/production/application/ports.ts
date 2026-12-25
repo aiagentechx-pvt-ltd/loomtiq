@@ -126,6 +126,12 @@ type LookupByIds<Found> = (
   ids: readonly string[],
 ) => Promise<ReadonlyMap<string, Found>>;
 
+/** How a lot is found: a code names one lot of an item. */
+export interface LotName {
+  readonly itemId: string;
+  readonly code: string;
+}
+
 /** A command of another module, run in this command's transaction and under the caller's own rights. */
 interface CrossModuleCall<Command> {
   readonly executeNested: CommandSession<unknown>['executeNested'];
@@ -140,6 +146,8 @@ export interface ProductionPorts {
   readonly lookupPlaces?: LookupByIds<PlaceRecord>;
   /** By stock key id. A key that holds nothing may be left out, like an unknown one. */
   readonly lookupStock?: LookupByIds<StockRecord>;
+  /** Those of the lots named that exist already, whatever is left of them. */
+  readonly lookupLots?: (tx: AppDatabase, lots: readonly LotName[]) => Promise<readonly LotName[]>;
   readonly lookupHandlingUnits?: LookupByIds<HandlingUnitRecord>;
   /** Every movement that names the document, reversals too. Refuses a document with too many lines to read at once. */
   readonly readDocumentMovements?: (

@@ -13,6 +13,7 @@ export { acceptDeviationCommand } from './application/accept-deviation';
 export { cancelOrderCommand } from './application/cancel-order';
 export { dispenseCommand } from './application/dispense';
 export { finishLineCommand } from './application/finish-line';
+export { reportOutputCommand } from './application/report-output';
 export { returnLeftoverCommand } from './application/return-leftover';
 export { noteRequestIssued } from './application/note-request-issued';
 export { publishRecipeVersionCommand } from './application/publish-recipe-version';

@@ -121,6 +121,15 @@ export async function startReasonOf(tx: AppDatabase, orderId: string): Promise<s
   return started?.reason ?? null;
 }
 
+/** What the order is expected to bring in, in the order of its numbers. */
+export function orderOutputsOf(tx: AppDatabase, orderId: string): Promise<OrderOutputRow[]> {
+  return tx
+    .select()
+    .from(productionOrderOutput)
+    .where(eq(productionOrderOutput.orderId, orderId))
+    .orderBy(asc(productionOrderOutput.outputNumber));
+}
+
 /** The packed outputs of a draft, which has no others. */
 export function packedOutputsOf(tx: AppDatabase, orderId: string): Promise<OrderOutputRow[]> {
   return tx

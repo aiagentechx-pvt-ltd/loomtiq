@@ -14,7 +14,7 @@ export async function startOrder(
   order: OrderRow,
   first: {
     readonly statusAfter: AllowedPosting['statusAfter'];
-    readonly reason: 'first_dispensing';
+    readonly reason: 'first_dispensing' | 'first_output';
     readonly movementId: string;
   },
 ): Promise<AuditedRow[]> {

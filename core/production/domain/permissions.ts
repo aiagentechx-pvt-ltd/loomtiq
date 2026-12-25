@@ -102,7 +102,7 @@ export const dispensingApprove = {
   moduleLabel: MODULE_LABEL,
 } as const satisfies PermissionDefinition;
 
-const outputSave = {
+export const outputSave = {
   module: 'production',
   menu: 'output',
   action: 'save',
