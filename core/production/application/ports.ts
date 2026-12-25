@@ -132,6 +132,16 @@ export interface LotName {
   readonly code: string;
 }
 
+/** A stored lot and the document whose movement made it. */
+export interface LotOrigin extends LotName {
+  /** Null when that is not known: the movement names no document, or the caller may not see it. */
+  readonly madeBy: {
+    readonly type: string;
+    readonly id: string | null;
+    readonly code: string;
+  } | null;
+}
+
 /** A command of another module, run in this command's transaction and under the caller's own rights. */
 interface CrossModuleCall<Command> {
   readonly executeNested: CommandSession<unknown>['executeNested'];
@@ -147,7 +157,10 @@ export interface ProductionPorts {
   /** By stock key id. A key that holds nothing may be left out, like an unknown one. */
   readonly lookupStock?: LookupByIds<StockRecord>;
   /** Those of the lots named that exist already, whatever is left of them. */
-  readonly lookupLots?: (tx: AppDatabase, lots: readonly LotName[]) => Promise<readonly LotName[]>;
+  readonly lookupLots?: (
+    tx: AppDatabase,
+    lots: readonly LotName[],
+  ) => Promise<readonly LotOrigin[]>;
   readonly lookupHandlingUnits?: LookupByIds<HandlingUnitRecord>;
   /** Every movement that names the document, reversals too. Refuses a document with too many lines to read at once. */
   readonly readDocumentMovements?: (

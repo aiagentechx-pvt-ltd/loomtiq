@@ -14,6 +14,7 @@ import { orderOutputsOf, type OrderOutputRow, type OrderRow } from '../infra/ord
 import { documentOf, holdOrderWithRequest, ORDER_FIELD, statusOf } from './held-order';
 import { itemText } from './item-lookup';
 import { auditedReport } from './order-audit';
+import { ownStoredLots, type NamedLot } from './made-lots';
 import type { LotName, ProductionPorts } from './ports';
 import { storedRef } from './recipe-content';
 import { ProductionRefusal, refuseField, requirePort } from './refusal';
@@ -30,6 +31,8 @@ type MadeLine = Extract<ReportOutputCommand['lines'][number], { kind: 'made' }>;
 
 /** A line of the report and the output of the order that it brings in. */
 interface ReportedLine {
+  /** Where the request names it. */
+  readonly field: string;
   readonly made: MadeLine;
   readonly output: OrderOutputRow;
 }
@@ -67,20 +70,15 @@ function reportedLines(
       const detail = itemText({ itemId, variantId });
       throw new ProductionRefusal(outputNotOfOrder, `lines.${index}.itemId`, detail);
     }
-    return { made, output };
+    return { field: `lines.${index}`, made, output };
   });
 }
 
-/** Those of the lots reported that exist already. */
-async function storedLotsOf(
-  { tx }: ReportSession,
-  { ports }: ReportOutputOptions,
-  reported: readonly ReportedLine[],
-): Promise<readonly LotName[]> {
-  const named = reported.flatMap(({ made: { lotCode: code }, output: { itemId } }) =>
-    code === null ? [] : [{ itemId, code }],
+/** The lots that the lines name. A co-product or a by-product may have none. */
+function lotsNamedBy(reported: readonly ReportedLine[]): NamedLot[] {
+  return reported.flatMap(({ made: { lotCode: code }, output: { itemId }, field }) =>
+    code === null ? [] : [{ field: `${field}.lotCode`, itemId, code }],
   );
-  return named.length === 0 ? [] : requirePort(ports.lookupLots, 'lookupLots')(tx, named);
 }
 
 /**
@@ -116,7 +114,9 @@ async function postOutput(
 ): Promise<string> {
   const { branchId, ports } = options;
   const { commandId, businessDate, device, note } = session.input;
-  const storedLots = await storedLotsOf(session, options, reported);
+  const lots = lotsNamedBy(reported);
+  const reading = { tx: session.tx, ports, order };
+  const storedLots = await ownStoredLots(reading, lots);
   const { movementId } = await requirePort(
     ports.reportProduction,
     'reportProduction',
@@ -142,6 +142,8 @@ async function postOutput(
       })),
     },
   });
+  // Another order may have made one of these lots between the first look and the posting.
+  await ownStoredLots(reading, lots);
   return movementId;
 }
 
