@@ -3201,6 +3201,11 @@ export const en = {
   'gate.posting.failed': 'Gate-in for {vehicle} did not post to the connected system',
   'gate.posting.failedDetail': '{reason} at {time}. The vehicle is not blocked.',
   'gate.posting.retryNow': 'Retry now',
+  'gate.posting.branchFigures':
+    'Posting to the connected system: {failed} failed, {pending} waiting',
+  'gate.posting.notBlocked': 'Vehicles are not blocked.',
+  'gate.posting.openRuns': 'Open runs',
+  'gate.posting.loadFailed': 'The postings to the connected system could not be loaded',
   'gate.in.title': 'New gate-in',
   'gate.in.expectedReceipts': 'Expected receipts',
   'gate.in.vehicle': 'Vehicle',

@@ -44,6 +44,10 @@ function renderGate(props: Partial<GateScreenProps> = {}) {
         loadWaiting={loadWaiting}
         canRecordGateIn={props.canRecordGateIn ?? true}
         canRecordGateOut={props.canRecordGateOut ?? true}
+        postings={props.postings}
+        onOpenPostings={props.onOpenPostings}
+        postingIssues={props.postingIssues}
+        onRetryPosting={props.onRetryPosting}
       />
     </UiKitProvider>,
   );
@@ -61,6 +65,36 @@ async function pickReceipt(choice: ExpectedReceiptChoice) {
 }
 
 describe('gate screen', () => {
+  it('#1755 TC1 shows the failed postings of the branch under the title', async () => {
+    const onOpenPostings = vi.fn();
+    renderGate({ postings: { kind: 'ready', backlog: { failed: 2, pending: 0 } }, onOpenPostings });
+    await waitReady();
+
+    expect(screen.getByRole('alert')).toHaveTextContent('2 failed, 0 waiting');
+    fireEvent.click(screen.getByRole('button', { name: 'Open runs' }));
+    expect(onOpenPostings).toHaveBeenCalledTimes(1);
+  });
+
+  it('#1755 TC3 keeps the line of one vehicle beside the figures of the branch', async () => {
+    const issue = {
+      vehicleRef: 'TRK-2210',
+      reason: 'The sign-in timed out',
+      failedAt: '2026-12-19T07:44:00.000Z',
+    };
+    const onRetryPosting = vi.fn();
+    renderGate({
+      postings: { kind: 'ready', backlog: { failed: 1, pending: 0 } },
+      postingIssues: [issue],
+      onRetryPosting,
+    });
+    await waitReady();
+
+    const [, vehicleLine] = screen.getAllByRole('alert');
+    expect(vehicleLine).toHaveTextContent('TRK-2210');
+    fireEvent.click(screen.getByRole('button', { name: 'Retry now' }));
+    expect(onRetryPosting).toHaveBeenCalledWith(issue);
+  });
+
   it('#123 TC1 gates in with a UUIDv7 commandId, clears the form, and lists the vehicle', async () => {
     const { sample } = renderGate();
     await waitReady();

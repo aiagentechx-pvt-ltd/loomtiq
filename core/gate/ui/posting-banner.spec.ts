@@ -3,7 +3,14 @@ import { createElement } from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import axe from 'axe-core';
 import { UiKitProvider } from '@loomtiq/ui/shell';
-import { PostingBanner, type PostingBannerProps, type PostingIssue } from './posting-banner';
+import {
+  BranchPostingsBanner,
+  PostingBanner,
+  type BranchPostingsBannerProps,
+  type GatePostings,
+  type PostingBannerProps,
+  type PostingIssue,
+} from './posting-banner';
 
 afterEach(cleanup);
 
@@ -22,6 +29,70 @@ function renderBanner(props: PostingBannerProps, scheme: 'light' | 'dark' = 'lig
     }),
   );
 }
+
+function renderBranchBanner(props: BranchPostingsBannerProps, scheme: 'light' | 'dark' = 'light') {
+  return render(
+    createElement(UiKitProvider, {
+      timeZone: 'UTC',
+      colorScheme: scheme,
+      children: createElement(BranchPostingsBanner, props),
+    }),
+  );
+}
+
+function ready(failed: number, pending: number): GatePostings {
+  return { kind: 'ready', backlog: { failed, pending } };
+}
+
+describe('branch postings banner', () => {
+  it('#1755 TC1 shows the failed postings as an error and opens the runs', () => {
+    const onOpenPostings = vi.fn();
+    renderBranchBanner({ postings: ready(2, 5), onOpenPostings });
+
+    expect(screen.getByRole('alert').textContent).toContain('2 failed, 5 waiting');
+    fireEvent.click(screen.getByRole('button', { name: 'Open runs' }));
+    expect(onOpenPostings).toHaveBeenCalledTimes(1);
+  });
+
+  it('#1755 TC1 shows postings that only wait as a note, not an error', () => {
+    renderBranchBanner({ postings: ready(0, 4) });
+
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('status').textContent).toContain('0 failed, 4 waiting');
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it.each<[string, GatePostings]>([
+    ['all is posted', ready(0, 0)],
+    ['nothing is connected', { kind: 'not_connected' }],
+    ['the person has no access', { kind: 'no_access' }],
+    ['the figures load', { kind: 'loading' }],
+  ])('#1755 TC2 stays quiet when %s', (_case, postings) => {
+    renderBranchBanner({ postings, onOpenPostings: vi.fn() });
+
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('#1755 TC1 says when the figures could not be read and tries again', () => {
+    const onRetry = vi.fn();
+    renderBranchBanner({ postings: { kind: 'failed', onRetry } });
+
+    expect(screen.getByRole('status').textContent).toContain('could not be loaded');
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['light', 'dark'] as const)('#1755 TC1 has no axe violations in %s', async (scheme) => {
+    const { container } = renderBranchBanner(
+      { postings: ready(2, 5), onOpenPostings: vi.fn() },
+      scheme,
+    );
+    const results = await axe.run(container, { resultTypes: ['violations'] });
+    expect(results.violations).toEqual([]);
+  });
+});
 
 describe('posting banner', () => {
   it('#725 TC7 draws no alert and no status when the list of issues is empty', () => {
