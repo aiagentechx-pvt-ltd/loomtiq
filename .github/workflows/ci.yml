@@ -123,6 +123,13 @@ jobs:
       - name: Worktree scripts
         run: pnpm worktree:test
 
+      # Every pack against its modules' schemas and its English words (ADR-0024). Not nx affected:
+      # a change to a module's schema can break a pack too.
+      - name: Packs
+        run: |
+          pnpm packs:test
+          pnpm packs:check
+
       # Keyed per lockfile, PR branch and commit, falling back to the newest
       # cache from this branch, then from any branch. workspace-data holds
       # the metadata Nx needs to trust the restored cache.
