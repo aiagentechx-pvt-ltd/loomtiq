@@ -10,6 +10,7 @@ export interface ItemRecord {
   baseUnitId: string;
   baseDecimals: number;
   roundMode: string;
+  itemClass: string | null;
   active: boolean;
   version: number;
   createdAt: Date;
@@ -41,6 +42,7 @@ function itemRecord(row: typeof item.$inferSelect): ItemRecord {
     baseUnitId: row.baseUnitId,
     baseDecimals: row.baseDecimals,
     roundMode: row.roundMode,
+    itemClass: row.itemClass,
     active: row.active,
     version: row.version,
     createdAt: row.createdAt,

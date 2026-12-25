@@ -116,6 +116,7 @@ const tenantTables = [
   'inventory.item_variant_copy',
   'inventory.lot',
   'inventory.tracking_policy',
+  'master_data.attribute_value',
   'master_data.item',
   'master_data.item_variant',
   'master_data.party',

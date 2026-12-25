@@ -26,6 +26,7 @@ import { readPutAwayQueue } from '../application/read-put-away-queue';
 import { readPutAwaySuggestions } from '../application/read-put-away-suggestions';
 import { readStockStateLabels } from '../application/read-labels';
 import { readLocations } from '../application/read-locations';
+import { readPickOrder } from '../application/read-pick-order';
 import { readPlaceRack } from '../application/read-place-rack';
 import { readPlaceRules } from '../application/read-place-rules';
 import { readPlaceZones } from '../application/read-place-zones';
@@ -110,6 +111,22 @@ export class InventoryController {
   @RequirePermission(permissionKey(stockView))
   async stock(@Req() request: InventoryRequest, @Query() query: unknown) {
     return { ['data']: await readStock(reader(request, this.deps), readPorts(this.deps), query) };
+  }
+
+  // Declared before the stock line route, whose parameter would take `pick-order` as a key.
+  @Get(routeOf(inventoryReadPaths.stockPickOrder))
+  @RequirePermission(permissionKey(stockView))
+  async pickOrder(@Req() request: InventoryRequest, @Query() query: unknown) {
+    const principal = signedInWithBranch(request);
+    const today = await businessDateOf(principal, this.deps);
+    return {
+      ['data']: await readPickOrder(reader(request, this.deps), writePorts(this.deps), {
+        query,
+        branchId: principal.branchId,
+        today,
+        at: new Date(),
+      }),
+    };
   }
 
   @Get('stock/:stockKeyId')
