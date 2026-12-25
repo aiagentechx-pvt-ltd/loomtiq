@@ -83,10 +83,14 @@ export interface InventoryPorts {
   /**
    * Today's business date at a branch, read inside the caller's transaction. Expiry is judged on it,
    * never on the business date a client sends (ADR-0038 D6). Required, so that a host cannot turn
-   * the check off by leaving it out. Ask through `todayAfterDatedLot`.
+   * the check off by leaving it out. Ask through
+   * `todayAfterDatedLot`. No posting asks yet: #1549 is the first.
    */
   readonly branchToday: (tx: AppDatabase, branchId: string) => Promise<string>;
-  /** Absent: short life at receipt is a warning, and a dispatch needs no life beyond today. */
+  /**
+   * Absent: short life at receipt is a warning, and a dispatch needs no life beyond today. Not read
+   * until #1551.
+   */
   readonly shelfLifeRules?: ReadShelfLifeRules;
   /** The edition's attributes and handling-unit types, loaded and checked once at start. */
   readonly trackingDefinitions: () => TrackingDefinitions;

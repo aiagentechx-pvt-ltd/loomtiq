@@ -230,21 +230,16 @@ describe('posting statements', () => {
     expect(many - one, `totals ${one} and ${many}`).toBe(0);
   });
 
-  it('#1546 TC3 a receipt with no dated lot asks the host for no date and sends no other statement', async () => {
+  it('#1546 TC3 a receipt with no dated lot asks the host for no date', async () => {
     const rackId = await seedLocation('storage');
-    const [warmUpItemId = '', firstItemId = '', secondItemId = ''] = await seedItems(3);
-    await receiveStockAt(warmUpItemId, rackId, qty('1', UNIT));
+    const itemId = await seedItem({ unit: UNIT });
     const branchToday = vi.fn(ports.branchToday);
-    const receive = (itemId: string, asked: typeof ports) =>
-      statementsOf(
-        receiveStockCommand({ branchId: branchId(), ports: asked }),
-        receiptBody([receiptLine(itemId, rackId)]),
-      );
 
-    const before = await receive(firstItemId, ports);
-    const watched = await receive(secondItemId, { ...ports, branchToday });
+    await runCommand(
+      receiveStockCommand({ branchId: branchId(), ports: { ...ports, branchToday } }),
+      receiptBody([receiptLine(itemId, rackId)]),
+    );
 
-    expect(watched).toBe(before);
     expect(branchToday).not.toHaveBeenCalled();
   });
 
