@@ -1,0 +1,8 @@
+{
+  "name": "core-production-ui",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "core/production/ui",
+  "tags": ["tier:core", "module:production", "type:ui", "runtime:web"],
+  "targets": {}
+}

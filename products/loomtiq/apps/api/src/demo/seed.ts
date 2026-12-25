@@ -16,6 +16,7 @@ import {
 } from '@loomtiq/tenancy';
 import { assertNeededGrants } from './grants';
 import { demoBranch, demoCompany, demoOrganisation, RESET_MESSAGE } from './seed-data';
+import { DEFAULT_EDITION, type Edition } from '../modules/edition';
 import { buildModulePorts, type ModulePorts } from '../modules/ports';
 import { PRODUCT_KEY, SITE_RESOURCE } from '../plan-resources';
 import { commandCaller, freshCatalogue, orgDeps, type SeedActor } from './seed-context';
@@ -25,6 +26,20 @@ import { seedOpeningStockAndRequests } from './seed-issue';
 import { seedReceivedRolls, type ReceivedRollsSeedInput } from './seed-received-rolls';
 import { seedPlaceRules, seedUnitsAndItems } from './seed-masters';
 import { seedRoles } from './seed-roles';
+
+/** The industry whose items, units and standards this data uses. */
+const SEED_INDUSTRY_ID = 'apparel';
+
+/** The edition given, when this seed's data fits it; otherwise the seed stops (ADR-0035 Q6). */
+export function requireSeedEdition(edition: Edition): Edition {
+  const { industry } = edition;
+  if (industry.id !== SEED_INDUSTRY_ID) {
+    throw new Error(
+      `The demo seed is for ${SEED_INDUSTRY_ID}, and this edition runs ${industry.id}. Nothing was written.`,
+    );
+  }
+  return edition;
+}
 
 /** Same site ledger the api host wires for OrgModule (HOST-2). */
 const demoSiteLedger: SiteLedger = {
@@ -42,6 +57,8 @@ export interface SeedDemoInput {
   readonly resolver?: ScopeResolver;
   readonly sites?: SiteLedger;
   readonly ports?: ModulePorts;
+  /** The edition the deployment runs. Left out, the default one, whatever `EDITION` holds. */
+  readonly edition?: Edition;
   readonly tenantId: string;
   readonly userId: string;
   /** When set, skips reading grants from access (unit tests). */
@@ -71,8 +88,9 @@ export interface SeedDemoResult {
 
 /** Builds the write context from the signed-in demo user's real grants and seeds the demo. */
 export async function seedDemo(input: SeedDemoInput): Promise<SeedDemoResult> {
+  const edition = requireSeedEdition(input.edition ?? DEFAULT_EDITION);
   const actor = await openSeedActor(input);
-  const ports = input.ports ?? buildModulePorts({ db: input.db, resolver: actor.resolver });
+  const ports = input.ports ?? buildModulePorts({ ...actor, edition });
   const sites = input.sites ?? demoSiteLedger;
 
   const org = orgDeps(actor, sites);

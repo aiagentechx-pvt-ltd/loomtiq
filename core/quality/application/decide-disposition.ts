@@ -31,6 +31,7 @@ import {
 } from '../infra/disposition-repository';
 import { DecisionRefusal } from './decision-refusal';
 import { auditedDecision, heldStock, type HeldStock } from './disposition-support';
+import { recordMeasuredValues } from './measured-attributes';
 import type { QualityPorts } from './ports';
 import { refuseReleaseOfSharedStock } from './shared-stock';
 import { refuseShortStock, refuseUncoveredStock } from './uncovered-stock';
@@ -46,7 +47,14 @@ export interface DecideDispositionFactoryInput {
   readonly companyId: string;
   /** The branch's business date. Without one the stock moves on the date of the stamp in UTC, and the decision keeps no date. */
   readonly businessDate?: string;
-  readonly ports: Pick<QualityPorts, 'changeStockStatus' | 'findUncoveredStock' | 'findShortStock'>;
+  readonly ports: Pick<
+    QualityPorts,
+    | 'changeStockStatus'
+    | 'findUncoveredStock'
+    | 'findShortStock'
+    | 'standards'
+    | 'recordMeasuredAttributes'
+  >;
 }
 
 /** What each action does to the held stock. */
@@ -186,11 +194,17 @@ function statusChangeBody(
   };
 }
 
+interface DecisionToPost {
+  readonly planned: readonly PlannedStock[];
+  readonly action: DecisionAction;
+  readonly dispositionId: string;
+}
+
 /** Moves every held stock key through inventory. Null when the request holds no stock key. */
-async function postStock(
+async function changeHeldStock(
   session: CommandSession<DecideDispositionInput>,
   factory: DecideDispositionFactoryInput,
-  decision: { planned: readonly PlannedStock[]; action: DecisionAction; dispositionId: string },
+  decision: DecisionToPost,
 ): Promise<string | null> {
   const { planned, action, dispositionId } = decision;
   if (planned.length === 0) {
@@ -203,6 +217,19 @@ async function postStock(
     command: statusChangeBody(session.input, planned, { dispositionId, businessDate, action }),
   });
   return movementResultSchema.parse(result).movementId;
+}
+
+/** Moves the stock, then hands on what was measured on it. Returns the movement's id, if stock moved. */
+async function postStock(
+  session: CommandSession<DecideDispositionInput>,
+  factory: DecideDispositionFactoryInput,
+  decision: DecisionToPost,
+): Promise<string | null> {
+  const movementId = await changeHeldStock(session, factory, decision);
+  if (movementId !== null) {
+    await recordMeasuredValues(session, factory.branchId, factory.ports);
+  }
+  return movementId;
 }
 
 /**
