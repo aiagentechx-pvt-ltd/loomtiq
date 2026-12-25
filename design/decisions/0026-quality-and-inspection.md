@@ -2,7 +2,7 @@
 
 |           |                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Status    | **Accepted by the owner and the CTO office, 30 Nov 2026 (D29)**, with the answers and the amendment in "Owner's answers" below; **amended 21 Dec 2026**: 4-point inspection in Phase 1 (see Amendment); **amended 24 Dec 2026**: a tenant sets its own point limits                                                                                                                                                   |
+| Status    | **Accepted by the owner and the CTO office, 30 Nov 2026 (D29)**, with the answers and the amendment in "Owner's answers" below; **amended 21 Dec 2026**: 4-point inspection in Phase 1 (see Amendment); **amended 24 Dec 2026**: a tenant sets its own point limits; **amended 25 Dec 2026**: a failed batch of production output stays open for an adjustment (see Amendment, 25 Dec 2026)                           |
 | Builds on | [ADR-0002](0002-tiers-platform-core-editions.md) (tiers), [ADR-0004](0004-inventory-core.md) and [ADR-0011](0011-inventory-allocation-and-stock-segregation.md) (inventory, statuses, approvals, measured attributes), [ADR-0008](0008-idempotent-commands.md) (idempotent commands), [ADR-0016](0016-foreign-keys-and-module-boundaries.md) (module boundaries), [ADR-0024](0024-pack-format-and-loading.md) (packs) |
 | Design    | [quality-design.md](../quality-design.md)                                                                                                                                                                                                                                                                                                                                                                             |
 
@@ -140,3 +140,16 @@ Status: **Accepted by the owner and the CTO office, 21 Dec 2026**: D1 to D8 as w
 Status: **Accepted by the owner, 24 Dec 2026** (#1222). It changes D1 and D7 of the amendment above for the three point limits only.
 
 **Decision.** A tenant may set the three point limits of a pack standard: the roll pass limit, the roll tolerance limit and the lot average limit. They are effective-dated tenant settings that overlay the pack's values. Defects, points, classes, grades and sampling stay in the pack. An inspection stores the limits it was started with, as today. Changing the limits needs a quality permission of its own. Versioned standards that a tenant edits as a whole (decisions 4 and 10) stay a later lane.
+
+## Amendment, 25 Dec 2026: a failed batch of production output stays open for an adjustment
+
+Status: **Accepted by the owner and the CTO office, 25 Dec 2026**, with [ADR-0039](0039-production-orders.md) (row 7 of its "What must exist first"). It adds one outcome to decision 8 and to D6 of the amendment of 21 Dec 2026, for production output only.
+
+**Decision.**
+
+- A batch that fails a test is often corrected, not scrapped: more of a raw material or a thinner goes into the same batch, and it is tested again. A decision on a request whose source is a production order may therefore record **adjust**. The lot is neither released nor rejected: it stays held as `awaiting_qc`, and the request closes with that outcome.
+- The order then dispenses the addition as an extra line and reports the added quantity on the same lot (ADR-0039 D5 and D6). That report opens a new inspection request for the lot. Every earlier run keeps its results and its outcome (decision 8: results are append-only).
+- Adjust is recorded like any other decision, with the same permission. It releases nothing, so it needs no concession.
+- **Goods receipts do not change.** A request that came from a goods receipt follows D6 of the amendment of 21 Dec 2026, as amended by the owner on 23 Dec 2026: nothing is released at the level that failed. Adjust is refused on any request whose source is not a production order.
+
+**Consequences.** The decision command gains the action `adjust`, refused for every other source. Nothing changes until quality has an inspection source for production output (ADR-0039, row 5); the task that builds that source builds this outcome.

@@ -1,11 +1,11 @@
 # ADR-0028: Inventory tracking for M2: lots, attributes, handling units, genealogy, serials and scanning
 
-| | |
-| --- | --- |
-| Status | Accepted by the CTO office, 5 Dec 2026; **amended 7 Dec 2026 (accepted by the CTO office): one identity, barcode, QR or RFID by configuration, and supplier code aliases (see Amendment)**. Proposed 3 Dec 2026, decided by the product owner from the research in the [inventory product scope](../inventory-product-scope.md). D3, D9, D10 and D11 were revised later the same day, when the scope was widened to more industries |
-| Builds on | [ADR-0004](0004-inventory-core.md) (inventory core), [ADR-0011](0011-inventory-allocation-and-stock-segregation.md) §4 (attributes: handling unit first, source, history), [ADR-0016](0016-foreign-keys-and-module-boundaries.md) (checked IDs between modules), [ADR-0024](0024-pack-format-and-loading.md) (packs version 0), [ADR-0027](0027-item-master-in-master-data.md) (item copies in inventory) |
-| Changes | [inventory-design.md](../inventory-design.md) §6.1, §6.5, §6.7, §6.17 and §9, as each decision says. The planner edits the design and the M2 tasks once this is accepted |
-| Unblocks | Every task in [inventory M2](../tasks/inventory-m2/README.md) from INV-M2-T02 on |
+|           |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Status    | Accepted by the CTO office, 5 Dec 2026; **amended 7 Dec 2026 (accepted by the CTO office): one identity, barcode, QR or RFID by configuration, and supplier code aliases (see Amendment)**; D12 moved 25 Dec 2026: genealogy by production order (D8) lands with the core production module of [ADR-0039](0039-production-orders.md), not with the first floor-system connector. Proposed 3 Dec 2026, decided by the product owner from the research in the [inventory product scope](../inventory-product-scope.md). D3, D9, D10 and D11 were revised later the same day, when the scope was widened to more industries |
+| Builds on | [ADR-0004](0004-inventory-core.md) (inventory core), [ADR-0011](0011-inventory-allocation-and-stock-segregation.md) §4 (attributes: handling unit first, source, history), [ADR-0016](0016-foreign-keys-and-module-boundaries.md) (checked IDs between modules), [ADR-0024](0024-pack-format-and-loading.md) (packs version 0), [ADR-0027](0027-item-master-in-master-data.md) (item copies in inventory)                                                                                                                                                                                                                |
+| Changes   | [inventory-design.md](../inventory-design.md) §6.1, §6.5, §6.7, §6.17 and §9, as each decision says. The planner edits the design and the M2 tasks once this is accepted                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Unblocks  | Every task in [inventory M2](../tasks/inventory-m2/README.md) from INV-M2-T02 on                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 
 ## Context
 
@@ -131,10 +131,10 @@ The check ran twice. The second pass, over the seven industries added on 3 Dec, 
 
 Genealogy has three levels of precision.
 
-| Level | When | How it is kept |
-| --- | --- | --- |
-| Exact | The report says which consumed lines made a produced line (`madeFrom`): roll → bundle, drum → cans | A row in the branch-owned, append-only `genealogy_link`: consumed line → produced line |
-| By report | One report with consumed and produced lines and no `madeFrom`: a blend, a kit | **Not stored.** A trace reads the movement: each of its consumed lines is an input of each of its produced lines |
+| Level               | When                                                                                                                             | How it is kept                                                                                                                      |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Exact               | The report says which consumed lines made a produced line (`madeFrom`): roll → bundle, drum → cans                               | A row in the branch-owned, append-only `genealogy_link`: consumed line → produced line                                              |
+| By report           | One report with consumed and produced lines and no `madeFrom`: a blend, a kit                                                    | **Not stored.** A trace reads the movement: each of its consumed lines is an input of each of its produced lines                    |
 | By production order | Consumption and output are posted in separate reports that name the same source document: a floor system, a brew that takes days | **Not stored.** A trace follows the source document. Built with the first floor-system connector (gap G3); it needs no table change |
 
 - The stock keys on the lines give the lot, handling unit and serial. A link carries no quantity; the lines do.
@@ -177,19 +177,19 @@ Genealogy has three levels of precision.
 
 ### D12. Not in M2, and where each lands
 
-| Left out | Lands |
-| --- | --- |
-| Pack tiers per item, and a GTIN for each tier (§6.4, D11) | The first task after M2 (gap G17) |
-| Conversion by lot (density, strength) and a second real quantity (§6.4) | After M2, following the pack tiers (gap G9) |
-| Leased code ranges and server-side numbering of unit codes (§6.17, ADR-0005) | The floor lane |
-| Lot status, to hold a whole lot at once (§6.5) | M3, with holds (gap G14) |
-| Shelf-life rules: the least life left at receipt and at dispatch (§6.1) | M3, with allocation and holds (gap G16) |
-| Store classes (ADR-0011 §5) | M3 |
-| Genealogy by production order (D8) | The first floor-system connector (gap G3) |
-| Events for a new lot, a new unit and a nest (design §7) | M2's first event task (gap G20) |
-| Returnable containers with deposits | Their own ADR after M3 (gap G7) |
-| Serials, in either mode (D10) | Their own ADR when an edition needs them (gap G13). Apparel and paints, the first two, don't |
-| More than 500 stock lines in one unit (D6) | A set-based posting path (gap G2) |
+| Left out                                                                     | Lands                                                                                        |
+| ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Pack tiers per item, and a GTIN for each tier (§6.4, D11)                    | The first task after M2 (gap G17)                                                            |
+| Conversion by lot (density, strength) and a second real quantity (§6.4)      | After M2, following the pack tiers (gap G9)                                                  |
+| Leased code ranges and server-side numbering of unit codes (§6.17, ADR-0005) | The floor lane                                                                               |
+| Lot status, to hold a whole lot at once (§6.5)                               | M3, with holds (gap G14)                                                                     |
+| Shelf-life rules: the least life left at receipt and at dispatch (§6.1)      | M3, with allocation and holds (gap G16)                                                      |
+| Store classes (ADR-0011 §5)                                                  | M3                                                                                           |
+| Genealogy by production order (D8)                                           | The first floor-system connector (gap G3)                                                    |
+| Events for a new lot, a new unit and a nest (design §7)                      | M2's first event task (gap G20)                                                              |
+| Returnable containers with deposits                                          | Their own ADR after M3 (gap G7)                                                              |
+| Serials, in either mode (D10)                                                | Their own ADR when an edition needs them (gap G13). Apparel and paints, the first two, don't |
+| More than 500 stock lines in one unit (D6)                                   | A set-based posting path (gap G2)                                                            |
 
 ## Consequences
 
@@ -217,16 +217,17 @@ Genealogy has three levels of precision.
 
 Each decision lists what it rejected. Two broader options were also rejected:
 
-| Option | Why not |
-| --- | --- |
-| Build the design exactly as written (§9 tables for definitions and types, `lot_link`, stored handling-unit state) | It conflicts with ADR-0024 (no per-tenant pack storage) and loses the roll-to-bundle trace |
-| Store attributes as `jsonb` | JSON numbers parse to floating point in JavaScript (rule 3), and allocation needs indexed range queries on decimal values (§6.5) |
+| Option                                                                                                            | Why not                                                                                                                          |
+| ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Build the design exactly as written (§9 tables for definitions and types, `lot_link`, stored handling-unit state) | It conflicts with ADR-0024 (no per-tenant pack storage) and loses the roll-to-bundle trace                                       |
+| Store attributes as `jsonb`                                                                                       | JSON numbers parse to floating point in JavaScript (rule 3), and allocation needs indexed range queries on decimal values (§6.5) |
 
 ## Amendment, 7 Dec 2026: one identity, barcode, QR or RFID by configuration, and supplier code aliases
 
 Status: **Accepted by the CTO office, 7 Dec 2026.** The owner directed on 6 Dec 2026 that loomtiq must support barcode, QR or RFID, chosen per client by their specification and their capital budget. Planned as work after the demo. It builds on D4 (a handling-unit code is unique per tenant), D11 (scanning), the owner's approval on 6 Dec 2026 that loomtiq makes the package code from a number series (ADD-34, ADD-35), [ADR-0012](0012-integration-framework.md) (connectors) and [ADR-0016](0016-foreign-keys-and-module-boundaries.md) (checked IDs). The amendment is numbered A1 to A6 so it does not clash with D1 to D12 above.
 
 **Context.**
+
 - A scan today reads a GS1 label (D11). The label's carrier, a Code 128 barcode, is assumed, and only handling units and lots are named as scanned things.
 - ERP practice:
   - A client chooses the carrier by what it can afford and what its goods need: printed barcode first, QR where more data fits a small label, RFID where tags are read in bulk at a dock door.
@@ -240,16 +241,19 @@ Status: **Accepted by the CTO office, 7 Dec 2026.** The owner directed on 6 Dec 
 **Decision.**
 
 **A1. One identity, several carriers.** Amends D4 and D11.
+
 - Every tracked thing has one loomtiq code, unique per tenant: package, roll, carton and pallet (handling units), lot and location. **Clarified by the CTO office, 16 Dec 2026:** a lot's code is unique per tenant and item, as D3 says; the other codes stay unique per tenant.
 - Barcode (Code 128, GS1-128), QR (including GS1 Digital Link) and RFID (EPC) are only carriers of that code.
 - Core logic never depends on the carrier.
 
 **A2. The carriers are configuration.**
+
 - A tenant setting, which a branch may override, says which carriers are on: barcode (the default), QR and RFID.
 - Labels print the symbols that are on.
 - Turning on QR or RFID later needs no data change.
 
 **A3. Aliases.** Amends D11 (the resolver).
+
 - One identifier table maps external codes to our identity. Each row holds:
   - the entity kind and the entity id;
   - the identifier kind: `supplier_barcode`, `supplier_qr`, `sscc` or `rfid_epc`;
@@ -262,24 +266,29 @@ Status: **Accepted by the CTO office, 7 Dec 2026.** The owner directed on 6 Dec 
 - A scan resolves through one lookup, whatever was scanned.
 
 **A4. RFID encoding.**
+
 - Where the tenant has a GS1 company prefix (configuration), handling units encode SSCC-96.
 - Otherwise they use a private EPC scheme that carries our code.
 - The label printer's RFID encoder writes the tag while it prints.
 
 **A5. Devices come through connectors.** Follows ADR-0012.
+
 - RFID encoders, dock-door readers and handheld scanners connect through the connector layer, one adapter per device family.
 - Core sees only "identifier X was read at place Y at instant T".
 
 **A6. An identifier is never reused or reassigned (rule 7).**
+
 - A replaced label adds an alias and retires the old one, with a reason.
 
 **Rejected.**
+
 - Carrier-specific codes, one per barcode, QR and tag: the same pallet would have three identities, and every report would need to join them.
 - A carrier setting stored in a pack: it differs per client and per branch, and a pack is shared by every tenant of an edition (rule 8).
 
 **For the demo.** Labels print our code as Code 128 and QR (`bwip-js` draws both). Nothing else here is needed for the demo.
 
 **Consequences.**
+
 - **New table** for identifiers, append-only for retirement. It gets `tenant_id`, forced row-level security and a place in the two-tenant isolation suite (rule 1).
 - **New settings** for the enabled carriers and the GS1 company prefix.
 - **Labels:** templates gain QR and the carrier options.
