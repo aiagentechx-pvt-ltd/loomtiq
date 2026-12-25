@@ -7,7 +7,13 @@ import { errorKind } from './error-kind.js';
 import { findOrganizationIdByHost } from './host.js';
 import { currentNotices } from './notice.js';
 import { resolvePolicy } from './policy.js';
-import { createSignInInfoHandler, WEB_APPLICATION } from './public-sign-in.js';
+import {
+  CLIENT_LIMIT_WINDOW_SECONDS,
+  createClientLimit,
+  createSignInInfoHandler,
+  PAGE_LOADS_PER_WINDOW,
+  WEB_APPLICATION,
+} from './public-sign-in.js';
 import {
   clearedRememberedCookie,
   decodeRemembered,
@@ -47,6 +53,7 @@ export function createHttpServer(
     trustedProxyHops: options.trustedProxyHops,
     environment: options.environment,
   });
+  const isPageWithinLimit = createClientLimit(options.trustedProxyHops, PAGE_LOADS_PER_WINDOW);
   return createServer((req, res) => {
     const url = URL.parse(req.url ?? '/', 'http://127.0.0.1');
     if (!url) {
@@ -59,6 +66,11 @@ export function createHttpServer(
       return;
     }
     if (req.method === 'GET' && url.pathname === '/sign-in') {
+      if (!isPageWithinLimit(req)) {
+        res.setHeader('retry-after', String(CLIENT_LIMIT_WINDOW_SECONDS));
+        sendError(res, 429, 'rate_limited');
+        return;
+      }
       void sendSignIn(db, req.headers.host, req.headers.cookie, options, res);
       return;
     }
