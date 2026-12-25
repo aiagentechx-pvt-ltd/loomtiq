@@ -14,7 +14,7 @@ import { moveOrder, startReasonOf, type OrderRow } from '../infra/order-reposito
 import { auditedUpdate } from './audited-row';
 import { assertAsRead, holdOrderWithRequest, ORDER_FIELD, statusOf } from './held-order';
 import type { HeldRequest, ProductionPorts } from './ports';
-import { ProductionRefusal, requirePort } from './refusal';
+import { ProductionRefusal, requirePort, retryWhenHoldWasReleased } from './refusal';
 
 interface CancelOrderOptions {
   readonly branchId: string;
@@ -59,7 +59,7 @@ async function cancelRequest(
       expectedVersion: request.version,
       reasonCode: input.reasonCode,
     },
-  });
+  }).catch(retryWhenHoldWasReleased);
 }
 
 /** Withdraws an order that has not started, and its material request with the stock held for it. */
