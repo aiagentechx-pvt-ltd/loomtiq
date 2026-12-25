@@ -138,14 +138,16 @@ export const productionOrderErrors = {
 
 const version = z.number().int().min(1);
 
+/** A count of pieces, in the item's piece unit. */
+export const wholePieces = positiveQuantity.refine((pieces) => /^[0-9]+$/.test(pieces.value), {
+  message: productionOrderMessages.wholePieces,
+  path: ['value'],
+});
+
 const packedOutputInput = z.object({
   itemId: id,
   variantId: id.nullable().default(null),
-  /** Pieces, in the item's piece unit. */
-  quantity: positiveQuantity.refine((pieces) => /^[0-9]+$/.test(pieces.value), {
-    message: productionOrderMessages.wholePieces,
-    path: ['value'],
-  }),
+  quantity: wholePieces,
 });
 
 /** The branch comes from the signed-in user, never from the body. */
