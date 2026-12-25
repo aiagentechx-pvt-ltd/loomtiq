@@ -1,4 +1,5 @@
 import { eq } from 'drizzle-orm';
+import type { ItemData } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import {
   asUser,
@@ -233,17 +234,15 @@ describe('inventory item copies', () => {
   });
 
   describe('item class', () => {
-    const tenant = () => database.fixture.tenants[0];
-
     /** The copy after each change was applied in turn, as master data's saves do. */
-    async function copyAfter(...items: ReturnType<typeof sampleItem>[]) {
-      const { id: tenantId, users } = tenant();
-      for (const item of items) {
+    async function copyAfter(first: ItemData, ...later: ItemData[]) {
+      const { id: tenantId, users } = database.fixture.tenants[0];
+      for (const item of [first, ...later]) {
         await asUser(database, users.corporate, (tx) =>
           applyItemChange({ tx, tenantId, change: { item, variant: null } }),
         );
       }
-      return asUser(database, users.corporate, (tx) => findItemCopy(tx, items[0]?.id ?? ''));
+      return asUser(database, users.corporate, (tx) => findItemCopy(tx, first.id));
     }
 
     it('#1456 TC1 copies the class of a new item', async () => {

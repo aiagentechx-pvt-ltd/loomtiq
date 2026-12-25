@@ -10,7 +10,7 @@ export interface ItemCopyRecord {
   baseUnitId: string;
   baseDecimals: number;
   roundMode: string;
-  /** The pack's code of the item's class. */
+  /** The pack's code of the item's class. Null: no class, or not saved since the column was added. */
   itemClass: string | null;
   active: boolean;
   version: number;
