@@ -1,6 +1,6 @@
 {
-  "id": "65c53662-d2f9-4419-bb14-df624f9ce0d3",
-  "prevId": "7b004a1e-1f8c-4e49-af15-410d8addaa18",
+  "id": "5a64d008-5336-4a7d-9055-d4d5cd10e254",
+  "prevId": "084f5cfc-7ce7-4a37-8ca9-ae66b45826ee",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1005,6 +1005,16 @@
           "primaryKey": false,
           "notNull": false
         },
+        "packed_output_role": {
+          "name": "packed_output_role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "generated": {
+            "type": "stored",
+            "as": "case when \"production\".\"production_order_line\".\"packed_output_number\" is not null then 'packed' end"
+          }
+        },
         "item_id": {
           "name": "item_id",
           "type": "uuid",
@@ -1164,14 +1174,16 @@
           "columnsFrom": [
             "tenant_id",
             "order_id",
-            "packed_output_number"
+            "packed_output_number",
+            "packed_output_role"
           ],
           "tableTo": "production_order_output",
           "schemaTo": "production",
           "columnsTo": [
             "tenant_id",
             "order_id",
-            "output_number"
+            "output_number",
+            "role"
           ],
           "onUpdate": "no action",
           "onDelete": "restrict"
@@ -1370,6 +1382,16 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
+        },
+        "packed_recipe_basis": {
+          "name": "packed_recipe_basis",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "generated": {
+            "type": "stored",
+            "as": "case when \"production\".\"production_order_output\".\"packed_recipe_version_id\" is not null then 'by_quantity' end"
+          }
         }
       },
       "indexes": {
@@ -1420,13 +1442,15 @@
           "tableFrom": "production_order_output",
           "columnsFrom": [
             "tenant_id",
-            "packed_recipe_version_id"
+            "packed_recipe_version_id",
+            "packed_recipe_basis"
           ],
           "tableTo": "recipe_version",
           "schemaTo": "production",
           "columnsTo": [
             "tenant_id",
-            "id"
+            "id",
+            "basis"
           ],
           "onUpdate": "no action",
           "onDelete": "restrict"
@@ -1440,6 +1464,16 @@
             "tenant_id",
             "order_id",
             "output_number"
+          ],
+          "nullsNotDistinct": false
+        },
+        "production_order_output_number_role_uk": {
+          "name": "production_order_output_number_role_uk",
+          "columns": [
+            "tenant_id",
+            "order_id",
+            "output_number",
+            "role"
           ],
           "nullsNotDistinct": false
         },
@@ -1562,8 +1596,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "reason_given": {
-          "name": "reason_given",
+        "reason_code": {
+          "name": "reason_code",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -1574,8 +1608,8 @@
           "primaryKey": false,
           "notNull": false
         },
-        "completion_figures": {
-          "name": "completion_figures",
+        "final_figures": {
+          "name": "final_figures",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
@@ -1609,8 +1643,8 @@
           "method": "btree",
           "concurrently": false
         },
-        "production_order_status_event_completed_uidx": {
-          "name": "production_order_status_event_completed_uidx",
+        "production_order_status_event_to_uidx": {
+          "name": "production_order_status_event_to_uidx",
           "columns": [
             {
               "expression": "tenant_id",
@@ -1623,12 +1657,18 @@
               "isExpression": false,
               "asc": true,
               "nulls": "last"
+            },
+            {
+              "expression": "to_status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
             }
           ],
           "isUnique": true,
           "with": {},
           "method": "btree",
-          "where": "\"production\".\"production_order_status_event\".\"reason\" = 'completed'",
+          "where": "\"production\".\"production_order_status_event\".\"reason\" <> 'posting_reversed'",
           "concurrently": false
         }
       },
@@ -1678,11 +1718,11 @@
         },
         "production_order_status_event_reason_given_chk": {
           "name": "production_order_status_event_reason_given_chk",
-          "value": "(\"production\".\"production_order_status_event\".\"reason_given\" is not null) = (\"production\".\"production_order_status_event\".\"reason\" in ('cancelled', 'posting_reversed'))"
+          "value": "(\"production\".\"production_order_status_event\".\"reason_code\" is not null) = (\"production\".\"production_order_status_event\".\"reason\" in ('cancelled', 'posting_reversed'))"
         },
-        "production_order_status_event_reason_length_chk": {
-          "name": "production_order_status_event_reason_length_chk",
-          "value": "char_length(\"production\".\"production_order_status_event\".\"reason_given\") between 1 and 500"
+        "production_order_status_event_reason_code_chk": {
+          "name": "production_order_status_event_reason_code_chk",
+          "value": "\"production\".\"production_order_status_event\".\"reason_code\" ~ '^[a-z0-9_]{1,40}$'"
         },
         "production_order_status_event_movement_chk": {
           "name": "production_order_status_event_movement_chk",
@@ -1690,7 +1730,7 @@
         },
         "production_order_status_event_figures_chk": {
           "name": "production_order_status_event_figures_chk",
-          "value": "(\"production\".\"production_order_status_event\".\"completion_figures\" is not null) = (\"production\".\"production_order_status_event\".\"reason\" = 'completed')"
+          "value": "(\"production\".\"production_order_status_event\".\"final_figures\" is not null) = (\"production\".\"production_order_status_event\".\"reason\" = 'closed') and jsonb_typeof(\"production\".\"production_order_status_event\".\"final_figures\") = 'object'"
         }
       },
       "isRLSEnabled": false
@@ -1765,6 +1805,12 @@
         "side": {
           "name": "side",
           "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "deviation_number": {
+          "name": "deviation_number",
+          "type": "integer",
           "primaryKey": false,
           "notNull": true
         },
@@ -1845,12 +1891,27 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "production_order_deviation_number_uk": {
+          "name": "production_order_deviation_number_uk",
+          "columns": [
+            "tenant_id",
+            "order_line_id",
+            "side",
+            "deviation_number"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
       "policies": {},
       "checkConstraints": {
         "production_order_deviation_side_chk": {
           "name": "production_order_deviation_side_chk",
           "value": "\"production\".\"production_order_deviation\".\"side\" in ('lower', 'upper')"
+        },
+        "production_order_deviation_number_chk": {
+          "name": "production_order_deviation_number_chk",
+          "value": "\"production\".\"production_order_deviation\".\"deviation_number\" >= 1"
         },
         "production_order_deviation_limit_chk": {
           "name": "production_order_deviation_limit_chk",
@@ -1970,6 +2031,26 @@
           "primaryKey": false,
           "notNull": false
         },
+        "is_reversal": {
+          "name": "is_reversal",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "generated": {
+            "type": "stored",
+            "as": "\"production\".\"production_order_dispensing\".\"reverses_id\" is not null"
+          }
+        },
+        "reversed_is_reversal": {
+          "name": "reversed_is_reversal",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false,
+          "generated": {
+            "type": "stored",
+            "as": "case when \"production\".\"production_order_dispensing\".\"reverses_id\" is not null then false end"
+          }
+        },
         "created_by_name": {
           "name": "created_by_name",
           "type": "text",
@@ -2007,7 +2088,11 @@
             "branch_id",
             "order_id",
             "order_line_id",
-            "reverses_id"
+            "reverses_id",
+            "reversed_is_reversal",
+            "stock_key_id",
+            "quantity_value",
+            "quantity_unit"
           ],
           "tableTo": "production_order_dispensing",
           "schemaTo": "production",
@@ -2016,7 +2101,11 @@
             "branch_id",
             "order_id",
             "order_line_id",
-            "id"
+            "id",
+            "is_reversal",
+            "stock_key_id",
+            "quantity_value",
+            "quantity_unit"
           ],
           "onUpdate": "no action",
           "onDelete": "restrict"
@@ -2024,14 +2113,18 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "production_order_dispensing_line_id_uk": {
-          "name": "production_order_dispensing_line_id_uk",
+        "production_order_dispensing_reversible_uk": {
+          "name": "production_order_dispensing_reversible_uk",
           "columns": [
             "tenant_id",
             "branch_id",
             "order_id",
             "order_line_id",
-            "id"
+            "id",
+            "is_reversal",
+            "stock_key_id",
+            "quantity_value",
+            "quantity_unit"
           ],
           "nullsNotDistinct": false
         },
@@ -2053,10 +2146,6 @@
         "production_order_dispensing_quantity_unit_chk": {
           "name": "production_order_dispensing_quantity_unit_chk",
           "value": "\"production\".\"production_order_dispensing\".\"quantity_unit\" ~ '^[A-Za-z0-9]{1,10}$'"
-        },
-        "production_order_dispensing_reverses_chk": {
-          "name": "production_order_dispensing_reverses_chk",
-          "value": "\"production\".\"production_order_dispensing\".\"reverses_id\" <> \"production\".\"production_order_dispensing\".\"id\""
         }
       },
       "isRLSEnabled": false
