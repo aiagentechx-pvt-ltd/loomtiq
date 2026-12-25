@@ -109,9 +109,11 @@ describe('save a recipe version', () => {
 
   it('#1486 TC3 refuses an item and variant that is an output twice', () => {
     const coProduct = { ...mainOutput, role: 'co_product' };
-    expect(refusals({ ...byQuantity, outputs: [mainOutput, coProduct] })).toEqual([
-      `outputs: ${recipeMessages.outputRepeated}`,
-    ]);
+    for (const itemId of [id, id.toUpperCase()]) {
+      expect(refusals({ ...byQuantity, outputs: [mainOutput, { ...coProduct, itemId }] })).toEqual([
+        `outputs: ${recipeMessages.outputRepeated}`,
+      ]);
+    }
     const outputs = [mainOutput, { ...coProduct, variantId: secondId }];
     expect(refusals({ ...byQuantity, outputs })).toEqual([]);
   });

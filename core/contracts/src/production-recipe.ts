@@ -148,9 +148,9 @@ const outputInput = {
 
 type OutputInput = z.infer<z.ZodObject<typeof outputInput>>;
 
-/** Equal for the same item and variant. */
+/** Equal for the same item and variant, however the ids are written. */
 export const itemVariantKey = (line: { itemId: string; variantId: string | null }) =>
-  `${line.itemId}:${line.variantId ?? ''}`;
+  `${line.itemId}:${line.variantId ?? ''}`.toLowerCase();
 
 const outputsOf = <Output extends z.ZodType<OutputInput>>(output: Output) =>
   linesOf(output)
