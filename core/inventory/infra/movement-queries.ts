@@ -38,6 +38,17 @@ const headerColumns = {
   reversalOf: movement.reversalOf,
 };
 
+const lineColumns = {
+  id: movementLine.id,
+  movementId: movementLine.movementId,
+  lineNumber: movementLine.lineNumber,
+  fromStockKeyId: movementLine.fromStockKeyId,
+  toStockKeyId: movementLine.toStockKeyId,
+  quantityValue: movementLine.quantityValue,
+  quantityUnit: movementLine.quantityUnit,
+  baseQuantity: movementLine.baseQuantity,
+};
+
 export async function findMovementHeader(
   tx: AppDatabase,
   movementId: string,
@@ -111,15 +122,7 @@ function pageMovementLineRecords(
   filter: { movementId: string; afterLineNumber: number | undefined; limit: number },
 ): Promise<MovementLineRecord[]> {
   return tx
-    .select({
-      id: movementLine.id,
-      lineNumber: movementLine.lineNumber,
-      fromStockKeyId: movementLine.fromStockKeyId,
-      toStockKeyId: movementLine.toStockKeyId,
-      quantityValue: movementLine.quantityValue,
-      quantityUnit: movementLine.quantityUnit,
-      baseQuantity: movementLine.baseQuantity,
-    })
+    .select(lineColumns)
     .from(movementLine)
     .where(
       and(
@@ -131,6 +134,43 @@ function pageMovementLineRecords(
     )
     .orderBy(asc(movementLine.lineNumber))
     .limit(filter.limit);
+}
+
+/** Movements of one document, oldest first, by the index on the source document. */
+export function findMovementsOfDocument(
+  tx: AppDatabase,
+  document: { readonly type: string; readonly id: string },
+  limit: number,
+): Promise<MovementHeaderRow[]> {
+  return tx
+    .select(headerColumns)
+    .from(movement)
+    .where(
+      and(
+        eq(movement.sourceDocumentType, document.type),
+        eq(movement.sourceDocumentId, document.id),
+      ),
+    )
+    .orderBy(asc(movement.postedAt), asc(movement.id))
+    .limit(limit);
+}
+
+/** The lines of several movements by movement id, ordered by movement and line number; never a join to them. */
+export async function findLinesOfMovements(
+  tx: AppDatabase,
+  movementIds: readonly string[],
+  limit: number,
+): Promise<MovementLineRow[]> {
+  if (movementIds.length === 0) {
+    return [];
+  }
+  const lines = await tx
+    .select(lineColumns)
+    .from(movementLine)
+    .where(inArray(movementLine.movementId, [...movementIds]))
+    .orderBy(asc(movementLine.movementId), asc(movementLine.lineNumber))
+    .limit(limit);
+  return lookUpMovementLines(tx, lines);
 }
 
 /** One page of a movement's lines, one driving query plus id-list lookups, never a join. */
