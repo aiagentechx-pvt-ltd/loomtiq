@@ -65,14 +65,16 @@ describe('rows of an item file', () => {
     expect(parsed.row?.attributes).toEqual({ attr_weight: '1.250' });
   });
 
-  it.each(['1,250', '1e3'])(
-    '#1466 TC4 refuses %s as a decimal, naming its column',
-    async (text) => {
-      const parsed = await parseCells({ 'attribute.attr_weight': text });
+  it.each([
+    { text: '1,250', message: 'The number has "," in it, and the file writes decimals with ".".' },
+    { text: '1e3', message: '"1e3" is not a number.' },
+  ])('#1466 TC4 refuses $text as a decimal, naming its column once', async ({ text, message }) => {
+    const parsed = await parseCells({ 'attribute.attr_weight': text });
 
-      expect(parsed.refusals.map(({ field }) => field)).toEqual(['attribute.attr_weight']);
-    },
-  );
+    expect(parsed.refusals).toEqual([
+      { code: 'invalid', field: 'attribute.attr_weight', message, value: text },
+    ]);
+  });
 
   it('#1466 TC4 reads numbers and dates as the upload says that the file writes them', async () => {
     const parsed = await parseCells(
@@ -98,6 +100,13 @@ describe('rows of an item file', () => {
         value: '1.250',
       },
     ]);
+  });
+
+  it('#1466 TC1 reads a cell of spaces as an empty one', async () => {
+    const parsed = await parseCells({ 'attribute.attr_weight': ' ', 'attribute.attr_text': ' ' });
+
+    expect(parsed.refusals).toEqual([]);
+    expect(parsed.row?.attributes).toEqual({});
   });
 
   it('#1466 TC4 needs to know how the file writes numbers and dates', async () => {
@@ -132,7 +141,7 @@ describe('rows of an item file', () => {
       {
         code: 'required',
         field: 'name',
-        message: expect.stringContaining('name is required'),
+        message: 'name is required.',
         value: ' ',
       },
     ]);

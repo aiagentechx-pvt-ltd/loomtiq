@@ -51,4 +51,5 @@ Other modules find parties and items by id (`readPartiesByIds`, `readItemsByIds`
 | A save fails with "the host supplied no `definitions`" | The write carries attribute values, sets a class, or adds or activates a variant of an item with a class, and `MasterDataWriteDeps.definitions` is not set. Pass the parsed pack topics |
 | A value is refused with "is not defined" | The code is not in the pack topic `attribute-definitions` of the packs the host loaded |
 | A save is refused with "requires attribute" | The item's class requires a value that the item, or the variant it names, does not have. Send the value in the same save, or set the variant's value first |
+| An item file row is refused with `The number has "," in it` | The upload names the other decimal separator, or the number has digit grouping. Choose the file's separator, or take the grouping out |
 | A party is refused with "Another party already has this code." | Party codes are unique per tenant ignoring case; pick another code |

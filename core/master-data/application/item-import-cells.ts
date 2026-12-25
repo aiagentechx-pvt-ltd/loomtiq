@@ -28,21 +28,24 @@ const FORMULA_ERRORS: ReadonlySet<string> = new Set([
 /** NUL, which no database text can hold, and the mark that replaces bytes that are not UTF-8. */
 const UNREADABLE_CHARACTERS = ['\u0000', '\uFFFD'];
 
-/** What the upload says about the file: its format, and how it writes numbers and dates. */
-type FileFormats = z.infer<typeof itemImportUploadSchema>;
+/** The upload's own words about its file: the format, and how it writes numbers and dates. */
+type ItemFileDescription = z.infer<typeof itemImportUploadSchema>;
+
+/** Why a cell is refused. `field` is the header of its column. */
+export type ColumnFault = Pick<RowIssue, 'field' | 'code' | 'message'>;
 
 export interface ItemCells {
   readonly rowNumber: number;
   /** By column header: numbers with a decimal point, dates as `YYYY-MM-DD`, any other cell as text. */
   readonly values: Readonly<Record<string, string>>;
-  /** The filled cells by column header, as they are in the file. */
+  /** Every filled cell by column header: text as written, a workbook's number or date as plain or ISO text. */
   readonly fileTexts: Readonly<Record<string, string>>;
-  readonly issues: readonly Pick<RowIssue, 'field' | 'code' | 'message'>[];
+  readonly faults: readonly ColumnFault[];
 }
 
 export async function readItemTable(
   fileBytes: Uint8Array,
-  fileFormat: FileFormats['fileFormat'],
+  fileFormat: ItemFileDescription['fileFormat'],
 ): Promise<RawTable> {
   try {
     return fileFormat === 'csv' ? parseCsv(fileBytes) : await createXlsxParser().parse(fileBytes);
@@ -56,19 +59,14 @@ export async function readItemTable(
   }
 }
 
-/** The cells of every row by column header. A cell whose value is lost or in doubt is an issue. */
+/** The cells of every row by column header. A cell whose value is lost or in doubt is a fault. */
 export function readItemCells(
   table: RawTable,
   definitions: ItemDefinitionTopics,
-  { dateFormat, decimalSeparator }: FileFormats,
+  { dateFormat, decimalSeparator }: ItemFileDescription,
 ): ItemCells[] {
   const columns = itemImportColumns(definitions);
-  const columnsInFile = columns.flatMap((column) => {
-    const source = table.headers.find((candidate) => isSameHeader(candidate, column.header));
-    return source === undefined
-      ? []
-      : [{ ...column, source, position: table.headers.indexOf(source) }];
-  });
+  const columnsInFile = findColumns(table, columns);
   const mapped = applyMapping(
     table,
     {
@@ -85,20 +83,53 @@ export function readItemCells(
       type,
       cell: table.rows[index]?.cells[position] ?? null,
     }));
-    const damaged = cells.flatMap(({ header, type, cell }) => {
-      const message = cellProblem(cell) ?? groupingProblem(cell, type, decimalSeparator);
-      return message === null ? [] : [{ field: header, code: 'invalid' as const, message }];
-    });
-    const damagedColumns = new Set(damaged.map(({ field }) => field));
     return {
       rowNumber,
       values,
       fileTexts: Object.fromEntries(
-        cells.flatMap(({ header, cell }) => (cell === null ? [] : [[header, fileText(cell)]])),
+        cells.flatMap(({ header, cell }) =>
+          cell === null || cell === '' ? [] : [[header, fileText(cell)]],
+        ),
       ),
-      issues: [...issues.filter(({ field }) => !damagedColumns.has(field)), ...damaged],
+      faults: oneFaultPerCell(
+        cells.flatMap((fileCell) => cellFaults(fileCell, decimalSeparator)),
+        issues.map(mappingFault),
+      ),
     };
   });
+}
+
+interface FileColumn extends ItemImportColumn {
+  /** The header as the file writes it. */
+  readonly source: string;
+  readonly position: number;
+}
+
+function findColumns({ headers }: RawTable, columns: readonly ItemImportColumn[]): FileColumn[] {
+  return columns.flatMap((column) => {
+    const position = headers.findIndex((candidate) => isSameHeader(candidate, column.header));
+    const source = headers[position];
+    return source === undefined ? [] : [{ ...column, source, position }];
+  });
+}
+
+/** What the cell itself shows says more than the mapping's fault, which only follows from it. */
+function oneFaultPerCell(
+  ofCells: readonly ColumnFault[],
+  ofMapping: readonly ColumnFault[],
+): ColumnFault[] {
+  const fieldsAtFault = new Set(ofCells.map(({ field }) => field));
+  return [...ofMapping.filter(({ field }) => !fieldsAtFault.has(field)), ...ofCells];
+}
+
+/** The mapping starts its message with the row and the column, which a refusal already names. */
+function mappingFault({ rowNumber, column, field, code, message }: RowIssue): ColumnFault {
+  const place = `Row ${rowNumber}${column === undefined ? '' : `, column "${column}"`}: `;
+  return {
+    field,
+    code,
+    message: message.startsWith(place) ? message.slice(place.length) : message,
+  };
 }
 
 function fileText(cell: Exclude<Cell, null>): string {
@@ -106,14 +137,25 @@ function fileText(cell: Exclude<Cell, null>): string {
   return cell instanceof Date && !Number.isNaN(cell.getTime()) ? cell.toISOString() : String(cell);
 }
 
-/** 1,250 is 1250 to one reader and 1.25 to another, so a number has no other mark than its separator. */
+function cellFaults(
+  { header, type, cell }: Pick<ItemImportColumn, 'header' | 'type'> & { cell: Cell },
+  decimalSeparator: ItemFileDescription['decimalSeparator'],
+): ColumnFault[] {
+  const message =
+    cellProblem(cell) ?? (type === 'decimal' ? groupingProblem(cell, decimalSeparator) : null);
+  return message === null ? [] : [{ field: header, code: 'invalid', message }];
+}
+
+/**
+ * `applyMapping` takes the other mark as digit grouping: with a point as separator it reads 1,250 as
+ * 1250. The writer may have meant 1.25, so an item file takes no grouping.
+ */
 function groupingProblem(
   cell: Cell,
-  type: ItemImportColumn['type'],
-  decimalSeparator: FileFormats['decimalSeparator'],
+  decimalSeparator: ItemFileDescription['decimalSeparator'],
 ): string | null {
   const otherMark = decimalSeparator === '.' ? ',' : '.';
-  return type === 'decimal' && typeof cell === 'string' && cell.includes(otherMark)
+  return typeof cell === 'string' && cell.includes(otherMark)
     ? `The number has "${otherMark}" in it, and the file writes decimals with "${decimalSeparator}".`
     : null;
 }
