@@ -6,19 +6,19 @@ import {
   cancelMaterialRequestCommand,
   createLocationCommand,
   describeStockLines,
-  lockMaterialRequests,
+  holdMaterialRequest,
   productionReportCommand,
   permissions as inventoryPermissions,
+  PRODUCTION_ORDER_DOCUMENT_TYPE as ownDocumentType,
   raiseMaterialRequestCommand,
   readMaterialRequest,
-  readMaterialRequestInTransaction,
   readMaterialRequests,
   type InventoryPorts,
   type InventoryReadPorts,
 } from '@loomtiq/inventory';
 import { saveSeries } from '@loomtiq/numbering';
 import { executeCommand, type CommandDefinition } from '@loomtiq/write';
-import type { HeldRequest, ProductionPorts, StockRecord } from '../../index';
+import type { ProductionPorts, StockRecord } from '../../index';
 import { asPlanner, branchOf } from './order-fixture';
 import { author, catalogue, items, ports, variants } from './recipe-command-fixture';
 import { database, home } from './recipe-fixture';
@@ -163,17 +163,6 @@ export async function storedRequests(): Promise<MaterialRequest[]> {
   return found.flatMap((request) => request ?? []);
 }
 
-async function holdMaterialRequest(tx: AppDatabase, requestId: string): Promise<HeldRequest> {
-  await lockMaterialRequests(tx, [requestId]);
-  const held = await readMaterialRequestInTransaction(tx, inventoryPorts, requestId);
-  if (held === null) {
-    throw new Error(`inventory has no request ${requestId}`);
-  }
-  const { materialRequestId, number, version, state, lines } = held;
-  const hasIssues = lines.some(({ issued }) => issued.value !== '0');
-  return { materialRequestId, number, version, isOpen: state === 'open', hasIssues };
-}
-
 /** No lot has an expiry date here: a test that needs one gives it. */
 async function lookupStock(tx: AppDatabase, stockKeyIds: readonly string[]) {
   const lines = await describeStockLines(tx, readPorts, stockKeyIds);
@@ -228,7 +217,7 @@ export async function wiredToInventory({ hasOrderSeries = true } = {}): Promise<
         executeNested(productionReportCommand({ branchId, ports: inventoryPorts }), command),
       holdMaterialRequest,
       cancelMaterialRequest: ({ executeNested, branchId, command }) =>
-        executeNested(cancelMaterialRequestCommand({ branchId }), command),
+        executeNested(cancelMaterialRequestCommand({ branchId, ownDocumentType }), command),
     },
   };
 }

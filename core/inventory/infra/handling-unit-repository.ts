@@ -296,6 +296,20 @@ export async function findHandlingUnits(
   return new Map(rows.map((row) => [row.id, row]));
 }
 
+/** One query for the stored units with exactly these codes, of any branch. A code that is not stored is absent. */
+export async function findHandlingUnitsByCode(
+  tx: AppDatabase,
+  codes: readonly string[],
+): Promise<HandlingUnitNode[]> {
+  if (codes.length === 0) {
+    return [];
+  }
+  return tx
+    .select(nodeColumns)
+    .from(handlingUnit)
+    .where(inArray(handlingUnit.code, [...codes]));
+}
+
 /** Reads the units and every unit above them. */
 export function readUnitsAndParents(
   tx: AppDatabase,

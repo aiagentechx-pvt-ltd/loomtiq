@@ -5,6 +5,15 @@ import { executeCommand } from '@loomtiq/write';
 import { decideDispositionCommand } from '../../application/decide-disposition';
 import { disposition, inspectionRequest } from '../../infra/schema';
 import { clerk } from './capture-fixtures';
+import {
+  captureUnit,
+  finishInspection,
+  finishInspectionBody,
+  finishPorts,
+  finishUnit,
+  finishUnitBody,
+  startRunOf,
+} from './finish-fixtures';
 import { branchOf, callerOf, database, home, type fakeStatusPort } from './request-fixtures';
 
 /** Decides a request as the clerk, with inventory's status change stood in by the fake port. */
@@ -27,6 +36,20 @@ export function decisionBodyAt(expectedRequestVersion: number) {
     action: 'release',
     ...overrides,
   });
+}
+
+/** Inspects every unit of a ready request, gives its lot this verdict, and returns the version it then has. */
+export async function judgeLot(requestId: string, lotVerdict: 'pass' | 'fail'): Promise<number> {
+  const { units } = await startRunOf(requestId, { minimumUnits: 1 });
+  for (const unit of units) {
+    await captureUnit(unit.id, lotVerdict === 'fail' ? 1 : 0);
+    await finishUnit(finishUnitBody(unit.id));
+  }
+  const { data: finished } = await finishInspection(
+    finishInspectionBody(requestId),
+    finishPorts({ minimumUnits: 1, lotVerdict }),
+  );
+  return finished.version;
 }
 
 export const storedDispositions = (requestId: string) =>

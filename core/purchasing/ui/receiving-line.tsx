@@ -14,6 +14,10 @@ export interface ReceivingLineState {
   openQuantity: Quantity;
   countedValue: string;
   lotCode: string;
+  /** The lot's dates are asked for, and sent, only for an item tracked by lot. */
+  trackedByLot: boolean;
+  manufactureDate: string | null;
+  expiryDate: string | null;
   toLocationId: string;
   declaredUnits: ExpectedReceiptDetail['lines'][number]['units'];
   discrepancies: DiscrepancyDraft[];

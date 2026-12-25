@@ -25,7 +25,7 @@ const isHeld = or(
   and(onQualityHold, or(isNull(stockKey.statusReason), ne(stockKey.statusReason, AWAITING_QC))),
 );
 
-const awaitsInspection = and(onQualityHold, eq(stockKey.statusReason, AWAITING_QC));
+export const awaitsInspection = and(onQualityHold, eq(stockKey.statusReason, AWAITING_QC));
 
 const awaitsPutAway = and(
   eq(stockKey.status, 'available'),
