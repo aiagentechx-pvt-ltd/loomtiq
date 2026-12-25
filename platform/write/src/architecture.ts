@@ -1,5 +1,12 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
+import { z } from 'zod';
+
+const tsconfigPaths = z.object({
+  compilerOptions: z.object({
+    paths: z.record(z.string(), z.tuple([z.string()])),
+  }),
+});
 
 const SKIP_DIRECTORIES = new Set([
   'node_modules',
@@ -14,9 +21,11 @@ const SKIP_DIRECTORIES = new Set([
 const TABLE_EXPORT = /export const (\w+) = [\w.]+\.table\(/g;
 const DRIZZLE_CONFIG = join(sep, 'infra', 'drizzle.config.ts');
 const MAIN_SCHEMA = join(sep, 'infra', 'schema.ts');
-const SCHEMA_SETTING = /\bschema:\s*('[^']+'|\[\s*(?:'[^']+',?\s*)+\])/;
+const SCHEMA_SETTING = /\bschema:\s*('[^']+'|\[\s*(?:'[^']+',?\s*)+\])\s*[,}]/;
+const COMMENT = /\/\*[\s\S]*?\*\/|\/\/.*/g;
 const QUOTED_PATH = /'([^']+)'/g;
-const IMPORT_FROM = /import\s+(type\s+)?([\s\S]*?)\s+from\s+['"]([^'"]+)['"]/g;
+const IMPORT_FROM = /import\s+(type\s+)?([^'"]*?)\s+from\s+['"]([^'"]+)['"]/g;
+const EXPORT_FROM = /export\s+(\*|\{[^}]*\})\s+from\s+['"]([^'"]+)['"]/g;
 
 export interface SchemaTables {
   readonly moduleRoot: string;
@@ -29,6 +38,12 @@ export interface SourceFile {
   readonly path: string;
   readonly source: string;
 }
+
+/** The entry file of each workspace package, by the name it is imported with. */
+type PackageEntries = ReadonlyMap<string, string>;
+
+/** The module root that owns each table a file exports, by its exported name. */
+type TableOwners = ReadonlyMap<string, string>;
 
 export interface WriteViolation {
   readonly file: string;
@@ -43,23 +58,17 @@ export interface WriteViolation {
 export function findForeignTableWrites(input: {
   schemas: readonly SchemaTables[];
   files: readonly SourceFile[];
+  packageEntries?: PackageEntries;
 }): WriteViolation[] {
-  const schemaByFile = new Map(input.schemas.map((schema) => [schema.schemaFile, schema]));
+  const tablesFrom = tableLookup(input);
   const violations: WriteViolation[] = [];
   for (const file of input.files) {
     if (isFixture(file.path)) {
       continue;
     }
-    for (const binding of importedTables(file, schemaByFile)) {
-      if (isAllowedWriter(binding.schema.moduleRoot, file.path)) {
-        continue;
-      }
-      for (const table of writtenTables(file.source, binding)) {
-        violations.push({
-          file: file.path,
-          table,
-          moduleRoot: binding.schema.moduleRoot,
-        });
+    for (const { table, moduleRoot, expression } of importedTables(file, tablesFrom)) {
+      if (!isAllowedWriter(moduleRoot, file.path) && writes(file.source, expression)) {
+        violations.push({ file: file.path, table, moduleRoot });
       }
     }
   }
@@ -75,7 +84,19 @@ export function scanWorkspace(root: string): WriteViolation[] {
     }
     files.push({ path, source: readFileSync(path, 'utf8') });
   });
-  return findForeignTableWrites({ schemas, files });
+  return findForeignTableWrites({ schemas, files, packageEntries: readPackageEntries(root) });
+}
+
+function readPackageEntries(root: string): PackageEntries {
+  const config = tsconfigPaths.parse(
+    JSON.parse(readFileSync(join(root, 'tsconfig.base.json'), 'utf8')),
+  );
+  return new Map(
+    Object.entries(config.compilerOptions.paths).map(([name, [entry]]) => [
+      name,
+      resolve(root, entry),
+    ]),
+  );
 }
 
 /**
@@ -115,7 +136,8 @@ function moduleSchemas(configFile: string): SchemaTables[] {
  * that is not all quoted paths is refused, so no schema file is missed silently.
  */
 function listedSchemaFiles(configFile: string): string[] {
-  const setting = SCHEMA_SETTING.exec(readFileSync(configFile, 'utf8'))?.[1] ?? '';
+  const source = readFileSync(configFile, 'utf8').replace(COMMENT, '');
+  const setting = SCHEMA_SETTING.exec(source)?.[1] ?? '';
   const files = [...setting.matchAll(QUOTED_PATH)].flatMap((match) => match[1] ?? []);
   if (files.length === 0) {
     throw new Error(`The schema setting is not a quoted path or a list of them in ${configFile}`);
@@ -128,39 +150,83 @@ function declaredTables(schemaFile: string): string[] {
   return [...source.matchAll(TABLE_EXPORT)].flatMap((match) => match[1] ?? []);
 }
 
-interface Binding {
-  schema: SchemaTables;
-  locals: readonly string[];
-  namespace: string | null;
+type TableLookup = (importer: string, spec: string) => TableOwners;
+
+/** Finds the tables behind an import, through every `export … from` on the way. */
+function tableLookup(input: {
+  schemas: readonly SchemaTables[];
+  files: readonly SourceFile[];
+  packageEntries?: PackageEntries;
+}): TableLookup {
+  const sources = new Map(input.files.map((file) => [file.path, file.source]));
+  const ownersByFile = new Map<string, TableOwners>(
+    input.schemas.map(({ schemaFile, tables, moduleRoot }) => [
+      schemaFile,
+      new Map(tables.map((table) => [table, moduleRoot])),
+    ]),
+  );
+
+  function tablesFrom(importer: string, spec: string): TableOwners {
+    const candidates = importCandidates(importer, spec, input.packageEntries);
+    const file = candidates.find((path) => ownersByFile.has(path) || sources.has(path));
+    return file ? tablesOf(file) : new Map();
+  }
+
+  function tablesOf(file: string): TableOwners {
+    const known = ownersByFile.get(file);
+    if (known) {
+      return known;
+    }
+    const owners = new Map<string, string>();
+    // Stored before it is filled, so files that re-export each other end the search.
+    ownersByFile.set(file, owners);
+    for (const [, clause = '', spec = ''] of (sources.get(file) ?? '').matchAll(EXPORT_FROM)) {
+      const source = tablesFrom(file, spec);
+      const names =
+        clause === '*'
+          ? [...source.keys()].map((name) => ({ exported: name, local: name }))
+          : importedNames(clause).names;
+      for (const { exported, local } of names) {
+        const moduleRoot = source.get(exported);
+        if (moduleRoot) {
+          owners.set(local, moduleRoot);
+        }
+      }
+    }
+    return owners;
+  }
+
+  return tablesFrom;
 }
 
-function importedTables(file: SourceFile, schemas: ReadonlyMap<string, SchemaTables>): Binding[] {
-  const bindings: Binding[] = [];
-  for (const match of file.source.matchAll(IMPORT_FROM)) {
-    if (match[1]) {
+interface ImportedTable {
+  readonly table: string;
+  readonly moduleRoot: string;
+  /** How the importing file names the table, such as `order` or `production.order`. */
+  readonly expression: string;
+}
+
+function importedTables(file: SourceFile, tablesFrom: TableLookup): ImportedTable[] {
+  const imports: ImportedTable[] = [];
+  for (const [, typeOnly, clause, spec] of file.source.matchAll(IMPORT_FROM)) {
+    if (typeOnly || !clause || !spec) {
       continue;
     }
-    const clause = match[2];
-    const spec = match[3];
-    if (!clause || !spec) {
-      continue;
+    const owners = tablesFrom(file.path, spec);
+    const { names, namespace } = importedNames(clause);
+    for (const { exported, local } of names) {
+      const moduleRoot = owners.get(exported);
+      if (moduleRoot) {
+        imports.push({ table: local, moduleRoot, expression: local });
+      }
     }
-    const schema = resolveSchema(file.path, spec, schemas);
-    if (!schema) {
-      continue;
+    if (namespace) {
+      for (const [table, moduleRoot] of owners) {
+        imports.push({ table, moduleRoot, expression: `${namespace}.${table}` });
+      }
     }
-    const imported = importedNames(clause);
-    const locals = imported.names.filter((name) => schema.tables.includes(name.exported));
-    if (locals.length === 0 && !imported.namespace) {
-      continue;
-    }
-    bindings.push({
-      schema,
-      locals: locals.map((name) => name.local),
-      namespace: imported.namespace,
-    });
   }
-  return bindings;
+  return imports;
 }
 
 function importedNames(clause: string): {
@@ -188,45 +254,23 @@ function importedNames(clause: string): {
   return { names, namespace: null };
 }
 
-function writtenTables(source: string, binding: Binding): string[] {
-  const found = new Set<string>();
-  for (const local of binding.locals) {
-    if (writes(source, local)) {
-      found.add(local);
-    }
-  }
-  if (binding.namespace) {
-    for (const table of binding.schema.tables) {
-      if (writes(source, `${binding.namespace}.${table}`)) {
-        found.add(table);
-      }
-    }
-  }
-  return [...found];
-}
-
 function writes(source: string, name: string): boolean {
   const pattern = new RegExp(`\\.(?:insert|update|delete)\\(\\s*${escapeRegExp(name)}\\b`);
   return pattern.test(source);
 }
 
-function resolveSchema(
-  file: string,
+function importCandidates(
+  importer: string,
   spec: string,
-  schemas: ReadonlyMap<string, SchemaTables>,
-): SchemaTables | null {
+  packageEntries?: PackageEntries,
+): readonly string[] {
   if (!spec.startsWith('.')) {
-    return null;
+    const entry = packageEntries?.get(spec);
+    return entry ? [entry] : [];
   }
-  const base = resolve(dirname(file), spec);
-  const candidates = [base, `${base}.ts`, `${base}.tsx`, join(base, 'index.ts')];
-  for (const candidate of candidates) {
-    const schema = schemas.get(candidate);
-    if (schema) {
-      return schema;
-    }
-  }
-  return null;
+  const base = resolve(dirname(importer), spec);
+  const withoutJs = base.replace(/\.js$/, '');
+  return [base, `${withoutJs}.ts`, `${withoutJs}.tsx`, join(base, 'index.ts')];
 }
 
 function isAllowedWriter(moduleRoot: string, file: string): boolean {

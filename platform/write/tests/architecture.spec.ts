@@ -81,7 +81,7 @@ describe('module table writes', () => {
     expect(violations.map((item) => item.file)).toEqual([other]);
   });
 
-  it('#1690 TC3 finds no production write outside a module repository', () => {
+  it('#1690 TC3 #1719 TC4 finds no production write outside a module repository', () => {
     expect(scanWorkspace(findWorkspaceRoot())).toEqual([]);
   });
 });
@@ -90,10 +90,14 @@ describe('tables declared outside infra/schema.ts', () => {
   const TWO_FILE_CONFIG =
     "export default defineConfig({ schema: ['./schema.ts', './order-schema.ts'], out: './migrations' });\n";
   const ORDER_SCHEMA = "export const productionOrder = production.table('production_order', {});\n";
+  const PACKAGE_PATHS = JSON.stringify({
+    compilerOptions: { paths: { '@loomtiq/production': ['production/index.ts'] } },
+  });
   let workspace: string;
 
   beforeEach(() => {
     workspace = mkdtempSync(join(tmpdir(), 'write-path-check-'));
+    addFile('tsconfig.base.json', PACKAGE_PATHS);
     addFile('production/infra/drizzle.config.ts', TWO_FILE_CONFIG);
     addFile('production/infra/schema.ts', "export const line = production.table('line', {});\n");
     addFile('production/infra/order-schema.ts', ORDER_SCHEMA);
@@ -168,17 +172,65 @@ describe('tables declared outside infra/schema.ts', () => {
     expect(scanWorkspace(workspace).map((violation) => violation.file)).toEqual([file]);
   });
 
-  it.each(['schemaFiles', "['./schema.ts', ORDER_SCHEMA]", "['./schema.ts', ...orderSchemas]"])(
-    '#1690 refuses a drizzle config whose schema setting is %s',
-    (setting) => {
-      const config = addFile(
-        'production/infra/drizzle.config.ts',
-        `export default defineConfig({ schema: ${setting} });\n`,
-      );
+  it('#1719 TC1 reports a write when an import without names stands before the schema import', () => {
+    const file = addFile(
+      'shipping/infra/repository.ts',
+      `import 'reflect-metadata';\n${orderWriter('../../production/infra/order-schema')}`,
+    );
 
-      expect(() => discoverSchemas(workspace)).toThrow(config);
+    expect(scanWorkspace(workspace).map((violation) => violation.file)).toEqual([file]);
+  });
+
+  it.each(['@loomtiq/production', '../../production', '../../production/infra/order-schema.js'])(
+    '#1719 TC2 reports a write to a table imported from %s',
+    (schemaImport) => {
+      addFile('production/index.ts', "export * from './infra';\n");
+      addFile('production/infra/index.ts', "export { productionOrder } from './order-schema';\n");
+      const file = addFile('shipping/infra/repository.ts', orderWriter(schemaImport));
+
+      expect(scanWorkspace(workspace)).toEqual([
+        { file, table: 'productionOrder', moduleRoot: join(workspace, 'production') },
+      ]);
     },
   );
+
+  it('#1719 TC2 reports a write to a table that an index.ts exports under another name', () => {
+    addFile(
+      'production/index.ts',
+      "export { productionOrder as order } from './infra/order-schema';\n",
+    );
+    const file = addFile(
+      'shipping/infra/repository.ts',
+      "import * as production from '@loomtiq/production';\nexport const save = (tx: Tx) => tx.insert(production.order);\n",
+    );
+
+    expect(scanWorkspace(workspace)).toEqual([
+      { file, table: 'order', moduleRoot: join(workspace, 'production') },
+    ]);
+  });
+
+  it('#1719 TC3 reads the schema setting and not an old one left in a comment', () => {
+    addFile(
+      'production/infra/drizzle.config.ts',
+      `// schema: './schema.ts',\n/* schema: './schema.ts', */\n${TWO_FILE_CONFIG}`,
+    );
+
+    expect(discoverSchemas(workspace)).toHaveLength(2);
+  });
+
+  it.each([
+    'schemaFiles',
+    "['./schema.ts', ORDER_SCHEMA]",
+    "['./schema.ts', ...orderSchemas]",
+    "['./schema.ts'].concat(orderSchemas)",
+  ])('#1690 #1719 TC3 refuses a drizzle config whose schema setting is %s', (setting) => {
+    const config = addFile(
+      'production/infra/drizzle.config.ts',
+      `export default defineConfig({ schema: ${setting} });\n`,
+    );
+
+    expect(() => discoverSchemas(workspace)).toThrow(config);
+  });
 
   it('#1690 refuses a module schema without a drizzle config', () => {
     const schema = addFile(
