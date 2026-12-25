@@ -404,6 +404,37 @@ describe('reversing output', () => {
     expect(await onHandAt(wired.qualityId)).toEqual([]);
   });
 
+  /** Reports 100 kg into the quality place, and quality decides about it. Gives the movement. */
+  async function reportAndDecide(orderId: string, action: 'adjust' | 'release'): Promise<string> {
+    const held = made({ toLocationId: wired.qualityId, quantity: kilograms('100') });
+    const [movementId = ''] = await report(orderId, held);
+    const request = (await inspectionRequests()).at(-1);
+    await decide(request?.id ?? '', action);
+    return movementId;
+  }
+
+  it('#1514 never takes held output for a report that quality released', async () => {
+    await setUp([items.made.id]);
+    const { body } = await releaseNewOrder(wired);
+    const released = await reportAndDecide(body.orderId, 'release');
+    const adjusted = await reportAndDecide(body.orderId, 'adjust');
+    for (const movementId of [released, adjusted]) {
+      expect(await refusalOf(reverse(reversalOf(body.orderId, movementId)))).toMatchObject({
+        fields: [{ field: 'movementId', message: expect.stringContaining('Quality has decided') }],
+      });
+    }
+    expect(await onHandAt(wired.qualityId)).toEqual(['MADE 100', 'MADE 100']);
+  });
+
+  it('#1514 undoes one of two held reports of a lot, while both are still held', async () => {
+    await setUp([items.made.id]);
+    const { body } = await releaseNewOrder(wired);
+    const first = await reportAndDecide(body.orderId, 'adjust');
+    await reportAndDecide(body.orderId, 'adjust');
+    await reverse(reversalOf(body.orderId, first));
+    expect(await onHandAt(wired.qualityId)).toEqual(['MADE 100']);
+  });
+
   it('#1514 undoes a packing with its materials, and only then the move of its bulk', async () => {
     await setUp();
     await trackByLot(items.packed.id);
