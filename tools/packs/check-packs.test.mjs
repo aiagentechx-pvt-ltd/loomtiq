@@ -36,6 +36,12 @@ const standards = {
 const qualityKeys = ['minor', 'stain', 'standard_a', 'unit_a', 'length'];
 const qualityCatalogue = Object.fromEntries(qualityKeys.map((key) => [`pack.sample.${key}`, key]));
 const qualityTopics = { 'quality/defects.json': defects, 'quality/standards.json': standards };
+const itemAttribute = { code: 'attr_a', messageKey: 'pack.sample.attr_a', appliesTo: ['item'], valueType: 'text' };
+const itemAttributes = { attributes: [itemAttribute] };
+const itemClasses = {
+  classes: [{ code: 'class_a', messageKey: 'pack.sample.class_a', requiredAttributes: ['attr_a'] }],
+};
+const stockAttribute = { ...itemAttribute, appliesTo: ['lot'], sources: ['supplier'] };
 const catalogue = { 'pack.sample.on_hold': 'On hold' };
 
 let declarations;
@@ -301,7 +307,84 @@ describe('pack check', () => {
     assert.deepEqual(problems(), []);
   });
 
-  it('#1447 TC7 #1448 TC6 accepts every pack of the repository', () => {
+  function freshMasterDataPack(topics) {
+    const usedKeys = JSON.stringify(topics).match(/pack\.sample\.\w+/g) ?? [];
+    freshPack({ topics, i18n: Object.fromEntries(usedKeys.map((key) => [key, key])) });
+  }
+
+  it('#1454 TC1 accepts a class that requires an attribute the pack defines', () => {
+    freshMasterDataPack({
+      'master-data/attribute-definitions.json': itemAttributes,
+      'master-data/item-classes.json': itemClasses,
+    });
+    assert.deepEqual(problems(), []);
+  });
+
+  it('#1454 TC2 names a class that requires an attribute the pack does not define', () => {
+    freshMasterDataPack({
+      'master-data/attribute-definitions.json': {
+        attributes: [{ ...itemAttribute, code: 'attr_b' }],
+      },
+      'master-data/item-classes.json': itemClasses,
+    });
+    assertProblem(['master-data/item-classes.json', '"class_a"', '"attr_a"']);
+  });
+
+  it('#1454 TC3 names both files when item and stock attributes share a code', () => {
+    freshMasterDataPack({
+      'inventory/attribute-definitions.json': { attributes: [stockAttribute] },
+      'master-data/attribute-definitions.json': itemAttributes,
+    });
+    assertProblem([
+      'master-data/attribute-definitions.json',
+      'inventory/attribute-definitions.json',
+      '"attr_a"',
+    ]);
+  });
+
+  it('#1454 TC4 accepts item and stock attributes with different codes', () => {
+    freshMasterDataPack({
+      'inventory/attribute-definitions.json': { attributes: [{ ...stockAttribute, code: 'attr_b' }] },
+      'master-data/attribute-definitions.json': itemAttributes,
+    });
+    assert.deepEqual(problems(), []);
+  });
+
+  it('#1454 TC5 names every required attribute when the pack defines none', () => {
+    freshMasterDataPack({
+      'master-data/item-classes.json': {
+        classes: [{ ...itemClasses.classes[0], requiredAttributes: ['attr_a', 'attr_b'] }],
+      },
+    });
+    assertProblem(['master-data/item-classes.json', '"attr_a"']);
+    assertProblem(['master-data/item-classes.json', '"attr_b"']);
+  });
+
+  it('#1454 TC5 does not report the classes when the attribute file is not valid', () => {
+    freshMasterDataPack({
+      'master-data/attribute-definitions.json': { attributes: [{ ...itemAttribute, code: 'Bad' }] },
+      'master-data/item-classes.json': itemClasses,
+    });
+    assert.ok(problems().every((problem) => !problem.includes('item-classes.json')));
+    assertProblem(['master-data/attribute-definitions.json', 'attributes.0.code']);
+  });
+
+  it('#1610 TC1 names a topic file without the .json ending, which the API would not read', () => {
+    freshPack({ topics: { 'inventory/stock-states': stockStates }, i18n: {} });
+    assert.deepEqual(problems(), [
+      'packs/industry/sample/inventory/stock-states: the name of a pack file ends in ".json"',
+    ]);
+  });
+
+  it('#1610 TC2 names a language file without the .json ending', () => {
+    freshPack();
+    writeJson('i18n/de', { 'pack.sample.on_hold': 'Gesperrt' });
+    assert.deepEqual(problems(), [
+      'packs/industry/sample/i18n/de: the name of a pack file ends in ".json"',
+    ]);
+  });
+
+  it('#1610 TC3 #1447 TC7 #1448 TC6 #1454 TC6 accepts every pack of the repository', () => {
     const repository = join(dirname(fileURLToPath(import.meta.url)), '../..');
     const found = checkPacks({
       packsRoot: join(repository, 'packs'),
