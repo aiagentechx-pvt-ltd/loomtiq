@@ -5,8 +5,9 @@ import { CLIENT_ADDRESS_HEADER, libraryClientAddress, PEER_HEADER } from './clie
 import type { IamEnv, SignInBrand } from './env.js';
 import { errorKind } from './error-kind.js';
 import { findOrganizationIdByHost } from './host.js';
+import { currentNotices } from './notice.js';
 import { resolvePolicy } from './policy.js';
-import { createSignInInfoHandler } from './public-sign-in.js';
+import { createSignInInfoHandler, WEB_APPLICATION } from './public-sign-in.js';
 import {
   clearedRememberedCookie,
   decodeRemembered,
@@ -149,7 +150,7 @@ async function sendSignIn(
   db: IamDatabase,
   host: string | undefined,
   cookie: string | undefined,
-  options: Pick<HttpServerOptions, 'secret' | 'displayName' | 'signInBrand'>,
+  options: Pick<HttpServerOptions, 'secret' | 'displayName' | 'signInBrand' | 'environment'>,
   res: ServerResponse,
 ): Promise<void> {
   try {
@@ -159,7 +160,9 @@ async function sendSignIn(
       res.end(JSON.stringify({ error: 'not_found' }));
       return;
     }
+    // One after the other: anyone can load this page, so a load holds one pool connection, not two.
     const { values } = await resolvePolicy(db, organizationId, null);
+    const notices = await currentNotices(db, organizationId, WEB_APPLICATION);
     // A customer that does not allow remembering never has a person shown, whatever the cookie holds.
     const remembered = values.rememberEmployeeAllowed
       ? decodeRemembered(readCookieValue(cookie, REMEMBERED_COOKIE), options.secret)
@@ -169,6 +172,8 @@ async function sendSignIn(
       renderSignInPage({
         product: options.displayName,
         brand: options.signInBrand,
+        notices: notices.map((notice) => notice.text),
+        environment: options.environment,
         minPasswordLength: values.password.minLength,
         remembered,
         keepSignedInAllowed: values.keepSignedInAllowed,
