@@ -1,9 +1,8 @@
 import type { allocationSkipReasons } from '@loomtiq/contracts';
 import { compareDecimal, subtractDecimal } from '@loomtiq/decimal';
 import {
-  compareStockKeyIds,
   consistencyRules,
-  orderStrategies,
+  orderCandidates,
   type AllocationCandidate,
   type AllocationPolicy,
 } from './allocation-policy';
@@ -60,22 +59,6 @@ function ineligibleReason(candidate: AllocationCandidate): SkipReason | null {
   return compareDecimal(candidate.unreserved, ZERO) > 0 ? null : 'no_unreserved_quantity';
 }
 
-function orderedBy(
-  policy: AllocationPolicy,
-  candidates: readonly AllocationCandidate[],
-): AllocationCandidate[] {
-  const strategies = policy.order.map((orderKey) => orderStrategies[orderKey]);
-  return [...candidates].sort((left, right) => {
-    for (const strategy of strategies) {
-      const difference = strategy(left, right);
-      if (difference !== 0) {
-        return difference;
-      }
-    }
-    return compareStockKeyIds(left, right);
-  });
-}
-
 /**
  * Takes stock in the order the policy names until the need is met. Each candidate gives at
  * most its unreserved quantity. The same candidates in any order give the same result.
@@ -98,7 +81,7 @@ export function allocateStock(
 
   const taken: AllocationTaken[] = [];
   let short = need;
-  for (const candidate of orderedBy(policy, consistencyRules[policy.consistency](eligible))) {
+  for (const candidate of orderCandidates(policy, consistencyRules[policy.consistency](eligible))) {
     if (compareDecimal(short, ZERO) <= 0) {
       skipped.push({ stockKeyId: candidate.stockKeyId, reason: 'need_met' });
       continue;
