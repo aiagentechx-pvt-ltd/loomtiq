@@ -57,6 +57,8 @@ import { loadItemDefinitions, type LoadedItemDefinitions } from './item-definiti
 import { editionScoringMethods } from './edition-modules';
 import {
   loadAllocationPolicy,
+  loadHoldReasonLabels,
+  loadHoldReasons,
   loadPackageTypes,
   loadStockStates,
   loadPackageWeightRules,
@@ -138,6 +140,7 @@ export function buildModulePorts(input: ModulePortsInput): ModulePorts {
     stockCountRules,
     placeZones,
     placeZoneLabels,
+    holdReasonPorts: holdReasonPorts(packRoot),
     floorPush: input.floorPush,
     settings,
   });
@@ -184,11 +187,24 @@ interface InventoryPortSetup {
   readonly stockCountRules: StockCountPack | undefined;
   readonly placeZones: PlaceZonesPack | undefined;
   readonly placeZoneLabels: Readonly<Record<string, string>> | undefined;
+  readonly holdReasonPorts: ReturnType<typeof holdReasonPorts>;
   readonly settings: SettingsDeps;
 }
 
 /** The people who approve stock counts at a branch hear when a count waits for review. */
 const COUNT_REVIEW_PERMISSION = permissionKey(stockCountApprove);
+
+/** The hold reasons of the pack with their words, read once at start; no ports without the topic. */
+function holdReasonPorts(
+  packRoot: string,
+): Pick<InventoryHttpPorts, 'holdReasons' | 'holdReasonLabels'> {
+  const holdReasons = loadHoldReasons(packRoot);
+  if (!holdReasons) {
+    return {};
+  }
+  const holdReasonLabels = loadHoldReasonLabels(holdReasons, packRoot);
+  return { holdReasons: () => holdReasons, holdReasonLabels: () => holdReasonLabels };
+}
 
 function inventoryPorts(setup: InventoryPortSetup): InventoryHttpPorts {
   const {
@@ -229,6 +245,7 @@ function inventoryPorts(setup: InventoryPortSetup): InventoryHttpPorts {
     ...(stockCountRules ? { stockCountRules: () => stockCountRules } : {}),
     ...(placeZones ? { placeZones: () => placeZones } : {}),
     ...(placeZoneLabels ? { placeZoneLabels: () => placeZoneLabels } : {}),
+    ...setup.holdReasonPorts,
   };
 }
 
