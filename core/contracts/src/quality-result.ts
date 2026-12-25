@@ -16,8 +16,11 @@ export {
   type RequestReceiptResult,
 } from './quality-request';
 
-/** The slice has two actions. QA-T00d adds hold, rework and use_as_is. */
-export const dispositionActions = ['release', 'reject'] as const;
+/**
+ * adjust: a failed lot of production output stays held to be corrected (ADR-0026, amendment of
+ * 25 Dec 2026). QA-T00d adds hold, rework and use_as_is.
+ */
+export const dispositionActions = ['release', 'reject', 'adjust'] as const;
 /** A decision that mixes actions across stock keys is stored as `partial_release`. */
 export const storedDispositionActions = [...dispositionActions, 'partial_release'] as const;
 /** The slice produces `posted` (stock moved) and `recorded` (no stock key to move). */
