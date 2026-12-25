@@ -146,6 +146,7 @@ export {
   cancelMaterialRequestCommand,
   type CancelMaterialRequestFactoryInput,
 } from './application/cancel-material-request';
+export { holdMaterialRequest, type HeldMaterialRequest } from './application/hold-material-request';
 export {
   closeMaterialRequestCommand,
   type CloseMaterialRequestFactoryInput,
