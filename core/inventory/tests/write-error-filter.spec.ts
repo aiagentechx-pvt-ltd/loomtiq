@@ -6,6 +6,7 @@ import {
   inventoryCommandErrors,
   materialRequestErrors,
   placeRuleErrors,
+  shelfLifeErrors,
   stockCountErrors,
   trackingErrors,
 } from '@loomtiq/contracts';
@@ -50,6 +51,20 @@ describe('httpWriteFailure', () => {
     const refusal = new InventoryRefusal(code, 'lines.0.quantity', message, 'KGM');
 
     expect(httpWriteFailure(refusal)).toMatchObject({ status: 422, body: { code, message } });
+  });
+
+  it('#1549 sends expired stock as 422 with its own code and message', () => {
+    const { code, message } = shelfLifeErrors.stockExpired;
+    const refusal = new InventoryRefusal(code, 'lines.0.stockKeyId', message, 'L1, 2026-12-24');
+
+    expect(httpWriteFailure(refusal)).toMatchObject({
+      status: 422,
+      body: {
+        code,
+        message,
+        fields: [{ field: 'lines.0.stockKeyId', message: `${message} (L1, 2026-12-24)` }],
+      },
+    });
   });
 
   it.each(handlingUnitCodes)(
