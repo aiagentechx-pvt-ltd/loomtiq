@@ -22,6 +22,7 @@ import {
   type WriteStamp,
 } from '@loomtiq/write';
 import { issueProductionSave } from '../domain/permissions';
+import { materialRequestDocument } from '../domain/reserved-document-type';
 import {
   closeMaterialRequestRow,
   lockMaterialRequests,
@@ -335,7 +336,7 @@ export function issueAgainstRequestCommand(
         {
           commandId: deriveCommandId(input.commandId, NESTED_STEP),
           businessDate: input.businessDate,
-          sourceDocument: { type: 'material_request', id: request.id, code: request.number },
+          sourceDocument: materialRequestDocument(request),
           lines: lines.map(({ reservation, quantity }) => ({
             stockKeyId: reservation.stockKeyId,
             quantity,

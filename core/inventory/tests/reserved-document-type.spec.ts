@@ -7,6 +7,7 @@ import { MaterialRequestController } from '../api/material-request.controller';
 import { MovementController } from '../api/movement.controller';
 import type { InventoryRequest } from '../api/request';
 import { permissions } from '../domain/permissions';
+import { MATERIAL_REQUEST_DOCUMENT_TYPE } from '../domain/reserved-document-type';
 import { PRODUCTION_ORDER_DOCUMENT_TYPE } from '../index';
 
 const id = '0199b2a0-7c31-7abc-8def-000000000010';
@@ -92,14 +93,14 @@ describe('a public route names no production order', () => {
   const job = { type: 'job', id, code: 'J-1' };
 
   it.each([productionReport, ...otherSourceDocumentRoutes])(
-    '#1480 TC4 lets a %s against another document through to its command',
+    '#1480 TC4 #1642 TC4 lets a %s against another document through to its command',
     async (_name, route) => {
       expect(await refusalOf(route, { sourceDocument: job })).toEqual(reached);
     },
   );
 
   it.each([productionReport, ...otherSourceDocumentRoutes])(
-    '#1480 TC4 lets a %s against no document through to its command',
+    '#1480 TC4 #1642 TC4 lets a %s against no document through to its command',
     async (_name, route) => {
       expect(await refusalOf(route, { sourceDocument: null })).toEqual(reached);
       expect(await refusalOf(route, {})).toEqual(reached);
@@ -115,4 +116,17 @@ describe('a public route names no production order', () => {
       expect(await refusalOf(raise, { forDocument })).toEqual(reached);
     },
   );
+});
+
+describe('a public issue to production names no material request', () => {
+  const materialRequest = { type: MATERIAL_REQUEST_DOCUMENT_TYPE, id, code: 'MR-1' };
+
+  it.each<[string, Route]>([
+    ['#1642 TC1 refuses an issue of loose stock', movements.issueToProduction.bind(movements)],
+    ['#1642 TC2 refuses an issue of whole units', units.issueUnitsToProduction.bind(units)],
+  ])('%s before its command runs, so nothing is posted', async (_name, route) => {
+    expect(await refusalOf(route, { sourceDocument: materialRequest })).toEqual([
+      { field: 'sourceDocument', message: 'source_document_not_allowed (material_request)' },
+    ]);
+  });
 });
