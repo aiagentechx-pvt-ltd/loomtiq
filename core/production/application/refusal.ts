@@ -1,4 +1,4 @@
-import { productionOrderErrors, recipeErrors } from '@loomtiq/contracts';
+import { documentNumberErrors, productionOrderErrors, recipeErrors } from '@loomtiq/contracts';
 import {
   WriteError,
   WriteErrorCode,
@@ -17,6 +17,7 @@ const setupErrors = {
 export type ProductionError =
   | (typeof recipeErrors)[keyof typeof recipeErrors]
   | (typeof productionOrderErrors)[keyof typeof productionOrderErrors]
+  | typeof documentNumberErrors.numberTaken
   | (typeof setupErrors)[keyof typeof setupErrors];
 
 /** The status each refusal travels with. The body carries the production code, not this one. */
@@ -44,6 +45,7 @@ const STATUS_CODE: Record<ProductionError['code'], WriteErrorCode> = {
   order_already_started: WriteErrorCode.conflict,
   order_main_output_not_reported: WriteErrorCode.conflict,
   order_output_not_settled: WriteErrorCode.conflict,
+  number_taken: WriteErrorCode.conflict,
   port_not_wired: WriteErrorCode.conflict,
 };
 
@@ -67,6 +69,13 @@ export class ProductionRefusal extends WriteError {
   override toBody(): WriteFailureBody {
     return { ...super.toBody(), code: this.refusal.code, message: this.refusal.message };
   }
+}
+
+/** A refusal that the contract has no code for: the field, and why. */
+export function refuseField(field: string, message: string): never {
+  throw new WriteError(WriteErrorCode.invalid, writeErrorMessage(WriteErrorCode.invalid), {
+    fields: [{ field, message }],
+  });
 }
 
 /** The port, or a refusal that names it. */

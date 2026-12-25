@@ -117,3 +117,35 @@ export async function holdVersionWithRecipe(
   const [ofVersion] = await tx.select().from(recipe).where(eq(recipe.id, version.recipeId));
   return ofVersion ? { version, recipe: ofVersion } : null;
 }
+
+/**
+ * The published versions by quantity that make any of these items, each with its recipe, the newest
+ * first. Their status is kept until commit.
+ */
+export async function holdPublishedByQuantity(
+  tx: AppDatabase,
+  made: readonly { readonly itemId: string }[],
+): Promise<{ version: RecipeVersionRow; recipe: RecipeRow }[]> {
+  if (made.length === 0) {
+    return [];
+  }
+  const itemIds = made.map(({ itemId }) => itemId);
+  const recipes = await tx.select().from(recipe).where(inArray(recipe.outputItemId, itemIds));
+  const byId = new Map(recipes.map((row) => [row.id, row]));
+  const versions = await tx
+    .select()
+    .from(recipeVersion)
+    .where(
+      and(
+        inArray(recipeVersion.recipeId, [...byId.keys()]),
+        eq(recipeVersion.status, 'published'),
+        eq(recipeVersion.basis, 'by_quantity'),
+      ),
+    )
+    .orderBy(desc(recipeVersion.versionNumber), asc(recipeVersion.id))
+    .for('share');
+  return versions.flatMap((version) => {
+    const ofVersion = byId.get(version.recipeId);
+    return ofVersion ? [{ version, recipe: ofVersion }] : [];
+  });
+}

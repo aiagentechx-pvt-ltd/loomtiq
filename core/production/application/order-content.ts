@@ -6,28 +6,22 @@ import {
 import type { AppDatabase } from '@loomtiq/db';
 import { parseDecimal } from '@loomtiq/decimal';
 import { isKnownUnit, unitInfo } from '@loomtiq/quantity';
-import { WriteError, WriteErrorCode, writeErrorMessage } from '@loomtiq/write';
 import { convertsTo } from '../domain/exact-conversion';
 import type { OrderContent, PackedOutput } from '../infra/order-repository';
 import { holdVersionWithRecipe, outputsOf } from '../infra/recipe-queries';
-import type { RecipeOutputRow } from '../infra/recipe-repository';
+import type { RecipeOutputRow, RecipeVersionRow } from '../infra/recipe-repository';
 import { itemText, requireUsableItems } from './item-lookup';
 import type { ItemRecord, ProductionPorts } from './ports';
 import { storedId, storedRef } from './recipe-content';
-import { ProductionRefusal, requirePort } from './refusal';
+import { ProductionRefusal, refuseField, requirePort } from './refusal';
 
 interface CheckedOrder {
   readonly content: OrderContent;
   readonly packedOutputs: readonly PackedOutput[];
 }
 
-function refuseField(field: string, message: string): never {
-  throw new WriteError(WriteErrorCode.invalid, writeErrorMessage(WriteErrorCode.invalid), {
-    fields: [{ field, message }],
-  });
-}
-
-async function requireProductionPlace(
+/** Refuses anything but an active production place of the branch. */
+export async function requireProductionPlace(
   tx: AppDatabase,
   ports: ProductionPorts,
   { placeId, branchId }: { placeId: string; branchId: string },
@@ -44,8 +38,12 @@ async function requireProductionPlace(
   }
 }
 
-/** The version named, which must be published and make this item. It stays published until commit. */
-async function requirePublishedVersion(tx: AppDatabase, content: OrderContent) {
+/** The version named, which must be published and make this item. It stays published until commit. `field` is where a refusal points. */
+export async function requirePublishedVersion(
+  tx: AppDatabase,
+  content: OrderContent,
+  field: string,
+): Promise<RecipeVersionRow> {
   const { recipeVersionId } = content;
   const found = await holdVersionWithRecipe(tx, recipeVersionId);
   const makesItem =
@@ -54,7 +52,7 @@ async function requirePublishedVersion(tx: AppDatabase, content: OrderContent) {
   if (!makesItem || found.version.status !== 'published') {
     throw new ProductionRefusal(
       productionOrderErrors.recipeVersionNotUsable,
-      'recipeVersionId',
+      field,
       found?.version.status ?? recipeVersionId,
     );
   }
@@ -139,7 +137,7 @@ export async function checkedOrderOf(
     neededBy: input.neededBy,
     recipeVersionId: storedId(input.recipeVersionId),
   };
-  const version = await requirePublishedVersion(tx, content);
+  const version = await requirePublishedVersion(tx, content, 'recipeVersionId');
   assertQuantityFits(content, version.batchUnit);
   const recipeOutputs = await outputsOf(tx, [version.id]);
   const packedOutputs = input.packedOutputs.map(({ quantity, ...item }, index) => ({
