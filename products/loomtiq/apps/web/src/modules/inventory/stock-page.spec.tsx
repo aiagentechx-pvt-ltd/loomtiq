@@ -1,7 +1,7 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { StockLine } from '@loomtiq/contracts';
+import type { LedgerPage, StockLine } from '@loomtiq/contracts';
 import {
   inventorySample,
   MemoryInventoryReadApi,
@@ -79,6 +79,7 @@ async function releaseAwaitingLine(ledger: MemoryInventoryReadApi['ledger']) {
   render(
     <UiKitProvider timeZone="UTC">
       <MemoryRouter initialEntries={['/inventory/stock']}>
+        <Link to="/elsewhere">Leave</Link>
         <Routes>
           <Route path="/inventory/stock" element={<StockPage />} />
           <Route path="*" element={<Address />} />
@@ -135,6 +136,23 @@ describe('the stock page', () => {
     await releaseAwaitingLine(() => Promise.reject(new Error('The read failed.')));
 
     expect(await screen.findByText('/quality/worklist')).toBeInTheDocument();
+  });
+
+  it('#1766 TC4 stays where the person went while the request was looked up', async () => {
+    session.grants = [stockRight, requestRight, dispositionRight];
+    let answerLookup: (page: LedgerPage) => void = () => undefined;
+    const lookup = new Promise<LedgerPage>((resolve) => {
+      answerLookup = resolve;
+    });
+    let reads = 0;
+    // The card reads the history first; the second read is the lookup.
+    await releaseAwaitingLine(() => (++reads === 1 ? movedToInspection() : lookup));
+
+    fireEvent.click(screen.getByRole('link', { name: 'Leave' }));
+    await act(async () => answerLookup(await movedToInspection()));
+
+    expect(reads).toBe(2);
+    expect(screen.getByText('/elsewhere')).toBeInTheDocument();
   });
 
   it('#1766 turns Put on hold on with the status permission', async () => {

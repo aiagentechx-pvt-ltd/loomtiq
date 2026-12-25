@@ -22,6 +22,7 @@ const openRequest: WorklistRow = {
   ...readyRequestSample,
   requestId,
   item: line.item,
+  lot: { code: line.lot?.code ?? '', quantity: line.onHand },
   state: 'ready',
 };
 
@@ -45,7 +46,7 @@ function requestFor(
 
 describe('the inspection request of a stock line', () => {
   it('#1766 TC4 is the one that moved the line to inspection', async () => {
-    const movements = [broughtBy('inspection_request', requestId), receipt];
+    const movements = [broughtBy('inspection_request', requestId)];
 
     expect(await requestFor(movements)).toBe(requestId);
   });
@@ -71,19 +72,23 @@ describe('the inspection request of a stock line', () => {
   });
 
   it('#1766 TC4 is the one of its own lot when the receipt has more lots of the item', async () => {
-    const quantity = line.onHand;
     const ofOtherLot = {
       ...openRequest,
       requestId: otherRequestId,
-      lot: { code: 'OTHER-LOT', quantity },
+      lot: { code: 'OTHER-LOT', quantity: line.onHand },
     };
-    const ofOwnLot = { ...openRequest, lot: { code: line.lot?.code ?? '', quantity } };
 
-    expect(await requestFor([receipt], [ofOtherLot, ofOwnLot])).toBe(requestId);
+    expect(await requestFor([receipt], [ofOtherLot, openRequest])).toBe(requestId);
   });
 
   it('#1766 TC4 is not guessed when the receipt has more requests than were read', async () => {
     expect(await requestFor([receipt], [openRequest], 'next')).toBeUndefined();
+  });
+
+  it('#1766 TC4 is not guessed when stock also came onto the line another way', async () => {
+    const movements = [receipt, broughtBy('inspection_request', otherRequestId)];
+
+    expect(await requestFor(movements, [openRequest])).toBeUndefined();
   });
 
   it('#1766 TC4 is not guessed when two requests could decide the line', async () => {

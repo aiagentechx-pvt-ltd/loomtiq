@@ -21,6 +21,7 @@ export function useOpenInspection(apis: InspectionLookup) {
 
   /** Opens the request that decides the line, or the worklist when no single request is found. */
   async function openRequestOf(line: StockLine) {
+    // A second press while the lookup runs must not start another one.
     if (latestLine.current === line) return;
     latestLine.current = line;
     let path = WORKLIST_PATH;
@@ -30,7 +31,9 @@ export function useOpenInspection(apis: InspectionLookup) {
     } catch {
       // The worklist also leads to the request, so a failed lookup does not stop the person.
     }
-    if (latestLine.current === line) void navigate(path);
+    if (latestLine.current !== line) return;
+    latestLine.current = null;
+    void navigate(path);
   }
 
   return { openWorklist, openRequestOf };
