@@ -1,6 +1,5 @@
 import type { Quantity } from '@loomtiq/quantity';
-import { lineLimits, type FinalFigures, type JudgedLine } from '../domain';
-import type { DeviationRow } from '../infra/dispensing-repository';
+import { lineLimits, type FinalFigures } from '../domain';
 import type { StatusEventRow } from '../infra/order-queries';
 import type {
   OrderLineCopy,
@@ -9,6 +8,7 @@ import type {
   OrderRow,
 } from '../infra/order-repository';
 import type { NamesIn } from './item-lookup';
+import type { Judgement } from './judged-line';
 import { plainFigure } from './plain-figure';
 import type { OrderPosting } from './ports';
 
@@ -70,11 +70,7 @@ const finishOf = ({ finishedAt, finishedById, finishedByName }: OrderLineRow) =>
     : { by: { id: finishedById, name: finishedByName }, at: finishedAt.toISOString() };
 
 /** A line of a released order. `deviations` are those in force on it. */
-export const lineView = (
-  line: OrderLineRow,
-  judgement: { readonly judged: JudgedLine; readonly deviations: readonly DeviationRow[] },
-  nameOf: NamesIn,
-) => ({
+export const lineView = (line: OrderLineRow, judgement: Judgement, nameOf: NamesIn) => ({
   lineId: line.id,
   ...recipePartOf(line, nameOf),
   extraReasonCode: line.extraReasonCode,

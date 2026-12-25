@@ -236,7 +236,7 @@ describe('a draft order', () => {
     });
     expect(await opened(orderId)).toMatchObject({
       lines: [],
-      residue: { quantity: { unit: 'KGM' }, lineNo: 2 },
+      residue: { quantity: kilograms('0.0001'), lineNo: 2 },
       outputs: [{ role: 'packed' }],
     });
   });

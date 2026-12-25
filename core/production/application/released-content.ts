@@ -82,7 +82,7 @@ export const packsOrder = (
   order: OrderRow,
 ): boolean => takesOrderItem(parts, order) && convertsTo(output.expectedUnit, version.batchUnit);
 
-/** Refuses a recipe that cannot fill pieces from what this order makes. */
+/** Refuses a recipe that cannot fill pieces from what this order makes. `packsOrder` tests the same for the preview of a draft: change both together. */
 function assertPacksOrder(
   { output, version }: PackedVersion,
   parts: VersionParts,
