@@ -44,4 +44,5 @@ The envelope schemas are also exported from `@loomtiq/write/envelope` so a web a
 | `AUTH-005` on a known id | Permission is checked before replay, so a result is never leaked |
 | A nested command fails with `idempotency_conflict` | The inner `commandId` was already used with other content |
 | A unique violation is not recognised as your constraint | Check the constraint name in `schema.ts`; `isUniqueViolationOn` matches that name on the driver error, not the English message. `refuseUniqueViolation` wraps a write and calls your refusal for that constraint |
+| The architecture spec says a schema setting or `drizzle.config.ts` is missing | List every schema file of the module as a quoted path in `schema` of its `infra/drizzle.config.ts`, with no variable or spread. The check that only a module's `infra/` writes its tables reads that list |
 
