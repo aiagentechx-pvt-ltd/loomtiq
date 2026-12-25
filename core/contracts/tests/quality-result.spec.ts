@@ -162,6 +162,11 @@ describe('the last result of a handling unit', () => {
     expect(unitLastResultSchema.parse({ ...lastResult, grade: null }).grade).toBeNull();
   });
 
+  it('#1758 TC4 describes a figure below zero', () => {
+    const measures = [{ code: 'measure_b', label: 'Measure B', decimals: 1, value: '-19.0' }];
+    expect(unitLastResultSchema.parse({ ...lastResult, measures }).measures).toEqual(measures);
+  });
+
   it('#1758 TC4 refuses a figure given as a JavaScript number', () => {
     const measures = [{ ...lastResult.measures[0], value: 18.7 }];
     expect(unitLastResultSchema.safeParse({ ...lastResult, measures }).success).toBe(false);
@@ -171,13 +176,13 @@ describe('the last result of a handling unit', () => {
     { sent: 'HU-1,A', codes: ['HU-1,A'] },
     { sent: ['HU-1', 'HU-2'], codes: ['HU-1', 'HU-2'] },
   ])('#1758 TC4 asks for units by code and never splits one: $sent', ({ sent, codes }) => {
-    expect(unitLastResultsQuerySchema.parse({ handlingUnitCode: sent })).toEqual({
-      handlingUnitCode: codes,
+    expect(unitLastResultsQuerySchema.parse({ handlingUnitCodes: sent })).toEqual({
+      handlingUnitCodes: codes,
     });
   });
 
   it('#1758 TC4 refuses more units than one question may name', () => {
     const codes = Array.from({ length: unitLastResultLimits.unitsMax + 1 }, () => 'HU-1');
-    expect(unitLastResultsQuerySchema.safeParse({ handlingUnitCode: codes }).success).toBe(false);
+    expect(unitLastResultsQuerySchema.safeParse({ handlingUnitCodes: codes }).success).toBe(false);
   });
 });

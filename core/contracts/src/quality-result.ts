@@ -7,7 +7,7 @@ import {
   receiptResultVerdicts,
 } from './quality-request';
 import { inspectionVerdicts, standardMeasureSchema } from './quality-inspection';
-import { quantitySchema } from './inventory-read';
+import { signedQuantitySchema } from './inventory-read';
 
 export {
   receiptFailVerdict,
@@ -234,7 +234,7 @@ export const unitLastResultPaths = { lastResults: '/v1/quality/unit-last-results
 
 /** One code arrives as text and several as a list. It is never split, because a code may hold a comma. */
 export const unitLastResultsQuerySchema = z.object({
-  handlingUnitCode: z.preprocess(
+  handlingUnitCodes: z.preprocess(
     (codes) => (typeof codes === 'string' ? [codes] : codes),
     z.array(reference).min(1).max(unitLastResultLimits.unitsMax),
   ),
@@ -244,7 +244,7 @@ export const unitLastResultsQuerySchema = z.object({
 export const unitLastResultSchema = z.object({
   handlingUnitCode: reference,
   /** The figures of the unit, in the order and the words of the standard. */
-  measures: z.array(standardMeasureSchema.extend({ value: quantitySchema.shape.value })),
+  measures: z.array(standardMeasureSchema.extend({ value: signedQuantitySchema.shape.value })),
   grade: z.string().nullable(),
   verdict: z.enum(inspectionVerdicts),
   finishedAt: z.iso.datetime(),
