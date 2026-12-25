@@ -132,6 +132,17 @@ describe('#963 four-point inspection through the host', () => {
     expect(await rollStock(shift)).toEqual(stockAfterFirst);
   });
 
+  it('#1444 TC4 the menu read names the 4-point method, which the loaded standards use', async () => {
+    const shift = await startShift();
+    const menu = await host.attempt(shift, {
+      method: 'GET',
+      path: '/v1/auth/menu',
+      bearer: shift.storekeeper,
+    });
+    expect(menu.status).toBe(200);
+    expect(menu.body).toMatchObject({ scoringMethodsInUse: ['four_point'] });
+  });
+
   it('#1035 TC2 a fresh seed has one ready request for three fabric rolls at the inspection area', async () => {
     const shift = await startShift();
 

@@ -2,12 +2,10 @@ import 'reflect-metadata';
 import { Client } from 'pg';
 import { PermissionCatalogue } from '@loomtiq/auth';
 import { uuidv7 } from '@loomtiq/db';
-import { GroupRegistry } from '@loomtiq/settings';
 import { applyOrgSeed, useTestDatabase, type SeededUser } from '@loomtiq/testing';
 import type { VerifiedAuthContext } from '@loomtiq/tenancy';
 import { orgScopeResolver } from '@loomtiq/org';
-import { declaredGroups } from '../settings/groups';
-import { orgHierarchy } from '../settings/org-hierarchy';
+import { buildModulePorts } from '../modules/ports';
 import { settingsPermissions } from '../settings/permissions';
 import { SettingsController } from '../settings/settings.controller';
 import type { SettingsHost } from '../settings/signed-in';
@@ -95,12 +93,9 @@ describe('settings API over the real organisation', () => {
     await seedUnits(tenant.id, companyId, branchId, corporate.id);
     const catalogue = new PermissionCatalogue();
     catalogue.register(settingsPermissions);
-    const host: SettingsHost = {
-      db: database.app,
-      catalogue,
-      resolver: orgScopeResolver(database.app),
-      settings: { registry: new GroupRegistry(declaredGroups([])), hierarchy: orgHierarchy },
-    };
+    const resolver = orgScopeResolver(database.app);
+    const { settings } = buildModulePorts({ db: database.app, resolver });
+    const host: SettingsHost = { db: database.app, catalogue, resolver, settings };
     controller = new SettingsController(host);
   });
 

@@ -40,11 +40,9 @@ import {
   type PackageWeightRules,
   type PurchasingPorts,
 } from '@loomtiq/purchasing';
-import { fourPointMethod } from '@loomtiq/fabric-inspection';
 import {
   confirmRelease,
   createInspectionRequestCommand,
-  createScoringRegistry,
   inspectionMoveSave,
   readReceiptReleases,
   type InspectionRequested,
@@ -57,6 +55,7 @@ import type { ShippingPorts } from '@loomtiq/shipping';
 import { GroupRegistry, type SettingsDeps } from '@loomtiq/settings';
 import { itemLookup } from './named-items';
 import { DEFAULT_EDITION, type Edition } from './edition';
+import { editionScoringMethods } from './edition-modules';
 import {
   loadAllocationPolicy,
   loadPackageTypes,
@@ -105,6 +104,8 @@ export interface ModulePorts {
   readonly itemListeners: ItemChangeListeners;
   readonly settings: SettingsDeps;
   readonly standardsWithLimits: readonly StandardWithLimits[];
+  /** The method keys of the loaded standards, each once. Empty when the pack has no standards. */
+  readonly scoringMethodsInUse: readonly string[];
   readonly isActiveUnit: typeof isActiveUnit;
 }
 
@@ -128,14 +129,10 @@ export function buildModulePorts(input: ModulePortsInput): ModulePorts {
     floorPush: input.floorPush,
   });
   const packageWeightRules = loadPackageWeightRules(packRoot);
-  // Apparel is the only edition, so its method is registered whatever the pack lists.
-  const scoringMethods = createScoringRegistry();
-  scoringMethods.register(fourPointMethod);
+  const scoringMethods = editionScoringMethods(edition);
   const qualityPack = loadQualityPack(scoringMethods, packRoot);
-  const standardsWithLimits = selectStandardsWithLimits(
-    qualityPack?.standards ?? [],
-    scoringMethods,
-  );
+  const standards = qualityPack?.standards ?? [];
+  const standardsWithLimits = selectStandardsWithLimits(standards, scoringMethods);
   const settings = {
     registry: new GroupRegistry(declaredGroups(standardsWithLimits)),
     hierarchy: orgHierarchy,
@@ -165,8 +162,13 @@ export function buildModulePorts(input: ModulePortsInput): ModulePorts {
     itemListeners,
     settings,
     standardsWithLimits,
+    scoringMethodsInUse: selectScoringMethodKeys(standards),
     isActiveUnit,
   };
+}
+
+function selectScoringMethodKeys(standards: ResolvedQualityPack['standards']): readonly string[] {
+  return [...new Set(standards.map(({ standard }) => standard.scoringMethodKey))];
 }
 
 interface InventoryPortSetup {

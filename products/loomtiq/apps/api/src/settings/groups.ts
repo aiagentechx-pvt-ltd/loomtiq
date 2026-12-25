@@ -23,7 +23,8 @@ export const negativeStockGroup = defineGroup({
   },
 });
 
-/** Every group the host declares. The limits group follows the standards the pack lists. */
+/** Every group the host declares. The limits group is there only when a standard of the pack has limits. */
 export function declaredGroups(standards: readonly StandardWithLimits[]): GroupDefinition[] {
-  return [negativeStockGroup, standardLimitsGroup(standards)];
+  const limitGroups = standards.length > 0 ? [standardLimitsGroup(standards)] : [];
+  return [negativeStockGroup, ...limitGroups];
 }
