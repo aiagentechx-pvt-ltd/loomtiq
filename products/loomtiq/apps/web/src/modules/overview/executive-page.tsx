@@ -1,12 +1,17 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
-import type { InboundSummary, WorklistPage, WorklistRow } from '@loomtiq/contracts';
+import type { InboundSummary, ReportPeriod, WorklistPage, WorklistRow } from '@loomtiq/contracts';
 import {
+  httpInventoryMeasuresApi,
   httpInventoryReadApi,
   StockByStateCard,
   type StockByStateCardProps,
 } from '@loomtiq/inventory/ui';
-import { httpPurchasingApi, type PurchasingReadApi } from '@loomtiq/purchasing/ui';
+import {
+  httpPurchasingApi,
+  httpPurchasingMeasuresApi,
+  type PurchasingReadApi,
+} from '@loomtiq/purchasing/ui';
 import { httpQualityApi, tileFigure, type QualityReadApi } from '@loomtiq/quality/ui';
 import {
   Button,
@@ -29,6 +34,8 @@ import {
 } from '@loomtiq/ui/shell';
 import { useSession } from '../../session/session';
 import { allows } from '../registry';
+import { ExecutiveTiles } from './executive-tiles';
+import { PeriodFilter } from './period-filter';
 
 const crumbs: Crumb[] = [{ labelKey: 'nav.overview' }, { labelKey: 'nav.overview.executive' }];
 
@@ -38,6 +45,8 @@ const openStates = ['requested', 'ready', 'in_progress', 'awaiting_decision'] as
 const COUNTS_PAGE_SIZE = 1;
 const DECISION_ROWS = 5;
 const WORKLIST_PATH = '/quality/worklist';
+const INBOUND_PATH = '/purchasing/inbound';
+const STOCK_PATH = '/inventory/stock';
 
 type InboundSummaryApi = Pick<PurchasingReadApi, 'inboundSummary'>;
 type WorklistApi = Pick<QualityReadApi, 'worklist'>;
@@ -235,56 +244,107 @@ function useExecutiveApis() {
   const [purchasing] = useState(() => httpPurchasingApi());
   const [quality] = useState(() => httpQualityApi());
   const [inventory] = useState(() => httpInventoryReadApi());
-  return { purchasing, quality, inventory };
+  const [receivingMeasures] = useState(() => httpPurchasingMeasuresApi());
+  const [stockMeasures] = useState(() => httpInventoryMeasuresApi());
+  return { purchasing, quality, inventory, receivingMeasures, stockMeasures };
 }
 
-/** Route chunk. The counts a manager looks at first, from reads that exist; each card needs its own grant. */
-export default function ExecutivePage() {
-  const t = useMessages();
+interface ExecutiveRights {
+  canSeeArrivals: boolean;
+  canSeeInspections: boolean;
+  canSeeStock: boolean;
+  canDecide: boolean;
+}
+
+/** The reads need the exact view action the server checks; any action on the screen is not enough. */
+function useExecutiveRights(): ExecutiveRights {
   const { menu } = useSession();
-  const navigate = useNavigate();
-  const apis = useExecutiveApis();
-  // The reads need the exact view action the server checks; any action on the screen is not enough.
-  const canSeeArrivals = allows(menu, 'purchasing.expected-receipt.view');
-  const canSeeInspections = allows(menu, 'quality.request.view');
-  const canSeeStock = allows(menu, 'inventory.stock.view');
-  if (!canSeeArrivals && !canSeeInspections && !canSeeStock) {
-    return <AccessDenied code="AUTH-005" />;
-  }
-  const open = (path: string) => {
-    void navigate(path);
+  return {
+    canSeeArrivals: allows(menu, 'purchasing.expected-receipt.view'),
+    canSeeInspections: allows(menu, 'quality.request.view'),
+    canSeeStock: allows(menu, 'inventory.stock.view'),
+    canDecide: allows(menu, 'quality.disposition.save'),
   };
+}
+
+interface ExecutiveCardsProps {
+  apis: ReturnType<typeof useExecutiveApis>;
+  rights: ExecutiveRights;
+  onOpenPath: (path: string) => void;
+}
+
+function ExecutiveCards({ apis, rights, onOpenPath }: ExecutiveCardsProps) {
   const openDecision = (requestId: string) => {
-    open(`/quality/requests/${encodeURIComponent(requestId)}`);
+    onOpenPath(`/quality/requests/${encodeURIComponent(requestId)}`);
   };
   const openStockState = (stateKey: string) => {
-    open(`/inventory/stock?state=${encodeURIComponent(stateKey)}`);
+    onOpenPath(`${STOCK_PATH}?state=${encodeURIComponent(stateKey)}`);
   };
   const openWorklist = () => {
-    open(WORKLIST_PATH);
+    onOpenPath(WORKLIST_PATH);
+  };
+  return (
+    <>
+      <ColumnPair
+        first={rights.canSeeArrivals ? <ArrivalsCard api={apis.purchasing} /> : null}
+        second={rights.canSeeInspections ? <InspectionCard api={apis.quality} /> : null}
+      />
+      <ColumnPair
+        first={
+          rights.canSeeStock ? (
+            <StockCard api={apis.inventory} onOpenState={openStockState} />
+          ) : null
+        }
+        second={
+          rights.canSeeInspections ? (
+            <DecisionsCard
+              api={apis.quality}
+              onOpenDecision={rights.canDecide ? openDecision : undefined}
+              onOpenWorklist={openWorklist}
+            />
+          ) : null
+        }
+      />
+    </>
+  );
+}
+
+/** Route chunk. The figures a manager looks at first; each tile and card needs its own grant. */
+export default function ExecutivePage() {
+  const t = useMessages();
+  const navigate = useNavigate();
+  const apis = useExecutiveApis();
+  const rights = useExecutiveRights();
+  const [period, setPeriod] = useState<ReportPeriod>('last_30_days');
+  if (!rights.canSeeArrivals && !rights.canSeeInspections && !rights.canSeeStock) {
+    return <AccessDenied code="AUTH-005" />;
+  }
+  const openPath = (path: string) => {
+    void navigate(path);
   };
   return (
     <PageFrame
       crumbs={crumbs}
       titleKey="nav.overview.executive"
       subtitle={t('overview.executive.subtitle')}
+      actions={
+        rights.canSeeArrivals ? <PeriodFilter period={period} onChange={setPeriod} /> : undefined
+      }
     >
-      <ColumnPair
-        first={canSeeArrivals ? <ArrivalsCard api={apis.purchasing} /> : null}
-        second={canSeeInspections ? <InspectionCard api={apis.quality} /> : null}
-      />
-      <ColumnPair
-        first={canSeeStock ? <StockCard api={apis.inventory} onOpenState={openStockState} /> : null}
-        second={
-          canSeeInspections ? (
-            <DecisionsCard
-              api={apis.quality}
-              onOpenDecision={allows(menu, 'quality.disposition.save') ? openDecision : undefined}
-              onOpenWorklist={openWorklist}
-            />
-          ) : null
-        }
-      />
+      {rights.canSeeArrivals || rights.canSeeStock ? (
+        <ExecutiveTiles
+          period={period}
+          receivingApi={rights.canSeeArrivals ? apis.receivingMeasures : undefined}
+          stockApi={rights.canSeeStock ? apis.stockMeasures : undefined}
+          onOpenInbound={() => {
+            openPath(INBOUND_PATH);
+          }}
+          onOpenStock={() => {
+            openPath(STOCK_PATH);
+          }}
+        />
+      ) : null}
+      <ExecutiveCards apis={apis} rights={rights} onOpenPath={openPath} />
       <p className="lq-section-note">{t('overview.executive.missing')}</p>
     </PageFrame>
   );
