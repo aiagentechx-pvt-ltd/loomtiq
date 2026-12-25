@@ -244,7 +244,7 @@ export async function lockStockToProduce(
   const { tx, stamp } = session;
   const { branchId, materialRequestId } = stock;
   const holds = await lockRequestAndHolds(tx, materialRequestId);
-  // An issue of whole units that closes the request lets every open hold go.
+  // An issue that closes the request lets every open hold go.
   const openHolds = holds.filter((hold) => hold.branchId === branchId && isOpen(hold));
   const consumptionId = await ensureVirtualLocation(tx, stamp, { branchId, type: 'consumption' });
   const outputLocationId = await ensureVirtualLocation(tx, stamp, {
