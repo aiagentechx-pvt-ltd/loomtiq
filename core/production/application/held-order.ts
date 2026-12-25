@@ -1,7 +1,12 @@
 import { productionOrderErrors, productionOrderStatuses } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
-import { lockOrder, type OrderRow } from '../infra/order-repository';
-import { ProductionRefusal, versionConflict } from './refusal';
+import { WriteError, WriteErrorCode, writeErrorMessage } from '@loomtiq/write';
+import { lockOrder, requestIdOfOrder, type OrderRow } from '../infra/order-repository';
+import type { HeldRequest, ProductionPorts } from './ports';
+import { ProductionRefusal, requirePort, versionConflict } from './refusal';
+
+/** Where a refusal points when the request names the order alone. */
+export const ORDER_FIELD = 'orderId';
 
 /** The order named, held until commit. `field` is where the request names it. */
 export async function holdOrder(
@@ -14,6 +19,35 @@ export async function holdOrder(
     throw new ProductionRefusal(productionOrderErrors.orderNotFound, field, named.orderId);
   }
   return order;
+}
+
+/**
+ * The order named and its material request, both held until commit. The request is locked first: a
+ * store that issues against it holds it while it tells this module, which then takes the order.
+ * An order has one request, raised by its release. Call `assertRequestIsHeld` before any change.
+ */
+export async function holdOrderWithRequest(
+  tx: AppDatabase,
+  named: { readonly orderId: string; readonly branchId: string; readonly ports: ProductionPorts },
+  field: string,
+): Promise<{ order: OrderRow; request: HeldRequest | null }> {
+  const requestId = await requestIdOfOrder(tx, named);
+  const request =
+    requestId === null
+      ? null
+      : await requirePort(named.ports.holdMaterialRequest, 'holdMaterialRequest')(tx, requestId);
+  return { order: await holdOrder(tx, named, field), request };
+}
+
+/** Refuses an order that was released, and so got its request, between the two locks. */
+export function assertRequestIsHeld(
+  order: Pick<OrderRow, 'materialRequestId'>,
+  request: Pick<HeldRequest, 'materialRequestId'> | null,
+): void {
+  if (order.materialRequestId !== (request?.materialRequestId ?? null)) {
+    const code = WriteErrorCode.retryableConflict;
+    throw new WriteError(code, writeErrorMessage(code));
+  }
 }
 
 /** Refuses an order that changed since the person read it. Check its status first: that says more. */

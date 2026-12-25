@@ -12,6 +12,7 @@ import {
 } from '../infra/order-repository';
 import { holdPublishedByQuantity, partsOf } from '../infra/recipe-queries';
 import type { RecipeVersionRow, VersionParts } from '../infra/recipe-repository';
+import { ORDER_FIELD } from './held-order';
 import { itemText, requireUsableItems } from './item-lookup';
 import { requirePublishedVersion } from './order-content';
 import type { ItemRecord, ProductionPorts } from './ports';
@@ -24,8 +25,6 @@ import {
 } from './recipe-copy';
 import { ProductionRefusal, refuseField } from './refusal';
 
-/** Where a refusal points: the request names the order alone. */
-export const ORDER_FIELD = 'orderId';
 /** They go to the database in one statement, which takes about 2,700. */
 const ORDER_LINES_MAX = 2000;
 

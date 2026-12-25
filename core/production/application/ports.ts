@@ -1,4 +1,9 @@
-import type { RaiseMaterialRequestCommand, RaiseMaterialRequestResult } from '@loomtiq/contracts';
+import type {
+  CancelMaterialRequestCommand,
+  CancelMaterialRequestResult,
+  RaiseMaterialRequestCommand,
+  RaiseMaterialRequestResult,
+} from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import type { CommandSession } from '@loomtiq/write';
 
@@ -29,6 +34,17 @@ export interface PlaceRecord {
   readonly active: boolean;
 }
 
+/** The material request of an order, as inventory has it now. */
+export interface HeldRequest {
+  readonly materialRequestId: string;
+  readonly number: string;
+  readonly version: number;
+  /** Neither cancelled nor closed, so it may still hold stock. */
+  readonly isOpen: boolean;
+  /** Some of its stock was issued, whatever became of the request later. */
+  readonly hasIssues: boolean;
+}
+
 /** Records by id, in one call and in the caller's transaction. An unknown id is left out. */
 type LookupByIds<Found> = (
   tx: AppDatabase,
@@ -54,4 +70,16 @@ export interface ProductionPorts {
   readonly raiseMaterialRequest?: (
     call: CrossModuleCall<RaiseMaterialRequestCommand>,
   ) => Promise<RaiseMaterialRequestResult>;
+  /**
+   * Locks the request until the transaction ends, so that nobody issues against it meanwhile, and then
+   * reads it. An order names a request that exists, so an unknown id is an error.
+   */
+  readonly holdMaterialRequest?: (
+    tx: AppDatabase,
+    materialRequestId: string,
+  ) => Promise<HeldRequest>;
+  /** Frees the stock it holds too. */
+  readonly cancelMaterialRequest?: (
+    call: CrossModuleCall<CancelMaterialRequestCommand>,
+  ) => Promise<CancelMaterialRequestResult>;
 }

@@ -1,10 +1,12 @@
 export { ProductionModule, type ProductionModuleOptions } from './api';
 export type {
+  HeldRequest,
   ItemRecord,
   ItemVariantRecord,
   PlaceRecord,
   ProductionPorts,
 } from './application/ports';
+export { cancelOrderCommand } from './application/cancel-order';
 export { publishRecipeVersionCommand } from './application/publish-recipe-version';
 export { releaseOrderCommand } from './application/release-order';
 export { retireRecipeVersionCommand } from './application/retire-recipe-version';

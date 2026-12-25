@@ -1,18 +1,21 @@
 import { permissionKey } from '@loomtiq/auth';
 import type { ItemData, ItemVariantData, MaterialRequest } from '@loomtiq/contracts';
-import { uuidv7 } from '@loomtiq/db';
+import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import {
   applyItemChange,
+  cancelMaterialRequestCommand,
   createLocationCommand,
+  lockMaterialRequests,
   permissions as inventoryPermissions,
   raiseMaterialRequestCommand,
   readMaterialRequest,
+  readMaterialRequestInTransaction,
   readMaterialRequests,
   type InventoryPorts,
 } from '@loomtiq/inventory';
 import { saveSeries } from '@loomtiq/numbering';
-import { executeCommand } from '@loomtiq/write';
-import type { ProductionPorts } from '../../index';
+import { executeCommand, type CommandDefinition } from '@loomtiq/write';
+import type { HeldRequest, ProductionPorts } from '../../index';
 import { asPlanner, branchOf } from './order-fixture';
 import { author, catalogue, items, ports, variants } from './recipe-command-fixture';
 import { database, home } from './recipe-fixture';
@@ -41,7 +44,7 @@ const companyOfBranch: InventoryPorts['companyOfBranch'] = async (_tx, branchId)
   return branch.companyId;
 };
 
-const inventoryPorts: InventoryPorts = {
+export const inventoryPorts: InventoryPorts = {
   companyOfBranch,
   unitCodes: async () => codesByUnitId,
   entryDecimals: async (_tx, { unitCodes }) =>
@@ -82,8 +85,11 @@ const copyItems = () =>
     }
   });
 
-/** A production place of inventory, at the active branch. */
-async function createProductionPlace(): Promise<string> {
+/** Runs a command of inventory as the planner, with every right. */
+export async function runInInventory<Input, Result>(
+  command: CommandDefinition<Input, Result>,
+  body: object,
+): Promise<Result> {
   const { tenantId, id: userId, assignment, email } = author();
   const auth = { tenantId, userId, assignment };
   const { resolver } = database;
@@ -96,12 +102,15 @@ async function createProductionPlace(): Promise<string> {
     scope: await resolver.resolve(auth),
     actor: { type: 'user' as const, id: userId, label: email },
   };
-  const place = { parentId: null, locationType: 'production', code: 'LINE-1', name: 'Line 1' };
+  const written = await executeCommand(caller, command, { commandId: uuidv7(), ...body });
+  return written.data;
+}
+
+/** A place of inventory at the active branch. */
+export async function createPlace(locationType: string, code: string): Promise<string> {
   const command = createLocationCommand({ branchId: branchOf(home()) });
-  const { data: created } = await executeCommand(caller, command, {
-    commandId: uuidv7(),
-    ...place,
-  });
+  const place = { parentId: null, locationType, code, name: code };
+  const created = await runInInventory(command, place);
   return created.locationId;
 }
 
@@ -132,13 +141,24 @@ export async function storedRequests(): Promise<MaterialRequest[]> {
   return found.flatMap((request) => request ?? []);
 }
 
+async function holdMaterialRequest(tx: AppDatabase, requestId: string): Promise<HeldRequest> {
+  await lockMaterialRequests(tx, [requestId]);
+  const held = await readMaterialRequestInTransaction(tx, inventoryPorts, requestId);
+  if (held === null) {
+    throw new Error(`inventory has no request ${requestId}`);
+  }
+  const { materialRequestId, number, version, state, lines } = held;
+  const hasIssues = lines.some(({ issued }) => issued.value !== '0');
+  return { materialRequestId, number, version, isOpen: state === 'open', hasIssues };
+}
+
 /** Inventory with the items, a production place and the number series, and production wired to it as a host does. */
 export async function wiredToInventory({ hasOrderSeries = true } = {}): Promise<{
   placeId: string;
   ports: Required<ProductionPorts>;
 }> {
   await copyItems();
-  const placeId = await createProductionPlace();
+  const placeId = await createPlace('production', 'LINE-1');
   if (hasOrderSeries) {
     await seedSeries('production_order', 'PO');
   }
@@ -159,6 +179,9 @@ export async function wiredToInventory({ hasOrderSeries = true } = {}): Promise<
       businessDateOf: async () => TODAY,
       raiseMaterialRequest: ({ executeNested, branchId, command }) =>
         executeNested(raiseMaterialRequestCommand({ branchId, ports: inventoryPorts }), command),
+      holdMaterialRequest,
+      cancelMaterialRequest: ({ executeNested, branchId, command }) =>
+        executeNested(cancelMaterialRequestCommand({ branchId }), command),
     },
   };
 }

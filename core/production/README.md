@@ -6,7 +6,7 @@ Other modules import only `index.ts` (`@loomtiq/production`).
 
 Migrations live in `infra/migrations` and are applied by the platform migration runner. See `platform/db/README.md`.
 
-Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The module has its permissions and the tables of recipes and orders so far. It saves, publishes and retires recipe versions, and saves and releases orders; the other commands and the screens come in later tasks.
+Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The module has its permissions and the tables of recipes and orders so far. It saves, publishes and retires recipe versions, and saves, releases and cancels orders; the other commands and the screens come in later tasks.
 
 ## Glossary
 
@@ -98,6 +98,14 @@ The host gives the module its lookups (`application/ports.ts`), because producti
 - **The request asks for the upper limit of each line**, with the lines of one item and variant added together. Three kinds of line are copied but not requested: one linked by a lot attribute, because only a lot gives its base quantity; the line of a packed item that uses what this order makes; and one whose limit is zero. An order with no other line has no request.
 - An order has at most 2,000 lines, and asks for at most 500 materials.
 - The request is raised under the person's own rights, so a release also needs `inventory.material-request.save`.
+
+## Cancelling an order
+
+`POST /v1/production/orders/cancel` withdraws a draft or a released order, with a reason. The reason is kept on the event `cancelled`. In the same transaction the material request is cancelled, which frees the stock held for the order.
+
+- It is refused with `order_already_started` once anything was issued, dispensed or reported. The refusal names the first of them, or the number of the request that stock was issued against.
+- A request that the store cancelled or closed itself, before anything was issued, stays as it is.
+- An order with an open request also needs `inventory.material-request.cancel`. A draft does not.
 
 ## Permissions
 
