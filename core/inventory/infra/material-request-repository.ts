@@ -7,6 +7,9 @@ export interface MaterialRequestRecord {
   id: string;
   branchId: string;
   number: string;
+  forDocumentType: string | null;
+  forDocumentId: string | null;
+  forDocumentCode: string | null;
   toLocationId: string;
   state: string;
   version: number;
@@ -64,6 +67,9 @@ const recordColumns = {
   id: materialRequest.id,
   branchId: materialRequest.branchId,
   number: materialRequest.number,
+  forDocumentType: materialRequest.forDocumentType,
+  forDocumentId: materialRequest.forDocumentId,
+  forDocumentCode: materialRequest.forDocumentCode,
   toLocationId: materialRequest.toLocationId,
   state: materialRequest.state,
   version: materialRequest.version,
@@ -139,7 +145,7 @@ export function cancelMaterialRequestRow(
   });
 }
 
-/** Closes the request (every line issued) only if the stored version is still the one read. */
+/** Closes the request only if the stored version is still the one read. */
 export function closeMaterialRequestRow(
   tx: AppDatabase,
   input: { current: { id: string; version: number }; stamp: WriteStamp },
