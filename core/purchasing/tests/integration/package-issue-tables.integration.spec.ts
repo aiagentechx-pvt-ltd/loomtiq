@@ -68,7 +68,14 @@ const issueSubject: AppendOnlyTenantIsolationSubject = {
       .set({ flaggedByName: 'Someone Else' })
       .where(eq(goodsReceiptPackageIssue.id, id)),
   insertForeign: async (tx, _actor, victim) => {
-    await insertIssue(tx, writerAt(victim, 0));
+    // Without real parents, so that the refusal comes from this table and not from one of theirs.
+    await insertPackageIssue(
+      tx,
+      packageIssueBy(writerAt(victim, 0), {
+        goodsReceiptId: uuidv7(),
+        expectedReceiptUnitId: uuidv7(),
+      }),
+    );
   },
 };
 
