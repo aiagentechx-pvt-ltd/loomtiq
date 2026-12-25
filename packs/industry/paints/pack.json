@@ -2,5 +2,5 @@
   "id": "paints",
   "kind": "industry",
   "version": "0.3.0",
-  "description": "Paints edition: containers, stock states, zones, lot attributes, defects and reprint reasons. Not loaded by the host yet."
+  "description": "Paints edition: containers, stock states, zones, lot attributes, defects, reprint reasons and package issue reasons. Not loaded by the host yet."
 }
