@@ -377,6 +377,7 @@ export const receiveResultSchema = movementResultSchema.extend({
       statusReason: code.nullable(),
     }),
   ),
+  /** Has a default, because a result stored before it existed is read again on a retry. */
   shortLifeWarnings: z.array(shortLifeWarningSchema).default([]),
 });
 

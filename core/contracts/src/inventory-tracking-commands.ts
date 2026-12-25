@@ -126,6 +126,7 @@ export const setTrackingDimensionsSchema = z
     }
   });
 
+/** The life fields have a default, because a result stored before they existed is read again on a retry. */
 export const trackingDimensionsResultSchema = z.object({
   commandId,
   itemId: id,
