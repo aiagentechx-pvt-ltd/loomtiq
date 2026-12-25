@@ -160,10 +160,9 @@ async function sendSignIn(
       res.end(JSON.stringify({ error: 'not_found' }));
       return;
     }
-    const [{ values }, notices] = await Promise.all([
-      resolvePolicy(db, organizationId, null),
-      currentNotices(db, organizationId, WEB_APPLICATION),
-    ]);
+    // One after the other: anyone can load this page, so a load holds one pool connection, not two.
+    const { values } = await resolvePolicy(db, organizationId, null);
+    const notices = await currentNotices(db, organizationId, WEB_APPLICATION);
     // A customer that does not allow remembering never has a person shown, whatever the cookie holds.
     const remembered = values.rememberEmployeeAllowed
       ? decodeRemembered(readCookieValue(cookie, REMEMBERED_COOKIE), options.secret)

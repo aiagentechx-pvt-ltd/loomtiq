@@ -175,7 +175,7 @@ const formCss = `
       border: 1px solid var(--lq-color-control-border);
       border-radius: 10px;
     }
-    .field:focus-within .field-box { border-color: var(--lq-color-focus); box-shadow: 0 0 0 3px var(--lq-color-focus-ring); }
+    .field:focus-within .field-box { border-color: var(--lq-color-focus); box-shadow: 0 0 0 1px var(--lq-color-focus), 0 0 0 4px var(--lq-color-focus-ring); }
     .field.bad .field-box { border-color: var(--lq-color-error); box-shadow: 0 0 0 1px var(--lq-color-error); }
     .field-icon { flex: none; width: 18px; height: 18px; color: var(--lq-color-text-secondary); }
     .field input {

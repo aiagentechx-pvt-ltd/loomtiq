@@ -21,8 +21,8 @@ function setColorScheme(scheme: 'light' | 'dark'): void {
 }
 
 describe('sign-in page accessibility', () => {
-  it('#1412 TC9 reports no axe violations in light and dark', async () => {
-    // Everything the page can show. One document for both schemes.
+  it('#1412 TC9 gives every field, icon and landmark a valid name and role', async () => {
+    // Everything the page can show. jsdom has no layout, so contrast is checked in a real browser.
     const page = renderSignInPage({
       product: 'loomtiq',
       brand: {
