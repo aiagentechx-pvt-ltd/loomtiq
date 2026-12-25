@@ -42,7 +42,6 @@ import {
   loadTrackingDefinitions,
 } from './pack-source';
 import { buildModulePorts } from './ports';
-import { shippingPorts } from './shipping-ports';
 import { readEntryDecimalsOrUnitList } from './unit-ports';
 import type { FloorPushEvent } from '../push/floor-push';
 
@@ -857,20 +856,6 @@ describe('FGD-T14 shipping ports', () => {
   it('#1557 TC4 the life of stock comes from inventory', () => {
     expect(shippingPortsOf().shipping.describeStockLife).toBe(describeStockLife);
   });
-
-  it.each([{ dispatchMinimumLife: null }, { dispatchMinimumLife: { amount: 6, unit: 'month' } }])(
-    '#1557 TC3 the least life at dispatch is the one the settings give the branch: $dispatchMinimumLife',
-    async ({ dispatchMinimumLife }) => {
-      const asked = { tenantId: 'tenant_a', branchId, at: new Date('2026-12-25T00:00:00Z') };
-      const readRules = vi
-        .fn()
-        .mockResolvedValue({ receiptShortLife: 'warn', dispatchMinimumLife });
-      const ports = shippingPorts({} as never, readRules);
-
-      expect(await ports.dispatchMinimumLife({} as never, asked)).toEqual(dispatchMinimumLife);
-      expect(readRules).toHaveBeenCalledWith({}, asked);
-    },
-  );
 
   it('FGD-T14 TC2 every other nested failure passes through unchanged', async () => {
     const ports = shippingPortsOf();

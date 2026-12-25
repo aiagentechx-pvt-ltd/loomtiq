@@ -27,6 +27,7 @@ import { commandCaller, freshCatalogue } from '../demo/seed-context';
 import { buildModulePorts } from '../modules/ports';
 import { shippingPorts } from '../modules/shipping-ports';
 import { registeredPermissions } from '../permissions';
+import { shelfLifeRulesPort } from '../settings/shelf-life';
 import { THREAD_CODE, receiveMarkedCartons } from './carton-announcement-support';
 import { locationIdOf, useInspectionHost, type InspectionShift } from './inspection-host-support';
 import { confirmedOrder, firstSeededOrder } from './purchase-order-steps';
@@ -50,7 +51,7 @@ interface LotDates {
 }
 
 /** The demo inspects its thread, so every receipt of it lands on hold with an inspection request. */
-describe('#1407 a goods receipt of an item tracked by lot through the host', () => {
+describe('#1407 a lot from its goods receipt to the gate through the host', () => {
   const host = useInspectionHost(database);
   const { attempt, step, startShift, saveDraftReceipt, confirmReceipt } = host;
 
@@ -462,21 +463,20 @@ describe('#1407 a goods receipt of an item tracked by lot through the host', () 
       },
     });
     const { dispatchId } = dispatchResultSchema.parse(created);
-    return { dispatchId, dayAfter: addDaysToBusinessDate(lastDay, 1) };
+    return { dispatchId, firstExpiredDay: addDaysToBusinessDate(lastDay, 1) };
   }
 
-  /** The gate-out as the host runs it, on the days given for the dispatch and for inventory. */
+  /**
+   * Runs the command, not the route: the route reads one real date, and here the day shipping judges
+   * on and the day inventory judges on differ, as when midnight passes between them.
+   */
   async function gateOutOn(
     shift: InspectionShift,
     dispatchId: string,
     days: { ofDispatch: string; ofInventory: string },
   ) {
     const resolver = orgScopeResolver(database.app);
-    const { inventory } = buildModulePorts({ db: database.app, resolver });
-    const { shelfLifeRules } = inventory;
-    if (!shelfLifeRules) {
-      throw new Error('the host needs the shelf-life rules');
-    }
+    const { inventory, settings } = buildModulePorts({ db: database.app, resolver });
     const caller = await commandCaller({
       db: database.app,
       catalogue: freshCatalogue(),
@@ -489,7 +489,7 @@ describe('#1407 a goods receipt of an item tracked by lot through the host', () 
       branchId: shift.branchId,
       ports: shippingPorts(
         { ...inventory, branchToday: () => Promise.resolve(days.ofInventory) },
-        shelfLifeRules,
+        shelfLifeRulesPort(settings),
       ),
       businessDate: days.ofDispatch,
     });
@@ -500,16 +500,20 @@ describe('#1407 a goods receipt of an item tracked by lot through the host', () 
     });
   }
 
-  it.each(['the dispatch', 'inventory'])(
-    '#1557 TC2 a lot that expired since the dispatch was made is refused at gate-out by %s, and nothing ships',
-    async (judge) => {
+  it.each([
+    { judge: 'the dispatch', lateDay: 'ofDispatch' },
+    { judge: 'inventory', lateDay: 'ofInventory' },
+  ])(
+    '#1557 TC2 a lot that expired since the dispatch was made is refused at gate-out by $judge, and nothing ships',
+    async ({ lateDay }) => {
       const shift = await startShift();
-      const { dispatchId, dayAfter } = await dispatchDatedThread(shift);
+      const { dispatchId, firstExpiredDay } = await dispatchDatedThread(shift);
       const today = shift.seeded.businessDate;
 
       const gateOut = gateOutOn(shift, dispatchId, {
-        ofDispatch: judge === 'the dispatch' ? dayAfter : today,
-        ofInventory: judge === 'inventory' ? dayAfter : today,
+        ofDispatch: today,
+        ofInventory: today,
+        [lateDay]: firstExpiredDay,
       });
 
       await expect(gateOut).rejects.toMatchObject({
