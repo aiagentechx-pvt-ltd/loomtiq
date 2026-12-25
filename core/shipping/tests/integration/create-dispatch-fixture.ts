@@ -1,6 +1,6 @@
-import type { EntryDecimals } from '../../application/ports';
+import type { EntryDecimals, StockLifeFacts } from '../../application/ports';
 import { PermissionCatalogue, permissionKey } from '@loomtiq/auth';
-import type { StockLine } from '@loomtiq/contracts';
+import type { LifeSpan, StockLine } from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { saveSeries } from '@loomtiq/numbering';
 import { asUser, type SeededTenant, type SeededUser } from '@loomtiq/testing';
@@ -72,6 +72,9 @@ interface KeyOptions {
   readonly placeType?: string;
   readonly branchId?: string;
   readonly lotCode?: string;
+  readonly expiryDate?: string;
+  /** The item's own least life at dispatch. */
+  readonly minimumLife?: LifeSpan;
 }
 
 /** The owner of stock, as shipping sees it: unknown ids are absent, not errors. */
@@ -79,15 +82,24 @@ export class FakeStock {
   stockCalls = 0;
   unitCalls = 0;
   decimalCalls = 0;
+  minimumLifeCalls = 0;
   /** The entry decimals by unit code; a code not set here is answered as not listed. */
   readonly entryDecimals = new Map<string, EntryDecimals>();
+  /** The tenant's least life at dispatch. */
+  tenantMinimumLife: LifeSpan | null = null;
   readonly place = { id: uuidv7(), code: 'FG-01', type: 'storage' };
   private readonly keys = new Map<string, StockLine & { branchId: string }>();
+  private readonly lives = new Map<string, StockLifeFacts>();
   private readonly units = new Map<string, HandlingUnitFacts>();
 
   addKey(options: KeyOptions = {}): string {
     const id = uuidv7();
     const unit = options.unit ?? 'H87';
+    this.lives.set(id, {
+      lotCode: options.lotCode ?? null,
+      expiryDate: options.expiryDate ?? null,
+      dispatchMinimumLife: options.minimumLife ?? null,
+    });
     this.keys.set(id, {
       branchId: options.branchId ?? branchOf(home()),
       stockKeyId: id,
@@ -175,6 +187,12 @@ export class FakeStock {
       describeHandlingUnits: (_tx, ids) => {
         this.unitCalls += 1;
         return Promise.resolve(new Map(ids.flatMap((id) => this.entryOf(id))));
+      },
+      describeStockLife: (_tx, ids) =>
+        Promise.resolve(new Map([...this.lives].filter(([id]) => ids.includes(id)))),
+      dispatchMinimumLife: () => {
+        this.minimumLifeCalls += 1;
+        return Promise.resolve(this.tenantMinimumLife);
       },
       entryDecimals: (_tx, { unitCodes }) => {
         this.decimalCalls += 1;

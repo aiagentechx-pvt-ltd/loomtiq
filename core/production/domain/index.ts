@@ -6,3 +6,4 @@ export { judgeMove, judgePosting } from './order-status';
 export { judgeDispensing, judgeFinish, lineLimits } from './judge-dispensing';
 export { comparePackingUse, yieldOf } from './yield-and-loss';
 export { mayPublish } from './publisher-rule';
+export { requestedStock, type RequestedStock } from './requested-stock';

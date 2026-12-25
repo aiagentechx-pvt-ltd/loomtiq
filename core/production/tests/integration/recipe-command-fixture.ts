@@ -15,9 +15,9 @@ import {
 import { branchOf } from './order-fixture';
 import { database, home } from './recipe-fixture';
 
-const catalogue = new PermissionCatalogue();
+export const catalogue = new PermissionCatalogue();
 catalogue.register(permissions);
-const ALL_KEYS = permissions.map(permissionKey);
+export const ALL_KEYS = permissions.map(permissionKey);
 
 const item = (code: string, change: Partial<ItemRecord> = {}): ItemRecord => ({
   id: uuidv7(),

@@ -66,7 +66,7 @@ interface ScaledOutput {
   readonly expected: Quantity;
 }
 
-interface ScaledRecipe {
+export interface ScaledRecipe {
   readonly kind: 'scaled';
   readonly lines: readonly ScaledLine[];
   readonly outputs: readonly ScaledOutput[];
@@ -74,7 +74,7 @@ interface ScaledRecipe {
   readonly residue: Residue | null;
 }
 
-interface ResidueDoesNotFit extends Residue {
+export interface ResidueDoesNotFit extends Residue {
   readonly kind: 'residue_does_not_fit';
 }
 
