@@ -82,7 +82,7 @@ function PostingIssuesTile({ postings, onOpen }: { postings: PostingState; onOpe
         <KpiTile
           label={label}
           value={String(failed)}
-          detail={t('purchasing.postings.figures', { failed, waiting: pending })}
+          detail={t('purchasing.postings.figures', { failed, pending })}
           detailTone={failed > 0 ? 'negative' : undefined}
           onOpen={onOpen}
         />

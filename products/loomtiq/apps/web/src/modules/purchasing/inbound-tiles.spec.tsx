@@ -188,12 +188,15 @@ describe('inbound tiles', () => {
     expect(onOpenPostings).not.toHaveBeenCalled();
   });
 
-  it('#1753 TC4 shows no figure while it loads', () => {
-    renderBoard(apiWith(summary), { postings: { kind: 'loading' } });
+  it('#1753 TC4 shows no figure and opens nothing while it loads', async () => {
+    const onOpenPostings = vi.fn();
+    renderBoard(apiWith(summary), { postings: { kind: 'loading' }, onOpenPostings });
 
     const tile = tileOf('Posting issues');
     expect(within(tile).getByText('Loading')).toBeInTheDocument();
     expect(within(tile).getByText('—')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /Posting issues/ }));
+    expect(onOpenPostings).not.toHaveBeenCalled();
   });
 
   it('#749 TC5 the At gate and Awaiting put-away tiles open the gate and the put-away queue', async () => {

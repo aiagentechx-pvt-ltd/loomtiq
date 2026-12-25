@@ -341,13 +341,24 @@ function ReceivedDelivery(props: {
   );
 }
 
+type NotReadyKind = 'loading' | 'failed' | 'missing';
+
+function NotReadyState({ kind }: { kind: NotReadyKind }) {
+  switch (kind) {
+    case 'loading':
+      return <LoadingState />;
+    case 'failed':
+      return <ErrorState titleKey="purchasing.receiving.error" />;
+    case 'missing':
+      return <ErrorState titleKey="purchasing.receiving.notFound" />;
+  }
+}
+
 /** The page before there is a delivery to show: it loads, it failed, or there is none. */
-function ReceivingNotReady({ kind }: { kind: 'loading' | 'failed' | 'missing' }) {
+function ReceivingNotReady({ kind }: { kind: NotReadyKind }) {
   return (
     <PageFrame crumbs={receivingCrumbs} titleKey="nav.purchasing.receipt">
-      {kind === 'loading' ? <LoadingState /> : null}
-      {kind === 'failed' ? <ErrorState titleKey="purchasing.receiving.error" /> : null}
-      {kind === 'missing' ? <ErrorState titleKey="purchasing.receiving.notFound" /> : null}
+      <NotReadyState kind={kind} />
     </PageFrame>
   );
 }

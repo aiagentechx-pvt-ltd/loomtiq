@@ -83,7 +83,7 @@ function postingStanding(
     case 'ready': {
       const { failed, pending } = postings.backlog;
       return {
-        detail: t('purchasing.postings.branchFigures', { failed, waiting: pending }),
+        detail: t('purchasing.postings.branchFigures', { failed, pending }),
         chip: (
           <StatusChip tone={failed > 0 ? 'error' : 'neutral'}>
             {t(failed > 0 ? 'purchasing.postings.hasFailed' : 'purchasing.postings.connected')}
@@ -94,14 +94,15 @@ function postingStanding(
     case 'failed':
       return {
         detail: t('purchasing.summary.tileError'),
-        chip: <Button onClick={postings.onRetry}>{t('purchasing.postings.retry')}</Button>,
+        chip: <Button onClick={postings.onRetry}>{t('list.error.retry')}</Button>,
       };
     case 'loading':
-      return { chip: <StatusChip tone="neutral">{t('list.loading')}</StatusChip> };
+      // The same button as after a failed read, so a person who pressed it keeps the focus.
+      return { chip: <Button busy>{t('list.loading')}</Button> };
     case 'no_access':
       return {
         detail: t('purchasing.summary.noAccess'),
-        chip: <StatusChip tone="neutral">{t('purchasing.postings.noAccess')}</StatusChip>,
+        chip: <StatusChip tone="neutral">{t('state.noAccess')}</StatusChip>,
       };
   }
 }
@@ -114,6 +115,7 @@ function effectRows(
   return effects.map((effect) => ({
     key: effect.key,
     label: effectLabel(effect, t),
+    // confirmEffects knows only the receipt and calls this row notSetUp; the host's state replaces that.
     ...(effect.key === 'connectedSystem' && postings.kind !== 'not_connected'
       ? postingStanding(postings, t)
       : effectStanding(effect, t)),

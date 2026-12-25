@@ -130,6 +130,27 @@ describe('review confirm cards', () => {
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 
+  it('#1753 TC4 shows no figure on the review and keeps the focus while it loads again', async () => {
+    const api = newApi();
+    const onConfirmed = vi.fn();
+    const receiving = (postings: PostingState) => (
+      <UiKitProvider colorScheme="light" timeZone="UTC">
+        <ReceivingScreen api={api} onConfirmed={onConfirmed} postings={postings} {...screenProps} />
+      </UiKitProvider>
+    );
+    const view = render(receiving({ kind: 'failed', onRetry: vi.fn() }));
+    await openReview();
+    const retry = card('What happens on confirm').getByRole('button', { name: 'Try again' });
+    retry.focus();
+
+    view.rerender(receiving({ kind: 'loading' }));
+
+    const effects = card('What happens on confirm');
+    expect(effects.getByText('Loading')).toBeInTheDocument();
+    expect(effects.queryByText(/failed/)).not.toBeInTheDocument();
+    expect(retry).toHaveFocus();
+  });
+
   it('RCV-U10 TC4 says nothing is posted when the accepted quantity is 0', async () => {
     renderReceiving(newApi());
     fireEvent.change(await screen.findByLabelText(/^Counted/), { target: { value: '0' } });
