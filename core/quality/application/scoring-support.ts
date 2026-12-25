@@ -134,7 +134,11 @@ export function scoreLot(
   return scoring.method.scoreLot({
     parameters: scoring.parameters,
     unitScores: storedScores.map((stored) => ({
-      measures: stored.measures,
+      measures: stored.measures.map(({ code, value, limitValue }) => ({
+        code,
+        value,
+        ...(limitValue === null ? {} : { limit: limitValue }),
+      })),
       grade: stored.grade,
       verdict: verdictSchema.parse(stored.verdict),
     })),
