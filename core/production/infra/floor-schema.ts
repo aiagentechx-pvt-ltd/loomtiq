@@ -10,9 +10,12 @@ import { production } from './schema';
 
 /**
  * Append-only: a quantity consumed against one order line, in the item's base unit, and the stock
- * movement that posted it. A reversal is a row of its own that names the row it undoes, so a line's
- * total is its rows less its reversals. The stock key, the lot and the movement are checked ids of
- * inventory, not foreign keys. Listed in `migration.json`, like the deviations below.
+ * movement that posted it. A reversal is a row of its own that names the row it undoes, with a
+ * positive quantity too: a line's total is its dispensings (`reverses_id` null) less its reversals.
+ * That a reversal repeats the quantity and the stock of its dispensing, and undoes no other reversal,
+ * is up to the command that reverses (#1514), not the database. The stock key, the lot and the
+ * movement are checked ids of inventory, not foreign keys. Listed in `migration.json`, like the
+ * deviations below.
  */
 export const productionOrderDispensing = production.table(
   'production_order_dispensing',
@@ -64,8 +67,10 @@ export const productionOrderDispensing = production.table(
 );
 
 /**
- * Append-only: a new lower or upper limit for one order line, accepted with a reason. The newest row
- * of each side is in force. `created_by` accepted it and cannot dispense against the line.
+ * Append-only: a new lower or upper limit for one order line, accepted with a reason. The row
+ * with the highest id of each side is in force: the id is made while the line is locked, and
+ * `created_at` is not. `created_by` accepted it; the dispense command will refuse that person
+ * (#1504), not the database.
  */
 export const productionOrderDeviation = production.table(
   'production_order_deviation',

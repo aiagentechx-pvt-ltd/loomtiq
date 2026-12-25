@@ -130,7 +130,8 @@ describe('production order deviations', () => {
     await database.reset();
   });
 
-  const accept = (deviation: Omit<NewDeviation, 'orderId' | 'orderLineId'>) =>
+  type DeviationOfLine = Omit<NewDeviation, 'orderId' | 'orderLineId'>;
+  const accept = (deviation: DeviationOfLine) =>
     asPlanner(async (tx) =>
       insertDeviation(tx, home(), { ...deviation, ...(await insertLineOfNewOrder(tx, home())) }),
     );
@@ -139,20 +140,24 @@ describe('production order deviations', () => {
     ['lower', '0', '0.000000'],
     ['upper', '38.2', '38.200000'],
   ])(
-    '#1492 TC4 keeps a new %s limit with its reason, who and when',
+    '#1492 TC4 keeps a new %s limit of a line with its reason, who and when',
     async (side, limitValue, storedLimit) => {
-      const id = await accept({ side, limitValue });
+      const line = await asPlanner((tx) => insertLineOfNewOrder(tx, home()));
+      const id = await asPlanner((tx) =>
+        insertDeviation(tx, home(), { ...line, side, limitValue }),
+      );
       const [stored] = await asPlanner((tx) =>
         tx.select().from(productionOrderDeviation).where(eq(productionOrderDeviation.id, id)),
       );
       expect(stored).toMatchObject({
+        ...line,
         side,
+        limitValue: storedLimit,
         limitUnit: 'KGM',
         reason: 'The lot is weaker than usual',
         createdBy: home().users.corporate.id,
         createdByName: 'Approver A',
       });
-      expect(stored?.limitValue).toBe(storedLimit);
       expect(stored?.createdAt).toBeInstanceOf(Date);
     },
   );
@@ -166,7 +171,7 @@ describe('production order deviations', () => {
     );
   });
 
-  it.each([
+  it.each<[string, DeviationOfLine]>([
     ['another side', { side: 'middle' }],
     ['an upper limit of zero', { side: 'upper', limitValue: '0' }],
     ['a lower limit below zero', { side: 'lower', limitValue: '-1' }],
