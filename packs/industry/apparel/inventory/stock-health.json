@@ -1,32 +1,32 @@
 {
   "ageBands": [
     {
-      "messageKey": "pack.apparel.stockAge.from0to30",
+      "messageKey": "pack.apparel.stockAge.band_1",
       "firstDay": 0,
       "lastDay": 30
     },
     {
-      "messageKey": "pack.apparel.stockAge.from31to60",
+      "messageKey": "pack.apparel.stockAge.band_2",
       "firstDay": 31,
       "lastDay": 60
     },
     {
-      "messageKey": "pack.apparel.stockAge.from61to90",
+      "messageKey": "pack.apparel.stockAge.band_3",
       "firstDay": 61,
       "lastDay": 90
     },
     {
-      "messageKey": "pack.apparel.stockAge.from91to180",
+      "messageKey": "pack.apparel.stockAge.band_4",
       "firstDay": 91,
       "lastDay": 180
     },
     {
-      "messageKey": "pack.apparel.stockAge.from181to360",
+      "messageKey": "pack.apparel.stockAge.band_5",
       "firstDay": 181,
       "lastDay": 360
     },
     {
-      "messageKey": "pack.apparel.stockAge.over360",
+      "messageKey": "pack.apparel.stockAge.band_6",
       "firstDay": 361
     }
   ],
