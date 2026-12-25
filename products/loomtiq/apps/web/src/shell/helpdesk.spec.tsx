@@ -2,9 +2,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, vi } from 'vitest';
-import { UiKitProvider } from '@loomtiq/ui/shell';
+import { UiKitProvider, type StatusBarProps } from '@loomtiq/ui/shell';
 import type { MenuResponse } from '../session/menu';
-import { supportModules, withHelpdesk } from './helpdesk';
+import { supportModules, useHelpdesk, withHelpdesk } from './helpdesk';
 
 const RAISE = { module: 'support', menu: 'tickets', actions: ['save'] };
 const RAISE_AND_READ = { module: 'support', menu: 'tickets', actions: ['view', 'save'] };
@@ -42,8 +42,26 @@ function Where() {
   return <p data-testid="where">{useLocation().pathname}</p>;
 }
 
-function renderHelpdesk(grants: MenuResponse['menus']) {
-  const bar = withHelpdesk(undefined, menu(grants), undefined);
+/** The status bar's button and the panel, as the shell layout draws them. */
+function StatusHelpdesk({
+  grants,
+  base,
+}: {
+  grants: MenuResponse['menus'];
+  base?: StatusBarProps;
+}) {
+  const helpdesk = useHelpdesk(menu(grants), undefined);
+  const bar = withHelpdesk(base, helpdesk);
+  return (
+    <>
+      <p data-testid="bar">{bar === undefined ? 'no status bar' : bar.version}</p>
+      {bar?.helpdesk}
+      {helpdesk?.panel}
+    </>
+  );
+}
+
+function renderHelpdesk(grants: MenuResponse['menus'], base?: StatusBarProps) {
   render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
@@ -55,7 +73,7 @@ function renderHelpdesk(grants: MenuResponse['menus']) {
               path="*"
               element={
                 <>
-                  {bar?.helpdesk}
+                  <StatusHelpdesk grants={grants} base={base} />
                   <Where />
                 </>
               }
@@ -65,7 +83,6 @@ function renderHelpdesk(grants: MenuResponse['menus']) {
       </UiKitProvider>
     </QueryClientProvider>,
   );
-  return bar;
 }
 
 const helpdesk = () => screen.getByRole('button', { name: 'Helpdesk' });
@@ -76,18 +93,24 @@ function openMenu() {
 }
 
 describe('footer Helpdesk menu', () => {
-  it('is not drawn without support.tickets.save, and the status bar is left as it was', () => {
-    const base = { version: '4.12' };
-    expect(withHelpdesk(base, menu([Workforce]), undefined)).toBe(base);
-    expect(withHelpdesk(undefined, menu([Workforce]), undefined)).toBeUndefined();
-    expect(
-      withHelpdesk(
-        undefined,
-        menu([{ module: 'support', menu: 'tickets', actions: ['view'] }]),
-        undefined,
-      ),
-    ).toBeUndefined();
-    expect(withHelpdesk(base, menu([RAISE]), undefined)).toMatchObject({ version: '4.12' });
+  it.each([
+    ['another module', [Workforce]],
+    ['reading tickets only', [{ module: 'support', menu: 'tickets', actions: ['view'] }]],
+  ])('is not drawn for someone with %s, and the status bar is left as it was', (_case, grants) => {
+    renderHelpdesk(grants, { version: '4.12' });
+    expect(screen.queryByRole('button', { name: 'Helpdesk' })).toBeNull();
+    expect(screen.getByTestId('bar')).toHaveTextContent('4.12');
+  });
+
+  it('adds no status bar for someone who cannot raise a ticket', () => {
+    renderHelpdesk([Workforce]);
+    expect(screen.getByTestId('bar')).toHaveTextContent('no status bar');
+  });
+
+  it('keeps the version of the status bar beside the button', () => {
+    renderHelpdesk([RAISE], { version: '4.12' });
+    expect(helpdesk()).toBeTruthy();
+    expect(screen.getByTestId('bar')).toHaveTextContent('4.12');
   });
 
   it('offers Raise a ticket and My tickets with the open count, and no User manuals', async () => {

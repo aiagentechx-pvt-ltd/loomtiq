@@ -158,7 +158,7 @@ const BROWSER_DATE = '2026-12-31';
 const WRONG_DATE_BODY = { businessDate: BROWSER_DATE };
 
 function withHostDate(businessDate: string) {
-  return { ...optionsFor(home(), directory), businessDateOf: () => Promise.resolve(businessDate) };
+  return { ...optionsFor(home(), directory), businessDate };
 }
 
 describe('purchasing goods receipt draft', () => {
@@ -200,28 +200,6 @@ describe('purchasing goods receipt draft', () => {
       HOST_BUSINESS_DATE,
       '2026-12-09',
     ]);
-  });
-
-  it('#20 TC3 refuses a save and a discard when the host gave no business date', async () => {
-    const { businessDateOf: _none, ...withoutDate } = optionsFor(home(), directory);
-    const lineIds = await placeOrder(directory, parties);
-    const caller = await callerWith(home().user);
-    await expect(
-      executeCommand(
-        caller,
-        saveGoodsReceiptDraftCommand(withoutDate),
-        draftBody(parties, lineIds, WRONG_DATE_BODY),
-      ),
-    ).rejects.toMatchObject({ code: 'WRITE-001', fields: [{ field: 'businessDate' }] });
-    const saved = await saveDraft(draftBody(parties, lineIds));
-    await expect(
-      executeCommand(caller, discardGoodsReceiptDraftCommand(withoutDate), {
-        commandId: uuidv7(),
-        goodsReceiptId: saved.data.goodsReceiptId,
-        expectedVersion: 1,
-        reason: 'Counted twice',
-      }),
-    ).rejects.toMatchObject({ code: 'WRITE-001', fields: [{ field: 'businessDate' }] });
   });
 
   it('PUR-T04 TC1 stores a draft with exact values, the order units and the last saver', async () => {

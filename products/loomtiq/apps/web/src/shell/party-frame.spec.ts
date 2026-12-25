@@ -21,7 +21,7 @@ const supplier = { id: 'party-1', code: 'SUP-0001', name: 'Asha Traders' };
 describe('supplier portal frame', () => {
   it('SUP-W03 TC1 shows the supplier name and code in the header, not the organisation', () => {
     const frame = partyFrame(menu(supplier));
-    const scope = { ...toScopeSwitcher(menu(supplier), true), ...frame?.scope };
+    const scope = { ...toScopeSwitcher(menu(supplier)), ...frame?.scope };
     expect(scope.company).toBe('Asha Traders (SUP-0001)');
     expect(scope.organisation).toBeUndefined();
   });

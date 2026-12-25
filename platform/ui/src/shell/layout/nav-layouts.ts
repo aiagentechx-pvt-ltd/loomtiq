@@ -1,6 +1,7 @@
 import type { MessageKey } from '../../i18n/en';
 import { defaultLayout, type NavLayoutId } from './config';
 import type { NavPartRegistry } from './parts/types';
+import { shellMetrics } from '../../theme/shell-metrics';
 
 export type NavRegion = 'top' | 'strip' | 'rail' | 'side' | 'fly' | 'title';
 export type NavPartId =
@@ -30,6 +31,9 @@ export interface NavLayoutChrome {
   /** Item height when the viewport is below 1280 px. */
   railItemMinHeightFolded?: number;
   railMarkerWidth?: number;
+  railGlyphSize?: number;
+  /** The rail of icons stands beside the header, from the top of the window. */
+  railFullHeight?: boolean;
   /** Product mark at the top of the rail as the home link; fixed modules leave the rail. */
   railHomeMark?: boolean;
   /**
@@ -68,6 +72,8 @@ export const navLayouts: readonly NavLayout[] = [
       railItemMinHeight: 48,
       railItemMinHeightFolded: 52,
       railMarkerWidth: 4,
+      railGlyphSize: shellMetrics.glyphSizeLarge,
+      railFullHeight: true,
       railHomeMark: true,
       flyPin: true,
     },

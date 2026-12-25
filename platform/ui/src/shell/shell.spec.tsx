@@ -112,6 +112,35 @@ beforeAll(() => {
 });
 
 describe('the default frame', () => {
+  function renderFrameAt(width: number, initialLayout: LayoutPatch) {
+    viewport = installViewport(width);
+    render(
+      <LayoutProvider storage={memoryStorage()} initialLayout={initialLayout}>
+        <AppShell {...shell} navigation={masterData} selectedKey="organisation">
+          <p>page-content</p>
+        </AppShell>
+      </LayoutProvider>,
+    );
+    return screen.getByText('page-content').closest('.lq-frame');
+  }
+
+  it('#1369 TC8 the icon rail stands beside the header, with the mark on top as the way home', async () => {
+    expect(renderFrameAt(1400, {})).toHaveAttribute('data-rail-full', 'true');
+    const rail = await screen.findByRole('navigation', { name: 'Modules' });
+    const first = within(rail).getAllByRole('button')[0];
+    expect(first).toHaveAccessibleName('Home');
+    expect(first?.querySelector('.lq-brand-mark')).not.toBeNull();
+  });
+
+  it.each([
+    ['a rail with names', 1400, { rail: 'labels' }],
+    ['the classic frame', 1400, { nav: 'A', rail: 'icons' }],
+    ['a hidden rail', 1400, { rail: 'hidden' }],
+    ['a narrow screen', 800, {}],
+  ] as const)('#1369 TC8 the header keeps the full width with %s', (_name, width, layout) => {
+    expect(renderFrameAt(width, layout)).toHaveAttribute('data-rail-full', 'false');
+  });
+
   it('#7 TC2 shows the icon rail under a teal top bar, with the folded start the web app seeds', async () => {
     desktop();
     render(
