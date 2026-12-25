@@ -13,9 +13,10 @@ import { judgePosting } from '../domain';
 import { outputSave } from '../domain/permissions';
 import { orderOutputsOf, type OrderOutputRow, type OrderRow } from '../infra/order-repository';
 import { documentOf, holdOrderWithRequest, ORDER_FIELD, statusOf } from './held-order';
-import { assertQualityPlaces, openInspections, type HeldLine } from './inspect-output';
+import { assertCanBeInspected, openInspections, type HeldLine } from './inspect-output';
 import { itemText } from './item-lookup';
 import { auditedReport } from './order-audit';
+import { ownStoredLots, type NamedLot } from './made-lots';
 import type { LotName, ProductionPorts } from './ports';
 import { storedId, storedRef } from './recipe-content';
 import { ProductionRefusal, refuseField, requirePort } from './refusal';
@@ -72,7 +73,7 @@ function outputOf(made: MadeLine, field: string, outputs: readonly OrderOutputRo
   return output;
 }
 
-/** Each line with its output, and whether it is held. Held output must go to a quality place. */
+/** Each line with its output, and whether it is held. Held output has a lot, and goes to a quality place. */
 async function reportedLines(
   { tx, input }: ReportSession,
   { ports }: ReportOutputOptions,
@@ -90,24 +91,23 @@ async function reportedLines(
   const toInspect = await requirePort(ports.itemsToInspect, 'itemsToInspect')(tx, itemIds);
   const reported = lines.map((line) => ({ ...line, isHeld: toInspect.has(line.output.itemId) }));
   const held = reported.filter(({ isHeld }) => isHeld);
-  await assertQualityPlaces(
+  await assertCanBeInspected(
     tx,
     ports,
-    held.map(({ field, made }) => ({ field, toLocationId: storedId(made.toLocationId) })),
+    held.map(({ field, made: { toLocationId, lotCode } }) => ({
+      field,
+      toLocationId: storedId(toLocationId),
+      lotCode,
+    })),
   );
   return reported;
 }
 
-/** Those of the lots reported that exist already. */
-async function storedLotsOf(
-  { tx }: ReportSession,
-  { ports }: ReportOutputOptions,
-  reported: readonly ReportedLine[],
-): Promise<readonly LotName[]> {
-  const named = reported.flatMap(({ made: { lotCode: code }, output: { itemId } }) =>
-    code === null ? [] : [{ itemId, code }],
+/** The lots that the lines name. A co-product or a by-product may have none. */
+function lotsNamedBy(reported: readonly ReportedLine[]): NamedLot[] {
+  return reported.flatMap(({ made: { lotCode: code }, output: { itemId }, field }) =>
+    code === null ? [] : [{ field: `${field}.lotCode`, itemId, code }],
   );
-  return named.length === 0 ? [] : requirePort(ports.lookupLots, 'lookupLots')(tx, named);
 }
 
 /**
@@ -143,8 +143,10 @@ async function postOutput(
 ): Promise<ProductionResult> {
   const { branchId, ports } = options;
   const { commandId, businessDate, device, note } = session.input;
-  const storedLots = await storedLotsOf(session, options, reported);
-  return requirePort(
+  const lots = lotsNamedBy(reported);
+  const reading = { tx: session.tx, ports, order };
+  const storedLots = await ownStoredLots(reading, lots);
+  const posted = await requirePort(
     ports.reportProduction,
     'reportProduction',
   )({
@@ -168,6 +170,9 @@ async function postOutput(
       })),
     },
   });
+  // Another order may have made one of these lots between the first look and the posting.
+  await ownStoredLots(reading, lots);
+  return posted;
 }
 
 /** The lines that wait for their inspection, each with the movement line it became. */
@@ -180,9 +185,14 @@ function heldLines(
     if (posted === undefined) {
       throw new Error(`The report posted ${produced.length} lines; ${field} is missing.`);
     }
-    const { toLocationId, lotCode, handlingUnit } = made;
-    const handlingUnitCode = handlingUnit?.code ?? null;
-    return isHeld ? [{ field, toLocationId, output, lotCode, handlingUnitCode, posted }] : [];
+    if (!isHeld) {
+      return [];
+    }
+    const { lotCode, handlingUnit } = made;
+    if (lotCode === null) {
+      throw new Error(`${field} was posted on hold without a lot.`);
+    }
+    return [{ field, output, lotCode, handlingUnitCode: handlingUnit?.code ?? null, posted }];
   });
 }
 

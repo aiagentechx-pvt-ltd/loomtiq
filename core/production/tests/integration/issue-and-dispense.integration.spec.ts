@@ -253,12 +253,34 @@ describe('dispensing loose stock that is still in the store', () => {
     expect(await issuedOfFirstLine()).toBe('0');
   });
 
-  it('#1505 TC6 issues what the request holds against it for an extra line too', async () => {
+  it('#1505 TC6 leaves what the request holds alone for an extra line', async () => {
     const { orderId, take } = await orderWithStockInStore({ isHeld: true });
     const orderLineId = await addExtraLine(orderId);
     const { data: dispensed } = await dispense(take('25', { orderLineId }));
+    expect(await postedAs(dispensed.movementIds)).toEqual([TO_ORDER, CONSUMED]);
+    expect(await issuedOfFirstLine()).toBe('0');
+  });
+
+  it('#1505 TC6 refuses an extra line stock that only the request has', async () => {
+    const { orderId, take } = await orderWithStockInStore({ value: '610', isHeld: true });
+    const orderLineId = await addExtraLine(orderId);
+    expect(await refusalOf(dispense(take('25', { orderLineId })))).toMatchObject({
+      fields: [{ field: 'lines.0.quantity' }],
+    });
+    await expectNothingPosted('610');
+  });
+
+  it('#1505 fills the request with the last dispensing, which closes it', async () => {
+    const fillerKeyId = await putDown(items.filler.id, storeId, { value: '700' });
+    const { take } = await orderWithStockInStore({ isHeld: true });
+    const [, fillerLine] = await storedLines();
+    await dispense(take('606'));
+    expect(await storedRequests()).toMatchObject([{ state: 'open' }]);
+    const last = take('404', { orderLineId: fillerLine?.id, stockKeyId: fillerKeyId });
+    const { data: dispensed } = await dispense(last);
     expect(await postedAs(dispensed.movementIds)).toEqual([AGAINST_REQUEST, CONSUMED]);
-    expect(await issuedOfFirstLine()).toBe('25');
+    expect(await storedRequests()).toMatchObject([{ state: 'closed' }]);
+    expect(await storedDispensings()).toHaveLength(2);
   });
 
   it.each([true, false])(
