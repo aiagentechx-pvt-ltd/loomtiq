@@ -1,6 +1,6 @@
 import type { SignInBrand } from './env.js';
 import { renderBrandPanel } from './sign-in-brand-panel.js';
-import { escape, signInPageCss } from './sign-in-page.js';
+import { escapeHtml, signInPageCss } from './sign-in-page.js';
 
 const text = {
   title: 'The sign-in page is busy',
@@ -25,7 +25,7 @@ export function renderRefusedPage(options: { product: string; brand: SignInBrand
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="color-scheme" content="light dark" />
-  <title>${escape(text.title)} · ${escape(options.product)}</title>
+  <title>${escapeHtml(text.title)} · ${escapeHtml(options.product)}</title>
   <style>${signInPageCss}${refusedCss}  </style>
 </head>
 <body>
@@ -33,10 +33,10 @@ export function renderRefusedPage(options: { product: string; brand: SignInBrand
     ${renderBrandPanel(options.product, options.brand)}
     <div class="form-panel">
       <main>
-        <h1>${escape(text.title)}</h1>
-        <p class="intro">${escape(text.body)}</p>
+        <h1>${escapeHtml(text.title)}</h1>
+        <p class="intro">${escapeHtml(text.body)}</p>
         <!-- An empty address loads this one again, with the signed request in its query. -->
-        <a class="submit" href="">${escape(text.again)}</a>
+        <a class="submit" href="">${escapeHtml(text.again)}</a>
       </main>
     </div>
   </div>

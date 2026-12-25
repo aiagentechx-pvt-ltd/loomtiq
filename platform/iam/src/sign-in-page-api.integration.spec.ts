@@ -242,7 +242,7 @@ describe('sign-in page back end (integration)', () => {
       expect(missing.body).toEqual(res.body);
     });
 
-    it('is rate limited by the address behind the trusted proxy, not by a header the client wrote', async () => {
+    it('#1686 TC4 is rate limited by the address behind the trusted proxy, not by a header the client wrote, and says so in JSON', async () => {
       const from = (n: number) => ({ 'x-forwarded-for': `198.51.100.${n}` });
       let last = 0;
       for (let i = 0; i < 70; i += 1) {
@@ -250,7 +250,6 @@ describe('sign-in page back end (integration)', () => {
       }
       expect(last).toBe(429);
       const limited = await info(hostA, from(7));
-      // #1686 TC4: the endpoint keeps answering JSON.
       expect(limited.body).toEqual({ error: 'rate_limited' });
       expect(limited.headers['content-type']).toEqual(['application/json; charset=utf-8']);
       expect(limited.headers['cache-control']).toEqual(['no-store']);
@@ -274,15 +273,16 @@ describe('sign-in page back end (integration)', () => {
       }
     };
 
-    it('#1434 TC1 refuses page loads past the limit of one address without reading the database', async () => {
+    it('#1434 TC1 #1686 TC1 refuses page loads past the limit of one address with a readable page, without reading the database', async () => {
       await loadUpToTheLimit('198.51.100.21');
       const read = vi.spyOn(running.db, 'select');
       try {
         const refused = await pageFrom('198.51.100.21');
         expect(refused.status).toBe(429);
-        // #1686 TC1: a page a person can read, not JSON.
         expect(refused.headers['content-type']).toEqual(['text/html; charset=utf-8']);
         expect(refused.text).toContain('Wait a minute, then try again.');
+        // Nothing of the customer, whose name and current notice the page itself could show.
+        expect(refused.text).not.toMatch(/Page Demo|maintenance/);
         expect(refused.headers['retry-after']).toEqual(['60']);
         expect(refused.headers['cache-control']).toEqual(['no-store']);
         expect(read).not.toHaveBeenCalled();

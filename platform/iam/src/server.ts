@@ -158,7 +158,7 @@ function sendError(res: ServerResponse, status: number, error: string): void {
   res.end(JSON.stringify({ error }));
 }
 
-/** Answers a page load past the limit. The page is built once, so that a refusal costs next to nothing. */
+/** Makes the answer to a page load past the limit. The page is built once, so that a refusal costs next to nothing. */
 function createPageRefusal(
   options: Pick<HttpServerOptions, 'displayName' | 'signInBrand'>,
 ): (res: ServerResponse) => void {
