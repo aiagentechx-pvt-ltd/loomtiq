@@ -1,4 +1,4 @@
-import type { SourceDocument } from '@loomtiq/contracts';
+import type { LifeSpan, SourceDocument } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import type { ResolvedScope } from '@loomtiq/tenancy';
 import type { WriteStamp } from '@loomtiq/write';
@@ -45,6 +45,20 @@ export interface RequestIssued {
   readonly stamp: WriteStamp;
 }
 
+/** What a tenant sets about the life a lot must still have (ADR-0038 D4). */
+export interface ShelfLifeRules {
+  /** Short life at receipt: post once the person confirms the line, or refuse it. */
+  readonly receiptShortLife: 'warn' | 'refuse';
+  /** The least life left at dispatch, where the item states none of its own. */
+  readonly dispatchMinimumLife: LifeSpan | null;
+}
+
+/** The rules as they apply at the branch on its business date at that instant. */
+export type ReadShelfLifeRules = (
+  tx: AppDatabase,
+  asked: { readonly tenantId: string; readonly branchId: string; readonly at: Date },
+) => Promise<ShelfLifeRules>;
+
 export interface InventoryPorts {
   /**
    * Tells the people who approve counts at the branch that a count waits for review, after the
@@ -84,6 +98,18 @@ export interface InventoryPorts {
   ) => Promise<ReadonlyMap<string, EntryDecimals>>;
   /** The company a branch belongs to; its number series numbers the branch's documents. */
   readonly companyOfBranch: (tx: AppDatabase, branchId: string) => Promise<string>;
+  /**
+   * Today's business date at a branch, read inside the caller's transaction. Expiry is judged on it,
+   * never on the business date a client sends (ADR-0038 D6). Required, so that a host cannot turn
+   * the check off by leaving it out. Ask through
+   * `todayAfterDatedLot`. No posting asks yet: #1549 is the first.
+   */
+  readonly branchToday: (tx: AppDatabase, branchId: string) => Promise<string>;
+  /**
+   * Absent: short life at receipt is a warning, and a dispatch needs no life beyond today. Not read
+   * until #1551.
+   */
+  readonly shelfLifeRules?: ReadShelfLifeRules;
   /** The edition's attributes and handling-unit types, loaded and checked once at start. */
   readonly trackingDefinitions: () => TrackingDefinitions;
   /** The allocation policies of the edition's pack. Absent: allocation is refused, never guessed. */
