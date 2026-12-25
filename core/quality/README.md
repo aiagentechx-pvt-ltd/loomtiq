@@ -17,11 +17,14 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 - **Severity class:** a named weight of a defect, listed in the pack; a catalogue defect lists the classes an inspector may choose for it.
 - **Zone:** a named part of a unit where a defect is found, listed in the pack.
 - **Scoring method:** a registered, versioned pure function that turns a unit's measurements and defects into measures, a grade and a verdict, and the finished units' scores into the lot's. A standard names one by key and gives it parameters.
+- **`characteristic_limits`:** the scoring method this module ships and every registry holds. It judges each characteristic its parameters list against that characteristic's limit set.
+- **Limit set:** the limits of one characteristic: their `unit`, `min` and `max` (at least one) and a `tolerance` ("0" when left out).
+- **Tolerance:** how far outside a limit a figure may be and still be accepted, flagged as within tolerance.
 - **Measure:** a named figure a scoring method returns, with the decimals to show it.
 - **Minimum units:** how many units must be finished before the lot result can be made (at least 1).
 - **Sampling plan:** how many units of a lot are inspected.
 - **Sample unit:** one drum, box, pallet or piece taken for inspection.
-- **Verdict:** the result of the checks for a lot: pass or fail.
+- **Verdict:** the result of the checks for a unit or a lot: pass, within tolerance or fail.
 - **Disposition:** what happens to the lot after the verdict. The slice has two actions, release and reject.
 - **Release:** a disposition that lets the lot go on: its held stock becomes available.
 - **Reject:** a disposition that blocks the lot, with a reason: its held stock becomes blocked as rejected.
@@ -111,6 +114,22 @@ Card actions come from `worklistCardActions` (state, `canInspect`, `canMove`, `c
 
 The host reads the pack topics `standards` and `defects` (`qualityPackTopics`), checks them with `checkQualityPack(standards, defects)` (a problem names the file and the path inside it) and gives quality the resolved lists through the optional ports `standards`, `defectCatalogue` and `scoringMethods`. A repeated method key is refused naming the key; an unknown key is an `unknown_scoring_method` error naming it. `canonicalParams` writes parameters as text with keys sorted and refuses a JavaScript number that is not a whole number, naming its path.
 
+A standard that names `characteristic_limits` gives it parameters such as:
+
+```json
+{
+  "resultDecimals": 1,
+  "characteristics": {
+    "flow_time": { "unit": "SEC", "min": "60", "max": "90", "tolerance": "5" },
+    "solids_percent": { "unit": "P1", "min": "40", "max": "50" }
+  }
+}
+```
+
+Each measurement is converted to the unit of its limits, rounded once, half-up, to `resultDecimals`, and judged as rounded: at or inside the limits passes, outside by up to the tolerance is within tolerance, further fails. The worst characteristic decides the unit and the worst unit decides the lot. Defects do not change the verdict.
+
+The reasons are measures. A unit has one per listed characteristic, with a `limit` when its figure is outside one. A lot has `units_failed`, `units_within_tolerance` and, for each characteristic outside its limits, the furthest figure with that limit. So the standard lists every one of these codes under `measures`, the characteristics with `resultDecimals` as their decimals; a code left out stops the finish, and the reading of the run, with an `Error`. Give no limit more decimals than `resultDecimals`: the figure is rounded before it is judged, the limit is not. List only characteristics the standard marks `required: true`: a listed one with no measurement stops the finish.
+
 ## Starting an inspection
 
 `startInspectionCommand({ branchId, ports })` starts an inspection on a `ready` request with the standard the inspector chose (ADR-0026 D2). It needs `quality.inspection.save` and checks the branch is in scope. A host that wires no `standards` or no `scoringMethods` port gets an `Error` naming it. The command locks the request row, then refuses a stale version (conflict), a state other than `ready` (`inspection_request_not_ready`), a request that already has an inspection (`inspection_already_started`), a standard code the ports do not list (`unknown_standard`), a standard whose method is not registered (`unknown_scoring_method`), a request with no stock (`inspection_request_has_no_units`) and tenant limits that no longer fit the standard (`standard_limits_do_not_fit`, naming each limit). Units come from the request's stock key rows, one unit each, labelled with the unit's code; a request with a single `stock_key_id` has one unit, labelled with the lot code. Units are numbered from 1 in label order. The inspection stores the standard's code, version and pack version, `minimumUnits`, the method's key and version, and `canonicalParams` of the standard's parameters. When the host wires the optional `tenantLimits` port and the method has `settableLimits`, the tenant's limits stand in those stored parameters in place of the pack's. Reading and setting them (`quality.standard-limit.view` and `.edit`) are the host's routes, because the limits are a tenant setting (`contracts` `quality-standard-limits.ts`). The request becomes `in_progress`, version plus one. Two audit rows: the `inspection` (standard code, unit count) and the request's state.
@@ -121,7 +140,7 @@ The host reads the pack topics `standards` and `defects` (`qualityPackTopics`), 
 
 `recordResultCommand({ branchId, ports })`, `recordDefectCommand({ branchId, ports })` and `voidResultLineCommand({ branchId })` write the lines of one open unit (ADR-0026 D3, D5). All three need `quality.inspection.save`, check the branch is in scope and lock the unit row (`FOR UPDATE`) before they read anything. A unit of another branch is not found. A finished unit is refused with `inspection_unit_finished` and a finished inspection with `inspection_not_open`; a finished unit changes nothing, a void included. Lines are append-only: a measurement, a defect and a void are each one inserted row, and a correction is a void row with a reason, never an update. A void names a line of the unit that is not yet voided (`line_already_voided` otherwise; a line of another unit is not found). Each command audits one inserted row: `characteristic_result`, `defect_record` or `result_void`.
 
-A measurement needs the `standards` port. Its characteristic must be in the inspection's standard (`characteristic_not_in_standard`), its unit must have the dimension of the characteristic's unit, and its decimals must fit the unit (both `characteristic_unit_invalid`, at `value.unit` and `value.value`). The unit is stored as sent, never converted. A second current measurement of one characteristic is `characteristic_already_recorded`: void the first. A defect needs the `defectCatalogue` port. Its code must be in the catalogue (`defect_not_in_catalogue`), its class one the defect lists (`severity_class_not_allowed`), its zone in the catalogue (`zone_not_in_catalogue`) and `along` a length (`along_unit_invalid`). A host that wires neither port gets an `Error` naming it. The refusals are `CaptureRefusal` errors: the body carries the contract code and the field.
+A measurement needs the `standards` port. Its characteristic must be in the inspection's standard (`characteristic_not_in_standard`), its unit must be the characteristic's or one the unit table converts to it (`H87` does not convert to `SET`, though both count), and its decimals must fit the unit (both `characteristic_unit_invalid`, at `value.unit` and `value.value`). The unit is stored as sent, never converted. A second current measurement of one characteristic is `characteristic_already_recorded`: void the first. A defect needs the `defectCatalogue` port. Its code must be in the catalogue (`defect_not_in_catalogue`), its class one the defect lists (`severity_class_not_allowed`), its zone in the catalogue (`zone_not_in_catalogue`) and `along` a length (`along_unit_invalid`). A host that wires neither port gets an `Error` naming it. The refusals are `CaptureRefusal` errors: the body carries the contract code and the field.
 
 The routes are `POST quality/inspection-units/:inspectionUnitId/results`, `/defects` and `/voids` (`quality.inspection.save`; the unit id in the address and the body must match). The result carries the new line's id, and `null` for a void.
 
@@ -159,6 +178,7 @@ The routes are `POST quality/inspection-units/:inspectionUnitId/results`, `/defe
 | A start fails with `standard_limits_do_not_fit`                      | The tenant's limits no longer fit the standard, for example after a new pack version. The message names each limit: correct those, then start again                                 |
 | A record fails with `characteristic_already_recorded`                | The unit already has a current measurement of it; void that line with a reason, then record again                                                                                   |
 | A capture fails with `inspection_unit_finished`                      | The unit is finished and changes nothing; a finished unit cannot be corrected from here                                                                                             |
+| A finish or a run read names a measure the standard lacks            | Add the code the error names to the standard's `measures`; for `characteristic_limits`, every characteristic, `units_failed` and `units_within_tolerance`                           |
 | The first-pass yield counts fewer decisions than were made           | It leaves out decisions stored before `decided_on` was kept, later requests of a lot (they name a previous request) and lots that did not come in from a supplier                   |
 
 ## Finishing a unit and an inspection

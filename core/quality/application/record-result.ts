@@ -47,13 +47,20 @@ function fractionDigits(value: string): number {
   return fraction.replace(/0+$/, '').length;
 }
 
-/** The unit measures what the standard measures, and the value has no more decimals than the unit allows. */
+/** A scoring method has to compare the value with the standard's, so its unit must convert to that one. */
+function convertsTo(standardUnit: string, unit: string): boolean {
+  if (!isKnownUnit(unit) || !isKnownUnit(standardUnit)) {
+    return false;
+  }
+  const from = unitInfo(unit);
+  const to = unitInfo(standardUnit);
+  const haveFactors = from.factor !== null && to.factor !== null;
+  return unit === standardUnit || (from.dimension === to.dimension && haveFactors);
+}
+
+/** The unit converts to the standard's, and the value has no more decimals than the unit allows. */
 function refuseUnfitValue(characteristic: Characteristic, value: { value: string; unit: string }) {
-  const sameDimension =
-    isKnownUnit(value.unit) &&
-    isKnownUnit(characteristic.unit) &&
-    unitInfo(value.unit).dimension === unitInfo(characteristic.unit).dimension;
-  if (!sameDimension) {
+  if (!convertsTo(characteristic.unit, value.unit)) {
     throw new CaptureRefusal(captureErrors.characteristicUnitInvalid, 'value.unit');
   }
   if (fractionDigits(value.value) > unitInfo(value.unit).decimals) {

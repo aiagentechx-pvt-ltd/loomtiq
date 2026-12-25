@@ -1,4 +1,5 @@
 import { inspectionErrors } from '@loomtiq/contracts';
+import { characteristicLimitsMethod } from './characteristic-limits-method';
 import type { ScoringMethod } from './method';
 
 export class DuplicateScoringMethodError extends Error {
@@ -22,8 +23,9 @@ export interface ScoringRegistry {
   readonly get: (methodKey: string) => ScoringMethod;
 }
 
+/** A registry that already holds the method core ships. The host registers an edition's methods in it. */
 export function createScoringRegistry(): ScoringRegistry {
-  const methodsByKey = new Map<string, ScoringMethod>();
+  const methodsByKey = new Map([[characteristicLimitsMethod.key, characteristicLimitsMethod]]);
   return {
     register(method) {
       if (methodsByKey.has(method.key)) {

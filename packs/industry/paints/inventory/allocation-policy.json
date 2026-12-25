@@ -1,0 +1,12 @@
+{
+  "defaultPolicyId": "paints_default",
+  "policies": [
+    {
+      "id": "paints_default",
+      "version": 1,
+      "messageKey": "pack.paints.allocationPolicy.paints_default",
+      "consistency": "none",
+      "order": ["first_in"]
+    }
+  ]
+}

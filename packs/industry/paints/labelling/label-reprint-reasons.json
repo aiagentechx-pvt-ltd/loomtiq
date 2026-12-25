@@ -1,0 +1,24 @@
+{
+  "reasons": [
+    {
+      "code": "label_missing",
+      "messageKey": "pack.paints.label.reprintReason.label_missing"
+    },
+    {
+      "code": "label_damaged",
+      "messageKey": "pack.paints.label.reprintReason.label_damaged"
+    },
+    {
+      "code": "label_unreadable",
+      "messageKey": "pack.paints.label.reprintReason.label_unreadable"
+    },
+    {
+      "code": "wrong_label",
+      "messageKey": "pack.paints.label.reprintReason.wrong_label"
+    },
+    {
+      "code": "wrong_dates",
+      "messageKey": "pack.paints.label.reprintReason.wrong_dates"
+    }
+  ]
+}

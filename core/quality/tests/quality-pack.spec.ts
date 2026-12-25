@@ -1,5 +1,6 @@
 import {
   checkQualityPack,
+  createScoringRegistry,
   defectsPackSchema,
   qualityPackTopics,
   standardsPackSchema,
@@ -46,6 +47,31 @@ function standardsWith(changes: object, count = 1) {
 }
 
 describe('quality pack topics', () => {
+  it('#1387 TC17 a standard naming characteristic_limits is sound, and its parameters pass the registered method', () => {
+    const parameters = {
+      resultDecimals: 1,
+      characteristics: { length: { unit: 'MTR', min: '12', max: '13', tolerance: '0.5' } },
+    };
+    const measures = ['length', 'units_failed', 'units_within_tolerance'].map((code) => ({
+      code,
+      labelKey: `pack.quality.${code}`,
+      decimals: 1,
+    }));
+    const standards = standardsWith({
+      scoringMethodKey: 'characteristic_limits',
+      parameters,
+      measures,
+    });
+    const { parametersSchema } = createScoringRegistry().get('characteristic_limits');
+
+    expect(checkQualityPack(standards, validDefects)).toEqual([]);
+    expect(parametersSchema.safeParse(parameters).success).toBe(true);
+  });
+
+  it('#1387 TC17 the registry refuses the method of a standard when it is not registered, naming the key', () => {
+    expect(() => createScoringRegistry().get(standard.scoringMethodKey)).toThrow(/method_a/);
+  });
+
   it('#943 TC5 lists both topics by their file names and accepts sound content', () => {
     expect(qualityPackTopics.standards).toBe(standardsPackSchema);
     expect(qualityPackTopics.defects).toBe(defectsPackSchema);

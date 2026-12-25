@@ -1,0 +1,57 @@
+{
+  "severityClasses": [
+    {
+      "code": "minor",
+      "labelKey": "pack.paints.severityClass.minor",
+      "hintKey": "pack.paints.severityHint.minor"
+    },
+    {
+      "code": "major",
+      "labelKey": "pack.paints.severityClass.major",
+      "hintKey": "pack.paints.severityHint.major"
+    },
+    {
+      "code": "critical",
+      "labelKey": "pack.paints.severityClass.critical",
+      "hintKey": "pack.paints.severityHint.critical"
+    }
+  ],
+  "zones": [],
+  "defects": [
+    {
+      "code": "skinning",
+      "labelKey": "pack.paints.defect.skinning",
+      "severityClasses": ["minor", "major"]
+    },
+    {
+      "code": "settling",
+      "labelKey": "pack.paints.defect.settling",
+      "severityClasses": ["minor", "major"]
+    },
+    {
+      "code": "seeding",
+      "labelKey": "pack.paints.defect.seeding",
+      "severityClasses": ["minor", "major"]
+    },
+    {
+      "code": "wrong_shade",
+      "labelKey": "pack.paints.defect.wrong_shade",
+      "severityClasses": ["major", "critical"]
+    },
+    {
+      "code": "leaking_container",
+      "labelKey": "pack.paints.defect.leaking_container",
+      "severityClasses": ["major", "critical"]
+    },
+    {
+      "code": "dented_container",
+      "labelKey": "pack.paints.defect.dented_container",
+      "severityClasses": ["minor", "major"]
+    },
+    {
+      "code": "label_error",
+      "labelKey": "pack.paints.defect.label_error",
+      "severityClasses": ["minor", "major"]
+    }
+  ]
+}
