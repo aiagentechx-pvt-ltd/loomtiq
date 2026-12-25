@@ -152,30 +152,43 @@ function reservationStateOf(row: ReservationDetailRow) {
   return parseDecimal(row.consumedBase).gt(0) ? 'consumed' : 'released';
 }
 
-/** The stock held for one request, with its place, policy and who reserved it. */
+/**
+ * Every reservation of one request, open or not, with its place, policy and who reserved it, as the
+ * caller's transaction sees it: for a module that must check what is still held before it writes.
+ * `reserved` is what is still held. A request that is not in scope has no rows.
+ */
+export async function readRequestReservationsInTransaction(
+  tx: AppDatabase,
+  ports: Pick<InventoryReadPorts, 'unitCodes'>,
+  materialRequestId: string,
+): Promise<RequestReservations> {
+  const found = await loadRequestReservations(tx, materialRequestId);
+  const codes = await unitCodesOf(tx, ports, found);
+  return requestReservationsSchema.parse({
+    rows: found.map((row) => ({
+      reservationId: row.reservationId,
+      requestLineId: row.requestLineId,
+      item: { id: row.itemId, code: row.itemCode, name: row.itemName },
+      stockKeyId: row.stockKeyId,
+      location: { id: row.locationId, code: row.locationCode },
+      reserved: quantityIn(codes, row.baseUnitId, plainString(heldOf(row))),
+      consumed: quantityIn(codes, row.baseUnitId, row.consumedBase),
+      released: quantityIn(codes, row.baseUnitId, row.releasedBase),
+      state: reservationStateOf(row),
+      policy: { id: row.policyId, version: row.policyVersion },
+      reservedAt: row.reservedAt.toISOString(),
+      reservedBy: { id: row.reservedById, name: row.reservedByName },
+    })),
+  });
+}
+
+/** The stock held for one request, read in a transaction of its own. */
 export async function readRequestReservations(
   reader: InventoryReader,
   ports: InventoryReadPorts,
   materialRequestId: string,
 ): Promise<RequestReservations> {
-  return readInScope(reader, async (tx) => {
-    const found = await loadRequestReservations(tx, materialRequestId);
-    const codes = await unitCodesOf(tx, ports, found);
-    return requestReservationsSchema.parse({
-      rows: found.map((row) => ({
-        reservationId: row.reservationId,
-        requestLineId: row.requestLineId,
-        item: { id: row.itemId, code: row.itemCode, name: row.itemName },
-        stockKeyId: row.stockKeyId,
-        location: { id: row.locationId, code: row.locationCode },
-        reserved: quantityIn(codes, row.baseUnitId, plainString(heldOf(row))),
-        consumed: quantityIn(codes, row.baseUnitId, row.consumedBase),
-        released: quantityIn(codes, row.baseUnitId, row.releasedBase),
-        state: reservationStateOf(row),
-        policy: { id: row.policyId, version: row.policyVersion },
-        reservedAt: row.reservedAt.toISOString(),
-        reservedBy: { id: row.reservedById, name: row.reservedByName },
-      })),
-    });
-  });
+  return readInScope(reader, (tx) =>
+    readRequestReservationsInTransaction(tx, ports, materialRequestId),
+  );
 }

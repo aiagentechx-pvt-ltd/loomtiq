@@ -14,7 +14,7 @@ import { moveOrder, startReasonOf, type OrderRow } from '../infra/order-reposito
 import { auditedUpdate } from './audited-row';
 import { assertAsRead, holdOrderWithRequest, ORDER_FIELD, statusOf } from './held-order';
 import type { HeldRequest, ProductionPorts } from './ports';
-import { ProductionRefusal, requirePort } from './refusal';
+import { ProductionRefusal, requirePort, retryWhenHoldWasReleased } from './refusal';
 
 interface CancelOrderOptions {
   readonly branchId: string;
@@ -40,7 +40,7 @@ async function assertNotStarted(
   }
 }
 
-/** Frees the stock of the order. A request that the store cancelled or closed itself holds none. */
+/** Frees the stock of the order. A request that is no longer open holds none. */
 async function cancelRequest(
   { input, executeNested }: CancelSession,
   { branchId, ports }: CancelOrderOptions,
@@ -59,7 +59,7 @@ async function cancelRequest(
       expectedVersion: request.version,
       reasonCode: input.reasonCode,
     },
-  });
+  }).catch(retryWhenHoldWasReleased);
 }
 
 /** Withdraws an order that has not started, and its material request with the stock held for it. */

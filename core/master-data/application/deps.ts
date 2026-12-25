@@ -1,6 +1,7 @@
 import type { z } from 'zod';
 import type { AuditActor } from '@loomtiq/audit';
 import { AuthError, AuthErrorCode, type PermissionCatalogue } from '@loomtiq/auth';
+import type { ItemDefinitions } from '@loomtiq/contracts';
 import { withTenantTransaction, type AppDatabase } from '@loomtiq/db';
 import type { ScopeResolver, VerifiedAuthContext } from '@loomtiq/tenancy';
 import {
@@ -8,8 +9,10 @@ import {
   WriteError,
   WriteErrorCode,
   writeErrorMessage,
+  type FieldError,
   type WriteCaller,
 } from '@loomtiq/write';
+import type { ItemDefinitionTopics } from '../domain/pack';
 import type { ItemChangeListeners } from './item-listeners';
 
 /** Who is reading items or the feed. */
@@ -20,6 +23,12 @@ export interface MasterDataCaller {
   readonly granted: ReadonlySet<string>;
 }
 
+/** Active units by the tenant's own code, one query for all codes. Unknown codes are left out. */
+type UnitsByCodes = (
+  tx: AppDatabase,
+  codes: readonly string[],
+) => Promise<ReadonlyMap<string, { readonly id: string; readonly decimals: number }>>;
+
 /** What an item write needs beyond the caller's session. */
 export interface MasterDataWriteDeps extends MasterDataCaller {
   readonly catalogue: PermissionCatalogue;
@@ -28,6 +37,19 @@ export interface MasterDataWriteDeps extends MasterDataCaller {
   readonly isActiveUnit: (tx: AppDatabase, unitId: string) => Promise<boolean>;
   /** Host registers each module's copy listener. Absent means none. */
   readonly listeners?: ItemChangeListeners;
+  /** The pack's attributes and classes. Needed by a save that sends a value or sets a class, and by a new or activated variant of an item with a class. */
+  readonly definitions?: ItemDefinitionTopics;
+}
+
+/** What the host passes once for the item routes. The caller's session comes with each request. */
+export interface ItemAdminDeps extends Pick<
+  MasterDataWriteDeps,
+  'db' | 'resolver' | 'catalogue' | 'isActiveUnit' | 'listeners'
+> {
+  readonly definitions: ItemDefinitionTopics;
+  /** The same definitions with their English words, for the item screens. */
+  readonly definitionsView: ItemDefinitions;
+  readonly unitsByCodes: UnitsByCodes;
 }
 
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -46,8 +68,12 @@ export function assertGranted(granted: ReadonlySet<string>, key: string): void {
 }
 
 export function invalid(field: string, message: string): WriteError {
+  return invalidFields([{ field, message }]);
+}
+
+export function invalidFields(fields: readonly FieldError[]): WriteError {
   return new WriteError(WriteErrorCode.invalid, writeErrorMessage(WriteErrorCode.invalid), {
-    fields: [{ field, message }],
+    fields,
   });
 }
 
