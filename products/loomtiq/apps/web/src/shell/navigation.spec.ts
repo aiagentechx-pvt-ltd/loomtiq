@@ -196,8 +196,8 @@ describe('header search over the navigation', () => {
 
 describe('limits pages by scoring method', () => {
   const pointLimits = { module: 'quality', menu: 'standard-limit', actions: ['view'] };
-  const linksFor = (scoringMethods?: readonly string[]) =>
-    navigationFor({ ...menu('corporate', [pointLimits]), scoringMethods }, webRoutes).flatMap(
+  const linksFor = (scoringMethodsInUse?: readonly string[]) =>
+    navigationFor({ ...menu('corporate', [pointLimits]), scoringMethodsInUse }, webRoutes).flatMap(
       (group) => group.links.map((link) => link.key),
     );
 

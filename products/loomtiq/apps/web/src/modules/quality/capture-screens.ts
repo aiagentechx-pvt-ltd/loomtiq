@@ -48,12 +48,12 @@ export function captureScreenOf(
 /** False only for the limits page of a method that no loaded standard uses. */
 export function isMethodPageInUse(
   path: string,
-  scoringMethods: readonly string[] | undefined,
+  scoringMethodsInUse: readonly string[] | undefined,
 ): boolean {
   // An older api names no methods, so every page shows as before.
-  if (scoringMethods === undefined) return true;
+  if (scoringMethodsInUse === undefined) return true;
   const limitsPage = [...screensByMethod].find(([, screens]) => screens.limitsPath === path);
   if (limitsPage === undefined) return true;
   const [methodKey] = limitsPage;
-  return scoringMethods.includes(methodKey);
+  return scoringMethodsInUse.includes(methodKey);
 }

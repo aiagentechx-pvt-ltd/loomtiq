@@ -344,11 +344,6 @@ export interface ResolvedQualityPack {
   readonly defectCatalogue: Pick<InspectionSetup, 'severityClasses' | 'zones' | 'defects'>;
 }
 
-/** The key of each scoring method that the standards use, once. */
-export function scoringMethodKeysOf(standards: ResolvedQualityPack['standards']): string[] {
-  return [...new Set(standards.map(({ standard }) => standard.scoringMethodKey))];
-}
-
 const packVersionSchema = z.object({ version: z.string().min(1) });
 
 /** What is wrong with one standard's parameters, as the schema of its registered method sees them. */

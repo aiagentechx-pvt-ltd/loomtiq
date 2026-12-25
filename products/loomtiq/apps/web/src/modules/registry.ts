@@ -105,7 +105,7 @@ export function routeAllowed(menu: MenuResponse | null, route: WebRoute): boolea
     : allowsScreen(menu, route.permission);
   return (
     opensScreen &&
-    isMethodPageInUse(route.path, menu?.scoringMethods) &&
+    isMethodPageInUse(route.path, menu?.scoringMethodsInUse) &&
     (route.alsoNeeds ?? []).every((permission) => allows(menu, permission))
   );
 }

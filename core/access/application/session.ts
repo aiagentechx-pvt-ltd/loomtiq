@@ -177,8 +177,6 @@ export interface AccessDeps {
   suppliers?: SupplierDirectory;
   /** The key lists of the supplier portal. Without them a supplier user has no menu. */
   supplierPortal?: SupplierPortal;
-  /** The scoring methods in use, for the menu. Without them the menu names none. */
-  scoringMethods?: readonly string[];
   /** Says what went wrong where the sign-in carries on regardless. The host sends it to its log. */
   report?: (message: string) => void;
   /** The clock every session time is read from. Tests set it; the default is the system clock. */
@@ -783,9 +781,7 @@ export class AccessService {
   }
 
   private menuOf(principal: AccessPrincipal): MenuResponse {
-    const { catalogue, supplierPortal, scoringMethods } = this.deps;
-    const menu = toMenu(principal, catalogue, supplierPortal?.routeKeys);
-    return principal.party || !scoringMethods ? menu : { ...menu, scoringMethods };
+    return toMenu(principal, this.deps.catalogue, this.deps.supplierPortal?.routeKeys);
   }
 
   private async authenticateBearer(
