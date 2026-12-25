@@ -42,6 +42,8 @@ Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The modu
 | `production_order_line`         | The order's own copy of a recipe line, scaled: exact and rounded, with its limits, and who finished it          |
 | `production_order_output`       | What an order is expected to bring in, packed pieces included. What it brought in is read from inventory        |
 | `production_order_status_event` | Append-only: every change of an order's status and every reversed posting, and at completion its yield and loss |
+| `production_order_dispensing`   | Append-only: what was consumed against a line, by which movement, and every reversal of it                      |
+| `production_order_deviation`    | Append-only: each new limit accepted for a line, with its reason. The newest of each side is in force           |
 
 Recipes belong to the tenant, orders to a branch. A draft's lines and outputs may be rewritten, so the recipe tables are not append-only: the recipe repository will refuse a change to a published or retired version (#1495), and the order repository one to a released order's lines and outputs, except the finish of a line (#1500). The database does not.
 
