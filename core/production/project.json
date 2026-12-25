@@ -22,6 +22,7 @@
             "platform-auth",
             "platform-db",
             "platform-decimal",
+            "platform-numbering",
             "platform-quantity",
             "platform-tenancy",
             "platform-write",

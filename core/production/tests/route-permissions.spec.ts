@@ -14,6 +14,7 @@ describe('production routes check their own action', () => {
     ['#1496 publishVersion', publishVersion, 'production.recipe.approve'],
     ['#1496 retireVersion', retireVersion, 'production.recipe.approve'],
     ['#1499 save', OrderController.prototype.save, 'production.order.save'],
+    ['#1500 release', OrderController.prototype.release, 'production.order.approve'],
   ])('%s requires %s, a registered key', (_route, handler, key) => {
     expect(Reflect.getMetadata(REQUIRED_PERMISSION, handler)).toBe(key);
     expect(permissions.map(permissionKey)).toContain(key);

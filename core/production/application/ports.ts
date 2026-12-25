@@ -1,4 +1,6 @@
+import type { RaiseMaterialRequestCommand, RaiseMaterialRequestResult } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
+import type { CommandSession } from '@loomtiq/write';
 
 /** An item of master data, active or not. Production never imports master data; the host looks it up. */
 export interface ItemRecord {
@@ -33,9 +35,23 @@ type LookupByIds<Found> = (
   ids: readonly string[],
 ) => Promise<ReadonlyMap<string, Found>>;
 
+/** A command of another module, run in this command's transaction and under the caller's own rights. */
+interface CrossModuleCall<Command> {
+  readonly executeNested: CommandSession<unknown>['executeNested'];
+  readonly branchId: string;
+  readonly command: Command;
+}
+
 /** The host wires each port. They are optional because the module is registered before they all exist (#1516 to #1518): a command or a read that needs a missing one answers `port_not_wired`. */
 export interface ProductionPorts {
   readonly lookupItems?: LookupByIds<ItemRecord>;
   readonly lookupVariants?: LookupByIds<ItemVariantRecord>;
   readonly lookupPlaces?: LookupByIds<PlaceRecord>;
+  /** The company a branch belongs to; its number series numbers the orders of the branch. */
+  readonly companyOfBranch?: (tx: AppDatabase, branchId: string) => Promise<string>;
+  /** Today at the branch, as `YYYY-MM-DD`. Read before the transaction starts. */
+  readonly businessDateOf?: (branchId: string) => Promise<string>;
+  readonly raiseMaterialRequest?: (
+    call: CrossModuleCall<RaiseMaterialRequestCommand>,
+  ) => Promise<RaiseMaterialRequestResult>;
 }

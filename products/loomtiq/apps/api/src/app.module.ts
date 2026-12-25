@@ -51,6 +51,7 @@ import { integrationPorts } from './modules/integration-ports';
 import type { Edition } from './modules/edition';
 import { buildModulePorts } from './modules/ports';
 import { supplierDirectory } from './modules/supplier-directory';
+import { readActiveUnitsByCodes } from './modules/unit-ports';
 import { SettingsModule } from './settings/settings.module';
 import { HealthController } from './health/health.controller';
 import { HealthService } from './health/health.service';
@@ -199,7 +200,14 @@ export class AppModule implements NestModule {
     return {
       module: AppModule,
       imports: [
-        MasterDataModule,
+        MasterDataModule.register({
+          ...operations,
+          isActiveUnit: modulePorts.isActiveUnit,
+          unitsByCodes: readActiveUnitsByCodes,
+          listeners: modulePorts.itemListeners,
+          definitions: modulePorts.itemDefinitions.topics,
+          definitionsView: modulePorts.itemDefinitions.view,
+        }),
         AccessModule.register({
           productKey: PRODUCT_KEY,
           runtime: {

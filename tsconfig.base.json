@@ -80,7 +80,8 @@
       "@loomtiq/write": ["platform/write/src/index.ts"],
       "@loomtiq/write/envelope": ["platform/write/src/envelope.ts"],
       "@loomtiq/production": ["core/production/index.ts"],
-      "@loomtiq/production/ui": ["core/production/ui/index.ts"]
+      "@loomtiq/production/ui": ["core/production/ui/index.ts"],
+      "@loomtiq/master-data/ui": ["core/master-data/ui/index.ts"]
     },
     "target": "es2022",
     "lib": ["es2022"],

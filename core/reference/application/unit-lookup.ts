@@ -20,6 +20,7 @@ export async function readUnitCodes(
 }
 
 export interface UnitByCode {
+  id: string;
   code: string;
   standardCode: string;
   decimals: number;
@@ -27,7 +28,7 @@ export interface UnitByCode {
 }
 
 /**
- * Tenant unit code to its standard code, decimals and active flag, in one query.
+ * Tenant unit code to its id, standard code, decimals and active flag, in one query.
  * Codes match ignoring case and the key is the code as asked. An unknown code is absent;
  * a retired unit is present with `active: false`.
  */

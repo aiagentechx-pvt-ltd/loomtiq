@@ -10,6 +10,8 @@ export interface ItemCopyRecord {
   baseUnitId: string;
   baseDecimals: number;
   roundMode: string;
+  /** The pack's code of the item's class. Null: no class, or not saved since the column was added. */
+  itemClass: string | null;
   active: boolean;
   version: number;
   createdAt: Date;
@@ -69,7 +71,10 @@ export async function findItemVariantCopies(
   if (ids.length === 0) {
     return new Map();
   }
-  const rows = await tx.select().from(itemVariantCopy).where(inArray(itemVariantCopy.id, [...ids]));
+  const rows = await tx
+    .select()
+    .from(itemVariantCopy)
+    .where(inArray(itemVariantCopy.id, [...ids]));
   return new Map(rows.map((row) => [row.id, variantCopyRecord(row)]));
 }
 
@@ -92,6 +97,7 @@ export async function upsertItemCopies(
         baseUnitId: row.baseUnitId,
         baseDecimals: row.baseDecimals,
         roundMode: row.roundMode,
+        itemClass: row.itemClass,
         active: row.active,
         version: row.version,
         createdAt: new Date(row.createdAt),
@@ -108,6 +114,7 @@ export async function upsertItemCopies(
         baseUnitId: sql`excluded.base_unit_id`,
         baseDecimals: sql`excluded.base_decimals`,
         roundMode: sql`excluded.round_mode`,
+        itemClass: sql`excluded.item_class`,
         active: sql`excluded.active`,
         version: sql`excluded.version`,
         createdAt: sql`excluded.created_at`,
@@ -173,6 +180,7 @@ function itemCopyRecord(row: typeof itemCopy.$inferSelect): ItemCopyRecord {
     baseUnitId,
     baseDecimals,
     roundMode,
+    itemClass,
     active,
     version,
     createdAt,
@@ -187,6 +195,7 @@ function itemCopyRecord(row: typeof itemCopy.$inferSelect): ItemCopyRecord {
     baseUnitId,
     baseDecimals,
     roundMode,
+    itemClass,
     active,
     version,
     createdAt,
