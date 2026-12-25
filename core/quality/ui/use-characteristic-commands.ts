@@ -1,0 +1,115 @@
+import { useState } from 'react';
+import {
+  finishUnitSchema,
+  recordCharacteristicResultSchema,
+  voidResultLineSchema,
+  type RecordCharacteristicResultInput,
+  type VoidResultLineInput,
+} from '@loomtiq/contracts';
+import { branchPlainDate, useIntentCommandId } from '@loomtiq/ui/form';
+import { useBranchClock, useMessages } from '@loomtiq/ui/shell';
+import { isAlreadySaved, refusalSentence } from '@loomtiq/write/envelope';
+import type { InspectionOutcome, QualityInspectionApi } from './quality-inspection-api';
+
+/** One reading of one characteristic of one unit. */
+export type CharacteristicReading = Pick<
+  RecordCharacteristicResultInput,
+  'inspectionUnitId' | 'characteristicCode' | 'value'
+>;
+
+/** The recorded line to void and why. */
+export type ReadingVoid = Pick<VoidResultLineInput, 'inspectionUnitId' | 'lineId' | 'reason'>;
+
+type IntentIds = ReturnType<typeof useIntentCommandId>;
+
+/**
+ * Sends one command at a time and reads the run again after every attempt, so the screen shows
+ * what the server holds. Answers null when the server accepted it, or the sentence to show.
+ */
+function useSend(refresh: () => Promise<void>) {
+  const t = useMessages();
+  const [isBusy, setIsBusy] = useState(false);
+
+  /** `send` returns undefined for a command that fails its contract. */
+  async function perform(
+    ids: IntentIds,
+    send: () => Promise<InspectionOutcome<unknown>> | undefined,
+  ): Promise<string | null> {
+    setIsBusy(true);
+    try {
+      const outcome = await send();
+      if (outcome === undefined) {
+        return t('inspection.capture.error.invalidCommand');
+      }
+      ids.finish();
+      return outcome.ok ? null : refusalSentence(outcome.failure);
+    } catch (error) {
+      if (isAlreadySaved(error)) {
+        ids.finish();
+        return t('form.held.alreadySaved');
+      }
+      return t('inspection.capture.error.sendCommand');
+    } finally {
+      await refresh();
+      setIsBusy(false);
+    }
+  }
+
+  return { perform, isBusy };
+}
+
+/**
+ * Records a reading, voids one and finishes a unit. Each kind of send has its own command id that
+ * a retry reuses when the answer never came.
+ */
+export function useCharacteristicCommands(api: QualityInspectionApi, refresh: () => Promise<void>) {
+  const { timeZone } = useBranchClock();
+  const { perform, isBusy } = useSend(refresh);
+  const recordIds = useIntentCommandId();
+  const voidIds = useIntentCommandId();
+  const finishIds = useIntentCommandId();
+
+  const businessDate = () => branchPlainDate(new Date(), timeZone);
+
+  function record(reading: CharacteristicReading): Promise<string | null> {
+    return perform(recordIds, () => {
+      const { inspectionUnitId, characteristicCode, value } = reading;
+      const intent = `record:${inspectionUnitId}:${characteristicCode}:${value.value}${value.unit}`;
+      const command = recordCharacteristicResultSchema.safeParse({
+        commandId: recordIds.commandIdFor(intent),
+        businessDate: businessDate(),
+        ...reading,
+      }).data;
+      return command && api.recordResult(command);
+    });
+  }
+
+  function voidReading({ lineId, reason, inspectionUnitId }: ReadingVoid): Promise<string | null> {
+    return perform(voidIds, () => {
+      const command = voidResultLineSchema.safeParse({
+        commandId: voidIds.commandIdFor(`void:${lineId}:${reason}`),
+        businessDate: businessDate(),
+        inspectionUnitId,
+        lineKind: 'characteristic_result',
+        lineId,
+        reason,
+      }).data;
+      return command && api.voidLine(command);
+    });
+  }
+
+  function finishUnit(inspectionUnitId: string): Promise<string | null> {
+    return perform(finishIds, () => {
+      const command = finishUnitSchema.safeParse({
+        commandId: finishIds.commandIdFor(`finish:${inspectionUnitId}`),
+        businessDate: businessDate(),
+        inspectionUnitId,
+      }).data;
+      return command && api.finishUnit(command);
+    });
+  }
+
+  return { record, voidReading, finishUnit, isBusy };
+}
+
+export type CharacteristicCommands = ReturnType<typeof useCharacteristicCommands>;

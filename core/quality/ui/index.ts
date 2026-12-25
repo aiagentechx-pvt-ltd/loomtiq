@@ -6,7 +6,11 @@ export { DispositionScreen, type DispositionScreenProps } from './disposition-sc
 export { httpQualityApi } from './http-quality-api';
 export { httpInspectionApi } from './http-inspection-api';
 export { MemoryInspectionApi } from './memory-inspection-api';
-export { inspectionSetupSample } from './inspection-sample';
+export { characteristicLimitsSample, inspectionSetupSample } from './inspection-sample';
+export {
+  CharacteristicCaptureScreen,
+  type CharacteristicCaptureScreenProps,
+} from './characteristic-capture-screen';
 export type {
   CaptureOutcome,
   InspectionOutcome,

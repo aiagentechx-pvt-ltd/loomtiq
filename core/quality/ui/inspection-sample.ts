@@ -1,4 +1,5 @@
 import type { InspectionSetup, InspectionUnitView, Score } from '@loomtiq/contracts';
+import { compareDecimal } from '@loomtiq/decimal';
 
 /** The standards and catalogues behind `MemoryInspectionApi`. Neutral words only: core knows no industry. */
 export const inspectionSetupSample: InspectionSetup = {
@@ -54,3 +55,67 @@ export function sampleScore(unit: Pick<InspectionUnitView, 'defects'>): Score {
     ],
   };
 }
+
+/** What `MemoryInspectionApi` serves: the setup, and the score of a unit. */
+export interface InspectionSample {
+  setup: InspectionSetup;
+  scoreUnit: (unit: Pick<InspectionUnitView, 'defects' | 'measurements'>) => Score;
+}
+
+export const defectCountSample: InspectionSample = {
+  setup: inspectionSetupSample,
+  scoreUnit: sampleScore,
+};
+
+/** The highest figure of each characteristic, in the characteristic's own unit. */
+const sampleMaximums: Readonly<Record<string, string>> = { length: '20', mass: '5' };
+
+/** Judges each reading as typed, without converting its unit. The real scoring method is the server's. */
+function limitsScore({ measurements }: Pick<InspectionUnitView, 'measurements'>): Score {
+  const measures = measurements.map(({ characteristicCode, value }) => {
+    const maximum = sampleMaximums[characteristicCode];
+    const isAbove = maximum !== undefined && compareDecimal(value.value, maximum) > 0;
+    return {
+      code: characteristicCode,
+      value: value.value,
+      unit: null,
+      decimals: 1,
+      limit: isAbove ? maximum : null,
+    };
+  });
+  return {
+    verdict: measures.some((measure) => measure.limit !== null) ? 'fail' : 'pass',
+    grade: null,
+    measures,
+  };
+}
+
+/** A standard that judges each characteristic against its limits. */
+export const characteristicLimitsSample: InspectionSample = {
+  setup: {
+    standards: [
+      {
+        code: 'standard_a',
+        version: 1,
+        packVersion: '1',
+        label: 'Standard A',
+        isDefault: true,
+        unitLabel: 'Unit',
+        minimumUnits: 1,
+        characteristics: [
+          { code: 'length', label: 'Length', unit: 'MTR', required: true },
+          { code: 'mass', label: 'Mass', unit: 'KGM', required: true },
+        ],
+        measures: [
+          { code: 'length', label: 'Length, m', decimals: 1 },
+          { code: 'mass', label: 'Mass, kg', decimals: 1 },
+        ],
+        scoringMethodKey: 'characteristic_limits',
+      },
+    ],
+    severityClasses: [],
+    zones: [],
+    defects: [],
+  },
+  scoreUnit: limitsScore,
+};

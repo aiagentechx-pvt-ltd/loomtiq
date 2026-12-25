@@ -6,7 +6,12 @@ import {
   type StartInspectionResult,
 } from '@loomtiq/contracts';
 import { newCommandId } from '@loomtiq/ui/form';
-import { inspectionSetupSample, SAMPLE_UNIT_COUNT, sampleScore } from './inspection-sample';
+import {
+  defectCountSample,
+  SAMPLE_UNIT_COUNT,
+  sampleScore,
+  type InspectionSample,
+} from './inspection-sample';
 import type {
   CaptureOutcome,
   InspectionOutcome,
@@ -46,6 +51,14 @@ export class MemoryInspectionApi implements QualityInspectionApi {
   private readonly finished = new Replays<StartInspectionResult>();
   private readonly captured = new Replays<CaptureResult>();
 
+  constructor(private readonly sample: InspectionSample = defectCountSample) {}
+
+  /** An open unit is scored as soon as nothing it needs is missing, as the server does. */
+  private scored(unit: InspectionUnitView): InspectionUnitView {
+    const isMissing = unit.missingCharacteristics.length > 0;
+    return { ...unit, score: isMissing ? null : this.sample.scoreUnit(unit) };
+  }
+
   private unitRun(unitId: string): InspectionRun | undefined {
     return [...this.runs.values()].find((run) =>
       run.units.some((unit) => unit.inspectionUnitId === unitId),
@@ -75,7 +88,7 @@ export class MemoryInspectionApi implements QualityInspectionApi {
   }
 
   setup() {
-    return Promise.resolve(inspectionSetupSample);
+    return Promise.resolve(this.sample.setup);
   }
 
   run(requestId: string) {
@@ -88,7 +101,7 @@ export class MemoryInspectionApi implements QualityInspectionApi {
         if (this.runs.has(command.requestId)) {
           return refused(inspectionErrors.alreadyStarted);
         }
-        const standard = inspectionSetupSample.standards.find(
+        const standard = this.sample.setup.standards.find(
           (candidate) => candidate.code === command.standardCode,
         );
         if (!standard) {
@@ -135,22 +148,23 @@ export class MemoryInspectionApi implements QualityInspectionApi {
     return Promise.resolve(
       this.changeUnit(
         command,
-        (unit) => ({
-          ...unit,
-          measurements: [
-            ...unit.measurements,
-            {
-              lineId,
-              characteristicCode: command.characteristicCode,
-              value: command.value,
-              recordedBy: SAMPLE_PERSON,
-              recordedAt: SAMPLE_INSTANT,
-            },
-          ],
-          missingCharacteristics: unit.missingCharacteristics.filter(
-            (code) => code !== command.characteristicCode,
-          ),
-        }),
+        (unit) =>
+          this.scored({
+            ...unit,
+            measurements: [
+              ...unit.measurements,
+              {
+                lineId,
+                characteristicCode: command.characteristicCode,
+                value: command.value,
+                recordedBy: SAMPLE_PERSON,
+                recordedAt: SAMPLE_INSTANT,
+              },
+            ],
+            missingCharacteristics: unit.missingCharacteristics.filter(
+              (code) => code !== command.characteristicCode,
+            ),
+          }),
         lineId,
       ),
     );
@@ -187,12 +201,16 @@ export class MemoryInspectionApi implements QualityInspectionApi {
         command,
         (unit) => {
           const defects = unit.defects.filter((line) => line.lineId !== command.lineId);
-          return {
+          const measurements = unit.measurements.filter((line) => line.lineId !== command.lineId);
+          const voidedCodes = unit.measurements
+            .filter((line) => line.lineId === command.lineId)
+            .map((line) => line.characteristicCode);
+          return this.scored({
             ...unit,
             defects,
-            measurements: unit.measurements.filter((line) => line.lineId !== command.lineId),
-            score: sampleScore({ defects }),
-          };
+            measurements,
+            missingCharacteristics: [...unit.missingCharacteristics, ...voidedCodes],
+          });
         },
         command.lineId,
       ),
@@ -203,7 +221,12 @@ export class MemoryInspectionApi implements QualityInspectionApi {
     return Promise.resolve(
       this.changeUnit(
         command,
-        (unit) => ({ ...unit, state: 'finished', score: sampleScore(unit), scoreIsLive: false }),
+        (unit) => ({
+          ...unit,
+          state: 'finished',
+          score: this.sample.scoreUnit(unit),
+          scoreIsLive: false,
+        }),
         null,
       ),
     );
