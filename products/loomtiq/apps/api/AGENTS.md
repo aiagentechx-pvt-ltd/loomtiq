@@ -72,6 +72,18 @@ A pass that reads while `database.reset()` empties the tables can deadlock with 
 
 `standard-limits.ts` declares the limits a tenant sets for a pack standard (ADR-0026, amendment of 24 Dec 2026): one value per standard code, for the whole tenant only. The standard's scoring method names the limits and checks them, so nothing here knows a limit's name. `standard-limits.controller.ts` serves `quality/standard-limits` with `quality.standard-limit.view` and `.edit`. The general settings routes reach the same value, and a write there also needs `quality.standard-limit.edit`. Setting the limits, or reading them for the tenant, needs an assignment to the whole tenant: a branch user with the key gets `AUTH-006`. A user with `master-data.settings.view` reads the values that reach their own branch through the general routes.
 
+`shelf-life.ts` declares what a tenant requires of a lot's life (ADR-0038 D4): warn or refuse at receipt, and the least life at dispatch, where an amount of 0 means none. `shelfLifeRulesPort` answers inventory's port from it. Inventory's `branchToday` port is `branchTodayInTransaction` (`src/business-date.ts`), which reads in the command's own transaction: never wire `businessDateAtBranch` there, because it opens a second connection.
+
+## Measured values from quality to inventory
+
+`src/modules/measured-attributes.ts` wires quality's `recordMeasuredAttributes` to `recordAttributesCommand` with reason code `quality_result`. A value goes to the handling unit when the stock key has one and its type takes the attribute, otherwise to the lot when the attribute applies to lots, otherwise nowhere. It is converted to the unit of the attribute's definition.
+
+- `attribute-links.ts` stops the start when a characteristic's `attributeCode` names an attribute that could never take the value. Keep it in step with what inventory refuses: a refusal at the decision blocks that request for good, because a finished unit cannot be corrected.
+- For the same reason a value too large for the attribute's unit is left out with a warning, not refused.
+- When several handling units of one lot send a value to the lot, the lot shows the last one written, in the order of the inspection's units. Link an attribute of handling units where the units differ.
+- Whoever decides also needs `inventory.attribute.save` once a standard has a link.
+- Each unit is one or two nested commands, so a decision on a request with many units takes longer when its standard has a link.
+
 ## Logs and request ids
 
 `src/observability/` holds the logging and the [traces](#traces). `main.ts` builds one `pino` logger, routes Nest's logger through it (`bufferLogs: true`) and mounts `requestLogging`, which gives each request an `X-Request-Id` and writes one `request completed` line per response.

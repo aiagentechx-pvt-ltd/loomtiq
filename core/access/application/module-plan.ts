@@ -10,6 +10,8 @@ import { withAccessTransaction } from '../infra/transaction';
  */
 export const CORE_FEATURE = 'core';
 export const OPERATIONS_FEATURE = 'food-ops';
+/** On its own, because a tenant that only stores and sells leaves it out (ADR-0039 D7). */
+export const PRODUCTION_FEATURE = 'production';
 
 export const CORE_MODULES = ['access', 'master-data', 'workforce', 'audit', 'support'] as const;
 /** Operational modules, named as they are added. An unnamed module still lands here by default. */
@@ -22,6 +24,7 @@ export const OPERATIONS_MODULES: readonly string[] = [
   'labelling',
   'integration',
 ];
+const PRODUCTION_MODULES: readonly string[] = ['production'];
 
 /**
  * A module that is not named above is an operational one, so a new module is behind the paid
@@ -29,13 +32,18 @@ export const OPERATIONS_MODULES: readonly string[] = [
  * covered on purpose, not by this fallback.
  */
 export function featureForModule(module: string): string {
+  if (PRODUCTION_MODULES.includes(module)) {
+    return PRODUCTION_FEATURE;
+  }
   return (CORE_MODULES as readonly string[]).includes(module) ? CORE_FEATURE : OPERATIONS_FEATURE;
 }
 
-/** True when the module is named in one of the two lists above, not caught by the fallback. */
+/** True when the module is named in one of the lists above, not caught by the fallback. */
 export function isModuleMapped(module: string): boolean {
   return (
-    (CORE_MODULES as readonly string[]).includes(module) || OPERATIONS_MODULES.includes(module)
+    (CORE_MODULES as readonly string[]).includes(module) ||
+    OPERATIONS_MODULES.includes(module) ||
+    PRODUCTION_MODULES.includes(module)
   );
 }
 
@@ -69,7 +77,7 @@ export interface ModulePlanDeps {
 
 /**
  * The features of `modules` that the tenant's plan includes, read inside the caller's own scoped
- * transaction. One read of the plan row per distinct feature (at most two). A plan that is
+ * transaction. One read of the plan row per distinct feature (at most three). A plan that is
  * suspended or expired still lists its features: it only blocks new users and sites (ADR-0019 E1).
  */
 export async function allowedFeaturesIn(
