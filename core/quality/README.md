@@ -128,7 +128,7 @@ A standard that names `characteristic_limits` gives it parameters such as:
 
 Each measurement is converted to the unit of its limits, rounded once, half-up, to `resultDecimals`, and judged as rounded: at or inside the limits passes, outside by up to the tolerance is within tolerance, further fails. The worst characteristic decides the unit and the worst unit decides the lot. Defects do not change the verdict.
 
-The reasons are measures. A unit has one per listed characteristic, with a `limit` when its figure is outside one. A lot has `units_failed`, `units_within_tolerance` and, for each characteristic outside its limits, the furthest figure with that limit. So the standard lists every one of these codes under `measures`, the characteristics with `resultDecimals` as their decimals; a code left out stops the finish, and the reading of the run, with an `Error`. Give no limit more decimals than `resultDecimals`: the figure is rounded before it is judged, the limit is not. List only characteristics the standard marks `required: true`: a listed one with no measurement stops the finish.
+The reasons are measures. A unit has one per listed characteristic, with a `limit` when its figure is outside one. A lot has `units_failed`, `units_within_tolerance` and, for each characteristic outside its limits, the furthest figure with that limit. So the standard lists every one of these codes under `measures`, the characteristics with `resultDecimals` as their decimals; the pack is refused at load when a code is left out, when limits name a characteristic the standard does not list, or when the characteristic's unit does not convert to the unit of its limits. Give no limit more decimals than `resultDecimals`: the figure is rounded before it is judged, the limit is not. List only characteristics the standard marks `required: true`: a listed one with no measurement stops the finish.
 
 ## Starting an inspection
 
@@ -179,6 +179,7 @@ The routes are `POST quality/inspection-units/:inspectionUnitId/results`, `/defe
 | A record fails with `characteristic_already_recorded`                | The unit already has a current measurement of it; void that line with a reason, then record again                                                                                   |
 | A capture fails with `inspection_unit_finished`                      | The unit is finished and changes nothing; a finished unit cannot be corrected from here                                                                                             |
 | A finish or a run read names a measure the standard lacks            | Add the code the error names to the standard's `measures`; for `characteristic_limits`, every characteristic, `units_failed` and `units_within_tolerance`                           |
+| A pack with `characteristic_limits` is refused at start              | The message names the standard and the code: list the characteristic or measure, or give the limits in a unit the characteristic's converts to                                      |
 | The first-pass yield counts fewer decisions than were made           | It leaves out decisions stored before `decided_on` was kept, later requests of a lot (they name a previous request) and lots that did not come in from a supplier                   |
 
 ## Finishing a unit and an inspection
