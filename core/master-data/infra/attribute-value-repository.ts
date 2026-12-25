@@ -10,7 +10,7 @@ import { stampInsert, type WriteStamp } from '@loomtiq/write';
 import { attributeValue } from './schema';
 
 /** The item, or one of its variants, that a value belongs to. */
-export interface AttributeSubject {
+interface AttributeSubject {
   itemId: string;
   /** Null for the item's own value. */
   variantId: string | null;
