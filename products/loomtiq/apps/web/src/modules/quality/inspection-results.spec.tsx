@@ -119,6 +119,29 @@ function tileOf(label: string): HTMLElement {
 }
 
 describe('decision screen with an inspection', () => {
+  it('#1643 TC6 counts the finished units of each lot', async () => {
+    const quantity = { value: '10', unit: 'KG' };
+    const lots = [
+      { code: 'LOT-A', quantity, handlingUnitCodes: ['UNIT-1'] },
+      { code: 'LOT-B', quantity, handlingUnitCodes: ['UNIT-2', 'UNIT-3'] },
+    ];
+    const units = [
+      unitView('1', null, 'open'),
+      unitView('2', passScore),
+      unitView('3', null, 'open'),
+    ];
+    renderScreen({
+      api: new MemoryQualityApi([{ ...readyRequestSample, lots, unitCount: 3 }]),
+      inspectionApi: inspectionReads(runWith(units, null)),
+    });
+
+    const table = await screen.findByRole('table', { name: 'Lots in this request' });
+    expect(
+      await within(table).findByRole('row', { name: /^LOT-B .* 1 of 2 / }),
+    ).toBeInTheDocument();
+    expect(within(table).getByRole('row', { name: /^LOT-A .* 0 of 1 / })).toBeInTheDocument();
+  });
+
   it('#957 TC1 shows units inspected, the lot figure with its label and decimals, and failed units', async () => {
     renderScreen({ inspectionApi: inspectionReads(failedUnitRun) });
     await screen.findByText('Units inspected');

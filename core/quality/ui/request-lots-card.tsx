@@ -24,8 +24,8 @@ export interface RequestLotsCardProps {
 }
 
 /**
- * The lots one decision covers, each with its units and how many of them are inspected. The result
- * is of the whole request, so a lot with no unit inspected stands out here only.
+ * The lots one decision covers, each with its units and how many of them are inspected. The result is
+ * for the whole request, so only this card shows that a lot has no inspected unit.
  */
 export function RequestLotsCard({ lots, units }: RequestLotsCardProps) {
   const t = useMessages();

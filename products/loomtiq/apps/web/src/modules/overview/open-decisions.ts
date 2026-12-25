@@ -97,10 +97,12 @@ type DecisionWords = Omit<DecisionText, 'age' | 'wait'>;
 function lotText(t: Translate, row: WorklistRow, { canDecideLots }: DecisionRights): DecisionWords {
   return {
     key: row.requestId,
-    name:
+    name: t(
       row.lots === undefined
-        ? t('overview.executive.decisions.lot', { lot: row.lot.code, item: row.item.name })
-        : t('overview.executive.decisions.lots', { lots: lotNames(row), item: row.item.name }),
+        ? 'overview.executive.decisions.lot'
+        : 'overview.executive.decisions.lots',
+      { lot: lotNames(row), item: row.item.name },
+    ),
     why: t('quality.state.awaiting_decision'),
     tone: 'warning',
     address: canDecideLots ? `/quality/requests/${encodeURIComponent(row.requestId)}` : null,

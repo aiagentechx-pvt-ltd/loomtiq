@@ -300,30 +300,36 @@ describe('#1407 a goods receipt of an item tracked by lot through the host', () 
   it('#1643 TC1 TC6 opens one request for a line of two lots, and lists both with the units of each', async () => {
     const shift = await startShift();
 
-    await receiveMarkedCartons(host, shift, {
+    const draft = await draftMarkedCartons(host, shift, {
       ...TWO_CARTONS,
       trackedByLot: true,
       lotCode: 'L-7',
       cartonLotCodes: ['L-7', 'L-9'],
     });
+    await confirmReceipt(shift, shift.approver, draft);
 
+    const { number } = await readReceipt(shift, draft.goodsReceiptId);
     const unitsByLot = new Map(
       (await threadStock(shift)).map(({ lot, handlingUnit }) => [lot?.code, handlingUnit?.code]),
     );
     const requests = await threadRequests(shift);
     expect(requests).toHaveLength(1);
-    expect(['L-7', 'L-9']).not.toContain(requests[0]?.lot.code);
+    expect(requests[0]?.lot.code).toBe(`${number}-1`);
     expect(requests[0]?.lots).toEqual([
       { code: 'L-7', quantity: PIECES, handlingUnitCodes: [unitsByLot.get('L-7')] },
       { code: 'L-9', quantity: PIECES, handlingUnitCodes: [unitsByLot.get('L-9')] },
     ]);
   });
 
-  it('#1643 TC2 names the one lot of all the units, also when only their packages declare it', async () => {
+  it.each([
+    ['names no lot', {}],
+    ['names another', { lotCode: 'L-9' }],
+  ])('#1643 TC2 names the one lot of all the units when their line %s', async (_name, line) => {
     const shift = await startShift();
 
     await receiveMarkedCartons(host, shift, {
       ...TWO_CARTONS,
+      ...line,
       trackedByLot: true,
       cartonLotCodes: ['L-7', 'L-7'],
     });

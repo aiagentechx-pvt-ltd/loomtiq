@@ -117,16 +117,18 @@ function receiveCommandOf(
 
 /**
  * The lot code the request itself names: the one lot of all the held units, or the line's. Units of
- * several lots share none, so the receipt's number and line stand in, as for a line with no lot.
+ * several lots share none, so the receipt's number and line stand in, as for a line with no lot. The
+ * contract refuses any other choice (`checkStockKeyLots`).
  */
-function requestLotCode({ line, stockKeys }: HeldLine, receiptNumber: string): string {
-  const receiptLine = `${receiptNumber}-${line.line.lineNumber}`;
-  const unitLotCodes = new Set(stockKeys.flatMap((key) => key.lotCode ?? []));
+function requestLotCode(held: HeldLine, receiptNumber: string): string {
+  const { line } = held.line;
+  const receiptLine = `${receiptNumber}-${line.lineNumber}`;
+  const unitLotCodes = new Set(held.stockKeys.flatMap((key) => key.lotCode ?? []));
   if (unitLotCodes.size > 1) {
     return receiptLine;
   }
   const [sharedLotCode] = unitLotCodes;
-  return sharedLotCode ?? line.line.lotCode ?? receiptLine;
+  return sharedLotCode ?? line.lotCode ?? receiptLine;
 }
 
 function inspectionRequestOf(

@@ -252,7 +252,7 @@ function DispositionBody({
       titleKey={
         row.lots === undefined ? 'quality.disposition.heading' : 'quality.disposition.headingOfLots'
       }
-      titleVars={row.lots === undefined ? { lot: row.lot.code } : { lots: lotNames(row) }}
+      titleVars={{ lot: lotNames(row) }}
       subtitle={decisionSubtitle(row, subtitleText(t))}
       actions={<HeaderChips row={row} decidedHere={decidedHere} />}
     >
