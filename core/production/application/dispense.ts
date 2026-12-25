@@ -13,14 +13,13 @@ import { judgeDispensing, totalWith } from '../domain';
 import { dispensingSave } from '../domain/permissions';
 import { insertDispensing } from '../infra/dispensing-repository';
 import type { OrderLineRow, OrderRow } from '../infra/order-repository';
-import { holdOrderWithRequest, ORDER_DOCUMENT_TYPE } from './held-order';
+import { documentOf, holdOrderWithRequest } from './held-order';
 import { baseQuantityFor, LINE_FIELD, openLineOf, requireOrderIdOfLine } from './held-line';
-import { itemText } from './item-lookup';
 import { judgedLineOf } from './judged-line';
 import { auditedDispensing } from './order-audit';
 import type { ProductionPorts, StockRecord } from './ports';
-import { storedId } from './recipe-content';
-import { ProductionRefusal, refuseField, requirePort, type ProductionError } from './refusal';
+import { ProductionRefusal, requirePort, type ProductionError } from './refusal';
+import { stockForLine } from './stock-for-line';
 import { startOrder } from './start-order';
 
 const STOCK_FIELD = 'stockKeyId';
@@ -43,29 +42,6 @@ async function takeLineToDispense(
   const orderId = await requireOrderIdOfLine(tx, { orderLineId: input.orderLineId, branchId });
   const { order } = await holdOrderWithRequest(tx, { orderId, branchId, ports }, LINE_FIELD);
   return { order, ...(await openLineOf(tx, order, input.orderLineId)) };
-}
-
-/** The stock named, when it is what the line asks for and lies where the order is made. */
-async function stockForLine(
-  { tx, input }: DispenseSession,
-  { branchId, ports }: DispenseOptions,
-  { order, line }: { order: OrderRow; line: OrderLineRow },
-): Promise<StockRecord> {
-  const stockKeyId = storedId(input.stockKeyId);
-  const found = await requirePort(ports.lookupStock, 'lookupStock')(tx, [stockKeyId]);
-  const stock = found.get(stockKeyId);
-  if (stock === undefined || stock.branchId !== branchId) {
-    refuseField(STOCK_FIELD, `This branch has nothing left of stock ${stockKeyId}.`);
-  }
-  if (stock.itemId !== line.itemId || stock.variantId !== line.variantId) {
-    const { stockNotOfLine } = productionFloorErrors;
-    const detail = `${itemText(stock)} for line ${line.lineNumber}, ${itemText(line)}`;
-    throw new ProductionRefusal(stockNotOfLine, STOCK_FIELD, detail);
-  }
-  if (stock.placeId !== order.productionPlaceId) {
-    refuseField(STOCK_FIELD, 'This stock is not at the production place of the order.');
-  }
-  return stock;
 }
 
 function fieldOf(refusal: ProductionError): string {
@@ -95,11 +71,8 @@ async function judgeTotal(
 async function consume(
   { input, executeNested }: DispenseSession,
   { branchId, ports }: DispenseOptions,
-  { order: { id, number }, stockKeyId }: { order: OrderRow; stockKeyId: string },
+  { order, stockKeyId }: { order: OrderRow; stockKeyId: string },
 ): Promise<string> {
-  if (number === null) {
-    throw new Error(`Order ${id} was released without a number.`);
-  }
   const report = requirePort(ports.reportProduction, 'reportProduction');
   const { commandId, businessDate, device, note, quantity } = input;
   const { movementId } = await report({
@@ -110,7 +83,7 @@ async function consume(
       businessDate,
       device,
       note,
-      sourceDocument: { type: ORDER_DOCUMENT_TYPE, id, code: number },
+      sourceDocument: documentOf(order),
       consumed: [{ stockKeyId, quantity }],
       produced: [],
     },
@@ -132,7 +105,8 @@ export function dispenseCommand(
     handle: async (session) => {
       const { tx, input, actor, stamp } = session;
       const { order, line, statusAfter } = await takeLineToDispense(session, options);
-      const stock = await stockForLine(session, options, { order, line });
+      const named = { stockKeyId: input.stockKeyId, field: STOCK_FIELD, order, line };
+      const stock = await stockForLine(tx, options.ports, named);
       const quantity = baseQuantityFor(input.quantity, line, QUANTITY_FIELD);
       const dispensed = await judgeTotal(session, options, { line, stock, quantity });
       const movementId = await consume(session, options, { order, stockKeyId: stock.id });

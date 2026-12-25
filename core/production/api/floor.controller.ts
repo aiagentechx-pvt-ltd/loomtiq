@@ -14,6 +14,7 @@ import { acceptDeviationCommand } from '../application/accept-deviation';
 import { addExtraLineCommand } from '../application/add-extra-line';
 import { dispenseCommand } from '../application/dispense';
 import { finishLineCommand } from '../application/finish-line';
+import { returnLeftoverCommand } from '../application/return-leftover';
 import { requirePort } from '../application/refusal';
 import { dispensingApprove, dispensingSave } from '../domain/permissions';
 import { writeCallerOf, type ProductionDeps } from './deps';
@@ -66,6 +67,16 @@ export class FloorController {
   async addExtraLine(@Req() request: ProductionRequest, @Body() body: unknown) {
     const { ports } = this.deps;
     const command = addExtraLineCommand({ branchId: activeBranchOf(request), ports });
+    return executeCommand(await writeCallerOf(this.deps, request), command, body);
+  }
+
+  /** Takes stock that was brought and not used back to the store. */
+  @Post('return-leftover')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(dispensingSave))
+  async returnLeftover(@Req() request: ProductionRequest, @Body() body: unknown) {
+    const { ports } = this.deps;
+    const command = returnLeftoverCommand({ branchId: activeBranchOf(request), ports });
     return executeCommand(await writeCallerOf(this.deps, request), command, body);
   }
 }

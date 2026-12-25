@@ -1,5 +1,6 @@
 export { ProductionModule, type ProductionModuleOptions } from './api';
 export type {
+  HandlingUnitRecord,
   HeldRequest,
   ItemRecord,
   ItemVariantRecord,
@@ -12,6 +13,7 @@ export { acceptDeviationCommand } from './application/accept-deviation';
 export { cancelOrderCommand } from './application/cancel-order';
 export { dispenseCommand } from './application/dispense';
 export { finishLineCommand } from './application/finish-line';
+export { returnLeftoverCommand } from './application/return-leftover';
 export { noteRequestIssued } from './application/note-request-issued';
 export { publishRecipeVersionCommand } from './application/publish-recipe-version';
 export { releaseOrderCommand } from './application/release-order';

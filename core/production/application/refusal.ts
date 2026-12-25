@@ -110,6 +110,12 @@ export function requirePort<Port>(port: Port | undefined, name: string): Port {
   return port;
 }
 
+/** Somebody else changed what this command had read. The person is asked to send it again. */
+export function changedMeanwhile(): WriteError {
+  const code = WriteErrorCode.retryableConflict;
+  return new WriteError(code, writeErrorMessage(code));
+}
+
 /** Somebody saved the record since it was read. */
 export function versionConflict(current: {
   readonly version: number;

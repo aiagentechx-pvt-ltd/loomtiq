@@ -5,14 +5,18 @@ import {
   applyItemChange,
   cancelMaterialRequestCommand,
   createLocationCommand,
+  describeHandlingUnits,
   describeStockLines,
   lockMaterialRequests,
   productionReportCommand,
   permissions as inventoryPermissions,
   raiseMaterialRequestCommand,
+  readDocumentMovements,
   readMaterialRequest,
   readMaterialRequestInTransaction,
   readMaterialRequests,
+  returnFromProductionCommand,
+  returnHandlingUnitsFromProductionCommand,
   type InventoryPorts,
   type InventoryReadPorts,
 } from '@loomtiq/inventory';
@@ -195,6 +199,41 @@ async function lookupStock(tx: AppDatabase, stockKeyIds: readonly string[]) {
   );
 }
 
+async function lookupHandlingUnits(tx: AppDatabase, unitIds: readonly string[]) {
+  const units = await describeHandlingUnits(tx, unitIds);
+  return new Map(
+    [...units.values()].map(({ id, code, branchId, place, contents }) => [
+      id,
+      {
+        id,
+        code,
+        branchId,
+        placeId: place?.id ?? null,
+        stockKeyIds: contents.map(({ stockKeyId }) => stockKeyId),
+      },
+    ]),
+  );
+}
+
+const readMovementsOf: Required<ProductionPorts>['readDocumentMovements'] = async (
+  tx,
+  document,
+) => {
+  const movements = await readDocumentMovements(tx, readPorts, document);
+  return movements.map(({ movementId, movementType, reversalOf, lines }) => ({
+    movementId,
+    movementType,
+    reversalOf,
+    lines: lines.map(({ item, variant, lotId, effect, baseQuantity }) => ({
+      itemId: item.id,
+      variantId: variant?.id ?? null,
+      lotId,
+      effect,
+      quantity: baseQuantity,
+    })),
+  }));
+};
+
 /** Inventory with the items, a production place and the number series, and production wired to it as a host does. */
 export async function wiredToInventory({ hasOrderSeries = true } = {}): Promise<{
   placeId: string;
@@ -226,6 +265,15 @@ export async function wiredToInventory({ hasOrderSeries = true } = {}): Promise<
       extraReasons: () => [{ code: 'reason_a', messageKey: 'pack.sample.reason_a' }],
       reportProduction: ({ executeNested, branchId, command }) =>
         executeNested(productionReportCommand({ branchId, ports: inventoryPorts }), command),
+      lookupHandlingUnits,
+      readDocumentMovements: readMovementsOf,
+      returnFromProduction: ({ executeNested, branchId, command }) =>
+        executeNested(returnFromProductionCommand({ branchId, ports: inventoryPorts }), command),
+      returnHandlingUnitsFromProduction: ({ executeNested, branchId, command }) =>
+        executeNested(
+          returnHandlingUnitsFromProductionCommand({ branchId, ports: inventoryPorts }),
+          command,
+        ),
       holdMaterialRequest,
       cancelMaterialRequest: ({ executeNested, branchId, command }) =>
         executeNested(cancelMaterialRequestCommand({ branchId }), command),

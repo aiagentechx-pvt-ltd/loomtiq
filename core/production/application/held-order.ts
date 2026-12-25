@@ -1,15 +1,17 @@
 import { productionOrderErrors, productionOrderStatuses } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
-import { WriteError, WriteErrorCode, writeErrorMessage } from '@loomtiq/write';
 import { lockOrder, requestIdOfOrder, type OrderRow } from '../infra/order-repository';
 import type { HeldRequest, ProductionPorts } from './ports';
-import { ProductionRefusal, requirePort, versionConflict } from './refusal';
+import { changedMeanwhile, ProductionRefusal, requirePort, versionConflict } from './refusal';
 
 /**
  * How inventory names an order on its documents (ADR-0039 D1). A copy of its
  * `PRODUCTION_ORDER_DOCUMENT_TYPE`, because this module reaches inventory only through the host.
  */
 export const ORDER_DOCUMENT_TYPE = 'production_order';
+
+/** How inventory names a material request on its documents. A copy for the same reason. */
+export const REQUEST_DOCUMENT_TYPE = 'material_request';
 
 /** Where a refusal points when the request names the order alone. */
 export const ORDER_FIELD = 'orderId';
@@ -45,8 +47,7 @@ export async function holdOrderWithRequest(
       : await requirePort(named.ports.holdMaterialRequest, 'holdMaterialRequest')(tx, requestId);
   const order = await holdOrder(tx, named, field);
   if (order.materialRequestId !== requestId) {
-    const code = WriteErrorCode.retryableConflict;
-    throw new WriteError(code, writeErrorMessage(code));
+    throw changedMeanwhile();
   }
   return { order, request };
 }
@@ -65,4 +66,12 @@ export function statusOf(order: OrderRow): (typeof productionOrderStatuses)[numb
     throw new Error(`Order ${order.id} has the unknown status ${order.status}.`);
   }
   return status;
+}
+
+/** How the movements of an order name it. */
+export function documentOf({ id, number }: Pick<OrderRow, 'id' | 'number'>) {
+  if (number === null) {
+    throw new Error(`Order ${id} was released without a number.`);
+  }
+  return { type: ORDER_DOCUMENT_TYPE, id, code: number };
 }
