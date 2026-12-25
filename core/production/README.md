@@ -127,7 +127,7 @@ A store may issue against the request of an order in inventory's own screen. `no
 
 Stock that is still in the store is issued to the production place first, in the same transaction. The result lists every movement in the order they were posted.
 
-- **Loose stock:** as much as the order's request holds of it is issued against the request. The rest is issued to production, with the order as its source document. So one dispensing can post three movements. An extra line uses what the request holds too, because held stock can be issued in no other way.
+- **Loose stock:** as much as the order's request holds of it is issued against the request. The rest is issued to production, with the order as its source document. So one dispensing can post three movements. An extra line takes only stock that no request holds, its own order's request included: that one asked for the lines of the recipe. A store that wants held stock used for it lets the hold go first.
 - **A handling unit is issued whole**, and only what was dispensed is consumed from it. It counts for the request while the request still asks for the item. After that, for an extra line, or when the unit holds other stock too, it is issued with the order as its source document.
 - Stock that another request holds is refused by inventory, and so is stock at a place that nothing is issued from. Nothing is posted then.
 
@@ -188,14 +188,14 @@ Both need an order that is released or in progress, and a line that is not finis
 - What inventory refuses about a line is shown at that line of the report, because one report can post several movements. It refuses an unknown or inactive place without naming a line.
 - **The report that makes a lot gives it its manufacture date**, the business date of that report. A later report onto the same lot changes no date. An expiry date follows from the shelf life of the item; a report states none.
 - A report dated after today at the branch is refused, because a lot keeps its date for good. An earlier day is allowed.
+- **A made line may name a stored lot only when this order made it**, in an earlier part or before an adjustment. A lot that another document made is refused at its lot code, naming the lot and that document, and so is a lot whose origin is not known. This is looked at again after the posting, so two orders that make the same new lot at the same moment cannot share it.
 - What was reported is not stored in this module. It is read from inventory by the order. The audit names the quantity, the lot code and the movement under each output.
-- Two orders that make the same new lot at the same moment on different business dates: the second is refused at the manufacture date of its lot, and can be sent again.
-- **Output that needs an inspection is held** (`application/inspect-output.ts`). The host says which items do. It is posted as `quality_hold` with the reason `awaiting_qc`, and only into a place of the type `quality`; the report names the place. An inspection request opens in the same transaction. Other output is posted as available.
+- **Output that needs an inspection is held** (`application/inspect-output.ts`). The host says which items do. It is posted as `quality_hold` with the reason `awaiting_qc`, and only into a place of the type `quality`; the report names the place. It must name its lot, because an inspection is of a lot: a line without one is refused at its lot code. An inspection request opens in the same transaction. Other output is posted as available.
   - One request covers the handling units of one lot in the report, or the loose stock of one stock key.
   - Its source document is the order, with the first movement line that it covers, because an order reports the same output again: in parts, or after an adjustment.
   - It asks for all that its stock keys hold, not only for what this report added. After an adjustment the earlier part is still there.
   - A lot that quality asked to adjust stays held without a request until the next report of that lot. That report also asks for the rest of the lot: its other handling units join the request, and loose stock at another place gets a request of its own, with that stock key added to the name of the line.
-  - Two limits. The rest of an item without lots is not found, because nothing tells it from the stock of another order: put more of it into the same stock keys. And a request takes 500 handling units, so an adjusted lot of more than that cannot be reported again.
+  - One limit: a request takes 500 handling units, so an adjusted lot of more than that cannot be reported again.
   - While a request is open, nothing can be added to its stock keys: not to its handling units, nor loose stock of the lot at the same place. Quality refuses it with `stock_key_under_inspection`, shown at the output lines of that lot with the number of the open request, and nothing is posted.
 - The caller needs `production.output.save`, inventory's `inventory.production.save`, and `quality.request.save` for output that must be inspected.
 

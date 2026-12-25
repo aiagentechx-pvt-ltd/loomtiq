@@ -3,7 +3,7 @@ import type { AppDatabase } from '@loomtiq/db';
 import { deriveCommandId, type CommandSession } from '@loomtiq/write';
 import type { OrderOutputRow, OrderRow } from '../infra/order-repository';
 import { documentOf } from './held-order';
-import { assertQualityPlaces, type HeldLine } from './inspect-output';
+import { assertCanBeInspected, type HeldLine } from './inspect-output';
 import type { ProductionPorts } from './ports';
 import { showRefusalAt, requirePort } from './refusal';
 
@@ -72,7 +72,7 @@ export const lotNamed = (code: string, manufactureDate: string | null): OutputTo
   attributes: [],
 });
 
-/** Which of these outputs must be inspected, by the id of the item. Those must go to a quality place. */
+/** Which of these outputs must be inspected, by the id of the item. Those have a lot, and go to a quality place. */
 export async function itemsHeldOf(
   tx: AppDatabase,
   ports: ProductionPorts,
@@ -81,7 +81,16 @@ export async function itemsHeldOf(
   const itemIds = [...new Set(outputs.map(({ output }) => output.itemId))];
   const toInspect = await requirePort(ports.itemsToInspect, 'itemsToInspect')(tx, itemIds);
   const held = outputs.filter(({ output }) => toInspect.has(output.itemId));
-  await assertQualityPlaces(tx, ports, held);
+  await assertCanBeInspected(
+    tx,
+    ports,
+    held.map(({ field, lotField, toLocationId, lot }) => ({
+      field,
+      lotField,
+      toLocationId,
+      lotCode: lot?.code ?? null,
+    })),
+  );
   return toInspect;
 }
 
@@ -104,14 +113,19 @@ export const producedLineOf = ({
 });
 
 function heldLines(outputs: readonly JudgedOutput[], { produced }: ProductionResult): HeldLine[] {
-  return outputs.flatMap(({ field, toLocationId, output, lot, handlingUnit, isHeld }, index) => {
+  return outputs.flatMap(({ field, output, lot, handlingUnit, isHeld }, index) => {
     const posted = produced[index];
     if (posted === undefined) {
       throw new Error(`The report posted ${produced.length} lines; ${field} is missing.`);
     }
-    const lotCode = lot?.code ?? null;
+    if (!isHeld) {
+      return [];
+    }
+    if (lot === undefined) {
+      throw new Error(`${field} was posted on hold without a lot.`);
+    }
     const handlingUnitCode = handlingUnit?.code ?? null;
-    return isHeld ? [{ field, toLocationId, output, lotCode, handlingUnitCode, posted }] : [];
+    return [{ field, output, lotCode: lot.code, handlingUnitCode, posted }];
   });
 }
 

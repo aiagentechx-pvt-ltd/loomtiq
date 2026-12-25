@@ -475,6 +475,18 @@ describe('packing an item that is not tracked by lot', () => {
     await report(reportOf([packed(await makeBulk())]));
     expect(await contentOf(wired.storeId)).toEqual(['MADE LOT_A 99.5', 'PACKED - 800']);
   });
+
+  it('#1512 refuses its pieces when they must be inspected, because they have no lot', async () => {
+    wired = await wiredToQuality([items.packed.id]);
+    await trackByLot(items.made.id);
+    await releasePackedOrder();
+    const body = reportOf([packed(await makeBulk())]);
+    expect(await refusalOf(report(body))).toMatchObject({
+      code: 'WRITE-001',
+      fields: [{ field: 'lines.0.bulk.stockKeyId' }],
+    });
+    expect(await contentOf(wired.storeId)).toEqual(['MADE LOT_A 500']);
+  });
 });
 
 describe('packing bulk that links its units by a value of the lot', () => {
