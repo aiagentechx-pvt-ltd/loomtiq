@@ -2258,7 +2258,7 @@ export const en = {
   'inventory.detail.hold.reason.status':
     'Only available stock can be put on hold. This stock is blocked or damaged.',
   'inventory.detail.hold.title': 'Put {name} on hold',
-  'inventory.detail.hold.wholeUnit': 'Everything in {code} is put on hold.',
+  'inventory.detail.hold.wholeUnit': 'All available stock in {code} is put on hold.',
   'inventory.detail.hold.reasonLabel': 'Reason',
   'inventory.detail.hold.chooseReason': 'Choose a reason',
   'inventory.detail.hold.noReasons':
@@ -2273,7 +2273,7 @@ export const en = {
   'inventory.detail.release.reason.quality':
     'This stock waits for quality. The decision of its inspection releases it.',
   'inventory.detail.release.title': 'Release {name}',
-  'inventory.detail.release.wholeUnit': 'Everything in {code} is released.',
+  'inventory.detail.release.wholeUnit': 'All stock on hold in {code} is released.',
   'inventory.detail.release.done': '{name} was released',
   'inventory.detail.release.error.invalid':
     'Enter a quantity above zero in digits, with a point before decimals.',

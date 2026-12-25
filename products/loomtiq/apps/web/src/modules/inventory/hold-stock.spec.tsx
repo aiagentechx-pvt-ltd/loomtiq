@@ -88,7 +88,9 @@ describe('holding and releasing stock from the stock page', () => {
     render(page(store, changes));
 
     const form = await openDialog(unitCode, 'Put on hold');
-    expect(form.getByText(`Everything in ${unitCode} is put on hold.`)).toBeInTheDocument();
+    expect(
+      form.getByText(`All available stock in ${unitCode} is put on hold.`),
+    ).toBeInTheDocument();
     expect(form.queryByRole('textbox', { name: /^Quantity/ })).toBeNull();
     await chooseReason();
     await press('Put on hold');
