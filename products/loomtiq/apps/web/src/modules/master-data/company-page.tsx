@@ -1,34 +1,20 @@
-import { useEffect, useState } from 'react';
-import { useBlocker, useNavigate, useParams } from 'react-router';
+import { useState } from 'react';
+import { useNavigate, useParams } from 'react-router';
 import { AccessDenied, Button, translate } from '@loomtiq/ui/shell';
 import { httpCompanyApi, CompanyForm, CompanyList } from '@loomtiq/org/ui';
 import { useSession } from '../../session/session';
 import { PageActions } from '../../shell/layout';
+import { useFormLeaving } from './use-form-leaving';
 
 /** Route chunk. The company list and form load with this page, not with the shell entry. */
 export default function CompanyPage() {
   const session = useSession();
   const navigate = useNavigate();
   const params = useParams();
-  const setSessionDirty = session.setDirty;
   const leaf = params['*'] ?? '';
   const [api] = useState(() => httpCompanyApi());
-  const [dirty, setDirty] = useState(false);
   const menu = session.menu;
-  const blocker = useBlocker(
-    ({ currentLocation, nextLocation }) =>
-      dirty && currentLocation.pathname !== nextLocation.pathname,
-  );
-
-  useEffect(() => {
-    setSessionDirty(dirty);
-  }, [dirty, setSessionDirty]);
-
-  useEffect(() => {
-    return () => {
-      setSessionDirty(false);
-    };
-  }, [setSessionDirty]);
+  const formLeaving = useFormLeaving(leaf.length > 0);
 
   if (!menu || menu.assignment?.level === 'branch' || menu.assignment?.level === 'unit') {
     return <AccessDenied code="AUTH-005" />;
@@ -44,7 +30,6 @@ export default function CompanyPage() {
     );
   const canSave = holds('save');
   const canEdit = holds('edit');
-  const blocked = blocker.state === 'blocked';
   const creating = leaf === 'new';
   const editing = leaf.length > 0 && !creating;
 
@@ -63,20 +48,14 @@ export default function CompanyPage() {
           code={creating ? null : leaf}
           canSave={canSave}
           canEdit={canEdit}
-          onDirtyChange={setDirty}
+          {...formLeaving}
           onCancel={() => void navigate('/master-data/organisation/companies')}
           onSaved={(record) => {
-            void navigate(`/master-data/organisation/companies/${encodeURIComponent(record.code)}`);
-          }}
-          leaving={blocked}
-          onLeavingStay={() => {
-            if (blocker.state === 'blocked') {
-              blocker.reset();
-            }
-          }}
-          onLeavingLeave={() => {
-            if (blocker.state === 'blocked') {
-              blocker.proceed();
+            // A save that answers the question goes on to where the user was going.
+            if (!formLeaving.leaving) {
+              void navigate(
+                `/master-data/organisation/companies/${encodeURIComponent(record.code)}`,
+              );
             }
           }}
         />

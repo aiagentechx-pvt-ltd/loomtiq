@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
-import { useBlocker, useLocation, useNavigate, useParams } from 'react-router';
+import { useEffect, useState } from 'react';
+import { useLocation, useNavigate, useParams } from 'react-router';
 import type { BranchCompanyOption } from '@loomtiq/contracts';
 import { AccessDenied, Button, translate } from '@loomtiq/ui/shell';
 import { BranchForm, BranchList, httpBranchApi } from '@loomtiq/org/ui';
 import { useSession } from '../../session/session';
 import { PageActions } from '../../shell/layout';
+import { useFormLeaving } from './use-form-leaving';
 
 /** Route chunk. The branch list and form load with this page, not with the shell entry. */
 export default function BranchPage() {
@@ -12,28 +13,12 @@ export default function BranchPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const params = useParams();
-  const setSessionDirty = session.setDirty;
   const leaf = params['*'] ?? '';
   const [api] = useState(() => httpBranchApi());
-  const [dirty, setDirty] = useState(false);
   const [options, setOptions] = useState<readonly BranchCompanyOption[]>([]);
   const [pickedCompany, setPickedCompany] = useState<string | null>(null);
-  const skipGuard = useRef(false);
   const menu = session.menu;
-  const blocker = useBlocker(
-    ({ currentLocation, nextLocation }) =>
-      !skipGuard.current && dirty && currentLocation.pathname !== nextLocation.pathname,
-  );
-
-  useEffect(() => {
-    setSessionDirty(dirty);
-  }, [dirty, setSessionDirty]);
-
-  useEffect(() => {
-    return () => {
-      setSessionDirty(false);
-    };
-  }, [setSessionDirty]);
+  const formLeaving = useFormLeaving(leaf.length > 0);
 
   useEffect(() => {
     let cancelled = false;
@@ -71,14 +56,11 @@ export default function BranchPage() {
     );
   const canSave = holds('save');
   const canEdit = holds('edit');
-  const blocked = blocker.state === 'blocked';
   const creating = leaf === 'new';
   const editing = leaf.length > 0 && !creating;
   const notice = noticeOf(location.state);
 
-  function leave(path: string, nextNotice?: string) {
-    skipGuard.current = true;
-    setDirty(false);
+  function openPage(path: string, nextNotice?: string) {
     void navigate(path, nextNotice ? { state: { notice: nextNotice } } : undefined);
   }
 
@@ -89,7 +71,7 @@ export default function BranchPage() {
           <Button
             primary
             disabled={requireCompany && !companyId}
-            onClick={() => leave('/master-data/organisation/branches/new')}
+            onClick={() => openPage('/master-data/organisation/branches/new')}
           >
             {translate('branch.new')}
           </Button>
@@ -103,27 +85,19 @@ export default function BranchPage() {
           canEdit={canEdit}
           defaultCompanyId={companyId}
           companyOptions={options}
-          onDirtyChange={setDirty}
-          onCancel={() => leave('/master-data/organisation/branches')}
+          {...formLeaving}
+          onCancel={() => openPage('/master-data/organisation/branches')}
           onSaved={(record) => {
-            leave(`/master-data/organisation/branches/${encodeURIComponent(record.code)}`);
+            // A save that answers the question goes on to where the user was going.
+            if (!formLeaving.leaving) {
+              openPage(`/master-data/organisation/branches/${encodeURIComponent(record.code)}`);
+            }
           }}
           onMoved={(branchName, newCompanyName) => {
-            leave(
+            openPage(
               '/master-data/organisation/branches',
               translate('branch.move.done', { branch: branchName, newCompany: newCompanyName }),
             );
-          }}
-          leaving={blocked}
-          onLeavingStay={() => {
-            if (blocker.state === 'blocked') {
-              blocker.reset();
-            }
-          }}
-          onLeavingLeave={() => {
-            if (blocker.state === 'blocked') {
-              blocker.proceed();
-            }
           }}
         />
       ) : (
@@ -138,8 +112,10 @@ export default function BranchPage() {
           onCompanyChange={(next) => {
             setPickedCompany(next);
           }}
-          onCreate={() => leave('/master-data/organisation/branches/new')}
-          onEdit={(code) => leave(`/master-data/organisation/branches/${encodeURIComponent(code)}`)}
+          onCreate={() => openPage('/master-data/organisation/branches/new')}
+          onEdit={(code) =>
+            openPage(`/master-data/organisation/branches/${encodeURIComponent(code)}`)
+          }
         />
       )}
     </>
