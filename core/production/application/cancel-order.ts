@@ -12,13 +12,7 @@ import { judgeMove } from '../domain';
 import { orderCancel } from '../domain/permissions';
 import { cancelOrder, startReasonOf, type OrderRow } from '../infra/order-repository';
 import { auditedUpdate } from './audited-row';
-import {
-  assertAsRead,
-  assertRequestIsHeld,
-  holdOrderWithRequest,
-  ORDER_FIELD,
-  statusOf,
-} from './held-order';
+import { assertAsRead, holdOrderWithRequest, ORDER_FIELD, statusOf } from './held-order';
 import type { HeldRequest, ProductionPorts } from './ports';
 import { ProductionRefusal, requirePort } from './refusal';
 
@@ -89,7 +83,6 @@ export function cancelOrderCommand(
       );
       await assertNotStarted(tx, order, request);
       assertAsRead(order, expectedVersion);
-      assertRequestIsHeld(order, request);
       await cancelRequest(session, options, request);
       await cancelOrder(tx, order, {
         reasonGiven: reasonCode,

@@ -59,6 +59,7 @@ const storedOutputs = () =>
   asPlanner((tx) =>
     tx.select().from(productionOrderOutput).orderBy(asc(productionOrderOutput.outputNumber)),
   );
+
 /** The next release still gets the first number, and nothing of the refused one is stored. */
 async function expectNothingReleased(recipeVersionId: string) {
   expect(await storedOrders()).toMatchObject([{ status: 'draft', number: null }]);

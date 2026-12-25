@@ -24,7 +24,8 @@ export async function holdOrder(
 /**
  * The order named and its material request, both held until commit. The request is locked first: a
  * store that issues against it holds it while it tells this module, which then takes the order.
- * An order has one request, raised by its release. Call `assertRequestIsHeld` before any change.
+ * An order has one request, raised by its release. When that happened between the two locks, the
+ * person is asked to try again.
  */
 export async function holdOrderWithRequest(
   tx: AppDatabase,
@@ -36,18 +37,12 @@ export async function holdOrderWithRequest(
     requestId === null
       ? null
       : await requirePort(named.ports.holdMaterialRequest, 'holdMaterialRequest')(tx, requestId);
-  return { order: await holdOrder(tx, named, field), request };
-}
-
-/** Refuses an order that was released, and so got its request, between the two locks. */
-export function assertRequestIsHeld(
-  order: Pick<OrderRow, 'materialRequestId'>,
-  request: Pick<HeldRequest, 'materialRequestId'> | null,
-): void {
-  if (order.materialRequestId !== (request?.materialRequestId ?? null)) {
+  const order = await holdOrder(tx, named, field);
+  if (order.materialRequestId !== requestId) {
     const code = WriteErrorCode.retryableConflict;
     throw new WriteError(code, writeErrorMessage(code));
   }
+  return { order, request };
 }
 
 /** Refuses an order that changed since the person read it. Check its status first: that says more. */

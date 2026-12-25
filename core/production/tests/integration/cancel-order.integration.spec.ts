@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { uuidv7 } from '@loomtiq/db';
+import { deriveCommandId } from '@loomtiq/write';
 import { productionOrder } from '../../infra/order-schema';
 import type { ProductionPorts } from '../../index';
 import { storedRequests, wiredToInventory } from './inventory-fixture';
@@ -47,7 +48,10 @@ async function releaseNewOrder() {
 async function releaseWithHeldStock() {
   await receive(items.binder.id, '100');
   const { body, request } = await releaseNewOrder();
-  const [reservationId = ''] = await allocate(request.lines.map(({ lineId }) => lineId));
+  const [reservationId] = await allocate(request.lines.map(({ lineId }) => lineId));
+  if (reservationId === undefined) {
+    throw new Error('inventory held no stock');
+  }
   const { materialRequestId } = request;
   return { body, request, toIssue: { materialRequestId, reservationId, value: '40' } };
 }
@@ -60,6 +64,11 @@ function signal() {
   });
   return { given, give };
 }
+
+/** Long enough for a command that was just sent to come to the lock it has to wait for. */
+const reachTheLock = () => new Promise((resolve) => setTimeout(resolve, 200));
+
+const orderRow = (orderId: string) => eq(productionOrder.id, orderId);
 
 beforeEach(async () => {
   await database.reset();
@@ -101,13 +110,15 @@ describe('cancelling an order', () => {
     const issued = signal();
     const mayCommit = signal();
     const issuing = issue(toIssue, {
-      requestIssued: async () => {
+      requestIssued: async (tx) => {
         issued.give();
         await mayCommit.given;
+        await tx.select().from(productionOrder).where(orderRow(body.orderId)).for('update');
       },
     });
     await issued.given;
     const cancelling = refusalOf(cancel(body));
+    await reachTheLock();
     mayCommit.give();
     await issuing;
     expect(await cancelling).toMatchObject({
@@ -133,6 +144,7 @@ describe('cancelling an order', () => {
     });
     await cancelled.given;
     const issuing = refusalOf(issue(toIssue));
+    await reachTheLock();
     mayCommit.give();
     await cancelling;
     expect(await issuing).toMatchObject({
@@ -143,16 +155,29 @@ describe('cancelling an order', () => {
     ]);
   });
 
+  it('#1501 TC2 asks to try again when the order got another request between the two locks', async () => {
+    const { body } = await releaseNewOrder();
+    const changing: ProductionPorts = {
+      ...wired.ports,
+      holdMaterialRequest: async (tx, materialRequestId) => {
+        const change = { materialRequestId: uuidv7() };
+        await asPlanner((other) =>
+          other.update(productionOrder).set(change).where(orderRow(body.orderId)),
+        );
+        return wired.ports.holdMaterialRequest(tx, materialRequestId);
+      },
+    };
+    expect(await refusalOf(cancel(body, changing))).toMatchObject({ code: 'write_conflict_retry' });
+    expect(await storedRequests()).toMatchObject([{ state: 'open' }]);
+  });
+
   it.each(['first_issue', 'first_dispensing', 'first_output'])(
     '#1501 TC3 names the %s that started the order',
     async (reason) => {
       const { body } = await releaseNewOrder();
       await asPlanner(async (tx) => {
         const { orderId } = body;
-        await tx
-          .update(productionOrder)
-          .set({ status: 'in_progress' })
-          .where(eq(productionOrder.id, orderId));
+        await tx.update(productionOrder).set({ status: 'in_progress' }).where(orderRow(orderId));
         const event = { orderId, fromStatus: 'released', toStatus: 'in_progress', reason };
         await insertStatusEvent(tx, home(), { ...event, movementId: uuidv7() });
       });
@@ -177,13 +202,9 @@ describe('cancelling an order', () => {
     expect(await storedOrders()).toMatchObject([{ status: 'cancelled', version: 2 }]);
   });
 
-  it('#1501 TC5 keeps the reason and the person on the event, and needs its own right', async () => {
+  it('#1501 TC5 keeps the reason and the person on the event', async () => {
     const draft = await saveNewDraft();
-    const others = [...ALL_KEYS].filter((key) => key !== 'production.order.cancel');
     const body = { ...draft, reasonCode: 'material_not_available' };
-    await expect(orders(wired.ports).cancel(requestBy(author(), others), body)).rejects.toThrow(
-      'production.order.cancel',
-    );
     await cancel(body);
     expect(await storedEvents()).toMatchObject([
       { reason: 'saved' },
@@ -198,6 +219,14 @@ describe('cancelling an order', () => {
     ]);
   });
 
+  it('#1501 TC5 needs the right to cancel orders', async () => {
+    const draft = { ...(await saveNewDraft()), reasonCode: 'no_longer_needed' };
+    const others = ALL_KEYS.filter((key) => key !== 'production.order.cancel');
+    await expect(orders(wired.ports).cancel(requestBy(author(), others), draft)).rejects.toThrow(
+      'production.order.cancel',
+    );
+  });
+
   it('#1501 TC6 cancels the request once when the cancel is sent again', async () => {
     const { body } = await releaseNewOrder();
     const sent: string[] = [];
@@ -210,7 +239,7 @@ describe('cancelling an order', () => {
     };
     const first = await cancel(body, listening);
     expect(await cancel(body, listening)).toEqual(first);
-    expect(sent).toEqual([expect.not.stringContaining(body.commandId)]);
+    expect(sent).toEqual([deriveCommandId(body.commandId, 'cancel_material_request')]);
     expect(await storedEvents()).toHaveLength(3);
   });
 
@@ -233,12 +262,16 @@ describe('cancelling an order', () => {
     expect(await storedOrders()).toMatchObject([{ status: 'released', version: 2 }]);
   });
 
-  it('#1501 refuses an order that changed since it was read, and one of another branch', async () => {
+  it('#1501 refuses an order that changed since it was read', async () => {
     const { body } = await releaseNewOrder();
     expect(await refusalOf(cancel({ ...body, expectedVersion: 1 }))).toMatchObject({
       code: 'WRITE-003',
       conflict: { version: 2 },
     });
+  });
+
+  it('#1501 does not find an order of another branch', async () => {
+    const { body } = await releaseNewOrder();
     const elsewhere = requestBy(author(), undefined, otherBranch());
     const attempt = orders(wired.ports).cancel(elsewhere, {
       ...body,

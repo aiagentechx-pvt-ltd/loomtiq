@@ -269,10 +269,14 @@ export async function cancelOrder(
   { reasonGiven, createdByName, stamp }: Cancellation,
 ): Promise<void> {
   const { id, branchId, version, status } = order;
-  await tx
+  const changed = await tx
     .update(productionOrder)
     .set({ status: 'cancelled', ...stampUpdate({ ...stamp, version: version + 1 }) })
-    .where(eq(productionOrder.id, id));
+    .where(and(eq(productionOrder.id, id), eq(productionOrder.version, version)))
+    .returning({ id: productionOrder.id });
+  if (changed.length === 0) {
+    throw new Error(`Order ${id} is not at the version ${version} that was locked.`);
+  }
   await tx.insert(productionOrderStatusEvent).values({
     ...partOf({ id, branchId, stamp }),
     fromStatus: status,
