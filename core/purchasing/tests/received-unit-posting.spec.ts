@@ -45,6 +45,7 @@ function unitOf(code: string, orderLineId: string, quantityValue: string) {
     quantityUnit: 'EA',
     purchaseOrderLineId: orderLineId,
     pallet: { code: 'PAL-1', typeKey: 'pallet' },
+    lotCode: null,
     attributes: [{ code: 'grade', value: 'A', source: 'supplier' }],
   };
   return unit;
@@ -287,5 +288,30 @@ describe('received unit posting', () => {
       ['P-1', LOT_A],
       ['P-2', LOT_A],
     ]);
+  });
+
+  it('#1416 TC1 puts the lot of its package on a unit of an item tracked by lot, before the lot of the line', () => {
+    const { lines } = receiveLinesOf({
+      lines: [withLot(lineOf(1, 'ol-1', '10'), 'LOT-A')],
+      items,
+      trackedByLot: itemOneByLot,
+      units: [
+        { ...unitOf('P-1', 'ol-1', '4'), lotCode: 'L-7' },
+        { ...unitOf('P-2', 'ol-1', '6'), lotCode: 'L-9' },
+      ],
+    });
+
+    expect(lines.map(({ lot }) => lot?.code)).toEqual(['L-7', 'L-9']);
+  });
+
+  it('#1416 TC3 puts the lot of the line on a unit whose package has none', () => {
+    const { lines } = receiveLinesOf({
+      lines: [withLot(lineOf(1, 'ol-1', '10'), 'L-8')],
+      items,
+      trackedByLot: itemOneByLot,
+      units: [unitOf('P-1', 'ol-1', '4'), { ...unitOf('P-2', 'ol-1', '6'), lotCode: 'L-7' }],
+    });
+
+    expect(lines.map(({ lot }) => lot?.code)).toEqual(['L-8', 'L-7']);
   });
 });

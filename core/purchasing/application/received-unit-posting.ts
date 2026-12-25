@@ -21,6 +21,8 @@ export interface ReceivedUnitToPost {
   readonly quantityUnit: string;
   readonly purchaseOrderLineId: string;
   readonly pallet: { readonly code: string; readonly typeKey: string };
+  /** The lot its declared package names; null when it names none. */
+  readonly lotCode: string | null;
   readonly attributes: readonly StockAttribute[];
 }
 
@@ -36,7 +38,7 @@ export interface ReceiveLinesToPost {
   readonly origins: ReceiveLineOrigin[];
 }
 
-/** What a goods receipt line is in stock: its item, with the lot when the item is tracked by lot. */
+/** What a receive line puts in stock: its item, with the lot when the item is tracked by lot. */
 type StockToReceive = Pick<ReceiveLine, 'itemId' | 'lot'>;
 
 interface PlacedUnit {
@@ -124,13 +126,22 @@ function assertWithinLineLimit(lineCount: number): void {
 }
 
 /**
- * The lot of a line of an item tracked by lot. Only the code is stated: the supplier may not be the
- * lot's origin, and a stated origin or date must agree with the lot already stored.
+ * The lot of a unit, or of a line without units, of an item tracked by lot: the one its package
+ * names, or else its line's. Only the code is stated: the supplier may not be the lot's origin, and
+ * a stated origin or date must agree with the lot already stored.
  */
-function lotOfTrackedLine(entry: AcceptedLine, lineIndex: number): LotInput {
-  const { lotCode, lineNumber } = entry.line;
+function lotToReceive(
+  entry: AcceptedLine,
+  lineIndex: number,
+  unit: ReceivedUnitToPost | null,
+): LotInput {
+  const lotCode = unit?.lotCode ?? entry.line.lotCode;
   if (lotCode === null) {
-    refuseWith(trackingErrors.lotRequired, `lines.${lineIndex}.lot`, `line ${lineNumber}`);
+    refuseWith(
+      trackingErrors.lotRequired,
+      `lines.${lineIndex}.lot`,
+      `line ${entry.line.lineNumber}`,
+    );
   }
   return {
     code: lotCode,
@@ -175,10 +186,10 @@ function receiveLineOfLine(entry: AcceptedLine, stock: StockToReceive): ReceiveL
 
 /**
  * The receive lines for a confirm: one per scanned unit on a line that has units, one for a line
- * without units that accepted something. Each carries the lot of its goods receipt line when the item
- * is tracked by lot; inventory refuses a lot on any other item. Refuses a unit with no line or two,
- * units that do not add up to the accepted quantity, a tracked line that accepted something without
- * a lot code, and a pallet whose units go to two places.
+ * without units that accepted something. When the item is tracked by lot, each carries the lot of its
+ * package, or else of its goods receipt line; inventory refuses a lot on any other item. Refuses a
+ * unit with no line or two, units that do not add up to the accepted quantity, a tracked item with
+ * no lot code to carry, and a pallet whose units go to two places.
  */
 export function receiveLinesOf(input: {
   readonly lines: readonly AcceptedLine[];
@@ -192,21 +203,20 @@ export function receiveLinesOf(input: {
   input.lines.forEach((entry, lineIndex) => {
     const own = placed.filter((candidate) => candidate.entry === entry);
     assertUnitsAddUp(entry, lineIndex, own);
-    const acceptedSomething = compareDecimal(entry.accepted, ZERO) > 0;
     const itemId = itemOf(input.items, entry.line.purchaseOrderLineId);
-    const stock: StockToReceive =
-      acceptedSomething && input.trackedByLot.get(itemId)
-        ? { itemId, lot: lotOfTrackedLine(entry, lineIndex) }
+    const stockOf = (unit: ReceivedUnitToPost | null): StockToReceive =>
+      input.trackedByLot.get(itemId)
+        ? { itemId, lot: lotToReceive(entry, lineIndex, unit) }
         : { itemId };
     for (const { unit } of own) {
       posted.push({
-        receive: receiveLineOfUnit(entry, unit, stock),
+        receive: receiveLineOfUnit(entry, unit, stockOf(unit)),
         origin: { line: entry, unit },
       });
     }
-    if (own.length === 0 && acceptedSomething) {
+    if (own.length === 0 && compareDecimal(entry.accepted, ZERO) > 0) {
       posted.push({
-        receive: receiveLineOfLine(entry, stock),
+        receive: receiveLineOfLine(entry, stockOf(null)),
         origin: { line: entry, unit: null },
       });
     }

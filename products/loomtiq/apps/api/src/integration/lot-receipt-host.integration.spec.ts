@@ -218,6 +218,7 @@ describe('#1407 a goods receipt of an item tracked by lot through the host', () 
       cartonPieces: '10',
       linePieces: '30',
       keptInUnits: true,
+      trackedByLot: true,
       lotCode: LOT_CODE,
       placeCode: 'QUA-01',
     });
@@ -268,5 +269,49 @@ describe('#1407 a goods receipt of an item tracked by lot through the host', () 
     expect(second).toEqual(first);
     expect(await movementIdsOf(shift, THREAD_CODE)).toHaveLength(1);
     expect(await threadStock(shift)).toEqual([expect.objectContaining({ onHand: PIECES })]);
+  });
+
+  const TWO_CARTONS = {
+    cartonCount: 2,
+    cartonPieces: '10',
+    linePieces: '20',
+    keptInUnits: true,
+    placeCode: 'QUA-01',
+  };
+
+  it('#1416 TC2 keeps the lot each package declares on the stock of its unit', async () => {
+    const shift = await startShift();
+
+    await receiveMarkedCartons(host, shift, {
+      ...TWO_CARTONS,
+      trackedByLot: true,
+      cartonLotCodes: ['L-7', 'L-9'],
+    });
+
+    const lotCodes = (await threadStock(shift)).map(({ lot }) => lot?.code);
+    expect(lotCodes).toHaveLength(2);
+    expect(lotCodes).toEqual(expect.arrayContaining(['L-7', 'L-9']));
+  });
+
+  it('#1416 TC4 keeps no lot on the units of an item not tracked by lot, whatever their packages declare', async () => {
+    const shift = await startShift();
+
+    await receiveMarkedCartons(host, shift, { ...TWO_CARTONS, cartonLotCodes: ['L-7', 'L-9'] });
+
+    expect((await threadStock(shift)).map(({ lot }) => lot)).toEqual([null, null]);
+  });
+
+  it('#1416 TC5 refuses a unit with a lot code neither on its package nor on its line, naming the line', async () => {
+    const shift = await startShift();
+
+    await expect(
+      receiveMarkedCartons(host, shift, {
+        ...TWO_CARTONS,
+        trackedByLot: true,
+        cartonLotCodes: ['L-7'],
+      }),
+    ).rejects.toThrow(/422.*lot_required.*lines\.0\.lot.*line 1/);
+
+    expect(await threadStock(shift)).toEqual([]);
   });
 });
