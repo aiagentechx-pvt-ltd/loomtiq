@@ -128,6 +128,7 @@ pnpm does not report an exception that is no longer needed, so remove it in the 
 
 - a manifest whose `id` or `kind` differs from its folders;
 - a topic file that no module declares or that does not fit its schema;
+- a topic or language file whose name does not end in `.json`, because the API would not read it;
 - a key in a pack file that does not start with `pack.<id>.`, or that has no words in `i18n/en.json`;
 - a `pack.<id>.` key in a language file that no pack file uses;
 - any other key in a language file, unless it translates a key that the product or a pack defines. An industry pack's `en.json` may translate nothing, because English is the source;
