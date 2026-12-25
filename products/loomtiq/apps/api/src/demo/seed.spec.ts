@@ -13,6 +13,7 @@ import { createDatabase, uuidv7 } from '@loomtiq/db';
 import { addDecimal, compareDecimal } from '@loomtiq/decimal';
 import { permissionKey } from '@loomtiq/auth';
 import { supplierRoleKeys } from '@loomtiq/purchasing';
+import { DEFAULT_EDITION } from '../modules/edition';
 import { registeredPermissions } from '../permissions';
 import { assertNeededGrants, NEEDED_SEED_KEYS } from './grants';
 import {
@@ -34,7 +35,7 @@ import {
   demoWaitingTerms,
 } from './seed-data';
 import { declaredPackagesOf, demoBusinessDate, demoDatesOf } from './seed-documents';
-import { parseSeedArgs } from './seed-cli';
+import { parseSeedArgs, runSeedCli } from './seed-cli';
 import { seedDemo } from './seed';
 
 /** A typed database no test reaches: its pool never connects unless a query runs, and none runs. */
@@ -661,6 +662,60 @@ describe('HOST-2 demo seed contracts and grants', () => {
       }),
     ).rejects.toThrow(RESET_MESSAGE);
     expect(RESET_MESSAGE).toContain('pnpm demo:reset');
+  });
+});
+
+describe('#1446 the demo seed runs for its own industry only', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  /** A seed that gets past the edition check stops on the tenant's items, before any write. */
+  const seedInput = {
+    db: unusedDatabase,
+    tenantId: uuidv7(),
+    userId: uuidv7(),
+    granted: new Set(NEEDED_SEED_KEYS),
+  };
+  const otherEdition = {
+    industry: { id: 'industry_a', root: DEFAULT_EDITION.industry.root },
+    countries: [],
+  };
+
+  it('#1446 TC1 goes past the edition check for apparel', async () => {
+    await expect(seedDemo({ ...seedInput, edition: DEFAULT_EDITION })).rejects.toThrow(
+      RESET_MESSAGE,
+    );
+  });
+
+  it('#1446 TC2 refuses another industry before it reads or writes, and names both', async () => {
+    await expect(seedDemo({ ...seedInput, edition: otherEdition })).rejects.toThrow(
+      /demo seed is for apparel.*industry_a/,
+    );
+  });
+
+  it('#1446 TC3 the command refuses another industry without asking for a confirmation', async () => {
+    const ask = vi.fn(() => Promise.resolve('yes'));
+    const terminal = { isTTY: true, log: () => undefined, ask };
+    const env = { EDITION: 'paints', DATABASE_URL: 'postgresql://unused@127.0.0.1:1/unused' };
+    await expect(runSeedCli([], env, terminal)).rejects.toThrow(/demo seed is for apparel.*paints/);
+    expect(ask).not.toHaveBeenCalled();
+  });
+
+  it.each([undefined, 'apparel'])(
+    '#1446 TC1 the command goes on to its confirmation when EDITION is %j',
+    async (setting) => {
+      const ask = vi.fn(() => Promise.resolve('no'));
+      const terminal = { isTTY: true, log: () => undefined, ask };
+      const env = { EDITION: setting, DATABASE_URL: 'postgresql://unused@127.0.0.1:1/unused' };
+      await expect(runSeedCli([], env, terminal)).rejects.toThrow('Not run.');
+      expect(ask).toHaveBeenCalledOnce();
+    },
+  );
+
+  it('#1446 TC4 a call without an edition is for apparel, whatever EDITION holds', async () => {
+    vi.stubEnv('EDITION', 'industry_a');
+    await expect(seedDemo(seedInput)).rejects.toThrow(RESET_MESSAGE);
   });
 });
 

@@ -235,6 +235,8 @@ const envSchema = z
      * replica sees the same one. Left out: no file adapter, so nothing is sent.
      */
     INTEGRATION_FILE_ROOT: z.string().refine(isAbsolute, 'must be a full path').optional(),
+    /** The templates this deployment runs, such as `apparel`. `modules/edition.ts` checks them. Left out: apparel. */
+    EDITION: z.string().optional(),
     /** The trace collector. `observability/tracing.ts` reads it before this file is loaded. */
     OTEL_EXPORTER_OTLP_ENDPOINT: httpUrl.optional(),
     ...fileStorageShape,
@@ -344,6 +346,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
     ACCESS_BOOTSTRAP_OWNER: blankToUndefined(source.ACCESS_BOOTSTRAP_OWNER),
     PRINT_ALLOWED_NETWORKS: blankToUndefined(source.PRINT_ALLOWED_NETWORKS),
     INTEGRATION_FILE_ROOT: blankToUndefined(source.INTEGRATION_FILE_ROOT),
+    EDITION: blankToUndefined(source.EDITION),
     OTEL_EXPORTER_OTLP_ENDPOINT: blankToUndefined(source.OTEL_EXPORTER_OTLP_ENDPOINT),
     ...Object.fromEntries(FILE_STORAGE_KEYS.map((name) => [name, blankToUndefined(source[name])])),
     ...Object.fromEntries(FCM_KEYS.map((name) => [name, blankToUndefined(source[name])])),
