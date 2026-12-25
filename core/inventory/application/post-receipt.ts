@@ -1,4 +1,4 @@
-import { type ReceiveCommand } from '@loomtiq/contracts';
+import { type ReceiveCommand, type ShortLifeWarning } from '@loomtiq/contracts';
 import { type CommandSession } from '@loomtiq/write';
 import { locationTypeSchema } from '../domain/location-type';
 import { checkMovementLine, coreMovementTypes, type MovementType } from '../domain/movement-type';
@@ -24,6 +24,7 @@ import { finishInboundUnitLines } from './handling-unit-contents';
 import { newQuantities, refuseTooManyDecimals } from './line-support';
 import type { InventoryPorts } from './ports';
 import { loadPostingLookups, type PostingLookups } from './posting-lookups';
+import { checkLifeAtReceipt } from './short-life-at-receipt';
 
 type ReceiveLine = ReceiveCommand['lines'][number];
 
@@ -106,7 +107,10 @@ function refuseTooPreciseLines(
   return refuseTooManyDecimals(session, check, newQuantities(session.input.lines, lookups));
 }
 
-export type PostedReceipt = PostedInbound;
+export interface PostedReceipt extends PostedInbound {
+  /** The lines a person confirmed although their lot has little life left. */
+  readonly shortLifeWarnings: readonly ShortLifeWarning[];
+}
 
 /** Posts the whole receipt in the command's transaction: keys, ledger, then balances. */
 export async function postReceipt(
@@ -140,6 +144,7 @@ export async function postReceipt(
   };
   const inflow = { kind: 'receipt', receiptDate: session.input.businessDate } as const;
   const resolved = await resolveInboundLots({ ...session, inflow }, tracking, lines);
+  const shortLifeWarnings = await checkLifeAtReceipt(session, context, resolved.lotIds);
   const unitSession = { tx: session.tx, stamp: session.stamp, branchId: context.branchId };
   const { units, unitsMade } = await resolveInboundUnits(unitSession, tracking, lines);
   const drafts = lines.map((line, index) =>
@@ -165,5 +170,5 @@ export async function postReceipt(
     prepared,
   });
   await increaseInboundBalances(session, context.branchId, prepared);
-  return { ...posted, lotsMade: resolved.lotsMade, unitsMade };
+  return { ...posted, lotsMade: resolved.lotsMade, unitsMade, shortLifeWarnings };
 }

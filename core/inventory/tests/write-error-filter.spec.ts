@@ -53,16 +53,23 @@ describe('httpWriteFailure', () => {
     expect(httpWriteFailure(refusal)).toMatchObject({ status: 422, body: { code, message } });
   });
 
-  it('#1549 sends expired stock as 422 with its own code and message', () => {
-    const { code, message } = shelfLifeErrors.stockExpired;
-    const refusal = new InventoryRefusal(code, 'lines.0.stockKeyId', message, 'L1, 2026-12-24');
+  it.each([
+    { issue: '#1549', error: shelfLifeErrors.stockExpired, field: 'lines.0.stockKeyId' },
+    {
+      issue: '#1551',
+      error: shelfLifeErrors.receiptLifeTooShort,
+      field: 'lines.0.shortLifeConfirmed',
+    },
+  ])('$issue sends $error.code as 422 with its own message', ({ error, field }) => {
+    const { code, message } = error;
+    const refusal = new InventoryRefusal(code, field, message, 'L1, 2026-12-24');
 
     expect(httpWriteFailure(refusal)).toMatchObject({
       status: 422,
       body: {
         code,
         message,
-        fields: [{ field: 'lines.0.stockKeyId', message: `${message} (L1, 2026-12-24)` }],
+        fields: [{ field, message: `${message} (L1, 2026-12-24)` }],
       },
     });
   });
