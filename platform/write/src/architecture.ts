@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { z } from 'zod';
 
-const tsconfigPaths = z.object({
+const tsconfigPathsSchema = z.object({
   compilerOptions: z.object({
     paths: z.record(z.string(), z.tuple([z.string()])),
   }),
@@ -21,16 +21,18 @@ const SKIP_DIRECTORIES = new Set([
 const TABLE_EXPORT = /export const (\w+) = [\w.]+\.table\(/g;
 const DRIZZLE_CONFIG = join(sep, 'infra', 'drizzle.config.ts');
 const MAIN_SCHEMA = join(sep, 'infra', 'schema.ts');
+// The closing [,}] refuses a list that code goes on to change, such as [...].concat(more).
 const SCHEMA_SETTING = /\bschema:\s*('[^']+'|\[\s*(?:'[^']+',?\s*)+\])\s*[,}]/;
-const COMMENT = /\/\*[\s\S]*?\*\/|\/\/.*/g;
+// Strings are matched first and kept, so a // or /* inside one is not taken for a comment.
+const STRING_OR_COMMENT = /('[^'\n]*'|"[^"\n]*")|\/\*[\s\S]*?\*\/|\/\/.*/g;
 const QUOTED_PATH = /'([^']+)'/g;
 const IMPORT_FROM = /import\s+(type\s+)?([^'"]*?)\s+from\s+['"]([^'"]+)['"]/g;
+const DEFAULT_IMPORT = /^\w+\s*,\s*/;
 const EXPORT_FROM = /export\s+(\*|\{[^}]*\})\s+from\s+['"]([^'"]+)['"]/g;
 
 export interface SchemaTables {
   readonly moduleRoot: string;
   readonly schemaFile: string;
-  /** The module's tables, whichever of its schema files declares them. */
   readonly tables: readonly string[];
 }
 
@@ -45,6 +47,12 @@ type PackageEntries = ReadonlyMap<string, string>;
 /** The module root that owns each table a file exports, by its exported name. */
 type TableOwners = ReadonlyMap<string, string>;
 
+export interface WriteCheckInput {
+  readonly schemas: readonly SchemaTables[];
+  readonly files: readonly SourceFile[];
+  readonly packageEntries: PackageEntries;
+}
+
 export interface WriteViolation {
   readonly file: string;
   readonly table: string;
@@ -55,11 +63,7 @@ export interface WriteViolation {
  * Production files may insert, update, or delete a module table only from that
  * module's `infra/` directory. Tests and `*.spec.ts` files are fixtures.
  */
-export function findForeignTableWrites(input: {
-  schemas: readonly SchemaTables[];
-  files: readonly SourceFile[];
-  packageEntries?: PackageEntries;
-}): WriteViolation[] {
+export function findForeignTableWrites(input: WriteCheckInput): WriteViolation[] {
   const tablesFrom = tableLookup(input);
   const violations: WriteViolation[] = [];
   for (const file of input.files) {
@@ -88,7 +92,7 @@ export function scanWorkspace(root: string): WriteViolation[] {
 }
 
 function readPackageEntries(root: string): PackageEntries {
-  const config = tsconfigPaths.parse(
+  const config = tsconfigPathsSchema.parse(
     JSON.parse(readFileSync(join(root, 'tsconfig.base.json'), 'utf8')),
   );
   return new Map(
@@ -117,18 +121,16 @@ export function discoverSchemas(root: string): SchemaTables[] {
   return found;
 }
 
-/**
- * Every schema file carries all the module's tables, because one schema file
- * may re-export a table that another declares.
- */
 function moduleSchemas(configFile: string): SchemaTables[] {
   const infra = dirname(configFile);
-  const schemaFiles = listedSchemaFiles(configFile).map((file) => resolve(infra, file));
-  const tables = schemaFiles.flatMap(declaredTables);
-  if (tables.length === 0) {
-    return [];
-  }
-  return schemaFiles.map((schemaFile) => ({ moduleRoot: dirname(infra), schemaFile, tables }));
+  return listedSchemaFiles(configFile)
+    .map((file) => resolve(infra, file))
+    .map((schemaFile) => ({
+      moduleRoot: dirname(infra),
+      schemaFile,
+      tables: declaredTables(schemaFile),
+    }))
+    .filter((schema) => schema.tables.length > 0);
 }
 
 /**
@@ -136,7 +138,7 @@ function moduleSchemas(configFile: string): SchemaTables[] {
  * that is not all quoted paths is refused, so no schema file is missed silently.
  */
 function listedSchemaFiles(configFile: string): string[] {
-  const source = readFileSync(configFile, 'utf8').replace(COMMENT, '');
+  const source = withoutComments(readFileSync(configFile, 'utf8'));
   const setting = SCHEMA_SETTING.exec(source)?.[1] ?? '';
   const files = [...setting.matchAll(QUOTED_PATH)].flatMap((match) => match[1] ?? []);
   if (files.length === 0) {
@@ -152,23 +154,19 @@ function declaredTables(schemaFile: string): string[] {
 
 type TableLookup = (importer: string, spec: string) => TableOwners;
 
-/** Finds the tables behind an import, through every `export … from` on the way. */
-function tableLookup(input: {
-  schemas: readonly SchemaTables[];
-  files: readonly SourceFile[];
-  packageEntries?: PackageEntries;
-}): TableLookup {
+/**
+ * Finds the tables behind an import, through every `export * from` and
+ * `export { … } from` on the way. It does not follow `export * as … from`, or
+ * an export of something the file imported in a separate statement.
+ */
+function tableLookup(input: WriteCheckInput): TableLookup {
   const sources = new Map(input.files.map((file) => [file.path, file.source]));
-  const ownersByFile = new Map<string, TableOwners>(
-    input.schemas.map(({ schemaFile, tables, moduleRoot }) => [
-      schemaFile,
-      new Map(tables.map((table) => [table, moduleRoot])),
-    ]),
-  );
+  const schemas = new Map(input.schemas.map((schema) => [schema.schemaFile, schema]));
+  const ownersByFile = new Map<string, TableOwners>();
 
   function tablesFrom(importer: string, spec: string): TableOwners {
     const candidates = importCandidates(importer, spec, input.packageEntries);
-    const file = candidates.find((path) => ownersByFile.has(path) || sources.has(path));
+    const file = candidates.find((path) => schemas.has(path) || sources.has(path));
     return file ? tablesOf(file) : new Map();
   }
 
@@ -177,26 +175,34 @@ function tableLookup(input: {
     if (known) {
       return known;
     }
-    const owners = new Map<string, string>();
-    // Stored before it is filled, so files that re-export each other end the search.
+    const schema = schemas.get(file);
+    const owners = new Map(schema?.tables.map((table) => [table, schema.moduleRoot]));
+    // Stored before it is complete, so files that re-export each other end the search.
     ownersByFile.set(file, owners);
-    for (const [, clause = '', spec = ''] of (sources.get(file) ?? '').matchAll(EXPORT_FROM)) {
-      const source = tablesFrom(file, spec);
-      const names =
-        clause === '*'
-          ? [...source.keys()].map((name) => ({ exported: name, local: name }))
-          : importedNames(clause).names;
-      for (const { exported, local } of names) {
-        const moduleRoot = source.get(exported);
-        if (moduleRoot) {
-          owners.set(local, moduleRoot);
-        }
+    const source = withoutComments(sources.get(file) ?? '');
+    for (const [, clause = '', spec = ''] of source.matchAll(EXPORT_FROM)) {
+      for (const [name, moduleRoot] of reExported(clause, tablesFrom(file, spec))) {
+        owners.set(name, moduleRoot);
       }
     }
     return owners;
   }
 
   return tablesFrom;
+}
+
+function reExported(clause: string, owners: TableOwners): TableOwners {
+  if (clause === '*') {
+    return owners;
+  }
+  const renamed = new Map<string, string>();
+  for (const { exported: originalName, local: newName } of importedNames(clause).names) {
+    const moduleRoot = owners.get(originalName);
+    if (moduleRoot) {
+      renamed.set(newName, moduleRoot);
+    }
+  }
+  return renamed;
 }
 
 interface ImportedTable {
@@ -208,7 +214,7 @@ interface ImportedTable {
 
 function importedTables(file: SourceFile, tablesFrom: TableLookup): ImportedTable[] {
   const imports: ImportedTable[] = [];
-  for (const [, typeOnly, clause, spec] of file.source.matchAll(IMPORT_FROM)) {
+  for (const [, typeOnly, clause, spec] of withoutComments(file.source).matchAll(IMPORT_FROM)) {
     if (typeOnly || !clause || !spec) {
       continue;
     }
@@ -233,7 +239,7 @@ function importedNames(clause: string): {
   names: { exported: string; local: string }[];
   namespace: string | null;
 } {
-  const trimmed = clause.trim();
+  const trimmed = clause.trim().replace(DEFAULT_IMPORT, '');
   const namespace = /^\*\s+as\s+(\w+)$/.exec(trimmed);
   if (namespace?.[1]) {
     return { names: [], namespace: namespace[1] };
@@ -262,10 +268,10 @@ function writes(source: string, name: string): boolean {
 function importCandidates(
   importer: string,
   spec: string,
-  packageEntries?: PackageEntries,
+  packageEntries: PackageEntries,
 ): readonly string[] {
   if (!spec.startsWith('.')) {
-    const entry = packageEntries?.get(spec);
+    const entry = packageEntries.get(spec);
     return entry ? [entry] : [];
   }
   const base = resolve(dirname(importer), spec);
@@ -329,6 +335,10 @@ function walk(directory: string, visit: (path: string) => void): void {
       visit(path);
     }
   }
+}
+
+function withoutComments(source: string): string {
+  return source.replace(STRING_OR_COMMENT, '$1');
 }
 
 function escapeRegExp(value: string): string {

@@ -14,6 +14,7 @@ describe('module table writes', () => {
   it('allows a write in the module infra repository', () => {
     const violations = findForeignTableWrites({
       schemas,
+      packageEntries: new Map(),
       files: [
         {
           path: join(root, 'infra', 'repository.ts'),
@@ -28,6 +29,7 @@ describe('module table writes', () => {
   it('fails when application code writes a module table', () => {
     const violations = findForeignTableWrites({
       schemas,
+      packageEntries: new Map(),
       files: [
         {
           path: join(root, 'application', 'commands.ts'),
@@ -48,6 +50,7 @@ describe('module table writes', () => {
   it('ignores fixtures and unrelated update calls', () => {
     const violations = findForeignTableWrites({
       schemas,
+      packageEntries: new Map(),
       files: [
         {
           path: join(root, 'tests', 'integration', 'organisation.spec.ts'),
@@ -73,6 +76,7 @@ describe('module table writes', () => {
       "import { auditEntry } from '../../infra/schema';\nexport const save = (tx: { insert: (t: unknown) => void }) => tx.insert(auditEntry);\n";
     const violations = findForeignTableWrites({
       schemas: [{ moduleRoot, schemaFile, tables: ['auditEntry'] }],
+      packageEntries: new Map(),
       files: [
         { path: writer, source },
         { path: other, source },
@@ -172,10 +176,22 @@ describe('tables declared outside infra/schema.ts', () => {
     expect(scanWorkspace(workspace).map((violation) => violation.file)).toEqual([file]);
   });
 
-  it('#1719 TC1 reports a write when an import without names stands before the schema import', () => {
+  it.each([
+    ['an import without names', "import 'reflect-metadata';"],
+    ['a comment that says import', "// The module's import of orders."],
+  ])('#1719 TC1 reports a write when %s stands before the schema import', (_case, line) => {
     const file = addFile(
       'shipping/infra/repository.ts',
-      `import 'reflect-metadata';\n${orderWriter('../../production/infra/order-schema')}`,
+      `${line}\n${orderWriter('../../production/infra/order-schema')}`,
+    );
+
+    expect(scanWorkspace(workspace).map((violation) => violation.file)).toEqual([file]);
+  });
+
+  it('#1719 TC1 reports a write when names are imported beside a default', () => {
+    const file = addFile(
+      'shipping/infra/repository.ts',
+      "import defaults, { productionOrder } from '../../production/infra/order-schema';\nexport const save = (tx: Tx) => tx.insert(productionOrder);\n",
     );
 
     expect(scanWorkspace(workspace).map((violation) => violation.file)).toEqual([file]);
@@ -209,13 +225,32 @@ describe('tables declared outside infra/schema.ts', () => {
     ]);
   });
 
+  it('#1719 TC2 reports a write to a table that a module re-exports from its own schema file', () => {
+    addFile(
+      'shipping/infra/schema.ts',
+      "export const parcel = shipping.table('parcel', {});\nexport { productionOrder } from '../../production/infra/order-schema';\n",
+    );
+    addFile(
+      'shipping/infra/drizzle.config.ts',
+      "export default defineConfig({ schema: './schema.ts' });\n",
+    );
+    const file = addFile('shipping/infra/repository.ts', orderWriter('./schema'));
+
+    expect(scanWorkspace(workspace)).toEqual([
+      { file, table: 'productionOrder', moduleRoot: join(workspace, 'production') },
+    ]);
+  });
+
   it('#1719 TC3 reads the schema setting and not an old one left in a comment', () => {
     addFile(
       'production/infra/drizzle.config.ts',
       `// schema: './schema.ts',\n/* schema: './schema.ts', */\n${TWO_FILE_CONFIG}`,
     );
 
-    expect(discoverSchemas(workspace)).toHaveLength(2);
+    expect(discoverSchemas(workspace).map((schema) => schema.schemaFile)).toEqual([
+      join(workspace, 'production', 'infra', 'schema.ts'),
+      join(workspace, 'production', 'infra', 'order-schema.ts'),
+    ]);
   });
 
   it.each([
