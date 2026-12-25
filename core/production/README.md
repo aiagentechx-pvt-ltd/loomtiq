@@ -47,6 +47,16 @@ Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The modu
 
 Recipes belong to the tenant, orders to a branch. A draft's lines and outputs may be rewritten, so the recipe tables are not append-only: the recipe repository will refuse a change to a published or retired version (#1495), and the order repository one to a released order's lines and outputs, except the finish of a line (#1500). The database does not.
 
+## Scaling and rounding
+
+`scaleRecipe` in `domain/scale-recipe.ts` turns a recipe version into the lines and expected outputs of an order.
+
+- Every figure is an exact decimal until it is rounded once, to the base decimals of its item. A tie goes up: 0.0005 at three decimals is 0.001.
+- By percentage, each line is rounded alone. What is then left of the order's quantity, above or below zero, goes to the balance line. Without one it goes to the line of the largest percentage, and to the lowest line number where two are equal. The lines then add up to the order exactly.
+- When the item of that line has too few decimals for what is left, or would end below zero, nothing is scaled and the figure is given back.
+- By quantity, each line is rounded alone and nothing is left over.
+- An order in another unit than the batch, such as grams against kilograms, is scaled in its own unit.
+
 ## Permissions
 
 | Key                             | Allows                                                              |
