@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { shortText } from './gate-visit';
-import { code, commandId, linesOf, positiveQuantity } from './inventory-commands';
+import { code, commandId, hasNonZeroDigit, linesOf, positiveQuantity } from './inventory-commands';
 import { inventoryReadLimits, pageSize, pageToken, quantitySchema } from './inventory-read';
 import { count, id, namedRef, person, variantRef } from './purchasing-refs';
 
@@ -24,15 +24,21 @@ export const recipePaths = {
 } as const;
 
 export const recipeMessages = {
+  underAboveHundred: 'The tolerance under the line is at most 100 percent.',
   percentagePositive: 'The percentage must be more than zero.',
   percentagesNotHundred: 'The percentages of the lines must add up to exactly 100.',
   balanceLineRepeated: 'Only one line can take the rounding difference.',
+  outputRepeated: 'An item and variant is an output only once.',
   oneMainOutput: 'A recipe version has exactly one main output.',
   linkIncomplete: 'Give both the lot attribute and the rule that links the two units, or neither.',
 } as const;
 
 export const recipeErrors = {
   recipeNotFound: { code: 'recipe_not_found', message: 'This recipe does not exist.' },
+  recipeExists: {
+    code: 'recipe_already_exists',
+    message: 'This item and variant already has a recipe. Save a new version of it.',
+  },
   versionNotFound: {
     code: 'recipe_version_not_found',
     message: 'This recipe version does not exist.',
@@ -63,17 +69,19 @@ export const recipeErrors = {
   },
 } as const;
 
+/** 0 to 100, with or without decimals. */
+const AT_MOST_HUNDRED = /^([0-9]{1,2}(\.[0-9]+)?|100(\.0+)?)$/;
+
 const version = z.number().int().min(1);
 const unitCode = quantitySchema.shape.unit;
 const percent = quantitySchema.shape.value;
-/**
- * A decimal string with no digit from 1 to 9 is zero. Piped, so text that is no decimal stops here
- * and never reaches the sum of the lines.
- */
-const positivePercent = percent.pipe(z.string().regex(/[1-9]/, recipeMessages.percentagePositive));
+const positivePercent = percent.refine(hasNonZeroDigit, recipeMessages.percentagePositive);
 
 /** How far what is dispensed may fall below or go above the line, in percent of the line. */
-const toleranceSchema = z.object({ underPercent: percent, overPercent: percent });
+const toleranceSchema = z.object({
+  underPercent: percent.regex(AT_MOST_HUNDRED, recipeMessages.underAboveHundred),
+  overPercent: percent,
+});
 
 const lineInput = {
   itemId: id,
@@ -86,14 +94,16 @@ const lineInput = {
   linkRule: z.enum(recipeLinkRules).nullable().default(null),
 };
 
-const hasWholeLink = (line: { linkAttributeKey: string | null; linkRule: string | null }) =>
-  (line.linkAttributeKey === null) === (line.linkRule === null);
+const isLinkCompleteOrAbsent = (line: {
+  linkAttributeKey: string | null;
+  linkRule: string | null;
+}) => (line.linkAttributeKey === null) === (line.linkRule === null);
 const linkIncomplete = { message: recipeMessages.linkIncomplete, path: ['linkRule'] };
 
 /** Strict: a figure of the other basis is refused, not dropped. */
 const quantityLineSchema = z
   .strictObject({ ...lineInput, quantity: positiveQuantity })
-  .refine(hasWholeLink, linkIncomplete);
+  .refine(isLinkCompleteOrAbsent, linkIncomplete);
 
 const percentageLineSchema = z
   .strictObject({
@@ -102,7 +112,7 @@ const percentageLineSchema = z
     /** Takes the rounding difference when the version is scaled; else the largest line does (ADR-0039 D3). */
     balance: z.boolean().default(false),
   })
-  .refine(hasWholeLink, linkIncomplete);
+  .refine(isLinkCompleteOrAbsent, linkIncomplete);
 
 type PercentageLine = z.infer<typeof percentageLineSchema>;
 
@@ -117,38 +127,53 @@ const HUNDRED_PERCENT = inMillionths('100');
 const addUpToHundred = (lines: PercentageLine[]) =>
   lines.reduce((sum, line) => sum + inMillionths(line.percentage), 0n) === HUNDRED_PERCENT;
 
-/** What a version is expected to bring in: a share of the input in percent, or a quantity for the batch. */
+/** What an output is expected to bring in, as a percentage of the batch. */
+const expectedShareSchema = z.strictObject({ kind: z.literal('share'), percent: positivePercent });
 const expectedOutputSchema = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('share'), percent: positivePercent }),
+  expectedShareSchema,
+  /** For the base batch. A version by percentage has no base batch, so it takes shares alone. */
   z.strictObject({ kind: z.literal('quantity'), quantity: positiveQuantity }),
 ]);
 
-const outputInputSchema = z.object({
+const outputInput = {
   role: z.enum(recipeOutputRoles),
   itemId: id,
   variantId: id.nullable().default(null),
-  expected: expectedOutputSchema,
-});
+};
+
+type OutputInput = z.infer<z.ZodObject<typeof outputInput>>;
+
+const outputKey = (output: OutputInput) => `${output.itemId}:${output.variantId ?? ''}`;
+
+const outputsOf = <Output extends z.ZodType<OutputInput>>(output: Output) =>
+  linesOf(output)
+    .refine((outputs) => outputs.filter(({ role }) => role === 'main').length === 1, {
+      message: recipeMessages.oneMainOutput,
+    })
+    /** Output is reported by item and variant, so a repeated one could not be told apart. */
+    .refine((outputs) => new Set(outputs.map(outputKey)).size === outputs.length, {
+      message: recipeMessages.outputRepeated,
+    });
 
 const saveFields = {
   commandId,
   recipe: z.discriminatedUnion('kind', [
-    z.object({ kind: z.literal('existing'), recipeId: id }),
-    z.object({
+    /** Refused when the item and variant has a recipe: an order finds a recipe by them. */
+    z.strictObject({
       kind: z.literal('new'),
       outputItemId: id,
       outputVariantId: id.nullable().default(null),
     }),
+    z.strictObject({
+      kind: z.literal('existing'),
+      recipeId: id,
+      /**
+       * The draft to write over. Null starts a new version. Naming somebody else's draft also
+       * starts a new version and leaves theirs as it was.
+       */
+      draft: z.object({ recipeVersionId: id, expectedVersion: version }).nullable().default(null),
+    }),
   ]),
-  /**
-   * The draft to write over, at the version read. Null starts a new version, and so does the draft
-   * of somebody else: only its author changes a draft.
-   */
-  draft: z.object({ recipeVersionId: id, version }).nullable().default(null),
-  outputs: linesOf(outputInputSchema).refine(
-    (outputs) => outputs.filter((output) => output.role === 'main').length === 1,
-    { message: recipeMessages.oneMainOutput },
-  ),
 };
 
 export const saveRecipeVersionCommandSchema = z.discriminatedUnion('basis', [
@@ -158,16 +183,22 @@ export const saveRecipeVersionCommandSchema = z.discriminatedUnion('basis', [
     /** The batch the quantities are stated for, such as 1 piece or 1,000 kg. */
     baseBatch: positiveQuantity,
     lines: linesOf(quantityLineSchema),
+    outputs: outputsOf(z.object({ ...outputInput, expected: expectedOutputSchema })),
   }),
   z.object({
     ...saveFields,
     basis: z.literal('by_percentage'),
     batchUnit: unitCode,
     lines: linesOf(percentageLineSchema)
-      .refine(addUpToHundred, { message: recipeMessages.percentagesNotHundred })
+      .refine(addUpToHundred, {
+        message: recipeMessages.percentagesNotHundred,
+        // Text that is no decimal cannot be added up; its own field already refuses it.
+        when: ({ issues }) => issues.length === 0,
+      })
       .refine((lines) => lines.filter((line) => line.balance).length <= 1, {
         message: recipeMessages.balanceLineRepeated,
       }),
+    outputs: outputsOf(z.object({ ...outputInput, expected: expectedShareSchema })),
   }),
 ]);
 
@@ -179,18 +210,9 @@ export const saveRecipeVersionResultSchema = z.object({
   version,
 });
 
-/** `version` is the one read with the recipe version; it changes with every save. */
-export const publishRecipeVersionCommandSchema = z.object({
-  commandId,
-  recipeVersionId: id,
-  version,
-});
-
-export const retireRecipeVersionCommandSchema = z.object({
-  commandId,
-  recipeVersionId: id,
-  version,
-});
+const versionToChange = { commandId, recipeVersionId: id, expectedVersion: version };
+export const publishRecipeVersionCommandSchema = z.object(versionToChange);
+export const retireRecipeVersionCommandSchema = z.object(versionToChange);
 
 export const recipeVersionStatusResultSchema = z.object({
   commandId,
@@ -201,7 +223,7 @@ export const recipeVersionStatusResultSchema = z.object({
 
 export const recipeListQuerySchema = z.object({
   outputItemId: id.optional(),
-  /** The status of the recipe's newest version. */
+  /** Recipes that have a version in this status, whatever their newest version is. */
   status: z.enum(recipeVersionStatuses).optional(),
   pageSize,
   pageToken: pageToken.optional(),
@@ -242,14 +264,12 @@ const versionFields = {
   /** The author, who cannot publish it. */
   createdBy: person,
   createdAt: z.iso.datetime(),
-  outputs: z.array(
-    z.object({
-      role: z.enum(recipeOutputRoles),
-      item: namedRef,
-      variant: variantRef.nullable(),
-      expected: expectedOutputSchema,
-    }),
-  ),
+};
+
+const outputFields = {
+  role: z.enum(recipeOutputRoles),
+  item: namedRef,
+  variant: variantRef.nullable(),
 };
 
 export const recipeVersionSchema = z.discriminatedUnion('basis', [
@@ -258,12 +278,14 @@ export const recipeVersionSchema = z.discriminatedUnion('basis', [
     basis: z.literal('by_quantity'),
     baseBatch: quantitySchema,
     lines: z.array(z.object({ ...lineFields, quantity: quantitySchema })),
+    outputs: z.array(z.object({ ...outputFields, expected: expectedOutputSchema })),
   }),
   z.object({
     ...versionFields,
     basis: z.literal('by_percentage'),
     batchUnit: unitCode,
     lines: z.array(z.object({ ...lineFields, percentage: percent, balance: z.boolean() })),
+    outputs: z.array(z.object({ ...outputFields, expected: expectedShareSchema })),
   }),
 ]);
 

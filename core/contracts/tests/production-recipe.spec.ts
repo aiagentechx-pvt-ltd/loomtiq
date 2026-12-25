@@ -9,6 +9,7 @@ import {
 
 const id = '0199b2a0-7c31-7abc-8def-000000000010';
 const secondId = '0199b2a0-7c31-7abc-8def-000000000011';
+const thirdId = '0199b2a0-7c31-7abc-8def-000000000012';
 const versionFourId = 'f47ac10b-58cc-4372-a567-0e02b2c3d479';
 
 const tolerance = { underPercent: '1', overPercent: '2.5' };
@@ -91,9 +92,24 @@ describe('save a recipe version', () => {
     const outputs = [
       mainOutput,
       { role: 'co_product', itemId: secondId, expected: { kind: 'quantity', quantity } },
-      { role: 'by_product', itemId: secondId, expected: { kind: 'share', percent: '3' } },
+      { role: 'by_product', itemId: thirdId, expected: { kind: 'share', percent: '3' } },
     ];
     expect(refusals({ ...byQuantity, outputs })).toEqual([]);
+  });
+
+  it('#1486 TC3 refuses an item and variant that is an output twice', () => {
+    const coProduct = { ...mainOutput, role: 'co_product' };
+    expect(refusals({ ...byQuantity, outputs: [mainOutput, coProduct] })).toEqual([
+      `outputs: ${recipeMessages.outputRepeated}`,
+    ]);
+    const outputs = [mainOutput, { ...coProduct, variantId: secondId }];
+    expect(refusals({ ...byQuantity, outputs })).toEqual([]);
+  });
+
+  it('#1486 TC2 refuses an output by quantity on a version by percentage, which has no base batch', () => {
+    const expected = { kind: 'quantity', quantity: { value: '20', unit: 'KGM' } };
+    const outputs = [{ ...mainOutput, expected }];
+    expect(refusals({ ...byPercentage('100'), outputs })[0]).toMatch(/^outputs\.0\.expected/);
   });
 
   it('#1486 TC4 refuses a balance line on a version by quantity', () => {
@@ -154,13 +170,29 @@ describe('save a recipe version', () => {
     expect(refusals(withoutUnit)[0]).toMatch(/^batchUnit: /);
   });
 
-  it('#1486 starts a new version unless a draft is named', () => {
+  it('#1486 starts a new version of a recipe unless a draft is named', () => {
     const recipe = { kind: 'existing', recipeId: id };
-    const draft = { recipeVersionId: secondId, version: 3 };
-    expect(saveRecipeVersionCommandSchema.parse({ ...byQuantity, recipe }).draft).toBeNull();
-    expect(saveRecipeVersionCommandSchema.parse({ ...byQuantity, recipe, draft }).draft).toEqual(
-      draft,
-    );
+    const draft = { recipeVersionId: secondId, expectedVersion: 3 };
+    const savedRecipe = (input: object) =>
+      saveRecipeVersionCommandSchema.parse({ ...byQuantity, recipe: input }).recipe;
+    expect(savedRecipe(recipe)).toEqual({ ...recipe, draft: null });
+    expect(savedRecipe({ ...recipe, draft })).toEqual({ ...recipe, draft });
+  });
+
+  it('#1486 refuses a draft of a recipe that does not exist yet', () => {
+    const draft = { recipeVersionId: secondId, expectedVersion: 3 };
+    const recipe = { ...saveFields.recipe, draft };
+    expect(refusals({ ...byQuantity, recipe })[0]).toMatch(/^recipe: .*draft/);
+  });
+
+  it.each([
+    ['100', true],
+    ['100.0', true],
+    ['100.1', false],
+    ['150', false],
+  ])('#1486 a tolerance of %s percent under the line is accepted: %s', (underPercent, accepted) => {
+    const lines = [{ ...quantityLine, tolerance: { ...tolerance, underPercent } }];
+    expect(refusals({ ...byQuantity, lines }).length === 0).toBe(accepted);
   });
 
   it('#1486 refuses a command id that is not a UUID version 7', () => {
@@ -173,9 +205,9 @@ describe('publish and retire a recipe version', () => {
     ['publish', publishRecipeVersionCommandSchema],
     ['retire', retireRecipeVersionCommandSchema],
   ])('#1486 %s needs the command id, the version id and the version read', (_name, schema) => {
-    const command = { commandId: id, recipeVersionId: secondId, version: 1 };
+    const command = { commandId: id, recipeVersionId: secondId, expectedVersion: 1 };
     expect(schema.safeParse(command).success).toBe(true);
-    for (const field of ['commandId', 'recipeVersionId', 'version'] as const) {
+    for (const field of ['commandId', 'recipeVersionId', 'expectedVersion'] as const) {
       expect(schema.safeParse({ ...command, [field]: undefined }).success).toBe(false);
     }
   });
@@ -188,6 +220,9 @@ describe('recipe reads', () => {
       status: 'published',
       pageSize: 50,
     });
+  });
+
+  it('#1486 refuses a list status that no recipe version has', () => {
     expect(recipeListQuerySchema.safeParse({ status: 'open' }).success).toBe(false);
   });
 
