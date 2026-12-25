@@ -12,6 +12,7 @@ import { executeCommand, stampInsert, type CommandDefinition } from '@loomtiq/wr
 import {
   applyItemChange,
   readItemsKeptInUnits,
+  readItemsTrackedByLot,
   scrapCommand,
   setInspectionRequiredCommand,
   setTrackingDimensionsCommand,
@@ -35,6 +36,8 @@ import {
 
 const database = useTestDatabase();
 useFixtureDatabase(database);
+
+const noLifeRules = { shelfLife: null, receiptMinimumLife: null, dispatchMinimumLife: null };
 
 describe('tracking dimensions', () => {
   beforeEach(async () => {
@@ -61,6 +64,18 @@ describe('tracking dimensions', () => {
       tx.select().from(trackingPolicy).where(eq(trackingPolicy.itemId, itemId)),
     );
     return row;
+  }
+
+  function insertPolicy(itemId: string, columns: Partial<typeof trackingPolicy.$inferInsert>) {
+    return asUser(database, clerk(), (tx) =>
+      tx.insert(trackingPolicy).values({
+        id: uuidv7(),
+        ...stampInsert(writeStamp(clerk())),
+        itemId,
+        lotTracked: true,
+        ...columns,
+      }),
+    );
   }
 
   async function receiveOne(itemId: string): Promise<string> {
@@ -105,7 +120,7 @@ describe('tracking dimensions', () => {
     const flags = { lotTracked: true, expiryRequired: true, handlingUnitTracked: false };
     const commandId = uuidv7();
     const first = await setDimensions(itemId, flags, commandId);
-    expect(first.data).toEqual({ commandId, itemId, ...flags });
+    expect(first.data).toEqual({ commandId, itemId, ...flags, ...noLifeRules });
     expect(await policyOf(itemId)).toMatchObject({
       ...flags,
       inspectionRequired: false,
@@ -146,6 +161,27 @@ describe('tracking dimensions', () => {
     expect(kept.get(looseId)).toBe(false);
   });
 
+  it('#1407 TC1 tells purchasing per item whether it is tracked by lot, and no for an item with no policy', async () => {
+    const trackedId = await seedItem({ unit: 'NAR' });
+    const untrackedId = await seedItem({ unit: 'NAR' });
+    await setDimensions(trackedId, {
+      lotTracked: true,
+      expiryRequired: false,
+      handlingUnitTracked: false,
+    });
+
+    const tracked = await asUser(database, clerk(), (tx) =>
+      readItemsTrackedByLot(tx, [trackedId, untrackedId]),
+    );
+
+    expect(tracked).toEqual(
+      new Map([
+        [trackedId, true],
+        [untrackedId, false],
+      ]),
+    );
+  });
+
   it('INV-M2-T07 TC2 refuses lot tracking while unlotted stock is on hand', async () => {
     const itemId = await seedItem({ unit: 'NAR' });
     const stockKeyId = await receiveOne(itemId);
@@ -164,7 +200,7 @@ describe('tracking dimensions', () => {
       lines: [{ stockKeyId, quantity: qty('1', 'NAR') }],
     });
     const stored = await setDimensions(itemId, flags, commandId);
-    expect(stored.data).toEqual({ commandId, itemId, ...flags });
+    expect(stored.data).toEqual({ commandId, itemId, ...flags, ...noLifeRules });
     expect(await policyOf(itemId)).toMatchObject(flags);
   });
 
@@ -193,6 +229,57 @@ describe('tracking dimensions', () => {
         }),
       ),
     );
+  });
+
+  it.each([
+    { name: 'shelf life amount with no unit', columns: { shelfLifeAmount: 24 } },
+    { name: 'shelf life unit with no amount', columns: { shelfLifeUnit: 'month' } },
+    { name: 'receipt minimum with no unit', columns: { receiptMinLifeAmount: 6 } },
+    { name: 'dispatch minimum with no unit', columns: { dispatchMinLifeAmount: 90 } },
+  ])('#1543 TC1 refuses a $name', async ({ columns }) => {
+    const itemId = await seedItem({ unit: 'NAR' });
+    await expectPostgres('23514', () => insertPolicy(itemId, columns));
+  });
+
+  it.each([
+    { name: 'shelf life of 0', columns: { shelfLifeAmount: 0, shelfLifeUnit: 'month' } },
+    { name: 'shelf life in years', columns: { shelfLifeAmount: 2, shelfLifeUnit: 'year' } },
+    {
+      name: 'receipt minimum of 0',
+      columns: { receiptMinLifeAmount: 0, receiptMinLifeUnit: 'day' },
+    },
+    {
+      name: 'dispatch minimum in years',
+      columns: { dispatchMinLifeAmount: 1, dispatchMinLifeUnit: 'year' },
+    },
+  ])('#1543 TC2 refuses a $name', async ({ columns }) => {
+    const itemId = await seedItem({ unit: 'NAR' });
+    await expectPostgres('23514', () => insertPolicy(itemId, columns));
+  });
+
+  it.each([
+    { name: 'shelf life', columns: { shelfLifeAmount: 24, shelfLifeUnit: 'month' } },
+    { name: 'receipt minimum', columns: { receiptMinLifeAmount: 6, receiptMinLifeUnit: 'month' } },
+    {
+      name: 'dispatch minimum',
+      columns: { dispatchMinLifeAmount: 90, dispatchMinLifeUnit: 'day' },
+    },
+  ])('#1543 TC3 refuses a $name on an item not tracked by lot', async ({ columns }) => {
+    const itemId = await seedItem({ unit: 'NAR' });
+    await expectPostgres('23514', () => insertPolicy(itemId, { ...columns, lotTracked: false }));
+  });
+
+  it('#1543 TC4 stores a shelf life of 24 months on an item tracked by lot', async () => {
+    const itemId = await seedItem({ unit: 'NAR' });
+    await insertPolicy(itemId, { shelfLifeAmount: 24, shelfLifeUnit: 'month' });
+    expect(await policyOf(itemId)).toMatchObject({
+      shelfLifeAmount: 24,
+      shelfLifeUnit: 'month',
+      receiptMinLifeAmount: null,
+      receiptMinLifeUnit: null,
+      dispatchMinLifeAmount: null,
+      dispatchMinLifeUnit: null,
+    });
   });
 
   it('INV-M2-T07 TC5 leaves the other policy flags untouched', async () => {

@@ -1,10 +1,10 @@
 import { packageWeightPackSchema } from '@loomtiq/purchasing';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { DEFAULT_APPAREL_PACK_ROOT } from './pack-source';
+import { DEFAULT_EDITION } from './edition';
 
 function readPackFile(path: string): unknown {
-  return JSON.parse(readFileSync(join(DEFAULT_APPAREL_PACK_ROOT, path), 'utf8'));
+  return JSON.parse(readFileSync(join(DEFAULT_EDITION.industry.root, path), 'utf8'));
 }
 
 const weightPack = packageWeightPackSchema.parse(readPackFile('purchasing/package-weight.json'));

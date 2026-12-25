@@ -13,6 +13,7 @@ import { companyIdOfBranch } from '@loomtiq/org';
 import { createGuardedSender, parseNetworks } from '@loomtiq/print';
 import { readDeclaredPackageSubjects, type PurchasingPorts } from '@loomtiq/purchasing';
 import { WriteError, WriteErrorCode, writeErrorMessage } from '@loomtiq/write';
+import { DEFAULT_EDITION, type Edition } from './edition';
 import { loadLabelTemplates, loadReprintReasonLabels, loadReprintReasons } from './pack-source';
 
 export interface LabellingHostInput {
@@ -20,7 +21,8 @@ export interface LabellingHostInput {
   readonly allowedNetworks?: string;
   /** A test passes a fake; otherwise the guarded sender of `@loomtiq/print` opens the socket. */
   readonly sender?: PrinterSender;
-  readonly apparelPackRoot?: string;
+  /** The edition the host runs. Left out, the default one. */
+  readonly edition?: Edition;
 }
 
 function idsOfKind(subjects: readonly LabelSubjectRef[], kind: LabelSubjectRef['kind']): string[] {
@@ -111,9 +113,10 @@ export function labellingPorts(
   purchasing: Pick<PurchasingPorts, 'lookupItems'>,
 ): LabellingPorts {
   const networks = parseNetworks(input.allowedNetworks ?? '');
-  const templates = loadLabelTemplates(input.apparelPackRoot);
-  const reasons = loadReprintReasons(input.apparelPackRoot);
-  const reasonLabels = loadReprintReasonLabels(input.apparelPackRoot);
+  const packRoot = (input.edition ?? DEFAULT_EDITION).industry.root;
+  const templates = loadLabelTemplates(packRoot);
+  const reasons = loadReprintReasons(packRoot);
+  const reasonLabels = loadReprintReasonLabels(packRoot);
   return {
     allowedNetworks: () => networks,
     issueCodes,

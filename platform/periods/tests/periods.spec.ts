@@ -1,5 +1,6 @@
 import {
   addDaysToBusinessDate,
+  addMonthsToBusinessDate,
   assertBusinessDate,
   assertPostable,
   assertTransition,
@@ -77,6 +78,39 @@ describe('adding days to a business date', () => {
     expect(addDaysToBusinessDate('2026-03-01', -4)).toBe('2026-02-25');
     expect(addDaysToBusinessDate('2026-12-05', 0)).toBe('2026-12-05');
     expect(codeOf(() => addDaysToBusinessDate('2026-02-30', 1))).toBe('invalid_date');
+  });
+});
+
+describe('adding calendar months to a business date', () => {
+  it("#1542 TC1 ends on the month's last day when the day does not exist there", () => {
+    expect(addMonthsToBusinessDate('2026-08-31', 6)).toBe('2027-02-28');
+  });
+
+  it('#1542 TC2 ends on 29 February in a leap year', () => {
+    expect(addMonthsToBusinessDate('2027-08-31', 6)).toBe('2028-02-29');
+  });
+
+  it('#1542 TC3 keeps the day where it exists, over a year end too', () => {
+    expect(addMonthsToBusinessDate('2026-01-15', 1)).toBe('2026-02-15');
+    expect(addMonthsToBusinessDate('2026-01-15', 12)).toBe('2027-01-15');
+  });
+
+  it('#1542 TC4 crosses the year end to a shorter month', () => {
+    expect(addMonthsToBusinessDate('2026-11-30', 3)).toBe('2027-02-28');
+  });
+
+  it('#1542 TC5 refuses an instant and an impossible date', () => {
+    expect(codeOf(() => addMonthsToBusinessDate('2026-11-16T10:00:00Z', 1))).toBe('invalid_date');
+    expect(codeOf(() => addMonthsToBusinessDate('2026-02-30', 1))).toBe('invalid_date');
+  });
+
+  it('#1542 TC6 returns the same date for zero months', () => {
+    expect(addMonthsToBusinessDate('2026-08-31', 0)).toBe('2026-08-31');
+  });
+
+  it('#1542 refuses a negative or part month', () => {
+    expect(codeOf(() => addMonthsToBusinessDate('2026-08-31', -1))).toBe('invalid_months');
+    expect(codeOf(() => addMonthsToBusinessDate('2026-08-31', 1.5))).toBe('invalid_months');
   });
 });
 

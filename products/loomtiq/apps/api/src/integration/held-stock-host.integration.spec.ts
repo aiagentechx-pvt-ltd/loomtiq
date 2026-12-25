@@ -125,7 +125,7 @@ describe('#900 stock added to a held key, through the host', () => {
     expect((await fabricIn(shift, 'quality_hold'))?.onHand.value).toBe('60');
   });
 
-  /** Receives the 60 m of the open order that no expected receipt announces, into the same place. */
+  /** Receives the 60 m of the open order that no expected receipt announces, into the same place and lot. */
   async function receiveUnannouncedFabric(shift: InspectionShift): Promise<void> {
     const orders = await Promise.all(
       shift.seeded.purchaseOrderIds.map((purchaseOrderId) =>
@@ -162,7 +162,7 @@ describe('#900 stock added to a held key, through the host', () => {
           purchaseOrderLineId: line.lineId,
           countedQuantity: line.orderedQuantity,
           toLocationId: locationIdOf(shift, 'QUA-01'),
-          lot: null,
+          lot: { code: 'WOV-LOT-2', attributes: [] },
           units: [],
           discrepancies: [],
         },

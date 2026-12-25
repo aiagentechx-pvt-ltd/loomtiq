@@ -70,6 +70,7 @@ A supplier user (`user_kind` `supplier`) signs in like staff, through the same I
 | supplier user | A user whose `user_kind` is `supplier`: a person at a supplier who acts only for that supplier, named by `party_id` (ADR-0031 D1) |
 | user kind | `app_user.user_kind`, `staff` (the default) or `supplier`. A supplier row must carry a `party_id` and a staff row must not (`app_user_party_chk`) |
 | session supplier | The supplier the signed-in user acts for, read by `access.session_party_id()` from `app.tenant_id` and `app.user_id`. Null for staff and for a user id with no row (ADR-0031 D4) |
+| scoring methods in use | The keys of the scoring methods the host's loaded standards use: the host's `scoringMethodsInUse` option, read on each menu read and returned by `GET /auth/menu`. Not a permission. Without the option the field is absent |
 
 ## Troubleshooting
 
