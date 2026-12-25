@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { gateMessages } from './gate-visit';
 import { quantitySchema, signedQuantitySchema } from './inventory-read';
 
 export const itemMasterLimits = {
@@ -10,6 +11,7 @@ export const itemMasterLimits = {
   feedPageSizeDefault: 200,
   feedPageSizeMax: 500,
   attributesMax: 50,
+  attributeTextLength: 1000,
   attributeReasonLength: 200,
 } as const;
 
@@ -42,6 +44,7 @@ export const itemMasterMessages = {
   variantCodeTaken: 'Another variant of this item already has this code.',
   variantGtinTaken: 'Another variant already has this GTIN.',
   attributeValueEmpty: 'Enter a value, or clear it.',
+  attributeTextTooLong: `A value must be at most ${itemMasterLimits.attributeTextLength} characters.`,
   attributeDecimal: 'A value with a unit is a decimal number.',
   attributeReasonTooLong: `Reason must be at most ${itemMasterLimits.attributeReasonLength} characters.`,
   attributesTooMany: `A save takes at most ${itemMasterLimits.attributesMax} attribute values.`,
@@ -69,7 +72,18 @@ const version = z.number().int().positive(itemMasterMessages.version);
 /** Signed, as inventory's attributes are: a storage temperature can be below zero. */
 const attributeDecimal = signedQuantitySchema.shape.value;
 const attributeUnit = quantitySchema.shape.unit;
-const attributeText = z.string().min(1, itemMasterMessages.attributeValueEmpty);
+
+/** Trimmed, and without the NUL character a database text cannot hold. */
+const trimmedText = (max: number, tooLongMessage: string) =>
+  z
+    .string()
+    .trim()
+    .max(max, tooLongMessage)
+    .refine((text) => !text.includes('\u0000'), { message: gateMessages.textHasNul });
+const attributeText = trimmedText(
+  itemMasterLimits.attributeTextLength,
+  itemMasterMessages.attributeTextTooLong,
+).min(1, itemMasterMessages.attributeValueEmpty);
 
 /**
  * One value in a save. Text, enumerated values and `YYYY-MM-DD` dates are strings, a decimal is a
@@ -82,10 +96,10 @@ export const attributeInputSchema = z
     code,
     value: z.union([attributeText, z.boolean()]).nullable(),
     unit: attributeUnit.nullable(),
-    reason: z
-      .string()
-      .max(itemMasterLimits.attributeReasonLength, itemMasterMessages.attributeReasonTooLong)
-      .optional(),
+    reason: trimmedText(
+      itemMasterLimits.attributeReasonLength,
+      itemMasterMessages.attributeReasonTooLong,
+    ).optional(),
   })
   .refine(
     ({ value, unit }) =>
