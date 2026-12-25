@@ -26,7 +26,7 @@ describe('dock-to-stock trend card', () => {
     const table = await screen.findByRole('table', chartTable);
     const weeks = within(table)
       .getAllByRole('row')
-      .slice(1)
+      .slice(1, 1 + receivingSample.weeks.length)
       .map((row) => [
         within(row).getByRole('rowheader').textContent,
         within(row).getByRole('cell').textContent,
@@ -45,6 +45,14 @@ describe('dock-to-stock trend card', () => {
       ['14 Dec 2026', '32.8'],
       ['21 Dec 2026', '31.5'],
     ]);
+  });
+
+  it('#1382 TC1 ends the text table with the target, so that a screen reader reads it', async () => {
+    renderCard();
+
+    const table = await screen.findByRole('table', chartTable);
+
+    expect(within(table).getAllByRole('row').at(-1)).toHaveAccessibleName('Target 24 h 24');
   });
 
   it('#1282 TC4 says so in words when no week has a figure', async () => {

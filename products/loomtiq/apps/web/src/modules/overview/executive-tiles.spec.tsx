@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type {
   CountMeasures,
@@ -74,7 +74,7 @@ describe('executive tiles', () => {
     await waitForAllReads();
 
     expect(screen.getAllByRole('button').map((tile) => tile.textContent)).toEqual([
-      'Dock-to-stock (median)31.5 h▲Up 4.2 h vs last period3 receipts still in inspection',
+      'Dock-to-stock (median)31.5 h▲Up 4.2 h vs last periodTarget 24 h · 3 receipts still in inspection',
       'Receipts confirmed same day78.0%▲Up 6.0 pts vs last period',
       'First-pass inspection yield91.2%▲Up 1.4 pts vs last period',
       'Stock on hold8.6%of stock lines, now',
@@ -104,7 +104,9 @@ describe('executive tiles', () => {
     renderTiles(apisWith(receiving({ current: sameMedian, previous: sameMedian })));
 
     expect(
-      await screen.findByText('No change from last period · 1 receipt still in inspection'),
+      await screen.findByText(
+        'No change from last period · Target 24 h · 1 receipt still in inspection',
+      ),
     ).toBeVisible();
   });
 
@@ -129,12 +131,21 @@ describe('executive tiles', () => {
     await waitForAllReads();
 
     expect(screen.getAllByRole('button').map((tile) => tile.textContent)).toEqual([
-      'Dock-to-stock (median)—Nothing to measure in this period · 2 receipts still in inspection',
+      'Dock-to-stock (median)—Nothing to measure in this period · Target 24 h · 2 receipts still in inspection',
       'Receipts confirmed same day—Nothing to measure in this period',
       'First-pass inspection yield—Nothing to measure in this period',
       'Stock on hold—No stock on hand.',
       'Record accuracy—Nothing to measure in this period',
     ]);
+  });
+
+  it('#1382 TC2 shows the target on the dock-to-stock tile alone when no receipt waits', async () => {
+    const { current } = receivingSample.dockToStock;
+    renderTiles(apisWith(receiving({ current: { ...current, waitingCount: 0 } })));
+
+    const tile = await screen.findByRole('button', { name: /^Dock-to-stock \(median\) 31\.5 h/ });
+    expect(within(tile).getByText('Target 24 h')).toBeVisible();
+    expect(screen.getAllByText(/Target/)).toHaveLength(1);
   });
 
   it('#1281 TC3 shows the figure without a change when only the period before is empty', async () => {
