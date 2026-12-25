@@ -46,7 +46,7 @@ export interface ResolvedStockStates {
   readonly rules: readonly StockStateRule[];
 }
 
-type EnglishMessages = Readonly<Record<string, string>>;
+export type EnglishMessages = Readonly<Record<string, string>>;
 
 export function readEnglishMessages(packRoot: string): EnglishMessages {
   return JSON.parse(readFileSync(join(packRoot, 'i18n', 'en.json'), 'utf8')) as EnglishMessages;
@@ -103,7 +103,9 @@ function labellingFile(fileName: string) {
   return { folder: 'labelling', fileName };
 }
 
-function describeProblems(problems: readonly { path: readonly PropertyKey[]; message: string }[]) {
+export function describeProblems(
+  problems: readonly { path: readonly PropertyKey[]; message: string }[],
+) {
   return problems.map((problem) => `${problem.path.join('.')}: ${problem.message}`).join('; ');
 }
 
@@ -112,7 +114,7 @@ function inventoryFile(fileName: string) {
 }
 
 /** A file the pack does not have is not an error: that pack has nothing to say on the topic. */
-function readPackTopic<Topic>(
+export function readPackTopic<Topic>(
   packRoot: string,
   topicFile: { readonly folder: string; readonly fileName: string },
   schema: z.ZodType<Topic>,
