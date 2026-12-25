@@ -1,5 +1,4 @@
 import {
-  itemImportErrors,
   itemImportLimits,
   itemImportRowSchema,
   itemImportUploadSchema,
@@ -11,6 +10,7 @@ import {
 import type { ItemAttributeDefinition, ItemDefinitionTopics } from '../domain/pack';
 import { missingRequired } from '../domain/required-attributes';
 import { invalid, parseQuery } from './deps';
+import { assertImportHeaders } from './import-headers';
 import { itemValueProblems } from './item-attributes';
 import {
   readItemCells,
@@ -19,7 +19,7 @@ import {
   type ItemCells,
 } from './item-import-cells';
 import { attributeHeader, itemAttributesOf, itemImportHeaders } from './item-import-columns';
-import { ItemImportRefusal } from './item-import-refusal';
+import { fileTooLarge } from './item-import-refusal';
 
 type RowRefusal = ItemImportPreview['rows'][number]['refusals'][number];
 /** `field` is the header of the column at fault. An item file has no refusal of a whole row. */
@@ -62,9 +62,10 @@ export async function parseItemImport(
 ): Promise<ParsedItemRow[]> {
   const description = parseQuery(itemImportUploadSchema, payload);
   if (fileBytes.byteLength > itemImportLimits.fileBytesMax) {
-    throw new ItemImportRefusal(itemImportErrors.fileTooLarge);
+    throw fileTooLarge();
   }
   const table = await readItemTable(fileBytes, description.fileFormat);
+  assertImportHeaders(definitions, table.headers);
   if (table.rows.length > itemImportLimits.rowsMax) {
     throw invalid('file', `The file has more than ${itemImportLimits.rowsMax} rows.`);
   }
@@ -210,6 +211,16 @@ function filledAttributes(cells: ParsedItemRow['cells'], definitions: ItemDefini
     const text = cells[attributeHeader(definition.code)];
     return text === undefined ? [] : [{ definition, text }];
   });
+}
+
+/** The values a save of this row sends. */
+export function rowAttributes(
+  cells: ParsedItemRow['cells'],
+  definitions: ItemDefinitionTopics,
+): AttributeInput[] {
+  return filledAttributes(cells, definitions).map(({ definition, text }) =>
+    attributeInputOf(definition, text),
+  );
 }
 
 /** What a save sends for the text of a cell. The file names no unit: a decimal is in the pack's. */

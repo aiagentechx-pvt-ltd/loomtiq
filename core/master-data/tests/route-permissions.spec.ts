@@ -2,10 +2,11 @@ import 'reflect-metadata';
 import { permissionKey, REQUIRED_PERMISSION } from '@loomtiq/auth';
 import { ItemController } from '../api/item.controller';
 import { ItemDefinitionsController } from '../api/item-definitions.controller';
+import { ItemImportController } from '../api/item-import.controller';
 import { WriteErrorFilter } from '../api/write-error.filter';
 import { permissions } from '../domain/permissions';
 
-const PRIVATE_METHODS = ['constructor', 'readerOf', 'writerOf'];
+const PRIVATE_METHODS = ['constructor', 'readerOf'];
 
 function permissionOf(method: string): unknown {
   return Reflect.getMetadata(REQUIRED_PERMISSION, Reflect.get(ItemController.prototype, method));
@@ -53,6 +54,25 @@ describe('item routes check their own action', () => {
     expect(Object.getOwnPropertyNames(ItemDefinitionsController.prototype)).toEqual([
       'constructor',
       'definitions',
+    ]);
+  });
+
+  it('#1468 TC6 lets a viewer take the import template, and only a saver import', () => {
+    const { template, preview, commit } = ItemImportController.prototype;
+    const keys = [template, preview, commit].map((handler): unknown =>
+      Reflect.getMetadata(REQUIRED_PERMISSION, handler),
+    );
+
+    expect(keys).toEqual([
+      'master-data.item.view',
+      'master-data.item.save',
+      'master-data.item.save',
+    ]);
+    expect(Object.getOwnPropertyNames(ItemImportController.prototype)).toEqual([
+      'constructor',
+      'template',
+      'preview',
+      'commit',
     ]);
   });
 });

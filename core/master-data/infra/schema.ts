@@ -31,6 +31,9 @@ function checkInList(column: SQL, values: readonly string[]): SQL {
   return sql`${column} in (${sql.raw(list)})`;
 }
 
+/** Keeps a code unique in its tenant, ignoring case. */
+export const ITEM_CODE_INDEX = 'item_tenant_code_lower_uidx';
+
 /** The shape of a code from the pack, such as an attribute code or an item class (`domain/pack.ts`). */
 const packCodePattern = sql.raw(`'^[a-z0-9][a-z0-9_]{0,${itemMasterLimits.codeLength - 1}}$'`);
 
@@ -60,7 +63,7 @@ export const item = masterData.table(
   },
   (table) => [
     unique('item_tenant_id_uk').on(table.tenantId, table.id),
-    uniqueIndex('item_tenant_code_lower_uidx').on(table.tenantId, sql`lower(${table.code})`),
+    uniqueIndex(ITEM_CODE_INDEX).on(table.tenantId, sql`lower(${table.code})`),
     check(
       'item_code_len_chk',
       sql`char_length(${table.code}) between 1 and ${sql.raw(String(itemMasterLimits.codeLength))}`,

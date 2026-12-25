@@ -10,7 +10,7 @@ import {
   type ItemData,
   type UpdateItemInput,
 } from '@loomtiq/contracts';
-import { executeWrite, type WriteCommand, type WriteStamp } from '@loomtiq/write';
+import { executeWrite, type AuditedRow, type WriteCommand, type WriteStamp } from '@loomtiq/write';
 import { itemEdit, itemSave } from '../domain/permissions';
 import { appendAttributeValues, findCurrentValues } from '../infra/attribute-value-repository';
 import {
@@ -64,25 +64,7 @@ function createItemCommand(
     load: () => Promise.resolve(null),
     uniqueField: { field: 'code', message: itemMasterMessages.itemCodeTaken },
     write: ({ tx, input, stamp }) => insertItemWithValues(tx, { deps, input, stamp }),
-    auditedRows: ({ input }, record) => [
-      {
-        entity: 'item',
-        entityId: record.id,
-        action: 'insert',
-        branchId: null,
-        fields: [
-          { field: 'code', after: record.code },
-          { field: 'name', after: record.name },
-          { field: 'base_unit_id', after: record.baseUnitId },
-          { field: 'base_decimals', after: record.baseDecimals },
-          { field: 'round_mode', after: record.roundMode },
-          { field: 'active', after: record.active },
-          // Undefined writes no entry, so an item without a class reads as it did before classes.
-          { field: 'item_class', after: record.itemClass ?? undefined },
-          ...attributeAuditFields(input.attributes, { after: record.attributes }),
-        ],
-      },
-    ],
+    auditedRows: ({ input }, record) => [newItemAudit(input, record)],
     toData: (record) => toItemData(record),
   };
 }
@@ -147,8 +129,28 @@ function updateItemCommand(
   };
 }
 
+export function newItemAudit(input: CreateItemInput, record: ItemWithValues): AuditedRow {
+  return {
+    entity: 'item',
+    entityId: record.id,
+    action: 'insert',
+    branchId: null,
+    fields: [
+      { field: 'code', after: record.code },
+      { field: 'name', after: record.name },
+      { field: 'base_unit_id', after: record.baseUnitId },
+      { field: 'base_decimals', after: record.baseDecimals },
+      { field: 'round_mode', after: record.roundMode },
+      { field: 'active', after: record.active },
+      // Undefined writes no entry, so an item without a class reads as it did before classes.
+      { field: 'item_class', after: record.itemClass ?? undefined },
+      ...attributeAuditFields(input.attributes, { after: record.attributes }),
+    ],
+  };
+}
+
 /** Checks, stores and announces one new item with its values. The caller audits it. */
-async function insertItemWithValues(
+export async function insertItemWithValues(
   tx: AppDatabase,
   { deps, input, stamp }: { deps: MasterDataWriteDeps; input: CreateItemInput; stamp: WriteStamp },
 ): Promise<ItemWithValues> {
