@@ -6,7 +6,7 @@ Other modules import only `index.ts` (`@loomtiq/master-data`). The module regist
 
 Party create goes through `createParty` (corporate, `master-data.party.save`). Item create and update go through `createItem` and `updateItem`; variants through `createItemVariant` and `updateItemVariant` (`executeWrite`). Modules fill a late copy with `readItemFeed` / `readItemVariantFeed` (corporate + `master-data.item.view`). The host wires `isActiveUnit` and registers each module's `ItemChangeListener` on one `ItemChangeListeners` instance. A save may carry attribute values: `application/item-attributes.ts` checks them against the pack's definitions, which the host passes as `definitions`, and adds one row per value at the version the save produced. The audit entry lists a value as `attribute_<code>` and its reason as `reason_for_<code>`. Migrations live in `infra/migrations` and are applied by the platform migration runner. See `platform/db/README.md`.
 
-Other modules find parties and items by id (`readPartiesByIds`, `readItemsByIds`) or by code (`readPartiesByCodes`, `readItemsByCodes`). `readItemDetails` and `readVariantDetails` add the class and the current attribute values, in two queries. Each other lookup is one query, unknown values are left out, codes match ignoring case, and more than 200 values are refused.
+Other modules find parties and items by id (`readPartiesByIds`, `readItemsByIds`) or by code (`readPartiesByCodes`, `readItemsByCodes`). `readItemDetails` and `readVariantDetails` find items, and the variants of items, by item id with their current attribute values, in two queries; each other lookup is one query. In all of them unknown values are left out and more than 200 are refused. Codes match ignoring case.
 
 ## Glossary
 

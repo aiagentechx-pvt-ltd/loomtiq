@@ -89,6 +89,7 @@ function isIncomplete(tx: AppDatabase, { attributes, classes }: ItemDefinitionTo
     const missing = requiredAttributes.map((code) =>
       lacksAttribute(tx, { code, owners: ownersByCode.get(code) ?? [] }),
     );
+    // `and` drops an empty `or`, so a class that requires nothing would match all its items.
     return and(eq(item.itemClass, classCode), or(sql`false`, ...missing));
   });
   return or(sql`false`, ...incompleteOfClass) ?? sql`false`;
