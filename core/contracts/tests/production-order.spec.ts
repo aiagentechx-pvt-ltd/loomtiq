@@ -262,8 +262,13 @@ describe('production order reads', () => {
     },
   );
 
-  it('#1487 filters the list by status and needed-by dates', () => {
-    const query = { status: 'released', neededFrom: '2026-12-01', neededTo: '2026-12-31' };
+  it('#1487 filters the list by number, status and needed-by dates', () => {
+    const query = {
+      number: 'PO-1',
+      status: 'released',
+      neededFrom: '2026-12-01',
+      neededTo: '2026-12-31',
+    };
     expect(productionOrderListQuerySchema.parse(query)).toEqual({ ...query, pageSize: 50 });
   });
 
