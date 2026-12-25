@@ -3,6 +3,7 @@ import { commandId } from './inventory-commands';
 import { quantitySchema } from './inventory-read';
 import {
   attributeInputSchema,
+  attributeText,
   attributeValueSchema,
   createItemSchema,
   itemAttributeValueTypes,
@@ -105,7 +106,7 @@ export const itemImportRowSchema = z.strictObject({
   roundMode: createItemSchema.shape.roundMode,
   itemClass: itemClassCode.nullable().default(null),
   /** Attribute code to the text of its cell. An empty cell is left out. */
-  attributes: z.record(attributeCode, z.string().min(1)).default({}),
+  attributes: z.record(attributeCode, attributeText).default({}),
 });
 
 /** What one import command saves: the rows are part of it, so a repeated id with other rows is refused. */

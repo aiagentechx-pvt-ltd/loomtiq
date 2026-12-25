@@ -135,6 +135,15 @@ describe('item administration contract', () => {
     });
   });
 
+  it.each([
+    ['blank', '  '],
+    ['longer than a stored text', 'x'.repeat(1001)],
+  ])('#1452 TC4 refuses an import row whose attribute cell is %s', (_name, cell) => {
+    expect(
+      fieldOf(itemImportRowSchema.safeParse({ ...importRow, attributes: { attr_a: cell } })),
+    ).toBe('attributes.attr_a');
+  });
+
   it('#1452 TC4 refuses an import row with an unknown field', () => {
     expect(itemImportRowSchema.safeParse({ ...importRow, vendor: 'V-1' }).success).toBe(false);
   });
