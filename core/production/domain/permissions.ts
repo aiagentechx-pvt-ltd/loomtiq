@@ -52,7 +52,7 @@ const orderSave = {
   moduleLabel: MODULE_LABEL,
 } as const satisfies PermissionDefinition;
 
-const orderEdit = {
+export const orderEdit = {
   module: 'production',
   menu: 'order',
   action: 'edit',
@@ -62,7 +62,7 @@ const orderEdit = {
   moduleLabel: MODULE_LABEL,
 } as const satisfies PermissionDefinition;
 
-const orderApprove = {
+export const orderApprove = {
   module: 'production',
   menu: 'order',
   action: 'approve',
@@ -72,7 +72,7 @@ const orderApprove = {
   moduleLabel: MODULE_LABEL,
 } as const satisfies PermissionDefinition;
 
-const orderCancel = {
+export const orderCancel = {
   module: 'production',
   menu: 'order',
   action: 'cancel',
