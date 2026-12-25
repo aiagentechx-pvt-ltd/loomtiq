@@ -40,6 +40,7 @@ import { database, home, otherTenant } from './recipe-fixture';
 import { putDown, stockAt, trackByLot } from './stock-fixture';
 
 const REPORTER_KEYS = ['production.output.save', 'inventory.production.save'];
+const YESTERDAY = '2027-01-09';
 const TOMORROW = '2027-01-11';
 
 let wired: Wired;
@@ -145,10 +146,24 @@ describe('reporting the output of an order', () => {
   });
 
   it('#1509 TC2 leaves the date of a lot as it is when a later report adds to it', async () => {
-    await report(reportOf([made()]));
-    await report(reportOf([made({ quantity: kilograms('20') })], { businessDate: TOMORROW }));
+    await report(reportOf([made()], { businessDate: YESTERDAY }));
+    await report(reportOf([made({ quantity: kilograms('20') })]));
     expect(await inStore()).toEqual(['MADE LOT_A 520']);
-    await expectLotMadeOn(TODAY);
+    await expectLotMadeOn(YESTERDAY);
+  });
+
+  it('#1865 TC1 refuses a report dated after today at the branch', async () => {
+    const body = reportOf([made()], { businessDate: TOMORROW });
+    expect(await refusalOf(report(body))).toMatchObject({
+      fields: [{ field: 'businessDate', message: expect.stringContaining(TODAY) }],
+    });
+    await expectNothingPosted();
+  });
+
+  it('#1865 TC2 takes a report of today and one of an earlier day', async () => {
+    await report(reportOf([made()], { businessDate: YESTERDAY }));
+    await report(reportOf([made({ lotCode: 'LOT_B' })]));
+    expect(await inStore()).toEqual(['MADE LOT_A 500', 'MADE LOT_B 500']);
   });
 
   it('#1509 TC3 posts a co-product and a by-product as more lines of one movement', async () => {

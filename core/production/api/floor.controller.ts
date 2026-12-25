@@ -87,7 +87,9 @@ export class FloorController {
   @RequirePermission(permissionKey(outputSave))
   async reportOutput(@Req() request: ProductionRequest, @Body() body: unknown) {
     const { ports } = this.deps;
-    const command = reportOutputCommand({ branchId: activeBranchOf(request), ports });
+    const branchId = activeBranchOf(request);
+    const today = await requirePort(ports.businessDateOf, 'businessDateOf')(branchId);
+    const command = reportOutputCommand({ branchId, today, ports });
     return executeCommand(await writeCallerOf(this.deps, request), command, body);
   }
 }

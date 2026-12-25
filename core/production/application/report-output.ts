@@ -27,6 +27,8 @@ const ON_HOLD = { status: 'quality_hold', statusReason: 'awaiting_qc' } as const
 
 interface ReportOutputOptions {
   readonly branchId: string;
+  /** The business date of the branch, read before the transaction. */
+  readonly today: string;
   readonly ports: ProductionPorts;
 }
 
@@ -42,6 +44,13 @@ interface ReportedLine {
   readonly output: OrderOutputRow;
   /** It must be inspected before it may be used. */
   readonly isHeld: boolean;
+}
+
+/** A lot keeps the date of the report that makes it for good, and its expiry date follows from that. */
+function assertNotInFuture(businessDate: string, today: string): void {
+  if (businessDate > today) {
+    refuseField('businessDate', `Output cannot be reported for a day after today (${today}).`);
+  }
 }
 
 /** The order, held with its request because stock is posted, and the status it has after a report. */
@@ -199,6 +208,7 @@ export function reportOutputCommand(
     resultSchema: reportOutputResultSchema,
     handle: async (session) => {
       const { input } = session;
+      assertNotInFuture(input.businessDate, options.today);
       const { order, statusAfter } = await takeOrderToReport(session, options);
       const reported = await reportedLines(session, options, order);
       const { movementId, produced } = await postOutput(session, options, { order, reported });

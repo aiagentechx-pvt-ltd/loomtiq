@@ -184,6 +184,7 @@ Both need an order that is released or in progress, and a line that is not finis
 
 - Each line must be an item and variant that the order lists as its main output, a co-product or a by-product. Anything else is refused with `order_output_mismatch`, a packed item in a made line too.
 - **The report that makes a lot gives it its manufacture date**, the business date of that report. A later report onto the same lot changes no date. An expiry date follows from the shelf life of the item; a report states none.
+- A report dated after today at the branch is refused, because a lot keeps its date for good. An earlier day is allowed.
 - What was reported is not stored in this module. It is read from inventory by the order. The audit names the quantity, the lot code and the movement under each output.
 - Two orders that make the same new lot at the same moment on different business dates: the second is refused at the manufacture date of its lot, and can be sent again.
 - **Output that needs an inspection is held** (`application/inspect-output.ts`). The host says which items do. It is posted as `quality_hold` with the reason `awaiting_qc`, and only into a place of the type `quality`; the report names the place. An inspection request opens in the same transaction. Other output is posted as available.
