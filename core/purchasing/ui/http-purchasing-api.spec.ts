@@ -76,6 +76,7 @@ const receiptResult = {
   version: 1,
   status: 'draft' as const,
   movementId: null,
+  shortLifeWarnings: [],
 };
 
 function reply(body: unknown, status = 200): Response {

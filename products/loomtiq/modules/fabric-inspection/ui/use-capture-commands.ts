@@ -1,14 +1,12 @@
 import { useState } from 'react';
 import {
-  finishInspectionSchema,
   finishUnitSchema,
   recordDefectSchema,
   voidResultLineSchema,
-  type FinishInspectionInput,
   type Quantity,
 } from '@loomtiq/contracts';
 import type { InspectionOutcome, QualityInspectionApi } from '@loomtiq/quality/ui';
-import { branchPlainDate, useHeldCommand, useIntentCommandId } from '@loomtiq/ui/form';
+import { branchPlainDate, useIntentCommandId } from '@loomtiq/ui/form';
 import { useBranchClock, useMessages } from '@loomtiq/ui/shell';
 import { isAlreadySaved, refusalSentence } from '@loomtiq/write/envelope';
 
@@ -128,34 +126,4 @@ export function useCaptureCommands(api: QualityInspectionApi, refresh: () => Pro
   }
 
   return { addDefect, voidDefect, finishUnit, problem, isBusy };
-}
-
-/**
- * Finishes the lot. The request's version is the one the screen last read; a stale one is refused.
- * When the answer never came, the next press sends the held command again: the version read since
- * then may be the one this command made.
- */
-export function useFinishLot(api: QualityInspectionApi, refresh: () => Promise<void>) {
-  const { timeZone } = useBranchClock();
-  const { perform, problem, isBusy } = useSend(refresh);
-  const { held, send } = useHeldCommand<FinishInspectionInput>();
-  const ids = useIntentCommandId();
-
-  function finishLot(requestId: string, expectedRequestVersion: number): Promise<boolean> {
-    return perform(ids, async () => {
-      const command =
-        held ??
-        finishInspectionSchema.safeParse({
-          commandId: ids.commandIdFor(`finishLot:${requestId}`),
-          businessDate: branchPlainDate(new Date(), timeZone),
-          requestId,
-          expectedRequestVersion,
-        }).data;
-      return command === undefined
-        ? undefined
-        : send(command, (sent) => api.finishInspection(sent));
-    });
-  }
-
-  return { finishLot, problem, isBusy };
 }
