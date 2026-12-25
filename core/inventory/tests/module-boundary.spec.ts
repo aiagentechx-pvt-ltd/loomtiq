@@ -7,4 +7,11 @@ describe('inventory module boundary', () => {
     });
     expect(output.trim()).toBe('');
   });
+
+  it('#1852 TC6 gives other modules nothing of its tables and queries, except the schema for the migrations', () => {
+    const output = execSync('git grep -h "from \'./infra" -- index.ts', {
+      encoding: 'utf8',
+    });
+    expect(output.trim()).toBe("export { inventory } from './infra';");
+  });
 });

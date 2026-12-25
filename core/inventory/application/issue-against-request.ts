@@ -311,7 +311,8 @@ export async function closeWhenIssued(
   };
 }
 
-function sourceDocumentOf(request: MaterialRequestRecord): SourceDocument | null {
+/** The document the request serves, or null when it serves none. */
+export function servedDocumentOf(request: MaterialRequestRecord): SourceDocument | null {
   const { forDocumentType: type, forDocumentId: id, forDocumentCode: code } = request;
   return type === null || code === null ? null : { type, id, code };
 }
@@ -328,7 +329,7 @@ export async function tellRequestOwner(
 ): Promise<void> {
   await ports.requestIssued?.(issued.tx, {
     materialRequestId: issued.request.id,
-    forDocument: sourceDocumentOf(issued.request),
+    forDocument: servedDocumentOf(issued.request),
     movementId: issued.movementId,
     stamp: issued.stamp,
   });
