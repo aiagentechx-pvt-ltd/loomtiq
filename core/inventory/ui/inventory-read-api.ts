@@ -1,4 +1,5 @@
 import type {
+  HoldReasonList,
   HandlingUnitView,
   LedgerPage,
   LedgerQuery,
@@ -39,6 +40,8 @@ export interface InventoryReadApi {
   movements(query: MovementListQuery): Promise<MovementPage>;
   /** Received stock waiting for put-away, one row per outermost handling unit or loose stock line, with the rows per bucket. */
   putAwayQueue(query: PutAwayQueueQuery): Promise<PutAwayQueuePage>;
+  /** The reasons of the edition's pack a person can hold stock for; none when it lists none. */
+  holdReasons(): Promise<HoldReasonList>;
   /** The rack a place sits on and every place on it; no rack gives no places. A place out of scope rejects. */
   placeRack(locationId: string): Promise<PlaceRack>;
   /** Everything a scanned or typed code names. Resolves to null when the code is not a readable label. */

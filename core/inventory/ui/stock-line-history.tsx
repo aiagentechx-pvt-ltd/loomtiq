@@ -11,14 +11,18 @@ import {
 } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import type { InventoryReadApi } from './inventory-read-api';
+import type { ReasonWords } from './use-hold-reasons';
 
 const TEXT_SEPARATOR = ' · ';
 
 /** One movement as a line of text: type, route, quantity and reason, then Reversal and the document. */
-function historyText(row: LedgerRow, reversalWord: string): string {
+function historyText(
+  row: LedgerRow,
+  { reversalWord, reasonWords }: { reversalWord: string; reasonWords: ReasonWords },
+): string {
   const parts = [row.movementType, `${row.from.code} → ${row.to.code}`, quantityText(row.quantity)];
   if (row.reasonCode !== null) {
-    parts.push(row.reasonCode);
+    parts.push(reasonWords(row.reasonCode));
   }
   if (row.reversalOf !== null) {
     parts.push(reversalWord);
@@ -32,10 +36,11 @@ function historyText(row: LedgerRow, reversalWord: string): string {
 export interface StockLineHistoryProps {
   api: InventoryReadApi;
   stockKeyId: string;
+  reasonWords: ReasonWords;
 }
 
 /** The movements of one stock key, newest first as the API returns them. */
-export function StockLineHistory({ api, stockKeyId }: StockLineHistoryProps) {
+export function StockLineHistory({ api, stockKeyId, reasonWords }: StockLineHistoryProps) {
   const t = useMessages();
   const fetchPage = useCallback(
     (pageToken: string | undefined) =>
@@ -66,7 +71,7 @@ export function StockLineHistory({ api, stockKeyId }: StockLineHistoryProps) {
   const reversalWord = t('inventory.history.reversal');
   const rows: ActivityListRow[] = state.rows.map((row) => ({
     key: row.movementId,
-    text: historyText(row, reversalWord),
+    text: historyText(row, { reversalWord, reasonWords }),
     actor: row.postedBy.name,
     at: row.postedAt,
   }));

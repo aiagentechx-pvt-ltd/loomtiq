@@ -1,66 +1,11 @@
 import { useState } from 'react';
-import { subtractDecimal } from '@loomtiq/decimal';
-import {
-  ErrorState,
-  FormDialog,
-  InlineAlert,
-  QuantityField,
-  quantityText,
-  Select,
-  Stack,
-  unitSymbol,
-} from '@loomtiq/ui/form';
+import { ErrorState, FormDialog, InlineAlert, Select, Stack } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
+import { AmountToChange, freeAmountOf } from './amount-to-change';
 import { lineTitle } from './line-title';
 import { usePlaceSearch, type PlaceFinder } from './use-place-search';
-import type { StockMover, StockToMove } from './use-move-stock';
-
-/** What goes: everything in a handling unit, or the part of loose stock the person enters. */
-function AmountToMove({
-  stock: { line, unit },
-  quantity,
-  isLocked,
-  onChange,
-}: {
-  stock: StockToMove;
-  quantity: string;
-  isLocked: boolean;
-  onChange: (quantity: string) => void;
-}) {
-  const t = useMessages();
-  if (line.handlingUnit !== null) {
-    const parent = unit?.parent ?? null;
-    return (
-      <p className="lq-section-note">
-        {t('inventory.detail.move.wholeUnit', { code: line.handlingUnit.code })}
-        {parent === null
-          ? null
-          : ` ${t('inventory.detail.move.leavesUnit', { code: parent.code })}`}
-      </p>
-    );
-  }
-  const { unit: unitCode } = line.onHand;
-  return (
-    <>
-      <QuantityField
-        labelKey="inventory.detail.move.quantity"
-        name="quantity"
-        required
-        value={quantity}
-        unitId={unitCode}
-        units={[{ value: unitCode, label: unitSymbol(unitCode) }]}
-        readOnly={isLocked}
-        onChange={onChange}
-      />
-      <p className="lq-field-hint">
-        {t('inventory.detail.move.onHand', {
-          onHand: quantityText(line.onHand),
-          reserved: quantityText(line.reserved),
-        })}
-      </p>
-    </>
-  );
-}
+import type { ChosenStock } from './stock-change-commands';
+import type { StockChanger } from './use-stock-change';
 
 function PlaceToMoveTo({
   findPlaces,
@@ -104,8 +49,8 @@ function PlaceToMoveTo({
 }
 
 export interface MoveStockDialogProps {
-  mover: StockMover;
-  stock: StockToMove;
+  changer: StockChanger;
+  stock: ChosenStock;
   findPlaces: PlaceFinder;
 }
 
@@ -113,29 +58,30 @@ export interface MoveStockDialogProps {
  * Moves the stock of one line to another place. While a sent move has no answer the fields are
  * locked, and Move sends the same one again.
  */
-export function MoveStockDialog({ mover, stock, findPlaces }: MoveStockDialogProps) {
+export function MoveStockDialog({ changer, stock, findPlaces }: MoveStockDialogProps) {
   const t = useMessages();
   const { line } = stock;
-  const [quantity, setQuantity] = useState(() =>
-    subtractDecimal(line.onHand.value, line.reserved?.value ?? '0'),
-  );
+  const [quantity, setQuantity] = useState(() => freeAmountOf(line));
   const [toLocationId, setToLocationId] = useState('');
-  const isLocked = mover.isBusy || mover.held !== null;
+  const isLocked = changer.isBusy || changer.held !== null;
   return (
     <FormDialog
       open
       title={t('inventory.detail.move.title', { name: lineTitle(line) })}
       confirmLabel={t('inventory.detail.move')}
       confirmDisabled={toLocationId === ''}
-      busy={mover.isBusy}
-      onConfirm={() => void mover.confirm(stock, { quantity: quantity.trim(), toLocationId })}
-      onCancel={mover.close}
+      busy={changer.isBusy}
+      onConfirm={() =>
+        void changer.confirm(stock, { action: 'move', quantity: quantity.trim(), toLocationId })
+      }
+      onCancel={changer.close}
     >
       <Stack gap="small">
-        {mover.outcome?.kind === 'failed' ? (
-          <InlineAlert tone="error" title={mover.outcome.words} />
+        {changer.outcome?.kind === 'failed' ? (
+          <InlineAlert tone="error" title={changer.outcome.words} />
         ) : null}
-        <AmountToMove
+        <AmountToChange
+          action="move"
           stock={stock}
           quantity={quantity}
           isLocked={isLocked}

@@ -3,13 +3,14 @@ import { FactList, quantityText, textOrDash } from '@loomtiq/ui/form';
 import { useBranchClock, useMessages } from '@loomtiq/ui/shell';
 import { AttributeSection } from './attribute-section';
 import type { InventoryReadApi } from './inventory-read-api';
-import type { MoveAction } from './move-action';
 import type { StockLabelPrintAction } from './stock-label-print-job';
 import { StockLineActions } from './stock-line-actions';
 import { StockLineHistory } from './stock-line-history';
-import type { StockToMove } from './use-move-stock';
+import type { StockLineActionSetup } from './stock-line-offers';
+import type { ReasonWords } from './use-hold-reasons';
+import type { ChosenStock } from './stock-change-commands';
 
-function LineFields({ line }: { line: StockLine }) {
+function LineFields({ line, reasonWords }: { line: StockLine; reasonWords: ReasonWords }) {
   const t = useMessages();
   const { formatDateTime } = useBranchClock();
   const { handlingUnit } = line;
@@ -50,7 +51,7 @@ function LineFields({ line }: { line: StockLine }) {
         {
           key: 'statusReason',
           label: t('inventory.detail.statusReason'),
-          value: textOrDash(line.statusReason),
+          value: textOrDash(line.statusReason === null ? null : reasonWords(line.statusReason)),
         },
         {
           key: 'segment',
@@ -69,19 +70,26 @@ function LineFields({ line }: { line: StockLine }) {
 
 export interface StockLineDetailProps {
   api: InventoryReadApi;
-  stock: StockToMove;
-  move?: MoveAction;
+  stock: ChosenStock;
+  setup?: StockLineActionSetup;
+  reasonWords: ReasonWords;
   printAction?: StockLabelPrintAction;
 }
 
 /** One stock line: its fields, its lot and handling unit attributes, and its history. */
-export function StockLineDetail({ api, stock, move, printAction }: StockLineDetailProps) {
+export function StockLineDetail({
+  api,
+  stock,
+  setup,
+  reasonWords,
+  printAction,
+}: StockLineDetailProps) {
   const t = useMessages();
   const { line } = stock;
   const { lot, handlingUnit } = line;
   return (
     <div className="lq-detail-section">
-      <LineFields line={line} />
+      <LineFields line={line} reasonWords={reasonWords} />
       {lot === null ? null : (
         <AttributeSection
           heading={`${t('inventory.detail.lot')} ${lot.code}`}
@@ -94,8 +102,8 @@ export function StockLineDetail({ api, stock, move, printAction }: StockLineDeta
           attributes={handlingUnit.attributes}
         />
       )}
-      <StockLineActions stock={stock} move={move} printAction={printAction} />
-      <StockLineHistory api={api} stockKeyId={line.stockKeyId} />
+      <StockLineActions stock={stock} setup={setup} printAction={printAction} />
+      <StockLineHistory api={api} stockKeyId={line.stockKeyId} reasonWords={reasonWords} />
     </div>
   );
 }

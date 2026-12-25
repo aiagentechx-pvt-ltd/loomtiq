@@ -6,6 +6,7 @@ import {
   movementSummarySchema,
   putAwayQueueQuerySchema,
   type HandlingUnitView,
+  type HoldReasonList,
   type LedgerPage,
   type LedgerQuery,
   type MovementListQuery,
@@ -158,6 +159,15 @@ export class MemoryInventoryReadApi implements InventoryReadApi {
       children: [],
       contents,
       nestedContents: [],
+    });
+  }
+
+  holdReasons(): Promise<HoldReasonList> {
+    return Promise.resolve({
+      reasons: [
+        { code: 'damage_suspected', messageKey: 'sample.damage', label: 'Damage suspected' },
+        { code: 'label_query', messageKey: 'sample.label', label: 'Label to be checked' },
+      ],
     });
   }
 

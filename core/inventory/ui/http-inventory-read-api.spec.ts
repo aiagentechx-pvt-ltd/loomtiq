@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ZodError } from 'zod';
 import {
+  holdReasonPaths,
   inventoryReadPaths,
   movementReadPaths,
   type HandlingUnitView,
@@ -158,6 +159,15 @@ describe('http inventory read api', () => {
       `${inventoryReadPaths.ledger}?stockKeyId=${line.stockKeyId}&pageSize=2`,
       `${inventoryReadPaths.locations}?type=storage`,
     ]);
+  });
+
+  it('#1766 reads the hold reasons of the edition', async () => {
+    const reasons = [{ code: 'label_query', messageKey: 'sample.label', label: 'Check the label' }];
+    const fetchImpl = vi.fn<typeof fetch>();
+    fetchImpl.mockResolvedValueOnce(reply(envelope({ reasons })));
+
+    expect(await httpInventoryReadApi(fetchImpl).holdReasons()).toEqual({ reasons });
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(holdReasonPaths.holdReasons);
   });
 
   it('PICK-03 TC8 sends the type, search, page size and page token and parses the next token', async () => {

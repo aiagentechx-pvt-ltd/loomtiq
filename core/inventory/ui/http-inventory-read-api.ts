@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import {
   handlingUnitViewSchema,
+  holdReasonListSchema,
+  holdReasonPaths,
   inventoryReadPaths,
   ledgerPageSchema,
   locationListSchema,
@@ -101,6 +103,14 @@ async function readHandlingUnit(fetchImpl: typeof fetch, handlingUnitId: string)
   return handlingUnitViewSchema.parse(await readData(response));
 }
 
+async function readHoldReasons(fetchImpl: typeof fetch) {
+  const response = await send(fetchImpl, holdReasonPaths.holdReasons);
+  if (!response.ok) {
+    throw new Error('The hold reasons could not be loaded.');
+  }
+  return holdReasonListSchema.parse(await readData(response));
+}
+
 async function readPickOrder(fetchImpl: typeof fetch, query: PickOrderQuery) {
   const response = await send(
     fetchImpl,
@@ -173,6 +183,7 @@ export function httpInventoryReadApi(fetchImpl: typeof fetch = fetch): Inventory
       return stockLineSchema.parse(await readData(response));
     },
     handlingUnit: (handlingUnitId: string) => readHandlingUnit(fetchImpl, handlingUnitId),
+    holdReasons: () => readHoldReasons(fetchImpl),
     pickOrder: (query: PickOrderQuery) => readPickOrder(fetchImpl, query),
     async ledger(query: LedgerQuery) {
       const response = await send(fetchImpl, `${inventoryReadPaths.ledger}?${queryString(query)}`);

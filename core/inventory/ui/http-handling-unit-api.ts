@@ -7,6 +7,7 @@ import {
   recordAttributesResultSchema,
   trackingCommandPaths,
   trackingDimensionsResultSchema,
+  type ChangeHandlingUnitStatusCommand,
   type MoveHandlingUnitsCommand,
   type MoveHandlingUnitsResult,
   type NestHandlingUnitCommand,
@@ -31,6 +32,8 @@ export interface HandlingUnitApi {
   unpack(command: UnpackCommand): Promise<PlaceResult>;
   putAwayUnits(command: MoveHandlingUnitsCommand): Promise<MoveHandlingUnitsResult>;
   transferUnits(command: MoveHandlingUnitsCommand): Promise<MoveHandlingUnitsResult>;
+  /** Holds whole units for a reason, or releases what a person held in them. */
+  changeUnitStatus(command: ChangeHandlingUnitStatusCommand): Promise<MoveHandlingUnitsResult>;
   issueUnitsToProduction(command: MoveHandlingUnitsCommand): Promise<MoveHandlingUnitsResult>;
   returnUnitsFromProduction(command: MoveHandlingUnitsCommand): Promise<MoveHandlingUnitsResult>;
   shipUnits(command: ShipHandlingUnitsCommand): Promise<MoveHandlingUnitsResult>;
@@ -66,6 +69,10 @@ export function httpHandlingUnitApi(fetchImpl: typeof fetch = fetch): HandlingUn
     issueUnitsToProduction: (command) => moveUnits(handlingUnitPaths.issueToProduction, command),
     returnUnitsFromProduction: (command) =>
       moveUnits(handlingUnitPaths.returnFromProduction, command),
+    changeUnitStatus: (command) =>
+      post(handlingUnitPaths.changeStatus, command, (value) =>
+        moveHandlingUnitsResultSchema.parse(value),
+      ),
     shipUnits: (command) => moveUnits(handlingUnitPaths.shipUnits, command),
     nest: (command) =>
       post(handlingUnitPaths.nest, command, (value) => nestHandlingUnitResultSchema.parse(value)),
