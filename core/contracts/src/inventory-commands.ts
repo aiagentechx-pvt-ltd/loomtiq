@@ -250,9 +250,9 @@ const producedLineSchema = z
     quantity: positiveQuantity,
     toLocationId: id,
     status: openingOrHoldStatus,
-    /** Why held output waits. Only with quality_hold; the server uses awaiting_qc when a held line gives none. Ignored until #1424 posts it. */
+    /** Why held output waits. Only with quality_hold; the server uses awaiting_qc when a held line gives none. */
     statusReason: code.nullable().default(null),
-    /** Found by item and code, or made (ADR-0028 D3). Required for a lot-tracked item, refused for any other; the server checks that. Ignored until #1424 posts it. */
+    /** Found by item and code, or made (ADR-0028 D3). Required for a lot-tracked item, refused for any other; the server checks that. */
     lot: lotInputSchema.optional(),
     /** Found by code or made, with its parent, as on a receipt line (ADR-0028 D6). Required for a unit-tracked item, refused for any other; the server checks that. */
     handlingUnit: handlingUnitInputSchema.optional(),

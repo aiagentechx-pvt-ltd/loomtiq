@@ -9,40 +9,43 @@ import {
   type LineUnit,
   type ResolvedInboundUnits,
 } from './inbound-handling-units';
+import { resolveInboundLots, type ResolvedInboundLots } from './inbound-lots';
 import { refuseTooManyDecimals, type EntryCheck } from './line-support';
 import type { PreparedMove } from './move-stock';
 import type { InventoryPorts } from './ports';
 import type { PostingLookups } from './posting-lookups';
 
-/** The branch units are found or made in, and the pack the host wired. */
+/** The branch the units belong to, and the pack the host wired. */
 interface ProductionUnitContext {
   readonly branchId: string;
   readonly ports: InventoryPorts;
 }
 
+/** The command array a refused lot or unit is named in. */
+const PRODUCED_FIELD = 'produced';
+
 /**
- * Checks the tracking policy of every produced line and finds or makes the units they name in
- * the posting's branch. Returns one unit (or null) per produced line, in line order.
+ * Checks the tracking policies of the produced items, read once, and finds or makes the lots and
+ * the units their lines name: lots first, as a receipt does. Lot ids and units are one (or null)
+ * per produced line, in line order.
  */
-export async function resolveProducedUnits(
+export async function resolveProducedLotsAndUnits(
   session: CommandSession<ProductionReportCommand>,
   context: ProductionUnitContext,
-): Promise<ResolvedInboundUnits> {
-  const { produced } = session.input;
+): Promise<ResolvedInboundLots & ResolvedInboundUnits> {
+  const { tx, stamp, input } = session;
   const tracking = {
     definitions: context.ports.trackingDefinitions(),
     policies: await findTrackingDimensionsForItems(
-      session.tx,
-      produced.map((line) => line.itemId),
+      tx,
+      input.produced.map((line) => line.itemId),
     ),
   };
-  const unitSession = {
-    tx: session.tx,
-    stamp: session.stamp,
-    branchId: context.branchId,
-    linesField: 'produced',
-  };
-  return resolveInboundUnits(unitSession, tracking, produced);
+  const lotSession = { tx, stamp, linesField: PRODUCED_FIELD };
+  const lots = await resolveInboundLots(lotSession, tracking, input.produced);
+  const unitSession = { ...lotSession, branchId: context.branchId };
+  const units = await resolveInboundUnits(unitSession, tracking, input.produced);
+  return { ...lots, ...units };
 }
 
 /** The ids of the units produced lines name, each once, for `lockAndReadUnitContents`. */
