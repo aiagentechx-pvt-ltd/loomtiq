@@ -36,9 +36,10 @@ interface StockMove {
 }
 
 /**
- * The moves that brought stock from another real place, or in another status, onto these stock keys,
- * leaving out reversals and what they undid. A receipt and a production report bring in stock from a
- * virtual place, so they are none.
+ * The moves that brought stock from another real place, or in another status, onto these stock keys.
+ * A move that was reversed is left out, but the reversal is a move itself: it brought the stock back
+ * from where it lay. A receipt and a production report bring in stock from a virtual place, so they
+ * are none.
  */
 export function findMovesOnto(
   tx: AppDatabase,
@@ -57,7 +58,6 @@ export function findMovesOnto(
       and(
         inArray(movementLine.toStockKeyId, [...stockKeyIds]),
         inArray(location.locationType, [...physicalLocationTypes]),
-        isNull(movement.reversalOf),
         isNotReversed(tx),
       ),
     );
