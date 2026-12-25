@@ -7,13 +7,11 @@ import {
   type ReverseOrderPostingResult,
 } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
-import { compareQuantity } from '@loomtiq/quantity';
 import { deriveCommandId, type CommandDefinition, type CommandSession } from '@loomtiq/write';
 import {
   isIssue,
   judgePosting,
   producedLinesOf,
-  totalWith,
   withMovesAsIssues,
   type PostedMovement,
 } from '../domain';
@@ -126,32 +124,25 @@ async function heldKeysOf(
 }
 
 /**
- * Two reports of a lot at one place are held under one stock key. When quality has decided about the
- * first, its stock is no longer there, and inventory would take that of the second instead: it would
- * then wait for no inspection. Checked once the stock is locked, so on what the reversal left.
+ * Reports of a lot at one place are held under one stock key, also those of two orders that pack
+ * from one lot of bulk. When quality has decided about one of them, or it was moved, inventory
+ * would take the stock of another instead, which would then wait for no inspection. Checked once
+ * the reversal has locked the stock, so that no decision comes in between.
  */
-async function assertOtherReportsHeld(
+async function assertNothingTaken(
   tx: AppDatabase,
   ports: ProductionPorts,
-  held: { readonly stockKeyIds: readonly string[]; readonly others: readonly PostedMovement[] },
+  heldKeyIds: readonly string[],
 ): Promise<void> {
-  const reported = producedLinesOf(held.others).filter(({ stockKeyId }) =>
-    held.stockKeyIds.includes(stockKeyId),
-  );
-  if (reported.length === 0) {
+  if (heldKeyIds.length === 0) {
     return;
   }
-  const left = await requirePort(ports.lookupStock, 'lookupStock')(tx, held.stockKeyIds);
-  for (const { stockKeyId, quantity } of reported) {
-    const nothing = { value: '0', unit: quantity.unit };
-    const ofKey = reported.filter((line) => line.stockKeyId === stockKeyId);
-    const expected = ofKey.reduce((sum, line) => totalWith(sum, line.quantity), nothing);
-    if (compareQuantity(left.get(stockKeyId)?.onHand ?? nothing, expected) < 0) {
-      refuseField(
-        MOVEMENT_FIELD,
-        'Quality has decided about output of this lot, or it was moved, so what is held is no longer what was reported.',
-      );
-    }
+  const readTaken = requirePort(ports.stockKeysTakenFrom, 'stockKeysTakenFrom');
+  if ((await readTaken(tx, heldKeyIds)).size > 0) {
+    refuseField(
+      MOVEMENT_FIELD,
+      'Quality has decided about output of this lot, or it was moved, so what is held is no longer what was reported.',
+    );
   }
 }
 
@@ -229,10 +220,7 @@ export function reverseOrderPostingCommand(
       const heldKeyIds = await heldKeysOf(tx, options.ports, posting);
       const reversalId = await postReversal(session, options, { order, posting });
       assertNotUsed(movementsBefore, posting.movementId);
-      await assertOtherReportsHeld(tx, options.ports, {
-        stockKeyIds: heldKeyIds,
-        others: movementsBefore.filter(({ movementId }) => movementId !== posting.movementId),
-      });
+      await assertNothingTaken(tx, options.ports, heldKeyIds);
       const reversals = await reverseDispensings(session, { order, posting }, reversalId);
       const status = statusOf(order);
       // The order keeps its status and gets a new version, so nobody closes it on figures read before.
