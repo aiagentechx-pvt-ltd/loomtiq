@@ -1,3 +1,4 @@
+import { itemMasterLimits } from '@loomtiq/contracts';
 import {
   attributeDefinitionsPackSchema,
   checkMasterDataPack,
@@ -57,7 +58,7 @@ describe('master data pack topics', () => {
     ['a code that starts with "_"', attributesWith({ code: '_attr' }), 'attributes.0.code'],
     [
       'a code longer than an item contract takes',
-      attributesWith({ code: 'a'.repeat(41) }),
+      attributesWith({ code: 'a'.repeat(itemMasterLimits.codeLength + 1) }),
       'attributes.0.code',
     ],
     ['an undotted message key', attributesWith({ messageKey: 'word' }), 'attributes.0.messageKey'],
@@ -119,6 +120,14 @@ describe('master data pack topics', () => {
     expect(issuesOf(itemClassesPackSchema, { classes: [itemClass, itemClass] })).toContain(
       'classes.1.code',
     );
+  });
+
+  it('#1453 TC4 refuses a class that requires one attribute twice', () => {
+    expect(
+      issuesOf(itemClassesPackSchema, {
+        classes: [{ ...itemClass, requiredAttributes: ['attr_a', 'attr_a'] }],
+      }),
+    ).toContain('classes.0.requiredAttributes');
   });
 
   it('#1453 TC5 names the class and the attribute it requires that nobody defines', () => {

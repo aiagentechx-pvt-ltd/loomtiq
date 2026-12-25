@@ -1,13 +1,15 @@
+import { itemMasterLimits } from '@loomtiq/contracts';
 import { isKnownUnit } from '@loomtiq/quantity';
 import { z } from 'zod';
-
-const packCodeLength = 40;
 
 /** Starts with a letter or digit, so that every pack code is also a code the item contract accepts. */
 const packCodeSchema = z
   .string()
   .min(1, 'Code is required.')
-  .max(packCodeLength, `Code must be at most ${packCodeLength} characters.`)
+  .max(
+    itemMasterLimits.codeLength,
+    `Code must be at most ${itemMasterLimits.codeLength} characters.`,
+  )
   .regex(
     /^[a-z0-9][a-z0-9_]*$/,
     'Code uses lowercase letters, digits and underscores, and starts with a letter or digit.',
@@ -20,7 +22,7 @@ const messageKeySchema = z
     'Message key is dotted words, for example "pack.name.group.key".',
   );
 
-const attributeSubjects = ['item', 'variant'] as const;
+const attributeOwners = ['item', 'variant'] as const;
 const attributeValueTypes = ['text', 'decimal', 'date', 'boolean', 'enumerated'] as const;
 
 const allowedValueSchema = z.object({
@@ -33,7 +35,7 @@ const attributeDefinitionSchema = z
     code: packCodeSchema,
     messageKey: messageKeySchema,
     appliesTo: z
-      .array(z.enum(attributeSubjects))
+      .array(z.enum(attributeOwners))
       .min(1, 'Applies to must list item, variant or both.'),
     valueType: z.enum(attributeValueTypes),
     unitCode: z.string().optional(),
@@ -72,7 +74,12 @@ const attributeDefinitionSchema = z
 const itemClassSchema = z.object({
   code: packCodeSchema,
   messageKey: messageKeySchema,
-  requiredAttributes: z.array(packCodeSchema).default([]),
+  requiredAttributes: z
+    .array(packCodeSchema)
+    .refine((codes) => new Set(codes).size === codes.length, {
+      message: 'Required attributes lists a code more than once.',
+    })
+    .default([]),
 });
 
 function indexesOfRepeatedCodes(rows: readonly { code: string }[]): number[] {
