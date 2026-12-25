@@ -57,19 +57,20 @@ class FlagRecordingApi extends MemoryPurchasingApi {
   }
 }
 
+const receivingProps = {
+  canApprove: false,
+  onConfirmed: vi.fn(),
+  reasonOptions: receivingSampleReasons,
+  locations: receivingSampleLocations,
+  defaultLocationId: receivingSampleIds.location,
+  expectedReceiptId: receivingSampleIds.expectedReceipt,
+};
+
 function renderReceiving(api: MemoryPurchasingApi) {
   cleanup();
   render(
     <SignedIn>
-      <ReceivingScreen
-        api={api}
-        expectedReceiptId={receivingSampleIds.expectedReceipt}
-        defaultLocationId={receivingSampleIds.location}
-        locations={receivingSampleLocations}
-        reasonOptions={receivingSampleReasons}
-        canApprove={false}
-        onConfirmed={vi.fn()}
-      />
+      <ReceivingScreen api={api} {...receivingProps} />
     </SignedIn>,
   );
 }
