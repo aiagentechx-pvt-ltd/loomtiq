@@ -88,6 +88,7 @@ export const inventoryCommandMessages = {
   attributesTooMany: `A lot or handling unit takes at most ${inventoryCommandLimits.attributesMax} attribute values at once.`,
   attributeRepeated: 'An attribute is listed twice with the same source.',
   lotDatesReversed: 'The manufacture date must not be after the expiry date.',
+  statusReasonNeedsHold: 'A status reason goes only with stock on quality hold.',
 } as const;
 
 const id = z.uuid();
@@ -208,6 +209,8 @@ const receiveLineSchema = z.object({
   handlingUnit: handlingUnitInputSchema.optional(),
   /** Asks for the received stock to land on quality hold. Left optional so callers need not send it. */
   holdForInspection: z.boolean().optional(),
+  /** The person accepts this line although its lot has little life left (ADR-0038 D4). */
+  shortLifeConfirmed: z.boolean().optional(),
 });
 
 /** Existing stock that leaves its place (issue, ship, scrap). Not the on-hand read row. */
@@ -242,15 +245,24 @@ const openingBalanceLineSchema = z.object({
   handlingUnit: handlingUnitInputSchema.optional(),
 });
 
-const producedLineSchema = z.object({
-  itemId: id,
-  variantId: id.nullable(),
-  quantity: positiveQuantity,
-  toLocationId: id,
-  status: openingOrHoldStatus,
-  /** Found by code or made, with its parent, as on a receipt line (ADR-0028 D6). Required for a unit-tracked item, refused for any other; the server checks that. */
-  handlingUnit: handlingUnitInputSchema.optional(),
-});
+const producedLineSchema = z
+  .object({
+    itemId: id,
+    variantId: id.nullable(),
+    quantity: positiveQuantity,
+    toLocationId: id,
+    status: openingOrHoldStatus,
+    /** Why held output waits. Only with quality_hold; the server uses awaiting_qc when a held line gives none. */
+    statusReason: code.nullable().default(null),
+    /** Found by item and code, or made (ADR-0028 D3). Required for a lot-tracked item, refused for any other; the server checks that. */
+    lot: lotInputSchema.optional(),
+    /** Found by code or made, with its parent, as on a receipt line (ADR-0028 D6). Required for a unit-tracked item, refused for any other; the server checks that. */
+    handlingUnit: handlingUnitInputSchema.optional(),
+  })
+  .refine((line) => line.statusReason === null || line.status === 'quality_hold', {
+    message: inventoryCommandMessages.statusReasonNeedsHold,
+    path: ['statusReason'],
+  });
 
 export const receiveCommandSchema = z.object({
   ...commandEnvelope,
@@ -353,6 +365,16 @@ export const movementResultSchema = z.object({
   lineIds: z.array(id),
 });
 
+/** A line received although its lot has little life left. */
+export const shortLifeWarningSchema = z.object({
+  /** From 1, in the command's order. */
+  lineNumber: z.number().int().min(1),
+  lotCode: reference,
+  expiryDate: plainDate,
+  /** Below zero when the lot has already expired. */
+  daysLeft: z.number().int(),
+});
+
 /** After movementResultSchema. One entry per command line, in the command's order. */
 export const receiveResultSchema = movementResultSchema.extend({
   lines: z.array(
@@ -365,6 +387,8 @@ export const receiveResultSchema = movementResultSchema.extend({
       statusReason: code.nullable(),
     }),
   ),
+  /** Has a default, because a result stored before it existed is read again on a retry. */
+  shortLifeWarnings: z.array(shortLifeWarningSchema).default([]),
 });
 
 /** Put-away, transfer, issue to production and return from production. */
@@ -436,6 +460,7 @@ export type OpeningBalanceCommand = z.infer<typeof openingBalanceCommandSchema>;
 export type ProductionReportCommand = z.infer<typeof productionReportCommandSchema>;
 export type ReverseCommand = z.infer<typeof reverseCommandSchema>;
 export type MovementResult = z.infer<typeof movementResultSchema>;
+export type ShortLifeWarning = z.infer<typeof shortLifeWarningSchema>;
 export type ReceiveResult = z.infer<typeof receiveResultSchema>;
 export type PlaceResult = z.infer<typeof placeResultSchema>;
 export type ProductionResult = z.infer<typeof productionResultSchema>;

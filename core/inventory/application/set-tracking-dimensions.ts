@@ -89,6 +89,10 @@ export const setTrackingDimensionsCommand: CommandDefinition<
         lotTracked: input.lotTracked,
         expiryRequired: input.expiryRequired,
         handlingUnitTracked: input.handlingUnitTracked,
+        // Not stored yet, so the answer never claims a life that was not kept (#1544 saves it).
+        shelfLife: null,
+        receiptMinimumLife: null,
+        dispatchMinimumLife: null,
       },
       auditedRows: [
         {

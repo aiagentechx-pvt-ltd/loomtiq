@@ -448,6 +448,7 @@ describe('reversal', () => {
       },
       entryDecimals: ports.entryDecimals,
       companyOfBranch: ports.companyOfBranch,
+      branchToday: ports.branchToday,
       trackingDefinitions: ports.trackingDefinitions,
     };
     const { data: transferred } = await runCommand(
