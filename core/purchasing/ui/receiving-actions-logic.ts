@@ -8,6 +8,7 @@ import { newCommandId } from '@loomtiq/ui/form';
 import type { WriteFailureBody } from '@loomtiq/write/envelope';
 import { isBeyondTolerance } from './package-weight-row';
 import type { PurchasingReceivingApi } from './purchasing-read-api';
+import type { ReceiptNote } from './receipt-note';
 import { applyDraft, buildDraftCommand, hasUnsavedChanges } from './receiving-draft';
 import type { ReceivingLineState } from './receiving-line';
 import { shortLifeRefusalOf, type ShortLifeRefusal } from './short-life-refusal';
@@ -25,6 +26,7 @@ export interface DraftHandles {
   /** The plain words for a confirm refused for missing weight reasons, naming the packages. */
   reasonsMissingText: (packageCodes: string) => string;
   photoFileIds: string[];
+  note: ReceiptNote;
   markPhotosSaved: (fileIds: readonly string[]) => void;
   /** Called with the instant of each save that went through, and with null when the draft is discarded. */
   setSavedAt: (instant: string | null) => void;
@@ -48,6 +50,7 @@ async function reloadDraft(handles: DraftHandles, id: string) {
   handles.setGoodsReceiptId(draft.id);
   handles.setVersion(draft.version);
   handles.setLines((current) => applyDraft(current, draft));
+  handles.note.setText(draft.note ?? '');
   handles.markPhotosSaved(draft.photoFileIds);
   if (draft.status === 'confirmed' && draft.number) {
     handles.setConfirmedNumber(draft.number);
@@ -65,6 +68,7 @@ function draftCommandOf(handles: DraftHandles) {
     invalidQuantity: handles.invalidQuantity,
     expiryBeforeManufacture: handles.expiryBeforeManufacture,
     photoFileIds: handles.photoFileIds,
+    note: handles.note,
   });
 }
 
@@ -82,15 +86,19 @@ export async function saveDraft(handles: DraftHandles): Promise<string | null> {
   }
   handles.setBusy(true);
   handles.setActionError(null);
-  const result = await handles.api.saveGoodsReceiptDraft(command);
-  handles.setBusy(false);
-  if (!result.ok) {
-    handles.setActionError(refusalReason(result.failure));
-    return null;
+  try {
+    const result = await handles.api.saveGoodsReceiptDraft(command);
+    if (!result.ok) {
+      handles.setActionError(refusalReason(result.failure));
+      return null;
+    }
+    handles.setSavedAt(new Date().toISOString());
+    await reloadDraft(handles, result.receipt.goodsReceiptId);
+    return result.receipt.goodsReceiptId;
+  } finally {
+    // Only now: what is typed before the stored draft is read would be overwritten by it.
+    handles.setBusy(false);
   }
-  handles.setSavedAt(new Date().toISOString());
-  await reloadDraft(handles, result.receipt.goodsReceiptId);
-  return result.receipt.goodsReceiptId;
 }
 
 /** The refusal in plain words. A missing weight reason names the packages that still need one. */
@@ -113,6 +121,7 @@ function unsavedOn(handles: DraftHandles): boolean {
   return hasUnsavedChanges({
     lines: handles.lines,
     photoFileIds: handles.photoFileIds,
+    noteText: handles.note.text,
     saved: handles.savedDraft,
   });
 }
@@ -126,6 +135,16 @@ export async function saveDraftIfChanged(handles: DraftHandles): Promise<string 
   const unsaved = unsavedOn(handles);
   if (!unsaved && savedDraft !== null) return savedDraft.id;
   return saveDraft(handles);
+}
+
+/**
+ * As `saveDraftIfChanged`, but a note that cannot be saved does not keep the clerk from the review:
+ * its field is only there.
+ */
+export async function saveDraftForReview(handles: DraftHandles): Promise<string | null> {
+  const { savedDraft, note } = handles;
+  if (note.error !== null && savedDraft !== null) return savedDraft.id;
+  return saveDraftIfChanged(handles);
 }
 
 interface ReceiptToConfirm {
@@ -236,13 +255,13 @@ export async function confirmReceipt(args: {
     ...(acceptedLineIds.length === 0 ? {} : { shortLifeConfirmedLineIds: [...acceptedLineIds] }),
   });
   if (!confirmResult.ok) {
-    handles.setBusy(false);
-    confirmLock.current = false;
-    await showConfirmRefusal(
-      handles,
-      { goodsReceiptId: target.goodsReceiptId, acceptedLineIds },
-      confirmResult.failure,
-    );
+    const { goodsReceiptId } = target;
+    try {
+      await showConfirmRefusal(handles, { goodsReceiptId, acceptedLineIds }, confirmResult.failure);
+    } finally {
+      handles.setBusy(false);
+      confirmLock.current = false;
+    }
     return;
   }
   handles.setShortLifeRefusal(null);

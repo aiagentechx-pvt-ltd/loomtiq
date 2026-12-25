@@ -175,6 +175,16 @@ export const Review: Story = {
   },
 };
 
+/** The review with a note typed for the whole delivery; it is saved with the draft. */
+export const ReviewNote: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Review & confirm GRN' }));
+    await userEvent.type(await canvas.findByLabelText(/^Note/), 'Two cartons were wet outside.');
+    await userEvent.click(canvas.getByRole('button', { name: 'Save draft' }));
+  },
+};
+
 /** The review's five tiles after four are counted short: expected, received, short with its percent, mismatch and damaged. */
 export const ReviewTiles: Story = {
   play: async ({ canvasElement }) => {

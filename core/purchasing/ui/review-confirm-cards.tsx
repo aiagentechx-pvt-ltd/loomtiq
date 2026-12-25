@@ -13,6 +13,7 @@ import {
   type StatusRowsRow,
 } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
+import { ReceiptNoteField } from './receipt-note';
 import { ReviewActionButtons } from './review-actions';
 import { confirmEffects, type Effect, type EffectState } from './review-effects';
 import type { ReceivingSession } from './receiving-session';
@@ -110,6 +111,7 @@ type ConfirmMode = 'full' | 'partial';
 
 function HowToConfirmCard(props: { session: ReceivingSession; draft: GoodsReceiptDetail }) {
   const t = useMessages();
+  const { session } = props;
   const modes: ChoiceTileItem<ConfirmMode>[] = [
     {
       key: 'full',
@@ -131,11 +133,13 @@ function HowToConfirmCard(props: { session: ReceivingSession; draft: GoodsReceip
         value="full"
         onChange={() => undefined}
       />
-      <SectionCard title={t('purchasing.review.confirm.note')} variant="inset">
-        <p className="lq-section-note">{t('purchasing.review.confirm.noteReason')}</p>
-      </SectionCard>
+      <ReceiptNoteField
+        note={session.note}
+        // The answer of a save fills the field, so what is typed meanwhile would be lost.
+        readOnly={session.busy || session.confirmedNumber !== null}
+      />
       <ApprovalInset draft={props.draft} />
-      <ReviewActionButtons session={props.session} />
+      <ReviewActionButtons session={session} />
     </SectionCard>
   );
 }
