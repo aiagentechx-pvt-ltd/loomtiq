@@ -25,7 +25,7 @@ export const retireRecipeVersionCommand: CommandDefinition<
     const { commandId } = input;
     const published = await takeVersionIn(tx, input, {
       status: 'published',
-      otherwise: recipeErrors.versionNotPublished,
+      refusal: recipeErrors.versionNotPublished,
     });
     return moveVersion({ tx, stamp, commandId }, published, 'retired');
   },

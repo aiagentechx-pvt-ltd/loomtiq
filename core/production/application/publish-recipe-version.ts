@@ -27,7 +27,7 @@ export const publishRecipeVersionCommand: CommandDefinition<
     const { commandId } = input;
     const draft = await takeVersionIn(tx, input, {
       status: 'draft',
-      otherwise: recipeErrors.versionNotDraft,
+      refusal: recipeErrors.versionNotDraft,
     });
     if (!mayPublish({ authorId: draft.createdBy }, actor.id)) {
       throw new ProductionRefusal(

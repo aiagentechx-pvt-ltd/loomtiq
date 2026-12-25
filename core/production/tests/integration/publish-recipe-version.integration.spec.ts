@@ -74,11 +74,15 @@ describe('publishing and retiring a recipe version', () => {
     expect(await statusOf(draft)).toBe('draft');
   });
 
-  it('#1496 TC3 neither publishes a published version again nor lets it be saved over', async () => {
+  it('#1496 TC3 does not publish a published version again', async () => {
     const version = await published();
     expect(await refusalOf(publish(stepOn(version)))).toMatchObject({
       code: 'recipe_version_not_draft',
     });
+  });
+
+  it('#1496 TC3 does not let a published version be saved over', async () => {
+    const version = await published();
     const [stored] = await asPlanner((tx) => tx.select().from(recipeVersion));
     const over = saveBody({
       recipe: {
@@ -135,7 +139,12 @@ describe('publishing and retiring a recipe version', () => {
   it('#1496 publishes once when two people do it at the same time', async () => {
     const draft = await draftByAuthor();
     const outcomes = await Promise.allSettled([publish(stepOn(draft)), publish(stepOn(draft))]);
-    expect(outcomes.map(({ status }) => status).sort()).toEqual(['fulfilled', 'rejected']);
+    const refused = outcomes.filter((outcome) => outcome.status === 'rejected');
+    expect(refused).toHaveLength(1);
+    expect(await refusalOf(Promise.reject(refused[0]?.reason))).toMatchObject({
+      code: 'recipe_version_not_draft',
+    });
+    expect(await statusOf(draft)).toBe('published');
   });
 
   it('#1496 does not find the version of another tenant', async () => {

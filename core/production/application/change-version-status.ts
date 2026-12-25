@@ -16,8 +16,8 @@ export interface VersionToChange {
   readonly expectedVersion: number;
 }
 
-/** The refusal for a version that was saved since it was read. Its author's name is the only one stored. */
-export const changedSince = (current: RecipeVersionRow) =>
+/** The refusal for a version that was saved since it was read. Only its author's name is stored: when somebody else changed it last, the refusal has their id. */
+export const changedSinceRefusal = (current: RecipeVersionRow) =>
   versionConflict({
     ...current,
     updatedByName:
@@ -28,17 +28,17 @@ export const changedSince = (current: RecipeVersionRow) =>
 export async function takeVersionIn(
   tx: AppDatabase,
   { recipeVersionId, expectedVersion }: VersionToChange,
-  start: { readonly status: VersionStatus; readonly otherwise: ProductionError },
+  start: { readonly status: VersionStatus; readonly refusal: ProductionError },
 ): Promise<RecipeVersionRow> {
   const current = await lockVersion(tx, recipeVersionId);
   if (current === null) {
     throw new ProductionRefusal(recipeErrors.versionNotFound, 'recipeVersionId', recipeVersionId);
   }
   if (current.status !== start.status) {
-    throw new ProductionRefusal(start.otherwise, 'recipeVersionId', current.status);
+    throw new ProductionRefusal(start.refusal, 'recipeVersionId', current.status);
   }
   if (current.version !== expectedVersion) {
-    throw changedSince(current);
+    throw changedSinceRefusal(current);
   }
   return current;
 }

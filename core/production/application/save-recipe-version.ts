@@ -20,7 +20,7 @@ import {
   type RecipeVersionRow,
   type VersionContent,
 } from '../infra/recipe-repository';
-import { changedSince } from './change-version-status';
+import { changedSinceRefusal } from './change-version-status';
 import { itemText, requireUsableItems } from './item-lookup';
 import type { ProductionPorts } from './ports';
 import { auditedOverwrite, auditedParts, auditedInsertOrDelete, batchValues } from './recipe-audit';
@@ -87,7 +87,7 @@ async function takeOwnDraft(
     return null;
   }
   if (draft.version !== expectedVersion) {
-    throw changedSince(draft);
+    throw changedSinceRefusal(draft);
   }
   return draft;
 }
@@ -132,7 +132,7 @@ async function writeOver(
   const replaced = await overwriteDraft(tx, { id, readVersion: version, content, stamp });
   // `takeOwnDraft` holds the lock, so this is only for a caller that skipped it.
   if (replaced === 'refused') {
-    throw changedSince(draft);
+    throw changedSinceRefusal(draft);
   }
   return {
     saved: { id, versionNumber, version: version + 1 },
