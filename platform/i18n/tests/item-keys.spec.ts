@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { en } from '../src/en';
+import { en, type MessageKey } from '../src/en';
 
-const screenKeys = [
+const screenKeys: MessageKey[] = [
   'item.title',
   'item.new',
   'item.edit',
@@ -48,9 +48,7 @@ const itemMessages = Object.entries(en).filter(([key]) => key.startsWith('item.'
 
 describe('item screen words', () => {
   it('#1469 TC1 has a word for every item, variant and import key', () => {
-    const wordByKey = new Map<string, string>(itemMessages);
-
-    expect(screenKeys.filter((key) => !wordByKey.get(key)?.trim())).toEqual([]);
+    expect(screenKeys.filter((key) => !en[key].trim())).toEqual([]);
   });
 
   it('#1469 TC1 keeps the values that the missing-attributes and refused-row messages fill in', () => {
