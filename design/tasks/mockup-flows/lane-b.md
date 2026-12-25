@@ -10,7 +10,7 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Contract:** Exists: `integrationBacklogSchema`.
 - **Generator:** none
 - **Files:** `ui/posting-banner.tsx`, `ui/gate-screen.tsx`, stories, catalogue keys `gate.posting.*`
-- **Copy this:** `ui/posting-banner.tsx` as it is
+- **Copy this:** `core/inventory/ui/watch-out-card.tsx`, an alert with a count and an action
 - **After:** nothing in this plan
 - **Out of scope:** Reading the figure (GP12).
 - **Size:** about 90 lines
@@ -29,7 +29,7 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Goal:** The three places show the same figure from one read.
 - **Contract:** Exists: `GET /v1/integration/backlog`.
 - **Generator:** none
-- **Files:** `src/modules/integration/posting-state.ts` (new), `src/modules/purchasing/inbound-page.tsx`, `src/modules/purchasing/receiving-page.tsx`, `src/modules/gate/gate-page.tsx`, specs
+- **Files:** `src/modules/integration/posting-state.ts` (new), `src/modules/purchasing/inbound-page.tsx`, `src/modules/purchasing/receiving-page.tsx`, `src/modules/gate/gate-page.tsx`, `src/modules/overview/postings-tile.tsx`, specs
 - **Copy this:** `src/modules/overview/postings-tile.tsx`, which then uses the same reader
 - **After:** RC12, GP13
 - **Out of scope:** Drawing it (RC12, GP13).
@@ -135,7 +135,7 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Files:** `src/modules/ports.ts`, `src/modules/ports.spec.ts`, one integration spec in `src/integration/`
 - **Copy this:** How `lookupExpectedReceipts` is wired in the same file
 - **After:** GP2, GP3, GP4
-- **Order against other work:** `ports.ts` is also changed by #1457, #1517, #1518 and #1557: one at a time, keep both additions.
+- **Order against other work:** `ports.ts` is also changed by #1517, #1518 and #1557: one at a time, keep both additions.
 - **Out of scope:** Logic: the host only wires.
 - **Size:** about 90 lines
 - **Review:** Usual review.
@@ -256,6 +256,7 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Files:** `src/modules/supplier-routes.ts`, a page file beside the other supplier pages, specs
 - **Copy this:** The gate pass route in `src/modules/supplier-routes.ts`
 - **After:** GP10
+- **Out of scope:** Prices (W22), and everything in W2.
 - **Size:** about 60 lines
 - **Review:** Usual review.
 

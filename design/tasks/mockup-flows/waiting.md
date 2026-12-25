@@ -2,7 +2,7 @@
 
 These parts are not ready to build. Each says what it waits for. The plan is [here](../../mockup-flows-plan.md).
 
-For the three texts that RBP writes (W4, W19, W20) and for the open decisions (W21, W22, W23), this page lists only what the text must answer. The other parts have an outline of tests, which the ready tasks refine once the decision is made.
+The texts for W4, W19 and W20 are proposed in PR 1733. RBP writes their tasks after the owner's answer, and none is opened from this plan. For them and for the open decisions (W21, W22, W23), this page lists only what the text must answer. The other parts have an outline of tests, which the ready tasks refine once the decision is made.
 
 ## W1: Approvals: one inbox and one rule set for documents that need a second person
 
@@ -55,7 +55,7 @@ Acceptance tests, in outline:
 ## W4: A vehicle held or turned away at the gate, dock doors and slots
 
 - **Tag:** Phase 1. **Covers:** GRN-Gate "Reject vehicle" and "Dock", GRN-Inbound "Dock schedule", GRN-Receiving, MOB-GatePass "Hold" and "Reject"; P03, P04, gate G1.
-- **Waits for:** The amendment of ADR-0025 that RBP writes. Today it says "Reject vehicle and dock assignment stay later work", and a gate visit changes once, at gate-out.
+- **Waits for:** The owner's answer to the amendment of ADR-0025 proposed in PR 1733. Today it says "Reject vehicle and dock assignment stay later work", and a gate visit changes once, at gate-out.
 - **Gives, once decided:** the vehicles that wait, on the gate page and on the handheld; the dock schedule of the inbound board.
 
 What it must answer:
@@ -175,14 +175,14 @@ Acceptance tests, in outline:
 
 - **Tag:** Phase 1 (rules a client can set). **Covers:** INS-Standards.
 - **Waits for:** An amendment of ADR-0026. Its D1 keeps standards in the pack, and D7 of the 21 Dec amendment says "no tenant standards in Phase 1".
-- **Goal:** A quality lead writes a new version of a standard for a buyer, a supplier or an item class, with the date it starts.
+- **Goal:** A quality lead writes a new version of a standard for a customer, a supplier or an item class, with the date it starts.
 - **Scope:** Drafts, publishing, versions, which rule wins, and starting from the pack's standard.
 - **Core or template:** Core capability; reasons, words and limits in the packs.
 
 Acceptance tests, in outline:
 
 1. A published version never changes.
-2. The most specific rule wins: supplier, then buyer and material, then buyer, then default.
+2. The most specific rule wins: supplier, then customer and material, then customer, then default.
 3. An inspection keeps the version it started with.
 4. A tenant that sets nothing uses the pack's standard.
 
@@ -261,7 +261,7 @@ Acceptance tests, in outline:
 ## W18: Stock kept for an order, and moving it from one order to another
 
 - **Tag:** Mockup. **Covers:** INV-Movements "Buyer-PO transfer", INV-Stock "Group: buyer PO", INV-Allocation.
-- **Waits for:** A decision on what the order is: ADR-0011 §2 accepted the idea, but there is no buyer order in the app yet. It also adds to the stock key, which RBP reads.
+- **Waits for:** A decision on what the order is: ADR-0011 §2 accepted the idea, but there is no customer order in the app yet. It also adds to the stock key, which RBP reads.
 - **Goal:** Stock bought for one order cannot be used for another unless someone moves it with a reason.
 - **Scope:** The order on the stock key, transfer between orders, grouping and filtering stock by order.
 - **Core or template:** Core capability; reasons, words and limits in the packs.
@@ -275,8 +275,8 @@ Acceptance tests, in outline:
 ## W19: Sampling, further inspection and photos on a defect
 
 - **Tag:** Phase 1. **Covers:** INS-FourPoint, TAB-FourPoint, INS-Decision "Hold and inspect more", INS-Standards sampling, INS-Worklist "Trims AQL", MOB-Receive "sampling"; P07, P11, P11a.
-- **Waits for:** The amendment of ADR-0026 that RBP writes. The amendment of 21 Dec says "No sampling" for Phase 1 (D7), calls system-picked samples a later task that changes how a request is created (D2), and lets an inspection change state once (D3).
-- **Gives, once decided:** the sampling parts of the standards page (QA9), the sample in the unit picker and on the decision page, "Hold and inspect more", the photo of a defect.
+- **Waits for:** The owner's answer to the amendment of ADR-0026 proposed in PR 1733. The amendment of 21 Dec says "No sampling" for Phase 1 (D7), calls system-picked samples a later task that changes how a request is created (D2), and lets an inspection change state once (D3).
+- **Gives, once decided:** the sampling parts of the standards page (QA9), the sample in the unit picker and on the decision page, "Hold and inspect more", the photo of a defect; the defects along the roll (a drawing in the kit first, then the 4-point page), which Q13 of 21 Dec leaves out and S8 of the proposed text brings in.
 
 What it must answer:
 
@@ -292,7 +292,7 @@ What it must answer:
 ## W20: A delivery received in parts, and the inbound figures that measure it
 
 - **Tag:** Phase 1, and Next for the supplier figures. **Covers:** GRN-Confirm "Partial GRN", GRN-MIS; P05a.
-- **Waits for:** The decision on receipts in parts that RBP writes. ADR-0025 assumes one goods receipt for an expected receipt, and `newestReceipt` in `core/purchasing/domain/inbound-stage.ts` treats any confirmed receipt as final. The button "Approve and confirm" is W1.
+- **Waits for:** The owner's answer to the amendment of ADR-0025 on receipts in parts, proposed in PR 1733. ADR-0025 assumes one goods receipt for an expected receipt, and `newestReceipt` in `core/purchasing/domain/inbound-stage.ts` treats any confirmed receipt as final. The button "Approve and confirm" is W1.
 - **Gives, once decided:** "Partial GRN" on the review page; the GRN-MIS page with its contract, three separate reads (time per stage; packages per day and discrepancies by reason; figures per supplier), the screen and its web page.
 
 What it must answer:

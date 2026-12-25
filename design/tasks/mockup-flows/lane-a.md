@@ -12,7 +12,6 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Files:** `src/purchasing-commands.ts`, `src/purchasing-goods-receipt-read.ts`, `tests/`
 - **Copy this:** The optional fields that #1541 added to the same two files
 - **After:** nothing in this plan
-- **Order against other work:** After #1541 (merged).
 - **Out of scope:** Server and page. A receipt in parts (W20).
 - **Size:** about 60 lines
 - **Review:** Usual review.
@@ -33,7 +32,7 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Files:** `infra/schema.ts` and a new migration (one nullable column), `infra/goods-receipt-repository.ts`, `application/goods-receipt-draft.ts`, `application/read-goods-receipt.ts`, `README.md`
 - **Copy this:** The `confirmed_on` column and `infra/migrations/0026_goods_receipt_confirmed_on.sql`
 - **After:** RC1
-- **Order against other work:** Purchasing migration turn: after #1553, which also changes the draft and its repository.
+- **Order against other work:** #1554 changes the confirm beside it: the later one rebases.
 - **Out of scope:** Any change to what a confirm posts.
 - **Size:** about 150 lines
 - **Review:** Usual review.
@@ -96,7 +95,7 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Goal:** Purchasing reads its package issue reasons from a pack topic, and says when a pack has none.
 - **Contract:** RC4.
 - **Generator:** `query` for the reasons
-- **Files:** `domain/package-issue-pack.ts` (new), `application/read-package-issue-reasons.ts` (new), `api/receiving-depth.controller.ts`, `index.ts`, `README.md`
+- **Files:** `domain/package-issue-pack.ts` (new), `domain/package-weight-pack.ts` (the topic joins `purchasingPackTopics`), `application/read-package-issue-reasons.ts` (new), `api/receiving-depth.controller.ts`, `index.ts`, `README.md`
 - **Copy this:** `domain/package-weight-pack.ts` and the read behind `GET package-weight-reasons`
 - **After:** RC4
 - **Out of scope:** The words themselves (RC6, RC7). The table (RC8).
@@ -138,7 +137,7 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Files:** `purchasing/package-issue-reasons.json` (new), `i18n/en.json`, `CHANGELOG.md`, `pack.json` for the version
 - **Copy this:** `labelling/label-reprint-reasons.json`
 - **After:** RC5
-- **Order against other work:** Shares `i18n/en.json` and `CHANGELOG.md` with the paints pack tasks (#1560): keep both additions.
+- **Order against other work:** Shares `i18n/en.json` and `CHANGELOG.md` with the other paints pack tasks: keep both additions.
 - **Out of scope:** Any code. The reasons are examples until the client confirms them.
 - **Size:** about 40 lines
 - **Review:** Usual review.
@@ -155,19 +154,19 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Goal:** A receipt has a table of package issues that only grows.
 - **Contract:** RC4.
 - **Generator:** `migration` for the table
-- **Files:** `infra/schema.ts` table `goods_receipt_package_issue` (append-only), a new migration, `infra/migration.json`, `infra/package-issue-repository.ts` (new)
-- **Copy this:** `infra/package-weight-repository.ts` and its table
+- **Files:** `infra/schema.ts` table `goods_receipt_package_issue` (append-only), `infra/party-scope.ts` (the new table is `closed`), a new migration, `infra/migration.json`, `infra/package-issue-repository.ts` (new)
+- **Copy this:** `infra/package-weight-repository.ts` and its table; `goods_receipt_discrepancy_photo` for the scope
 - **After:** RC4
-- **Order against other work:** Purchasing migration turn: after #1553 and RC2.
-- **Out of scope:** The command (RC9).
+- **Order against other work:** Purchasing migration turn: after RC2.
+- **Out of scope:** The command (RC9). `infra/party-scope.sql-escape.ts` is not changed: it writes the policies of a closed table already. If it had to change, the task stops, because that file needs the CTO office (rule 5).
 - **Size:** about 200 lines
 - **Review:** An independent review, then **RBP reads it before it is merged**: a new table with its own row-level security.
 
-| AC  | Given                     | When                               | Then                                                                   | Test                             |
-| --- | ------------------------- | ---------------------------------- | ---------------------------------------------------------------------- | -------------------------------- |
-| AC1 | Two tenants with receipts | Each reads and writes flags        | Neither sees the other's                                               | TC1 passes the two-tenant suite  |
-| AC2 | A supplier user           | The flags are read                 | Only those of its own deliveries are visible, as the party policy says | TC2 passes the party-scope suite |
-| AC3 | A stored flag             | The app role updates or deletes it | The database refuses                                                   | TC3 never changes a stored flag  |
+| AC  | Given                     | When                                              | Then                                                                  | Test                            |
+| --- | ------------------------- | ------------------------------------------------- | --------------------------------------------------------------------- | ------------------------------- |
+| AC1 | Two tenants with receipts | Each reads and writes flags                       | Neither sees the other's                                              | TC1 passes the two-tenant suite |
+| AC2 | A supplier user           | The flags of its own delivery are read or written | Nothing is visible and nothing is stored, as in every receiving table | TC2 is closed to suppliers      |
+| AC3 | A stored flag             | The app role updates or deletes it                | The database refuses                                                  | TC3 never changes a stored flag |
 
 ## RC9: Flag an issue on one package
 
@@ -179,7 +178,6 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Files:** `application/flag-package-issue.ts` (new), `application/read-goods-receipt.ts`, `api/receiving-depth.controller.ts`, `README.md`. The permission is the one of weighing a package
 - **Copy this:** `application/package-weighing.ts` for the command and `application/goods-receipt-photos.ts` for the photos
 - **After:** RC5, RC8
-- **Order against other work:** After #1553, which changes `read-goods-receipt.ts`.
 - **Out of scope:** Splitting a line, a claim, blocking the confirm.
 - **Size:** about 300 lines
 - **Review:** Usual review.
@@ -264,7 +262,7 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Files:** `src/modules/pack-source.ts`, `src/modules/ports.ts`, `src/modules/ports.spec.ts`
 - **Copy this:** How `packageWeightPackSchema` is loaded in the same files
 - **After:** RC5, RC6
-- **Order against other work:** `pack-source.ts` is also changed by #1457: the later one keeps both additions.
+- **Out of scope:** The words and the topic itself (RC5, RC6).
 - **Size:** about 70 lines
 - **Review:** Usual review.
 

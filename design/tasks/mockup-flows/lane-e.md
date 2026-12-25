@@ -54,7 +54,7 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Files:** `src/device/photo-camera.tsx` (new), `src/api/field-api.ts`, `src/index.ts`, their specs
 - **Copy this:** `src/device/barcode-camera.tsx`, and `core/purchasing/ui/upload-photo.ts` for the two calls
 - **After:** nothing in this plan
-- **Out of scope:** A new package: `takePictureAsync` of `expo-camera` is there. Photos kept for later (W6).
+- **Out of scope:** The field app takes no photo today: `expo-camera` only scans barcodes and `field-api.ts` has no upload, so both are new here. No new package is needed: `takePictureAsync` is part of `expo-camera`. The permission text of the app (FA15). Photos kept for later (W6).
 - **Size:** about 260 lines
 - **Review:** Usual review.
 
@@ -85,6 +85,25 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 | AC2 | A flag whose answer was lost | It is sent again                        | There is one flag                        | TC2 records a repeated flag once |
 | AC3 | A pack without reasons       | The card shows                          | The action is turned off with its reason | TC3 needs reasons                |
 
+## FA15: The field app says why it needs the camera
+
+- **Tag:** Phase 1. **Covers:** MOB-Receive; P05.
+- **Module:** `products/loomtiq/apps/mobile`
+- **Goal:** The permission text covers photos as well as labels.
+- **Contract:** None.
+- **Generator:** none
+- **Files:** `app.config.ts`, its spec
+- **Copy this:** The `expo-camera` entry as it is
+- **After:** nothing in this plan
+- **Out of scope:** Taking the photo (FA9, FA11). A new build of the app is a person's step.
+- **Size:** about 20 lines
+- **Review:** Usual review.
+
+| AC  | Given                 | When       | Then                                                        | Test                               |
+| --- | --------------------- | ---------- | ----------------------------------------------------------- | ---------------------------------- |
+| AC1 | The app configuration | It is read | The camera text names badges, labels and photos of packages | TC1 asks for the camera for photos |
+| AC2 | The app configuration | It is read | No other permission was added                               | TC2 asks for nothing else          |
+
 ## FA11: Handheld receiving: a photo with the flag
 
 - **Tag:** Phase 1. **Covers:** MOB-Receive; P05.
@@ -93,8 +112,8 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Contract:** RC4.
 - **Generator:** none
 - **Files:** `src/receive/flag-package.tsx` (from FA10), `src/receive/use-flag-package.ts` (from FA10), catalogue keys `floor.receive.flag.photo*`
-- **Copy this:** FA10
-- **After:** FA9, FA10
+- **Copy this:** `core/purchasing/ui/photo-picker.tsx` for the states of a photo, `src/receive/use-scan-sends.ts` for sending
+- **After:** FA9, FA10, FA15
 - **Out of scope:** A check on a real handheld stays with a person.
 - **Size:** about 180 lines
 - **Review:** Usual review.
@@ -115,6 +134,7 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Files:** `src/lookup/lookup-screen.tsx`, `src/lookup/stock-lines-card.tsx`, `src/lookup/use-read.ts`
 - **Copy this:** `src/lookup/place-card.tsx`
 - **After:** ST14
+- **Out of scope:** The history of a lot.
 - **Size:** about 130 lines
 - **Review:** Usual review.
 
@@ -134,6 +154,7 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Files:** `src/lookup/unit-card.tsx`, `src/lookup/use-read.ts`, catalogue keys `floor.lookup.result*`
 - **Copy this:** `src/lookup/stock-lines-card.tsx`
 - **After:** QA11
+- **Out of scope:** The single tests behind the figure.
 - **Size:** about 120 lines
 - **Review:** Usual review.
 
@@ -213,7 +234,7 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Contract:** Exists: `GET gate-passes/lookup`.
 - **Generator:** none
 - **Files:** `src/scan/scan-handling.tsx`, `src/scan/scan-route.ts`, catalogue keys `floor.home.scan*`
-- **Copy this:** `src/scan/scan-route.ts`
+- **Copy this:** `src/receive/delivery-picker.tsx`, which finds a delivery and opens receiving on it
 - **After:** nothing in this plan
 - **Out of scope:** A vehicle number or a packing list number typed by hand.
 - **Size:** about 170 lines
@@ -236,6 +257,7 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Files:** `src/gate/pass-list-screen.tsx` (new), `src/gate/use-pass-list.ts` (new), `src/navigation/built-routes.ts`, `src/navigation/routes.ts`, `src/home/home.tsx`, catalogue keys `floor.gate.list.*`
 - **Copy this:** `src/receive/delivery-picker.tsx`
 - **After:** GP5
+- **Order against other work:** After FA7, which changes the same `src/home/home.tsx`.
 - **Out of scope:** "To approve" (W1), a held vehicle (W4).
 - **Size:** about 300 lines
 - **Review:** Usual review.

@@ -30,7 +30,7 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Goal:** Inventory reads its hold reasons from a pack topic.
 - **Contract:** ST1.
 - **Generator:** `query` for the reasons
-- **Files:** `domain/hold-reasons-pack.ts` (new), `application/read-hold-reasons.ts` (new), `domain/index.ts`, `api/inventory.controller.ts`, `README.md`
+- **Files:** `domain/hold-reasons-pack.ts` (new), `domain/stock-states-pack.ts` (the topic joins `inventoryPackTopics`), `application/read-hold-reasons.ts` (new), `domain/index.ts`, `api/inventory.controller.ts`, `README.md`
 - **Copy this:** `domain/stock-count-pack.ts`, and `core/labelling/pack/label-reprint-reasons-topic.ts` with its read for the shape of a reason
 - **After:** ST1
 - **Out of scope:** Refusing unknown reasons in the posting.
@@ -73,7 +73,6 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Files:** `inventory/hold-reasons.json` (new), `i18n/en.json`, `CHANGELOG.md`, `pack.json` for the version
 - **Copy this:** `labelling/label-reprint-reasons.json`
 - **After:** ST2
-- **Order against other work:** After #1560, in the same `CHANGELOG.md`.
 - **Out of scope:** Any code. The reasons are examples until the client confirms them.
 - **Size:** about 40 lines
 - **Review:** Usual review.
@@ -93,7 +92,7 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Files:** `src/modules/pack-source.ts`, `src/modules/ports.ts`, `src/modules/ports.spec.ts`
 - **Copy this:** How `stockCountPackSchema` is loaded in the same files
 - **After:** ST2, ST3
-- **Order against other work:** `pack-source.ts` is also changed by #1457.
+- **Out of scope:** The words and the topic itself (ST2, ST3).
 - **Size:** about 60 lines
 - **Review:** Usual review.
 
@@ -112,7 +111,7 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Files:** `application/change-handling-unit-status.ts` (new), `application/post-status-change.ts` (reused, not changed in what it posts), `api/handling-unit.controller.ts`, `README.md`
 - **Copy this:** `application/move-handling-units.ts`
 - **After:** ST1
-- **Order against other work:** After #1549 and #1550, which change the posting files of a unit; before or after lane U's #1569, not beside it.
+- **Order against other work:** Not at the same time as lane U's #1569, which changes `application/post-status-change.ts`.
 - **Out of scope:** Holding part of a unit: unpack first, as for a move.
 - **Size:** about 330 lines
 - **Review:** An independent stock review, then **RBP reads it before it is merged**: it posts or frees stock.
@@ -137,7 +136,6 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Files:** `ui/stock-line-actions.tsx`, `ui/move-stock-dialog.tsx` (new), `ui/use-move-stock.ts` (new), stories, catalogue keys `inventory.detail.move*`
 - **Copy this:** `ui/use-put-away.ts` and `ui/use-place-search.ts`
 - **After:** nothing in this plan
-- **Order against other work:** After #1552, which changes the memory read API of the same screen.
 - **Out of scope:** Moving many lines at once.
 - **Size:** about 300 lines
 - **Review:** An independent stock review, then **RBP reads it before it is merged**: it posts or frees stock.
@@ -157,11 +155,11 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Goal:** A storekeeper puts stock on hold with a reason, and frees it again.
 - **Contract:** ST1. For loose stock the status command exists.
 - **Generator:** none
-- **Files:** `ui/stock-line-actions.tsx`, `ui/hold-stock-dialog.tsx` (new), `ui/use-hold-stock.ts` (new), stories, catalogue keys `inventory.detail.hold*`
+- **Files:** `ui/stock-line-actions.tsx`, `ui/hold-stock-dialog.tsx` (new), `ui/use-hold-stock.ts` (new), `ui/http-handling-unit-api.ts` (the hold of a unit), `ui/inventory-read-api.ts`, `ui/http-inventory-read-api.ts` and `ui/memory-inventory-read-api.ts` (the reasons), stories, catalogue keys `inventory.detail.hold*`
 - **Copy this:** `ui/use-put-away.ts` and `ui/place-rule-dialog.tsx`
 - **After:** ST5, ST6
 - **Out of scope:** Adjusting and scrapping (W1).
-- **Size:** about 300 lines
+- **Size:** about 350 lines
 - **Review:** An independent stock review, then **RBP reads it before it is merged**: it posts or frees stock.
 
 | AC  | Given                            | When                                         | Then                                                                             | Test                                  |
@@ -184,6 +182,7 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Files:** `ui/home-scan-box.tsx` (new), `ui/storekeeper-home.tsx`, stories, catalogue keys `inventory.home.scan*`
 - **Copy this:** `core/gate/ui/arrival-scan.tsx` for its states
 - **After:** nothing in this plan
+- **Out of scope:** Typing a name to search. Opening the page (ST32).
 - **Size:** about 170 lines
 - **Review:** Usual review.
 
@@ -225,6 +224,7 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Files:** `src/inventory-place-rules.ts`, `tests/`
 - **Copy this:** `putAwaySuggestionSchema` in the same file
 - **After:** nothing in this plan
+- **Out of scope:** The share itself: it is pack data (ST29, ST30).
 - **Size:** about 50 lines
 - **Review:** Usual review.
 
@@ -240,7 +240,7 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Goal:** The server names places above the share that the pack sets.
 - **Contract:** ST27.
 - **Generator:** `query` for the places
-- **Files:** `domain/place-zone.ts` (the pack schema gains an optional `nearlyFullPercent`), `application/read-nearly-full-places.ts` (new), `infra/suggestion-queries.ts`, `api/inventory.controller.ts`
+- **Files:** `domain/place-zone.ts` (the pack schema gains an optional `nearlyFullPercent`), `application/read-nearly-full-places.ts` (new), `infra/place-fill-queries.ts` (new) (units against capacity, which MG12 uses too), `api/inventory.controller.ts`
 - **Copy this:** `application/read-put-away-suggestions.ts`, which counts units against capacity
 - **After:** ST27
 - **Out of scope:** A limit in code.
@@ -261,7 +261,7 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Contract:** None: the topic of ST28.
 - **Generator:** none
 - **Files:** `inventory/place-zones.json`, `CHANGELOG.md`, `pack.json` for the version
-- **Copy this:** The same file as it is
+- **Copy this:** `inventory/allocation-policy.json` for a setting beside a list
 - **After:** ST28
 - **Out of scope:** Any code.
 - **Size:** about 15 lines
@@ -280,9 +280,8 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Contract:** None: the topic of ST28.
 - **Generator:** none
 - **Files:** `inventory/place-zones.json`, `CHANGELOG.md`, `pack.json` for the version
-- **Copy this:** The same file as it is
+- **Copy this:** `inventory/allocation-policy.json` for a setting beside a list
 - **After:** ST28
-- **Order against other work:** After #1560, in the same `CHANGELOG.md`.
 - **Out of scope:** Any code.
 - **Size:** about 15 lines
 - **Review:** Usual review.
@@ -302,6 +301,7 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Files:** `ui/watch-out-card.tsx`, `ui/use-home-work.ts`, the read API and its memory version, stories, catalogue keys `inventory.home.watch*`
 - **Copy this:** The quality hold alert in the same card
 - **After:** ST28
+- **Out of scope:** An action on the warning.
 - **Size:** about 130 lines
 - **Review:** Usual review.
 
@@ -320,7 +320,8 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Generator:** none
 - **Files:** `src/modules/inventory/home-page.tsx`, page spec
 - **Copy this:** `src/modules/inventory/stock-page.tsx` for a handler
-- **After:** ST25, ST26, ST31
+- **After:** ST25, ST26
+- **Out of scope:** The warning about full places (ST31): it needs nothing from the page.
 - **Size:** about 100 lines
 - **Review:** Usual review.
 
@@ -341,6 +342,7 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Copy this:** The filters of `stockListQuerySchema`
 - **After:** nothing in this plan
 - **Order against other work:** After #1563, which changes the same file.
+- **Out of scope:** Filtering by person or by place.
 - **Size:** about 50 lines
 - **Review:** Usual review.
 
@@ -379,20 +381,20 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Contract:** ST9. The transfer and return commands exist.
 - **Generator:** none
 - **Files:** `ui/movement-list.tsx`, `ui/new-movement-menu.tsx` (new), `ui/return-from-production-dialog.tsx` (new), `ui/find-stock-field.tsx` (new), stories, catalogue keys `inventory.movementList.*`
-- **Copy this:** The dialog of ST7
+- **Copy this:** `ui/use-put-away.ts` and `ui/place-rule-dialog.tsx`
 - **After:** ST7, ST10
 - **Order against other work:** After #1506, so that a return for an order goes one way only.
 - **Out of scope:** Adjust and scrap (W1). A return against a production order: lane P builds it (#1506).
 - **Size:** about 380 lines
 - **Review:** An independent stock review, then **RBP reads it before it is merged**: it posts or frees stock.
 
-| AC  | Given                                                                    | When                     | Then                                                          | Test                              |
-| --- | ------------------------------------------------------------------------ | ------------------------ | ------------------------------------------------------------- | --------------------------------- |
-| AC1 | A scanned or searched stock line                                         | "Bin transfer" is chosen | The dialog of ST7 opens with it                               | TC1 starts a transfer             |
-| AC2 | Stock at a production place                                              | "Return" is posted       | It is back in the chosen bin, in one movement                 | TC2 returns stock from production |
-| AC3 | "Disposal", "Adjustment", "Buyer-order transfer" and "Needs my approval" | The page shows           | Each is turned off with its reason                            | TC3 says what waits               |
-| AC4 | A type and a date                                                        | They are chosen          | The list follows and the host gets the filter for the address | TC4 filters the list              |
-| AC5 | "Cycle count"                                                            | It is chosen             | The counts page opens                                         | TC5 opens the counts              |
+| AC  | Given                                                                       | When                     | Then                                                          | Test                              |
+| --- | --------------------------------------------------------------------------- | ------------------------ | ------------------------------------------------------------- | --------------------------------- |
+| AC1 | A scanned or searched stock line                                            | "Bin transfer" is chosen | The dialog of ST7 opens with it                               | TC1 starts a transfer             |
+| AC2 | Stock at a production place                                                 | "Return" is posted       | It is back in the chosen bin, in one movement                 | TC2 returns stock from production |
+| AC3 | "Disposal", "Adjustment", "Customer-order transfer" and "Needs my approval" | The page shows           | Each is turned off with its reason                            | TC3 says what waits               |
+| AC4 | A type and a date                                                           | They are chosen          | The list follows and the host gets the filter for the address | TC4 filters the list              |
+| AC5 | "Cycle count"                                                               | It is chosen             | The counts page opens                                         | TC5 opens the counts              |
 
 ## ST12: Web page: the movement filters in the address
 
@@ -404,6 +406,7 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Files:** `src/modules/inventory/movements-page.tsx`, `src/modules/inventory/movement-list.spec.tsx`
 - **Copy this:** `src/modules/inventory/stock-page.tsx`
 - **After:** ST11
+- **Out of scope:** Any other filter than type and date.
 - **Size:** about 60 lines
 - **Review:** Usual review.
 
@@ -422,16 +425,15 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Files:** `src/inventory-stock-groups.ts` (new), `src/inventory-read.ts`, `src/index.ts`, `tests/`
 - **Copy this:** `src/inventory-read.ts`, the totals read
 - **After:** nothing in this plan
-- **Order against other work:** After #1541 (merged), in the same file.
-- **Out of scope:** Grouping by buyer order (W18).
+- **Out of scope:** Grouping by customer order (W18).
 - **Size:** about 110 lines
 - **Review:** Usual review.
 
-| AC  | Given                                                   | When         | Then                         | Test                             |
-| --- | ------------------------------------------------------- | ------------ | ---------------------------- | -------------------------------- |
-| AC1 | A group with two units of measure                       | It is parsed | It has one quantity for each | TC1 keeps units of measure apart |
-| AC2 | A stock list query with a lot                           | It is parsed | The lot is kept              | TC2 filters by lot               |
-| AC3 | A grouping that the contract lacks, such as buyer order | It is parsed | It is refused                | TC3 refuses an unknown grouping  |
+| AC  | Given                                                      | When         | Then                         | Test                             |
+| --- | ---------------------------------------------------------- | ------------ | ---------------------------- | -------------------------------- |
+| AC1 | A group with two units of measure                          | It is parsed | It has one quantity for each | TC1 keeps units of measure apart |
+| AC2 | A stock list query with a lot                              | It is parsed | The lot is kept              | TC2 filters by lot               |
+| AC3 | A grouping that the contract lacks, such as customer order | It is parsed | It is refused                | TC3 refuses an unknown grouping  |
 
 ## ST14: The stock list can be asked for one lot
 
@@ -443,7 +445,7 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Files:** `application/read-stock.ts`, `infra/stock-queries.ts`
 - **Copy this:** The item filter in the same query
 - **After:** ST13
-- **Order against other work:** After #1552, which reads the same queries.
+- **Out of scope:** The groups (ST15).
 - **Size:** about 70 lines
 - **Review:** Usual review.
 
@@ -462,7 +464,6 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Files:** `application/read-stock-groups.ts` (new), `infra/stock-group-queries.ts` (new), `api/inventory.controller.ts`
 - **Copy this:** `application/read-stock-totals.ts` and `infra/stock-totals-queries.ts`
 - **After:** ST13
-- **Order against other work:** After #1456 (item class on the item copy) and #1552 (pick order), which change the tables and queries it reads.
 - **Out of scope:** Raw SQL.
 - **Size:** about 300 lines
 - **Review:** Usual review.
@@ -484,6 +485,7 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Files:** `ui/stock-explorer.tsx`, `ui/stock-header-actions.tsx`, `ui/stock-group-table.tsx` (new), the read API and its memory version, stories, catalogue keys `inventory.stock.group*`
 - **Copy this:** `ui/stock-table.tsx`
 - **After:** ST15
+- **Out of scope:** Grouping by customer order (W18). Saved views (ST20).
 - **Size:** about 250 lines
 - **Review:** Usual review.
 
@@ -491,7 +493,7 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 | --- | --------------------------- | ----------------- | -------------------------------- | ------------------------------------- |
 | AC1 | The grouping "item and lot" | A group is opened | Its lines show                   | TC1 opens a group into its lines      |
 | AC2 | No grouping                 | The page shows    | It is as today                   | TC2 stays the same without a grouping |
-| AC3 | "Buyer order"               | The choice shows  | It is turned off with its reason | TC3 says why an order cannot group    |
+| AC3 | "Customer order"            | The choice shows  | It is turned off with its reason | TC3 says why an order cannot group    |
 
 ## ST17: Stock page: export
 
@@ -500,18 +502,18 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Goal:** A storekeeper exports every line that matches the filters.
 - **Contract:** Exists: the stock list read.
 - **Generator:** none
-- **Files:** `ui/stock-header-actions.tsx`, `ui/stock-export.ts` (new), stories, catalogue keys `inventory.stock.export*`
+- **Files:** `ui/stock-header-actions.tsx`, `ui/stock-export.ts` (new) (with the limit), stories, catalogue keys `inventory.stock.export*`
 - **Copy this:** `products/loomtiq/apps/web/src/modules/overview/executive-export.ts` and `platform/csv`
 - **After:** nothing in this plan
 - **Out of scope:** Excel files (section 2 of the plan).
 - **Size:** about 170 lines
 - **Review:** Usual review.
 
-| AC  | Given                                 | When              | Then                                | Test                            |
-| --- | ------------------------------------- | ----------------- | ----------------------------------- | ------------------------------- |
-| AC1 | 300 matching lines over several pages | They are exported | The file has all 300                | TC1 exports every matching line |
-| AC2 | More lines than the export limit      | The export starts | It stops with a message and no file | TC2 stops above the limit       |
-| AC3 | A name that starts with `=`           | It is exported    | A spreadsheet shows it as text      | TC3 never writes a formula      |
+| AC  | Given                                                                                        | When              | Then                                                            | Test                            |
+| --- | -------------------------------------------------------------------------------------------- | ----------------- | --------------------------------------------------------------- | ------------------------------- |
+| AC1 | 300 matching lines over several pages                                                        | They are exported | The file has all 300                                            | TC1 exports every matching line |
+| AC2 | 10,001 matching lines, one more than the limit of 10,000 (20 reads of 500, the largest page) | The export starts | It stops with a message that names the limit, and gives no file | TC2 stops above 10,000 lines    |
+| AC3 | A name that starts with `=`                                                                  | It is exported    | A spreadsheet shows it as text                                  | TC3 never writes a formula      |
 
 ## ST18: Contract: a person's saved stock views
 
@@ -543,6 +545,7 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Files:** `application/preferences.ts`, its tests
 - **Copy this:** `quickAccess` in the same file. No table and no migration: the row keeps its preferences as JSON
 - **After:** ST18
+- **Out of scope:** The page and its menu of views (ST20, ST21).
 - **Size:** about 70 lines
 - **Review:** Usual review.
 
@@ -582,6 +585,7 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Files:** `src/modules/inventory/stock-page.tsx`, `src/session/preferences.ts`, specs
 - **Copy this:** How the host reads `quickAccess`
 - **After:** ST19, ST20
+- **Out of scope:** Sharing a view with others.
 - **Size:** about 80 lines
 - **Review:** Usual review.
 
@@ -594,12 +598,13 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 
 - **Tag:** Mockup. **Covers:** INV-Allocation.
 - **Module:** `core/contracts`
-- **Goal:** The allocation board can be asked for the holds behind it.
+- **Goal:** The allocation board can be asked for the holds behind it, and each of its rows names the allocation policy that was used.
 - **Contract:** This task is the contract.
 - **Generator:** none
 - **Files:** `src/inventory-allocation-board.ts`, `src/index.ts`, `tests/`
 - **Copy this:** `allocationBoardRowSchema`
 - **After:** nothing in this plan
+- **Out of scope:** Releasing a hold: the command exists.
 - **Size:** about 70 lines
 - **Review:** Usual review.
 
@@ -612,13 +617,12 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 
 - **Tag:** Mockup. **Covers:** INV-Allocation.
 - **Module:** `core/inventory`
-- **Goal:** A planner sees which requests hold stock, oldest first.
+- **Goal:** A planner sees which requests hold stock, oldest first, and which policy allocated it.
 - **Contract:** ST22.
 - **Generator:** `query` for the holds
 - **Files:** `application/read-allocation-holds.ts` (new), `infra/allocation-board-queries.ts`, `api/allocation.controller.ts`
 - **Copy this:** `application/read-allocation-board.ts`
 - **After:** ST22
-- **Order against other work:** After #1548, which changes the same query file.
 - **Out of scope:** A fixed limit of days: the page shows the age and the planner judges.
 - **Size:** about 200 lines
 - **Review:** Usual review.
@@ -628,7 +632,8 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 | AC1 | Holds of three ages                | They are read           | The oldest is first, each with its days held on the branch's date | TC1 lists the oldest hold first        |
 | AC2 | A hold that was issued or released | The holds are read      | It is left out                                                    | TC2 lists open holds only              |
 | AC3 | An item                            | Its holds are asked for | Only they come back                                               | TC3 filters by item                    |
-| AC4 | 50 holds                           | They are read           | The number of statements is fixed                                 | TC4 reads a fixed number of statements |
+| AC4 | A row of the board                 | It is read              | It has the name of the policy that the pack gives                 | TC4 names the policy                   |
+| AC5 | 50 holds                           | They are read           | The number of statements is fixed                                 | TC5 reads a fixed number of statements |
 
 ## ST24: Allocation board: see and release a hold
 
@@ -640,7 +645,6 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Files:** `ui/allocation-holds-slot.tsx`, `ui/allocation-board-table.tsx`, `ui/use-release-hold.ts` (new), the material request API and its memory version, stories, catalogue keys `inventory.allocation.holds.*`
 - **Copy this:** `ui/use-allocate.ts`
 - **After:** ST23
-- **Order against other work:** After #1562, which changes `ui/allocation-board-table.tsx`.
 - **Out of scope:** Messages (W13).
 - **Size:** about 260 lines
 - **Review:** An independent stock review, then **RBP reads it before it is merged**: it posts or frees stock.
