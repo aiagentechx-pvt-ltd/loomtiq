@@ -1,9 +1,9 @@
 import { permissionKey } from '@loomtiq/auth';
 import {
+  movementResultSchema,
   reverseDocumentMovementCommandSchema,
-  reverseDocumentMovementResultSchema,
+  type MovementResult,
   type ReverseDocumentMovementCommand,
-  type ReverseDocumentMovementResult,
 } from '@loomtiq/contracts';
 import type { CommandDefinition } from '@loomtiq/write';
 import { reversalSave } from '../domain/permissions';
@@ -18,14 +18,14 @@ import type { ReverseMovementFactoryInput } from './reverse-movement';
  */
 export function reverseDocumentMovementCommand(
   factory: ReverseMovementFactoryInput,
-): CommandDefinition<ReverseDocumentMovementCommand, ReverseDocumentMovementResult> {
+): CommandDefinition<ReverseDocumentMovementCommand, MovementResult> {
   return {
     module: 'inventory',
     name: 'reverse_document_movement',
     permission: { kind: 'catalogue', key: permissionKey(reversalSave) },
     schema: reverseDocumentMovementCommandSchema,
     commandId: (input) => input.commandId,
-    resultSchema: reverseDocumentMovementResultSchema,
+    resultSchema: movementResultSchema,
     handle: async (session) => {
       const { input, scope } = session;
       assertBranchInScope(scope, factory.branchId);

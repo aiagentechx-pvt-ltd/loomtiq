@@ -371,8 +371,6 @@ export const movementResultSchema = z.object({
   lineIds: z.array(id),
 });
 
-export const reverseDocumentMovementResultSchema = movementResultSchema;
-
 /** After movementResultSchema. One entry per command line, in the command's order. */
 export const receiveResultSchema = movementResultSchema.extend({
   lines: z.array(
@@ -456,7 +454,6 @@ export type OpeningBalanceCommand = z.infer<typeof openingBalanceCommandSchema>;
 export type ProductionReportCommand = z.infer<typeof productionReportCommandSchema>;
 export type ReverseCommand = z.infer<typeof reverseCommandSchema>;
 export type ReverseDocumentMovementCommand = z.infer<typeof reverseDocumentMovementCommandSchema>;
-export type ReverseDocumentMovementResult = z.infer<typeof reverseDocumentMovementResultSchema>;
 export type MovementResult = z.infer<typeof movementResultSchema>;
 export type ReceiveResult = z.infer<typeof receiveResultSchema>;
 export type PlaceResult = z.infer<typeof placeResultSchema>;
