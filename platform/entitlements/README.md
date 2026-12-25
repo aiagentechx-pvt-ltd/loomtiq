@@ -2,7 +2,7 @@
 
 What a customer's plan allows, and the ledger of units in use ([ADR-0019](../../design/decisions/0019-plan-entitlements.md)). One Postgres schema, `entitlement`, with two tables. Both carry `tenant_id`, forced row-level security (`tenant` ownership) and the standard columns from `@loomtiq/db`. The package never imports a product and never reads a product table.
 
-- `entitlement`: one current row per tenant and product. It holds `plan_code`, `is_default`, `features` (opaque keys such as `core`, `food-ops`, `portals`), `limits` (resource kind to integer; a kind that is missing is unlimited), `valid_from`, `valid_to` (null is open-ended) and `state` (`active`, `suspended`, `expired`). A change is a new version of the row through `executeWrite`. The audit log keeps the history.
+- `entitlement`: one current row per tenant and product. It holds `plan_code`, `is_default`, `features` (opaque keys such as `core`, `food-ops`, `production`, `portals`), `limits` (resource kind to integer; a kind that is missing is unlimited), `valid_from`, `valid_to` (null is open-ended) and `state` (`active`, `suspended`, `expired`). A change is a new version of the row through `executeWrite`. The audit log keeps the history.
 - `allocation`: one row per unit in use (resource kind, subject, `allocated_at`, `released_at`, both the database's `now()`). A trigger refuses DELETE. A partial unique index allows one open row per tenant, product, kind and subject.
 
 ## Use (inside the caller's transaction)
