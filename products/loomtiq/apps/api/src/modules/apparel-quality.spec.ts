@@ -1,10 +1,11 @@
 import { fourPointMethod, fourPointParamsSchema } from '@loomtiq/fabric-inspection';
 import { createScoringRegistry, type ScoreResult, type ScoringRegistry } from '@loomtiq/quality';
 import { z } from 'zod';
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { DEFAULT_APPAREL_PACK_ROOT, loadQualityPack } from './pack-source';
+import { editedApparelPack } from './edited-pack-support';
+import { DEFAULT_EDITION } from './edition';
+import { loadQualityPack } from './pack-source';
 
 function registryWithFourPoint(): ScoringRegistry {
   const registry = createScoringRegistry();
@@ -21,15 +22,8 @@ describe('#963 apparel quality pack', () => {
 
   /** A copy of the apparel pack whose standards file has `was` replaced by `now`. */
   function apparelPackWithStandardsEdited(was: string, now: string): string {
-    const packRoot = mkdtempSync(join(tmpdir(), 'quality-pack-'));
+    const packRoot = editedApparelPack([{ file: 'quality/standards.json', was, now }]);
     packRoots.push(packRoot);
-    cpSync(DEFAULT_APPAREL_PACK_ROOT, packRoot, { recursive: true });
-    const filePath = join(packRoot, 'quality', 'standards.json');
-    const text = readFileSync(filePath, 'utf8');
-    if (!text.includes(was)) {
-      throw new Error(`The standards file has no ${was} to replace.`);
-    }
-    writeFileSync(filePath, text.replace(was, now));
     return packRoot;
   }
 
@@ -51,7 +45,7 @@ describe('#963 apparel quality pack', () => {
   it('#963 TC1 a standard carries the version of the pack it came from', () => {
     const { version } = z
       .object({ version: z.string() })
-      .parse(JSON.parse(readFileSync(join(DEFAULT_APPAREL_PACK_ROOT, 'pack.json'), 'utf8')));
+      .parse(JSON.parse(readFileSync(join(DEFAULT_EDITION.industry.root, 'pack.json'), 'utf8')));
 
     const pack = loadQualityPack(registryWithFourPoint());
 

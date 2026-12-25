@@ -1,12 +1,15 @@
 import { useState, type ReactNode } from 'react';
 import type { InspectionRun, InspectionStandard, InspectionUnitView } from '@loomtiq/contracts';
-import type { QualityInspectionApi } from '@loomtiq/quality/ui';
+import {
+  FinishLotButton,
+  type FinishLotButtonProps,
+  type QualityInspectionApi,
+} from '@loomtiq/quality/ui';
 import { Button, EmptyState, ErrorState, InlineAlert, LoadingState, Stack } from '@loomtiq/ui/form';
 import { PageFrame, UiKitProvider, useMessages, type Crumb } from '@loomtiq/ui/shell';
 import { AddDefectCard } from './add-defect-card';
 import { DefectsSoFarCard } from './defects-so-far-card';
 import { DefectsTable } from './defects-table';
-import { FinishLotButton, type FinishLotButtonProps } from './finish-lot-dialog';
 import { LotSoFarCard } from './lot-so-far-card';
 import { TabletDefectPad } from './tablet-defect-pad';
 import { UnitResultCard } from './unit-result-card';

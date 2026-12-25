@@ -17,7 +17,7 @@ export const materialRequestPaths = {
   cancel: '/v1/inventory/material-requests/cancel',
 } as const;
 
-/** open: still has open quantity. closed: every line issued. cancelled: raised then cancelled. */
+/** open: still has open quantity. closed: every line issued, or closed as done after a part issue. cancelled: raised then cancelled. */
 export const materialRequestStates = ['open', 'closed', 'cancelled'] as const;
 
 export const materialRequestMessages = {
@@ -92,6 +92,24 @@ export const cancelMaterialRequestResultSchema = z.object({
   version,
 });
 
+/**
+ * Closes a partly issued request as done. Only a nested command sends it; there is no route. Strict,
+ * because the reason on the freed holds is always `request_closed` and a caller's own would be lost.
+ */
+export const closeMaterialRequestCommandSchema = z.strictObject({
+  commandId,
+  materialRequestId: id,
+  /** The version the caller read. */
+  version,
+});
+
+export const closeMaterialRequestResultSchema = z.object({
+  commandId,
+  materialRequestId: id,
+  state: z.literal('closed'),
+  releasedReservationIds: z.array(id),
+});
+
 export const materialRequestListQuerySchema = z.object({
   state: z.enum(materialRequestStates).optional(),
   pageSize,
@@ -140,6 +158,8 @@ export type RaiseMaterialRequestCommand = z.infer<typeof raiseMaterialRequestCom
 export type RaiseMaterialRequestResult = z.infer<typeof raiseMaterialRequestResultSchema>;
 export type CancelMaterialRequestCommand = z.infer<typeof cancelMaterialRequestCommandSchema>;
 export type CancelMaterialRequestResult = z.infer<typeof cancelMaterialRequestResultSchema>;
+export type CloseMaterialRequestCommand = z.infer<typeof closeMaterialRequestCommandSchema>;
+export type CloseMaterialRequestResult = z.infer<typeof closeMaterialRequestResultSchema>;
 export type MaterialRequestListQuery = z.infer<typeof materialRequestListQuerySchema>;
 export type MaterialRequestRow = z.infer<typeof materialRequestRowSchema>;
 export type MaterialRequestPage = z.infer<typeof materialRequestPageSchema>;

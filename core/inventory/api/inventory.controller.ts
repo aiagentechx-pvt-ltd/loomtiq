@@ -19,6 +19,7 @@ import { createLocationCommand } from '../application/create-location';
 import type { InventoryReadPorts, InventoryReader } from '../application/read-deps';
 import { readHandlingUnit } from '../application/read-handling-unit';
 import { readLedger } from '../application/read-ledger';
+import { readLotInputs } from '../application/read-lot-inputs';
 import { readMovement } from '../application/read-movement';
 import { readMovements } from '../application/read-movements';
 import { readPutAwayQueue } from '../application/read-put-away-queue';
@@ -44,7 +45,7 @@ import {
   trackingPolicySave,
 } from '../domain/permissions';
 import type { InventoryDeps } from './deps';
-import { businessDateOf } from './read-session';
+import { businessDateOf, readPortsOf } from './read-session';
 import { routeOf, signedInWithBranch, type InventoryRequest } from './request';
 import { INVENTORY_DEPS } from './tokens';
 import { writeCaller, writePorts } from './write-session';
@@ -55,6 +56,8 @@ const HANDLING_UNIT_ROUTE = routeOf(inventoryReadPaths.handlingUnit).replace(
   '{handlingUnitId}',
   ':handlingUnitId',
 );
+
+const LOT_INPUTS_ROUTE = routeOf(inventoryReadPaths.lotInputs).replace('{lotId}', ':lotId');
 
 /** Inventory non-movement routes. Movement commands live on MovementController. */
 // Bound here, not only globally: in the full API every module registers a global
@@ -233,6 +236,16 @@ export class InventoryController {
     return { ['data']: view };
   }
 
+  @Get(LOT_INPUTS_ROUTE)
+  @RequirePermission(permissionKey(stockView))
+  async lotInputs(@Req() request: InventoryRequest, @Param('lotId') lotId: string) {
+    const inputs = await readLotInputs(reader(request, this.deps), lotId);
+    if (inputs === null) {
+      throw new NotFoundException();
+    }
+    return { ['data']: inputs };
+  }
+
   @Get(routeOf(inventoryReadPaths.scan))
   @RequirePermission(permissionKey(stockView))
   async scan(@Req() request: InventoryRequest, @Query() query: unknown) {
@@ -256,8 +269,7 @@ function reader(request: InventoryRequest, deps: InventoryDeps): InventoryReader
 
 function readPorts(deps: InventoryDeps): InventoryReadPorts {
   return {
-    unitCodes: deps.ports.unitCodes,
-    stockStates: deps.ports.stockStates,
+    ...readPortsOf(deps),
     ...(deps.ports.placeZones && { placeZones: deps.ports.placeZones }),
     ...(deps.ports.placeZoneLabels && { placeZoneLabels: deps.ports.placeZoneLabels }),
   };

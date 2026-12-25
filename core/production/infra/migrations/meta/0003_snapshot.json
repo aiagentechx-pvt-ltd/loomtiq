@@ -1,0 +1,1271 @@
+{
+  "id": "73fd9efb-7c37-420c-9259-20846517d672",
+  "prevId": "41578bc3-03a8-4c61-9885-5bb26609989d",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "production.recipe": {
+      "name": "recipe",
+      "schema": "production",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "output_item_id": {
+          "name": "output_item_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "output_variant_id": {
+          "name": "output_variant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "recipe_tenant_id_uk": {
+          "name": "recipe_tenant_id_uk",
+          "columns": [
+            "tenant_id",
+            "id"
+          ],
+          "nullsNotDistinct": false
+        },
+        "recipe_output_uk": {
+          "name": "recipe_output_uk",
+          "columns": [
+            "tenant_id",
+            "output_item_id",
+            "output_variant_id"
+          ],
+          "nullsNotDistinct": true
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "production.recipe_line": {
+      "name": "recipe_line",
+      "schema": "production",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "recipe_version_id": {
+          "name": "recipe_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "basis": {
+          "name": "basis",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "line_number": {
+          "name": "line_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "item_id": {
+          "name": "item_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "variant_id": {
+          "name": "variant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "stage": {
+          "name": "stage",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "quantity_value": {
+          "name": "quantity_value",
+          "type": "numeric(20, 6)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "quantity_unit": {
+          "name": "quantity_unit",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "percentage": {
+          "name": "percentage",
+          "type": "numeric(20, 6)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "is_balance": {
+          "name": "is_balance",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "under_percent": {
+          "name": "under_percent",
+          "type": "numeric(20, 6)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "over_percent": {
+          "name": "over_percent",
+          "type": "numeric(20, 6)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "link_attribute_key": {
+          "name": "link_attribute_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "link_rule": {
+          "name": "link_rule",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "recipe_line_balance_uidx": {
+          "name": "recipe_line_balance_uidx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "recipe_version_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"production\".\"recipe_line\".\"is_balance\"",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "recipe_line_version_fk": {
+          "name": "recipe_line_version_fk",
+          "tableFrom": "recipe_line",
+          "columnsFrom": [
+            "tenant_id",
+            "recipe_version_id",
+            "basis"
+          ],
+          "tableTo": "recipe_version",
+          "schemaTo": "production",
+          "columnsTo": [
+            "tenant_id",
+            "id",
+            "basis"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "recipe_line_number_uk": {
+          "name": "recipe_line_number_uk",
+          "columns": [
+            "tenant_id",
+            "recipe_version_id",
+            "line_number"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "recipe_line_number_chk": {
+          "name": "recipe_line_number_chk",
+          "value": "\"production\".\"recipe_line\".\"line_number\" >= 1"
+        },
+        "recipe_line_basis_chk": {
+          "name": "recipe_line_basis_chk",
+          "value": "(\"production\".\"recipe_line\".\"basis\" = 'by_quantity' and \"production\".\"recipe_line\".\"quantity_value\" is not null and \"production\".\"recipe_line\".\"quantity_unit\" is not null and \"production\".\"recipe_line\".\"percentage\" is null and not \"production\".\"recipe_line\".\"is_balance\") or (\"production\".\"recipe_line\".\"basis\" = 'by_percentage' and \"production\".\"recipe_line\".\"percentage\" is not null and \"production\".\"recipe_line\".\"quantity_value\" is null and \"production\".\"recipe_line\".\"quantity_unit\" is null)"
+        },
+        "recipe_line_quantity_chk": {
+          "name": "recipe_line_quantity_chk",
+          "value": "\"production\".\"recipe_line\".\"quantity_value\" > 0"
+        },
+        "recipe_line_quantity_unit_chk": {
+          "name": "recipe_line_quantity_unit_chk",
+          "value": "\"production\".\"recipe_line\".\"quantity_unit\" ~ '^[A-Za-z0-9]{1,10}$'"
+        },
+        "recipe_line_percentage_chk": {
+          "name": "recipe_line_percentage_chk",
+          "value": "\"production\".\"recipe_line\".\"percentage\" > 0 and \"production\".\"recipe_line\".\"percentage\" <= 100"
+        },
+        "recipe_line_tolerance_chk": {
+          "name": "recipe_line_tolerance_chk",
+          "value": "\"production\".\"recipe_line\".\"under_percent\" between 0 and 100 and \"production\".\"recipe_line\".\"over_percent\" >= 0"
+        },
+        "recipe_line_stage_chk": {
+          "name": "recipe_line_stage_chk",
+          "value": "char_length(\"production\".\"recipe_line\".\"stage\") between 1 and 80"
+        },
+        "recipe_line_link_chk": {
+          "name": "recipe_line_link_chk",
+          "value": "(\"production\".\"recipe_line\".\"link_attribute_key\" is null) = (\"production\".\"recipe_line\".\"link_rule\" is null)"
+        },
+        "recipe_line_link_attribute_key_chk": {
+          "name": "recipe_line_link_attribute_key_chk",
+          "value": "\"production\".\"recipe_line\".\"link_attribute_key\" ~ '^[a-z0-9_]{1,40}$'"
+        },
+        "recipe_line_link_rule_chk": {
+          "name": "recipe_line_link_rule_chk",
+          "value": "\"production\".\"recipe_line\".\"link_rule\" in ('multiply', 'divide')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "production.recipe_output": {
+      "name": "recipe_output",
+      "schema": "production",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "recipe_version_id": {
+          "name": "recipe_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "basis": {
+          "name": "basis",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "output_number": {
+          "name": "output_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "item_id": {
+          "name": "item_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "variant_id": {
+          "name": "variant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "expected_percent": {
+          "name": "expected_percent",
+          "type": "numeric(20, 6)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "expected_value": {
+          "name": "expected_value",
+          "type": "numeric(20, 6)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "expected_unit": {
+          "name": "expected_unit",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "recipe_output_main_uidx": {
+          "name": "recipe_output_main_uidx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "recipe_version_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"production\".\"recipe_output\".\"role\" = 'main'",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "recipe_output_version_fk": {
+          "name": "recipe_output_version_fk",
+          "tableFrom": "recipe_output",
+          "columnsFrom": [
+            "tenant_id",
+            "recipe_version_id",
+            "basis"
+          ],
+          "tableTo": "recipe_version",
+          "schemaTo": "production",
+          "columnsTo": [
+            "tenant_id",
+            "id",
+            "basis"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "recipe_output_number_uk": {
+          "name": "recipe_output_number_uk",
+          "columns": [
+            "tenant_id",
+            "recipe_version_id",
+            "output_number"
+          ],
+          "nullsNotDistinct": false
+        },
+        "recipe_output_item_uk": {
+          "name": "recipe_output_item_uk",
+          "columns": [
+            "tenant_id",
+            "recipe_version_id",
+            "item_id",
+            "variant_id"
+          ],
+          "nullsNotDistinct": true
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "recipe_output_number_chk": {
+          "name": "recipe_output_number_chk",
+          "value": "\"production\".\"recipe_output\".\"output_number\" >= 1"
+        },
+        "recipe_output_role_chk": {
+          "name": "recipe_output_role_chk",
+          "value": "\"production\".\"recipe_output\".\"role\" in ('main', 'co_product', 'by_product')"
+        },
+        "recipe_output_expected_chk": {
+          "name": "recipe_output_expected_chk",
+          "value": "(\"production\".\"recipe_output\".\"expected_percent\" is not null and \"production\".\"recipe_output\".\"expected_value\" is null and \"production\".\"recipe_output\".\"expected_unit\" is null) or (\"production\".\"recipe_output\".\"basis\" = 'by_quantity' and \"production\".\"recipe_output\".\"expected_percent\" is null and \"production\".\"recipe_output\".\"expected_value\" is not null and \"production\".\"recipe_output\".\"expected_unit\" is not null)"
+        },
+        "recipe_output_expected_percent_chk": {
+          "name": "recipe_output_expected_percent_chk",
+          "value": "\"production\".\"recipe_output\".\"expected_percent\" > 0"
+        },
+        "recipe_output_expected_value_chk": {
+          "name": "recipe_output_expected_value_chk",
+          "value": "\"production\".\"recipe_output\".\"expected_value\" > 0"
+        },
+        "recipe_output_expected_unit_chk": {
+          "name": "recipe_output_expected_unit_chk",
+          "value": "\"production\".\"recipe_output\".\"expected_unit\" ~ '^[A-Za-z0-9]{1,10}$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "production.recipe_version": {
+      "name": "recipe_version",
+      "schema": "production",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "recipe_id": {
+          "name": "recipe_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version_number": {
+          "name": "version_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "basis": {
+          "name": "basis",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "batch_quantity": {
+          "name": "batch_quantity",
+          "type": "numeric(20, 6)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "batch_unit": {
+          "name": "batch_unit",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by_name": {
+          "name": "created_by_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "recipe_version_status_idx": {
+          "name": "recipe_version_status_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "recipe_version_recipe_fk": {
+          "name": "recipe_version_recipe_fk",
+          "tableFrom": "recipe_version",
+          "columnsFrom": [
+            "tenant_id",
+            "recipe_id"
+          ],
+          "tableTo": "recipe",
+          "schemaTo": "production",
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "recipe_version_number_uk": {
+          "name": "recipe_version_number_uk",
+          "columns": [
+            "tenant_id",
+            "recipe_id",
+            "version_number"
+          ],
+          "nullsNotDistinct": false
+        },
+        "recipe_version_tenant_id_uk": {
+          "name": "recipe_version_tenant_id_uk",
+          "columns": [
+            "tenant_id",
+            "id"
+          ],
+          "nullsNotDistinct": false
+        },
+        "recipe_version_tenant_id_basis_uk": {
+          "name": "recipe_version_tenant_id_basis_uk",
+          "columns": [
+            "tenant_id",
+            "id",
+            "basis"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "recipe_version_number_chk": {
+          "name": "recipe_version_number_chk",
+          "value": "\"production\".\"recipe_version\".\"version_number\" >= 1"
+        },
+        "recipe_version_basis_chk": {
+          "name": "recipe_version_basis_chk",
+          "value": "\"production\".\"recipe_version\".\"basis\" in ('by_quantity', 'by_percentage')"
+        },
+        "recipe_version_status_chk": {
+          "name": "recipe_version_status_chk",
+          "value": "\"production\".\"recipe_version\".\"status\" in ('draft', 'published', 'retired')"
+        },
+        "recipe_version_batch_chk": {
+          "name": "recipe_version_batch_chk",
+          "value": "(\"production\".\"recipe_version\".\"basis\" = 'by_quantity') = (\"production\".\"recipe_version\".\"batch_quantity\" is not null)"
+        },
+        "recipe_version_batch_quantity_chk": {
+          "name": "recipe_version_batch_quantity_chk",
+          "value": "\"production\".\"recipe_version\".\"batch_quantity\" > 0"
+        },
+        "recipe_version_batch_unit_chk": {
+          "name": "recipe_version_batch_unit_chk",
+          "value": "\"production\".\"recipe_version\".\"batch_unit\" ~ '^[A-Za-z0-9]{1,10}$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "production.production_order": {
+      "name": "production_order",
+      "schema": "production",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "branch_id": {
+          "name": "branch_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "number": {
+          "name": "number",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "item_id": {
+          "name": "item_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "variant_id": {
+          "name": "variant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "quantity_value": {
+          "name": "quantity_value",
+          "type": "numeric(20, 6)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "quantity_unit": {
+          "name": "quantity_unit",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "production_place_id": {
+          "name": "production_place_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "needed_by": {
+          "name": "needed_by",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "recipe_version_id": {
+          "name": "recipe_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "material_request_id": {
+          "name": "material_request_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "production_order_status_idx": {
+          "name": "production_order_status_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "branch_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "needed_by",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "production_order_recipe_version_fk": {
+          "name": "production_order_recipe_version_fk",
+          "tableFrom": "production_order",
+          "columnsFrom": [
+            "tenant_id",
+            "recipe_version_id"
+          ],
+          "tableTo": "recipe_version",
+          "schemaTo": "production",
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "production_order_tenant_branch_id_uk": {
+          "name": "production_order_tenant_branch_id_uk",
+          "columns": [
+            "tenant_id",
+            "branch_id",
+            "id"
+          ],
+          "nullsNotDistinct": false
+        },
+        "production_order_number_uk": {
+          "name": "production_order_number_uk",
+          "columns": [
+            "tenant_id",
+            "number"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "production_order_status_chk": {
+          "name": "production_order_status_chk",
+          "value": "\"production\".\"production_order\".\"status\" in ('draft', 'released', 'in_progress', 'completed', 'closed', 'cancelled')"
+        },
+        "production_order_number_chk": {
+          "name": "production_order_number_chk",
+          "value": "case \"production\".\"production_order\".\"status\" when 'draft' then \"production\".\"production_order\".\"number\" is null when 'cancelled' then true else \"production\".\"production_order\".\"number\" is not null end"
+        },
+        "production_order_number_length_chk": {
+          "name": "production_order_number_length_chk",
+          "value": "char_length(\"production\".\"production_order\".\"number\") between 1 and 100"
+        },
+        "production_order_quantity_chk": {
+          "name": "production_order_quantity_chk",
+          "value": "\"production\".\"production_order\".\"quantity_value\" > 0"
+        },
+        "production_order_quantity_unit_chk": {
+          "name": "production_order_quantity_unit_chk",
+          "value": "\"production\".\"production_order\".\"quantity_unit\" ~ '^[A-Za-z0-9]{1,10}$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "production.production_order_line": {
+      "name": "production_order_line",
+      "schema": "production",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "branch_id": {
+          "name": "branch_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "order_id": {
+          "name": "order_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "line_number": {
+          "name": "line_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "packed_output_number": {
+          "name": "packed_output_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "item_id": {
+          "name": "item_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "variant_id": {
+          "name": "variant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "stage": {
+          "name": "stage",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "is_extra": {
+          "name": "is_extra",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "extra_reason_code": {
+          "name": "extra_reason_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "exact_value": {
+          "name": "exact_value",
+          "type": "numeric(28, 14)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "exact_unit": {
+          "name": "exact_unit",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rounded_value": {
+          "name": "rounded_value",
+          "type": "numeric(20, 6)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "base_unit": {
+          "name": "base_unit",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "residue_value": {
+          "name": "residue_value",
+          "type": "numeric(28, 14)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "residue_unit": {
+          "name": "residue_unit",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "under_percent": {
+          "name": "under_percent",
+          "type": "numeric(20, 6)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "over_percent": {
+          "name": "over_percent",
+          "type": "numeric(20, 6)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "link_attribute_key": {
+          "name": "link_attribute_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "link_rule": {
+          "name": "link_rule",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "finished_at": {
+          "name": "finished_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "finished_by_id": {
+          "name": "finished_by_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "finished_by_name": {
+          "name": "finished_by_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "production_order_line_residue_uidx": {
+          "name": "production_order_line_residue_uidx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "order_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"production\".\"production_order_line\".\"residue_value\" is not null",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "production_order_line_order_fk": {
+          "name": "production_order_line_order_fk",
+          "tableFrom": "production_order_line",
+          "columnsFrom": [
+            "tenant_id",
+            "branch_id",
+            "order_id"
+          ],
+          "tableTo": "production_order",
+          "schemaTo": "production",
+          "columnsTo": [
+            "tenant_id",
+            "branch_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "production_order_line_order_id_uk": {
+          "name": "production_order_line_order_id_uk",
+          "columns": [
+            "tenant_id",
+            "branch_id",
+            "order_id",
+            "id"
+          ],
+          "nullsNotDistinct": false
+        },
+        "production_order_line_number_uk": {
+          "name": "production_order_line_number_uk",
+          "columns": [
+            "tenant_id",
+            "order_id",
+            "line_number"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "production_order_line_number_chk": {
+          "name": "production_order_line_number_chk",
+          "value": "\"production\".\"production_order_line\".\"line_number\" >= 1"
+        },
+        "production_order_line_packed_output_chk": {
+          "name": "production_order_line_packed_output_chk",
+          "value": "\"production\".\"production_order_line\".\"packed_output_number\" >= 1"
+        },
+        "production_order_line_stage_chk": {
+          "name": "production_order_line_stage_chk",
+          "value": "char_length(\"production\".\"production_order_line\".\"stage\") between 1 and 80"
+        },
+        "production_order_line_extra_chk": {
+          "name": "production_order_line_extra_chk",
+          "value": "\"production\".\"production_order_line\".\"is_extra\" = (\"production\".\"production_order_line\".\"extra_reason_code\" is not null)"
+        },
+        "production_order_line_extra_reason_chk": {
+          "name": "production_order_line_extra_reason_chk",
+          "value": "\"production\".\"production_order_line\".\"extra_reason_code\" ~ '^[a-z0-9_]{1,40}$'"
+        },
+        "production_order_line_exact_chk": {
+          "name": "production_order_line_exact_chk",
+          "value": "\"production\".\"production_order_line\".\"exact_value\" > 0"
+        },
+        "production_order_line_exact_unit_chk": {
+          "name": "production_order_line_exact_unit_chk",
+          "value": "\"production\".\"production_order_line\".\"exact_unit\" ~ '^[A-Za-z0-9]{1,10}$'"
+        },
+        "production_order_line_rounded_chk": {
+          "name": "production_order_line_rounded_chk",
+          "value": "\"production\".\"production_order_line\".\"rounded_value\" >= 0"
+        },
+        "production_order_line_base_unit_chk": {
+          "name": "production_order_line_base_unit_chk",
+          "value": "\"production\".\"production_order_line\".\"base_unit\" ~ '^[A-Za-z0-9]{1,10}$'"
+        },
+        "production_order_line_residue_chk": {
+          "name": "production_order_line_residue_chk",
+          "value": "(\"production\".\"production_order_line\".\"residue_value\" is null) = (\"production\".\"production_order_line\".\"residue_unit\" is null)"
+        },
+        "production_order_line_residue_unit_chk": {
+          "name": "production_order_line_residue_unit_chk",
+          "value": "\"production\".\"production_order_line\".\"residue_unit\" ~ '^[A-Za-z0-9]{1,10}$'"
+        },
+        "production_order_line_tolerance_chk": {
+          "name": "production_order_line_tolerance_chk",
+          "value": "\"production\".\"production_order_line\".\"under_percent\" between 0 and 100 and \"production\".\"production_order_line\".\"over_percent\" >= 0"
+        },
+        "production_order_line_link_chk": {
+          "name": "production_order_line_link_chk",
+          "value": "(\"production\".\"production_order_line\".\"link_attribute_key\" is null) = (\"production\".\"production_order_line\".\"link_rule\" is null)"
+        },
+        "production_order_line_linked_chk": {
+          "name": "production_order_line_linked_chk",
+          "value": "(\"production\".\"production_order_line\".\"link_attribute_key\" is not null) = (\"production\".\"production_order_line\".\"rounded_value\" is null)"
+        },
+        "production_order_line_link_attribute_key_chk": {
+          "name": "production_order_line_link_attribute_key_chk",
+          "value": "\"production\".\"production_order_line\".\"link_attribute_key\" ~ '^[a-z0-9_]{1,40}$'"
+        },
+        "production_order_line_link_rule_chk": {
+          "name": "production_order_line_link_rule_chk",
+          "value": "\"production\".\"production_order_line\".\"link_rule\" in ('multiply', 'divide')"
+        },
+        "production_order_line_finished_chk": {
+          "name": "production_order_line_finished_chk",
+          "value": "(\"production\".\"production_order_line\".\"finished_at\" is null) = (\"production\".\"production_order_line\".\"finished_by_id\" is null) and (\"production\".\"production_order_line\".\"finished_at\" is null) = (\"production\".\"production_order_line\".\"finished_by_name\" is null)"
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {
+    "production": "production"
+  },
+  "views": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

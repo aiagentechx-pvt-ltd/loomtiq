@@ -124,10 +124,13 @@ Generate each secret on a workstation with the age key, per the infra deployment
 | `FILE_STORAGE_PATH`             | `/var/lib/loomtiq/files`                                                                     |
 | `FILE_UPLOAD_SIGNING_KEY`       | from `LOOMTIQ_FILE_UPLOAD_SIGNING_KEY`                                                       |
 | `PRINT_ALLOWED_NETWORKS`        | the printers' IPv4 ranges, such as `192.168.10.0/24`; empty (the default) turns printing off |
+| `EDITION`                       | the industry and country templates, such as `apparel`; empty (the default) means `apparel`   |
 
 loomtiq does not use Redis.
 
 **Label printing (ADR-0033 D3, D9).** `PRINT_ALLOWED_NETWORKS` lists the ranges the label printers sit in, comma-separated, and no range wider than a /8. The API container also needs a network route to each printer on TCP port 9100: on the premises, or by a site VPN to the droplet. Without the route a print answers `printer_unreachable`. A relay is not built and needs its own decision.
+
+**Edition (ADR-0035).** An apparel deployment needs no `EDITION`. A deployment for another industry sets it before its first start: without it, the API starts as apparel, and only the log line `edition: ...` shows it. Changing the industry of a deployment that holds stock is not supported.
 
 **IAM container** (schema: `platform/iam/src/env.ts`)
 
