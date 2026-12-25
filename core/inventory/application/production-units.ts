@@ -41,9 +41,13 @@ export async function resolveProducedLotsAndUnits(
       input.produced.map((line) => line.itemId),
     ),
   };
-  const lotSession = { tx, stamp, linesField: PRODUCED_FIELD };
-  const lots = await resolveInboundLots(lotSession, tracking, input.produced);
-  const unitSession = { ...lotSession, branchId: context.branchId };
+  const lineSession = { tx, stamp, linesField: PRODUCED_FIELD };
+  const lots = await resolveInboundLots(
+    { ...lineSession, inflow: { kind: 'production' } },
+    tracking,
+    input.produced,
+  );
+  const unitSession = { ...lineSession, branchId: context.branchId };
   const units = await resolveInboundUnits(unitSession, tracking, input.produced);
   return { ...lots, ...units };
 }

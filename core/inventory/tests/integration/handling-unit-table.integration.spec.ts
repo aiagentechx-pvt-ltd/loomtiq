@@ -306,6 +306,7 @@ describe('inventory handling unit table', () => {
             originLotCode: null,
             manufactureDate: null,
             expiryDate: null,
+            expirySource: null,
             retestDate: null,
           } satisfies LotToStore,
         ]);

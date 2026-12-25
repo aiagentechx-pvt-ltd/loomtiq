@@ -18,8 +18,18 @@ import {
   appendAttributeValues,
   type AttributeValueToAppend,
 } from '../infra/attribute-value-repository';
-import { findOrCreateLots, type LotToStore, type StoredLot } from '../infra/lot-repository';
-import type { TrackingDimensions } from '../infra/tracking-policy-repository';
+import { findOrCreateLots, type StoredLot } from '../infra/lot-repository';
+import {
+  findLifeRulesForItems,
+  type LifeRules,
+  type TrackingDimensions,
+} from '../infra/tracking-policy-repository';
+import {
+  lotToStore,
+  needsExpiryDate,
+  refuseDifferentFacts,
+  type LotInflow,
+} from './inbound-lot-facts';
 import { refuseWith } from './line-support';
 
 const UNTRACKED: TrackingDimensions = {
@@ -28,18 +38,8 @@ const UNTRACKED: TrackingDimensions = {
   handlingUnitTracked: false,
 };
 
-const STATED_LOT_FACTS = [
-  'originPartyId',
-  'originLotCode',
-  'manufactureDate',
-  'expiryDate',
-  'retestDate',
-] as const;
-
 /** The command array a refusal names unless the posting says otherwise. */
 export const DEFAULT_LINES_FIELD = 'lines';
-
-type StatedLotFact = (typeof STATED_LOT_FACTS)[number];
 
 /** A receipt, opening or produced line, as far as lot resolution needs to see it. */
 interface InboundLotLine {
@@ -70,6 +70,7 @@ export function lotIdOf(lotIds: readonly (string | null)[], index: number): stri
 interface LotSession {
   readonly tx: AppDatabase;
   readonly stamp: WriteStamp;
+  readonly inflow: LotInflow;
   /** The command array the lines come from, for refusal fields; `lines` unless stated. */
   readonly linesField?: string;
 }
@@ -84,6 +85,8 @@ export interface InboundTracking {
 interface LotChecks {
   readonly policies: ReadonlyMap<string, TrackingDimensions>;
   readonly definitions: readonly AttributeDefinition[];
+  readonly lifeRules: ReadonlyMap<string, LifeRules>;
+  readonly inflow: LotInflow;
   readonly linesField: string;
 }
 
@@ -99,15 +102,33 @@ export async function resolveInboundLots(
   const checks: LotChecks = {
     policies: tracking.policies,
     definitions: tracking.definitions.attributes,
+    lifeRules: await findLifeRulesForItems(session.tx, itemIdsWithLot(lines)),
+    inflow: session.inflow,
     linesField: session.linesField ?? DEFAULT_LINES_FIELD,
   };
   refuseInboundLotShape(lines, checks);
-  const stored = await findOrCreateLots(session.tx, session.stamp, lotsToStore(lines));
-  refuseJoinedLotFacts(lines, stored, checks.linesField);
+  const newLots = lines.flatMap(({ itemId, lot }) =>
+    lot === undefined
+      ? []
+      : [
+          lotToStore({
+            itemId,
+            lot,
+            lifeRules: checks.lifeRules.get(itemId),
+            inflow: checks.inflow,
+          }),
+        ],
+  );
+  const stored = await findOrCreateLots(session.tx, session.stamp, newLots);
+  refuseStoredLotFacts(lines, stored, checks);
   refuseMissingRequiredAttributes(lines, stored, checks);
   const lotIds = lotIdsOf(lines, stored);
   await appendAttributeValues(session.tx, session.stamp, attributeRows(lines, lotIds, checks));
   return { lotIds, lotsMade: madeLots(stored) };
+}
+
+function itemIdsWithLot(lines: readonly InboundLotLine[]): string[] {
+  return lines.flatMap((line) => (line.lot === undefined ? [] : [line.itemId]));
 }
 
 export function policyOf(
@@ -126,7 +147,7 @@ function refuseInboundLotShape(
     const policy = policyOf(policies, line.itemId);
     refuseLotPresence(field, line, policy);
     if (line.lot !== undefined) {
-      refuseLotFacts(field, line.lot, policy);
+      refuseOriginParty(field, line.lot);
       refuseBadAttributes(field, definitions, line.lot);
     }
   }
@@ -141,16 +162,13 @@ function refuseLotPresence(field: string, line: InboundLotLine, policy: Tracking
   }
 }
 
-function refuseLotFacts(field: string, lot: LotInput, policy: TrackingDimensions): void {
+function refuseOriginParty(field: string, lot: LotInput): void {
   if (lot.originPartyId !== null) {
     refuseWith(
       inventoryCommandErrors.notSupportedYet,
       `${field}.lot.originPartyId`,
       lot.originPartyId,
     );
-  }
-  if (policy.expiryRequired && lot.expiryDate === null) {
-    refuseWith(trackingErrors.expiryRequired, `${field}.lot.expiryDate`, lot.code);
   }
 }
 
@@ -197,24 +215,6 @@ function refuseBadAttributes(
   );
 }
 
-function lotsToStore(lines: readonly InboundLotLine[]): LotToStore[] {
-  return lines.flatMap((line) =>
-    line.lot === undefined ? [] : [lotToStore(line.itemId, line.lot)],
-  );
-}
-
-function lotToStore(itemId: string, lot: LotInput): LotToStore {
-  return {
-    itemId,
-    code: lot.code,
-    originPartyId: lot.originPartyId,
-    originLotCode: lot.originLotCode,
-    manufactureDate: lot.manufactureDate,
-    expiryDate: lot.expiryDate,
-    retestDate: lot.retestDate,
-  };
-}
-
 function requireStored(
   stored: ReadonlyMap<string, ReadonlyMap<string, StoredLot>>,
   itemId: string,
@@ -227,35 +227,29 @@ function requireStored(
   return found;
 }
 
-function refuseJoinedLotFacts(
+/** Checked on the stored lot, so a line that joins a lot with an expiry date need not state one. */
+function refuseStoredLotFacts(
   lines: readonly InboundLotLine[],
   stored: ReadonlyMap<string, ReadonlyMap<string, StoredLot>>,
-  linesField: string,
+  { policies, lifeRules, inflow, linesField }: LotChecks,
 ): void {
   for (const [index, line] of lines.entries()) {
     if (line.lot === undefined) {
       continue;
     }
-    refuseDifferentFacts(
-      `${linesField}.${index}.lot`,
-      line.lot,
-      requireStored(stored, line.itemId, line.lot.code),
-    );
-  }
-}
-
-function refuseDifferentFacts(field: string, stated: LotInput, stored: StoredLot): void {
-  for (const fact of STATED_LOT_FACTS) {
-    const statedValue = stated[fact];
-    if (statedValue === null || statedValue === storedFact(stored, fact)) {
-      continue;
+    const field = `${linesField}.${index}.lot`;
+    const storedLot = requireStored(stored, line.itemId, line.lot.code);
+    refuseDifferentFacts(field, line.lot, storedLot);
+    const { expiryRequired } = policyOf(policies, line.itemId);
+    const needsExpiry = needsExpiryDate({
+      expiryRequired,
+      lifeRules: lifeRules.get(line.itemId),
+      inflow,
+    });
+    if (needsExpiry && storedLot.expiryDate === null) {
+      refuseWith(trackingErrors.expiryRequired, `${field}.expiryDate`, line.lot.code);
     }
-    refuseWith(trackingErrors.lotMismatch, `${field}.${fact}`, statedValue);
   }
-}
-
-function storedFact(stored: StoredLot, fact: StatedLotFact): string | null {
-  return stored[fact];
 }
 
 function refuseMissingRequiredAttributes(
