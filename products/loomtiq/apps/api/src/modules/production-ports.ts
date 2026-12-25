@@ -126,6 +126,7 @@ const stockAwaitingInspection: Port<'stockAwaitingInspection'> = async (tx, aske
   const unitCodes = await readUnitCodes(tx, [...new Set(found.map((stock) => stock.baseUnitId))]);
   return found.map(({ onHand, baseUnitId, ...stock }) => ({
     ...stock,
+    // Adding zero drops the zeros at the end: 5.500000 is stored, 5.5 is shown.
     onHand: { value: addDecimal(onHand, '0'), unit: unitCodeOf(unitCodes, baseUnitId) },
   }));
 };
@@ -275,7 +276,7 @@ function stockCommands(ports: InventoryHttpPorts) {
   } satisfies ProductionPorts;
 }
 
-/** Not one is optional here, so a port that is not wired fails the type check. The app adds the business date. */
+/** Every port is required here, so one that is not wired fails the type check. `AppModule` adds `businessDateOf`. */
 type EveryPort = Omit<Required<ProductionPorts>, 'businessDateOf'>;
 
 /**

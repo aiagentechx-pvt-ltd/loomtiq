@@ -27,7 +27,7 @@ import {
 
 type ProductionHost = ReturnType<typeof useInspectionHost>;
 
-const MATERIAL_CODE = 'BTN-SHELL-01';
+export const MATERIAL_CODE = 'BTN-SHELL-01';
 export const SHIRT_CODE = 'TEE-CREW-01';
 const PIECE = 'H87';
 export const pieces = (value: string) => ({ value, unit: PIECE });

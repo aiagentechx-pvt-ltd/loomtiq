@@ -1,7 +1,12 @@
 import 'reflect-metadata';
 import {
+  inventoryCommandPaths,
+  inventoryMovementPaths,
   productionFloorPaths,
   productionOrderPaths,
+  qualityCommandPaths,
+  qualityReadPaths,
+  trackingCommandPaths,
   type WorklistPage,
   type OrderLineResult,
   type ProductionOrderStatusResult,
@@ -18,6 +23,7 @@ import { locationIdOf, useInspectionHost, type InspectionShift } from './inspect
 import {
   dispenseBody,
   itemIdOf,
+  MATERIAL_CODE,
   pieces,
   productionSteps,
   SHIRT_CODE,
@@ -29,7 +35,7 @@ const database = useTestDatabase();
 /** Not after today at any branch, whatever its time zone. */
 const LONG_AGO = '2026-01-01';
 const EXTRA_REASON = 'correction';
-/** Two items of the demo that are kept loose and need no inspection. Two labels are packed to a zip. */
+/** Two items of the demo that are kept loose and need no inspection. */
 const LABEL_CODE = 'LBL-CARE-01';
 const ZIP_CODE = 'ZIP-NYL-01';
 /** 30 four-point holes on one roll are far above every limit of the pack. */
@@ -88,16 +94,20 @@ describe('#1518 output of production over inventory and quality, through the hos
       quantity: pieces(quantity),
     });
 
-  const reportThread = (shift: InspectionShift, orderId: string, quantity: string) =>
+  const reportThread = (
+    shift: InspectionShift,
+    orderId: string,
+    { quantity, placeCode = 'QUA-01' }: { quantity: string; placeCode?: string },
+  ) =>
     report(shift, orderId, {
-      ...madeLine(shift, THREAD_CODE, 'QUA-01'),
+      ...madeLine(shift, THREAD_CODE, placeCode),
       quantity: pieces(quantity),
       lotCode: 'LOT-1',
     });
 
   /** An order for thread, which must be inspected and is now tracked by lot. */
   async function releaseThreadOrder(shift: InspectionShift) {
-    await post(shift, '/v1/inventory/tracking-policy/dimensions', {
+    await post(shift, trackingCommandPaths.trackingDimensions, {
       itemId: itemIdOf(shift, THREAD_CODE),
       lotTracked: true,
       expiryRequired: false,
@@ -116,7 +126,7 @@ describe('#1518 output of production over inventory and quality, through the hos
   }
 
   async function requestOf(shift: InspectionShift, requestId: string | undefined) {
-    const { rows } = await get<WorklistPage>(shift, '/v1/quality/worklist');
+    const { rows } = await get<WorklistPage>(shift, qualityReadPaths.worklist);
     const request = rows.find((row) => row.requestId === requestId);
     if (request === undefined) {
       throw new Error(`Inspection request ${requestId} is not on the worklist.`);
@@ -137,7 +147,7 @@ describe('#1518 output of production over inventory and quality, through the hos
     const shift = await startProductionShift();
     const { orderId } = await releaseThreadOrder(shift);
 
-    const { inspectionRequestIds } = await reportThread(shift, orderId, '6');
+    const { inspectionRequestIds } = await reportThread(shift, orderId, { quantity: '6' });
 
     expect(inspectionRequestIds).toHaveLength(1);
     expect(await requestOf(shift, inspectionRequestIds[0])).toMatchObject({
@@ -158,12 +168,12 @@ describe('#1518 output of production over inventory and quality, through the hos
   it('#1518 TC2 opens a second inspection for a lot that failed, was adjusted and is reported again, and keeps both runs', async () => {
     const shift = await startProductionShift();
     const { orderId } = await releaseThreadOrder(shift);
-    const first = await reportThread(shift, orderId, '6');
+    const first = await reportThread(shift, orderId, { quantity: '6' });
     const firstRequest = await requestOf(shift, first.inspectionRequestIds[0]);
     const failed = await inspectLot(shift, firstRequest, [DEFECTS_THAT_FAIL]);
     expect(failed.lotResult?.verdict).toBe('fail');
     const { requestId } = firstRequest;
-    await inspectorWrite(shift, `/v1/quality/requests/${requestId}/disposition`, {
+    await inspectorWrite(shift, qualityCommandPaths.disposition.replace('{requestId}', requestId), {
       requestId,
       expectedRequestVersion: failed.requestVersion,
       action: 'adjust',
@@ -172,12 +182,12 @@ describe('#1518 output of production over inventory and quality, through the hos
 
     const extra = await post<OrderLineResult>(shift, productionFloorPaths.addExtraLine, {
       orderId,
-      itemId: itemIdOf(shift, 'BTN-SHELL-01'),
+      itemId: itemIdOf(shift, MATERIAL_CODE),
       quantity: pieces('40'),
       reasonCode: EXTRA_REASON,
     });
     await dispenseFromTheStore(shift, extra.orderLineId);
-    const second = await reportThread(shift, orderId, '4');
+    const second = await reportThread(shift, orderId, { quantity: '4' });
 
     expect(second.inspectionRequestIds).toHaveLength(1);
     const secondRequest = await requestOf(shift, second.inspectionRequestIds[0]);
@@ -188,6 +198,34 @@ describe('#1518 output of production over inventory and quality, through the hos
     const passed = await inspectLot(shift, secondRequest, []);
     expect(passed.lotResult?.verdict).toBe('pass');
     expect(await readRun(shift, requestId)).toMatchObject({ lotResult: { verdict: 'fail' } });
+  });
+
+  it('#1518 TC2 opens no second inspection for stock that was moved while its first one is open', async () => {
+    const shift = await startProductionShift();
+    const { orderId } = await releaseThreadOrder(shift);
+    await reportThread(shift, orderId, { quantity: '6' });
+    const { locationId } = await post<{ locationId: string }>(
+      shift,
+      inventoryCommandPaths.location,
+      {
+        parentId: null,
+        code: 'QUA-02',
+        name: 'Second quarantine bay',
+        locationType: 'quality',
+      },
+    );
+    const stockKeyId = await stockKeyAt(shift, 'QUA-01', THREAD_CODE);
+    await post(shift, inventoryMovementPaths.transfer, {
+      ...today(shift),
+      lines: [{ stockKeyId, quantity: pieces('6'), toLocationId: locationId }],
+    });
+
+    const second = await reportThread(shift, orderId, { quantity: '4', placeCode: 'INS-01' });
+
+    expect(second.inspectionRequestIds).toHaveLength(1);
+    expect(await requestOf(shift, second.inspectionRequestIds[0])).toMatchObject({
+      lot: { code: 'LOT-1', quantity: pieces('4.000000') },
+    });
   });
 
   it('#1518 TC3 closes the material request of an order that is completed', async () => {
@@ -271,6 +309,7 @@ describe('#1518 output of production over inventory and quality, through the hos
     '#1518 TC6 brings bulk that is kept $kept to the line, packs it and shows both outputs',
     async ({ madeItemCode, handlingUnit }) => {
       const shift = await startProductionShift();
+      // Any loose item can stand for the packed one: here a zip uses two pieces of the bulk.
       const zipId = itemIdOf(shift, ZIP_CODE);
       await publishRecipe(shift, {
         madeItemId: zipId,
@@ -354,6 +393,12 @@ describe('#1518 output of production over inventory and quality, through the hos
       codes.push(answer.body['code']);
     }
 
+    const read = await attempt(stranger, {
+      method: 'GET',
+      path: productionOrderPaths.detail.replace('{orderId}', orderId),
+      bearer: stranger.token,
+    });
+    expect(read.body).toMatchObject({ code: 'order_not_found' });
     expect(codes).toEqual(commands.map(() => 'order_not_found'));
     expect(await readOrder(shift, orderId)).toMatchObject({ version: current.expectedVersion });
   });
