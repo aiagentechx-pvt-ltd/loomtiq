@@ -10,7 +10,8 @@ import { orgScopeResolver } from '@loomtiq/org';
 import { withScopedTransaction } from '@loomtiq/tenancy';
 import { countingDatabase, useTestDatabase } from '@loomtiq/testing';
 import { z } from 'zod';
-import { demoBranch, demoFinishedGoods, demoOpeningStock } from '../demo/seed-data';
+import { demoBranch, demoFinishedGoods } from '../demo/seed-data';
+import { demoOpeningStock } from '../demo/seed-opening-stock';
 import { readEntryDecimalsOrUnitList } from '../modules/unit-ports';
 import { connectBranch } from './connected-branch';
 import {

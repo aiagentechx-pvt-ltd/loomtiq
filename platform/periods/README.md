@@ -36,6 +36,10 @@ await transitionPeriod(tx, {
 });
 ```
 
+## Calendar steps
+
+`addDaysToBusinessDate(date, days)` and `addMonthsToBusinessDate(date, months)` step a business date by the calendar, with no clock and no time zone. A month step ends on the month's last day when the day does not exist there: 31 August plus six months is 28 February, or 29 in a leap year. It takes zero or more whole months and refuses anything else with `invalid_months`.
+
 ## Report windows
 
 `reportWindowsOf(period, businessDate)` gives the dates a report covers and the ones to compare them with, so that "last 30 days" means the same in every module. Both ends are included. `weekStartOf` and `weekStartsOf` give the Mondays for a chart by week. They need no transaction. Quarters are calendar quarters, not those of the company's fiscal year.
