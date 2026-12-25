@@ -245,6 +245,10 @@ const formCss = `
     .submit[disabled] { opacity: 0.55; cursor: progress; }
     :is(a, button, input):focus-visible { outline: 3px solid var(--lq-color-focus); outline-offset: 2px; }
     .field input:focus-visible { outline: none; }
+    /* High-contrast mode drops the shadows that mark the focused field, so its box gets an outline. :has(input:focus), not :focus-within: the "Show" button in the box draws its own. */
+    @media (forced-colors: active) {
+      .field-box:has(input:focus) { outline: 3px solid Highlight; outline-offset: 2px; }
+    }
     .support { margin: 0; font-size: 12px; }
 
     .notices {

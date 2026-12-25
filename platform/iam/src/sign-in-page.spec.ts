@@ -218,6 +218,14 @@ describe('sign-in page', () => {
     expect(focusedErrorField).toContain('var(--lq-color-focus-ring)');
   });
 
+  it('#1580 TC1 outlines the box of the focused field in high-contrast mode', () => {
+    const highContrastFocus =
+      /@media \(forced-colors: active\) \{\s*\.field-box:has\(input:focus\) \{([^}]*)\}/.exec(
+        html,
+      )?.[1];
+    expect(highContrastFocus).toContain('outline: 3px solid Highlight');
+  });
+
   it('stops the thread dot when motion is reduced', () => {
     expect(html).toContain('prefers-reduced-motion: reduce');
     expect(html).toContain('.thread-dot { left: 38%; animation: none; }');
