@@ -8,7 +8,10 @@ import {
 } from '../src/purchasing-commands';
 import { goodsReceiptConfirmedEventSchema, purchasingEventNames } from '../src/purchasing-events';
 import * as contracts from '../src';
-import { goodsReceiptDetailSchema } from '../src/purchasing-goods-receipt-read';
+import {
+  goodsReceiptDetailSchema,
+  goodsReceiptResultSchema,
+} from '../src/purchasing-goods-receipt-read';
 import { recordUnloadingSchema } from '../src/purchasing-unloading-commands';
 
 const id = '0199b2a0-7c31-7abc-8def-000000000010';
@@ -318,7 +321,8 @@ describe('over-receipt error', () => {
 
 describe('goods receipt paths', () => {
   it('DEMO-C1 TC8 puts the three paths under goods-receipts', () => {
-    const { goodsReceiptDraft, confirmGoodsReceipt, discardGoodsReceiptDraft } = purchasingCommandPaths;
+    const { goodsReceiptDraft, confirmGoodsReceipt, discardGoodsReceiptDraft } =
+      purchasingCommandPaths;
     for (const path of [goodsReceiptDraft, confirmGoodsReceipt, discardGoodsReceiptDraft]) {
       expect(path.startsWith('/v1/purchasing/goods-receipts')).toBe(true);
     }
@@ -412,5 +416,77 @@ describe('unloading on the goods receipt detail', () => {
     expect(contracts.purchasingCommandErrors).toHaveProperty('unloadingStillOpen');
     expect(contracts.purchasingCommandPaths).toHaveProperty('recordUnloading');
     expect(contracts.purchasingCommandPaths).toHaveProperty('goodsReceiptPhoto');
+  });
+});
+
+describe('lot dates on a goods receipt', () => {
+  const draftWithLot = (dates: object) => ({
+    ...draft,
+    lines: [{ ...receiptLine, lot: { code: 'L-9', attributes: [], ...dates } }],
+  });
+
+  it('#1541 TC1 leaves both dates out when the line states none', () => {
+    const [line] = saveGoodsReceiptDraftSchema.parse(draft).lines;
+
+    expect(line?.lot).toEqual({ code: 'L-9', attributes: [] });
+  });
+
+  const datesRefused = (dates: object) =>
+    issuePaths(saveGoodsReceiptDraftSchema.safeParse(draftWithLot(dates)));
+
+  it('#1541 TC2 refuses a manufacture date after the expiry date', () => {
+    expect(datesRefused({ manufactureDate: '2027-01-02', expiryDate: '2027-01-01' })).toEqual([
+      'lines.0.lot.expiryDate',
+    ]);
+  });
+
+  it('#1541 TC2 takes both dates on one day, or one date alone', () => {
+    expect(datesRefused({ manufactureDate: '2027-01-01', expiryDate: '2027-01-01' })).toEqual([]);
+    expect(datesRefused({ manufactureDate: '2027-01-02', expiryDate: null })).toEqual([]);
+    expect(datesRefused({ expiryDate: '2027-01-01' })).toEqual([]);
+  });
+
+  it('#1541 gives the dates back on the receipt', () => {
+    const lot = {
+      code: 'L-9',
+      attributes: [],
+      manufactureDate: '2026-12-20',
+      expiryDate: '2028-12-20',
+    };
+    const read = goodsReceiptDetailSchema.parse({ ...detail, lines: [{ ...detailLine, lot }] });
+
+    expect(read.lines[0]?.lot).toEqual(lot);
+  });
+});
+
+describe('short-life lines at confirm', () => {
+  it('#1541 TC3 leaves the confirmed lines out when none are sent, and keeps them when they are', () => {
+    expect(confirmGoodsReceiptSchema.parse(lifecycle)).not.toHaveProperty(
+      'shortLifeConfirmedLineIds',
+    );
+    expect(
+      confirmGoodsReceiptSchema.parse({ ...lifecycle, shortLifeConfirmedLineIds: [id] })
+        .shortLifeConfirmedLineIds,
+    ).toEqual([id]);
+  });
+
+  it('#1541 TC3 refuses a confirmed line that is not an id', () => {
+    expect(
+      issuePaths(
+        confirmGoodsReceiptSchema.safeParse({ ...lifecycle, shortLifeConfirmedLineIds: ['1'] }),
+      ),
+    ).toEqual(['shortLifeConfirmedLineIds.0']);
+  });
+
+  it('#1541 TC3 reads a result stored without warnings as having none', () => {
+    const stored = {
+      commandId: id,
+      goodsReceiptId: id,
+      version: 3,
+      status: 'confirmed',
+      movementId: id,
+    };
+
+    expect(goodsReceiptResultSchema.parse(stored).shortLifeWarnings).toEqual([]);
   });
 });

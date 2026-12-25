@@ -1,5 +1,12 @@
 import { z } from 'zod';
-import { positiveQuantity, reference, code } from './inventory-commands';
+import {
+  code,
+  commandId,
+  inventoryCommandMessages,
+  positiveQuantity,
+  reference,
+  shortLifeWarningSchema,
+} from './inventory-commands';
 import { quantitySchema, stockAttributeSchema } from './inventory-read';
 import { purchasingLimits, purchasingMessages, version } from './purchasing-read';
 import { date, id, namedRef, person, variantRef } from './purchasing-refs';
@@ -36,6 +43,26 @@ export const receivedUnitShape = {
   pallet: palletRefSchema.nullable().default(null),
 };
 
+/**
+ * A line's lot as the receiving screen sends it, with the dates on its label. The dates are not
+ * stored until #1553. No default: it would change the payload hash of a
+ * draft sent again (ADR-0008 §3).
+ */
+export const goodsReceiptLot = z
+  .object({
+    code: reference,
+    attributes: z.array(stockAttributeSchema),
+    manufactureDate: date.nullable().optional(),
+    expiryDate: date.nullable().optional(),
+  })
+  .refine(
+    (lot) => !lot.manufactureDate || !lot.expiryDate || lot.manufactureDate <= lot.expiryDate,
+    {
+      message: inventoryCommandMessages.lotDatesReversed,
+      path: ['expiryDate'],
+    },
+  );
+
 export const discrepancyShape = {
   kind: z.enum(discrepancyKinds),
   quantity: positiveQuantity,
@@ -67,7 +94,14 @@ export const goodsReceiptLineSchema = z.object({
   /** What is posted. */
   acceptedQuantity: quantitySchema,
   toLocation: z.object({ id, code: z.string() }),
-  lot: z.object({ code: z.string(), attributes: z.array(stockAttributeSchema) }).nullable(),
+  lot: z
+    .object({
+      code: z.string(),
+      attributes: z.array(stockAttributeSchema),
+      manufactureDate: date.nullable().optional(),
+      expiryDate: date.nullable().optional(),
+    })
+    .nullable(),
   units: z.array(z.object({ unitId: id, ...receivedUnitShape })),
   discrepancies: z.array(z.object({ discrepancyId: id, ...discrepancyShape })),
   toleranceCheck: toleranceCheckSchema,
@@ -100,5 +134,17 @@ export const goodsReceiptDetailSchema = z.object({
   lines: z.array(goodsReceiptLineSchema),
 });
 
+/** Confirming returns the stock movement. A replay returns the same result (ADR-0008). */
+export const goodsReceiptResultSchema = z.object({
+  commandId,
+  goodsReceiptId: id,
+  version,
+  status: z.enum(goodsReceiptStatuses),
+  movementId: id.nullable(),
+  /** The confirmed lines with little life left. Has a default, because a result stored before it existed is read again on a retry. */
+  shortLifeWarnings: z.array(shortLifeWarningSchema).default([]),
+});
+
+export type GoodsReceiptResult = z.infer<typeof goodsReceiptResultSchema>;
 export type GoodsReceiptLine = z.infer<typeof goodsReceiptLineSchema>;
 export type GoodsReceiptDetail = z.infer<typeof goodsReceiptDetailSchema>;

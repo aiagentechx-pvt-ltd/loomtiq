@@ -59,6 +59,17 @@ import { purchasingSample } from './purchasing-sample';
 /** The sample branch's business date: the server stamps it in the real API. */
 const SAMPLE_BUSINESS_DATE = '2026-12-01';
 
+function resultOf(commandId: string, receipt: GoodsReceiptDetail): GoodsReceiptResult {
+  return {
+    commandId,
+    goodsReceiptId: receipt.id,
+    version: receipt.version,
+    status: receipt.status,
+    movementId: receipt.movementId,
+    shortLifeWarnings: [],
+  };
+}
+
 type ConfirmReceipt = { payloadKey: string; result: GoodsReceiptResult };
 
 interface ReceivingState extends MemoryImportCommitState, ExpectedReceiptState {
@@ -191,13 +202,7 @@ export class MemoryPurchasingApi extends MemoryExpectedReceipts implements Purch
     this.state.goodsReceipts.set(built.receipt.id, built.receipt);
     return {
       ok: true,
-      receipt: {
-        commandId: input.commandId,
-        goodsReceiptId: built.receipt.id,
-        version: built.receipt.version,
-        status: built.receipt.status,
-        movementId: null,
-      },
+      receipt: resultOf(input.commandId, built.receipt),
     };
   }
 
@@ -243,13 +248,7 @@ export class MemoryPurchasingApi extends MemoryExpectedReceipts implements Purch
     this.state.goodsReceipts.set(discarded.id, discarded);
     return {
       ok: true,
-      receipt: {
-        commandId: input.commandId,
-        goodsReceiptId: discarded.id,
-        version: discarded.version,
-        status: discarded.status,
-        movementId: null,
-      },
+      receipt: resultOf(input.commandId, discarded),
     };
   }
 
@@ -352,13 +351,7 @@ export class MemoryPurchasingApi extends MemoryExpectedReceipts implements Purch
       waitingCharge: structuredClone(this.state.waitingCharge),
     };
     this.state.goodsReceipts.set(confirmed.id, confirmed);
-    const result: GoodsReceiptResult = {
-      commandId,
-      goodsReceiptId: confirmed.id,
-      version: confirmed.version,
-      status: confirmed.status,
-      movementId,
-    };
+    const result = resultOf(commandId, confirmed);
     this.state.confirms.set(commandId, { payloadKey: key, result });
     return { ok: true, receipt: result };
   }
