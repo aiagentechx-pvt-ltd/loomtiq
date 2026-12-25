@@ -48,6 +48,8 @@ export const itemCopy = inventory.table(
     baseUnitId: uuid('base_unit_id').notNull(),
     baseDecimals: integer('base_decimals').notNull(),
     roundMode: text('round_mode').notNull(),
+    /** The pack's code of the item's class. Null: no class, or not saved since the column was added. */
+    itemClass: text('item_class'),
     active: boolean('active').notNull(),
   },
   (table) => [
@@ -57,6 +59,10 @@ export const itemCopy = inventory.table(
       sql`${table.baseDecimals} between 0 and ${sql.raw(String(itemMasterLimits.baseDecimalsMax))}`,
     ),
     check('item_copy_round_mode_chk', checkInList(sql`${table.roundMode}`, itemRoundModes)),
+    check(
+      'item_copy_item_class_chk',
+      sql`${table.itemClass} is null or ${table.itemClass} ~ '^[a-z0-9][a-z0-9_]{0,${sql.raw(String(itemMasterLimits.codeLength - 1))}}$'`,
+    ),
   ],
 );
 

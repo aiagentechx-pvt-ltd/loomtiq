@@ -146,7 +146,11 @@ describe('inventory item copies', () => {
       }),
     );
     await asUser(database, user, (tx) =>
-      applyItemChange({ tx, tenantId: tenant.id, change: { item: newerItem, variant: newerVariant } }),
+      applyItemChange({
+        tx,
+        tenantId: tenant.id,
+        change: { item: newerItem, variant: newerVariant },
+      }),
     );
     await asUser(database, user, (tx) =>
       applyItemChange({
@@ -173,7 +177,9 @@ describe('inventory item copies', () => {
       applyItemChange({ tx, tenantId: tenant.id, change: { item, variant } }),
     );
     expect(await asUser(database, user, (tx) => findItemCopy(tx, item.id))).not.toBeNull();
-    expect(await asUser(database, user, (tx) => findItemVariantCopy(tx, variant.id))).not.toBeNull();
+    expect(
+      await asUser(database, user, (tx) => findItemVariantCopy(tx, variant.id)),
+    ).not.toBeNull();
   });
 
   it('INV-T11 TC5 surfaces a database error from a bad change', async () => {
@@ -224,5 +230,50 @@ describe('inventory item copies', () => {
         applyItemChange({ tx, tenantId: away.id, change: { item, variant: null } }),
       ),
     );
+  });
+
+  describe('item class', () => {
+    const tenant = () => database.fixture.tenants[0];
+
+    /** The copy after each change was applied in turn, as master data's saves do. */
+    async function copyAfter(...items: ReturnType<typeof sampleItem>[]) {
+      const { id: tenantId, users } = tenant();
+      for (const item of items) {
+        await asUser(database, users.corporate, (tx) =>
+          applyItemChange({ tx, tenantId, change: { item, variant: null } }),
+        );
+      }
+      return asUser(database, users.corporate, (tx) => findItemCopy(tx, items[0]?.id ?? ''));
+    }
+
+    it('#1456 TC1 copies the class of a new item', async () => {
+      expect(await copyAfter(sampleItem({ itemClass: 'class_a' }))).toMatchObject({
+        itemClass: 'class_a',
+      });
+    });
+
+    it('#1456 TC2 takes the class of a later version and not of an older one', async () => {
+      const item = sampleItem({ itemClass: 'class_a', version: 2 });
+
+      const stored = await copyAfter(
+        item,
+        { ...item, itemClass: 'class_b', version: 3 },
+        { ...item, itemClass: 'class_c', version: 1 },
+      );
+
+      expect(stored).toMatchObject({ itemClass: 'class_b', version: 3 });
+    });
+
+    it('#1456 TC3 clears the class when the item has none any more', async () => {
+      const item = sampleItem({ itemClass: 'class_a' });
+
+      const stored = await copyAfter(item, { ...item, itemClass: null, version: 2 });
+
+      expect(stored).toMatchObject({ itemClass: null, version: 2 });
+    });
+
+    it('#1456 refuses a class that is not a pack code', async () => {
+      await expectPostgres('23514', () => copyAfter(sampleItem({ itemClass: 'Class A' })));
+    });
   });
 });
