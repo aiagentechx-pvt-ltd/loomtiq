@@ -136,7 +136,7 @@ describe('#963 four-point inspection through the host', () => {
     const shift = await startShift();
     const menu = await host.attempt(shift, {
       method: 'GET',
-      path: '/v1/auth/menu',
+      path: '/auth/menu',
       bearer: shift.storekeeper,
     });
     expect(menu.status).toBe(200);
