@@ -311,14 +311,14 @@ export interface ProductionPorts {
   readonly reverseDocumentMovement?: (
     call: CrossModuleCall<ReverseDocumentMovementCommand>,
   ) => Promise<MovementResult>;
-  /** Those of the stock keys that an open inspection request names. */
-  readonly stockKeysUnderInspection?: (
-    tx: AppDatabase,
-    asked: { readonly branchId: string; readonly stockKeyIds: readonly string[] },
-  ) => Promise<ReadonlySet<string>>;
   /** Those of the stock keys that a movement took stock from, but for reversals and what they undid. */
   readonly stockKeysTakenFrom?: (
     tx: AppDatabase,
     stockKeyIds: readonly string[],
+  ) => Promise<ReadonlySet<string>>;
+  /** Those of the stock keys that an open inspection request names. */
+  readonly stockKeysUnderInspection?: (
+    tx: AppDatabase,
+    asked: { readonly branchId: string; readonly stockKeyIds: readonly string[] },
   ) => Promise<ReadonlySet<string>>;
 }
