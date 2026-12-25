@@ -70,6 +70,21 @@ async function voidLength() {
   await userEvent.click(dialog.getByRole('button', { name: 'Void reading' }));
 }
 
+/** Another person voids the first unit's only reading, past any spy on the api. */
+async function voidElsewhere(api: MemoryInspectionApi): Promise<string> {
+  const unit = (await api.run(requestId))?.units[0];
+  const inspectionUnitId = unit?.inspectionUnitId ?? '';
+  await MemoryInspectionApi.prototype.voidLine.call(api, {
+    commandId: newCommandId(),
+    businessDate: '2026-12-01',
+    inspectionUnitId,
+    lineKind: 'characteristic_result',
+    lineId: unit?.measurements[0]?.lineId ?? '',
+    reason: 'Voided elsewhere',
+  });
+  return inspectionUnitId;
+}
+
 describe('characteristic capture screen', () => {
   it("#1418 TC1 shows a row per characteristic of each unit, in the characteristic's own unit", async () => {
     renderScreen(await startedApi());
@@ -226,14 +241,50 @@ describe('characteristic capture screen', () => {
     );
   });
 
-  it('#1418 names a standard that is not set up any more', async () => {
+  it('#1418 records anew when someone else voided the reading whose answer was lost', async () => {
     const api = await startedApi();
-    vi.spyOn(api, 'setup').mockResolvedValue({
-      ...characteristicLimitsSample.setup,
-      standards: [],
+    const applyRecord = api.recordResult.bind(api);
+    const recordResult = vi.spyOn(api, 'recordResult').mockImplementationOnce(async (command) => {
+      await applyRecord(command);
+      throw new Error('offline');
     });
     renderScreen(api);
-    expect(await screen.findByText(/^This inspection uses Standard A,/)).toBeVisible();
+    await save('Length', '12.5');
+    await screen.findByRole('button', { name: 'Void Length' });
+    await voidElsewhere(api);
+    vi.spyOn(api, 'finishUnit').mockResolvedValue({
+      ok: false,
+      failure: captureErrors.measurementsMissing,
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Finish unit' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Save Length' }));
+    expect(await screen.findByRole('button', { name: 'Void Length' })).toBeInTheDocument();
+    const [first, second] = recordResult.mock.calls.map(([command]) => command.commandId);
+    expect(second).not.toBe(first);
+  });
+
+  it('#1418 never voids the reading that someone else recorded in the meantime', async () => {
+    const api = await startedApi();
+    renderScreen(api);
+    await save('Length', '12.5');
+    await screen.findByRole('button', { name: 'Void Length' });
+    vi.spyOn(api, 'voidLine').mockImplementationOnce(async () => {
+      const unitId = await voidElsewhere(api);
+      await api.recordResult({
+        commandId: newCommandId(),
+        businessDate: '2026-12-01',
+        inspectionUnitId: unitId,
+        characteristicCode: 'length',
+        value: { value: '14', unit: 'MTR' },
+      });
+      return { ok: false, failure: captureErrors.lineAlreadyVoided };
+    });
+    await voidLength();
+    await waitFor(async () => expect(await valueOf('Length')).toHaveValue('14'));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(await valueOf('Length')).toHaveAccessibleDescription(
+      new RegExp(captureErrors.lineAlreadyVoided.message),
+    );
   });
 
   it('#1418 finishes neither the unit nor the lot while a typed reading is not saved', async () => {

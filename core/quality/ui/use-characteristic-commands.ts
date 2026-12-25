@@ -25,8 +25,8 @@ export type ReadingVoid = Pick<VoidResultLineInput, 'inspectionUnitId' | 'lineId
 /** Why a command was not accepted. */
 export interface CommandProblem {
   sentence: string;
-  /** The server refused the command. False when no answer came, so the command may have been applied. */
-  isRefusal: boolean;
+  /** The code of the server's refusal. Null when the server did not refuse it. */
+  refusalCode: string | null;
 }
 
 type IntentIds = ReturnType<typeof useIntentCommandId>;
@@ -48,16 +48,18 @@ function useSend(refresh: () => Promise<void>) {
     try {
       const outcome = await send();
       if (outcome === undefined) {
-        return { sentence: t('inspection.capture.error.invalidCommand'), isRefusal: true };
+        return { sentence: t('inspection.capture.error.invalidCommand'), refusalCode: null };
       }
       ids.finish();
-      return outcome.ok ? null : { sentence: refusalSentence(outcome.failure), isRefusal: true };
+      return outcome.ok
+        ? null
+        : { sentence: refusalSentence(outcome.failure), refusalCode: outcome.failure.code };
     } catch (error) {
       if (isAlreadySaved(error)) {
         ids.finish();
-        return { sentence: t('form.held.alreadySaved'), isRefusal: false };
+        return { sentence: t('form.held.alreadySaved'), refusalCode: null };
       }
-      return { sentence: t('inspection.capture.error.sendCommand'), isRefusal: false };
+      return { sentence: t('inspection.capture.error.sendCommand'), refusalCode: null };
     } finally {
       await refresh();
       setIsBusy(false);
@@ -69,23 +71,22 @@ function useSend(refresh: () => Promise<void>) {
 
 /**
  * Records a reading, voids one and finishes a unit. A retry reuses the command id when the answer
- * never came. Recording and voiding share their id: a value recorded again after a void is a new
- * command, never the retry of the first one.
+ * never came. All three share it, so any later command retires it: a value recorded again after its
+ * line was voided is a new command, never the retry of the first one.
  */
 export function useCharacteristicCommands(api: QualityInspectionApi, refresh: () => Promise<void>) {
   const { timeZone } = useBranchClock();
   const { perform, isBusy } = useSend(refresh);
-  const readingIds = useIntentCommandId();
-  const finishIds = useIntentCommandId();
+  const ids = useIntentCommandId();
 
   const businessDate = () => branchPlainDate(new Date(), timeZone);
 
   function record(reading: CharacteristicReading): Promise<CommandProblem | null> {
-    return perform(readingIds, () => {
+    return perform(ids, () => {
       const { inspectionUnitId, characteristicCode, value } = reading;
       const intent = `record:${inspectionUnitId}:${characteristicCode}:${value.value}${value.unit}`;
       const command = recordCharacteristicResultSchema.safeParse({
-        commandId: readingIds.commandIdFor(intent),
+        commandId: ids.commandIdFor(intent),
         businessDate: businessDate(),
         ...reading,
       }).data;
@@ -98,9 +99,9 @@ export function useCharacteristicCommands(api: QualityInspectionApi, refresh: ()
     reason,
     inspectionUnitId,
   }: ReadingVoid): Promise<CommandProblem | null> {
-    return perform(readingIds, () => {
+    return perform(ids, () => {
       const command = voidResultLineSchema.safeParse({
-        commandId: readingIds.commandIdFor(`void:${lineId}:${reason}`),
+        commandId: ids.commandIdFor(`void:${lineId}:${reason}`),
         businessDate: businessDate(),
         inspectionUnitId,
         lineKind: 'characteristic_result',
@@ -112,9 +113,9 @@ export function useCharacteristicCommands(api: QualityInspectionApi, refresh: ()
   }
 
   function finishUnit(inspectionUnitId: string): Promise<CommandProblem | null> {
-    return perform(finishIds, () => {
+    return perform(ids, () => {
       const command = finishUnitSchema.safeParse({
-        commandId: finishIds.commandIdFor(`finish:${inspectionUnitId}`),
+        commandId: ids.commandIdFor(`finish:${inspectionUnitId}`),
         businessDate: businessDate(),
         inspectionUnitId,
       }).data;

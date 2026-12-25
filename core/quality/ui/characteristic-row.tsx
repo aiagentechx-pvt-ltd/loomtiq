@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from 'react';
 import {
+  captureErrors,
   signedQuantitySchema,
   type InspectionStandard,
   type InspectionUnitView,
@@ -69,7 +70,7 @@ function useSaveReading(row: RowPartProps) {
   return async function save() {
     const typed = signedQuantitySchema.shape.value.safeParse(draft.value.trim());
     if (!typed.success) {
-      onProblem({ sentence: t('inspection.capture.measure.invalid'), isRefusal: true });
+      onProblem({ sentence: t('inspection.capture.measure.invalid'), refusalCode: null });
       return;
     }
     const problem = await commands.record({
@@ -125,9 +126,19 @@ function EntryRow(row: RowPartProps) {
   );
 }
 
+/** The refusals that say someone else recorded or voided the reading first. */
+const overtakenCodes: ReadonlySet<string> = new Set([
+  captureErrors.characteristicAlreadyRecorded.code,
+  captureErrors.lineAlreadyVoided.code,
+]);
+
+function isOvertaken(problem: CommandProblem | null): boolean {
+  return problem !== null && overtakenCodes.has(problem.refusalCode ?? '');
+}
+
 /**
- * A recorded value only reads: a mistake is voided with a reason and typed again. A refused save
- * shows here when someone else recorded the characteristic first.
+ * A recorded value only reads: a mistake is voided with a reason and typed again. A refusal
+ * shows here when someone else changed the reading first.
  */
 function RecordedRow({
   characteristic,
@@ -152,7 +163,7 @@ function RecordedRow({
         inputRef={fieldRef}
         value={plainString(parseDecimal(line.value.value))}
         suffix={unitSymbol(line.value.unit)}
-        error={problem?.isRefusal ? problem.sentence : undefined}
+        error={isOvertaken(problem) ? problem?.sentence : undefined}
         readOnly
       />
       {canEdit ? (
@@ -174,8 +185,8 @@ function RecordedRow({
             const { lineId } = line;
             // What was typed before the value was recorded must not come back into the empty row.
             onDraft({ value: '', unit: characteristic.unit });
-            onProblem(null);
             const refusal = await commands.voidReading({ inspectionUnitId, lineId, reason });
+            onProblem(isOvertaken(refusal) ? refusal : null);
             if (refusal === null) onAnswered();
             return refusal?.sentence ?? null;
           }}
@@ -208,5 +219,10 @@ export function CharacteristicRow({
     onProblem: setProblem,
     onAnswered: () => setAnsweredCount((count) => count + 1),
   };
-  return line === undefined ? <EntryRow {...part} /> : <RecordedRow {...part} line={line} />;
+  return line === undefined ? (
+    <EntryRow {...part} />
+  ) : (
+    // By line, so a void that is being typed never reaches a reading recorded after it.
+    <RecordedRow key={line.lineId} {...part} line={line} />
+  );
 }
