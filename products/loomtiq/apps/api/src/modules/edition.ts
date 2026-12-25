@@ -1,7 +1,8 @@
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { z } from 'zod';
 import { EnvironmentSettingsError } from '../env';
+import { checkPackFile, topicFileProblems, topicFilesOf } from './edition-topics';
 
 /** The two kinds of pack folder under `packs`. */
 export type PackKind = 'industry' | 'country';
@@ -77,8 +78,13 @@ interface NamedId {
 
 const PACK_KINDS: readonly PackKind[] = ['industry', 'country'];
 
-/** The checked part of `pack.json`: what must match the folder. */
-const packIdentitySchema = z.object({ id: z.string(), kind: z.string() });
+/** What `pack.json` holds (ADR-0024). `tools/packs/check-packs.mjs` checks the same. */
+const packManifestSchema = z.object({
+  id: z.string().min(1),
+  kind: z.enum(PACK_KINDS),
+  version: z.string().regex(/^\d+\.\d+\.\d+$/, 'Version is semver, for example "0.1.0".'),
+  description: z.string().min(1),
+});
 
 /** The entries of the setting, or the default industry when it is left out or blank. */
 function readSetting(setting: string | undefined): { source: EditionSource; entries: string[] } {
@@ -111,25 +117,42 @@ function nameProblems({ id, matches }: NamedId, names: readonly string[]): strin
   return isRepeated ? [`template "${id}" (${roots}) is named more than once`] : [];
 }
 
-/** What `pack.json` says of itself that its folder does not. */
+/** What is wrong with `pack.json`, alone and against the folder it sits in. */
 function manifestProblems({ id, kind, root }: Template): string[] {
   const path = join(root, 'pack.json');
-  let content: unknown;
-  try {
-    content = JSON.parse(readFileSync(path, 'utf8'));
-  } catch (error) {
-    return [`template "${id}": ${path} cannot be read: ${String(error)}`];
-  }
-  const manifest = packIdentitySchema.safeParse(content);
-  if (!manifest.success) {
-    return [`template "${id}": ${path} has no id and kind`];
+  const { content: manifest, problems } = checkPackFile(path, packManifestSchema);
+  if (!manifest) {
+    return problems.map((problem) => `template "${id}": ${problem}`);
   }
   const expected = { id, kind };
   return (['id', 'kind'] as const)
-    .filter((field) => manifest.data[field] !== expected[field])
+    .filter((field) => manifest[field] !== expected[field])
     .map(
       (field) =>
-        `template "${id}": ${path} has the ${field} "${manifest.data[field]}", and its folder says "${expected[field]}"`,
+        `template "${id}": ${path} has the ${field} "${manifest[field]}", and its folder says "${expected[field]}"`,
+    );
+}
+
+function topicProblems({ id, root }: Template): string[] {
+  return topicFilesOf(root)
+    .flatMap(topicFileProblems)
+    .map((problem) => `template "${id}": ${problem}`);
+}
+
+/** The topics that an industry and a country both give. Two countries may give the same one (ADR-0035 D3). */
+function clashProblems(templates: readonly Template[]): string[] {
+  const industries = templates.filter(({ kind }) => kind === 'industry');
+  const countries = templates.filter(({ kind }) => kind === 'country');
+  const countryFiles = countries.flatMap(({ root }) => topicFilesOf(root));
+  return industries
+    .flatMap(({ root }) => topicFilesOf(root))
+    .flatMap((industryFile) =>
+      countryFiles
+        .filter(({ topic }) => topic === industryFile.topic)
+        .map(
+          ({ topic, path }) =>
+            `an industry and a country both give the topic ${topic}: ${industryFile.path} and ${path}`,
+        ),
     );
 }
 
@@ -166,6 +189,8 @@ export function resolveEdition(setting: string | undefined, packsRoot: string): 
     ...namedIds.flatMap((namedId) => nameProblems(namedId, names)),
     ...industryProblems(namedIds, templates),
     ...templates.flatMap(manifestProblems),
+    ...templates.flatMap(topicProblems),
+    ...clashProblems(templates),
   ];
   const industry = templates.find(({ kind }) => kind === 'industry');
   if (!industry || problems.length > 0) {
