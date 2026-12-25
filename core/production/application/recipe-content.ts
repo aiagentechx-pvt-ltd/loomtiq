@@ -1,8 +1,10 @@
-import { recipeErrors, type SaveRecipeVersionCommand } from '@loomtiq/contracts';
+import { recipeErrors, recipeMessages, type SaveRecipeVersionCommand } from '@loomtiq/contracts';
+import { isKnownUnit } from '@loomtiq/quantity';
 import { WriteError, WriteErrorCode, writeErrorMessage } from '@loomtiq/write';
 import { recipeBasisProblems } from '../domain';
 import { convertsTo } from '../domain/exact-conversion';
 import type { VersionContent } from '../infra/recipe-repository';
+import { itemText } from './item-lookup';
 import type { ItemRecord } from './ports';
 import { ProductionRefusal } from './refusal';
 
@@ -58,22 +60,14 @@ export function contentOf(input: SaveRecipeVersionCommand): VersionContent {
   return { basis: input.basis, batchQuantity: null, batchUnit: input.batchUnit, lines, outputs };
 }
 
-function fieldOf(problem: BasisProblem): string {
-  switch (problem.about) {
-    case 'lines':
-      return 'lines';
-    case 'line':
-      return `lines.${problem.lineNumber - 1}`;
-    case 'output':
-      return `outputs.${problem.outputNumber - 1}`;
-  }
+type Item = Pick<ItemRecord, 'baseUnit'>;
+interface FieldProblem {
+  readonly field: string;
+  readonly message: string;
 }
 
-/** Refuses content that breaks the rules of its basis, naming every line and output that does. */
-export function assertFitsBasis(
-  { basis, content }: { basis: SaveRecipeVersionCommand['basis']; content: VersionContent },
-  items: ReadonlyMap<string, ItemRecord>,
-): void {
+/** What the lines and outputs of a version are checked with: their unit and that of their item. */
+function withUnits(content: VersionContent, items: ReadonlyMap<string, Item>) {
   const baseUnitOf = (itemId: string) => {
     const item = items.get(itemId);
     if (item === undefined) {
@@ -81,28 +75,86 @@ export function assertFitsBasis(
     }
     return item.baseUnit;
   };
-  const lines = content.lines.map((line) => ({
-    ...line,
-    unit: line.quantityUnit ?? content.batchUnit,
-    baseUnit: baseUnitOf(line.itemId),
-  }));
+  return {
+    basis: content.basis,
+    lines: content.lines.map((line) => ({
+      ...line,
+      unit: line.quantityUnit ?? content.batchUnit,
+      baseUnit: baseUnitOf(line.itemId),
+    })),
+    outputs: content.outputs.map(({ outputNumber, expectedUnit, itemId }) => ({
+      outputNumber,
+      unit: expectedUnit ?? content.batchUnit,
+      baseUnit: baseUnitOf(itemId),
+    })),
+  };
+}
+
+type VersionWithUnits = ReturnType<typeof withUnits>;
+
+/** Checked before the other rules, because the contract gives this refusal a code of its own. */
+function assertLinesInUnitOfBatch({ lines }: VersionWithUnits): void {
   const mismatched = lines.find(({ unit, baseUnit }) => !convertsTo(unit, baseUnit));
-  if (basis === 'by_percentage' && mismatched !== undefined) {
+  if (mismatched !== undefined) {
+    const { lineNumber, unit, baseUnit } = mismatched;
     throw new ProductionRefusal(
       recipeErrors.lineUnitMismatch,
-      `lines.${mismatched.lineNumber - 1}.itemId`,
-      `${mismatched.unit}, ${mismatched.baseUnit}`,
+      `lines.${lineNumber - 1}.itemId`,
+      `${unit}, ${baseUnit}`,
     );
   }
-  const outputs = content.outputs.map(({ outputNumber, expectedUnit, itemId }) => ({
-    outputNumber,
-    unit: expectedUnit ?? content.batchUnit,
-    baseUnit: baseUnitOf(itemId),
-  }));
-  const problems = recipeBasisProblems({ basis, lines, outputs });
-  if (problems.length > 0) {
+}
+
+function basisProblem(problem: BasisProblem): FieldProblem {
+  const { message } = problem;
+  switch (problem.about) {
+    case 'lines':
+      return { field: 'lines', message };
+    case 'line':
+      return { field: `lines.${problem.lineNumber - 1}`, message };
+    case 'output':
+      return { field: `outputs.${problem.outputNumber - 1}`, message };
+  }
+}
+
+/**
+ * Units that nothing converts, so no order could be made from the version: that of a linked line,
+ * when the unit table lacks it, and that of the base batch, when no item here is kept in it either.
+ */
+function unknownUnits(version: VersionWithUnits, batchUnit: string): FieldProblem[] {
+  const { lines, outputs } = version;
+  const unknown = (field: string, unit: string) => ({
+    field,
+    message: `${unit} is not a unit that converts to another.`,
+  });
+  const linked = lines.filter((line) => line.linkAttributeKey !== null && !isKnownUnit(line.unit));
+  const isUnitOfItem = [...lines, ...outputs].some(({ baseUnit }) => baseUnit === batchUnit);
+  return [
+    ...linked.map((line) => unknown(`lines.${line.lineNumber - 1}.quantity.unit`, line.unit)),
+    ...(isKnownUnit(batchUnit) || isUnitOfItem ? [] : [unknown('baseBatch.unit', batchUnit)]),
+  ];
+}
+
+/** The contract compares the ids as they were sent, so an output repeated in capitals gets here. */
+function repeatedOutputs({ outputs }: VersionContent): FieldProblem[] {
+  const isRepeated = new Set(outputs.map(itemText)).size < outputs.length;
+  return isRepeated ? [{ field: 'outputs', message: recipeMessages.outputRepeated }] : [];
+}
+
+/** Refuses content that breaks the rules of its basis, naming every line and output that does. */
+export function assertFitsBasis(content: VersionContent, items: ReadonlyMap<string, Item>): void {
+  const version = withUnits(content, items);
+  if (content.basis === 'by_percentage') {
+    assertLinesInUnitOfBatch(version);
+  }
+  const fields = [
+    ...repeatedOutputs(content),
+    ...recipeBasisProblems(version).map(basisProblem),
+    ...unknownUnits(version, content.batchUnit),
+  ];
+  if (fields.length > 0) {
     throw new WriteError(WriteErrorCode.invalid, writeErrorMessage(WriteErrorCode.invalid), {
-      fields: problems.map((problem) => ({ field: fieldOf(problem), message: problem.message })),
+      fields,
     });
   }
 }

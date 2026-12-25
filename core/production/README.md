@@ -95,8 +95,9 @@ The stock postings inside these commands also need inventory's own keys.
 
 ## Troubleshooting
 
-| Symptom                                                 | Likely cause                                                                        |
-| ------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `module-boundary.spec.ts` lists a file under TC3 or TC4 | The file imports below another module's `index.ts`, or inventory imports production |
-| A request answers `port_not_wired`                      | The host did not pass the port it names to `ProductionModule.register`              |
-| `module-boundary.spec.ts` lists a file under TC5        | The file uses an industry word; the list is `industryWords` in that spec            |
+| Symptom                                                 | Likely cause                                                                                                                                                                 |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `module-boundary.spec.ts` lists a file under TC3 or TC4 | The file imports below another module's `index.ts`, or inventory imports production                                                                                          |
+| `isolation-guard.integration.spec.ts` lists a table     | No spec gives the table to `defineTenantIsolation` or `defineAppendOnlyTenantIsolation`, or the call does not start its line with `name`, `schema` and `table` in that order |
+| A request answers `port_not_wired`                      | The host did not pass the port it names to `ProductionModule.register`                                                                                                       |
+| `module-boundary.spec.ts` lists a file under TC5        | The file uses an industry word; the list is `industryWords` in that spec                                                                                                     |

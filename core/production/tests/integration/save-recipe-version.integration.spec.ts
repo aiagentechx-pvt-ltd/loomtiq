@@ -95,13 +95,12 @@ describe('saving a recipe version', () => {
 
   it('#1495 TC1 writes the recipe, the version, each line and each output to the audit', async () => {
     await save(saveBody());
-    const entries = await asPlanner((tx) =>
+    const records = await asPlanner((tx) =>
       tx
-        .select({ entity: auditEntryProbe.entity, id: auditEntryProbe.entityId })
+        .selectDistinct({ entity: auditEntryProbe.entity, id: auditEntryProbe.entityId })
         .from(auditEntryProbe),
     );
-    const rows = new Set(entries.map(({ entity, id }) => `${entity} ${id}`));
-    const entities = [...rows].map((row) => row.split(' ')[0]).sort();
+    const entities = records.map(({ entity }) => entity).sort();
     expect(entities).toEqual([
       'recipe',
       'recipe_line',
@@ -121,16 +120,23 @@ describe('saving a recipe version', () => {
     });
   });
 
-  it.each(['published', 'retired'] as const)(
-    '#1495 TC3 keeps a %s version as it is, and takes a change as a new one',
-    async (status) => {
+  describe.each(['published', 'retired'] as const)('a %s version', (status) => {
+    async function versionInStatus() {
       const first = await saved(saveBody());
       await setStatus(first.recipeVersionId, status);
-      const before = await partsOf(first.recipeVersionId);
+      return first;
+    }
 
+    it('#1495 TC3 is not written over by a save', async () => {
+      const first = await versionInStatus();
       const change = saveBody({ ...byQuantity, recipe: overDraft(first) });
       expect(await refusalOf(save(change))).toMatchObject({ code: 'recipe_version_not_draft' });
-      const direct = await asPlanner((tx) =>
+    });
+
+    it('#1495 TC3 keeps its lines and outputs in the repository', async () => {
+      const first = await versionInStatus();
+      const before = await partsOf(first.recipeVersionId);
+      const outcome = await asPlanner((tx) =>
         overwriteDraft(tx, {
           id: first.recipeVersionId,
           readVersion: first.version,
@@ -141,22 +147,22 @@ describe('saving a recipe version', () => {
             lines: [],
             outputs: [],
           },
-          stamp: {
-            tenantId: home().id,
-            actorId: author().id,
-            at: new Date(),
-            version: 1,
-          },
+          stamp: { tenantId: home().id, actorId: author().id, at: new Date(), version: 1 },
         }),
       );
-      expect(direct).toBe('refused');
+      expect(outcome).toBe('refused');
       expect(await partsOf(first.recipeVersionId)).toEqual(before);
+    });
 
-      const recipeToChange = { kind: 'existing', recipeId: first.recipeId };
-      expect(await saved(saveBody({ recipe: recipeToChange }))).toMatchObject({ versionNumber: 2 });
+    it('#1495 TC3 takes a change as the next version', async () => {
+      const first = await versionInStatus();
+      const next = await saved(
+        saveBody({ recipe: { kind: 'existing', recipeId: first.recipeId } }),
+      );
+      expect(next).toMatchObject({ versionNumber: 2 });
       expect(await storedVersions()).toMatchObject([{ status }, { status: 'draft' }]);
-    },
-  );
+    });
+  });
 
   it('#1495 TC4 lets the author write the draft over, on the other basis too', async () => {
     const first = await saved(saveBody());
@@ -174,12 +180,27 @@ describe('saving a recipe version', () => {
     expect(outputs).toMatchObject([{ expectedValue: '9.000000', expectedPercent: null }]);
   });
 
+  it('#1495 TC4 audits what the author changed, and nothing for a figure that stayed', async () => {
+    const first = await saved(saveBody(byQuantity));
+    const baseBatch = { value: '10.0', unit: 'GRM' };
+    await save(saveBody({ ...byQuantity, baseBatch, recipe: overDraft(first) }));
+    const entries = await asPlanner((tx) => tx.select().from(auditEntryProbe));
+    const updates = entries.filter(({ action }) => action === 'update');
+    expect(updates.filter(({ fieldName }) => fieldName !== 'write_outcome')).toMatchObject([
+      { entity: 'recipe_version', fieldName: 'batch_unit', beforeValue: 'KGM', afterValue: 'GRM' },
+    ]);
+    const deleted = entries.filter(({ action }) => action === 'delete');
+    expect(new Set(deleted.map(({ entity }) => entity))).toEqual(
+      new Set(['recipe_line', 'recipe_output']),
+    );
+  });
+
   it('#1495 TC4 refuses the author a draft that was saved since it was read', async () => {
     const first = await saved(saveBody());
     await save(saveBody({ recipe: overDraft(first) }));
     expect(await refusalOf(save(saveBody({ recipe: overDraft(first) })))).toMatchObject({
       code: 'WRITE-003',
-      conflict: { version: 2 },
+      conflict: { version: 2, changedBy: { displayName: author().email } },
     });
   });
 
@@ -290,12 +311,15 @@ describe('saving a recipe version', () => {
   });
 
   it('#1495 names the port the host did not wire', async () => {
-    const { lookupItems } = ports;
     const withoutItems = recipes({}).saveVersion(requestBy(author()), saveBody());
     expect(await refusalOf(withoutItems)).toMatchObject({
       code: 'port_not_wired',
       fields: [{ field: 'port', message: expect.stringContaining('lookupItems') }],
     });
+  });
+
+  it('#1495 needs no port for variants when none is named', async () => {
+    const { lookupItems } = ports;
     const saving = recipes({ lookupItems }).saveVersion(requestBy(author()), saveBody());
     expect((await saving).data).toMatchObject({ versionNumber: 1 });
   });

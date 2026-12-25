@@ -1,13 +1,18 @@
+import { parseDecimal, plainString } from '@loomtiq/decimal';
 import type { AuditedRow } from '@loomtiq/write';
 import type {
   RecipeLineRow,
   RecipeOutputRow,
-  VersionContent,
+  RecipeVersionRow,
   VersionParts,
 } from '../infra/recipe-repository';
 
 type Action = 'insert' | 'delete';
 type Values = Readonly<Record<string, string | number | boolean | null>>;
+
+/** One text for one figure: the database gives `10` back as `10.000000`, which is no change. */
+const plainFigure = (value: string | null) =>
+  value === null ? null : plainString(parseDecimal(value));
 
 const lineValues = (line: RecipeLineRow): Values => ({
   recipe_version_id: line.recipeVersionId,
@@ -15,12 +20,12 @@ const lineValues = (line: RecipeLineRow): Values => ({
   item_id: line.itemId,
   variant_id: line.variantId,
   stage: line.stage,
-  quantity_value: line.quantityValue,
+  quantity_value: plainFigure(line.quantityValue),
   quantity_unit: line.quantityUnit,
-  percentage: line.percentage,
+  percentage: plainFigure(line.percentage),
   is_balance: line.isBalance,
-  under_percent: line.underPercent,
-  over_percent: line.overPercent,
+  under_percent: plainFigure(line.underPercent),
+  over_percent: plainFigure(line.overPercent),
   link_attribute_key: line.linkAttributeKey,
   link_rule: line.linkRule,
 });
@@ -31,43 +36,47 @@ const outputValues = (output: RecipeOutputRow): Values => ({
   role: output.role,
   item_id: output.itemId,
   variant_id: output.variantId,
-  expected_percent: output.expectedPercent,
-  expected_value: output.expectedValue,
+  expected_percent: plainFigure(output.expectedPercent),
+  expected_value: plainFigure(output.expectedValue),
   expected_unit: output.expectedUnit,
 });
 
-/** A row that came, or one that went. */
-export function auditedWhole(
+/** The audit row of a record that was inserted or deleted, with every field. */
+export function auditedInsertOrDelete(
   { entity, entityId, action }: { entity: string; entityId: string; action: Action },
   values: Values,
 ): AuditedRow {
   const fields = Object.entries(values).map(([field, value]) =>
     action === 'insert' ? { field, after: value } : { field, before: value },
   );
-  return { entity, entityId, action, branchId: null, fields };
+  const outcome = action === 'insert' ? 'created' : 'updated';
+  return { entity, entityId, action, branchId: null, fields, outcome };
 }
 
 /** One row for each line and each output that came with a version, or went from it. */
 export function auditedParts({ lines, outputs }: VersionParts, action: Action): AuditedRow[] {
   return [
     ...lines.map((line) =>
-      auditedWhole({ entity: 'recipe_line', entityId: line.id, action }, lineValues(line)),
+      auditedInsertOrDelete({ entity: 'recipe_line', entityId: line.id, action }, lineValues(line)),
     ),
     ...outputs.map((output) =>
-      auditedWhole({ entity: 'recipe_output', entityId: output.id, action }, outputValues(output)),
+      auditedInsertOrDelete(
+        { entity: 'recipe_output', entityId: output.id, action },
+        outputValues(output),
+      ),
     ),
   ];
 }
 
-type Batch = Pick<VersionContent, 'basis' | 'batchQuantity' | 'batchUnit'>;
+type Batch = Pick<RecipeVersionRow, 'basis' | 'batchQuantity' | 'batchUnit'>;
 
 export const batchValues = ({ basis, batchQuantity, batchUnit }: Batch): Values => ({
   basis,
-  batch_quantity: batchQuantity,
+  batch_quantity: plainFigure(batchQuantity),
   batch_unit: batchUnit,
 });
 
-/** The batch of a draft that was written over. */
+/** The audit row of a draft written over: its basis and batch, before and after. */
 export function auditedOverwrite(versionId: string, before: Batch, after: Batch): AuditedRow {
   const old = batchValues(before);
   const fields = Object.entries(batchValues(after)).map(([field, value]) => ({
@@ -81,5 +90,6 @@ export function auditedOverwrite(versionId: string, before: Batch, after: Batch)
     action: 'update',
     branchId: null,
     fields,
+    outcome: 'updated',
   };
 }

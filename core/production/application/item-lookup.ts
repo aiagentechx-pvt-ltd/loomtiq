@@ -15,6 +15,10 @@ interface ItemRecords {
   readonly variants: ReadonlyMap<string, ItemVariantRecord>;
 }
 
+/** An item, with its variant when it has one, as a refusal names it. */
+export const itemText = ({ itemId, variantId }: ItemRef) =>
+  variantId === null ? itemId : `${itemId}, ${variantId}`;
+
 /** The items and variants named, in one call each. A port is needed only when there is something to look up. */
 async function lookUpItems(
   tx: AppDatabase,
@@ -55,9 +59,7 @@ export async function requireUsableItems(
   const records = await lookUpItems(tx, ports, refs);
   const refused = refs.find((ref) => !isUsable(ref, records));
   if (refused !== undefined) {
-    const { field, itemId, variantId } = refused;
-    const named = variantId === null ? itemId : `${itemId}, ${variantId}`;
-    throw new ProductionRefusal(recipeErrors.itemInactive, field, named);
+    throw new ProductionRefusal(recipeErrors.itemInactive, refused.field, itemText(refused));
   }
   return records.items;
 }

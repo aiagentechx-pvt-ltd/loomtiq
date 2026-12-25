@@ -24,7 +24,7 @@ type LookupByIds<Found> = (
   ids: readonly string[],
 ) => Promise<ReadonlyMap<string, Found>>;
 
-/** The host wires each port. A command or a read that needs a missing one answers `port_not_wired`. */
+/** The host wires each port. They are optional because the module is registered before they all exist (#1516 to #1518): a command or a read that needs a missing one answers `port_not_wired`. */
 export interface ProductionPorts {
   readonly lookupItems?: LookupByIds<ItemRecord>;
   readonly lookupVariants?: LookupByIds<ItemVariantRecord>;

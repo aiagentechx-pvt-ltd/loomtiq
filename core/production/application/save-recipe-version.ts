@@ -20,9 +20,9 @@ import {
   type RecipeVersionRow,
   type VersionContent,
 } from '../infra/recipe-repository';
-import { requireUsableItems } from './item-lookup';
+import { itemText, requireUsableItems } from './item-lookup';
 import type { ProductionPorts } from './ports';
-import { auditedOverwrite, auditedParts, auditedWhole, batchValues } from './recipe-audit';
+import { auditedOverwrite, auditedParts, auditedInsertOrDelete, batchValues } from './recipe-audit';
 import { assertFitsBasis, contentOf, storedRef } from './recipe-content';
 import { ProductionRefusal, versionConflict } from './refusal';
 
@@ -35,6 +35,10 @@ type OwnRecipe = Pick<RecipeRow, 'id' | 'outputItemId' | 'outputVariantId'> & {
 };
 
 const VERSION = 'recipe_version';
+
+/** Only its author writes a draft over, so the author's name is that of the last change. */
+const changedSince = (draft: RecipeVersionRow) =>
+  versionConflict({ ...draft, updatedByName: draft.createdByName });
 
 /** The recipe named, held until commit, or a new one for its item and variant. */
 async function takeRecipe({ tx, input, stamp }: SaveSession): Promise<OwnRecipe> {
@@ -52,9 +56,10 @@ async function takeRecipe({ tx, input, stamp }: SaveSession): Promise<OwnRecipe>
   });
   const id = uuidv7();
   if ((await insertRecipe(tx, { id, outputItemId, outputVariantId, stamp })) === 'recipe_exists') {
-    throw new ProductionRefusal(recipeErrors.recipeExists, 'recipe.outputItemId', outputItemId);
+    const named = itemText({ itemId: outputItemId, variantId: outputVariantId });
+    throw new ProductionRefusal(recipeErrors.recipeExists, 'recipe.outputItemId', named);
   }
-  const created = auditedWhole(
+  const created = auditedInsertOrDelete(
     { entity: 'recipe', entityId: id, action: 'insert' },
     { output_item_id: outputItemId, output_variant_id: outputVariantId },
   );
@@ -85,7 +90,7 @@ async function takeOwnDraft(
     return null;
   }
   if (draft.version !== expectedVersion) {
-    throw versionConflict(draft);
+    throw changedSince(draft);
   }
   return draft;
 }
@@ -106,7 +111,7 @@ async function startVersion(
     content,
     stamp,
   });
-  const created = auditedWhole(
+  const created = auditedInsertOrDelete(
     { entity: VERSION, entityId: id, action: 'insert' },
     {
       recipe_id: recipeId,
@@ -128,8 +133,9 @@ async function writeOver(
 ): Promise<Written> {
   const { id, versionNumber, version } = draft;
   const replaced = await overwriteDraft(tx, { id, readVersion: version, content, stamp });
+  // `takeOwnDraft` holds the lock, so this is only for a caller that skipped it.
   if (replaced === 'refused') {
-    throw versionConflict(draft);
+    throw changedSince(draft);
   }
   return {
     saved: { id, versionNumber, version: version + 1 },
@@ -142,13 +148,15 @@ async function writeOver(
 }
 
 function assertMakesItemOf(recipe: OwnRecipe, content: VersionContent): void {
-  const index = content.outputs.findIndex(({ role }) => role === 'main');
-  const main = content.outputs[index];
-  if (main?.itemId !== recipe.outputItemId || main.variantId !== recipe.outputVariantId) {
+  const main = content.outputs.find(({ role }) => role === 'main');
+  if (main === undefined) {
+    throw new Error('The contract lets no recipe version through without a main output.');
+  }
+  if (main.itemId !== recipe.outputItemId || main.variantId !== recipe.outputVariantId) {
     throw new ProductionRefusal(
       recipeErrors.mainOutputNotRecipeItem,
-      `outputs.${index}.itemId`,
-      main?.itemId ?? 'none',
+      `outputs.${main.outputNumber - 1}.itemId`,
+      itemText(main),
     );
   }
 }
@@ -174,7 +182,7 @@ export function saveRecipeVersionCommand(
         })),
         ...content.lines.map((line, index) => ({ ...line, field: `lines.${index}.itemId` })),
       ]);
-      assertFitsBasis({ basis: input.basis, content }, items);
+      assertFitsBasis(content, items);
       const recipe = await takeRecipe(session);
       assertMakesItemOf(recipe, content);
       const draft = await takeOwnDraft(session, recipe.id);

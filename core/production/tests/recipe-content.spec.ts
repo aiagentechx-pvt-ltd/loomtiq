@@ -28,7 +28,7 @@ const envelope = {
 function refusalOf(change: object) {
   const input = saveRecipeVersionCommandSchema.parse({ ...envelope, ...change });
   try {
-    assertFitsBasis({ basis: input.basis, content: contentOf(input) }, items);
+    assertFitsBasis(contentOf(input), items);
   } catch (error) {
     if (error instanceof WriteError) {
       return error.toBody();
@@ -63,6 +63,33 @@ describe('the content of a recipe version against its basis', () => {
     expect(refusalOf({ ...byQuantity, lines, outputs })).toMatchObject({
       code: 'WRITE-001',
       fields: [{ field: 'lines.0' }, { field: 'outputs.0' }],
+    });
+  });
+
+  it('#1495 TC5 refuses a base batch in a unit that nothing converts', () => {
+    const baseBatch = { value: '10', unit: 'ZZZ' };
+    const lines = [{ itemId: weighed.id, quantity: { value: '1', unit: 'KGM' }, tolerance }];
+    const inKilograms = { kind: 'quantity', quantity: { value: '9', unit: 'KGM' } };
+    const outputs = [{ ...output, expected: inKilograms }];
+    expect(refusalOf({ basis: 'by_quantity', baseBatch, lines, outputs })).toMatchObject({
+      fields: [{ field: 'baseBatch.unit', message: expect.stringContaining('ZZZ') }],
+    });
+  });
+
+  it('#1495 TC5 refuses a linked line in a unit that nothing converts', () => {
+    const linked = { linkAttributeKey: 'density', linkRule: 'multiply' };
+    const quantity = { value: '1', unit: 'ZZZ' };
+    const lines = [{ itemId: weighed.id, quantity, tolerance, ...linked }];
+    expect(refusalOf({ ...byQuantity, lines })).toMatchObject({
+      fields: [{ field: 'lines.0.quantity.unit', message: expect.stringContaining('ZZZ') }],
+    });
+  });
+
+  it('#1495 TC5 refuses an output that is repeated in capitals', () => {
+    const lines = [{ itemId: weighed.id, quantity: { value: '1', unit: 'KGM' }, tolerance }];
+    const again = { ...output, role: 'co_product', itemId: weighed.id.toUpperCase() };
+    expect(refusalOf({ ...byQuantity, lines, outputs: [output, again] })).toMatchObject({
+      fields: [{ field: 'outputs' }],
     });
   });
 

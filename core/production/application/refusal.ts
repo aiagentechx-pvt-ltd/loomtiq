@@ -64,13 +64,13 @@ export function requirePort<Port>(port: Port | undefined, name: string): Port {
 /** Somebody saved the record since it was read. */
 export function versionConflict(current: {
   readonly version: number;
-  readonly updatedBy: string;
+  readonly updatedByName: string;
   readonly updatedAt: Date;
 }): WriteError {
   return new WriteError(WriteErrorCode.conflict, writeErrorMessage(WriteErrorCode.conflict), {
     conflict: {
       version: current.version,
-      changedBy: { type: 'user', displayName: current.updatedBy },
+      changedBy: { type: 'user', displayName: current.updatedByName },
       changedAt: current.updatedAt.toISOString(),
       server: null,
     },

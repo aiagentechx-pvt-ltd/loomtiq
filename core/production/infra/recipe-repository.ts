@@ -1,6 +1,7 @@
-import { and, eq, max } from 'drizzle-orm';
+import { eq, max } from 'drizzle-orm';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { isUniqueViolationOn, stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
+import type { recipeBases } from '../domain/recipe';
 import { recipe, recipeLine, recipeOutput, recipeVersion } from './schema';
 
 const ONE_RECIPE_PER_OUTPUT = 'recipe_output_uk';
@@ -24,7 +25,7 @@ type SetHere =
 
 /** What a version says, apart from its number and its status. */
 export interface VersionContent {
-  readonly basis: string;
+  readonly basis: (typeof recipeBases)[number];
   readonly batchQuantity: string | null;
   readonly batchUnit: string;
   readonly lines: readonly Omit<RecipeLineRow, SetHere>[];
@@ -145,7 +146,7 @@ export async function overwriteDraft(
   await tx
     .update(recipeVersion)
     .set({ ...batchOf(content), ...stampUpdate({ ...stamp, version: readVersion + 1 }) })
-    .where(and(eq(recipeVersion.id, id), eq(recipeVersion.status, 'draft')));
+    .where(eq(recipeVersion.id, id));
   const written = await insertParts(tx, { recipeVersionId: id, content, stamp });
   return { dropped: { lines, outputs }, written };
 }
