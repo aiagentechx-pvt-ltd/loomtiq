@@ -135,7 +135,10 @@ export const addExtraLineCommandSchema = z.object({
 const outputItem = { itemId: id, variantId: id.nullable().default(null) };
 
 const putDown = {
-  /** Where the goods are put down. Held output needs a place that takes held stock; inventory refuses any other. */
+  /**
+   * Where the goods are put down. The report command refuses a place that takes no held stock for
+   * output that is held: inventory looks at zones only for a put-away and a transfer.
+   */
   toLocationId: id,
   /** Required for an item tracked by unit; the server checks that. */
   handlingUnit: handlingUnitInputSchema.nullable().default(null),
@@ -167,7 +170,7 @@ const packedLineSchema = z.strictObject({
   materials: z
     .array(commandStockLineSchema.extend({ orderLineId: id }).strict())
     .max(inventoryCommandLimits.linesMax, inventoryCommandMessages.linesTooMany),
-  /** Where the pieces went: one entry for each handling unit, or one with no unit. */
+  /** Where the pieces went: one entry for each handling unit, and one for each place with loose pieces. */
   pieces: linesOf(z.strictObject({ ...putDown, quantity: wholePieces })),
 });
 
