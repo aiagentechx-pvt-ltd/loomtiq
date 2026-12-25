@@ -9,6 +9,13 @@ export interface PurchasingCommandOptions {
   readonly granted: ReadonlySet<string>;
   /** The supplier the signed-in user acts for; absent or null for our staff. */
   readonly partyId?: string | null;
-  /** The host's business date of a branch; the draft, confirm and discard commands stamp it, never the body. */
-  readonly businessDateOf?: (branchId: string) => Promise<string>;
+}
+
+/**
+ * For the draft, confirm and discard commands, which stamp the business date of their branch. The
+ * host gives it, never the body. It is read before the command starts, because the host reads it
+ * over a database connection of its own.
+ */
+export interface DatedCommandOptions extends PurchasingCommandOptions {
+  readonly businessDate: string;
 }

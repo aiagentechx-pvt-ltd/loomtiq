@@ -2,7 +2,7 @@ import { HttpStatus } from '@nestjs/common';
 import { storedFileHeaders } from '@loomtiq/files';
 import type { WriteCaller } from '@loomtiq/write';
 import { invalid } from '../application/errors';
-import type { PurchasingCommandOptions } from '../application/options';
+import type { DatedCommandOptions, PurchasingCommandOptions } from '../application/options';
 import type { PurchasingReadCaller } from '../application/read-support';
 import type { PurchasingDeps } from './deps';
 import { activeBranch, signedIn, type PurchasingRequest, type SignedIn } from './request';
@@ -49,8 +49,19 @@ export async function commandOptions(
     ports: deps.ports,
     granted: principal.permissions,
     partyId: principal.partyId,
-    ...(deps.businessDateOf ? { businessDateOf: deps.businessDateOf } : {}),
   };
+}
+
+/** The options of a command that stamps the business date, read here before its transaction starts. */
+export async function datedCommandOptions(
+  principal: SignedIn,
+  deps: PurchasingDeps,
+): Promise<DatedCommandOptions> {
+  const options = await commandOptions(principal, deps);
+  if (!deps.businessDateOf) {
+    throw invalid('businessDate', 'The host gave no business date, so this cannot be worked out.');
+  }
+  return { ...options, businessDate: await deps.businessDateOf(options.branchId) };
 }
 
 /** The id in the URL is the document; a body that names another one is refused. */

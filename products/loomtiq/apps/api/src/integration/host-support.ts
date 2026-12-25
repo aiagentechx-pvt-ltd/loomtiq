@@ -188,7 +188,10 @@ export function startHostApi(
 export async function startHostApiOn(options: {
   database: TestDatabase;
   issuer: TestIssuer;
-  resolver: ScopeResolver;
+  /** Left out, the api runs on its own pool and resolver, as when it is deployed. */
+  resolver?: ScopeResolver;
+  /** The deployment's `DATABASE_POOL_MAX`. It counts only without a `resolver`. */
+  poolMax?: number;
   apparelPackRoot?: string;
   /** The deployment's `PRINT_ALLOWED_NETWORKS`; left out, printing is off. */
   printNetworks?: string;
@@ -197,8 +200,8 @@ export async function startHostApiOn(options: {
   /** The deployment's `INTEGRATION_FILE_ROOT`; left out, no file adapter is installed. */
   integrationFileRoot?: string;
 }): Promise<{ app: INestApplication; baseUrl: string }> {
-  const { database, issuer, resolver, apparelPackRoot, printNetworks, printerSender } = options;
-  const { integrationFileRoot } = options;
+  const { database, issuer, resolver, poolMax, apparelPackRoot } = options;
+  const { printNetworks, printerSender, integrationFileRoot } = options;
   const verifier = createAccessTokenVerifier({
     issuer: issuer.issuer,
     accessAudience: issuer.audience,
@@ -220,12 +223,13 @@ export async function startHostApiOn(options: {
     sessionKey: Buffer.from('local-only-session-key-32-bytes!'),
     IAM_DATABASE_URL: 'postgresql://iam:iam@localhost:5432/iam',
     BETTER_AUTH_SECRET: 'local-only-iam-secret-change-me-now',
+    ...(poolMax === undefined ? {} : { DATABASE_POOL_MAX: poolMax }),
     ...(printNetworks === undefined ? {} : { PRINT_ALLOWED_NETWORKS: printNetworks }),
     ...(integrationFileRoot === undefined ? {} : { INTEGRATION_FILE_ROOT: integrationFileRoot }),
   };
   const app = await NestFactory.create<NestExpressApplication>(
     AppModule.register(env, {
-      access: { verifier, resolver, identity },
+      access: { verifier, identity, ...(resolver ? { resolver } : {}) },
       ...(apparelPackRoot ? { apparelPackRoot } : {}),
       ...(printerSender ? { printerSender } : {}),
     }),
