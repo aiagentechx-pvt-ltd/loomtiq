@@ -7,9 +7,10 @@ import {
 } from '@loomtiq/contracts';
 import { permissionKey } from '@loomtiq/auth';
 import { uuidv7 } from '@loomtiq/db';
-import { isKnownUnit, unitInfo } from '@loomtiq/quantity';
+import { unitInfo } from '@loomtiq/quantity';
 import type { CommandDefinition } from '@loomtiq/write';
 import { inspectionSave } from '../domain/permissions';
+import { convertsTo } from '../domain/scoring/characteristic-figure';
 import { findCurrentCharacteristicCodes, insertMeasurement } from '../infra/result-line-repository';
 import { auditedLine, CaptureRefusal, loadOpenUnit, type CaptureResult } from './capture-support';
 import type { QualityPorts } from './ports';
@@ -47,20 +48,9 @@ function fractionDigits(value: string): number {
   return fraction.replace(/0+$/, '').length;
 }
 
-/** A scoring method has to compare the value with the standard's, so its unit must convert to that one. */
-function convertsTo(standardUnit: string, unit: string): boolean {
-  if (!isKnownUnit(unit) || !isKnownUnit(standardUnit)) {
-    return false;
-  }
-  const from = unitInfo(unit);
-  const to = unitInfo(standardUnit);
-  const haveFactors = from.factor !== null && to.factor !== null;
-  return unit === standardUnit || (from.dimension === to.dimension && haveFactors);
-}
-
 /** The unit converts to the standard's, and the value has no more decimals than the unit allows. */
 function refuseUnfitValue(characteristic: Characteristic, value: { value: string; unit: string }) {
-  if (!convertsTo(characteristic.unit, value.unit)) {
+  if (!convertsTo(value.unit, characteristic.unit)) {
     throw new CaptureRefusal(captureErrors.characteristicUnitInvalid, 'value.unit');
   }
   if (fractionDigits(value.value) > unitInfo(value.unit).decimals) {
