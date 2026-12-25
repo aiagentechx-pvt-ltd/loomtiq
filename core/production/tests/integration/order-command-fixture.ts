@@ -1,7 +1,7 @@
 import { asc } from 'drizzle-orm';
 import { uuidv7 } from '@loomtiq/db';
 import { productionOrder, productionOrderStatusEvent } from '../../infra/order-schema';
-import { INVENTORY_KEYS, type wiredToInventory } from './inventory-fixture';
+import { INVENTORY_KEYS, storedRequests, type wiredToInventory } from './inventory-fixture';
 import { asPlanner } from './order-fixture';
 import {
   ALL_KEYS,
@@ -14,7 +14,7 @@ import {
   saveBody,
 } from './recipe-command-fixture';
 
-type Wired = Awaited<ReturnType<typeof wiredToInventory>>;
+export type Wired = Awaited<ReturnType<typeof wiredToInventory>>;
 
 /** Someone with every right of production and of inventory. */
 export const planner = () => requestBy(author(), [...ALL_KEYS, ...INVENTORY_KEYS]);
@@ -33,6 +33,13 @@ export async function publish(change: object = {}) {
   return { recipeId, recipeVersionId };
 }
 
+/** The body of a step of an order. */
+export const nextStep = (orderId: string, expectedVersion: number) => ({
+  commandId: uuidv7(),
+  orderId,
+  expectedVersion,
+});
+
 /** A draft of 1,000 kilograms, and the body of its next step. */
 export async function saveDraft(
   { placeId, ports }: Wired,
@@ -46,7 +53,20 @@ export async function saveDraft(
     neededBy: '2027-01-15',
     ...content,
   });
-  return { commandId: uuidv7(), orderId: draft.orderId, expectedVersion: draft.version };
+  return nextStep(draft.orderId, draft.version);
+}
+
+/** A released order of 1,000 kilograms, the body of its next step, and its material request. */
+export async function releaseNewOrder(wired: Wired) {
+  const { recipeVersionId } = await publish();
+  const draft = await saveDraft(wired, { recipeVersionId });
+  const { data: released } = await orders(wired.ports).release(planner(), draft);
+  const requests = await storedRequests();
+  const request = requests.find(({ materialRequestId: id }) => id === released.materialRequestId);
+  if (request === undefined) {
+    throw new Error('the release raised no request');
+  }
+  return { body: nextStep(released.orderId, released.version), request };
 }
 
 export const storedOrders = () =>

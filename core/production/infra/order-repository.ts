@@ -75,6 +75,24 @@ export async function lockOrder(
   return found ?? null;
 }
 
+/** The order that a request was raised for, held until commit. A request that another order has is no match. */
+export async function lockOrderOfRequest(
+  tx: AppDatabase,
+  { orderId, materialRequestId }: { orderId: string; materialRequestId: string },
+): Promise<OrderRow | null> {
+  const [found] = await tx
+    .select()
+    .from(productionOrder)
+    .where(
+      and(
+        eq(productionOrder.id, orderId),
+        eq(productionOrder.materialRequestId, materialRequestId),
+      ),
+    )
+    .for('update');
+  return found ?? null;
+}
+
 /** The material request of an order, read without a lock. Null for a draft and for an unknown order. */
 export async function requestIdOfOrder(
   tx: AppDatabase,
@@ -255,34 +273,30 @@ export async function releaseDraftOrder(
   return { dropped, outputs, lines };
 }
 
-interface Cancellation {
-  /** What the person gave as the reason. */
-  readonly reasonGiven: string;
+type StatusEventRow = typeof productionOrderStatusEvent.$inferInsert;
+
+/** Where an order goes, and what its event says about it. */
+type OrderMove = Pick<StatusEventRow, 'toStatus' | 'reason' | 'reasonGiven' | 'movementId'> & {
   readonly createdByName: string;
   readonly stamp: WriteStamp;
-}
+};
 
-/** Cancels an order that has not started, with its event. The caller holds the order's lock. */
-export async function cancelOrder(
+/** Moves an order to its next status, with the event. The caller holds the order's lock and has judged the move. */
+export async function moveOrder(
   tx: AppDatabase,
   order: Pick<OrderRow, 'id' | 'branchId' | 'version' | 'status'>,
-  { reasonGiven, createdByName, stamp }: Cancellation,
+  { stamp, ...event }: OrderMove,
 ): Promise<void> {
   const { id, branchId, version, status } = order;
   const changed = await tx
     .update(productionOrder)
-    .set({ status: 'cancelled', ...stampUpdate({ ...stamp, version: version + 1 }) })
+    .set({ status: event.toStatus, ...stampUpdate({ ...stamp, version: version + 1 }) })
     .where(and(eq(productionOrder.id, id), eq(productionOrder.version, version)))
     .returning({ id: productionOrder.id });
   if (changed.length === 0) {
     throw new Error(`Order ${id} is not at the version ${version} that was locked.`);
   }
-  await tx.insert(productionOrderStatusEvent).values({
-    ...partOf({ id, branchId, stamp }),
-    fromStatus: status,
-    toStatus: 'cancelled',
-    reason: 'cancelled',
-    reasonGiven,
-    createdByName,
-  });
+  await tx
+    .insert(productionOrderStatusEvent)
+    .values({ ...partOf({ id, branchId, stamp }), fromStatus: status, ...event });
 }

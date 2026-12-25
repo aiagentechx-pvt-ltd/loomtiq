@@ -107,6 +107,16 @@ The host gives the module its lookups (`application/ports.ts`), because producti
 - A request that the store cancelled or closed itself, before anything was issued, stays as it is.
 - An order with an open request also needs `inventory.material-request.cancel`. A draft does not.
 
+## How an order starts
+
+The first issue, dispensing or output moves a released order to `in_progress`. No person makes that move, and nobody needs a right of production for it.
+
+A store may issue against the request of an order in inventory's own screen. `noteRequestIssued` hears of it: the host wires it to inventory's port `requestIssued`, which runs in the transaction of the issue.
+
+- The first issue writes the event `first_issue` with the movement and the person. Later ones change nothing.
+- An issue for an order that is completed, closed or cancelled is refused, and nothing is issued.
+- A request that serves no production order is ignored.
+
 ## Permissions
 
 | Key                             | Allows                                                              |
