@@ -83,8 +83,9 @@ const menu: MenuResponse = {
   assignment: { level: 'corporate' },
 };
 
-function openAt(path: string) {
-  const router = createMemoryRouter(buildRoutes(webRoutes), { initialEntries: [path] });
+/** Opens the last of these pages. The others are behind it, for Back. */
+function openAt(...pages: string[]) {
+  const router = createMemoryRouter(buildRoutes(webRoutes), { initialEntries: pages });
   render(<App router={router} />);
   return router;
 }
@@ -256,13 +257,7 @@ describe('unsaved changes of a branch or a company', () => {
   });
 
   it('#1707 TC3 starts with an empty form after Back and Discard', async () => {
-    const router = openAt(`${COMPANIES}/new`);
-    await fillNewCompany();
-    press('Save');
-    await expectPage(router, `${COMPANIES}/SOUTH`);
-    await waitFor(() => {
-      expect(screen.getByRole('textbox', { name: /^Code/ })).toHaveAttribute('readonly');
-    });
+    const router = openAt(`${COMPANIES}/new`, `${COMPANIES}/NORTH`);
     await fill(/^Name/, 'Changed name');
 
     await router.navigate(-1);
