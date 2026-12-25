@@ -10,7 +10,7 @@ Other modules find parties and items by id (`readPartiesByIds`, `readItemsByIds`
 
 ### Item file
 
-`previewItemImport` checks a .csv or .xlsx file of new items and writes nothing. The first sheet is read, with the headers in its first row. An import never changes an existing item. At most 2,000 rows and 2 MB.
+`previewItemImport` checks a .csv or .xlsx file of new items and writes nothing. The first sheet is read, with the headers in its first row. An import never changes an existing item. At most 2,000 rows and 2 MB. Headers match ignoring letter case and extra spaces. A file with an unknown column, without a needed one or with one twice is refused before any row is read. `buildItemImportTemplate` makes the empty workbook.
 
 | Column             | Needed | What it holds                                                                                                                                                                        |
 | ------------------ | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

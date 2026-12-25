@@ -142,4 +142,10 @@ describe('rows of an item file', () => {
       fields: [{ field: 'file', message: 'The file has more than 2000 rows.' }],
     });
   });
+
+  it('#1467 TC2 refuses an unknown column before it reads a row', async () => {
+    await expect(parseCsvText('code,name,colour\n,,red\n')).rejects.toMatchObject({
+      refusalCode: 'column_unknown',
+    });
+  });
 });

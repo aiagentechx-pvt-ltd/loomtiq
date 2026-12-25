@@ -19,6 +19,7 @@ import {
 import type { ItemAttributeDefinition, ItemDefinitionTopics } from '../domain/pack';
 import { missingRequired } from '../domain/required-attributes';
 import { invalid, parseQuery } from './deps';
+import { assertImportHeaders } from './import-headers';
 import { itemValueProblems } from './item-attributes';
 import {
   attributeHeader,
@@ -69,6 +70,7 @@ export async function parseItemImport(
     throw new ItemImportRefusal(itemImportErrors.fileTooLarge);
   }
   const table = await readTable(fileBytes, fileFormat);
+  assertImportHeaders(definitions, table.headers);
   if (table.rows.length > itemImportLimits.rowsMax) {
     throw invalid('file', `The file has more than ${itemImportLimits.rowsMax} rows.`);
   }
