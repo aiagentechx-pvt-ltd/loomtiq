@@ -185,7 +185,7 @@ Both need an order that is released or in progress, and a line that is not finis
 
 - Each line must be an item and variant that the order lists as its main output, a co-product or a by-product. Anything else is refused with `order_output_mismatch`, a packed item in a made line too.
 - **The report that makes a lot gives it its manufacture date**, the business date of that report. A later report onto the same lot changes no date. An expiry date follows from the shelf life of the item; a report states none.
-- **A made line may name a stored lot only when this order made it**, in an earlier part or before an adjustment. A lot that another document made is refused at its lot code, naming the lot and that document, and so is a lot whose origin is not known. This is looked at again after the posting, so two orders that make the same new lot at the same moment cannot share it.
+- **A made line may name a stored lot only when this order made it**, in an earlier part or before an adjustment. A lot that another document made is refused at its lot code, naming the lot and that document, and so is a lot whose origin is not known. This is looked at again after the posting, so two orders that make the same new lot at the same moment cannot share it. When their business dates differ, inventory refuses the second one first, at the manufacture date.
 - What was reported is not stored in this module. It is read from inventory by the order. The audit names the quantity, the lot code and the movement under each output.
 - Output is posted as available, and packed pieces are refused. The quality hold and packing come in later tasks, before a host calls this command.
 - The caller needs `production.output.save`, and inventory's `inventory.production.save`.

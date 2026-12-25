@@ -13,8 +13,8 @@ import { outputSave } from '../domain/permissions';
 import { orderOutputsOf, type OrderOutputRow, type OrderRow } from '../infra/order-repository';
 import { documentOf, holdOrderWithRequest, ORDER_FIELD, statusOf } from './held-order';
 import { itemText } from './item-lookup';
+import { requireOwnLots, type NamedLot } from './made-lots';
 import { auditedReport } from './order-audit';
-import { ownStoredLots, type NamedLot } from './made-lots';
 import type { LotName, ProductionPorts } from './ports';
 import { storedRef } from './recipe-content';
 import { ProductionRefusal, refuseField, requirePort } from './refusal';
@@ -116,7 +116,7 @@ async function postOutput(
   const { commandId, businessDate, device, note } = session.input;
   const lots = lotsNamedBy(reported);
   const reading = { tx: session.tx, ports, order };
-  const storedLots = await ownStoredLots(reading, lots);
+  const storedLots = await requireOwnLots(reading, lots);
   const { movementId } = await requirePort(
     ports.reportProduction,
     'reportProduction',
@@ -142,8 +142,8 @@ async function postOutput(
       })),
     },
   });
-  // Another order may have made one of these lots between the first look and the posting.
-  await ownStoredLots(reading, lots);
+  // Looked at again: another order may have made one of these lots between the first look and the posting.
+  await requireOwnLots(reading, lots);
   return movementId;
 }
 

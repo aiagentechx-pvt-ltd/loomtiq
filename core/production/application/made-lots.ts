@@ -21,7 +21,7 @@ interface LotReading {
  * what one order made, and its date and its results would then speak for output of another. The same
  * order may add to its lot.
  */
-export async function ownStoredLots(
+export async function requireOwnLots(
   { tx, ports, order }: LotReading,
   named: readonly NamedLot[],
 ): Promise<readonly LotName[]> {
