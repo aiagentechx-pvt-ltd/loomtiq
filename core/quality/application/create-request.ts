@@ -1,7 +1,6 @@
 import {
   createInspectionRequestSchema,
   inspectionRequestResultSchema,
-  inventoryCommandErrors,
   itemMasterMessages,
   masterPartyMessages,
   purchasingCommandErrors,
@@ -9,7 +8,7 @@ import {
   type CreateInspectionRequestInput,
   type InspectionRequestResult,
 } from '@loomtiq/contracts';
-import { uuidv7 } from '@loomtiq/db';
+import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { addDecimal, compareDecimal } from '@loomtiq/decimal';
 import { AuthError, AuthErrorCode, permissionKey } from '@loomtiq/auth';
 import { allocate } from '@loomtiq/numbering';
@@ -31,6 +30,7 @@ import {
   insertInspectionRequest,
   type NewInspectionRequest,
 } from '../infra/request-repository';
+import { PRODUCTION_OUTPUT_SOURCE } from '../infra/schema';
 import {
   insertRequestStockKeys,
   type RequestStockKey,
@@ -41,6 +41,8 @@ import type { NamedRecord, QualityPorts } from './ports';
 
 export const INSPECTION_REQUEST_NUMBER_TYPE = 'inspection_request';
 const QUALITY_LOCATION_TYPE = 'quality';
+const VARIANT_NOT_FOUND_MESSAGE = 'The item has no such variant.';
+const VARIANT_INACTIVE_MESSAGE = 'The variant is inactive. Choose an active one.';
 const REQUEST_EXISTS_MESSAGE = 'An inspection request already exists for this document line.';
 
 export interface CreateInspectionRequestFactoryInput {
@@ -51,6 +53,7 @@ export interface CreateInspectionRequestFactoryInput {
     QualityPorts,
     | 'lookupItems'
     | 'lookupSuppliers'
+    | 'lookupVariants'
     | 'lookupStockLocationType'
     | 'lookupStockPlaces'
     | 'inspectionRequested'
@@ -74,15 +77,29 @@ function activeProblem(
   return found.active ? null : { field, message: messages.inactive };
 }
 
+async function variantProblem(
+  tx: AppDatabase,
+  { lookupVariants }: CreateInspectionRequestFactoryInput['ports'],
+  named: { itemId: string; variantId: string },
+): Promise<FieldError | null> {
+  if (!lookupVariants) {
+    throw new Error(
+      'Creating a request for a variant needs the lookupVariants port, and the host did not wire it.',
+    );
+  }
+  const variant = (await lookupVariants(tx, [named.variantId])).get(named.variantId);
+  if (variant?.itemId !== named.itemId) {
+    return { field: 'variantId', message: VARIANT_NOT_FOUND_MESSAGE };
+  }
+  return variant.active ? null : { field: 'variantId', message: VARIANT_INACTIVE_MESSAGE };
+}
+
 async function checkReferences(
   session: CommandSession<CreateInspectionRequestInput>,
   ports: CreateInspectionRequestFactoryInput['ports'],
 ): Promise<void> {
   const { input, tx } = session;
   const problems: FieldError[] = [];
-  if (input.variantId !== null) {
-    problems.push({ field: 'variantId', message: inventoryCommandErrors.notSupportedYet.message });
-  }
   const items = await ports.lookupItems(tx, [input.itemId]);
   const itemProblem = activeProblem(items.get(input.itemId), 'itemId', {
     notFound: itemMasterMessages.itemNotFound,
@@ -90,6 +107,15 @@ async function checkReferences(
   });
   if (itemProblem) {
     problems.push(itemProblem);
+  }
+  if (input.variantId !== null) {
+    const problem = await variantProblem(tx, ports, {
+      itemId: input.itemId,
+      variantId: input.variantId,
+    });
+    if (problem) {
+      problems.push(problem);
+    }
   }
   if (input.supplierId !== null) {
     const suppliers = await ports.lookupSuppliers(tx, [input.supplierId]);
@@ -130,9 +156,9 @@ function checkStockKeysAddUp(input: CreateInspectionRequestInput): void {
 }
 
 /**
- * Refuses a request without a source document on stock that an open request already holds: its
- * release would free stock that the other request's result keeps on hold. Receipts of one item into
- * one place share a stock key, so a request with a source document is never refused here.
+ * Refuses a request without a source document, or from production output, on stock that an open
+ * request already holds: its release would free stock that the other request's result keeps on hold.
+ * Receipts of one item into one place share a stock key, so a receipt's request is never refused here.
  *
  * Call it after `allocate`: the number series row stays locked until the commit, so of two creates
  * at once the second waits there, and then reads the request of the first.
@@ -141,7 +167,7 @@ async function refuseStockUnderInspection(
   { input, tx }: CommandSession<CreateInspectionRequestInput>,
   branchId: string,
 ): Promise<void> {
-  if (input.sourceDocument !== null) {
+  if (input.sourceDocument !== null && input.source !== PRODUCTION_OUTPUT_SOURCE) {
     return;
   }
   const stockKeyIds =
@@ -203,6 +229,7 @@ function requestRow(
     sourceId: input.sourceDocument?.id ?? null,
     sourceLineId: input.sourceDocument?.lineId ?? null,
     itemId: input.itemId,
+    variantId: input.variantId,
     supplierId: input.supplierId,
     stockKeyId: input.stockKeyId,
     lotCode: input.lot.lotCode,
@@ -217,6 +244,7 @@ function requestRow(
 }
 
 function auditedRequest(row: NewInspectionRequest, stockKeyCount: number): AuditedRow {
+  const variantFields = row.variantId ? [{ field: 'variant_id', after: row.variantId }] : [];
   const stockKeyFields =
     stockKeyCount > 0 ? [{ field: 'stock_key_count', after: String(stockKeyCount) }] : [];
   return {
@@ -228,6 +256,7 @@ function auditedRequest(row: NewInspectionRequest, stockKeyCount: number): Audit
       { field: 'number', after: row.number },
       { field: 'state', after: row.state },
       { field: 'item_id', after: row.itemId },
+      ...variantFields,
       { field: 'lot_code', after: row.lotCode },
       ...stockKeyFields,
     ],

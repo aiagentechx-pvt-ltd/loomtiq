@@ -10,7 +10,7 @@ import { DecisionRefusal } from './decision-refusal';
 /**
  * Refuses to release a stock key that another open request holds and has not passed: the release
  * would free stock that request still judges or has failed. Receipts of one item into one place
- * share a stock key, so two requests that both have a source document never refuse each other.
+ * share a stock key, so two requests that both came from a receipt never refuse each other.
  *
  * Call it once the stock has moved and the request is marked decided. The request then does not
  * find itself, and a move or a receipt onto the key at the same moment has committed, because it
@@ -24,7 +24,7 @@ export async function refuseReleaseOfSharedStock(
   const otherNumber = await findUnpassedRequestNumberOnKeys(tx, {
     branchId: request.branchId,
     stockKeyIds: releasedKeyIds,
-    sources: receiptOf(request) === null ? 'any' : 'without_document',
+    sources: receiptOf(request) === null ? 'any' : 'without_receipt',
   });
   if (otherNumber !== null) {
     throw new DecisionRefusal(qualityStockKeyErrors.underInspection, 'action', [otherNumber]);
