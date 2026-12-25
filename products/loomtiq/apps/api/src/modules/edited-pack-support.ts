@@ -27,7 +27,7 @@ export function editedApparelPack(edits: readonly PackEdit[]): string {
 
 /** The apparel edition over a copy of its pack in another folder. */
 export function apparelEditionAt(root: string): Edition {
-  return { industry: { id: 'apparel', root } };
+  return { industry: { id: 'apparel', root }, countries: [] };
 }
 
 /** Links the width the inspector measures, in inches, to an attribute. */
