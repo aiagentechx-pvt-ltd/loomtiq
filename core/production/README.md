@@ -138,6 +138,7 @@ What is dispensed, from either place:
 
 - **The total of the line is judged, not the single weight:** its dispensings, less their reversals, and this one. A total above the upper limit is refused. A limit that somebody accepted replaces the line's own, and that person cannot dispense against the line.
 - Stock on hold is refused whatever the reason, and so is a lot after its last day. That day is compared with today at the branch, not with the date in the request.
+- The line of a packed item that uses what the order makes takes no dispensing: it is refused at `orderLineId`. That bulk is used up by reporting the packed pieces ([Packing](#packing)), which also counts its loss.
 - The stock must be of the item and variant of the line. Any stock at the production place may be used, also what was brought for another order there.
 - A quantity in another unit must come out exactly in the base unit of the item: grams into kilograms do, most pounds do not. The person then enters it in the base unit.
 - A line that is linked by a lot attribute has no limits: its dispensings are only added up.

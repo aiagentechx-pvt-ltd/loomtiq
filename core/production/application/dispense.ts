@@ -11,6 +11,7 @@ import { judgeDispensing, totalWith } from '../domain';
 import { dispensingSave } from '../domain/permissions';
 import { insertDispensings } from '../infra/dispensing-repository';
 import type { OrderLineRow, OrderRow } from '../infra/order-repository';
+import { takesBulk } from './bulk-line';
 import { documentOf, holdOrder, holdOrderWithRequest } from './held-order';
 import {
   baseQuantityFor,
@@ -24,7 +25,7 @@ import { issueForDispensing, type StockToIssue } from './issue-for-dispensing';
 import { judgedLineOf, refusedFieldOf } from './judged-line';
 import { auditedDispensing } from './order-audit';
 import type { ProductionPorts, StockRecord } from './ports';
-import { ProductionRefusal, requirePort } from './refusal';
+import { ProductionRefusal, refuseField, requirePort } from './refusal';
 import { stockForLine } from './stock-for-line';
 import { startOrder } from './start-order';
 
@@ -45,7 +46,15 @@ async function takeLineToDispense(
   const orderId = await requireOrderIdOfLine(tx, { orderLineId: input.orderLineId, branchId });
   const named = { orderId, branchId, ports };
   const { order, request } = await holdOrderWithRequest(tx, named, LINE_FIELD);
-  return { order, request, ...(await openLineOf(tx, order, input.orderLineId)) };
+  const opened = await openLineOf(tx, order, input.orderLineId);
+  if (takesBulk(opened.line, order)) {
+    // Dispensed here, the bulk would be gone with no pieces for it, and packing would not count it.
+    refuseField(
+      LINE_FIELD,
+      `Line ${opened.line.lineNumber} takes what this order makes, for its packed pieces. Report the packed pieces to use it.`,
+    );
+  }
+  return { order, request, ...opened };
 }
 
 /** Judged on the total of the line before anything is posted. Gives that total. */
