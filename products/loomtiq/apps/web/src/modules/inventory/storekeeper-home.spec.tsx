@@ -1,6 +1,6 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import axe from 'axe-core';
-import type { StockCountPage, StockLine, StockStateLabel } from '@loomtiq/contracts';
+import type { ScanReference, StockCountPage, StockLine, StockStateLabel } from '@loomtiq/contracts';
 import {
   MemoryInventoryReadApi,
   MemoryStockCountApi,
@@ -16,11 +16,13 @@ function renderHome(
   {
     personName,
     onOpenStock,
+    onOpenScanned,
     colorScheme = 'light',
     work = {},
   }: {
     personName?: string;
     onOpenStock?: () => void;
+    onOpenScanned?: StorekeeperHomeProps['onOpenScanned'];
     colorScheme?: UiKitProviderProps['colorScheme'];
     work?: Pick<
       StorekeeperHomeProps,
@@ -34,6 +36,7 @@ function renderHome(
         api={api}
         onOpenState={onOpenState}
         onOpenStock={onOpenStock}
+        onOpenScanned={onOpenScanned}
         personName={personName}
         {...work}
       />
@@ -200,7 +203,7 @@ describe('storekeeper home', () => {
       expect(screen.getByRole('heading', { level: 1, name: 'Storekeeper home' })).toBeVisible();
     });
 
-    it('INV-H1 TC2 turns the scan box off and names its reason', async () => {
+    it('INV-H1 TC2 turns the scan box off and names its reason when the app cannot open a scan', async () => {
       renderHome(await stockOf([]));
 
       const scan = await screen.findByRole('textbox', { name: 'Scan a code' });
@@ -249,6 +252,138 @@ describe('storekeeper home', () => {
         expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
       },
     );
+  });
+
+  describe('scan box', () => {
+    const itemId = '0199b2a0-7c31-7abc-8def-550000000001';
+    const item = { id: itemId, code: 'ITEM-1', name: 'Steel wire' };
+    const lot: ScanReference = {
+      kind: 'lot',
+      lotId: '0199b2a0-7c31-7abc-8def-550000000002',
+      item,
+      code: 'A-1',
+      originLotCode: null,
+    };
+    const unit: ScanReference = {
+      kind: 'handling_unit',
+      handlingUnitId: '0199b2a0-7c31-7abc-8def-550000000003',
+      code: 'A-1',
+      typeKey: 'pallet',
+    };
+    const variant: ScanReference = {
+      kind: 'variant',
+      item,
+      variantId: '0199b2a0-7c31-7abc-8def-550000000004',
+      gtin: '04012345678901',
+    };
+    const place: ScanReference = {
+      kind: 'location',
+      locationId: '0199b2a0-7c31-7abc-8def-550000000005',
+      path: 'MAIN/A-01',
+    };
+
+    /** A home whose scan answers with the given references, and the box ready to take a code. */
+    function renderScan(references: ScanReference[]) {
+      const api = new MemoryInventoryReadApi();
+      api.scan = (scanned) => Promise.resolve({ scanned, gs1Elements: null, references });
+      const onOpenScanned = vi.fn();
+      renderHome(api, undefined, { onOpenScanned });
+      return { api, onOpenScanned };
+    }
+
+    function scanCode(code: string) {
+      const box = screen.getByRole('textbox', { name: 'Scan a code' });
+      fireEvent.change(box, { target: { value: code } });
+      fireEvent.keyDown(box, { key: 'Enter' });
+      return box;
+    }
+
+    it.each([
+      ['unit', unit],
+      ['lot', lot],
+      ['item', variant],
+      ['place', place],
+    ])('#1767 TC1 opens what was scanned: a %s', async (_name, reference) => {
+      const { onOpenScanned } = renderScan([reference]);
+
+      scanCode('A-1');
+
+      await waitFor(() => expect(onOpenScanned).toHaveBeenCalledExactlyOnceWith(reference));
+    });
+
+    it('#1767 TC1 opens only the last of two codes scanned in a row', async () => {
+      const { api, onOpenScanned } = renderScan([]);
+      const answers = new Map<string, (references: ScanReference[]) => void>();
+      api.scan = (scanned) =>
+        new Promise((resolve) => {
+          answers.set(scanned, (references) => resolve({ scanned, gs1Elements: null, references }));
+        });
+
+      scanCode('FIRST');
+      scanCode('LAST');
+      answers.get('LAST')?.([unit]);
+      await waitFor(() => expect(onOpenScanned).toHaveBeenCalledExactlyOnceWith(unit));
+      answers.get('FIRST')?.([lot]);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(onOpenScanned).toHaveBeenCalledOnce();
+    });
+
+    it('#1767 TC2 lets the person choose when a code matches more than one thing', async () => {
+      const { onOpenScanned } = renderScan([lot, unit]);
+
+      scanCode('A-1');
+
+      expect(await screen.findByText('A-1 matches more than one thing. Choose one.')).toBeVisible();
+      expect(onOpenScanned).not.toHaveBeenCalled();
+      expect(screen.getByRole('button', { name: 'Lot A-1 · ITEM-1' })).toBeVisible();
+      fireEvent.click(screen.getByRole('button', { name: 'Unit A-1' }));
+      expect(onOpenScanned).toHaveBeenCalledExactlyOnceWith(unit);
+      expect(screen.queryByRole('button', { name: 'Unit A-1' })).toBeNull();
+    });
+
+    it('#1767 TC3 says when a code is unknown and keeps the focus in the box', async () => {
+      const { onOpenScanned } = renderScan([]);
+
+      const box = scanCode('NOPE');
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Nothing matches NOPE.');
+      expect(box).toHaveFocus();
+      expect(box).toBeEnabled();
+      expect(onOpenScanned).not.toHaveBeenCalled();
+    });
+
+    it('#1767 TC3 finds an item by its label only, not by a typed item code', async () => {
+      const onOpenScanned = vi.fn();
+      renderHome(new MemoryInventoryReadApi(), undefined, { onOpenScanned });
+
+      const box = scanCode('ITEM-100');
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Nothing matches ITEM-100.');
+      expect(box).toHaveAccessibleDescription(
+        "A unit or lot code, an item's GS1 label or a place's full path.",
+      );
+    });
+
+    it('#1767 TC3 says when a label cannot be read', async () => {
+      const { api } = renderScan([]);
+      api.scan = () => Promise.resolve(null);
+
+      scanCode('(01)12');
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'The code (01)12 cannot be read. Scan or type it again.',
+      );
+    });
+
+    it('#1767 TC3 says which code could not be looked up', async () => {
+      const { api } = renderScan([]);
+      api.scan = () => Promise.reject(new Error('The scan service is down.'));
+      scanCode('A-1');
+      expect(
+        await screen.findByText('The code A-1 could not be looked up. Scan it again.'),
+      ).toBeVisible();
+    });
   });
 
   describe('work tiles', () => {

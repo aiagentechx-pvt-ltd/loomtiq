@@ -1,5 +1,6 @@
-import { MainAside, ScanField, Stack } from '@loomtiq/ui/form';
+import { MainAside, Stack } from '@loomtiq/ui/form';
 import { greetingKey, PageFrame, useMessages, type Crumb } from '@loomtiq/ui/shell';
+import { HomeScanBox, type HomeScanBoxProps } from './home-scan-box';
 import { HomeWorkTiles } from './home-work-tiles';
 import { NextUpCard } from './home-slot-cards';
 import type { InventoryReadApi } from './inventory-read-api';
@@ -15,6 +16,8 @@ export interface StorekeeperHomeProps {
   api: InventoryReadApi;
   /** Called with the state's key; the app opens the stock explorer filtered to it. */
   onOpenState: (stateKey: string) => void;
+  /** Called with what a scanned code names; without it the scan box is off. */
+  onOpenScanned?: HomeScanBoxProps['onOpenScanned'];
   /** Called by the Open stock explorer link; without it the link is not drawn. */
   onOpenStock?: () => void;
   /** Who is greeted. Without it the title is the screen's name. */
@@ -31,25 +34,11 @@ export interface StorekeeperHomeProps {
   onOpenCounts?: () => void;
 }
 
-/** The scan box of the mockup, turned off: looking up by scan is not built. */
-function ScanSlot() {
-  return (
-    <div className="lq-page-actions">
-      <ScanField
-        labelKey="inventory.home.scan.label"
-        hintKey="inventory.home.scan.reason"
-        disabled
-        autoFocus={false}
-        onScan={() => {}}
-      />
-    </div>
-  );
-}
-
 /** The four task tiles, then the task slot and the alerts beside the branch's stock by state. Reads only. */
 export function StorekeeperHome({
   api,
   onOpenState,
+  onOpenScanned,
   onOpenStock,
   personName,
   requests,
@@ -65,7 +54,7 @@ export function StorekeeperHome({
       titleKey={personName === undefined ? 'nav.inventory.home' : greetingKey(new Date())}
       titleVars={personName === undefined ? undefined : { name: personName }}
       subtitle={t('inventory.home.subtitle')}
-      actions={<ScanSlot />}
+      actions={<HomeScanBox api={api} onOpenScanned={onOpenScanned} />}
     >
       <HomeWorkTiles work={work} {...openers} />
       <MainAside
