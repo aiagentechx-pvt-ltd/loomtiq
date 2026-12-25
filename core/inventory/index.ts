@@ -164,6 +164,7 @@ export type {
   EntryDecimals,
   InventoryPorts,
   ReadShelfLifeRules,
+  RequestIssued,
   ShelfLifeRules,
 } from './application/ports';
 export type { InventoryReadPorts, InventoryReader } from './application/read-deps';
@@ -183,6 +184,7 @@ export {
 export { readMovements } from './application/read-movements';
 export {
   readMaterialRequest,
+  readMaterialRequestInTransaction,
   readMaterialRequests,
   readRequestReservations,
 } from './application/read-material-requests';
