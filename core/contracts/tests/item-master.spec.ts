@@ -272,6 +272,15 @@ describe('item class and attributes (ADR-0036)', () => {
     ).toBe('attributes');
   });
 
+  it('#1450 TC3 refuses a save with more attributes than the limit', () => {
+    const attributes = Array.from({ length: itemMasterLimits.attributesMax + 1 }, (_, index) => ({
+      ...textInput,
+      code: `attr_${index}`,
+    }));
+
+    expect(fieldOf(createItemSchema.safeParse({ ...newItem, attributes }))).toBe('attributes');
+  });
+
   it("#1450 TC4 reads an item's values, and a variant's that are its own or its item's", () => {
     const attributes = [decimalValue, { ...textValue, code: 'attr_b', from: 'variant' }];
 
@@ -285,15 +294,17 @@ describe('item class and attributes (ADR-0036)', () => {
     });
   });
 
-  it.each([
-    ['text', 'x', null],
-    ['decimal', '-1.250', 'KGM'],
-    ['date', '2026-12-25', null],
-    ['boolean', false, null],
-    ['enumerated', 'v1', null],
-  ])('#1450 TC4 reads a value of the type %s', (valueType, value, unit) => {
-    expect(itemAttributeValueTypes).toContain(valueType);
-    const attribute = { ...textValue, valueType, value, unit };
+  it.each(itemAttributeValueTypes)('#1450 TC4 reads a value of the type %s', (valueType) => {
+    const sampleByType: Record<typeof valueType, { value: string | boolean; unit: string | null }> =
+      {
+        text: { value: 'x', unit: null },
+        decimal: { value: '-1.250', unit: 'KGM' },
+        date: { value: '2026-12-25', unit: null },
+        boolean: { value: false, unit: null },
+        enumerated: { value: 'v1', unit: null },
+      };
+    const attribute = { ...textValue, valueType, ...sampleByType[valueType] };
+
     expect(attributeValueSchema.parse(attribute)).toEqual(attribute);
   });
 

@@ -9,6 +9,7 @@ export const itemMasterLimits = {
   baseDecimalsMax: 6,
   feedPageSizeDefault: 200,
   feedPageSizeMax: 500,
+  attributesMax: 50,
   attributeReasonLength: 200,
 } as const;
 
@@ -43,6 +44,7 @@ export const itemMasterMessages = {
   attributeValueEmpty: 'Enter a value, or clear it.',
   attributeDecimal: 'A value with a unit is a decimal number.',
   attributeReasonTooLong: `Reason must be at most ${itemMasterLimits.attributeReasonLength} characters.`,
+  attributesTooMany: `A save takes at most ${itemMasterLimits.attributesMax} attribute values.`,
   attributeRepeated: 'An attribute is listed twice.',
 } as const;
 
@@ -71,8 +73,9 @@ const attributeText = z.string().min(1, itemMasterMessages.attributeValueEmpty);
 
 /**
  * One value in a save. Text, enumerated values and `YYYY-MM-DD` dates are strings, a decimal is a
- * decimal string with its unit, and `null` clears the value. The write path checks the value against
- * the pack's definition; this shape does not know the value type.
+ * decimal string with its unit, and `null` clears the value. This shape does not know the value type,
+ * so a decimal sent without a unit passes here as text. The write path checks each value against the
+ * pack's definition and refuses it.
  */
 export const attributeInputSchema = z
   .object({
@@ -92,6 +95,7 @@ export const attributeInputSchema = z
 
 const attributeInputsSchema = z
   .array(attributeInputSchema)
+  .max(itemMasterLimits.attributesMax, itemMasterMessages.attributesTooMany)
   .refine((inputs) => new Set(inputs.map((input) => input.code)).size === inputs.length, {
     message: itemMasterMessages.attributeRepeated,
   });
