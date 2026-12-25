@@ -327,7 +327,7 @@ export const productionOrderStatusEvent = production.table(
       sql`(${table.fromStatus} is null) = (${table.reason} = 'saved')`,
     ),
     check(
-      'production_order_status_event_reason_given_chk',
+      'production_order_status_event_reason_code_given_chk',
       sql`(${table.reasonCode} is not null) = (${table.reason} in ('cancelled', 'posting_reversed'))`,
     ),
     check('production_order_status_event_reason_code_chk', isCode(sql`${table.reasonCode}`)),
