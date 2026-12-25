@@ -3,6 +3,7 @@ import {
   stockStatuses,
   type MovementResult,
   type ReverseCommand,
+  type SourceDocument,
 } from '@loomtiq/contracts';
 import {
   isUniqueViolationOn,
@@ -33,6 +34,12 @@ import type { InventoryPorts } from './ports';
 import { loadPostingLookups, type PostingLookups } from './posting-lookups';
 
 const REVERSAL_KEY = 'reversal';
+/**
+ * The document both issue commands of a material request name. Such an issue counts on the request's
+ * holds: reversing its movement would bring the stock back and leave the request issued, so nobody
+ * may; leftovers come back with a return.
+ */
+const MATERIAL_REQUEST_DOCUMENT_TYPE = 'material_request';
 const REVERSAL_ONCE_INDEX = 'movement_reversal_once_uidx';
 const conversionTiers = ['same', 'standard', 'item'] as const;
 const virtualTypes = new Set<string>(virtualLocationTypes);
@@ -44,6 +51,14 @@ type PlaceType = ReturnType<typeof locationTypeSchema.parse>;
 export interface ReverseContext {
   readonly branchId: string;
   readonly ports: InventoryPorts;
+  /** Given by the module that owns the movement's source document; without it such a movement is refused. */
+  readonly ownedDocument?: OwnedDocument;
+}
+
+export interface OwnedDocument {
+  readonly expected: SourceDocument;
+  /** The public reversal does not store its note, as before; this one does. */
+  readonly note: string | null;
 }
 
 interface LineEnd {
@@ -71,11 +86,40 @@ function refuseReversal(movementId: string): never {
   return refuseWith(inventoryCommandErrors.reversalNotAllowed, 'movementId', movementId);
 }
 
-function assertReversible(original: MovementRecord): MovementType {
+function documentTextOf({ expected: { type, id, code } }: OwnedDocument): string {
+  return `${type} ${code}, ${id === null ? 'no id' : `id ${id}`}`;
+}
+
+/** The movement names exactly the document the caller owns, or names none and the caller claims none. */
+function assertDocumentIsOwned(original: MovementRecord, owned: OwnedDocument | undefined): void {
+  if (owned === undefined) {
+    if (original.sourceDocumentType !== null) {
+      refuseReversal(original.id);
+    }
+    return;
+  }
+  const { type, id, code } = owned.expected;
+  if (
+    original.sourceDocumentType !== type ||
+    original.sourceDocumentId !== id ||
+    original.sourceDocumentCode !== code
+  ) {
+    refuseWith(inventoryCommandErrors.reversalNotAllowed, 'sourceDocument', documentTextOf(owned));
+  }
+}
+
+function assertReversible(
+  original: MovementRecord,
+  owned: OwnedDocument | undefined,
+): MovementType {
   if (original.reversalOf !== null || original.movementType === REVERSAL_KEY) {
     return refuseReversal(original.id);
   }
-  if (original.sourceDocumentType !== null || original.dispositionId !== null) {
+  if (original.dispositionId !== null) {
+    return refuseReversal(original.id);
+  }
+  assertDocumentIsOwned(original, owned);
+  if (original.sourceDocumentType === MATERIAL_REQUEST_DOCUMENT_TYPE) {
     return refuseReversal(original.id);
   }
   const type = movementTypeOf(original.movementType);
@@ -237,11 +281,11 @@ async function storeReversalLedger(
           commandId: session.input.commandId,
           businessDate: session.input.businessDate,
           reasonCode: session.input.reasonCode,
-          note: null,
+          note: context.ownedDocument?.note ?? null,
           dispositionId: null,
-          sourceDocumentType: null,
-          sourceDocumentId: null,
-          sourceDocumentCode: null,
+          sourceDocumentType: original.sourceDocumentType,
+          sourceDocumentId: original.sourceDocumentId,
+          sourceDocumentCode: original.sourceDocumentCode,
           reversalOf: original.id,
         },
       },
@@ -266,7 +310,7 @@ export async function postReversal(
   if (!loaded || loaded.movement.branchId !== context.branchId) {
     throw new WriteError(WriteErrorCode.notFound, writeErrorMessage(WriteErrorCode.notFound));
   }
-  const type = assertReversible(loaded.movement);
+  const type = assertReversible(loaded.movement, context.ownedDocument);
   const lookups = await loadPostingLookups(session.tx, context.ports, {
     stockKeyIds: loaded.lines.flatMap((line) => [line.fromStockKeyId, line.toStockKeyId]),
     itemIds: [],
