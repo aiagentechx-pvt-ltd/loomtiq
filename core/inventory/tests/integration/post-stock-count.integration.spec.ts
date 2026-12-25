@@ -30,6 +30,7 @@ import {
   unitCodeOf,
   useFixtureDatabase,
 } from './inventory-fixtures';
+import { YESTERDAY, portsToday, receiveLot } from './expired-stock-fixtures';
 import { readStoredLines, readStoredPlaces, seedStockCountSeries } from './stock-count-fixture';
 
 const database = useTestDatabase();
@@ -707,4 +708,27 @@ describe('CNT-T05 post a stock count', () => {
     },
     LARGE_TEST_TIMEOUT_MS,
   );
+
+  it('#1549 TC5 posts the variance of expired stock', async () => {
+    const place = await seedLocation('storage');
+    const { stockKeyId } = await receiveLot(place, YESTERDAY);
+    const { data: opened } = await runOpen(openCountBody([place]));
+    const [countLine] = await storedLines(opened.stockCountId);
+    await runRecord(
+      recordCountBody(opened.stockCountId, [
+        { countLineId: countLine?.id ?? '', counted: qty('8', 'KGM') },
+      ]),
+    );
+    const counted = await loadCount(opened.stockCountId);
+    await runFinish(finishBody(opened.stockCountId, counted?.version ?? 0));
+    const finished = await loadCount(opened.stockCountId);
+
+    await executeCommand(
+      await callerOf(approver(), COUNT_APPROVE),
+      postStockCountCommand({ branchId: branchId(), ports: portsToday }),
+      postBody(opened.stockCountId, finished?.version ?? 0),
+    );
+
+    expect(await balanceOf(stockKeyId)).toBe('8.000000');
+  });
 });

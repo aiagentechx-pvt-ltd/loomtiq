@@ -28,6 +28,7 @@ import {
 } from './move-stock';
 import type { InventoryPorts } from './ports';
 import type { PostingLookups } from './posting-lookups';
+import { refuseExpiredStock } from './refuse-expired-stock';
 
 /** Shared body for scrap, general issue, ship and adjustment. */
 export interface SinkCommand {
@@ -54,6 +55,9 @@ const sinkOfType: Record<string, VirtualLocationType> = {
   ship: 'customer',
   adjustment: 'adjustment',
 };
+
+/** Sinks that use the stock up. Expired stock may still be scrapped, counted and corrected. */
+const SINKS_THAT_USE_STOCK: readonly string[] = ['issue_general', 'ship'];
 
 interface SinkLineDraft {
   readonly index: number;
@@ -235,6 +239,13 @@ export async function postSinkLines(
       placed: { line, index, sinkLocationId, sinkLocationType, lookups },
     }),
   );
+  if (SINKS_THAT_USE_STOCK.includes(options.type)) {
+    const used = drafts.map(({ index, sinkDimensions }) => ({
+      field: `lines.${index}.stockKeyId`,
+      lotId: sinkDimensions.lotId,
+    }));
+    await refuseExpiredStock(session, context, used);
+  }
   const trees = await lockAndReadUnitContents(session.tx, unitsAddedTo(drafts));
   const prepared = await finishSinkLines(session, drafts);
   refuseMovesIntoUnitsElsewhereOrFull(

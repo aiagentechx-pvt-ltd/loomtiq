@@ -56,6 +56,11 @@ export function expiryOfNewLot(lot: {
   return { expiryDate: null, expirySource: null };
 }
 
+/** Whether a lot may no longer be used on `day`. Its expiry date is its last day of use. */
+export function isExpired(expiryDate: string | null, day: string): boolean {
+  return expiryDate !== null && expiryDate < day;
+}
+
 /**
  * Whether a lot must have an expiry date. Opening stock with a shelf life must, whatever the
  * policy asks: without one nobody would know that it is running out.
