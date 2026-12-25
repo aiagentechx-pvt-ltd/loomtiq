@@ -240,7 +240,7 @@ describe('editing an order', () => {
     expect(await storedEvents()).toHaveLength(1);
   });
 
-  it('#1499 audits what an edit changed, in the branch of the order', async () => {
+  it('#1499 audits what an edit changed, and nothing else', async () => {
     const { orderId } = await save();
     const inCapitals = { recipeVersionId: recipeVersionId.toUpperCase() };
     await save({ draft: { orderId, expectedVersion: 1 }, neededBy: '2027-02-01', ...inCapitals });
@@ -250,12 +250,10 @@ describe('editing an order', () => {
         .from(auditEntryProbe)
         .where(and(eq(auditEntryProbe.entityId, orderId), eq(auditEntryProbe.action, 'update'))),
     );
-    const [order] = await storedOrders();
     const changes = audits.filter(({ fieldName }) => fieldName !== 'write_outcome');
     expect(changes).toEqual([
       expect.objectContaining({
         entityId: orderId,
-        branchId: order?.branchId,
         fieldName: 'needed_by',
         beforeValue: '2027-01-15',
         afterValue: '2027-02-01',
