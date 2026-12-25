@@ -10,31 +10,31 @@ Other modules find parties and items by id (`readPartiesByIds`, `readItemsByIds`
 
 ## Glossary
 
-| Term            | Meaning                                                                                                                                              |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| item            | A tenant's product or material row: code, name, base unit, decimals and rounding                                                                     |
-| variant         | A form of one item (code, label, optional SKU and GTIN)                                                                                              |
-| attribute       | A typed property of an item or a variant, such as a storage condition. The pack topic `attribute-definitions` defines each one                       |
-| item class      | One group per item from the pack topic `item-classes`; it names the attributes its items must have                                                   |
-| subject         | The item, or the one variant, that an attribute value belongs to. `subject_version` is that item's or variant's version after the save               |
+| Term | Meaning |
+| --- | --- |
+| item | A tenant's product or material row: code, name, base unit, decimals and rounding |
+| variant | A form of one item (code, label, optional SKU and GTIN) |
+| attribute | A typed property of an item or a variant, such as a storage condition. The pack topic `attribute-definitions` defines each one |
+| item class | One group per item from the pack topic `item-classes`; it names the attributes its items must have |
+| subject | The item, or the one variant, that an attribute value belongs to. `subject_version` is that item's or variant's version after the save |
 | attribute value | One added row of `attribute_value` for a subject. The row with the highest `subject_version` is the current one; a `cleared` row means there is none |
-| current value   | The newest saved value of a code. After a cleared value there is none                                                                                |
-| own value       | A value saved on the variant itself. Where a code applies to both, it wins over the item's                                                           |
-| base unit       | The unit quantities of the item are stored in (`reference.unit_of_measure`)                                                                          |
-| checked id      | A UUID that names another module's row; the write path confirms it, there is no foreign key                                                          |
-| listener        | A host-registered callback that runs inside the item write, before commit                                                                            |
-| party           | A business partner of the tenant: code, name and one role (`supplier` for now)                                                                       |
-| supplier        | A party with the role `supplier`; purchasing names it by id                                                                                          |
-| copy            | Another module's local rows for an item, kept current by the listener or the feed                                                                    |
+| current value | The newest saved value of a code. After a cleared value there is none |
+| own value | A value saved on the variant itself. Where a code applies to both, it wins over the item's |
+| base unit | The unit quantities of the item are stored in (`reference.unit_of_measure`) |
+| checked id | A UUID that names another module's row; the write path confirms it, there is no foreign key |
+| listener | A host-registered callback that runs inside the item write, before commit |
+| party | A business partner of the tenant: code, name and one role (`supplier` for now) |
+| supplier | A party with the role `supplier`; purchasing names it by id |
+| copy | Another module's local rows for an item, kept current by the listener or the feed |
 
 ## Troubleshooting
 
-| Symptom                                                        | Likely cause                                                                                                                                                                            |
-| -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Migration fails on a foreign key to another module's schema    | Cross-module ids are checked ids, not FKs. Point at a table in `master_data` only, or drop the FK and check in the write path                                                           |
-| An item write fails with a listener error                      | A registered copy listener threw; the whole write rolled back. Fix the listener or unregister it                                                                                        |
-| A variant write is refused for an inactive item                | Create needs an active item; activating a variant also needs the item active. Deactivate the variant, or reactivate the item first                                                      |
-| A save fails with "the host supplied no `definitions`"         | The write carries attribute values, sets a class, or adds or activates a variant of an item with a class, and `MasterDataWriteDeps.definitions` is not set. Pass the parsed pack topics |
-| A value is refused with "is not defined"                       | The code is not in the pack topic `attribute-definitions` of the packs the host loaded                                                                                                  |
-| A save is refused with "requires attribute"                    | The item's class requires a value that the item, or the variant it names, does not have. Send the value in the same save, or set the variant's value first                              |
-| A party is refused with "Another party already has this code." | Party codes are unique per tenant ignoring case; pick another code                                                                                                                      |
+| Symptom | Likely cause |
+| --- | --- |
+| Migration fails on a foreign key to another module's schema | Cross-module ids are checked ids, not FKs. Point at a table in `master_data` only, or drop the FK and check in the write path |
+| An item write fails with a listener error | A registered copy listener threw; the whole write rolled back. Fix the listener or unregister it |
+| A variant write is refused for an inactive item | Create needs an active item; activating a variant also needs the item active. Deactivate the variant, or reactivate the item first |
+| A save fails with "the host supplied no `definitions`" | The write carries attribute values, sets a class, or adds or activates a variant of an item with a class, and `MasterDataWriteDeps.definitions` is not set. Pass the parsed pack topics |
+| A value is refused with "is not defined" | The code is not in the pack topic `attribute-definitions` of the packs the host loaded |
+| A save is refused with "requires attribute" | The item's class requires a value that the item, or the variant it names, does not have. Send the value in the same save, or set the variant's value first |
+| A party is refused with "Another party already has this code." | Party codes are unique per tenant ignoring case; pick another code |
