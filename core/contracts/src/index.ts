@@ -1257,8 +1257,11 @@ export {
 } from './integration-setup';
 
 export {
+  assignInspectionRequestSchema,
   cancelInspectionRequestSchema,
   createInspectionRequestSchema,
+  inspectionAssigneesSchema,
+  inspectionAssignmentErrors,
   inspectionKinds,
   inspectionLotSchema,
   inspectionPriorities,
@@ -1275,8 +1278,10 @@ export {
   worklistPageSchema,
   worklistQuerySchema,
   worklistRowSchema,
+  type AssignInspectionRequestInput,
   type CancelInspectionRequestInput,
   type CreateInspectionRequestInput,
+  type InspectionAssignees,
   type InspectionRequestResult,
   type MarkRequestReadyInput,
   type WorklistPage,
@@ -1304,6 +1309,11 @@ export {
   rejectReceiptSchema,
   requestReceiptResultSchema,
   storedDispositionActions,
+  unitLastResultLimits,
+  unitLastResultPaths,
+  unitLastResultSchema,
+  unitLastResultsQuerySchema,
+  unitLastResultsSchema,
   type DecideDispositionInput,
   type DispositionResult,
   type ReceiptRejected,
@@ -1312,7 +1322,16 @@ export {
   type RecordReceiptResultInput,
   type RejectReceiptInput,
   type RequestReceiptResult,
+  type UnitLastResult,
+  type UnitLastResults,
+  type UnitLastResultsQuery,
 } from './quality-result';
+
+export {
+  worklistSummaryPaths,
+  worklistSummarySchema,
+  type WorklistSummary,
+} from './quality-worklist-summary';
 
 export {
   createMasterPartySchema,

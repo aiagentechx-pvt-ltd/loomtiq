@@ -6,6 +6,8 @@ import {
   receiptRefSchema,
   receiptResultVerdicts,
 } from './quality-request';
+import { inspectionVerdicts, standardMeasureSchema } from './quality-inspection';
+import { quantitySchema } from './inventory-read';
 
 export {
   receiptFailVerdict,
@@ -38,6 +40,7 @@ export const dispositionStates = [
 export const postingStates = ['not_applicable', 'pending', 'posted', 'failed'] as const;
 
 export const qualityCommandPaths = {
+  assignment: '/v1/quality/requests/{requestId}/assignment',
   disposition: '/v1/quality/requests/{requestId}/disposition',
   receiptResults: '/v1/quality/receipt-results',
   receiptRejections: '/v1/quality/receipt-rejections',
@@ -224,3 +227,32 @@ export const receiptRejectedSchema = z.object({
 
 export type RejectReceiptInput = z.infer<typeof rejectReceiptSchema>;
 export type ReceiptRejected = z.infer<typeof receiptRejectedSchema>;
+
+export const unitLastResultLimits = { unitsMax: 50 } as const;
+
+export const unitLastResultPaths = { lastResults: '/v1/quality/unit-last-results' } as const;
+
+/** One code arrives as text and several as a list. It is never split, because a code may hold a comma. */
+export const unitLastResultsQuerySchema = z.object({
+  handlingUnitCode: z.preprocess(
+    (codes) => (typeof codes === 'string' ? [codes] : codes),
+    z.array(reference).min(1).max(unitLastResultLimits.unitsMax),
+  ),
+});
+
+/** How a handling unit scored in its newest finished inspection. */
+export const unitLastResultSchema = z.object({
+  handlingUnitCode: reference,
+  /** The figures of the unit, in the order and the words of the standard. */
+  measures: z.array(standardMeasureSchema.extend({ value: quantitySchema.shape.value })),
+  grade: z.string().nullable(),
+  verdict: z.enum(inspectionVerdicts),
+  finishedAt: z.iso.datetime(),
+});
+
+/** A unit without a result, or one of another branch, is left out. */
+export const unitLastResultsSchema = z.object({ units: z.array(unitLastResultSchema) });
+
+export type UnitLastResultsQuery = z.infer<typeof unitLastResultsQuerySchema>;
+export type UnitLastResult = z.infer<typeof unitLastResultSchema>;
+export type UnitLastResults = z.infer<typeof unitLastResultsSchema>;

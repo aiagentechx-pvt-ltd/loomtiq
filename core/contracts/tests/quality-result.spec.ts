@@ -7,6 +7,9 @@ import {
   recordReceiptResultSchema,
   rejectReceiptSchema,
   storedDispositionActions,
+  unitLastResultLimits,
+  unitLastResultSchema,
+  unitLastResultsQuerySchema,
 } from '../src/quality-result';
 
 const id = '0199b2a0-7c31-7abc-8def-000000000010';
@@ -142,5 +145,39 @@ describe('reject a whole receipt', () => {
     const refused = rejectReceiptSchema.safeParse({ commandId: id, receipt });
     expect(refused.success).toBe(false);
     expect(refused.error?.issues[0]?.path).toEqual(['reasonCode']);
+  });
+});
+
+describe('the last result of a handling unit', () => {
+  const lastResult = {
+    handlingUnitCode: 'HU-0054',
+    measures: [{ code: 'measure_a', label: 'Measure A', decimals: 1, value: '18.7' }],
+    grade: 'B',
+    verdict: 'pass',
+    finishedAt: '2026-12-25T10:30:00.000Z',
+  };
+
+  it('#1758 TC4 describes a last result', () => {
+    expect(unitLastResultSchema.parse(lastResult)).toEqual(lastResult);
+    expect(unitLastResultSchema.parse({ ...lastResult, grade: null }).grade).toBeNull();
+  });
+
+  it('#1758 TC4 refuses a figure given as a JavaScript number', () => {
+    const measures = [{ ...lastResult.measures[0], value: 18.7 }];
+    expect(unitLastResultSchema.safeParse({ ...lastResult, measures }).success).toBe(false);
+  });
+
+  it.each([
+    { sent: 'HU-1,A', codes: ['HU-1,A'] },
+    { sent: ['HU-1', 'HU-2'], codes: ['HU-1', 'HU-2'] },
+  ])('#1758 TC4 asks for units by code and never splits one: $sent', ({ sent, codes }) => {
+    expect(unitLastResultsQuerySchema.parse({ handlingUnitCode: sent })).toEqual({
+      handlingUnitCode: codes,
+    });
+  });
+
+  it('#1758 TC4 refuses more units than one question may name', () => {
+    const codes = Array.from({ length: unitLastResultLimits.unitsMax + 1 }, () => 'HU-1');
+    expect(unitLastResultsQuerySchema.safeParse({ handlingUnitCode: codes }).success).toBe(false);
   });
 });
