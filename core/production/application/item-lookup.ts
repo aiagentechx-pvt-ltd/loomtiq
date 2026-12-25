@@ -1,7 +1,6 @@
-import { recipeErrors } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import type { ItemRecord, ItemVariantRecord, ProductionPorts } from './ports';
-import { ProductionRefusal, requirePort } from './refusal';
+import { ProductionRefusal, requirePort, type ProductionError } from './refusal';
 
 type ItemPorts = Pick<ProductionPorts, 'lookupItems' | 'lookupVariants'>;
 
@@ -70,16 +69,21 @@ function isUsable({ itemId, variantId }: ItemRef, { items, variants }: ItemRecor
   return variant?.active === true && variant.itemId === itemId;
 }
 
+interface ItemsToCheck {
+  readonly refs: readonly (ItemRef & { readonly field: string })[];
+  readonly refusal: ProductionError;
+}
+
 /** The items a command names, by id. Refuses the first that does not exist, is inactive, or has no such active variant. */
 export async function requireUsableItems(
   tx: AppDatabase,
   ports: ItemPorts,
-  refs: readonly (ItemRef & { readonly field: string })[],
+  { refs, refusal }: ItemsToCheck,
 ): Promise<ReadonlyMap<string, ItemRecord>> {
   const records = await lookUpItems(tx, ports, refs);
   const refused = refs.find((ref) => !isUsable(ref, records));
   if (refused !== undefined) {
-    throw new ProductionRefusal(recipeErrors.itemInactive, refused.field, itemText(refused));
+    throw new ProductionRefusal(refusal, refused.field, itemText(refused));
   }
   return records.items;
 }

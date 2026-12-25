@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import { REQUIRED_PERMISSION, permissionKey } from '@loomtiq/auth';
+import { OrderController } from '../api/order.controller';
 import { RecipeController } from '../api/recipe.controller';
 import { permissions } from '../index';
 
@@ -12,6 +13,7 @@ describe('production routes check their own action', () => {
     ['#1495 saveVersion', saveVersion, 'production.recipe.save'],
     ['#1496 publishVersion', publishVersion, 'production.recipe.approve'],
     ['#1496 retireVersion', retireVersion, 'production.recipe.approve'],
+    ['#1499 save', OrderController.prototype.save, 'production.order.save'],
   ])('%s requires %s, a registered key', (_route, handler, key) => {
     expect(Reflect.getMetadata(REQUIRED_PERMISSION, handler)).toBe(key);
     expect(permissions.map(permissionKey)).toContain(key);

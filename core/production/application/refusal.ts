@@ -1,4 +1,4 @@
-import { recipeErrors } from '@loomtiq/contracts';
+import { productionOrderErrors, recipeErrors } from '@loomtiq/contracts';
 import {
   WriteError,
   WriteErrorCode,
@@ -15,7 +15,9 @@ const setupErrors = {
 } as const;
 
 export type ProductionError =
-  (typeof recipeErrors)[keyof typeof recipeErrors] | (typeof setupErrors)[keyof typeof setupErrors];
+  | (typeof recipeErrors)[keyof typeof recipeErrors]
+  | (typeof productionOrderErrors)[keyof typeof productionOrderErrors]
+  | (typeof setupErrors)[keyof typeof setupErrors];
 
 /** The status each refusal travels with. The body carries the production code, not this one. */
 const STATUS_CODE: Record<ProductionError['code'], WriteErrorCode> = {
@@ -28,6 +30,21 @@ const STATUS_CODE: Record<ProductionError['code'], WriteErrorCode> = {
   recipe_version_not_draft: WriteErrorCode.conflict,
   recipe_version_not_published: WriteErrorCode.conflict,
   recipe_publisher_is_author: WriteErrorCode.invalid,
+  order_not_found: WriteErrorCode.notFound,
+  order_not_draft: WriteErrorCode.conflict,
+  order_step_not_allowed: WriteErrorCode.conflict,
+  order_item_inactive: WriteErrorCode.invalid,
+  order_place_not_production: WriteErrorCode.invalid,
+  order_recipe_version_not_usable: WriteErrorCode.invalid,
+  order_packed_recipe_missing: WriteErrorCode.invalid,
+  order_packed_recipe_unrelated: WriteErrorCode.invalid,
+  order_quantity_unit_mismatch: WriteErrorCode.invalid,
+  order_output_repeated: WriteErrorCode.invalid,
+  order_residue_does_not_fit: WriteErrorCode.invalid,
+  order_needed_by_passed: WriteErrorCode.invalid,
+  order_already_started: WriteErrorCode.conflict,
+  order_main_output_not_reported: WriteErrorCode.conflict,
+  order_output_not_settled: WriteErrorCode.conflict,
   port_not_wired: WriteErrorCode.conflict,
 };
 

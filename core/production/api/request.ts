@@ -6,6 +6,7 @@ interface Principal {
   readonly loginId: string;
   readonly permissions: ReadonlySet<string>;
   readonly auth: VerifiedAuthContext | null;
+  readonly activeBranchId: string | null;
 }
 
 export interface ProductionRequest {
@@ -19,4 +20,12 @@ export function signedIn({ accessPrincipal }: ProductionRequest): SignedIn {
     throw new AuthError(AuthErrorCode.missingPermission, 'Sign in to use production.');
   }
   return { ...accessPrincipal, auth: accessPrincipal.auth };
+}
+
+export function activeBranchOf(request: ProductionRequest): string {
+  const { activeBranchId } = signedIn(request);
+  if (activeBranchId === null) {
+    throw new AuthError(AuthErrorCode.outsideScope, 'Choose a branch to continue.');
+  }
+  return activeBranchId;
 }

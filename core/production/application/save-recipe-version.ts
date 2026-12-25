@@ -20,10 +20,11 @@ import {
   type RecipeVersionRow,
   type VersionContent,
 } from '../infra/recipe-repository';
+import { auditedInsertOrDelete, auditedUpdate } from './audited-row';
 import { changedSinceRefusal } from './change-version-status';
 import { itemText, requireUsableItems } from './item-lookup';
 import type { ProductionPorts } from './ports';
-import { auditedOverwrite, auditedParts, auditedInsertOrDelete, batchValues } from './recipe-audit';
+import { auditedParts, batchValues, NO_BRANCH } from './recipe-audit';
 import { assertFitsBasis, contentOf, storedRef } from './recipe-content';
 import { ProductionRefusal } from './refusal';
 
@@ -57,7 +58,7 @@ async function takeRecipe({ tx, input, stamp }: SaveSession): Promise<OwnRecipe>
     throw new ProductionRefusal(recipeErrors.recipeExists, 'recipe.outputItemId', named);
   }
   const created = auditedInsertOrDelete(
-    { entity: 'recipe', entityId: id, action: 'insert' },
+    { ...NO_BRANCH, entity: 'recipe', entityId: id, action: 'insert' },
     { output_item_id: outputItemId, output_variant_id: outputVariantId },
   );
   return { id, outputItemId, outputVariantId, auditedRows: [created] };
@@ -109,7 +110,7 @@ async function startVersion(
     stamp,
   });
   const created = auditedInsertOrDelete(
-    { entity: VERSION, entityId: id, action: 'insert' },
+    { ...NO_BRANCH, entity: VERSION, entityId: id, action: 'insert' },
     {
       recipe_id: recipeId,
       version_number: versionNumber,
@@ -137,7 +138,11 @@ async function writeOver(
   return {
     saved: { id, versionNumber, version: version + 1 },
     auditedRows: [
-      auditedOverwrite(id, draft, content),
+      auditedUpdate(
+        { ...NO_BRANCH, entity: VERSION, entityId: id },
+        batchValues(draft),
+        batchValues(content),
+      ),
       ...auditedParts(replaced.dropped, 'delete'),
       ...auditedParts(replaced.written, 'insert'),
     ],
@@ -172,13 +177,15 @@ export function saveRecipeVersionCommand(
     handle: async (session) => {
       const { tx, input } = session;
       const content = contentOf(input);
-      const items = await requireUsableItems(tx, ports, [
+      const refs = [
         ...content.outputs.map((output, index) => ({
           ...output,
           field: `outputs.${index}.itemId`,
         })),
         ...content.lines.map((line, index) => ({ ...line, field: `lines.${index}.itemId` })),
-      ]);
+      ];
+      const refusal = recipeErrors.itemInactive;
+      const items = await requireUsableItems(tx, ports, { refs, refusal });
       assertFitsBasis(content, items);
       const recipe = await takeRecipe(session);
       assertMakesItemOf(recipe, content);

@@ -42,7 +42,7 @@ const orderView = {
   moduleLabel: MODULE_LABEL,
 } as const satisfies PermissionDefinition;
 
-const orderSave = {
+export const orderSave = {
   module: 'production',
   menu: 'order',
   action: 'save',

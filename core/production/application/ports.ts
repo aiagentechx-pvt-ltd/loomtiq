@@ -18,6 +18,15 @@ export interface ItemVariantRecord {
   readonly active: boolean;
 }
 
+/** A stock location. Orders are made at one of type `production`. */
+export interface PlaceRecord {
+  readonly id: string;
+  readonly code: string;
+  readonly branchId: string;
+  readonly locationType: string;
+  readonly active: boolean;
+}
+
 /** Records by id, in one call and in the caller's transaction. An unknown id is left out. */
 type LookupByIds<Found> = (
   tx: AppDatabase,
@@ -28,4 +37,5 @@ type LookupByIds<Found> = (
 export interface ProductionPorts {
   readonly lookupItems?: LookupByIds<ItemRecord>;
   readonly lookupVariants?: LookupByIds<ItemVariantRecord>;
+  readonly lookupPlaces?: LookupByIds<PlaceRecord>;
 }

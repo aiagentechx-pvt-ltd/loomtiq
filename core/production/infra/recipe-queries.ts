@@ -76,21 +76,44 @@ export function versionsOf(tx: AppDatabase, recipeId: string): Promise<RecipeVer
     .orderBy(desc(recipeVersion.versionNumber));
 }
 
+/** The outputs of all the versions named, in the order they were written. */
+export function outputsOf(
+  tx: AppDatabase,
+  versionIds: readonly string[],
+): Promise<RecipeOutputRow[]> {
+  return tx
+    .select()
+    .from(recipeOutput)
+    .where(inArray(recipeOutput.recipeVersionId, [...versionIds]))
+    .orderBy(asc(recipeOutput.outputNumber));
+}
+
 /** The lines and outputs of all the versions named, in the order they were written. */
 export async function partsOf(
   tx: AppDatabase,
   versionIds: readonly string[],
 ): Promise<VersionParts> {
-  const ids = [...versionIds];
   const lines: RecipeLineRow[] = await tx
     .select()
     .from(recipeLine)
-    .where(inArray(recipeLine.recipeVersionId, ids))
+    .where(inArray(recipeLine.recipeVersionId, [...versionIds]))
     .orderBy(asc(recipeLine.lineNumber));
-  const outputs: RecipeOutputRow[] = await tx
+  return { lines, outputs: await outputsOf(tx, versionIds) };
+}
+
+/** A version with its recipe. It keeps its status until commit: nobody can retire it meanwhile. */
+export async function holdVersionWithRecipe(
+  tx: AppDatabase,
+  recipeVersionId: string,
+): Promise<{ version: RecipeVersionRow; recipe: RecipeRow } | null> {
+  const [version] = await tx
     .select()
-    .from(recipeOutput)
-    .where(inArray(recipeOutput.recipeVersionId, ids))
-    .orderBy(asc(recipeOutput.outputNumber));
-  return { lines, outputs };
+    .from(recipeVersion)
+    .where(eq(recipeVersion.id, recipeVersionId))
+    .for('share');
+  if (version === undefined) {
+    return null;
+  }
+  const [ofVersion] = await tx.select().from(recipe).where(eq(recipe.id, version.recipeId));
+  return ofVersion ? { version, recipe: ofVersion } : null;
 }
