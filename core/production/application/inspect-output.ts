@@ -19,6 +19,7 @@ interface InspectOptions {
 interface LineToInspect {
   /** Where the request names it. */
   readonly field: string;
+  readonly lotField: string;
   readonly toLocationId: string;
   readonly lotCode: string | null;
 }
@@ -48,8 +49,8 @@ export async function assertCanBeInspected(
   const withoutLot = lines.find(({ lotCode }) => lotCode === null);
   if (withoutLot !== undefined) {
     refuseField(
-      `${withoutLot.field}.lotCode`,
-      'Output that is inspected is inspected as a lot. Name its lot.',
+      withoutLot.lotField,
+      'Output that is inspected is inspected as a lot, and this has none.',
     );
   }
   const placeIds = [...new Set(lines.map(({ toLocationId }) => toLocationId))];

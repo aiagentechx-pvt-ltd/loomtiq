@@ -1,6 +1,11 @@
 import { and, asc, eq, gt, ilike, inArray, lte, ne, or, sql, type SQL } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
-import { inspection, inspectionRequest, PRODUCTION_OUTPUT_SOURCE } from './schema';
+import {
+  inspection,
+  inspectionRequest,
+  inspectionRequestStockKey,
+  PRODUCTION_OUTPUT_SOURCE,
+} from './schema';
 
 export type RequestRecord = typeof inspectionRequest.$inferSelect;
 
@@ -48,9 +53,15 @@ function filterConditions(tx: AppDatabase, filter: RequestFilter): SQL[] {
     conditions.push(inArray(inspectionRequest.id, usingStandard));
   }
   if (filter.search !== undefined && filter.search.trim() !== '') {
+    // A request of several lots names none of them itself: its stock keys do.
+    const holdingLot = tx
+      .select({ requestId: inspectionRequestStockKey.requestId })
+      .from(inspectionRequestStockKey)
+      .where(contains(inspectionRequestStockKey.lotCode, filter.search));
     const match = or(
       contains(inspectionRequest.number, filter.search),
       contains(inspectionRequest.lotCode, filter.search),
+      inArray(inspectionRequest.id, holdingLot),
     );
     if (match) {
       conditions.push(match);

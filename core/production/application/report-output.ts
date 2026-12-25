@@ -105,6 +105,7 @@ async function reportedLines(
     ports,
     held.map(({ field, made: { toLocationId, lotCode } }) => ({
       field,
+      lotField: `${field}.lotCode`,
       toLocationId: storedId(toLocationId),
       lotCode,
     })),

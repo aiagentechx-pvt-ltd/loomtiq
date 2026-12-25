@@ -7,6 +7,7 @@ import {
   adjustCommand,
   changeStatusCommand,
   finishCountingCommand,
+  issueAgainstRequestCommand,
   issueHandlingUnitsToProductionCommand,
   issueUnitsAgainstRequestCommand,
   lockStockToChangeStatus,
@@ -240,6 +241,103 @@ describe('commands that post more than once', () => {
       },
     });
     expect(await reservedAt(database, held.looseKeyId)).toBe('0.000000');
+  });
+
+  /**
+   * A roll covered the first line and left its hold, made first, open. The issue of the second line
+   * closes the request.
+   */
+  async function requestWithLeftoverHold() {
+    const covered = await rollItem();
+    const lastItemId = await seedItem({ unit: UNIT });
+    const store = await seedLocation('storage');
+    const floor = await seedLocation('production');
+    const leftoverKeyId = await unpackedStock(covered, store);
+    const { data: received } = await receiveStockAt(lastItemId, store, kgm('50'));
+    const otherKeyId = received.lines[0]?.toStockKeyId ?? '';
+    const roll = await receiveRoll(covered, store, 'ROLL-1');
+    const { data: request } = await runCommand(raiseMaterialRequestCommand(factoryAt()), {
+      commandId: uuidv7(),
+      businessDate: DAY,
+      neededBy: '2026-12-20',
+      toLocationId: floor,
+      lines: [covered, lastItemId].map((itemId) => ({
+        itemId,
+        variantId: null,
+        quantity: kgm('40'),
+      })),
+    });
+    const { materialRequestId, lineIds } = request;
+    const [coveredLineId = '', lastLineId = ''] = lineIds;
+    const [leftoverId = ''] = await allocate([coveredLineId]);
+    const [lastLineHoldId = ''] = await allocate([lastLineId]);
+    await runCommand(issueUnitsAgainstRequestCommand(factoryAt()), {
+      commandId: uuidv7(),
+      businessDate: DAY,
+      materialRequestId,
+      lines: [{ requestLineId: coveredLineId, handlingUnitId: roll.unitId }],
+    });
+    const commandId = uuidv7();
+    return {
+      leftoverKeyId,
+      leftoverId,
+      otherKeyId,
+      issueMovement: {
+        commandId: deriveCommandId(commandId, 'issue_production'),
+        stockKeyId: otherKeyId,
+      },
+      issueLastLine: () =>
+        runCommand(issueAgainstRequestCommand(factoryAt()), {
+          commandId,
+          businessDate: DAY,
+          materialRequestId,
+          lines: [{ reservationId: lastLineHoldId, quantity: kgm('40') }],
+        }),
+    };
+  }
+
+  it('#1739 an issue from a hold that closes the request and a scrap of the stock left over both finish', async () => {
+    const held = await requestWithLeftoverHold();
+
+    const outcome = await meetBetweenPostings(database, held.issueMovement, {
+      command: held.issueLastLine,
+      other: () => scrap([held.leftoverKeyId, held.otherKeyId]),
+    });
+
+    expect(outcome).toMatchObject({
+      commandOutcome: { status: 'fulfilled' },
+      otherOutcome: { status: 'fulfilled' },
+    });
+    expect(await reservedAt(database, held.leftoverKeyId)).toBe('0.000000');
+    expect(await balanceOf(held.leftoverKeyId)).toBe('49.000000');
+    expect(await balanceOf(held.otherKeyId)).toBe('9.000000');
+  });
+
+  it('#1739 an issue from a hold closes the request, and a release of the hold left over is refused as no longer open', async () => {
+    const held = await requestWithLeftoverHold();
+
+    const outcome = await meetBetweenPostings(database, held.issueMovement, {
+      command: held.issueLastLine,
+      other: () =>
+        runCommand(
+          releaseReservationsCommand(factoryAt()),
+          {
+            commandId: uuidv7(),
+            reasonCode: 'no_longer_needed',
+            reservationIds: [held.leftoverId],
+          },
+          new Set(['inventory.allocation.cancel']),
+        ),
+    });
+
+    expect(outcome).toMatchObject({
+      commandOutcome: { status: 'fulfilled' },
+      otherOutcome: {
+        status: 'rejected',
+        reason: { refusalCode: allocationErrors.reservationNotOpen.code },
+      },
+    });
+    expect(await reservedAt(database, held.leftoverKeyId)).toBe('0.000000');
   });
 
   it('#1704 TC2 a command that locked its stock first issues a roll, and a scrap of the stock that was held waits for it', async () => {

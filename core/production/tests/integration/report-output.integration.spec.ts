@@ -195,13 +195,13 @@ describe('reporting the output of an order', () => {
 
   it('#1509 refuses a new lot that another order makes while the report is under way', async () => {
     const other = await releaseOrder();
-    const isFirstLook = { value: true };
+    let isFirstLook = true;
     const overtaken: ProductionPorts = {
       ...wired.ports,
       lookupLots: async (tx, lots) => {
         const found = await wired.ports.lookupLots(tx, lots);
-        if (isFirstLook.value) {
-          isFirstLook.value = false;
+        if (isFirstLook) {
+          isFirstLook = false;
           await report(reportOf([made()], { orderId: other }));
         }
         return found;

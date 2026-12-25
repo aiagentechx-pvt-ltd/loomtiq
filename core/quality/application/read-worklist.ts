@@ -33,6 +33,7 @@ import {
   type StoredReceiptResult,
 } from '../infra/receipt-result-repository';
 import { parseQuery } from './parse-query';
+import { lotsOf } from './request-lots';
 import type { ItemVariantRecord, QualityPorts, StockPlace } from './ports';
 
 /** Who reads, in which branch, and how master records are looked up. */
@@ -86,6 +87,7 @@ function worklistRowOf(record: RequestRecord, names: WorklistNames): WorklistRow
   const item = names.items.get(record.itemId);
   const supplier = record.supplierId === null ? undefined : names.suppliers.get(record.supplierId);
   const keys = names.unitKeys.get(record.id);
+  const lots = lotsOf(keys ?? []);
   const progress = names.progress.get(record.id);
   const inspectionStandard = names.standards.get(record.id);
   const receipt = receiptOf(record);
@@ -112,6 +114,8 @@ function worklistRowOf(record: RequestRecord, names: WorklistNames): WorklistRow
             name: supplier?.name ?? record.supplierId,
           },
     lot: { code: record.lotCode, quantity: { value: record.lotValue, unit: record.lotUnit } },
+    // One lot is already named by `lot`.
+    ...(lots.length > 1 ? { lots } : {}),
     dueDate: record.dueDate,
     isOverdue: false,
     concessionAsked: false,
