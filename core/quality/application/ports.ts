@@ -162,8 +162,9 @@ export interface QualityPorts {
     readonly attributeLinks?: readonly AttributeLink[];
   }[];
   /**
-   * Writes what an inspection measured to the inspected stock, once per decision, after the stock
-   * moved. The host chooses the lot or handling unit. Without it, no measurement is written.
+   * Writes what an inspection measured to the inspected stock, once per decision (once per rejected
+   * request when a whole receipt is rejected), after the stock moved. The host chooses the lot or
+   * handling unit. Without it, no measurement is written.
    */
   readonly recordMeasuredAttributes?: (
     tx: AppDatabase,
