@@ -7,7 +7,7 @@ import {
   BranchPostingsBanner,
   PostingBanner,
   type BranchPostingsBannerProps,
-  type GatePostings,
+  type BranchPostings,
   type PostingBannerProps,
   type PostingIssue,
 } from './posting-banner';
@@ -40,7 +40,7 @@ function renderBranchBanner(props: BranchPostingsBannerProps, scheme: 'light' | 
   );
 }
 
-function ready(failed: number, pending: number): GatePostings {
+function ready(failed: number, pending: number): BranchPostings {
   return { kind: 'ready', backlog: { failed, pending } };
 }
 
@@ -62,7 +62,7 @@ describe('branch postings banner', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 
-  it.each<[string, GatePostings]>([
+  it.each<[string, BranchPostings]>([
     ['all is posted', ready(0, 0)],
     ['nothing is connected', { kind: 'not_connected' }],
     ['the person has no access', { kind: 'no_access' }],

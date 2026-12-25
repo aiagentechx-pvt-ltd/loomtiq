@@ -52,42 +52,29 @@ export function PostingBanner({ postingIssues, onRetryPosting }: PostingBannerPr
   );
 }
 
+type PostingBacklog = Pick<IntegrationBacklog, 'failed' | 'pending'>;
+
 /**
- * How the documents of the branch stand with the connected system. The host reads it, so it gives
- * the state and not a source.
+ * How the documents of the branch stand with the connected system. The host reads the figures and
+ * passes the result, because gate does not import integration.
  */
-export type GatePostings =
+export type BranchPostings =
   | { kind: 'not_connected' }
   | { kind: 'no_access' }
   | { kind: 'loading' }
   | { kind: 'failed'; onRetry: () => void }
-  | { kind: 'ready'; backlog: Pick<IntegrationBacklog, 'failed' | 'pending'> };
+  | { kind: 'ready'; backlog: PostingBacklog };
 
 export interface BranchPostingsBannerProps {
-  postings: GatePostings;
+  postings: BranchPostings;
   /** Opens the runs of the connected system; without it the banner has no action. */
   onOpenPostings?: () => void;
 }
 
-/**
- * What failed and what waits at the branch, of every kind of document. It is a warning, not a
- * status line: a guard with nothing to do, or no access, sees no banner.
- */
-export function BranchPostingsBanner({ postings, onOpenPostings }: BranchPostingsBannerProps) {
+/** What failed and what waits; nothing of either draws nothing. Only failed documents are an error. */
+function BacklogAlert(props: { backlog: PostingBacklog; onOpenPostings?: () => void }) {
   const t = useMessages();
-  if (postings.kind === 'failed') {
-    return (
-      <InlineAlert
-        tone="info"
-        title={t('gate.posting.loadFailed')}
-        action={{ label: t('list.error.retry'), button: true, onClick: postings.onRetry }}
-      />
-    );
-  }
-  if (postings.kind !== 'ready') {
-    return null;
-  }
-  const { failed, pending } = postings.backlog;
+  const { failed, pending } = props.backlog;
   if (failed === 0 && pending === 0) {
     return null;
   }
@@ -97,12 +84,34 @@ export function BranchPostingsBanner({ postings, onOpenPostings }: BranchPosting
       title={t('gate.posting.branchFigures', { failed, pending })}
       description={t('gate.posting.notBlocked')}
       action={
-        onOpenPostings && {
-          label: t('gate.posting.openRuns'),
-          button: true,
-          onClick: onOpenPostings,
-        }
+        props.onOpenPostings
+          ? { label: t('gate.posting.openRuns'), button: true, onClick: props.onOpenPostings }
+          : undefined
       }
     />
   );
+}
+
+/**
+ * The branch's documents of every kind that did not reach the connected system. It draws nothing
+ * unless the guard has something to know: documents failed or wait, or the figures did not load.
+ */
+export function BranchPostingsBanner({ postings, onOpenPostings }: BranchPostingsBannerProps) {
+  const t = useMessages();
+  switch (postings.kind) {
+    case 'ready':
+      return <BacklogAlert backlog={postings.backlog} onOpenPostings={onOpenPostings} />;
+    case 'failed':
+      return (
+        <InlineAlert
+          tone="info"
+          title={t('gate.posting.loadFailed')}
+          action={{ label: t('list.error.retry'), button: true, onClick: postings.onRetry }}
+        />
+      );
+    case 'not_connected':
+    case 'no_access':
+    case 'loading':
+      return null;
+  }
 }

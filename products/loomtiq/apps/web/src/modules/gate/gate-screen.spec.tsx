@@ -89,7 +89,8 @@ describe('gate screen', () => {
     });
     await waitReady();
 
-    const [, vehicleLine] = screen.getAllByRole('alert');
+    const [branchLine, vehicleLine] = screen.getAllByRole('alert');
+    expect(branchLine).toHaveTextContent('1 failed, 0 waiting');
     expect(vehicleLine).toHaveTextContent('TRK-2210');
     fireEvent.click(screen.getByRole('button', { name: 'Retry now' }));
     expect(onRetryPosting).toHaveBeenCalledWith(issue);

@@ -20,7 +20,7 @@ import { OnSiteTable } from './on-site-table';
 import {
   BranchPostingsBanner,
   PostingBanner,
-  type GatePostings,
+  type BranchPostings,
   type PostingIssue,
 } from './posting-banner';
 import type { WeightUnitsFailed } from './visit-detail-fields';
@@ -57,7 +57,7 @@ export interface GateScreenProps {
   postingIssues?: readonly PostingIssue[];
   onRetryPosting?: (issue: PostingIssue) => void;
   /** How the branch's documents stand with the connected system; without it there is no banner for them. */
-  postings?: GatePostings;
+  postings?: BranchPostings;
   /** Opens the runs of the connected system. */
   onOpenPostings?: () => void;
 }
@@ -330,7 +330,9 @@ export function GateScreen(props: GateScreenProps) {
       actions={<DirectionSwitch direction={direction} onChange={setDirection} />}
     >
       <Stack>
-        {postings && <BranchPostingsBanner postings={postings} onOpenPostings={onOpenPostings} />}
+        {postings ? (
+          <BranchPostingsBanner postings={postings} onOpenPostings={onOpenPostings} />
+        ) : null}
         <PostingBanner postingIssues={postingIssues ?? []} onRetryPosting={onRetryPosting} />
         <ColumnPair
           first={
