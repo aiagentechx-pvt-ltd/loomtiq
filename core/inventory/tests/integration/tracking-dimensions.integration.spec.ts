@@ -12,6 +12,7 @@ import { executeCommand, stampInsert, type CommandDefinition } from '@loomtiq/wr
 import {
   applyItemChange,
   readItemsKeptInUnits,
+  readItemsTrackedByLot,
   scrapCommand,
   setInspectionRequiredCommand,
   setTrackingDimensionsCommand,
@@ -144,6 +145,27 @@ describe('tracking dimensions', () => {
 
     expect(kept.get(keptId)).toBe(true);
     expect(kept.get(looseId)).toBe(false);
+  });
+
+  it('#1407 TC1 tells purchasing per item whether it is tracked by lot, and no for an item with no policy', async () => {
+    const trackedId = await seedItem({ unit: 'NAR' });
+    const untrackedId = await seedItem({ unit: 'NAR' });
+    await setDimensions(trackedId, {
+      lotTracked: true,
+      expiryRequired: false,
+      handlingUnitTracked: false,
+    });
+
+    const tracked = await asUser(database, clerk(), (tx) =>
+      readItemsTrackedByLot(tx, [trackedId, untrackedId]),
+    );
+
+    expect(tracked).toEqual(
+      new Map([
+        [trackedId, true],
+        [untrackedId, false],
+      ]),
+    );
   });
 
   it('INV-M2-T07 TC2 refuses lot tracking while unlotted stock is on hand', async () => {

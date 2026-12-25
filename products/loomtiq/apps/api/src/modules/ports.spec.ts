@@ -7,6 +7,7 @@ import {
   lockStockToChangeStatus,
   lockStockToShip,
   readItemsKeptInUnits,
+  readItemsTrackedByLot,
   readStockKeyPlaces,
   receiveStockCommand,
   shipCommand,
@@ -231,6 +232,10 @@ describe('#111 purchasing package types', () => {
 
   it('#966 TC3 the host tells purchasing which items are kept in handling units through inventory', () => {
     expect(purchasing.itemsKeptInUnits).toBe(readItemsKeptInUnits);
+  });
+
+  it('#1407 TC1 the host tells purchasing which items are tracked by lot through inventory', () => {
+    expect(purchasing.itemsTrackedByLot).toBe(readItemsTrackedByLot);
   });
 
   it('#968 TC1 the host tells inventory how many decimals a unit may have at a branch', () => {

@@ -345,9 +345,11 @@ export function confirmGoodsReceiptCommand(
         branchId: options.branchId,
         confirmer: { granted: options.granted, actorId: actor.id },
       });
+      const items = new Map(orderLines.map((line) => [line.id, line.itemId]));
       const toPost = receiveLinesOf({
         lines,
-        items: new Map(orderLines.map((line) => [line.id, line.itemId])),
+        items,
+        trackedByLot: await options.ports.itemsTrackedByLot(tx, [...new Set(items.values())]),
         units,
       });
       const { number } = await allocate(tx, {
