@@ -14,6 +14,8 @@ Other modules find parties and items by id (`readPartiesByIds`, `readItemsByIds`
 | --- | --- |
 | item | A tenant's product or material row: code, name, base unit, decimals and rounding |
 | variant | A form of one item (code, label, optional SKU and GTIN) |
+| attribute | A typed property of an item or a variant, such as a storage condition. The pack topic `attribute-definitions` defines each one |
+| item class | One group per item from the pack topic `item-classes`; it names the attributes its items must have |
 | base unit | The unit quantities of the item are stored in (`reference.unit_of_measure`) |
 | checked id | A UUID that names another module's row; the write path confirms it, there is no foreign key |
 | listener | A host-registered callback that runs inside the item write, before commit |

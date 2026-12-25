@@ -29,6 +29,10 @@ describe('plan rules', () => {
     expect(inactiveReason(DEFAULT_PLAN, '2099-01-01')).toBeNull();
   });
 
+  it('#1485 TC4 gives the default plan the production feature', () => {
+    expect(planHasFeature(DEFAULT_PLAN, 'production')).toBe(true);
+  });
+
   it('checks features by key', () => {
     expect(planHasFeature(plan, 'core')).toBe(true);
     expect(planHasFeature(plan, 'portals')).toBe(false);
