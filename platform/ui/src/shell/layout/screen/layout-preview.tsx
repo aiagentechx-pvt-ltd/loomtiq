@@ -9,11 +9,11 @@ import {
 } from 'react';
 import { UiKitProvider } from '../../../provider/ui-provider';
 import { shellMetrics } from '../../../theme/shell-metrics';
-import { BrandMark } from '../../glyphs';
-import { SearchTrigger } from '../../header';
+import { Brand, SearchTrigger } from '../../header';
 import { ShellFrame } from '../../shell-frame';
 import type { LayoutConfig } from '../config';
 import { useSchemeOf } from '../layout-provider';
+import type { RailFootActions } from '../parts/types';
 import {
   SamplePage,
   sampleNavigation,
@@ -57,6 +57,18 @@ export interface LayoutPreviewProps {
    * or the window. Leave it off when the page scrolls to the picture instead.
    */
   fitHeight?: boolean;
+}
+
+/** The foot of the rail in the picture. The stage is inert, so nothing in it can be pressed. */
+function sampleFoot(dark: boolean, floorView: boolean): RailFootActions {
+  const nothing = () => undefined;
+  return {
+    dark,
+    onToggleTheme: nothing,
+    floorView,
+    onToggleFloorView: nothing,
+    onShortcuts: nothing,
+  };
 }
 
 /** The end of a static header: the search button and an avatar. Nothing in it opens or navigates. */
@@ -158,8 +170,9 @@ export function LayoutPreview({
             onNavigate={() => undefined}
             onConfigChange={() => undefined}
             openScreens={sampleOpenScreens}
-            header={<BrandMark />}
+            header={<Brand />}
             headerEnd={<SampleHeaderEnd />}
+            railFoot={sampleFoot(scheme === 'dark', config.density === 'floor')}
           >
             <SamplePage screen={screen} />
           </ShellFrame>

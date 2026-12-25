@@ -50,6 +50,8 @@ describe('the layout table', () => {
       railItemMinHeight: 48,
       railItemMinHeightFolded: 52,
       railMarkerWidth: 4,
+      railGlyphSize: 22,
+      railFullHeight: true,
       railHomeMark: true,
       flyPin: true,
     });

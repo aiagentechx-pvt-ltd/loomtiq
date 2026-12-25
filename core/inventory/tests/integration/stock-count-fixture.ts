@@ -40,7 +40,7 @@ function freezingOf(state: StockCountFixtureState): boolean {
   return state === 'counting' || state === 'review';
 }
 
-function stateFields(state: StockCountFixtureState) {
+function stateFields(state: StockCountFixtureState, postedOn: string) {
   if (state === 'review') {
     return { state, finishedAt: openedAt, finishedByName: 'Sample Counter' };
   }
@@ -49,7 +49,7 @@ function stateFields(state: StockCountFixtureState) {
       state,
       finishedAt: openedAt,
       finishedByName: 'Sample Counter',
-      postedOn: '2026-12-14',
+      postedOn,
       postedAt: openedAt,
       postedByName: 'Sample Approver',
     };
@@ -69,6 +69,7 @@ export async function insertStockCount(
     readonly number?: string;
     readonly itemIds?: readonly string[];
     readonly onBranch?: 0 | 1;
+    readonly postedOn?: string;
   },
 ): Promise<InsertedStockCount> {
   const state = input.state ?? 'counting';
@@ -103,7 +104,7 @@ export async function insertStockCount(
       openedOn: '2026-12-14',
       frozenAt: openedAt,
       openedByName: 'Sample Clerk',
-      ...stateFields(state),
+      ...stateFields(state, input.postedOn ?? '2026-12-14'),
     });
     await tx.insert(stockCountLocation).values(
       input.locationIds.map((locationId) => ({

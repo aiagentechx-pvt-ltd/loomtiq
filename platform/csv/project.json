@@ -1,0 +1,23 @@
+{
+  "name": "platform-csv",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "platform/csv/src",
+  "tags": [
+    "tier:platform",
+    "product:platform",
+    "module:csv",
+    "type:application",
+    "runtime:universal"
+  ],
+  "targets": {
+    "build": {
+      "command": "tsc -p tsconfig.build.json",
+      "cache": true,
+      "options": {
+        "cwd": "platform/csv"
+      },
+      "outputs": ["{projectRoot}/dist"]
+    }
+  }
+}

@@ -5,6 +5,7 @@ import type {
   EditConnectionInput,
   Health,
   IgnoreDelivery,
+  IntegrationBacklog,
   MarkPostedManually,
   RetryDeliveries,
   Runs,
@@ -71,6 +72,10 @@ export class MemoryIntegrationApi implements IntegrationApi {
     return Promise.resolve({
       rows: this.deliveryStore.withOpenErrorCounts(structuredClone(this.healthRows)),
     });
+  }
+
+  backlog(): Promise<IntegrationBacklog> {
+    return Promise.resolve(this.deliveryStore.backlog());
   }
 
   deliveries(request: DeliveriesRequest) {

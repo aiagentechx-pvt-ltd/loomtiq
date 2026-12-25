@@ -101,6 +101,14 @@ describe('LayoutPreview', () => {
     expect(header.style.getPropertyValue('--lq-chrome-bg')).toBe(chromeSet('deep', 'light').bg);
   });
 
+  it('#1369 TC8 is marked as a preview, so the rules for a phone leave its logo alone', () => {
+    const { container } = renderPreview(classicLayout);
+    expect(container.querySelector('.lq-brand')?.closest('.lq-frame')).toHaveAttribute(
+      'data-preview',
+      'true',
+    );
+  });
+
   it('swaps the sample page with the screen', () => {
     const view = renderPreview(classicLayout, 'home');
     expect(screen.getByText('Branch overview')).toBeInTheDocument();

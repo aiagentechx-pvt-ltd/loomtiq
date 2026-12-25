@@ -41,6 +41,23 @@ export const LineWithTarget: Story = {
   },
 };
 
+/** No receipt was released in week 40, so there is no time to show for it. */
+export const LineWithGap: Story = {
+  args: {
+    ...LineWithTarget.args,
+    series: [
+      {
+        label: 'Median hours',
+        values: dockToStock.map((hours, week) => (weeks[week] === 'W40' ? null : hours)),
+      },
+    ],
+  },
+};
+
+export const LastValueLabelled: Story = {
+  args: { ...LineWithTarget.args, lastValue: 'labelled' },
+};
+
 export const Columns: Story = {
   args: {
     name: 'GRNs confirmed by week',
