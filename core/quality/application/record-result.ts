@@ -7,9 +7,10 @@ import {
 } from '@loomtiq/contracts';
 import { permissionKey } from '@loomtiq/auth';
 import { uuidv7 } from '@loomtiq/db';
-import { isKnownUnit, unitInfo } from '@loomtiq/quantity';
+import { unitInfo } from '@loomtiq/quantity';
 import type { CommandDefinition } from '@loomtiq/write';
 import { inspectionSave } from '../domain/permissions';
+import { exactValueIn } from '../domain/scoring/exact-conversion';
 import { findCurrentCharacteristicCodes, insertMeasurement } from '../infra/result-line-repository';
 import { auditedLine, CaptureRefusal, loadOpenUnit, type CaptureResult } from './capture-support';
 import type { QualityPorts } from './ports';
@@ -47,13 +48,9 @@ function fractionDigits(value: string): number {
   return fraction.replace(/0+$/, '').length;
 }
 
-/** The unit measures what the standard measures, and the value has no more decimals than the unit allows. */
+/** The unit converts to the standard's, and the value has no more decimals than the unit allows. */
 function refuseUnfitValue(characteristic: Characteristic, value: { value: string; unit: string }) {
-  const sameDimension =
-    isKnownUnit(value.unit) &&
-    isKnownUnit(characteristic.unit) &&
-    unitInfo(value.unit).dimension === unitInfo(characteristic.unit).dimension;
-  if (!sameDimension) {
+  if (exactValueIn(characteristic.unit, value) === null) {
     throw new CaptureRefusal(captureErrors.characteristicUnitInvalid, 'value.unit');
   }
   if (fractionDigits(value.value) > unitInfo(value.unit).decimals) {

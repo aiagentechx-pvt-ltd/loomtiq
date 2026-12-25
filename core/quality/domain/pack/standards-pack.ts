@@ -42,7 +42,8 @@ const standardSchema = z.object({
   parameters: z.record(z.string(), jsonValueSchema),
 });
 
-function addRepeatedCodeIssues(
+/** Adds an issue at the `code` of each entry whose code an earlier entry has. `path` leads to the list. */
+export function addRepeatedCodeIssues(
   codes: readonly string[],
   path: (string | number)[],
   ctx: z.RefinementCtx,

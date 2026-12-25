@@ -7,7 +7,7 @@ export type JsonValue =
 
 export type ScoringParameters = { readonly [key: string]: JsonValue };
 
-type InspectionVerdict = (typeof inspectionVerdicts)[number];
+export type InspectionVerdict = (typeof inspectionVerdicts)[number];
 
 /** One measurement of the unit being scored: a characteristic's code and its quantity as a decimal string. */
 export interface UnitMeasurement {

@@ -67,6 +67,7 @@ export {
 } from './infra';
 export {
   canonicalParams,
+  characteristicLimitsMethod,
   checkQualityPack,
   createScoringRegistry,
   defectsPackSchema,
