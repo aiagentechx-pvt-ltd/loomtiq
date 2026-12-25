@@ -48,6 +48,9 @@
       "options": {
         "cwd": "core/master-data"
       }
+    },
+    "test": {
+      "inputs": ["...", "{workspaceRoot}/core/master-data/ui/**/*"]
     }
   }
 }

@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { ItemDefinitions, ItemListPage, ItemListRow } from '@loomtiq/contracts';
 import type { ListRequest, ListResponse } from '@loomtiq/ui/grid';
 import type { ItemApi, ItemListRequest } from './item-api';
-import { PageCursors } from './page-cursors';
+import { ItemPager } from './item-pager';
 
 interface ItemPages {
   /** Null until the first read answers. */
@@ -16,7 +16,7 @@ export function useItemPages(
   { itemClass, incomplete }: Pick<ItemListRequest, 'itemClass' | 'incomplete'>,
 ): ItemPages {
   const [definitions, setDefinitions] = useState<ItemDefinitions | null>(null);
-  const [cursors] = useState(() => new PageCursors());
+  const pager = useMemo(() => new ItemPager(api), [api]);
 
   async function load(request: ListRequest): Promise<ListResponse<ItemListRow>> {
     // Read with the list, so that Try again reads both.
@@ -25,10 +25,7 @@ export function useItemPages(
     }
     const { status, search, pageSize } = request;
     const filter = { status, search, itemClass, incomplete, pageSize };
-    const filterKey = JSON.stringify(filter);
-    const afterCode = cursors.cursorOf(filterKey, request.page);
-    const page = await api.list({ ...filter, afterCode });
-    cursors.remember(filterKey, request.page, page.nextAfterCode);
+    const page = await pager.read(filter, request.page);
     return {
       rows: page.rows,
       total: incomplete ? itemsSeen(page, request) : page.counts[status],
@@ -40,7 +37,10 @@ export function useItemPages(
   return { definitions, load };
 }
 
-/** The counts do not tell how many items are incomplete: the ones seen, and one if more follow. */
+/**
+ * The page has no count of incomplete items, so the total is the items seen so far. One is added
+ * when more follow, because the pager disables Next once the total is reached.
+ */
 function itemsSeen(page: ItemListPage, { page: pageNumber, pageSize }: ListRequest): number {
   const seen = (pageNumber - 1) * pageSize + page.rows.length;
   return page.nextAfterCode === null ? seen : seen + 1;

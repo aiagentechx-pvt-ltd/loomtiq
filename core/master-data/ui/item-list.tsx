@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { ColDef, ICellRendererParams } from 'ag-grid-community';
 import type { ItemDefinitions, ItemListRow } from '@loomtiq/contracts';
-import { Checkbox, Select } from '@loomtiq/ui/form';
+import { Checkbox, Select, textOrDash } from '@loomtiq/ui/form';
 import { ListPage } from '@loomtiq/ui/grid';
 import { Button, translate, useMessages } from '@loomtiq/ui/shell';
 import type { ItemApi } from './item-api';
@@ -9,7 +9,6 @@ import { ItemStatusChips } from './item-chips';
 import { useItemPages } from './use-item-pages';
 
 const ALL = 'all';
-const NOT_KNOWN = '–';
 
 /** A unit of the tenant's catalogue. */
 export interface ItemUnit {
@@ -31,6 +30,7 @@ export interface ItemListProps {
   onOpen: (itemId: string) => void;
 }
 
+/** The item master list. The page supplies the units and opens the form. */
 export function ItemList({
   api,
   units,
@@ -179,13 +179,13 @@ function itemColumns(
             headerName: translate('item.col.class'),
             // A class the pack no longer lists has no words, so its code is shown.
             valueGetter: ({ data: row }) =>
-              row?.itemClass ? (labelByClass.get(row.itemClass) ?? row.itemClass) : NOT_KNOWN,
+              textOrDash(row?.itemClass && (labelByClass.get(row.itemClass) ?? row.itemClass)),
           }),
         ]),
     column({
       colId: 'unit',
       headerName: translate('item.col.unit'),
-      valueGetter: ({ data: row }) => (row && codeByUnitId.get(row.baseUnitId)) ?? NOT_KNOWN,
+      valueGetter: ({ data: row }) => textOrDash(row && codeByUnitId.get(row.baseUnitId)),
       maxWidth: 140,
     }),
     column({

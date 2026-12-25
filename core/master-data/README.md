@@ -8,6 +8,8 @@ Party create goes through `createParty` (corporate, `master-data.party.save`). I
 
 Other modules find parties and items by id (`readPartiesByIds`, `readItemsByIds`) or by code (`readPartiesByCodes`, `readItemsByCodes`). `readItemDetails` and `readVariantDetails` find items, and the variants of items, by item id with their current attribute values, in two queries; each other lookup is one query. In all of them unknown values are left out and more than 200 are refused. Codes match ignoring case.
 
+The item screens are in `ui/` (`@loomtiq/master-data/ui`): `ItemList` and `ItemListActions`, with an HTTP port and one in memory for stories and tests. The page passes the units and opens the form. The server pages by the last code, so `ItemPager` turns page numbers into codes. With "Incomplete only" on, the footer counts the items seen so far, plus one while more follow, because the list read has no such total.
+
 ## Glossary
 
 | Term | Meaning |
@@ -20,6 +22,7 @@ Other modules find parties and items by id (`readPartiesByIds`, `readItemsByIds`
 | attribute value | One added row of `attribute_value` for a subject. The row with the highest `subject_version` is the current one; a `cleared` row means there is none |
 | current value | The newest saved value of a code. After a cleared value there is none |
 | own value | A value saved on the variant itself. Where a code applies to both, it wins over the item's |
+| incomplete item | An item without a value for an attribute its class requires |
 | base unit | The unit quantities of the item are stored in (`reference.unit_of_measure`) |
 | checked id | A UUID that names another module's row; the write path confirms it, there is no foreign key |
 | listener | A host-registered callback that runs inside the item write, before commit |
@@ -37,4 +40,5 @@ Other modules find parties and items by id (`readPartiesByIds`, `readItemsByIds`
 | A save fails with "the host supplied no `definitions`" | The write carries attribute values, sets a class, or adds or activates a variant of an item with a class, and `MasterDataWriteDeps.definitions` is not set. Pass the parsed pack topics |
 | A value is refused with "is not defined" | The code is not in the pack topic `attribute-definitions` of the packs the host loaded |
 | A save is refused with "requires attribute" | The item's class requires a value that the item, or the variant it names, does not have. Send the value in the same save, or set the variant's value first |
+| The list shows a dash for the unit | The unit is not in the `units` the page passed to `ItemList` |
 | A party is refused with "Another party already has this code." | Party codes are unique per tenant ignoring case; pick another code |

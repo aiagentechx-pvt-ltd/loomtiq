@@ -107,6 +107,18 @@ describe('item list', () => {
     expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ afterCode: 'ITEM-025' }));
   });
 
+  it('#1470 TC3 shows the third page after two fast clicks on Next', async () => {
+    const sixtyItems = Array.from({ length: 60 }, (_, index) => sampleItem(index + 1));
+    renderList(new MemoryItemApi(sixtyItems, sampleDefinitions), editor);
+    await rowOf('ITEM-001');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+
+    expect(await rowOf('ITEM-051')).toBeInTheDocument();
+    expect(screen.getByText('51–60 of 60 items')).toBeInTheDocument();
+  });
+
   it('#1470 TC4 offers New item and Import only to who may save', async () => {
     renderList(sampleApi(), { canSave: false, canEdit: false });
     await rowOf('ITEM-001');
@@ -115,13 +127,20 @@ describe('item list', () => {
     expect(screen.queryByRole('button', { name: 'Import items' })).not.toBeInTheDocument();
   });
 
-  it('#1470 TC4 opens a new item and an existing one', async () => {
-    const { onCreate, onOpen } = renderList(sampleApi(), editor);
+  it('#1470 TC4 New item asks the page for a new item', async () => {
+    const { onCreate } = renderList(sampleApi(), editor);
+    await rowOf('ITEM-001');
 
     fireEvent.click(screen.getByRole('button', { name: 'New item' }));
-    fireEvent.click(within(await rowOf('ITEM-001')).getByRole('button', { name: 'Edit' }));
 
     expect(onCreate).toHaveBeenCalledOnce();
+  });
+
+  it('#1470 TC4 Edit opens the item of that row', async () => {
+    const { onOpen } = renderList(sampleApi(), editor);
+
+    fireEvent.click(within(await rowOf('ITEM-001')).getByRole('button', { name: 'Edit' }));
+
     expect(onOpen).toHaveBeenCalledWith(sampleItem(1).id);
   });
 
