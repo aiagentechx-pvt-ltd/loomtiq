@@ -1,5 +1,5 @@
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
-import type { AttributeInput } from '@loomtiq/contracts';
+import { masterPartyLimits, type AttributeInput } from '@loomtiq/contracts';
 import { countingDatabase } from '@loomtiq/testing';
 import { withScopedTransaction } from '@loomtiq/tenancy';
 import {
@@ -22,7 +22,9 @@ const definitions: ItemDefinitionTopics = {
   ],
   classes: [itemClass('class_a')],
 };
-const MORE_IDS_THAN_ALLOWED = Array.from({ length: 201 }, () => uuidv7());
+const MORE_IDS_THAN_ALLOWED = Array.from({ length: masterPartyLimits.lookupIdsMax + 1 }, () =>
+  uuidv7(),
+);
 
 function writeWithDefinitions() {
   return { ...write(), definitions };
