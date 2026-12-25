@@ -63,6 +63,13 @@ export const movement = inventory.table(
       table.id,
       table.branchId,
     ),
+    // A lot's trace follows the document. The code is last: a document with no id is found by it.
+    index('movement_source_document_idx').on(
+      table.tenantId,
+      table.sourceDocumentType,
+      table.sourceDocumentId,
+      table.sourceDocumentCode,
+    ),
     uniqueIndex('movement_reversal_once_uidx')
       .on(table.tenantId, table.branchId, table.reversalOf)
       .where(sql`${table.reversalOf} is not null`),

@@ -49,7 +49,7 @@ Made by the seed (`products/loomtiq/apps/api/src/demo/seed-data.ts`):
 | P3   | Upload a packing list with three packages of type `roll`, 91 pieces and an actual length of 91 m each (**Inbound control tower → Upload packing list**) | **Partly.** `packing-list-upload.tsx`. On a demo seeded before #1033 the buyer is refused (finding 3 in §6)                                              |
 | P4   | As the clerk, open the receipt, count 273 at `QUA-01`, press **Save draft**, then record the three rolls on a pallet                                    | **Partly.** The web screen says "Pallets are not tracked yet". The field app records a roll with `POST /v1/purchasing/goods-receipts/:id/received-units` |
 
-**Without P2 to P4** a person can still walk S to F on the screens alone, with one roll: receive the seeded `ER-00001` into `QUA-01`. The 100 m of `FAB-WOV-01` become one request, and the capture screen shows the lot as "Roll GRN-…-1 · 1 of 1". Step D2 needs more than one roll.
+**Without P2 to P4** a person can still walk S to F on the screens alone, with one roll: receive the seeded `ER-00001` into `QUA-01`. The 100 m of `FAB-WOV-01` become one request, and the capture screen shows the lot as "Roll WOV-LOT-2 · 1 of 1" (the lot the delivery announces). Step D2 needs more than one roll.
 
 ## 3. The flow
 

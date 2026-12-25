@@ -7,6 +7,9 @@ import {
   ledgerQuerySchema,
   ledgerRowSchema,
   locationListSchema,
+  lotInputsSchema,
+  pickOrderQuerySchema,
+  pickOrderSchema,
   quantitySchema,
   scanQuerySchema,
   scanReferenceSchema,
@@ -281,6 +284,38 @@ describe('handling unit view and scan', () => {
   });
 });
 
+describe('lot inputs', () => {
+  it('#1423 TC4 parses the inputs of a lot at both levels, with and without a lot, a unit and a document, and refuses another level', () => {
+    const item = { id, code: 'ITEM-1', name: 'Item one' };
+    const byReport = {
+      level: 'by_report',
+      movementId: id,
+      sourceDocument: { type: 'job', id: null, code: 'JOB-1' },
+      item,
+      lot: { id, code: 'R-1' },
+      handlingUnit: { id, code: 'HU-1' },
+      quantity: { value: '12.5', unit: 'KGM' },
+    };
+    const byDocument = {
+      ...byReport,
+      level: 'by_source_document',
+      sourceDocument: null,
+      lot: null,
+      handlingUnit: null,
+    };
+    const answer = {
+      lot: { id, code: 'B-1', item },
+      inputs: [byReport, byDocument],
+      truncated: false,
+    };
+
+    expect(lotInputsSchema.parse(answer)).toEqual(answer);
+    expect(
+      lotInputsSchema.safeParse({ ...answer, inputs: [{ ...byReport, level: 'exact' }] }).success,
+    ).toBe(false);
+  });
+});
+
 describe('#755 quantity digits match the column', () => {
   const fourteenDigits = '12345678901234';
   const fifteenDigits = '123456789012345';
@@ -307,5 +342,64 @@ describe('#755 quantity digits match the column', () => {
     expect(
       signedQuantitySchema.safeParse({ value: `-${fifteenDigits}`, unit: 'KGM' }).success,
     ).toBe(false);
+  });
+});
+
+describe('stock in pick order', () => {
+  const looseRow = {
+    kind: 'loose',
+    stockKeyId: id,
+    handlingUnit: null,
+    lot: { id, code: 'LOT-1' },
+    expiryDate: '2027-01-01',
+    onHand: { value: '12.5', unit: 'KGM' },
+    belowMinimumLife: false,
+  };
+  const unitRow = {
+    ...looseRow,
+    kind: 'unit',
+    stockKeyId: null,
+    handlingUnit: { id, code: 'HU-1', typeKey: 'type_box' },
+    lot: null,
+  };
+  const pickOrder = { policy: { id: 'policy_a', version: 1 }, ordered: true };
+
+  it('#1541 TC4 asks for one item, at one place or at all of them', () => {
+    expect(pickOrderQuerySchema.safeParse({}).success).toBe(false);
+    expect(pickOrderQuerySchema.parse({ itemId: id })).toEqual({ itemId: id });
+    expect(pickOrderQuerySchema.parse({ itemId: id, placeId: id }).placeId).toBe(id);
+  });
+
+  it('#1541 TC4 lists loose stock by its stock key and a handling unit as one row', () => {
+    const rows = [looseRow, unitRow];
+
+    expect(pickOrderSchema.parse({ ...pickOrder, rows }).rows).toEqual(rows);
+  });
+
+  it('#1541 TC4 refuses a loose row with no stock key and a unit row with no unit', () => {
+    for (const row of [
+      { ...looseRow, stockKeyId: null },
+      { ...unitRow, handlingUnit: null },
+    ]) {
+      expect(pickOrderSchema.safeParse({ ...pickOrder, rows: [row] }).success, row.kind).toBe(
+        false,
+      );
+    }
+  });
+});
+
+describe('expiry date on a stock line', () => {
+  it('#1541 TC5 reads a lot with an expiry date, with none, and with the field left out', () => {
+    const lot = { id, code: 'LOT-1', attributes: [] };
+
+    for (const readLot of [
+      { ...lot, expiryDate: '2027-01-01' },
+      { ...lot, expiryDate: null },
+      lot,
+    ]) {
+      expect(stockLineSchema.parse({ ...stockLineWithMissingData, lot: readLot }).lot).toEqual(
+        readLot,
+      );
+    }
   });
 });

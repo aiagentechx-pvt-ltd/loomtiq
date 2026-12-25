@@ -1,13 +1,13 @@
 import 'reflect-metadata';
 import { Client } from 'pg';
 import { PermissionCatalogue } from '@loomtiq/auth';
-import { uuidv7 } from '@loomtiq/db';
-import { GroupRegistry } from '@loomtiq/settings';
+import { createDatabase, createPool, uuidv7 } from '@loomtiq/db';
+import type { SettingsDeps } from '@loomtiq/settings';
 import { applyOrgSeed, useTestDatabase, type SeededUser } from '@loomtiq/testing';
-import type { VerifiedAuthContext } from '@loomtiq/tenancy';
+import { withScopedTransaction, type VerifiedAuthContext } from '@loomtiq/tenancy';
 import { orgScopeResolver } from '@loomtiq/org';
-import { declaredGroups } from '../settings/groups';
-import { orgHierarchy } from '../settings/org-hierarchy';
+import { branchTodayInTransaction } from '../business-date';
+import { buildModulePorts } from '../modules/ports';
 import { settingsPermissions } from '../settings/permissions';
 import { SettingsController } from '../settings/settings.controller';
 import type { SettingsHost } from '../settings/signed-in';
@@ -71,6 +71,7 @@ async function seedUnits(tenantId: string, companyId: string, branchId: string, 
 }
 
 describe('settings API over the real organisation', () => {
+  let settings: SettingsDeps;
   let controller: SettingsController;
   let corporate: SeededUser;
   let branchUser: SeededUser;
@@ -95,12 +96,9 @@ describe('settings API over the real organisation', () => {
     await seedUnits(tenant.id, companyId, branchId, corporate.id);
     const catalogue = new PermissionCatalogue();
     catalogue.register(settingsPermissions);
-    const host: SettingsHost = {
-      db: database.app,
-      catalogue,
-      resolver: orgScopeResolver(database.app),
-      settings: { registry: new GroupRegistry(declaredGroups([])), hierarchy: orgHierarchy },
-    };
+    const resolver = orgScopeResolver(database.app);
+    settings = buildModulePorts({ db: database.app, resolver }).settings;
+    const host: SettingsHost = { db: database.app, catalogue, resolver, settings };
     controller = new SettingsController(host);
   });
 
@@ -109,6 +107,7 @@ describe('settings API over the real organisation', () => {
     expect(data.map((group) => group.key)).toEqual([
       'negative_stock',
       'inspection_standard_limits',
+      'shelf_life',
     ]);
     expect(data[0]?.attributes[0]).toMatchObject({ key: 'allowed', default: false });
   });
@@ -195,5 +194,80 @@ describe('settings API over the real organisation', () => {
         version: null,
       }),
     ).rejects.toMatchObject({ code: 'WRITE-002' });
+  });
+
+  describe('#1547 what inventory asks about shelf life', () => {
+    function inCommand<Answer>(
+      ask: Parameters<typeof withScopedTransaction<Answer>>[3],
+      db = database.app,
+    ): Promise<Answer> {
+      const { auth } = request(corporate).accessPrincipal;
+      return withScopedTransaction(db, auth, orgScopeResolver(database.app), ask);
+    }
+
+    /** Asks the port the host wires, so a port left out of the wiring fails here too. */
+    const rulesAtBranch = () => {
+      const { inventory } = buildModulePorts({
+        db: database.app,
+        resolver: orgScopeResolver(database.app),
+      });
+      return inCommand(async (tx) =>
+        inventory.shelfLifeRules?.(tx, {
+          tenantId: corporate.tenantId,
+          branchId,
+          at: new Date(),
+        }),
+      );
+    };
+
+    const setForTenant = (attribute: string, value: unknown) =>
+      controller.set(request(corporate), 'shelf_life', attribute, 'tenant', {
+        commandId: uuidv7(),
+        value,
+        version: null,
+      });
+
+    it('#1547 TC1 a tenant that set nothing is warned at receipt and has no dispatch minimum', async () => {
+      expect(await rulesAtBranch()).toEqual({
+        receiptShortLife: 'warn',
+        dispatchMinimumLife: null,
+      });
+    });
+
+    it('#1547 TC2 the rules a tenant set apply at its branch', async () => {
+      await setForTenant('receipt_short_life', 'refuse');
+      await setForTenant('dispatch_min_life_amount', 6);
+      await setForTenant('dispatch_min_life_unit', 'month');
+
+      expect(await rulesAtBranch()).toEqual({
+        receiptShortLife: 'refuse',
+        dispatchMinimumLife: { amount: 6, unit: 'month' },
+      });
+    });
+
+    it('#1547 TC3 an amount of zero is no minimum, whatever the unit', async () => {
+      await setForTenant('dispatch_min_life_amount', 0);
+      await setForTenant('dispatch_min_life_unit', 'month');
+
+      expect((await rulesAtBranch())?.dispatchMinimumLife).toBeNull();
+    });
+
+    it('#1547 TC4 #1547 TC5 a running command gets the date of the branch without a second connection', async () => {
+      await sql('update org.branch set time_zone = $1 where id = $2', ['Asia/Dhaka', branchId]);
+      /** 18:30 UTC is 00:30 the next day at UTC+6. */
+      const lateEvening = new Date('2026-12-25T18:30:00Z');
+      // One connection only: a read that opened a second one would wait for it and never finish.
+      const pool = createPool(database.appUrl, 1);
+      try {
+        const today = await inCommand(
+          (tx) => branchTodayInTransaction(() => lateEvening)(tx, branchId),
+          createDatabase(pool),
+        );
+
+        expect(today).toBe('2026-12-26');
+      } finally {
+        await pool.end();
+      }
+    });
   });
 });

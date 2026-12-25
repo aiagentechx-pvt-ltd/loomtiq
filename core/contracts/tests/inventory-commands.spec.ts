@@ -284,4 +284,34 @@ describe('receive line hold for inspection', () => {
       ).toBe(false);
     }
   });
+
+  it('#1540 TC4 leaves the short-life confirmation out when it is not sent, and keeps it when it is', () => {
+    const [plainLine] = receiveCommandSchema.parse(commands.receive.body).lines;
+    const [confirmedLine] = receiveCommandSchema.parse(
+      receiveWith({ shortLifeConfirmed: true }),
+    ).lines;
+
+    expect(plainLine).not.toHaveProperty('shortLifeConfirmed');
+    expect(confirmedLine?.shortLifeConfirmed).toBe(true);
+  });
+});
+
+describe('short-life warnings on a receipt', () => {
+  const receipt = { commandId: id, movementId: id, lineIds: [], lines: [] };
+
+  it('#1540 TC4 reads a receipt stored without warnings as having none', () => {
+    expect(receiveResultSchema.parse(receipt).shortLifeWarnings).toEqual([]);
+  });
+
+  it('#1540 TC4 names the line, the lot, its date and the days left, below zero once expired', () => {
+    const expiredLot = {
+      lineNumber: 1,
+      lotCode: 'LOT-1',
+      expiryDate: '2026-12-24',
+      daysLeft: -1,
+    };
+    const warned = receiveResultSchema.parse({ ...receipt, shortLifeWarnings: [expiredLot] });
+
+    expect(warned.shortLifeWarnings).toEqual([expiredLot]);
+  });
 });
