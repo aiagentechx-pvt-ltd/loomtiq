@@ -11,8 +11,9 @@ The core is the same for every client: no industry and no country in it. Templat
 - **An industry template** is the industry's pack (data) plus, only where the industry needs code, its edition module. Apparel's is the apparel pack and the 4-point module; paints' is the paints pack and, in P3, the tinting module. Pharma, aqua processing and the other industries in the product scope get theirs the same way.
 - **A country template** is a country pack: languages, the units shown by default, date and number formats, label wording rules. It never carries code.
 - **An edition** is the set of templates switched on for a deployment: one industry template and any number of country templates (ADR-0035).
+- **Operating models** sit on the same core but are not templates: sub-stores, branches with shops or dark stores, sales channels such as web shops and marketplaces, and outside stores (product scope §3). They are core features and connectors, and they combine with any template. A business that only stores and sells, such as e-commerce fulfilment or a pharmacy chain, runs a pack with no edition module. Their own gaps (G2, G4, G5, G6, G17) are not in this plan.
 
-So paints is a template, and everything this plan adds to core is a gap that pharma, aqua processing and others need too. §7 names, for each core change, which other industries use it.
+So paints is a template, and everything this plan adds to core is a gap that pharma, aqua processing, stores and others need too. §7 names, for each core change, which other industries use it.
 
 ## 2. Why, and what done looks like
 
