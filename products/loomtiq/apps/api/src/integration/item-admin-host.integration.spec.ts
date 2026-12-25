@@ -149,7 +149,8 @@ describe('item administration through the running API', () => {
   /** Sends a file of items with one row. */
   async function upload(bearer: string, { path, payload, row }: Upload): Promise<Reply> {
     const form = new FormData();
-    form.append('payload', JSON.stringify({ fileFormat: 'csv', ...payload }));
+    const formats = { fileFormat: 'csv', decimalSeparator: '.', dateFormat: 'YYYY-MM-DD' };
+    form.append('payload', JSON.stringify({ ...formats, ...payload }));
     form.append(
       'file',
       new Blob([
@@ -332,7 +333,7 @@ ${row}`,
     });
 
     const [row] = (body['data'] as ItemImportPreview).rows;
-    expect(row?.refusals).toMatchObject([{ column: 'base_unit' }]);
+    expect(row?.refusals).toMatchObject([{ code: 'reference', field: 'base_unit', value: 'OLD' }]);
   });
 
   async function addRetiredUnit(bearer: string, code: string): Promise<void> {
