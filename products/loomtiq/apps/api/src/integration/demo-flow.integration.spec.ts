@@ -18,7 +18,8 @@ import { orgScopeResolver } from '@loomtiq/org';
 import { addDaysToBusinessDate } from '@loomtiq/periods';
 import { NEEDED_SEED_KEYS } from '../demo/grants';
 import { seedDemo } from '../demo/seed';
-import { demoOpeningStock, demoOpeningStockB1, demoRoles } from '../demo/seed-data';
+import { demoRoles } from '../demo/seed-data';
+import { demoOpeningStock, demoOpeningStockB1 } from '../demo/seed-opening-stock';
 import { registeredPermissions } from '../permissions';
 import { hostUsers, receiptLinesFor, startHostApi } from './host-support';
 
@@ -389,7 +390,9 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
       supplier: { id: string };
       lines: {
         purchaseOrderLineId: string;
+        item: { code: string };
         quantity: { value: string; unit: string };
+        supplierLotCode: string | null;
       }[];
     };
     const purchaseOrderId = seeded.purchaseOrderIds[0];
@@ -416,15 +419,7 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
         vehicleRef: null,
         goodsReceiptId: null,
         expectedVersion: null,
-        lines: receiptData.lines.map((line) => ({
-          lineId: null,
-          purchaseOrderLineId: line.purchaseOrderLineId,
-          countedQuantity: line.quantity,
-          toLocationId: quarantineId,
-          lot: null,
-          units: [],
-          discrepancies: [],
-        })),
+        lines: receiptLinesFor(receiptData.lines, FABRIC_CODE, () => quarantineId),
       },
     });
     expect(draft.status).toBe(200);
@@ -729,6 +724,7 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
         purchaseOrderLineId: string;
         item: { code: string };
         quantity: { value: string; unit: string };
+        supplierLotCode: string | null;
       }[];
     };
     const draft = await call({
