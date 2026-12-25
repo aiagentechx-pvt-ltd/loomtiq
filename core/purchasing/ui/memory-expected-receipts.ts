@@ -68,6 +68,7 @@ function detailLineOf(line: SaveLine): ExpectedReceiptDetail['lines'][number] {
     purchaseOrder: sample.line.purchaseOrder,
     item: sample.line.item,
     variant: null,
+    trackedByLot: false,
     units: line.units.map((unit) => ({ unitId: crypto.randomUUID(), ...unit })),
   };
 }

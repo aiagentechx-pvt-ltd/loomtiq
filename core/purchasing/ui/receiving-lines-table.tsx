@@ -1,6 +1,7 @@
-import { Fragment } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { PlanTableCard, textOrDash } from '@loomtiq/ui/form';
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
+import { LotDates } from './lot-dates';
 import {
   ActionsCell,
   CountedCell,
@@ -35,6 +36,15 @@ export interface ReceivingLinesTableProps {
   onExpand: (purchaseOrderLineId: string) => void;
   onChange: (next: ReceivingLineState) => void;
   onAddDiscrepancy: (purchaseOrderLineId: string) => void;
+}
+
+/** What belongs to a line and needs the width of the table, under the line's own row. */
+function WholeRow({ children }: { children: ReactNode }) {
+  return (
+    <tr>
+      <td colSpan={columns.length}>{children}</td>
+    </tr>
+  );
 }
 
 function ReceivingLineRow(
@@ -81,12 +91,15 @@ function ReceivingLineRow(
           />
         </td>
       </tr>
+      {line.trackedByLot ? (
+        <WholeRow>
+          <LotDates line={line} onChange={onChange} />
+        </WholeRow>
+      ) : null}
       {hasDetail ? (
-        <tr>
-          <td colSpan={columns.length}>
-            <LineDetail line={line} expanded={props.expanded} />
-          </td>
-        </tr>
+        <WholeRow>
+          <LineDetail line={line} expanded={props.expanded} />
+        </WholeRow>
       ) : null}
     </Fragment>
   );

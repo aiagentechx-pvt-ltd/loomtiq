@@ -15,6 +15,7 @@ import {
 import {
   declaredUnitSchema,
   expectedReceiptDetailSchema,
+  expectedReceiptLineSchema,
   inboundBoardQuerySchema,
   inboundArrivalWindows,
   type InboundBoardRow,
@@ -606,6 +607,24 @@ describe('purchasing reads', () => {
       lines: [],
     });
     expect(result.success).toBe(true);
+  });
+
+  it('#1555 TC1 an expected receipt line that does not say so is not tracked by lot', () => {
+    const line = {
+      lineId: id,
+      purchaseOrder: { id, number: 'PO-1' },
+      purchaseOrderLineId: id,
+      item: namedRef,
+      variant: null,
+      quantity: meters,
+      supplierLotCode: null,
+      units: [],
+    };
+
+    expect(expectedReceiptLineSchema.parse(line).trackedByLot).toBe(false);
+    expect(expectedReceiptLineSchema.parse({ ...line, trackedByLot: true }).trackedByLot).toBe(
+      true,
+    );
   });
 
   it('#207 TC1 accepts a uuid or null for the open goods receipt and refuses a missing field', () => {

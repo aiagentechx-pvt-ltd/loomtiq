@@ -156,6 +156,7 @@ function useLoadedReceiving(
 function draftWords(t: ReturnType<typeof useMessages>) {
   return {
     invalidQuantity: t('purchasing.receiving.invalidQuantity'),
+    expiryBeforeManufacture: t('purchasing.receiving.expiryBeforeManufacture'),
     reasonsMissingText: (packages: string) => t('purchasing.packages.confirmRefused', { packages }),
   };
 }
@@ -170,6 +171,7 @@ function draftHandlesFor(args: {
   ui: ReturnType<typeof useReceivingUiState>;
   savedDraft: GoodsReceiptDetail | null;
   invalidQuantity: string;
+  expiryBeforeManufacture: string;
   reasonsMissingText: (packageCodes: string) => string;
   photos: PhotoList;
   closeReview: () => void;
@@ -182,6 +184,7 @@ function draftHandlesFor(args: {
     version: args.ui.version,
     savedDraft: args.savedDraft,
     invalidQuantity: args.invalidQuantity,
+    expiryBeforeManufacture: args.expiryBeforeManufacture,
     reasonsMissingText: args.reasonsMissingText,
     photoFileIds: args.photos.fileIds,
     markPhotosSaved: args.photos.markSaved,
