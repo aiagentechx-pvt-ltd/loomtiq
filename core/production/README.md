@@ -26,6 +26,7 @@ Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The modu
 | Dispensing    | Taking a weighed or counted quantity from a lot at the production place and consuming it against an order line.                                         |
 | Output        | What an order brings into stock: its main output, any co-products and by-products, and the pieces it is packed in.                                      |
 | Tolerance     | The percentage allowed under and over a line's quantity, judged on the total dispensed.                                                                 |
+| Bulk          | The order's main output, before it is packed.                                                                                                           |
 | Yield         | What an output brought in, against what was expected of it.                                                                                             |
 | Loss          | The bulk consumed in packing beyond the expected quantity.                                                                                              |
 | Deviation     | A new limit for one order line, accepted with a reason by somebody who then cannot dispense against it.                                                 |
@@ -57,9 +58,11 @@ Recipes belong to the tenant, orders to a branch. A draft's lines and outputs ma
 - By quantity, each line is rounded alone and nothing is left over.
 - An order in another unit than the batch, such as grams against kilograms, is scaled in its own unit.
 
-## Limits
+## Limits, yield and loss
 
 - **Limits** (`domain/judge-dispensing.ts`): the percentages of a line applied to its rounded quantity, and cut inwards to the decimals of the item. Ten pieces with 15 percent either way are 9 to 11. An accepted deviation replaces one limit. The total dispensed is judged, never one dispensing alone.
+- **Yield and loss** (`domain/yield-and-loss.ts`): the yield is a percentage for each output. The loss is the bulk consumed beyond what the pieces should have taken, and is below zero when they took less. Neither posts stock.
+- **Packing is compared for each bulk lot alone.** A bulk line in another unit is compared through the value of the lot: a mass per volume, such as kilograms per litre, or a mass per area. A lot that has no value, zero, or a value of anything else gets no figure; the other lots do.
 
 ## Permissions
 
