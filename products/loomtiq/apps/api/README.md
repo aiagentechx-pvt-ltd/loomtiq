@@ -66,6 +66,8 @@ The workers read the tenant lists (IAM's organisations, and those with a user) a
 
 `EDITION` names one industry template and any number of country templates by their folder under `packs/industry` or `packs/country` ([ADR-0035](../../../../design/decisions/0035-editions-by-configuration.md)). `src/modules/edition.ts` reads it once at start. Left out, the edition is apparel with no country. One of the first log lines names the templates and says whether they were set or defaulted.
 
+`src/modules/edition-modules.ts` lists the modules each industry switches on. The host registers core's scoring methods and those of the listed modules, nothing else. An industry with no row runs on its pack alone: a standard that names another method stops the start. `GET /auth/menu` returns the method keys of the loaded standards (`scoringMethodsInUse`).
+
 The API does not start when an entry is empty (a comma at the end counts); when an id has no folder, is both an industry and a country, or is named twice; when `pack.json` is not complete or disagrees with its folder; when a topic file does not fit its module's schema, or no module declares it; when an industry and a country give the same topic; or when there are two industries, or countries without one.
 
 A topic file is `<module>/<topic>.json` in a pack, and its schema is in the module's `…PackTopics`. When a module gets its first topic, add the module to `topicsByModule` in `src/modules/edition-topics.ts` and to `moduleEntries` in `tools/packs/check-packs.mjs`.
