@@ -46,7 +46,7 @@ Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The modu
 | `production_order_dispensing`   | Append-only: what was consumed against a line, by which movement, and every reversal of it                                 |
 | `production_order_deviation`    | Append-only: each new limit accepted for a line, with its reason. The one with the highest number of each side is in force |
 
-Recipes belong to the tenant, orders to a branch. A draft's lines and outputs may be rewritten, so the recipe tables are not append-only: the recipe repository refuses a change to a published or retired version, and the order repository writes the lines and outputs of an order only while it is a draft; afterwards it writes only who finished a line, and when. The database does not.
+Recipes belong to the tenant, orders to a branch. A draft's lines and outputs may be rewritten, so the recipe tables are not append-only: the recipe repository refuses a change to a published or retired version, and the order repository writes the lines and outputs of an order only while it is a draft; afterwards it writes only who finished a line, and when. The database itself refuses neither.
 
 ## Recipe versions
 
