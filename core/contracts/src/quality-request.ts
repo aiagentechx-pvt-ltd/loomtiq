@@ -27,7 +27,8 @@ export const qualityMessages = {
   stockKeysRepeat: 'A stock key appears once in a request.',
   stockKeyUnitDiffers: 'A stock key is in the unit of the lot.',
   stockKeyLotMissing: 'State the lot of every stock key, or of none.',
-  lotIsNotTheStockKeysLot: 'All the stock keys are of one lot. Name that lot.',
+  stockKeysShareAnotherLot: 'All the stock keys are of one lot. Name that lot.',
+  stockKeysOfSeveralLots: 'The stock keys are of several lots. Do not name one of them for all.',
   receiptFilterIncomplete: "Give the receipt's module, type and id together.",
 } as const;
 
@@ -103,7 +104,10 @@ export const qualityStockKeyErrors = {
   },
 } as const;
 
-/** The stock keys state a lot each or none does; when they share one lot, the request names it. */
+/**
+ * The stock keys state a lot each or none does. When they share one lot, the request names it. When
+ * they are of several, the request's own lot code is none of them: a receipt's number and line.
+ */
 function checkStockKeyLots(
   command: {
     lot: { lotCode: string };
@@ -111,20 +115,26 @@ function checkStockKeyLots(
   },
   context: z.RefinementCtx,
 ): void {
-  const lotCodes = new Set(command.stockKeys.map((key) => key.lotCode));
-  if (lotCodes.size > 1 && lotCodes.has(undefined)) {
-    context.addIssue({
-      code: 'custom',
-      message: qualityMessages.stockKeyLotMissing,
-      path: ['stockKeys'],
-    });
+  const lotCodes = new Set(command.stockKeys.flatMap((key) => key.lotCode ?? []));
+  if (lotCodes.size === 0) {
     return;
   }
-  const [onlyLot] = lotCodes;
-  if (lotCodes.size === 1 && onlyLot !== undefined && onlyLot !== command.lot.lotCode) {
+  command.stockKeys.forEach((key, index) => {
+    if (key.lotCode === undefined) {
+      context.addIssue({
+        code: 'custom',
+        message: qualityMessages.stockKeyLotMissing,
+        path: ['stockKeys', index, 'lotCode'],
+      });
+    }
+  });
+  const isOneLot = lotCodes.size === 1;
+  if (lotCodes.has(command.lot.lotCode) !== isOneLot) {
     context.addIssue({
       code: 'custom',
-      message: qualityMessages.lotIsNotTheStockKeysLot,
+      message: isOneLot
+        ? qualityMessages.stockKeysShareAnotherLot
+        : qualityMessages.stockKeysOfSeveralLots,
       path: ['lot', 'lotCode'],
     });
   }
@@ -293,8 +303,9 @@ export const worklistRowSchema = z.object({
   supplier: namedRef.nullable(),
   lot: z.object({ code: z.string(), quantity: quantitySchema }),
   /**
-   * Every lot the request covers. Absent when it covers one lot or its item is not tracked by lot:
-   * then `lot.code` says it. When present, `lot.code` is the receipt's number and line, not a lot.
+   * Every lot the request covers, when there are several; `lot.code` is then a reference to the
+   * source, not a lot. Absent for one lot, for an item not tracked by lot, and for a request made
+   * before lots were stated.
    */
   lots: z.array(requestLotSchema).min(2).optional(),
   dueDate: z.iso.date().nullable(),
