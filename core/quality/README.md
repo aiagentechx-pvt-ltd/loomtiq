@@ -97,7 +97,7 @@ The route is `POST quality/requests/:requestId/move-to-inspection` (the request 
 
 ## Characteristic capture screen
 
-`CharacteristicCaptureScreen({ api, requestId, canCapture })` in `ui/` is the capture screen of the `characteristic_limits` method. The inspector picks a unit and, for each characteristic of the standard, types the reading and picks its unit; Save sends it as typed. A recorded reading cannot be edited: it is voided with a reason and typed again. The verdict and figures show as soon as every required reading is recorded; Finish stores them, and waits while a typed reading is not saved. A figure is in the unit of its limits, which the read does not name, so a pack writes that unit in the measure's label ("Length, cm"). `MemoryInspectionApi(characteristicLimitsSample)` serves the screen for tests and stories.
+`CharacteristicCaptureScreen({ api, requestId, canCapture, onFinished })` in `ui/` is the capture screen of the `characteristic_limits` method. The inspector picks a unit and, for each characteristic of the standard, types the reading and picks its unit; Save sends it as typed. A recorded reading cannot be edited: it is voided with a reason and typed again. The verdict and figures show as soon as every required reading is recorded; Finish stores them, and waits while a typed reading is not saved. Finish lot opens a dialog that counts the finished units against the standard's minimum, and `onFinished` runs once the server has finished the lot. A figure is in the unit of its limits, which the read does not name, so a pack writes that unit in the measure's label ("Length, cm"). `MemoryInspectionApi(characteristicLimitsSample)` serves the screen for tests and stories.
 
 ## Disposition screen
 

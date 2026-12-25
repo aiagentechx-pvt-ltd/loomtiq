@@ -4,6 +4,7 @@ import { Button, InlineAlert, MainAside, SectionCard, Stack, StatusChip } from '
 import { useMessages } from '@loomtiq/ui/shell';
 import { CharacteristicResultCard } from './characteristic-result-card';
 import { CharacteristicRow, type ReadingDraft } from './characteristic-row';
+import { FinishLotButton, type FinishLotButtonProps } from './finish-lot-dialog';
 import type { QualityInspectionApi } from './quality-inspection-api';
 import {
   useCharacteristicCommands,
@@ -55,6 +56,8 @@ export interface CaptureWorkProps {
   standard: InspectionStandard;
   canCapture: boolean;
   refresh: () => Promise<void>;
+  /** Runs once the server has finished the lot. */
+  onFinished: () => void;
 }
 
 interface CharacteristicUnitWorkProps extends CaptureWorkProps {
@@ -69,11 +72,13 @@ interface UnitAsideProps {
   /** The names of the characteristics whose typed reading is not saved yet. */
   unsavedNames: readonly string[];
   problem: string | null;
+  /** The user may finish, and no command is running. */
   canFinish: boolean;
   onFinish: () => void;
+  lot: Omit<FinishLotButtonProps, 'disabled'>;
 }
 
-/** The unit's result and the button that finishes it, which waits while a typed reading is not saved. */
+/** The unit's result, Finish, which waits while a typed reading is not saved, and Finish lot. */
 function UnitAside({
   unit,
   unitLabel,
@@ -82,17 +87,19 @@ function UnitAside({
   problem,
   canFinish,
   onFinish,
+  lot,
 }: UnitAsideProps) {
   const t = useMessages();
   const unsavedId = useId();
+  const isOpen = lot.run.state === 'open' && unit.state === 'open';
   const hasUnsaved = unsavedNames.length > 0;
   return (
     <Stack>
-      {problem === null ? null : <InlineAlert tone="error" title={problem} />}
+      {problem === null || !isOpen ? null : <InlineAlert tone="error" title={problem} />}
       <CharacteristicResultCard unit={unit} unitLabel={unitLabel} standard={standard} />
       <Button
         primary
-        disabled={!canFinish || hasUnsaved}
+        disabled={!canFinish || !isOpen || hasUnsaved}
         aria-describedby={hasUnsaved ? unsavedId : undefined}
         onClick={onFinish}
       >
@@ -103,6 +110,7 @@ function UnitAside({
           {t('inspection.characteristics.unsaved', { names: unsavedNames.join(', ') })}
         </p>
       ) : null}
+      <FinishLotButton {...lot} disabled={!canFinish} />
     </Stack>
   );
 }
@@ -180,6 +188,7 @@ export function CharacteristicUnitWork({
   standard,
   canCapture,
   refresh,
+  onFinished,
   unit,
   onSelect,
 }: CharacteristicUnitWorkProps) {
@@ -187,8 +196,7 @@ export function CharacteristicUnitWork({
   const { rows, unsavedNames, changeDraft } = useUnitRows(unit, standard);
   const [finishProblem, setFinishProblem] = useState<string | null>(null);
   const { inspectionUnitId } = unit;
-  const isOpen = run.state === 'open' && unit.state === 'open';
-  const canEdit = canCapture && isOpen;
+  const canEdit = canCapture && run.state === 'open' && unit.state === 'open';
 
   async function finish() {
     setFinishProblem(await commands.finishUnit(inspectionUnitId));
@@ -226,9 +234,10 @@ export function CharacteristicUnitWork({
           unitLabel={run.standard.unitLabel}
           standard={standard}
           unsavedNames={canEdit ? unsavedNames : []}
-          problem={isOpen ? finishProblem : null}
-          canFinish={canEdit && !commands.isBusy}
+          problem={finishProblem}
+          canFinish={canCapture && !commands.isBusy}
           onFinish={() => void finish()}
+          lot={{ api, run, refresh, onFinished }}
         />
       }
     />

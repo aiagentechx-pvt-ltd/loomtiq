@@ -6,12 +6,7 @@ import {
   type StartInspectionResult,
 } from '@loomtiq/contracts';
 import { newCommandId } from '@loomtiq/ui/form';
-import {
-  defectCountSample,
-  SAMPLE_UNIT_COUNT,
-  sampleScore,
-  type InspectionSample,
-} from './inspection-sample';
+import { defectCountSample, SAMPLE_UNIT_COUNT, type InspectionSample } from './inspection-sample';
 import type {
   CaptureOutcome,
   InspectionOutcome,
@@ -188,7 +183,7 @@ export class MemoryInspectionApi implements QualityInspectionApi {
               recordedAt: SAMPLE_INSTANT,
             },
           ];
-          return { ...unit, defects, score: sampleScore({ defects }) };
+          return { ...unit, defects, score: this.sample.scoreUnit({ ...unit, defects }) };
         },
         lineId,
       ),
@@ -245,8 +240,7 @@ export class MemoryInspectionApi implements QualityInspectionApi {
         if (run.units.some((unit) => unit.state === 'open')) {
           return refused(captureErrors.unitNotFinished);
         }
-        const defects = run.units.flatMap((unit) => unit.defects);
-        const lotResult = { ...sampleScore({ defects }), unitsInspected: run.units.length };
+        const lotResult = { ...this.sample.scoreLot(run.units), unitsInspected: run.units.length };
         const version = run.requestVersion + 1;
         this.runs.set(command.requestId, {
           ...run,

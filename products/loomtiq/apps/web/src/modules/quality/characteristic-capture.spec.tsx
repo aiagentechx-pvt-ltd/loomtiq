@@ -28,11 +28,18 @@ async function startedApi(): Promise<MemoryInspectionApi> {
 }
 
 function renderScreen(api: MemoryInspectionApi, canCapture = true) {
-  return render(
+  const onFinished = vi.fn();
+  const view = render(
     <UiKitProvider timeZone="UTC" colorScheme="light">
-      <CharacteristicCaptureScreen api={api} requestId={requestId} canCapture={canCapture} />
+      <CharacteristicCaptureScreen
+        api={api}
+        requestId={requestId}
+        canCapture={canCapture}
+        onFinished={onFinished}
+      />
     </UiKitProvider>,
   );
+  return { ...view, onFinished };
 }
 
 const valueOf = (label: string) => screen.findByRole('textbox', { name: new RegExp(`^${label}`) });
@@ -49,6 +56,11 @@ async function recordBoth(length: string) {
   await screen.findByRole('button', { name: 'Void Length' });
   await save('Mass', '4');
   await screen.findByRole('button', { name: 'Void Mass' });
+}
+
+async function openFinishLot() {
+  await userEvent.click(screen.getByRole('button', { name: 'Finish lot' }));
+  return within(await screen.findByRole('dialog'));
 }
 
 async function voidLength() {
@@ -204,5 +216,40 @@ describe('characteristic capture screen', () => {
     expect(await screen.findByText(captureErrors.measurementsMissing.message)).toBeVisible();
     await userEvent.type(await valueOf('Length'), '1');
     expect(screen.queryByText(captureErrors.measurementsMissing.message)).not.toBeInTheDocument();
+  });
+
+  it('#1418 finishes the lot from its dialog, which counts the finished units', async () => {
+    const api = await startedApi();
+    const { onFinished } = renderScreen(api);
+    for (const unitName of ['Unit 1', 'Unit 2']) {
+      await userEvent.click(await screen.findByRole('button', { name: unitName }));
+      await recordBoth('12.5');
+      await userEvent.click(screen.getByRole('button', { name: 'Finish unit' }));
+      await waitFor(() =>
+        expect(screen.queryByRole('button', { name: 'Void Length' })).not.toBeInTheDocument(),
+      );
+    }
+    const dialog = await openFinishLot();
+    expect(dialog.getByText('Unit finished: 2 of 2.')).toBeInTheDocument();
+    await userEvent.click(await dialog.findByRole('button', { name: /Finish lot$/ }));
+    await waitFor(() => expect(onFinished).toHaveBeenCalledOnce());
+    expect((await api.run(requestId))?.lotResult?.verdict).toBe('pass');
+  });
+
+  it('#1418 shows why the lot was refused, and resends the same command when no answer came', async () => {
+    const api = await startedApi();
+    const finishInspection = vi
+      .spyOn(api, 'finishInspection')
+      .mockRejectedValueOnce(new Error('offline'));
+    const { onFinished } = renderScreen(api);
+    await valueOf('Length');
+    const dialog = await openFinishLot();
+    await userEvent.click(await dialog.findByRole('button', { name: /Finish lot$/ }));
+    expect(await dialog.findByText(/^Not saved\./)).toBeInTheDocument();
+    await userEvent.click(await dialog.findByRole('button', { name: /Finish lot$/ }));
+    expect(await dialog.findByText(captureErrors.unitNotFinished.message)).toBeInTheDocument();
+    const [first, second] = finishInspection.mock.calls.map(([command]) => command);
+    expect(second).toEqual(first);
+    expect(onFinished).not.toHaveBeenCalled();
   });
 });

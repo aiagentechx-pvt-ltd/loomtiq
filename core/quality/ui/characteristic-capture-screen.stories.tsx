@@ -50,7 +50,12 @@ function FreshCaptureScreen({ canCapture, length, mass }: FreshCaptureScreenProp
     void startedApi(length, mass).then(setApi);
   }, [length, mass]);
   return api === null ? null : (
-    <CharacteristicCaptureScreen api={api} requestId={requestId} canCapture={canCapture} />
+    <CharacteristicCaptureScreen
+      api={api}
+      requestId={requestId}
+      canCapture={canCapture}
+      onFinished={() => undefined}
+    />
   );
 }
 

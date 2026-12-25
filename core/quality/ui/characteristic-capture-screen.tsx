@@ -10,6 +10,8 @@ export interface CharacteristicCaptureScreenProps {
   requestId: string;
   /** The user may record readings and finish units. */
   canCapture: boolean;
+  /** Called once the server has finished the lot. */
+  onFinished: () => void;
 }
 
 const captureCrumbs: Crumb[] = [
@@ -32,6 +34,7 @@ export function CharacteristicCaptureScreen({
   api,
   requestId,
   canCapture,
+  onFinished,
 }: CharacteristicCaptureScreenProps) {
   const t = useMessages();
   const { state, refresh, retry } = useCharacteristicRun(api, requestId);
@@ -68,6 +71,7 @@ export function CharacteristicCaptureScreen({
         standard={standard}
         canCapture={canCapture}
         refresh={refresh}
+        onFinished={onFinished}
       />
     </PageFrame>
   );
