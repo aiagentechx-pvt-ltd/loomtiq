@@ -1,6 +1,7 @@
-import type { LifeSpan } from '@loomtiq/contracts';
+import type { LifeSpan, SourceDocument } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import type { ResolvedScope } from '@loomtiq/tenancy';
+import type { WriteStamp } from '@loomtiq/write';
 import type { PlaceZonesPack } from '../domain/place-zone';
 import type { AllocationPolicyPack } from '../domain/allocation-policy';
 import type { StockCountPack } from '../domain/stock-count-pack';
@@ -34,6 +35,16 @@ export interface EnteredUnits {
   readonly unitCodes: readonly string[];
 }
 
+/** Stock was issued against a material request. */
+export interface RequestIssued {
+  readonly materialRequestId: string;
+  /** The document the request serves. Null when it stands alone. */
+  readonly forDocument: SourceDocument | null;
+  readonly movementId: string;
+  /** The tenant, person and instant of the issue, for a row the owner writes about it. */
+  readonly stamp: WriteStamp;
+}
+
 /** What a tenant sets about the life a lot must still have (ADR-0038 D4). */
 export interface ShelfLifeRules {
   /** Short life at receipt: post once the person confirms the line, or refuse it. */
@@ -65,6 +76,13 @@ export interface InventoryPorts {
     tx: AppDatabase,
     release: { branchId: string; dispositionId: string; stockKeyIds: readonly string[] },
   ) => Promise<readonly string[]>;
+  /**
+   * Tells the module that owns a request, in the issue's own transaction, that stock was issued
+   * against it (ADR-0039 D4). Called for every request, also one that serves no document; never on a
+   * replay. What it throws rolls the whole issue back. It runs last, while the issue holds the
+   * request, its reservations and the balances. Without it nobody is told.
+   */
+  readonly requestIssued?: (tx: AppDatabase, event: RequestIssued) => Promise<void>;
   /** Unit id to unit code, for the ids asked. An unknown id is absent. */
   readonly unitCodes: (
     tx: AppDatabase,

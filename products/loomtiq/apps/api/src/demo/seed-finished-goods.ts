@@ -7,7 +7,7 @@ import {
 import { createItemVariant } from '@loomtiq/master-data';
 import { executeCommand, type WriteCaller } from '@loomtiq/write';
 import type { ModulePorts } from '../modules/ports';
-import { demoFinishedGoods, demoItemsKeptInUnits } from './seed-data';
+import { demoFinishedGoods, demoItemsKeptInUnits, demoItemsTrackedByLot } from './seed-data';
 import { masterDeps, type SeedActor } from './seed-context';
 import { idOf, quantityOf } from './seed-issue';
 
@@ -22,20 +22,23 @@ interface FinishedGoodsSeedInput {
 }
 
 /**
- * Turns handling-unit tracking on for the items kept in units. It must come before any of them
- * has stock: the change is refused once stock would be stranded outside a unit.
+ * Turns tracking on for the items kept in handling units and the items tracked by lot. It must come
+ * before any of them has stock: the change is refused once stock would be stranded without a unit or
+ * a lot.
  */
-export async function keepDemoItemsInUnits(
+export async function trackDemoItems(
   caller: WriteCaller,
   itemIds: Readonly<Record<string, string>>,
 ): Promise<void> {
-  for (const itemCode of demoItemsKeptInUnits) {
+  const keptInUnits = new Set<string>(demoItemsKeptInUnits);
+  const trackedByLot = new Set<string>(demoItemsTrackedByLot);
+  for (const itemCode of new Set([...keptInUnits, ...trackedByLot])) {
     await executeCommand(caller, setTrackingDimensionsCommand, {
       commandId: uuidv7(),
       itemId: idOf(itemIds, itemCode, 'item'),
-      lotTracked: false,
+      lotTracked: trackedByLot.has(itemCode),
       expiryRequired: false,
-      handlingUnitTracked: true,
+      handlingUnitTracked: keptInUnits.has(itemCode),
     });
   }
 }

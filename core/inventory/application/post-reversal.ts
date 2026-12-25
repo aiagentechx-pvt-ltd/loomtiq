@@ -3,6 +3,7 @@ import {
   stockStatuses,
   type MovementResult,
   type ReverseCommand,
+  type SourceDocument,
 } from '@loomtiq/contracts';
 import {
   isUniqueViolationOn,
@@ -14,6 +15,7 @@ import {
 import { z } from 'zod';
 import { locationTypeSchema, virtualLocationTypes } from '../domain/location-type';
 import { checkMovementLine, coreMovementTypes, type MovementType } from '../domain/movement-type';
+import { MATERIAL_REQUEST_DOCUMENT_TYPE } from '../domain/reserved-document-type';
 import {
   findMovementWithLines,
   type MovementLineRecord,
@@ -44,6 +46,8 @@ type PlaceType = ReturnType<typeof locationTypeSchema.parse>;
 export interface ReverseContext {
   readonly branchId: string;
   readonly ports: InventoryPorts;
+  /** Given by the module that owns the movement's source document; without it such a movement is refused. */
+  readonly ownedDocument?: SourceDocument;
 }
 
 interface LineEnd {
@@ -71,11 +75,41 @@ function refuseReversal(movementId: string): never {
   return refuseWith(inventoryCommandErrors.reversalNotAllowed, 'movementId', movementId);
 }
 
-function assertReversible(original: MovementRecord): MovementType {
+function documentTextOf({ type, id, code }: SourceDocument): string {
+  return `${type} ${code}, ${id === null ? 'no id' : `id ${id}`}`;
+}
+
+/** The movement names exactly the document the caller owns, or names none and the caller claims none. */
+function assertDocumentIsOwned(original: MovementRecord, owned: SourceDocument | undefined): void {
+  if (owned === undefined) {
+    if (original.sourceDocumentType !== null) {
+      refuseReversal(original.id);
+    }
+    return;
+  }
+  if (
+    original.sourceDocumentType !== owned.type ||
+    original.sourceDocumentId !== owned.id ||
+    original.sourceDocumentCode !== owned.code
+  ) {
+    refuseWith(inventoryCommandErrors.reversalNotAllowed, 'sourceDocument', documentTextOf(owned));
+  }
+}
+
+function assertReversible(
+  original: MovementRecord,
+  owned: SourceDocument | undefined,
+): MovementType {
   if (original.reversalOf !== null || original.movementType === REVERSAL_KEY) {
     return refuseReversal(original.id);
   }
-  if (original.sourceDocumentType !== null || original.dispositionId !== null) {
+  if (original.dispositionId !== null) {
+    return refuseReversal(original.id);
+  }
+  assertDocumentIsOwned(original, owned);
+  // Reversing it would bring the stock back and leave the request issued. Leftovers come back with
+  // a return.
+  if (original.sourceDocumentType === MATERIAL_REQUEST_DOCUMENT_TYPE) {
     return refuseReversal(original.id);
   }
   const type = movementTypeOf(original.movementType);
@@ -237,11 +271,11 @@ async function storeReversalLedger(
           commandId: session.input.commandId,
           businessDate: session.input.businessDate,
           reasonCode: session.input.reasonCode,
-          note: null,
+          note: session.input.note ?? null,
           dispositionId: null,
-          sourceDocumentType: null,
-          sourceDocumentId: null,
-          sourceDocumentCode: null,
+          sourceDocumentType: original.sourceDocumentType,
+          sourceDocumentId: original.sourceDocumentId,
+          sourceDocumentCode: original.sourceDocumentCode,
           reversalOf: original.id,
         },
       },
@@ -266,7 +300,7 @@ export async function postReversal(
   if (!loaded || loaded.movement.branchId !== context.branchId) {
     throw new WriteError(WriteErrorCode.notFound, writeErrorMessage(WriteErrorCode.notFound));
   }
-  const type = assertReversible(loaded.movement);
+  const type = assertReversible(loaded.movement, context.ownedDocument);
   const lookups = await loadPostingLookups(session.tx, context.ports, {
     stockKeyIds: loaded.lines.flatMap((line) => [line.fromStockKeyId, line.toStockKeyId]),
     itemIds: [],
