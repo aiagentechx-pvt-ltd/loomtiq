@@ -274,7 +274,7 @@ Status: **Accepted by the CTO office, 20 Dec 2026** (#753). This narrows §5 ("P
 
 ## Amendment, 25 Dec 2026: a vehicle held or turned away at the gate, dock doors and booked slots
 
-Status: **Proposed, 25 Dec 2026**, for the owner and the CTO office (#1726). It replaces the last sentence of the amendment of 19 Dec 2026 ("Reject vehicle and dock assignment stay later work") and adds to the amendment of 7 Dec 2026, whose D3 and D6 stand. Its decisions are numbered G1 to G6.
+Status: **Accepted by the owner and the CTO office, 26 Dec 2026**, as written (#1726). It replaces the last sentence of the amendment of 19 Dec 2026 ("Reject vehicle and dock assignment stay later work") and adds to the amendment of 7 Dec 2026, whose D3 and D6 stand. Its decisions are numbered G1 to G6.
 
 **Context.** The owner asked on 25 Dec 2026 for every flow of the approved screens and every step of the customer's inward process in the app. What they show and what the code does today, checked on develop at `89de58eb`:
 
@@ -361,7 +361,7 @@ Status: **Proposed, 25 Dec 2026**, for the owner and the CTO office (#1726). It 
 
 ## Amendment, 25 Dec 2026: a delivery received in parts
 
-Status: **Proposed, 25 Dec 2026**, for the owner and the CTO office (#1726). It changes what the inbound stage and the expected receipt status mean, adds one decision to the dispositions of §7, sets what the tolerance of §7 is judged against, and changes D6 of the amendment of 7 Dec 2026 for a later visit (R8). Its decisions are numbered R1 to R9.
+Status: **Accepted by the owner and the CTO office, 26 Dec 2026**, as written (#1726). It changes what the inbound stage and the expected receipt status mean, adds one decision to the dispositions of §7, sets what the tolerance of §7 is judged against, and changes D6 of the amendment of 7 Dec 2026 for a later visit (R8). Its decisions are numbered R1 to R9.
 
 **Context.** The customer's inward process has a deviation step (P05a) in which a delivery that is short is confirmed for what arrived, and the rest stays expected. `GRN-Confirm` draws it: the decision "Keep open — backorder" on a missing package, and the choice between "Full GRN: close the ASN; missing packages become a claim" and "Partial GRN: confirm 82 rolls now; keep 4 open". What the code does today, checked on develop at `89de58eb`:
 
