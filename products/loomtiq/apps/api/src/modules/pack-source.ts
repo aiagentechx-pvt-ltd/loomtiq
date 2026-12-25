@@ -25,6 +25,7 @@ import {
 import { unitInfo } from '@loomtiq/quantity';
 import {
   qualityPackTopics,
+  type AttributeLink,
   type DefectsPack,
   type StandardsPack,
   UnknownScoringMethodError,
@@ -37,6 +38,7 @@ import {
   type PackageWeightRules,
 } from '@loomtiq/purchasing';
 import { z } from 'zod';
+import { attributeLinkProblems } from './attribute-links';
 
 const APPAREL_PACK_PATH = join('packs', 'industry', 'apparel');
 
@@ -334,6 +336,7 @@ export function loadApparelPackageTypes(
 interface QualityPackStandard {
   readonly standard: InspectionStandard;
   readonly parameters: ScoringParameters;
+  readonly attributeLinks: readonly AttributeLink[];
 }
 
 export interface ResolvedQualityPack {
@@ -380,14 +383,19 @@ function resolveStandard(
   const { parameters, labelKey, unitLabelKey, characteristics, measures, ...kept } = entry;
   return {
     parameters,
+    attributeLinks: characteristics.flatMap(({ code, attributeCode }) =>
+      attributeCode === undefined ? [] : [{ characteristicCode: code, attributeCode }],
+    ),
     standard: {
       ...kept,
       packVersion,
       label: words(labelKey),
       unitLabel: words(unitLabelKey),
-      characteristics: characteristics.map(({ labelKey: key, ...characteristic }) => ({
-        ...characteristic,
+      characteristics: characteristics.map(({ code, labelKey: key, unit, required }) => ({
+        code,
         label: words(key),
+        unit,
+        required,
       })),
       measures: measures.map(({ labelKey: key, ...measure }) => ({
         ...measure,
@@ -418,8 +426,8 @@ function resolveDefectCatalogue(
 
 /**
  * Reads the pack's inspection standards and defect catalogue, resolves their words to English and
- * checks each standard's parameters with the schema of the method it names. Quality never opens
- * pack files; the host does. A pack without both files has nothing to inspect with.
+ * checks each standard's parameters with the schema of the method it names, and its attribute links
+ * with the pack's attribute definitions. Quality never opens pack files; the host does. A pack without both files has nothing to inspect with.
  */
 export function loadQualityPack(
   scoringMethods: ScoringRegistry,
@@ -447,10 +455,16 @@ export function loadQualityPack(
   if (packVersion === undefined) {
     throw new Error(`Pack ${packRoot} has no pack.json, so its standards have no version.`);
   }
+  const { attributes } = loadTrackingDefinitions(packRoot);
   const messages = readEnglishMessages(packRoot);
   const words: Words = (messageKey) => englishText(messages, messageKey, 'quality');
   const standards = standardsPack.standards.map((entry, index) => {
-    const problems = parameterProblems(scoringMethods, entry, index);
+    const problems = [
+      parameterProblems(scoringMethods, entry, index),
+      describeProblems(attributeLinkProblems(entry, index, attributes)),
+    ]
+      .filter((problem) => problem !== '')
+      .join('; ');
     if (problems !== '') {
       throw new Error(
         `Pack file ${join(packRoot, folder, QUALITY_STANDARDS_FILE)} is invalid: ${problems}`,
