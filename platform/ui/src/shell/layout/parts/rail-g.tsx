@@ -2,7 +2,7 @@ import { Button, theme, Tooltip } from 'antd';
 import type { CSSProperties, ReactNode } from 'react';
 import { useMessages } from '../../../provider/use-ui';
 import { shellMetrics } from '../../../theme/shell-metrics';
-import { BrandMark, IconGrid, moduleIcons } from '../../glyphs';
+import { BrandMark, IconMore, moduleIcons } from '../../glyphs';
 import { moduleNavCount, NavCountBadge, navModuleWaitingText } from '../../nav-count';
 import type { NavGroup } from '../../nav-types';
 import { homeScreenKey } from '../../open-screens';
@@ -37,7 +37,7 @@ function moduleIcon(module: NavGroup, label: string): ReactNode {
   return Icon ? <Icon /> : <Monogram text={label} />;
 }
 
-function itemStyle(options: {
+export function railItemStyle(options: {
   token: ReturnType<typeof theme.useToken>['token'];
   itemMinHeight: number;
   onPage: boolean;
@@ -114,9 +114,9 @@ function HomeMarkButton({
         block
         aria-label={t('shell.nav.home')}
         aria-current={current ? 'page' : undefined}
-        icon={<BrandMark />}
+        icon={<BrandMark size={shellMetrics.railMark} />}
         onClick={onPick}
-        style={itemStyle({ token, itemMinHeight, onPage, current })}
+        style={railItemStyle({ token, itemMinHeight, onPage, current })}
       />
     </li>
   );
@@ -131,7 +131,7 @@ function MoreButton({
   rail: 'labels' | 'icons';
   onPage: boolean;
   itemMinHeight: number;
-  onMore: () => void;
+  onMore: NonNullable<NavPartProps['onMore']>;
 }) {
   const t = useMessages();
   const { token } = theme.useToken();
@@ -141,9 +141,10 @@ function MoreButton({
         type="text"
         block
         aria-label={rail === 'icons' ? t('nav.more') : undefined}
-        icon={<IconGrid />}
-        onClick={onMore}
-        style={itemStyle({ token, itemMinHeight, onPage, current: false })}
+        icon={<IconMore />}
+        aria-haspopup="dialog"
+        onClick={(event) => onMore(event.currentTarget)}
+        style={railItemStyle({ token, itemMinHeight, onPage, current: false })}
       >
         {rail === 'labels' ? (
           <span
@@ -181,7 +182,7 @@ function moduleFlyHandlers(flies: NavFly | undefined, moduleKey: string, onPick:
   };
 }
 
-function RailModuleLabel({ label }: { label: string }) {
+export function RailItemLabel({ label }: { label: string }) {
   return (
     <span
       className="lq-frame-rail-label"
@@ -244,9 +245,9 @@ function ModuleItemButton({
         {...flyProps}
         icon={moduleIcon(module, label)}
         {...moduleFlyHandlers(flies, module.key, onPick)}
-        style={itemStyle({ token, itemMinHeight, onPage, current })}
+        style={railItemStyle({ token, itemMinHeight, onPage, current })}
       >
-        {rail === 'labels' ? <RailModuleLabel label={label} /> : null}
+        {rail === 'labels' ? <RailItemLabel label={label} /> : null}
         {current ? <CurrentMarker side={side} onPage={onPage} markerWidth={markerWidth} /> : null}
       </Button>
       <ModuleRailCount waitingCount={waitingCount} />

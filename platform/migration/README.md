@@ -49,19 +49,14 @@ await reconcileJob(rows, tenantId, jobId, [{ name: 'Opening stock', field: 'open
 
 ## Safe CSV and spreadsheet exports
 
-Every CSV or spreadsheet export in the platform writes text through this package (technical plan D40), so a cell a spreadsheet would run as a formula opens as text.
+The text of every CSV or spreadsheet export is written through [`@loomtiq/csv`](../csv/README.md) (technical plan D40), so a cell a spreadsheet would run as a formula opens as text. This package adds two exports of its own:
 
 ```ts
-import { dryRunReportCsv, neutralizeFormula, toCsv } from '@loomtiq/migration';
+import { dryRunReportCsv } from '@loomtiq/migration';
 
 const errorReport = dryRunReportCsv(report);                       // Row, Field, Source column, Code, Message
-const csv = toCsv(['Code', 'Name'], [['G-01', '=1+1']], { delimiter: ';' }); // G-01;'=1+1
-sheet.getCell('A1').value = neutralizeFormula(text);              // spreadsheet writers
 ```
 
-- `isFormulaLike(text)` is true when the text starts with `=` or `@`, a tab or a carriage return, or with `+` or `-` followed by formula syntax (a call, a range, a pipe, a cell reference). Leading whitespace, zero-width characters and a BOM are skipped first, and full-width `＝ ＋ － ＠` count as their ASCII forms. Plain signed numbers (`-12.50`, `+3%`) and bullet text (`- Large boxes`) are not formulas.
-- `neutralizeFormula(text)` prefixes `'` to formula-like text. Applying it again changes nothing.
-- `csvCell` and `toCsv` neutralize text cells and header labels, write numbers and booleans unchanged and `null` as an empty cell, and quote a cell that holds the delimiter, a quote or a line break. Lines end in CRLF unless `lineEnding: '\n'` is passed; `byteOrderMark: true` adds a UTF-8 BOM. Dates are formatted by the caller.
 - `writeXlsx(sheets)` returns the bytes of a workbook (exceljs, loaded on first use). Each sheet has a `name`, `headers`, `rows` of `string | null` cells, an optional `headerBlock` (rows above the headers, for a document number and date) and optional zero-based `textColumns` formatted as text (`@`), so quantities and weights typed into them stay exact strings. Text and headers are neutralized like a CSV export, and no number cells are written. A text column outside the headers is refused. To read such a sheet, pass `createXlsxParser().parse(bytes, { headerRow })` with the 1-based row of the column headers (default 1); the non-empty rows above it come back as `preamble` on the table. A `headerRow` that is not a whole number from 1, is past the last row, or names an empty row is an `ImportParseError`.
 - `dryRunReportCsv(report, { labels })` writes the dry-run error report, one line per issue in row order. Pass translated `labels` for the header.
 

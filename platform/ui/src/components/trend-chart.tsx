@@ -22,6 +22,12 @@ const MIN_LABEL_WIDTH = 56;
 const MARKER_RADIUS = 4;
 const TARGET_DASH = '5 4';
 const TARGET_LABEL_GAP = 6;
+/** The target's label above its line, with its gap. */
+const TARGET_LABEL_ROOM = 22;
+const LAST_VALUE_BELOW = 18;
+const LAST_VALUE_ABOVE = 10;
+/** A target's line this close under a point still leaves the value below the point free of it. */
+const TARGET_LINE_AT_POINT = 5;
 const COLUMN_BAND_PADDING = 0.25;
 const COLUMN_GROUP_PADDING = 0.1;
 
@@ -39,6 +45,8 @@ export interface TrendChartProps {
   /** Up to six; from the sixth on they are added together into Other. */
   series: readonly TrendSeries[];
   target?: TrendTarget;
+  /** `labelled` writes each line's last value at its point. Columns ignore it. */
+  lastValue?: 'labelled';
   /** Pixels. Measured from the container when absent. */
   width?: number;
   height?: number;
@@ -71,7 +79,9 @@ function ChartTable({
           <tr key={`${category}-${row}`}>
             <th scope="row">{category}</th>
             {series.map((member, index) => (
-              <td key={`${member.label}-${index}`}>{member.values[row]}</td>
+              <td key={`${member.label}-${index}`}>
+                {member.values[row] ?? t('form.trendChart.noValue')}
+              </td>
             ))}
           </tr>
         ))}
@@ -91,8 +101,8 @@ function ChartTable({
 interface Frame {
   series: readonly TrendSeries[];
   categories: readonly string[];
-  /** Each series' values as numbers, for drawing only. */
-  drawn: readonly (readonly number[])[];
+  /** Each series' values as numbers, for drawing only. Null leaves a gap. */
+  drawn: readonly (readonly (number | null)[])[];
   innerWidth: number;
   innerHeight: number;
   yScale: ReturnType<typeof scaleLinear<number>>;
@@ -119,9 +129,11 @@ function buildFrame(props: {
   }
   const innerWidth = Math.max(0, width - MARGIN.left - MARGIN.right);
   const innerHeight = Math.max(0, height - MARGIN.top - MARGIN.bottom);
-  const drawn = series.map((member) => member.values.map(drawingNumber));
+  const drawn = series.map((member) =>
+    member.values.map((value) => (value === null ? null : drawingNumber(value))),
+  );
   const targetNumber = target ? drawingNumber(target.value) : undefined;
-  const everyNumber = [...drawn.flat(), ...(targetNumber === undefined ? [] : [targetNumber])];
+  const everyNumber = [...drawn.flat(), targetNumber ?? null].filter((value) => value !== null);
   const yScale = scaleLinear<number>({
     domain: [Math.min(0, ...everyNumber), Math.max(0, ...everyNumber)],
     range: [innerHeight, 0],
@@ -163,8 +175,8 @@ function Columns({ frame }: { frame: Frame }) {
   const zeroY = yScale(0);
   return series.map((member, seriesIndex) =>
     categories.map((category, row) => {
-      const value = drawn[seriesIndex]?.[row] ?? 0;
-      return (
+      const value = drawn[seriesIndex]?.[row] ?? null;
+      return value === null ? null : (
         <Bar
           key={`${seriesIndex}-${category}-${row}`}
           x={xOf(category) + (groupScale(seriesIndex) ?? 0)}
@@ -185,18 +197,18 @@ function Lines({ frame }: { frame: Frame }) {
   return series.map((member, seriesIndex) => {
     const mark = chartSeriesMarks[seriesIndex];
     const colour = `var(--lq-chart-series-${seriesIndex + 1})`;
-    const points = categories.map((category, row) => ({
-      category,
-      x: xOf(category),
-      y: yScale(drawn[seriesIndex]?.[row] ?? 0),
-      row,
-    }));
+    const points = categories.map((category, row) => {
+      const value = drawn[seriesIndex]?.[row] ?? null;
+      return { category, x: xOf(category), y: value === null ? null : yScale(value), row };
+    });
     return (
       <g key={`${member.label}-${seriesIndex}`} style={{ color: colour }}>
         <LinePath
           data={points}
           x={(point) => point.x}
-          y={(point) => point.y}
+          // The 0 is never drawn: `defined` leaves such a point out.
+          y={(point) => point.y ?? 0}
+          defined={(point) => point.y !== null}
           fill="none"
           style={{
             stroke: colour,
@@ -204,18 +216,64 @@ function Lines({ frame }: { frame: Frame }) {
             strokeDasharray: mark?.dashArray,
           }}
         />
-        {points.map((point) => (
-          <MarkerGlyph
-            key={point.category + point.row}
-            marker={mark?.marker ?? 'circle'}
-            x={point.x}
-            y={point.y}
-            radius={MARKER_RADIUS}
-          >
-            <title>{`${point.category} · ${member.label} · ${member.values[point.row]}`}</title>
-          </MarkerGlyph>
-        ))}
+        {points.map(({ category, x, y, row }) =>
+          y === null ? null : (
+            <MarkerGlyph
+              key={category + row}
+              marker={mark?.marker ?? 'circle'}
+              x={x}
+              y={y}
+              radius={MARKER_RADIUS}
+            >
+              <title>{`${category} · ${member.label} · ${member.values[row]}`}</title>
+            </MarkerGlyph>
+          ),
+        )}
       </g>
+    );
+  });
+}
+
+/** Below the point, or where the axis and the target's label leave the value free to read. */
+function lastValueY({ innerHeight, yScale, targetNumber }: Frame, pointY: number): number {
+  const below = pointY + LAST_VALUE_BELOW;
+  const above = pointY - LAST_VALUE_ABOVE;
+  const targetY = targetNumber === undefined ? undefined : yScale(targetNumber);
+  if (
+    targetY === undefined ||
+    targetY <= pointY + TARGET_LINE_AT_POINT ||
+    targetY >= below + TARGET_LABEL_ROOM
+  ) {
+    return below > innerHeight ? above : below;
+  }
+  const aboveTargetLabel = Math.min(above, targetY - TARGET_LABEL_ROOM);
+  const isCutOffAtTop = aboveTargetLabel < 0;
+  return isCutOffAtTop ? targetY + LAST_VALUE_BELOW : aboveTargetLabel;
+}
+
+/** Each value ends at its point, so that it stays inside the drawing. */
+function LastValues({ frame }: { frame: Frame }) {
+  const { series, categories, drawn, yScale, xOf } = frame;
+  return series.map((member, seriesIndex) => {
+    const lastPoint = categories
+      .flatMap((category, row) => {
+        const value = drawn[seriesIndex]?.[row] ?? null;
+        return value === null ? [] : [{ category, value, label: member.values[row] }];
+      })
+      .at(-1);
+    if (!lastPoint) {
+      return null;
+    }
+    return (
+      <text
+        key={`${member.label}-${seriesIndex}`}
+        className="lq-trend-last-value"
+        x={xOf(lastPoint.category)}
+        y={lastValueY(frame, yScale(lastPoint.value))}
+        textAnchor="end"
+      >
+        {lastPoint.label}
+      </text>
     );
   });
 }
@@ -251,6 +309,7 @@ export function TrendChart({
   categories,
   series: givenSeries,
   target,
+  lastValue,
   width: givenWidth,
   height = DEFAULT_HEIGHT,
 }: TrendChartProps) {
@@ -286,6 +345,7 @@ export function TrendChart({
             tickLength={0}
           />
           {kind === 'columns' ? <Columns frame={frame} /> : <Lines frame={frame} />}
+          {kind === 'line' && lastValue === 'labelled' ? <LastValues frame={frame} /> : null}
           {target ? <TargetLine frame={frame} target={target} /> : null}
         </Group>
       </svg>

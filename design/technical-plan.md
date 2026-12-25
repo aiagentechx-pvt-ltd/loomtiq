@@ -376,7 +376,7 @@ Not used. loomtiq has no sandbox and production tenant per customer, and no conf
 
 **Decision.** Used in part. Every CSV or spreadsheet export neutralises a cell that a spreadsheet would run as a formula, so it shows as text. Numbers and booleans are written unchanged. One helper does this.
 **Why.** An export must never run code in a spreadsheet.
-**What it means for code.** Every export goes through the helper in `@loomtiq/migration`. When a browser export is built, the helper moves to a `runtime:universal` entry that both sides import. There stays one rule and one implementation.
+**What it means for code.** Every export goes through the helper in `@loomtiq/csv`, a `runtime:universal` library that the server and the browser both import. There is one rule and one implementation.
 **Not built yet.** Document templates per country, language and tenant, and server-side PDF. A posted document will always reprint from its stored snapshot.
 
 ### D41: Capture and ingestion

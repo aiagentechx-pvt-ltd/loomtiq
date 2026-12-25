@@ -11,8 +11,12 @@ import {
   type ScopeResolver,
   type VerifiedAuthContext,
 } from '@loomtiq/tenancy';
-import { fieldsFromIssues, WriteError, WriteErrorCode, writeErrorMessage } from '@loomtiq/write';
-import { countUnitsOfRequests, findStandardCodesOfRequests } from '../infra/inspection-queries';
+import {
+  countUnitsOfRequests,
+  findLotResultTimes,
+  findStandardCodesOfRequests,
+} from '../infra/inspection-queries';
+import { JUDGED_STATE } from '../infra/disposition-repository';
 import {
   countRequestsByState,
   selectRequests,
@@ -28,6 +32,7 @@ import {
   receiptResultKey,
   type StoredReceiptResult,
 } from '../infra/receipt-result-repository';
+import { parseQuery } from './parse-query';
 import type { QualityPorts, StockPlace } from './ports';
 
 /** Who reads, in which branch, and how master records are looked up. */
@@ -72,6 +77,8 @@ function worklistRowOf(
     /** The standard's code and label for each request that has an inspection. */
     standards: ReadonlyMap<string, { code: string; label: string }>;
     receiptResults: ReadonlyMap<string, StoredReceiptResult>;
+    /** When the lot result was stored, for each request that awaits its decision. */
+    waitingSince: ReadonlyMap<string, Date>;
   },
 ): WorklistRow {
   const item = names.items.get(record.itemId);
@@ -118,6 +125,7 @@ function worklistRowOf(
     ...(inspectionStandard === undefined ? {} : { inspectionStandard }),
     ...(receipt === null ? {} : { receipt }),
     receiptResult: receiptResultOf(record, names.receiptResults),
+    decisionWaitingSince: names.waitingSince.get(record.id)?.toISOString() ?? null,
   });
 }
 
@@ -200,6 +208,10 @@ export async function worklistRows(
       return receipt === null ? [] : [receipt];
     }),
   );
+  const waitingSince = await findLotResultTimes(
+    tx,
+    records.filter((record) => record.state === JUDGED_STATE).map((record) => record.id),
+  );
   const stockKeyIds = records.flatMap((record) =>
     (unitKeys.get(record.id) ?? [])
       .map((key) => key.stockKeyId)
@@ -215,6 +227,7 @@ export async function worklistRows(
       progress,
       standards,
       receiptResults,
+      waitingSince,
     }),
   );
 }
@@ -223,13 +236,7 @@ export async function readWorklist(
   reader: QualityReader,
   rawQuery: unknown,
 ): Promise<WorklistPage> {
-  const parsed = worklistQuerySchema.safeParse(rawQuery);
-  if (!parsed.success) {
-    throw new WriteError(WriteErrorCode.invalid, writeErrorMessage(WriteErrorCode.invalid), {
-      fields: fieldsFromIssues(parsed.error.issues),
-    });
-  }
-  const query = parsed.data;
+  const query = parseQuery(worklistQuerySchema, rawQuery);
   const filter = {
     branchId: reader.branchId,
     ...(query.kind === undefined ? {} : { kind: query.kind }),

@@ -2,10 +2,10 @@ import { and, asc, eq, inArray, or } from 'drizzle-orm';
 import type { receiptResultVerdicts } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import { stampInsert, type WriteStamp } from '@loomtiq/write';
+import { RELEASE_ACTIONS } from './disposition-repository';
 import { receiptResult } from './result-schema';
 import { disposition, inspectionRequest } from './schema';
 
-const RELEASE_ACTIONS = ['release', 'partial_release'] as const;
 const POSTED_STATE = 'posted';
 
 export interface ReceiptRef {
