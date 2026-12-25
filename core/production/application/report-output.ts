@@ -6,7 +6,6 @@ import {
   type ReportOutputCommand,
   type ReportOutputResult,
 } from '@loomtiq/contracts';
-import type { AppDatabase } from '@loomtiq/db';
 import type { CommandDefinition, CommandSession } from '@loomtiq/write';
 import { judgePosting } from '../domain';
 import { outputSave } from '../domain/permissions';
@@ -19,9 +18,10 @@ import { itemsHeldOf, lotNamed, postReport, type OutputToPost } from './output-t
 import { lockStockToPack, postPackings } from './pack-output';
 import { packingsOf, type NamedPackedLine } from './packed-lines';
 import { packingUseOf } from './packing-use';
+import { ownStoredLots, type NamedLot } from './made-lots';
 import type { LotName, ProductionPorts } from './ports';
 import { storedId, storedRef } from './recipe-content';
-import { ProductionRefusal, refuseField, requirePort } from './refusal';
+import { ProductionRefusal, refuseField } from './refusal';
 import { startOrder } from './start-order';
 
 interface ReportOutputOptions {
@@ -90,16 +90,11 @@ function linesByKind({ lines }: ReportOutputCommand) {
   return { madeLines, packedLines };
 }
 
-/** Those of the lots reported that exist already. */
-async function storedLotsOf(
-  tx: AppDatabase,
-  ports: ProductionPorts,
-  lines: readonly NamedMadeLine[],
-): Promise<readonly LotName[]> {
-  const named = lines.flatMap(({ made: { lotCode: code, itemId } }) =>
-    code === null ? [] : [{ itemId: storedId(itemId), code }],
+/** The lots that the made lines name. A co-product or a by-product may have none. */
+function lotsNamedBy(lines: readonly NamedMadeLine[]): NamedLot[] {
+  return lines.flatMap(({ field, made: { lotCode: code, itemId } }) =>
+    code === null ? [] : [{ field: `${field}.lotCode`, itemId: storedId(itemId), code }],
   );
-  return named.length === 0 ? [] : requirePort(ports.lookupLots, 'lookupLots')(tx, named);
 }
 
 /**
@@ -119,12 +114,18 @@ function lotToPost(
   return lotNamed(code, exists ? null : businessDate);
 }
 
+interface MadeContent {
+  readonly order: OrderRow;
+  readonly lines: readonly NamedMadeLine[];
+  readonly outputs: readonly OrderOutputRow[];
+}
+
 async function madeOutputs(
   { tx, input }: ReportSession,
   { ports }: ReportOutputOptions,
-  { lines, outputs }: { lines: readonly NamedMadeLine[]; outputs: readonly OrderOutputRow[] },
+  { order, lines, outputs }: MadeContent,
 ): Promise<OutputToPost[]> {
-  const storedLots = await storedLotsOf(tx, ports, lines);
+  const storedLots = await ownStoredLots({ tx, ports, order }, lotsNamedBy(lines));
   return lines.map(({ field, made }) => ({
     field,
     itemField: `${field}.itemId`,
@@ -143,7 +144,7 @@ async function contentOf(session: ReportSession, options: ReportOutputOptions, o
   const { ports, today } = options;
   const outputs = await orderOutputsOf(tx, order.id);
   const { madeLines, packedLines } = linesByKind(input);
-  const made = await madeOutputs(session, options, { lines: madeLines, outputs });
+  const made = await madeOutputs(session, options, { order, lines: madeLines, outputs });
   const context = { tx, ports, order, outputs, packedById: stamp.actorId, today };
   const packings = await packingsOf(context, packedLines);
   const pieces = packings.flatMap((packing) => packing.pieces);
@@ -154,6 +155,7 @@ async function contentOf(session: ReportSession, options: ReportOutputOptions, o
   });
   return {
     made: made.map(withHold),
+    madeLots: lotsNamedBy(madeLines),
     packings: packings.map((packing) => ({ ...packing, pieces: packing.pieces.map(withHold) })),
   };
 }
@@ -166,7 +168,7 @@ async function contentOf(session: ReportSession, options: ReportOutputOptions, o
 async function postContent(
   session: ReportSession,
   options: ReportOutputOptions,
-  { order, made, packings }: Awaited<ReturnType<typeof contentOf>> & { order: OrderRow },
+  { order, made, madeLots, packings }: Awaited<ReturnType<typeof contentOf>> & { order: OrderRow },
 ) {
   if (packings.length > 0) {
     await lockStockToPack(session, options, { order, packings, made });
@@ -181,6 +183,8 @@ async function postContent(
             produced: made,
           },
         ];
+  // Another order may have made one of these lots between the first look and the posting.
+  await ownStoredLots({ tx: session.tx, ports: options.ports, order }, madeLots);
   const packed = await postPackings(session, options, { order, packings });
   const reports = [
     ...ofMade,
