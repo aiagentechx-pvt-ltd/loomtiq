@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  handlingUnitViewSchema,
   inventoryReadPaths,
   ledgerPageSchema,
   locationListSchema,
@@ -85,6 +86,21 @@ async function readPutAwayQueue(fetchImpl: typeof fetch, query: PutAwayQueueQuer
   return putAwayQueuePageSchema.parse(await readData(response));
 }
 
+async function readHandlingUnit(fetchImpl: typeof fetch, handlingUnitId: string) {
+  const path = inventoryReadPaths.handlingUnit.replace(
+    '{handlingUnitId}',
+    encodeURIComponent(handlingUnitId),
+  );
+  const response = await send(fetchImpl, path);
+  if (response.status === 404) {
+    return null;
+  }
+  if (!response.ok) {
+    throw new Error('The handling unit could not be loaded.');
+  }
+  return handlingUnitViewSchema.parse(await readData(response));
+}
+
 async function readPickOrder(fetchImpl: typeof fetch, query: PickOrderQuery) {
   const response = await send(
     fetchImpl,
@@ -156,6 +172,7 @@ export function httpInventoryReadApi(fetchImpl: typeof fetch = fetch): Inventory
       }
       return stockLineSchema.parse(await readData(response));
     },
+    handlingUnit: (handlingUnitId: string) => readHandlingUnit(fetchImpl, handlingUnitId),
     pickOrder: (query: PickOrderQuery) => readPickOrder(fetchImpl, query),
     async ledger(query: LedgerQuery) {
       const response = await send(fetchImpl, `${inventoryReadPaths.ledger}?${queryString(query)}`);

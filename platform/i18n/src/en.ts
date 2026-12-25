@@ -2237,7 +2237,22 @@ export const en = {
   'inventory.detail.lot': 'Lot',
   'inventory.detail.handlingUnit': 'Handling unit',
   'inventory.detail.move': 'Move',
-  'inventory.detail.move.reason': 'Moving stock from here is not built yet',
+  'inventory.detail.move.reason.access': 'Move is off: it needs access to transfer stock',
+  'inventory.detail.move.reason.unanswered':
+    'The result of the last move is not known. Send it again first.',
+  'inventory.detail.move.reason.quality':
+    'This stock waits for quality. It can be moved after the inspection is decided.',
+  'inventory.detail.move.title': 'Move {name}',
+  'inventory.detail.move.wholeUnit': 'Everything in {code} goes with it.',
+  'inventory.detail.move.leavesUnit': 'It leaves {code}.',
+  'inventory.detail.move.quantity': 'Quantity',
+  'inventory.detail.move.onHand': 'On hand: {onHand}. Reserved: {reserved}.',
+  'inventory.detail.move.place': 'Move to',
+  'inventory.detail.move.choosePlace': 'Search a place',
+  'inventory.detail.move.done': '{name} was moved',
+  'inventory.detail.move.error.invalid':
+    'Enter a quantity above zero in digits, with a point before decimals, and choose a place.',
+  'inventory.detail.move.error.places': 'The places could not be loaded.',
   'inventory.detail.hold': 'Put on hold',
   'inventory.detail.hold.reason': 'Holding stock from here is not built yet',
   'inventory.detail.adjust': 'Adjust',

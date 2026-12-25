@@ -589,7 +589,7 @@ describe('stock explorer', () => {
 
       const card = await screen.findByRole('region', { name: 'HU-0' });
       const reasons = {
-        Move: 'Moving stock from here is not built yet',
+        Move: 'Move is off: it needs access to transfer stock',
         'Put on hold': 'Holding stock from here is not built yet',
         Adjust: 'Adjusting stock from here is not built yet',
         'Reprint label': 'Stock labels are not built yet',
