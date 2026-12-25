@@ -14,7 +14,7 @@ export interface AllocateDialogProps {
   onAllocated: () => void;
 }
 
-/** What will be held for each line and from which place, and what stock cannot cover. */
+/** What will be held for each line and from which place, what has expired, and what stock cannot cover. */
 export function AllocateDialog({ api, rows, onClose, onAllocated }: AllocateDialogProps) {
   const t = useMessages();
   const { proposal, failure, isBusy, confirm } = useAllocate({
@@ -53,6 +53,16 @@ export function AllocateDialog({ api, rows, onClose, onAllocated }: AllocateDial
                       })}
                     </li>
                   ))}
+                  {line.skipped
+                    .filter(({ reason }) => reason === 'expired')
+                    .map((expired) => (
+                      <li key={expired.stockKeyId}>
+                        {t('inventory.allocate.skipped.expired', {
+                          quantity: quantityText(expired.quantity),
+                          location: expired.location.code,
+                        })}
+                      </li>
+                    ))}
                 </ul>
                 {parseDecimal(line.short.value).isZero() ? null : (
                   <p>{t('inventory.allocate.short', { quantity: quantityText(line.short) })}</p>

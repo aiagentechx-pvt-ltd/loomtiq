@@ -224,6 +224,25 @@ describe('Allocate from the board', () => {
     expect(within(dialog).getByText('Short by 14 m')).toBeInTheDocument();
   });
 
+  it('#1562 TC3 says which stock was passed over because it has expired', async () => {
+    const api = new MemoryMaterialRequestApi();
+    const readProposal = api.proposal.bind(api);
+    vi.spyOn(api, 'proposal').mockImplementation(async (query) => {
+      const { lines } = await readProposal(query);
+      return {
+        lines: lines.map((line) => ({
+          ...line,
+          skipped: line.taken.map((taken) => ({ ...taken, reason: 'expired' as const })),
+        })),
+      };
+    });
+    renderBoard(api, true);
+
+    const dialog = await openDialogForShortRow();
+
+    expect(await within(dialog).findByText('Expired, not held: 12 m at BIN-1')).toBeInTheDocument();
+  });
+
   it('MRI-T16 TC2 sends one command with one id, reuses it on retry and reloads the board', async () => {
     const api = new MemoryMaterialRequestApi();
     const allocate = vi.spyOn(api, 'allocate');
