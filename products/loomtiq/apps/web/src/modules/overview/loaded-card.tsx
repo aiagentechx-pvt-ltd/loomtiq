@@ -1,22 +1,30 @@
 import { useState, type ReactNode } from 'react';
 import { ErrorState, LoadingState, SectionCard, useLoaded } from '@loomtiq/ui/form';
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
+import type { ExportedPart, ExportRow } from './executive-export';
+import { useExportedPart } from './exported-figures';
 
 interface CardBodyProps<Value> {
+  part: ExportedPart;
   /** Wrap it in `useCallback`, as `useLoaded` asks. */
   load: () => Promise<Value>;
   errorKey: MessageKey;
+  /** The figures of the card for the export. */
+  rowsOf: (value: Value) => readonly ExportRow[];
   /** `retry` reads this card again. */
   children: (value: Value, retry: () => void) => ReactNode;
 }
 
 function CardBody<Value>({
+  part,
   load,
   errorKey,
+  rowsOf,
   onRetry,
   children,
 }: CardBodyProps<Value> & { onRetry: () => void }) {
   const read = useLoaded(load);
+  useExportedPart(part, read, rowsOf);
   if (read.kind === 'loading') {
     return <LoadingState />;
   }

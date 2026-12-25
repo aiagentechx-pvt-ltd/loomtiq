@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useEffect } from 'react';
 import {
   EmptyState,
   ErrorState,
@@ -9,7 +9,10 @@ import {
 } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import type { InventoryReadApi } from './inventory-read-api';
-import { stateSharesOf } from './state-shares';
+import { stateSharesOf, type StateShare } from './state-shares';
+
+/** How the card's read stands, with the shares it shows once it is ready. */
+export type StockShareRead = ReturnType<typeof useLoaded<StateShare[]>>;
 
 export interface StockShareCardProps {
   api: Pick<InventoryReadApi, 'stockSummary' | 'stockStateLabels'>;
@@ -17,15 +20,23 @@ export interface StockShareCardProps {
   onOpenState: (stateKey: string) => void;
   /** Called by Try again after a failed read; the app then mounts the card anew. */
   onRetry: () => void;
+  /**
+   * Called with the card's read while it loads and again when it changes, so that a page can save the
+   * figures the card shows. Wrap it in `useCallback`: a new function is called with the same read again.
+   */
+  onRead?: (read: StockShareRead) => void;
 }
 
-function ShareBody({ api, onOpenState, onRetry }: StockShareCardProps) {
+function ShareBody({ api, onOpenState, onRetry, onRead }: StockShareCardProps) {
   const t = useMessages();
   const load = useCallback(async () => {
     const [summary, labels] = await Promise.all([api.stockSummary({}), api.stockStateLabels()]);
     return stateSharesOf(summary, labels.states);
   }, [api]);
   const shares = useLoaded(load);
+  useEffect(() => {
+    onRead?.(shares);
+  }, [onRead, shares]);
 
   if (shares.kind === 'loading') {
     return <LoadingState />;
@@ -41,11 +52,11 @@ function ShareBody({ api, onOpenState, onRetry }: StockShareCardProps) {
       <StackedMeter
         size="large"
         legend
-        segments={shares.value.map(({ stateKey, label, tone, percent, percentText }) => ({
+        segments={shares.value.map(({ stateKey, label, tone, percent, shownPercent }) => ({
           tone: tone ?? 'neutral',
           label,
           percent,
-          value: percentText,
+          value: `${shownPercent}%`,
           onOpen: () => {
             onOpenState(stateKey);
           },

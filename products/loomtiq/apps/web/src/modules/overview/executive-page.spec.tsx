@@ -11,7 +11,7 @@ import {
 } from '@loomtiq/inventory/ui';
 import { MemoryPurchasingMeasuresApi, MemoryPurchasingReadApi } from '@loomtiq/purchasing/ui';
 import { MemoryQualityReadApi } from '@loomtiq/quality/ui';
-import { UiKitProvider, type UiKitProviderProps } from '@loomtiq/ui/shell';
+import { translate, UiKitProvider, type UiKitProviderProps } from '@loomtiq/ui/shell';
 import type { MenuResponse } from '../../session/menu';
 import { disputedReceipt, waitingLot } from './decision-samples';
 import ExecutivePage from './executive-page';
@@ -45,6 +45,12 @@ const ports = vi.hoisted(
   }),
 );
 
+const saveFile = vi.hoisted(() => vi.fn<typeof import('@loomtiq/ui/form').downloadFile>());
+
+vi.mock('@loomtiq/ui/form', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@loomtiq/ui/form')>()),
+  downloadFile: saveFile,
+}));
 vi.mock('@loomtiq/purchasing/ui', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@loomtiq/purchasing/ui')>()),
   httpPurchasingApi: () => ports.purchasing,
@@ -135,9 +141,9 @@ function OpenedPath() {
   return <p>{`Opened ${pathname}${search}`}</p>;
 }
 
-function renderPage(colorScheme: UiKitProviderProps['colorScheme'] = 'light') {
+function renderPage(colorScheme: UiKitProviderProps['colorScheme'] = 'light', timeZone = 'UTC') {
   return render(
-    <UiKitProvider timeZone="UTC" colorScheme={colorScheme}>
+    <UiKitProvider timeZone={timeZone} colorScheme={colorScheme}>
       <MemoryRouter initialEntries={['/overview/executive']}>
         <Routes>
           <Route path="/overview/executive" element={<ExecutivePage />} />
@@ -156,12 +162,46 @@ function cardNames() {
   return screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent);
 }
 
+const firstBranch = {
+  id: integrationSampleIds.firstBranch,
+  code: 'P03',
+  name: 'Unit P03',
+  isDefault: true,
+  division: null,
+};
+
+const exportButton = () => screen.getByRole('button', { name: 'Export' });
+
+/** Presses Export once it can be pressed, and gives the text of the file it saves. */
+async function savedText(): Promise<string> {
+  await waitFor(() => {
+    expect(exportButton()).toBeEnabled();
+  });
+  saveFile.mockClear();
+  await userEvent.setup().click(exportButton());
+  const [file] = saveFile.mock.lastCall ?? [];
+  if (file === undefined || !('text' in file)) {
+    throw new Error('Export saved no text file.');
+  }
+  return file.text;
+}
+
+/** The first cell of each line below the headings, each once. */
+function sectionsOf(lines: readonly string[]): string[] {
+  const firstFigure = lines.findIndex((line) => line.startsWith('Section,')) + 1;
+  const sections = lines
+    .slice(firstFigure, -1)
+    .map((line) => /^("[^"]*"|[^,]*),/.exec(line)?.[1] ?? line);
+  return [...new Set(sections)];
+}
+
 beforeEach(() => {
   session.activeBranchId = integrationSampleIds.firstBranch;
 });
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   session.grants = [];
   session.branchOptions = undefined;
 });
@@ -187,15 +227,7 @@ describe('executive page', () => {
 
   it('#1284 TC7 names the branch in the title once its name is known', () => {
     session.grants = allRights;
-    session.branchOptions = [
-      {
-        id: integrationSampleIds.firstBranch,
-        code: 'P03',
-        name: 'Unit P03',
-        isDefault: true,
-        division: null,
-      },
-    ];
+    session.branchOptions = [firstBranch];
     usePorts();
     renderPage();
 
@@ -434,6 +466,97 @@ describe('executive page', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: 'Material readiness' })).toBeVisible();
     expect(health).not.toHaveBeenCalled();
+  });
+
+  it('#1285 TC1 saves every figure on the page, once all have loaded', async () => {
+    session.grants = allRights;
+    session.branchOptions = [firstBranch];
+    usePorts();
+    renderPage();
+    expect(exportButton()).toBeDisabled();
+
+    const lines = (await savedText()).split('\r\n');
+
+    expect(lines.slice(0, 2)).toEqual(['\uFEFFBranch,Unit P03', 'Period,Last 30 days']);
+    expect(lines).toEqual(
+      expect.arrayContaining([
+        'Key measures,Dock-to-stock (median),31.5,h,27.3',
+        'Key measures,Receipts confirmed same day,78.0,%,72.0',
+        'Key measures,First-pass inspection yield,94.0,%,91.7',
+        'Key measures,Stock on hold,2.5,%,',
+        expect.stringMatching(/^Key measures,Record accuracy,98\.0,%,/),
+        expect.stringMatching(/^Key measures,Postings pending \/ failed,\d+,documents,$/),
+        'Material pipeline right now,Expected in 7 days,320,packages,',
+      ]),
+    );
+    expect(sectionsOf(lines)).toEqual([
+      'Key measures',
+      '"Dock-to-stock, median hours by week"',
+      'Material pipeline right now',
+      'Stock by state',
+      'Needs a decision',
+    ]);
+  });
+
+  it('#1285 TC1 saves the figures of the period that is shown', async () => {
+    session.grants = [arrivalsRight];
+    usePorts();
+    renderPage();
+    await screen.findByRole('button', { name: /^Dock-to-stock \(median\) 31\.5 h/ });
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('combobox', { name: 'Period' }));
+    await user.click(await screen.findByTitle('Quarter to date'));
+    const text = await savedText();
+
+    expect(text).toContain('Period,Quarter to date\r\n');
+    expect(text).toContain('Key measures,Dock-to-stock (median),27.3,h,27.3\r\n');
+  });
+
+  it('#1285 TC3 names the card that did not load in the file', async () => {
+    session.grants = [stockRight];
+    const { inventory } = usePorts();
+    vi.spyOn(inventory, 'stockSummary').mockRejectedValue(new Error('The stock is down.'));
+    renderPage();
+
+    const text = await savedText();
+
+    expect(text).toContain('Stock by state,Stock by state,Did not load\r\n');
+  });
+
+  it('#1285 TC4 leaves out the stock figures without the stock grant, and says so', async () => {
+    session.grants = [arrivalsRight];
+    usePorts();
+    renderPage();
+
+    const text = await savedText();
+
+    expect(text).not.toMatch(/Stock on hold|Stock by state|In inspection,/);
+    expect(text).toContain(translate('overview.executive.pipeline.withoutStock'));
+  });
+
+  it('#1285 TC4 leaves out the period when none of the figures follows it', async () => {
+    session.grants = [stockRight];
+    usePorts();
+    renderPage();
+
+    const text = await savedText();
+
+    expect(text).toContain('Key measures,Stock on hold,2.5,%,');
+    expect(text).not.toMatch(/Period,|Dock-to-stock/);
+  });
+
+  it('#1285 TC1 dates the file by the day at the branch on which the page was opened', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-24T20:00:00Z') });
+    session.grants = [stockRight];
+    usePorts();
+    renderPage('light', 'Asia/Kolkata');
+    vi.setSystemTime(new Date('2026-12-26T06:00:00Z'));
+
+    const text = await savedText();
+
+    expect(text).toContain('Business date,2026-12-25\r\n');
+    expect(saveFile.mock.lastCall?.[0].fileName).toBe('executive-mis-2026-12-25.csv');
   });
 
   it.each(['light', 'dark'] as const)('#86 TC6 has no axe violations in %s', async (scheme) => {

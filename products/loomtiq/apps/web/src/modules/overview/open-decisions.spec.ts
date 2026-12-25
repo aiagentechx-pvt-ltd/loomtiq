@@ -16,6 +16,12 @@ function textOf(decision: OpenDecision, rights = allRights) {
 }
 
 describe('open decisions', () => {
+  it('#1285 TC1 gives no wait below zero when the clock of the computer is behind', () => {
+    const row = { ...waitingLot, decisionWaitingSince: hoursAgo(-0.2) };
+
+    expect(textOf({ kind: 'lot', row })?.wait).toEqual({ amount: 0, unit: 'hours' });
+  });
+
   it('#1284 TC1 puts the longest wait first and one without an instant last', () => {
     const undated: OpenDecision = {
       kind: 'lot',
@@ -40,6 +46,7 @@ describe('open decisions', () => {
 
   it.each([
     { hours: 0.5, age: 'Under 1 h' },
+    { hours: -0.2, age: 'Under 1 h' },
     { hours: 1, age: '1 h' },
     { hours: 48.9, age: '48 h' },
     { hours: 49, age: '2 d' },

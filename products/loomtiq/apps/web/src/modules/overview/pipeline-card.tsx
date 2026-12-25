@@ -4,6 +4,7 @@ import type { InventoryMeasuresApi } from '@loomtiq/inventory/ui';
 import type { PurchasingMeasuresApi } from '@loomtiq/purchasing/ui';
 import { BarList } from '@loomtiq/ui/form';
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
+import { pipelineRows } from './executive-export-rows';
 import { LoadedCard } from './loaded-card';
 import { countText, tenthsOfPercent, tenthsText } from './measure-text';
 
@@ -112,22 +113,32 @@ export function PipelineCard({ arrivalsApi, stockApi }: PipelineCardProps) {
     ]);
     return barsOf(arrivals, stock);
   }, [arrivalsApi, stockApi]);
+  const notes = [
+    ...(arrivalsApi ? [] : [t('overview.executive.pipeline.withoutArrivals')]),
+    ...(stockApi ? [] : [t('overview.executive.pipeline.withoutStock')]),
+  ];
   return (
     <LoadedCard<PipelineBar[]>
+      part="pipeline"
       titleKey="overview.executive.pipeline.title"
       headerEnd={t('overview.executive.pipeline.unit')}
       load={load}
+      rowsOf={(bars) =>
+        pipelineRows(t, {
+          stages: bars.map(({ stage, packages }) => ({ name: t(stageKeys[stage]), packages })),
+          notes,
+        })
+      }
       errorKey="overview.executive.pipeline.error"
     >
       {(bars) => (
         <>
           <PipelineBars bars={bars} />
-          {arrivalsApi ? null : (
-            <p className="lq-section-note">{t('overview.executive.pipeline.withoutArrivals')}</p>
-          )}
-          {stockApi ? null : (
-            <p className="lq-section-note">{t('overview.executive.pipeline.withoutStock')}</p>
-          )}
+          {notes.map((note) => (
+            <p key={note} className="lq-section-note">
+              {note}
+            </p>
+          ))}
         </>
       )}
     </LoadedCard>

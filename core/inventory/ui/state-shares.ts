@@ -8,8 +8,8 @@ const TENTHS_PER_PERCENT = 10;
 export interface StateShare extends Pick<StateTile, 'stateKey' | 'label' | 'tone'> {
   /** Rounded down to a tenth, so that the parts never sum over 100. */
   percent: number;
-  /** Rounded to a tenth, such as "5.4%" and "62%". */
-  percentText: string;
+  /** The number shown, rounded to a tenth, such as "5.4" and "62". */
+  shownPercent: string;
 }
 
 /**
@@ -39,7 +39,7 @@ export function stateSharesOf(
       return {
         ...state,
         percent: Math.floor(tenths) / TENTHS_PER_PERCENT,
-        percentText: `${String(Math.round(tenths) / TENTHS_PER_PERCENT)}%`,
+        shownPercent: String(Math.round(tenths) / TENTHS_PER_PERCENT),
       };
     });
 }

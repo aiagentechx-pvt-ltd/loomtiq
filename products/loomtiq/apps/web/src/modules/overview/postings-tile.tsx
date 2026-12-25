@@ -3,7 +3,9 @@ import type { IntegrationBacklog } from '@loomtiq/contracts';
 import type { IntegrationApi } from '@loomtiq/integration/ui';
 import { useLoaded } from '@loomtiq/ui/form';
 import { runsAddress } from '../integration/connector-addresses';
+import { postingsRows } from './executive-export-rows';
 import type { OpenPath } from './executive-paths';
+import { useExportedPart } from './exported-figures';
 import {
   MeasureTile,
   ReadStatus,
@@ -34,14 +36,24 @@ function BacklogTile({
   return (
     <>
       <MeasureTile
+        part="postings"
         labelKey="overview.executive.tile.postings"
         measures={measures}
         figuresOf={postingsFigures}
+        rowsOf={postingsRows}
         onOpen={onOpen}
       />
       <ReadStatus kind={measures.read.kind} subjectKey="overview.executive.tile.postings" />
     </>
   );
+}
+
+const waiting = { kind: 'loading' } as const;
+
+/** Draws nothing, but keeps the export waiting until it is known whether there is a tile. */
+function UnknownConnection() {
+  useExportedPart('postings', waiting, () => []);
+  return null;
 }
 
 export interface PostingsTileProps {
@@ -58,7 +70,7 @@ export interface PostingsTileProps {
 export function PostingsTile({ api, branchId, onOpenPath }: PostingsTileProps) {
   const connections = useLoaded(useCallback(() => api.health(), [api]));
   if (connections.kind === 'loading') {
-    return null;
+    return <UnknownConnection />;
   }
   // When the connections did not load, the figures still show: the backlog has its own answer.
   const branchHealth =

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import type { IntegrationBacklog } from '@loomtiq/contracts';
 import { MemoryIntegrationApi } from '@loomtiq/integration/ui';
 import { UiKitProvider } from '@loomtiq/ui/shell';
+import { TellPageProvider, type TellPage } from './exported-figures';
 import { PostingsTile } from './postings-tile';
 
 /** A branch with a connection, and the backlog the server counts there. */
@@ -102,6 +103,23 @@ describe('the postings tile', () => {
 
     expect(screen.queryByRole('button')).toBeNull();
     expect(api.backlog).not.toHaveBeenCalled();
+  });
+
+  it('#1285 TC1 keeps the export waiting until the connections are known, then takes the tile off', async () => {
+    const { api } = await connectedBranch();
+    const tellPage = vi.fn<TellPage>();
+    render(
+      <UiKitProvider timeZone="UTC">
+        <TellPageProvider tellPage={tellPage}>
+          <PostingsTile api={api} branchId="branch-without-connection" onOpenPath={vi.fn()} />
+        </TellPageProvider>
+      </UiKitProvider>,
+    );
+    expect(tellPage).toHaveBeenLastCalledWith('postings', { kind: 'loading' });
+
+    await waitFor(() => {
+      expect(tellPage).toHaveBeenLastCalledWith('postings', undefined);
+    });
   });
 
   it('#1283 TC4 opens the connection of the branch', async () => {

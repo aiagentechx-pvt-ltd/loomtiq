@@ -32,25 +32,25 @@ describe('stateSharesOf', () => {
         label: 'Available',
         tone: 'teal',
         percent: 94.6,
-        percentText: '94.6%',
+        shownPercent: '94.6',
       },
       {
         stateKey: 'pending',
         label: 'Quality pending',
         tone: 'amber',
         percent: 5.4,
-        percentText: '5.4%',
+        shownPercent: '5.4',
       },
     ]);
   });
 
-  it('#1284 TC6 rounds the text and never lets the percents sum over 100', () => {
+  it('#1284 TC6 rounds the number shown and never lets the percents sum over 100', () => {
     const shares = stateSharesOf(
       { rows: [heldIn('pending', 'PCE', 1), heldIn('available', 'PCE', 2)] },
       labels,
     );
 
-    expect(shares.map(({ percentText }) => percentText)).toEqual(['66.7%', '33.3%']);
+    expect(shares.map(({ shownPercent }) => shownPercent)).toEqual(['66.7', '33.3']);
     expect(shares.map(({ percent }) => percent)).toEqual([66.6, 33.3]);
   });
 
@@ -63,7 +63,7 @@ describe('stateSharesOf', () => {
         label: 'scrapped',
         tone: undefined,
         percent: 100,
-        percentText: '100%',
+        shownPercent: '100',
       },
     ]);
   });

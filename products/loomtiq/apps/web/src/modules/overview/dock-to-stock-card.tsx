@@ -3,6 +3,7 @@ import type { ReceivingMeasures, ReportPeriod } from '@loomtiq/contracts';
 import type { PurchasingMeasuresApi } from '@loomtiq/purchasing/ui';
 import { EmptyState, formatPlainDate, TrendChart } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
+import { weekRows } from './executive-export-rows';
 import { LoadedCard } from './loaded-card';
 import { tenthsOfHours, tenthsText } from './measure-text';
 
@@ -25,9 +26,11 @@ export function DockToStockCard({ api }: DockToStockCardProps) {
   const load = useCallback(() => api.receivingMeasures(ANY_PERIOD), [api]);
   return (
     <LoadedCard<ReceivingMeasures>
+      part="weeks"
       titleKey="overview.executive.trend.title"
       headerEnd={t('overview.executive.trend.scope')}
       load={load}
+      rowsOf={(measures) => weekRows(t, measures)}
       errorKey="overview.executive.trend.error"
     >
       {({ weeks }) =>

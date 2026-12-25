@@ -10,6 +10,7 @@ import {
   waitingLot,
 } from './decision-samples';
 import { DecisionsCard, type DecisionsCardProps } from './decisions-card';
+import { TellPageProvider, type TellPage } from './exported-figures';
 
 /** Each list as its server sends it, with rows that need no decision among the others. */
 function listsWith() {
@@ -75,6 +76,27 @@ function renderCard(
   );
 }
 
+/** The card with a page around it that keeps what the card tells for the export. */
+function renderExportedCard(lists: Pick<DecisionsCardProps, 'lotApi' | 'countApi'>) {
+  const tellPage = vi.fn<TellPage>();
+  render(
+    <UiKitProvider timeZone="UTC">
+      <TellPageProvider tellPage={tellPage}>
+        <DecisionsCard
+          {...lists}
+          rights={{ canDecideLots: true, canOpenReceipts: true }}
+          onOpenPath={vi.fn()}
+        />
+      </TellPageProvider>
+    </UiKitProvider>,
+  );
+  const exportedMeasures = () => {
+    const shown = tellPage.mock.lastCall?.[1];
+    return shown?.kind === 'ready' ? shown.rows.map(({ measure }) => measure) : shown;
+  };
+  return { exportedMeasures };
+}
+
 async function rowTexts() {
   const table = await screen.findByRole('table', { name: 'Needs a decision' });
   return within(table)
@@ -120,6 +142,33 @@ describe('decisions card', () => {
 
     expect(await rowTexts()).toHaveLength(5);
     expect(screen.getByText(/older decision may be missing/)).toBeVisible();
+  });
+
+  it('#1285 TC3 exports that a list was longer than what was read, and which branches it covers', async () => {
+    const { lotApi, countApi } = listsWith();
+    lotApi.worklist.mockResolvedValue({
+      rows: [waitingLot],
+      nextPageToken: 'next',
+      countsByState: [],
+    });
+    const { exportedMeasures } = renderExportedCard({ lotApi, countApi });
+    await rowTexts();
+
+    expect(exportedMeasures()).toEqual([
+      'Lot LOT-7 · Steel bolt M8: Awaiting decision',
+      'Count CNT-0007 · STO-B1, STO-B2: 2 lines differ',
+      'A list is longer than what was read here, so an older decision may be missing.',
+      'Oldest first. Lots are of the branch you work in, the rest of all your branches.',
+    ]);
+  });
+
+  it('#1285 TC1 exports that nothing waits for a decision', async () => {
+    const { lotApi } = listsWith();
+    lotApi.worklist.mockResolvedValue({ rows: [], nextPageToken: null, countsByState: [] });
+    const { exportedMeasures } = renderExportedCard({ lotApi });
+    await screen.findByText('Nothing waits for a decision.');
+
+    expect(exportedMeasures()).toEqual(['Nothing waits for a decision.']);
   });
 
   it('#1284 TC3 asks only the lists it was given and links to those', async () => {

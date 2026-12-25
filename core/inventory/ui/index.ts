@@ -3,12 +3,8 @@ export type { StockLabelPrintAction, StockLabelPrintJob } from './stock-label-pr
 export { PutAwayScreen, type PutAwayScreenProps } from './put-away-screen';
 export type { PlaceFinder } from './use-place-search';
 export { StorekeeperHome, type StorekeeperHomeProps } from './storekeeper-home';
-export { StockShareCard, type StockShareCardProps } from './stock-share-card';
-export {
-  StockByStateCard,
-  type StockByStateCardProps,
-  type StockByStateRead,
-} from './stock-by-state-card';
+export type { StateShare } from './state-shares';
+export { StockShareCard, type StockShareCardProps, type StockShareRead } from './stock-share-card';
 export type { InventoryReadApi } from './inventory-read-api';
 export { MemoryInventoryReadApi } from './memory-inventory-read-api';
 export { inventorySample, movementSampleIds, type InventorySample } from './inventory-sample';

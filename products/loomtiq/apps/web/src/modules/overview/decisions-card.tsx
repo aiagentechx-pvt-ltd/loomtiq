@@ -9,8 +9,10 @@ import {
 } from '@loomtiq/ui/form';
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
 import { runsAddress } from '../integration/connector-addresses';
+import { decisionRows } from './executive-export-rows';
 import { executivePaths, type OpenPath } from './executive-paths';
 import { LoadedCard } from './loaded-card';
+import type { Translate } from './measure-tile';
 import {
   decisionTexts,
   type DecisionKind,
@@ -130,6 +132,11 @@ interface DecisionsProps {
   onOpenPath: OpenPath;
 }
 
+/** Nothing waits, as far as the lists tell: all were read, to their end. */
+function isNothingOpen({ oldest, failed, hasMore }: OpenDecisions): boolean {
+  return oldest.length === 0 && failed.length === 0 && !hasMore;
+}
+
 function Decisions({ decisions, rights, onRetry, onOpenPath }: DecisionsProps) {
   const t = useMessages();
   const { failed, hasMore } = decisions;
@@ -145,7 +152,7 @@ function Decisions({ decisions, rights, onRetry, onOpenPath }: DecisionsProps) {
         />
       ) : null}
       {rows.length > 0 ? <DecisionTable rows={rows} onOpenPath={onOpenPath} /> : null}
-      {rows.length === 0 && failed.length === 0 && !hasMore ? (
+      {isNothingOpen(decisions) ? (
         <EmptyState kind="nothing-yet" titleKey="overview.executive.decisions.empty" compact />
       ) : null}
       {hasMore ? (
@@ -153,6 +160,26 @@ function Decisions({ decisions, rights, onRetry, onOpenPath }: DecisionsProps) {
       ) : null}
     </>
   );
+}
+
+interface ExportedDecisions {
+  decisions: OpenDecisions;
+  rights: DecisionRights;
+  /** Which branches the lists cover. Undefined when all are of the branch the person works in. */
+  scopeNote?: string;
+}
+
+function exportRowsOf(t: Translate, { decisions, rights, scopeNote }: ExportedDecisions) {
+  const { failed, hasMore } = decisions;
+  return decisionRows(t, {
+    decisions: decisionTexts(t, decisions, rights),
+    failedLists: failed.map((kind) => t(listOfKind[kind].nameKey)),
+    notes: [
+      ...(isNothingOpen(decisions) ? [t('overview.executive.decisions.empty')] : []),
+      ...(hasMore ? [t('overview.executive.decisions.hasMore')] : []),
+      ...(scopeNote === undefined ? [] : [scopeNote]),
+    ],
+  });
 }
 
 export interface DecisionsCardProps extends DecisionApis {
@@ -178,6 +205,7 @@ export function DecisionsCard({
   const scopeKey = lotApi
     ? 'overview.executive.decisions.scope.withLots'
     : 'overview.executive.decisions.scope.withoutLots';
+  const scopeNote = hasListOfAllBranches ? t(scopeKey) : undefined;
   const shownLists = [
     lotApi && listOfKind.lot,
     receiptApi && listOfKind.receipt,
@@ -186,9 +214,11 @@ export function DecisionsCard({
   ].filter((list) => list !== undefined);
   return (
     <LoadedCard<OpenDecisions>
+      part="decisions"
       titleKey="overview.executive.decisions.title"
       headerEnd={<ListLinks lists={shownLists} onOpenPath={onOpenPath} />}
       load={load}
+      rowsOf={(decisions) => exportRowsOf(t, { decisions, rights, scopeNote })}
       errorKey="overview.executive.decisions.error"
     >
       {(decisions, retry) => (
@@ -199,7 +229,7 @@ export function DecisionsCard({
             onRetry={retry}
             onOpenPath={onOpenPath}
           />
-          {hasListOfAllBranches ? <p className="lq-section-note">{t(scopeKey)}</p> : null}
+          {scopeNote === undefined ? null : <p className="lq-section-note">{scopeNote}</p>}
         </>
       )}
     </LoadedCard>
