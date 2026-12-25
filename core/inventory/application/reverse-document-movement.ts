@@ -31,7 +31,7 @@ export function reverseDocumentMovementCommand(
       assertBranchInScope(scope, factory.branchId);
       const posted = await postReversal(session, {
         ...factory,
-        ownedDocument: { expected: input.sourceDocument, note: input.note ?? null },
+        ownedDocument: input.sourceDocument,
       });
       return {
         result: posted,
