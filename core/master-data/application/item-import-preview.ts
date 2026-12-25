@@ -17,7 +17,8 @@ import {
 import { itemImportHeaders } from './item-import-columns';
 import {
   parseItemImport,
-  type ColumnRefusal,
+  refusalsOf,
+  type ColumnFault,
   type ItemImportUpload,
   type ParsedItemRow,
 } from './item-import-parse';
@@ -69,8 +70,10 @@ export async function addStoredRefusals(
     ...row,
     refusals: [
       ...row.refusals,
-      ...takenCodeRefusals(row.cells, takenCodes),
-      ...unitRefusals(row.cells, units),
+      ...refusalsOf(row.fileTexts, [
+        ...takenCodeFaults(row.cells, takenCodes),
+        ...unitFaults(row.cells, units),
+      ]),
     ],
   }));
   return { rows: checkedRows, units };
@@ -80,30 +83,43 @@ function valuesOf(rows: readonly ParsedItemRow[], header: string): string[] {
   return [...new Set(rows.flatMap(({ cells }) => cells[header] ?? []))];
 }
 
-function takenCodeRefusals(
+function takenCodeFaults(
   cells: ParsedItemRow['cells'],
   takenCodes: ReadonlySet<string>,
-): ColumnRefusal[] {
+): ColumnFault[] {
   const code = cells[itemImportHeaders.code];
   return code !== undefined && takenCodes.has(code.toLowerCase())
-    ? [{ column: itemImportHeaders.code, message: itemMasterMessages.itemCodeTaken }]
+    ? [
+        {
+          code: 'duplicate',
+          field: itemImportHeaders.code,
+          message: itemMasterMessages.itemCodeTaken,
+        },
+      ]
     : [];
 }
 
-function unitRefusals(cells: ParsedItemRow['cells'], units: UnitsByCode): ColumnRefusal[] {
+function unitFaults(cells: ParsedItemRow['cells'], units: UnitsByCode): ColumnFault[] {
   const unitCode = cells[itemImportHeaders.baseUnit];
   if (unitCode === undefined) {
     return [];
   }
   const unit = units.get(unitCode);
   if (!unit) {
-    return [{ column: itemImportHeaders.baseUnit, message: itemMasterMessages.unitNotFound }];
+    return [
+      {
+        code: 'reference',
+        field: itemImportHeaders.baseUnit,
+        message: itemMasterMessages.unitNotFound,
+      },
+    ];
   }
   const decimals = Number(cells[itemImportHeaders.baseDecimals]);
   return decimals > unit.decimals
     ? [
         {
-          column: itemImportHeaders.baseDecimals,
+          code: 'invalid',
+          field: itemImportHeaders.baseDecimals,
           message: `Unit "${unitCode}" takes at most ${unit.decimals} decimals.`,
         },
       ]

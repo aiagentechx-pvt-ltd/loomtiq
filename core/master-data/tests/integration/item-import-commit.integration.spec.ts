@@ -15,7 +15,13 @@ import {
   UNIT_OK,
   write,
 } from './helpers';
-import { csvBytes, importDefinitions, typedCsvBytes, unitsByCodesOf } from './item-import-fixtures';
+import {
+  csvBytes,
+  csvUpload,
+  importDefinitions,
+  typedCsvBytes,
+  unitsByCodesOf,
+} from './item-import-fixtures';
 
 const THREE_ROWS = ['A-1,One,KG,3,class_a,x', 'B-1,Two,KG,0,,', 'C-1,Three,KG,0,,y'];
 
@@ -26,18 +32,19 @@ interface CommitChanges {
   listeners?: ItemChangeListeners;
   definitions?: ItemDefinitionTopics;
   toBytes?: typeof csvBytes;
+  upload?: typeof csvUpload;
 }
 
 function commit(lines: readonly string[], changes: CommitChanges = {}) {
   const { commandId = uuidv7(), user = admin(), granted = ALL, listeners } = changes;
-  const { definitions = importDefinitions, toBytes = csvBytes } = changes;
+  const { definitions = importDefinitions, toBytes = csvBytes, upload = csvUpload } = changes;
   const writer: ItemImportWriter = {
     ...write(user, granted, listeners),
     definitions,
     unitsByCodes: unitsByCodesOf(),
   };
   return commitItemImport(writer, {
-    payload: { fileFormat: 'csv', commandId },
+    payload: { ...upload, commandId },
     fileBytes: toBytes(...lines),
   });
 }
@@ -93,6 +100,18 @@ describe('item import commit', () => {
     expect(audited.get('item_class')).toBe('class_a');
     expect(audited.get('attribute_attr_weight')).toBe('1.25 KGM');
     expect(audited.get('attribute_attr_flag')).toBe(true);
+  });
+
+  it('#1468 TC1 saves a number written with a comma when the upload says so', async () => {
+    const { items } = await commit(['A-1,One,KG,0,class_a,x,"1,250",'], {
+      toBytes: typedCsvBytes,
+      upload: { ...csvUpload, decimalSeparator: ',' },
+    });
+
+    const [saved] = await scoped(admin(), (tx) => readItemDetails(tx, [items[0]?.id ?? '']));
+    expect(saved?.attributes).toContainEqual(
+      expect.objectContaining({ code: 'attr_weight', value: '1.25', unit: 'KGM' }),
+    );
   });
 
   it('#1468 TC1 writes nothing when a listener fails on a later item', async () => {

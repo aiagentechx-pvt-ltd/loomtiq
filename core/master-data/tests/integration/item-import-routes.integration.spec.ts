@@ -5,7 +5,7 @@ import { uuidv7 } from '@loomtiq/db';
 import { MasterDataModule } from '../../index';
 import type { ItemRequest } from '../../api/request';
 import { admin, countItems, database, itemAdminDeps, requestOf } from './helpers';
-import { csvBytes, importDefinitions, unitsByCodesOf } from './item-import-fixtures';
+import { csvBytes, csvUpload, importDefinitions, unitsByCodesOf } from './item-import-fixtures';
 
 const ROUTE = '/master-data/items/import';
 
@@ -46,8 +46,8 @@ describe('item import routes', () => {
   it('#1468 TC1 previews and then saves an uploaded file', async () => {
     const file = csvBytes('A-1,One,KG,0,class_a,x');
 
-    const preview = await upload(`${ROUTE}/preview`, { fileFormat: 'csv' }, file);
-    const saved = await upload(ROUTE, { fileFormat: 'csv', commandId: uuidv7() }, file);
+    const preview = await upload(`${ROUTE}/preview`, csvUpload, file);
+    const saved = await upload(ROUTE, { ...csvUpload, commandId: uuidv7() }, file);
 
     expect(preview.status).toBe(200);
     expect(await preview.json()).toHaveProperty('data.readyCount', 1);
@@ -59,7 +59,7 @@ describe('item import routes', () => {
   it('#1468 TC5 refuses a file over the limit, naming the limit', async () => {
     const tooLarge = new Uint8Array(itemImportLimits.fileBytesMax + 1);
 
-    const response = await upload(`${ROUTE}/preview`, { fileFormat: 'csv' }, tooLarge);
+    const response = await upload(`${ROUTE}/preview`, csvUpload, tooLarge);
 
     expect(response.status).toBe(422);
     expect(await response.json()).toMatchObject({
@@ -72,7 +72,7 @@ describe('item import routes', () => {
     const response = await fetch(`${await app.getUrl()}${ROUTE}/preview`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ fileFormat: 'csv' }),
+      body: JSON.stringify(csvUpload),
     });
 
     expect(response.status).toBe(400);

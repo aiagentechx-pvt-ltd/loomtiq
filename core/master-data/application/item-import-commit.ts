@@ -105,7 +105,7 @@ function assertNoneRefused(rows: readonly ParsedItemRow[]): void {
       itemImportErrors.rowsRefused,
       refused.map(({ rowNumber, refusals }) => ({
         field: `rows.${rowNumber}`,
-        message: refusals.map(({ column, message }) => `${column}: ${message}`).join(' '),
+        message: refusals.map(({ field, message }) => `${field}: ${message}`).join(' '),
       })),
     );
   }
