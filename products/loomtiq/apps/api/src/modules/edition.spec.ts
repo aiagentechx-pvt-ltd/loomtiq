@@ -1,6 +1,6 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { PACKS_ROOT, resolveEdition, startingEdition, type PackKind } from './edition';
 
 describe('the edition setting', () => {
@@ -21,10 +21,25 @@ describe('the edition setting', () => {
   const folderOf = (kind: PackKind, id: string) => join(packsRoot, kind, id);
 
   /** A pack folder whose `pack.json` agrees with it, unless `manifest` says otherwise. */
-  function writePack(kind: PackKind, id: string, manifest: { id?: string; kind?: string } = {}) {
+  function writePack(
+    kind: PackKind,
+    id: string,
+    manifest: { id?: string; kind?: string; version?: string } = {},
+  ) {
     mkdirSync(folderOf(kind, id), { recursive: true });
-    writeFileSync(join(folderOf(kind, id), 'pack.json'), JSON.stringify({ id, kind, ...manifest }));
+    const complete = { id, kind, version: '1.0.0', description: 'A sample.', ...manifest };
+    writeFileSync(join(folderOf(kind, id), 'pack.json'), JSON.stringify(complete));
   }
+
+  /** Writes one topic file of a pack and gives its path. */
+  function writeTopic(kind: PackKind, id: string, file: { topic: string; text: string }): string {
+    const path = join(folderOf(kind, id), file.topic);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, file.text);
+    return path;
+  }
+
+  const stockCount = { topic: 'inventory/stock-count.json', text: '{ "maxLines": 100 }' };
 
   const problemsOf = (setting: string) => resolveEdition(setting, packsRoot).problems;
 
@@ -76,16 +91,25 @@ describe('the edition setting', () => {
     },
   );
 
-  it('#1442 TC3 refuses a pack without a pack.json, or whose pack.json says no id and kind', () => {
-    const path = join(folderOf('country', 'country_a'), 'pack.json');
+  it('#1443 TC7 refuses a pack without a pack.json, or with one that is not complete', () => {
+    writePack('industry', 'industry_a', { version: '1' });
+    const versionPath = join(folderOf('industry', 'industry_a'), 'pack.json');
+    const missingPath = join(folderOf('country', 'country_a'), 'pack.json');
+    rmSync(missingPath);
+    expect(problemsOf('industry_a,country_a')).toEqual([
+      expect.stringContaining(`template "industry_a": ${versionPath}: version: `),
+      expect.stringContaining(`template "country_a": ${missingPath} cannot be read`),
+    ]);
+  });
+
+  it('#1443 TC7 names every field that a pack.json leaves out', () => {
+    const path = join(folderOf('industry', 'industry_a'), 'pack.json');
     writeFileSync(path, '{}');
-    expect(problemsOf('industry_a,country_a')).toEqual([
-      `template "country_a": ${path} has no id and kind`,
-    ]);
-    rmSync(path);
-    expect(problemsOf('industry_a,country_a')).toEqual([
-      expect.stringContaining(`${path} cannot be read`),
-    ]);
+    expect(problemsOf('industry_a')).toEqual(
+      ['id', 'kind', 'version', 'description'].map((field) =>
+        expect.stringContaining(`${path}: ${field}: `),
+      ),
+    );
   });
 
   it('#1442 TC3 refuses two industries, the same country twice, and names each', () => {
@@ -98,6 +122,68 @@ describe('the edition setting', () => {
     expect(industries).toContain(folderOf('industry', 'industry_a'));
     expect(industries).toContain(folderOf('industry', 'industry_b'));
     expect(others).toEqual([]);
+  });
+
+  it('#1443 TC1 refuses a topic file that is not JSON and one that fails its schema, with the key', () => {
+    const notJson = writeTopic('industry', 'industry_a', {
+      topic: 'inventory/place-zones.json',
+      text: 'not json',
+    });
+    const tooMany = writeTopic('industry', 'industry_a', {
+      ...stockCount,
+      text: '{ "maxLines": 0 }',
+    });
+    expect(problemsOf('industry_a')).toEqual([
+      expect.stringContaining(`template "industry_a": ${notJson} cannot be read`),
+      expect.stringContaining(`template "industry_a": ${tooMany}: maxLines: `),
+    ]);
+  });
+
+  it('#1443 TC2 refuses a topic no module declares and a folder no module has', () => {
+    const colours = writeTopic('industry', 'industry_a', {
+      topic: 'inventory/colours.json',
+      text: '{}',
+    });
+    const looms = writeTopic('industry', 'industry_a', { topic: 'weaving/looms.json', text: '{}' });
+    expect(problemsOf('industry_a')).toEqual([
+      `template "industry_a": ${colours}: module "inventory" has no topic "colours"`,
+      `template "industry_a": ${looms}: no module "weaving" reads packs`,
+    ]);
+  });
+
+  it('#1443 TC2 refuses a topic file without the .json ending, which no loader would read', () => {
+    const path = writeTopic('industry', 'industry_a', {
+      ...stockCount,
+      topic: 'inventory/stock-count',
+    });
+    expect(problemsOf('industry_a')).toEqual([
+      `template "industry_a": ${path}: a topic file is named "<topic>.json"`,
+    ]);
+  });
+
+  it('#1443 TC3 refuses a topic given by an industry and a country, naming both files', () => {
+    const industryPath = writeTopic('industry', 'industry_a', stockCount);
+    const countryPath = writeTopic('country', 'country_a', stockCount);
+    expect(problemsOf('industry_a,country_a')).toEqual([
+      `an industry and a country both give the topic ${stockCount.topic}: ${industryPath} and ${countryPath}`,
+    ]);
+  });
+
+  it('#1443 TC4 accepts a topic given by two countries', () => {
+    writeTopic('country', 'country_a', stockCount);
+    writeTopic('country', 'country_b', stockCount);
+    expect(problemsOf('industry_a,country_a,country_b')).toEqual([]);
+  });
+
+  it('#1443 TC5 shows the faults of the setting and of the packs in one start error', () => {
+    writeTopic('industry', 'industry_a', { ...stockCount, text: 'not json' });
+    expect(() => startingEdition('industry_a,nowhere', packsRoot)).toThrow(
+      /^Invalid environment settings:\n- EDITION: .*"nowhere".*\n- EDITION: .*stock-count\.json cannot be read.*$/,
+    );
+  });
+
+  it('#1443 TC6 accepts the apparel pack', () => {
+    expect(resolveEdition('apparel', PACKS_ROOT).problems).toEqual([]);
   });
 
   it('#1442 TC4 lists the three faults of a setting on three lines', () => {
