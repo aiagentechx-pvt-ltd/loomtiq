@@ -8,28 +8,19 @@ import {
   type ItemImportPreview,
   type ItemImportRow,
 } from '@loomtiq/contracts';
-import {
-  applyMapping,
-  createXlsxParser,
-  ImportParseError,
-  parseCsv,
-  type MappedRow,
-  type RawTable,
-} from '@loomtiq/migration';
 import type { ItemAttributeDefinition, ItemDefinitionTopics } from '../domain/pack';
 import { missingRequired } from '../domain/required-attributes';
 import { invalid, parseQuery } from './deps';
 import { itemValueProblems } from './item-attributes';
-import {
-  attributeHeader,
-  isSameHeader,
-  itemAttributesOf,
-  itemImportColumns,
-  itemImportHeaders,
-} from './item-import-columns';
+import { readItemCells, readItemTable, type ItemCells } from './item-import-cells';
+import { attributeHeader, itemAttributesOf, itemImportHeaders } from './item-import-columns';
 import { ItemImportRefusal } from './item-import-refusal';
 
-export type ImportRefusal = ItemImportPreview['rows'][number]['refusals'][number];
+type RowRefusal = ItemImportPreview['rows'][number]['refusals'][number];
+/** `field` is the header of the column at fault. An item file has no refusal of a whole row. */
+export type ColumnRefusal = RowRefusal & { readonly field: string };
+/** A refusal before the text of the cell is added to it. */
+export type ColumnFault = Pick<ColumnRefusal, 'code' | 'field' | 'message'>;
 
 export interface ItemImportUpload {
   /** The JSON sent beside the file. */
@@ -40,17 +31,19 @@ export interface ItemImportUpload {
 /** One row of the file, with every fault that the file and the pack alone show. */
 export interface ParsedItemRow {
   readonly rowNumber: number;
-  /** The text of each filled cell by its column header. */
+  /** The value of each filled and readable cell by its column header. */
   readonly cells: Readonly<Record<string, string>>;
+  /** Every filled cell by its column header, as it is in the file. */
+  readonly fileTexts: ItemCells['fileTexts'];
   /** Null when a cell does not fit the contract. */
   readonly row: ItemImportRow | null;
-  readonly refusals: readonly ImportRefusal[];
+  readonly refusals: readonly ColumnRefusal[];
 }
 
 const WHOLE_NUMBER = /^\d+$/;
 
 /** The header that holds each field of the contract's import row. */
-const HEADER_OF_FIELD: Readonly<Record<string, string>> = {
+const headerOfField: Readonly<Record<Exclude<keyof ItemImportRow, 'attributes'>, string>> = {
   code: itemImportHeaders.code,
   name: itemImportHeaders.name,
   baseUnitCode: itemImportHeaders.baseUnit,
@@ -58,25 +51,26 @@ const HEADER_OF_FIELD: Readonly<Record<string, string>> = {
   roundMode: itemImportHeaders.roundMode,
   itemClass: itemImportHeaders.itemClass,
 };
+const HEADER_BY_FIELD: ReadonlyMap<PropertyKey, string> = new Map(Object.entries(headerOfField));
 
 /** Reads the file. Nothing here asks the database, so the same file always gives the same rows. */
 export async function parseItemImport(
   definitions: ItemDefinitionTopics,
   { payload, fileBytes }: ItemImportUpload,
 ): Promise<ParsedItemRow[]> {
-  const { fileFormat } = parseQuery(itemImportUploadSchema, payload);
+  const formats = parseQuery(itemImportUploadSchema, payload);
   if (fileBytes.byteLength > itemImportLimits.fileBytesMax) {
     throw new ItemImportRefusal(itemImportErrors.fileTooLarge);
   }
-  const table = await readTable(fileBytes, fileFormat);
+  const table = await readItemTable(fileBytes, formats.fileFormat);
   if (table.rows.length > itemImportLimits.rowsMax) {
     throw invalid('file', `The file has more than ${itemImportLimits.rowsMax} rows.`);
   }
-  const mapped = readCells(table, definitions);
+  const mapped = readItemCells(table, definitions, formats);
   const firstRowOfCode = new Map<string, number>();
   return mapped.map((mappedRow) => {
     const parsed = parseRow(mappedRow, definitions);
-    const code = mappedRow.values[itemImportHeaders.code]?.toLowerCase();
+    const code = parsed.cells[itemImportHeaders.code]?.toLowerCase();
     const firstRow = code === undefined ? undefined : firstRowOfCode.get(code);
     if (code !== undefined && firstRow === undefined) {
       firstRowOfCode.set(code, mappedRow.rowNumber);
@@ -85,56 +79,44 @@ export async function parseItemImport(
   });
 }
 
-async function readTable(fileBytes: Uint8Array, fileFormat: 'csv' | 'xlsx'): Promise<RawTable> {
-  try {
-    return fileFormat === 'csv' ? parseCsv(fileBytes) : await createXlsxParser().parse(fileBytes);
-  } catch (error) {
-    if (error instanceof ImportParseError) {
-      throw new ItemImportRefusal(itemImportErrors.fileUnreadable);
-    }
-    throw error;
-  }
-}
-
-/** Every cell stays text, so a decimal is never rounded and never guessed. */
-function readCells(table: RawTable, definitions: ItemDefinitionTopics): MappedRow[] {
-  const columns = itemImportColumns(definitions);
-  return applyMapping(
-    table,
-    {
-      sourceSystem: 'item-import',
-      entity: 'item',
-      columns: columns.flatMap(({ header }) => {
-        const source = table.headers.find((candidate) => isSameHeader(candidate, header));
-        return source === undefined ? [] : [{ source, target: header }];
-      }),
-    },
-    columns.map(({ header, required }) => ({ name: header, type: 'text', required })),
-    { dateFormat: 'YYYY-MM-DD', decimalSeparator: '.' },
-  );
-}
-
 function parseRow(
-  { rowNumber, values: cells, issues }: MappedRow,
+  { rowNumber, values, fileTexts, issues }: ItemCells,
   definitions: ItemDefinitionTopics,
 ): ParsedItemRow {
-  const refusals = issues.map(({ field, message }) => ({ column: field, message }));
-  const refusedColumns = new Set(refusals.map((refusal) => refusal.column));
-  const parsed = itemImportRowSchema.safeParse(contractFieldsOf(cells, definitions));
-  const shapeRefusals = fieldRefusals(parsed.error?.issues ?? []).filter(
-    ({ column }) => !refusedColumns.has(column),
+  const refusedColumns = new Set(issues.map(({ field }) => field));
+  // A refused cell is used no further: its text may be one that the database cannot take.
+  const cells = Object.fromEntries(
+    Object.entries(values).filter(([column]) => !refusedColumns.has(column)),
   );
+  const parsed = itemImportRowSchema.safeParse(contractFieldsOf(cells, definitions));
+  const furtherFaults = [
+    ...fieldFaults(parsed.error?.issues ?? []),
+    ...classFaults(cells, definitions),
+    ...attributeFaults(cells, definitions),
+  ];
   return {
     rowNumber,
     cells,
+    fileTexts,
     row: parsed['data'] ?? null,
-    refusals: [
-      ...refusals,
-      ...shapeRefusals,
-      ...classRefusals(cells, definitions),
-      ...attributeRefusals(cells, definitions),
-    ],
+    refusals: refusalsOf(fileTexts, [
+      ...issues,
+      ...furtherFaults.filter(({ field }) => !refusedColumns.has(field)),
+    ]),
   };
+}
+
+/** Each fault with what the file has in that cell. */
+export function refusalsOf(
+  fileTexts: ItemCells['fileTexts'],
+  faults: readonly ColumnFault[],
+): ColumnRefusal[] {
+  return faults.map(({ code, field, message }) => ({
+    code,
+    field,
+    message,
+    value: fileTexts[field] ?? null,
+  }));
 }
 
 function contractFieldsOf(cells: ParsedItemRow['cells'], definitions: ItemDefinitionTopics) {
@@ -152,32 +134,42 @@ function contractFieldsOf(cells: ParsedItemRow['cells'], definitions: ItemDefini
   };
 }
 
-/** The contract's refusals of the fixed columns. `attributeRefusals` checks the values of attributes. */
-function fieldRefusals(
+/** The contract's refusals of the fixed columns. `attributeFaults` checks the values of attributes. */
+function fieldFaults(
   issues: readonly { path: readonly PropertyKey[]; message: string }[],
-): ImportRefusal[] {
+): ColumnFault[] {
   return issues.flatMap(({ path, message }) => {
-    const column = HEADER_OF_FIELD[String(path[0])];
+    const column = HEADER_BY_FIELD.get(path[0] ?? '');
     if (column === undefined) {
       return [];
     }
     // The contract says "expected number" to a text such as 2.5 or two.
     const isDecimals = column === itemImportHeaders.baseDecimals;
-    return [{ column, message: isDecimals ? itemMasterMessages.baseDecimals : message }];
+    return [
+      {
+        code: 'invalid',
+        field: column,
+        message: isDecimals ? itemMasterMessages.baseDecimals : message,
+      },
+    ];
   });
 }
 
-function classRefusals(
+function classFaults(
   cells: ParsedItemRow['cells'],
   definitions: ItemDefinitionTopics,
-): ImportRefusal[] {
+): ColumnFault[] {
   const itemClass = cells[itemImportHeaders.itemClass];
   if (itemClass === undefined) {
     return [];
   }
   if (!definitions.classes.some((candidate) => candidate.code === itemClass)) {
     return [
-      { column: itemImportHeaders.itemClass, message: `Item class "${itemClass}" is not defined.` },
+      {
+        code: 'reference',
+        field: itemImportHeaders.itemClass,
+        message: `Item class "${itemClass}" is not defined.`,
+      },
     ];
   }
   const attributeCodes = filledAttributes(cells, definitions).map(
@@ -185,19 +177,21 @@ function classRefusals(
   );
   return missingRequired(definitions, { itemClass, attributeCodes, activeVariants: [] }).map(
     ({ attributeCode }) => ({
-      column: attributeHeader(attributeCode),
+      code: 'required',
+      field: attributeHeader(attributeCode),
       message: `Class "${itemClass}" requires attribute "${attributeCode}".`,
     }),
   );
 }
 
-function attributeRefusals(
+function attributeFaults(
   cells: ParsedItemRow['cells'],
   definitions: ItemDefinitionTopics,
-): ImportRefusal[] {
+): ColumnFault[] {
   return filledAttributes(cells, definitions).flatMap(({ definition, text }) =>
     itemValueProblems(definition, attributeInputOf(definition, text)).map((message) => ({
-      column: attributeHeader(definition.code),
+      code: 'invalid',
+      field: attributeHeader(definition.code),
       message,
     })),
   );
@@ -222,13 +216,20 @@ function attributeInputOf(definition: ItemAttributeDefinition, text: string): At
 /** Spreadsheets write TRUE, true or True. Any other word stays text and is refused as one. */
 function booleanOrText(text: string): boolean | string {
   const word = text.toLowerCase();
-  return word === 'true' || word === 'false' ? word === 'true' : text;
+  if (word === 'true') {
+    return true;
+  }
+  return word === 'false' ? false : text;
 }
 
 function withRepeatedCode(parsed: ParsedItemRow, firstRow: number): ParsedItemRow {
   const repeated = {
-    column: itemImportHeaders.code,
+    code: 'duplicate',
+    field: itemImportHeaders.code,
     message: `The code is already in row ${firstRow} of this file.`,
   };
-  return { ...parsed, refusals: [...parsed.refusals, repeated] };
+  return {
+    ...parsed,
+    refusals: [...parsed.refusals, ...refusalsOf(parsed.fileTexts, [repeated])],
+  };
 }

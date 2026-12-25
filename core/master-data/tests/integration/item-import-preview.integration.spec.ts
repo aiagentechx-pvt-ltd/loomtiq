@@ -1,3 +1,4 @@
+import { itemMasterMessages } from '@loomtiq/contracts';
 import { countingDatabase } from '@loomtiq/testing';
 import { createItem, previewItemImport, type ItemDefinitionTopics } from '../../index';
 import type { ItemImporter } from '../../application/item-import-preview';
@@ -34,7 +35,7 @@ function importer(user = admin(), granted?: readonly string[]): ItemImporter {
 
 function csvFile(...lines: string[]) {
   return {
-    payload: { fileFormat: 'csv' },
+    payload: { fileFormat: 'csv', decimalSeparator: '.', dateFormat: 'YYYY-MM-DD' },
     fileBytes: new TextEncoder().encode([HEADERS, ...lines].join('\n')),
   };
 }
@@ -77,7 +78,7 @@ describe('item import preview', () => {
 
     const columnsAtFault = preview.rows.map(({ rowNumber, refusals }) => [
       rowNumber,
-      refusals.map(({ column }) => column),
+      refusals.map(({ field }) => field),
     ]);
     expect(columnsAtFault).toEqual([
       [2, ['code']],
@@ -86,6 +87,20 @@ describe('item import preview', () => {
       [5, []],
       [6, ['code']],
     ]);
+    expect(preview.rows[0]?.refusals).toEqual([
+      {
+        code: 'duplicate',
+        field: 'code',
+        message: itemMasterMessages.itemCodeTaken,
+        value: 'taken',
+      },
+    ]);
+    expect(preview.rows[1]?.refusals).toContainEqual({
+      code: 'reference',
+      field: 'base_unit',
+      message: itemMasterMessages.unitNotFound,
+      value: 'LTR',
+    });
     expect(preview).toMatchObject({ readyCount: 1, refusedCount: 4 });
   });
 

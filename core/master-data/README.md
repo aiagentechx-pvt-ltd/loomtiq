@@ -10,7 +10,7 @@ Other modules find parties and items by id (`readPartiesByIds`, `readItemsByIds`
 
 ### Item file
 
-`previewItemImport` checks a .csv or .xlsx file of new items and writes nothing. The first sheet is read, with the headers in its first row. An import never changes an existing item. At most 2,000 rows and 2 MB.
+`previewItemImport` checks a .csv or .xlsx file of new items and writes nothing. The first sheet is read, with the headers in its first row. An import never changes an existing item. At most 2,000 rows and 2 MB. The upload says how the file writes numbers (`decimalSeparator`) and dates (`dateFormat`), and nothing is guessed. A refused row names each fault with its code, the column, the reason and the text in the file.
 
 | Column | Needed | What it holds |
 | --- | --- | --- |
@@ -20,7 +20,7 @@ Other modules find parties and items by id (`readPartiesByIds`, `readItemsByIds`
 | `base_decimals` | yes | A whole number, at most what the unit takes |
 | `round_mode` | no | `half-up` (when empty) or `half-even` |
 | `class` | no | The code of an item class of the pack |
-| `attribute.<code>` | no | One per pack attribute that applies to items. A decimal has a point and no grouping (`1.250`) and is in the attribute's unit; a date is `YYYY-MM-DD`; yes or no is `true` or `false` |
+| `attribute.<code>` | no | One per pack attribute that applies to items. A decimal has the upload's separator and no grouping (`1.250` or `1,250`) and is in the attribute's unit; a date has the upload's date format; yes or no is `true` or `false` |
 
 ## Glossary
 
