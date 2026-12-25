@@ -33,6 +33,7 @@ import { inventorySample, type InventorySample } from './inventory-sample';
 function matches(line: StockLine, query: StockQuery): boolean {
   const search = query.search?.trim().toLowerCase() ?? '';
   const { item, lot, handlingUnit } = line;
+  // A stock line does not name the units around its own, so only the server finds stock by an outer unit.
   const searched = [item.code, item.name, lot?.code ?? '', handlingUnit?.code ?? ''].some((text) =>
     text.toLowerCase().includes(search),
   );

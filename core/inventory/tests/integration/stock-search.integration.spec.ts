@@ -1,4 +1,4 @@
-import { eq, inArray } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { asUser, useTestDatabase } from '@loomtiq/testing';
 import { readStock } from '../../index';
 import { handlingUnit } from '../../infra/handling-unit-schema';
@@ -48,16 +48,14 @@ async function receiveBox(input: {
 /** Puts each unit inside the one before it. No unit type of the fixtures nests this deep, so the rows are set directly. */
 async function nestInOrder(codes: readonly string[]) {
   await asUser(database, clerk(), async (tx) => {
-    const units = await tx
-      .select({ id: handlingUnit.id, code: handlingUnit.code })
-      .from(handlingUnit)
-      .where(inArray(handlingUnit.code, [...codes]));
-    const idOf = new Map(units.map(({ id, code }) => [code, id]));
-    for (const [index, code] of codes.entries()) {
-      await tx
+    let parentId: string | null = null;
+    for (const code of codes) {
+      const units: { id: string }[] = await tx
         .update(handlingUnit)
-        .set({ parentHandlingUnitId: idOf.get(codes[index - 1] ?? '') ?? null })
-        .where(eq(handlingUnit.code, code));
+        .set({ parentHandlingUnitId: parentId })
+        .where(eq(handlingUnit.code, code))
+        .returning({ id: handlingUnit.id });
+      parentId = units[0]?.id ?? null;
     }
   });
 }
