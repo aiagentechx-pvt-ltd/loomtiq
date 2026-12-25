@@ -1,4 +1,4 @@
-import { itemMasterLimits } from '@loomtiq/contracts';
+import { itemAttributeValueTypes, itemMasterLimits } from '@loomtiq/contracts';
 import { isKnownUnit } from '@loomtiq/quantity';
 import { z } from 'zod';
 
@@ -23,26 +23,43 @@ const messageKeySchema = z
   );
 
 const attributeOwners = ['item', 'variant'] as const;
-const attributeValueTypes = ['text', 'decimal', 'date', 'boolean', 'enumerated'] as const;
 
-const allowedValueSchema = z.object({
-  value: z.string().min(1, 'Value must not be empty.'),
-  messageKey: messageKeySchema,
-});
+/** A saved value is trimmed and limited in length, so any other allowed value could never match one. */
+const allowedValueSchema = z
+  .object({
+    value: z.string().min(1, 'Value must not be empty.'),
+    messageKey: messageKeySchema,
+  })
+  .superRefine(({ value, messageKey }, ctx) => {
+    if (value !== value.trim()) {
+      const message = `Allowed value "${value}" starts or ends with a space.`;
+      ctx.addIssue({ code: 'custom', path: ['value'], message });
+    }
+    if (value.length > itemMasterLimits.attributeTextLength) {
+      const message = `The allowed value of "${messageKey}" is longer than ${itemMasterLimits.attributeTextLength} characters.`;
+      ctx.addIssue({ code: 'custom', path: ['value'], message });
+    }
+  });
 
 const attributeFieldsSchema = z.object({
   code: packCodeSchema,
   messageKey: messageKeySchema,
   appliesTo: z.array(z.enum(attributeOwners)).min(1, 'Applies to must list item, variant or both.'),
-  valueType: z.enum(attributeValueTypes),
+  valueType: z.enum(itemAttributeValueTypes),
   unitCode: z.string().optional(),
   allowedValues: z.array(allowedValueSchema).optional(),
 });
 
 type AttributeFields = z.infer<typeof attributeFieldsSchema>;
 
-function hasRepeats(values: readonly string[]): boolean {
-  return new Set(values).size !== values.length;
+/** Names each value that `values` holds more than once, or null when it holds none. */
+function repeatProblem(listName: string, values: readonly string[]): string | null {
+  const repeated = new Set(values.filter((value, index) => values.indexOf(value) < index));
+  if (repeated.size === 0) {
+    return null;
+  }
+  const names = [...repeated].map((value) => `"${value}"`).join(', ');
+  return `${listName} lists ${names} more than once.`;
 }
 
 function unitProblem({ valueType, unitCode }: AttributeFields): string | null {
@@ -63,12 +80,12 @@ function allowedValuesProblem({ valueType, allowedValues }: AttributeFields): st
   if (values.length === 0) {
     return 'An enumerated attribute lists at least one allowed value.';
   }
-  return hasRepeats(values) ? 'Allowed values lists a value more than once.' : null;
+  return repeatProblem('Allowed values', values);
 }
 
 const attributeDefinitionSchema = attributeFieldsSchema.superRefine((attribute, ctx) => {
   const problems = {
-    appliesTo: hasRepeats(attribute.appliesTo) ? 'Applies to lists a value more than once.' : null,
+    appliesTo: repeatProblem('Applies to', attribute.appliesTo),
     unitCode: unitProblem(attribute),
     allowedValues: allowedValuesProblem(attribute),
   };
@@ -84,8 +101,11 @@ const itemClassSchema = z.object({
   messageKey: messageKeySchema,
   requiredAttributes: z
     .array(packCodeSchema)
-    .refine((codes) => !hasRepeats(codes), {
-      message: 'Required attributes lists a code more than once.',
+    .superRefine((codes, ctx) => {
+      const message = repeatProblem('Required attributes', codes);
+      if (message !== null) {
+        ctx.addIssue({ code: 'custom', message });
+      }
     })
     .default([]),
 });

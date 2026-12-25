@@ -1,4 +1,4 @@
-import { itemMasterLimits } from '@loomtiq/contracts';
+import { itemAttributeValueTypes, itemMasterLimits } from '@loomtiq/contracts';
 import {
   attributeDefinitionsPackSchema,
   checkMasterDataPack,
@@ -29,6 +29,20 @@ function issuesOf(
 ): string[] {
   const result = schema.safeParse(input);
   return result.success ? [] : result.error.issues.map((issue) => issue.path.join('.'));
+}
+
+function messagesOf(
+  schema: typeof attributeDefinitionsPackSchema | typeof itemClassesPackSchema,
+  input: unknown,
+): string[] {
+  const result = schema.safeParse(input);
+  return result.success ? [] : result.error.issues.map((issue) => issue.message);
+}
+
+/** A definition with these allowed values. */
+function enumeratedWith(...values: string[]) {
+  const allowedValues = values.map((value) => ({ value, messageKey: 'pack.attr.a.v1' }));
+  return attributesWith({ valueType: 'enumerated', allowedValues });
 }
 
 describe('master data pack topics', () => {
@@ -141,6 +155,47 @@ describe('master data pack topics', () => {
         path: ['classes', 0, 'requiredAttributes', 1],
         message: 'Class "class_a" requires "attr_x", which is not defined.',
       },
+    ]);
+  });
+
+  it.each([
+    ['Applies to', 'item', attributesWith({ appliesTo: ['item', 'item', 'variant'] })],
+    ['Allowed values', 'v1', enumeratedWith('v1', 'v2', 'v1')],
+  ])('#1709 TC1 names the value that %s repeats', (list, repeated, input) => {
+    expect(messagesOf(attributeDefinitionsPackSchema, input)).toEqual([
+      `${list} lists "${repeated}" more than once.`,
+    ]);
+  });
+
+  it('#1709 TC1 names each attribute that a class requires more than once', () => {
+    const requiredAttributes = ['attr_a', 'attr_b', 'attr_a', 'attr_b', 'attr_c'];
+
+    expect(
+      messagesOf(itemClassesPackSchema, { classes: [{ ...itemClass, requiredAttributes }] }),
+    ).toEqual(['Required attributes lists "attr_a", "attr_b" more than once.']);
+  });
+
+  it('#1709 TC2 takes the value types of the contract', () => {
+    const { valueType } = attributeDefinitionsPackSchema.shape.attributes.element.shape;
+
+    expect(valueType.options).toEqual([...itemAttributeValueTypes]);
+  });
+
+  it.each([' v1', 'v1 '])(
+    '#1709 TC3 refuses the allowed value "%s", which no saved value matches',
+    (value) => {
+      expect(messagesOf(attributeDefinitionsPackSchema, enumeratedWith(value))).toEqual([
+        `Allowed value "${value}" starts or ends with a space.`,
+      ]);
+    },
+  );
+
+  it('#1709 TC3 refuses an allowed value longer than a saved value can be', () => {
+    const longest = 'v'.repeat(itemMasterLimits.attributeTextLength);
+
+    expect(messagesOf(attributeDefinitionsPackSchema, enumeratedWith(longest))).toEqual([]);
+    expect(messagesOf(attributeDefinitionsPackSchema, enumeratedWith(`${longest}v`))).toEqual([
+      'The allowed value of "pack.attr.a.v1" is longer than 1000 characters.',
     ]);
   });
 
