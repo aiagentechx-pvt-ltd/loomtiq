@@ -1,6 +1,7 @@
 import { and, eq, inArray, or, type SQL } from 'drizzle-orm';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { stampInsert, type WriteStamp } from '@loomtiq/write';
+import type { ExpirySource } from '../domain/lot-expiry';
 import { lot } from './schema';
 
 /** A lot to find by item and code, or to insert when that pair is new. */
@@ -11,6 +12,8 @@ export interface LotToStore {
   originLotCode: string | null;
   manufactureDate: string | null;
   expiryDate: string | null;
+  /** Where the expiry date came from. Null without an expiry date. */
+  expirySource: ExpirySource | null;
   retestDate: string | null;
 }
 
@@ -73,6 +76,7 @@ function newLotRow(stamp: WriteStamp, entry: LotToStore) {
     originLotCode: entry.originLotCode,
     manufactureDate: entry.manufactureDate,
     expiryDate: entry.expiryDate,
+    expirySource: entry.expirySource,
     retestDate: entry.retestDate,
   };
 }

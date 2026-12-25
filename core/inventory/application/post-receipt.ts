@@ -138,7 +138,8 @@ export async function postReceipt(
     definitions: context.ports.trackingDefinitions(),
     policies: await findTrackingDimensionsForItems(session.tx, itemIds),
   };
-  const resolved = await resolveInboundLots(session, tracking, lines);
+  const inflow = { kind: 'receipt', receiptDate: session.input.businessDate } as const;
+  const resolved = await resolveInboundLots({ ...session, inflow }, tracking, lines);
   const unitSession = { tx: session.tx, stamp: session.stamp, branchId: context.branchId };
   const { units, unitsMade } = await resolveInboundUnits(unitSession, tracking, lines);
   const drafts = lines.map((line, index) =>
