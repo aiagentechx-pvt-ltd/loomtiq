@@ -23,7 +23,7 @@ import {
 } from '../application/item-list';
 import { createItemVariant, updateVariantOfItem } from '../application/item-variant';
 import { itemEdit, itemSave, itemView } from '../domain/permissions';
-import { withItemId } from './path-item';
+import { requireSameItemId, withItemId } from './path-item';
 import { signedIn, type ItemRequest } from './request';
 import { ITEM_ADMIN_DEPS } from './tokens';
 import { WriteErrorFilter } from './write-error.filter';
@@ -78,8 +78,9 @@ export class ItemController {
     @Param() path: { id: string; variantId: string },
     @Body() body: unknown,
   ) {
+    requireSameItemId(body, path.id);
     const variant = { id: path.variantId, itemId: path.id };
-    return updateVariantOfItem(this.writerOf(request), variant, withItemId(body, path.id));
+    return updateVariantOfItem(this.writerOf(request), variant, body);
   }
 
   private readerOf(request: ItemRequest): ItemReader {

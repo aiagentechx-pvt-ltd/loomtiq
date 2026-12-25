@@ -1,6 +1,7 @@
 import type { AttributeInput, ItemDefinitions } from '@loomtiq/contracts';
+import { ItemController } from '../../api/item.controller';
 import { ItemDefinitionsController } from '../../api/item-definitions.controller';
-import type { ItemDefinitionTopics } from '../../index';
+import { MasterDataModule, type ItemDefinitionTopics } from '../../index';
 import { definition, itemClass, newItem, refusedFields, sent } from './attribute-fixtures';
 import {
   admin,
@@ -86,6 +87,16 @@ describe('variant and definition routes', () => {
     ).rejects.toMatchObject({ code: 'WRITE-003', conflict: { version: 2 } });
   });
 
+  it('#1464 TC5 adds the item and definition routes when the host registers the module', () => {
+    const deps = itemAdminDeps(definitions);
+
+    expect(MasterDataModule.register(deps)).toMatchObject({
+      module: MasterDataModule,
+      controllers: [ItemController, ItemDefinitionsController],
+      providers: [{ useValue: deps }],
+    });
+  });
+
   it("#1464 TC5 returns the host's classes and attributes with their labels", () => {
     const view: ItemDefinitions = {
       classes: [{ code: 'class_a', label: 'Class A', required: ['attr_a'] }],
@@ -129,6 +140,19 @@ describe('variant and definition routes', () => {
     await expect(
       routes().updateVariant(requestOf(admin()), path, variantUpdate),
     ).rejects.toMatchObject(NOT_FOUND);
+  });
+
+  it('#1464 TC6 finds the item and the variant by their ids in capitals', async () => {
+    const itemId = await savedItemId('ITEM-1');
+    const variantId = await savedVariantId(itemId);
+    const path = { id: itemId.toUpperCase(), variantId: variantId.toUpperCase() };
+
+    const updated = await routes().updateVariant(requestOf(admin()), path, {
+      ...variantUpdate,
+      itemId,
+    });
+
+    expect(updated.data).toMatchObject({ id: variantId, label: 'Smaller' });
   });
 
   it('#1464 TC7 refuses a body that names another item than the path', async () => {

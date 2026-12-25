@@ -38,4 +38,11 @@ describe('item routes check their own action', () => {
 
     expect(Reflect.getMetadata(REQUIRED_PERMISSION, definitions)).toBe('master-data.item.view');
   });
+
+  it('#1464 TC1 keeps the definitions controller to its one route', () => {
+    expect(Object.getOwnPropertyNames(ItemDefinitionsController.prototype)).toEqual([
+      'constructor',
+      'definitions',
+    ]);
+  });
 });

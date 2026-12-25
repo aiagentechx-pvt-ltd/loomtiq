@@ -130,7 +130,7 @@ function updateVariantCommand(
     expectedVersion: (input) => input.version,
     load: async (tx) => {
       const found = UUID.test(id) ? await findVariantWithValues(tx, id) : null;
-      const isOfAnotherItem = itemId !== undefined && found?.itemId !== itemId;
+      const isOfAnotherItem = itemId !== undefined && found?.itemId !== itemId.toLowerCase();
       return isOfAnotherItem ? null : found;
     },
     write: (session) => writeVariantUpdate(deps, session),
@@ -262,7 +262,7 @@ async function findVariantWithValues(
     return null;
   }
   const values = await findCurrentValues(tx, [found.itemId]);
-  const ownValues = values.filter((value) => value.variantId === id);
+  const ownValues = values.filter((value) => value.variantId === found.id);
   return { ...found, attributes: ownValues.map((value) => value.attribute) };
 }
 
