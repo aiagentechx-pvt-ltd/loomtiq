@@ -1,4 +1,3 @@
-import { Logger } from '@nestjs/common';
 import { permissionKey } from '@loomtiq/auth';
 import type { AppDatabase } from '@loomtiq/db';
 import type { ScopeResolver } from '@loomtiq/tenancy';
@@ -56,6 +55,7 @@ import { GroupRegistry, type SettingsDeps } from '@loomtiq/settings';
 import { itemLookup } from './named-items';
 import { checkPackageAttributes } from './package-attributes';
 import { DEFAULT_EDITION, type Edition } from './edition';
+import { loadItemDefinitions, type LoadedItemDefinitions } from './item-definitions';
 import {
   loadAllocationPolicy,
   loadPackageTypes,
@@ -76,6 +76,7 @@ import { shippingPorts } from './shipping-ports';
 import { readEntryDecimals, readEntryDecimalsOrUnitList } from './unit-ports';
 import { branchTodayInTransaction } from '../business-date';
 import type { FloorPushEvent } from '../push/floor-push';
+import { pushQuietly } from '../push/push-quietly';
 import { declaredGroups } from '../settings/groups';
 import { orgHierarchy } from '../settings/org-hierarchy';
 import { shelfLifeRulesPort } from '../settings/shelf-life';
@@ -104,6 +105,7 @@ export interface ModulePorts {
   readonly shipping: ShippingPorts;
   readonly labelling: LabellingPorts;
   readonly itemListeners: ItemChangeListeners;
+  readonly itemDefinitions: LoadedItemDefinitions;
   readonly settings: SettingsDeps;
   readonly standardsWithLimits: readonly StandardWithLimits[];
   readonly isActiveUnit: typeof isActiveUnit;
@@ -165,6 +167,7 @@ export function buildModulePorts(input: ModulePortsInput): ModulePorts {
     shipping: shippingPorts(inventory),
     labelling: labellingPorts({ ...input.labelling, edition }, purchasing),
     itemListeners,
+    itemDefinitions: loadItemDefinitions(packRoot),
     settings,
     standardsWithLimits,
     isActiveUnit,
@@ -309,17 +312,6 @@ function gatePorts(floorPush: ModulePortsInput['floorPush']): GatePorts {
 
 /** The people who move material to inspection at a branch hear about each new request. */
 const INSPECTION_REQUESTED_PERMISSION = permissionKey(inspectionMoveSave);
-
-const pushLogger = new Logger('floor-push');
-
-/** Runs after the command committed: a failed push is logged and changes nothing. */
-async function pushQuietly(push: Promise<void>, about: string): Promise<void> {
-  try {
-    await push;
-  } catch (error) {
-    pushLogger.warn(`Floor push for ${about} failed: ${String(error)}`);
-  }
-}
 
 function tellInspectors(floorPush: NonNullable<ModulePortsInput['floorPush']>) {
   return (request: InspectionRequested) =>
