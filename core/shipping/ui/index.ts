@@ -4,7 +4,7 @@ export { MemoryShippingApi, type MemoryShippingApiOptions } from './memory-shipp
 export { createShippingSample, shippingSampleIds, shippingSamplePassCode } from './shipping-sample';
 export { DispatchBoard, type DispatchBoardProps } from './dispatch-board';
 export { DispatchForm, type DispatchFormProps } from './dispatch-form';
-export type { UnitReference } from './use-create-dispatch';
+export type { UnitReference } from './use-scanned-units';
 export { DispatchSheetView, type DispatchSheetViewProps } from './dispatch-sheet';
 export { GateOutScreen, type GateOutScreenProps } from './gate-out-screen';
 export { useCancelDispatch } from './use-cancel-dispatch';

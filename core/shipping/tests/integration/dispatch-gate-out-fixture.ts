@@ -178,12 +178,13 @@ export async function gateOutWith(
   {
     granted = ALL_KEYS,
     branchId = branchOf(home()),
-  }: { granted?: string[]; branchId?: string } = {},
+    businessDate = HOST_BUSINESS_DATE,
+  }: { granted?: string[]; branchId?: string; businessDate?: string } = {},
 ) {
   const command = recordDispatchGateOutCommand({
     branchId,
     ports: shipping.ports(),
-    businessDate: HOST_BUSINESS_DATE,
+    businessDate,
   });
   return executeCommand(await callerWith(home().users.corporate, granted), command, body);
 }

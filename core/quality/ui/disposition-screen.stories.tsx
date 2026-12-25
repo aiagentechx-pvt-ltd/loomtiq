@@ -34,10 +34,33 @@ const fullHeaderSample: WorklistRow = {
   place: inspectionPlacesSample[0] ?? null,
 };
 
+/** A request whose units came in two lots. */
+const severalLotsSample: WorklistRow = {
+  ...cleanRequestSample,
+  requestId: '0199b2a0-7c31-7abc-8def-010000000008',
+  number: 'INSP-00008',
+  lot: { code: 'GRN-00042-1', quantity: { value: '30', unit: 'KG' } },
+  lots: [
+    {
+      code: 'LOT-7',
+      quantity: { value: '20', unit: 'KG' },
+      handlingUnitCodes: ['UNIT-1', 'UNIT-2'],
+    },
+    { code: 'LOT-9', quantity: { value: '10', unit: 'KG' }, handlingUnitCodes: ['UNIT-3'] },
+  ],
+  unitCount: 3,
+};
+
 /** Each render gets its own store, so a decision made in one story never leaks into another. */
 function FreshDispositionScreen(props: Omit<DispositionScreenProps, 'api'>) {
   const [api] = useState(
-    () => new MemoryQualityApi([readyRequestSample, cleanRequestSample, fullHeaderSample]),
+    () =>
+      new MemoryQualityApi([
+        readyRequestSample,
+        cleanRequestSample,
+        fullHeaderSample,
+        severalLotsSample,
+      ]),
   );
   return <DispositionScreen api={api} {...props} />;
 }
@@ -139,6 +162,11 @@ export const WithFindings: Story = {
 /** The header names the variant, the deadline and the place, and flags Urgent and Overdue. */
 export const FullHeader: Story = {
   args: { requestId: fullHeaderSample.requestId },
+};
+
+/** The units came in two lots: the heading names both, and a card lists the units of each. */
+export const SeveralLots: Story = {
+  args: { requestId: severalLotsSample.requestId },
 };
 
 /** Reject the lot is chosen: the remarks become a required reason and the button says Confirm reject. */

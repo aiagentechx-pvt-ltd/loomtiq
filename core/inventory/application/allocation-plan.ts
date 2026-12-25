@@ -70,7 +70,8 @@ function earlierLineFirst(left: AllocationLineRow, right: AllocationLineRow): nu
   return byNumber !== 0 ? byNumber : left.lineNo - right.lineNo;
 }
 
-function defaultPolicyOf(ports: AllocationPorts): AllocationPolicy {
+/** The policy the pack names as its default. Refused when the host gave no policies, never guessed. */
+export function defaultPolicyOf(ports: AllocationPorts): AllocationPolicy {
   if (ports.allocationPolicy === undefined) {
     return refuseWith(allocationErrors.noAllocationPolicy, 'policy', 'none');
   }
@@ -138,7 +139,10 @@ async function stockLifeOf(
  * Stock is judged on the day the line needs it, or on today when that day has passed. Without dated
  * stock today was never read, and the day has no effect.
  */
-function judgingDayOf(line: AllocationLineRow, today: string | null): string {
+export function judgingDayOf(
+  line: Pick<AllocationLineRow, 'neededBy'>,
+  today: string | null,
+): string {
   return today !== null && today > line.neededBy ? today : line.neededBy;
 }
 

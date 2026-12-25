@@ -1,4 +1,4 @@
-import { dispatchErrors } from '@loomtiq/contracts';
+import { dispatchErrors, shelfLifeErrors } from '@loomtiq/contracts';
 import { WriteError, WriteErrorCode } from '@loomtiq/write';
 import { assertUnitsUnchanged, rethrowUnitRefusal } from '../application/dispatch-gate-out';
 import type { HandlingUnitFacts } from '../application/ports';
@@ -118,6 +118,10 @@ describe('a refusal of the owner of stock at gate-out', () => {
     {
       name: 'the host has already translated',
       error: new ShippingRefusal(dispatchErrors.dispatchStockGone, 'lines', NUMBER),
+    },
+    {
+      name: 'the host has already translated for an expired lot in a unit',
+      error: new ShippingRefusal(shelfLifeErrors.stockExpired, 'lines.0.handlingUnitId', NUMBER),
     },
     { name: 'that is not a refusal', error: new Error('connection lost') },
   ])('FGD-T07 TC5 stays the same error $name', ({ error }) => {

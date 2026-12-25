@@ -21,6 +21,7 @@ export {
 export { readInspectionRun } from './application/read-inspection-run';
 export { readInspectionSetup } from './application/read-inspection-setup';
 export { readReceiptReleases } from './application/read-receipt-releases';
+export { readStockKeysInOpenRequest } from './application/read-stock-keys-in-open-request';
 export { recordDefectCommand, type RecordDefectFactoryInput } from './application/record-defect';
 export {
   recordReceiptResultCommand,

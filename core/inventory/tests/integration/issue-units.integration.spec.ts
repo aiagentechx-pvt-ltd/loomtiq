@@ -1,10 +1,12 @@
 import { and, eq } from 'drizzle-orm';
 import { handlingUnitErrors, materialRequestErrors } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
-import { asUser, useTestDatabase } from '@loomtiq/testing';
+import { asUser, auditEntryProbe, useTestDatabase } from '@loomtiq/testing';
 import { WriteError } from '@loomtiq/write';
 import { httpWriteFailure } from '../../api/write-error.filter';
 import {
+  holdMaterialRequest,
+  issueAgainstRequestCommand,
   issueUnitsAgainstRequestCommand,
   readAllocationBoard,
   unpackCommand,
@@ -249,6 +251,23 @@ describe('issue whole units against a material request', () => {
     });
 
     expect(issued.requestState).toBe('open');
+  });
+
+  it('#1852 TC2 says that something was issued after an issue of a whole roll', async () => {
+    const itemId = await rollItem();
+    const placeId = await seedLocation('storage');
+    const roll = await receiveRoll({ itemId, placeId, code: 'R1', value: '50' });
+    const { materialRequestId, lineIds } = await raise([{ itemId, value: '60' }]);
+    await issueUnits({
+      materialRequestId,
+      lines: [{ requestLineId: lineIds[0] ?? '', handlingUnitId: roll }],
+    });
+
+    const held = await asUser(database, clerk(), (tx) =>
+      holdMaterialRequest(tx, { materialRequestId, branchId: branchId() }),
+    );
+
+    expect(held).toMatchObject({ isOpen: true, hasIssues: true });
   });
 
   it('#1477 TC5 tells the owner of the request about an issue of whole units', async () => {
@@ -517,6 +536,120 @@ describe('issue whole units against a material request', () => {
       (row) => row.reservedBase !== row.consumedBase && row.releasedBase === '0.000000',
     );
     expect(stillHeld).toEqual([]);
+  });
+
+  function issueHeld(
+    materialRequestId: string,
+    line: { readonly reservationId: string; readonly value: string },
+  ) {
+    return runCommand(
+      issueAgainstRequestCommand({ branchId: branchId(), ports }),
+      {
+        commandId: uuidv7(),
+        businessDate: DAY,
+        materialRequestId,
+        lines: [{ reservationId: line.reservationId, quantity: kgm(line.value) }],
+      },
+      GRANTED,
+    );
+  }
+
+  const auditedChangesOf = (reservationId: string) =>
+    asUser(database, clerk(), (tx) =>
+      tx
+        .select({ field: auditEntryProbe.fieldName, after: auditEntryProbe.afterValue })
+        .from(auditEntryProbe)
+        .where(
+          and(eq(auditEntryProbe.entityId, reservationId), eq(auditEntryProbe.action, 'update')),
+        ),
+    );
+
+  /** Two lines with loose stock held for each; a roll has covered the first one, so its hold is left over. */
+  async function requestWithLeftoverHold() {
+    const store = await seedLocation('storage');
+    const covered = await rollItem();
+    const leftoverKeyId = await looseOf(covered, store, '10');
+    const roll = await receiveRoll({ itemId: covered, placeId: store, code: 'R1', value: '50' });
+    const lastItemId = await rollItem();
+    await looseOf(lastItemId, store, '20');
+    const { materialRequestId, lineIds } = await raise([
+      { itemId: covered, value: '50' },
+      { itemId: lastItemId, value: '20' },
+    ]);
+    const [coveredLineId = '', lastLineId = ''] = lineIds;
+    const [leftoverId = ''] = await allocate([coveredLineId]);
+    const [lastLineHoldId = ''] = await allocate([lastLineId]);
+    await issueUnits({
+      materialRequestId,
+      lines: [{ requestLineId: coveredLineId, handlingUnitId: roll }],
+    });
+    expect(await reservedAt(database, leftoverKeyId)).toBe('10.000000');
+    return { materialRequestId, covered, leftoverId, leftoverKeyId, lastLineHoldId };
+  }
+
+  it('#1739 TC1 lets go of a hold left over when an issue of the last line closes the request', async () => {
+    const held = await requestWithLeftoverHold();
+
+    const { data: issued } = await issueHeld(held.materialRequestId, {
+      reservationId: held.lastLineHoldId,
+      value: '20',
+    });
+
+    expect(issued.requestState).toBe('closed');
+    expect(await reservedAt(database, held.leftoverKeyId)).toBe('0.000000');
+    const next = await raise([{ itemId: held.covered, value: '10' }]);
+    expect(await allocate(next.lineIds)).toHaveLength(1);
+    expect(await reservedAt(database, held.leftoverKeyId)).toBe('10.000000');
+  });
+
+  it('#1739 TC2 keeps the other holds when an issue leaves the request open', async () => {
+    const held = await requestWithLeftoverHold();
+
+    const { data: issued } = await issueHeld(held.materialRequestId, {
+      reservationId: held.lastLineHoldId,
+      value: '19',
+    });
+
+    expect(issued.requestState).toBe('open');
+    expect(await reservedAt(database, held.leftoverKeyId)).toBe('10.000000');
+    expect(await auditedChangesOf(held.leftoverId)).toEqual([]);
+  });
+
+  it('#1739 TC3 audits the release of the leftover hold with its reason', async () => {
+    const held = await requestWithLeftoverHold();
+
+    await issueHeld(held.materialRequestId, { reservationId: held.lastLineHoldId, value: '20' });
+
+    expect(await auditedChangesOf(held.leftoverId)).toEqual(
+      expect.arrayContaining([
+        { field: 'released_base', after: '10' },
+        { field: 'release_reason', after: 'request_issued' },
+      ]),
+    );
+  });
+
+  it('#1739 TC1 lets go of the rest of the hold that the closing issue drew on', async () => {
+    const itemId = await rollItem();
+    const store = await seedLocation('storage');
+    const looseKeyId = await looseOf(itemId, store, '30');
+    const roll = await receiveRoll({ itemId, placeId: store, code: 'R1', value: '50' });
+    const { materialRequestId, lineIds } = await raise([{ itemId, value: '60' }]);
+    const [requestLineId = ''] = lineIds;
+    const [reservationId = ''] = await allocate(lineIds);
+    await issueUnits({ materialRequestId, lines: [{ requestLineId, handlingUnitId: roll }] });
+
+    const { data: issued } = await issueHeld(materialRequestId, { reservationId, value: '10' });
+
+    expect(issued.requestState).toBe('closed');
+    expect(await reservedAt(database, looseKeyId)).toBe('0.000000');
+    expect(await balanceOf(looseKeyId)).toBe('20.000000');
+    expect(await reservationsOf(requestLineId)).toContainEqual(
+      expect.objectContaining({
+        id: reservationId,
+        consumedBase: '10.000000',
+        releasedBase: '20.000000',
+      }),
+    );
   });
 
   it('INV-M2-T23a TC2 shows no free stock on the board for an item kept only in rolls', async () => {

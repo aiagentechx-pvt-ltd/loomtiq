@@ -44,6 +44,20 @@ describe('open decisions', () => {
     ]);
   });
 
+  it('#1643 TC6 names every lot of a request that covers several', () => {
+    const lots = [
+      { code: 'LOT-A', quantity: { value: '5', unit: 'KG' }, handlingUnitCodes: ['UNIT-1'] },
+      {
+        code: 'LOT-B',
+        quantity: { value: '7.5', unit: 'KG' },
+        handlingUnitCodes: ['UNIT-2', 'UNIT-3'],
+      },
+    ];
+    const row = { ...waitingLot, lots };
+
+    expect(textOf({ kind: 'lot', row })?.name).toBe(`Lots LOT-A, LOT-B · ${row.item.name}`);
+  });
+
   it.each([
     { hours: 0.5, age: 'Under 1 h' },
     { hours: -0.2, age: 'Under 1 h' },

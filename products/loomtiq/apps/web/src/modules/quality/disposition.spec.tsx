@@ -113,6 +113,36 @@ describe('disposition screen', () => {
     expect(await screen.findByText(/· Handling units: 3$/)).toBeInTheDocument();
   });
 
+  it('#1643 TC6 names every lot in the heading and lists the units of each', async () => {
+    const lots = [
+      { code: 'LOT-A', quantity: { value: '5', unit: 'KG' }, handlingUnitCodes: ['UNIT-1'] },
+      {
+        code: 'LOT-B',
+        quantity: { value: '7.5', unit: 'KG' },
+        handlingUnitCodes: ['UNIT-2', 'UNIT-3'],
+      },
+    ];
+    renderScreen({ api: new MemoryQualityApi([{ ...readyRequestSample, lots, unitCount: 3 }]) });
+
+    await screen.findByRole('heading', {
+      level: 1,
+      name: 'Lots LOT-A, LOT-B — result & disposition',
+    });
+    const table = screen.getByRole('table', { name: 'Lots in this request' });
+    expect(
+      within(table).getByRole('row', { name: 'LOT-A 5 KG 0 of 1 UNIT-1' }),
+    ).toBeInTheDocument();
+    expect(
+      within(table).getByRole('row', { name: 'LOT-B 7.5 KG 0 of 2 UNIT-2, UNIT-3' }),
+    ).toBeInTheDocument();
+  });
+
+  it('#1643 TC2 shows no table of lots for a request of one lot', async () => {
+    renderScreen({});
+    await screen.findByRole('heading', { level: 1 });
+    expect(screen.queryByRole('table', { name: 'Lots in this request' })).not.toBeInTheDocument();
+  });
+
   it('RCV-T12 TC1 INS-U7 TC3 shows the package that weighed outside tolerance, with its reason', async () => {
     renderScreen({});
     const section = await screen.findByRole('region', { name: 'Receiving findings' });

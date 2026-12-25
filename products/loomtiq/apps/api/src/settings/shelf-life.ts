@@ -44,7 +44,7 @@ const shelfLifeValuesSchema = z.object({
   dispatch_min_life_unit: z.enum(lifeSpanUnits),
 });
 
-/** Gives inventory the tenant's rules as they apply at a branch on its business date. */
+/** Gives inventory and shipping the tenant's rules as they apply at a branch on its business date. */
 export function shelfLifeRulesPort(settings: SettingsDeps): ReadShelfLifeRules {
   return async (tx, { tenantId, branchId, at }) => {
     const values = shelfLifeValuesSchema.parse(

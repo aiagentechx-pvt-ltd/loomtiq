@@ -43,7 +43,7 @@ export const recipe = production.table(
  * One version of a recipe, on one basis. By quantity it has a base batch that its lines are for; by
  * percentage it has only the unit of the batch. `created_by` is the author, who cannot publish it.
  * A draft may change; a published or retired version keeps its lines and outputs for good. The
- * database does not enforce that: the recipe repository will (#1495).
+ * database does not enforce that: the recipe repository does.
  */
 export const recipeVersion = production.table(
   'recipe_version',

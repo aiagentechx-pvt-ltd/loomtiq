@@ -7,12 +7,7 @@ import {
 } from '@loomtiq/contracts';
 import { permissionKey } from '@loomtiq/auth';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
-import {
-  deriveCommandId,
-  type AuditedRow,
-  type CommandDefinition,
-  type WriteStamp,
-} from '@loomtiq/write';
+import { deriveCommandId, type CommandDefinition } from '@loomtiq/write';
 import { issueProductionSave } from '../domain/permissions';
 import { materialRequestDocument } from '../domain/reserved-document-type';
 import { findMovementWithLines } from '../infra/ledger-repository';
@@ -33,9 +28,7 @@ import { refuseUnitsUnknownOrElsewhere } from './handling-unit-contents';
 import {
   closeWhenIssued,
   notFound,
-  REQUEST_CLOSED_STATE,
   REQUEST_OPEN_STATE,
-  requestRowOf,
   tellRequestOwner,
 } from './issue-against-request';
 import { refuse, refuseWith } from './line-support';
@@ -44,11 +37,9 @@ import { lockStockToIssueUnits } from './lock-stock-first';
 import { issueHandlingUnitsToProductionCommand } from './move-handling-units';
 import type { InventoryPorts } from './ports';
 import { loadPostingLookups } from './posting-lookups';
-import { isOpen, releaseOpenReservations } from './release-reservations';
+import { isOpen } from './release-reservations';
 
 const NESTED_STEP = 'issue_handling_units';
-/** Why a hold still open when the request closes is let go. */
-const LEFTOVER_HOLD_REASON = 'request_issued';
 const UNIT_NOT_FOUND = 'The handling unit was not found.';
 const LINE_NOT_ON_REQUEST = 'The request line is not on this material request.';
 const OTHER_ITEM = 'The handling unit holds another item than the request line.';
@@ -215,30 +206,6 @@ async function lockUnitsAndHeldStock(
   });
 }
 
-/**
- * Rolls can cover a line that also holds loose stock (allocation reserves loose stock only). When
- * the rolls close the request, every hold still open is let go, as cancel does, so no stock stays
- * reserved for a closed request. The holds were read, and their balances locked, before the units moved.
- */
-async function releaseLeftoverHolds(
-  tx: AppDatabase,
-  stamp: WriteStamp,
-  leftover: {
-    readonly request: MaterialRequestRecord;
-    readonly openHolds: readonly ReleasableReservation[];
-  },
-): Promise<AuditedRow[]> {
-  const { request, openHolds } = leftover;
-  const { auditedRows } = await releaseOpenReservations(tx, {
-    stamp,
-    reasonCode: LEFTOVER_HOLD_REASON,
-    branchId: request.branchId,
-    reservations: openHolds,
-    conflictField: 'materialRequestId',
-  });
-  return auditedRows;
-}
-
 /** One reservation per key, issued in full at once, so its request line's issued total counts it. */
 function reservationOf(
   issued: IssuedKey,
@@ -325,11 +292,7 @@ export function issueUnitsAgainstRequestCommand(
         reservationOf(key, { branchId: factory.branchId, actorName: actor.label }),
       );
       await insertReservations(tx, { stamp, reservations });
-      const closing = await closeWhenIssued(tx, request, stamp);
-      const releasedRows = closing
-        ? await releaseLeftoverHolds(tx, stamp, { request, openHolds })
-        : [];
-      const requestState = closing ? REQUEST_CLOSED_STATE : REQUEST_OPEN_STATE;
+      const { requestState, auditedRows: closingRows } = await closeWhenIssued(tx, request, stamp);
       await tellRequestOwner(factory.ports, { tx, stamp, request, movementId: posted.movementId });
       return {
         result: {
@@ -338,11 +301,7 @@ export function issueUnitsAgainstRequestCommand(
           requestState,
           lines: await resultLinesOf(tx, factory.ports, issued),
         },
-        auditedRows: [
-          ...reservations.map(reservationInsertRowOf),
-          ...releasedRows,
-          ...(closing ? [requestRowOf(request, requestState)] : []),
-        ],
+        auditedRows: [...reservations.map(reservationInsertRowOf), ...closingRows],
       };
     },
   };

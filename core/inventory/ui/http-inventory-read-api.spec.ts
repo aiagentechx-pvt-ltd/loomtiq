@@ -6,6 +6,7 @@ import {
   type LedgerPage,
   type MovementPage,
   type MovementView,
+  type PickOrder,
   type PlaceRack,
   type PutAwayQueuePage,
   type StockLine,
@@ -281,6 +282,38 @@ describe('http inventory read api', () => {
     expect(fetchImpl.mock.calls.map((call) => call[0])).toEqual([
       `${inventoryReadPaths.putAwayQueue}?bucket=released&pageSize=2`,
     ]);
+  });
+
+  it('#1552 the client reads the pick order of an item at a place and parses the reply', async () => {
+    const pickOrder: PickOrder = {
+      policy: { id: 'policy_b', version: 1 },
+      ordered: true,
+      rows: [
+        {
+          kind: 'loose',
+          stockKeyId: sampleId,
+          handlingUnit: null,
+          lot: { id: sampleId, code: 'L1' },
+          expiryDate: '2027-01-01',
+          onHand: { value: '10', unit: 'KGM' },
+          belowMinimumLife: false,
+        },
+      ],
+    };
+    const fetchImpl = vi.fn<typeof fetch>();
+    fetchImpl.mockResolvedValueOnce(reply(envelope(pickOrder)));
+    fetchImpl.mockResolvedValueOnce(reply({}, 500));
+    const api = httpInventoryReadApi(fetchImpl);
+
+    const read = await api.pickOrder({ itemId: sampleId, placeId: sampleId });
+
+    expect(read).toEqual(pickOrder);
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(
+      `/v1/inventory/stock/pick-order?itemId=${sampleId}&placeId=${sampleId}`,
+    );
+    await expect(api.pickOrder({ itemId: sampleId })).rejects.toThrow(
+      'The pick order could not be loaded.',
+    );
   });
 
   it('#777 TC1 the client reads the rack at the contract path and parses the reply', async () => {

@@ -81,7 +81,10 @@ function newLotRow(stamp: WriteStamp, entry: LotToStore) {
   };
 }
 
-function pairsMatch(entries: readonly LotToStore[]): SQL {
+/** What names a lot: one item has a code only once. */
+export type LotName = Pick<LotToStore, 'itemId' | 'code'>;
+
+function pairsMatch(entries: readonly LotName[]): SQL {
   const matches: SQL[] = [];
   for (const entry of entries) {
     const match = and(eq(lot.itemId, entry.itemId), eq(lot.code, entry.code));
@@ -91,7 +94,7 @@ function pairsMatch(entries: readonly LotToStore[]): SQL {
   }
   const combined = or(...matches);
   if (!combined) {
-    throw new Error('findOrCreateLots has no lot pair to read.');
+    throw new Error('There is no lot pair to read.');
   }
   return combined;
 }
@@ -181,4 +184,16 @@ export async function findLots(
     .from(lot)
     .where(inArray(lot.id, [...lotIds]));
   return new Map(rows.map((row) => [row.id, toStoredLot(row, false)]));
+}
+
+/** One query for the stored lots of these items and codes. A pair that is not stored is absent. */
+export async function findLotsByItemAndCode(
+  tx: AppDatabase,
+  names: readonly LotName[],
+): Promise<StoredLot[]> {
+  if (names.length === 0) {
+    return [];
+  }
+  const rows = await tx.select().from(lot).where(pairsMatch(names));
+  return rows.map((row) => toStoredLot(row, false));
 }
