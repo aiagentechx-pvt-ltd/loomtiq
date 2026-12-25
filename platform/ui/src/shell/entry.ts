@@ -58,14 +58,10 @@ export {
   type StatusBarProps,
   type ShellConnectionState,
 } from './shell';
-export { HelpdeskMenuButton, type HelpdeskMenuItem } from './header';
+export { HelpdeskMenuButton } from './header';
+export type { HelpMenu, HelpdeskMenuItem } from './help-menu';
 export { greetingKey, MyHome, type HomeFact, type HomeGreeting, type MyHomeProps } from './my-home';
-export {
-  MyProfile,
-  type MyProfileProps,
-  type ProfileTheme,
-  type ProfileView,
-} from './my-profile';
+export { MyProfile, type MyProfileProps, type ProfileTheme, type ProfileView } from './my-profile';
 export { ScreensBody, WorkingContextBody } from './home/cards';
 export { QuickAccess, type QuickAccessItem } from './home/quick-access';
 export { RecentBody, type RecentBodyProps, type RecentRow } from './home/recent';

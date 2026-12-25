@@ -14,7 +14,6 @@ import {
 } from './create-dispatch-fixture';
 import { branchOf, database, home, insertDispatch } from './dispatch-fixture';
 import {
-  businessDateOf,
   FakeShipping,
   gateOutWith,
   readyDispatch,
@@ -109,7 +108,7 @@ describe('cancel a ready dispatch', () => {
     const takenAgain = createDispatchCommand({
       branchId: branchOf(home()),
       ports: stock.ports(),
-      businessDateOf,
+      businessDate: HOST_BUSINESS_DATE,
     });
     const createAgain = async () =>
       executeCommand(await callerWith(home().users.corporate), takenAgain, {

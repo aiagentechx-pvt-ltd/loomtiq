@@ -66,7 +66,7 @@ async function create(
   const command = createDispatchCommand({
     branchId,
     ports: stock.ports(),
-    businessDateOf: () => Promise.resolve(HOST_BUSINESS_DATE),
+    businessDate: HOST_BUSINESS_DATE,
   });
   return executeCommand(await callerWith(home().users.corporate, granted, db), command, body);
 }

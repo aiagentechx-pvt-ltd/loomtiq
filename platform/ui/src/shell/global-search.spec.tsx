@@ -103,6 +103,33 @@ beforeAll(() => {
 });
 
 describe('header search', () => {
+  it('#1369 TC3 the box names documents where the app searches them', () => {
+    render(
+      <UiKitProvider>
+        <AppShell
+          products={[]}
+          scope={{ branch: 'Main Branch' }}
+          userName="Demo Manager"
+          userRole=""
+          screenKey="nav.home"
+          moduleKey="nav.home"
+          globalSearch
+          documentSearch={{ search: vi.fn(), onOpen: vi.fn() }}
+        />
+      </UiKitProvider>,
+    );
+    expect(screen.getByRole('button', { name: 'Search screens and documents' })).toHaveTextContent(
+      'Search screens and documentsCtrl K',
+    );
+  });
+
+  it('#1369 TC3 the box in the header says what it finds and opens the command search', () => {
+    const { trigger } = setup();
+    expect(trigger).toHaveTextContent('Search screensCtrl K');
+    fireEvent.click(trigger);
+    expect(screen.getByRole('combobox', { name: 'Search screens' })).toBeTruthy();
+  });
+
   it('opens on Ctrl+K with every screen the user holds, focused in the field', () => {
     const { trigger } = setup();
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
