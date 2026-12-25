@@ -3,6 +3,7 @@ import {
   handlingUnitMessages,
   holdReasonListSchema,
   holdReasonMessages,
+  holdReleasedReasonCode,
   inventoryCommandMessages,
   qualityHoldReasonCode,
 } from '../src/index';
@@ -31,10 +32,16 @@ describe('hold or release whole handling units', () => {
     ]);
   });
 
-  it('#1759 TC3 refuses a reserved reason', () => {
-    expect(issuesOf({ ...hold, reasonCode: qualityHoldReasonCode })).toEqual([
-      { path: 'reasonCode', message: holdReasonMessages.reserved },
-    ]);
+  it.each([qualityHoldReasonCode, holdReleasedReasonCode])(
+    '#1759 TC3 refuses a reserved reason: %s',
+    (reasonCode) => {
+      expect(issuesOf({ ...hold, reasonCode })).toEqual([
+        { path: 'reasonCode', message: holdReasonMessages.reserved },
+      ]);
+    },
+  );
+
+  it('#1759 TC3 refuses a hold without a reason', () => {
     expect(issuesOf({ ...hold, reasonCode: undefined }).map((issue) => issue.path)).toEqual([
       'reasonCode',
     ]);
@@ -42,10 +49,27 @@ describe('hold or release whole handling units', () => {
 
   it('#1759 TC4 releases without a reason', () => {
     expect(changeHandlingUnitStatusCommandSchema.parse(release)).toEqual(release);
-    expect(issuesOf({ ...release, reasonCode: 'reason_a' })).toHaveLength(1);
+  });
+
+  it('#1759 TC4 refuses a release that names a reason', () => {
+    const named = changeHandlingUnitStatusCommandSchema.safeParse({
+      ...release,
+      reasonCode: 'reason_a',
+    });
+    expect(named.error?.issues).toMatchObject([
+      { code: 'unrecognized_keys', keys: ['reasonCode'] },
+    ]);
+  });
+
+  it('#1759 TC4 refuses a release with no units', () => {
     expect(issuesOf({ ...release, lines: [] })).toEqual([
       { path: 'lines', message: inventoryCommandMessages.linesRequired },
     ]);
+  });
+
+  it('#1759 refuses a quantity, because a unit is held whole', () => {
+    const part = { handlingUnitId: unitId, quantity: { value: '5', unit: 'MTR' } };
+    expect(issuesOf({ ...hold, lines: [part] }).map((issue) => issue.path)).toEqual(['lines.0']);
   });
 });
 

@@ -3,19 +3,22 @@ import { code } from './inventory-commands';
 
 export const holdReasonPaths = { holdReasons: '/v1/inventory/hold-reasons' } as const;
 
-/** Only the server holds stock for this reason, and only quality lets it go (ADR-0026 Q1). */
+/** Quality's own reason: a person cannot choose it, and only quality lets the stock go (ADR-0026 Q1). */
 export const qualityHoldReasonCode = 'awaiting_qc';
 
-/** The reason code of the movement that frees stock a person held. */
+/** The reason on the movement that frees stock a person held: a status change always needs one. */
 export const holdReleasedReasonCode = 'hold_released';
 
+/** Codes the system writes itself, so a history never mixes them up with a person's reason. */
+const reservedReasonCodes: readonly string[] = [qualityHoldReasonCode, holdReleasedReasonCode];
+
 export const holdReasonMessages = {
-  reserved: `"${qualityHoldReasonCode}" is quality's own reason. Choose another reason.`,
+  reserved: `The reasons ${reservedReasonCodes.join(' and ')} are set by the system. Choose another one.`,
 } as const;
 
 /** Why a person holds stock. The codes come from the pack. */
 export const holdReasonCodeSchema = code.refine(
-  (reasonCode) => reasonCode !== qualityHoldReasonCode,
+  (reasonCode) => !reservedReasonCodes.includes(reasonCode),
   { message: holdReasonMessages.reserved },
 );
 

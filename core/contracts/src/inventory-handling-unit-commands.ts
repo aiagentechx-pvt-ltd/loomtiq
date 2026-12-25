@@ -96,31 +96,29 @@ export const shipHandlingUnitsCommandSchema = z
     { message: handlingUnitMessages.repeated, path: ['lines'] },
   );
 
-const wholeUnitLines = linesOf(z.object({ handlingUnitId: id }));
+const wholeUnitLines = linesOf(z.strictObject({ handlingUnitId: id })).refine(
+  (lines) => new Set(lines.map((line) => line.handlingUnitId)).size === lines.length,
+  { message: handlingUnitMessages.repeated },
+);
 
 /**
- * Holds whole units for a reason, or frees units a person held. Everything in a unit changes, the
- * units nested in it too. The kinds are strict, so a release that names a reason is refused.
+ * Holds whole units for a reason, or frees units a person held. The units
+ * nested in a unit change with it. Strict, so that a reason on a release, or a quantity, is refused
+ * and never silently left out.
  */
-export const changeHandlingUnitStatusCommandSchema = z
-  .discriminatedUnion('change', [
-    z.strictObject({
-      ...commandEnvelope,
-      change: z.literal('hold'),
-      reasonCode: holdReasonCodeSchema,
-      lines: wholeUnitLines,
-    }),
-    z.strictObject({
-      ...commandEnvelope,
-      change: z.literal('release'),
-      lines: wholeUnitLines,
-    }),
-  ])
-  .refine(
-    (command) =>
-      new Set(command.lines.map((line) => line.handlingUnitId)).size === command.lines.length,
-    { message: handlingUnitMessages.repeated, path: ['lines'] },
-  );
+export const changeHandlingUnitStatusCommandSchema = z.discriminatedUnion('change', [
+  z.strictObject({
+    ...commandEnvelope,
+    change: z.literal('hold'),
+    reasonCode: holdReasonCodeSchema,
+    lines: wholeUnitLines,
+  }),
+  z.strictObject({
+    ...commandEnvelope,
+    change: z.literal('release'),
+    lines: wholeUnitLines,
+  }),
+]);
 
 const packTargetSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('existing'), handlingUnitId: id }),
