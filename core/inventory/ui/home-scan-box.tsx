@@ -34,6 +34,7 @@ function choiceName(reference: ScanReference, t: Translate): string {
       return t('inventory.home.scan.choice.variant', {
         itemCode: reference.item.code,
         itemName: reference.item.name,
+        gtin: reference.gtin,
       });
     case 'lot':
       return t('inventory.home.scan.choice.lot', {
@@ -69,10 +70,11 @@ function NoticeUnderBox({
   );
 }
 
-/** The scan box of the storekeeper home: one match opens at once, several are offered, none is said. */
+/** The scan box of the storekeeper home: one match opens at once, several are offered, and no match shows a message under the box. */
 export function HomeScanBox({ api, onOpenScanned }: HomeScanBoxProps) {
   const [notice, setNotice] = useState<ScanNotice | null>(null);
   const latestScan = useRef(0);
+  // Leaving the page makes a pending lookup stale, so a late answer opens nothing.
   useEffect(
     () => () => {
       latestScan.current += 1;

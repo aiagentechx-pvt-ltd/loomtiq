@@ -2,7 +2,6 @@ export { StockExplorer, type StockExplorerProps } from './stock-explorer';
 export type { StockLabelPrintAction, StockLabelPrintJob } from './stock-label-print-job';
 export { PutAwayScreen, type PutAwayScreenProps } from './put-away-screen';
 export type { PlaceFinder } from './use-place-search';
-export type { HomeScanBoxProps } from './home-scan-box';
 export { StorekeeperHome, type StorekeeperHomeProps } from './storekeeper-home';
 export type { StateShare } from './state-shares';
 export { StockShareCard, type StockShareCardProps, type StockShareRead } from './stock-share-card';

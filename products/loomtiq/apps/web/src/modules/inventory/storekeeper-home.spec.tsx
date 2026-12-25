@@ -324,7 +324,7 @@ describe('storekeeper home', () => {
       answers.get('LAST')?.([unit]);
       await waitFor(() => expect(onOpenScanned).toHaveBeenCalledExactlyOnceWith(unit));
       answers.get('FIRST')?.([lot]);
-      await Promise.resolve();
+      await new Promise((resolve) => setTimeout(resolve, 0));
 
       expect(onOpenScanned).toHaveBeenCalledOnce();
     });
@@ -353,7 +353,19 @@ describe('storekeeper home', () => {
       expect(onOpenScanned).not.toHaveBeenCalled();
     });
 
-    it('#1767 TC3 says when a label cannot be read and when the lookup failed', async () => {
+    it('#1767 TC3 finds an item by its label only, not by a typed item code', async () => {
+      const onOpenScanned = vi.fn();
+      renderHome(new MemoryInventoryReadApi(), undefined, { onOpenScanned });
+
+      const box = scanCode('ITEM-100');
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Nothing matches ITEM-100.');
+      expect(box).toHaveAccessibleDescription(
+        "A unit or lot code, an item's GS1 label or a place's full path.",
+      );
+    });
+
+    it('#1767 TC3 says when a label cannot be read', async () => {
       const { api } = renderScan([]);
       api.scan = () => Promise.resolve(null);
 
@@ -362,10 +374,14 @@ describe('storekeeper home', () => {
       expect(await screen.findByRole('alert')).toHaveTextContent(
         'The code (01)12 cannot be read. Scan or type it again.',
       );
+    });
+
+    it('#1767 TC3 says which code could not be looked up', async () => {
+      const { api } = renderScan([]);
       api.scan = () => Promise.reject(new Error('The scan service is down.'));
       scanCode('A-1');
       expect(
-        await screen.findByText('The code could not be looked up. Scan it again.'),
+        await screen.findByText('The code A-1 could not be looked up. Scan it again.'),
       ).toBeVisible();
     });
   });
