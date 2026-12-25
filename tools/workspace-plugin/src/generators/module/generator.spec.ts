@@ -1,4 +1,4 @@
-import { joinPathFragments, type Tree } from '@nx/devkit';
+import { joinPathFragments, readJson, type Tree } from '@nx/devkit';
 import { createTreeWithEmptyWorkspace } from '@nx/devkit/testing';
 import moduleGenerator, { resolveModuleLocation } from './generator';
 
@@ -211,5 +211,91 @@ describe('moduleGenerator with tier core', () => {
     }
 
     expect(written.filter((path) => !reached.has(path))).toEqual([]);
+  });
+});
+
+describe('moduleGenerator with uiOnly', () => {
+  const uiFiles = [
+    'core/inventory/ui/index.ts',
+    'core/inventory/ui/project.json',
+    'core/inventory/ui/tsconfig.json',
+  ];
+
+  function treeWithModuleWithoutUi(): Tree {
+    const tree = createTreeWithEmptyWorkspace();
+    tree.write('core/inventory/project.json', '{ "name": "core-inventory" }\n');
+    return tree;
+  }
+
+  it('#1449 TC1 adds only the web UI project and its alias to an existing core module', async () => {
+    const tree = treeWithModuleWithoutUi();
+    const pathsBefore = new Set(tree.listChanges().map((change) => change.path));
+
+    await moduleGenerator(tree, { tier: 'core', name: 'inventory', uiOnly: true });
+
+    const added = tree
+      .listChanges()
+      .map((change) => change.path)
+      .filter((path) => !pathsBefore.has(path));
+    expect(added.sort()).toEqual(uiFiles);
+    const project = readJson<{ tags: string[] }>(tree, 'core/inventory/ui/project.json');
+    expect(project.tags).toEqual(['tier:core', 'module:inventory', 'type:ui', 'runtime:web']);
+    expect(tree.read('core/inventory/project.json', 'utf-8')).toBe(
+      '{ "name": "core-inventory" }\n',
+    );
+    const base = readJson<{ compilerOptions: { paths: Record<string, string[]> } }>(
+      tree,
+      'tsconfig.base.json',
+    );
+    expect(base.compilerOptions.paths).toEqual({
+      '@loomtiq/inventory/ui': ['core/inventory/ui/index.ts'],
+    });
+  });
+
+  it('#1449 TC2 registers the web UI alias once when a deleted UI project is added again', async () => {
+    const tree = createTreeWithEmptyWorkspace();
+    await moduleGenerator(tree, { tier: 'core', name: 'inventory' });
+    uiFiles.forEach((path) => tree.delete(path));
+
+    await moduleGenerator(tree, { tier: 'core', name: 'inventory', uiOnly: true });
+
+    expect(uiFiles.filter((path) => !tree.exists(path))).toEqual([]);
+    const base = tree.read('tsconfig.base.json', 'utf-8') ?? '';
+    expect(base.split('"@loomtiq/inventory/ui"')).toHaveLength(2);
+  });
+
+  it('#1449 TC3 refuses a module that already has a web UI project, naming its path', async () => {
+    const tree = createTreeWithEmptyWorkspace();
+    await moduleGenerator(tree, { tier: 'core', name: 'inventory' });
+
+    await expect(
+      moduleGenerator(tree, { tier: 'core', name: 'inventory', uiOnly: true }),
+    ).rejects.toThrow('core/inventory/ui/project.json');
+  });
+
+  it('#1449 TC4 refuses a core module that does not exist, naming its directory', async () => {
+    const tree = createTreeWithEmptyWorkspace();
+
+    await expect(
+      moduleGenerator(tree, { tier: 'core', name: 'inventory', uiOnly: true }),
+    ).rejects.toThrow('core/inventory');
+    expect(uiFiles.filter((path) => tree.exists(path))).toEqual([]);
+  });
+
+  it('#1449 TC4 refuses a product module', async () => {
+    const tree = createTreeWithEmptyWorkspace();
+    await moduleGenerator(tree, { product: 'loomtiq', name: 'inventory' });
+
+    await expect(
+      moduleGenerator(tree, { product: 'loomtiq', name: 'inventory', uiOnly: true }),
+    ).rejects.toThrow(/uiOnly.*core/);
+  });
+
+  it('#1449 TC5 without uiOnly still refuses a module directory that exists', async () => {
+    const tree = treeWithModuleWithoutUi();
+
+    await expect(moduleGenerator(tree, { tier: 'core', name: 'inventory' })).rejects.toThrow(
+      'Module directory already exists: core/inventory',
+    );
   });
 });
