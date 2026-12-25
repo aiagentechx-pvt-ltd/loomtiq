@@ -69,8 +69,8 @@ export const productionOrderDispensing = production.table(
 /**
  * Append-only: a new lower or upper limit for one order line, accepted with a reason. The row
  * with the highest id of each side is in force: the id is made while the line is locked, and
- * `created_at` is not. `created_by` accepted it; the dispense command will refuse that person
- * (#1504), not the database.
+ * `created_at` is not. `created_by` accepted it; the dispense command refuses that person, not
+ * the database.
  */
 export const productionOrderDeviation = production.table(
   'production_order_deviation',

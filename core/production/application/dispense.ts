@@ -6,10 +6,9 @@ import {
   type DispenseCommand,
   type DispenseResult,
 } from '@loomtiq/contracts';
-import { addDecimal } from '@loomtiq/decimal';
 import type { Quantity } from '@loomtiq/quantity';
 import { deriveCommandId, type CommandDefinition, type CommandSession } from '@loomtiq/write';
-import { exactBaseQuantity, judgeDispensing, judgePosting } from '../domain';
+import { exactBaseQuantity, judgeDispensing, judgePosting, totalWith } from '../domain';
 import { dispensingSave } from '../domain/permissions';
 import { insertDispensing, orderIdOfLine, readLine } from '../infra/dispensing-repository';
 import type { OrderLineRow, OrderRow } from '../infra/order-repository';
@@ -115,20 +114,20 @@ async function judgeTotal(
   if (refused !== null) {
     throw new ProductionRefusal(refused.refusal, fieldOf(refused.refusal), refused.detail);
   }
-  return { value: addDecimal(line.dispensed.value, quantity.value), unit: quantity.unit };
+  return totalWith(line.dispensed, quantity);
 }
 
 /** One movement of inventory that consumes the stock where it is, under the caller's own rights. */
 async function consume(
   { input, executeNested }: DispenseSession,
   { branchId, ports }: DispenseOptions,
-  { id, number }: OrderRow,
+  { order: { id, number }, stockKeyId }: { order: OrderRow; stockKeyId: string },
 ): Promise<string> {
   if (number === null) {
     throw new Error(`Order ${id} was released without a number.`);
   }
   const report = requirePort(ports.reportProduction, 'reportProduction');
-  const { commandId, businessDate, device, note, stockKeyId, quantity } = input;
+  const { commandId, businessDate, device, note, quantity } = input;
   const { movementId } = await report({
     executeNested,
     branchId,
@@ -162,7 +161,7 @@ export function dispenseCommand(
       const stock = await stockForLine(session, options, { order, line });
       const quantity = baseQuantityFor(input.quantity, line);
       const dispensed = await judgeTotal(session, options, { line, stock, quantity });
-      const movementId = await consume(session, options, order);
+      const movementId = await consume(session, options, { order, stockKeyId: stock.id });
       const row = await insertDispensing(tx, line, {
         stockKeyId: stock.id,
         lotId: stock.lotId,

@@ -5,7 +5,7 @@ import { auditEntryProbe } from '@loomtiq/testing';
 import { FloorController } from '../../api/floor.controller';
 import { productionOrderDispensing } from '../../infra/floor-schema';
 import { productionOrder, productionOrderLine } from '../../infra/order-schema';
-import type { ProductionPorts } from '../../index';
+import type { ProductionPorts, StockRecord } from '../../index';
 import { insertDeviation, insertDispensing } from './floor-fixture';
 import { inventoryReader, TODAY, wiredToInventory } from './inventory-fixture';
 import {
@@ -21,6 +21,7 @@ import {
   catalogue,
   colleague,
   items,
+  otherBranch,
   refusalOf,
   requestBy,
 } from './recipe-command-fixture';
@@ -179,12 +180,16 @@ describe('dispensing against an order line', () => {
 
   it('#1504 TC2 judges two at once one after the other, so only one of them fits', async () => {
     const { take } = await orderAtTheLine();
-    const both = await Promise.allSettled([dispense(take('400')), dispense(take('300'))]);
-    expect(both.map(({ status }) => status).sort()).toEqual(['fulfilled', 'rejected']);
-    expect(await storedDispensings()).toHaveLength(1);
+    await dispense(take('1'));
+    const both = await Promise.allSettled([dispense(take('350')), dispense(take('340'))]);
+    const refused = both.find((outcome) => outcome.status === 'rejected');
+    expect(await refusalOf(Promise.reject(refused?.reason))).toMatchObject({
+      code: 'order_line_above_limit',
+    });
+    expect(await storedDispensings()).toHaveLength(2);
   });
 
-  it('#1504 TC3 refuses stock on hold, whatever the reason, and issues none', async () => {
+  it('#1504 TC3 refuses stock on hold', async () => {
     const { take } = await orderAtTheLine({ status: 'quality_hold' });
     expect(await refusalOf(dispense(take('10')))).toMatchObject({
       code: 'order_stock_held',
@@ -318,19 +323,37 @@ describe('dispensing against an order line', () => {
     await expectNothingPosted();
   });
 
-  it('#1504 refuses stock of another item than the line, and a line nobody knows', async () => {
+  it('#1504 refuses stock of another item than the line', async () => {
     const { fillerLine, take } = await orderAtTheLine();
     const wrongLine = take('10', { orderLineId: fillerLine.id });
     expect(await refusalOf(dispense(wrongLine))).toMatchObject({
       code: 'order_line_stock_mismatch',
       fields: [{ message: expect.stringContaining('line 2') }],
     });
-    const noLine = take('10', { orderLineId: uuidv7() });
-    expect(await refusalOf(dispense(noLine))).toMatchObject({ code: 'order_line_not_found' });
     await expectNothingPosted();
   });
 
-  it('#1504 refuses stock at another place, and stock that is gone', async () => {
+  it('#1504 does not find a line of another branch', async () => {
+    const { take } = await orderAtTheLine();
+    const elsewhere = requestBy(author(), OPERATOR_KEYS, otherBranch());
+    expect(await refusalOf(floor().dispense(elsewhere, take('10')))).toMatchObject({
+      code: 'order_line_not_found',
+    });
+    await expectNothingPosted();
+  });
+
+  it('#1504 passes on the refusal of inventory when there is not enough', async () => {
+    const { orderId, binderLine, take } = await orderAtTheLine();
+    await asPlanner((tx) =>
+      insertDeviation(tx, home(), { orderId, orderLineId: binderLine.id, limitValue: '800' }),
+    );
+    expect(await refusalOf(dispense(take('700.5')))).toMatchObject({
+      fields: [{ field: 'consumed.0.quantity' }],
+    });
+    await expectNothingPosted();
+  });
+
+  it('#1504 refuses stock at another place', async () => {
     const { take } = await orderAtTheLine();
     const elsewhere: ProductionPorts = {
       ...wired.ports,
@@ -343,12 +366,36 @@ describe('dispensing against an order line', () => {
       code: 'WRITE-001',
       fields: [{ field: 'stockKeyId', message: expect.stringContaining('production place') }],
     });
-    const gone = take('10', { stockKeyId: uuidv7() });
-    expect(await refusalOf(dispense(gone))).toMatchObject({
+    await expectNothingPosted();
+  });
+
+  it.each([
+    ['that nobody knows', (stock: StockRecord) => ({ ...stock, id: uuidv7() })],
+    ['of another branch', (stock: StockRecord) => ({ ...stock, branchId: otherBranch() })],
+  ])('#1504 refuses stock %s', async (_case, change) => {
+    const { take } = await orderAtTheLine();
+    const changed: ProductionPorts = {
+      ...wired.ports,
+      lookupStock: async (tx, ids) => {
+        const found = [...(await wired.ports.lookupStock(tx, ids)).values()].map(change);
+        return new Map(found.map((stock) => [stock.id, stock]));
+      },
+    };
+    expect(await refusalOf(dispense(take('10'), changed))).toMatchObject({
       code: 'WRITE-001',
       fields: [{ field: 'stockKeyId' }],
     });
     await expectNothingPosted();
+  });
+
+  it('#1504 takes ids in capitals too', async () => {
+    const { binderLine, stockKeyId, take } = await orderAtTheLine();
+    const capitals = {
+      orderLineId: binderLine.id.toUpperCase(),
+      stockKeyId: stockKeyId.toUpperCase(),
+    };
+    const { data: dispensed } = await dispense(take('10', capitals));
+    expect(dispensed.orderLineId).toBe(binderLine.id);
   });
 
   it('#1504 converts grams exactly, and refuses a weight that inventory would round', async () => {

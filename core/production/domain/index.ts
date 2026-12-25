@@ -3,7 +3,13 @@ export { permissions } from './permissions';
 export { recipeBasisProblems, type LineOnBasis } from './recipe-basis';
 export { scaleRecipe } from './scale-recipe';
 export { judgeMove, judgePosting } from './order-status';
-export { judgeDispensing, judgeFinish, lineLimits, type JudgedLine } from './judge-dispensing';
+export {
+  judgeDispensing,
+  judgeFinish,
+  lineLimits,
+  totalWith,
+  type JudgedLine,
+} from './judge-dispensing';
 export { comparePackingUse, yieldOf } from './yield-and-loss';
 export { exactBaseQuantity } from './exact-base-quantity';
 export { mayPublish } from './publisher-rule';

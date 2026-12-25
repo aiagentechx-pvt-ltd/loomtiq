@@ -96,8 +96,8 @@ function judgeStock(stock: StockToDispense, today: string): DispensingRefusal | 
   return null;
 }
 
-/** Not `addQuantity`: that rounds to the decimals of the unit, and knows no unit of the tenant's own. */
-function totalWith(dispensed: Quantity, quantity: Quantity): Quantity {
+/** The total with one more dispensing. Not `addQuantity`: that rounds to the decimals of the unit, and knows no unit of the tenant's own. */
+export function totalWith(dispensed: Quantity, quantity: Quantity): Quantity {
   assertSameUnit(dispensed.unit, quantity.unit);
   return { value: addDecimal(dispensed.value, quantity.value), unit: dispensed.unit };
 }

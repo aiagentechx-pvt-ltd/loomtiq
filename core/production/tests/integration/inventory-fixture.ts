@@ -178,10 +178,19 @@ async function holdMaterialRequest(tx: AppDatabase, requestId: string): Promise<
 async function lookupStock(tx: AppDatabase, stockKeyIds: readonly string[]) {
   const lines = await describeStockLines(tx, readPorts, stockKeyIds);
   return new Map(
-    lines.map(({ stockKeyId: id, branchId, item, variant, location, status, lot }) => {
-      const what = { itemId: item.id, variantId: variant?.id ?? null, placeId: location.id };
-      const lotOf = { lotId: lot?.id ?? null, lotCode: lot?.code ?? null, expiresOn: null };
-      return [id, { id, branchId, ...what, status, ...lotOf } satisfies StockRecord];
+    lines.map(({ stockKeyId, branchId, item, variant, location, status, lot }) => {
+      const stock: StockRecord = {
+        id: stockKeyId,
+        branchId,
+        itemId: item.id,
+        variantId: variant?.id ?? null,
+        placeId: location.id,
+        status,
+        lotId: lot?.id ?? null,
+        lotCode: lot?.code ?? null,
+        expiresOn: null,
+      };
+      return [stockKeyId, stock];
     }),
   );
 }
