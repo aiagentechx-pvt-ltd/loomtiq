@@ -26,6 +26,8 @@ export const qualityMessages = {
   stockKeyAndStockKeys: 'Name one stock key or a list of stock keys, not both.',
   stockKeysRepeat: 'A stock key appears once in a request.',
   stockKeyUnitDiffers: 'A stock key is in the unit of the lot.',
+  stockKeyLotMissing: 'State the lot of every stock key, or of none.',
+  lotIsNotTheStockKeysLot: 'All the stock keys are of one lot. Name that lot.',
   receiptFilterIncomplete: "Give the receipt's module, type and id together.",
 } as const;
 
@@ -84,6 +86,8 @@ export const inspectionLotSchema = z.object({
 export const requestStockKeySchema = z.object({
   stockKeyId: reference,
   handlingUnitCode: reference,
+  /** The lot of this unit's stock. Absent when its item is not tracked by lot. */
+  lotCode: reference.optional(),
   /** In the lot's unit. The keys add up to the lot quantity; the command checks that with exact decimals. */
   quantity: positiveQuantity,
 });
@@ -98,6 +102,33 @@ export const qualityStockKeyErrors = {
     message: 'This stock is already under inspection by another request.',
   },
 } as const;
+
+/** The stock keys state a lot each or none does; when they share one lot, the request names it. */
+function checkStockKeyLots(
+  command: {
+    lot: { lotCode: string };
+    stockKeys: readonly z.infer<typeof requestStockKeySchema>[];
+  },
+  context: z.RefinementCtx,
+): void {
+  const lotCodes = new Set(command.stockKeys.map((key) => key.lotCode));
+  if (lotCodes.size > 1 && lotCodes.has(undefined)) {
+    context.addIssue({
+      code: 'custom',
+      message: qualityMessages.stockKeyLotMissing,
+      path: ['stockKeys'],
+    });
+    return;
+  }
+  const [onlyLot] = lotCodes;
+  if (lotCodes.size === 1 && onlyLot !== undefined && onlyLot !== command.lot.lotCode) {
+    context.addIssue({
+      code: 'custom',
+      message: qualityMessages.lotIsNotTheStockKeysLot,
+      path: ['lot', 'lotCode'],
+    });
+  }
+}
 
 export const createInspectionRequestSchema = z
   .object({
@@ -145,6 +176,7 @@ export const createInspectionRequestSchema = z
         path: ['stockKeys'],
       });
     }
+    checkStockKeyLots(command, context);
     const seenKeys = new Set<string>();
     command.stockKeys.forEach((key, index) => {
       if (seenKeys.has(key.stockKeyId)) {
@@ -241,6 +273,13 @@ export const requestReceiptResultSchema = z.object({
 
 export type RequestReceiptResult = z.infer<typeof requestReceiptResultSchema>;
 
+/** One lot of a request that covers several, with the handling units that hold it. */
+const requestLotSchema = z.object({
+  code: z.string(),
+  quantity: quantitySchema,
+  handlingUnitCodes: z.array(z.string()).min(1),
+});
+
 export const worklistRowSchema = z.object({
   requestId: id,
   number: z.string(),
@@ -253,6 +292,11 @@ export const worklistRowSchema = z.object({
   variant: variantRef.nullable(),
   supplier: namedRef.nullable(),
   lot: z.object({ code: z.string(), quantity: quantitySchema }),
+  /**
+   * Every lot the request covers. Absent when it covers one lot or its item is not tracked by lot:
+   * then `lot.code` says it. When present, `lot.code` is the receipt's number and line, not a lot.
+   */
+  lots: z.array(requestLotSchema).min(2).optional(),
   dueDate: z.iso.date().nullable(),
   /** Decided by the server from the branch business date. */
   isOverdue: z.boolean(),
