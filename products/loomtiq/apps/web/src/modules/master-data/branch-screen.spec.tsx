@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import {
   branchAlreadyExists,
@@ -7,7 +7,13 @@ import {
   type BranchCompanyOption,
 } from '@loomtiq/contracts';
 import { en, UiKitProvider } from '@loomtiq/ui/shell';
-import { BranchForm, BranchList, MemoryBranchApi, type BranchApi } from '@loomtiq/org/ui';
+import {
+  BranchForm,
+  BranchList,
+  MemoryBranchApi,
+  type BranchApi,
+  type BranchFormProps,
+} from '@loomtiq/org/ui';
 import { settleFile, settleGrid, stubGridViewport } from '../../test/grid-layout';
 
 beforeAll(() => {
@@ -76,6 +82,22 @@ function renderList(api: BranchApi, companyId: string | null) {
         companyOptions={[metals, packaging]}
         onCompanyChange={() => undefined}
         onEdit={() => undefined}
+      />
+    </UiKitProvider>,
+  );
+}
+
+function renderBranch(props: Partial<BranchFormProps> = {}) {
+  const companies = [metals, packaging];
+  return render(
+    <UiKitProvider timeZone="Asia/Kolkata">
+      <BranchForm
+        api={new MemoryBranchApi([demo], companies)}
+        code={demo.code}
+        canSave
+        canEdit
+        companyOptions={companies}
+        {...props}
       />
     </UiKitProvider>,
   );
@@ -217,5 +239,36 @@ describe('branch screen', () => {
       }
       expect(loaded.data.companyId).toBe(packaging.id);
     });
+  });
+
+  it('#1736 TC1 offers no move while the branch has unsaved changes, and says why', async () => {
+    renderBranch();
+    const name = await screen.findByRole('textbox', { name: /^Name/ });
+    const move = screen.getByRole('button', { name: 'Move to another company' });
+    expect(screen.queryByText(en['branch.move.unsaved'])).toBeNull();
+
+    fireEvent.change(name, { target: { value: 'Changed name' } });
+
+    expect(await screen.findByText(en['branch.move.unsaved'])).toBeInTheDocument();
+    expect(move).toBeDisabled();
+    fireEvent.change(name, { target: { value: demo.name } });
+    await waitFor(() => {
+      expect(move).toBeEnabled();
+    });
+  });
+
+  it('#1736 TC3 shows the marked field when the question is answered with Save', async () => {
+    const heard = { onLeavingStay: vi.fn(), onLeavingLeave: vi.fn() };
+    renderBranch({ ...heard, leaving: true });
+    const question = await screen.findByRole('dialog', { name: 'Unsaved changes' });
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: '' } });
+
+    fireEvent.click(within(question).getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => {
+      expect(heard.onLeavingStay).toHaveBeenCalledOnce();
+    });
+    expect(heard.onLeavingLeave).not.toHaveBeenCalled();
+    expect(screen.getByLabelText(/^Name/)).toBeInvalid();
   });
 });
