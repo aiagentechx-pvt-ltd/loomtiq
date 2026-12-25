@@ -6,7 +6,9 @@ export const UPLOAD_TIMEOUT_MS = 120_000;
 /** The code of the refusal of a file above the caller's limit. The kit raises it: the server is not asked. */
 export const FILE_TOO_LARGE_CODE = 'file_too_large';
 
-const UPLOADS_PATH = '/files/uploads';
+/** The API serves its routes under this version. A ticket's path comes without it. */
+export const API_VERSION_PATH = '/v1';
+const UPLOADS_PATH = `${API_VERSION_PATH}/files/uploads`;
 const HTTP_BAD_REQUEST = 400;
 const HTTP_NOT_FOUND = 404;
 /** The server says that this upload has no file. Any other failure leaves it open, a 409 included. */

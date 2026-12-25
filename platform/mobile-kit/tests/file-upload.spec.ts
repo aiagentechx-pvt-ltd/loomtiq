@@ -50,6 +50,7 @@ function fileServer({ bytes = [], completes = [], storeUrl }: FileServer = {}) {
       return (completes.shift() ?? done(url.split('/').at(-2) ?? ''))();
     }
     tickets += 1;
+    // As the API sends it: without the version its routes are served under.
     const ownUrl = `/files/uploads/upload-${tickets}/content?token=${UPLOAD_TOKEN}`;
     return answer(200, {
       ['data']: {
@@ -83,9 +84,9 @@ describe('file upload', () => {
     const photo = newPhoto();
     expect(await api.upload(photo, rules)).toEqual({ attachmentId: 'upload-1' });
     expect(steps(requests)).toEqual([
-      'POST /files/uploads',
-      'PUT /files/uploads/upload-1/content',
-      'POST /files/uploads/upload-1/complete',
+      'POST /v1/files/uploads',
+      'PUT /v1/files/uploads/upload-1/content',
+      'POST /v1/files/uploads/upload-1/complete',
     ]);
     expect(requests[0]?.init?.body).toBe(
       JSON.stringify({ name: 'photo.jpg', contentType: 'image/jpeg', size: 3 }),
@@ -101,7 +102,7 @@ describe('file upload', () => {
     const photo = newPhoto();
     expect((await failureOf(api.upload(photo, rules))).kind).toBe('unreachable');
     expect(await api.upload(photo, rules)).toEqual({ attachmentId: 'upload-1' });
-    expect(steps(requests).slice(3)).toEqual(['POST /files/uploads/upload-1/complete']);
+    expect(steps(requests).slice(3)).toEqual(['POST /v1/files/uploads/upload-1/complete']);
   });
 
   it('#1778 TC3 uploads once when the answer to the bytes was lost', async () => {
@@ -109,7 +110,7 @@ describe('file upload', () => {
     const photo = newPhoto();
     expect((await failureOf(api.upload(photo, rules))).kind).toBe('unreachable');
     expect(await api.upload(photo, rules)).toEqual({ attachmentId: 'upload-1' });
-    expect(steps(requests).slice(2)).toEqual(['POST /files/uploads/upload-1/complete']);
+    expect(steps(requests).slice(2)).toEqual(['POST /v1/files/uploads/upload-1/complete']);
   });
 
   it.each([400, 404])(
@@ -123,9 +124,9 @@ describe('file upload', () => {
       await failureOf(api.upload(photo, rules));
       expect(await api.upload(photo, rules)).toEqual({ attachmentId: 'upload-2' });
       expect(steps(requests).slice(3)).toEqual([
-        'POST /files/uploads',
-        'PUT /files/uploads/upload-2/content',
-        'POST /files/uploads/upload-2/complete',
+        'POST /v1/files/uploads',
+        'PUT /v1/files/uploads/upload-2/content',
+        'POST /v1/files/uploads/upload-2/complete',
       ]);
     },
   );

@@ -3,6 +3,7 @@ import { SignInError, SignInErrorCode } from '../sign-in/sign-in-error';
 import { withTimeLimit } from '../time-limit';
 import { FieldApiError, FieldApiErrorKind } from './field-api-error';
 import {
+  API_VERSION_PATH,
   createFileUpload,
   UPLOAD_TIMEOUT_MS,
   type BytesRequest,
@@ -106,12 +107,12 @@ function sendBytes(input: FieldApiInput, request: BytesRequest): Promise<void> {
 }
 
 function sendToApi(input: FieldApiInput, request: BytesRequest): Promise<void> {
-  const { url: path, method, headers, bytes } = request;
+  const { url, method, headers, bytes } = request;
   return withTimeLimit(
     UPLOAD_TIMEOUT_MS,
     async (signal) => {
       const response = await call(input, {
-        path,
+        path: `${API_VERSION_PATH}${url}`,
         name: UPLOAD_NAME,
         method,
         headers,
