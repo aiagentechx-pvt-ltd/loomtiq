@@ -16,8 +16,9 @@ describe('the pack topic stock-health', () => {
   });
 
   it('#1784 TC1 accepts one open band, and a pack that calls no stock old', () => {
-    const oneBand = { ageBands: [{ ...young, lastDay: undefined }], idleDayChoices: [90] };
-    expect(stockHealthPackSchema.safeParse(JSON.parse(JSON.stringify(oneBand))).success).toBe(true);
+    const onlyBand = { messageKey: young.messageKey, firstDay: 0 };
+    const oneBand = { ageBands: [onlyBand], idleDayChoices: [90] };
+    expect(stockHealthPackSchema.parse(oneBand)).toEqual(oneBand);
   });
 
   it.each([
@@ -57,7 +58,7 @@ describe('the pack topic stock-health', () => {
       path: 'ageBands.1.lastDay',
       words: ['pack.sample.age.middle', 'no last day'],
     },
-  ])('#1784 TC2 refuses a gap or an overlap: $fault', ({ ageBands, path, words }) => {
+  ])('#1784 TC2 refuses age bands with $fault', ({ ageBands, path, words }) => {
     const [issue] = issuesOf({ ageBands }) ?? [];
 
     expect(issue?.path).toBe(path);
@@ -70,6 +71,12 @@ describe('the pack topic stock-health', () => {
         path: 'oldAfterDays',
         message: 'Stock counts as old after day 90, and no age band ends on that day.',
       },
+    ]);
+  });
+
+  it('#1784 TC2 refuses a misspelt field, which would read as no old stock', () => {
+    expect(issuesOf({ oldAfterDay: 180 })).toEqual([
+      { path: '', message: expect.stringContaining('"oldAfterDay"') },
     ]);
   });
 
