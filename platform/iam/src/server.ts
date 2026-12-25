@@ -26,6 +26,7 @@ import type { Iam } from './login.js';
 import { migrateIam } from './migrate.js';
 import { seedDevIdentity } from './seed.js';
 import { renderSignInPage } from './sign-in-page.js';
+import { renderRefusedPage } from './sign-in-refused-page.js';
 import { createAuth } from './auth.js';
 
 export type HttpServerOptions = {
@@ -53,6 +54,7 @@ export function createHttpServer(
     trustedProxyHops: options.trustedProxyHops,
     environment: options.environment,
   });
+  const refusePageLoad = createPageRefusal(options);
   const isPageWithinLimit = createClientLimit(options.trustedProxyHops, PAGE_LOADS_PER_WINDOW);
   return createServer((req, res) => {
     const url = URL.parse(req.url ?? '/', 'http://127.0.0.1');
@@ -67,8 +69,7 @@ export function createHttpServer(
     }
     if (req.method === 'GET' && url.pathname === '/sign-in') {
       if (!isPageWithinLimit(req)) {
-        res.setHeader('retry-after', String(CLIENT_LIMIT_WINDOW_SECONDS));
-        sendError(res, 429, 'rate_limited');
+        refusePageLoad(res);
         return;
       }
       void sendSignIn(db, req.headers.host, req.headers.cookie, options, res);
@@ -155,6 +156,21 @@ function sendError(res: ServerResponse, status: number, error: string): void {
     'cache-control': 'no-store',
   });
   res.end(JSON.stringify({ error }));
+}
+
+/** Answers a page load past the limit. The page is built once, so that a refusal costs next to nothing. */
+function createPageRefusal(
+  options: Pick<HttpServerOptions, 'displayName' | 'signInBrand'>,
+): (res: ServerResponse) => void {
+  const page = renderRefusedPage({ product: options.displayName, brand: options.signInBrand });
+  return (res) => {
+    res.writeHead(429, {
+      'content-type': 'text/html; charset=utf-8',
+      'cache-control': 'no-store',
+      'retry-after': String(CLIENT_LIMIT_WINDOW_SECONDS),
+    });
+    res.end(page);
+  };
 }
 
 /** The sign-in page belongs to a customer. An unknown host gets the same not-found as an unknown path. */

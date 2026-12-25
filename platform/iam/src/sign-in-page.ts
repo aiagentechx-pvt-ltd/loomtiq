@@ -88,7 +88,7 @@ const baseText = {
 const json = (value: unknown) =>
   JSON.stringify(value).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026');
 
-const escape = (value: string) =>
+export const escape = (value: string) =>
   value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 const alertIcon = `<svg class="banner-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>`;
@@ -301,7 +301,8 @@ const formCss = `
     }
 `;
 
-const css = `${brandPanelCss}${formCss}`;
+/** The styles of the page, also for the one that `sign-in-refused-page.ts` renders. */
+export const signInPageCss = `${brandPanelCss}${formCss}`;
 
 const script = `
     const t = JSON.parse(document.querySelector('#text').textContent);
@@ -589,7 +590,7 @@ export function renderSignInPage(options: SignInPageOptions): string {
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="color-scheme" content="light dark" />
   <title>${escape(text.signIn)} · ${escape(text.product)}</title>
-  <style>${css}  </style>
+  <style>${signInPageCss}  </style>
 </head>
 <body>
   <div class="shell">

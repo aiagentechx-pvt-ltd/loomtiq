@@ -250,6 +250,9 @@ describe('sign-in page back end (integration)', () => {
       }
       expect(last).toBe(429);
       const limited = await info(hostA, from(7));
+      // #1686 TC4: the endpoint keeps answering JSON.
+      expect(limited.body).toEqual({ error: 'rate_limited' });
+      expect(limited.headers['content-type']).toEqual(['application/json; charset=utf-8']);
       expect(limited.headers['cache-control']).toEqual(['no-store']);
       expect(limited.headers.vary).toEqual(['Host']);
       expect(limited.headers['retry-after']).toEqual(['60']);
@@ -277,7 +280,9 @@ describe('sign-in page back end (integration)', () => {
       try {
         const refused = await pageFrom('198.51.100.21');
         expect(refused.status).toBe(429);
-        expect(refused.body).toEqual({ error: 'rate_limited' });
+        // #1686 TC1: a page a person can read, not JSON.
+        expect(refused.headers['content-type']).toEqual(['text/html; charset=utf-8']);
+        expect(refused.text).toContain('Wait a minute, then try again.');
         expect(refused.headers['retry-after']).toEqual(['60']);
         expect(refused.headers['cache-control']).toEqual(['no-store']);
         expect(read).not.toHaveBeenCalled();
