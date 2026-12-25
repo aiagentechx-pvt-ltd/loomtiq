@@ -446,6 +446,6 @@ describe('route catalogue', () => {
       ['purchasing/supplier/packing-list', false, 'purchasing/supplier'],
       ['purchasing/supplier/gate-pass/*', true, 'purchasing/supplier'],
     ]);
-    expect(webRoutes.slice(-4)).toEqual(supplierRoutes);
+    expect(webRoutes.slice(-supplierRoutes.length)).toEqual(supplierRoutes);
   });
 });

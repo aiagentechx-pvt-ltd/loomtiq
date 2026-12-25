@@ -67,7 +67,7 @@ describe('supplier portal pages', () => {
     expect(await screen.findByText('New packing list for First Supplier')).toBeInTheDocument();
   });
 
-  it('#1817 TC1 opens an order for a supplier from its home, and leads back', async () => {
+  it('#1817 TC1 opens an order for a supplier from its home, with a crumb to the home', async () => {
     asSupplier();
     renderAt('/purchasing/supplier');
     fireEvent.click(await screen.findByRole('button', { name: 'PO-00001' }));
