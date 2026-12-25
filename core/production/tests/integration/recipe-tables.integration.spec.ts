@@ -9,6 +9,7 @@ import {
   insertOutput,
   insertRecipe,
   insertVersion,
+  otherTenant,
   type NewLine,
   type NewOutput,
   type NewVersion,
@@ -160,10 +161,7 @@ describe('production recipe tables', () => {
 
   it('#1489 TC3 refuses a version of a recipe of another tenant', async () => {
     const recipeId = await asAuthor((tx) => insertRecipe(tx, home()));
-    const other = database.fixture.tenants[1];
-    if (!other) {
-      throw new Error('the fixture needs two tenants');
-    }
+    const other = otherTenant();
     await expectPostgres(FOREIGN_KEY_VIOLATION, () =>
       asUser(database, other.users.corporate, (tx) => insertVersion(tx, other, { recipeId })),
     );

@@ -13,7 +13,15 @@ export function home(): SeededTenant {
   return tenant;
 }
 
-function stampOf(tenant: SeededTenant) {
+export function otherTenant(): SeededTenant {
+  const tenant = database.fixture.tenants[1];
+  if (!tenant) {
+    throw new Error('the fixture needs two tenants');
+  }
+  return tenant;
+}
+
+export function stampOf(tenant: SeededTenant) {
   return stampInsert({
     tenantId: tenant.id,
     actorId: tenant.users.corporate.id,

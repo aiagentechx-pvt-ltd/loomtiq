@@ -22,6 +22,7 @@
             "platform-db",
             "platform-decimal",
             "platform-quantity",
+            "platform-tenancy",
             "core-contracts"
           ],
           "target": "build"

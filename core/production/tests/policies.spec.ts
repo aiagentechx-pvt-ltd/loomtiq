@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { getTableColumns } from 'drizzle-orm';
 import { standardColumns } from '@loomtiq/db';
 import { rowLevelSecuritySql } from '@loomtiq/tenancy';
+import { productionOrder, productionOrderLine } from '../infra/order-schema';
 import { recipe, recipeLine, recipeOutput, recipeVersion } from '../infra/schema';
 
 const infra = join(process.cwd(), 'infra');
@@ -12,6 +13,11 @@ const tenantTables = {
   recipe_line: recipeLine,
   recipe_output: recipeOutput,
 };
+const branchTables = {
+  production_order: productionOrder,
+  production_order_line: productionOrderLine,
+};
+const tables = { ...tenantTables, ...branchTables };
 
 const sourcesIn = (folder: string, suffix: string) =>
   readdirSync(folder)
@@ -29,8 +35,17 @@ describe('production tables', () => {
     },
   );
 
-  it.each(Object.entries(tenantTables))(
-    '#1489 TC1 gives %s the standard columns',
+  it.each(Object.keys(branchTables))(
+    '#1490 TC1 forces the branch policy of platform/tenancy on %s',
+    (table) => {
+      expect(sourcesIn(join(infra, 'migrations'), '.sql')).toContain(
+        rowLevelSecuritySql({ schema: 'production', table, ownership: 'branch' }),
+      );
+    },
+  );
+
+  it.each(Object.entries(tables))(
+    '#1489 TC1 and #1490 TC1 give %s the standard columns',
     (_name, table) => {
       expect(Object.keys(getTableColumns(table))).toEqual(
         expect.arrayContaining(Object.keys(standardColumns())),
@@ -40,6 +55,6 @@ describe('production tables', () => {
 
   it('#1489 TC1 lists every table the schema declares', () => {
     const declared = sourcesIn(infra, 'schema.ts').matchAll(/production\.table\(\s*'([a-z_]+)'/g);
-    expect([...declared].map((match) => match[1]).sort()).toEqual(Object.keys(tenantTables).sort());
+    expect([...declared].map((match) => match[1]).sort()).toEqual(Object.keys(tables).sort());
   });
 });
