@@ -191,6 +191,7 @@ Both need an order that is released or in progress, and a line that is not finis
   - Its source document is the order, with the first movement line that it covers, because an order reports the same output again: in parts, or after an adjustment.
   - It asks for all that its stock keys hold, not only for what this report added. After an adjustment the earlier part is still there.
   - A lot that quality asked to adjust stays held without a request until the next report of that lot. That report also asks for the rest of the lot: its other handling units join the request, and loose stock at another place gets a request of its own, with that stock key added to the name of the line.
+  - Two limits. The rest of an item without lots is not found, because nothing tells it from the stock of another order: put more of it into the same stock keys. And a request takes 500 handling units, so an adjusted lot of more than that cannot be reported again.
   - While a request is open, nothing can be added to its stock keys: not to its handling units, nor loose stock of the lot at the same place. Quality refuses it with `stock_key_under_inspection`, shown at the output lines of that lot with the number of the open request, and nothing is posted.
 - Packed pieces are refused. Packing comes in a later task, before a host calls this command.
 - The caller needs `production.output.save`, inventory's `inventory.production.save`, and `quality.request.save` for output that must be inspected.

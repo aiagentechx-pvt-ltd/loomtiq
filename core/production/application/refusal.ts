@@ -97,6 +97,9 @@ export class ProductionRefusal extends WriteError {
 
 /** A refusal of another module, shown at the fields of this request that caused it. Its code and its words stay. */
 export class RefusalAtFields extends WriteError {
+  /** A module may give a refusal another status than its code has. */
+  override readonly status: number;
+
   constructor(
     private readonly refused: WriteError,
     fields: readonly string[],
@@ -107,6 +110,7 @@ export class RefusalAtFields extends WriteError {
       ),
       cause: refused,
     });
+    this.status = refused.status;
     this.name = 'RefusalAtFields';
   }
 
