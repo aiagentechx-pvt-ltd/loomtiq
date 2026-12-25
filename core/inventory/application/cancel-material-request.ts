@@ -23,7 +23,7 @@ import {
 } from '../infra/material-request-repository';
 import { findReleasableReservationsOfRequest } from '../infra/reservation-repository';
 import { refuse, refuseWith } from './line-support';
-import { isOpen, releaseOpenReservations } from './release-reservations';
+import { isOpen, releaseOpenReservations, type ReleasedReservation } from './release-reservations';
 
 const REQUEST_OPEN_STATE = 'open';
 
@@ -33,7 +33,7 @@ export interface CancelMaterialRequestFactoryInput {
 }
 
 /** The version the client read is not the stored one. */
-function versionConflict(current: MaterialRequestRecord): WriteError {
+export function versionConflict(current: MaterialRequestRecord): WriteError {
   return new WriteError(WriteErrorCode.conflict, writeErrorMessage(WriteErrorCode.conflict), {
     conflict: {
       version: current.version,
@@ -44,21 +44,38 @@ function versionConflict(current: MaterialRequestRecord): WriteError {
   });
 }
 
-/** Lets go of every open reservation of the request's lines; returns the audited rows. */
-async function releaseHeldBy(
+/** The request, locked: of the branch, still open, and at the version the caller read. */
+export async function lockOpenRequestAt(
+  tx: AppDatabase,
+  read: { readonly requestId: string; readonly branchId: string; readonly version: number },
+): Promise<MaterialRequestRecord> {
+  const [request] = await lockMaterialRequests(tx, [read.requestId]);
+  if (!request || request.branchId !== read.branchId) {
+    throw new WriteError(WriteErrorCode.notFound, writeErrorMessage(WriteErrorCode.notFound));
+  }
+  if (request.state !== REQUEST_OPEN_STATE) {
+    refuseWith(materialRequestErrors.requestNotOpen, 'materialRequestId', request.state);
+  }
+  if (request.version !== read.version) {
+    throw versionConflict(request);
+  }
+  return request;
+}
+
+/** Lets go of every open reservation of the request's lines. */
+export async function releaseHeldBy(
   tx: AppDatabase,
   held: { request: MaterialRequestRecord; reasonCode: string; stamp: WriteStamp },
-): Promise<AuditedRow[]> {
+): Promise<{ released: ReleasedReservation[]; auditedRows: AuditedRow[] }> {
   const { request, reasonCode, stamp } = held;
   const found = await findReleasableReservationsOfRequest(tx, request.id);
-  const { auditedRows } = await releaseOpenReservations(tx, {
+  return releaseOpenReservations(tx, {
     stamp,
     reasonCode,
     branchId: request.branchId,
     reservations: found.filter(isOpen),
     conflictField: 'materialRequestId',
   });
-  return auditedRows;
 }
 
 function cancelledRowOf(request: MaterialRequestRecord, reasonCode: string): AuditedRow {
@@ -89,17 +106,12 @@ export function cancelMaterialRequestCommand(
       if (!scope.branchIds.includes(factory.branchId)) {
         refuse('branch', 'The branch is outside your scope.', factory.branchId);
       }
-      const [request] = await lockMaterialRequests(tx, [input.materialRequestId]);
-      if (!request || request.branchId !== factory.branchId) {
-        throw new WriteError(WriteErrorCode.notFound, writeErrorMessage(WriteErrorCode.notFound));
-      }
-      if (request.state !== REQUEST_OPEN_STATE) {
-        refuseWith(materialRequestErrors.requestNotOpen, 'materialRequestId', request.state);
-      }
-      if (request.version !== input.expectedVersion) {
-        throw versionConflict(request);
-      }
-      const releasedRows = await releaseHeldBy(tx, {
+      const request = await lockOpenRequestAt(tx, {
+        requestId: input.materialRequestId,
+        branchId: factory.branchId,
+        version: input.expectedVersion,
+      });
+      const { auditedRows: releasedRows } = await releaseHeldBy(tx, {
         request,
         reasonCode: input.reasonCode,
         stamp,

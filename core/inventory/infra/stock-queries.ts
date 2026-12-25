@@ -365,6 +365,20 @@ export interface StockKeyPlaceRow {
   locationType: string;
 }
 
+/** Runs a query over any number of ids, one statement per chunk; no statement for no ids. */
+async function queryInChunks<Row>(
+  stockKeyIds: readonly string[],
+  queryChunk: (chunk: string[]) => Promise<Row[]>,
+): Promise<Row[]> {
+  const rows: Row[] = [];
+  for (let start = 0; start < stockKeyIds.length; start += MAX_STOCK_KEYS_PER_STATEMENT) {
+    rows.push(
+      ...(await queryChunk(stockKeyIds.slice(start, start + MAX_STOCK_KEYS_PER_STATEMENT))),
+    );
+  }
+  return rows;
+}
+
 /**
  * The place each of the given stock keys sits in, one statement per chunk of ids; an unknown key
  * has no row.
@@ -373,12 +387,7 @@ export async function queryStockKeyPlaces(
   tx: AppDatabase,
   stockKeyIds: readonly string[],
 ): Promise<StockKeyPlaceRow[]> {
-  const places: StockKeyPlaceRow[] = [];
-  for (let start = 0; start < stockKeyIds.length; start += MAX_STOCK_KEYS_PER_STATEMENT) {
-    const chunk = stockKeyIds.slice(start, start + MAX_STOCK_KEYS_PER_STATEMENT);
-    places.push(...(await queryPlacesOfChunk(tx, chunk)));
-  }
-  return places;
+  return queryInChunks(stockKeyIds, (chunk) => queryPlacesOfChunk(tx, chunk));
 }
 
 function queryPlacesOfChunk(tx: AppDatabase, stockKeyIds: string[]): Promise<StockKeyPlaceRow[]> {
@@ -396,4 +405,39 @@ function queryPlacesOfChunk(tx: AppDatabase, stockKeyIds: string[]): Promise<Sto
       and(eq(location.tenantId, stockKey.tenantId), eq(location.id, stockKey.locationId)),
     )
     .where(inArray(stockKey.id, stockKeyIds));
+}
+
+export interface StockKeyTrackingRow {
+  stockKeyId: string;
+  lotId: string | null;
+  handlingUnitId: string | null;
+  handlingUnitTypeKey: string | null;
+}
+
+/**
+ * The lot and handling unit on each of the given stock keys, one statement per chunk of ids; an
+ * unknown key has no row.
+ */
+export async function queryStockKeyTracking(
+  tx: AppDatabase,
+  stockKeyIds: readonly string[],
+): Promise<StockKeyTrackingRow[]> {
+  return queryInChunks(stockKeyIds, (chunk) =>
+    tx
+      .select({
+        stockKeyId: stockKey.id,
+        lotId: stockKey.lotId,
+        handlingUnitId: stockKey.handlingUnitId,
+        handlingUnitTypeKey: handlingUnit.typeKey,
+      })
+      .from(stockKey)
+      .leftJoin(
+        handlingUnit,
+        and(
+          eq(handlingUnit.tenantId, stockKey.tenantId),
+          eq(handlingUnit.id, stockKey.handlingUnitId),
+        ),
+      )
+      .where(inArray(stockKey.id, chunk)),
+  );
 }

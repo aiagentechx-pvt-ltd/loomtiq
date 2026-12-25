@@ -7,6 +7,7 @@ import { type CommandSession } from '@loomtiq/write';
 import { z } from 'zod';
 import { locationTypeSchema } from '../domain/location-type';
 import { checkMovementLine, coreMovementTypes, type MovementType } from '../domain/movement-type';
+import { producedStatusReason } from '../domain/receipt-status';
 import type { StockKeyDimensions } from '../domain/stock-key';
 import type { StoredHandlingUnit } from '../infra/handling-unit-repository';
 import { ensureVirtualLocation } from '../infra/location-repository';
@@ -22,6 +23,7 @@ import {
 } from './create-stock';
 import { lockAndReadUnitContents } from './handling-unit-contents';
 import { lineUnitOf, type LineUnit } from './inbound-handling-units';
+import { lotIdOf, type MadeLot } from './inbound-lots';
 import { baseQuantityOf } from './line-support';
 import {
   addingStep,
@@ -36,7 +38,7 @@ import {
   namedUnitIds,
   refuseProducedIntoUnitsElsewhereOrFull,
   refuseTooPreciseProduction,
-  resolveProducedUnits,
+  resolveProducedLotsAndUnits,
 } from './production-units';
 
 const PRODUCTION_KEY = 'production';
@@ -144,10 +146,11 @@ function prepareProducedLine(
     outputLocationId: string;
     type: MovementType;
     lookups: PostingLookups;
+    lotId: string | null;
     unit: LineUnit;
   },
 ): ProducedDraft {
-  const { line, commandIndex, ledgerIndex, outputLocationId, type, lookups, unit } = placed;
+  const { line, commandIndex, ledgerIndex, outputLocationId, type, lookups, lotId, unit } = placed;
   const field = `produced.${commandIndex}`;
   const item = lookups.activeItem(line.itemId, field);
   const target = lookups.branchTargetLocation({
@@ -174,11 +177,11 @@ function prepareProducedLine(
     item,
     quantity: line.quantity,
     variantId: line.variantId,
-    lotId: null,
+    lotId,
     handlingUnitId: unit?.id ?? null,
     branchId: context.branchId,
     status,
-    statusReason: null,
+    statusReason: producedStatusReason(line),
     fromLocationId: outputLocationId,
     toLocationId: target.id,
   });
@@ -192,6 +195,7 @@ async function prepareProductionLines(
     consumptionLocationId: string;
     outputLocationId: string;
     type: MovementType;
+    lotIds: readonly (string | null)[];
     units: readonly LineUnit[];
   },
 ): Promise<{ consumed: ConsumedDraft[]; produced: ProducedDraft[] }> {
@@ -219,6 +223,7 @@ async function prepareProductionLines(
       outputLocationId: places.outputLocationId,
       type: places.type,
       lookups,
+      lotId: lotIdOf(places.lotIds, commandIndex),
       unit: lineUnitOf(places.units, commandIndex),
     }),
   );
@@ -277,7 +282,7 @@ async function storeProductionLedger(
     consumed: readonly PreparedConsumed[];
     produced: readonly PreparedProduced[];
   },
-): Promise<Omit<PostedProduction, 'unitsMade'>> {
+): Promise<Omit<PostedProduction, 'lotsMade' | 'unitsMade'>> {
   const ledgerMoves: PreparedMove[] = [
     ...written.consumed,
     ...written.produced.map((entry) => ({
@@ -334,6 +339,7 @@ export interface PostedProduction {
   readonly lineIds: string[];
   readonly consumed: ProductionResult['consumed'];
   readonly produced: ProductionResult['produced'];
+  readonly lotsMade: readonly MadeLot[];
   readonly unitsMade: readonly StoredHandlingUnit[];
 }
 
@@ -359,14 +365,15 @@ export async function postProduction(
       field: `produced.${index}`,
     })),
   );
-  const { units, unitsMade } = await resolveProducedUnits(session, context);
+  const resolved = await resolveProducedLotsAndUnits(session, context);
   const drafts = await prepareProductionLines(session, context, {
     consumptionLocationId,
     outputLocationId,
     type,
-    units,
+    lotIds: resolved.lotIds,
+    units: resolved.units,
   });
-  const trees = await lockAndReadUnitContents(session.tx, namedUnitIds(units));
+  const trees = await lockAndReadUnitContents(session.tx, namedUnitIds(resolved.units));
   const prepared = await finishProductionLines(session, drafts);
   refuseProducedIntoUnitsElsewhereOrFull(trees, prepared, {
     consumptionLocationId,
@@ -378,5 +385,5 @@ export async function postProduction(
     consumed: prepared.consumed,
     produced: prepared.produced,
   });
-  return { ...stored, unitsMade };
+  return { ...stored, lotsMade: resolved.lotsMade, unitsMade: resolved.unitsMade };
 }

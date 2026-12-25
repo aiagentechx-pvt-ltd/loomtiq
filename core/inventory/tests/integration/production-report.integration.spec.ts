@@ -3,6 +3,7 @@ import { uuidv7 } from '@loomtiq/db';
 import { asUser, useTestDatabase } from '@loomtiq/testing';
 import {
   issueToProductionCommand,
+  PRODUCTION_ORDER_DOCUMENT_TYPE,
   productionReportCommand,
 } from '../../index';
 import {
@@ -94,6 +95,25 @@ describe('production report', () => {
   beforeEach(async () => {
     await database.reset();
     unitCodeOf.clear();
+  });
+
+  it('#1480 TC5 posts a report against a production order that a command sends, because only the public routes refuse it', async () => {
+    const itemId = await seedItem({ unit: 'NAR' });
+    const floor = await seedLocation('production');
+    const orderId = uuidv7();
+    const reported = await postReport(
+      reportBody({
+        sourceDocument: { type: PRODUCTION_ORDER_DOCUMENT_TYPE, id: orderId, code: 'PO-1' },
+        produced: [asProduced({ itemId, toLocationId: floor, quantity: qty('5', 'NAR') })],
+      }),
+    );
+    const [posted] = await asUser(database, clerk(), (tx) =>
+      tx.select().from(movement).where(eq(movement.id, reported.data.movementId)),
+    );
+    expect(posted).toMatchObject({
+      sourceDocumentType: 'production_order',
+      sourceDocumentId: orderId,
+    });
   });
 
   it('INV-T26 TC1 consumes two WIP items and produces panels in one movement', async () => {
