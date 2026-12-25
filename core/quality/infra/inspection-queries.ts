@@ -206,6 +206,8 @@ export const FAIL_VERDICT = 'fail';
 export interface RequestVerdicts {
   /** True when the request's lot result has the verdict `fail`. False with no inspection or no lot result. */
   readonly lotFailed: boolean;
+  /** True when the request has a lot result of its own, whatever its verdict. */
+  readonly lotJudged: boolean;
   /** The stock keys of the units whose result has the verdict `fail`. Empty with no inspection. */
   readonly failedStockKeyIds: readonly string[];
 }
@@ -229,6 +231,7 @@ export async function findRequestVerdicts(
     .where(and(eq(inspection.requestId, requestId), eq(unitResult.verdict, FAIL_VERDICT)));
   return {
     lotFailed: lotRows.some((row) => row.verdict === FAIL_VERDICT),
+    lotJudged: lotRows.length > 0,
     failedStockKeyIds: failedUnitRows.map((row) => row.stockKeyId),
   };
 }

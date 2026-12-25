@@ -20,6 +20,8 @@ import {
 } from './schema';
 
 export const RELEASE_ACTION = 'release';
+/** Keeps a failed lot of production output held, to be corrected and tested again (ADR-0026, 25 Dec 2026). */
+export const ADJUST_ACTION = 'adjust';
 /** The actions that make stock of a lot available. */
 export const RELEASE_ACTIONS = [RELEASE_ACTION, 'partial_release'] as const;
 /** Its inspection is finished: the lot has a result, and so does each unit that was inspected. */
@@ -38,6 +40,7 @@ export interface RequestToDecide {
   readonly branchId: string;
   readonly version: number;
   readonly state: string;
+  readonly itemId: string;
   readonly stockKeyId: string | null;
   readonly lotCode: string;
   readonly lotValue: string;
@@ -68,6 +71,7 @@ const REQUEST_TO_DECIDE_COLUMNS = {
   branchId: inspectionRequest.branchId,
   version: inspectionRequest.version,
   state: inspectionRequest.state,
+  itemId: inspectionRequest.itemId,
   stockKeyId: inspectionRequest.stockKeyId,
   lotCode: inspectionRequest.lotCode,
   lotValue: inspectionRequest.lotValue,
@@ -172,7 +176,7 @@ interface WantedStockKeys {
 }
 
 /** Letter case is ignored: inventory accepts the same id in capitals, so an exact match would miss it. */
-function isOneOfKeys(column: AnyPgColumn, stockKeyIds: readonly string[]) {
+export function isOneOfKeys(column: AnyPgColumn, stockKeyIds: readonly string[]) {
   const wantedKeys = stockKeyIds.map((stockKeyId) => stockKeyId.toLowerCase());
   return inArray(sql`lower(${column})`, wantedKeys);
 }

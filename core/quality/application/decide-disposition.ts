@@ -19,10 +19,12 @@ import {
   type CommandSession,
 } from '@loomtiq/write';
 import { dispositionSave } from '../domain/permissions';
+import { awaitsRetest } from '../infra/adjusted-lot-queries';
 import { findRequestVerdicts } from '../infra/inspection-queries';
 import { findReceiptResult, receiptOf } from '../infra/receipt-result-repository';
 import { PRODUCTION_OUTPUT_SOURCE } from '../infra/schema';
 import {
+  ADJUST_ACTION,
   findRequestToDecide,
   insertDisposition,
   insertDispositionLines,
@@ -39,11 +41,11 @@ import { refuseShortStock, refuseUncoveredStock } from './uncovered-stock';
 
 const DECIDABLE_STATES = ['ready', 'awaiting_decision'];
 const STATUS_CHANGE_PURPOSE = 'change-status';
-/** Keeps a failed lot of production output held, to be corrected and tested again (ADR-0026, 25 Dec 2026). */
-const ADJUST = 'adjust';
 const ADJUST_OUTPUT_ONLY_MESSAGE =
   'Only a lot of production output can be adjusted, and this request has another source.';
 const ADJUST_WHOLE_LOT_MESSAGE = 'A lot is adjusted as a whole, not with other actions.';
+const INSPECT_ADJUSTED_STOCK_MESSAGE =
+  'This stock was held for an adjustment. Inspect it again before you release it.';
 const PARTIAL_RELEASE = 'partial_release';
 const PARTIAL_REASON_CODE = 'quality_partial';
 
@@ -111,7 +113,8 @@ interface MovedLine extends HeldStock {
   readonly action: keyof typeof STOCK_TARGETS;
 }
 
-const isMoved = (line: PlannedStock): line is PlannedStock & MovedLine => line.action !== ADJUST;
+const isMoved = (line: PlannedStock): line is PlannedStock & MovedLine =>
+  line.action !== ADJUST_ACTION;
 
 /** Each key's action is its own entry or the default; an entry for a key the request lacks is refused. */
 function planStock(held: readonly HeldStock[], input: DecideDispositionInput): PlannedStock[] {
@@ -148,13 +151,13 @@ function assertAdjustable(
   planned: readonly PlannedStock[],
   action: DecisionAction,
 ): void {
-  if (action !== ADJUST && !planned.some((line) => line.action === ADJUST)) {
+  if (action !== ADJUST_ACTION && !planned.some((line) => line.action === ADJUST_ACTION)) {
     return;
   }
   if (request.source !== PRODUCTION_OUTPUT_SOURCE) {
     refuseField('action', `${ADJUST_OUTPUT_ONLY_MESSAGE} (${request.source})`);
   }
-  if (action !== ADJUST) {
+  if (action !== ADJUST_ACTION) {
     refuseField('unitActions', ADJUST_WHOLE_LOT_MESSAGE);
   }
 }
@@ -163,7 +166,7 @@ function assertAdjustable(
  * A failed lot releases no unit, not even a passed one: a partial release of a failed lot is a
  * concession, which needs approval and is not built (ADR-0026 decisions 6 and 8). A failed unit is
  * refused only when it is itself released; rejecting it is what a split is for. Reject is never
- * blocked, and a request with no inspection has no result to refuse on.
+ * blocked, and a request with no inspection has no result to refuse on, unless its stock was adjusted.
  */
 async function assertReleasable(
   tx: AppDatabase,
@@ -184,6 +187,21 @@ async function assertReleasable(
   const failedKeys = new Set(verdicts.failedStockKeyIds);
   if (released.some((line) => failedKeys.has(line.stockKeyId))) {
     throw new DecisionRefusal(qualityDecisionErrors.unitResultFailed, 'action');
+  }
+  if (!verdicts.lotJudged) {
+    await refuseAdjustedStock(tx, request, released);
+  }
+}
+
+/** Stock that was held for an adjustment needs a new result: releasing it untested is a concession. */
+async function refuseAdjustedStock(
+  tx: AppDatabase,
+  request: RequestToDecide,
+  released: readonly PlannedStock[],
+): Promise<void> {
+  const stockKeyIds = released.map((line) => line.stockKeyId);
+  if (await awaitsRetest(tx, request, stockKeyIds)) {
+    refuseField('action', `${INSPECT_ADJUSTED_STOCK_MESSAGE} (${request.lotCode})`);
   }
 }
 
