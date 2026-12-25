@@ -25,6 +25,7 @@ import {
 } from '@loomtiq/ui/form';
 import { translate, useMessages } from '@loomtiq/ui/shell';
 import type { CompanyApi } from './company-api';
+import { useHasLeft } from './use-has-left';
 
 const GENERAL = { titleKey: 'form.section.general' } as const;
 
@@ -135,6 +136,7 @@ export function CompanyForm({
   const baseline = useRef<CompanyData | null>(null);
   const formRef = useRef<EntityFormHandle>(null);
   const recordRef = useRef(record);
+  const hasLeft = useHasLeft();
   const onDirtyRef = useRef(onDirtyChange);
   const onSavedRef = useRef(onSaved);
   recordRef.current = record;
@@ -188,6 +190,9 @@ export function CompanyForm({
         ? api.create(values)
         : api.update(current.code, { ...values, version: current.version }),
     );
+    if (hasLeft.current) {
+      return false;
+    }
     if (result.ok) {
       baseline.current = result.data;
       setRecord(result.data);
@@ -258,6 +263,9 @@ export function CompanyForm({
 
   async function saveFromGuard() {
     const ok = await formRef.current?.submit();
+    if (hasLeft.current) {
+      return;
+    }
     setClosing(false);
     if (ok) {
       onLeavingLeave?.();

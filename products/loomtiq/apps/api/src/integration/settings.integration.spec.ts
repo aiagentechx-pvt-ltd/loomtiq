@@ -205,20 +205,14 @@ describe('settings API over the real organisation', () => {
       return withScopedTransaction(db, auth, orgScopeResolver(database.app), ask);
     }
 
-    /** Asks the port the host wires, so a port left out of the wiring fails here too. */
-    const rulesAtBranch = () => {
-      const { inventory } = buildModulePorts({
-        db: database.app,
-        resolver: orgScopeResolver(database.app),
-      });
-      return inCommand(async (tx) =>
-        inventory.shelfLifeRules?.(tx, {
-          tenantId: corporate.tenantId,
-          branchId,
-          at: new Date(),
-        }),
-      );
-    };
+    /** The ports the host wires, so a port left out of the wiring fails here too. */
+    const hostPorts = () =>
+      buildModulePorts({ db: database.app, resolver: orgScopeResolver(database.app) });
+
+    const atBranchNow = () => ({ tenantId: corporate.tenantId, branchId, at: new Date() });
+
+    const rulesAtBranch = () =>
+      inCommand(async (tx) => hostPorts().inventory.shelfLifeRules?.(tx, atBranchNow()));
 
     const setForTenant = (attribute: string, value: unknown) =>
       controller.set(request(corporate), 'shelf_life', attribute, 'tenant', {
@@ -250,6 +244,17 @@ describe('settings API over the real organisation', () => {
       await setForTenant('dispatch_min_life_unit', 'month');
 
       expect((await rulesAtBranch())?.dispatchMinimumLife).toBeNull();
+    });
+
+    it('#1557 TC3 a dispatch is held to the least life the tenant set, and to none before that', async () => {
+      const minimumOfDispatch = () =>
+        inCommand((tx) => hostPorts().shipping.dispatchMinimumLife(tx, atBranchNow()));
+      expect(await minimumOfDispatch()).toBeNull();
+
+      await setForTenant('dispatch_min_life_amount', 6);
+      await setForTenant('dispatch_min_life_unit', 'month');
+
+      expect(await minimumOfDispatch()).toEqual({ amount: 6, unit: 'month' });
     });
 
     it('#1547 TC4 #1547 TC5 a running command gets the date of the branch without a second connection', async () => {

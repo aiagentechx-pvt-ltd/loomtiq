@@ -1,5 +1,5 @@
 import type { AuditedRow } from '@loomtiq/write';
-import type { OrderContent, OrderOutputRow } from '../infra/order-repository';
+import type { OrderContent, OrderLineRow, OrderOutputRow } from '../infra/order-repository';
 import { auditedInsertOrDelete, type AuditedValues } from './audited-row';
 import { plainFigure } from './plain-figure';
 
@@ -29,6 +29,33 @@ export const auditedOutputs = (
         variant_id: output.variantId,
         expected_value: plainFigure(output.expectedValue),
         expected_unit: output.expectedUnit,
+        packed_recipe_version_id: output.packedRecipeVersionId,
+      },
+    ),
+  );
+
+/** One row for each line a release copied. */
+export const auditedLines = (lines: readonly OrderLineRow[]): AuditedRow[] =>
+  lines.map(({ id, branchId, ...line }) =>
+    auditedInsertOrDelete(
+      { entity: 'production_order_line', entityId: id, branchId, action: 'insert' },
+      {
+        order_id: line.orderId,
+        line_number: line.lineNumber,
+        packed_output_number: line.packedOutputNumber,
+        item_id: line.itemId,
+        variant_id: line.variantId,
+        stage: line.stage,
+        exact_value: plainFigure(line.exactValue),
+        exact_unit: line.exactUnit,
+        rounded_value: plainFigure(line.roundedValue),
+        base_unit: line.baseUnit,
+        residue_value: plainFigure(line.residueValue),
+        residue_unit: line.residueUnit,
+        under_percent: plainFigure(line.underPercent),
+        over_percent: plainFigure(line.overPercent),
+        link_attribute_key: line.linkAttributeKey,
+        link_rule: line.linkRule,
       },
     ),
   );

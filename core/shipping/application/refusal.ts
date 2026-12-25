@@ -1,4 +1,9 @@
-import { dispatchErrors, documentNumberErrors, entryDecimalsErrors } from '@loomtiq/contracts';
+import {
+  dispatchErrors,
+  documentNumberErrors,
+  entryDecimalsErrors,
+  shelfLifeErrors,
+} from '@loomtiq/contracts';
 import {
   WriteError,
   WriteErrorCode,
@@ -14,7 +19,8 @@ export const DISPATCH_FIELD = 'dispatchId';
 export type DispatchError =
   | (typeof dispatchErrors)[keyof typeof dispatchErrors]
   | (typeof documentNumberErrors)[keyof typeof documentNumberErrors]
-  | (typeof entryDecimalsErrors)[keyof typeof entryDecimalsErrors];
+  | (typeof entryDecimalsErrors)[keyof typeof entryDecimalsErrors]
+  | (typeof shelfLifeErrors)['stockExpired' | 'dispatchLifeTooShort'];
 
 /** The status each refusal travels with. The body carries the dispatch code, not this one. */
 const STATUS_CODE: Record<DispatchError['code'], WriteErrorCode> = {
@@ -36,6 +42,8 @@ const STATUS_CODE: Record<DispatchError['code'], WriteErrorCode> = {
   dispatch_stock_gone: WriteErrorCode.conflict,
   dispatch_place_counting: WriteErrorCode.conflict,
   number_taken: WriteErrorCode.invalid,
+  stock_expired: WriteErrorCode.invalid,
+  dispatch_life_too_short: WriteErrorCode.invalid,
 };
 
 /**

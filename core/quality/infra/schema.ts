@@ -28,6 +28,9 @@ export const quality = moduleSchema('quality');
 /** The source of a request for what a production order made. Its document is an order, never a receipt. */
 export const PRODUCTION_OUTPUT_SOURCE: (typeof inspectionSources)[number] = 'production_output';
 
+/** The source of a request for a lot that came from a supplier. */
+export const GOODS_RECEIPT_SOURCE: (typeof inspectionSources)[number] = 'goods_receipt';
+
 /** CHECK `column in ('a', 'b')` from a contract list (our values, never user input). */
 export function checkInList(column: SQL, values: readonly string[]): SQL {
   const list = values.map((value) => `'${value.replaceAll("'", "''")}'`).join(', ');
