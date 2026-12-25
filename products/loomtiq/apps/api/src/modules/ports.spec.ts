@@ -30,7 +30,7 @@ import { ShippingRefusal } from '@loomtiq/shipping';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { apparelEditionAt } from './edited-pack-support';
+import { apparelEditionAt, editedApparelPack } from './edited-pack-support';
 import { DEFAULT_EDITION } from './edition';
 import {
   loadAllocationPolicy,
@@ -480,6 +480,53 @@ describe('CNT-T13 stock count rules', () => {
   it('CNT-T13 TC4 a zero line limit stops the load, naming the file', () => {
     const packRoot = apparelPackWithStockCountFile(JSON.stringify({ maxLines: 0 }));
     expect(() => loadStockCountRules(packRoot)).toThrow(/stock-count\.json.*maxLines/);
+  });
+});
+
+describe('#1763 hold reasons', () => {
+  const noOneResolves = { resolve: () => Promise.reject(new Error('not used')) };
+
+  it('#1763 TC1 gives inventory the reasons of the apparel pack with their English words', () => {
+    const { inventory } = buildModulePorts({ db: {} as never, resolver: noOneResolves });
+    const codes = inventory.holdReasons?.().reasons.map((reason) => reason.code);
+
+    expect(codes).toContain('damage_suspected');
+    expect(Object.keys(inventory.holdReasonLabels?.() ?? {})).toEqual(codes);
+    expect(inventory.holdReasonLabels?.()).toMatchObject({ damage_suspected: 'Damage suspected' });
+  });
+
+  it('#1763 TC2 starts without the topic, and gives inventory no reasons', () => {
+    const packRoot = editedApparelPack([]);
+    try {
+      rmSync(join(packRoot, 'inventory', 'hold-reasons.json'));
+      const { inventory } = buildModulePorts({
+        db: {} as never,
+        resolver: noOneResolves,
+        edition: apparelEditionAt(packRoot),
+      });
+
+      expect(inventory.holdReasons).toBeUndefined();
+      expect(inventory.holdReasonLabels).toBeUndefined();
+    } finally {
+      rmSync(packRoot, { recursive: true, force: true });
+    }
+  });
+
+  it('#1763 a reason with no words stops the start, naming the key', () => {
+    const packRoot = editedApparelPack([
+      { file: 'i18n/en.json', was: 'holdReason.recount', now: 'holdReason.other' },
+    ]);
+    try {
+      expect(() =>
+        buildModulePorts({
+          db: {} as never,
+          resolver: noOneResolves,
+          edition: apparelEditionAt(packRoot),
+        }),
+      ).toThrow('pack.apparel.holdReason.recount');
+    } finally {
+      rmSync(packRoot, { recursive: true, force: true });
+    }
   });
 });
 

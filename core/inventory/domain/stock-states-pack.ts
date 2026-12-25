@@ -1,6 +1,7 @@
 import { stockStateTones } from '@loomtiq/contracts';
 import { z } from 'zod';
 import { allocationPolicyPackSchema } from './allocation-policy';
+import { holdReasonsPackSchema } from './hold-reasons-pack';
 import { messageKeySchema } from './message-key';
 import { placeZonesPackSchema } from './place-zone';
 import { stockStateKeySchema, stockStateRulesSchema } from './stock-state';
@@ -48,6 +49,7 @@ export const inventoryPackTopics = {
   'allocation-policy': allocationPolicyPackSchema,
   'attribute-definitions': attributeDefinitionsPackSchema,
   'handling-unit-types': handlingUnitTypesPackSchema,
+  'hold-reasons': holdReasonsPackSchema,
   'place-zones': placeZonesPackSchema,
   'stock-count': stockCountPackSchema,
   'stock-states': stockStatesPackSchema,

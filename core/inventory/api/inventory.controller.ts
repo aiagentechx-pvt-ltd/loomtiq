@@ -13,11 +13,12 @@ import {
   UseFilters,
 } from '@nestjs/common';
 import { permissionKey, RequirePermission } from '@loomtiq/auth';
-import { inventoryReadPaths, placeRulePaths } from '@loomtiq/contracts';
+import { holdReasonPaths, inventoryReadPaths, placeRulePaths } from '@loomtiq/contracts';
 import { executeCommand } from '@loomtiq/write';
 import { createLocationCommand } from '../application/create-location';
 import type { InventoryReadPorts, InventoryReader } from '../application/read-deps';
 import { readHandlingUnit } from '../application/read-handling-unit';
+import { readHoldReasons } from '../application/read-hold-reasons';
 import { readLedger } from '../application/read-ledger';
 import { readLotInputs } from '../application/read-lot-inputs';
 import { readMovement } from '../application/read-movement';
@@ -97,6 +98,12 @@ export class InventoryController {
   stockStateLabels(@Req() request: InventoryRequest) {
     signedInWithBranch(request);
     return { ['data']: readStockStateLabels(readPorts(this.deps)) };
+  }
+
+  @Get(routeOf(holdReasonPaths.holdReasons))
+  @RequirePermission(permissionKey(stockView))
+  holdReasons() {
+    return { ['data']: readHoldReasons(readPorts(this.deps)) };
   }
 
   @Get('stock-summary')
@@ -289,5 +296,7 @@ function readPorts(deps: InventoryDeps): InventoryReadPorts {
     ...readPortsOf(deps),
     ...(deps.ports.placeZones && { placeZones: deps.ports.placeZones }),
     ...(deps.ports.placeZoneLabels && { placeZoneLabels: deps.ports.placeZoneLabels }),
+    ...(deps.ports.holdReasons && { holdReasons: deps.ports.holdReasons }),
+    ...(deps.ports.holdReasonLabels && { holdReasonLabels: deps.ports.holdReasonLabels }),
   };
 }

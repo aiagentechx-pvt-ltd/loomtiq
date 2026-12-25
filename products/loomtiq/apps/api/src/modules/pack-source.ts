@@ -6,11 +6,13 @@ import {
   attributeDefinitionsPackSchema,
   checkTrackingPack,
   handlingUnitTypesPackSchema,
+  holdReasonsPackSchema,
   placeZonesPackSchema,
   stockCountPackSchema,
   stockStatesPackSchema,
   type AllocationPolicyPack,
   type AttributeDefinition,
+  type HoldReasonsPack,
   type PlaceZonesPack,
   type StockCountPack,
   type StockStateRule,
@@ -92,6 +94,7 @@ const HANDLING_UNIT_TYPES_FILE = 'handling-unit-types.json';
 const ALLOCATION_POLICY_FILE = 'allocation-policy.json';
 const STOCK_COUNT_FILE = 'stock-count.json';
 const PLACE_ZONES_FILE = 'place-zones.json';
+const HOLD_REASONS_FILE = 'hold-reasons.json';
 const PACKAGE_WEIGHT_FILE = 'package-weight.json';
 
 const LABEL_TEMPLATES_FILE = 'label-templates.json';
@@ -189,6 +192,24 @@ export function loadPlaceZones(
   packRoot: string = DEFAULT_EDITION.industry.root,
 ): PlaceZonesPack | undefined {
   return readPackTopic(packRoot, inventoryFile(PLACE_ZONES_FILE), placeZonesPackSchema);
+}
+
+/** Reads the pack's reasons to put stock on hold. A pack without the file has none: the list is empty. */
+export function loadHoldReasons(
+  packRoot: string = DEFAULT_EDITION.industry.root,
+): HoldReasonsPack | undefined {
+  return readPackTopic(packRoot, inventoryFile(HOLD_REASONS_FILE), holdReasonsPackSchema);
+}
+
+/** Each hold reason's words in English by its code; a reason with no words in the pack stops the start. */
+export function loadHoldReasonLabels(
+  { reasons }: HoldReasonsPack,
+  packRoot: string = DEFAULT_EDITION.industry.root,
+): Readonly<Record<string, string>> {
+  const messages = readEnglishMessages(packRoot);
+  return Object.fromEntries(
+    reasons.map((reason) => [reason.code, englishText(messages, reason.messageKey, 'hold reason')]),
+  );
 }
 
 /**

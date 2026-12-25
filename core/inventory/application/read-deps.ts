@@ -7,6 +7,7 @@ import {
   type VerifiedAuthContext,
 } from '@loomtiq/tenancy';
 import { fieldsFromIssues, WriteError, WriteErrorCode, writeErrorMessage } from '@loomtiq/write';
+import type { HoldReasonsPack } from '../domain/hold-reasons-pack';
 import type { PlaceZonesPack } from '../domain/place-zone';
 import type { StockStateRule } from '../domain/stock-state';
 import type { ReadShelfLifeRules } from './ports';
@@ -40,6 +41,10 @@ export interface InventoryReadPorts {
   readonly placeZones?: () => PlaceZonesPack;
   /** Each zone's name in English by zone key, resolved by the host once at start like the stock-state labels. */
   readonly placeZoneLabels?: () => Readonly<Record<string, string>>;
+  /** The reasons in the edition's pack for putting stock on hold. Absent: the list is empty. */
+  readonly holdReasons?: () => HoldReasonsPack;
+  /** Each hold reason's words in English by its code, resolved by the host from the pack's words. */
+  readonly holdReasonLabels?: () => Readonly<Record<string, string>>;
   /** Absent: a dispatch needs no life beyond today. */
   readonly shelfLifeRules?: ReadShelfLifeRules;
 }
