@@ -10,7 +10,7 @@ describe('package issue reasons read', () => {
     expect(readPackageIssueReasons({ packageIssueReasons: () => reasons }).rows).toEqual(reasons);
   });
 
-  it('#1746 TC3 lists no reasons when the host wires none', () => {
+  it('#1746 TC2 lists no reasons when the host wires none', () => {
     expect(readPackageIssueReasons({}).rows).toEqual([]);
   });
 });

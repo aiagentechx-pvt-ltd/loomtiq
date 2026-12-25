@@ -14,6 +14,6 @@ export {
   type PackageWeightPack,
   type PackageWeightRules,
 } from './package-weight-pack';
-export { packageIssueReasonsPackSchema, type PackageIssueReasonsPack } from './package-issue-pack';
+export { packageIssueReasonsPackSchema } from './package-issue-pack';
 export type { WordedReason } from './pack-reasons';
 export { purchasingPackTopics } from './pack-topics';
