@@ -22,6 +22,7 @@
             "platform-decimal",
             "platform-quantity",
             "platform-numbering",
+            "platform-periods",
             "platform-tenancy",
             "platform-auth",
             "platform-audit",
