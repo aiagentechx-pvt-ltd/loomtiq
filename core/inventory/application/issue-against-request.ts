@@ -33,6 +33,7 @@ import {
   changeReservations,
   findReleasableReservations,
   findReleasableReservationsOfRequest,
+  lockReservationsOfRequest,
   type ReleasableReservation,
 } from '../infra/reservation-repository';
 import { internStockKeysInOrder, type StockKeyRecord } from '../infra/stock-key-repository';
@@ -49,11 +50,19 @@ import { dimensionsWithLocation } from './move-stock';
 import { issueToProductionCommand } from './place-stock';
 import type { InventoryPorts } from './ports';
 import { loadPostingLookups } from './posting-lookups';
-import { compareLockOrder, heldOf, isOpen, unreservingStep } from './release-reservations';
+import {
+  compareLockOrder,
+  heldOf,
+  isOpen,
+  releaseOpenReservations,
+  unreservingStep,
+} from './release-reservations';
 
 export const REQUEST_OPEN_STATE = 'open';
 export const REQUEST_CLOSED_STATE = 'closed';
 const NESTED_STEP = 'issue_production';
+/** Why a hold still open when the request closes is let go. */
+const LEFTOVER_HOLD_REASON = 'request_issued';
 
 export interface IssueAgainstRequestFactoryInput {
   /** The principal's active branch, never a body field. */
@@ -70,6 +79,8 @@ interface IssueLine {
 
 interface RequestIssue {
   readonly request: MaterialRequestRecord;
+  /** Every hold of the request that is open, those of the lines among them. */
+  readonly openHolds: readonly ReleasableReservation[];
   readonly lines: readonly IssueLine[];
 }
 
@@ -173,7 +184,8 @@ async function issueLinesOf(
 }
 
 /**
- * Locks every balance the command changes, in one stock key order: the held keys, and the keys at the
+ * Locks every balance the command can change, in one stock key order: the keys of the request's open
+ * holds, because the holds left over are let go when the issue closes the request, and the keys at the
  * request's place that the nested issue adds to. Locked apart, a return onto the same keys could hold
  * one of the second set while it waits for one of the first.
  * Keys that place does not have yet are made first, because only a key that exists can be locked.
@@ -183,20 +195,20 @@ async function lockBalancesOfIssue(
   stamp: WriteStamp,
   issue: RequestIssue,
 ): Promise<void> {
-  const { request, lines } = issue;
+  const { request, openHolds, lines } = issue;
   const destinations = await internStockKeysInOrder(
     tx,
     stamp,
     lines.map((line) => dimensionsWithLocation(line.stockKey, request.toLocationId)),
   );
   await lockBalancesFirst({ tx, stamp }, request.branchId, [
-    ...lines.map((line) => line.reservation.stockKeyId),
+    ...openHolds.map((hold) => hold.stockKeyId),
     ...destinations.values(),
   ]);
 }
 
 /**
- * Records the issue on each reservation, locks every balance the whole command changes, then lowers
+ * Records the issue on each reservation, locks every balance the whole command can change, then lowers
  * what the held keys reserve. The nested issue's balances are locked here too, so that all are taken
  * in one key order.
  */
@@ -249,11 +261,12 @@ async function consumeHolds(
 }
 
 /** True when what the reservations have issued covers the requested quantity of every line. */
-async function everyLineIssued(tx: AppDatabase, request: MaterialRequestRecord): Promise<boolean> {
-  const [lines, reservations] = await Promise.all([
-    loadRequestLines(tx, [request.id]),
-    findReleasableReservationsOfRequest(tx, request.id),
-  ]);
+async function everyLineIssued(
+  tx: AppDatabase,
+  request: MaterialRequestRecord,
+  reservations: readonly ReleasableReservation[],
+): Promise<boolean> {
+  const lines = await loadRequestLines(tx, [request.id]);
   return lines.every((line) => {
     const issued = reservations
       .filter((reservation) => reservation.materialRequestLineId === line.lineId)
@@ -262,23 +275,44 @@ async function everyLineIssued(tx: AppDatabase, request: MaterialRequestRecord):
   });
 }
 
-/** Closes the request when every line is issued; says whether it did. */
+/**
+ * Closes the request when every line is issued, and says which state it is in. Whole units can cover
+ * a line that also holds loose stock, so every hold still open is let go then, as cancel does, and no
+ * stock stays reserved for a closed request. The caller locked the reservations of the request and
+ * the balances of the open ones before it moved any stock. The reservations are read again here,
+ * because the issue may have drawn on one of them.
+ */
 export async function closeWhenIssued(
   tx: AppDatabase,
   request: MaterialRequestRecord,
   stamp: WriteStamp,
-): Promise<boolean> {
-  if (!(await everyLineIssued(tx, request))) {
-    return false;
+): Promise<{
+  requestState: IssueAgainstRequestResult['requestState'];
+  auditedRows: AuditedRow[];
+}> {
+  const reservations = await findReleasableReservationsOfRequest(tx, request.id);
+  if (!(await everyLineIssued(tx, request, reservations))) {
+    return { requestState: REQUEST_OPEN_STATE, auditedRows: [] };
   }
+  const { auditedRows: releasedRows } = await releaseOpenReservations(tx, {
+    stamp,
+    reasonCode: LEFTOVER_HOLD_REASON,
+    branchId: request.branchId,
+    reservations: reservations.filter(isOpen),
+    conflictField: 'materialRequestId',
+  });
   const written = await closeMaterialRequestRow(tx, { current: request, stamp });
   if (written === 'conflict') {
     refuseWith(materialRequestErrors.requestNotOpen, 'materialRequestId', request.id);
   }
-  return true;
+  return {
+    requestState: REQUEST_CLOSED_STATE,
+    auditedRows: [...releasedRows, requestRowOf(request, REQUEST_CLOSED_STATE)],
+  };
 }
 
-function sourceDocumentOf(request: MaterialRequestRecord): SourceDocument | null {
+/** The document the request serves, or null when it serves none. */
+export function servedDocumentOf(request: MaterialRequestRecord): SourceDocument | null {
   const { forDocumentType: type, forDocumentId: id, forDocumentCode: code } = request;
   return type === null || code === null ? null : { type, id, code };
 }
@@ -295,7 +329,7 @@ export async function tellRequestOwner(
 ): Promise<void> {
   await ports.requestIssued?.(issued.tx, {
     materialRequestId: issued.request.id,
-    forDocument: sourceDocumentOf(issued.request),
+    forDocument: servedDocumentOf(issued.request),
     movementId: issued.movementId,
     stamp: issued.stamp,
   });
@@ -303,7 +337,8 @@ export async function tellRequestOwner(
 
 /**
  * Issues allocated stock to the request's place: lets go of the hold, posts one production issue
- * that names the request, and closes the request once every line is issued. It cannot be reversed.
+ * that names the request, and, once every line is issued, closes the request and lets go of every
+ * hold still open. It cannot be reversed.
  */
 export function issueAgainstRequestCommand(
   factory: IssueAgainstRequestFactoryInput,
@@ -324,13 +359,14 @@ export function issueAgainstRequestCommand(
       if (request.state !== REQUEST_OPEN_STATE) {
         refuseWith(materialRequestErrors.requestNotOpen, 'materialRequestId', request.state);
       }
+      const openHolds = (await lockReservationsOfRequest(tx, request.id)).filter(isOpen);
       const requestLines = await loadRequestLines(tx, [request.id]);
       const lines = await issueLinesOf(
         { tx, scope, input },
         factory,
         new Set(requestLines.map((line) => line.lineId)),
       );
-      const consumedRows = await consumeHolds(tx, stamp, { request, lines });
+      const consumedRows = await consumeHolds(tx, stamp, { request, openHolds, lines });
       const posted = await executeNested(
         issueToProductionCommand({ ...factory, quantitiesAlreadyChecked: true }),
         {
@@ -344,8 +380,7 @@ export function issueAgainstRequestCommand(
           })),
         },
       );
-      const closing = await closeWhenIssued(tx, request, stamp);
-      const requestState = closing ? REQUEST_CLOSED_STATE : REQUEST_OPEN_STATE;
+      const { requestState, auditedRows: closingRows } = await closeWhenIssued(tx, request, stamp);
       await tellRequestOwner(factory.ports, { tx, stamp, request, movementId: posted.movementId });
       return {
         result: {
@@ -357,9 +392,7 @@ export function issueAgainstRequestCommand(
             ...postedLineOf(posted, index),
           })),
         },
-        auditedRows: closing
-          ? [...consumedRows, requestRowOf(request, requestState)]
-          : consumedRows,
+        auditedRows: [...consumedRows, ...closingRows],
       };
     },
   };

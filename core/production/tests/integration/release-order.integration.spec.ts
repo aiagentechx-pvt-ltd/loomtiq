@@ -1,5 +1,6 @@
 import { asc, eq } from 'drizzle-orm';
 import { uuidv7 } from '@loomtiq/db';
+import { deriveCommandId } from '@loomtiq/write';
 import {
   productionOrder,
   productionOrderLine,
@@ -169,11 +170,20 @@ describe('releasing an order', () => {
     expect(numbers).toEqual(['PO-00001', 'PO-00002']);
   });
 
-  it('#1500 TC4 requests the stock once when the release is sent again', async () => {
+  it('#1500 TC4, #1853 TC4 requests the stock once when the release is sent again', async () => {
     const { recipeVersionId } = await publish();
     const body = await saveOrder(recipeVersionId);
-    const first = await release(body);
-    expect(await release(body)).toEqual(first);
+    const sent: string[] = [];
+    const listening: ProductionPorts = {
+      ...wired.ports,
+      raiseMaterialRequest: (call) => {
+        sent.push(call.command.commandId);
+        return wired.ports.raiseMaterialRequest(call);
+      },
+    };
+    const first = await release(body, listening);
+    expect(await release(body, listening)).toEqual(first);
+    expect(sent).toEqual([deriveCommandId(body.commandId, 'raise_material_request')]);
     expect(await storedRequests()).toHaveLength(1);
     const again = await refusalOf(release({ ...body, commandId: uuidv7(), expectedVersion: 2 }));
     expect(again).toMatchObject({ code: 'order_step_not_allowed' });
@@ -225,8 +235,8 @@ describe('releasing an order', () => {
     await expectNothingReleased(recipeVersionId);
   });
 
-  it('#1500 TC8 refuses a version that was retired since the order was saved', async () => {
-    const { recipeVersionId } = await publish();
+  it('#1500 TC8, #1853 TC5 refuses a version that was retired since the order was saved, and uses no number', async () => {
+    const { recipeId, recipeVersionId } = await publish();
     const body = await saveOrder(recipeVersionId);
     await recipes().retireVersion(planner(), {
       commandId: uuidv7(),
@@ -236,8 +246,49 @@ describe('releasing an order', () => {
     expect(await refusalOf(release(body))).toMatchObject({
       code: 'order_recipe_version_not_usable',
     });
-    expect(await storedOrders()).toMatchObject([{ status: 'draft', number: null }]);
-    expect(await storedRequests()).toEqual([]);
+    const next = await publish({ recipe: { kind: 'existing', recipeId } });
+    await expectNothingReleased(next.recipeVersionId);
+  });
+
+  it('#1853 TC1 refuses an order too small for one of its lines, and uses no number', async () => {
+    const [binder] = byQuantity.lines;
+    const small = { itemId: items.filler.id, quantity: { value: '0.004', unit: 'KGM' }, tolerance };
+    const { recipeVersionId } = await publish({ ...byQuantity, lines: [binder, small] });
+    const body = await saveOrder(recipeVersionId, { quantity: { value: '1', unit: 'KGM' } });
+    expect(await refusalOf(release(body))).toMatchObject({
+      fields: [{ field: 'orderId', message: 'The quantity is too small for line 2.' }],
+    });
+    await expectNothingReleased(recipeVersionId);
+  });
+
+  it('#1853 TC2 refuses a balance line that the rounding of the others uses up', async () => {
+    const half = { percentage: '49.95', tolerance };
+    const { recipeVersionId } = await publish({
+      lines: [
+        { itemId: items.binder.id, ...half },
+        { itemId: items.filler.id, ...half },
+        { itemId: items.made.id, percentage: '0.1', tolerance, balance: true },
+      ],
+    });
+    const body = await saveOrder(recipeVersionId, { quantity: { value: '1', unit: 'KGM' } });
+    expect(await refusalOf(release(body))).toMatchObject({
+      fields: [{ field: 'orderId', message: 'The quantity is too small for line 3.' }],
+    });
+    await expectNothingReleased(recipeVersionId);
+  });
+
+  it('#1853 TC3 releases a linked line however small it is', async () => {
+    const linked = {
+      itemId: items.liquid.id,
+      quantity: { value: '0.004', unit: 'KGM' },
+      tolerance,
+      linkAttributeKey: 'density',
+      linkRule: 'divide',
+    };
+    const lines = [...byQuantity.lines, linked];
+    const { recipeVersionId } = await publish({ ...byQuantity, lines });
+    await release(await saveOrder(recipeVersionId, { quantity: { value: '1', unit: 'KGM' } }));
+    expect((await storedLines())[1]).toMatchObject({ lineNumber: 2, roundedValue: null });
   });
 
   it('#1500 TC10 gives every output what it is expected to bring in', async () => {

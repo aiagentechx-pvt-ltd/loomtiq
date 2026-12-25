@@ -93,7 +93,8 @@ export async function findRequestIdsOfLines(
 /**
  * Holds these requests until the transaction ends and returns them as they are now. Rows are
  * taken in id order so two commands over the same requests wait for each other instead of
- * deadlocking. Every command that changes a request's holds or state calls this first.
+ * deadlocking. Every command that changes a request's holds or state first
+ * calls this or `lockRequestOfBranch`.
  */
 export function lockMaterialRequests(
   tx: AppDatabase,
@@ -105,6 +106,27 @@ export function lockMaterialRequests(
     .where(inArray(materialRequest.id, [...requestIds]))
     .orderBy(asc(materialRequest.id))
     .for('update');
+}
+
+/**
+ * Locks one request until the transaction ends. The branch is in the condition, so a request of
+ * another branch is not found and not locked.
+ */
+export async function lockRequestOfBranch(
+  tx: AppDatabase,
+  wanted: { readonly materialRequestId: string; readonly branchId: string },
+): Promise<MaterialRequestRecord | null> {
+  const [request] = await tx
+    .select(recordColumns)
+    .from(materialRequest)
+    .where(
+      and(
+        eq(materialRequest.id, wanted.materialRequestId),
+        eq(materialRequest.branchId, wanted.branchId),
+      ),
+    )
+    .for('update');
+  return request ?? null;
 }
 
 /** Moves the request to a new state, only if the stored version is still the one read. */
