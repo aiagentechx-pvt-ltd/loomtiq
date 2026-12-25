@@ -37,6 +37,7 @@ import { storedId } from './recipe-content';
 import { ProductionRefusal, refuseField, requirePort, showRefusalAt } from './refusal';
 
 const MOVEMENT_FIELD = 'movementId';
+const HELD = 'quality_hold';
 const LINE_FIELDS = /^lines\b/;
 
 interface ReverseOrderPostingOptions {
@@ -76,7 +77,7 @@ async function takePosting(
   return { order, posting };
 }
 
-/** Quality would go on with an inspection of stock that was never made. */
+/** Quality would go on with an inspection of stock that was never made. Checked once the stock is locked. */
 async function assertNotUnderInspection(
   { tx }: ReverseSession,
   { branchId, ports }: ReverseOrderPostingOptions,
@@ -109,7 +110,10 @@ function assertNotUsed(movements: readonly PostedMovement[], movementId: string)
   }
 }
 
-/** The stock keys that the posting filled with output on hold. A key never changes its status. */
+/**
+ * The stock keys that the posting filled with output on hold. A key never changes its status. One
+ * that is empty now is not known, and counts: another order may fill it before the stock is locked.
+ */
 async function heldKeysOf(
   tx: AppDatabase,
   ports: ProductionPorts,
@@ -120,7 +124,7 @@ async function heldKeysOf(
     return [];
   }
   const stock = await requirePort(ports.lookupStock, 'lookupStock')(tx, stockKeyIds);
-  return stockKeyIds.filter((id) => stock.get(id)?.status === 'quality_hold');
+  return stockKeyIds.filter((id) => (stock.get(id)?.status ?? HELD) === HELD);
 }
 
 /**
@@ -141,7 +145,7 @@ async function assertNothingTaken(
   if ((await readTaken(tx, heldKeyIds)).size > 0) {
     refuseField(
       MOVEMENT_FIELD,
-      'Quality has decided about output of this lot, or it was moved, so what is held is no longer what was reported.',
+      'Quality has decided about output of this lot, or some of it was taken away, so what is held is no longer what was reported.',
     );
   }
 }
@@ -215,10 +219,10 @@ export function reverseOrderPostingCommand(
       const { tx, input, actor, stamp } = session;
       const { commandId, reasonCode } = input;
       const { order, posting } = await takePosting(session, options);
-      await assertNotUnderInspection(session, options, posting);
       const movementsBefore = await movementsOfOrderAndRequest(tx, options.ports, order);
       const heldKeyIds = await heldKeysOf(tx, options.ports, posting);
       const reversalId = await postReversal(session, options, { order, posting });
+      await assertNotUnderInspection(session, options, posting);
       assertNotUsed(movementsBefore, posting.movementId);
       await assertNothingTaken(tx, options.ports, heldKeyIds);
       const reversals = await reverseDispensings(session, { order, posting }, reversalId);

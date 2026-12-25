@@ -517,7 +517,7 @@ describe('reversing output', () => {
     },
   );
 
-  it('#1945 TC4 never takes them after its own pieces were moved', async () => {
+  it('#1945 TC4 never takes the held pieces of another order after the pieces of the first were moved', async () => {
     const { first, second, pack } = await ordersOnOneLot();
     const packingId = await pack(first);
     await decideLatest('adjust');
@@ -541,9 +541,28 @@ describe('reversing output', () => {
     }
 
     expect(await refusalOf(reverse(reversalOf(first, packingId)))).toMatchObject({
-      fields: [{ field: 'movementId', message: expect.stringContaining('it was moved') }],
+      fields: [{ field: 'movementId', message: expect.stringContaining('taken away') }],
     });
     expect(await onHandAt(wired.qualityId)).toEqual(['PACKED 100']);
+  });
+
+  it('#1945 never takes the pieces that another order packs while the reversal is under way', async () => {
+    const { first, second, pack } = await ordersOnOneLot();
+    const packingId = await pack(first);
+    await decideLatest('release');
+    const meeting: ProductionPorts = {
+      ...wired.ports,
+      reverseDocumentMovement: async (call) => {
+        await pack(second);
+        await decideLatest('adjust');
+        return wired.ports.reverseDocumentMovement(call);
+      },
+    };
+
+    expect(await refusalOf(reverse(reversalOf(first, packingId), meeting))).toMatchObject({
+      fields: [{ field: 'movementId', message: expect.stringContaining('taken away') }],
+    });
+    expect(await onHandAt(wired.qualityId)).toEqual(['PACKED 100', 'PACKED 100']);
   });
 
   it('#1945 TC3 undoes the packing of one order while the pieces of both are held', async () => {
