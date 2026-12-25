@@ -115,7 +115,7 @@ describe('item api over HTTP', () => {
     expect(path).toBe('/master-data/items/import');
     expect(init.headers).toBeUndefined();
     expect(body.get('payload')).toBe(JSON.stringify({ commandId, fileFormat: 'csv' }));
-    expect(body.get('file')).toBeInstanceOf(File);
+    expect(body.get('file')).toMatchObject({ name: 'items.csv' });
   });
 
   it('#1473 checks a file at its own route', async () => {

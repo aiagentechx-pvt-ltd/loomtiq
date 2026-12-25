@@ -9,6 +9,7 @@ import {
   type ItemApi,
 } from '@loomtiq/master-data/ui';
 import { UiKitProvider } from '@loomtiq/ui/shell';
+import { CommandNotJudgedError } from '@loomtiq/write/envelope';
 
 const itemFile = new File(['any'], 'items.csv');
 
@@ -38,7 +39,7 @@ describe('item import', () => {
 
     const link = screen.getByRole('link', { name: 'Download template' });
 
-    expect(link).toHaveAttribute('href', '/master-data/items/import/template');
+    expect(link).toHaveAttribute('href', '/v1/master-data/items/import/template');
     expect(link).toHaveAttribute('download');
     expect(importButton()).toBeDisabled();
   });
@@ -78,7 +79,8 @@ describe('item import', () => {
 
     fireEvent.click(importButton());
 
-    expect(await screen.findByText('Items created: 2')).toBeInTheDocument();
+    const created = await screen.findByText('Items created: 2');
+    expect(document.activeElement).toContainElement(created);
     fireEvent.click(screen.getByRole('button', { name: 'Open the item list' }));
     expect(onOpenList).toHaveBeenCalledOnce();
   });
@@ -103,9 +105,8 @@ describe('item import', () => {
     renderImport(api);
     choose(itemFile);
     await screen.findByText('Rows ready to import: 2');
-    const [first] = sampleFileItems;
-    if (first) {
-      await api.create(first);
+    for (const fileItem of sampleFileItems) {
+      await api.create(fileItem);
     }
 
     fireEvent.click(importButton());
@@ -115,14 +116,14 @@ describe('item import', () => {
     expect(importButton()).toBeDisabled();
   });
 
-  it('#1473 TC5 shows the limit for a file that is too large, and sends nothing', () => {
+  it('#1473 TC5 shows the limit for a file that is too large, and sends nothing', async () => {
     const api = emptyStore();
     const previewImport = vi.spyOn(api, 'previewImport');
     renderImport(api);
 
     choose(new File([new Uint8Array(itemImportLimits.fileBytesMax + 1)], 'items.xlsx'));
 
-    expect(screen.getByRole('alert')).toHaveTextContent('The file is larger than 2 MB.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('The file is larger than 2 MB.');
     expect(previewImport).not.toHaveBeenCalled();
   });
 
@@ -187,11 +188,52 @@ describe('item import', () => {
     expect(await screen.findByText('Rows ready to import: 2')).toBeInTheDocument();
   });
 
-  it('#1473 refuses a file of another format', () => {
+  it('#1473 refuses a file of another format', async () => {
     renderImport(emptyStore());
 
     choose(new File(['any'], 'items.pdf'));
 
-    expect(screen.getByRole('alert')).toHaveTextContent('Choose a .csv or .xlsx file.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Choose a .csv or .xlsx file.');
+  });
+
+  it('#1473 imports the file as it was previewed, also when it changed on disk since', async () => {
+    const api = emptyStore();
+    const commitImport = vi.spyOn(api, 'commitImport');
+    const changing = new File(['previewed'], 'items.csv');
+    renderImport(api);
+    choose(changing);
+    await screen.findByText('Rows ready to import: 2');
+    vi.spyOn(changing, 'arrayBuffer').mockRejectedValue(new Error('NotReadableError'));
+
+    fireEvent.click(importButton());
+
+    await screen.findByText('Items created: 2');
+    const sent = commitImport.mock.calls[0]?.[0].file;
+    expect(sent).not.toBe(changing);
+    expect(await sent?.text()).toBe('previewed');
+  });
+
+  it('#1473 asks for the file again when the browser cannot read it', async () => {
+    const locked = new File(['any'], 'items.csv');
+    vi.spyOn(locked, 'arrayBuffer').mockRejectedValue(new Error('NotReadableError'));
+    renderImport(emptyStore());
+
+    choose(locked);
+
+    expect(
+      await screen.findByText('The file could not be read. Choose it again.'),
+    ).toBeInTheDocument();
+  });
+
+  it('#1473 shows why the server turned the check away', async () => {
+    const api = emptyStore();
+    const message = 'Missing permission master-data.item.save.';
+    vi.spyOn(api, 'previewImport').mockRejectedValue(new CommandNotJudgedError(403, message));
+    renderImport(api);
+
+    choose(itemFile);
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
   });
 });

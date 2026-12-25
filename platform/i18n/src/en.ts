@@ -4955,6 +4955,7 @@ export const en = {
     'A .csv or .xlsx file of new items, with at most {rows} rows and {megabytes} MB.',
   'item.import.tooLarge': 'The file is larger than {megabytes} MB.',
   'item.import.wrongFormat': 'Choose a .csv or .xlsx file.',
+  'item.import.unreadable': 'The file could not be read. Choose it again.',
   'item.import.previewFailed': 'The file could not be checked.',
   'item.import.noRows': 'The file has no rows.',
   'item.import.ready': 'Rows ready to import: {count}',

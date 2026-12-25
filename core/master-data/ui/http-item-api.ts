@@ -77,7 +77,8 @@ export function httpItemApi(fetchImpl: typeof fetch = fetch): ItemApi {
       const path = withPathId(`${variantsPath(itemId)}/{variantId}`, '{variantId}', variantId);
       return send({ method: 'PATCH', path, schema: itemVariantSchema }, input);
     },
-    importTemplateHref: `${IMPORT}/template`,
+    // The shell adds the version to calls made with `fetch`, not to a link.
+    importTemplateHref: `/v1${IMPORT}/template`,
     previewImport: (file) => upload(`${IMPORT}/preview`, file, itemImportPreviewSchema),
     commitImport: (command) => upload(IMPORT, command, itemImportCommitResultSchema),
   };

@@ -9,6 +9,7 @@ import type {
   ItemListPage,
   ItemVariantData,
   ItemVariantDetail,
+  packingListFileFormats,
   UpdateItemInput,
   UpdateItemVariantInput,
 } from '@loomtiq/contracts';
@@ -29,7 +30,7 @@ export type WriteResult<Saved> =
 
 export interface ItemImportFile {
   file: File;
-  fileFormat: 'xlsx' | 'csv';
+  fileFormat: (typeof packingListFileFormats)[number];
 }
 
 /** The same `commandId` with the same file is answered with the stored result. */

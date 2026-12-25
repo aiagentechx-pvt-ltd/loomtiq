@@ -1,6 +1,7 @@
 import type { AttributeInput } from '@loomtiq/contracts';
 import { translate } from '@loomtiq/ui/shell';
 import {
+  CommandNotJudgedError,
   fieldsFromIssues,
   WriteErrorCode,
   type FieldError,
@@ -16,6 +17,8 @@ export interface RecordFormErrors {
 }
 
 export const noErrors: RecordFormErrors = { byField: {}, others: [] };
+
+const HTTP_UNAUTHORIZED = 401;
 
 /** A sent value is named by its place in the list, a missing one by its code. */
 const SENT_ATTRIBUTE = /^attributes\[(\d+)\]/;
@@ -66,6 +69,16 @@ function keepFieldErrors(
 ): RecordFormErrors {
   const byField = Object.entries(errors.byField).filter(([name]) => isKept(name));
   return { ...errors, byField: Object.fromEntries(byField) };
+}
+
+/** Why the server turned a call away before it read it. Null when there was no usable answer at all. */
+export function turnedAwayReason(error: unknown): string | null {
+  if (!(error instanceof CommandNotJudgedError) || error.outcome !== 'notJudged') {
+    return null;
+  }
+  return error.status === HTTP_UNAUTHORIZED
+    ? translate('floor.receive.action.signedOut')
+    : error.message;
 }
 
 interface Refused {

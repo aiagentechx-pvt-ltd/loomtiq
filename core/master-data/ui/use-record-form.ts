@@ -1,23 +1,18 @@
 import { useState } from 'react';
 import type { AttributeInput } from '@loomtiq/contracts';
 import { translate } from '@loomtiq/ui/shell';
-import {
-  CommandNotJudgedError,
-  type ConflictBody,
-  type WriteFailureBody,
-} from '@loomtiq/write/envelope';
+import { type ConflictBody, type WriteFailureBody } from '@loomtiq/write/envelope';
 import { attributeField, changedAttributes, type AttributeDefinition } from './attribute-draft';
 import type { FormField, RecordDraft } from './form-field';
 import type { WriteResult } from './item-api';
 import {
   noErrors,
   recordFormErrors,
+  turnedAwayReason,
   withoutClassErrors,
   withoutFieldError,
   type RecordFormErrors,
 } from './record-refusal';
-
-const HTTP_UNAUTHORIZED = 401;
 
 /** What the server holds, as far as this form knows. */
 interface SavedRecord<Saved, Draft> {
@@ -80,7 +75,10 @@ export function useRecordForm<Saved, Draft extends RecordDraft>({
       setConflict(null);
       return result.record;
     } catch (error) {
-      setErrors({ byField: {}, others: [unconfirmedWords(error)] });
+      setErrors({
+        byField: {},
+        others: [turnedAwayReason(error) ?? translate('item.form.notConfirmed')],
+      });
       return null;
     } finally {
       setSaving(false);
@@ -111,16 +109,6 @@ export function useRecordForm<Saved, Draft extends RecordDraft>({
     dirty: conflict !== null || JSON.stringify(draft) !== JSON.stringify(saved.draft),
     save,
   };
-}
-
-/** Why a save has no judgement: turned away before it was read, or no usable answer at all. */
-function unconfirmedWords(error: unknown): string {
-  if (!(error instanceof CommandNotJudgedError) || error.outcome !== 'notJudged') {
-    return translate('item.form.notConfirmed');
-  }
-  return error.status === HTTP_UNAUTHORIZED
-    ? translate('floor.receive.action.signedOut')
-    : error.message;
 }
 
 /** What the user has entered, and what is wrong with it. */

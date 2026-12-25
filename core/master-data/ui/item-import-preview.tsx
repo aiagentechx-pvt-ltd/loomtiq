@@ -25,11 +25,11 @@ export function ItemImportPreviewView({
     case 'refused':
       return <InlineAlert tone="error" title={previewState.reason} />;
     case 'read':
-      return <ReadFile preview={previewState.preview} />;
+      return <PreviewResult preview={previewState.preview} />;
   }
 }
 
-function ReadFile({ preview }: { preview: ItemImportPreview }) {
+function PreviewResult({ preview }: { preview: ItemImportPreview }) {
   const t = useMessages();
   const { rows, readyCount, refusedCount } = preview;
   if (rows.length === 0) {
