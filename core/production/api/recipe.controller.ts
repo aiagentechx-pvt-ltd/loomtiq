@@ -1,20 +1,24 @@
 import {
   Body,
   Controller,
+  Get,
   HttpCode,
   HttpStatus,
   Inject,
+  Param,
   Post,
+  Query,
   Req,
   UseFilters,
 } from '@nestjs/common';
 import { permissionKey, RequirePermission } from '@loomtiq/auth';
 import { executeCommand } from '@loomtiq/write';
 import { publishRecipeVersionCommand } from '../application/publish-recipe-version';
+import { readRecipe, readRecipes } from '../application/read-recipes';
 import { retireRecipeVersionCommand } from '../application/retire-recipe-version';
 import { saveRecipeVersionCommand } from '../application/save-recipe-version';
-import { recipeApprove, recipeSave } from '../domain/permissions';
-import { writeCallerOf, type ProductionDeps } from './deps';
+import { recipeApprove, recipeSave, recipeView } from '../domain/permissions';
+import { readerOf, writeCallerOf, type ProductionDeps } from './deps';
 import type { ProductionRequest } from './request';
 import { PRODUCTION_DEPS } from './tokens';
 import { WriteErrorFilter } from './write-error.filter';
@@ -24,6 +28,18 @@ import { WriteErrorFilter } from './write-error.filter';
 @Controller('production')
 export class RecipeController {
   constructor(@Inject(PRODUCTION_DEPS) private readonly deps: ProductionDeps) {}
+
+  @Get('recipes')
+  @RequirePermission(permissionKey(recipeView))
+  async list(@Req() request: ProductionRequest, @Query() query: unknown) {
+    return { ['data']: await readRecipes(readerOf(this.deps, request), query) };
+  }
+
+  @Get('recipes/:recipeId')
+  @RequirePermission(permissionKey(recipeView))
+  async detail(@Req() request: ProductionRequest, @Param() params: unknown) {
+    return { ['data']: await readRecipe(readerOf(this.deps, request), params) };
+  }
 
   /** Saves a new version, or the caller's own draft again. */
   @Post('recipe-versions')

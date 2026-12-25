@@ -56,8 +56,8 @@ export const ports = {
 
 export const recipes = (
   wired: ConstructorParameters<typeof RecipeController>[0]['ports'] = ports,
-) =>
-  new RecipeController({ db: database.app, catalogue, resolver: database.resolver, ports: wired });
+  db: AppDatabase = database.app,
+) => new RecipeController({ db, catalogue, resolver: database.resolver, ports: wired });
 
 export function requestBy(
   user: SeededUser,

@@ -20,7 +20,7 @@ export const itemText = ({ itemId, variantId }: ItemRef) =>
   variantId === null ? itemId : `${itemId}, ${variantId}`;
 
 /** The items and variants named, in one call each. A port is needed only when there is something to look up. */
-async function lookUpItems(
+export async function lookUpItems(
   tx: AppDatabase,
   ports: ItemPorts,
   refs: readonly ItemRef[],
@@ -38,6 +38,26 @@ async function lookUpItems(
         : await requirePort(ports.lookupVariants, 'lookupVariants')(tx, variantIds),
   };
 }
+
+/** The code and name of each item and variant looked up. The lookups give inactive ones too, so a missing one is a fault. */
+export function namesIn({ items, variants }: ItemRecords) {
+  return ({ itemId, variantId }: ItemRef) => {
+    const item = items.get(itemId);
+    if (item === undefined) {
+      throw new Error(`The host's lookup does not know item ${itemId}.`);
+    }
+    const variant = variantId === null ? null : variants.get(variantId);
+    if (variant === undefined) {
+      throw new Error(`The host's lookup does not know variant ${variantId}.`);
+    }
+    return {
+      item: { id: itemId, code: item.code, name: item.name },
+      variant: variant && { id: variant.id, code: variant.code, label: variant.label },
+    };
+  };
+}
+
+export type NamesIn = ReturnType<typeof namesIn>;
 
 function isUsable({ itemId, variantId }: ItemRef, { items, variants }: ItemRecords): boolean {
   if (items.get(itemId)?.active !== true) {

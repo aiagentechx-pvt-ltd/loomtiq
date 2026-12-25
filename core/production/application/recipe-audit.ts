@@ -1,4 +1,3 @@
-import { parseDecimal, plainString } from '@loomtiq/decimal';
 import type { AuditedRow } from '@loomtiq/write';
 import type {
   RecipeLineRow,
@@ -6,13 +5,10 @@ import type {
   RecipeVersionRow,
   VersionParts,
 } from '../infra/recipe-repository';
+import { plainFigure } from './plain-figure';
 
 type Action = 'insert' | 'delete';
 type Values = Readonly<Record<string, string | number | boolean | null>>;
-
-/** One text for one figure: the database gives `10` back as `10.000000`, which is no change. */
-const plainFigure = (value: string | null) =>
-  value === null ? null : plainString(parseDecimal(value));
 
 const lineValues = (line: RecipeLineRow): Values => ({
   recipe_version_id: line.recipeVersionId,

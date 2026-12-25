@@ -2,7 +2,7 @@ import type { PermissionDefinition } from '@loomtiq/auth';
 
 const MODULE_LABEL = 'Production';
 
-const recipeView = {
+export const recipeView = {
   module: 'production',
   menu: 'recipe',
   action: 'view',
