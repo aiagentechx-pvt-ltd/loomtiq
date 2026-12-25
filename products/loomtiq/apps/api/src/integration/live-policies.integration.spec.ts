@@ -42,6 +42,8 @@ const branchTables = [
   'labelling.print_job_outcome',
   'labelling.printer',
   'org.branch_setting',
+  'production.production_order',
+  'production.production_order_line',
   'purchasing.expected_receipt',
   'purchasing.expected_receipt_line',
   'purchasing.expected_receipt_unit',

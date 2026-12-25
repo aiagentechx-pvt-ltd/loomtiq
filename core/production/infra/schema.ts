@@ -1,4 +1,4 @@
-import { sql, type SQL } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import {
   boolean,
   check,
@@ -10,34 +10,16 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { inventoryCommandLimits, inventoryReadLimits } from '@loomtiq/contracts';
 import { moduleSchema, standardColumns, uuidV7PrimaryKey } from '@loomtiq/db';
 import { quantityColumn } from '@loomtiq/quantity/columns';
-import {
-  linkRules,
-  MAX_STAGE_LENGTH,
-  recipeBases,
-  recipeOutputRoles,
-  recipeVersionStatuses,
-} from '../domain/recipe';
+import { linkRules, recipeBases, recipeOutputRoles, recipeVersionStatuses } from '../domain/recipe';
+import { inList, isCode, isStage, isUnitCode } from './column-checks';
 
 /**
  * Postgres schema production: recipes and the orders made from them.
  * Ids of other modules (item, variant) are checked ids, not foreign keys.
  */
 export const production = moduleSchema('production');
-
-const UNIT_CODE_PATTERN = `^[A-Za-z0-9]{1,${inventoryReadLimits.unitCodeLength}}$`;
-const ATTRIBUTE_KEY_PATTERN = `^[a-z0-9_]{1,${inventoryCommandLimits.codeLength}}$`;
-
-/** CHECK `column in ('a', 'b')` from a list of ours, never user input. */
-function inList(column: SQL, values: readonly string[]): SQL {
-  const list = values.map((value) => `'${value}'`).join(', ');
-  return sql`${column} in (${sql.raw(list)})`;
-}
-
-/** True for null too, so a column that may be empty needs no check of its own. */
-const isUnitCode = (column: SQL) => sql`${column} ~ ${sql.raw(`'${UNIT_CODE_PATTERN}'`)}`;
 
 /** One per output item and variant: an order finds the recipe by them. */
 export const recipe = production.table(
@@ -149,18 +131,12 @@ export const recipeLine = production.table(
       'recipe_line_tolerance_chk',
       sql`${table.underPercent} between 0 and 100 and ${table.overPercent} >= 0`,
     ),
-    check(
-      'recipe_line_stage_chk',
-      sql`char_length(${table.stage}) between 1 and ${sql.raw(String(MAX_STAGE_LENGTH))}`,
-    ),
+    check('recipe_line_stage_chk', isStage(sql`${table.stage}`)),
     check(
       'recipe_line_link_chk',
       sql`(${table.linkAttributeKey} is null) = (${table.linkRule} is null)`,
     ),
-    check(
-      'recipe_line_link_attribute_key_chk',
-      sql`${table.linkAttributeKey} ~ ${sql.raw(`'${ATTRIBUTE_KEY_PATTERN}'`)}`,
-    ),
+    check('recipe_line_link_attribute_key_chk', isCode(sql`${table.linkAttributeKey}`)),
     check('recipe_line_link_rule_chk', inList(sql`${table.linkRule}`, linkRules)),
   ],
 );

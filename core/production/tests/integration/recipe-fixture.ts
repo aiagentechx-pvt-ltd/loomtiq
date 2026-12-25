@@ -13,7 +13,7 @@ export function home(): SeededTenant {
   return tenant;
 }
 
-function stampOf(tenant: SeededTenant) {
+export function stampOf(tenant: SeededTenant) {
   return stampInsert({
     tenantId: tenant.id,
     actorId: tenant.users.corporate.id,
