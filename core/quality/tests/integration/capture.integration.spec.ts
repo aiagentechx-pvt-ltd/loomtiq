@@ -161,6 +161,24 @@ describe('capture a measurement or a defect on an open unit', () => {
       await record(resultBody(unitId, { value: { value: '40', unit: 'CMT' } }));
       expect((await storedResults(unitId))[0]).toMatchObject({ value: '40.000000', unit: 'CMT' });
     });
+
+    it('#1401 TC1 refuses a unit of the same dimension that does not convert, and stores nothing', async () => {
+      const { unitId } = await openUnit();
+      const inPieces = { characteristicCode: 'sets', value: { value: '4', unit: 'H87' } };
+
+      expect(await refusalBody(record(resultBody(unitId, inPieces)))).toMatchObject(
+        refusedWith(captureErrors.characteristicUnitInvalid, 'value.unit'),
+      );
+      expect(await storedResults(unitId)).toEqual([]);
+    });
+
+    it('#1401 TC2 accepts the unit of the characteristic when it has no factor', async () => {
+      const { unitId } = await openUnit();
+      await record(
+        resultBody(unitId, { characteristicCode: 'sets', value: { value: '4', unit: 'SET' } }),
+      );
+      expect((await storedResults(unitId))[0]).toMatchObject({ value: '4.000000', unit: 'SET' });
+    });
   });
 
   it('#947 TC4 refuses a second length until the first is voided', async () => {

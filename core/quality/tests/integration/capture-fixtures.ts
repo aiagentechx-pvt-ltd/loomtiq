@@ -13,12 +13,13 @@ import { inspection, inspectionUnit } from '../../infra/schema';
 import { branchOf, callerOf, createUnitRequest, database, home } from './request-fixtures';
 import { standardA, STARTER_GRANTED, startPorts } from './start-inspection-fixtures';
 
-/** The sample standard, plus a count that takes whole pieces, to try the decimals of a unit. */
+/** The sample standard, plus a count that takes whole pieces, to try the decimals of a unit, and one in a unit with no factor. */
 const captureStandard = {
   ...standardA,
   characteristics: [
     { code: 'length', label: 'Length', unit: 'MTR', required: true },
     { code: 'pieces', label: 'Pieces', unit: 'H87', required: false },
+    { code: 'sets', label: 'Sets', unit: 'SET', required: false },
   ],
 };
 
