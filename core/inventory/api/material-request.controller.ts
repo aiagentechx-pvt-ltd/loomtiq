@@ -33,7 +33,11 @@ import {
 } from '../domain/permissions';
 import type { InventoryDeps } from './deps';
 import { readerOf, readPortsOf } from './read-session';
-import { signedInWithBranch, type InventoryRequest } from './request';
+import {
+  refuseProductionOrderOverHttp,
+  signedInWithBranch,
+  type InventoryRequest,
+} from './request';
 import { INVENTORY_DEPS } from './tokens';
 import { writeCaller, writePorts } from './write-session';
 import { WriteErrorFilter } from './write-error.filter';
@@ -58,6 +62,7 @@ export class MaterialRequestController {
   @RequirePermission(permissionKey(materialRequestSave))
   async raise(@Req() request: InventoryRequest, @Body() body: unknown) {
     const principal = signedInWithBranch(request);
+    refuseProductionOrderOverHttp(body, 'forDocument');
     return executeCommand(
       await writeCaller(principal, this.deps),
       raiseMaterialRequestCommand({ branchId: principal.branchId, ports: writePorts(this.deps) }),

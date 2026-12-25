@@ -1,11 +1,11 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { uuidv7 } from '@loomtiq/db';
 import {
   defineAppendOnlyTenantIsolation,
   defineTenantIsolation,
   expectPostgres,
 } from '@loomtiq/testing';
-import { completionFiguresSchema } from '../../domain/completion-figures';
+import { finalFiguresSchema } from '../../domain/final-figures';
 import { productionOrderOutput, productionOrderStatusEvent } from '../../infra/order-schema';
 import {
   asPlanner,
@@ -15,10 +15,11 @@ import {
   type NewOrderOutput,
   type NewStatusEvent,
 } from './order-fixture';
-import { database, home, insertVersion } from './recipe-fixture';
+import { database, home, insertVersion, type NewVersion } from './recipe-fixture';
 
 const UNIQUE_VIOLATION = '23505';
 const CHECK_VIOLATION = '23514';
+const FOREIGN_KEY_VIOLATION = '23503';
 const PERMISSION_DENIED = '42501';
 
 // #1491 TC2: two-tenant isolation
@@ -97,10 +98,11 @@ describe('production order outputs', () => {
   );
 
   const packed = { role: 'packed', expectedValue: '800', expectedUnit: 'H87' };
+  const byQuantity: NewVersion = { basis: 'by_quantity', batchQuantity: '1' };
 
   it('#1491 TC6 keeps the count of a packed output and the recipe version it copied', async () => {
     const [stored] = await asPlanner(async (tx) => {
-      const packedRecipeVersionId = await insertVersion(tx, home());
+      const packedRecipeVersionId = await insertVersion(tx, home(), byQuantity);
       const orderId = await insertOrder(tx, home());
       await insertOrderOutput(tx, home(), { orderId, ...packed, packedRecipeVersionId });
       return tx
@@ -121,8 +123,15 @@ describe('production order outputs', () => {
   });
 
   it('#1491 TC6 refuses a packed recipe on an output that is not packed', async () => {
-    const packedRecipeVersionId = await asPlanner((tx) => insertVersion(tx, home()));
+    const packedRecipeVersionId = await asPlanner((tx) => insertVersion(tx, home(), byQuantity));
     await expectPostgres(CHECK_VIOLATION, () => insertOnNewOrder({ packedRecipeVersionId }));
+  });
+
+  it('#1491 TC6 refuses a packed recipe by percentage', async () => {
+    const packedRecipeVersionId = await asPlanner((tx) => insertVersion(tx, home()));
+    await expectPostgres(FOREIGN_KEY_VIOLATION, () =>
+      insertOnNewOrder({ ...packed, packedRecipeVersionId }),
+    );
   });
 
   it('#1491 TC3 refuses a second main output', async () => {
@@ -160,6 +169,13 @@ describe('production order status events', () => {
     asPlanner(async (tx) =>
       insertStatusEvent(tx, home(), { ...event, orderId: await insertOrder(tx, home()) }),
     );
+  /** The order of the event. */
+  const insertOnOneOrder = (event: Omit<NewStatusEvent, 'orderId'>) =>
+    asPlanner(async (tx) => {
+      const orderId = await insertOrder(tx, home());
+      await insertStatusEvent(tx, home(), { ...event, orderId });
+      return orderId;
+    });
   const readEvent = async (id: string) => {
     const [event] = await asPlanner((tx) =>
       tx.select().from(productionOrderStatusEvent).where(eq(productionOrderStatusEvent.id, id)),
@@ -168,28 +184,36 @@ describe('production order status events', () => {
   };
 
   const kilograms = (value: string) => ({ value, unit: 'KGM' });
-  const completionFigures = completionFiguresSchema.parse({
+  const finalFigures = finalFiguresSchema.parse({
     outputs: [
-      { outputNumber: 1, reported: kilograms('996'), yield: { value: '99.6', unit: 'P1' } },
+      {
+        outputNumber: 1,
+        expected: kilograms('1000'),
+        reported: kilograms('996'),
+        yield: { value: '99.6', unit: 'P1' },
+      },
     ],
-    packingUse: {
-      kind: 'compared',
-      expected: kilograms('990'),
-      consumed: kilograms('996'),
-      loss: kilograms('6'),
-    },
+    packingUse: [
+      {
+        kind: 'compared',
+        bulkLot: { id: uuidv7(), code: 'LOT-1' },
+        expected: kilograms('990'),
+        consumed: kilograms('996'),
+        loss: kilograms('6'),
+      },
+    ],
   });
-  const completion = {
-    fromStatus: 'in_progress',
-    toStatus: 'completed',
-    reason: 'completed',
-    completionFigures,
+  const close = {
+    fromStatus: 'completed',
+    toStatus: 'closed',
+    reason: 'closed',
+    finalFigures,
   };
   const reversal = {
     fromStatus: 'in_progress',
     toStatus: 'in_progress',
     reason: 'posting_reversed',
-    reasonGiven: 'Weighed twice',
+    reasonCode: 'entered_twice',
     movementId: uuidv7(),
   };
 
@@ -203,14 +227,14 @@ describe('production order status events', () => {
     expect(event?.createdAt).toBeInstanceOf(Date);
   });
 
-  it('#1491 TC5 keeps the yield of each output and the loss with the completion', async () => {
-    const event = await readEvent(await insertOnNewOrder(completion));
-    expect(completionFiguresSchema.parse(event?.completionFigures)).toEqual(completionFigures);
+  it('#1491 TC5 keeps the yield of each output and the loss with the close', async () => {
+    const event = await readEvent(await insertOnNewOrder(close));
+    expect(finalFiguresSchema.parse(event?.finalFigures)).toEqual(finalFigures);
   });
 
   it('#1491 TC5 refuses an update of the stored figures', async () => {
-    const id = await insertOnNewOrder(completion);
-    const changed = { completionFigures: { ...completionFigures, packingUse: null } };
+    const id = await insertOnNewOrder(close);
+    const changed = { finalFigures: { ...finalFigures, packingUse: [] } };
     await expectPostgres(PERMISSION_DENIED, () =>
       asPlanner((tx) =>
         tx
@@ -230,15 +254,40 @@ describe('production order status events', () => {
     );
   });
 
-  it('#1491 TC5 refuses a second completion of one order', async () => {
-    const orderId = await asPlanner(async (tx) => {
-      const id = await insertOrder(tx, home());
-      await insertStatusEvent(tx, home(), { ...completion, orderId: id });
-      return id;
-    });
+  it.each<[string, Omit<NewStatusEvent, 'orderId'>]>([
+    ['draft', {}],
+    ['released', { fromStatus: 'draft', toStatus: 'released', reason: 'released' }],
+    ['completed', { fromStatus: 'in_progress', toStatus: 'completed', reason: 'completed' }],
+    ['closed', close],
+    [
+      'cancelled',
+      {
+        fromStatus: 'released',
+        toStatus: 'cancelled',
+        reason: 'cancelled',
+        reasonCode: 'no_longer_needed',
+      },
+    ],
+  ])('#1491 TC4 refuses a second time that an order becomes %s', async (_status, event) => {
+    const orderId = await insertOnOneOrder(event);
     await expectPostgres(UNIQUE_VIOLATION, () =>
-      asPlanner((tx) => insertStatusEvent(tx, home(), { ...completion, orderId })),
+      asPlanner((tx) => insertStatusEvent(tx, home(), { ...event, orderId })),
     );
+  });
+
+  it('#1491 TC4 starts an order once, whatever starts it', async () => {
+    const started = { fromStatus: 'released', toStatus: 'in_progress', movementId: uuidv7() };
+    const orderId = await insertOnOneOrder({ ...started, reason: 'first_issue' });
+    await expectPostgres(UNIQUE_VIOLATION, () =>
+      asPlanner((tx) =>
+        insertStatusEvent(tx, home(), { ...started, reason: 'first_output', orderId }),
+      ),
+    );
+  });
+
+  it('#1491 TC4 keeps every reversal of an order', async () => {
+    const orderId = await insertOnOneOrder(reversal);
+    await asPlanner((tx) => insertStatusEvent(tx, home(), { ...reversal, orderId }));
   });
 
   it.each<[string, Omit<NewStatusEvent, 'orderId'>]>([
@@ -246,15 +295,21 @@ describe('production order status events', () => {
     ['a first event that comes from a status', { fromStatus: 'draft' }],
     ['a reason that leads to another status', { toStatus: 'released' }],
     ['a reversal that changes the status', { ...reversal, toStatus: 'completed' }],
-    ['a reversal without a reason', { ...reversal, reasonGiven: null }],
+    ['a reversal without a reason', { ...reversal, reasonCode: null }],
+    ['a reason in words', { ...reversal, reasonCode: 'Weighed twice' }],
     ['a reversal without its movement', { ...reversal, movementId: null }],
   ])('#1491 TC4 refuses %s', async (_name, event) => {
     await expectPostgres(CHECK_VIOLATION, () => insertOnNewOrder(event));
   });
 
   it.each<[string, Omit<NewStatusEvent, 'orderId'>]>([
-    ['a completion without its figures', { ...completion, completionFigures: null }],
-    ['figures on another event', { completionFigures }],
+    ['a close without its figures', { ...close, finalFigures: null }],
+    ['a close with a JSON null for figures', { ...close, finalFigures: sql`'null'::jsonb` }],
+    ['a close with a list for figures', { ...close, finalFigures: sql`'[]'::jsonb` }],
+    [
+      'figures at completion',
+      { fromStatus: 'in_progress', toStatus: 'completed', reason: 'completed', finalFigures },
+    ],
   ])('#1491 TC5 refuses %s', async (_name, event) => {
     await expectPostgres(CHECK_VIOLATION, () => insertOnNewOrder(event));
   });
