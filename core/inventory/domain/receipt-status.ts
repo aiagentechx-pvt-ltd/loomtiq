@@ -29,3 +29,11 @@ export function receiptStatus({
     ? ON_HOLD_FOR_INSPECTION
     : AVAILABLE;
 }
+
+/** Why produced stock waits: the line's own reason when it is held, or that it awaits inspection. */
+export function producedStatusReason(line: {
+  readonly status: ReceiptStatus['status'];
+  readonly statusReason: string | null;
+}): string | null {
+  return line.status === 'quality_hold' ? (line.statusReason ?? AWAITING_QC) : null;
+}
