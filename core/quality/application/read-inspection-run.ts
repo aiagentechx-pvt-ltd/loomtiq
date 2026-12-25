@@ -139,6 +139,7 @@ export async function readInspectionRun(
         label: scoring.standard.label,
         unitLabel: scoring.standard.unitLabel,
         minimumUnits: run.minimumUnits,
+        scoringMethodKey: scoring.standard.scoringMethodKey,
       },
       units: units.map((unit) => unitViewOf(unit, { scoring, lines, results })),
       lotResult: lot && {
