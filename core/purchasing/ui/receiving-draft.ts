@@ -6,6 +6,7 @@ import {
   type SaveGoodsReceiptDraftInput,
 } from '@loomtiq/contracts';
 import { parseDecimal } from '@loomtiq/decimal';
+import type { ReceiptNote } from './receipt-note';
 import type { ReceivingLineState } from './receiving-line';
 import { toleranceResult } from './receiving-tolerance';
 
@@ -73,6 +74,11 @@ export function applyDraft(
   });
 }
 
+/** The note as it is stored: without the space around it, and none when nothing is left. */
+function storedNote(note: string): string | null {
+  return note.trim() === '' ? null : note.trim();
+}
+
 function sortedIds(ids: readonly string[]): string {
   return [...ids].sort().join();
 }
@@ -85,10 +91,12 @@ function sortedIds(ids: readonly string[]): string {
 export function hasUnsavedChanges(args: {
   lines: ReceivingLineState[];
   photoFileIds: readonly string[];
+  note: string;
   saved: GoodsReceiptDetail | null;
 }): boolean {
-  const { lines, photoFileIds, saved } = args;
+  const { lines, photoFileIds, note, saved } = args;
   if (saved === null || lines.some((line) => line.lineId === null)) return true;
+  if (storedNote(note) !== saved.note) return true;
   if (sortedIds(photoFileIds) !== sortedIds(saved.photoFileIds)) return true;
   return JSON.stringify(applyDraft(lines, saved)) !== JSON.stringify(lines);
 }
@@ -160,7 +168,9 @@ export function buildDraftCommand(args: {
   expiryBeforeManufacture: string;
   /** The receipt's own photos; each discrepancy carries its own. */
   photoFileIds: string[];
+  note: Pick<ReceiptNote, 'text' | 'error'>;
 }): SaveGoodsReceiptDraftInput | { error: string } {
+  if (args.note.error !== null) return { error: args.note.error };
   const parsedLines = [];
   for (const line of args.lines) {
     const counted = quantitySchema.safeParse({
@@ -188,6 +198,7 @@ export function buildDraftCommand(args: {
     goodsReceiptId: args.goodsReceiptId,
     expectedVersion: args.version,
     photoFileIds: args.photoFileIds,
+    note: storedNote(args.note.text),
     lines: parsedLines,
   };
 }

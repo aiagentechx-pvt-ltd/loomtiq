@@ -8,6 +8,7 @@ import { newCommandId } from '@loomtiq/ui/form';
 import type { WriteFailureBody } from '@loomtiq/write/envelope';
 import { isBeyondTolerance } from './package-weight-row';
 import type { PurchasingReceivingApi } from './purchasing-read-api';
+import type { ReceiptNote } from './receipt-note';
 import { applyDraft, buildDraftCommand, hasUnsavedChanges } from './receiving-draft';
 import type { ReceivingLineState } from './receiving-line';
 import { shortLifeRefusalOf, type ShortLifeRefusal } from './short-life-refusal';
@@ -25,6 +26,7 @@ export interface DraftHandles {
   /** The plain words for a confirm refused for missing weight reasons, naming the packages. */
   reasonsMissingText: (packageCodes: string) => string;
   photoFileIds: string[];
+  note: ReceiptNote;
   markPhotosSaved: (fileIds: readonly string[]) => void;
   /** Called with the instant of each save that went through, and with null when the draft is discarded. */
   setSavedAt: (instant: string | null) => void;
@@ -48,6 +50,7 @@ async function reloadDraft(handles: DraftHandles, id: string) {
   handles.setGoodsReceiptId(draft.id);
   handles.setVersion(draft.version);
   handles.setLines((current) => applyDraft(current, draft));
+  handles.note.setText(draft.note ?? '');
   handles.markPhotosSaved(draft.photoFileIds);
   if (draft.status === 'confirmed' && draft.number) {
     handles.setConfirmedNumber(draft.number);
@@ -65,6 +68,7 @@ function draftCommandOf(handles: DraftHandles) {
     invalidQuantity: handles.invalidQuantity,
     expiryBeforeManufacture: handles.expiryBeforeManufacture,
     photoFileIds: handles.photoFileIds,
+    note: handles.note,
   });
 }
 
@@ -113,6 +117,7 @@ function unsavedOn(handles: DraftHandles): boolean {
   return hasUnsavedChanges({
     lines: handles.lines,
     photoFileIds: handles.photoFileIds,
+    note: handles.note.text,
     saved: handles.savedDraft,
   });
 }

@@ -1,0 +1,42 @@
+import { useEffect, useState } from 'react';
+import { inventoryCommandLimits, type GoodsReceiptDetail } from '@loomtiq/contracts';
+import { TextField } from '@loomtiq/ui/form';
+import { useMessages } from '@loomtiq/ui/shell';
+
+/** What the clerk writes about the whole delivery. It is kept with the draft, and fixed by the confirm. */
+export interface ReceiptNote {
+  /** As the clerk typed it. */
+  text: string;
+  setText: (text: string) => void;
+  /** Why it cannot be saved as it is; null when it can. */
+  error: string | null;
+}
+
+/** Starts from the note of the open draft, once a load brings one. */
+export function useReceiptNote(draft: GoodsReceiptDetail | null): ReceiptNote {
+  const t = useMessages();
+  const [text, setText] = useState('');
+  useEffect(() => {
+    if (draft) setText(draft.note ?? '');
+  }, [draft]);
+  const max = inventoryCommandLimits.noteLength;
+  const isTooLong = text.trim().length > max;
+  return { text, setText, error: isTooLong ? t('purchasing.review.noteTooLong', { max }) : null };
+}
+
+export function ReceiptNoteField({ note, readOnly }: { note: ReceiptNote; readOnly: boolean }) {
+  const [wasLeft, setWasLeft] = useState(false);
+  return (
+    <TextField
+      name="goodsReceiptNote"
+      labelKey="purchasing.review.note"
+      value={note.text}
+      onChange={note.setText}
+      onBlur={() => setWasLeft(true)}
+      readOnly={readOnly}
+      error={wasLeft && note.error !== null ? note.error : undefined}
+      optional
+      multiline
+    />
+  );
+}
