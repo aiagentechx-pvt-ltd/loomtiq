@@ -1433,7 +1433,7 @@ describe('Session states', () => {
   it('says why on ?reason=timed-out after a redirect', async () => {
     fetchWith({ '/auth/menu': () => json({ code: 'AUTH-001', message: 'no session' }, 401) });
     renderAt('/?reason=timed-out', page());
-    expect(await screen.findByText('Signed out after 5 minutes without activity')).toBeTruthy();
+    expect(await screen.findByText('Signed out after a time without activity')).toBeTruthy();
   });
 
   it('ignores an unknown reason', async () => {
@@ -1466,7 +1466,7 @@ describe('Session states', () => {
     expect(await screen.findByText('loaded-page')).toBeTruthy();
     expired = true;
     document.dispatchEvent(new Event('visibilitychange'));
-    expect(await screen.findByText('Signed out after 5 minutes without activity')).toBeTruthy();
+    expect(await screen.findByText('Signed out after a time without activity')).toBeTruthy();
   });
 
   it('warns before the limit, and Stay signed in sends a heartbeat', async () => {
