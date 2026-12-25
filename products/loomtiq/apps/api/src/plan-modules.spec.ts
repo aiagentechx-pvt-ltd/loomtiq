@@ -14,7 +14,7 @@ describe('the plan map covers every module the api registers', () => {
     const unmapped = [...catalogueModules(catalogue).keys()].filter(
       (module) => !isModuleMapped(module),
     );
-    // Add the module to CORE_MODULES or OPERATIONS_MODULES in access/application/module-plan.ts.
+    // Add the module to CORE_MODULES, OPERATIONS_MODULES or PRODUCTION_MODULES in access/application/module-plan.ts.
     expect(unmapped).toEqual([]);
   });
 

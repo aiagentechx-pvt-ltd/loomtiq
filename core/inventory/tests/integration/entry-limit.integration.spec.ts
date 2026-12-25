@@ -1,6 +1,6 @@
 import { entryDecimalsErrors, inventoryCommandErrors } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
-import { useTestDatabase } from '@loomtiq/testing';
+import { asUser, useTestDatabase } from '@loomtiq/testing';
 import { executeCommand } from '@loomtiq/write';
 import type { EnteredUnits, EntryDecimals, InventoryPorts } from '../../application/ports';
 import {
@@ -13,6 +13,7 @@ import {
   shipCommand,
   transferCommand,
 } from '../../index';
+import { materialRequestLine } from '../../infra/material-request-schema';
 import { movement } from '../../infra/schema';
 import { allocate, raise } from './allocation-fixtures';
 import { connectedDecimals, entryCommands } from './entry-commands-fixture';
@@ -312,6 +313,41 @@ describe('old stock finer than the limit of a connected branch', () => {
     );
 
     expect(await balanceOf(stock.keyId)).toBe('8.765000');
+  });
+});
+
+describe('a material request whose quantities the caller already checked', () => {
+  const alreadyChecked = () =>
+    raiseMaterialRequestCommand({
+      branchId: branchId(),
+      ports: twoDecimals,
+      quantitiesAlreadyChecked: true,
+    });
+
+  const requestOf = (itemId: string, toLocationId: string) => ({
+    commandId: uuidv7(),
+    businessDate: BUSINESS_DATE,
+    neededBy: BUSINESS_DATE,
+    toLocationId,
+    lines: [{ itemId, variantId: null, quantity: qty(FINE_VALUE, 'KGM') }],
+  });
+
+  it('#1680 TC1 is stored at a quantity finer than a person may enter', async () => {
+    await seedMaterialRequestSeries();
+    const itemId = await seedItem({ unit: 'KGM' });
+
+    await runCommand(alreadyChecked(), requestOf(itemId, await seedLocation('production')));
+
+    const lines = await asUser(database, clerk(), (tx) => tx.select().from(materialRequestLine));
+    expect(lines).toMatchObject([
+      { requestedQuantityValue: '1.235000', requestedBase: '1.235000' },
+    ]);
+  });
+
+  it('#1680 TC1 is still refused for an item that does not exist', async () => {
+    await expect(
+      runCommand(alreadyChecked(), requestOf(uuidv7(), await seedLocation('production'))),
+    ).rejects.toMatchObject({ fields: [{ field: 'lines.0.itemId' }] });
   });
 });
 

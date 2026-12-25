@@ -314,6 +314,28 @@ describe('inventory lot and attribute value tables', () => {
     await expectPostgres(sqlState, () => asUser(database, user, (tx) => run(tx, user, prepared)));
   });
 
+  it('#1543 TC5 refuses an unknown expiry source', async () => {
+    const user = home().users.corporate;
+    const { itemId } = await asUser(database, user, (tx) => prepareLot(tx, user));
+    await expectPostgres('23514', () =>
+      asUser(database, user, (tx) =>
+        tx.insert(lot).values({ ...lotRow(user, itemId, 'GUESSED'), expirySource: 'guessed' }),
+      ),
+    );
+  });
+
+  it('#1543 TC5 stores a lot with no expiry source', async () => {
+    const user = home().users.corporate;
+    const { itemId } = await asUser(database, user, (tx) => prepareLot(tx, user));
+    const stored = await asUser(database, user, (tx) =>
+      tx
+        .insert(lot)
+        .values({ ...lotRow(user, itemId, 'UNKNOWN'), expirySource: null })
+        .returning({ expirySource: lot.expirySource }),
+    );
+    expect(stored).toEqual([{ expirySource: null }]);
+  });
+
   it("INV-M2-T08 TC4 refuses a stock key that names another item's lot", async () => {
     const user = home().users.corporate;
     const branchId = tenantBranchId(home(), 0);

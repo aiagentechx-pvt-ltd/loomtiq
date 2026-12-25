@@ -1,15 +1,10 @@
-import {
-  formatFiles,
-  joinPathFragments,
-  names,
-  offsetFromRoot,
-  type Tree,
-  updateJson,
-} from '@nx/devkit';
+import { formatFiles, joinPathFragments, names, offsetFromRoot, type Tree } from '@nx/devkit';
 import {
   MODULE_PATTERN,
+  registerWebUiPath,
   resolveCoreModuleLocation,
   typecheckExcludes,
+  updateTypeScriptPaths,
   vitestConfig,
   write,
   writeCoreBarrels,
@@ -48,6 +43,8 @@ export interface ModuleGeneratorSchema {
   product?: string;
   industry?: string;
   name: string;
+  /** Adds the web UI project to a core module that already exists, and writes nothing else. */
+  uiOnly?: boolean;
 }
 
 export type ModulePlacement = 'operational' | 'supporting' | 'unlisted' | 'core';
@@ -122,6 +119,10 @@ export async function moduleGenerator(tree: Tree, schema: ModuleGeneratorSchema)
     throw new Error(
       `Industry "${schema.industry}" must be lowercase letters and digits, starting with a letter.`,
     );
+  }
+  if (schema.uiOnly) {
+    await addWebUiProject(tree, schema);
+    return;
   }
   const location = isCore
     ? resolveCoreModuleLocation(schema.name)
@@ -353,25 +354,35 @@ Work only in this module. Domain code does not import Nest, Drizzle, or another 
     writeProductBarrels(tree, location);
   }
 
-  updateJson(
-    tree,
-    'tsconfig.base.json',
-    (json: { compilerOptions?: { paths?: Record<string, string[]> } }) => {
-      json.compilerOptions ??= {};
-      json.compilerOptions.paths ??= {};
-      if (json.compilerOptions.paths[importPath]) {
-        throw new Error(`TypeScript path ${importPath} already exists.`);
-      }
-      json.compilerOptions.paths[importPath] = [joinPathFragments(directory, 'index.ts')];
-      if (isCore) {
-        json.compilerOptions.paths[`${importPath}/ui`] = [
-          joinPathFragments(directory, 'ui/index.ts'),
-        ];
-      }
-      return json;
-    },
-  );
+  updateTypeScriptPaths(tree, (paths) => {
+    if (paths[importPath]) {
+      throw new Error(`TypeScript path ${importPath} already exists.`);
+    }
+    paths[importPath] = [joinPathFragments(directory, 'index.ts')];
+    if (isCore) {
+      registerWebUiPath(paths, location);
+    }
+  });
 
+  await formatFiles(tree);
+}
+
+async function addWebUiProject(tree: Tree, schema: ModuleGeneratorSchema): Promise<void> {
+  if (schema.tier !== 'core') {
+    throw new Error(
+      `Option "uiOnly" needs "tier" set to core; module "${schema.name}" has tier "${schema.tier ?? 'product'}".`,
+    );
+  }
+  const location = resolveCoreModuleLocation(schema.name);
+  if (!tree.exists(joinPathFragments(location.directory, 'project.json'))) {
+    throw new Error(`Module does not exist: ${location.directory}`);
+  }
+  const uiProject = joinPathFragments(location.directory, 'ui/project.json');
+  if (tree.exists(uiProject)) {
+    throw new Error(`Web UI project already exists: ${uiProject}`);
+  }
+  writeCoreUiProject(tree, location);
+  updateTypeScriptPaths(tree, (paths) => registerWebUiPath(paths, location));
   await formatFiles(tree);
 }
 
