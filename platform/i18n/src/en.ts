@@ -4976,7 +4976,10 @@ export const en = {
   'item.import.commit': 'Import',
   'item.import.rowOk': 'Ready',
   'item.import.rowRefused': 'Row {row}, column {column}: {reason}',
+  'item.import.wholeRowRefused': 'Row {row}: {reason}',
   'item.import.file': 'Item file',
+  'item.import.decimalSeparator': 'Decimal separator',
+  'item.import.dateFormat': 'Date format',
   'item.import.limits':
     'A .csv or .xlsx file of new items, with at most {rows} rows and {megabytes} MB.',
   'item.import.tooLarge': 'The file is larger than {megabytes} MB.',

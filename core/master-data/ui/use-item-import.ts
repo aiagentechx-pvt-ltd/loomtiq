@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { itemImportErrors, type ItemImportPreview } from '@loomtiq/contracts';
 import { newCommandId, useHeldCommand } from '@loomtiq/ui/form';
-import type { ItemImportCommand } from './item-api';
+import type { ItemFileFormats, ItemImportCommand } from './item-api';
 import { fileRefusalText, useItemFile, type ItemImportApi } from './use-item-file';
 
 export type ItemImportState = ReturnType<typeof useItemImport>;
 
 /** A chosen file, what the server found in it, and its import. */
 export function useItemImport(api: ItemImportApi) {
-  const { upload, choose, clear, ...chosen } = useItemFile(api);
+  const { upload, choose, clear, changeFormats, ...chosen } = useItemFile(api);
   const { held, send, notJudgedWords } = useHeldCommand<ItemImportCommand>();
   const [isSending, setIsSending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -51,6 +51,10 @@ export function useItemImport(api: ItemImportApi) {
     isHeld: held !== null,
     canImport: isClean || held !== null,
     importItems,
+    changeFormats: (formats: ItemFileFormats) => {
+      setProblem(null);
+      changeFormats(formats);
+    },
     chooseFile: (file: File) => {
       setProblem(null);
       setCreatedCount(null);

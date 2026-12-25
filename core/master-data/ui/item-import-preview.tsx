@@ -92,9 +92,11 @@ function RowResult({ row: { rowNumber, outcome, refusals } }: { row: PreviewRow 
   if (outcome === 'ready') {
     return <StatusChip tone="success">{t('item.import.rowOk')}</StatusChip>;
   }
-  return refusals.map(({ column, message }) => (
-    <div key={`${column}: ${message}`} className="lq-field-error">
-      {t('item.import.rowRefused', { row: rowNumber, column, reason: message })}
+  return refusals.map(({ field, message }) => (
+    <div key={`${field ?? ''}: ${message}`} className="lq-field-error">
+      {field === null
+        ? t('item.import.wholeRowRefused', { row: rowNumber, reason: message })
+        : t('item.import.rowRefused', { row: rowNumber, column: field, reason: message })}
     </div>
   ));
 }

@@ -29,6 +29,11 @@ function choose(file: File) {
   fireEvent.change(screen.getByLabelText('Item file'), { target: { files: [file] } });
 }
 
+async function pick(label: string, option: string) {
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: label }));
+  fireEvent.click(await screen.findByTitle(option));
+}
+
 function importButton() {
   return screen.getByRole('button', { name: /Import$/ });
 }
@@ -47,8 +52,9 @@ describe('item import', () => {
   it('#1473 TC2 lists every refusal by row and column, refused rows first', async () => {
     const api = emptyStore();
     const refusals = [
-      { column: 'base_unit', message: 'No such unit.' },
-      { column: 'attribute.attr_date', message: 'Not a date.' },
+      { code: 'reference', field: 'base_unit', message: 'No such unit.', value: 'LB' },
+      { code: 'invalid', field: 'attribute.attr_date', message: 'Not a date.', value: 'soon' },
+      { code: 'invalid', field: null, message: 'Two rows in one.', value: null },
     ];
     vi.spyOn(api, 'previewImport').mockResolvedValue({
       ok: true,
@@ -67,8 +73,35 @@ describe('item import', () => {
 
     expect(await screen.findByText('Row 3, column base_unit: No such unit.')).toBeInTheDocument();
     expect(screen.getByText('Row 3, column attribute.attr_date: Not a date.')).toBeInTheDocument();
+    expect(screen.getByText('Row 3: Two rows in one.')).toBeInTheDocument();
     expect(screen.getAllByRole('row')[1]).toHaveTextContent('Two');
     expect(importButton()).toBeDisabled();
+  });
+
+  it('#1473 TC2 checks the file again when the user says how it writes numbers and dates', async () => {
+    const api: ItemApi = emptyStore();
+    const previewImport = vi.spyOn(api, 'previewImport');
+    const commitImport = vi.spyOn(api, 'commitImport');
+    renderImport(api);
+    choose(itemFile);
+    await screen.findByText('Rows ready to import: 2');
+
+    await pick('Decimal separator', ',');
+    await pick('Date format', 'DD/MM/YYYY');
+
+    await waitFor(() => {
+      expect(previewImport).toHaveBeenCalledTimes(3);
+    });
+    const [first, , last] = previewImport.mock.calls.map(([sent]) => sent);
+    expect(first).toMatchObject({ decimalSeparator: '.', dateFormat: 'YYYY-MM-DD' });
+    const chosen = { decimalSeparator: ',', dateFormat: 'DD/MM/YYYY' };
+    expect(last).toMatchObject(chosen);
+    await waitFor(() => {
+      expect(importButton()).toBeEnabled();
+    });
+    fireEvent.click(importButton());
+    await screen.findByText('Items created: 2');
+    expect(commitImport).toHaveBeenCalledWith(expect.objectContaining(chosen));
   });
 
   it('#1473 TC3 imports a clean file, counts the items and leads to the list', async () => {

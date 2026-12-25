@@ -6,14 +6,15 @@ import type {
   ItemDetail,
   ItemImportCommitResult,
   ItemImportPreview,
+  itemImportUploadSchema,
   ItemListPage,
   ItemVariantData,
   ItemVariantDetail,
-  packingListFileFormats,
   UpdateItemInput,
   UpdateItemVariantInput,
 } from '@loomtiq/contracts';
 import type { WriteFailureBody } from '@loomtiq/write/envelope';
+import type { z } from 'zod';
 
 export interface ItemListRequest {
   status: 'active' | 'inactive';
@@ -28,9 +29,13 @@ export interface ItemListRequest {
 export type WriteResult<Saved> =
   { ok: true; record: Saved } | { ok: false; failure: WriteFailureBody };
 
-export interface ItemImportFile {
+type ItemImportUpload = z.infer<typeof itemImportUploadSchema>;
+
+/** How a file writes its numbers and dates. */
+export type ItemFileFormats = Omit<ItemImportUpload, 'fileFormat'>;
+
+export interface ItemImportFile extends ItemImportUpload {
   file: File;
-  fileFormat: (typeof packingListFileFormats)[number];
 }
 
 /** The same `commandId` with the same file is answered with the stored result. */
