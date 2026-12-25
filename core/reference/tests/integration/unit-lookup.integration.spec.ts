@@ -176,13 +176,14 @@ describe('unit lookup', () => {
 
   it('REF-T02 TC3 marks a retired unit inactive and finds a unit by a code in another case', async () => {
     const user = userOf(0);
-    const found = await inTenant(user, async (tx) => {
-      await addUnitOnStandard(tx, user, { code: 'MTR', standardCode: 'MTR' });
+    const { found, metreId } = await inTenant(user, async (tx) => {
+      const metreId = await addUnitOnStandard(tx, user, { code: 'MTR', standardCode: 'MTR' });
       const retired = await addUnitOnStandard(tx, user, { code: 'OLD', standardCode: 'H87' });
       await tx.update(unitOfMeasure).set({ active: false }).where(eq(unitOfMeasure.id, retired));
-      return readUnitsByCodes(tx, ['mtr', 'OLD']);
+      return { found: await readUnitsByCodes(tx, ['mtr', 'OLD']), metreId };
     });
-    expect(found.get('mtr')).toMatchObject({
+    expect(found.get('mtr')).toEqual({
+      id: metreId,
       code: 'MTR',
       standardCode: 'MTR',
       decimals: 6,

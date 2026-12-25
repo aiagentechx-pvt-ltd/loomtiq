@@ -68,8 +68,8 @@ async function adminRows(
 }
 
 /**
- * Makes the owner, who holds every registered permission, straight in the test database. Left out,
- * the tenant is the demo's.
+ * Makes the owner, who holds every registered permission, straight in the test database.
+ * Without a `tenant`, the owner belongs to the demo's.
  */
 function ownerMaker(database: TestDatabase) {
   return async function makeOwner(
@@ -109,12 +109,15 @@ function ownerMaker(database: TestDatabase) {
   };
 }
 
-/** Makes a user with the given keys at one branch; the token is issued on demand. */
+/**
+ * Makes a user with the given keys at one branch, or at corporate level without a `branchId`. The
+ * token is issued on demand.
+ */
 function userMaker(database: TestDatabase, issuerOf: () => TestIssuer) {
   return async function makeUser(
     code: string,
     keys: readonly string[],
-    branchId: string,
+    branchId?: string,
   ): Promise<{ id: string; token: () => Promise<string> }> {
     const tenant = demoTenantOf(database);
     const id = uuidv7();
@@ -144,8 +147,8 @@ function userMaker(database: TestDatabase, issuerOf: () => TestIssuer) {
       database,
       `insert into access.scope_assignment
        (id, tenant_id, user_id, role_id, level, branch_id, created_by, updated_by)
-     values ($1, $2, $3, $4, 'branch', $5, $3, $3)`,
-      [uuidv7(), tenant.id, id, roleId, branchId],
+     values ($1, $2, $3, $4, $5, $6, $3, $3)`,
+      [uuidv7(), tenant.id, id, roleId, branchId ? 'branch' : 'corporate', branchId ?? null],
     );
     return {
       id,
