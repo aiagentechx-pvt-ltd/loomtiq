@@ -5,7 +5,7 @@ import { trailingRoutes } from './floor-routes';
 import { integrationRoutes } from './integration-routes';
 import { movementRoutes } from './inventory-routes';
 import { labellingRoutes } from './labelling-routes';
-import { itemRoutes } from './master-data-routes';
+import { itemRoutes, orgStructureRoutes } from './master-data-routes';
 import { overviewRoutes } from './overview-routes';
 import { newExpectedReceiptRoute } from './purchasing-routes';
 import { isMethodPageInUse } from './quality/capture-screens';
@@ -397,28 +397,7 @@ export const webRoutes: readonly WebRoute[] = [
     ownsFrame: true,
     lazy: () => import('./access/policy-page'),
   },
-  {
-    path: 'administration/organisation/hierarchy',
-    permission: 'master-data.org-unit.view',
-    corporateOnly: true,
-    nav: { group: 'administration', link: 'org-hierarchy' },
-    title: {
-      moduleKey: 'nav.administration',
-      screenKey: 'nav.administration.hierarchy',
-    },
-    lazy: () => import('./master-data/hierarchy-page'),
-  },
-  {
-    path: 'administration/organisation/cost-centres',
-    permission: 'master-data.cost-centre.view',
-    corporateOnly: true,
-    nav: { group: 'administration', link: 'cost-centres' },
-    title: {
-      moduleKey: 'nav.administration',
-      screenKey: 'nav.administration.costCentres',
-    },
-    lazy: () => import('./master-data/cost-centre-page'),
-  },
+  ...orgStructureRoutes,
   {
     path: 'administration/plan',
     permission: 'access.plan.view',

@@ -4,7 +4,7 @@ const LIST_PATH = 'master-data/items';
 const ITEM_VIEW = 'master-data.item.view';
 const ITEM_SAVE = 'master-data.item.save';
 
-// registry.ts is at its max-lines limit; the item routes are listed here.
+// registry.ts is at its max-lines limit; these routes are listed here.
 // `permission` passes with any action on the screen, so `alsoNeeds` names the exact ones.
 export const itemRoutes: readonly WebRoute[] = [
   {
@@ -46,5 +46,30 @@ export const itemRoutes: readonly WebRoute[] = [
       screenKey: 'item.import.title',
     },
     lazy: () => import('./master-data/item-import-page'),
+  },
+];
+
+export const orgStructureRoutes: readonly WebRoute[] = [
+  {
+    path: 'administration/organisation/hierarchy',
+    permission: 'master-data.org-unit.view',
+    corporateOnly: true,
+    nav: { group: 'administration', link: 'org-hierarchy' },
+    title: {
+      moduleKey: 'nav.administration',
+      screenKey: 'nav.administration.hierarchy',
+    },
+    lazy: () => import('./master-data/hierarchy-page'),
+  },
+  {
+    path: 'administration/organisation/cost-centres',
+    permission: 'master-data.cost-centre.view',
+    corporateOnly: true,
+    nav: { group: 'administration', link: 'cost-centres' },
+    title: {
+      moduleKey: 'nav.administration',
+      screenKey: 'nav.administration.costCentres',
+    },
+    lazy: () => import('./master-data/cost-centre-page'),
   },
 ];
