@@ -9,7 +9,12 @@ import {
   generalIssueCommand,
   issueAgainstRequestCommand,
   issueToProductionCommand,
+  openingBalanceCommand,
+  productionReportCommand,
   putAwayCommand,
+  receiveStockCommand,
+  reverseDocumentMovementCommand,
+  reverseMovementCommand,
   returnFromProductionCommand,
   scrapCommand,
   setTrackingDimensionsCommand,
@@ -18,7 +23,13 @@ import {
 } from '../../index';
 import { movement } from '../../infra/schema';
 import { allocate, raise, reservedAt } from './allocation-fixtures';
-import { TODAY, YESTERDAY, portsToday, receiveLot } from './expired-stock-fixtures';
+import {
+  TODAY,
+  YESTERDAY,
+  portsToday,
+  receiveLot,
+  seedLotTrackedItem,
+} from './expired-stock-fixtures';
 import {
   balanceOf,
   branchId,
@@ -53,6 +64,41 @@ function ship(stockKeyId: string, fields: Record<string, unknown> = {}) {
     shipCommand(factory()),
     bodyOf([{ stockKeyId, quantity: ONE }], { ...forOrder, ...fields }),
   );
+}
+
+function inboundLotLine(itemId: string, toLocationId: string, expiryDate = YESTERDAY) {
+  return { itemId, variantId: null, quantity: ONE, toLocationId, lot: { code: 'L1', expiryDate } };
+}
+
+/** One kilogram on a production place, issued there before it expired. */
+async function floorStock() {
+  const { stockKeyId } = await receiveLot(await seedLocation('storage'), YESTERDAY);
+  const { data: issued } = await runCommand(
+    issueToProductionCommand({ branchId: branchId(), ports }),
+    bodyOf([{ stockKeyId, quantity: ONE, toLocationId: await seedLocation('production') }]),
+  );
+  return { floorKeyId: issued.lines[0]?.toStockKeyId ?? '' };
+}
+
+/** Stock returned from a production place while it was still good. */
+async function returnedStock() {
+  const { floorKeyId } = await floorStock();
+  const { data: returned } = await runCommand(
+    returnFromProductionCommand({ branchId: branchId(), ports }),
+    bodyOf([
+      { stockKeyId: floorKeyId, quantity: ONE, toLocationId: await seedLocation('storage') },
+    ]),
+  );
+  return { floorKeyId, movementId: returned.movementId };
+}
+
+function reverse(movementId: string) {
+  return runCommand(reverseMovementCommand(factory()), {
+    commandId: uuidv7(),
+    businessDate: TODAY,
+    reasonCode: 'correction',
+    movementId,
+  });
 }
 
 const refusedAsExpired = {
@@ -208,6 +254,159 @@ describe('expired stock', () => {
     );
 
     expect(await balanceOf(floorKeyId)).toBe('0.000000');
+  });
+
+  it('#1729 TC5 is not brought back to production by reversing its return', async () => {
+    const { floorKeyId, movementId } = await returnedStock();
+    const movementsBefore = await countRows(movement);
+
+    await expect(reverse(movementId)).rejects.toMatchObject({
+      refusalCode: shelfLifeErrors.stockExpired.code,
+      fields: [{ field: 'movementId', message: expect.stringContaining(`(L1, ${YESTERDAY})`) }],
+    });
+
+    expect(await countRows(movement)).toBe(movementsBefore);
+    expect(await balanceOf(floorKeyId)).toBe('0.000000');
+  });
+
+  it.each([
+    {
+      name: 'put-away',
+      post: async (stockKeyId: string) =>
+        runCommand(
+          putAwayCommand(factory()),
+          bodyOf([{ stockKeyId, quantity: ONE, toLocationId: await seedLocation('storage') }]),
+        ),
+    },
+    {
+      name: 'issue to production, posted while it was still good',
+      from: 'storage',
+      post: async (stockKeyId: string) =>
+        runCommand(
+          issueToProductionCommand({ branchId: branchId(), ports }),
+          bodyOf([{ stockKeyId, quantity: ONE, toLocationId: await seedLocation('production') }]),
+        ),
+    },
+    {
+      name: 'scrap',
+      from: 'storage',
+      post: (stockKeyId: string) =>
+        runCommand(
+          scrapCommand(factory()),
+          bodyOf([{ stockKeyId, quantity: ONE }], { reasonCode: 'write_off' }),
+        ),
+    },
+  ])('#1729 TC6 goes back where it was by reversing its $name', async ({ from, post }) => {
+    const { stockKeyId } = await receiveLot(await seedLocation(from ?? 'receiving'), YESTERDAY);
+    const { data: posted } = await post(stockKeyId);
+    expect(await balanceOf(stockKeyId)).toBe('9.000000');
+
+    await reverse(posted.movementId);
+
+    expect(await balanceOf(stockKeyId)).toBe('10.000000');
+  });
+
+  it('#1729 TC6 goes back to the supplier by reversing its receipt', async () => {
+    const itemId = await seedLotTrackedItem();
+    const received = await runCommand(receiveStockCommand({ branchId: branchId(), ports }), {
+      ...bodyOf([inboundLotLine(itemId, await seedLocation('storage'))]),
+      sourceDocument: null,
+    });
+
+    await reverse(received.data.movementId);
+
+    expect(await balanceOf(received.data.lines[0]?.toStockKeyId ?? '')).toBe('0.000000');
+  });
+
+  it('#1729 TC6 a status change of stock that lies in production can be reversed', async () => {
+    const { floorKeyId } = await floorStock();
+    const { data: held } = await runCommand(
+      changeStatusCommand({ branchId: branchId(), ports }),
+      bodyOf(
+        [{ stockKeyId: floorKeyId, quantity: ONE, toStatus: 'damaged', toStatusReason: null }],
+        {
+          reasonCode: 'write_off',
+          dispositionId: null,
+        },
+      ),
+    );
+
+    await reverse(held.movementId);
+
+    expect(await balanceOf(floorKeyId)).toBe('1.000000');
+  });
+
+  it('#1729 TC6 a wrong scrap from a production place can be reversed', async () => {
+    const { floorKeyId } = await floorStock();
+    const { data: scrapped } = await runCommand(
+      scrapCommand(factory()),
+      bodyOf([{ stockKeyId: floorKeyId, quantity: ONE }], { reasonCode: 'write_off' }),
+    );
+
+    await reverse(scrapped.movementId);
+
+    expect(await balanceOf(floorKeyId)).toBe('1.000000');
+  });
+
+  it('#1729 a wrong production report can be reversed after its stock has expired', async () => {
+    const { floorKeyId } = await floorStock();
+    const sourceDocument = { type: 'job', id: null, code: 'JOB-1' };
+    const { data: reported } = await runCommand(productionReportCommand(factory()), {
+      commandId: uuidv7(),
+      businessDate: TODAY,
+      sourceDocument,
+      consumed: [{ stockKeyId: floorKeyId, quantity: ONE }],
+      produced: [],
+    });
+
+    await runCommand(reverseDocumentMovementCommand(factory()), {
+      commandId: uuidv7(),
+      businessDate: TODAY,
+      reasonCode: 'correction',
+      movementId: reported.movementId,
+      sourceDocument,
+    });
+
+    expect(await balanceOf(floorKeyId)).toBe('1.000000');
+  });
+
+  it('#1729 TC7 is not opened on a production place', async () => {
+    const itemId = await seedLotTrackedItem();
+    const line = inboundLotLine(itemId, await seedLocation('production'));
+
+    await expect(
+      runCommand(openingBalanceCommand(factory()), bodyOf([line])),
+    ).rejects.toMatchObject({
+      refusalCode: shelfLifeErrors.stockExpired.code,
+      fields: [
+        {
+          field: 'lines.0.lot.expiryDate',
+          message: expect.stringContaining(`(L1, ${YESTERDAY})`),
+        },
+      ],
+    });
+    expect(await countRows(movement)).toBe(0);
+  });
+
+  it.each(['storage', 'staging', 'quality'])(
+    '#1729 TC7 is opened on a %s place',
+    async (locationType) => {
+      const itemId = await seedLotTrackedItem();
+      const line = inboundLotLine(itemId, await seedLocation(locationType));
+
+      await runCommand(openingBalanceCommand(factory()), bodyOf([line]));
+
+      expect(await countRows(movement)).toBe(1);
+    },
+  );
+
+  it('#1729 TC7 a lot is still opened in production on its expiry date', async () => {
+    const itemId = await seedLotTrackedItem();
+    const line = inboundLotLine(itemId, await seedLocation('production'), TODAY);
+
+    await runCommand(openingBalanceCommand(factory()), bodyOf([line]));
+
+    expect(await countRows(movement)).toBe(1);
   });
 
   it('#1549 TC6 stock without a lot asks for no date and reads no lot', async () => {

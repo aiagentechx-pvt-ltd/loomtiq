@@ -1,9 +1,9 @@
-import { CameraView, useCameraPermissions } from 'expo-camera';
+import { CameraView } from 'expo-camera';
 import type { BarcodeType } from 'expo-camera';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import type { ComponentProps, ReactElement } from 'react';
-import { decideCameraAccess } from '../scan/camera-access';
 import { createRepeatGuard } from '../scan/repeat-guard';
+import { useCameraAccess } from './use-camera-access';
 
 /** The label kinds the floor reads: QR, Code 128 and DataMatrix. */
 const FLOOR_BARCODE_TYPES: BarcodeType[] = ['qr', 'code128', 'datamatrix'];
@@ -25,40 +25,10 @@ export function BarcodeCamera({
   barcodeTypes = FLOOR_BARCODE_TYPES,
   style,
 }: BarcodeCameraProps): ReactElement | null {
-  const [permission, requestPermission] = useCameraPermissions();
   const [guard] = useState(createRepeatGuard);
-  const asked = useRef(false);
-  const refusedReported = useRef(false);
-  const onRefusedRef = useRef(onRefused);
-  onRefusedRef.current = onRefused;
-  const access = decideCameraAccess(permission, asked.current);
+  const mayDraw = useCameraAccess(onRefused);
 
-  useEffect(() => {
-    const reportRefused = (): void => {
-      if (refusedReported.current) {
-        return;
-      }
-      refusedReported.current = true;
-      onRefusedRef.current();
-    };
-    if (access === 'refused') {
-      reportRefused();
-      return;
-    }
-    if (access !== 'ask') {
-      return;
-    }
-    asked.current = true;
-    requestPermission()
-      .then((answer) => {
-        if (!answer.granted) {
-          reportRefused();
-        }
-      })
-      .catch(reportRefused);
-  }, [access, requestPermission]);
-
-  if (access !== 'granted') {
+  if (!mayDraw) {
     return null;
   }
   return (

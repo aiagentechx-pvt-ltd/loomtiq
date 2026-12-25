@@ -1,4 +1,5 @@
 import { and, asc, eq } from 'drizzle-orm';
+import type { productionOrderEventReasons, productionOrderStatuses } from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
 import {
@@ -73,6 +74,51 @@ export async function lockOrder(
     .where(and(eq(productionOrder.id, orderId), eq(productionOrder.branchId, branchId)))
     .for('update');
   return found ?? null;
+}
+
+/** The order that a request was raised for, held until commit. A request that another order has is no match. */
+export async function lockOrderOfRequest(
+  tx: AppDatabase,
+  { orderId, materialRequestId }: { orderId: string; materialRequestId: string },
+): Promise<OrderRow | null> {
+  const [found] = await tx
+    .select()
+    .from(productionOrder)
+    .where(
+      and(
+        eq(productionOrder.id, orderId),
+        eq(productionOrder.materialRequestId, materialRequestId),
+      ),
+    )
+    .for('update');
+  return found ?? null;
+}
+
+/** The material request of an order, read without a lock. Null for a draft and for an unknown order. */
+export async function requestIdOfOrder(
+  tx: AppDatabase,
+  { orderId, branchId }: { orderId: string; branchId: string },
+): Promise<string | null> {
+  const [found] = await tx
+    .select({ materialRequestId: productionOrder.materialRequestId })
+    .from(productionOrder)
+    .where(and(eq(productionOrder.id, orderId), eq(productionOrder.branchId, branchId)));
+  return found?.materialRequestId ?? null;
+}
+
+/** Why the order is in production: its first issue, dispensing or output. Null when nothing started it. */
+export async function startReasonOf(tx: AppDatabase, orderId: string): Promise<string | null> {
+  const [started] = await tx
+    .select({ reason: productionOrderStatusEvent.reason })
+    .from(productionOrderStatusEvent)
+    .where(
+      and(
+        eq(productionOrderStatusEvent.orderId, orderId),
+        eq(productionOrderStatusEvent.fromStatus, 'released'),
+        eq(productionOrderStatusEvent.toStatus, 'in_progress'),
+      ),
+    );
+  return started?.reason ?? null;
 }
 
 /** The packed outputs of a draft, which has no others. */
@@ -226,4 +272,34 @@ export async function releaseDraftOrder(
     createdByName,
   });
   return { dropped, outputs, lines };
+}
+
+type StatusEventRow = typeof productionOrderStatusEvent.$inferInsert;
+
+/** Where an order goes, and what its event says about it. */
+type OrderMove = Pick<StatusEventRow, 'reasonCode' | 'movementId'> & {
+  readonly toStatus: (typeof productionOrderStatuses)[number];
+  readonly reason: (typeof productionOrderEventReasons)[number];
+  readonly createdByName: string;
+  readonly stamp: WriteStamp;
+};
+
+/** Moves an order to its next status, with the event. The caller holds the order's lock and has judged the move. */
+export async function moveOrder(
+  tx: AppDatabase,
+  order: Pick<OrderRow, 'id' | 'branchId' | 'version' | 'status'>,
+  { stamp, ...event }: OrderMove,
+): Promise<void> {
+  const { id, branchId, version, status } = order;
+  const changed = await tx
+    .update(productionOrder)
+    .set({ status: event.toStatus, ...stampUpdate({ ...stamp, version: version + 1 }) })
+    .where(and(eq(productionOrder.id, id), eq(productionOrder.version, version)))
+    .returning({ id: productionOrder.id });
+  if (changed.length === 0) {
+    throw new Error(`Order ${id} is not at the version ${version} that was locked.`);
+  }
+  await tx
+    .insert(productionOrderStatusEvent)
+    .values({ ...partOf({ id, branchId, stamp }), fromStatus: status, ...event });
 }

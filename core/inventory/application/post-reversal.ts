@@ -33,6 +33,7 @@ import { refuseWith } from './line-support';
 import { addingStep, storeMoveLedger, takingStep, type PreparedMove } from './move-stock';
 import type { InventoryPorts } from './ports';
 import { loadPostingLookups, type PostingLookups } from './posting-lookups';
+import { refuseExpiredStock } from './refuse-expired-stock';
 
 const REVERSAL_KEY = 'reversal';
 const REVERSAL_ONCE_INDEX = 'movement_reversal_once_uidx';
@@ -155,7 +156,7 @@ function loadKeyEnd(
   lookups: PostingLookups,
   stockKeyId: string,
   movementId: string,
-): LineEnd & { virtual: boolean } {
+): LineEnd & { virtual: boolean; lotId: string | null } {
   const key = lookups.stockKey(stockKeyId);
   if (!key) {
     throw new Error(`Movement ${movementId} names stock key ${stockKeyId}, which is not visible.`);
@@ -170,6 +171,7 @@ function loadKeyEnd(
     locationType,
     status: z.enum(stockStatuses).parse(key.status),
     virtual: virtualTypes.has(locationType),
+    lotId: key.lotId,
   };
 }
 
@@ -211,6 +213,33 @@ function prepareMirrorLine(prepared: {
     balanceTo: !toEnd.virtual,
     toLocationId: toEnd.locationId,
   };
+}
+
+/**
+ * Refuses expired stock that the reversal would move onto a production place from another place.
+ * Stock that was used up or scrapped there comes back from no real place, and stays open: nothing
+ * else can correct a wrong production report or scrap (ADR-0038 D6).
+ */
+async function refuseExpiredBackIntoProduction(
+  session: ReverseSession,
+  context: ReverseContext,
+  reversal: {
+    readonly movementId: string;
+    readonly lines: readonly MovementLineRecord[];
+    readonly lookups: PostingLookups;
+  },
+): Promise<void> {
+  const { movementId, lines, lookups } = reversal;
+  const used = lines.flatMap((line) => {
+    const from = loadKeyEnd(lookups, line.toStockKeyId, movementId);
+    const to = loadKeyEnd(lookups, line.fromStockKeyId, movementId);
+    const staysInPlace = to.locationId === from.locationId;
+    if (to.locationType !== 'production' || from.virtual || staysInPlace) {
+      return [];
+    }
+    return [{ field: 'movementId', lotId: to.lotId }];
+  });
+  await refuseExpiredStock(session, context, used);
 }
 
 /** Adds before it takes on one key, so a line can take what another line of the mirror brings back. */
@@ -312,6 +341,11 @@ export async function postReversal(
       throw new Error(`Base unit ${line.baseUnitId} has no unit code.`);
     }
     return prepareMirrorLine({ original: loaded.movement, type, line, baseUnit, lookups });
+  });
+  await refuseExpiredBackIntoProduction(session, context, {
+    movementId: loaded.movement.id,
+    lines: loaded.lines,
+    lookups,
   });
   await refuseMirrorIntoUnits(session, prepared, { lookups, ports: context.ports });
   // Lock the balances first: otherwise a count could open between the ledger's freeze check and the

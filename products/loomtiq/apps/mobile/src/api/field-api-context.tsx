@@ -84,6 +84,7 @@ export function FieldApiProvider({
     return {
       read: (path, schema) => watched(client.read(path, schema), report),
       send: (path, body, schema) => watched(client.send(path, body, schema), report),
+      upload: (file, rules) => watched(client.upload(file, rules), report),
     };
   }, [accessToken, settings.apiBaseUrl, report]);
 
