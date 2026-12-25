@@ -19,11 +19,6 @@ const logger = new Logger('measured-attributes');
 type Target = RecordAttributesCommand['target'];
 type MeasuredValue = MeasuredSubject['values'][number];
 
-interface PlacedValues {
-  readonly target: Target;
-  readonly attributes: StockAttribute[];
-}
-
 /** Where a stock key's values may go, the handling unit before the lot. */
 function targetsOf({ handlingUnitId, lotId }: StockKeyTracking): Target[] {
   const targets: Target[] = [];
@@ -43,6 +38,7 @@ function valueIn(unitCode: string, { value, unit }: MeasuredValue): Quantity {
     unit === unitCode
       ? quantity(value, unit)
       : convertQuantity({ value, unit }, unitCode, 'half-up');
+  // Called for its check only: inventory refuses a value too large for the column.
   toStorageQuantity(converted);
   return converted;
 }
@@ -69,7 +65,7 @@ function attributeOf(
       throw error;
     }
     logger.warn(
-      `Attribute ${attributeCode} of stock key ${stockKeyId} was not written: ${error.message}`,
+      `Attribute ${attributeCode} of stock key ${stockKeyId} was not written, ${measured.value} ${measured.unit} in ${unitCode}: ${error.message}`,
     );
     return null;
   }
@@ -97,23 +93,31 @@ function takes(
   return problems.every(({ problem }) => problem !== 'attribute_not_defined');
 }
 
-/** Each value goes to the first target that takes it. One that applies to neither is left out. */
-export function placeValues(
-  { stockKeyId, values }: MeasuredSubject,
+/**
+ * One command for each target that gets a value. A value goes to the first target that takes it;
+ * one that applies to neither is left out.
+ */
+export function attributeCommands(
+  { commandId, stockKeyId, values }: MeasuredSubject,
   tracking: StockKeyTracking,
   definitions: TrackingDefinitions,
-): PlacedValues[] {
+): RecordAttributesCommand[] {
   const { handlingUnitTypeKey } = tracking;
-  const placed = targetsOf(tracking).map((target): PlacedValues => ({ target, attributes: [] }));
+  const commands = targetsOf(tracking).map((target) => ({
+    commandId: deriveCommandId(commandId, target.kind),
+    target,
+    reasonCode: QUALITY_RESULT_REASON,
+    attributes: new Array<StockAttribute>(),
+  }));
   for (const measured of values) {
     const attribute = attributeOf(measured, definitions, stockKeyId);
     if (attribute !== null) {
-      placed
+      commands
         .find(({ target }) => takes(target, attribute, { definitions, handlingUnitTypeKey }))
         ?.attributes.push(attribute);
     }
   }
-  return placed.filter(({ attributes }) => attributes.length > 0);
+  return commands.filter(({ attributes }) => attributes.length > 0);
 }
 
 /** Writes what an inspection measured to the handling unit or lot of each stock key (ADR-0026 decision 7). */
@@ -126,22 +130,14 @@ export function measuredAttributesPort(
       subjects.map((subject) => subject.stockKeyId),
     );
     const command = recordAttributesCommand({ branchId, ports: inventory });
+    const definitions = inventory.trackingDefinitions();
     for (const subject of subjects) {
       const tracking = trackingByKey.get(subject.stockKeyId);
       if (tracking === undefined) {
         throw new Error(`Inventory does not know the inspected stock key ${subject.stockKeyId}.`);
       }
-      for (const { target, attributes } of placeValues(
-        subject,
-        tracking,
-        inventory.trackingDefinitions(),
-      )) {
-        await executeNested(command, {
-          commandId: deriveCommandId(subject.commandId, target.kind),
-          target,
-          reasonCode: QUALITY_RESULT_REASON,
-          attributes,
-        });
+      for (const input of attributeCommands(subject, tracking, definitions)) {
+        await executeNested(command, input);
       }
     }
   };

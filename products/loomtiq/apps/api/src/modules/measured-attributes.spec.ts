@@ -4,7 +4,8 @@ import {
   handlingUnitTypesPackSchema,
   type StockKeyTracking,
 } from '@loomtiq/inventory';
-import { placeValues } from './measured-attributes';
+import { deriveCommandId } from '@loomtiq/write';
+import { attributeCommands } from './measured-attributes';
 
 const decimalAttribute = (code: string, unitCode: string, appliesTo: string[]) => ({
   code,
@@ -31,6 +32,7 @@ const definitions = {
   }).types,
 };
 
+const MEASURED_COMMAND_ID = '01980000-0000-7000-8000-000000000001';
 const LOT = { kind: 'lot', id: 'lot-1' };
 const UNIT = { kind: 'handling_unit', id: 'unit-1' };
 const lotOnly: StockKeyTracking = {
@@ -44,6 +46,8 @@ const lotInUnit = (handlingUnitTypeKey: string): StockKeyTracking => ({
   handlingUnitTypeKey,
 });
 
+const HEAT = { attributeCode: 'attr_heat', value: '21.5', unit: 'CEL' };
+const HEAT_STORED = { code: 'attr_heat', value: '21.500000', unit: 'CEL', source: 'measured' };
 const LENGTH = { attributeCode: 'attr_length', value: '12.5', unit: 'MTR' };
 const LENGTH_STORED = {
   code: 'attr_length',
@@ -52,48 +56,65 @@ const LENGTH_STORED = {
   source: 'measured',
 };
 
-function placed(tracking: StockKeyTracking, ...values: (typeof LENGTH)[]) {
-  return placeValues(
-    { commandId: 'command-1', stockKeyId: 'key-1', values },
+function commandsFor(tracking: StockKeyTracking, ...values: (typeof LENGTH)[]) {
+  return attributeCommands(
+    { commandId: MEASURED_COMMAND_ID, stockKeyId: 'key-1', values },
     tracking,
     definitions,
   );
 }
 
-describe('placeValues', () => {
+describe('attributeCommands', () => {
   it('#1422 TC5 gives the handling unit a value it takes, in the unit of the definition', () => {
-    expect(placed(lotInUnit('type_any'), LENGTH)).toEqual([
-      { target: UNIT, attributes: [LENGTH_STORED] },
+    expect(commandsFor(lotInUnit('type_any'), LENGTH)).toEqual([
+      expect.objectContaining({ target: UNIT, attributes: [LENGTH_STORED] }),
     ]);
   });
 
   it('#1422 TC6 gives the lot the value when the key has no unit', () => {
-    expect(placed(lotOnly, LENGTH)).toEqual([{ target: LOT, attributes: [LENGTH_STORED] }]);
+    expect(commandsFor(lotOnly, LENGTH)).toEqual([
+      expect.objectContaining({ target: LOT, attributes: [LENGTH_STORED] }),
+    ]);
   });
 
   it('#1422 TC7 gives the lot a value the type of the unit does not list', () => {
-    expect(placed(lotInUnit('type_limited'), LENGTH)).toEqual([
-      { target: LOT, attributes: [LENGTH_STORED] },
+    expect(commandsFor(lotInUnit('type_limited'), LENGTH)).toEqual([
+      expect.objectContaining({ target: LOT, attributes: [LENGTH_STORED] }),
     ]);
   });
 
   it('#1422 TC7 leaves out a value for a key with neither a lot nor a unit', () => {
     const neither = { lotId: null, handlingUnitId: null, handlingUnitTypeKey: null };
 
-    expect(placed(neither, LENGTH)).toEqual([]);
+    expect(commandsFor(neither, LENGTH)).toEqual([]);
+  });
+
+  it('#1422 sends one command each, with its own id, when a key measures for its unit and its lot', () => {
+    expect(commandsFor(lotInUnit('type_any'), HEAT, LENGTH)).toEqual([
+      {
+        commandId: deriveCommandId(MEASURED_COMMAND_ID, 'handling_unit'),
+        target: UNIT,
+        reasonCode: 'quality_result',
+        attributes: [LENGTH_STORED],
+      },
+      {
+        commandId: deriveCommandId(MEASURED_COMMAND_ID, 'lot'),
+        target: LOT,
+        reasonCode: 'quality_result',
+        attributes: [HEAT_STORED],
+      },
+    ]);
   });
 
   it('#1422 takes a value in a unit without a factor when the definition has the same unit', () => {
-    const [atLot] = placed(lotOnly, { attributeCode: 'attr_heat', value: '21.5', unit: 'CEL' });
+    const [atLot] = commandsFor(lotOnly, HEAT);
 
-    expect(atLot?.attributes).toEqual([
-      { code: 'attr_heat', value: '21.500000', unit: 'CEL', source: 'measured' },
-    ]);
+    expect(atLot?.attributes).toEqual([HEAT_STORED]);
   });
 
   it('#1422 rounds half up to the decimals of the unit of the definition', () => {
     // 0.000075 × 2.54 = 0.0001905
-    const [atLot] = placed(lotOnly, { ...LENGTH, value: '0.000075', unit: 'INH' });
+    const [atLot] = commandsFor(lotOnly, { ...LENGTH, value: '0.000075', unit: 'INH' });
 
     expect(atLot?.attributes).toEqual([{ ...LENGTH_STORED, value: '0.000191' }]);
   });
@@ -102,9 +123,13 @@ describe('placeValues', () => {
     const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     const heavy = { attributeCode: 'attr_mass', value: '99999999999999', unit: 'TNE' };
 
-    expect(placed(lotOnly, heavy, LENGTH)).toEqual([{ target: LOT, attributes: [LENGTH_STORED] }]);
+    expect(commandsFor(lotOnly, heavy, LENGTH)).toEqual([
+      expect.objectContaining({ target: LOT, attributes: [LENGTH_STORED] }),
+    ]);
 
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('attr_mass of stock key key-1'));
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringMatching(/attr_mass of stock key key-1 .* 99999999999999 TNE in MGM/),
+    );
     warn.mockRestore();
   });
 });
