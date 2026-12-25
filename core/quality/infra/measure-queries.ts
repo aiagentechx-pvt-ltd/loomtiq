@@ -1,8 +1,8 @@
-import { and, between, eq, inArray, isNotNull, isNull, max, sql, type SQL } from 'drizzle-orm';
+import { and, between, eq, inArray, isNotNull, isNull, max, ne, sql, type SQL } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
 import type { DateWindow, ReportWindows } from '@loomtiq/periods';
 import { RELEASE_ACTION, RELEASE_ACTIONS, WAITING_STATES } from './disposition-repository';
-import { disposition, inspectionRequest } from './schema';
+import { disposition, inspectionRequest, PRODUCTION_OUTPUT_SOURCE } from './schema';
 
 const countWhere = (condition: SQL | undefined) =>
   sql<number>`(count(*) filter (where ${condition}))::int`.mapWith(Number);
@@ -13,8 +13,8 @@ const passedIn = (window: DateWindow) =>
   and(decidedIn(window), eq(disposition.action, RELEASE_ACTION));
 
 /**
- * The first decisions of the branch on incoming lots in both windows, and how many released the
- * whole lot. A decision without a stored date falls in no window.
+ * The first decisions of the branch on lots that suppliers sent, in both windows, and how many
+ * released the whole lot. What production made is not incoming, whatever kind its request has. A decision without a stored date falls in no window.
  */
 export async function countFirstPass(
   tx: AppDatabase,
@@ -35,6 +35,7 @@ export async function countFirstPass(
         eq(disposition.branchId, branchId),
         between(disposition.decidedOn, previous.from, current.to),
         eq(inspectionRequest.kind, 'incoming'),
+        ne(inspectionRequest.source, PRODUCTION_OUTPUT_SOURCE),
         isNull(inspectionRequest.previousRequestId),
       ),
     );
