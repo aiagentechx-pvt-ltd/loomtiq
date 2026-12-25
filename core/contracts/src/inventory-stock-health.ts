@@ -91,13 +91,14 @@ const idleStockLineSchema = z.object({
  */
 export const idleStockSchema = z
   .object({
-    /** The days that were used. Null when none were asked for and the pack offers none: all stock is then listed. */
+    /** The days that were used. Null when none were asked for and the pack offers none: all stock then counts as idle. */
     days: stockHealthDaysSchema.nullable(),
     /** The days the pack offers to choose from. */
     dayChoices: z.array(stockHealthDaysSchema),
+    /** All idle packages, and the items they hold, not only those in `lines`. */
     packages: count,
     items: count,
-    /** The longest idle first, by item, variant and lot. */
+    /** The first lines, longest idle first, by item, variant and lot. */
     lines: z.array(idleStockLineSchema).max(stockHealthLimits.idleLinesMax),
   })
   .refine(

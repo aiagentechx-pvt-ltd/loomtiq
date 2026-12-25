@@ -144,6 +144,9 @@ describe('how exact the counts were', () => {
 
   it('#1782 reads six months, one without a count', () => {
     expect(countAccuracySchema.parse({ months })).toEqual({ months });
+  });
+
+  it('#1782 refuses an answer with fewer than six months', () => {
     expect(countAccuracySchema.safeParse({ months: months.slice(1) }).success).toBe(false);
   });
 });
