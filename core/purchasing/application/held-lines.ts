@@ -41,7 +41,7 @@ function heldUnits(
 
 /**
  * The held results grouped by the receipt line they came from, in order of first appearance. Each
- * unit's key takes the quantity of the receive line sent at its index. Results with no origin, or
+ * unit's key takes the quantity and the lot of the receive line sent at its index. Results with no origin, or
  * not held, are left out.
  */
 export function heldLinesOf(
@@ -71,6 +71,7 @@ export function heldLinesOf(
       keys.push({
         stockKeyId: result.toStockKeyId,
         handlingUnitCode: unit.code,
+        ...(sent.lot ? { lotCode: sent.lot.code } : {}),
         quantity: sent.quantity,
       });
       unitKeys.set(line, keys);

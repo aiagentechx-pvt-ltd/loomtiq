@@ -1,6 +1,7 @@
 import type { WorklistRow } from '@loomtiq/contracts';
 import { quantityText } from '@loomtiq/ui/form';
 import type { MessageKey, MessageValues } from '@loomtiq/ui/shell';
+import { lotNames } from './lot-names';
 
 export interface WorklistCardLine {
   key: MessageKey;
@@ -87,7 +88,7 @@ export function worklistCardLines(row: WorklistRow, kindText: string): WorklistC
     key: 'quality.card.typeOrKindLot',
     values: {
       lead: row.inspectionStandard?.label ?? kindText,
-      lot: row.lot.code,
+      lot: lotNames(row),
       quantity: quantityText(row.lot.quantity),
     },
     muted: false,

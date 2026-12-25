@@ -2,6 +2,7 @@ export { InspectorWorklist, type InspectorWorklistProps } from './inspector-work
 export type { QualityReadApi } from './quality-read-api';
 export { MemoryQualityReadApi } from './memory-quality-read-api';
 export type { InspectionReads } from './inspection-view';
+export { lotNames } from './lot-names';
 export { DispositionScreen, type DispositionScreenProps } from './disposition-screen';
 export { httpQualityApi } from './http-quality-api';
 export { httpInspectionApi } from './http-inspection-api';
