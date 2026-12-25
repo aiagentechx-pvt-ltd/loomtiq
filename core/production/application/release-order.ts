@@ -23,9 +23,8 @@ import { requireProductionPlace } from './order-content';
 import { takeOrderNumber } from './order-number';
 import type { ProductionPorts } from './ports';
 import { ProductionRefusal, requirePort } from './refusal';
-import { releasedContentOf } from './released-content';
+import { ORDER_FIELD, releasedContentOf } from './released-content';
 
-const ORDER_FIELD = 'orderId';
 /** How inventory names an order on its documents (ADR-0039 D1). */
 const ORDER_DOCUMENT_TYPE = 'production_order';
 

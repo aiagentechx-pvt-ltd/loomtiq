@@ -1,4 +1,4 @@
-import { asc } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 import { uuidv7 } from '@loomtiq/db';
 import {
   productionOrder,
@@ -252,7 +252,74 @@ describe('releasing an order', () => {
     const { recipeVersionId } = await publish();
     const late = await saveOrder(recipeVersionId, { neededBy: '2027-01-09' });
     expect(await refusalOf(release(late))).toMatchObject({ code: 'order_needed_by_passed' });
-    expect(await release(await saveOrder(recipeVersionId, { neededBy: TODAY }))).toBeDefined();
+    const today = await saveOrder(recipeVersionId, { neededBy: TODAY });
+    expect(await release(today)).toMatchObject({ ['data']: { status: 'released' } });
+  });
+
+  it('#1500 refuses a place and an item that were switched off since the order was saved', async () => {
+    const { recipeVersionId } = await publish();
+    const body = await saveOrder(recipeVersionId);
+    const { lookupPlaces, lookupItems } = wired.ports;
+    const closedPlace: ProductionPorts = {
+      ...wired.ports,
+      lookupPlaces: async (tx, ids) => {
+        const found = await lookupPlaces(tx, ids);
+        return new Map([...found].map(([id, place]) => [id, { ...place, active: false }]));
+      },
+    };
+    expect(await refusalOf(release(body, closedPlace))).toMatchObject({
+      code: 'order_place_not_production',
+    });
+    const oldFiller: ProductionPorts = {
+      ...wired.ports,
+      lookupItems: async (tx, ids) =>
+        new Map(await lookupItems(tx, ids)).set(items.filler.id, {
+          ...items.filler,
+          active: false,
+        }),
+    };
+    expect(await refusalOf(release(body, oldFiller))).toMatchObject({
+      code: 'order_item_inactive',
+      fields: [{ message: expect.stringContaining(items.filler.id) }],
+    });
+    await expectNothingReleased(recipeVersionId);
+  });
+
+  it('#1500 says that the company has no number series for orders', async () => {
+    await database.reset();
+    wired = await wiredToInventory({ hasOrderSeries: false });
+    const { recipeVersionId } = await publish();
+    expect(await refusalOf(release(await saveOrder(recipeVersionId)))).toMatchObject({
+      code: 'WRITE-001',
+      fields: [{ field: 'number' }],
+    });
+    expect(await storedRequests()).toEqual([]);
+  });
+
+  it('#1500 refuses a number that another order has', async () => {
+    const { recipeVersionId } = await publish();
+    const body = await saveOrder(recipeVersionId);
+    const { orderId: other } = await saveOrder(recipeVersionId);
+    await asPlanner((tx) =>
+      tx
+        .update(productionOrder)
+        .set({ status: 'cancelled', number: 'PO-00001' })
+        .where(eq(productionOrder.id, other)),
+    );
+    expect(await refusalOf(release(body))).toMatchObject({ code: 'number_taken' });
+    expect(await storedRequests()).toEqual([]);
+  });
+
+  it('#1500 refuses a quantity that leaves nothing of a line', async () => {
+    const trace = { value: '0.000001', unit: 'KGM' };
+    const lines = [{ itemId: items.binder.id, quantity: trace, tolerance }];
+    const baseBatch = { value: '10000', unit: 'KGM' };
+    const { recipeVersionId } = await publish({ ...byQuantity, baseBatch, lines });
+    const body = await saveOrder(recipeVersionId, { quantity: trace });
+    expect(await refusalOf(release(body))).toMatchObject({
+      code: 'WRITE-001',
+      fields: [{ message: expect.stringContaining('line 1') }],
+    });
   });
 
   it('#1500 needs the right to request stock too', async () => {

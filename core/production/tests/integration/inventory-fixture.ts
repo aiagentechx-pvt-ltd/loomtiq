@@ -105,6 +105,7 @@ async function createProductionPlace(): Promise<string> {
   return created.locationId;
 }
 
+/** `prefix` numbers the documents `PO-00001` and on. */
 const seedSeries = (documentType: string, prefix: string) =>
   asPlanner(async (tx) => {
     const companyId = await companyOfBranch(tx, branchOf(home()));
@@ -132,13 +133,15 @@ export async function storedRequests(): Promise<MaterialRequest[]> {
 }
 
 /** Inventory with the items, a production place and the number series, and production wired to it as a host does. */
-export async function wiredToInventory(): Promise<{
+export async function wiredToInventory({ hasOrderSeries = true } = {}): Promise<{
   placeId: string;
   ports: Required<ProductionPorts>;
 }> {
   await copyItems();
   const placeId = await createProductionPlace();
-  await seedSeries('production_order', 'PO');
+  if (hasOrderSeries) {
+    await seedSeries('production_order', 'PO');
+  }
   await seedSeries('material_request', 'MR');
   const place = {
     id: placeId,

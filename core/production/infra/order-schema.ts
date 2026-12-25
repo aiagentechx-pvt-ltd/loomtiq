@@ -91,7 +91,7 @@ export const productionOrder = production.table(
 /**
  * A material of a released order: its own copy of a recipe line, scaled, or an extra line beyond the
  * recipe. A later recipe version never changes it, and only the finish is written afterwards. The
- * database does not enforce that: the order repository will (#1500).
+ * database does not enforce that: the order repository does.
  */
 export const productionOrderLine = production.table(
   'production_order_line',
@@ -194,7 +194,7 @@ export const productionOrderLine = production.table(
  * What an order is expected to bring in: the outputs of its recipe version, scaled at release, and
  * the items it is packed in. What it brought in is read from inventory's movements, never stored.
  * On a draft only the packed outputs have rows, and they may change. After the release nothing does;
- * the order repository will refuse it (#1500), not the database.
+ * the order repository refuses it, not the database.
  */
 export const productionOrderOutput = production.table(
   'production_order_output',

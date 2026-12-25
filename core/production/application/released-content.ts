@@ -15,11 +15,19 @@ import type { RecipeVersionRow, VersionParts } from '../infra/recipe-repository'
 import { itemText, requireUsableItems } from './item-lookup';
 import { requirePublishedVersion } from './order-content';
 import type { ItemRecord, ProductionPorts } from './ports';
-import { copiedLines, copiedOutputs, itemIn, scaledVersion } from './recipe-copy';
+import {
+  copiedLines,
+  copiedOutputs,
+  itemIn,
+  scaledVersion,
+  type VersionToCopy,
+} from './recipe-copy';
 import { ProductionRefusal, refuseField } from './refusal';
 
 /** Where a refusal points: the request names the order alone. */
-const ORDER_FIELD = 'orderId';
+export const ORDER_FIELD = 'orderId';
+/** They go to the database in one statement, which takes about 2,700. */
+const ORDER_LINES_MAX = 2000;
 
 interface ReleasedContent {
   readonly lines: readonly OrderLineCopy[];
@@ -108,18 +116,48 @@ function storeLines(
     });
 }
 
-function assertFitsTables({ lines, toRequest }: ReleasedContent): void {
+/** A figure is kept to 14 decimals, so a small line of a small order may leave nothing. */
+function assertNoLineIsZero(lines: readonly OrderLineCopy[]): void {
   const vanished = lines.find(({ exactValue }) => parseDecimal(exactValue).isZero());
   if (vanished !== undefined) {
     refuseField(ORDER_FIELD, `The quantity is too small for line ${vanished.lineNumber}.`);
   }
-  const { linesMax } = inventoryCommandLimits;
-  if (toRequest.length > linesMax) {
-    refuseField(
-      ORDER_FIELD,
-      `The order needs ${toRequest.length} materials, and a material request takes ${linesMax}.`,
-    );
+}
+
+function assertNotTooMany(counted: number, max: number, what: string): void {
+  if (counted > max) {
+    refuseField(ORDER_FIELD, `The order has ${counted} ${what}, and ${max} is the most.`);
   }
+}
+
+type CopiedContent = Pick<ReleasedContent, 'lines' | 'outputs'>;
+
+function copyOwnRecipe(own: VersionToCopy, order: OrderRow): CopiedContent {
+  const scaled = scaledVersion(own, { value: order.quantityValue, unit: order.quantityUnit });
+  if (scaled.kind === 'residue_does_not_fit') {
+    const { value, unit } = scaled.quantity;
+    const left = `${value} ${unit} on line ${scaled.lineNumber}`;
+    throw new ProductionRefusal(productionOrderErrors.residueDoesNotFit, ORDER_FIELD, left);
+  }
+  return {
+    lines: copiedLines(own, scaled, { afterLine: 0, packedOutputNumber: null }),
+    outputs: copiedOutputs(own, scaled),
+  };
+}
+
+/** The lines of a packed item's recipe for its count of pieces. The order lists itself what it packs, so the outputs of that recipe are not copied. */
+function copyPackedLines(
+  recipe: VersionToCopy,
+  output: OrderOutputRow,
+  afterLine: number,
+): OrderLineCopy[] {
+  const { outputNumber: packedOutputNumber, expectedValue: value, expectedUnit: unit } = output;
+  const copy = { ...recipe, parts: { lines: recipe.parts.lines, outputs: [] } };
+  const scaled = scaledVersion(copy, { value, unit });
+  if (scaled.kind !== 'scaled') {
+    throw new Error(`Version ${recipe.version.id} is by quantity, which leaves no residue.`);
+  }
+  return copiedLines(copy, scaled, { afterLine, packedOutputNumber });
 }
 
 /** The order's own copy of its recipe and of those of its packed items, and the stock it needs (ADR-0039 D3, D5, D6). */
@@ -131,41 +169,27 @@ export async function releasedContentOf(
   const version = await requirePublishedVersion(tx, order, ORDER_FIELD);
   const packedOutputs = await packedOutputsOf(tx, order.id);
   const packed = await holdPackedVersions(tx, packedOutputs);
-  const versionIds = [version.id, ...packed.map((one) => one.version.id)];
-  const parts = await partsOf(tx, versionIds);
-  const ownParts = partsOfVersion(parts, version);
-  const named = [...parts.lines, ...ownParts.outputs, ...packedOutputs];
+  const allParts = await partsOf(tx, [version.id, ...packed.map((item) => item.version.id)]);
+  const parts = partsOfVersion(allParts, version);
+  const named = [...allParts.lines, ...parts.outputs, ...packedOutputs];
   const items = await lookUpUsable(tx, ports, named);
 
-  const own = { version, parts: ownParts, items };
-  const scaled = scaledVersion(own, { value: order.quantityValue, unit: order.quantityUnit });
-  if (scaled.kind === 'residue_does_not_fit') {
-    const { value, unit } = scaled.quantity;
-    const left = `${value} ${unit} on line ${scaled.lineNumber}`;
-    throw new ProductionRefusal(productionOrderErrors.residueDoesNotFit, ORDER_FIELD, left);
-  }
-  const placement = { afterLine: 0, packedOutputNumber: null };
-  const lines = copiedLines(own, scaled, placement);
-  for (const one of packed) {
-    const { output } = one;
-    // The order lists what it packs itself: of the packed item's recipe it copies the lines alone.
-    const ofPacked = { lines: partsOfVersion(parts, one.version).lines, outputs: [] };
-    const copy = { version: one.version, parts: ofPacked, items };
-    assertPacksOrder(one, copy.parts, order);
-    const pieces = { value: output.expectedValue, unit: output.expectedUnit };
-    const ofPieces = scaledVersion(copy, pieces);
-    if (ofPieces.kind !== 'scaled') {
-      throw new Error(`Version ${one.version.id} is by quantity, which leaves no residue.`);
-    }
-    const { outputNumber: packedOutputNumber } = output;
-    lines.push(...copiedLines(copy, ofPieces, { afterLine: lines.length, packedOutputNumber }));
+  const own = copyOwnRecipe({ version, parts, items }, order);
+  const lines = [...own.lines];
+  for (const packedItem of packed) {
+    const { output, version: packedVersion } = packedItem;
+    const packedParts = partsOfVersion(allParts, packedVersion);
+    assertPacksOrder(packedItem, packedParts, order);
+    const recipe = { version: packedVersion, parts: packedParts, items };
+    lines.push(...copyPackedLines(recipe, output, lines.length));
   }
   const outputs = [
-    ...copiedOutputs(own, scaled),
-    ...packed.map((one) => ({ ...one.output, packedRecipeVersionId: one.version.id })),
+    ...own.outputs,
+    ...packed.map(({ output, version: { id } }) => ({ ...output, packedRecipeVersionId: id })),
   ];
   const toRequest = requestedStock(storeLines(lines, order, items));
-  const content = { lines, outputs, toRequest };
-  assertFitsTables(content);
-  return content;
+  assertNoLineIsZero(lines);
+  assertNotTooMany(lines.length, ORDER_LINES_MAX, 'lines');
+  assertNotTooMany(toRequest.length, inventoryCommandLimits.linesMax, 'materials to request');
+  return { lines, outputs, toRequest };
 }

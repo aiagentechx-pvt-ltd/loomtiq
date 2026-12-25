@@ -11,7 +11,7 @@ import type { ItemRecord } from './ports';
 
 type ItemsById = ReadonlyMap<string, ItemRecord>;
 
-interface VersionToCopy {
+export interface VersionToCopy {
   readonly version: RecipeVersionRow;
   readonly parts: VersionParts;
   readonly items: ItemsById;
@@ -95,13 +95,10 @@ export function scaledVersion(
   return scaleRecipe({ basis: 'by_quantity', baseBatch, lines, outputs }, quantity);
 }
 
-function scaledFigure<Figure extends object>(
-  figures: readonly Figure[],
-  isIt: (one: Figure) => boolean,
-): Figure {
-  const found = figures.find(isIt);
+/** The scaled one of a line or an output. A version is scaled with all of them, so a missing one is a fault. */
+function scaledOf<Figure>(found: Figure | undefined, named: { readonly id: string }): Figure {
   if (found === undefined) {
-    throw new Error('A recipe is scaled with every line and output it has.');
+    throw new Error(`Recipe record ${named.id} was left out when its version was scaled.`);
   }
   return found;
 }
@@ -114,8 +111,11 @@ export function copiedLines(
 ): OrderLineCopy[] {
   return parts.lines.map((line: RecipeLineRow) => {
     const { lineNumber, itemId, variantId, stage, underPercent, overPercent } = line;
-    const { exact, rounded } = scaledFigure(lines, (one) => one.lineNumber === lineNumber);
-    const taken = residue?.lineNumber === lineNumber ? residue.quantity : null;
+    const { exact, rounded } = scaledOf(
+      lines.find((scaled) => scaled.lineNumber === lineNumber),
+      line,
+    );
+    const lineResidue = residue?.lineNumber === lineNumber ? residue.quantity : null;
     return {
       lineNumber: afterLine + lineNumber,
       packedOutputNumber,
@@ -126,8 +126,8 @@ export function copiedLines(
       exactUnit: exact.unit,
       roundedValue: rounded?.value ?? null,
       baseUnit: itemIn(items, itemId).baseUnit,
-      residueValue: taken?.value ?? null,
-      residueUnit: taken?.unit ?? null,
+      residueValue: lineResidue?.value ?? null,
+      residueUnit: lineResidue?.unit ?? null,
       underPercent,
       overPercent,
       linkAttributeKey: line.linkAttributeKey,
@@ -141,8 +141,12 @@ export const copiedOutputs = (
   { parts }: VersionToCopy,
   { outputs }: ScaledRecipe,
 ): OrderOutputCopy[] =>
-  parts.outputs.map(({ outputNumber, role, itemId, variantId }) => {
-    const { expected } = scaledFigure(outputs, (one) => one.outputNumber === outputNumber);
+  parts.outputs.map((output) => {
+    const { outputNumber, role, itemId, variantId } = output;
+    const { expected } = scaledOf(
+      outputs.find((scaled) => scaled.outputNumber === outputNumber),
+      output,
+    );
     return {
       outputNumber,
       role,
