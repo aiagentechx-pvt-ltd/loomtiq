@@ -13,8 +13,9 @@ import { judgeDispensing, totalWith } from '../domain';
 import { dispensingSave } from '../domain/permissions';
 import { insertDispensing } from '../infra/dispensing-repository';
 import type { OrderLineRow, OrderRow } from '../infra/order-repository';
-import { documentOf, holdOrderWithRequest } from './held-order';
+import { documentOf, holdOrder, holdOrderWithRequest } from './held-order';
 import { baseQuantityFor, LINE_FIELD, openLineOf, requireOrderIdOfLine } from './held-line';
+import { issueForDispensing, type StockToIssue } from './issue-for-dispensing';
 import { judgedLineOf } from './judged-line';
 import { auditedDispensing } from './order-audit';
 import type { ProductionPorts, StockRecord } from './ports';
@@ -40,8 +41,9 @@ async function takeLineToDispense(
   { branchId, ports }: DispenseOptions,
 ) {
   const orderId = await requireOrderIdOfLine(tx, { orderLineId: input.orderLineId, branchId });
-  const { order } = await holdOrderWithRequest(tx, { orderId, branchId, ports }, LINE_FIELD);
-  return { order, ...(await openLineOf(tx, order, input.orderLineId)) };
+  const named = { orderId, branchId, ports };
+  const { order, request } = await holdOrderWithRequest(tx, named, LINE_FIELD);
+  return { order, request, ...(await openLineOf(tx, order, input.orderLineId)) };
 }
 
 function fieldOf(refusal: ProductionError): string {
@@ -91,7 +93,33 @@ async function consume(
   return movementId;
 }
 
-/** Takes a weighed or counted quantity from stock at the production place for one line (ADR-0039 D5). */
+/**
+ * Brings the stock to the line when it is still in the store, and consumes it there. Gives the stock
+ * key it was consumed from, every movement in order, and the order as it is afterwards: an issue
+ * against its request has started it.
+ */
+async function issueAndConsume(
+  session: DispenseSession,
+  options: DispenseOptions,
+  taken: StockToIssue,
+) {
+  const { order, stock } = taken;
+  if (stock.placeId === order.productionPlaceId) {
+    const consumedBy = await consume(session, options, { order, stockKeyId: stock.id });
+    return { order, stockKeyId: stock.id, movementIds: [consumedBy], consumedBy };
+  }
+  const { stockKeyId, movementIds } = await issueForDispensing(session, options, taken);
+  const consumedBy = await consume(session, options, { order, stockKeyId });
+  const named = { orderId: order.id, branchId: order.branchId };
+  return {
+    order: await holdOrder(session.tx, named, LINE_FIELD),
+    stockKeyId,
+    movementIds: [...movementIds, consumedBy],
+    consumedBy,
+  };
+}
+
+/** Takes a weighed or counted quantity of stock for one line, also what is still in the store (ADR-0039 D5). */
 export function dispenseCommand(
   options: DispenseOptions,
 ): CommandDefinition<DispenseCommand, DispenseResult> {
@@ -104,32 +132,37 @@ export function dispenseCommand(
     resultSchema: dispenseResultSchema,
     handle: async (session) => {
       const { tx, input, actor, stamp } = session;
-      const { order, line, statusAfter } = await takeLineToDispense(session, options);
+      const { order, request, line, statusAfter } = await takeLineToDispense(session, options);
       const named = { stockKeyId: input.stockKeyId, field: STOCK_FIELD, order, line };
       const stock = await stockForLine(tx, options.ports, named);
       const quantity = baseQuantityFor(input.quantity, line, QUANTITY_FIELD);
       const dispensed = await judgeTotal(session, options, { line, stock, quantity });
-      const movementId = await consume(session, options, { order, stockKeyId: stock.id });
+      const taken = { order, request, line, stock, quantity };
+      const posted = await issueAndConsume(session, options, taken);
       const row = await insertDispensing(tx, line, {
-        stockKeyId: stock.id,
+        stockKeyId: posted.stockKeyId,
         lotId: stock.lotId,
         quantityValue: quantity.value,
         quantityUnit: quantity.unit,
-        movementId,
+        movementId: posted.consumedBy,
         createdByName: actor.label,
         stamp,
       });
-      const start = { statusAfter, reason: 'first_dispensing', movementId } as const;
+      const start = {
+        statusAfter,
+        reason: 'first_dispensing',
+        movementId: posted.consumedBy,
+      } as const;
       return {
         result: {
           commandId: input.commandId,
           orderId: order.id,
           orderLineId: line.id,
           status: statusAfter,
-          movementIds: [movementId],
+          movementIds: posted.movementIds,
           dispensed,
         },
-        auditedRows: [auditedDispensing(row), ...(await startOrder(session, order, start))],
+        auditedRows: [auditedDispensing(row), ...(await startOrder(session, posted.order, start))],
       };
     },
   };

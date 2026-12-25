@@ -14,7 +14,7 @@ interface NamedStock {
   readonly line: OrderLineRow;
 }
 
-/** The stock named, when it is what the line asks for and lies where the order is made. */
+/** The stock named, wherever it is in the branch, when it is what the line asks for. */
 export async function stockForLine(
   tx: AppDatabase,
   ports: ProductionPorts,
@@ -31,8 +31,18 @@ export async function stockForLine(
     const detail = `${itemText(stock)} for line ${line.lineNumber}, ${itemText(line)}`;
     throw new ProductionRefusal(stockNotOfLine, field, detail);
   }
-  if (stock.placeId !== order.productionPlaceId) {
-    refuseField(field, 'This stock is not at the production place of the order.');
+  return stock;
+}
+
+/** The same, refused unless it lies where the order is made. */
+export async function stockAtTheLine(
+  tx: AppDatabase,
+  ports: ProductionPorts,
+  named: NamedStock,
+): Promise<StockRecord> {
+  const stock = await stockForLine(tx, ports, named);
+  if (stock.placeId !== named.order.productionPlaceId) {
+    refuseField(named.field, 'This stock is not at the production place of the order.');
   }
   return stock;
 }

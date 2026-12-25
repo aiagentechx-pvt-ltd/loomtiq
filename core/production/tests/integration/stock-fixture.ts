@@ -37,7 +37,7 @@ async function receive(itemId: string, value: string): Promise<void> {
 }
 
 /** Holds stock for the lines of a request and gives the ids of the holds. */
-async function allocate(requestLineIds: readonly string[]): Promise<string[]> {
+export async function allocate(requestLineIds: readonly string[]): Promise<string[]> {
   const policy = {
     id: 'policy_a',
     version: 1,

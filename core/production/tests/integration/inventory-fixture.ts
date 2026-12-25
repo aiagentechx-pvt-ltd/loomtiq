@@ -7,7 +7,12 @@ import {
   createLocationCommand,
   describeHandlingUnits,
   describeStockLines,
+  issueAgainstRequestCommand,
+  issueHandlingUnitsToProductionCommand,
+  issueToProductionCommand,
+  issueUnitsAgainstRequestCommand,
   lockMaterialRequests,
+  lockStockToProduce,
   productionReportCommand,
   permissions as inventoryPermissions,
   raiseMaterialRequestCommand,
@@ -15,6 +20,7 @@ import {
   readMaterialRequest,
   readMaterialRequestInTransaction,
   readMaterialRequests,
+  readRequestReservations,
   returnFromProductionCommand,
   returnHandlingUnitsFromProductionCommand,
   type InventoryPorts,
@@ -22,7 +28,12 @@ import {
 } from '@loomtiq/inventory';
 import { saveSeries } from '@loomtiq/numbering';
 import { executeCommand, type CommandDefinition } from '@loomtiq/write';
-import type { HeldRequest, ProductionPorts, StockRecord } from '../../index';
+import {
+  noteRequestIssued,
+  type HeldRequest,
+  type ProductionPorts,
+  type StockRecord,
+} from '../../index';
 import { asPlanner, branchOf } from './order-fixture';
 import { author, catalogue, items, ports, variants } from './recipe-command-fixture';
 import { database, home } from './recipe-fixture';
@@ -72,6 +83,9 @@ export const inventoryPorts: InventoryPorts = {
     ],
   }),
 };
+
+/** Inventory tells production about an issue against a request, as in a host. */
+const tellingPorts: InventoryPorts = { ...inventoryPorts, requestIssued: noteRequestIssued };
 
 const stamp = () => ({
   version: 1,
@@ -175,14 +189,34 @@ async function holdMaterialRequest(tx: AppDatabase, requestId: string): Promise<
   }
   const { materialRequestId, number, version, state, lines } = held;
   const hasIssues = lines.some(({ issued }) => issued.value !== '0');
-  return { materialRequestId, number, version, isOpen: state === 'open', hasIssues };
+  const isOpen = state === 'open';
+  const linesToIssue = lines
+    .filter(({ open }) => isOpen && open.value !== '0')
+    .map(({ lineId: id, item, variant }) => ({
+      id,
+      itemId: item.id,
+      variantId: variant?.id ?? null,
+    }));
+  return { materialRequestId, number, version, isOpen, hasIssues, linesToIssue };
 }
+
+/** Read beside the caller's transaction, which has locked these holds and not changed them yet. */
+const readRequestHolds: Required<ProductionPorts>['readRequestHolds'] = async (_tx, requestId) => {
+  const { rows } = await readRequestReservations(inventoryReader(), readPorts, requestId);
+  return rows
+    .filter(({ state }) => state === 'open')
+    .map(({ reservationId, stockKeyId, reserved: quantity }) => ({
+      reservationId,
+      stockKeyId,
+      quantity,
+    }));
+};
 
 /** No lot has an expiry date here: a test that needs one gives it. */
 async function lookupStock(tx: AppDatabase, stockKeyIds: readonly string[]) {
   const lines = await describeStockLines(tx, readPorts, stockKeyIds);
   return new Map(
-    lines.map(({ stockKeyId, branchId, item, variant, location, status, lot }) => {
+    lines.map(({ stockKeyId, branchId, item, variant, location, status, lot, handlingUnit }) => {
       const stock: StockRecord = {
         id: stockKeyId,
         branchId,
@@ -193,6 +227,7 @@ async function lookupStock(tx: AppDatabase, stockKeyIds: readonly string[]) {
         lotId: lot?.id ?? null,
         lotCode: lot?.code ?? null,
         expiresOn: null,
+        handlingUnitId: handlingUnit?.id ?? null,
       };
       return [stockKeyId, stock];
     }),
@@ -265,6 +300,19 @@ export async function wiredToInventory({ hasOrderSeries = true } = {}): Promise<
       extraReasons: () => [{ code: 'reason_a', messageKey: 'pack.sample.reason_a' }],
       reportProduction: ({ executeNested, branchId, command }) =>
         executeNested(productionReportCommand({ branchId, ports: inventoryPorts }), command),
+      readRequestHolds,
+      lockStockToProduce,
+      issueAgainstRequest: ({ executeNested, branchId, command }) =>
+        executeNested(issueAgainstRequestCommand({ branchId, ports: tellingPorts }), command),
+      issueUnitsAgainstRequest: ({ executeNested, branchId, command }) =>
+        executeNested(issueUnitsAgainstRequestCommand({ branchId, ports: tellingPorts }), command),
+      issueToProduction: ({ executeNested, branchId, command }) =>
+        executeNested(issueToProductionCommand({ branchId, ports: inventoryPorts }), command),
+      issueHandlingUnitsToProduction: ({ executeNested, branchId, command }) =>
+        executeNested(
+          issueHandlingUnitsToProductionCommand({ branchId, ports: inventoryPorts }),
+          command,
+        ),
       lookupHandlingUnits,
       readDocumentMovements: readMovementsOf,
       returnFromProduction: ({ executeNested, branchId, command }) =>
