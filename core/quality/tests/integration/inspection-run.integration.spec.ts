@@ -7,7 +7,7 @@ import {
 import { uuidv7 } from '@loomtiq/db';
 import { asUser, countingDatabase, type CountingDatabase } from '@loomtiq/testing';
 import { executeCommand, stampInsert } from '@loomtiq/write';
-import { startInspectionCommand } from '../../index';
+import { createScoringRegistry, startInspectionCommand } from '../../index';
 import { readInspectionRun } from '../../application/read-inspection-run';
 import { readWorklist, type QualityReader } from '../../application/read-worklist';
 import { resultMeasure, unitResult } from '../../infra/result-schema';
@@ -21,7 +21,14 @@ import {
   voidBody,
   voidLine,
 } from './capture-fixtures';
-import { captureUnit, finishPorts, finishUnit, finishUnitBody, startRun } from './finish-fixtures';
+import {
+  captureUnit,
+  finishPorts,
+  finishUnit,
+  finishUnitBody,
+  startRun,
+  startRunOf,
+} from './finish-fixtures';
 import {
   branchOf,
   callerOf,
@@ -36,6 +43,8 @@ import { standardA, STARTER_GRANTED } from './start-inspection-fixtures';
 
 const MANY_UNITS = 40;
 const FEW_UNITS = 3;
+/** What one run read sends, session settings included. Raise it only for a query the read needs. */
+const RUN_READ_STATEMENTS = 9;
 
 /** The sample standard with its second characteristic required too, to try a unit that lacks one. */
 const bothRequired = {
@@ -96,6 +105,33 @@ describe('inspection run read', () => {
     return found;
   }
 
+  /** Starts an inspection on a standard scored by core's `characteristic_limits`, and gives the ports it needs. */
+  async function startWithCharacteristicLimits() {
+    const { requestId } = await createUnitRequest(clerk());
+    const limitsPorts = {
+      ...readPorts,
+      scoringMethods: createScoringRegistry(),
+      standards: () => [
+        {
+          standard: { ...standardA, scoringMethodKey: 'characteristic_limits' },
+          parameters: { resultDecimals: 1, characteristics: { length: { unit: 'MTR', min: '1' } } },
+        },
+      ],
+    };
+    await executeCommand(
+      await callerOf(clerk(), STARTER_GRANTED),
+      startInspectionCommand({ branchId: branchOf(home(), 0).id, ports: limitsPorts }),
+      {
+        commandId: uuidv7(),
+        businessDate: '2026-12-22',
+        requestId,
+        expectedRequestVersion: 1,
+        standardCode: standardA.code,
+      },
+    );
+    return { requestId, limitsPorts };
+  }
+
   async function startWithUnits(count: number, line: string) {
     const stockKeys = Array.from({ length: count }, (_, index) => ({
       stockKeyId: uuidv7(),
@@ -107,17 +143,7 @@ describe('inspection run read', () => {
       lot: { lotCode: `LOT-${line}`, quantity: { value: String(count), unit: 'MTR' }, units: [] },
       stockKeys,
     });
-    await executeCommand(
-      await callerOf(clerk(), STARTER_GRANTED),
-      startInspectionCommand({ branchId: branchOf(home(), 0).id, ports: finishPorts() }),
-      {
-        commandId: uuidv7(),
-        businessDate: '2026-12-22',
-        requestId,
-        expectedRequestVersion: 1,
-        standardCode: standardA.code,
-      },
-    );
+    await startRunOf(requestId);
     return requestId;
   }
 
@@ -267,6 +293,25 @@ describe('inspection run read', () => {
     }
     const forSmall = await statementsOf(small, FEW_UNITS);
     expect(await statementsOf(large, MANY_UNITS)).toBe(forSmall);
+  });
+
+  it('#1439 TC1 the run names the scoring method of its standard', async () => {
+    const { requestId } = await startRun();
+    const { standard } = await readRun(requestId);
+    expect(standard.scoringMethodKey).toBe('method_a');
+  });
+
+  it('#1439 TC2 the run names the core method of a standard judged by characteristic limits', async () => {
+    const { requestId, limitsPorts } = await startWithCharacteristicLimits();
+    const { standard } = await readRun(requestId, { ports: limitsPorts });
+    expect(standard.scoringMethodKey).toBe('characteristic_limits');
+  });
+
+  it('#1439 TC3 naming the method takes no statement of its own', async () => {
+    const { requestId } = await startRun();
+    counting.reset();
+    await readRun(requestId, { db: counting.db });
+    expect(counting.statements()).toBe(RUN_READ_STATEMENTS);
   });
 
   it('#950 TC6 worklist rows with an inspection carry its progress, read in one grouped statement', async () => {
