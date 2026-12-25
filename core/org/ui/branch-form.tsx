@@ -338,7 +338,11 @@ export function BranchForm({
   function saveFromGuard() {
     // With invalid fields, the question closes too, so that the user sees them.
     void form.handleSubmit(async (values) => {
-      if (!(await save(values))) {
+      const isSaved = await save(values);
+      if (hasLeft.current) {
+        return;
+      }
+      if (!isSaved) {
         stay();
         return;
       }
@@ -356,6 +360,9 @@ export function BranchForm({
     const result = await Promise.resolve(
       api.move(current.code, { version: current.version, companyId: target.id }),
     );
+    if (hasLeft.current) {
+      return;
+    }
     if (!result.ok) {
       if (result.failure.code === 'WRITE-003') {
         setMoveError(result.failure.message);

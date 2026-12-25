@@ -263,6 +263,9 @@ export function CompanyForm({
 
   async function saveFromGuard() {
     const ok = await formRef.current?.submit();
+    if (hasLeft.current) {
+      return;
+    }
     setClosing(false);
     if (ok) {
       onLeavingLeave?.();

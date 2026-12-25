@@ -153,41 +153,55 @@ describe('Company screen', () => {
     expect(screen.queryByRole('button', { name: 'View history' })).not.toBeInTheDocument();
   });
 
-  it('#1736 TC4 reports nothing when a save ends after the user has left the company', async () => {
-    const heard = { onSaved: vi.fn(), onDirtyChange: vi.fn() };
-    const api: CompanyApi = new MemoryCompanyApi([demo]);
-    const answer = api.update('Demo', { ...demo, name: 'Changed name' });
-    let answerSave: () => void = () => undefined;
-    const update = vi.spyOn(api, 'update').mockReturnValue(
-      new Promise((resolve) => {
-        answerSave = () => {
-          resolve(answer);
-        };
-      }),
-    );
-    const { unmount } = render(
-      <UiKitProvider timeZone="Asia/Kolkata">
-        <CompanyForm api={api} code="Demo" canSave canEdit {...heard} />
-      </UiKitProvider>,
-    );
-    fireEvent.change(await screen.findByRole('textbox', { name: /^Name/ }), {
-      target: { value: 'Changed name' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() => {
-      expect(update).toHaveBeenCalledOnce();
-    });
-    unmount();
-    heard.onDirtyChange.mockClear();
+  it.each([
+    { from: 'the form', leaving: false },
+    { from: 'the question', leaving: true },
+  ])(
+    '#1736 TC4 reports nothing when a save from $from ends after the user has left the company',
+    async ({ leaving }) => {
+      const heard = {
+        onSaved: vi.fn(),
+        onDirtyChange: vi.fn(),
+        onLeavingStay: vi.fn(),
+        onLeavingLeave: vi.fn(),
+      };
+      const api: CompanyApi = new MemoryCompanyApi([demo]);
+      const answer = api.update('Demo', { ...demo, name: 'Changed name' });
+      let answerSave: () => void = () => undefined;
+      const update = vi.spyOn(api, 'update').mockReturnValue(
+        new Promise((resolve) => {
+          answerSave = () => {
+            resolve(answer);
+          };
+        }),
+      );
+      const { unmount } = render(
+        <UiKitProvider timeZone="Asia/Kolkata">
+          <CompanyForm api={api} code="Demo" canSave canEdit leaving={leaving} {...heard} />
+        </UiKitProvider>,
+      );
+      fireEvent.change(await screen.findByLabelText(/^Name/), {
+        target: { value: 'Changed name' },
+      });
+      // The question lies over the form, so only one Save can be reached.
+      fireEvent.click(await screen.findByRole('button', { name: 'Save' }));
+      await waitFor(() => {
+        expect(update).toHaveBeenCalledOnce();
+      });
+      unmount();
+      heard.onDirtyChange.mockClear();
 
-    await act(async () => {
-      answerSave();
-      await Promise.resolve();
-    });
+      await act(async () => {
+        answerSave();
+        await Promise.resolve();
+      });
 
-    expect(heard.onSaved).not.toHaveBeenCalled();
-    expect(heard.onDirtyChange).not.toHaveBeenCalled();
-  });
+      expect(heard.onSaved).not.toHaveBeenCalled();
+      expect(heard.onDirtyChange).not.toHaveBeenCalled();
+      expect(heard.onLeavingStay).not.toHaveBeenCalled();
+      expect(heard.onLeavingLeave).not.toHaveBeenCalled();
+    },
+  );
 
   it('shows where-used and does not deactivate a company that still has a branch', async () => {
     const api = new MemoryCompanyApi([demo], { Demo: [branch] });

@@ -265,37 +265,51 @@ describe('branch screen', () => {
     expect(move).toBeEnabled();
   });
 
-  it('#1736 TC4 reports nothing when a save ends after the user has left the branch', async () => {
-    const heard = { onSaved: vi.fn(), onDirtyChange: vi.fn() };
-    const api: BranchApi = new MemoryBranchApi([demo], [metals, packaging]);
-    const answer = api.update(demo.code, { ...demo, name: 'Changed name' });
-    let answerSave: () => void = () => undefined;
-    const update = vi.spyOn(api, 'update').mockReturnValue(
-      new Promise((resolve) => {
-        answerSave = () => {
-          resolve(answer);
-        };
-      }),
-    );
-    const { unmount } = renderBranch({ ...heard, api });
-    fireEvent.change(await screen.findByRole('textbox', { name: /^Name/ }), {
-      target: { value: 'Changed name' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() => {
-      expect(update).toHaveBeenCalledOnce();
-    });
-    unmount();
-    heard.onDirtyChange.mockClear();
+  it.each([
+    { from: 'the form', leaving: false },
+    { from: 'the question', leaving: true },
+  ])(
+    '#1736 TC4 reports nothing when a save from $from ends after the user has left the branch',
+    async ({ leaving }) => {
+      const heard = {
+        onSaved: vi.fn(),
+        onDirtyChange: vi.fn(),
+        onLeavingStay: vi.fn(),
+        onLeavingLeave: vi.fn(),
+      };
+      const api: BranchApi = new MemoryBranchApi([demo], [metals, packaging]);
+      const answer = api.update(demo.code, { ...demo, name: 'Changed name' });
+      let answerSave: () => void = () => undefined;
+      const update = vi.spyOn(api, 'update').mockReturnValue(
+        new Promise((resolve) => {
+          answerSave = () => {
+            resolve(answer);
+          };
+        }),
+      );
+      const { unmount } = renderBranch({ ...heard, api, leaving });
+      fireEvent.change(await screen.findByLabelText(/^Name/), {
+        target: { value: 'Changed name' },
+      });
+      // The question lies over the form, so only one Save can be reached.
+      fireEvent.click(await screen.findByRole('button', { name: 'Save' }));
+      await waitFor(() => {
+        expect(update).toHaveBeenCalledOnce();
+      });
+      unmount();
+      heard.onDirtyChange.mockClear();
 
-    await act(async () => {
-      answerSave();
-      await Promise.resolve();
-    });
+      await act(async () => {
+        answerSave();
+        await Promise.resolve();
+      });
 
-    expect(heard.onSaved).not.toHaveBeenCalled();
-    expect(heard.onDirtyChange).not.toHaveBeenCalled();
-  });
+      expect(heard.onSaved).not.toHaveBeenCalled();
+      expect(heard.onDirtyChange).not.toHaveBeenCalled();
+      expect(heard.onLeavingStay).not.toHaveBeenCalled();
+      expect(heard.onLeavingLeave).not.toHaveBeenCalled();
+    },
+  );
 
   it('#1736 TC3 shows the marked field when the question is answered with Save', async () => {
     const heard = { onLeavingStay: vi.fn(), onLeavingLeave: vi.fn() };
