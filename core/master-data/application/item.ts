@@ -20,8 +20,8 @@ import {
   type ItemRecord,
 } from '../infra/item-repository';
 import { assertCorporate, invalid, UUID, writeCaller, type MasterDataWriteDeps } from './deps';
-import { acceptItemAttributes, attributeAuditFields, attributeRows } from './item-attributes';
-import { assertKnownClass, assertRequiredAttributes } from './item-class';
+import { acceptAttributes, attributeAuditFields, attributeRows } from './item-attributes';
+import { assertKnownClass, assertItemComplete } from './item-class';
 import { ItemChangeListeners } from './item-listeners';
 import { toItemData } from './map';
 
@@ -108,7 +108,7 @@ function updateItemCommand(
       if (classChanged) {
         assertKnownClass(deps.definitions, itemClass);
       }
-      const accepted = acceptItemAttributes(deps.definitions, input.attributes);
+      const accepted = acceptAttributes(deps.definitions, 'item', input.attributes);
       const written = await persistItem(tx, {
         current: { id: existing.id, version: existing.version },
         input: { name: input.name, active: input.active, itemClass },
@@ -121,7 +121,7 @@ function updateItemCommand(
       await appendAttributeValues(tx, stamp, attributeRows(accepted, subject));
       const saved = await rereadItem(tx, existing.id);
       if (classChanged || accepted.length > 0) {
-        await assertRequiredAttributes(tx, deps.definitions, saved);
+        await assertItemComplete(tx, deps.definitions, saved);
       }
       await notifyItemChange({ deps, tx, tenantId: stamp.tenantId, record: saved });
       return saved;
@@ -156,7 +156,7 @@ async function insertItemWithValues(
     throw invalid('baseUnitId', itemMasterMessages.unitNotFound);
   }
   assertKnownClass(deps.definitions, input.itemClass ?? null);
-  const accepted = acceptItemAttributes(deps.definitions, input.attributes);
+  const accepted = acceptAttributes(deps.definitions, 'item', input.attributes);
   const id = uuidv7();
   await insertItem(tx, {
     id,
@@ -171,7 +171,7 @@ async function insertItemWithValues(
   const subject = { itemId: id, variantId: null, subjectVersion: stamp.version };
   await appendAttributeValues(tx, stamp, attributeRows(accepted, subject));
   const saved = await rereadItem(tx, id);
-  await assertRequiredAttributes(tx, deps.definitions, saved);
+  await assertItemComplete(tx, deps.definitions, saved);
   await notifyItemChange({ deps, tx, tenantId: stamp.tenantId, record: saved });
   return saved;
 }

@@ -74,6 +74,15 @@ export async function findItem(tx: AppDatabase, id: string): Promise<ItemRecord 
   return rows[0] ? itemRecord(rows[0]) : null;
 }
 
+/**
+ * The item, held until the transaction ends against a change of its class. Without it a new class
+ * and a new variant could each pass a check that they fail together.
+ */
+export async function findItemAndHold(tx: AppDatabase, id: string): Promise<ItemRecord | null> {
+  const rows = await tx.select().from(item).where(eq(item.id, id)).limit(1).for('share');
+  return rows[0] ? itemRecord(rows[0]) : null;
+}
+
 export async function insertItem(
   tx: AppDatabase,
   input: {
@@ -183,9 +192,7 @@ export async function findVariantByCode(
   const rows = await tx
     .select()
     .from(itemVariant)
-    .where(
-      and(eq(itemVariant.itemId, itemId), sql`lower(${itemVariant.code}) = lower(${code})`),
-    )
+    .where(and(eq(itemVariant.itemId, itemId), sql`lower(${itemVariant.code}) = lower(${code})`))
     .limit(1);
   return rows[0] ? variantRecord(rows[0]) : null;
 }

@@ -18,20 +18,43 @@ export function assertKnownClass(
   }
 }
 
+type ClassedItem = Pick<ItemRecord, 'id' | 'itemClass'>;
+
 /** Runs after the save's rows are stored, so it sees them. A refusal undoes the whole save. */
-export async function assertRequiredAttributes(
+export async function assertItemComplete(
   tx: AppDatabase,
   definitions: ItemDefinitionTopics | undefined,
-  item: Pick<ItemRecord, 'id' | 'itemClass'>,
+  item: ClassedItem,
 ): Promise<void> {
+  refuseMissing(item.itemClass, await findMissing(tx, definitions, item));
+}
+
+/** As `assertItemComplete`, but only for what this variant lacks: the item's own gaps do not block it. */
+export async function assertVariantComplete(
+  tx: AppDatabase,
+  definitions: ItemDefinitionTopics | undefined,
+  { item, variantCode }: { item: ClassedItem; variantCode: string },
+): Promise<void> {
+  const missing = await findMissing(tx, definitions, item);
+  refuseMissing(
+    item.itemClass,
+    missing.filter((attribute) => attribute.variantCode === variantCode),
+  );
+}
+
+async function findMissing(
+  tx: AppDatabase,
+  definitions: ItemDefinitionTopics | undefined,
+  item: ClassedItem,
+): Promise<MissingAttribute[]> {
   if (item.itemClass === null) {
-    return;
+    return [];
   }
   const variants = await findActiveVariants(tx, item.id);
   const values = await findCurrentValues(tx, [item.id]);
   const codesOf = (variantId: string | null) =>
     values.filter((value) => value.variantId === variantId).map((value) => value.attribute.code);
-  const missing = missingRequired(suppliedDefinitions(definitions), {
+  return missingRequired(suppliedDefinitions(definitions), {
     itemClass: item.itemClass,
     attributeCodes: codesOf(null),
     activeVariants: variants.map((variant) => ({
@@ -39,7 +62,6 @@ export async function assertRequiredAttributes(
       attributeCodes: codesOf(variant.id),
     })),
   });
-  refuseMissing(item.itemClass, missing);
 }
 
 function suppliedDefinitions(definitions: ItemDefinitionTopics | undefined): ItemDefinitionTopics {
@@ -49,7 +71,7 @@ function suppliedDefinitions(definitions: ItemDefinitionTopics | undefined): Ite
   return definitions;
 }
 
-function refuseMissing(itemClass: string, missing: readonly MissingAttribute[]): void {
+function refuseMissing(itemClass: string | null, missing: readonly MissingAttribute[]): void {
   if (missing.length === 0) {
     return;
   }
