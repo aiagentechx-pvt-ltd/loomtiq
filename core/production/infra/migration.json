@@ -1,5 +1,9 @@
 {
   "module": "production",
   "schema": "production",
-  "appendOnlyTables": ["production_order_status_event"]
+  "appendOnlyTables": [
+    "production_order_dispensing",
+    "production_order_deviation",
+    "production_order_status_event"
+  ]
 }

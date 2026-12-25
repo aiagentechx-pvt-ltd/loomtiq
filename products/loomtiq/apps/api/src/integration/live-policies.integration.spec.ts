@@ -43,6 +43,8 @@ const branchTables = [
   'labelling.printer',
   'org.branch_setting',
   'production.production_order',
+  'production.production_order_deviation',
+  'production.production_order_dispensing',
   'production.production_order_line',
   'production.production_order_output',
   'production.production_order_status_event',
