@@ -125,7 +125,8 @@ async function postStock(
   }
   const { tx, executeNested, stamp } = session;
   const { branchId, ports } = factory;
-  // An id of the request's own: two requests of a receipt can hold the same stock key.
+  // Derived per request: two requests of a receipt can hold the same stock key, and their measured
+  // values would otherwise share one command id.
   const commandId = deriveCommandId(session.input.commandId, requestId);
   const businessDate = factory.businessDate ?? stamp.at.toISOString().slice(0, 10);
   const result = await ports.changeStockStatus({
