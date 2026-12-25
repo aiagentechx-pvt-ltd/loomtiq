@@ -365,7 +365,7 @@ describe('moving stock from the stock page', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Send it again' }));
 
     expect(await screen.findByText(`${looseName} was moved`)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Send it again' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Send it again$/ })).toBeInTheDocument();
   });
 
   it('#1765 TC4 sends a lost move again also beside an older one that can no longer be sent', async () => {
