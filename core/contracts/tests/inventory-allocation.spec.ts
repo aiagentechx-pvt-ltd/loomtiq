@@ -205,7 +205,7 @@ describe('allocation responses', () => {
     ).toBe('open');
   });
 
-  it('MRI-T00b TC3 refuses a skip reason outside the four and a reservation state outside the three', () => {
+  it('MRI-T00b TC3 refuses a skip reason outside the list and a reservation state outside the three', () => {
     const [proposalLine] = proposal.lines;
     const [skippedLine] = proposalLine.skipped;
     expect(
@@ -214,5 +214,9 @@ describe('allocation responses', () => {
       }).success,
     ).toBe(false);
     expect(reservationRowSchema.safeParse({ ...reservation, state: 'held' }).success).toBe(false);
+  });
+
+  it('#1540 TC5 has a skip reason for expired stock', () => {
+    expect(allocationSkipReasons).toContain('expired');
   });
 });

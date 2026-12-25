@@ -11,7 +11,8 @@ import { createTestIssuer, useTestDatabase, type TestIssuer } from '@loomtiq/tes
 import { orgScopeResolver } from '@loomtiq/org';
 import { seedDemo } from '../demo/seed';
 import { registeredPermissions } from '../permissions';
-import { DEFAULT_APPAREL_PACK_ROOT } from '../modules/pack-source';
+import { apparelEditionAt } from '../modules/edited-pack-support';
+import { DEFAULT_EDITION } from '../modules/edition';
 import { hostUsers, startHostApi, startHostApiOn } from './host-support';
 
 const database = useTestDatabase();
@@ -154,13 +155,13 @@ describe('#385 each module answers its own refusal through the full API', () => 
     apps.push(started.app);
     baseUrl = started.baseUrl;
     packRoot = mkdtempSync(join(tmpdir(), 'host-pack-'));
-    cpSync(DEFAULT_APPAREL_PACK_ROOT, packRoot, { recursive: true });
+    cpSync(DEFAULT_EDITION.industry.root, packRoot, { recursive: true });
     rmSync(join(packRoot, ALLOCATION_POLICY_FILE));
     const withoutPolicy = await startHostApiOn({
       database,
       issuer,
       resolver,
-      apparelPackRoot: packRoot,
+      edition: apparelEditionAt(packRoot),
     });
     apps.push(withoutPolicy.app);
     baseUrlWithoutPolicy = withoutPolicy.baseUrl;
