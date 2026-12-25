@@ -188,6 +188,15 @@ describe('tables declared outside infra/schema.ts', () => {
     expect(scanWorkspace(workspace).map((violation) => violation.file)).toEqual([file]);
   });
 
+  it('#1719 TC1 reports a write when a template string above the import holds a comment mark', () => {
+    const file = addFile(
+      'shipping/infra/repository.ts',
+      `const sources = \`src/**\`;\n${orderWriter('../../production/infra/order-schema')}/* Saves an order. */\n`,
+    );
+
+    expect(scanWorkspace(workspace).map((violation) => violation.file)).toEqual([file]);
+  });
+
   it('#1719 TC1 reports a write when names are imported beside a default', () => {
     const file = addFile(
       'shipping/infra/repository.ts',
@@ -239,6 +248,19 @@ describe('tables declared outside infra/schema.ts', () => {
     expect(scanWorkspace(workspace)).toEqual([
       { file, table: 'productionOrder', moduleRoot: join(workspace, 'production') },
     ]);
+  });
+
+  it('#1719 TC2 reports a write to a table that a schema file imports and then exports', () => {
+    addFile(
+      'production/infra/schema.ts',
+      "import { productionOrder } from './order-schema';\nexport const line = production.table('line', {});\nexport { productionOrder };\n",
+    );
+    const file = addFile(
+      'shipping/infra/repository.ts',
+      orderWriter('../../production/infra/schema'),
+    );
+
+    expect(scanWorkspace(workspace).map((violation) => violation.file)).toEqual([file]);
   });
 
   it('#1719 TC3 reads the schema setting and not an old one left in a comment', () => {

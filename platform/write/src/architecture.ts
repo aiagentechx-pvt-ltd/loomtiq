@@ -24,7 +24,7 @@ const MAIN_SCHEMA = join(sep, 'infra', 'schema.ts');
 // The closing [,}] refuses a list that code goes on to change, such as [...].concat(more).
 const SCHEMA_SETTING = /\bschema:\s*('[^']+'|\[\s*(?:'[^']+',?\s*)+\])\s*[,}]/;
 // Strings are matched first and kept, so a // or /* inside one is not taken for a comment.
-const STRING_OR_COMMENT = /('[^'\n]*'|"[^"\n]*")|\/\*[\s\S]*?\*\/|\/\/.*/g;
+const STRING_OR_COMMENT = /(`(?:\\.|[^`\\])*`|'[^'\n]*'|"[^"\n]*")|\/\*[\s\S]*?\*\/|\/\/.*/g;
 const QUOTED_PATH = /'([^']+)'/g;
 const IMPORT_FROM = /import\s+(type\s+)?([^'"]*?)\s+from\s+['"]([^'"]+)['"]/g;
 const DEFAULT_IMPORT = /^\w+\s*,\s*/;
@@ -33,6 +33,7 @@ const EXPORT_FROM = /export\s+(\*|\{[^}]*\})\s+from\s+['"]([^'"]+)['"]/g;
 export interface SchemaTables {
   readonly moduleRoot: string;
   readonly schemaFile: string;
+  /** The module's tables, whichever of its schema files declares them. */
   readonly tables: readonly string[];
 }
 
@@ -121,16 +122,15 @@ export function discoverSchemas(root: string): SchemaTables[] {
   return found;
 }
 
+/**
+ * Every schema file carries all the module's tables, because one schema file
+ * may import a table from another and export it in a separate statement.
+ */
 function moduleSchemas(configFile: string): SchemaTables[] {
   const infra = dirname(configFile);
-  return listedSchemaFiles(configFile)
-    .map((file) => resolve(infra, file))
-    .map((schemaFile) => ({
-      moduleRoot: dirname(infra),
-      schemaFile,
-      tables: declaredTables(schemaFile),
-    }))
-    .filter((schema) => schema.tables.length > 0);
+  const schemaFiles = listedSchemaFiles(configFile).map((file) => resolve(infra, file));
+  const tables = schemaFiles.flatMap(declaredTables);
+  return schemaFiles.map((schemaFile) => ({ moduleRoot: dirname(infra), schemaFile, tables }));
 }
 
 /**
@@ -156,8 +156,9 @@ type TableLookup = (importer: string, spec: string) => TableOwners;
 
 /**
  * Finds the tables behind an import, through every `export * from` and
- * `export { … } from` on the way. It does not follow `export * as … from`, or
- * an export of something the file imported in a separate statement.
+ * `export { … } from` on the way. Outside a module's own schema files, it does
+ * not follow a table that a file imports and exports in separate statements. It
+ * never follows `export * as … from`.
  */
 function tableLookup(input: WriteCheckInput): TableLookup {
   const sources = new Map(input.files.map((file) => [file.path, file.source]));
