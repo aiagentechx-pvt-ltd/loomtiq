@@ -18,6 +18,8 @@ export interface SupplierHomeTablesProps {
   /** Branch names by id; a branch missing here shows its id. */
   branchNames: Readonly<Record<string, string>>;
   onOpenGatePass: (expectedReceiptId: string) => void;
+  /** Opens one order; without it the order number is plain text. */
+  onOpenOrder?: (purchaseOrderId: string) => void;
 }
 
 const statusWords = {
@@ -30,10 +32,23 @@ const statusWords = {
   { tone: ChipTone; key: MessageKey }
 >;
 
-function OrderRow({ order, branchName }: { order: Order; branchName: string }) {
+function OrderRow({
+  order,
+  branchName,
+  onOpenOrder,
+}: Pick<SupplierHomeTablesProps, 'onOpenOrder'> & { order: Order; branchName: string }) {
+  const { id, number } = order.purchaseOrder;
   return (
     <tr>
-      <td>{order.purchaseOrder.number}</td>
+      <td>
+        {onOpenOrder ? (
+          <button type="button" className="lq-code-link" onClick={() => onOpenOrder(id)}>
+            {number}
+          </button>
+        ) : (
+          number
+        )}
+      </td>
       <td>{branchName}</td>
       <td>{formatPlainDate(order.orderDate)}</td>
       <td className="lq-qty">{order.lineCount}</td>
@@ -50,7 +65,8 @@ function OrderRow({ order, branchName }: { order: Order; branchName: string }) {
 function OrdersTable({
   orders,
   branchNames,
-}: Pick<SupplierHomeTablesProps, 'branchNames'> & { orders: readonly Order[] }) {
+  onOpenOrder,
+}: Pick<SupplierHomeTablesProps, 'branchNames' | 'onOpenOrder'> & { orders: readonly Order[] }) {
   const t = useMessages();
   return (
     <PlanTableCard label={t('purchasing.supplierHome.orders.region')}>
@@ -78,6 +94,7 @@ function OrdersTable({
                 key={order.purchaseOrder.id}
                 order={order}
                 branchName={branchNames[order.branchId] ?? order.branchId}
+                onOpenOrder={onOpenOrder}
               />
             ))}
           </tbody>
@@ -169,12 +186,17 @@ function ShipmentsTable({
 }
 
 /** The two tables of the supplier home: its purchase orders and its shipments. */
-export function SupplierHomeTables({ home, branchNames, onOpenGatePass }: SupplierHomeTablesProps) {
+export function SupplierHomeTables({
+  home,
+  branchNames,
+  onOpenGatePass,
+  onOpenOrder,
+}: SupplierHomeTablesProps) {
   const t = useMessages();
   return (
     <>
       <h2>{t('purchasing.supplierHome.orders.title')}</h2>
-      <OrdersTable orders={home.orders} branchNames={branchNames} />
+      <OrdersTable orders={home.orders} branchNames={branchNames} onOpenOrder={onOpenOrder} />
       <h2>{t('purchasing.supplierHome.shipments.title')}</h2>
       <ShipmentsTable shipments={home.shipments} onOpenGatePass={onOpenGatePass} />
     </>

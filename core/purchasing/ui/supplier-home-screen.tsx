@@ -13,6 +13,8 @@ export interface SupplierHomeScreenProps {
   branchNames?: Readonly<Record<string, string>>;
   onNewPackingList: () => void;
   onOpenGatePass: (expectedReceiptId: string) => void;
+  /** Opens one order; without it the order number is plain text. */
+  onOpenOrder?: (purchaseOrderId: string) => void;
 }
 
 type HomeRead = { kind: 'home'; home: SupplierPortalHome } | { kind: 'limited'; message: string };
@@ -51,6 +53,7 @@ function SupplierHomeRead({
   branchNames = {},
   onNewPackingList,
   onOpenGatePass,
+  onOpenOrder,
   onRetry,
 }: SupplierHomeScreenProps & { onRetry: () => void }) {
   const load = useCallback(() => readHome(api), [api]);
@@ -81,7 +84,12 @@ function SupplierHomeRead({
         onPrimary={onNewPackingList}
       />
       <HomeTiles home={home} />
-      <SupplierHomeTables home={home} branchNames={branchNames} onOpenGatePass={onOpenGatePass} />
+      <SupplierHomeTables
+        home={home}
+        branchNames={branchNames}
+        onOpenGatePass={onOpenGatePass}
+        onOpenOrder={onOpenOrder}
+      />
     </>
   );
 }
