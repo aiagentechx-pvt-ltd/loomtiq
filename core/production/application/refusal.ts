@@ -1,4 +1,5 @@
 import {
+  allocationErrors,
   documentNumberErrors,
   productionFloorErrors,
   productionOrderErrors,
@@ -114,6 +115,19 @@ export function requirePort<Port>(port: Port | undefined, name: string): Port {
 export function changedMeanwhile(): WriteError {
   const code = WriteErrorCode.retryableConflict;
   return new WriteError(code, writeErrorMessage(code));
+}
+
+/**
+ * Throws what inventory threw when it ended the request of an order. A store may let a hold go
+ * without the lock on the request, so inventory can find a hold that is no longer open. Nothing is
+ * wrong then, and the person is asked to send the command again.
+ */
+export function retryWhenHoldWasReleased(error: unknown): never {
+  const isHoldReleased =
+    error instanceof WriteError &&
+    'refusalCode' in error &&
+    error.refusalCode === allocationErrors.reservationNotOpen.code;
+  throw isHoldReleased ? changedMeanwhile() : error;
 }
 
 /** Somebody saved the record since it was read. */

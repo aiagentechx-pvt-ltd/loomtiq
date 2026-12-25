@@ -3,6 +3,7 @@ import type { VerifiedAuthContext } from '@loomtiq/tenancy';
 import { z } from 'zod';
 import { refuse } from '../application/line-support';
 import {
+  DOCUMENT_NOT_ALLOWED,
   MATERIAL_REQUEST_DOCUMENT_TYPE,
   PRODUCTION_ORDER_DOCUMENT_TYPE,
 } from '../domain/reserved-document-type';
@@ -42,8 +43,6 @@ export function signedInWithBranch(request: InventoryRequest): SignedIn {
     branchId: principal.activeBranchId,
   };
 }
-
-const DOCUMENT_NOT_ALLOWED = 'source_document_not_allowed';
 
 /** Null for a body that names no document there; the command's own schema judges the rest of it. */
 const documentTypeSchema = z

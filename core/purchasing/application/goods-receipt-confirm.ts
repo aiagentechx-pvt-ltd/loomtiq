@@ -47,6 +47,7 @@ import { loadDraft, staleDraft } from './goods-receipt-load';
 import type { DatedCommandOptions, PurchasingCommandOptions } from './options';
 import { stockAttributeOf } from './package-attribute-check';
 import { isBeyondTolerance, latestByPackage } from './package-weighing-view';
+import { rethrowOnReceiptLine, warningsByReceiptLine } from './receive-answer';
 import {
   receiveLinesOf,
   type ReceiveLinesToPost,
@@ -201,6 +202,8 @@ async function confirmableDraft(
   return { receipt, lines, orderLines, units };
 }
 
+type PostedStock = Pick<GoodsReceiptResult, 'movementId' | 'shortLifeWarnings'>;
+
 /** Posts the receive lines through the inventory port and opens one request for each line that landed on hold, covering all its held units. A refused request refuses the confirm, so everything rolls back. */
 async function postStock(
   options: PurchasingCommandOptions,
@@ -211,17 +214,19 @@ async function postStock(
     number: string;
     toPost: ReceiveLinesToPost;
   },
-): Promise<string | null> {
+): Promise<PostedStock> {
   const { executeNested, input, receipt, number, toPost } = posting;
   if (toPost.lines.length === 0) {
-    return null;
+    return { movementId: null, shortLifeWarnings: [] };
   }
-  const received = await options.ports.receiveStock({
-    executeNested,
-    branchId: options.branchId,
-    companyId: options.companyId,
-    command: receiveCommandOf(input, receipt, { number, lines: toPost.lines }),
-  });
+  const received = await options.ports
+    .receiveStock({
+      executeNested,
+      branchId: options.branchId,
+      companyId: options.companyId,
+      command: receiveCommandOf(input, receipt, { number, lines: toPost.lines }),
+    })
+    .catch((error: unknown) => rethrowOnReceiptLine(error, toPost));
   for (const held of heldLinesOf(received.lines, toPost)) {
     await options.ports.createInspectionRequest({
       executeNested,
@@ -230,7 +235,10 @@ async function postStock(
       command: inspectionRequestOf(input, { receipt, number }, held),
     });
   }
-  return received.movementId;
+  return {
+    movementId: received.movementId,
+    shortLifeWarnings: warningsByReceiptLine(received, toPost),
+  };
 }
 
 /** The units scanned on the receipt, each with its pallet and the supplier's values before the measured ones. */
@@ -354,12 +362,13 @@ export function confirmGoodsReceiptCommand(
           ...new Set(itemIdByOrderLine.values()),
         ]),
         units,
+        shortLifeConfirmedLineIds: new Set(input.shortLifeConfirmedLineIds),
       });
       const { number } = await allocate(tx, {
         companyId: options.companyId,
         documentType: GOODS_RECEIPT_NUMBER,
       });
-      const movementId = await postStock(options, {
+      const { movementId, shortLifeWarnings } = await postStock(options, {
         executeNested,
         input,
         receipt,
@@ -376,8 +385,7 @@ export function confirmGoodsReceiptCommand(
           version: receipt.version + 1,
           status: 'confirmed',
           movementId,
-          // Inventory's warnings are passed on from #1554.
-          shortLifeWarnings: [],
+          shortLifeWarnings,
         },
         auditedRows: [confirmedAudit(receipt, confirmation), ...chargeAudit],
       };

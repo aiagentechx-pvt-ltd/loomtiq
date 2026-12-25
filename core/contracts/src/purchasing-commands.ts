@@ -415,7 +415,7 @@ export const confirmGoodsReceiptSchema = z.object({
   ...commandEnvelope,
   goodsReceiptId: id,
   expectedVersion: version,
-  /** The lines a person accepts although their lot has little life left (ADR-0038 D4). Not read until #1554. */
+  /** The lines a person accepts although their lot has little life left (ADR-0038 D4). An id that is no line of the receipt is ignored. */
   shortLifeConfirmedLineIds: z.array(id).max(inventoryCommandLimits.linesMax).optional(),
 });
 export const discardGoodsReceiptDraftSchema = z.object({

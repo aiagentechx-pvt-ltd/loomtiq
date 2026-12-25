@@ -3,7 +3,7 @@ import { en } from '../src/en';
 import { translate, translatedCatalogues } from '../src/translate';
 
 describe('shelf-life messages', () => {
-  it('#1561 TC1 #1561 TC4 names the lot and its date or minimum, then says what to do', () => {
+  it('#1561 TC1 #1561 TC4 names the lot and its date, then says what to do', () => {
     const lot = { lot: 'L-9', date: '24 Dec 2026' };
 
     expect(translate('inventory.refusal.stockExpired', lot)).toBe(
@@ -15,9 +15,9 @@ describe('shelf-life messages', () => {
     expect(translate('inventory.refusal.receiptLifeNotAccepted', lot)).toBe(
       'Lot L-9 has too little life left. Its expiry date is 24 Dec 2026. It cannot be received.',
     );
-    expect(
-      translate('shipping.refusal.dispatchLifeTooShort', { lot: 'L-9', minimum: '6 months' }),
-    ).toBe('Lot L-9 has less than 6 months of life left. Choose stock with more life.');
+    expect(translate('shipping.refusal.dispatchLifeTooShort', lot)).toBe(
+      'Lot L-9 has too little life left for a dispatch. Its expiry date is 24 Dec 2026. Choose stock with more life.',
+    );
   });
 
   it('#1561 TC1 labels each shelf-life setting', () => {

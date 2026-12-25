@@ -3,6 +3,7 @@ import {
   ActionBar,
   Button,
   InlineAlert,
+  LoadingState,
   LookupSelect,
   quantityText,
   ScanField,
@@ -96,9 +97,11 @@ function LooseStock({ state }: { state: FormState }) {
       {lines.stock.kind === 'failed' ? (
         <InlineAlert tone="error" title={t('shipping.form.error.stock')} />
       ) : null}
-      {lines.loose.length === 0 ? null : (
+      {lines.order.isLoading ? <LoadingState /> : null}
+      {lines.loose.length === 0 || lines.order.isLoading ? null : (
         <DispatchLooseTable
           rows={lines.loose}
+          pickFacts={lines.order.facts}
           typedOf={(row) => lines.typed[row.stockKeyId] ?? ''}
           problemOf={lines.problemOf}
           refused={notice.lines}
@@ -126,6 +129,9 @@ function StockCard({ state, loadPlaces }: StockCardProps) {
   return (
     <SectionCard title={t('shipping.form.stock')}>
       <PlaceSelect state={state} loadPlaces={loadPlaces} />
+      {lines.order.hasFailed || lines.hasUnitOrderFailed ? (
+        <InlineAlert tone="warning" title={t('shipping.form.error.order')} />
+      ) : null}
       <SectionCard variant="inset" title={t('shipping.form.stock.units')}>
         <ScanField
           labelKey="shipping.form.unit.scan"
@@ -138,6 +144,7 @@ function StockCard({ state, loadPlaces }: StockCardProps) {
         {lines.units.length === 0 ? null : (
           <DispatchUnitsTable
             units={lines.units}
+            pickFacts={lines.unitFacts}
             refused={notice.lines}
             isLocked={isLocked}
             onRemove={lines.removeUnit}
