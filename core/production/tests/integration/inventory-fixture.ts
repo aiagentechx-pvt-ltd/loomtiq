@@ -7,6 +7,7 @@ import {
   cancelMaterialRequestCommand,
   closeMaterialRequestCommand,
   createLocationCommand,
+  describeDocumentMovements,
   describeHandlingUnits,
   describeLots,
   describeStockLines,
@@ -389,7 +390,7 @@ export async function wiredToInventory({ hasOrderSeries = true } = {}): Promise<
       holdMaterialRequest: holdRequestWithLines,
       cancelMaterialRequest: ({ executeNested, branchId, command }) =>
         executeNested(cancelMaterialRequestCommand({ branchId, ownDocumentType }), command),
-      readOrderPostings: async () => [],
+      readOrderPostings: (tx, document) => describeDocumentMovements(tx, readPorts, document),
       materialRequestNumber: async (tx, requestId) =>
         (await readMaterialRequestInTransaction(tx, inventoryPorts, requestId))?.number ?? null,
       reverseDocumentMovement: ({ executeNested, branchId, command }) =>

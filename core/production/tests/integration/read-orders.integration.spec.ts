@@ -9,7 +9,7 @@ import {
   reportBody,
   storedLines,
 } from './floor-command-fixture';
-import { INVENTORY_KEYS } from './inventory-fixture';
+import { INVENTORY_KEYS, TODAY } from './inventory-fixture';
 import { branchOf } from './order-fixture';
 import { nextStep, planner, publish, releaseNewOrder, saveDraft } from './order-command-fixture';
 import { pieces, releasePackedOrder } from './packed-order-fixture';
@@ -352,7 +352,7 @@ describe('a released order', () => {
     const [movementId] = dispensed.movementIds;
     await floor(wired.ports).reversePosting(supervisor(), {
       commandId: uuidv7(),
-      businessDate: '2027-01-10',
+      businessDate: TODAY,
       orderId,
       movementId,
       reasonCode: 'wrong_stock',
@@ -378,6 +378,30 @@ describe('a released order', () => {
         reasonCode: 'wrong_stock',
         movementId,
       },
+    ]);
+  });
+
+  it('#1515 lists what was posted for it, and which movement undid another', async () => {
+    const { orderId, take } = await releaseWithStockAtTheLine(wired);
+    const { data: dispensed } = await floor(wired.ports).dispense(supervisor(), take('10'));
+    const [movementId] = dispensed.movementIds;
+    const { data: reversed } = await floor(wired.ports).reversePosting(supervisor(), {
+      commandId: uuidv7(),
+      businessDate: TODAY,
+      orderId,
+      movementId,
+      reasonCode: 'wrong_stock',
+    });
+    const [reversalId] = reversed.movementIds;
+    const line = {
+      item: { code: 'BINDER' },
+      baseQuantity: kilograms('10'),
+      lot: { code: 'LOT-1' },
+      handlingUnit: null,
+    };
+    expect((await opened(orderId)).postings).toMatchObject([
+      { movementId, movementType: 'production', reversalOf: null, reversedBy: reversalId },
+      { movementId: reversalId, reversalOf: movementId, reversedBy: null, lines: [line] },
     ]);
   });
 
