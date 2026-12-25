@@ -6,6 +6,7 @@ import {
   type PlaceResult,
   type IssueAgainstRequestCommand,
   type IssueAgainstRequestResult,
+  type SourceDocument,
 } from '@loomtiq/contracts';
 import { permissionKey } from '@loomtiq/auth';
 import type { AppDatabase } from '@loomtiq/db';
@@ -35,9 +36,9 @@ import {
 } from '../infra/reservation-repository';
 import { internStockKeysInOrder, type StockKeyRecord } from '../infra/stock-key-repository';
 import { changeBalancesTogether, lockBalancesFirst } from './balance-changes';
+import { assertBranchInScope } from './create-stock';
 import {
   baseQuantityOf,
-  refuse,
   refuseTooManyDecimals,
   type ItemsRead,
   refuseWith,
@@ -276,6 +277,29 @@ export async function closeWhenIssued(
   return true;
 }
 
+function sourceDocumentOf(request: MaterialRequestRecord): SourceDocument | null {
+  const { forDocumentType: type, forDocumentId: id, forDocumentCode: code } = request;
+  return type === null || code === null ? null : { type, id, code };
+}
+
+/** Tells the owner of the request about the issue, when the host wired one. */
+export async function tellRequestOwner(
+  ports: InventoryPorts,
+  issued: {
+    readonly tx: AppDatabase;
+    readonly stamp: WriteStamp;
+    readonly request: MaterialRequestRecord;
+    readonly movementId: string;
+  },
+): Promise<void> {
+  await ports.requestIssued?.(issued.tx, {
+    materialRequestId: issued.request.id,
+    forDocument: sourceDocumentOf(issued.request),
+    movementId: issued.movementId,
+    stamp: issued.stamp,
+  });
+}
+
 /**
  * Issues allocated stock to the request's place: lets go of the hold, posts one production issue
  * that names the request, and closes the request once every line is issued. It cannot be reversed.
@@ -291,9 +315,7 @@ export function issueAgainstRequestCommand(
     commandId: (input) => input.commandId,
     resultSchema: issueAgainstRequestResultSchema,
     handle: async ({ tx, input, scope, stamp, executeNested }) => {
-      if (!scope.branchIds.includes(factory.branchId)) {
-        refuse('branch', 'The branch is outside your scope.', factory.branchId);
-      }
+      assertBranchInScope(scope, factory.branchId);
       const [request] = await lockMaterialRequests(tx, [input.materialRequestId]);
       if (!request || request.branchId !== factory.branchId) {
         throw notFound();
@@ -323,6 +345,7 @@ export function issueAgainstRequestCommand(
       );
       const closing = await closeWhenIssued(tx, request, stamp);
       const requestState = closing ? REQUEST_CLOSED_STATE : REQUEST_OPEN_STATE;
+      await tellRequestOwner(factory.ports, { tx, stamp, request, movementId: posted.movementId });
       return {
         result: {
           commandId: input.commandId,
