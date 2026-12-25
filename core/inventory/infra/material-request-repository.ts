@@ -145,7 +145,7 @@ export function cancelMaterialRequestRow(
   });
 }
 
-/** Closes the request (every line issued) only if the stored version is still the one read. */
+/** Closes the request only if the stored version is still the one read. */
 export function closeMaterialRequestRow(
   tx: AppDatabase,
   input: { current: { id: string; version: number }; stamp: WriteStamp },

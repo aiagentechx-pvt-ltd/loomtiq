@@ -2,14 +2,12 @@ import 'reflect-metadata';
 import { Client } from 'pg';
 import { PermissionCatalogue } from '@loomtiq/auth';
 import { createDatabase, createPool, uuidv7 } from '@loomtiq/db';
-import { GroupRegistry } from '@loomtiq/settings';
+import type { SettingsDeps } from '@loomtiq/settings';
 import { applyOrgSeed, useTestDatabase, type SeededUser } from '@loomtiq/testing';
 import { withScopedTransaction, type VerifiedAuthContext } from '@loomtiq/tenancy';
 import { orgScopeResolver } from '@loomtiq/org';
 import { branchTodayInTransaction } from '../business-date';
 import { buildModulePorts } from '../modules/ports';
-import { declaredGroups } from '../settings/groups';
-import { orgHierarchy } from '../settings/org-hierarchy';
 import { settingsPermissions } from '../settings/permissions';
 import { SettingsController } from '../settings/settings.controller';
 import type { SettingsHost } from '../settings/signed-in';
@@ -73,7 +71,7 @@ async function seedUnits(tenantId: string, companyId: string, branchId: string, 
 }
 
 describe('settings API over the real organisation', () => {
-  const settings = { registry: new GroupRegistry(declaredGroups([])), hierarchy: orgHierarchy };
+  let settings: SettingsDeps;
   let controller: SettingsController;
   let corporate: SeededUser;
   let branchUser: SeededUser;
@@ -98,12 +96,9 @@ describe('settings API over the real organisation', () => {
     await seedUnits(tenant.id, companyId, branchId, corporate.id);
     const catalogue = new PermissionCatalogue();
     catalogue.register(settingsPermissions);
-    const host: SettingsHost = {
-      db: database.app,
-      catalogue,
-      resolver: orgScopeResolver(database.app),
-      settings,
-    };
+    const resolver = orgScopeResolver(database.app);
+    settings = buildModulePorts({ db: database.app, resolver }).settings;
+    const host: SettingsHost = { db: database.app, catalogue, resolver, settings };
     controller = new SettingsController(host);
   });
 
