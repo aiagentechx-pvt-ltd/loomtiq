@@ -20,6 +20,7 @@ import { finishInboundUnitLines } from './handling-unit-contents';
 import { newQuantities, refuseTooManyDecimals, refuseWith } from './line-support';
 import type { InventoryPorts } from './ports';
 import { loadPostingLookups, type PostingLookups } from './posting-lookups';
+import { refuseExpiredIntoProduction } from './refuse-expired-stock';
 
 type OpeningLine = OpeningBalanceCommand['lines'][number];
 
@@ -94,6 +95,11 @@ function prepareLine(
   });
 }
 
+/** An opening line names no stock, so a refusal of expired stock names its lot's expiry date. */
+function namedByLot(drafts: readonly InboundLineDraft[]) {
+  return drafts.map((draft, index) => ({ field: `lines.${index}.lot.expiryDate`, draft }));
+}
+
 export type PostedOpening = PostedInbound;
 
 /** Posts the opening balance in the command's transaction: keys, ledger, then balances. */
@@ -128,8 +134,8 @@ export async function postOpening(
     definitions: context.ports.trackingDefinitions(),
     policies: await findTrackingDimensionsForItems(session.tx, itemIds),
   };
-  const inflow = { kind: 'opening_balance' } as const;
-  const resolved = await resolveInboundLots({ ...session, inflow }, tracking, lines);
+  const lotSession = { ...session, inflow: { kind: 'opening_balance' } } as const;
+  const resolved = await resolveInboundLots(lotSession, tracking, lines);
   const unitSession = { tx: session.tx, stamp: session.stamp, branchId: context.branchId };
   const { units, unitsMade } = await resolveInboundUnits(unitSession, tracking, lines);
   const drafts = lines.map((line, index) =>
@@ -142,6 +148,7 @@ export async function postOpening(
       unit: lineUnitOf(units, index),
     }),
   );
+  await refuseExpiredIntoProduction(session, context, { lookups, drafts: namedByLot(drafts) });
   const handlingUnitTypes = tracking.definitions.handlingUnitTypes;
   const prepared = await finishInboundUnitLines(session, drafts, { units, handlingUnitTypes });
   const posted = await storeInboundLedger(session, {
