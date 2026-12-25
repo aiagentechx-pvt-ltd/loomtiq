@@ -103,11 +103,11 @@ export function attributeCommands(
   definitions: TrackingDefinitions,
 ): RecordAttributesCommand[] {
   const { handlingUnitTypeKey } = tracking;
-  const commands = targetsOf(tracking).map((target) => ({
+  const commands = targetsOf(tracking).map((target): RecordAttributesCommand => ({
     commandId: deriveCommandId(commandId, target.kind),
     target,
     reasonCode: QUALITY_RESULT_REASON,
-    attributes: new Array<StockAttribute>(),
+    attributes: [],
   }));
   for (const measured of values) {
     const attribute = attributeOf(measured, definitions, stockKeyId);
