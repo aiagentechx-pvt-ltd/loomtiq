@@ -58,10 +58,32 @@ async function linesOf(movementId: string) {
   );
 }
 
+async function noteOf(movementId: string) {
+  const [stored] = await asUser(database, clerk(), (tx) =>
+    tx.select({ note: movement.note }).from(movement).where(eq(movement.id, movementId)),
+  );
+  return stored?.note;
+}
+
 describe('reversal', () => {
   beforeEach(async () => {
     await database.reset();
     unitCodeOf.clear();
+  });
+
+  it.each([
+    ['#1641 TC1 keeps the note', { note: 'Counted twice' }, 'Counted twice'],
+    ['#1641 TC2 stores no note when none was given', {}, null],
+  ])('%s', async (_name, given, stored) => {
+    const received = await receiveStockAt(
+      await seedItem({ unit: 'KGM' }),
+      await seedLocation('storage'),
+      qty('10', 'KGM'),
+    );
+
+    const { data: reversed } = await reverse(received.data.movementId, given);
+
+    expect(await noteOf(reversed.movementId)).toBe(stored);
   });
 
   it('INV-T27 TC1 reverses a two-line transfer and nets each key to zero', async () => {

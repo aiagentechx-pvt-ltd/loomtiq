@@ -52,13 +52,7 @@ export interface ReverseContext {
   readonly branchId: string;
   readonly ports: InventoryPorts;
   /** Given by the module that owns the movement's source document; without it such a movement is refused. */
-  readonly ownedDocument?: OwnedDocument;
-}
-
-interface OwnedDocument {
-  readonly expected: SourceDocument;
-  /** The public reversal does not store its note, as before; this one does. */
-  readonly note: string | null;
+  readonly ownedDocument?: SourceDocument;
 }
 
 interface LineEnd {
@@ -86,23 +80,22 @@ function refuseReversal(movementId: string): never {
   return refuseWith(inventoryCommandErrors.reversalNotAllowed, 'movementId', movementId);
 }
 
-function documentTextOf({ expected: { type, id, code } }: OwnedDocument): string {
+function documentTextOf({ type, id, code }: SourceDocument): string {
   return `${type} ${code}, ${id === null ? 'no id' : `id ${id}`}`;
 }
 
 /** The movement names exactly the document the caller owns, or names none and the caller claims none. */
-function assertDocumentIsOwned(original: MovementRecord, owned: OwnedDocument | undefined): void {
+function assertDocumentIsOwned(original: MovementRecord, owned: SourceDocument | undefined): void {
   if (owned === undefined) {
     if (original.sourceDocumentType !== null) {
       refuseReversal(original.id);
     }
     return;
   }
-  const { type, id, code } = owned.expected;
   if (
-    original.sourceDocumentType !== type ||
-    original.sourceDocumentId !== id ||
-    original.sourceDocumentCode !== code
+    original.sourceDocumentType !== owned.type ||
+    original.sourceDocumentId !== owned.id ||
+    original.sourceDocumentCode !== owned.code
   ) {
     refuseWith(inventoryCommandErrors.reversalNotAllowed, 'sourceDocument', documentTextOf(owned));
   }
@@ -110,7 +103,7 @@ function assertDocumentIsOwned(original: MovementRecord, owned: OwnedDocument | 
 
 function assertReversible(
   original: MovementRecord,
-  owned: OwnedDocument | undefined,
+  owned: SourceDocument | undefined,
 ): MovementType {
   if (original.reversalOf !== null || original.movementType === REVERSAL_KEY) {
     return refuseReversal(original.id);
@@ -281,7 +274,7 @@ async function storeReversalLedger(
           commandId: session.input.commandId,
           businessDate: session.input.businessDate,
           reasonCode: session.input.reasonCode,
-          note: context.ownedDocument?.note ?? null,
+          note: session.input.note ?? null,
           dispositionId: null,
           sourceDocumentType: original.sourceDocumentType,
           sourceDocumentId: original.sourceDocumentId,
