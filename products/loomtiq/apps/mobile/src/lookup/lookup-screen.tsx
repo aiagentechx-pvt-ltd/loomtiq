@@ -1,7 +1,11 @@
 import { useState } from 'react';
-import { handlingUnitViewSchema, inventoryReadPaths } from '@loomtiq/contracts';
+import {
+  handlingUnitViewSchema,
+  inventoryReadPaths,
+  type HandlingUnitView,
+} from '@loomtiq/contracts';
 import { FieldApiError, FieldApiErrorKind } from '@loomtiq/mobile-kit';
-import { FloorFrame, MessageText, useMobileUi } from '@loomtiq/mobile-ui';
+import { FieldCard, FloorFrame, MessageText, useMobileUi } from '@loomtiq/mobile-ui';
 import { useMinuteClock } from '../clock/use-minute-clock';
 import type { AppRoute, ScreenProps } from '../navigation/routes';
 import {
@@ -11,8 +15,10 @@ import {
   useScanHandling,
   type ScanNotice,
 } from '../scan/scan-handling';
+import { MoveUnit } from './move-unit';
 import { ReferenceView } from './place-card';
-import { UnitCard } from './unit-card';
+import { UnitCard, type MoveAction } from './unit-card';
+import { useMoveStep } from './use-move-step';
 import { useRead } from './use-read';
 
 type UnitRoute = Extract<AppRoute, { handlingUnitId: string }>;
@@ -36,10 +42,12 @@ function UnitView({
   route,
   round,
   onPick,
+  moveOf,
 }: {
   route: UnitRoute;
   round: number;
   onPick: (route: AppRoute) => void;
+  moveOf: (unit: HandlingUnitView) => MoveAction;
 }) {
   const path = inventoryReadPaths.handlingUnit.replace('{handlingUnitId}', route.handlingUnitId);
   const unit = useRead(path, round, handlingUnitViewSchema);
@@ -47,7 +55,18 @@ function UnitView({
   if (unit.kind === 'failed') {
     return <ScanNoticeCard notice={noticeForUnitFailure(unit.error, route.code)} onPick={onPick} />;
   }
-  return <UnitCard view={unit.value} />;
+  return <UnitCard view={unit.value} move={moveOf(unit.value)} />;
+}
+
+/** Says that the unit on the card was just moved, or that an earlier send of the move was saved. */
+function MovedCard({ wasAlreadySaved }: { wasAlreadySaved: boolean }) {
+  return (
+    <FieldCard tone={wasAlreadySaved ? 'warning' : 'ok'}>
+      <MessageText
+        messageKey={wasAlreadySaved ? 'floor.send.alreadySaved' : 'floor.lookup.move.done'}
+      />
+    </FieldCard>
+  );
 }
 
 /** The stock lookup of the field app, laid out as MOB-Lookup, for a scanned unit, place, variant or lot. */
@@ -55,11 +74,27 @@ export function LookupScreen({ route, device, connection, back }: ScreenProps) {
   const { t } = useMobileUi();
   const time = useMinuteClock();
   const [target, setTarget] = useState<Target>({ route, round: 0 });
-  const { notice, lastCode, setNotice, handleScan, pickMatch } = useScanHandling(
-    connection,
-    (opened) => setTarget((before) => ({ route: opened, round: before.round + 1 })),
+  const move = useMoveStep(connection, () =>
+    setTarget((before) => ({ ...before, round: before.round + 1 })),
   );
+  const { notice, lastCode, setNotice, handleScan, pickMatch, dropScan } = useScanHandling(
+    connection,
+    (opened) => {
+      move.forgetLastMove();
+      setTarget((before) => ({ route: opened, round: before.round + 1 }));
+    },
+  );
+  if (move.step !== undefined) {
+    return <MoveUnit {...move.step} connection={connection} device={device} />;
+  }
 
+  const moveOf = (unit: HandlingUnitView): MoveAction => ({
+    onPress: () => {
+      dropScan();
+      move.start(unit);
+    },
+    offReasonKey: move.offReasonFor(unit),
+  });
   return (
     <FloorFrame
       titleKey="floor.lookup.title"
@@ -78,7 +113,12 @@ export function LookupScreen({ route, device, connection, back }: ScreenProps) {
     >
       {notice !== undefined && <ScanNoticeCard notice={notice} onPick={pickMatch} />}
       {'handlingUnitId' in target.route ? (
-        <UnitView route={target.route} round={target.round} onPick={pickMatch} />
+        <>
+          {move.lastMove?.unitId === target.route.handlingUnitId && (
+            <MovedCard wasAlreadySaved={move.lastMove.wasAlreadySaved} />
+          )}
+          <UnitView route={target.route} round={target.round} onPick={pickMatch} moveOf={moveOf} />
+        </>
       ) : (
         <ReferenceView route={target.route} round={target.round} onPick={pickMatch} />
       )}

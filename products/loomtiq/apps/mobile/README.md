@@ -93,7 +93,9 @@ A scan calls `GET /v1/inventory/scan?scanned=...`, then vibrates, then acts (`sr
 
 History shows the last three ledger rows (`GET /v1/inventory/ledger?stockKeyId=...&pageSize=3`, newest first) when the unit holds exactly one stock key, each as movement type, the source document code (else the place it went to), and its business date written as `20 Nov 2026`. With none or several stock keys it is turned off with its reason, and a 403 says "You may not see stock history".
 
-Turned off, each with its reason: Move to bin, Put on hold, Print label, Report issue, and the inspection score ("Inspection score is not shown here yet"). The scan handling and the dock are shared with Home (`src/scan/scan-handling.tsx`).
+Move to bin opens a step over the card (`src/lookup/move-unit.tsx`; Back returns to the card): scan the bin, then Confirm sends one `POST /v1/inventory/movements/transfer-handling-units` with the line `{handlingUnitId, toLocationId}`, the working context's `businessDate` and a UUIDv7 `commandId`. The scan must match exactly one place, other than the one the unit is in. A unit inside another unit leaves it by the move, and the step says so. A refusal because of the zone or the route is said in the worker's language, any other in the server's words, and the next bin is a new move with a new `commandId`. When the outcome is unknown the bin is locked and Confirm sends the same body again until the server answers, as in Putaway below; the lookup remembers this for each unit while it is open. After success the card is read again and shows the new place. The button is off, with its reason, without the network, for a unit with no place, and after the server refused the person's right to move stock: the app cannot read its permissions, so the first 403 is how it learns.
+
+Turned off, each with its reason: Put on hold, Print label, Report issue, and the inspection score ("Inspection score is not shown here yet"). The scan handling and the dock are shared with Home (`src/scan/scan-handling.tsx`).
 
 ## Putaway
 
