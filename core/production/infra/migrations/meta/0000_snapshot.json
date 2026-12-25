@@ -1,5 +1,5 @@
 {
-  "id": "3f8b131a-f39c-4596-a741-9d72c64033ee",
+  "id": "5883b9a0-e579-46a2-9961-494392b2485f",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -669,6 +669,14 @@
             "tenant_id",
             "recipe_id",
             "version_number"
+          ]
+        },
+        "recipe_version_tenant_id_uk": {
+          "name": "recipe_version_tenant_id_uk",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "id"
           ]
         },
         "recipe_version_tenant_id_basis_uk": {

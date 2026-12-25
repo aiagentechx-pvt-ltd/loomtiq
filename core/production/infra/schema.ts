@@ -59,8 +59,8 @@ export const recipe = production.table(
 /**
  * One version of a recipe, on one basis. By quantity it has a base batch that its lines are for; by
  * percentage it has only the unit of the batch. `created_by` is the author, who cannot publish it.
- * A draft may change; a published or retired version keeps its lines and outputs for good, which
- * the recipe repository enforces.
+ * A draft may change; a published or retired version keeps its lines and outputs for good. The
+ * database does not enforce that: the recipe repository will (#1495).
  */
 export const recipeVersion = production.table(
   'recipe_version',
@@ -79,6 +79,7 @@ export const recipeVersion = production.table(
   },
   (table) => [
     unique('recipe_version_number_uk').on(table.tenantId, table.recipeId, table.versionNumber),
+    unique('recipe_version_tenant_id_uk').on(table.tenantId, table.id),
     /** What lines and outputs point at, so that each has the basis of its version. */
     unique('recipe_version_tenant_id_basis_uk').on(table.tenantId, table.id, table.basis),
     index('recipe_version_status_idx').on(table.tenantId, table.status),
@@ -119,6 +120,7 @@ export const recipeLine = production.table(
     /** How far the total dispensed may fall below or go above the line, in percent of the line. */
     underPercent: quantityColumn('under_percent').notNull(),
     overPercent: quantityColumn('over_percent').notNull(),
+    /** The code of a lot attribute in inventory. */
     linkAttributeKey: text('link_attribute_key'),
     linkRule: text('link_rule'),
   },

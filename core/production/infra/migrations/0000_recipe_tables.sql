@@ -90,6 +90,7 @@ CREATE TABLE "production"."recipe_version" (
 	"batch_unit" text NOT NULL,
 	"created_by_name" text NOT NULL,
 	CONSTRAINT "recipe_version_number_uk" UNIQUE("tenant_id","recipe_id","version_number"),
+	CONSTRAINT "recipe_version_tenant_id_uk" UNIQUE("tenant_id","id"),
 	CONSTRAINT "recipe_version_tenant_id_basis_uk" UNIQUE("tenant_id","id","basis"),
 	CONSTRAINT "recipe_version_number_chk" CHECK ("production"."recipe_version"."version_number" >= 1),
 	CONSTRAINT "recipe_version_basis_chk" CHECK ("production"."recipe_version"."basis" in ('by_quantity', 'by_percentage')),

@@ -18,7 +18,7 @@ const UNIQUE_VIOLATION = '23505';
 const CHECK_VIOLATION = '23514';
 const FOREIGN_KEY_VIOLATION = '23503';
 
-// #1489 TC1 and TC2: two-tenant isolation, which also checks the columns and the forced policy
+// #1489 TC2: two-tenant isolation
 defineTenantIsolation({
   name: 'production.recipe',
   schema: 'production',
@@ -150,13 +150,16 @@ describe('production recipe tables', () => {
     );
   });
 
-  it('#1489 TC3 refuses a version of a recipe of another tenant, and a version number twice', async () => {
+  it('#1489 TC3 refuses a version number twice on one recipe', async () => {
     const recipeId = await asAuthor((tx) => insertRecipe(tx, home()));
     await asAuthor((tx) => insertVersion(tx, home(), { recipeId }));
     await expectPostgres(UNIQUE_VIOLATION, () =>
       asAuthor((tx) => insertVersion(tx, home(), { recipeId })),
     );
+  });
 
+  it('#1489 TC3 refuses a version of a recipe of another tenant', async () => {
+    const recipeId = await asAuthor((tx) => insertRecipe(tx, home()));
     const other = database.fixture.tenants[1];
     if (!other) {
       throw new Error('the fixture needs two tenants');
@@ -177,13 +180,13 @@ describe('production recipe tables', () => {
   );
 
   it.each<[string, NewVersion]>([
-    ['another status', { status: 'approved' }],
-    ['another basis', { basis: 'by_volume' }],
-    ['by quantity without a base batch', { basis: 'by_quantity' }],
-    ['by percentage with a base batch', { batchQuantity: '1000' }],
-    ['with a base batch of zero', { ...byQuantity, batchQuantity: '0' }],
-    ['numbered 0', { versionNumber: 0 }],
-  ])('#1489 TC4 refuses a version with or of %s', async (_name, version) => {
+    ['a status that is not draft, published or retired', { status: 'approved' }],
+    ['a basis that is not by quantity or by percentage', { basis: 'by_volume' }],
+    ['a version by quantity without a base batch', { basis: 'by_quantity' }],
+    ['a version by percentage with a base batch', { batchQuantity: '1000' }],
+    ['a base batch of zero', { ...byQuantity, batchQuantity: '0' }],
+    ['a version number of 0', { versionNumber: 0 }],
+  ])('#1489 TC4 refuses %s', async (_name, version) => {
     await expectPostgres(CHECK_VIOLATION, () =>
       asAuthor((tx) => insertVersion(tx, home(), version)),
     );
@@ -249,16 +252,23 @@ describe('production recipe tables', () => {
     );
   });
 
-  it('#1489 refuses a second main output and an item listed twice', async () => {
-    const itemId = uuidv7();
-    const recipeVersionId = await asAuthor(async (tx) => {
-      const versionId = await insertVersion(tx, home());
-      await insertOutput(tx, home(), { recipeVersionId: versionId, itemId });
-      return versionId;
+  const versionWithMainOutput = (itemId: string) =>
+    asAuthor(async (tx) => {
+      const recipeVersionId = await insertVersion(tx, home());
+      await insertOutput(tx, home(), { recipeVersionId, itemId });
+      return recipeVersionId;
     });
+
+  it('#1489 refuses a second main output on a version', async () => {
+    const recipeVersionId = await versionWithMainOutput(uuidv7());
     await expectPostgres(UNIQUE_VIOLATION, () =>
       asAuthor((tx) => insertOutput(tx, home(), { recipeVersionId, outputNumber: 2 })),
     );
+  });
+
+  it('#1489 refuses an item that is an output of the version already', async () => {
+    const itemId = uuidv7();
+    const recipeVersionId = await versionWithMainOutput(itemId);
     await expectPostgres(UNIQUE_VIOLATION, () =>
       asAuthor((tx) =>
         insertOutput(tx, home(), { recipeVersionId, outputNumber: 2, role: 'co_product', itemId }),

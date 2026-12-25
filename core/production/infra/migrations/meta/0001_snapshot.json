@@ -1,6 +1,6 @@
 {
-  "id": "fa44296a-c23d-48ed-bed7-81649963b5f3",
-  "prevId": "3f8b131a-f39c-4596-a741-9d72c64033ee",
+  "id": "2eafa38f-99ea-4b6d-a085-fa4b10f148f7",
+  "prevId": "5883b9a0-e579-46a2-9961-494392b2485f",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -668,6 +668,14 @@
             "tenant_id",
             "recipe_id",
             "version_number"
+          ],
+          "nullsNotDistinct": false
+        },
+        "recipe_version_tenant_id_uk": {
+          "name": "recipe_version_tenant_id_uk",
+          "columns": [
+            "tenant_id",
+            "id"
           ],
           "nullsNotDistinct": false
         },
