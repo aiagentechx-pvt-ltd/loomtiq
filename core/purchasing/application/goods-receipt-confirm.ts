@@ -279,6 +279,7 @@ async function receivedUnitsToPost(
       quantityUnit: unit.quantityUnit,
       purchaseOrderLineId: unit.purchaseOrderLineId,
       pallet: { code: pallet.code, typeKey: pallet.typeKey },
+      lotCode: declaredPackage.lotCode,
       attributes: [...supplier, ...measured],
     };
   });
@@ -345,9 +346,13 @@ export function confirmGoodsReceiptCommand(
         branchId: options.branchId,
         confirmer: { granted: options.granted, actorId: actor.id },
       });
+      const itemIdByOrderLine = new Map(orderLines.map((line) => [line.id, line.itemId]));
       const toPost = receiveLinesOf({
         lines,
-        items: new Map(orderLines.map((line) => [line.id, line.itemId])),
+        items: itemIdByOrderLine,
+        trackedByLot: await options.ports.itemsTrackedByLot(tx, [
+          ...new Set(itemIdByOrderLine.values()),
+        ]),
         units,
       });
       const { number } = await allocate(tx, {

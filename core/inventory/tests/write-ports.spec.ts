@@ -49,6 +49,32 @@ describe('the ports a command gets from its route', () => {
     expect(writePorts({ ports }).confirmRelease).toBe(confirmRelease);
   });
 
+  it('#1477 TC6 passes on the request issued port, so the owner of a request hears of an issue on every route', () => {
+    const requestIssued = () => Promise.resolve();
+    const ports: Pick<InventoryDeps['ports'], WritePortName> = {
+      unitCodes: () => Promise.resolve(new Map()),
+      entryDecimals,
+      companyOfBranch: () => Promise.resolve('company-1'),
+      branchToday,
+      trackingDefinitions: () => ({ attributes: [], handlingUnitTypes: [] }),
+      requestIssued,
+    };
+
+    expect(writePorts({ ports }).requestIssued).toBe(requestIssued);
+  });
+
+  it('#1477 TC4 leaves the request issued port out when the host wires none', () => {
+    const ports: Pick<InventoryDeps['ports'], WritePortName> = {
+      unitCodes: () => Promise.resolve(new Map()),
+      entryDecimals,
+      companyOfBranch: () => Promise.resolve('company-1'),
+      branchToday,
+      trackingDefinitions: () => ({ attributes: [], handlingUnitTypes: [] }),
+    };
+
+    expect(writePorts({ ports })).not.toHaveProperty('requestIssued');
+  });
+
   it('#1546 TC4 passes on the date and the shelf-life rules, so life is judged on every route', () => {
     const shelfLifeRules = () =>
       Promise.resolve({ receiptShortLife: 'refuse' as const, dispatchMinimumLife: null });
