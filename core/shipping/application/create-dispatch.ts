@@ -47,8 +47,11 @@ const NO_NUMBER_SERIES = 'The company has no number series for this document typ
 export interface CreateDispatchOptions {
   readonly branchId: string;
   readonly ports: ShippingPorts;
-  /** The branch's business date as the host works it out; a body never decides it. */
-  readonly businessDateOf: (branchId: string) => Promise<string>;
+  /**
+   * The branch's business date as the host works it out; a body never decides it. It is read before
+   * the command starts, because the host may need a database connection of its own for it.
+   */
+  readonly businessDate: string;
 }
 
 /** The command's branch is the principal's active branch; it must be one the principal may use. */
@@ -119,7 +122,7 @@ function auditRow(
 export function createDispatchCommand(
   options: CreateDispatchOptions,
 ): CommandDefinition<CreateDispatchInput, DispatchResult> {
-  const { branchId, ports } = options;
+  const { branchId, ports, businessDate } = options;
   return {
     module: 'shipping',
     name: 'create_dispatch',
@@ -136,7 +139,6 @@ export function createDispatchCommand(
         checked,
         await findOpenDispatchTargets(tx, openTargetsAsk(checked)),
       );
-      const businessDate = await options.businessDateOf(branchId);
       const companyId = await ports.companyOfBranch(tx, branchId);
       const number = await allocateNumber(tx, { companyId, documentType: DISPATCH_NUMBER });
       const passNumber = await allocateNumber(tx, { companyId, documentType: GATE_PASS_NUMBER });
