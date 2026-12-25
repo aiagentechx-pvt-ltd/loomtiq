@@ -2,17 +2,22 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { PickOrder, StockLine } from '@loomtiq/contracts';
 import { listLocations } from '@loomtiq/inventory/ui';
 import { UiKitProvider } from '@loomtiq/ui/shell';
 import { looseLine, place } from '../../test/loose-stock';
 import { sessionGrants } from '../../test/session-grants';
 import DispatchPage from './dispatch-page';
 
-const reads = vi.hoisted(() => ({ stock: vi.fn(), createDispatch: vi.fn() }));
+const reads = vi.hoisted(() => ({
+  stock: vi.fn(),
+  pickOrder: vi.fn(),
+  createDispatch: vi.fn(),
+}));
 
 vi.mock('@loomtiq/inventory/ui', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@loomtiq/inventory/ui')>()),
-  httpInventoryReadApi: () => ({ stock: reads.stock }),
+  httpInventoryReadApi: () => ({ stock: reads.stock, pickOrder: reads.pickOrder }),
   listLocations: vi.fn(),
 }));
 
@@ -49,9 +54,27 @@ function Where() {
   return <p data-testid="where">{useLocation().pathname}</p>;
 }
 
-function renderAt(path: string) {
+const lot = { id: '0199b2a0-7c31-7abc-8def-770000000006', code: 'L-1' };
+const lotLine: StockLine = { ...looseLine, lot: { ...lot, attributes: [] } };
+const pickOrder: PickOrder = {
+  policy: { id: 'first_expired', version: 1 },
+  ordered: true,
+  rows: [
+    {
+      kind: 'loose',
+      stockKeyId: lotLine.stockKeyId,
+      handlingUnit: null,
+      lot,
+      expiryDate: '2027-03-01',
+      onHand: lotLine.onHand,
+      belowMinimumLife: false,
+    },
+  ],
+};
+
+function renderAt(path: string, stock: StockLine = looseLine) {
   vi.mocked(listLocations).mockResolvedValue({ rows: [place], nextPageToken: null });
-  reads.stock.mockResolvedValue({ rows: [looseLine], nextPageToken: null });
+  reads.stock.mockResolvedValue({ rows: [stock], nextPageToken: null });
   reads.createDispatch.mockResolvedValue({ ok: true, result: created });
   render(
     <UiKitProvider timeZone="UTC">
@@ -118,6 +141,42 @@ describe('dispatch page', () => {
         `/shipping/dispatches/${created.dispatchId}`,
       );
     });
+  });
+
+  it('#1559 TC1 the pick order is read for the item at the chosen place, and its expiry date shows', async () => {
+    sessionGrants.grants = [saveRight];
+    reads.pickOrder.mockResolvedValue(pickOrder);
+    renderAt('/shipping/dispatches/new', lotLine);
+
+    await choosePlace();
+
+    expect(await screen.findByText('1 Mar 2027')).toBeDefined();
+    expect(reads.pickOrder).toHaveBeenCalledWith({ itemId: lotLine.item.id, placeId: place.id });
+  });
+
+  it('#1559 TC2 the stock can still be taken when the pick order cannot be read', async () => {
+    sessionGrants.grants = [saveRight];
+    reads.pickOrder.mockRejectedValue(new Error('offline'));
+    renderAt('/shipping/dispatches/new', lotLine);
+
+    await choosePlace();
+
+    expect(await screen.findByText(/The expiry order could not be loaded/)).toBeDefined();
+    expect(
+      await screen.findByRole('textbox', { name: 'Quantity to take of item_1' }),
+    ).toBeEnabled();
+  });
+
+  it('#1559 TC3 typing in the form does not read the pick order again', async () => {
+    sessionGrants.grants = [saveRight];
+    reads.pickOrder.mockResolvedValue(pickOrder);
+    renderAt('/shipping/dispatches/new', lotLine);
+    await choosePlace();
+    await screen.findByText('1 Mar 2027');
+
+    await userEvent.type(screen.getByRole('textbox', { name: 'Vehicle' }), 'TRK-7781');
+
+    expect(reads.pickOrder).toHaveBeenCalledTimes(1);
   });
 
   it('FGD-T15 TC2 a user who may only view dispatches is refused the new dispatch form', async () => {
