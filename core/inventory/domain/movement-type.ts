@@ -237,7 +237,7 @@ export const coreMovementTypes: readonly MovementType[] = [
     status: 'kept',
     location: 'changed',
     reason: 'required',
-    sourceDocument: 'none',
+    sourceDocument: 'optional',
     affectsValuation: true,
     reversible: false,
     permissionKey: savePermission('reversal'),
@@ -320,7 +320,10 @@ function statusProblems(type: MovementType, line: MovementLine): MovementLinePro
     problems.push({ problem: 'status_must_change', value: line.to.status });
   }
   if (type.status === 'kept' && !statusKept) {
-    problems.push({ problem: 'status_must_stay', value: `${line.from.status} to ${line.to.status}` });
+    problems.push({
+      problem: 'status_must_stay',
+      value: `${line.from.status} to ${line.to.status}`,
+    });
   }
   return problems;
 }

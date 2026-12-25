@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | Accepted by the CTO office, 5 Dec 2026; **amended 7 Dec 2026 (accepted by the CTO office): one identity, barcode, QR or RFID by configuration, and supplier code aliases (see Amendment)**. Proposed 3 Dec 2026, decided by the product owner from the research in the [inventory product scope](../inventory-product-scope.md). D3, D9, D10 and D11 were revised later the same day, when the scope was widened to more industries |
+| Status | Accepted by the CTO office, 5 Dec 2026; **amended 7 Dec 2026 (accepted by the CTO office): one identity, barcode, QR or RFID by configuration, and supplier code aliases (see Amendment)**; **amended 25 Dec 2026 (accepted by the owner and the CTO office with [ADR-0039](0039-production-orders.md)): genealogy by production order lands with the core production module (see Amendment, 25 Dec 2026)**. Proposed 3 Dec 2026, decided by the product owner from the research in the [inventory product scope](../inventory-product-scope.md). D3, D9, D10 and D11 were revised later the same day, when the scope was widened to more industries |
 | Builds on | [ADR-0004](0004-inventory-core.md) (inventory core), [ADR-0011](0011-inventory-allocation-and-stock-segregation.md) §4 (attributes: handling unit first, source, history), [ADR-0016](0016-foreign-keys-and-module-boundaries.md) (checked IDs between modules), [ADR-0024](0024-pack-format-and-loading.md) (packs version 0), [ADR-0027](0027-item-master-in-master-data.md) (item copies in inventory) |
 | Changes | [inventory-design.md](../inventory-design.md) §6.1, §6.5, §6.7, §6.17 and §9, as each decision says. The planner edits the design and the M2 tasks once this is accepted |
 | Unblocks | Every task in [inventory M2](../tasks/inventory-m2/README.md) from INV-M2-T02 on |
@@ -292,3 +292,9 @@ Status: **Accepted by the CTO office, 7 Dec 2026.** The owner directed on 6 Dec 
   - RFID encoding;
   - the first device adapter.
 - D1 to D12 above are unchanged.
+
+## Amendment, 25 Dec 2026: genealogy by production order lands with core production
+
+Status: **Accepted by the owner and the CTO office, 25 Dec 2026**, with [ADR-0039](0039-production-orders.md).
+
+The D12 row "Genealogy by production order (D8)", and the matching entry in D8's table, now land with the core production module (ADR-0039 D6), not with the first floor-system connector. The trace still follows the source document and needs no table change. D1 to D12 are otherwise unchanged.

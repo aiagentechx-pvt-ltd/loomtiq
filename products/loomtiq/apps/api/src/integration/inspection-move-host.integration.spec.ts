@@ -47,6 +47,7 @@ describe('INS-T09 inspection move through the host', () => {
         purchaseOrderLineId: string;
         item: { code: string };
         quantity: { value: string; unit: string };
+        supplierLotCode: string | null;
       }[];
     }>(shift, {
       method: 'GET',

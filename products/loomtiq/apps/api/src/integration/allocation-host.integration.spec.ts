@@ -18,7 +18,8 @@ import { seedDemo } from '../demo/seed';
 import { demoBranch } from '../demo/seed-data';
 import { plainDateIn } from '../business-date';
 import { registeredPermissions } from '../permissions';
-import { DEFAULT_APPAREL_PACK_ROOT } from '../modules/pack-source';
+import { apparelEditionAt } from '../modules/edited-pack-support';
+import { DEFAULT_EDITION, type Edition } from '../modules/edition';
 import { identity } from './host-support';
 
 const database = useTestDatabase();
@@ -98,17 +99,18 @@ describe('host wiring over the apparel pack', () => {
       AUTH_SESSION_KEY: Buffer.from('local-only-session-key-32-bytes!').toString('base64'),
     });
     const env = { ...loaded, iamIssuer: issuer.issuer };
-    let apparelPackRoot: string | undefined;
+    let edition: Edition | undefined;
     if (withoutPackFile) {
-      apparelPackRoot = mkdtempSync(join(tmpdir(), 'host-pack-'));
-      packRoots.push(apparelPackRoot);
-      cpSync(DEFAULT_APPAREL_PACK_ROOT, apparelPackRoot, { recursive: true });
-      rmSync(join(apparelPackRoot, withoutPackFile));
+      const packRoot = mkdtempSync(join(tmpdir(), 'host-pack-'));
+      packRoots.push(packRoot);
+      cpSync(DEFAULT_EDITION.industry.root, packRoot, { recursive: true });
+      rmSync(join(packRoot, withoutPackFile));
+      edition = apparelEditionAt(packRoot);
     }
     const app = await NestFactory.create(
       AppModule.register(env, {
         access: { verifier, resolver: orgScopeResolver(database.app), identity },
-        ...(apparelPackRoot ? { apparelPackRoot } : {}),
+        ...(edition ? { edition } : {}),
       }),
       { logger: false },
     );
@@ -278,12 +280,13 @@ describe('host wiring over the apparel pack', () => {
         vehicleRef: null,
         goodsReceiptId: null,
         expectedVersion: null,
-        lines: detail.lines.map((line) => ({
+        // The fabric, the first line, is the only item here that is tracked by lot.
+        lines: detail.lines.map((line, index) => ({
           lineId: null,
           purchaseOrderLineId: line.purchaseOrderLineId,
           countedQuantity: line.quantity,
           toLocationId: quarantineId,
-          lot: null,
+          lot: index === 0 ? { code: 'WOV-LOT-2', attributes: [] } : null,
           units: [],
           discrepancies: [],
         })),

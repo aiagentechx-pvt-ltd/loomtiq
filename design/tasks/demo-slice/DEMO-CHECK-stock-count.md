@@ -27,7 +27,7 @@ A script a person follows in the browser on a seeded demo. It is a **test run, n
 Made by the seed (`products/loomtiq/apps/api/src/demo/seed-data.ts`):
 
 - **Places:** Store A1 (`STO-A1`, type storage), Store B1 (`STO-B1`, type storage) and the other demo places. Only `STO-B1` holds the count walk's opening stock.
-- **Opening stock at `STO-B1`** (`demoOpeningStockB1`): `LBL-CARE-01` **400** (care labels). Store A1 still has fabric, buttons and zips from `demoOpeningStock`, so unfrozen moves can use `STO-A1`.
+- **Opening stock at `STO-B1`** (`demoOpeningStockB1` in `seed-opening-stock.ts`): `LBL-CARE-01` **400** (care labels). Store A1 still has fabric, buttons and zips from `demoOpeningStock`, so unfrozen moves can use `STO-A1`.
 - **The count number series:** `CNT-{seq:5}` (`demoNumberSeries`). The first opened count should read **`CNT-00001`**.
 - **The apparel count size** (`packs/industry/apparel/inventory/stock-count.json`): **5,000** lines maximum per count. This demo has one stock key per store, so you cannot walk a scope above the limit in the browser; §3 cites integration tests instead.
 - **No open count in the seed.** The walk opens the count itself. A seeded open count on `STO-A1` would freeze the issue walkthrough (Q14).
