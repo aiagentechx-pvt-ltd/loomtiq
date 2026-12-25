@@ -1574,7 +1574,6 @@ export {
   inviteSupplierUserResultSchema,
   inviteSupplierUserSchema,
   supplierCommitPackingListSchema,
-  supplierOrderPaths,
   supplierPackingListImportSchema,
   supplierPortalErrors,
   supplierPortalHomeSchema,

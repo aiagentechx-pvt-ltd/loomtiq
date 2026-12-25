@@ -13,6 +13,7 @@ import { idleDeps, verifiedAuth } from './idle-callers';
 const supplierId = '0199b2a0-7c31-7abc-8def-0000000000a1';
 const otherSupplierId = '0199b2a0-7c31-7abc-8def-0000000000a2';
 const receiptId = '0199b2a0-7c31-7abc-8def-0000000000b1';
+const orderId = '0199b2a0-7c31-7abc-8def-0000000000d1';
 
 function requestOf(party: { id: string } | null): PurchasingRequest {
   return {
@@ -36,7 +37,7 @@ function routeOf(method: keyof typeof supplierPortalPaths): string {
   ];
   const own: string = Reflect.getMetadata(PATH_METADATA, handler as object);
   const prefix: string = Reflect.getMetadata(PATH_METADATA, SupplierPortalController);
-  return `/v1/${prefix}/${own}`.replace(':expectedReceiptId', '{expectedReceiptId}');
+  return `/v1/${prefix}/${own}`.replace(/:(\w+)/, '{$1}');
 }
 
 function filtersOf(method: string): unknown[] {
@@ -90,6 +91,12 @@ describe('the supplier portal routes', () => {
       }
     },
   );
+
+  it('#1815 TC4 is closed to staff', async () => {
+    await expect(controller.order(staff, orderId)).rejects.toMatchObject({
+      refusalCode: supplierPortalErrors.notASupplierUser.code,
+    });
+  });
 
   it('SUP-U04 TC2 another purchasing refusal still answers 422', () => {
     const refusal = new PurchasingRefusal(supplierPortalErrors.supplierNotYours, []);
