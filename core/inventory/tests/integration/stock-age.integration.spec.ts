@@ -350,15 +350,22 @@ describe('stock age and idle stock', () => {
     expect(await readIdle()).toMatchObject({ packages: 0, items: 0, lines: [] });
   });
 
-  it('#1785 TC3 a carton is not idle when all of one of its items left yesterday', async () => {
+  it('#1785 TC3 a carton moves when all of one of its items leaves it', async () => {
     const bin = await seedLocation('storage');
-    const [kept, left] = [await unitItem(), await unitItem()];
-    const { keyIds } = await receiveOn(IN_JUNE, [
-      { itemId: kept, toLocationId: bin, handlingUnit: carton('C1') },
-      { itemId: left, toLocationId: bin, handlingUnit: carton('C1') },
-    ]);
-    await adjustOn(YESTERDAY, keyIds[1], '-10');
+    const [kept, left, leftLater] = [await unitItem(), await unitItem(), await unitItem()];
+    const { keyIds } = await receiveOn(
+      IN_JUNE,
+      [kept, left, leftLater].map((itemId) => ({
+        itemId,
+        toLocationId: bin,
+        handlingUnit: carton('C1'),
+      })),
+    );
 
+    await adjustOn(LAST_MONTH, keyIds[1], '-10');
+    expect((await readIdle()).lines[0]).toMatchObject({ lastMovedOn: LAST_MONTH, idleDays: 45 });
+
+    await adjustOn(YESTERDAY, keyIds[2], '-10');
     expect(await readAge()).toMatchObject({ packages: 1, quantities: [nar('10')] });
     expect(await readIdle()).toMatchObject({ packages: 0, lines: [] });
   });
