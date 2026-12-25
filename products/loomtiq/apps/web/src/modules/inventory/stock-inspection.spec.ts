@@ -30,17 +30,18 @@ const openRequest: WorklistRow = {
 function requestFor(
   movements: LedgerRow[],
   requests: WorklistRow[] = [],
-  nextPageToken: string | null = null,
+  furtherPages: { ledger?: string; worklist?: string } = {},
 ) {
-  const ledger = { [line.stockKeyId]: movements };
   const quality = new MemoryQualityReadApi();
   quality.worklist = (query) =>
     Promise.resolve({
       rows: query.receiptId === receiptId ? requests : [],
-      nextPageToken,
+      nextPageToken: furtherPages.worklist ?? null,
       countsByState: [],
     });
-  const stock = new MemoryInventoryReadApi({ ...inventorySample, ledger });
+  const stock = new MemoryInventoryReadApi();
+  stock.ledger = () =>
+    Promise.resolve({ rows: movements, nextPageToken: furtherPages.ledger ?? null });
   return findInspectionRequestId({ stock, quality }, line);
 }
 
@@ -79,10 +80,14 @@ describe('the inspection request of a stock line', () => {
     };
 
     expect(await requestFor([receipt], [ofOtherLot, openRequest])).toBe(requestId);
+    expect(await requestFor([receipt], [ofOtherLot])).toBeUndefined();
   });
 
-  it('#1766 TC4 is not guessed when the receipt has more requests than were read', async () => {
-    expect(await requestFor([receipt], [openRequest], 'next')).toBeUndefined();
+  it.each([
+    { read: 'the receipt has more requests', furtherPages: { worklist: 'next' } },
+    { read: 'the line has more movements', furtherPages: { ledger: 'next' } },
+  ])('#1766 TC4 is not guessed when $read than were read', async ({ furtherPages }) => {
+    expect(await requestFor([receipt], [openRequest], furtherPages)).toBeUndefined();
   });
 
   it('#1766 TC4 is not guessed when stock also came onto the line another way', async () => {

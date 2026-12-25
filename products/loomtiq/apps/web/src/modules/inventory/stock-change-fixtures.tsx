@@ -34,7 +34,7 @@ export const targetPlace = {
   path: 'WH1/B/07',
 };
 
-export function sampleLine(isWanted: (line: StockLine) => boolean): StockLine {
+function sampleLine(isWanted: (line: StockLine) => boolean): StockLine {
   const line = inventorySample.lines.find(isWanted);
   if (!line) throw new Error('The sample has no such stock line.');
   return line;
