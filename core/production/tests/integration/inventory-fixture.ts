@@ -202,8 +202,9 @@ const holdRequestWithLines: Required<ProductionPorts>['holdMaterialRequest'] = a
 };
 
 /** Read beside the caller's transaction, which has locked these holds and not changed them yet. */
-const readRequestHolds: Required<ProductionPorts>['readRequestHolds'] = async (_tx, requestId) => {
-  const { rows } = await readRequestReservations(inventoryReader(), readPorts, requestId);
+const readRequestHolds: Required<ProductionPorts>['readRequestHolds'] = async (_tx, wanted) => {
+  const { materialRequestId } = wanted;
+  const { rows } = await readRequestReservations(inventoryReader(), readPorts, materialRequestId);
   return rows
     .filter(({ state }) => state === 'open')
     .map(({ reservationId, stockKeyId, reserved: quantity }) => ({

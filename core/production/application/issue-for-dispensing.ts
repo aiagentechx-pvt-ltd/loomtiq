@@ -57,17 +57,21 @@ async function lockStock(
   );
 }
 
-/** What the request of the order holds of this stock. */
+/**
+ * What the request of the order holds of this stock. An extra line draws nothing from it: the request
+ * asked for the lines of the recipe, and would be filled before they have their material.
+ */
 async function holdsOfStock(
   { tx }: DispenseSession,
-  { ports }: IssueOptions,
-  { request, stock }: StockToIssue,
+  { branchId, ports }: IssueOptions,
+  { request, line, stock }: StockToIssue,
 ) {
-  if (!request?.isOpen) {
+  if (!request?.isOpen || line.isExtra) {
     return [];
   }
   const readHolds = requirePort(ports.readRequestHolds, 'readRequestHolds');
-  const holds = await readHolds(tx, request.materialRequestId);
+  const { materialRequestId } = request;
+  const holds = await readHolds(tx, { materialRequestId, branchId });
   return holds.filter(({ stockKeyId }) => stockKeyId === stock.id);
 }
 
@@ -111,10 +115,7 @@ async function issueToOrder(
   });
 }
 
-/**
- * Against the request as far as it holds this stock, and the rest straight to the order. That is so
- * for an extra line too: what the request holds can be issued in no other way.
- */
+/** Against the request as far as it holds this stock for the line, and the rest straight to the order. */
 async function issueLoose(
   session: DispenseSession,
   options: IssueOptions,
