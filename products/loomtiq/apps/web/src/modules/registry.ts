@@ -5,6 +5,7 @@ import { trailingRoutes } from './floor-routes';
 import { integrationRoutes } from './integration-routes';
 import { movementRoutes } from './inventory-routes';
 import { labellingRoutes } from './labelling-routes';
+import { itemRoutes } from './master-data-routes';
 import { overviewRoutes } from './overview-routes';
 import { newExpectedReceiptRoute } from './purchasing-routes';
 import { qualityRoutes } from './quality-routes';
@@ -329,6 +330,7 @@ export const webRoutes: readonly WebRoute[] = [
     },
     lazy: () => import('./master-data/branch-page'),
   },
+  ...itemRoutes,
   {
     path: 'workforce/employees/*',
     href: 'workforce/employees',

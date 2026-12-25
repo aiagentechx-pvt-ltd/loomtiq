@@ -64,6 +64,16 @@ describe('crumbsFor', () => {
     expect(crumbs[1]).toEqual({ labelKey: 'nav.masterData.organisation' });
   });
 
+  it('#1474 names a list and its records, two routes of one path, only once', () => {
+    const importRoute = webRoutes.find((route) => route.path === 'master-data/items/import');
+
+    expect(crumbsFor(importRoute, webRoutes, everything, undefined)).toEqual([
+      { labelKey: 'nav.masterData' },
+      { labelKey: 'nav.masterData.items', href: '/master-data/items' },
+      { labelKey: 'item.import.title' },
+    ]);
+  });
+
   it('draws nothing for a page outside the registry', () => {
     expect(crumbsFor(undefined, webRoutes, everything, undefined)).toEqual([]);
   });
