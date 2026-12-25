@@ -10,6 +10,7 @@ import {
   positiveQuantity,
   sourceDocumentSchema,
 } from './inventory-commands';
+import { holdReasonCodeSchema } from './inventory-hold-reasons';
 
 const id = z.uuid();
 
@@ -22,6 +23,7 @@ export const handlingUnitPaths = {
   issueToProduction: '/v1/inventory/movements/issue-handling-units-to-production',
   returnFromProduction: '/v1/inventory/movements/return-handling-units-from-production',
   shipUnits: '/v1/inventory/movements/ship-handling-units',
+  changeStatus: '/v1/inventory/movements/change-handling-unit-status',
   /** Not a movement (ADR-0028 D6), so not under `movements/`. */
   nest: '/v1/inventory/handling-units/nest',
   parent: '/v1/inventory/handling-units/parent',
@@ -94,6 +96,32 @@ export const shipHandlingUnitsCommandSchema = z
     { message: handlingUnitMessages.repeated, path: ['lines'] },
   );
 
+const wholeUnitLines = linesOf(z.object({ handlingUnitId: id }));
+
+/**
+ * Holds whole units for a reason, or frees units a person held. Everything in a unit changes, the
+ * units nested in it too. The kinds are strict, so a release that names a reason is refused.
+ */
+export const changeHandlingUnitStatusCommandSchema = z
+  .discriminatedUnion('change', [
+    z.strictObject({
+      ...commandEnvelope,
+      change: z.literal('hold'),
+      reasonCode: holdReasonCodeSchema,
+      lines: wholeUnitLines,
+    }),
+    z.strictObject({
+      ...commandEnvelope,
+      change: z.literal('release'),
+      lines: wholeUnitLines,
+    }),
+  ])
+  .refine(
+    (command) =>
+      new Set(command.lines.map((line) => line.handlingUnitId)).size === command.lines.length,
+    { message: handlingUnitMessages.repeated, path: ['lines'] },
+  );
+
 const packTargetSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('existing'), handlingUnitId: id }),
   handlingUnitInputSchema.extend({ kind: z.literal('new') }),
@@ -137,6 +165,7 @@ export const nestHandlingUnitResultSchema = z.object({
 
 export type MoveHandlingUnitsCommand = z.infer<typeof moveHandlingUnitsCommandSchema>;
 export type ShipHandlingUnitsCommand = z.infer<typeof shipHandlingUnitsCommandSchema>;
+export type ChangeHandlingUnitStatusCommand = z.infer<typeof changeHandlingUnitStatusCommandSchema>;
 export type PackCommand = z.infer<typeof packCommandSchema>;
 export type UnpackCommand = z.infer<typeof unpackCommandSchema>;
 export type NestHandlingUnitCommand = z.infer<typeof nestHandlingUnitCommandSchema>;
