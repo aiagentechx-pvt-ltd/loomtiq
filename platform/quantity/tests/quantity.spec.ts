@@ -238,6 +238,46 @@ describe('#105 the apparel and paints units', () => {
   });
 });
 
+describe('#143 units for density, viscosity, dimensionless readings and fineness', () => {
+  it('#143 TC1 converts kilograms per litre to grams per litre', () => {
+    expect(convertQuantity(quantity('1.32', 'B35'), 'GL', 'half-up')).toEqual(quantity('1320', 'GL'));
+  });
+
+  it('#143 TC2 converts centipoise to millipascal seconds one to one', () => {
+    expect(convertQuantity(quantity('85', 'C7'), 'C24', 'half-up')).toEqual(quantity('85', 'C24'));
+  });
+
+  it('#143 TC3 converts micrometres to millimetres', () => {
+    expect(convertQuantity(quantity('25', '4H'), 'MMT', 'half-up')).toEqual(quantity('0.025', 'MMT'));
+  });
+
+  it('#143 TC4 never converts a dimensionless reading to a percent', () => {
+    expect(() => convertQuantity(quantity('1', 'C62'), 'P1', 'half-up')).toThrow(
+      /C62 .*no fixed conversion to P1/,
+    );
+  });
+
+  it('#143 TC5 knows the six added units and still refuses an unknown code', () => {
+    const rows = [
+      ['B35', 'kilogram per litre', 'mass_per_volume', '1', 6],
+      ['GL', 'gram per litre', 'mass_per_volume', '0.001', 6],
+      ['C24', 'millipascal second', 'dynamic_viscosity', '1', 6],
+      ['C7', 'centipoise', 'dynamic_viscosity', '1', 6],
+      ['C62', 'one', 'dimensionless', '1', 6],
+      ['4H', 'micrometre', 'length', '0.000001', 6],
+    ] as const;
+    for (const [code, name, dimension, factor, decimals] of rows) {
+      expect(unitInfo(code)).toEqual({ code, name, dimension, factor, decimals });
+    }
+    expect(BASE_UNITS).toMatchObject({
+      mass_per_volume: 'B35',
+      dynamic_viscosity: 'C24',
+      dimensionless: 'C62',
+    });
+    expect(() => unitInfo('C99')).toThrow(/Unknown unit C99/);
+  });
+});
+
 describe('#755 integer digits of the quantity column', () => {
   it('#755 TC4 names the limit as precision minus scale and the column holds exactly that many', () => {
     expect(QUANTITY_INTEGER_DIGITS).toBe(14);

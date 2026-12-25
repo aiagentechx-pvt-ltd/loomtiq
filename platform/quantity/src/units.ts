@@ -26,7 +26,10 @@ export type UnitDimension =
   | 'ratio'
   | 'temperature'
   | 'mass_per_area'
-  | 'energy';
+  | 'energy'
+  | 'mass_per_volume'
+  | 'dynamic_viscosity'
+  | 'dimensionless';
 
 export interface UnitInfo {
   code: string;
@@ -49,6 +52,9 @@ export const BASE_UNITS: Readonly<Partial<Record<UnitDimension, string>>> = Obje
   ratio: 'P1',
   mass_per_area: 'GM',
   energy: 'KWH',
+  mass_per_volume: 'B35',
+  dynamic_viscosity: 'C24',
+  dimensionless: 'C62',
 });
 
 const UNIT_ROWS: ReadonlyArray<readonly [string, string, UnitDimension, string | null, number]> = [
@@ -61,6 +67,9 @@ const UNIT_ROWS: ReadonlyArray<readonly [string, string, UnitDimension, string |
   ['ONZ', 'ounce', 'mass', '0.028349523125', 6],
   // Mass per area, for fabric weight
   ['GM', 'gram per square metre', 'mass_per_area', '1', 6],
+  // Mass per volume, for density
+  ['B35', 'kilogram per litre', 'mass_per_volume', '1', 6],
+  ['GL', 'gram per litre', 'mass_per_volume', '0.001', 6],
   // Count
   ['H87', 'piece', 'count', '1', 0],
   ['NAR', 'number of articles', 'count', '1', 0],
@@ -81,6 +90,7 @@ const UNIT_ROWS: ReadonlyArray<readonly [string, string, UnitDimension, string |
   ['MTR', 'metre', 'length', '1', 6],
   ['CMT', 'centimetre', 'length', '0.01', 6],
   ['MMT', 'millimetre', 'length', '0.001', 6],
+  ['4H', 'micrometre', 'length', '0.000001', 6],
   ['KMT', 'kilometre', 'length', '1000', 6],
   ['YRD', 'yard', 'length', '0.9144', 6],
   ['FOT', 'foot', 'length', '0.3048', 6],
@@ -98,6 +108,11 @@ const UNIT_ROWS: ReadonlyArray<readonly [string, string, UnitDimension, string |
   ['MON', 'month', 'time', null, 6],
   // Energy
   ['KWH', 'kilowatt hour', 'energy', '1', 6],
+  // Dynamic viscosity
+  ['C24', 'millipascal second', 'dynamic_viscosity', '1', 6],
+  ['C7', 'centipoise', 'dynamic_viscosity', '1', 6],
+  // Dimensionless: a reading on a scale, not a share, so it never converts to a percent
+  ['C62', 'one', 'dimensionless', '1', 6],
   // Ratio, for readings such as moisture or yield
   ['P1', 'percent', 'ratio', '1', 6],
   // Temperature, for readings only

@@ -28,6 +28,7 @@ measurement('12.5', 'P1');                                           // a 12.500
 - **A quantity carries its unit.** Adding, subtracting or comparing different units throws, as money does for currencies.
 - **Units** are UN/ECE Recommendation 20 codes, the codes e-invoicing uses. Packaging units use the Recommendation 21 codes with the `X` prefix (`XBG` bag, `XBX` box, `XCR` crate, `XPU` tray, `XSA` sack).
   - Each unit has a dimension, an exact factor to the dimension's base unit, and its decimal places.
+  - `dimensionless` (`C62`, one) is for a reading on a scale, such as gloss or colour difference. It is not a share, so it never converts to `P1` (percent, dimension `ratio`).
   - An unknown code throws. Add a row to `src/units.ts` to support another unit.
   - Pack sizes (a cone, a bag, a roll, a carton, a drum) are handling-unit types in packs, not units. The weight of one metre of one fabric belongs to the item and arrives later through the ERP connectors.
 - **Two kinds of conversion:**
