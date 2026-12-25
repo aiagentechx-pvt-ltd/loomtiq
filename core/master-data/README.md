@@ -8,7 +8,23 @@ Party create goes through `createParty` (corporate, `master-data.party.save`). I
 
 Other modules find parties and items by id (`readPartiesByIds`, `readItemsByIds`) or by code (`readPartiesByCodes`, `readItemsByCodes`). `readItemDetails` and `readVariantDetails` find items, and the variants of items, by item id with their current attribute values, in two queries; each other lookup is one query. In all of them unknown values are left out and more than 200 are refused. Codes match ignoring case.
 
-The item screens are in `ui/` (`@loomtiq/master-data/ui`): `ItemList`, `ItemListActions`, `ItemForm` and `VariantsPanel`, with an HTTP port and one in memory for stories and tests. The page passes the units and opens the form. The server pages by the last code, so `ItemPager` turns page numbers into codes. With "Incomplete only" on, the footer counts the items seen so far, plus one while more follow, because the list read has no such total. `ItemForm` creates and edits an item. It sends only the attributes that changed, and `value: null` for one that was emptied. After a version conflict it reads the item again, because the refusal carries no attribute values. `VariantsPanel` lists the item's variants and says whose value each attribute shows; its form holds only the variant's own values. Both forms share `use-record-form.ts` (the draft, its save and its refusals) and `use-form-exit.ts` (leaving with unsaved changes).
+The item screens are in `ui/` (`@loomtiq/master-data/ui`): `ItemList`, `ItemListActions`, `ItemForm`, `VariantsPanel` and `ItemImport`, with an HTTP port and one in memory for stories and tests. The page passes the units and opens the form. The server pages by the last code, so `ItemPager` turns page numbers into codes. With "Incomplete only" on, the footer counts the items seen so far, plus one while more follow, because the list read has no such total. `ItemForm` creates and edits an item. It sends only the attributes that changed, and `value: null` for one that was emptied. After a version conflict it reads the item again, because the refusal carries no attribute values. `VariantsPanel` lists the item's variants and says whose value each attribute shows; its form holds only the variant's own values. Both forms share `use-record-form.ts` (the draft, its save and its refusals) and `use-form-exit.ts` (leaving with unsaved changes). `ItemImport` sends the chosen file to the server, which reads it, and keeps the `commandId` when no answer comes, so that the same import can be sent again.
+
+### Item file
+
+`previewItemImport` checks a .csv or .xlsx file of new items and writes nothing. Its routes are `GET /v1/master-data/items/import/template` (view), `POST /v1/master-data/items/import/preview` and `POST /v1/master-data/items/import` (save); an upload has the parts `file` and `payload`. The first sheet is read, with the headers in its first row. A .csv file is UTF-8. An import never changes an existing item. At most 2,000 rows and 2 MB. Headers match ignoring letter case and extra spaces. A file with an unknown column, without a needed one or with one twice is refused before any row is read. `buildItemImportTemplate` makes the empty workbook.
+
+`commitItemImport` saves a file whose rows are all ready, as one command in one transaction: every item or none. The rows are part of the command, so the same `commandId` answers a repeated send with the stored result and refuses another file. A new `commandId` for a saved file is refused, because the codes exist.
+
+| Column | Needed | What it holds |
+| --- | --- | --- |
+| `code` | yes | The item's code. Refused when it exists, or is in an earlier row, ignoring case |
+| `name` | yes | The item's name |
+| `base_unit` | yes | The tenant's code of an active unit |
+| `base_decimals` | yes | A whole number, at most what the unit takes |
+| `round_mode` | no | `half-up` (when empty) or `half-even` |
+| `class` | no | The code of an item class of the pack |
+| `attribute.<code>` | no | One per pack attribute that applies to items. A decimal has a point and no grouping (`1.250`) and is in the attribute's unit; a date is `YYYY-MM-DD`; yes or no is `true` or `false` |
 
 ## Glossary
 
@@ -42,4 +58,6 @@ The item screens are in `ui/` (`@loomtiq/master-data/ui`): `ItemList`, `ItemList
 | A save is refused with "requires attribute" | The item's class requires a value that the item, or the variant it names, does not have. Send the value in the same save, or set the variant's value first |
 | The list shows a dash for the unit | The unit is not in the `units` the page passed to `ItemList` |
 | A saved attribute is empty in the form | The pack now gives it another type or unit. The old value stays until someone enters a new one |
+| An import is refused with `item_rows_refused` | At least one row has a fault. The answer names each row and column; the preview of the same file shows them all |
+| An item file row is refused with "A number cell keeps 15 digits" | The spreadsheet holds a long number as a number, so its last digits may be lost. Format the column as text, as the template does |
 | A party is refused with "Another party already has this code." | Party codes are unique per tenant ignoring case; pick another code |
