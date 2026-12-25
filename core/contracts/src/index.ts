@@ -1428,6 +1428,21 @@ export {
 } from './purchasing-package-weight';
 
 export {
+  flagPackageIssueSchema,
+  packageIssueErrors,
+  packageIssueLimits,
+  packageIssueMessages,
+  packageIssuePaths,
+  packageIssueReasonsSchema,
+  packageIssueResultSchema,
+  packageIssueSchema,
+  type FlagPackageIssueInput,
+  type PackageIssue,
+  type PackageIssueReasons,
+  type PackageIssueResult,
+} from './purchasing-package-issue';
+
+export {
   closePalletResultSchema,
   closePalletSchema,
   receivedPalletSchema,
