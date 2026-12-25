@@ -4915,6 +4915,14 @@ export const en = {
   'production.orderForm.packed.add': 'Add packed item',
   'production.orderForm.packed.remove': 'Remove packed item {number}',
   'production.orderForm.save': 'Save draft',
+  'production.orderForm.whatToMake': 'What to make',
+  'production.orderForm.ofPacked': '{column}, packed item {number}',
+  'production.orderForm.error.places': 'The places could not be searched. Type again to retry.',
+  'production.orderForm.error.versions':
+    'The recipe versions could not be loaded. Choose the item again.',
+  'production.orderForm.error.packedRepeated': 'Name each packed item and variant once.',
+  'production.orderForm.error.packedIsMade':
+    'The item this order makes cannot also be one of its packed items.',
   'production.orderForm.error.fields': 'Correct the fields marked below.',
   'production.orderForm.error.required': 'Fill in this field.',
   'production.orderForm.error.notNumber': 'Enter a quantity above zero.',
@@ -4942,6 +4950,8 @@ export const en = {
   'production.order.column.dispensed': 'Dispensed',
   'production.order.column.state': 'State',
   'production.order.residue': 'Rounding difference of {quantity}, taken by line {line}',
+  'production.order.residue.doesNotFit':
+    'The rounding difference of {quantity} does not fit line {line}, so this order cannot be released. Change the quantity.',
   'production.order.outputs': 'Outputs',
   'production.order.column.expected': 'Expected',
   'production.order.column.reported': 'Reported',
@@ -4962,6 +4972,7 @@ export const en = {
   'production.order.history.reason.completed': 'All output was reported',
   'production.order.history.reason.closed': 'The yield, loss and deviations were reviewed',
   'production.order.history.reason.posting_reversed': 'A stock movement was reversed',
+  'production.order.edit': 'Edit draft',
   'production.order.release': 'Release',
   'production.order.release.title': 'Release this order',
   'production.order.release.body':

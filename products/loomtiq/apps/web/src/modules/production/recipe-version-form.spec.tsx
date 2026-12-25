@@ -1,5 +1,4 @@
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import axe from 'axe-core';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { Recipe } from '@loomtiq/contracts';
 import { WriteErrorCode } from '@loomtiq/write/envelope';
@@ -12,11 +11,15 @@ import {
   type ProductionApi,
 } from '@loomtiq/production/ui';
 import {
+  choose,
+  expectNoViolations,
   findSampleItems,
+  formIsReady,
   loadSampleUnits,
   productionApiWith,
   productionGrants,
   renderInKit,
+  type,
 } from './production-fixtures';
 
 const writeGrants = productionGrants('recipe', 'view', 'save');
@@ -76,22 +79,7 @@ function showRecipe(options: {
   );
 }
 
-function type(label: string, value: string) {
-  fireEvent.change(screen.getByLabelText(label), { target: { value } });
-}
-
-async function choose(label: string, optionName: string) {
-  const picker = screen.getByRole('combobox', { name: label });
-  fireEvent.mouseDown(picker);
-  // Lists opened before stay in the page. The newest one comes last.
-  const found = await screen.findAllByTitle(optionName);
-  fireEvent.click(found[found.length - 1] ?? picker);
-}
-
 const saveButton = () => screen.getByRole('button', { name: /Save draft$/ });
-
-/** Waits for the first search of the pickers and for the units. */
-const formIsReady = () => act(async () => Promise.resolve());
 
 /** Writes over the draft of the sample recipe by percentage, which is complete. */
 async function openDraft(api: Partial<ProductionApi> = {}) {
@@ -396,8 +384,7 @@ describe('saving a recipe version', () => {
     async (colorScheme) => {
       const { container } = showNewRecipe({ colorScheme });
       await formIsReady();
-      const { violations } = await axe.run(container, { resultTypes: ['violations'] });
-      expect(violations).toEqual([]);
+      await expectNoViolations(container);
     },
   );
 });

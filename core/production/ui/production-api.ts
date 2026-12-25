@@ -1,10 +1,17 @@
 import type {
+  ProductionOrder,
+  ProductionOrderListQuery,
+  ProductionOrderPage,
   PublishRecipeVersionCommand,
   Recipe,
   RecipeListQuery,
   RecipePage,
   RecipeVersionStatusResult,
   RetireRecipeVersionCommand,
+  ReleaseProductionOrderCommand,
+  ReleaseProductionOrderResult,
+  SaveProductionOrderCommand,
+  SaveProductionOrderResult,
   SaveRecipeVersionCommand,
   SaveRecipeVersionResult,
 } from '@loomtiq/contracts';
@@ -28,4 +35,13 @@ export interface ProductionApi {
   retireRecipeVersion(
     command: RetireRecipeVersionCommand,
   ): Promise<ProductionWriteResult<RecipeVersionStatusResult>>;
+  orders(query: ProductionOrderListQuery): Promise<ProductionOrderPage>;
+  /** Null when there is no order with this id in the branch. */
+  order(orderId: string): Promise<ProductionOrder | null>;
+  saveOrder(
+    command: SaveProductionOrderCommand,
+  ): Promise<ProductionWriteResult<SaveProductionOrderResult>>;
+  releaseOrder(
+    command: ReleaseProductionOrderCommand,
+  ): Promise<ProductionWriteResult<ReleaseProductionOrderResult>>;
 }

@@ -1,5 +1,4 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import axe from 'axe-core';
 import { describe, expect, it, vi } from 'vitest';
 import {
   MemoryProductionApi,
@@ -10,10 +9,12 @@ import {
   type ProductionApi,
 } from '@loomtiq/production/ui';
 import {
+  expectNoViolations,
   findSampleItems,
   productionApiWith,
   productionGrants,
   renderInKit,
+  rowsOf,
 } from './production-fixtures';
 
 const viewGrants = productionGrants('recipe', 'view');
@@ -50,21 +51,6 @@ function showRecipe(
 }
 
 const recipeTable = () => screen.findByRole('table', { name: 'Recipes' });
-
-function rowsOf(table: HTMLElement): string[] {
-  const [, ...rows] = within(table).getAllByRole('row');
-  return rows.map((row) =>
-    within(row)
-      .getAllByRole('cell')
-      .map((cell) => cell.textContent)
-      .join(' | '),
-  );
-}
-
-async function expectNoViolations(container: HTMLElement) {
-  const { violations } = await axe.run(container, { resultTypes: ['violations'] });
-  expect(violations).toEqual([]);
-}
 
 async function choose(name: string, option: string) {
   fireEvent.mouseDown(screen.getByRole('combobox', { name }));

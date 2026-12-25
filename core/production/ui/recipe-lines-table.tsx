@@ -5,7 +5,8 @@ import { CellInput } from './cell-input';
 import { CellProblem } from './cell-problem';
 import { CellSelect } from './cell-select';
 import { ItemCell } from './item-cell';
-import { blankLine, changeOfItem, type LineDraft, type RecipeBasis } from './recipe-draft';
+import { changeOfItem } from './picked-item';
+import { blankLine, type LineDraft, type RecipeBasis } from './recipe-draft';
 import { TitledTable } from './titled-table';
 import type { FindItems } from './use-item-search';
 

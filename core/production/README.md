@@ -263,6 +263,7 @@ The screens are in `ui/`, the project `core-production-ui`, and are imported as 
 
 - `RecipeListScreen` lists the recipes with their published and newest versions. `RecipeScreen` shows one recipe with all its versions.
 - `NewRecipeScreen` writes the first version of a recipe. `RecipeScreen` writes the next one, writes a draft over (its author only), and publishes or retires a version. Both use `RecipeVersionForm`.
+- `OrderListScreen` lists the orders of the branch, `NewOrderScreen` drafts one from a published recipe version, and `OrderScreen` shows one order. A draft has no number and shows the preview the server scaled.
 - The form links a material to a lot attribute only by quantity, and lets one take the rounding difference only by percentage, as the server does.
 - A screen takes the `grants` of the signed-in person. Without the view permission it reads nothing and says "No access".
 - `ProductionApi` is the port to the server: `httpProductionApi` for the app, `MemoryProductionApi` in stories and specs.

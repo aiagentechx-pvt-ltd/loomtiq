@@ -7,8 +7,8 @@ function isMessageKey(key: string): key is MessageKey {
   return Object.hasOwn(en, key);
 }
 
-/** The catalogue's words for a refused recipe command, or the server's when it has none. */
-export function recipeRefusalWords(failure: WriteFailureBody, t: Translate): string {
+/** The catalogue's words for a refused command, or the server's when it has none. */
+export function refusalWords(failure: WriteFailureBody, t: Translate): string {
   const key = `production.recipe.refused.${failure.code}`;
   return isMessageKey(key) ? t(key) : refusalSentence(failure);
 }

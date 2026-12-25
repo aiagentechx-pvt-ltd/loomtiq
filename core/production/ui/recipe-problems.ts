@@ -1,17 +1,8 @@
 import type { z } from 'zod';
 import { recipeLimits, recipeMessages } from '@loomtiq/contracts';
-import { WriteErrorCode, type WriteFailureBody } from '@loomtiq/write/envelope';
 import type { MessageKey } from '@loomtiq/ui/shell';
-import { recipeRefusalWords, type Translate } from './refusal-words';
-
-/** What is wrong, by the place of the form that says it. See `placeOf`. */
-export interface RecipeProblems {
-  places: Readonly<Record<string, string>>;
-  /** Said above the buttons, because no field is about it. */
-  summary: string | null;
-}
-
-export const noProblems: RecipeProblems = { places: {}, summary: null };
+import type { ProblemReader } from './form-problems';
+import type { Translate } from './refusal-words';
 
 /** The part of a line or an output that a path of the command is about: the whole path or its first word. */
 const partPlaces: Readonly<Record<string, string>> = {
@@ -57,21 +48,6 @@ function placeOf(path: string): string | null {
   return `${list}.${index}.${partPlaces[part] ?? partPlaces[firstWord] ?? 'item'}`;
 }
 
-/** Keeps the first problem of each place, and gives the words of those without one. */
-function placed(problems: readonly { path: string; words: string }[]) {
-  const places: Record<string, string> = {};
-  const unplaced: string[] = [];
-  for (const { path, words } of problems) {
-    const place = placeOf(path);
-    if (place === null) {
-      unplaced.push(words);
-    } else {
-      places[place] ??= words;
-    }
-  }
-  return { places, unplaced };
-}
-
 /** The rules of the contract that hold for the lists as a whole or for two fields at once. */
 const ruleWords: Readonly<Record<string, MessageKey>> = {
   [recipeMessages.percentagesNotHundred]: 'production.recipeForm.sum.wrong',
@@ -103,26 +79,8 @@ function issueWords(issue: z.core.$ZodIssue, t: Translate): string {
   return t(fieldWords[field] ?? 'production.recipeForm.error.required');
 }
 
-/** What keeps the draft from being sent. */
-export function problemsOfDraft(error: z.ZodError, t: Translate): RecipeProblems {
-  const { places } = placed(
-    error.issues.map((issue) => ({ path: issue.path.join('.'), words: issueWords(issue, t) })),
-  );
-  return { places, summary: t('production.recipeForm.error.fields') };
-}
-
-/** What the server refused, at the fields it names. */
-export function problemsOfRefusal(failure: WriteFailureBody, t: Translate): RecipeProblems {
-  const words = recipeRefusalWords(failure, t);
-  const isFieldRefusal = failure.code === WriteErrorCode.invalid;
-  const { places, unplaced } = placed(
-    (failure.fields ?? []).map(({ field, message }) => ({
-      path: field,
-      words: isFieldRefusal ? message : words,
-    })),
-  );
-  if (Object.keys(places).length === 0) {
-    return { places, summary: words };
-  }
-  return { places, summary: unplaced[0] ?? t('production.recipeForm.error.fields') };
-}
+export const recipeProblems: ProblemReader = {
+  placeOf,
+  issueWords,
+  fieldsKey: 'production.recipeForm.error.fields',
+};

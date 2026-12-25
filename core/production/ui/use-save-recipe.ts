@@ -1,20 +1,13 @@
-import { useState } from 'react';
 import {
   saveRecipeVersionCommandSchema,
   type Recipe,
   type RecipeVersion,
   type SaveRecipeVersionCommand,
 } from '@loomtiq/contracts';
-import { useMessages } from '@loomtiq/ui/shell';
 import type { ProductionApi } from './production-api';
 import { commandBody, type RecipeDraft } from './recipe-draft';
-import {
-  noProblems,
-  problemsOfDraft,
-  problemsOfRefusal,
-  type RecipeProblems,
-} from './recipe-problems';
-import { useProductionCommand } from './use-production-command';
+import { recipeProblems } from './recipe-problems';
+import { useFormCommand } from './use-form-command';
 
 /** The version a form starts from. */
 export interface StartingVersion {
@@ -53,31 +46,20 @@ function savedRecipe(
   };
 }
 
-/** The save of the form, with what is wrong with the last try. */
+/** The save of the form. */
 export function useSaveRecipe({ api, startsFrom, onSaved }: SaveRecipeOptions) {
-  const t = useMessages();
-  const [problems, setProblems] = useState<RecipeProblems>(noProblems);
-  const { run, isBusy, isLocked } = useProductionCommand({
+  const { save, ...state } = useFormCommand({
     schema: saveRecipeVersionCommandSchema,
     send: (command: SaveRecipeVersionCommand) => api.saveRecipeVersion(command),
     onDone: ({ recipeId }) => {
       onSaved(recipeId);
     },
-    onInvalid: (error) => {
-      setProblems(problemsOfDraft(error, t));
-    },
-    onRefused: (failure) => {
-      setProblems(problemsOfRefusal(failure, t));
-    },
-    onNotJudged: (words) => {
-      setProblems({ places: {}, summary: words });
-    },
+    problemReader: recipeProblems,
   });
-
-  function save(draft: RecipeDraft) {
-    setProblems(noProblems);
-    void run(commandBody(draft, savedRecipe(draft, startsFrom)));
-  }
-
-  return { save, problems, isBusy, isLocked };
+  return {
+    ...state,
+    save: (draft: RecipeDraft) => {
+      save(commandBody(draft, savedRecipe(draft, startsFrom)));
+    },
+  };
 }
