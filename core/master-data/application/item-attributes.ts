@@ -143,7 +143,7 @@ export function attributeRows(
     valueType: definition.valueType,
     cleared: sent.value === null,
     ...valueColumns(definition, sent),
-    reason: sent.reason || null,
+    reason: sent.reason ?? null,
   }));
 }
 
@@ -177,7 +177,7 @@ export function attributeAuditFields(
       ...(values.before ? { before: shownValue(values.before, code) } : {}),
       after: shownValue(values.after, code),
     },
-    ...(!reason ? [] : [{ field: `reason_for_${code}`, after: reason }]),
+    ...(reason === undefined ? [] : [{ field: `reason_for_${code}`, after: reason }]),
   ]);
 }
 
