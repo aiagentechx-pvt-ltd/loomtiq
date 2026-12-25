@@ -209,6 +209,8 @@ const receiveLineSchema = z.object({
   handlingUnit: handlingUnitInputSchema.optional(),
   /** Asks for the received stock to land on quality hold. Left optional so callers need not send it. */
   holdForInspection: z.boolean().optional(),
+  /** The person accepts this line although its lot has little life left (ADR-0038 D4). */
+  shortLifeConfirmed: z.boolean().optional(),
 });
 
 /** Existing stock that leaves its place (issue, ship, scrap). Not the on-hand read row. */
@@ -363,6 +365,16 @@ export const movementResultSchema = z.object({
   lineIds: z.array(id),
 });
 
+/** A line received although its lot has little life left. */
+export const shortLifeWarningSchema = z.object({
+  /** From 1, in the command's order. */
+  lineNumber: z.number().int().min(1),
+  lotCode: reference,
+  expiryDate: plainDate,
+  /** Below zero when the lot has already expired. */
+  daysLeft: z.number().int(),
+});
+
 /** After movementResultSchema. One entry per command line, in the command's order. */
 export const receiveResultSchema = movementResultSchema.extend({
   lines: z.array(
@@ -375,6 +387,8 @@ export const receiveResultSchema = movementResultSchema.extend({
       statusReason: code.nullable(),
     }),
   ),
+  /** Has a default, because a result stored before it existed is read again on a retry. */
+  shortLifeWarnings: z.array(shortLifeWarningSchema).default([]),
 });
 
 /** Put-away, transfer, issue to production and return from production. */
@@ -446,6 +460,7 @@ export type OpeningBalanceCommand = z.infer<typeof openingBalanceCommandSchema>;
 export type ProductionReportCommand = z.infer<typeof productionReportCommandSchema>;
 export type ReverseCommand = z.infer<typeof reverseCommandSchema>;
 export type MovementResult = z.infer<typeof movementResultSchema>;
+export type ShortLifeWarning = z.infer<typeof shortLifeWarningSchema>;
 export type ReceiveResult = z.infer<typeof receiveResultSchema>;
 export type PlaceResult = z.infer<typeof placeResultSchema>;
 export type ProductionResult = z.infer<typeof productionResultSchema>;
