@@ -87,8 +87,7 @@ export interface InventoryPorts {
    */
   readonly branchToday: (tx: AppDatabase, branchId: string) => Promise<string>;
   /**
-   * Absent: short life at receipt is a warning, and a dispatch needs no life beyond today. Not read
-   * until #1551.
+   * Absent: short life at receipt is a warning, and a dispatch needs no life beyond today.
    */
   readonly shelfLifeRules?: ReadShelfLifeRules;
   /** The edition's attributes and handling-unit types, loaded and checked once at start. */

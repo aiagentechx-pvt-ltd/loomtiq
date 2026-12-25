@@ -37,6 +37,7 @@ const UNPROCESSABLE_REFUSALS = [
   ...Object.values(trackingErrors),
   ...Object.values(handlingUnitErrors),
   shelfLifeErrors.stockExpired,
+  shelfLifeErrors.receiptLifeTooShort,
   documentNumberErrors.numberTaken,
   entryDecimalsErrors.unitNotMapped,
 ] as const;
