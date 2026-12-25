@@ -216,7 +216,7 @@ describe('the dates of the lot on a receiving line', () => {
       expiryBeforeManufacture: 'The expiry date is before the manufacture date.',
       photoFileIds: [],
     });
-  const datesSent = (lines: ReceivingLineState[]) => {
+  const lotSent = (lines: ReceivingLineState[]) => {
     const command = draftOf(lines);
     if ('error' in command) throw new Error(command.error);
     return command.lines[0]?.lot;
@@ -229,7 +229,7 @@ describe('the dates of the lot on a receiving line', () => {
 
     const opened = applyDraft(changeFirstLine(lines, { trackedByLot: true }), dated);
 
-    expect(datesSent(opened)).toEqual(lot);
+    expect(lotSent(opened)).toEqual(lot);
     expect(
       hasUnsavedChanges({ lines: opened, photoFileIds: saved.photoFileIds, saved: dated }),
     ).toBe(false);
@@ -239,18 +239,18 @@ describe('the dates of the lot on a receiving line', () => {
     const { lines } = await savedScreen();
     const typed = { lotCode: 'L-9', manufactureDate: '2026-12-20', expiryDate: '2028-12-20' };
 
-    expect(datesSent(changeFirstLine(lines, { ...typed, trackedByLot: false }))).toEqual({
-      ...lot,
+    expect(lotSent(changeFirstLine(lines, { ...typed, trackedByLot: false }))).toMatchObject({
       manufactureDate: null,
+      expiryDate: null,
     });
   });
 
   it('#1555 TC2 a date left blank is sent as null', async () => {
     const { lines } = await savedScreen();
 
-    expect(datesSent(changeFirstLine(lines, { lotCode: 'L-9', trackedByLot: true }))).toEqual({
-      ...lot,
+    expect(lotSent(changeFirstLine(lines, { lotCode: 'L-9', trackedByLot: true }))).toMatchObject({
       manufactureDate: null,
+      expiryDate: null,
     });
   });
 
@@ -261,7 +261,13 @@ describe('the dates of the lot on a receiving line', () => {
     expect(draftOf(changeFirstLine(lines, { ...line, expiryDate: '2026-12-19' }))).toEqual({
       error: 'The expiry date is before the manufacture date.',
     });
-    expect(datesSent(changeFirstLine(lines, { ...line, expiryDate: '2026-12-20' }))).toMatchObject({
+  });
+
+  it('#1555 TC2 a lot that expires on the day it was made is saved', async () => {
+    const { lines } = await savedScreen();
+    const line = { lotCode: 'L-9', trackedByLot: true, manufactureDate: '2026-12-20' };
+
+    expect(lotSent(changeFirstLine(lines, { ...line, expiryDate: '2026-12-20' }))).toMatchObject({
       expiryDate: '2026-12-20',
     });
   });

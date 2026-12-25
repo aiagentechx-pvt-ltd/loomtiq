@@ -121,6 +121,15 @@ export function withTolerance(next: ReceivingLineState): ReceivingLineState {
   return { ...next, toleranceResult: result, needsApproval: result !== 'within' };
 }
 
+/**
+ * The dates stay while the code is edited, so correcting a typing mistake keeps them; the clerk sees
+ * them under the line. An emptied code clears them.
+ */
+export function withLotCode(line: ReceivingLineState, lotCode: string): ReceivingLineState {
+  if (lotCode.trim() !== '') return { ...line, lotCode };
+  return { ...line, lotCode, manufactureDate: null, expiryDate: null };
+}
+
 /** False when the lot would expire before it was made. A missing date has no order. */
 export function hasLotDatesInOrder(
   line: Pick<ReceivingLineState, 'manufactureDate' | 'expiryDate'>,

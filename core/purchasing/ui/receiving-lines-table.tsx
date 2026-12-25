@@ -1,4 +1,4 @@
-import { Fragment } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { PlanTableCard, textOrDash } from '@loomtiq/ui/form';
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
 import { LotDates } from './lot-dates';
@@ -38,6 +38,15 @@ export interface ReceivingLinesTableProps {
   onAddDiscrepancy: (purchaseOrderLineId: string) => void;
 }
 
+/** What belongs to a line and needs the width of the table, under the line's own row. */
+function WholeRow({ children }: { children: ReactNode }) {
+  return (
+    <tr>
+      <td colSpan={columns.length}>{children}</td>
+    </tr>
+  );
+}
+
 function ReceivingLineRow(
   props: Omit<ReceivingLinesTableProps, 'lines' | 'expandedLineId'> & {
     line: ReceivingLineState;
@@ -58,7 +67,6 @@ function ReceivingLineRow(
         <td>{textOrDash(line.variantLabel)}</td>
         <td>
           <LotCell line={line} onChange={onChange} />
-          <LotDates line={line} onChange={onChange} />
         </td>
         <td className="lq-qty">
           <ExpectedCell line={line} />
@@ -83,12 +91,15 @@ function ReceivingLineRow(
           />
         </td>
       </tr>
+      {line.trackedByLot ? (
+        <WholeRow>
+          <LotDates line={line} onChange={onChange} />
+        </WholeRow>
+      ) : null}
       {hasDetail ? (
-        <tr>
-          <td colSpan={columns.length}>
-            <LineDetail line={line} expanded={props.expanded} />
-          </td>
-        </tr>
+        <WholeRow>
+          <LineDetail line={line} expanded={props.expanded} />
+        </WholeRow>
       ) : null}
     </Fragment>
   );

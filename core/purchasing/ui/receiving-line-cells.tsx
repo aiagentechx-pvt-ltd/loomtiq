@@ -10,7 +10,7 @@ import {
 } from '@loomtiq/ui/form';
 import { parseDecimal } from '@loomtiq/decimal';
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
-import { progressPercent } from './receiving-draft';
+import { progressPercent, withLotCode } from './receiving-draft';
 import type { ReceivingLineState } from './receiving-line';
 import { quantityDifference } from './receiving-tolerance';
 
@@ -95,14 +95,7 @@ export function LotCell({ line, onChange }: LineCellProps) {
     <Input
       aria-label={t('purchasing.receiving.lotFor', { row: rowName(line, t) })}
       value={line.lotCode}
-      onChange={(lotCode) =>
-        // The dates belong to a lot: with its code gone, they go too.
-        onChange(
-          lotCode.trim() === ''
-            ? { ...line, lotCode, manufactureDate: null, expiryDate: null }
-            : { ...line, lotCode },
-        )
-      }
+      onChange={(lotCode) => onChange(withLotCode(line, lotCode))}
     />
   );
 }

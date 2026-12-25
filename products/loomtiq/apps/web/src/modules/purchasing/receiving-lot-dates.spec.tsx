@@ -89,15 +89,32 @@ describe('the dates of a lot on the receiving screen', () => {
     expect(save).not.toHaveBeenCalled();
   });
 
+  it('#1555 TC2 the dates stay when the code of the lot is corrected', async () => {
+    const { savedLot } = renderReceiving({ trackedByLot: true });
+    await lotField();
+    await userEvent.type(manufactureField(), '2026-12-20{Enter}');
+
+    await userEvent.type(await lotField(), 'X');
+    await saveDraft();
+
+    await vi.waitFor(() => {
+      expect(savedLot()).toMatchObject({ code: 'LOT-SUP-1X', manufactureDate: '2026-12-20' });
+    });
+  });
+
   it('#1555 TC2 the dates wait for a lot, and go when its code is removed', async () => {
     renderReceiving({ trackedByLot: true });
     await userEvent.type(await screen.findByLabelText('Manufacture date'), '2026-12-20{Enter}');
+    await userEvent.type(expiryField(), '2028-12-20{Enter}');
 
     await userEvent.clear(await lotField());
 
     expect(manufactureField()).toBeDisabled();
     expect(manufactureField()).toHaveValue('');
-    expect(screen.getByText('Type the lot first, then its dates.')).toBeInTheDocument();
+    expect(expiryField()).toHaveValue('');
+    expect(screen.getByRole('group', { name: /^Dates of the lot/ })).toHaveAccessibleDescription(
+      'Type the lot first, then its dates.',
+    );
     await userEvent.type(await lotField(), 'L-9');
     expect(manufactureField()).toBeEnabled();
   });
