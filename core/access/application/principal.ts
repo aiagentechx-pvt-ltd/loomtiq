@@ -36,7 +36,7 @@ export interface MenuResponse {
   branches: readonly string[];
   menus: readonly MenuGrant[];
   accessExpiresAt: string | null;
-  /** The scoring methods the host's standards use. Not a permission. Absent when the host names none. */
+  /** The scoring methods the host's standards use. Not a permission. Absent without the host's option. */
   scoringMethodsInUse?: readonly string[];
 }
 
@@ -72,9 +72,9 @@ export function toMenu(
       .filter((menu) => moduleAllowed(menu.module, principal.features))
       .filter((menu) => !principal.party || holdsPortalKey(menu, portalKeys)),
     accessExpiresAt: principal.accessExpiresAt?.toISOString() ?? null,
-    ...(scoringMethodsInUse && {
-      scoringMethodsInUse: [...new Set(scoringMethodsInUse)].sort(),
-    }),
+    ...(scoringMethodsInUse
+      ? { scoringMethodsInUse: [...new Set(scoringMethodsInUse)].sort() }
+      : {}),
   };
 }
 

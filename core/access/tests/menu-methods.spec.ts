@@ -73,7 +73,7 @@ describe('the scoring methods in use on the menu read', () => {
     expect(service.menu(principal()).scoringMethodsInUse).toEqual(['method_b']);
   });
 
-  it('#1440 TC2 leaves the field out when the host names no methods', () => {
+  it('#1440 TC2 leaves the field out when the host passes no option', () => {
     const { scoringMethodsInUse: _methods, ...withoutMethods } = serviceWith({
       scoringMethodsInUse: () => ['method_a'],
     }).menu(principal());
