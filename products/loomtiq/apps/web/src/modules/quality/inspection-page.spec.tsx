@@ -118,12 +118,15 @@ describe('inspection page', () => {
     expect(await screen.findByText(/method_x/)).toBeInTheDocument();
   });
 
-  it('#1419 says so when the request has no inspection, and offers a retry when the read fails', async () => {
+  it('#1419 says so when the request has no inspection', async () => {
     session.grants = [saveRight];
     inspection.run = () => Promise.resolve(null);
     renderPage();
     expect(await screen.findByText('This request has no inspection yet.')).toBeInTheDocument();
-    cleanup();
+  });
+
+  it('#1419 offers a retry when the read fails', async () => {
+    session.grants = [saveRight];
     inspection.run = () => Promise.reject(new Error('offline'));
     renderPage();
     const retry = await screen.findByRole('button', { name: 'Try again' });

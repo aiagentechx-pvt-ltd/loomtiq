@@ -193,7 +193,9 @@ describe('api sign-in and permission guard', () => {
     const body = (await menu.json()) as {
       user: { tenantId: string };
       activeBranchId: string | null;
+      scoringMethods: string[];
     };
+    expect(body.scoringMethods).toEqual(['four_point']);
     expect(body.user.tenantId).toBe(cookieTenant);
     expect(body.activeBranchId).toBeNull();
     expect(refreshCalls).toEqual(['original-refresh-token-plaintext-131']);

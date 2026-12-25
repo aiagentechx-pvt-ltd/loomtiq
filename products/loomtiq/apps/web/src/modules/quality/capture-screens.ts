@@ -1,5 +1,6 @@
-import { lazy, type ComponentType } from 'react';
+import type { ComponentType } from 'react';
 import type { QualityInspectionApi } from '@loomtiq/quality/ui';
+import { lazyWithReload } from '@loomtiq/ui/shell';
 
 export interface CaptureScreenProps {
   api: QualityInspectionApi;
@@ -22,7 +23,7 @@ const screensByMethod: ReadonlyMap<string, MethodScreens> = new Map([
   [
     defaultScoringMethod,
     {
-      capture: lazy(async () => ({
+      capture: lazyWithReload(async () => ({
         default: (await import('@loomtiq/fabric-inspection/ui')).FourPointCaptureScreen,
       })),
       limitsPath: 'quality/point-limits',
@@ -31,7 +32,7 @@ const screensByMethod: ReadonlyMap<string, MethodScreens> = new Map([
   [
     'characteristic_limits',
     {
-      capture: lazy(async () => ({
+      capture: lazyWithReload(async () => ({
         default: (await import('@loomtiq/quality/ui')).CharacteristicCaptureScreen,
       })),
     },
@@ -44,18 +45,15 @@ export function captureScreenOf(
   return screensByMethod.get(scoringMethodKey)?.capture;
 }
 
-/**
- * Whether a route may show for the methods the loaded standards use. Only a limits page depends on
- * them. An older api names no methods, and then every page shows as before.
- */
-export function methodInUseAllows(
+/** False only for the limits page of a method that no loaded standard uses. */
+export function isMethodPageInUse(
   path: string,
   scoringMethods: readonly string[] | undefined,
 ): boolean {
-  const limitsMethod = [...screensByMethod].find(([, screens]) => screens.limitsPath === path)?.[0];
-  return (
-    limitsMethod === undefined ||
-    scoringMethods === undefined ||
-    scoringMethods.includes(limitsMethod)
-  );
+  // An older api names no methods, so every page shows as before.
+  if (scoringMethods === undefined) return true;
+  const limitsPage = [...screensByMethod].find(([, screens]) => screens.limitsPath === path);
+  if (limitsPage === undefined) return true;
+  const [methodKey] = limitsPage;
+  return scoringMethods.includes(methodKey);
 }

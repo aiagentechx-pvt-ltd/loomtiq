@@ -7,7 +7,7 @@ import { movementRoutes } from './inventory-routes';
 import { labellingRoutes } from './labelling-routes';
 import { overviewRoutes } from './overview-routes';
 import { newExpectedReceiptRoute } from './purchasing-routes';
-import { methodInUseAllows } from './quality/capture-screens';
+import { isMethodPageInUse } from './quality/capture-screens';
 import { qualityRoutes } from './quality-routes';
 import { gateOutRoutes, shippingRoutes } from './shipping-routes';
 
@@ -105,7 +105,7 @@ export function routeAllowed(menu: MenuResponse | null, route: WebRoute): boolea
     : allowsScreen(menu, route.permission);
   return (
     opensScreen &&
-    methodInUseAllows(route.path, menu?.scoringMethods) &&
+    isMethodPageInUse(route.path, menu?.scoringMethods) &&
     (route.alsoNeeds ?? []).every((permission) => allows(menu, permission))
   );
 }

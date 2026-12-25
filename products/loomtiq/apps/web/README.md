@@ -24,9 +24,14 @@ CI pushes `ghcr.io/aiagentechx-pvt-ltd/loomtiq-{api,web,iam}:sha-<7>-dev` and `:
 
 To run these images on the droplet, follow the [droplet runbook](../../../../design/runbooks/deploy-droplet.md).
 
+## Screens of a scoring method
+
+`src/modules/quality/capture-screens.ts` is the one table from a scoring method to its screens (ADR-0035 D4): the capture screen, and the limits page when the method has settable limits. A new method gets an entry there.
+
 ## Troubleshooting
 
 | Symptom                                                                    | Cause and fix                                                                                                                                                                                                                                  |
 | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | A screen shows "Something went wrong" with `Code SHELL-001` after a deploy | The tab asked for a page file that the deploy removed. The tab reloads itself once; if the panel still shows 30 seconds later, press Reload, then check that the deploy served the new `assets/` files.                                        |
 | A screen shows "Something went wrong" with `Code SHELL-003`                | The branch's time zone could not be read, and screens date new documents by it. Press Reload. If it stays, check that `GET /auth/context` answers 200 with a `timeZone`: an API older than the web app leaves it out, so deploy the API first. |
+| Point limits is missing from the menu for a user who holds the right       | No loaded standard uses the `four_point` method. Check `scoringMethods` in the answer of `GET /auth/menu` and the standards of the loaded pack                                                                                                 |
