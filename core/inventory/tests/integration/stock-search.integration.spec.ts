@@ -1,5 +1,7 @@
-import { useTestDatabase } from '@loomtiq/testing';
+import { eq, inArray } from 'drizzle-orm';
+import { asUser, useTestDatabase } from '@loomtiq/testing';
 import { readStock } from '../../index';
+import { handlingUnit } from '../../infra/handling-unit-schema';
 import { homeTenant, tenantBranchUser } from './branch-fixture';
 import { clerk, seedLocation, useFixtureDatabase } from './inventory-fixtures';
 import { nar, pallet, receiveAt, unitItem } from './handling-unit-fixtures';
@@ -43,6 +45,23 @@ async function receiveBox(input: {
   ]);
 }
 
+/** Puts each unit inside the one before it. No unit type of the fixtures nests this deep, so the rows are set directly. */
+async function nestInOrder(codes: readonly string[]) {
+  await asUser(database, clerk(), async (tx) => {
+    const units = await tx
+      .select({ id: handlingUnit.id, code: handlingUnit.code })
+      .from(handlingUnit)
+      .where(inArray(handlingUnit.code, [...codes]));
+    const idOf = new Map(units.map(({ id, code }) => [code, id]));
+    for (const [index, code] of codes.entries()) {
+      await tx
+        .update(handlingUnit)
+        .set({ parentHandlingUnitId: idOf.get(codes[index - 1] ?? '') ?? null })
+        .where(eq(handlingUnit.code, code));
+    }
+  });
+}
+
 describe('stock search', () => {
   beforeEach(async () => {
     await database.reset();
@@ -71,6 +90,23 @@ describe('stock search', () => {
     await receiveBox({ itemId, code: 'BOX-2', lotCode: 'DYE-1' });
 
     expect(await unitsFound('PAL-55')).toEqual(['BOX-1']);
+  });
+
+  it('#1885 TC3 finds the stock of the innermost of five nested units', async () => {
+    const itemId = await unitItem(true);
+    const codes = ['OUTER', 'LEVEL-2', 'LEVEL-3', 'LEVEL-4', 'INNER'];
+    for (const code of codes) await receiveBox({ itemId, code, lotCode: 'DYE-1' });
+    await nestInOrder(codes);
+
+    expect(await unitsFound('OUTER')).toEqual([...codes].sort());
+  });
+
+  it('#1885 TC1 takes the text as typed: an underscore is not any character', async () => {
+    const itemId = await unitItem(true);
+    await receiveBox({ itemId, code: 'ROLL-1', lotCode: 'DYE-1' });
+    await receiveBox({ itemId, code: 'ROLL_2', lotCode: 'DYE-1' });
+
+    expect(await unitsFound('ROLL_')).toEqual(['ROLL_2']);
   });
 
   it("#1885 TC4 stays inside the caller's branches and tenant", async () => {

@@ -3,6 +3,7 @@ import { alias } from 'drizzle-orm/pg-core';
 import type { AppDatabase } from '@loomtiq/db';
 import { MAX_CONTAINMENT_CHAIN } from '../domain/tracking-pack';
 import { handlingUnit } from './handling-unit-schema';
+import { escapeLikeTerm } from './requestable-item-queries';
 import { itemCopy, lot, stockKey } from './schema';
 
 /** The ids of the units whose code matches, or that sit, at most `levelsAbove` deep, in one that does. */
@@ -26,7 +27,7 @@ function unitsMatching(tx: AppDatabase, pattern: string, levelsAbove: number): S
  * their own, read once: matched key by key, a large store would look each of them up.
  */
 export function matchesSearch(tx: AppDatabase, text: string): SQL | undefined {
-  const pattern = `%${text}%`;
+  const pattern = `%${escapeLikeTerm(text)}%`;
   return or(
     ilike(itemCopy.code, pattern),
     ilike(itemCopy.name, pattern),
