@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { parseAsk } from './reader';
+import { parseRequest } from './reader';
 
 const pageTokenSchema = z.object({ pageToken: z.uuid('The page token is not valid.') });
 
@@ -12,5 +12,5 @@ export function lastIdOf(token: string | undefined): string | undefined {
     return undefined;
   }
   const pageToken = Buffer.from(token, 'base64url').toString();
-  return parseAsk(pageTokenSchema, { pageToken }).pageToken;
+  return parseRequest(pageTokenSchema, { pageToken }).pageToken;
 }

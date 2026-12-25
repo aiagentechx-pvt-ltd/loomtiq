@@ -1,3 +1,4 @@
+import { setTimeout } from 'node:timers/promises';
 import { recipePageSchema, recipeSchema } from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { countingDatabase, type CountingDatabase } from '@loomtiq/testing';
@@ -10,6 +11,7 @@ import {
   recipes,
   refusalOf,
   requestBy,
+  saveBody,
   variants,
 } from './recipe-command-fixture';
 import {
@@ -62,6 +64,11 @@ async function insertFullVersion(tx: AppDatabase, change: NewVersion) {
   await insertLine(tx, home(), { recipeVersionId, itemId: items.binder.id });
   await insertOutput(tx, home(), { recipeVersionId, itemId: items.made.id });
 }
+
+const waited = async (milliseconds: number) => {
+  await setTimeout(milliseconds);
+  return 'still waiting';
+};
 
 const idsOf = ({ rows }: { rows: readonly { recipeId: string }[] }) =>
   rows.map(({ recipeId }) => recipeId);
@@ -192,6 +199,29 @@ describe('one recipe', () => {
     });
     const reply = await recipes().list(stranger, {});
     expect(reply.data.rows).toEqual([]);
+  });
+
+  it('#1497 is read whole while its author saves the draft on the other basis', async () => {
+    const recipeId = await recipeOf(items.made.id, []);
+    const save = async (draft: object | null, content: object = {}) => {
+      const body = saveBody({ recipe: { kind: 'existing', recipeId, draft }, ...content });
+      return (await recipes().saveVersion(requestBy(author()), body)).data;
+    };
+    const { recipeVersionId, version } = await save(null);
+    let saving: Promise<unknown> = Promise.resolve();
+    const holding = {
+      ...ports,
+      lookupItems: async (tx: AppDatabase, ids: readonly string[]) => {
+        saving = save({ recipeVersionId, expectedVersion: version }, byQuantity);
+        const first = await Promise.race([saving.then(() => 'saved'), waited(200)]);
+        expect(first).toBe('still waiting');
+        return ports.lookupItems(tx, ids);
+      },
+    };
+    const reply = await recipes(holding).detail(requestBy(author()), { recipeId });
+    expect(reply.data.versions).toMatchObject([{ version: 1, basis: 'by_percentage' }]);
+    await saving;
+    expect((await opened(recipeId)).versions).toMatchObject([{ version: 2, basis: 'by_quantity' }]);
   });
 
   it('#1497 refuses an id that is none', async () => {

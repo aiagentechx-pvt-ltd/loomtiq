@@ -61,8 +61,9 @@ export async function newestVersions(
   return new Map(rows.map((row) => [row.recipeId, row]));
 }
 
-export async function findRecipe(tx: AppDatabase, recipeId: string): Promise<RecipeRow | null> {
-  const [found] = await tx.select().from(recipe).where(eq(recipe.id, recipeId));
+/** Holds off a save until the read ends, so a draft and its lines are read as one save left them. */
+export async function holdRecipe(tx: AppDatabase, recipeId: string): Promise<RecipeRow | null> {
+  const [found] = await tx.select().from(recipe).where(eq(recipe.id, recipeId)).for('share');
   return found ?? null;
 }
 

@@ -7,7 +7,7 @@ import {
   type RecipePage,
 } from '@loomtiq/contracts';
 import {
-  findRecipe,
+  holdRecipe,
   newestVersions,
   pageRecipes,
   partsOf,
@@ -23,7 +23,7 @@ import type {
 import { lookUpItems, namesIn, type NamesIn } from './item-lookup';
 import { lastIdOf, pageTokenOf } from './page-token';
 import { plainFigure } from './plain-figure';
-import { parseAsk, readInScope, type ProductionReader } from './reader';
+import { parseRequest, readInScope, type ProductionReader } from './reader';
 import { ProductionRefusal } from './refusal';
 
 const outputOf = ({ outputItemId, outputVariantId }: RecipeRow) => ({
@@ -38,7 +38,7 @@ const versionRefOf = ({ id, versionNumber }: RecipeVersionRow) => ({
 
 /** One page of recipes, each with its newest version and the newest that orders may use. */
 export async function readRecipes(reader: ProductionReader, query: unknown): Promise<RecipePage> {
-  const { pageSize, pageToken, ...filters } = parseAsk(recipeListQuerySchema, query);
+  const { pageSize, pageToken, ...filters } = parseRequest(recipeListQuerySchema, query);
   const olderThan = lastIdOf(pageToken);
   return readInScope(reader, async (tx) => {
     const found = await pageRecipes(tx, { ...filters, olderThan, limit: pageSize + 1 });
@@ -116,9 +116,9 @@ const versionView = (row: RecipeVersionRow, parts: VersionParts, nameOf: NamesIn
 
 /** One recipe with every version, the newest first. */
 export async function readRecipe(reader: ProductionReader, params: unknown): Promise<Recipe> {
-  const { recipeId } = parseAsk(recipeSchema.pick({ recipeId: true }), params);
+  const { recipeId } = parseRequest(recipeSchema.pick({ recipeId: true }), params);
   return readInScope(reader, async (tx) => {
-    const found = await findRecipe(tx, recipeId);
+    const found = await holdRecipe(tx, recipeId);
     if (found === null) {
       throw new ProductionRefusal(recipeErrors.recipeNotFound, 'recipeId', recipeId);
     }

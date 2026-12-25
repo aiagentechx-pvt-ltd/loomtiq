@@ -25,8 +25,11 @@ export function readInScope<Result>(
 }
 
 /** What the request asks. Anything that does not fit is refused with the names of the fields. */
-export function parseAsk<Schema extends z.ZodType>(schema: Schema, ask: unknown): z.output<Schema> {
-  const parsed = schema.safeParse(ask);
+export function parseRequest<Schema extends z.ZodType>(
+  schema: Schema,
+  request: unknown,
+): z.output<Schema> {
+  const parsed = schema.safeParse(request);
   if (!parsed.success) {
     throw new WriteError(WriteErrorCode.invalid, writeErrorMessage(WriteErrorCode.invalid), {
       fields: fieldsFromIssues(parsed.error.issues),
