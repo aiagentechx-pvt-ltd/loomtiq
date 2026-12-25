@@ -6,7 +6,7 @@ Other modules import only `index.ts` (`@loomtiq/production`).
 
 Migrations live in `infra/migrations` and are applied by the platform migration runner. See `platform/db/README.md`.
 
-Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The module has its permissions and the tables of recipes and orders so far. It saves, publishes and retires recipe versions, saves, releases, cancels, completes and closes orders, dispenses materials from the line or straight from the store, accepts a new limit for a line, finishes one, adds a line beyond the recipe, returns what was not used, reports the output of an order, reverses one of its postings, and reads orders; the screens come in later tasks.
+Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The module has its permissions and the tables of recipes and orders so far. It saves, publishes and retires recipe versions, saves, releases, cancels, completes and closes orders, dispenses materials from the line or straight from the store, accepts a new limit for a line, finishes one, adds a line beyond the recipe, returns what was not used, reports the output of an order, reverses one of its postings, and reads orders.
 
 ## Glossary
 
@@ -256,6 +256,16 @@ A packed line of the same route (`application/packed-lines.ts`, `application/pac
 - **Yield and loss are worked out from the movements of the order until it is closed.** From then on they are the stored ones.
 - `postings` are the stock movements that name the order. `reversedBy` names the movement that undid one. What the material request brought is not among them.
 - The read holds the order as `for share`, so it shows one state and waits for a command that is writing.
+
+## Screens
+
+The screens are in `ui/`, the project `core-production-ui`, and are imported as `@loomtiq/production/ui`. They follow the base admin pattern; there is no mockup.
+
+- `RecipeListScreen` lists the recipes with their published and newest versions. `RecipeScreen` shows one recipe with all its versions.
+- A screen takes the `grants` of the signed-in person. Without the view permission it reads nothing and says "No access".
+- `ProductionApi` is the port to the server: `httpProductionApi` for the app, `MemoryProductionApi` in stories and specs.
+- The host passes `findItems`, because production reads no other module's data. Without it, for a person who may not search the items, the list has no filter by item.
+- A unit link shows the code of the lot attribute: the recipe carries no label of it.
 
 ## Permissions
 
