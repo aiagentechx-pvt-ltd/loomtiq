@@ -130,7 +130,7 @@ function unsavedOn(handles: DraftHandles): boolean {
  * The saved draft's id. Nothing is sent when the screen holds no unsaved change, so that opening or
  * confirming a draft does not make the person the one who last saved it.
  */
-export async function saveDraftIfChanged(handles: DraftHandles): Promise<string | null> {
+async function saveDraftIfChanged(handles: DraftHandles): Promise<string | null> {
   const { savedDraft } = handles;
   const unsaved = unsavedOn(handles);
   if (!unsaved && savedDraft !== null) return savedDraft.id;
