@@ -62,7 +62,7 @@ export async function findProductionEnds(tx: AppDatabase): Promise<ProductionEnd
  * A reversed report made and consumed nothing. The reversal itself is never read here: its type is
  * not `production`, and its lines go into the output place, not out of it.
  */
-function isNotReversed(tx: AppDatabase): SQL {
+export function isNotReversed(tx: AppDatabase): SQL {
   const reversal = alias(movement, 'reversal');
   return notExists(
     tx
