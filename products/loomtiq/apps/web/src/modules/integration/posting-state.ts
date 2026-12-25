@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router';
 import type { IntegrationBacklog } from '@loomtiq/contracts';
 import { httpIntegrationApi, type IntegrationApi } from '@loomtiq/integration/ui';
 import type { PostingState } from '@loomtiq/purchasing/ui';
-import { useLoaded } from '@loomtiq/ui/form';
 import type { MenuResponse } from '../../session/menu';
 import { allows } from '../registry';
 import { useMeasures } from '../use-measures';
@@ -11,38 +10,35 @@ import { runsAddress } from './connector-addresses';
 
 export type PostingsApi = Pick<IntegrationApi, 'health' | 'backlog'>;
 
-type BacklogRead =
-  { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; value: IntegrationBacklog };
+type Read<Value> = ReturnType<typeof useMeasures<Value>>['read'];
 
 export type BranchBacklog =
+  /** There is no branch to ask for. */
+  | { kind: 'not_asked' }
   | { kind: 'checking' }
   | { kind: 'not_connected' }
   | {
       kind: 'connected';
-      /** Where the runs of the branch's connection are, or the runs of all when it is not known. */
-      runs: string;
-      measures: { read: BacklogRead; retry: () => void };
+      /** Unknown when the connections did not load. */
+      connectionId: string | undefined;
+      retryConnections: () => void;
+      measures: { read: Read<IntegrationBacklog>; retry: () => void };
     };
 
-/** The answer from before the connection was known is null: the count itself is still to come. */
-function countedOnly(
-  read:
-    Exclude<BacklogRead, { kind: 'ready' }> | { kind: 'ready'; value: IntegrationBacklog | null },
-): BacklogRead {
-  if (read.kind !== 'ready') {
-    return read;
-  }
-  return read.value === null ? { kind: 'loading' } : { kind: 'ready', value: read.value };
+const stillToCount = { kind: 'loading' } as const;
+
+/** While the connection is being looked up, `useBranchBacklog` loads null in place of a count. */
+function isCountRead(read: Read<IntegrationBacklog | null>): read is Read<IntegrationBacklog> {
+  return read.kind !== 'ready' || read.value !== null;
 }
 
 /**
  * The backlog of the branch the person works at. It is counted only once the branch is known to
  * have a connection: without one, zeros would say that everything was posted. When the connections
  * did not load it is counted all the same, because it has its own answer.
- * Without a branch, as for a person who may not read it, nothing is asked and it stays `checking`.
  */
 export function useBranchBacklog(api: PostingsApi, branchId: string | null): BranchBacklog {
-  const connections = useLoaded(
+  const { read: connections, retry: retryConnections } = useMeasures(
     useCallback(() => (branchId === null ? Promise.resolve(null) : api.health()), [api, branchId]),
   );
   const connectionId =
@@ -54,7 +50,10 @@ export function useBranchBacklog(api: PostingsApi, branchId: string | null): Bra
     useCallback(() => (isCounted ? api.backlog() : Promise.resolve(null)), [api, isCounted]),
   );
 
-  if (branchId === null || connections.kind === 'loading') {
+  if (branchId === null) {
+    return { kind: 'not_asked' };
+  }
+  if (connections.kind === 'loading') {
     return { kind: 'checking' };
   }
   if (!isCounted) {
@@ -62,28 +61,43 @@ export function useBranchBacklog(api: PostingsApi, branchId: string | null): Bra
   }
   return {
     kind: 'connected',
-    runs: runsAddress(connectionId),
-    measures: { read: countedOnly(read), retry },
+    connectionId,
+    retryConnections,
+    // The same object as long as the read is the same: the export of the figures relies on it.
+    measures: { read: isCountRead(read) ? read : stillToCount, retry },
   };
+}
+
+function connectedStateOf({
+  connectionId,
+  retryConnections,
+  measures: { read, retry },
+}: Extract<BranchBacklog, { kind: 'connected' }>): PostingState {
+  switch (read.kind) {
+    case 'loading':
+      return { kind: 'loading' };
+    case 'failed':
+      return { kind: 'failed', onRetry: retry };
+    case 'ready': {
+      const isNothingOpen = read.value.failed === 0 && read.value.pending === 0;
+      // Zeros at a branch that may have no connection would say that everything was posted.
+      return connectionId === undefined && isNothingOpen
+        ? { kind: 'failed', onRetry: retryConnections }
+        : { kind: 'ready', backlog: read.value };
+    }
+  }
 }
 
 function postingStateOf(backlog: BranchBacklog): PostingState {
   switch (backlog.kind) {
+    case 'not_asked':
+      return { kind: 'no_access' };
     case 'checking':
       return { kind: 'loading' };
     case 'not_connected':
       return { kind: 'not_connected' };
-    case 'connected': {
-      const { read, retry } = backlog.measures;
-      switch (read.kind) {
-        case 'loading':
-          return { kind: 'loading' };
-        case 'failed':
-          return { kind: 'failed', onRetry: retry };
-        case 'ready':
-          return { kind: 'ready', backlog: read.value };
-      }
-    }
+    case 'connected':
+      return connectedStateOf(backlog);
   }
 }
 
@@ -102,9 +116,9 @@ export function usePostingState(menu: MenuResponse | null): {
     : null;
   const backlog = useBranchBacklog(api, branchId);
   return {
-    postings: branchId === null ? { kind: 'no_access' } : postingStateOf(backlog),
+    postings: postingStateOf(backlog),
     onOpenPostings: () => {
-      void navigate(backlog.kind === 'connected' ? backlog.runs : runsAddress());
+      void navigate(runsAddress(backlog.kind === 'connected' ? backlog.connectionId : undefined));
     },
   };
 }

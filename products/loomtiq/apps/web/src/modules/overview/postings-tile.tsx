@@ -1,4 +1,5 @@
 import type { IntegrationBacklog } from '@loomtiq/contracts';
+import { runsAddress } from '../integration/connector-addresses';
 import { useBranchBacklog, type PostingsApi } from '../integration/posting-state';
 import { postingsRows } from './executive-export-rows';
 import type { OpenPath } from './executive-paths';
@@ -40,10 +41,10 @@ export function PostingsTile({ api, branchId, onOpenPath }: PostingsTileProps) {
   if (backlog.kind === 'checking') {
     return <UnknownConnection />;
   }
-  if (backlog.kind === 'not_connected') {
+  if (backlog.kind !== 'connected') {
     return null;
   }
-  const { runs, measures } = backlog;
+  const { connectionId, measures } = backlog;
   return (
     <>
       <MeasureTile
@@ -53,7 +54,8 @@ export function PostingsTile({ api, branchId, onOpenPath }: PostingsTileProps) {
         figuresOf={postingsFigures}
         rowsOf={postingsRows}
         onOpen={() => {
-          onOpenPath(runs);
+          // The runs of the branch's connection, or of all when it is not known.
+          onOpenPath(runsAddress(connectionId));
         }}
       />
       <ReadStatus kind={measures.read.kind} subjectKey="overview.executive.tile.postings" />

@@ -55,7 +55,10 @@ const pageGrants = [
 const deliveryGrant = { module: 'integration', menu: 'delivery', actions: ['view'] };
 
 /** Signs a person in at a branch that has a connection, where three documents failed. */
-async function signIn({ menus = [...pageGrants, deliveryGrant], branchId = '' } = {}) {
+async function signIn({
+  menus = [...pageGrants, deliveryGrant],
+  branchId,
+}: { menus?: SignedInMenu['menus']; branchId?: string } = {}) {
   const integration = new MemoryIntegrationApi({ withSampleConnections: true });
   const [connected] = (await integration.health()).rows;
   if (connected === undefined) {
@@ -67,7 +70,7 @@ async function signIn({ menus = [...pageGrants, deliveryGrant], branchId = '' } 
     .mockResolvedValue({ failed: 3, pending: 5, olderThanOneDay: 0 });
   wiring.integration = integration;
   wiring.purchasing = new MemoryPurchasingApi({ currentUserId: receivingSamplePeople.counter.id });
-  wiring.menu = { menus, activeBranchId: branchId === '' ? connected.branch.id : branchId };
+  wiring.menu = { menus, activeBranchId: branchId ?? connected.branch.id };
   return { health, backlog, connectionId: connected.connection.id };
 }
 
@@ -173,6 +176,19 @@ describe('the posting state', () => {
     expect(await screen.findByTestId('where')).toHaveTextContent(/^\/connectors\/runs$/);
   });
 
+  it('#1756 TC2 does not say that all is posted when the connections did not load', async () => {
+    const { health, backlog } = await signIn();
+    health.mockRejectedValueOnce(new Error('The connections are not there.'));
+    backlog.mockResolvedValue({ failed: 0, pending: 0, olderThanOneDay: 0 });
+    openPage('/purchasing/inbound');
+
+    const tile = await postingIssuesTile();
+    expect(await tile.findByText('Could not be loaded. Try again')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Posting issues/ }));
+
+    expect(await tile.findByText('0 failed, 0 waiting')).toBeInTheDocument();
+  });
+
   it('#1756 TC2 says when nothing is connected, and does not count', async () => {
     const { health, backlog } = await signIn({ branchId: 'branch-without-connection' });
     openPage('/purchasing/inbound');
@@ -185,7 +201,7 @@ describe('the posting state', () => {
     expect(backlog).not.toHaveBeenCalled();
   });
 
-  it('#1756 TC3 passes on a missing permission, and asks nothing', async () => {
+  it('#1756 TC3 says there is no access without the right, and asks nothing', async () => {
     const { health, backlog } = await signIn({ menus: pageGrants });
     openPage('/purchasing/inbound');
 
