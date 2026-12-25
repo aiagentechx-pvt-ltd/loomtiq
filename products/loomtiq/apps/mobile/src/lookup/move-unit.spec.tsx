@@ -1,6 +1,11 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { BackHandler } from 'react-native';
-import { handlingUnitPaths, type HandlingUnitView, type ScanResult } from '@loomtiq/contracts';
+import {
+  handlingUnitPaths,
+  moveHandlingUnitsCommandSchema,
+  type HandlingUnitView,
+  type ScanResult,
+} from '@loomtiq/contracts';
 import { translate, type MessageKey, type MessageValues } from '@loomtiq/i18n';
 import type { Reachability } from '@loomtiq/mobile-kit';
 import { resetCommandIds } from '../testing/device-mock';
@@ -95,10 +100,9 @@ function serverAnswers({ units = [roll, box], moves = [], dates = [], scans = {}
   const bins = [OLD_BIN, NEW_BIN, THIRD_BIN];
 
   const save = (call: Call) => {
-    const { lines, commandId } = bodyOf(call);
-    const moved = JSON.stringify(lines);
-    const unit = units.find(({ id }) => moved.includes(id));
-    const bin = bins.find(({ id }) => moved.includes(id));
+    const { lines, commandId } = moveHandlingUnitsCommandSchema.parse(bodyOf(call));
+    const unit = units.find(({ id }) => id === lines[0]?.handlingUnitId);
+    const bin = bins.find(({ id }) => id === lines[0]?.toLocationId);
     if (unit !== undefined && bin !== undefined) places.set(unit.id, bin);
     return reply({ commandId, movementId: ROLL_ID, lineIds: [], lines: [] });
   };
@@ -253,21 +257,18 @@ it('#1776 TC3 a worker who leaves the step and comes back sends the same command
   expect(second?.body).toBe(first?.body);
 });
 
-it('#1776 TC3 a worker who leaves while the move is sent cannot make a second one', async () => {
+it('#1776 TC3 Back waits for the answer to a move that is being sent', async () => {
   const slow = held();
-  const { calls } = await readyToConfirm({ moves: [slow.answer] });
+  const refused = () => answer(422, { code: 'place_zone_mismatch', message: 'Refused.' });
+  await readyToConfirm({ moves: [slow.answer] });
   await press('floor.lookup.move.confirm');
   await fireEvent.press(screen.getByLabelText(words('floor.frame.back')));
-  await waitFor(() => button('floor.lookup.moveToBin'));
-  await press('floor.lookup.moveToBin');
-  expect(screen.getByText(words('floor.lookup.move.unknown'))).toBeTruthy();
-  await scanCode(THIRD_BIN.path);
-  expect(await screen.findByText(words('floor.putaway.locked'))).toBeTruthy();
-  await act(async () =>
-    slow.release(reply({ commandId: ROLL_ID, movementId: ROLL_ID, lineIds: [], lines: [] })),
-  );
-  expect(await screen.findByText(words('floor.lookup.move.done'))).toBeTruthy();
-  expect(postsTo(calls)).toHaveLength(1);
+  expect(screen.getByText(words('floor.lookup.move.from'))).toBeTruthy();
+  expect(screen.getByText(words('floor.lookup.move.off.sending'))).toBeTruthy();
+  await act(async () => slow.release(refused()));
+  expect(
+    await screen.findByText(words('floor.lookup.move.zoneRefused', { place: NEW_BIN.code })),
+  ).toBeTruthy();
 });
 
 it('#1776 TC3 while the move is sent a second press and a scan do nothing', async () => {
@@ -285,23 +286,25 @@ it('#1776 TC3 while the move is sent a second press and a scan do nothing', asyn
 
 it('#1776 TC3 two presses at once send one move', async () => {
   const { calls } = await readyToConfirm({ moves: [networkFailure] });
-  const confirm = button('floor.lookup.move.confirm');
+  const { onClick } = button('floor.lookup.move.confirm').props;
+  // Both in one step, before the button can be drawn as off.
   await act(async () => {
-    await Promise.all([fireEvent.press(confirm), fireEvent.press(confirm)]);
+    onClick();
+    onClick();
   });
   await screen.findByText(words('floor.lookup.move.unknown'));
   expect(postsTo(calls)).toHaveLength(1);
 });
 
-it('#1776 TC3 a scan answered after Confirm does not change the bin that was sent', async () => {
+it('#1776 TC2 the bin scanned before cannot be sent while another one is read', async () => {
   const slow = held();
-  await readyToConfirm({ moves: [networkFailure], scans: { [THIRD_BIN.path]: slow.answer } });
+  await readyToConfirm({ scans: { [THIRD_BIN.path]: slow.answer } });
   await scanCode(THIRD_BIN.path);
-  await press('floor.lookup.move.confirm');
-  await screen.findByText(words('floor.lookup.move.unknown'));
+  expect(screen.queryByText(words('floor.lookup.move.confirm'))).toBeNull();
+  expect(screen.queryByText(NEW_BIN.code)).toBeNull();
   await act(async () => slow.release(reply(foundBin(THIRD_BIN))));
-  expect(screen.getByText(NEW_BIN.code)).toBeTruthy();
-  expect(screen.queryByText(THIRD_BIN.code)).toBeNull();
+  expect(await screen.findByText(THIRD_BIN.code)).toBeTruthy();
+  expect(button('floor.lookup.move.confirm')).toBeEnabled();
 });
 
 it('#1776 TC3 a move that was saved before closes the step and asks to check it', async () => {
@@ -333,19 +336,26 @@ it('#1776 TC4 turns the action off with its reason once the server says the pers
   expect(postsTo(calls)).toHaveLength(1);
 });
 
-it('#1776 TC4 a missing permission on the second send keeps the first one locked', async () => {
-  const unjudged = () => answer(401, { code: 'AUTH-001', message: 'Sign in.' });
-  const { calls } = await readyToConfirm({ moves: [networkFailure, unjudged] });
-  await press('floor.lookup.move.confirm');
-  await screen.findByText(words('floor.lookup.move.unknown'));
-  await press('floor.lookup.move.confirm');
-  await screen.findByText(words('floor.putaway.signedOut'));
-  await scanCode(THIRD_BIN.path);
-  expect(await screen.findByText(words('floor.putaway.locked'))).toBeTruthy();
-  await press('floor.lookup.move.confirm');
-  await screen.findByText(words('floor.lookup.move.done'));
-  expect(new Set(postsTo(calls).map((call) => call.body)).size).toBe(1);
-});
+const signedOut = () => answer(401, { code: 'AUTH-001', message: 'Sign in.' });
+
+it.each([
+  ['an ended sign-in', signedOut, 'floor.putaway.signedOut'],
+  ['a missing permission', forbidden, 'floor.lookup.move.forbidden'],
+] as const)(
+  '#1776 TC3 %s on the second send keeps the first one locked and ready to send again',
+  async (_reason, unjudged, notice) => {
+    const { calls } = await readyToConfirm({ moves: [networkFailure, unjudged] });
+    await press('floor.lookup.move.confirm');
+    await screen.findByText(words('floor.lookup.move.unknown'));
+    await press('floor.lookup.move.confirm');
+    await screen.findByText(words(notice));
+    await scanCode(THIRD_BIN.path);
+    expect(await screen.findByText(words('floor.putaway.locked'))).toBeTruthy();
+    await press('floor.lookup.move.confirm');
+    await screen.findByText(words('floor.lookup.move.done'));
+    expect(new Set(postsTo(calls).map((call) => call.body)).size).toBe(1);
+  },
+);
 
 it('#1776 TC4 says that an empty unit has no place to move from', async () => {
   serverAnswers({ units: [{ ...roll, location: null }] });

@@ -17,8 +17,9 @@ import { useWhenConnectionReturns } from '../connection/use-when-connection-retu
 import type { ScreenProps } from '../navigation/routes';
 import { useBackPress } from '../navigation/use-back-press';
 import { useBusinessDate, type BusinessDateLoad } from '../putaway/putaway-queue';
+import { placeCode, type ScannedPlace } from '../putaway/putaway-steps';
 import { FieldScanDock } from '../scan/scan-handling';
-import { useMoveUnit, type Bin, type SavedMove, type UnansweredMoves } from './use-move-unit';
+import { useMoveUnit, type SavedMove, type UnansweredMoves } from './use-move-unit';
 
 const NO_VALUE = '—';
 
@@ -37,14 +38,14 @@ interface MoveUnitProps extends Pick<ScreenProps, 'back' | 'connection' | 'devic
 }
 
 /** The unit, where it is and where it goes. */
-function MoveCard({ unit, bin }: { unit: HandlingUnitView; bin: Bin | undefined }) {
+function MoveCard({ unit, bin }: { unit: HandlingUnitView; bin: ScannedPlace | undefined }) {
   return (
     <FieldCard>
       <BigReadout text={unit.code} />
       <LabelValueGrid
         items={[
           { labelKey: 'floor.lookup.move.from', text: unit.location?.code ?? NO_VALUE },
-          { labelKey: 'floor.lookup.move.to', text: bin?.code ?? NO_VALUE },
+          { labelKey: 'floor.lookup.move.to', text: bin === undefined ? NO_VALUE : placeCode(bin) },
         ]}
       />
       {unit.parent !== null && (
@@ -60,18 +61,18 @@ function MoveCard({ unit, bin }: { unit: HandlingUnitView; bin: Bin | undefined 
 
 /** One move from the lookup: scan the bin, confirm. `back` returns to the unit's card. */
 export function MoveUnit(props: MoveUnitProps) {
-  const { unit, connection, device, back, unanswered } = props;
+  const { unit, connection, device, unanswered } = props;
   const { t } = useMobileUi();
   const time = useMinuteClock();
   const [dateRound, setDateRound] = useState(0);
   const readDateAgain = useCallback(() => setDateRound((before) => before + 1), []);
   useWhenConnectionReturns(connection, readDateAgain);
-  useBackPress(back);
   const businessDate = useBusinessDate(dateRound);
-  const { bin, notice, setNotice, lastCode, handleScan, confirm, sending } = useMoveUnit({
+  const { bin, notice, setNotice, lastCode, handleScan, confirm, sending, leave } = useMoveUnit({
     ...props,
     businessDate,
   });
+  useBackPress(leave);
   // A move sent before goes again as it was, with its own date.
   const resend = unanswered.has(unit.id);
 
@@ -86,7 +87,7 @@ export function MoveUnit(props: MoveUnitProps) {
       titleKey="floor.lookup.moveToBin"
       placeText={t('floor.frame.status', { time, unit: device.deviceUnitCode })}
       connection={connection}
-      leading={{ kind: 'back', onPress: back }}
+      leading={{ kind: 'back', onPress: leave }}
       dock={
         <FieldScanDock
           onScan={(code) => void handleScan(code)}

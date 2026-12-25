@@ -114,7 +114,7 @@ export function LookupScreen({ route, device, connection, back }: ScreenProps) {
       {notice !== undefined && <ScanNoticeCard notice={notice} onPick={pickMatch} />}
       {'handlingUnitId' in target.route ? (
         <>
-          {move.lastMove?.unitId === target.route.handlingUnitId && (
+          {move.lastMove !== undefined && (
             <MovedCard wasAlreadySaved={move.lastMove.wasAlreadySaved} />
           )}
           <UnitView route={target.route} round={target.round} onPick={pickMatch} moveOf={moveOf} />

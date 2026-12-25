@@ -15,11 +15,9 @@ export function useMoveStep(connection: Reachability, rereadCard: () => void) {
     setMoving(undefined);
     rereadCard();
   };
-  /** A move can be answered after the worker left its step: another unit's step then stays open. */
   const onMoved = (move: SavedMove) => {
     setLastMove(move);
-    setMoving((current) => (current?.id === move.unitId ? undefined : current));
-    rereadCard();
+    leave();
   };
   /** The app cannot read its permissions, so the server's first refusal turns the action off. */
   const onForbidden = () => {
@@ -36,6 +34,7 @@ export function useMoveStep(connection: Reachability, rereadCard: () => void) {
       onMoved,
       onForbidden,
     },
+    /** The move just made, of the unit whose card is shown. */
     lastMove,
     start: (unit: HandlingUnitView) => {
       setLastMove(undefined);
