@@ -179,7 +179,6 @@ Both need an order that is released or in progress, and a line that is not finis
 - **A handling unit** goes back whole, and the quantity must be all it still holds. It is moved first and checked by the lines of that movement, because its content is locked only by the move. A refusal rolls the move back.
 - The order must be in progress or completed.
 - The caller needs `production.dispensing.save`, and inventory's `inventory.return-production.save`.
-- Inventory refuses to read a document with more than 500 movement lines, so an order beyond that returns nothing here.
 
 ## Reporting output
 
@@ -226,7 +225,6 @@ A packed line of the same route (`application/packed-lines.ts`, `application/pac
 - **The final figures are stored once, on the event `closed`** (`domain/final-figures.ts`): expected, reported and yield for each output, and what packing used of each bulk lot. Until then they are worked out from the movements of the order, because a correction can still change them.
 - A posting that was reversed does not count, and neither does its reversal (`domain/standing-movements.ts`).
 - A correction after the completion may leave no main output. The order can still be closed; its yield is then zero.
-- Inventory refuses to read more than 500 movement lines of one document, so a longer order cannot be completed or closed yet (#1890).
 - The caller needs `production.order.approve`.
 
 ## Permissions

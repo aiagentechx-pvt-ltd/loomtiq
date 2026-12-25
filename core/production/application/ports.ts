@@ -200,7 +200,7 @@ export interface ProductionPorts {
     itemIds: readonly string[],
   ) => Promise<ReadonlyMap<string, boolean>>;
   readonly lookupHandlingUnits?: LookupByIds<HandlingUnitRecord>;
-  /** Every movement that names the document, reversals too. Refuses a document with too many lines to read at once. */
+  /** Every movement that names the document, reversals too. */
   readonly readDocumentMovements?: (
     tx: AppDatabase,
     document: { readonly type: string; readonly id: string },
