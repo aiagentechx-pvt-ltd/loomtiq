@@ -1,7 +1,7 @@
 import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { DEFAULT_APPAREL_PACK_ROOT } from './pack-source';
+import { DEFAULT_EDITION, type Edition } from './edition';
 
 export interface PackEdit {
   /** The path inside the pack, such as `quality/standards.json`. */
@@ -13,7 +13,7 @@ export interface PackEdit {
 /** A copy of the apparel pack with each `was` replaced by its `now`. The caller removes the folder. */
 export function editedApparelPack(edits: readonly PackEdit[]): string {
   const packRoot = mkdtempSync(join(tmpdir(), 'edited-pack-'));
-  cpSync(DEFAULT_APPAREL_PACK_ROOT, packRoot, { recursive: true });
+  cpSync(DEFAULT_EDITION.industry.root, packRoot, { recursive: true });
   for (const { file, was, now } of edits) {
     const filePath = join(packRoot, file);
     const text = readFileSync(filePath, 'utf8');
@@ -23,6 +23,11 @@ export function editedApparelPack(edits: readonly PackEdit[]): string {
     writeFileSync(filePath, text.replace(was, now));
   }
   return packRoot;
+}
+
+/** The apparel edition over a copy of its pack in another folder. */
+export function apparelEditionAt(root: string): Edition {
+  return { industry: { id: 'apparel', root }, countries: [] };
 }
 
 /** Links the width the inspector measures, in inches, to an attribute. */

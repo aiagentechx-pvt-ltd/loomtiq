@@ -15,7 +15,12 @@ import { executeCommand } from '@loomtiq/write';
 import { rmSync } from 'node:fs';
 import { commandCaller, freshCatalogue } from '../demo/seed-context';
 import { buildModulePorts } from '../modules/ports';
-import { editedApparelPack, widthLinkedTo, type PackEdit } from '../modules/edited-pack-support';
+import {
+  apparelEditionAt,
+  editedApparelPack,
+  widthLinkedTo,
+  type PackEdit,
+} from '../modules/edited-pack-support';
 import { registeredPermissions } from '../permissions';
 import { THREAD_CODE, receiveMarkedCartons } from './carton-announcement-support';
 import { locationIdOf, useInspectionHost, type InspectionShift } from './inspection-host-support';
@@ -36,11 +41,12 @@ const CARTON_TAKES_WIDTH: PackEdit = {
 
 /** The steps of a decision on a host whose pack has these edits. */
 function useLinkedHost(edits: readonly PackEdit[]) {
-  const apparelPackRoot = editedApparelPack(edits);
-  const host = useInspectionHost(database, { apparelPackRoot });
+  const packRoot = editedApparelPack(edits);
+  const edition = apparelEditionAt(packRoot);
+  const host = useInspectionHost(database, { edition });
   const { rollRequest, inspectorWrite, inspectLot } = rollInspectionSteps(host);
 
-  afterAll(() => rmSync(apparelPackRoot, { recursive: true, force: true }));
+  afterAll(() => rmSync(packRoot, { recursive: true, force: true }));
 
   function receiveCartons(shift: InspectionShift): Promise<void> {
     return receiveMarkedCartons(host, shift, {
@@ -78,7 +84,7 @@ function useLinkedHost(edits: readonly PackEdit[]) {
 
   return {
     ...host,
-    apparelPackRoot,
+    edition,
     receiveCartons,
     threadStock,
     inspectAndDecide,
@@ -169,7 +175,7 @@ describe('a decision when a measured width is linked to an attribute of lots', (
     const ports = buildModulePorts({
       db: database.app,
       resolver,
-      apparelPackRoot: host.apparelPackRoot,
+      edition: host.edition,
     });
     const { tenantId, userId } = shift.ownerIdentity;
     const caller = await commandCaller({
