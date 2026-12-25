@@ -7,6 +7,7 @@ import { uuidv7 } from '@loomtiq/db';
 import { orgScopeResolver } from '@loomtiq/org';
 import { seedDemo } from '../demo/seed';
 import { demoRoles } from '../demo/seed-data';
+import type { Edition } from '../modules/edition';
 import { registeredPermissions } from '../permissions';
 import { hostUsers, receiptLinesFor, startHostApiOn } from './host-support';
 
@@ -179,7 +180,7 @@ export function useInspectionHost(
     printerSender?: PrinterSender;
     poolMax?: number;
     integrationFileRoot?: string;
-    apparelPackRoot?: string;
+    edition?: Edition;
   } = {},
 ) {
   let app: INestApplication;

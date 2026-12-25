@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import type { InspectionSetup, InspectionStandard, StockStateLabel } from '@loomtiq/contracts';
 import {
   allocationPolicyPackSchema,
@@ -39,31 +39,7 @@ import {
 } from '@loomtiq/purchasing';
 import { z } from 'zod';
 import { attributeLinkProblems } from './attribute-links';
-
-const APPAREL_PACK_PATH = join('packs', 'industry', 'apparel');
-
-/**
- * Walks up from `start` to the first folder holding `packs/industry/apparel`.
- * The source (`src/modules`) and the bundle (`dist`) sit at different depths,
- * so a fixed number of `..` finds the pack in only one of them.
- */
-function findApparelPackRoot(start: string): string {
-  let dir = start;
-  for (;;) {
-    const candidate = join(dir, APPAREL_PACK_PATH);
-    if (existsSync(candidate)) {
-      return candidate;
-    }
-    const parent = dirname(dir);
-    if (parent === dir) {
-      throw new Error(`No ${APPAREL_PACK_PATH} folder above ${start}.`);
-    }
-    dir = parent;
-  }
-}
-
-/** Default apparel pack root (repo `packs/industry/apparel`). Tests may override. */
-export const DEFAULT_APPAREL_PACK_ROOT = findApparelPackRoot(__dirname);
+import { DEFAULT_EDITION } from './edition';
 
 export interface ResolvedStockStates {
   readonly labels: readonly StockStateLabel[];
@@ -89,11 +65,11 @@ export function englishText(
 }
 
 /**
- * Reads the apparel stock-states pack and resolves message keys to English text once.
+ * Reads the pack's stock states and resolves message keys to English text once.
  * Inventory never opens pack files; the host does (Q10).
  */
-export function loadApparelStockStates(
-  packRoot: string = DEFAULT_APPAREL_PACK_ROOT,
+export function loadStockStates(
+  packRoot: string = DEFAULT_EDITION.industry.root,
 ): ResolvedStockStates {
   const raw = JSON.parse(
     readFileSync(join(packRoot, 'inventory', 'stock-states.json'), 'utf8'),
@@ -163,7 +139,7 @@ function readPackTopic<Topic>(
  * Inventory never opens pack files; the host does, once at start. Words are not resolved here.
  */
 export function loadTrackingDefinitions(
-  packRoot: string = DEFAULT_APPAREL_PACK_ROOT,
+  packRoot: string = DEFAULT_EDITION.industry.root,
 ): TrackingDefinitions {
   const attributes =
     readPackTopic(
@@ -188,7 +164,7 @@ export function loadTrackingDefinitions(
  * refuses, and never assumes an order.
  */
 export function loadAllocationPolicy(
-  packRoot: string = DEFAULT_APPAREL_PACK_ROOT,
+  packRoot: string = DEFAULT_EDITION.industry.root,
 ): AllocationPolicyPack | undefined {
   return readPackTopic(packRoot, inventoryFile(ALLOCATION_POLICY_FILE), allocationPolicyPackSchema);
 }
@@ -198,7 +174,7 @@ export function loadAllocationPolicy(
  * then applies at open.
  */
 export function loadStockCountRules(
-  packRoot: string = DEFAULT_APPAREL_PACK_ROOT,
+  packRoot: string = DEFAULT_EDITION.industry.root,
 ): StockCountPack | undefined {
   return readPackTopic(packRoot, inventoryFile(STOCK_COUNT_FILE), stockCountPackSchema);
 }
@@ -208,7 +184,7 @@ export function loadStockCountRules(
  * rule can name one and put-away and transfer check nothing.
  */
 export function loadPlaceZones(
-  packRoot: string = DEFAULT_APPAREL_PACK_ROOT,
+  packRoot: string = DEFAULT_EDITION.industry.root,
 ): PlaceZonesPack | undefined {
   return readPackTopic(packRoot, inventoryFile(PLACE_ZONES_FILE), placeZonesPackSchema);
 }
@@ -218,7 +194,7 @@ export function loadPlaceZones(
  * without the file has no rules: weighings are then recorded as not checked.
  */
 export function loadPackageWeightRules(
-  packRoot: string = DEFAULT_APPAREL_PACK_ROOT,
+  packRoot: string = DEFAULT_EDITION.industry.root,
 ): PackageWeightRules | undefined {
   const pack = readPackTopic(
     packRoot,
@@ -243,7 +219,7 @@ export function loadPackageWeightRules(
  * `label_template_missing`, and never guesses a layout.
  */
 export function loadLabelTemplates(
-  packRoot: string = DEFAULT_APPAREL_PACK_ROOT,
+  packRoot: string = DEFAULT_EDITION.industry.root,
 ): readonly LabelTemplateEntry[] {
   return (
     readPackTopic(packRoot, labellingFile(LABEL_TEMPLATES_FILE), labelTemplatesPackSchema)
@@ -253,7 +229,7 @@ export function loadLabelTemplates(
 
 /** Reads the pack's reasons for a reprint. A pack without the file has none: every reprint is refused. */
 export function loadReprintReasons(
-  packRoot: string = DEFAULT_APPAREL_PACK_ROOT,
+  packRoot: string = DEFAULT_EDITION.industry.root,
 ): readonly ReprintReasonEntry[] {
   return (
     readPackTopic(packRoot, labellingFile(REPRINT_REASONS_FILE), labelReprintReasonsPackSchema)
@@ -266,7 +242,7 @@ export function loadReprintReasons(
  * start; a reason with no words is a pack error, so it throws here and not at the first reprint.
  */
 export function loadReprintReasonLabels(
-  packRoot: string = DEFAULT_APPAREL_PACK_ROOT,
+  packRoot: string = DEFAULT_EDITION.industry.root,
 ): ReadonlyMap<string, string> {
   const reasons = loadReprintReasons(packRoot);
   if (reasons.length === 0) {
@@ -308,9 +284,9 @@ function packageAttributeOf(
  * A package carries the attributes that apply to handling units and that a supplier may state.
  * When a type sets `attributes`, only the intersection with that set is offered.
  */
-export function loadApparelPackageTypes(
+export function loadPackageTypes(
   definitions: TrackingDefinitions,
-  packRoot: string = DEFAULT_APPAREL_PACK_ROOT,
+  packRoot: string = DEFAULT_EDITION.industry.root,
 ): readonly PackageType[] {
   const messages = readEnglishMessages(packRoot);
   const supplierAttributes = definitions.attributes.filter(
@@ -432,7 +408,7 @@ function resolveDefectCatalogue(
  */
 export function loadQualityPack(
   scoringMethods: ScoringRegistry,
-  packRoot: string = DEFAULT_APPAREL_PACK_ROOT,
+  packRoot: string = DEFAULT_EDITION.industry.root,
 ): ResolvedQualityPack | undefined {
   const folder = 'quality';
   const standardsPack = readPackTopic(

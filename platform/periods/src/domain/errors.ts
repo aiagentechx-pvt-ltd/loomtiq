@@ -1,6 +1,7 @@
 export type PeriodErrorCode =
   | 'invalid_date'
   | 'invalid_calendar'
+  | 'invalid_months'
   | 'no_period'
   | 'period_closed'
   | 'period_soft_closed'

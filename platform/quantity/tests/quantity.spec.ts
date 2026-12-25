@@ -177,7 +177,7 @@ describe('measurement', () => {
   });
 });
 
-describe('#105 the apparel and paints units', () => {
+describe('#105 yards, feet, packs and other added units', () => {
   it('#105 TC1 knows the twelve added units with name, dimension, factor and decimals', () => {
     const rows = [
       ['YRD', 'yard', 'length', '0.9144', 6],

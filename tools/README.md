@@ -65,6 +65,14 @@ gitleaks is pinned in `tools/gitleaks/gitleaks.mjs` by version and sha256. The f
 | The finding is not a risk | Put the reason and `nosemgrep: <rule id>` above that line, as the top of the workflow file shows |
 | The finding is in code the pull request did not change | The rule packs have no version to pin, so a new rule can flag old code. Fix or silence that line in its own pull request |
 
+## Industry words in shared code
+
+`workspace-plugin/src/neutral-core.spec.ts` fails when a file in `core/` or `platform/` uses a word of the paints edition (rule 8).
+
+| Problem | Fix |
+| --- | --- |
+| `platform/x.ts:12 uses "paints"` | Use a neutral word. If it is the verb, reword it ("draws both rows"). If the file must name the word, add it to `allowedFiles` in the spec with the reason |
+
 ## Dependency audit
 
 `pnpm audit --prod --audit-level=high` fails when a production dependency has a known high or critical advisory. CI runs it as its own job whenever a pull request into `main` starts a run.
@@ -107,6 +115,17 @@ pnpm does not report an exception that is no longer needed, so remove it in the 
 - **Exceptions:** an exception names one exact package version, the reason, and the issue that removes it. Changes to the policy need review by the Office of the CTO. An exception that no longer matches a dependency fails the check, so the list cannot go stale.
 
 `pnpm licenses:test` runs the tests for the licence-expression rules.
+
+## Pack check
+
+`pnpm packs:check` checks every pack under `packs/` (CI runs it too), and `pnpm packs:test` runs its tests. It refuses:
+
+- a manifest whose `id` or `kind` differs from its folders;
+- a topic file that no module declares or that does not fit its schema;
+- a key in a pack file that does not start with `pack.<id>.`, or that has no words in `i18n/en.json`;
+- a `pack.<id>.` key in a language file that no pack file uses;
+- any other key in a language file, unless it translates a key that the product or a pack defines. An industry pack's `en.json` may translate nothing, because English is the source;
+- a topic, or a key in one language, that an industry pack and a country pack both hold. Every such pair under `packs/` is compared. Two packs of one kind may share both.
 
 ## Sign-in bundle budget
 

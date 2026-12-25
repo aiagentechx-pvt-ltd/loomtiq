@@ -13,6 +13,7 @@ import { AppModule } from '../app.module';
 import { applyApiVersionPrefix } from '../api-prefix';
 import { applyBodyLimits } from '../body-limit';
 import type { AppEnv } from '../env';
+import type { Edition } from '../modules/edition';
 import { registeredPermissions } from '../permissions';
 
 const clientId = 'loomtiq-web';
@@ -188,7 +189,7 @@ export function startHostApi(
   return startHostApiOn({ database, issuer, resolver });
 }
 
-/** The same api, over an apparel pack in another folder when `apparelPackRoot` is given. */
+/** The same api, over another pack folder when an `edition` is given. */
 export async function startHostApiOn(options: {
   database: TestDatabase;
   issuer: TestIssuer;
@@ -196,7 +197,7 @@ export async function startHostApiOn(options: {
   resolver?: ScopeResolver;
   /** The deployment's `DATABASE_POOL_MAX`. It counts only without a `resolver`. */
   poolMax?: number;
-  apparelPackRoot?: string;
+  edition?: Edition;
   /** The deployment's `PRINT_ALLOWED_NETWORKS`; left out, printing is off. */
   printNetworks?: string;
   /** A fake sender, so a print opens no socket. */
@@ -204,7 +205,7 @@ export async function startHostApiOn(options: {
   /** The deployment's `INTEGRATION_FILE_ROOT`; left out, no file adapter is installed. */
   integrationFileRoot?: string;
 }): Promise<{ app: INestApplication; baseUrl: string }> {
-  const { database, issuer, resolver, poolMax, apparelPackRoot } = options;
+  const { database, issuer, resolver, poolMax, edition } = options;
   const { printNetworks, printerSender, integrationFileRoot } = options;
   const verifier = createAccessTokenVerifier({
     issuer: issuer.issuer,
@@ -234,7 +235,7 @@ export async function startHostApiOn(options: {
   const app = await NestFactory.create<NestExpressApplication>(
     AppModule.register(env, {
       access: { verifier, identity, ...(resolver ? { resolver } : {}) },
-      ...(apparelPackRoot ? { apparelPackRoot } : {}),
+      ...(edition ? { edition } : {}),
       ...(printerSender ? { printerSender } : {}),
     }),
     { logger: false },
