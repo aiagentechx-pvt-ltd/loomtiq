@@ -19,7 +19,7 @@ import {
   wiredToQuality,
 } from './quality-fixture';
 import { database } from './recipe-fixture';
-import { stockAt, trackByLot } from './stock-fixture';
+import { putDown, stockAt, trackByLot } from './stock-fixture';
 
 const REPORTER_KEYS = ['production.output.save', 'inventory.production.save'];
 
@@ -261,6 +261,34 @@ describe('adding to handling units of a lot', () => {
       expect((await inspectionRequests())[1]).toMatchObject({ lotValue: '400' });
     },
   );
+
+  it('#1510 TC3 leaves out stock of the lot that is on hold, but not for its inspection', async () => {
+    const { data: first } = await report(reportOf(drum('DRUM-1', '200')));
+    await decide(first.inspectionRequestIds[0] ?? '', 'adjust');
+    await putDown(items.made.id, wired.qualityId, {
+      value: '180',
+      status: 'quality_hold',
+      lot: { code: 'LOT_A' },
+      handlingUnit: { code: 'DRUM-2', typeKey: 'type_drum' },
+    });
+    await report(reportOf(drum('DRUM-3', '20')));
+    expect(wired.opened[1]?.stockKeys.map(({ handlingUnitCode }) => handlingUnitCode)).toEqual([
+      'DRUM-3',
+      'DRUM-1',
+    ]);
+  });
+
+  it('#1510 asks once for the rest of all the lots it reports', async () => {
+    await report(
+      reportOf(
+        drum('DRUM-1', '20'),
+        drum('DRUM-2', '20'),
+        drum('DRUM-3', '20', { lotCode: 'LOT_B' }),
+      ),
+    );
+    expect(wired.asked).toHaveLength(1);
+    expect(wired.asked[0]?.map(({ lotCode }) => lotCode)).toEqual(['LOT_A', 'LOT_B']);
+  });
 
   it('#1510 TC1 names a handling unit once when two lines go into it', async () => {
     await report(reportOf(drum('DRUM-1', '200'), drum('DRUM-1', '30')));
