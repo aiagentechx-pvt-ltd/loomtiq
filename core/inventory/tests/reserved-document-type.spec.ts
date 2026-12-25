@@ -12,7 +12,10 @@ import { PRODUCTION_ORDER_DOCUMENT_TYPE } from '../index';
 const id = '0199b2a0-7c31-7abc-8def-000000000010';
 const REACHED_COMMAND = 'The route handed the body to its command.';
 
-/** Resolving the scope is the first thing a route does for its command, so reaching it means the body passed. */
+/**
+ * Resolving the scope is the first thing a route does for its command, so reaching it means the body
+ * passed. The cast is for the database and the ports, which no route reaches here.
+ */
 const deps = {
   resolver: { resolve: () => Promise.reject(new Error(REACHED_COMMAND)) },
 } as unknown as InventoryDeps;
@@ -85,23 +88,31 @@ describe('a public route names no production order', () => {
     );
   });
 
+  const reached = new Error(REACHED_COMMAND);
+  const job = { type: 'job', id, code: 'J-1' };
+
   it.each([productionReport, ...otherSourceDocumentRoutes])(
-    '#1480 TC4 lets a %s against another document, or none, through to its command',
+    '#1480 TC4 lets a %s against another document through to its command',
     async (_name, route) => {
-      const reached = new Error(REACHED_COMMAND);
-      expect(await refusalOf(route, { sourceDocument: { type: 'job', id, code: 'J-1' } })).toEqual(
-        reached,
-      );
+      expect(await refusalOf(route, { sourceDocument: job })).toEqual(reached);
+    },
+  );
+
+  it.each([productionReport, ...otherSourceDocumentRoutes])(
+    '#1480 TC4 lets a %s against no document through to its command',
+    async (_name, route) => {
       expect(await refusalOf(route, { sourceDocument: null })).toEqual(reached);
       expect(await refusalOf(route, {})).toEqual(reached);
     },
   );
 
-  it('#1480 TC4 lets a material request for another document, or none, through to its command', async () => {
-    const reached = new Error(REACHED_COMMAND);
-    expect(await refusalOf(raise, { forDocument: { type: 'job', id, code: 'J-1' } })).toEqual(
-      reached,
-    );
-    expect(await refusalOf(raise, { forDocument: null })).toEqual(reached);
-  });
+  it.each([
+    ['another document', job],
+    ['no document', null],
+  ])(
+    '#1480 TC4 lets a material request for %s through to its command',
+    async (_name, forDocument) => {
+      expect(await refusalOf(raise, { forDocument })).toEqual(reached);
+    },
+  );
 });

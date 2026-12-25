@@ -97,7 +97,7 @@ describe('production report', () => {
     unitCodeOf.clear();
   });
 
-  it('#1480 TC5 posts a nested report against a production order, which only the public routes refuse', async () => {
+  it('#1480 TC5 posts a report against a production order that a command sends, because only the public routes refuse it', async () => {
     const itemId = await seedItem({ unit: 'NAR' });
     const floor = await seedLocation('production');
     const orderId = uuidv7();

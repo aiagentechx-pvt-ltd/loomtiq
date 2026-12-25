@@ -43,17 +43,20 @@ export function signedInWithBranch(request: InventoryRequest): SignedIn {
 const DOCUMENT_NOT_ALLOWED = 'source_document_not_allowed';
 
 /** Null for a body that names no document there; the command's own schema judges the rest of it. */
-const documentType = z
+const documentTypeSchema = z
   .object({ type: z.string() })
   .transform((document) => document.type)
   .nullable()
   .catch(null);
-const documentTypesOfBody = z.object({ sourceDocument: documentType, forDocument: documentType });
+const bodyDocumentTypesSchema = z.object({
+  sourceDocument: documentTypeSchema,
+  forDocument: documentTypeSchema,
+});
 
-type DocumentField = keyof z.output<typeof documentTypesOfBody>;
+type DocumentField = keyof z.output<typeof bodyDocumentTypesSchema>;
 
 function documentTypeNamed(body: unknown, field: DocumentField): string | null {
-  return documentTypesOfBody.safeParse(body).data?.[field] ?? null;
+  return bodyDocumentTypesSchema.safeParse(body).data?.[field] ?? null;
 }
 
 /**
