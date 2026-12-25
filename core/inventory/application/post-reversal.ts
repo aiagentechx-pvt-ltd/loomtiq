@@ -15,6 +15,7 @@ import {
 import { z } from 'zod';
 import { locationTypeSchema, virtualLocationTypes } from '../domain/location-type';
 import { checkMovementLine, coreMovementTypes, type MovementType } from '../domain/movement-type';
+import { MATERIAL_REQUEST_DOCUMENT_TYPE } from '../domain/reserved-document-type';
 import {
   findMovementWithLines,
   type MovementLineRecord,
@@ -34,12 +35,6 @@ import type { InventoryPorts } from './ports';
 import { loadPostingLookups, type PostingLookups } from './posting-lookups';
 
 const REVERSAL_KEY = 'reversal';
-/**
- * The document both issue commands of a material request name. Such an issue counts on the request's
- * holds: reversing its movement would bring the stock back and leave the request issued, so nobody
- * may; leftovers come back with a return.
- */
-const MATERIAL_REQUEST_DOCUMENT_TYPE = 'material_request';
 const REVERSAL_ONCE_INDEX = 'movement_reversal_once_uidx';
 const conversionTiers = ['same', 'standard', 'item'] as const;
 const virtualTypes = new Set<string>(virtualLocationTypes);
@@ -119,6 +114,8 @@ function assertReversible(
     return refuseReversal(original.id);
   }
   assertDocumentIsOwned(original, owned);
+  // Reversing it would bring the stock back and leave the request issued. Leftovers come back with
+  // a return.
   if (original.sourceDocumentType === MATERIAL_REQUEST_DOCUMENT_TYPE) {
     return refuseReversal(original.id);
   }
