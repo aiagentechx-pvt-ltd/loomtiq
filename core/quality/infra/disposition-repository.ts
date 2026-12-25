@@ -16,6 +16,7 @@ import {
   inspectionRequest,
   inspectionRequestStockKey,
   inspectionUnit,
+  PRODUCTION_OUTPUT_SOURCE,
 } from './schema';
 
 export const RELEASE_ACTION = 'release';
@@ -41,6 +42,7 @@ export interface RequestToDecide {
   readonly lotCode: string;
   readonly lotValue: string;
   readonly lotUnit: string;
+  readonly source: string;
   readonly sourceModule: string | null;
   readonly sourceType: string | null;
   readonly sourceId: string | null;
@@ -76,6 +78,7 @@ export async function findRequestToDecide(
       lotCode: inspectionRequest.lotCode,
       lotValue: inspectionRequest.lotValue,
       lotUnit: inspectionRequest.lotUnit,
+      source: inspectionRequest.source,
       sourceModule: inspectionRequest.sourceModule,
       sourceType: inspectionRequest.sourceType,
       sourceId: inspectionRequest.sourceId,
@@ -105,6 +108,7 @@ const REQUEST_TO_DECIDE_COLUMNS = {
   lotCode: inspectionRequest.lotCode,
   lotValue: inspectionRequest.lotValue,
   lotUnit: inspectionRequest.lotUnit,
+  source: inspectionRequest.source,
   sourceModule: inspectionRequest.sourceModule,
   sourceType: inspectionRequest.sourceType,
   sourceId: inspectionRequest.sourceId,
@@ -251,6 +255,7 @@ function failedOnKeys(tx: AppDatabase, stockKeyIds: readonly string[]) {
     .from(receiptResult)
     .where(
       and(
+        ne(inspectionRequest.source, PRODUCTION_OUTPUT_SOURCE),
         eq(receiptResult.branchId, inspectionRequest.branchId),
         eq(receiptResult.sourceModule, inspectionRequest.sourceModule),
         eq(receiptResult.sourceType, inspectionRequest.sourceType),
@@ -262,13 +267,22 @@ function failedOnKeys(tx: AppDatabase, stockKeyIds: readonly string[]) {
 }
 
 /**
+ * The same rule as `receiptOf` answering null, in SQL: change both together. The source id is enough,
+ * because a request stores its whole source document or none of it.
+ */
+const HAS_NO_RECEIPT = or(
+  isNull(inspectionRequest.sourceId),
+  eq(inspectionRequest.source, PRODUCTION_OUTPUT_SOURCE),
+);
+
+/**
  * The number of the first open request on one of these stock keys that has not passed it: the
  * request still waits for its inspection, or its lot, receipt or unit on the key failed. Null when
- * there is none. `sources` says whether requests from a source document count too.
+ * there is none. `sources` says whether requests that came from a receipt count too.
  */
 export async function findUnpassedRequestNumberOnKeys(
   tx: AppDatabase,
-  wanted: WantedStockKeys & { sources: 'any' | 'without_document' },
+  wanted: WantedStockKeys & { sources: 'any' | 'without_receipt' },
 ): Promise<string | null> {
   if (wanted.stockKeyIds.length === 0) {
     return null;
@@ -280,7 +294,7 @@ export async function findUnpassedRequestNumberOnKeys(
     .where(
       and(
         openRequestOnKeys(wanted),
-        wanted.sources === 'any' ? undefined : isNull(inspectionRequest.sourceId),
+        wanted.sources === 'any' ? undefined : HAS_NO_RECEIPT,
         or(ne(inspectionRequest.state, JUDGED_STATE), failedOnKeys(tx, wanted.stockKeyIds)),
       ),
     )

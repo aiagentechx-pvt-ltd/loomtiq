@@ -1,6 +1,6 @@
-import { and, asc, eq, gt, ilike, inArray, lte, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, gt, ilike, inArray, lte, ne, or, sql, type SQL } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
-import { inspection, inspectionRequest } from './schema';
+import { inspection, inspectionRequest, PRODUCTION_OUTPUT_SOURCE } from './schema';
 
 export type RequestRecord = typeof inspectionRequest.$inferSelect;
 
@@ -60,6 +60,7 @@ function filterConditions(tx: AppDatabase, filter: RequestFilter): SQL[] {
     conditions.push(sql`false`);
   }
   if (filter.receiptModule !== undefined) {
+    conditions.push(ne(inspectionRequest.source, PRODUCTION_OUTPUT_SOURCE));
     conditions.push(eq(inspectionRequest.sourceModule, filter.receiptModule));
   }
   if (filter.receiptType !== undefined) {
