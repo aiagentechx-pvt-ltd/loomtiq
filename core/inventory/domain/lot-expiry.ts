@@ -23,7 +23,7 @@ export type LotInflow =
   | { readonly kind: 'production' };
 
 /** The business date a life span after `date`. A month is a calendar month. */
-export function addLifeSpan(date: string, span: LifeSpan): string {
+function addLifeSpan(date: string, span: LifeSpan): string {
   return span.unit === 'month'
     ? addMonthsToBusinessDate(date, span.amount)
     : addDaysToBusinessDate(date, span.amount);
