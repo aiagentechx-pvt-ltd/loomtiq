@@ -1,10 +1,15 @@
 import type { HandlingUnitView } from '@loomtiq/contracts';
 import { Button, quantityText } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
-import { heldLinesOf, sumQuantities, unitKey } from './use-create-dispatch';
+import { ExpiryCell } from './expiry-cell';
+import type { PickFacts, PickFactsById } from './pick-order';
+import { sumQuantities, unitKey } from './use-create-dispatch';
+import { heldLinesOf } from './use-scanned-units';
 
 export interface DispatchUnitsTableProps {
   units: readonly HandlingUnitView[];
+  /** What the pick order says of a unit, by its id. With none, the table has no expiry column. */
+  pickFacts: PickFactsById;
   /** The server's words for a refused unit, by `unitKey`. */
   refused: Readonly<Record<string, string>>;
   isLocked: boolean;
@@ -13,11 +18,15 @@ export interface DispatchUnitsTableProps {
 
 function UnitRow({
   unit,
+  hasExpiry,
+  facts,
   refusedWords,
   isLocked,
   onRemove,
 }: {
   unit: HandlingUnitView;
+  hasExpiry: boolean;
+  facts: PickFacts | undefined;
   refusedWords: string | undefined;
   isLocked: boolean;
   onRemove: DispatchUnitsTableProps['onRemove'];
@@ -39,6 +48,11 @@ function UnitRow({
       <td>{items.join(', ')}</td>
       <td className="lq-qty">{pieces.map(quantityText).join(', ')}</td>
       <td>{unit.location?.code ?? '—'}</td>
+      {hasExpiry ? (
+        <td>
+          <ExpiryCell facts={facts} isPicked />
+        </td>
+      ) : null}
       <td>
         <Button
           disabled={isLocked}
@@ -57,11 +71,13 @@ function UnitRow({
 /** The units on the dispatch: each goes whole, with everything it holds. */
 export function DispatchUnitsTable({
   units,
+  pickFacts,
   refused,
   isLocked,
   onRemove,
 }: DispatchUnitsTableProps) {
   const t = useMessages();
+  const hasExpiry = pickFacts.size > 0;
   const totalPieces = sumQuantities(units.flatMap(heldLinesOf).map((line) => line.onHand));
   return (
     <table className="lq-plan-table" aria-label={t('shipping.form.unit.table')}>
@@ -73,6 +89,7 @@ export function DispatchUnitsTable({
             {t('shipping.form.column.pieces')}
           </th>
           <th scope="col">{t('shipping.form.column.place')}</th>
+          {hasExpiry ? <th scope="col">{t('shipping.form.column.expiry')}</th> : null}
           <th scope="col">
             <span className="lq-sr-only">{t('shipping.form.unit.remove')}</span>
           </th>
@@ -83,6 +100,8 @@ export function DispatchUnitsTable({
           <UnitRow
             key={unit.id}
             unit={unit}
+            hasExpiry={hasExpiry}
+            facts={pickFacts.get(unit.id)}
             refusedWords={refused[unitKey(unit.id)]}
             isLocked={isLocked}
             onRemove={onRemove}
@@ -95,6 +114,7 @@ export function DispatchUnitsTable({
           <td />
           <td className="lq-qty">{totalPieces.map(quantityText).join(', ')}</td>
           <td />
+          {hasExpiry ? <td /> : null}
           <td />
         </tr>
       </tfoot>

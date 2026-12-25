@@ -15,13 +15,16 @@ import {
 } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import { asUser, useTestDatabase } from '@loomtiq/testing';
-import { WriteError } from '@loomtiq/write';
+import { executeCommand, WriteError, type CommandDefinition } from '@loomtiq/write';
+import { z } from 'zod';
 import { httpWriteFailure } from '../../api/write-error.filter';
 import { movement } from '../../infra/schema';
-import { allocationPorts } from './allocation-fixtures';
+import { cancelMaterialRequestCommand, PRODUCTION_ORDER_DOCUMENT_TYPE } from '../../index';
+import { allocate, allocationPorts, raise, receive, reservedAt } from './allocation-fixtures';
 import { connectedDecimals } from './entry-commands-fixture';
 import {
   branchId,
+  callerOf,
   clerk,
   ports,
   receiveStockAt,
@@ -249,6 +252,93 @@ describe('MRI-T13 material request routes', () => {
     );
     expect(reused.status).toBe(409);
     expect(reused.body.code).toBe(inventoryCommandErrors.idempotencyConflict.code);
+  });
+
+  /** A request that serves a production order, with 4 kg of stock held for it. */
+  async function heldOrderRequest() {
+    const itemId = await seedItem({ unit: 'KGM' });
+    const stockKeyId = await receive(itemId, '10');
+    const { requestId, lineIds } = await raise([{ itemId, value: '4' }], {
+      type: PRODUCTION_ORDER_DOCUMENT_TYPE,
+      id: uuidv7(),
+      code: 'PO-1',
+    });
+    await allocate(lineIds);
+    return { requestId, stockKeyId };
+  }
+
+  const cancelBody = (materialRequestId: string, expectedVersion = 1) => ({
+    commandId: uuidv7(),
+    businessDate: BUSINESS_DATE,
+    materialRequestId,
+    expectedVersion,
+    reasonCode: 'no_longer_needed',
+  });
+
+  const storedState = async (requestId: string) =>
+    materialRequestSchema.parse((await requests().one(request(), requestId)).data).state;
+
+  it.each([
+    { read: 'the current', expectedVersion: 1 },
+    { read: 'a wrong', expectedVersion: 7 },
+  ])(
+    '#1852 TC5 refuses the store that cancels the request of a production order at $read version',
+    async ({ expectedVersion }) => {
+      const held = await heldOrderRequest();
+
+      const failure = await failureOf(
+        requests().cancel(request(), cancelBody(held.requestId, expectedVersion)),
+      );
+
+      expect(failure.body.fields).toEqual([
+        {
+          field: 'materialRequestId',
+          message: 'source_document_not_allowed (production_order)',
+        },
+      ]);
+      expect(await storedState(held.requestId)).toBe('open');
+      expect(await reservedAt(database, held.stockKeyId)).toBe('4.000000');
+    },
+  );
+
+  it('#1852 TC5 lets the module that owns the production order cancel its request in a nested command', async () => {
+    const held = await heldOrderRequest();
+    const cancelOrder: CommandDefinition<{ commandId: string }, { commandId: string }> = {
+      module: 'peer',
+      name: 'cancel_order',
+      permission: { kind: 'authenticated' },
+      schema: z.object({ commandId: z.uuid() }),
+      commandId: (input) => input.commandId,
+      resultSchema: z.object({ commandId: z.uuid() }),
+      handle: async ({ input, executeNested }) => {
+        await executeNested(
+          cancelMaterialRequestCommand({
+            branchId: branchId(),
+            ownDocumentType: PRODUCTION_ORDER_DOCUMENT_TYPE,
+          }),
+          cancelBody(held.requestId),
+        );
+        const auditedRows = [
+          {
+            entity: 'peer',
+            entityId: input.commandId,
+            action: 'update' as const,
+            branchId: branchId(),
+            fields: [{ field: 'state', before: 'planned', after: 'cancelled' }],
+          },
+        ];
+        return { result: input, auditedRows };
+      },
+    };
+
+    await executeCommand(
+      await callerOf(clerk(), new Set(['inventory.material-request.cancel'])),
+      cancelOrder,
+      { commandId: uuidv7() },
+    );
+
+    expect(await storedState(held.requestId)).toBe('cancelled');
+    expect(await reservedAt(database, held.stockKeyId)).toBe('0.000000');
   });
 
   it('MRI-T13 TC4 refuses the board and the summary with a clear error when the host gave no business date', async () => {

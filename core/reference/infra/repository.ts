@@ -512,6 +512,7 @@ export async function findUnitByCode(tx: AppDatabase, code: string): Promise<Uni
 }
 
 export interface UnitCodeRow {
+  id: string;
   code: string;
   standardCode: string;
   active: boolean;
@@ -524,6 +525,7 @@ export async function findUnitsByCodes(
 ): Promise<UnitCodeRow[]> {
   return tx
     .select({
+      id: unitOfMeasure.id,
       code: unitOfMeasure.code,
       standardCode: unitOfMeasure.standardCode,
       active: unitOfMeasure.active,

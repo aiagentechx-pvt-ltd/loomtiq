@@ -85,6 +85,9 @@ describe('route catalogue', () => {
       'master-data.organisation.view',
       'master-data.company.view',
       'master-data.branch.view',
+      'master-data.item.view',
+      'master-data.item.view',
+      'master-data.item.save',
       'workforce.employee.view',
       'access.users.view',
       'access.users.view',
@@ -147,6 +150,9 @@ describe('route catalogue', () => {
         'connectors/mapping/*',
         'connectors/runs',
         'connectors/reconciliation',
+        'master-data/items',
+        'master-data/items/*',
+        'master-data/items/import',
       ].includes(item.path),
     )) {
       await expect(route.lazy()).resolves.toMatchObject({

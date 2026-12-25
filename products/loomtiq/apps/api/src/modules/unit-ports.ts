@@ -1,7 +1,14 @@
 import { entryDecimalsLimits, type EntryDecimalsLimit } from '@loomtiq/integration';
 import type { EntryDecimals, InventoryHttpPorts } from '@loomtiq/inventory';
+import type { ItemAdminDeps } from '@loomtiq/master-data';
 import type { PurchasingPorts } from '@loomtiq/purchasing';
 import { readUnitsByCodes } from '@loomtiq/reference';
+
+/** The active units of the codes asked, for an item file. A retired unit is left out, as an unknown one is. */
+export const readActiveUnitsByCodes: ItemAdminDeps['unitsByCodes'] = async (tx, codes) => {
+  const units = await readUnitsByCodes(tx, codes);
+  return new Map([...units].filter(([, unit]) => unit.active));
+};
 
 /** What the external system a branch is connected to allows for each unit code asked. */
 export const readEntryDecimals: PurchasingPorts['entryDecimals'] = (tx, asked) =>
