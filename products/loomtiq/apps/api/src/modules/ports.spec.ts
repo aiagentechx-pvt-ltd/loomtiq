@@ -1,8 +1,14 @@
-import { dispatchErrors, inventoryCommandErrors, stockCountErrors } from '@loomtiq/contracts';
+import {
+  dispatchErrors,
+  inventoryCommandErrors,
+  shelfLifeErrors,
+  stockCountErrors,
+} from '@loomtiq/contracts';
 import {
   changeStatusCommand,
   checkTrackingPack,
   describeHandlingUnits,
+  describeStockLife,
   InventoryRefusal,
   lockStockToChangeStatus,
   lockStockToShip,
@@ -36,6 +42,7 @@ import {
   loadTrackingDefinitions,
 } from './pack-source';
 import { buildModulePorts } from './ports';
+import { shippingPorts } from './shipping-ports';
 import { readEntryDecimalsOrUnitList } from './unit-ports';
 import type { FloorPushEvent } from '../push/floor-push';
 
@@ -821,6 +828,49 @@ describe('FGD-T14 shipping ports', () => {
     expect(body).toMatchObject({ code: dispatchErrors.dispatchPlaceCounting.code });
     expect(body?.fields?.[0]?.message).toContain('count CNT-00001 freezes place FG-01');
   });
+
+  it('#1557 TC1 a nested expired lot reaches the guard as stock_expired on the dispatch, with inventory detail', async () => {
+    const ports = shippingPortsOf();
+    const expired = new InventoryRefusal(
+      shelfLifeErrors.stockExpired.code,
+      'lines.0.handlingUnitId',
+      shelfLifeErrors.stockExpired.message,
+      'L-1, 2026-12-24',
+    );
+
+    const failure = await ports.shipping
+      .shipUnits({
+        executeNested: refusingWith(expired) as never,
+        branchId,
+        companyId,
+        command: shipUnitsBody as never,
+      })
+      .catch((error: unknown) => error);
+
+    const body = failure instanceof ShippingRefusal ? failure.toBody() : null;
+    expect(body).toMatchObject({
+      code: shelfLifeErrors.stockExpired.code,
+      fields: [{ field: 'dispatchId', message: expect.stringContaining('L-1, 2026-12-24') }],
+    });
+  });
+
+  it('#1557 TC4 the life of stock comes from inventory', () => {
+    expect(shippingPortsOf().shipping.describeStockLife).toBe(describeStockLife);
+  });
+
+  it.each([{ dispatchMinimumLife: null }, { dispatchMinimumLife: { amount: 6, unit: 'month' } }])(
+    '#1557 TC3 the least life at dispatch is the one the settings give the branch: $dispatchMinimumLife',
+    async ({ dispatchMinimumLife }) => {
+      const asked = { tenantId: 'tenant_a', branchId, at: new Date('2026-12-25T00:00:00Z') };
+      const readRules = vi
+        .fn()
+        .mockResolvedValue({ receiptShortLife: 'warn', dispatchMinimumLife });
+      const ports = shippingPorts({} as never, readRules);
+
+      expect(await ports.dispatchMinimumLife({} as never, asked)).toEqual(dispatchMinimumLife);
+      expect(readRules).toHaveBeenCalledWith({}, asked);
+    },
+  );
 
   it('FGD-T14 TC2 every other nested failure passes through unchanged', async () => {
     const ports = shippingPortsOf();

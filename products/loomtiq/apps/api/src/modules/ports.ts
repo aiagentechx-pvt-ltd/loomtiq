@@ -162,7 +162,7 @@ export function buildModulePorts(input: ModulePortsInput): ModulePorts {
     purchasing,
     gate: gatePorts(input.floorPush),
     quality,
-    shipping: shippingPorts(inventory),
+    shipping: shippingPorts(inventory, shelfLifeRulesPort(settings)),
     labelling: labellingPorts({ ...input.labelling, edition }, purchasing),
     itemListeners,
     settings,
