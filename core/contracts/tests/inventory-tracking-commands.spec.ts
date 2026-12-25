@@ -6,8 +6,11 @@ import {
   lotInputSchema,
 } from '../src/inventory-commands';
 import {
+  lifeSpanLimits,
   recordAttributesCommandSchema,
   setTrackingDimensionsSchema,
+  shelfLifeErrors,
+  trackingDimensionsResultSchema,
   trackingErrors,
   trackingMessages,
 } from '../src/inventory-tracking-commands';
@@ -170,5 +173,64 @@ describe('inventory tracking contracts', () => {
     const inventoryCodes = Object.values(inventoryCommandErrors).map((entry) => entry.code);
     const allCodes = [...trackingCodes, ...inventoryCodes];
     expect(new Set(allCodes).size).toBe(allCodes.length);
+  });
+});
+
+describe('shelf life on the tracking policy', () => {
+  const lotTrackedPolicy = {
+    commandId: id,
+    itemId: id,
+    lotTracked: true,
+    expiryRequired: false,
+    handlingUnitTracked: false,
+  };
+  const twoYears = { amount: 24, unit: 'month' as const };
+  const lifeFields = ['shelfLife', 'receiptMinimumLife', 'dispatchMinimumLife'] as const;
+
+  it('#1540 TC1 parses a command without the life fields as sent, and a result without them reads null', () => {
+    expect(setTrackingDimensionsSchema.parse(lotTrackedPolicy)).toEqual(lotTrackedPolicy);
+    expect(trackingDimensionsResultSchema.parse(lotTrackedPolicy)).toEqual({
+      ...lotTrackedPolicy,
+      shelfLife: null,
+      receiptMinimumLife: null,
+      dispatchMinimumLife: null,
+    });
+  });
+
+  it.each(lifeFields)(
+    '#1540 TC2 takes days or months in %s and refuses any other life',
+    (field) => {
+      const policyWith = (life: unknown) =>
+        setTrackingDimensionsSchema.safeParse({ ...lotTrackedPolicy, [field]: life });
+
+      expect(policyWith(twoYears).success).toBe(true);
+      expect(policyWith({ amount: lifeSpanLimits.amountMax, unit: 'day' }).success).toBe(true);
+
+      for (const amount of [0, -1, 1.5, '6', lifeSpanLimits.amountMax + 1]) {
+        expect(issuePaths(policyWith({ amount, unit: 'day' })), `amount ${amount}`).toEqual([
+          `${field}.amount`,
+        ]);
+      }
+      expect(issuePaths(policyWith({ amount: 1, unit: 'year' }))).toEqual([`${field}.unit`]);
+    },
+  );
+
+  it.each(lifeFields)('#1540 TC3 refuses %s on an item that is not tracked by lot', (field) => {
+    const untracked = { ...lotTrackedPolicy, lotTracked: false };
+    const refused = setTrackingDimensionsSchema.safeParse({ ...untracked, [field]: twoYears });
+
+    expect(issuePaths(refused)).toEqual([field]);
+    expect(issueMessages(refused)).toEqual([trackingMessages.lifeNeedsLot]);
+    expect(setTrackingDimensionsSchema.safeParse({ ...untracked, [field]: null }).success).toBe(
+      true,
+    );
+  });
+
+  it('#1540 TC5 names each shelf-life refusal with its own code', () => {
+    expect(Object.values(shelfLifeErrors).map((refusal) => refusal.code)).toEqual([
+      'stock_expired',
+      'receipt_life_too_short',
+      'dispatch_life_too_short',
+    ]);
   });
 });

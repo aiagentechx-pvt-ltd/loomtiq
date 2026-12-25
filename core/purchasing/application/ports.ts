@@ -115,6 +115,14 @@ export interface PurchasingPorts {
     tx: AppDatabase,
     expectedReceiptIds: readonly string[],
   ) => Promise<ReadonlyMap<string, GateArrival>>;
+  /**
+   * For each item id asked, whether it is tracked by lot. Inventory refuses a tracked item
+   * without a lot and any other item with one, so it is required: a host cannot leave it out unnoticed.
+   */
+  readonly itemsTrackedByLot: (
+    tx: AppDatabase,
+    itemIds: readonly string[],
+  ) => Promise<ReadonlyMap<string, boolean>>;
   readonly receiveStock: (call: CrossModuleCall<ReceiveCommand>) => Promise<ReceiveResult>;
   readonly createInspectionRequest: (
     call: CrossModuleCall<CreateInspectionRequestInput>,

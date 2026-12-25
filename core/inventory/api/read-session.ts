@@ -8,8 +8,13 @@ export function readerOf(principal: SignedIn, deps: InventoryDeps): InventoryRea
   return { db: deps.db, auth: principal.auth, resolver: deps.resolver };
 }
 
-export function readPortsOf(deps: InventoryDeps): InventoryReadPorts {
-  return { unitCodes: deps.ports.unitCodes, stockStates: deps.ports.stockStates };
+/** An optional port missing here is off on every read that uses these ports, in silence. */
+export function readPortsOf(deps: { readonly ports: InventoryReadPorts }): InventoryReadPorts {
+  return {
+    unitCodes: deps.ports.unitCodes,
+    stockStates: deps.ports.stockStates,
+    ...(deps.ports.shelfLifeRules && { shelfLifeRules: deps.ports.shelfLifeRules }),
+  };
 }
 
 /** The active branch's business date, read before a read's own transaction starts. */
