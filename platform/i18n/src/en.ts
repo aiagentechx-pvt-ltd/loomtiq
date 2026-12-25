@@ -207,7 +207,7 @@ export const en = {
   'shell.signIn.wrong.description': 'Check both and try again.',
   'shell.signIn.inactive.title': 'Your access is not active',
   'shell.signIn.inactive.description': 'Contact the support desk to have it restored.',
-  'shell.signIn.timedOut.title': 'Signed out after 5 minutes without activity',
+  'shell.signIn.timedOut.title': 'Signed out after a time without activity',
   'shell.signIn.timedOut.description':
     'Unsaved work is kept as a draft where the screen supports it.',
   'shell.signIn.elsewhere.title': 'Signed out on this device',
