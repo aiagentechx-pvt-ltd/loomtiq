@@ -1,45 +1,16 @@
 import { z } from 'zod';
 import { SignInError, SignInErrorCode } from '../sign-in/sign-in-error';
 import { withTimeLimit } from '../time-limit';
+import { FieldApiError, FieldApiErrorKind } from './field-api-error';
+import {
+  createFileUpload,
+  UPLOAD_TIMEOUT_MS,
+  type BytesRequest,
+  type FieldFile,
+  type UploadRules,
+} from './file-upload';
 
-export const FieldApiErrorKind = {
-  unreachable: 'unreachable',
-  signedOut: 'signed-out',
-  forbidden: 'forbidden',
-  notFound: 'not-found',
-  refused: 'refused',
-  failed: 'failed',
-} as const;
-
-export type FieldApiErrorKind = (typeof FieldApiErrorKind)[keyof typeof FieldApiErrorKind];
-
-export interface FieldApiErrorDetails {
-  status?: number;
-  /** The stable refusal code of a 422, such as `route_not_allowed`. */
-  code?: string;
-  /** The first field a 422 names. */
-  field?: string;
-  /** The message of that field: for a 400 it is the sentence to show, the top message being general. */
-  fieldMessage?: string;
-}
-
-export class FieldApiError extends Error {
-  readonly kind: FieldApiErrorKind;
-  readonly status: number | undefined;
-  readonly code: string | undefined;
-  readonly field: string | undefined;
-  readonly fieldMessage: string | undefined;
-
-  constructor(kind: FieldApiErrorKind, message: string, details: FieldApiErrorDetails = {}) {
-    super(message);
-    this.name = 'FieldApiError';
-    this.kind = kind;
-    this.status = details.status;
-    this.code = details.code;
-    this.field = details.field;
-    this.fieldMessage = details.fieldMessage;
-  }
-}
+export { FieldApiError, FieldApiErrorKind };
 
 const HTTP_UNAUTHORIZED = 401;
 const HTTP_FORBIDDEN = 403;
@@ -59,6 +30,10 @@ const RETRYABLE_CONFLICT_CODE = 'write_conflict_retry';
 export const READ_TIMEOUT_MS = 15_000;
 /** A command that is not answered by now has an unknown outcome: the screen retries it with the same command id. */
 export const COMMAND_TIMEOUT_MS = 30_000;
+
+const JSON_HEADERS = { 'content-type': 'application/json' };
+/** The path of the bytes carries a token that allows the upload, so no error may name it. */
+const UPLOAD_NAME = 'the file upload';
 
 const envelopeSchema = z.object({ ['data']: z.unknown() });
 const refusalSchema = z.object({
@@ -80,23 +55,30 @@ export interface FieldApi {
   read<T>(path: string, schema: z.ZodType<T>): Promise<T>;
   /** POST `body` as JSON to `path`, unwrap `{ data }` and parse it with `schema`. */
   send<T>(path: string, body: unknown, schema: z.ZodType<T>): Promise<T>;
+  /**
+   * Uploads a file and returns the finished upload, parsed with the rules' `schema`. After a failure,
+   * send the same file object again: an upload that arrived is finished, not repeated.
+   */
+  upload<T>(file: FieldFile, rules: UploadRules<T>): Promise<T>;
 }
 
 export function createFieldApi(input: FieldApiInput): FieldApi {
+  const send: FieldApi['send'] = (path, body, schema) =>
+    request(
+      input,
+      {
+        path,
+        method: 'POST',
+        body: JSON.stringify(body),
+        timeoutMs: COMMAND_TIMEOUT_MS,
+      },
+      schema,
+    );
   return {
     read: (path, schema) =>
       request(input, { path, method: 'GET', timeoutMs: READ_TIMEOUT_MS }, schema),
-    send: (path, body, schema) =>
-      request(
-        input,
-        {
-          path,
-          method: 'POST',
-          body: JSON.stringify(body),
-          timeoutMs: COMMAND_TIMEOUT_MS,
-        },
-        schema,
-      ),
+    send,
+    upload: createFileUpload({ send, sendBytes: (request) => sendBytes(input, request) }),
   };
 }
 
@@ -105,6 +87,72 @@ interface RequestOptions {
   method: string;
   body?: string;
   timeoutMs: number;
+}
+
+/** One request to our own API, with the person's token. */
+interface ApiCall {
+  path: string;
+  /** How an error names the request; the path when absent. */
+  name?: string;
+  method: string;
+  body?: string | Uint8Array<ArrayBuffer>;
+  headers?: Record<string, string>;
+  signal: AbortSignal;
+}
+
+/** The ticket's address is a path when our own API stores the bytes; a file store has a full address. */
+function sendBytes(input: FieldApiInput, request: BytesRequest): Promise<void> {
+  return request.url.startsWith('/') ? sendToApi(input, request) : sendToFileStore(input, request);
+}
+
+function sendToApi(input: FieldApiInput, request: BytesRequest): Promise<void> {
+  const { url: path, method, headers, bytes } = request;
+  return withTimeLimit(
+    UPLOAD_TIMEOUT_MS,
+    async (signal) => {
+      const response = await call(input, {
+        path,
+        name: UPLOAD_NAME,
+        method,
+        headers,
+        body: bytes,
+        signal,
+      });
+      if (!response.ok) {
+        throw await failureOf(UPLOAD_NAME, response);
+      }
+    },
+    () => new FieldApiError(FieldApiErrorKind.unreachable, 'The file was not sent in time.'),
+  );
+}
+
+/**
+ * The address itself allows the upload, so the person's token never goes to the store. Its failures
+ * are `failed`: the API may be reachable, and a 403 of the store says nothing about the person.
+ */
+function sendToFileStore(input: FieldApiInput, request: BytesRequest): Promise<void> {
+  const { url, method, headers, bytes } = request;
+  const fetchImpl = input.fetchImpl ?? fetch;
+  const storeFailed = (reason: string, status?: number) =>
+    new FieldApiError(FieldApiErrorKind.failed, `The file was not stored: ${reason}.`, { status });
+  return withTimeLimit(
+    UPLOAD_TIMEOUT_MS,
+    async (signal) => {
+      const response = await fetchImpl(url, {
+        method,
+        headers,
+        body: bytes,
+        signal,
+        credentials: 'omit',
+      }).catch(() => {
+        throw storeFailed('the file store could not be reached');
+      });
+      if (!response.ok) {
+        throw storeFailed(`status ${response.status}`, response.status);
+      }
+    },
+    () => storeFailed(`no answer within ${UPLOAD_TIMEOUT_MS} ms`),
+  );
 }
 
 async function request<T>(
@@ -148,31 +196,25 @@ async function tokenFor(input: FieldApiInput, path: string): Promise<string> {
   }
 }
 
-async function call(
-  input: FieldApiInput,
-  options: RequestOptions & { signal: AbortSignal },
-): Promise<Response> {
-  const { path, method, body, signal } = options;
+async function call(input: FieldApiInput, options: ApiCall): Promise<Response> {
+  const { path, name = path, method, body, headers = JSON_HEADERS, signal } = options;
   const fetchImpl = input.fetchImpl ?? fetch;
-  const token = await tokenFor(input, path);
+  const token = await tokenFor(input, name);
   // The caller has already been told the outcome is unknown, so a late token must not send the command.
   if (signal.aborted) {
-    throw new FieldApiError(FieldApiErrorKind.unreachable, `The time limit of ${path} ran out.`);
+    throw new FieldApiError(FieldApiErrorKind.unreachable, `The time limit of ${name} ran out.`);
   }
   try {
     return await fetchImpl(`${input.apiBaseUrl}${path}`, {
       method,
       body,
       signal,
-      headers: {
-        authorization: `Bearer ${token}`,
-        'content-type': 'application/json',
-      },
+      headers: { ...headers, authorization: `Bearer ${token}` },
     });
   } catch {
     throw new FieldApiError(
       FieldApiErrorKind.unreachable,
-      `The server could not be reached for ${path}.`,
+      `The server could not be reached for ${name}.`,
     );
   }
 }
