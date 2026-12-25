@@ -8,7 +8,7 @@ import {
 import type { WriteFailureBody } from '@loomtiq/write/envelope';
 
 export interface PackageCommandState<Command> {
-  /** Why the last command was not saved, with the package it belongs to. */
+  /** Why the last command was not saved, or was saved but could not be shown, with its package. */
   failed: { packageId: string; message: string } | null;
   /** The command whose result is not known. Until it is, no other package can be sent one. */
   held: Command | null;
@@ -24,7 +24,8 @@ interface PackageCommandArgs<Command, Saved> {
   /** Where the held command is kept in the browser; undefined until there is a draft. */
   place: CommandPlace<Command> | undefined;
   post: (command: Command) => Promise<Saved | Refused>;
-  onSaved: (command: Command, saved: Saved) => void;
+  /** The command counts as running until this is done. */
+  onSaved: (command: Command, saved: Saved) => void | Promise<void>;
 }
 
 /** Sends one command about one package of the receipt, and holds it while its result is not known. */
@@ -54,7 +55,7 @@ export function usePackageCommand<
       }
       setFailed(null);
       ids.finish();
-      onSaved(command, answer);
+      await onSaved(command, answer);
       return true;
     } catch (error) {
       setFailed({ packageId, message: notJudgedWords(error) });

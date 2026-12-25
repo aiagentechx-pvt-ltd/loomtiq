@@ -36,7 +36,8 @@ type PackagesState =
       kind: 'ready';
       packages: ReceivedPackages;
       reasons: PackageWeightReasons['rows'];
-      issueReasons: PackageIssueReasons['rows'];
+      /** Null when they could not be read: the packages can still be weighed. */
+      issueReasons: PackageIssueReasons['rows'] | null;
     };
 
 const matchesFilter = {
@@ -61,13 +62,18 @@ function usePackages(
     Promise.all([
       api.receivedPackages(goodsReceiptId),
       api.packageWeightReasons(),
-      api.packageIssueReasons(),
+      api.packageIssueReasons().catch(() => null),
     ]).then(
       ([packages, reasons, issueReasons]) => {
         if (stale) return;
         setState(
           packages
-            ? { kind: 'ready', packages, reasons: reasons.rows, issueReasons: issueReasons.rows }
+            ? {
+                kind: 'ready',
+                packages,
+                reasons: reasons.rows,
+                issueReasons: issueReasons?.rows ?? null,
+              }
             : { kind: 'failed' },
         );
       },
@@ -98,7 +104,7 @@ export interface ReceivedPackagesView {
 }
 
 /**
- * The receipt's packages with the filter, the scan and the weighing, so one screen can draw the
+ * The receipt's packages with the filter, the scan, the weighing and the flagging, so one screen can draw the
  * scan box and the package table in different places. Reads nothing until there is a draft.
  */
 export function useReceivedPackages(args: {

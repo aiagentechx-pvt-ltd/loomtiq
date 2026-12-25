@@ -35,12 +35,12 @@ export function useWeighPackage(args: WeighPackageArgs): WeighPackage {
   const { api, goodsReceiptId, rows, onRecorded } = args;
   const { timeZone } = useBranchClock();
   const [last, setLast] = useState<WeighPackage['last']>(null);
-  const { failed, held, offer, isBusy, dropOffer, sendHeld, ...weighing } = usePackageCommand({
+  const { sendCommand, commandIdFor, ...command } = usePackageCommand({
     place:
       goodsReceiptId === null
         ? undefined
         : { place: `purchasing.weighing:${goodsReceiptId}`, schema: recordPackageWeightSchema },
-    post: (command: RecordPackageWeightInput) => api.recordPackageWeight(command),
+    post: (weighing: RecordPackageWeightInput) => api.recordPackageWeight(weighing),
     onSaved: ({ packageId }, saved) => {
       const weighed = rows.find((row) => row.packageId === packageId);
       // A held weighing can be sent again before the packages have loaded.
@@ -51,6 +51,8 @@ export function useWeighPackage(args: WeighPackageArgs): WeighPackage {
     },
   });
 
+  const { failed, held, offer, isBusy, dropOffer, sendHeld } = command;
+
   async function weigh(row: ReceivedPackageRow, typedWeight: string, reasonCode: string | null) {
     if (held !== null) {
       return sendHeld();
@@ -60,8 +62,8 @@ export function useWeighPackage(args: WeighPackageArgs): WeighPackage {
     if (goodsReceiptId === null || declared === null || weight === '') {
       return false;
     }
-    return weighing.sendCommand({
-      commandId: weighing.commandIdFor(`${row.packageId}:${weight}:${reasonCode ?? ''}`),
+    return sendCommand({
+      commandId: commandIdFor(`${row.packageId}:${weight}:${reasonCode ?? ''}`),
       businessDate: branchPlainDate(new Date(), timeZone),
       goodsReceiptId,
       packageId: row.packageId,

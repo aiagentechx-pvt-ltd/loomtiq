@@ -3654,7 +3654,11 @@ export const en = {
   'purchasing.packageIssue.notAvailable':
     'No package issue reasons are set up, so a package cannot be flagged.',
   'purchasing.packageIssue.savedNotShown':
-    'The issue is saved, but this page could not show it. Reload the page.',
+    'The issue is saved, but this page could not show it yet. Save the draft to see it.',
+  'purchasing.packageIssue.reasonsFailed':
+    'The package issue reasons could not be loaded, so a package cannot be flagged now.',
+  'purchasing.packageIssue.heldBeforeReview':
+    'Send the package issue again first: its result is not known.',
   'purchasing.packages.confirmRefused':
     'Give a reason for each package beyond tolerance before confirming: {packages}.',
   'purchasing.history.purchaseOrder': 'Purchase order history',

@@ -28,14 +28,14 @@ export interface PackageIssueListProps {
   /** False once the receipt is confirmed: its issues are shown and no more are taken. */
   editable: boolean;
   /** The id of the line that says why no package can be flagged; undefined when one can. */
-  turnedOffReasonId: string | undefined;
+  turnedOffNoteId: string | undefined;
   flagging: FlagPackageIssue;
 }
 
 /** The issues flagged on one package, and the action that flags another. */
 export function PackageIssueList(props: PackageIssueListProps) {
   const t = useMessages();
-  const { row, flagging, turnedOffReasonId } = props;
+  const { row, flagging, turnedOffNoteId } = props;
   const { held, failed, openPackageId } = flagging;
   const isHeldElsewhere = held !== null && held.packageId !== row.packageId;
   const failure = openPackageId === null && failed?.packageId === row.packageId ? failed : null;
@@ -47,9 +47,9 @@ export function PackageIssueList(props: PackageIssueListProps) {
       {props.editable ? (
         <Button
           size="small"
-          disabled={turnedOffReasonId !== undefined || isHeldElsewhere}
+          disabled={turnedOffNoteId !== undefined || isHeldElsewhere || flagging.isBusy}
           aria-label={t('purchasing.packageIssue.flagOn', { code: row.packageCode })}
-          aria-describedby={turnedOffReasonId}
+          aria-describedby={turnedOffNoteId}
           onClick={() => flagging.openDialog(row.packageId)}
         >
           {t('purchasing.packageIssue.flag')}
