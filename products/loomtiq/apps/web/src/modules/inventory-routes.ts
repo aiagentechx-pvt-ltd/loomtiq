@@ -1,7 +1,7 @@
 import type { WebRoute } from './registry';
 
 // registry.ts is at its max-lines limit; these inventory routes are listed here.
-export const movementRoutes: readonly WebRoute[] = [
+export const inventoryRoutes: readonly WebRoute[] = [
   {
     path: 'inventory/stock-health',
     permission: 'inventory.stock.view',

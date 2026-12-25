@@ -32,16 +32,20 @@ beforeEach(() => {
   session.menu = menuResponse([stockRight, stockCountRight]);
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 function OpenedAddress() {
   const { search } = useLocation();
   return <output aria-label="Address">{search}</output>;
 }
 
-function renderAt(address: string) {
+function renderAt(address: string, timeZone = 'UTC') {
   render(
-    <UiKitProvider timeZone="UTC">
+    <UiKitProvider timeZone={timeZone}>
       <MemoryRouter initialEntries={[address]}>
         <StockHealthPage />
         <OpenedAddress />
@@ -84,16 +88,6 @@ describe('stock health page', () => {
     },
   );
 
-  it('#1790 TC1 trying again after days that are offered no more takes them out of the address', async () => {
-    vi.spyOn(api, 'idleStock').mockRejectedValueOnce(new Error('not offered'));
-    renderAt('/inventory/stock-health?days=7');
-
-    await userEvent.click((await screen.findAllByRole('button', { name: 'Try again' }))[0]);
-
-    expect(await screen.findByText('No movement 90 days')).toBeInTheDocument();
-    expect(screen.getByLabelText('Address')).toBeEmptyDOMElement();
-  });
-
   it('#1790 TC2 a person who may not see stock is refused, and nothing is read', async () => {
     const stockAge = vi.spyOn(api, 'stockAge');
     session.menu = menuResponse([stockCountRight]);
@@ -107,8 +101,32 @@ describe('stock health page', () => {
   it('#1790 TC2 the menu has the page only for a person who may see stock', () => {
     expect(navigationLabels([stockRight])).toContain('Inventory / Stock health');
     expect(navigationLabels([stockCountRight])).not.toContain('Inventory / Stock health');
+  });
+
+  it('#1790 the page draws its own frame', () => {
     const route = webRoutes.find(({ path }) => path === 'inventory/stock-health');
     expect(route?.ownsFrame).toBe(true);
+  });
+
+  it('#1790 the file has the branch by name and the day at the branch', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-24T20:00:00Z') });
+    const saved = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:stock-health');
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    session.menu = {
+      ...menuResponse([stockRight]),
+      activeBranchId: 'branch-1',
+      branchOptions: [
+        { id: 'branch-1', code: 'P03', name: 'Unit P03', isDefault: true, division: null },
+      ],
+    };
+    renderAt('/inventory/stock-health', 'Asia/Kolkata');
+    await screen.findByText('No movement 90 days');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Export' }));
+
+    const file = saved.mock.lastCall?.[0];
+    const text = file instanceof Blob ? await file.text() : '';
+    expect(text).toContain('Branch,Unit P03\r\nBusiness date,2026-12-25\r\n');
   });
 
   it('#1790 TC2 the count accuracy needs the right to see stock counts', async () => {

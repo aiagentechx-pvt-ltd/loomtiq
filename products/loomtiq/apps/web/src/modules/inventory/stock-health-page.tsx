@@ -30,13 +30,9 @@ function useDaysParam() {
   // An address can hold anything. What is no number of days counts as none.
   const chosenDays = stockHealthDaysSchema.safeParse(Number(searchParams.get(daysParam))).data;
 
-  const changeDays = (days: number | undefined) => {
+  const changeDays = (days: number) => {
     const nextParams = new URLSearchParams(searchParams);
-    if (days === undefined) {
-      nextParams.delete(daysParam);
-    } else {
-      nextParams.set(daysParam, String(days));
-    }
+    nextParams.set(daysParam, String(days));
     setSearchParams(nextParams, { replace: true });
   };
   return { chosenDays, changeDays };
@@ -63,6 +59,7 @@ function StockHealthOfBranch({ menu }: { menu: MenuResponse }) {
       actions={
         <StockHealthActions
           health={health}
+          // The branch's id until its name has loaded; empty when the person works in no branch.
           branchName={branchId === null ? '' : branchName(menu, branchId)}
           businessDate={today}
         />
