@@ -22,6 +22,7 @@ import {
   type LabelTemplateEntry,
   type ReprintReasonEntry,
 } from '@loomtiq/labelling';
+import { extraLineReasonsPackSchema, type ProductionPorts } from '@loomtiq/production';
 import { unitInfo } from '@loomtiq/quantity';
 import {
   qualityPackTopics,
@@ -98,6 +99,7 @@ const LABEL_TEMPLATES_FILE = 'label-templates.json';
 const QUALITY_STANDARDS_FILE = 'standards.json';
 const QUALITY_DEFECTS_FILE = 'defects.json';
 const REPRINT_REASONS_FILE = 'label-reprint-reasons.json';
+const EXTRA_REASONS_FILE = 'production-extra-reasons.json';
 
 function labellingFile(fileName: string) {
   return { folder: 'labelling', fileName };
@@ -237,6 +239,14 @@ export function loadReprintReasons(
     readPackTopic(packRoot, labellingFile(REPRINT_REASONS_FILE), labelReprintReasonsPackSchema)
       ?.reasons ?? []
   );
+}
+
+/** The pack's reasons for a line beyond a recipe. A pack without the file has none, so every extra line is refused. */
+export function loadExtraLineReasons(
+  packRoot: string = DEFAULT_EDITION.industry.root,
+): ReturnType<Required<ProductionPorts>['extraReasons']> {
+  const file = { folder: 'production', fileName: EXTRA_REASONS_FILE };
+  return readPackTopic(packRoot, file, extraLineReasonsPackSchema)?.reasons ?? [];
 }
 
 /**

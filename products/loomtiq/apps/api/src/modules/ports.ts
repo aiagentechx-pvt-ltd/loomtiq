@@ -30,6 +30,7 @@ import {
   readPartiesByIds,
 } from '@loomtiq/master-data';
 import { companyIdOfBranch, readBranch, type OrgCaller } from '@loomtiq/org';
+import { noteRequestIssued, type ProductionPorts } from '@loomtiq/production';
 import {
   goodsReceiptSave,
   readExpectedReceiptsByIds,
@@ -70,6 +71,7 @@ import {
 import { loadPlaceZoneLabels } from './place-zone-labels';
 import { measuredAttributesPort } from './measured-attributes';
 import { labellingPorts, type LabellingHostInput } from './labelling-ports';
+import { productionPorts } from './production-ports';
 import { receivingFindingsPort } from './receiving-findings';
 import { shippingPorts } from './shipping-ports';
 import { readEntryDecimals, readEntryDecimalsOrUnitList } from './unit-ports';
@@ -102,6 +104,7 @@ export interface ModulePorts {
   readonly gate: GatePorts;
   readonly quality: QualityPorts;
   readonly shipping: ShippingPorts;
+  readonly production: ProductionPorts;
   readonly labelling: LabellingPorts;
   readonly itemListeners: ItemChangeListeners;
   readonly itemDefinitions: LoadedItemDefinitions;
@@ -162,6 +165,7 @@ export function buildModulePorts(input: ModulePortsInput): ModulePorts {
     gate: gatePorts(input.floorPush),
     quality,
     shipping: shippingPorts(inventory, shelfLifeRulesPort(settings)),
+    production: productionPorts(inventory, edition),
     labelling: labellingPorts({ ...input.labelling, edition }, purchasing),
     itemListeners,
     itemDefinitions: loadItemDefinitions(packRoot),
@@ -218,6 +222,7 @@ function inventoryPorts(setup: InventoryPortSetup): InventoryHttpPorts {
         ),
     }),
     confirmRelease,
+    requestIssued: noteRequestIssued,
     unitCodes: readUnitCodes,
     entryDecimals: readEntryDecimalsOrUnitList,
     companyOfBranch: companyIdOfBranch,

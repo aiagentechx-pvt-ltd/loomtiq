@@ -1,0 +1,243 @@
+import { addDecimal } from '@loomtiq/decimal';
+import type { AppDatabase } from '@loomtiq/db';
+import {
+  describeDocumentMovements,
+  describeHandlingUnits,
+  describeLots,
+  describeStockLife,
+  describeStockLines,
+  holdMaterialRequest,
+  issueAgainstRequestCommand,
+  issueHandlingUnitsToProductionCommand,
+  issueToProductionCommand,
+  issueUnitsAgainstRequestCommand,
+  lockStockToProduce,
+  productionReportCommand,
+  raiseMaterialRequestCommand,
+  readDocumentMovements,
+  readItemsTrackedByLot,
+  readLocationsByIds,
+  readMaterialRequestInTransaction,
+  readOpenHoldsOfRequest,
+  returnFromProductionCommand,
+  returnHandlingUnitsFromProductionCommand,
+  type InventoryHttpPorts,
+  type StockLineOfKey,
+} from '@loomtiq/inventory';
+import { readItemsByIds, readVariantsByIds } from '@loomtiq/master-data';
+import { companyIdOfBranch } from '@loomtiq/org';
+import type { ProductionPorts, StockRecord } from '@loomtiq/production';
+import { readUnitCodes } from '@loomtiq/reference';
+import type { Edition } from './edition';
+import { readInChunks } from './named-items';
+import { loadExtraLineReasons } from './pack-source';
+
+type Port<Name extends keyof ProductionPorts> = Required<ProductionPorts>[Name];
+
+function unitCodeOf(unitCodes: ReadonlyMap<string, string>, unitId: string): string {
+  const unitCode = unitCodes.get(unitId);
+  if (unitCode === undefined) {
+    throw new Error(`Unit ${unitId} was not found.`);
+  }
+  return unitCode;
+}
+
+const lookupItems: Port<'lookupItems'> = async (tx, ids) => {
+  const items = await readInChunks(tx, ids, readItemsByIds);
+  const unitCodes = await readUnitCodes(tx, [...new Set(items.map((item) => item.baseUnitId))]);
+  return new Map(
+    items.map(({ id, code, name, active, baseUnitId, baseDecimals }) => [
+      id,
+      { id, code, name, active, baseUnit: unitCodeOf(unitCodes, baseUnitId), baseDecimals },
+    ]),
+  );
+};
+
+const lookupVariants: Port<'lookupVariants'> = async (tx, ids) => {
+  const variants = await readInChunks(tx, ids, readVariantsByIds);
+  return new Map(
+    variants.map(({ id, itemId, code, label, active }) => [
+      id,
+      { id, itemId, code, label, active },
+    ]),
+  );
+};
+
+const lookupPlaces: Port<'lookupPlaces'> = async (tx, ids) => {
+  const places = await readLocationsByIds(tx, ids);
+  return new Map(
+    places.map(({ id, code, branchId, type: locationType, active }) => [
+      id,
+      { id, code, branchId, locationType, active },
+    ]),
+  );
+};
+
+const lookupHandlingUnits: Port<'lookupHandlingUnits'> = async (tx, unitIds) => {
+  const units = await describeHandlingUnits(tx, unitIds);
+  return new Map(
+    [...units].map(([id, { code, branchId, place, contents }]) => [
+      id,
+      {
+        id,
+        code,
+        branchId,
+        placeId: place?.id ?? null,
+        stockKeyIds: contents.map(({ stockKeyId }) => stockKeyId),
+      },
+    ]),
+  );
+};
+
+/** Production compares measured values, so one without a unit, such as a date, is left out. */
+const lotsWithMeasuredValues: Port<'describeLots'> = async (tx, lotIds) => {
+  const lots = await describeLots(tx, lotIds);
+  return new Map(
+    [...lots].map(([id, { code, manufactureDate, attributes }]) => {
+      const measured = attributes.flatMap(({ code: key, value, unit }) =>
+        unit === undefined ? [] : [[key, { value, unit }] as const],
+      );
+      return [id, { id, code, manufactureDate, attributes: new Map(measured) }];
+    }),
+  );
+};
+
+const readRequestHolds: Port<'readRequestHolds'> = async (tx, wanted) => {
+  const holds = await readOpenHoldsOfRequest(tx, wanted);
+  const unitCodes = await readUnitCodes(tx, [...new Set(holds.map((hold) => hold.baseUnitId))]);
+  return holds.map(({ reservationId, stockKeyId, heldBase, baseUnitId }) => ({
+    reservationId,
+    stockKeyId,
+    quantity: { value: heldBase, unit: unitCodeOf(unitCodes, baseUnitId) },
+  }));
+};
+
+/** The lines of a request that are not issued in full. */
+async function linesToIssueOf(
+  tx: AppDatabase,
+  inventory: InventoryHttpPorts,
+  materialRequestId: string,
+) {
+  const request = await readMaterialRequestInTransaction(tx, inventory, materialRequestId);
+  return (request?.lines ?? [])
+    .filter(({ open }) => addDecimal(open.value, '0') !== '0')
+    .map(({ lineId, item, variant }) => ({
+      id: lineId,
+      itemId: item.id,
+      variantId: variant?.id ?? null,
+    }));
+}
+
+/** A line of inventory's stock read, in production's words. */
+function stockRecordOf(line: StockLineOfKey, expiresOn: string | null): StockRecord {
+  return {
+    id: line.stockKeyId,
+    branchId: line.branchId,
+    itemId: line.item.id,
+    variantId: line.variant?.id ?? null,
+    placeId: line.location.id,
+    status: line.status,
+    lotId: line.lot?.id ?? null,
+    lotCode: line.lot?.code ?? null,
+    expiresOn,
+    handlingUnitId: line.handlingUnit?.id ?? null,
+    onHand: line.onHand,
+  };
+}
+
+/** What production reads of inventory through inventory's own ports. */
+function stockReads(inventory: InventoryHttpPorts) {
+  return {
+    lookupStock: async (tx, stockKeyIds) => {
+      const lines = await describeStockLines(tx, inventory, stockKeyIds);
+      const lives = await describeStockLife(tx, stockKeyIds);
+      return new Map(
+        lines.map((line) => {
+          const expiresOn = lives.get(line.stockKeyId)?.expiryDate ?? null;
+          return [line.stockKeyId, stockRecordOf(line, expiresOn)];
+        }),
+      );
+    },
+    readDocumentMovements: async (tx, document) => {
+      const movements = await readDocumentMovements(tx, inventory, document);
+      return movements.map(({ movementId, movementType, reversalOf, lines }) => ({
+        movementId,
+        movementType,
+        reversalOf,
+        lines: lines.map(({ item, variant, lotId, stockKeyId, effect, baseQuantity }) => ({
+          stockKeyId,
+          itemId: item.id,
+          variantId: variant?.id ?? null,
+          lotId,
+          effect,
+          quantity: baseQuantity,
+        })),
+      }));
+    },
+    holdMaterialRequest: async (tx, wanted) => {
+      const held = await holdMaterialRequest(tx, wanted);
+      if (held === null) {
+        return null;
+      }
+      const linesToIssue = held.isOpen
+        ? await linesToIssueOf(tx, inventory, wanted.materialRequestId)
+        : [];
+      return { ...held, linesToIssue };
+    },
+    readOrderPostings: (tx, document) => describeDocumentMovements(tx, inventory, document),
+    materialRequestNumber: async (tx, requestId) =>
+      (await readMaterialRequestInTransaction(tx, inventory, requestId))?.number ?? null,
+  } satisfies ProductionPorts;
+}
+
+/** The commands of inventory that production nests. */
+function stockCommands(ports: InventoryHttpPorts) {
+  // Production worked these quantities out, or judges them itself where a person typed them.
+  const quantitiesAlreadyChecked = true;
+  return {
+    raiseMaterialRequest: ({ executeNested, branchId, command }) =>
+      executeNested(
+        raiseMaterialRequestCommand({ branchId, ports, quantitiesAlreadyChecked }),
+        command,
+      ),
+    issueAgainstRequest: ({ executeNested, branchId, command }) =>
+      executeNested(issueAgainstRequestCommand({ branchId, ports }), command),
+    issueUnitsAgainstRequest: ({ executeNested, branchId, command }) =>
+      executeNested(issueUnitsAgainstRequestCommand({ branchId, ports }), command),
+    issueToProduction: ({ executeNested, branchId, command }) =>
+      executeNested(
+        issueToProductionCommand({ branchId, ports, quantitiesAlreadyChecked }),
+        command,
+      ),
+    issueHandlingUnitsToProduction: ({ executeNested, branchId, command }) =>
+      executeNested(issueHandlingUnitsToProductionCommand({ branchId, ports }), command),
+    reportProduction: ({ executeNested, branchId, command }) =>
+      executeNested(productionReportCommand({ branchId, ports }), command),
+    returnFromProduction: ({ executeNested, branchId, command }) =>
+      executeNested(returnFromProductionCommand({ branchId, ports }), command),
+    returnHandlingUnitsFromProduction: ({ executeNested, branchId, command }) =>
+      executeNested(returnHandlingUnitsFromProductionCommand({ branchId, ports }), command),
+  } satisfies ProductionPorts;
+}
+
+/**
+ * Production's ports over master data, org and inventory. Nested commands run under the caller's own
+ * rights (ADR-0039 D1). A port that is not here answers `port_not_wired` where a request needs it.
+ */
+export function productionPorts(inventory: InventoryHttpPorts, edition: Edition): ProductionPorts {
+  const extraReasons = loadExtraLineReasons(edition.industry.root);
+  return {
+    lookupItems,
+    lookupVariants,
+    lookupPlaces,
+    companyOfBranch: companyIdOfBranch,
+    lookupHandlingUnits,
+    itemsTrackedByLot: readItemsTrackedByLot,
+    describeLots: lotsWithMeasuredValues,
+    readRequestHolds,
+    lockStockToProduce,
+    extraReasons: () => extraReasons,
+    ...stockReads(inventory),
+    ...stockCommands(inventory),
+  };
+}

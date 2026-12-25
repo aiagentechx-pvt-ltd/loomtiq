@@ -1,0 +1,156 @@
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describeLots, describeStockLife, describeStockLines } from '@loomtiq/inventory';
+import { readItemsByIds } from '@loomtiq/master-data';
+import { readUnitCodes } from '@loomtiq/reference';
+import { DEFAULT_EDITION, type Edition } from './edition';
+import { apparelEditionAt, editedApparelPack } from './edited-pack-support';
+import { topicFileProblems } from './edition-topics';
+import { buildModulePorts } from './ports';
+
+vi.mock('@loomtiq/inventory', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@loomtiq/inventory')>()),
+  describeLots: vi.fn(),
+  describeStockLife: vi.fn(),
+  describeStockLines: vi.fn(),
+}));
+vi.mock('@loomtiq/master-data', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@loomtiq/master-data')>()),
+  readItemsByIds: vi.fn(),
+}));
+vi.mock('@loomtiq/reference', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@loomtiq/reference')>()),
+  readUnitCodes: vi.fn(),
+}));
+
+const tx = {} as never;
+const LOT_ID = '01900000-0000-7000-8000-0000000000a1';
+const ITEM_ID = '01900000-0000-7000-8000-0000000000a2';
+const UNIT_ID = '01900000-0000-7000-8000-0000000000a3';
+const STOCK_KEY_ID = '01900000-0000-7000-8000-0000000000a4';
+
+function portsOf(edition: Edition = DEFAULT_EDITION) {
+  return buildModulePorts({
+    db: {} as never,
+    resolver: { resolve: () => Promise.reject(new Error('not used')) },
+    edition,
+  }).production;
+}
+
+describe('#1517 what production reads of other modules', () => {
+  it('#1517 gives an item its unit code, also an item that is not active', async () => {
+    vi.mocked(readItemsByIds).mockResolvedValue([
+      {
+        id: ITEM_ID,
+        code: 'I-1',
+        name: 'Item',
+        active: false,
+        baseUnitId: UNIT_ID,
+        baseDecimals: 3,
+      },
+    ] as never);
+    vi.mocked(readUnitCodes).mockResolvedValue(new Map([[UNIT_ID, 'KGM']]));
+
+    const items = await portsOf().lookupItems?.(tx, [ITEM_ID]);
+
+    const expected = { code: 'I-1', active: false, baseUnit: 'KGM', baseDecimals: 3 };
+    expect(items?.get(ITEM_ID)).toMatchObject(expected);
+  });
+
+  it('#1517 names the unit of an item that is not found', async () => {
+    vi.mocked(readItemsByIds).mockResolvedValue([{ id: ITEM_ID, baseUnitId: UNIT_ID }] as never);
+    vi.mocked(readUnitCodes).mockResolvedValue(new Map());
+
+    await expect(portsOf().lookupItems?.(tx, [ITEM_ID])).rejects.toThrow(UNIT_ID);
+  });
+
+  it('#1517 gives a lot its measured values, and leaves out a value without a unit', async () => {
+    const lot = {
+      code: 'L-1',
+      manufactureDate: '2026-12-01',
+      attributes: [
+        { code: 'solids', value: '65.5', unit: 'P1', source: 'measured' },
+        { code: 'shade', value: 'pale', source: 'measured' },
+      ],
+    };
+    vi.mocked(describeLots).mockResolvedValue(new Map([[LOT_ID, lot]]) as never);
+
+    const lots = await portsOf().describeLots?.(tx, [LOT_ID]);
+
+    expect(lots?.get(LOT_ID)).toEqual({
+      id: LOT_ID,
+      code: 'L-1',
+      manufactureDate: '2026-12-01',
+      attributes: new Map([['solids', { value: '65.5', unit: 'P1' }]]),
+    });
+  });
+
+  it('#1517 gives stock the expiry date of its lot', async () => {
+    const line = {
+      stockKeyId: STOCK_KEY_ID,
+      branchId: 'branch',
+      item: { id: ITEM_ID },
+      variant: null,
+      location: { id: 'place' },
+      status: 'available',
+      lot: { id: LOT_ID, code: 'L-1' },
+      handlingUnit: null,
+      onHand: { value: '5', unit: 'KGM' },
+    };
+    const life = { lotCode: 'L-1', expiryDate: '2027-03-01', dispatchMinimumLife: null };
+    vi.mocked(describeStockLines).mockResolvedValue([line] as never);
+    vi.mocked(describeStockLife).mockResolvedValue(new Map([[STOCK_KEY_ID, life]]));
+
+    const stock = await portsOf().lookupStock?.(tx, [STOCK_KEY_ID]);
+
+    expect(stock?.get(STOCK_KEY_ID)).toEqual({
+      id: STOCK_KEY_ID,
+      branchId: 'branch',
+      itemId: ITEM_ID,
+      variantId: null,
+      placeId: 'place',
+      status: 'available',
+      lotId: LOT_ID,
+      lotCode: 'L-1',
+      expiresOn: '2027-03-01',
+      handlingUnitId: null,
+      onHand: { value: '5', unit: 'KGM' },
+    });
+  });
+});
+
+describe('#1517 the reasons for a line beyond the recipe', () => {
+  const reasons = [{ code: 'reason_a', messageKey: 'pack.sample.reason_a' }];
+  let packRoot: string;
+  let topicFile: string;
+
+  beforeEach(() => {
+    packRoot = editedApparelPack([]);
+    mkdirSync(join(packRoot, 'production'));
+    topicFile = join(packRoot, 'production', 'production-extra-reasons.json');
+  });
+
+  afterEach(() => {
+    rmSync(packRoot, { recursive: true, force: true });
+  });
+
+  it('#1517 come from the pack, and there are none when the pack has no such file', () => {
+    expect(portsOf().extraReasons?.()).toEqual([]);
+
+    writeFileSync(topicFile, JSON.stringify({ reasons }));
+    expect(portsOf(apparelEditionAt(packRoot)).extraReasons?.()).toEqual(reasons);
+  });
+
+  it('#1517 are checked with the other topics of a pack', () => {
+    const topic = {
+      topic: 'production/production-extra-reasons.json',
+      moduleName: 'production',
+      path: topicFile,
+    };
+    writeFileSync(topicFile, JSON.stringify({ reasons }));
+    expect(topicFileProblems(topic)).toEqual([]);
+
+    writeFileSync(topicFile, JSON.stringify({ reasons: [...reasons, ...reasons] }));
+    expect(topicFileProblems(topic)).toEqual([expect.stringContaining('listed more than once')]);
+  });
+});
