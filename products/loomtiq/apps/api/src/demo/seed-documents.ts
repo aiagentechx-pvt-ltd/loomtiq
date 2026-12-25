@@ -233,7 +233,7 @@ export async function announceDelivery(input: {
   const lines = order.lines.map((line, lineIndex) => ({
     purchaseOrderLineId: orderLineIdOf(placed, lineIndex),
     quantity: quantityOf(line.itemCode, line.value),
-    supplierLotCode: null,
+    supplierLotCode: 'supplierLotCode' in line ? line.supplierLotCode : null,
     units: declaredPackagesOf(line),
   }));
   const saved = await executeCommand(input.caller, saveExpectedReceiptCommand(input.purchasing), {
@@ -262,9 +262,11 @@ export function declaredPackagesOf(line: AnnouncedOrder['lines'][number]) {
     return [];
   }
   const { labels, typeKey, value, attributes } = line.packages;
+  const lotCode = 'lotCode' in line.packages ? line.packages.lotCode : null;
   return labels.map((label) => ({
     label,
     typeKey,
+    lotCode,
     quantity: quantityOf(line.itemCode, value),
     attributes: [...attributes],
   }));
