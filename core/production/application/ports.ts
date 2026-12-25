@@ -176,7 +176,7 @@ export interface ProductionPorts {
   /** What the request holds now, a hold that is used up left out. Read in the caller's transaction, once its stock is locked. */
   readonly readRequestHolds?: (
     tx: AppDatabase,
-    materialRequestId: string,
+    wanted: { readonly materialRequestId: string; readonly branchId: string },
   ) => Promise<readonly RequestHold[]>;
   /**
    * Inventory's lock of all the stock a command touches. A command that posts more than once calls it

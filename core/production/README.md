@@ -126,7 +126,7 @@ A store may issue against the request of an order in inventory's own screen. `no
 
 Stock that is still in the store is issued to the production place first, in the same transaction. The result lists every movement in the order they were posted.
 
-- **Loose stock:** as much as the order's request holds of it is issued against the request. The rest is issued to production, with the order as its source document. So one dispensing can post three movements. An extra line uses what the request holds too, because held stock can be issued in no other way.
+- **Loose stock:** as much as the order's request holds of it is issued against the request. The rest is issued to production, with the order as its source document. So one dispensing can post three movements. An extra line takes only stock that no request holds, its own order's request included: that one asked for the lines of the recipe. A store that wants held stock used for it lets the hold go first.
 - **A handling unit is issued whole**, and only what was dispensed is consumed from it. It counts for the request while the request still asks for the item. After that, for an extra line, or when the unit holds other stock too, it is issued with the order as its source document.
 - Stock that another request holds is refused by inventory, and so is stock at a place that nothing is issued from. Nothing is posted then.
 
