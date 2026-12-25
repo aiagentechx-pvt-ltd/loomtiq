@@ -58,8 +58,8 @@ import { GroupRegistry, type SettingsDeps } from '@loomtiq/settings';
 import { itemLookup } from './named-items';
 import {
   loadAllocationPolicy,
-  loadApparelPackageTypes,
-  loadApparelStockStates,
+  loadPackageTypes,
+  loadStockStates,
   loadPackageWeightRules,
   loadPlaceZones,
   loadQualityPack,
@@ -109,7 +109,7 @@ export interface ModulePorts {
 
 /** Builds the three module port objects and the master-data item listener wiring. */
 export function buildModulePorts(input: ModulePortsInput): ModulePorts {
-  const stockStates = loadApparelStockStates(input.apparelPackRoot);
+  const stockStates = loadStockStates(input.apparelPackRoot);
   const trackingDefinitions = loadTrackingDefinitions(input.apparelPackRoot);
   const allocationPolicy = loadAllocationPolicy(input.apparelPackRoot);
   const stockCountRules = loadStockCountRules(input.apparelPackRoot);
@@ -261,7 +261,7 @@ function purchasingPorts(
   const { inventory, quality, packageWeightRules } = wired;
   const trackingDefinitions = inventory.trackingDefinitions();
   const packages = {
-    packageTypes: loadApparelPackageTypes(trackingDefinitions, input.apparelPackRoot),
+    packageTypes: loadPackageTypes(trackingDefinitions, input.apparelPackRoot),
     trackingDefinitions,
   };
   return {

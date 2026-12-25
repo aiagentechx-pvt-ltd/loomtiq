@@ -89,12 +89,10 @@ export function englishText(
 }
 
 /**
- * Reads the apparel stock-states pack and resolves message keys to English text once.
+ * Reads the pack's stock states and resolves message keys to English text once.
  * Inventory never opens pack files; the host does (Q10).
  */
-export function loadApparelStockStates(
-  packRoot: string = DEFAULT_APPAREL_PACK_ROOT,
-): ResolvedStockStates {
+export function loadStockStates(packRoot: string = DEFAULT_APPAREL_PACK_ROOT): ResolvedStockStates {
   const raw = JSON.parse(
     readFileSync(join(packRoot, 'inventory', 'stock-states.json'), 'utf8'),
   ) as unknown;
@@ -308,7 +306,7 @@ function packageAttributeOf(
  * A package carries the attributes that apply to handling units and that a supplier may state.
  * When a type sets `attributes`, only the intersection with that set is offered.
  */
-export function loadApparelPackageTypes(
+export function loadPackageTypes(
   definitions: TrackingDefinitions,
   packRoot: string = DEFAULT_APPAREL_PACK_ROOT,
 ): readonly PackageType[] {

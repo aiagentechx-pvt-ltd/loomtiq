@@ -26,10 +26,10 @@ import { join } from 'node:path';
 import {
   DEFAULT_APPAREL_PACK_ROOT,
   loadAllocationPolicy,
-  loadApparelStockStates,
+  loadStockStates,
   loadPackageWeightRules,
   loadStockCountRules,
-  loadApparelPackageTypes,
+  loadPackageTypes,
   loadPlaceZones,
   loadTrackingDefinitions,
 } from './pack-source';
@@ -133,7 +133,7 @@ describe('HOST-1 module ports', () => {
       readFileSync(join(DEFAULT_APPAREL_PACK_ROOT, 'inventory', 'stock-states.json'), 'utf8'),
     ) as unknown;
     const pack = stockStatesPackSchema.parse(raw);
-    const resolved = loadApparelStockStates();
+    const resolved = loadStockStates();
     expect(resolved.rules).toEqual(pack.rules);
     expect(resolved.labels.map((label) => label.key)).toEqual(
       pack.labels.map((label) => label.key),
@@ -317,7 +317,7 @@ describe('#111 purchasing package types', () => {
       }
       return type;
     });
-    const packageTypes = loadApparelPackageTypes(
+    const packageTypes = loadPackageTypes(
       { attributes: trackingDefinitions.attributes, handlingUnitTypes },
       DEFAULT_APPAREL_PACK_ROOT,
     );
