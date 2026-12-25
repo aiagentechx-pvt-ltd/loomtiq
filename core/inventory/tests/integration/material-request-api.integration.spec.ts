@@ -256,6 +256,11 @@ describe('MRI-T13 material request routes', () => {
     await expect(withoutDate.summary(request(), {})).rejects.toThrow('businessDateOf');
   });
 
+  it('#1548 refuses the proposal with the same error when the host gave no business date', async () => {
+    const withoutDate = allocationController(database, withPolicy);
+    await expect(withoutDate.proposal(request(), {})).rejects.toThrow('businessDateOf');
+  });
+
   it('MRI-T13 TC4 refuses the board with outsideScope when there is no active branch', async () => {
     await expect(allocations().board(inventoryHttpRequest(null), {})).rejects.toMatchObject({
       code: 'AUTH-006',

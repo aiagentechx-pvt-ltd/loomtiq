@@ -39,23 +39,17 @@ function toProposalLine(line: PlannedLine, places: AllocationPlan['places']) {
   };
 }
 
-interface ProposalAsk {
-  readonly query: unknown;
-  /** The date at the branch now, which expiry dates are judged on. */
-  readonly today: string;
-}
-
-/** What the policy would hold for each request line, and why other stock was left out. Holds nothing. */
+/** What the policy would hold for each request line, and why other stock was left out. Holds nothing. `today` is the date at the branch, which expiry dates are judged on. */
 export async function readAllocationProposal(
   reader: InventoryReader,
   ports: AllocationPorts,
-  { query, today }: ProposalAsk,
+  request: { query: unknown; today: string },
 ): Promise<AllocationProposal> {
-  const parsed = parseQuery(allocationProposalQuerySchema, query);
+  const parsed = parseQuery(allocationProposalQuerySchema, request.query);
   return readInScope(reader, async (tx) => {
     const plan = await planAllocation(tx, ports, {
       requestLineIds: parsed.requestLineIds,
-      readToday: async () => today,
+      readToday: async () => request.today,
     });
     return allocationProposalSchema.parse({
       lines: plan.lines.map((line) => toProposalLine(line, plan.places)),

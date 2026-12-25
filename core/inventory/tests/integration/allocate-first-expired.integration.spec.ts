@@ -6,27 +6,21 @@ import {
   allocateCommand,
   readAllocationBoard,
   readAllocationProposal,
-  receiveStockCommand,
-  setTrackingDimensionsCommand,
   type AllocateFactoryInput,
   type AllocationPolicyPack,
 } from '../../index';
 import { allocationPorts, raise, receive } from './allocation-fixtures';
-import { TODAY, YESTERDAY } from './expired-stock-fixtures';
+import { TODAY, YESTERDAY, receiveInLot, seedLotTrackedItem } from './expired-stock-fixtures';
 import {
-  FIXTURE_TODAY,
   branchId,
   callerOf,
   clerk,
-  ports,
   qty,
-  runCommand,
   seedItem,
-  seedLocation,
   seedMaterialRequestSeries,
   useFixtureDatabase,
 } from './inventory-fixtures';
-import { stockReadPorts, stockReaderOf } from './stock-read-fixture';
+import { countingReaderOf, stockReadPorts, stockReaderOf } from './stock-read-fixture';
 
 const database = useTestDatabase();
 useFixtureDatabase(database);
@@ -52,40 +46,6 @@ const firstExpiredPorts: AllocateFactoryInput['ports'] = {
   branchToday: async () => TODAY,
 };
 
-async function lotTrackedItem(): Promise<string> {
-  const itemId = await seedItem({ unit: 'KGM' });
-  await runCommand(setTrackingDimensionsCommand, {
-    commandId: uuidv7(),
-    itemId,
-    lotTracked: true,
-    expiryRequired: false,
-    handlingUnitTracked: false,
-  });
-  return itemId;
-}
-
-/** Receives ten kilograms of the item in one lot, long before the lot expires. */
-async function receiveInLot(itemId: string, code: string, expiryDate: string | null) {
-  const { data: received } = await runCommand(
-    receiveStockCommand({ branchId: branchId(), ports }),
-    {
-      commandId: uuidv7(),
-      businessDate: FIXTURE_TODAY,
-      sourceDocument: null,
-      lines: [
-        {
-          itemId,
-          variantId: null,
-          quantity: qty('10', 'KGM'),
-          toLocationId: await seedLocation('storage'),
-          lot: { code, expiryDate },
-        },
-      ],
-    },
-  );
-  return received.lines[0]?.toStockKeyId;
-}
-
 async function allocate(requestLineIds: readonly string[], withPorts = firstExpiredPorts) {
   const { data: allocation } = await executeCommand(
     await callerOf(clerk(), new Set(['inventory.allocation.save'])),
@@ -106,18 +66,18 @@ describe('allocation of stock that expires', () => {
   beforeAll(seedMaterialRequestSeries);
 
   it('#1548 TC1 holds the lot that expires first, although it came in last', async () => {
-    const itemId = await lotTrackedItem();
-    await receiveInLot(itemId, 'UNDATED', null);
-    await receiveInLot(itemId, 'MARCH', '2027-03-01');
-    const january = await receiveInLot(itemId, 'JANUARY', '2027-01-01');
+    const itemId = await seedLotTrackedItem();
+    await receiveInLot({ itemId, code: 'UNDATED', expiryDate: null });
+    await receiveInLot({ itemId, code: 'MARCH', expiryDate: '2027-03-01' });
+    const january = await receiveInLot({ itemId, code: 'JANUARY', expiryDate: '2027-01-01' });
     const { lineIds } = await raise([{ itemId, value: '10' }]);
 
     expect(await allocate(lineIds)).toEqual([january]);
   });
 
   it('#1548 TC4 skips stock that expires before the day it is needed', async () => {
-    const itemId = await lotTrackedItem();
-    const validToday = await receiveInLot(itemId, 'L1', '2027-01-15');
+    const itemId = await seedLotTrackedItem();
+    const validToday = await receiveInLot({ itemId, code: 'L1', expiryDate: '2027-01-15' });
     const { lineIds } = await raise([{ itemId, value: '10' }], '2027-02-01');
 
     const proposal = await propose(lineIds);
@@ -129,9 +89,9 @@ describe('allocation of stock that expires', () => {
   });
 
   it('#1548 TC5 judges a request whose day has passed on the date at the branch', async () => {
-    const itemId = await lotTrackedItem();
-    const expired = await receiveInLot(itemId, 'L1', YESTERDAY);
-    const lastDay = await receiveInLot(itemId, 'L2', TODAY);
+    const itemId = await seedLotTrackedItem();
+    const expired = await receiveInLot({ itemId, code: 'L1', expiryDate: YESTERDAY });
+    const lastDay = await receiveInLot({ itemId, code: 'L2', expiryDate: TODAY });
     const { lineIds } = await raise([{ itemId, value: '20' }], '2026-12-15');
 
     const proposal = await propose(lineIds);
@@ -144,18 +104,44 @@ describe('allocation of stock that expires', () => {
 
   it('#1548 TC6 a first-in policy keeps its order for undated stock and asks for no date', async () => {
     const branchToday = vi.fn(async () => TODAY);
-    const itemId = await lotTrackedItem();
-    const older = await receiveInLot(itemId, 'L2', null);
-    await receiveInLot(itemId, 'L1', null);
+    const itemId = await seedLotTrackedItem();
+    const older = await receiveInLot({ itemId, code: 'L2', expiryDate: null });
+    await receiveInLot({ itemId, code: 'L1', expiryDate: null });
     const { lineIds } = await raise([{ itemId, value: '10' }]);
 
     expect(await allocate(lineIds, { ...allocationPorts, branchToday })).toEqual([older]);
     expect(branchToday).not.toHaveBeenCalled();
   });
 
+  it('#1548 TC6 reads the lots of all lines in one statement, and none for stock without a lot', async () => {
+    const loose = await seedItem({ unit: 'KGM' });
+    await receive(loose, '10');
+    const dated = [await seedLotTrackedItem(), await seedLotTrackedItem()];
+    for (const itemId of dated) {
+      await receiveInLot({ itemId, code: 'L1', expiryDate: '2027-01-01' });
+    }
+    const ofLoose = await raise([{ itemId: loose, value: '1' }]);
+    const ofDated = await raise(dated.map((itemId) => ({ itemId, value: '1' })));
+    const counting = countingReaderOf(database, clerk());
+    async function statementsToPropose(requestLineIds: readonly string[]): Promise<number> {
+      const before = counting.statements();
+      const request = { query: { requestLineIds }, today: TODAY };
+      await readAllocationProposal(counting.reader, firstExpiredPorts, request);
+      return counting.statements() - before;
+    }
+
+    try {
+      const withoutLot = await statementsToPropose(ofLoose.lineIds);
+      expect(await statementsToPropose(ofDated.lineIds.slice(0, 1))).toBe(withoutLot + 1);
+      expect(await statementsToPropose(ofDated.lineIds)).toBe(withoutLot + 1);
+    } finally {
+      await counting.end();
+    }
+  });
+
   it('#1548 TC7 the allocation board counts undated stock with and without a lot alike', async () => {
-    const inLot = await lotTrackedItem();
-    await receiveInLot(inLot, 'L1', null);
+    const inLot = await seedLotTrackedItem();
+    await receiveInLot({ itemId: inLot, code: 'L1', expiryDate: null });
     const loose = await seedItem({ unit: 'KGM' });
     await receive(loose, '10');
     const { lineIds } = await raise([

@@ -28,8 +28,14 @@ function compareText(left: string, right: string): number {
 
 /** Earliest expiry date first. Stock with no expiry date comes after all dated stock. */
 function compareExpiryDates(left: AllocationCandidate, right: AllocationCandidate): number {
-  if (left.expiryDate === null || right.expiryDate === null) {
-    return Number(left.expiryDate === null) - Number(right.expiryDate === null);
+  if (left.expiryDate === right.expiryDate) {
+    return 0;
+  }
+  if (left.expiryDate === null) {
+    return 1;
+  }
+  if (right.expiryDate === null) {
+    return -1;
   }
   return compareText(left.expiryDate, right.expiryDate);
 }

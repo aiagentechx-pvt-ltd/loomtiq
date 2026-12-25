@@ -28,7 +28,7 @@ type SkipReason = (typeof allocationSkipReasons)[number];
 /** What a plan needs from the host: unit codes and the policy pack. */
 export type AllocationPorts = Pick<InventoryPorts, 'unitCodes' | 'allocationPolicy'>;
 
-export interface AllocationAsk {
+export interface PlanRequest {
   readonly requestLineIds: readonly string[];
   /** The date at the branch now. Called only when some stock of the items has an expiry date. */
   readonly readToday: () => Promise<string>;
@@ -121,7 +121,7 @@ interface StockLife {
 async function stockLifeOf(
   tx: AppDatabase,
   rows: readonly AllocationCandidateRow[],
-  readToday: AllocationAsk['readToday'],
+  readToday: PlanRequest['readToday'],
 ): Promise<StockLife> {
   const lots = await findLots(tx, [...new Set(rows.flatMap((row) => row.lotId ?? []))]);
   const expiryDateOf = new Map<string, string>();
@@ -134,7 +134,10 @@ async function stockLifeOf(
   return { expiryDateOf, today: expiryDateOf.size === 0 ? null : await readToday() };
 }
 
-/** Stock is judged on the day the line needs it, or on today when that day has passed. */
+/**
+ * Stock is judged on the day the line needs it, or on today when that day has passed. Without dated
+ * stock today was never read, and the day has no effect.
+ */
 function judgingDayOf(line: AllocationLineRow, today: string | null): string {
   return today !== null && today > line.neededBy ? today : line.neededBy;
 }
@@ -200,7 +203,7 @@ function planLine(input: LinePlanInput): PlannedLine {
 export async function planAllocation(
   tx: AppDatabase,
   ports: AllocationPorts,
-  { requestLineIds, readToday }: AllocationAsk,
+  { requestLineIds, readToday }: PlanRequest,
 ): Promise<AllocationPlan> {
   const policy = defaultPolicyOf(ports);
   const found = await loadAllocationLines(tx, requestLineIds);
