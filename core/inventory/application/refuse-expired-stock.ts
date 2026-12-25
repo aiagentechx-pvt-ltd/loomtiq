@@ -8,9 +8,15 @@ import type { MoveLineDraft } from './move-stock';
 import type { InventoryPorts } from './ports';
 import type { PostingLookups } from './posting-lookups';
 
-/** Stock a posting uses up, and the field a refusal names. */
-export interface UsedStock {
+/** How a refusal names stock. */
+export interface RefusalName {
   readonly field: string;
+  /** The unit a command line names, when it moves whole units: the message then starts with it. */
+  readonly unitCode?: string;
+}
+
+/** Stock a posting uses up. */
+interface UsedStock extends RefusalName {
   readonly lotId: string | null;
 }
 
@@ -38,10 +44,11 @@ export async function refuseExpiredStock(
   if (today === null) {
     return;
   }
-  for (const { field, lotId } of used) {
+  for (const { field, lotId, unitCode } of used) {
     const lot = lotId === null ? undefined : lots.get(lotId);
     if (lot && isExpired(lot.expiryDate, today)) {
-      refuseWith(shelfLifeErrors.stockExpired, field, `${lot.code}, ${lot.expiryDate}`);
+      const stockName = unitCode === undefined ? lot.code : `${unitCode}, ${lot.code}`;
+      refuseWith(shelfLifeErrors.stockExpired, field, `${stockName}, ${lot.expiryDate}`);
     }
   }
 }
@@ -52,7 +59,7 @@ export async function refuseExpiredIntoProduction(
   context: UseContext,
   move: {
     readonly lookups: PostingLookups;
-    readonly drafts: readonly { readonly field: string; readonly draft: MoveLineDraft }[];
+    readonly drafts: readonly (RefusalName & { readonly draft: MoveLineDraft })[];
   },
 ): Promise<void> {
   const used = move.drafts
@@ -60,6 +67,6 @@ export async function refuseExpiredIntoProduction(
       ({ draft }) =>
         move.lookups.location(draft.toDimensions.locationId)?.locationType === 'production',
     )
-    .map(({ field, draft }) => ({ field, lotId: draft.toDimensions.lotId }));
+    .map(({ draft, ...refusalName }) => ({ ...refusalName, lotId: draft.toDimensions.lotId }));
   await refuseExpiredStock(session, context, used);
 }
