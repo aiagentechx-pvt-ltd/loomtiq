@@ -1,6 +1,7 @@
 import type { GoodsReceiptDetail } from '@loomtiq/contracts';
 import {
   ApprovalTrail,
+  Button,
   ChoiceTiles,
   ColumnPair,
   quantityText,
@@ -13,6 +14,7 @@ import {
   type StatusRowsRow,
 } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
+import { NOT_CONNECTED, type PostingState } from './inbound-tile-ports';
 import { ReviewActionButtons } from './review-actions';
 import { confirmEffects, type Effect, type EffectState } from './review-effects';
 import type { ReceivingSession } from './receiving-session';
@@ -60,15 +62,61 @@ function effectLabel(effect: Effect, t: Translate): string {
   }
 }
 
-function effectRows(effects: readonly Effect[], t: Translate): StatusRowsRow[] {
-  return effects.map((effect) => ({
-    key: effect.key,
-    label: effectLabel(effect, t),
+type RowStanding = Pick<StatusRowsRow, 'detail' | 'chip'>;
+
+function effectStanding(effect: Effect, t: Translate): RowStanding {
+  return {
     chip: (
       <StatusChip tone={stateTones[effect.state]}>
         {t(`purchasing.review.state.${effect.state}`)}
       </StatusChip>
     ),
+  };
+}
+
+/** How the branch's documents stand with the connected system. It says nothing about this one receipt. */
+function postingStanding(
+  postings: Exclude<PostingState, { kind: 'not_connected' }>,
+  t: Translate,
+): RowStanding {
+  switch (postings.kind) {
+    case 'ready': {
+      const { failed, pending } = postings.backlog;
+      return {
+        detail: t('purchasing.postings.branchFigures', { failed, waiting: pending }),
+        chip: (
+          <StatusChip tone={failed > 0 ? 'error' : 'neutral'}>
+            {t(failed > 0 ? 'purchasing.postings.hasFailed' : 'purchasing.postings.connected')}
+          </StatusChip>
+        ),
+      };
+    }
+    case 'failed':
+      return {
+        detail: t('purchasing.summary.tileError'),
+        chip: <Button onClick={postings.onRetry}>{t('purchasing.postings.retry')}</Button>,
+      };
+    case 'loading':
+      return { chip: <StatusChip tone="neutral">{t('list.loading')}</StatusChip> };
+    case 'no_access':
+      return {
+        detail: t('purchasing.summary.noAccess'),
+        chip: <StatusChip tone="neutral">{t('purchasing.postings.noAccess')}</StatusChip>,
+      };
+  }
+}
+
+function effectRows(
+  effects: readonly Effect[],
+  postings: PostingState,
+  t: Translate,
+): StatusRowsRow[] {
+  return effects.map((effect) => ({
+    key: effect.key,
+    label: effectLabel(effect, t),
+    ...(effect.key === 'connectedSystem' && postings.kind !== 'not_connected'
+      ? postingStanding(postings, t)
+      : effectStanding(effect, t)),
   }));
 }
 
@@ -140,11 +188,16 @@ function HowToConfirmCard(props: { session: ReceivingSession; draft: GoodsReceip
   );
 }
 
-function WhatHappensCard(props: { draft: GoodsReceiptDetail; waiting: WaitingFigures }) {
+function WhatHappensCard(props: {
+  draft: GoodsReceiptDetail;
+  waiting: WaitingFigures;
+  postings: PostingState;
+}) {
   const t = useMessages();
+  const effects = confirmEffects(props.draft, props.waiting);
   return (
     <SectionCard title={t('purchasing.review.effects.title')}>
-      <StatusRows rows={effectRows(confirmEffects(props.draft, props.waiting), t)} />
+      <StatusRows rows={effectRows(effects, props.postings, t)} />
     </SectionCard>
   );
 }
@@ -154,11 +207,19 @@ export function ReviewConfirmCards(props: {
   session: ReceivingSession;
   draft: GoodsReceiptDetail;
   waiting: WaitingFigures;
+  /** How the branch's documents stand with the connected system; without it the row says "Not set up". */
+  postings?: PostingState;
 }) {
   return (
     <ColumnPair
       first={<HowToConfirmCard session={props.session} draft={props.draft} />}
-      second={<WhatHappensCard draft={props.draft} waiting={props.waiting} />}
+      second={
+        <WhatHappensCard
+          draft={props.draft}
+          waiting={props.waiting}
+          postings={props.postings ?? NOT_CONNECTED}
+        />
+      }
     />
   );
 }

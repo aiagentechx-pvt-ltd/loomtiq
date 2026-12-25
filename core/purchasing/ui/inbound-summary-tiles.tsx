@@ -1,6 +1,11 @@
 import { KpiTile, KpiTiles, textOrDash } from '@loomtiq/ui/form';
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
-import type { TileCountState, TileSource } from './inbound-tile-ports';
+import {
+  NOT_CONNECTED,
+  type PostingState,
+  type TileCountState,
+  type TileSource,
+} from './inbound-tile-ports';
 import type { InboundSummaryState } from './use-inbound-summary';
 import { useTileCount } from './use-tile-count';
 
@@ -16,6 +21,10 @@ export interface InboundSummaryTilesProps {
   onOpenGate?: () => void;
   /** Makes the Awaiting put-away tile a link to the put-away queue. */
   onOpenPutAway?: () => void;
+  /** How the branch's documents stand with the connected system; without it the tile says that none is connected. */
+  postings?: PostingState;
+  /** Makes the Posting issues tile a link to the runs of the connected system. */
+  onOpenPostings?: () => void;
 }
 
 /** The tile props the board passes through from its host; the summary comes from the board itself. */
@@ -55,6 +64,54 @@ function PortTile({ labelKey, detailKey, state, onOpen }: PortTileProps) {
       return <KpiTile label={label} value={noValue} detail={t('purchasing.summary.noAccess')} />;
     case 'loading':
       return <KpiTile label={label} value={noValue} onOpen={onOpen} />;
+  }
+}
+
+/** A second press on Try again lands on a tile that is loading by then. It must not leave the page. */
+const ignorePress = () => undefined;
+
+/** The documents that did not reach the connected system. It stays a button while it tries again, so the person keeps the focus. */
+function PostingIssuesTile({ postings, onOpen }: { postings: PostingState; onOpen?: () => void }) {
+  const t = useMessages();
+  const label = t('purchasing.summary.postingIssues');
+  const noValue = textOrDash(null);
+  switch (postings.kind) {
+    case 'ready': {
+      const { failed, pending } = postings.backlog;
+      return (
+        <KpiTile
+          label={label}
+          value={String(failed)}
+          detail={t('purchasing.postings.figures', { failed, waiting: pending })}
+          detailTone={failed > 0 ? 'negative' : undefined}
+          onOpen={onOpen}
+        />
+      );
+    }
+    case 'failed':
+      return (
+        <KpiTile
+          label={label}
+          value={noValue}
+          detail={t('purchasing.postings.loadFailed')}
+          detailTone="negative"
+          onOpen={postings.onRetry}
+        />
+      );
+    case 'loading':
+      return (
+        <KpiTile label={label} value={noValue} detail={t('list.loading')} onOpen={ignorePress} />
+      );
+    case 'no_access':
+      return <KpiTile label={label} value={noValue} detail={t('purchasing.summary.noAccess')} />;
+    case 'not_connected':
+      return (
+        <KpiTile
+          label={label}
+          value={noValue}
+          detail={t('purchasing.row.notBuilt.connectedSystem')}
+        />
+      );
   }
 }
 
@@ -117,6 +174,8 @@ export function InboundSummaryTiles({
   awaitingPutAway,
   onOpenGate,
   onOpenPutAway,
+  postings = NOT_CONNECTED,
+  onOpenPostings,
 }: InboundSummaryTilesProps) {
   const t = useMessages();
   const vehiclesOnSiteState = useTileCount(vehiclesOnSite);
@@ -139,11 +198,7 @@ export function InboundSummaryTiles({
         state={awaitingPutAwayState}
         onOpen={onOpenPutAway}
       />
-      <KpiTile
-        label={t('purchasing.summary.postingIssues')}
-        value={textOrDash(null)}
-        detail={t('purchasing.row.notBuilt.connectedSystem')}
-      />
+      <PostingIssuesTile postings={postings} onOpen={onOpenPostings} />
     </KpiTiles>
   );
 }
