@@ -181,6 +181,7 @@ function DispositionStack({
 }: DispositionStackProps) {
   const t = useMessages();
   const units = view?.run.units ?? [];
+  const isInspectionKnown = inspection.kind === 'ready' || inspection.kind === 'none';
   const isDecidable = isDecisionNeeded(props.row.state);
   return (
     <Stack>
@@ -195,7 +196,7 @@ function DispositionStack({
       />
       <DecisionTiles view={view} unitCount={props.row.unitCount} />
       {props.row.lots === undefined ? null : (
-        <RequestLotsCard lots={props.row.lots} units={units} />
+        <RequestLotsCard lots={props.row.lots} units={isInspectionKnown ? units : null} />
       )}
       <TestResultsCard inspection={inspection} unitCount={props.row.unitCount} />
       <ReceivingFindingsSection api={props.api} requestId={props.row.requestId} />

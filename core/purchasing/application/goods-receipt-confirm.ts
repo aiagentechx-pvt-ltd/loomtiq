@@ -118,7 +118,8 @@ function receiveCommandOf(
 /**
  * The lot code the request itself names: the one lot of all the held units, or the line's. Units of
  * several lots share none, so the receipt's number and line stand in, as for a line with no lot. The
- * contract refuses any other choice (`checkStockKeyLots`).
+ * contract refuses a request that names one of several lots, or not the one they share
+ * (`checkStockKeyLots`).
  */
 function requestLotCode(held: HeldLine, receiptNumber: string): string {
   const { line } = held.line;

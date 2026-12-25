@@ -142,6 +142,22 @@ describe('decision screen with an inspection', () => {
     expect(within(table).getByRole('row', { name: /^LOT-A .* 0 of 1 / })).toBeInTheDocument();
   });
 
+  it('#1643 TC6 counts no inspected units while the inspection cannot be read', async () => {
+    const quantity = { value: '10', unit: 'KG' };
+    const lots = [
+      { code: 'LOT-A', quantity, handlingUnitCodes: ['UNIT-1'] },
+      { code: 'LOT-B', quantity, handlingUnitCodes: ['UNIT-2'] },
+    ];
+    renderScreen({
+      api: new MemoryQualityApi([{ ...readyRequestSample, lots, unitCount: 2 }]),
+      inspectionApi: { ...inspectionReads(null), run: () => Promise.reject(new Error('down')) },
+    });
+
+    await screen.findByText('The inspection results could not be loaded.');
+    const table = screen.getByRole('table', { name: 'Lots in this request' });
+    expect(within(table).getByRole('row', { name: 'LOT-A 10 KG — UNIT-1' })).toBeInTheDocument();
+  });
+
   it('#957 TC1 shows units inspected, the lot figure with its label and decimals, and failed units', async () => {
     renderScreen({ inspectionApi: inspectionReads(failedUnitRun) });
     await screen.findByText('Units inspected');

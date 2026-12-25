@@ -1,5 +1,5 @@
 import type { InspectionUnitView, WorklistRow } from '@loomtiq/contracts';
-import { quantityText, SectionCard } from '@loomtiq/ui/form';
+import { quantityText, SectionCard, textOrDash } from '@loomtiq/ui/form';
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
 
 type RequestLot = NonNullable<WorklistRow['lots']>[number];
@@ -19,8 +19,8 @@ function finishedCount({ handlingUnitCodes }: RequestLot, units: readonly Inspec
 
 export interface RequestLotsCardProps {
   lots: readonly RequestLot[];
-  /** The units of the request's inspection; empty before it starts. */
-  units: readonly InspectionUnitView[];
+  /** The units of the request's inspection: empty before it starts, null when they are not known. */
+  units: readonly InspectionUnitView[] | null;
 }
 
 /**
@@ -50,10 +50,13 @@ export function RequestLotsCard({ lots, units }: RequestLotsCardProps) {
               </td>
               <td className="lq-qty">{quantityText(lot.quantity)}</td>
               <td>
-                {t('quality.disposition.lots.inspected', {
-                  finished: finishedCount(lot, units),
-                  total: lot.handlingUnitCodes.length,
-                })}
+                {textOrDash(
+                  units &&
+                    t('quality.disposition.lots.inspected', {
+                      finished: finishedCount(lot, units),
+                      total: lot.handlingUnitCodes.length,
+                    }),
+                )}
               </td>
               <td>{lot.handlingUnitCodes.join(', ')}</td>
             </tr>
