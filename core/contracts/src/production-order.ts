@@ -5,6 +5,7 @@ import {
   inventoryCommandLimits,
   inventoryCommandMessages,
   positiveQuantity,
+  reference,
 } from './inventory-commands';
 import { movementLineSchema, movementSummarySchema } from './inventory-movement';
 import {
@@ -207,6 +208,8 @@ export const releaseProductionOrderResultSchema = productionOrderStatusResultSch
 
 export const productionOrderListQuerySchema = z
   .object({
+    /** The whole number, as printed on the order: how a scan finds it. */
+    number: reference.optional(),
     status: z.enum(productionOrderStatuses).optional(),
     neededFrom: date.optional(),
     neededTo: date.optional(),
