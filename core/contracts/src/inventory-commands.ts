@@ -88,6 +88,7 @@ export const inventoryCommandMessages = {
   attributesTooMany: `A lot or handling unit takes at most ${inventoryCommandLimits.attributesMax} attribute values at once.`,
   attributeRepeated: 'An attribute is listed twice with the same source.',
   lotDatesReversed: 'The manufacture date must not be after the expiry date.',
+  statusReasonNeedsHold: 'A status reason goes only with stock on quality hold.',
 } as const;
 
 const id = z.uuid();
@@ -242,15 +243,24 @@ const openingBalanceLineSchema = z.object({
   handlingUnit: handlingUnitInputSchema.optional(),
 });
 
-const producedLineSchema = z.object({
-  itemId: id,
-  variantId: id.nullable(),
-  quantity: positiveQuantity,
-  toLocationId: id,
-  status: openingOrHoldStatus,
-  /** Found by code or made, with its parent, as on a receipt line (ADR-0028 D6). Required for a unit-tracked item, refused for any other; the server checks that. */
-  handlingUnit: handlingUnitInputSchema.optional(),
-});
+const producedLineSchema = z
+  .object({
+    itemId: id,
+    variantId: id.nullable(),
+    quantity: positiveQuantity,
+    toLocationId: id,
+    status: openingOrHoldStatus,
+    /** Why held output waits. Only with quality_hold; the server uses awaiting_qc when a held line gives none. */
+    statusReason: code.nullable().default(null),
+    /** Found by item and code, or made (ADR-0028 D3). Required for a lot-tracked item, refused for any other; the server checks that. */
+    lot: lotInputSchema.optional(),
+    /** Found by code or made, with its parent, as on a receipt line (ADR-0028 D6). Required for a unit-tracked item, refused for any other; the server checks that. */
+    handlingUnit: handlingUnitInputSchema.optional(),
+  })
+  .refine((line) => line.statusReason === null || line.status === 'quality_hold', {
+    message: inventoryCommandMessages.statusReasonNeedsHold,
+    path: ['statusReason'],
+  });
 
 export const receiveCommandSchema = z.object({
   ...commandEnvelope,
