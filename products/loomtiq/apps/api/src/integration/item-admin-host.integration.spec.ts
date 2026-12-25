@@ -84,6 +84,19 @@ const itemCopyProbe = pgSchema('inventory').table('item_copy', {
   itemClass: text('item_class'),
 });
 
+/** The database context of a user of the whole tenant. */
+function contextOf(owner: { id: string; tenantId: string }) {
+  return {
+    tenantId: owner.tenantId,
+    userId: owner.id,
+    branchIds: [],
+    companyIds: [],
+  };
+}
+
+/** Read-only probe of the branches of the demo. */
+const branchProbe = pgSchema('org').table('branch', { id: uuid('id').notNull() });
+
 describe('item administration through the running API', () => {
   const packRoot = packWithItemClasses();
   let issuer: TestIssuer;
@@ -225,13 +238,7 @@ ${row}`,
   });
 
   async function copiedClassOf(owner: { id: string; tenantId: string }, itemId: string) {
-    const context = {
-      tenantId: owner.tenantId,
-      userId: owner.id,
-      branchIds: [],
-      companyIds: [],
-    };
-    const [copy] = await withTenantTransaction(database.app, context, (tx) =>
+    const [copy] = await withTenantTransaction(database.app, contextOf(owner), (tx) =>
       tx.select().from(itemCopyProbe).where(eq(itemCopyProbe.id, itemId)),
     );
     return copy?.itemClass;
@@ -265,6 +272,20 @@ ${row}`,
     });
 
     expect(reply).toMatchObject({ status: 403, body: { code: 'AUTH-005' } });
+  });
+
+  it('#1465 TC4 refuses the items and their definitions to a user of one branch', async () => {
+    const { owner } = await seededOwner();
+    const [branch] = await withTenantTransaction(database.app, contextOf(owner), (tx) =>
+      tx.select().from(branchProbe).limit(1),
+    );
+    const user = await makeUser('BRANCH-1', [permissionKey(itemView)], branch?.id);
+    const bearer = await user.token();
+
+    for (const path of [ITEMS, '/v1/master-data/item-definitions']) {
+      const reply = await send(bearer, { path });
+      expect(reply, path).toMatchObject({ status: 403, body: { code: 'AUTH-005' } });
+    }
   });
 
   it('#1465 TC5 answers the classes and attributes of the pack with English labels', async () => {
