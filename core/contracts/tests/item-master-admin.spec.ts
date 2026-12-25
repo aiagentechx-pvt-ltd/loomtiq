@@ -4,6 +4,7 @@ import {
   itemImportCommitUploadSchema,
   itemImportPreviewSchema,
   itemImportRowSchema,
+  itemImportUploadSchema,
   itemListPageSchema,
   itemListQuerySchema,
   itemListRowSchema,
@@ -40,6 +41,8 @@ const importRow = {
   itemClass: 'class_a',
   attributes: { attr_a: '1.250' },
 };
+
+const upload = { fileFormat: 'csv', decimalSeparator: ',', dateFormat: 'DD/MM/YYYY' };
 
 function fieldOf(result: { error?: { issues: { path: PropertyKey[] }[] } }) {
   return result.error?.issues[0]?.path[0];
@@ -123,6 +126,32 @@ describe('item administration contract', () => {
     expect(itemDefinitionsSchema.parse(definitions)).toEqual(definitions);
   });
 
+  it.each([
+    ['a decimal without a unit', { valueType: 'decimal', unit: null }, 'unit'],
+    ['a text with a unit', { valueType: 'text', unit: 'KGM' }, 'unit'],
+    ['an enumerated attribute without values', { valueType: 'enumerated' }, 'allowedValues'],
+    [
+      'a text with values to choose from',
+      { valueType: 'text', allowedValues: [{ value: 'v1', label: 'Value 1' }] },
+      'allowedValues',
+    ],
+  ])('#1452 TC3 refuses %s, which no form can draw', (_name, changed, field) => {
+    const attributeA = {
+      code: 'attr_a',
+      label: 'Attribute A',
+      appliesTo: ['item'],
+      unit: null,
+      allowedValues: [],
+    };
+
+    const result = itemDefinitionsSchema.safeParse({
+      classes: [],
+      attributes: [{ ...attributeA, ...changed }],
+    });
+
+    expect(result.error?.issues.map(({ path }) => path)).toEqual([['attributes', 0, field]]);
+  });
+
   it('#1452 TC4 reads an import row, and one with only the required columns', () => {
     const { roundMode: _mode, itemClass: _class, attributes: _values, ...requiredOnly } = importRow;
 
@@ -135,11 +164,20 @@ describe('item administration contract', () => {
     });
   });
 
+  it.each([
+    ['blank', '  '],
+    ['longer than a stored text', 'x'.repeat(1001)],
+  ])('#1452 TC4 refuses an import row whose attribute cell is %s', (_name, cell) => {
+    expect(
+      fieldOf(itemImportRowSchema.safeParse({ ...importRow, attributes: { attr_a: cell } })),
+    ).toBe('attributes');
+  });
+
   it('#1452 TC4 refuses an import row with an unknown field', () => {
     expect(itemImportRowSchema.safeParse({ ...importRow, vendor: 'V-1' }).success).toBe(false);
   });
 
-  it('#1452 TC4 names the column that refused a preview row', () => {
+  it('#1452 TC4 says for a refused preview row the reason, the column and what the file holds', () => {
     const preview = {
       rows: [
         { rowNumber: 2, code: 'ITEM-1', name: 'Item one', outcome: 'ready', refusals: [] },
@@ -148,7 +186,10 @@ describe('item administration contract', () => {
           code: null,
           name: null,
           outcome: 'refused',
-          refusals: [{ column: 'code', message: 'Code is required.' }],
+          refusals: [
+            { code: 'value_invalid', field: 'code', message: 'Code is not valid.', value: 'A B' },
+            { code: 'row_empty', field: null, message: 'The row is empty.', value: null },
+          ],
         },
       ],
       readyCount: 1,
@@ -161,10 +202,18 @@ describe('item administration contract', () => {
   it('#1452 TC5 refuses a commit without a command id', () => {
     expect(commitItemImportSchema.parse({ commandId: id, rows: [importRow] }).commandId).toBe(id);
     expect(fieldOf(commitItemImportSchema.safeParse({ rows: [importRow] }))).toBe('commandId');
-    expect(fieldOf(itemImportCommitUploadSchema.safeParse({ fileFormat: 'csv' }))).toBe(
-      'commandId',
-    );
+    expect(fieldOf(itemImportCommitUploadSchema.safeParse(upload))).toBe('commandId');
   });
+
+  it.each(['fileFormat', 'decimalSeparator', 'dateFormat'])(
+    '#1452 TC4 refuses an upload that does not say its %s',
+    (field) => {
+      expect(itemImportUploadSchema.parse(upload)).toEqual(upload);
+      expect(fieldOf(itemImportUploadSchema.safeParse({ ...upload, [field]: undefined }))).toBe(
+        field,
+      );
+    },
+  );
 
   it('#1452 TC5 refuses a list row that does not say its attributes', () => {
     const { attributes: _attributes, ...rowWithoutAttributes } = listRow;

@@ -3,14 +3,21 @@ import { commandId } from './inventory-commands';
 import { quantitySchema } from './inventory-read';
 import {
   attributeInputSchema,
+  attributeText,
   attributeValueSchema,
   createItemSchema,
   itemAttributeValueTypes,
   itemMasterLimits,
+  itemMasterMessages,
   itemSchema,
 } from './item-master';
 import { orderImportLimits } from './purchasing-order-import';
-import { packingListFileFormats, packingListRowOutcomes } from './purchasing-import';
+import {
+  packingListDateFormats,
+  packingListFileFormats,
+  packingListIssueSchema,
+  packingListRowOutcomes,
+} from './purchasing-import';
 import { queryText } from './query-text';
 import { createUnitOfMeasureSchema } from './reference';
 
@@ -79,21 +86,34 @@ const label = z.string().min(1);
 export const itemDefinitionsSchema = z.object({
   classes: z.array(z.object({ code: itemClassCode, label, required: z.array(attributeCode) })),
   attributes: z.array(
-    z.object({
-      code: attributeCode,
-      label,
-      appliesTo: z.array(z.enum(['item', 'variant'])).min(1),
-      valueType: z.enum(itemAttributeValueTypes),
-      /** Only a decimal has a unit. */
-      unit: quantitySchema.shape.unit.nullable(),
-      /** Only an enumerated attribute has values to choose from. */
-      allowedValues: z.array(z.object({ value: z.string().min(1), label })),
-    }),
+    z
+      .object({
+        code: attributeCode,
+        label,
+        appliesTo: z.array(z.enum(['item', 'variant'])).min(1),
+        valueType: z.enum(itemAttributeValueTypes),
+        /** Only a decimal has a unit. */
+        unit: quantitySchema.shape.unit.nullable(),
+        /** Only an enumerated attribute has values to choose from. */
+        allowedValues: z.array(z.object({ value: z.string().min(1), label })),
+      })
+      .refine(({ valueType, unit }) => (valueType === 'decimal') === (unit !== null), {
+        path: ['unit'],
+        message: itemMasterMessages.definitionUnit,
+      })
+      .refine(
+        ({ valueType, allowedValues }) => (valueType === 'enumerated') === allowedValues.length > 0,
+        { path: ['allowedValues'], message: itemMasterMessages.definitionAllowedValues },
+      ),
   ),
 });
 
-/** The upload beside the file. The browser parses nothing. */
-export const itemImportUploadSchema = z.object({ fileFormat: z.enum(packingListFileFormats) });
+/** The upload beside the file: how the file writes numbers and dates. The browser parses nothing. */
+export const itemImportUploadSchema = z.object({
+  fileFormat: z.enum(packingListFileFormats),
+  decimalSeparator: z.enum(['.', ',']),
+  dateFormat: z.enum(packingListDateFormats),
+});
 export const itemImportCommitUploadSchema = itemImportUploadSchema.extend({ commandId });
 
 /** One row the preview accepted. The import only creates items. */
@@ -105,7 +125,7 @@ export const itemImportRowSchema = z.strictObject({
   roundMode: createItemSchema.shape.roundMode,
   itemClass: itemClassCode.nullable().default(null),
   /** Attribute code to the text of its cell. An empty cell is left out. */
-  attributes: z.record(attributeCode, z.string().min(1)).default({}),
+  attributes: z.record(attributeCode, attributeText).default({}),
 });
 
 /** What one import command saves: the rows are part of it, so a repeated id with other rows is refused. */
@@ -114,11 +134,8 @@ export const commitItemImportSchema = z.object({
   rows: z.array(itemImportRowSchema).min(1).max(itemImportLimits.rowsMax),
 });
 
-export const itemImportRefusalSchema = z.object({
-  /** The file's column header. */
-  column: z.string(),
-  message: z.string(),
-});
+/** `field` is the file's column header, or null for the whole row. */
+export const itemImportRefusalSchema = packingListIssueSchema;
 
 export const itemImportPreviewSchema = z.object({
   rows: z.array(
