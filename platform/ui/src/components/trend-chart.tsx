@@ -22,6 +22,12 @@ const MIN_LABEL_WIDTH = 56;
 const MARKER_RADIUS = 4;
 const TARGET_DASH = '5 4';
 const TARGET_LABEL_GAP = 6;
+/** The target's label above its line, with its gap. */
+const TARGET_LABEL_ROOM = 22;
+const LAST_VALUE_BELOW = 18;
+const LAST_VALUE_ABOVE = 10;
+/** A target's line this close under a point still leaves the value below the point free of it. */
+const TARGET_LINE_AT_POINT = 5;
 const COLUMN_BAND_PADDING = 0.25;
 const COLUMN_GROUP_PADDING = 0.1;
 
@@ -39,6 +45,8 @@ export interface TrendChartProps {
   /** Up to six; from the sixth on they are added together into Other. */
   series: readonly TrendSeries[];
   target?: TrendTarget;
+  /** `labelled` writes each line's last value at its point. Columns ignore it. */
+  lastValue?: 'labelled';
   /** Pixels. Measured from the container when absent. */
   width?: number;
   height?: number;
@@ -226,6 +234,50 @@ function Lines({ frame }: { frame: Frame }) {
   });
 }
 
+/** Below the point, or where the axis and the target's label leave the value free to read. */
+function lastValueY({ innerHeight, yScale, targetNumber }: Frame, pointY: number): number {
+  const below = pointY + LAST_VALUE_BELOW;
+  const above = pointY - LAST_VALUE_ABOVE;
+  const targetY = targetNumber === undefined ? undefined : yScale(targetNumber);
+  if (
+    targetY === undefined ||
+    targetY <= pointY + TARGET_LINE_AT_POINT ||
+    targetY >= below + TARGET_LABEL_ROOM
+  ) {
+    return below > innerHeight ? above : below;
+  }
+  const aboveTargetLabel = Math.min(above, targetY - TARGET_LABEL_ROOM);
+  const isCutOffAtTop = aboveTargetLabel < 0;
+  return isCutOffAtTop ? targetY + LAST_VALUE_BELOW : aboveTargetLabel;
+}
+
+/** Each value ends at its point, so that it stays inside the drawing. */
+function LastValues({ frame }: { frame: Frame }) {
+  const { series, categories, drawn, yScale, xOf } = frame;
+  return series.map((member, seriesIndex) => {
+    const lastPoint = categories
+      .flatMap((category, row) => {
+        const value = drawn[seriesIndex]?.[row] ?? null;
+        return value === null ? [] : [{ category, value, label: member.values[row] }];
+      })
+      .at(-1);
+    if (!lastPoint) {
+      return null;
+    }
+    return (
+      <text
+        key={`${member.label}-${seriesIndex}`}
+        className="lq-trend-last-value"
+        x={xOf(lastPoint.category)}
+        y={lastValueY(frame, yScale(lastPoint.value))}
+        textAnchor="end"
+      >
+        {lastPoint.label}
+      </text>
+    );
+  });
+}
+
 function TargetLine({ frame, target }: { frame: Frame; target: TrendTarget }) {
   const y = frame.yScale(frame.targetNumber ?? 0);
   return (
@@ -257,6 +309,7 @@ export function TrendChart({
   categories,
   series: givenSeries,
   target,
+  lastValue,
   width: givenWidth,
   height = DEFAULT_HEIGHT,
 }: TrendChartProps) {
@@ -292,6 +345,7 @@ export function TrendChart({
             tickLength={0}
           />
           {kind === 'columns' ? <Columns frame={frame} /> : <Lines frame={frame} />}
+          {kind === 'line' && lastValue === 'labelled' ? <LastValues frame={frame} /> : null}
           {target ? <TargetLine frame={frame} target={target} /> : null}
         </Group>
       </svg>

@@ -41,11 +41,10 @@ import { findWeighingsOfReceipt } from '../infra/package-weight-queries';
 import { findUnloadingEvents, lockGoodsReceipt } from '../infra/unloading-repository';
 import { findOrderLines, type OrderLineRecord } from '../infra/purchase-order-repository';
 import { acceptedLines, type AcceptedLine } from './accepted-lines';
-import { commandBusinessDate } from './command-business-date';
 import { heldLinesOf, type HeldLine } from './held-lines';
 import { assertBranchInScope, invalid, refuseWith } from './errors';
 import { loadDraft, staleDraft } from './goods-receipt-load';
-import type { PurchasingCommandOptions } from './options';
+import type { DatedCommandOptions, PurchasingCommandOptions } from './options';
 import { stockAttributeOf } from './package-attribute-check';
 import { isBeyondTolerance, latestByPackage } from './package-weighing-view';
 import {
@@ -331,7 +330,7 @@ async function storeConfirmation(
 }
 
 export function confirmGoodsReceiptCommand(
-  options: PurchasingCommandOptions,
+  options: DatedCommandOptions,
 ): CommandDefinition<ConfirmGoodsReceiptInput, GoodsReceiptResult> {
   return {
     module: 'purchasing',
@@ -342,7 +341,6 @@ export function confirmGoodsReceiptCommand(
     resultSchema: goodsReceiptResultSchema,
     handle: async ({ tx, input, scope, stamp, actor, executeNested }) => {
       assertBranchInScope(scope, options.branchId);
-      const confirmedOn = await commandBusinessDate(options);
       const { receipt, lines, orderLines, units } = await confirmableDraft(tx, input, {
         branchId: options.branchId,
         confirmer: { granted: options.granted, actorId: actor.id },
@@ -363,7 +361,7 @@ export function confirmGoodsReceiptCommand(
         number,
         toPost,
       });
-      const confirmation = { number, movementId, confirmedOn };
+      const confirmation = { number, movementId, confirmedOn: options.businessDate };
       await storeConfirmation(tx, { receipt, confirmation, stamp });
       const chargeAudit = await recordWaitingCharge(options, tx, { receipt, stamp });
       return {

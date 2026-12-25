@@ -58,7 +58,7 @@ function inkChromeBeforeColourSets(
         triggerBg: c.chromeBg,
         headerColor: c.chromeTextActive,
         headerHeight: shellMetrics.headerHeight,
-        headerPadding: '0 16px',
+        headerPadding: '0 20px',
       },
       Button: {
         ...dark.components?.Button,

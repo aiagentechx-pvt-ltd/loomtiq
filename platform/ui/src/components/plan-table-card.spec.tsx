@@ -83,4 +83,13 @@ describe('PlanTableCard', () => {
     const results = await axe.run(container, { resultTypes: ['violations'] });
     expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
   });
+
+  it('#1367 TC6 marks the table as compact only when asked', () => {
+    const region = () => screen.getByRole('region', { name: 'Stock on hand' });
+    renderCard('light', {});
+    expect(region()).not.toHaveAttribute('data-rows');
+    cleanup();
+    render(<PlanTableCard label="Stock on hand" rows="compact" />);
+    expect(region()).toHaveAttribute('data-rows', 'compact');
+  });
 });

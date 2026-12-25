@@ -1,6 +1,7 @@
 import type { ComponentType, RefObject } from 'react';
 import type { ChromeColour, LayoutConfig } from '../config';
 import type { DerivedNav } from '../nav-model';
+import type { HelpMenu } from '../../help-menu';
 import type { NavLayoutChrome, NavPartId } from '../nav-layouts';
 
 /** How long before a hover or focus opens the fly, and before leaving closes it. */
@@ -37,6 +38,17 @@ export interface NavFly {
   still: boolean;
 }
 
+/** What the buttons at the foot of the rail show and do. */
+export interface RailFootActions {
+  dark: boolean;
+  onToggleTheme(): void;
+  floorView: boolean;
+  onToggleFloorView(): void;
+  /** The helpdesk entries of a person who has them. Without them Help opens the shortcuts. */
+  help?: HelpMenu;
+  onShortcuts(): void;
+}
+
 /** The header button that opens the navigation drawer. */
 export interface NavMenuButton {
   open: boolean;
@@ -56,12 +68,14 @@ export interface NavPartProps {
   inDrawer?: boolean;
   /** The modules the rail shows, besides fixed ones (My Home). All of them when not given. */
   railKeys?: readonly string[];
-  /** Adds "More" at the end of the rail, which opens the All modules launcher. */
-  onMore?: () => void;
+  /** Adds "More" at the end of the rail, which opens the All modules launcher. Focus returns to `opener`. */
+  onMore?: (opener: HTMLElement) => void;
   /** Given only when the row has a floating layer: picking a module opens it instead of navigating. */
   fly?: NavFly;
   /** Row chrome from the layout table (ADR-0018 §5). */
   chrome?: NavLayoutChrome;
+  /** The view and help buttons at the foot of the rail. */
+  foot?: RailFootActions;
   /** Given to the menu button part. */
   menu?: NavMenuButton;
 }

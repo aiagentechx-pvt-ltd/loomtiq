@@ -204,4 +204,82 @@ describe('TrendChart', () => {
       ),
     ).toThrow(/Short line.*2 values for 3 categories/);
   });
+
+  it.each([
+    ['its last value', ['42.0', '37.9', '31.5'], ['31.5']],
+    ['the last value there is', ['42.0', '37.9', null], ['37.9']],
+    ['nothing for a series without values', [null, null, null], []],
+  ])('#1367 TC5 writes %s at the point', (_, values, written) => {
+    const { container } = wrap(
+      <TrendChart
+        name="Dock-to-stock by week"
+        kind="line"
+        lastValue="labelled"
+        categories={weeks}
+        series={[{ label: 'Median hours', values }]}
+        width={560}
+      />,
+    );
+    const texts = [...container.querySelectorAll('.lq-trend-last-value')];
+    expect(texts.map((text) => text.textContent)).toEqual(written);
+  });
+
+  it.each([
+    ['below its point', undefined],
+    [
+      'above its point when the label of the target is just below',
+      { label: 'Target', value: '24' },
+    ],
+  ])('#1367 TC5 writes the last value %s', (place, target) => {
+    const { container } = wrap(
+      <TrendChart
+        name="Dock-to-stock by week"
+        kind="line"
+        lastValue="labelled"
+        categories={weeks}
+        series={[{ label: 'Median hours', values: ['42.0', '37.9', '31.5'] }]}
+        target={target}
+        width={560}
+      />,
+    );
+    // The scale runs from 0 to 45 over 180 pixels, so 31.5 is drawn 54 pixels from the top.
+    const textY = Number(container.querySelector('.lq-trend-last-value')?.getAttribute('y'));
+    expect(textY > 54).toBe(place === 'below its point');
+  });
+
+  it.each([
+    ['on the target', ['42.0', '37.9', '24.0']],
+    ['just above the target', ['42.0', '37.9', '25.0']],
+    ['a little above the target', ['42.0', '37.9', '26.0']],
+    ['well above the target', ['42.0', '37.9', '31.5']],
+    ['on the target at the top of the scale', ['18.0', '21.0', '24.0']],
+    ['above the target at the top of the scale', ['18.0', '21.0', '25.0']],
+  ])('#1367 TC5 keeps a last value %s apart from the label of the target', (_, values) => {
+    const { container } = wrap(
+      <TrendChart
+        name="Dock-to-stock by week"
+        kind="line"
+        lastValue="labelled"
+        categories={weeks}
+        series={[{ label: 'Median hours', values }]}
+        target={{ label: 'Target', value: '24' }}
+        width={560}
+      />,
+    );
+    const heightOf = (selector: string) =>
+      Number(container.querySelector(selector)?.getAttribute('y'));
+    const valueY = heightOf('.lq-trend-last-value');
+    const lineHeight = 15;
+    expect(Math.abs(valueY - heightOf('.lq-trend-target-label'))).toBeGreaterThanOrEqual(
+      lineHeight,
+    );
+    expect(valueY).toBeGreaterThanOrEqual(0);
+  });
+
+  it('#1367 TC5 writes no last value unless it is asked for', () => {
+    const { container } = wrap(
+      <TrendChart name="By week" kind="line" categories={weeks} series={seriesNamed(1)} />,
+    );
+    expect(container.querySelector('.lq-trend-last-value')).toBeNull();
+  });
 });

@@ -143,6 +143,13 @@ const base = {
   selectedKey: 'purchase-orders',
   globalSearch: true,
   onCreate: () => undefined,
+  help: {
+    items: [
+      { key: 'raise', label: 'Raise a ticket' },
+      { key: 'mine', label: 'My tickets', count: 3, countLabel: '3 open' },
+    ],
+    onChoose: () => undefined,
+  },
   modules: {
     pinned: [
       'purchasing',
@@ -279,6 +286,11 @@ export const LayoutGPinnedTablet: Story = {
   args: { ...base, children: page },
   parameters: { shellLayout: { nav: 'G', rail: 'icons', navPinned: true } },
   globals: { viewport: { value: 'tablet', isRotated: false } },
+};
+/** Shop-floor sizes, as Floor view at the foot of the rail turns them on. */
+export const FloorView: Story = {
+  args: { ...base, children: page },
+  parameters: { shellLayout: { density: 'floor' } },
 };
 export const LayoutH: Story = layoutStory('H');
 export const LayoutJ: Story = layoutStory('J');

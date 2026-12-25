@@ -29,12 +29,8 @@ import {
   purchaseOrder,
   purchaseOrderLine,
 } from './schema';
-import {
-  newestDraftHasDiscrepancy,
-  stageCondition,
-  stillUnloading,
-  unloadingCompleted,
-} from './read-stage-queries';
+import { newestDraftHasDiscrepancy, stageCondition, stillUnloading } from './read-stage-queries';
+import { goodsReceiptUnloadingEvent } from './unloading-schema';
 
 export interface BoardFilter {
   supplierId?: string | undefined;
@@ -254,7 +250,10 @@ export async function countDeclaredPackagesByType(
   return counts;
 }
 
-/** Goods receipts that are not discarded, for the expected receipts on a page, each with whether its unloading is complete. */
+/**
+ * The goods receipts of these expected receipts that are not discarded, each with when its unloading was
+ * completed (null until then). The join adds at most one row: complete is the timer's last move.
+ */
 export function findLiveReceiptsOf(tx: AppDatabase, expectedReceiptIds: readonly string[]) {
   return tx
     .select({
@@ -264,9 +263,16 @@ export function findLiveReceiptsOf(tx: AppDatabase, expectedReceiptIds: readonly
       expectedReceiptId: goodsReceipt.expectedReceiptId,
       startedAt: goodsReceipt.startedAt,
       confirmedAt: goodsReceipt.confirmedAt,
-      unloadingComplete: unloadingCompleted(tx).mapWith(Boolean),
+      unloadingCompletedAt: goodsReceiptUnloadingEvent.at,
     })
     .from(goodsReceipt)
+    .leftJoin(
+      goodsReceiptUnloadingEvent,
+      and(
+        eq(goodsReceiptUnloadingEvent.goodsReceiptId, goodsReceipt.id),
+        eq(goodsReceiptUnloadingEvent.action, 'complete'),
+      ),
+    )
     .where(
       and(
         inArray(goodsReceipt.expectedReceiptId, [...expectedReceiptIds]),

@@ -1,5 +1,5 @@
 import type { OutboundRecord } from '@loomtiq/contracts';
-import { isFormulaLike, toCsv } from '@loomtiq/migration';
+import { isFormulaLike, toCsv } from '@loomtiq/csv';
 import type { OutboundDocument } from '@loomtiq/integration';
 
 /** A heading and its text. An empty cell is null. */

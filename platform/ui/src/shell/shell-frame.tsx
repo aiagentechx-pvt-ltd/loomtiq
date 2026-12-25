@@ -8,6 +8,7 @@ import {
   useState,
   type CSSProperties,
   type ReactNode,
+  type RefObject,
 } from 'react';
 import { useMediaQuery } from '../provider/ui-provider';
 import { useMessages, useUiKit } from '../provider/use-ui';
@@ -19,11 +20,17 @@ import type { NavGroup } from './nav-types';
 import { IconMenu } from './icons';
 import { siderWidthRange, type LayoutConfig, type LayoutPatch } from './layout/config';
 import { NavDrawer } from './layout/nav-drawer';
-import { hasPart, resolveNavLayout, showsScreens, type NavRegion } from './layout/nav-layouts';
+import {
+  hasPart,
+  resolveNavLayout,
+  showsScreens,
+  type NavLayoutChrome,
+  type NavRegion,
+} from './layout/nav-layouts';
 import { deriveNav } from './layout/nav-model';
 import { navParts } from './layout/parts';
 import { MenuButton } from './layout/parts/menu-button';
-import type { NavPartProps } from './layout/parts/types';
+import type { NavPartProps, RailFootActions } from './layout/parts/types';
 import { Resizer } from './layout/resizer';
 import { TabsBar, type OpenScreen } from './layout/tabs-bar';
 import { SidePanelRegion, SidePanelSheet } from './layout/side-panel';
@@ -37,7 +44,7 @@ const { Header, Sider, Footer } = Layout;
 function FrameHeader({ children, vars }: { children: ReactNode; vars: CSSProperties }) {
   const { token } = theme.useToken();
   return (
-    <Layout style={{ flex: 'none' }}>
+    <Layout className="lq-frame-header-band" style={{ flex: 'none' }}>
       <Header
         className="lq-frame-header lq-chrome"
         style={{
@@ -79,8 +86,55 @@ export interface ShellFrameProps {
   /** The modules the rail shows (the user's pins). Every module when not given. */
   railKeys?: readonly string[];
   /** Adds "More" to the rail, which opens the All modules launcher. */
-  onMore?: () => void;
+  onMore?: NavPartProps['onMore'];
+  /** The view and help buttons at the foot of the rail, and of the drawer. */
+  railFoot?: RailFootActions;
   children?: ReactNode;
+}
+
+/** The width of a rail of icons, for the header that stands beside it. A rail with names is wider. */
+function railWidthVariable(chrome: NavLayoutChrome | undefined): Record<'--lq-rail-width', string> {
+  return { '--lq-rail-width': `${chrome?.railIconsWidth ?? shellMetrics.railIconsWidth}px` };
+}
+
+/** A page region's padding, also named in variables because the breadcrumb bar crosses it. */
+function pageRegionPadding({
+  top,
+  inline,
+  bottom,
+}: {
+  top: number;
+  inline: number;
+  bottom: number;
+}): CSSProperties & Record<'--lq-page-inset-block' | '--lq-page-inset-inline', string> {
+  return {
+    '--lq-page-inset-block': `${top}px`,
+    '--lq-page-inset-inline': `${inline}px`,
+    padding: `${top}px ${inline}px ${bottom}px`,
+  };
+}
+
+/** Help opens a dialog or a page, so the drawer closes first and focus belongs to its opener. */
+function footInDrawer(
+  foot: RailFootActions,
+  closeDrawer: () => void,
+  opener: RefObject<HTMLElement | null>,
+): RailFootActions {
+  const { help, onShortcuts } = foot;
+  return {
+    ...foot,
+    help: help && {
+      ...help,
+      onChoose: (key) => {
+        closeDrawer();
+        help.onChoose(key, opener.current);
+      },
+    },
+    onShortcuts: () => {
+      closeDrawer();
+      onShortcuts();
+    },
+  };
 }
 
 /** The shell's regions, laid out from one `LayoutConfig`. */
@@ -99,6 +153,7 @@ export function ShellFrame({
   onCloseScreen,
   railKeys,
   onMore,
+  railFoot,
   children,
 }: ShellFrameProps) {
   const t = useMessages();
@@ -174,6 +229,7 @@ export function ShellFrame({
     }
   };
   const railShown = row.regions.rail !== undefined && config.rail !== 'hidden';
+  const railFull = rowChrome?.railFullHeight === true && config.rail === 'icons' && !narrow;
   const partProps: NavPartProps = {
     nav,
     selectedKey,
@@ -185,6 +241,7 @@ export function ShellFrame({
     railKeys,
     onMore,
     fly,
+    foot: railFoot,
     chrome: chromeForViewport(rowChrome, autoFold),
   };
   // The header's parts take the header's colour; the others the rail's.
@@ -206,6 +263,7 @@ export function ShellFrame({
     railKeys: undefined,
     onMore: undefined,
     fly: undefined,
+    foot: railFoot && footInDrawer(railFoot, () => setDrawerOpen(false), opener),
   };
   // The drawer is the way to switch module on a narrow screen, so it lists them whatever the row.
   const DrawerRail = navParts.rail;
@@ -300,12 +358,20 @@ export function ShellFrame({
           ref={setHeaderSlot}
           className="lq-frame-slot"
           data-slot="shell-header"
-          style={{ padding: `${token.sizeMD}px ${token.sizeLG}px ${token.sizeXXS}px` }}
+          style={pageRegionPadding({
+            top: token.sizeMD,
+            inline: token.sizeLG,
+            bottom: token.sizeXXS,
+          })}
         />
       </div>
       <div
         className="lq-frame-main"
-        style={{ padding: `${token.size}px ${token.sizeLG}px ${token.sizeMD}px` }}
+        style={pageRegionPadding({
+          top: token.size,
+          inline: token.sizeLG,
+          bottom: token.sizeMD,
+        })}
       >
         {children}
       </div>
@@ -348,7 +414,8 @@ export function ShellFrame({
       }}
     />
   );
-  // DOM order is visual order, so keyboard order follows the mirrored layout.
+  // DOM order is visual order, so keyboard order follows the mirrored layout. A full-height rail is the
+  // exception: it is drawn beside the header and still comes after it.
   const rails = narrow || !railShown ? null : part('rail');
   const screens =
     narrow || !screenList ? [work] : navSide === 'start' ? [screenList, work] : [work, screenList];
@@ -395,7 +462,12 @@ export function ShellFrame({
         className="lq-frame"
         data-nav-side={navSide}
         data-rail={config.rail}
-        style={preview ? { minHeight: 0, height: '100%' } : undefined}
+        data-rail-full={railFull}
+        data-preview={preview}
+        style={{
+          ...railWidthVariable(rowChrome),
+          ...(preview ? { minHeight: 0, height: '100%' } : {}),
+        }}
       >
         {preview ? null : (
           <a className="lq-skip" href="#main">

@@ -106,7 +106,16 @@ describe('Change branch menu', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it('shows a single branch as text: no chevron and no menu', () => {
+  it('#1369 TC1 shows the branch first, then the organisation, and asks for the branch chosen', () => {
+    const { onChange } = renderSwitcher({ organisation: 'Northwind Foods', company: 'Company' });
+    expect(trigger()).toHaveTextContent(/^Riverside plant\s*· Northwind Foods$/);
+    expect(trigger()).toHaveAccessibleName('Branch: Northwind Foods, Riverside plant');
+    openBranchMenu();
+    fireEvent.click(screen.getByRole('menuitemradio', { name: /Hillside plant/ }));
+    expect(onChange).toHaveBeenCalledWith('hillside');
+  });
+
+  it('#1369 TC2 shows a single branch as text: no chevron and no menu', () => {
     renderSwitcher({ branches: branches.slice(0, 1) });
     expect(screen.queryByRole('button', { name: /^Branch: / })).toBeNull();
     expect(screen.getByLabelText(/^Branch: /)).toHaveTextContent('Riverside plant');
@@ -155,7 +164,7 @@ describe('Unsaved-changes guard on a branch switch', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('asks first with a dirty form, naming the change', async () => {
+  it('#1369 TC1 asks first with a dirty form, naming the change', async () => {
     const { onChange } = renderSwitcher({ dirty: true, onSaveDirty: vi.fn() });
     chooseHillside();
     expect(onChange).not.toHaveBeenCalled();
