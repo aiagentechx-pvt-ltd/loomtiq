@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import {
   companyAlreadyExists,
   type CompanyData,
@@ -152,6 +152,58 @@ describe('Company screen', () => {
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'View history' })).not.toBeInTheDocument();
   });
+
+  it.each([
+    { from: 'the form', leaving: false },
+    { from: 'the question', leaving: true },
+  ])(
+    '#1736 TC4 reports nothing when a save from $from ends after the user has left the company',
+    async ({ leaving }) => {
+      const heard = {
+        onSaved: vi.fn(),
+        onDirtyChange: vi.fn(),
+        onLeavingStay: vi.fn(),
+        onLeavingLeave: vi.fn(),
+      };
+      const api: CompanyApi = new MemoryCompanyApi([demo]);
+      const answer = api.update('Demo', { ...demo, name: 'Changed name' });
+      let answerSave: () => void = () => undefined;
+      const update = vi.spyOn(api, 'update').mockReturnValue(
+        new Promise((resolve) => {
+          answerSave = () => {
+            resolve(answer);
+          };
+        }),
+      );
+      const { unmount } = render(
+        <UiKitProvider timeZone="Asia/Kolkata">
+          <CompanyForm api={api} code="Demo" canSave canEdit leaving={leaving} {...heard} />
+        </UiKitProvider>,
+      );
+      fireEvent.change(await screen.findByLabelText(/^Name/), {
+        target: { value: 'Changed name' },
+      });
+      const place = leaving
+        ? within(await screen.findByRole('dialog', { name: 'Unsaved changes' }))
+        : screen;
+      fireEvent.click(place.getByRole('button', { name: 'Save' }));
+      await waitFor(() => {
+        expect(update).toHaveBeenCalledOnce();
+      });
+      unmount();
+      heard.onDirtyChange.mockClear();
+
+      await act(async () => {
+        answerSave();
+        await Promise.resolve();
+      });
+
+      expect(heard.onSaved).not.toHaveBeenCalled();
+      expect(heard.onDirtyChange).not.toHaveBeenCalled();
+      expect(heard.onLeavingStay).not.toHaveBeenCalled();
+      expect(heard.onLeavingLeave).not.toHaveBeenCalled();
+    },
+  );
 
   it('shows where-used and does not deactivate a company that still has a branch', async () => {
     const api = new MemoryCompanyApi([demo], { Demo: [branch] });

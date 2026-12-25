@@ -8,18 +8,10 @@ import { clerk } from './capture-fixtures';
 import {
   decideWith,
   decisionBodyAt,
+  judgeLot,
   storedDispositions,
   storedInspectionRequest,
 } from './decide-fixtures';
-import {
-  captureUnit,
-  finishInspection,
-  finishInspectionBody,
-  finishPorts,
-  finishUnit,
-  finishUnitBody,
-  startRunOf,
-} from './finish-fixtures';
 import {
   branchOf,
   callerOf,
@@ -43,20 +35,6 @@ const storedLines = () =>
       .from(dispositionLine),
   );
 
-/** Inspects the request, fails its lot, and returns the version it then has. */
-async function failInspection(requestId: string): Promise<number> {
-  const { units } = await startRunOf(requestId, { minimumUnits: 1 });
-  for (const unit of units) {
-    await captureUnit(unit.id, 1);
-    await finishUnit(finishUnitBody(unit.id));
-  }
-  const { data: finished } = await finishInspection(
-    finishInspectionBody(requestId),
-    finishPorts({ minimumUnits: 1, lotVerdict: 'fail' }),
-  );
-  return finished.version;
-}
-
 describe('deciding a produced lot as adjust', () => {
   beforeEach(async () => {
     await database.reset();
@@ -66,7 +44,7 @@ describe('deciding a produced lot as adjust', () => {
   it('#1483 TC1 #1483 TC2 decides a failed lot and posts nothing to inventory', async () => {
     const status = fakeStatusPort();
     const { data: request } = await create(clerk(), outputBody());
-    const version = await failInspection(request.requestId);
+    const version = await judgeLot(request.requestId, 'fail');
 
     const { data: decided } = await decideWith(
       status,
@@ -150,7 +128,7 @@ describe('deciding a produced lot as adjust', () => {
   it('#1483 TC5 keeps the earlier run and its decision when the lot is requested again', async () => {
     const stockKeyId = uuidv7();
     const { data: first } = await create(clerk(), outputBody({ stockKeyId }));
-    const version = await failInspection(first.requestId);
+    const version = await judgeLot(first.requestId, 'fail');
     await decideWith(fakeStatusPort(), decisionBodyAt(version)(first.requestId, ADJUST));
 
     const { data: second } = await create(

@@ -32,9 +32,10 @@ export function useFormExit<Saved>(
   latest.current = props;
   const hasLeft = useHasLeft();
 
+  // A save reports no changes as it ends, but the user may have typed on while it ran.
   useEffect(() => {
     latest.current.onDirtyChange?.(dirty);
-  }, [dirty]);
+  }, [dirty, saving]);
 
   function moveOn(next: () => void) {
     const { leaving, onLeavingLeave, onDirtyChange } = latest.current;

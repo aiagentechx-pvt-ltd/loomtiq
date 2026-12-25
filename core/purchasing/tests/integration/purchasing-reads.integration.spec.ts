@@ -253,6 +253,30 @@ describe('purchasing reads', () => {
     ).rejects.toMatchObject({ code: 'WRITE-002', status: 404 });
   });
 
+  it('#1555 TC1 an expected receipt says which of its items are tracked by lot', async () => {
+    const lineIds = await placeOrder(directory, parties);
+    const expectedId = await submitExpected(directory, parties, {
+      lineIds,
+      arrival: '2026-12-05',
+      quantities: [
+        { value: '10', unit: 'EA' },
+        { value: '5', unit: 'KG' },
+      ],
+    });
+    const caller = readerFor(home().user, directory);
+    const itemsTrackedByLot = vi.fn(() => Promise.resolve(new Map([[parties.itemId, true]])));
+
+    const tracked = await readExpectedReceipt(
+      { ...caller, ports: { ...caller.ports, itemsTrackedByLot } },
+      expectedId,
+    );
+    const untracked = await readExpectedReceipt(caller, expectedId);
+
+    expect(tracked.lines.map((line) => line.trackedByLot)).toEqual([true, true]);
+    expect(itemsTrackedByLot).toHaveBeenCalledExactlyOnceWith(expect.anything(), [parties.itemId]);
+    expect(untracked.lines.map((line) => line.trackedByLot)).toEqual([false, false]);
+  });
+
   it('#37 TC1 returns declared packages with attributes in insert order and parses the detail', async () => {
     const lineIds = await placeOrder(directory, parties);
     const [firstLine, secondLine] = lineIds;
