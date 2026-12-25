@@ -13,6 +13,8 @@ const ON_HOLD = { status: 'quality_hold', statusReason: 'awaiting_qc' } as const
 
 const PRODUCED_FIELD = /^produced\.(\d+)\.(.+)$/;
 const CONSUMED_FIELD = /^consumed\.(\d+)\.(.+)$/;
+/** A line of the movement: what it uses up comes first, then what it brings in. */
+const MOVEMENT_LINE_FIELD = /^lines\.(\d+)\b/;
 
 type ProducedLine = ProductionReportCommand['produced'][number];
 
@@ -129,7 +131,11 @@ function requestField(field: string, { consumed, produced }: ReportToPost): stri
   }
   const [, consumedIndex, consumedPart = ''] = CONSUMED_FIELD.exec(field) ?? [];
   const stock = consumed[Number(consumedIndex)];
-  return stock === undefined ? field : `${stock.field}.${consumedPart}`;
+  if (stock !== undefined) {
+    return `${stock.field}.${consumedPart}`;
+  }
+  const [, lineIndex] = MOVEMENT_LINE_FIELD.exec(field) ?? [];
+  return [...consumed, ...produced][Number(lineIndex)]?.field ?? field;
 }
 
 /** Posts one movement of inventory for the order. */

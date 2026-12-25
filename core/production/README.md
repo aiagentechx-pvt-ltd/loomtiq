@@ -28,6 +28,7 @@ Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The modu
 | Output        | What an order brings into stock: its main output, any co-products and by-products, and the pieces it is packed in.                                      |
 | Tolerance     | The percentage allowed under and over a line's quantity, judged on the total dispensed.                                                                 |
 | Made line     | A line of an output report that brings in the main output, a co-product or a by-product, and not packed pieces.                                         |
+| Packed line   | A line of an output report that fills pieces of a packed item from one lot of bulk.                                                                     |
 | Bulk          | The order's main output, before it is packed.                                                                                                           |
 | Yield         | What an output brought in, against what was expected of it.                                                                                             |
 | Loss          | The bulk consumed in packing beyond the expected quantity.                                                                                              |

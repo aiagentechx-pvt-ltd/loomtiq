@@ -1,6 +1,5 @@
 import type { ReportOutputCommand } from '@loomtiq/contracts';
 import { deriveCommandId, type AuditedRow, type CommandSession } from '@loomtiq/write';
-import { totalWith } from '../domain';
 import { insertDispensings } from '../infra/dispensing-repository';
 import type { OrderRow } from '../infra/order-repository';
 import { documentOf } from './held-order';
@@ -37,26 +36,25 @@ interface Moved {
   readonly lines: readonly { readonly fromStockKeyId: string; readonly toStockKeyId: string }[];
 }
 
-/** The bulk that lies elsewhere. A unit moves once and whole, and loose stock moves once with all that is drawn of it. */
+/**
+ * The bulk that lies elsewhere. A unit moves once and whole. Loose stock moves in one line for each
+ * draw, because inventory judges the decimals of each quantity as it was typed.
+ */
 function bulkToMove(packings: readonly JudgedPacking[], { productionPlaceId }: OrderRow) {
-  const elsewhere = packings
-    .map(({ bulk }) => bulk)
-    .filter(({ stock }) => stock.placeId !== productionPlaceId);
-  const loose = new Map<string, StockToConsume>();
+  const loose: DrawnBulk[] = [];
   const units = new Map<string, DrawnBulk>();
-  for (const bulk of elsewhere) {
-    const { stockKeyId, stock } = bulk;
-    if (stock.handlingUnitId !== null) {
-      units.set(stock.handlingUnitId, bulk);
+  for (const { bulk } of packings) {
+    const { placeId, handlingUnitId } = bulk.stock;
+    if (placeId === productionPlaceId) {
       continue;
     }
-    const sameStock = elsewhere.filter((other) => other.stockKeyId === stockKeyId);
-    const drawn = sameStock.map(({ baseQuantity }) => baseQuantity).reduce(totalWith);
-    // Inventory judges the decimals of what was typed, so what one line draws goes as it was typed.
-    const quantity = sameStock.length === 1 ? bulk.quantity : drawn;
-    loose.set(stockKeyId, { field: bulk.field, stockKeyId, quantity });
+    if (handlingUnitId === null) {
+      loose.push(bulk);
+    } else {
+      units.set(handlingUnitId, bulk);
+    }
   }
-  return { loose: [...loose.values()], units: [...units] };
+  return { loose, units: [...units] };
 }
 
 type BulkToMove = ReturnType<typeof bulkToMove>;
