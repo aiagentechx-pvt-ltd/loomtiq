@@ -27,11 +27,12 @@ Other modules find parties and items by id (`readPartiesByIds`, `readItemsByIds`
 
 ## Troubleshooting
 
-| Symptom                                                        | Likely cause                                                                                                                       |
-| -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Migration fails on a foreign key to another module's schema    | Cross-module ids are checked ids, not FKs. Point at a table in `master_data` only, or drop the FK and check in the write path      |
-| An item write fails with a listener error                      | A registered copy listener threw; the whole write rolled back. Fix the listener or unregister it                                   |
-| A variant write is refused for an inactive item                | Create needs an active item; activating a variant also needs the item active. Deactivate the variant, or reactivate the item first |
-| A save fails with "the host supplied no `definitions`"         | The write carries attribute values and `MasterDataWriteDeps.definitions` is not set. Pass the parsed pack topics                   |
-| A value is refused with "is not defined"                       | The code is not in the pack topic `attribute-definitions` of the packs the host loaded                                             |
-| A party is refused with "Another party already has this code." | Party codes are unique per tenant ignoring case; pick another code                                                                 |
+| Symptom                                                        | Likely cause                                                                                                                                               |
+| -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Migration fails on a foreign key to another module's schema    | Cross-module ids are checked ids, not FKs. Point at a table in `master_data` only, or drop the FK and check in the write path                              |
+| An item write fails with a listener error                      | A registered copy listener threw; the whole write rolled back. Fix the listener or unregister it                                                           |
+| A variant write is refused for an inactive item                | Create needs an active item; activating a variant also needs the item active. Deactivate the variant, or reactivate the item first                         |
+| A save fails with "the host supplied no `definitions`"         | The write carries attribute values and `MasterDataWriteDeps.definitions` is not set. Pass the parsed pack topics                                           |
+| A value is refused with "is not defined"                       | The code is not in the pack topic `attribute-definitions` of the packs the host loaded                                                                     |
+| A save is refused with "requires attribute"                    | The item's class requires a value that the item, or the variant it names, does not have. Send the value in the same save, or set the variant's value first |
+| A party is refused with "Another party already has this code." | Party codes are unique per tenant ignoring case; pick another code                                                                                         |
