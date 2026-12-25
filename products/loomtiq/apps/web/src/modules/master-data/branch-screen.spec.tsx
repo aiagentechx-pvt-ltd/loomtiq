@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import {
   branchAlreadyExists,
@@ -255,6 +255,46 @@ describe('branch screen', () => {
     await waitFor(() => {
       expect(move).toBeEnabled();
     });
+  });
+
+  it('#1736 TC2 offers the move of a branch without changes', async () => {
+    renderBranch();
+
+    const move = await screen.findByRole('button', { name: 'Move to another company' });
+
+    expect(move).toBeEnabled();
+  });
+
+  it('#1736 TC4 reports nothing when a save ends after the user has left the branch', async () => {
+    const heard = { onSaved: vi.fn(), onDirtyChange: vi.fn() };
+    const api: BranchApi = new MemoryBranchApi([demo], [metals, packaging]);
+    const answer = api.update(demo.code, { ...demo, name: 'Changed name' });
+    let answerSave: () => void = () => undefined;
+    const update = vi.spyOn(api, 'update').mockReturnValue(
+      new Promise((resolve) => {
+        answerSave = () => {
+          resolve(answer);
+        };
+      }),
+    );
+    const { unmount } = renderBranch({ ...heard, api });
+    fireEvent.change(await screen.findByRole('textbox', { name: /^Name/ }), {
+      target: { value: 'Changed name' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(update).toHaveBeenCalledOnce();
+    });
+    unmount();
+    heard.onDirtyChange.mockClear();
+
+    await act(async () => {
+      answerSave();
+      await Promise.resolve();
+    });
+
+    expect(heard.onSaved).not.toHaveBeenCalled();
+    expect(heard.onDirtyChange).not.toHaveBeenCalled();
   });
 
   it('#1736 TC3 shows the marked field when the question is answered with Save', async () => {

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import {
   companyAlreadyExists,
   type CompanyData,
@@ -151,6 +151,42 @@ describe('Company screen', () => {
     expect(await screen.findByText('You can view this record.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'View history' })).not.toBeInTheDocument();
+  });
+
+  it('#1736 TC4 reports nothing when a save ends after the user has left the company', async () => {
+    const heard = { onSaved: vi.fn(), onDirtyChange: vi.fn() };
+    const api: CompanyApi = new MemoryCompanyApi([demo]);
+    const answer = api.update('Demo', { ...demo, name: 'Changed name' });
+    let answerSave: () => void = () => undefined;
+    const update = vi.spyOn(api, 'update').mockReturnValue(
+      new Promise((resolve) => {
+        answerSave = () => {
+          resolve(answer);
+        };
+      }),
+    );
+    const { unmount } = render(
+      <UiKitProvider timeZone="Asia/Kolkata">
+        <CompanyForm api={api} code="Demo" canSave canEdit {...heard} />
+      </UiKitProvider>,
+    );
+    fireEvent.change(await screen.findByRole('textbox', { name: /^Name/ }), {
+      target: { value: 'Changed name' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(update).toHaveBeenCalledOnce();
+    });
+    unmount();
+    heard.onDirtyChange.mockClear();
+
+    await act(async () => {
+      answerSave();
+      await Promise.resolve();
+    });
+
+    expect(heard.onSaved).not.toHaveBeenCalled();
+    expect(heard.onDirtyChange).not.toHaveBeenCalled();
   });
 
   it('shows where-used and does not deactivate a company that still has a branch', async () => {

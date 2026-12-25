@@ -1503,7 +1503,7 @@ export const en = {
   'branch.move.body':
     '{branch} and all of its data, including history, will belong to {newCompany}. {oldCompany} will no longer see the branch or any of its data.',
   'branch.move.sameCompany': 'Choose a different company.',
-  'branch.move.unsaved': 'Save or undo your changes before you move the branch.',
+  'branch.move.unsaved': 'Save or discard your changes before you move the branch.',
   'branch.move.done': '{branch} now belongs to {newCompany}.',
   'branch.copy.action': 'Copy branch',
   'list.entity.branch': 'branch',

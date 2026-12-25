@@ -31,6 +31,7 @@ import {
 } from '@loomtiq/ui/form';
 import { translate, useMessages } from '@loomtiq/ui/shell';
 import type { BranchApi } from './branch-api';
+import { useHasLeft } from './use-has-left';
 
 const KNOWN_FIELDS = [
   'code',
@@ -178,6 +179,7 @@ export function BranchForm({
   const [moveCompanyId, setMoveCompanyId] = useState('');
   const baseline = useRef<BranchData | null>(null);
   const recordRef = useRef(record);
+  const hasLeft = useHasLeft();
   const onDirtyRef = useRef(onDirtyChange);
   const onSavedRef = useRef(onSaved);
   const onMovedRef = useRef(onMoved);
@@ -265,6 +267,9 @@ export function BranchForm({
     const result = await Promise.resolve(
       creating || !current ? api.create(values) : api.update(current.code, values),
     );
+    if (hasLeft.current) {
+      return false;
+    }
     if (result.ok) {
       baseline.current = result.data;
       setRecord(result.data);
@@ -328,6 +333,18 @@ export function BranchForm({
       return;
     }
     onCancel?.();
+  }
+
+  function saveFromGuard() {
+    // With invalid fields, the question closes too, so that the user sees them.
+    void form.handleSubmit(async (values) => {
+      if (!(await save(values))) {
+        stay();
+        return;
+      }
+      setClosing(false);
+      onLeavingLeave?.();
+    }, stay)();
   }
 
   async function confirmMove() {
@@ -684,17 +701,7 @@ export function BranchForm({
         record={recordLabel}
         onStay={stay}
         onDiscard={discard}
-        onSave={() => {
-          void form.handleSubmit(async (values) => {
-            const ok = await save(values);
-            setClosing(false);
-            if (ok) {
-              onLeavingLeave?.();
-              return;
-            }
-            onLeavingStay?.();
-          }, stay)();
-        }}
+        onSave={saveFromGuard}
       />
       <ConfirmDialog
         open={moveOpen}
