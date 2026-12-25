@@ -85,7 +85,7 @@ export function cancelOrderCommand(
       assertAsRead(order, expectedVersion);
       await cancelRequest(session, options, request);
       await cancelOrder(tx, order, {
-        reasonGiven: reasonCode,
+        reasonCode,
         createdByName: actor.label,
         stamp,
       });

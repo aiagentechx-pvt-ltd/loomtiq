@@ -257,7 +257,7 @@ export async function releaseDraftOrder(
 
 interface Cancellation {
   /** What the person gave as the reason. */
-  readonly reasonGiven: string;
+  readonly reasonCode: string;
   readonly createdByName: string;
   readonly stamp: WriteStamp;
 }
@@ -266,7 +266,7 @@ interface Cancellation {
 export async function cancelOrder(
   tx: AppDatabase,
   order: Pick<OrderRow, 'id' | 'branchId' | 'version' | 'status'>,
-  { reasonGiven, createdByName, stamp }: Cancellation,
+  { reasonCode, createdByName, stamp }: Cancellation,
 ): Promise<void> {
   const { id, branchId, version, status } = order;
   const changed = await tx
@@ -282,7 +282,7 @@ export async function cancelOrder(
     fromStatus: status,
     toStatus: 'cancelled',
     reason: 'cancelled',
-    reasonGiven,
+    reasonCode,
     createdByName,
   });
 }
