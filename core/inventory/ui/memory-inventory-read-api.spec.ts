@@ -157,3 +157,15 @@ describe('memory inventory read api scan', () => {
     expect((await api.scan('NOPE'))?.references).toEqual([]);
   });
 });
+
+describe('memory inventory read api stock search', () => {
+  it('#1885 TC1 TC2 finds stock by its handling unit and by its lot', async () => {
+    const api = new MemoryInventoryReadApi();
+    const byUnit = await api.stock({ search: 'hu-4', pageSize: 200 });
+    expect(byUnit.rows.length).toBeGreaterThan(0);
+    expect(byUnit.rows.every((row) => row.handlingUnit?.code.startsWith('HU-4'))).toBe(true);
+    const byLot = await api.stock({ search: 'LOT-4', pageSize: 200 });
+    expect(byLot.rows.length).toBeGreaterThan(0);
+    expect(byLot.rows.every((row) => row.lot?.code.startsWith('LOT-4'))).toBe(true);
+  });
+});

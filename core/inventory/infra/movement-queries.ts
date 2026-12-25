@@ -49,6 +49,21 @@ const lineColumns = {
   baseQuantity: movementLine.baseQuantity,
 };
 
+/**
+ * How many movements one statement reads the lines of, and how many lines one round of lookups
+ * serves. Each id is a parameter, and PostgreSQL takes at most 65,535 of them in one statement; 500
+ * stays far below that, and reads most documents in one batch.
+ */
+const BATCH_SIZE = 500;
+
+function batchesOf<Entry>(entries: readonly Entry[]): Entry[][] {
+  const batches: Entry[][] = [];
+  for (let start = 0; start < entries.length; start += BATCH_SIZE) {
+    batches.push(entries.slice(start, start + BATCH_SIZE));
+  }
+  return batches;
+}
+
 export async function findMovementHeader(
   tx: AppDatabase,
   movementId: string,
@@ -140,7 +155,6 @@ function pageMovementLineRecords(
 export function findMovementsOfDocument(
   tx: AppDatabase,
   document: { readonly type: string; readonly id: string },
-  limit: number,
 ): Promise<MovementHeaderRow[]> {
   return tx
     .select(headerColumns)
@@ -151,26 +165,32 @@ export function findMovementsOfDocument(
         eq(movement.sourceDocumentId, document.id),
       ),
     )
-    .orderBy(asc(movement.postedAt), asc(movement.id))
-    .limit(limit);
+    .orderBy(asc(movement.postedAt), asc(movement.id));
 }
 
-/** The lines of several movements by movement id, ordered by movement and line number; never a join to them. */
+/**
+ * All the lines of several movements, by movement id and never a join to them. The lines of one
+ * movement come together, in line number order.
+ */
 export async function findLinesOfMovements(
   tx: AppDatabase,
   movementIds: readonly string[],
-  limit: number,
 ): Promise<MovementLineRow[]> {
-  if (movementIds.length === 0) {
-    return [];
+  const lineBatches: MovementLineRecord[][] = [];
+  for (const batchIds of batchesOf(movementIds)) {
+    lineBatches.push(
+      await tx
+        .select(lineColumns)
+        .from(movementLine)
+        .where(inArray(movementLine.movementId, batchIds))
+        .orderBy(asc(movementLine.movementId), asc(movementLine.lineNumber)),
+    );
   }
-  const lines = await tx
-    .select(lineColumns)
-    .from(movementLine)
-    .where(inArray(movementLine.movementId, [...movementIds]))
-    .orderBy(asc(movementLine.movementId), asc(movementLine.lineNumber))
-    .limit(limit);
-  return lookUpMovementLines(tx, lines);
+  const rowBatches: MovementLineRow[][] = [];
+  for (const batch of batchesOf(lineBatches.flat())) {
+    rowBatches.push(await lookUpMovementLines(tx, batch));
+  }
+  return rowBatches.flat();
 }
 
 /** One page of a movement's lines, one driving query plus id-list lookups, never a join. */
