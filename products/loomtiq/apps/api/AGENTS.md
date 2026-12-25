@@ -77,6 +77,7 @@ A pass that reads while `database.reset()` empties the tables can deadlock with 
 `src/modules/measured-attributes.ts` wires quality's `recordMeasuredAttributes` to `recordAttributesCommand` with reason code `quality_result`. A value goes to the handling unit when the stock key has one and its type takes the attribute, otherwise to the lot when the attribute applies to lots, otherwise nowhere. It is converted to the unit of the attribute's definition.
 
 - `attribute-links.ts` stops the start when a characteristic's `attributeCode` names an attribute that could never take the value. Keep it in step with what inventory refuses: a refusal at the decision blocks that request for good, because a finished unit cannot be corrected.
+- When several handling units of one lot send a value to the lot, the lot shows the last one written, in the order of the inspection's units. Link an attribute of handling units where the units differ.
 - For the same reason a value too large for the attribute's unit is left out with a warning, not refused.
 - Whoever decides also needs `inventory.attribute.save` once a standard has a link.
 - Each unit is one or two nested commands, so a decision on a request with many units takes longer when its standard has a link.

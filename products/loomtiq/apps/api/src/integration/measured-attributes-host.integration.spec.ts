@@ -24,6 +24,7 @@ import { rollInspectionSteps } from './roll-inspection-support';
 const database = useTestDatabase();
 const CARTON_COUNT = 2;
 const PIECES = '20';
+const CARTON_PIECES = '10';
 /** The inspector measures 57 inches; 57 × 2.54 = 144.78. */
 const WIDTH_IN_CENTIMETRES = { value: '144.78', unit: 'CMT', source: 'measured' };
 const CARTON_TAKES = '"mayContain": ["cone"], "requiredAttributes": [], "attributes": [';
@@ -44,7 +45,7 @@ function useLinkedHost(edits: readonly PackEdit[]) {
   function receiveCartons(shift: InspectionShift): Promise<void> {
     return receiveMarkedCartons(host, shift, {
       cartonCount: CARTON_COUNT,
-      cartonPieces: String(Number(PIECES) / CARTON_COUNT),
+      cartonPieces: CARTON_PIECES,
       linePieces: PIECES,
       keptInUnits: true,
       placeCode: 'QUA-01',

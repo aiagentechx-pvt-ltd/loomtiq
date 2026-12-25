@@ -91,6 +91,13 @@ describe('placeValues', () => {
     ]);
   });
 
+  it('#1422 rounds half up to the decimals of the unit of the definition', () => {
+    // 0.000075 × 2.54 = 0.0001905
+    const [atLot] = placed(lotOnly, { ...LENGTH, value: '0.000075', unit: 'INH' });
+
+    expect(atLot?.attributes).toEqual([{ ...LENGTH_STORED, value: '0.000191' }]);
+  });
+
   it('#1422 leaves out, with a warning, a value too large for the unit of the definition', () => {
     const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     const heavy = { attributeCode: 'attr_mass', value: '99999999999999', unit: 'TNE' };

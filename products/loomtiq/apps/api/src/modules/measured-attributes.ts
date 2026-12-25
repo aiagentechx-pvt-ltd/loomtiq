@@ -36,22 +36,15 @@ function targetsOf({ handlingUnitId, lotId }: StockKeyTracking): Target[] {
   return targets;
 }
 
-/** The value in the attribute's unit, rounded once to that unit's decimals; null when it does not fit. */
-function valueIn(unitCode: string, { value, unit }: MeasuredValue): Quantity | null {
-  try {
-    // A unit without a fixed factor still states its own values, and `convertQuantity` refuses it.
-    const converted =
-      unit === unitCode
-        ? quantity(value, unit)
-        : convertQuantity({ value, unit }, unitCode, 'half-up');
-    toStorageQuantity(converted);
-    return converted;
-  } catch (error) {
-    if (error instanceof RangeError) {
-      return null;
-    }
-    throw error;
-  }
+/** The value in the attribute's unit, rounded once to that unit's decimals. Throws a `RangeError` when it does not fit. */
+function valueIn(unitCode: string, { value, unit }: MeasuredValue): Quantity {
+  // A unit without a fixed factor still states its own values, and `convertQuantity` refuses it.
+  const converted =
+    unit === unitCode
+      ? quantity(value, unit)
+      : convertQuantity({ value, unit }, unitCode, 'half-up');
+  toStorageQuantity(converted);
+  return converted;
 }
 
 /**
@@ -64,16 +57,22 @@ function attributeOf(
   definitions: TrackingDefinitions,
   stockKeyId: string,
 ): StockAttribute | null {
-  const { attributeCode, value, unit } = measured;
+  const { attributeCode } = measured;
   const unitCode = definitions.attributes.find(({ code }) => code === attributeCode)?.unitCode;
-  const converted = unitCode === undefined ? null : valueIn(unitCode, measured);
-  if (converted === null) {
+  if (unitCode === undefined) {
+    throw new Error(`Attribute ${attributeCode} is linked and has no unit in the pack.`);
+  }
+  try {
+    return { code: attributeCode, ...valueIn(unitCode, measured), source: 'measured' };
+  } catch (error) {
+    if (!(error instanceof RangeError)) {
+      throw error;
+    }
     logger.warn(
-      `Attribute ${attributeCode} of stock key ${stockKeyId} was not written: ${value} ${unit} does not fit its unit ${unitCode}.`,
+      `Attribute ${attributeCode} of stock key ${stockKeyId} was not written: ${error.message}`,
     );
     return null;
   }
-  return { code: attributeCode, ...converted, source: 'measured' };
 }
 
 /** Whether the attribute applies to the target; a handling unit's type can limit what it takes. */
@@ -94,7 +93,8 @@ function takes(
     ...(handlingUnitTypeKey === null ? {} : { handlingUnitTypeKey }),
     handlingUnitTypes: definitions.handlingUnitTypes,
   });
-  return problems.length === 0;
+  // Any other problem is a mistake here, which inventory refuses by name.
+  return problems.every(({ problem }) => problem !== 'attribute_not_defined');
 }
 
 /** Each value goes to the first target that takes it. One that applies to neither is left out. */

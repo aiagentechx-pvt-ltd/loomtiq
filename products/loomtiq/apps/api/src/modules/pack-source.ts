@@ -427,7 +427,8 @@ function resolveDefectCatalogue(
 /**
  * Reads the pack's inspection standards and defect catalogue, resolves their words to English and
  * checks each standard's parameters with the schema of the method it names, and its attribute links
- * with the pack's attribute definitions. Quality never opens pack files; the host does. A pack without both files has nothing to inspect with.
+ * with the pack's attribute definitions. Quality never opens pack files; the host does. A pack
+ * without both files has nothing to inspect with.
  */
 export function loadQualityPack(
   scoringMethods: ScoringRegistry,
