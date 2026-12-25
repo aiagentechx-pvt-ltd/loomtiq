@@ -11,14 +11,7 @@ export const INSPECTION_REQUEST_SOURCE_LINE_INDEX = 'inspection_request_source_l
 
 export type NewInspectionRequest = Omit<
   typeof inspectionRequest.$inferInsert,
-  | 'createdAt'
-  | 'createdBy'
-  | 'updatedAt'
-  | 'updatedBy'
-  | 'version'
-  | 'tenantId'
-  | 'variantId'
-  | 'id'
+  'createdAt' | 'createdBy' | 'updatedAt' | 'updatedBy' | 'version' | 'tenantId' | 'id'
 > & { id: string };
 
 /** Only the command's own row is written here; the stamp sets tenant, audit columns and version 1. */
@@ -27,7 +20,7 @@ export async function insertInspectionRequest(
   stamp: WriteStamp,
   input: NewInspectionRequest,
 ): Promise<void> {
-  await tx.insert(inspectionRequest).values({ ...input, ...stampInsert(stamp), variantId: null });
+  await tx.insert(inspectionRequest).values({ ...input, ...stampInsert(stamp) });
 }
 
 export interface RequestToMove {
