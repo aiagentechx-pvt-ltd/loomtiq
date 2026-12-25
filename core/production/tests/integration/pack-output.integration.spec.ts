@@ -448,7 +448,7 @@ describe('packing an item that is not tracked by lot', () => {
   it('#1512 refuses its pieces when they must be inspected, because they have no lot', async () => {
     wired = await wiredToQuality([items.packed.id]);
     await trackByLot(items.made.id);
-    await releasePackedOrder();
+    orderId = await releasePackedOrder(wired);
     const body = reportOf([packed(await makeBulk())]);
     expect(await refusalOf(report(body))).toMatchObject({
       code: 'WRITE-001',

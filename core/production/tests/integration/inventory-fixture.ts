@@ -345,7 +345,6 @@ export async function wiredToInventory({ hasOrderSeries = true } = {}): Promise<
       itemsToInspect: readItemsToInspect,
       uninspectedStockOfLots: async () => [],
       stockAwaitingInspection,
-      openInspectionsOfOrder: async () => [],
       createInspectionRequest: async () => {
         throw new Error('this fixture has no quality module');
       },

@@ -200,12 +200,9 @@ describe('completing an order whose output is inspected', () => {
   beforeEach(() => setUp([items.made.id]));
 
   /** Reports the main output on hold, and gives its inspection request. */
-  async function reportHeld(change: object = {}) {
+  async function reportHeld() {
     const { body } = await releaseNewOrder(wired);
-    const { data: reported } = await report(body.orderId, {
-      toLocationId: wired.qualityId,
-      ...change,
-    });
+    const { data: reported } = await report(body.orderId, { toLocationId: wired.qualityId });
     const [requestId = ''] = reported.inspectionRequestIds;
     return { step: nextStep(body.orderId, 3), requestId };
   }
@@ -214,7 +211,7 @@ describe('completing an order whose output is inspected', () => {
     const { step, requestId } = await reportHeld();
     expect(await refusalOf(complete(step))).toMatchObject({
       code: 'order_output_not_settled',
-      fields: [{ field: 'orderId', message: expect.stringContaining('INSP-00001') }],
+      fields: [{ field: 'orderId', message: expect.stringContaining('lot LOT_A, 950 KGM') }],
     });
     expect(await storedRequests()).toMatchObject([{ state: 'open' }]);
     await decide(requestId, 'release');
@@ -229,16 +226,6 @@ describe('completing an order whose output is inspected', () => {
       code: 'order_output_not_settled',
       fields: [{ field: 'orderId', message: expect.stringContaining('lot LOT_A, 950 KGM') }],
     });
-  });
-
-  it('#1513 TC2 waits for the inspection of output without a lot', async () => {
-    await database.reset();
-    wired = await wiredToQuality([items.made.id]);
-    const { step, requestId } = await reportHeld({ lotCode: null });
-    expect(await refusalOf(complete(step))).toMatchObject({ code: 'order_output_not_settled' });
-    await decide(requestId, 'release');
-    await complete(step);
-    expect(await statusNow()).toEqual(['completed']);
   });
 });
 

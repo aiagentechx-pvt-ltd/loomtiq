@@ -104,13 +104,6 @@ export async function wiredToQuality(toInspect: readonly string[]) {
       const waiting = await wired.ports.stockAwaitingInspection(tx, wanted);
       return waiting.filter(({ stockKeyId }) => !covered.has(stockKeyId));
     },
-    openInspectionsOfOrder: async (tx, orderId) => {
-      const requests = await tx
-        .select()
-        .from(inspectionRequest)
-        .where(eq(inspectionRequest.sourceId, orderId));
-      return requests.filter(({ state }) => state !== 'decided').map(({ number }) => number);
-    },
     createInspectionRequest: ({ executeNested, branchId, companyId, command }) => {
       opened.push(command);
       return executeNested(

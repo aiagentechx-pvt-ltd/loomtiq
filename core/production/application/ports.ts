@@ -293,11 +293,6 @@ export interface ProductionPorts {
     tx: AppDatabase,
     asked: { readonly branchId: string; readonly lots: readonly LotOfOutput[] },
   ) => Promise<readonly UninspectedStock[]>;
-  /** The numbers of the requests that name this order as their source and still wait for quality, a cancelled one left out. */
-  readonly openInspectionsOfOrder?: (
-    tx: AppDatabase,
-    orderId: string,
-  ) => Promise<readonly string[]>;
   /** Quality's own request. It takes a number of the company. */
   readonly createInspectionRequest?: (
     call: CrossModuleCall<CreateInspectionRequestInput> & { readonly companyId: string },

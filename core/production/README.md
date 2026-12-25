@@ -216,7 +216,7 @@ A packed line of the same route (`application/packed-lines.ts`, `application/pac
 `POST /v1/production/orders/complete` ends the production of an order that is in progress. The person decides when all output is reported.
 
 - The main output must have been reported, less what was reversed. Otherwise the answer is `order_main_output_not_reported`.
-- No output may still wait for quality: not for an inspection, and not for a new report after quality asked to adjust the lot. Otherwise the answer is `order_output_not_settled`, with the number of the request or the lot. The check covers the whole lot, so two orders that report into one lot wait for each other. An adjusted item without lots is not found, because nothing tells it from the stock of another order.
+- No output may still wait for quality: not for an inspection, and not for a new report after quality asked to adjust the lot. Otherwise the answer is `order_output_not_settled`, with the lot. The check covers the whole lot, so two orders that pack from one bulk lot into the same item wait for each other. Output without a lot never waits, because an inspection is of a lot.
 - The material request is closed as done, which frees the stock it still holds. A request that was issued in full is closed already. When a store lets one hold go at the same moment, the answer is `write_conflict_retry`, nothing changes and the completion can be sent again.
 - A low yield refuses nothing. After the completion the order takes only returns of what was not used, and corrections.
 - The caller needs `production.order.edit`, and `inventory.material-request.cancel` while the request is open.

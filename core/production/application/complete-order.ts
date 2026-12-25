@@ -42,11 +42,7 @@ async function assertMainOutputReported(
   }
 }
 
-const refuseUnsettled = (detail: string): never => {
-  throw new ProductionRefusal(productionOrderErrors.outputNotSettled, ORDER_FIELD, detail);
-};
-
-/** Output without a lot is left out: nothing tells its adjusted stock from the stock of another order. */
+/** Output without a lot is left out: it never waits for an inspection, because that is of a lot. */
 async function lotsMadeBy(
   tx: AppDatabase,
   ports: ProductionPorts,
@@ -69,18 +65,13 @@ async function lotsMadeBy(
 
 /**
  * Refuses while output of the order waits for an inspection, or for a new report after quality asked
- * to adjust it. The lots are asked for too, because an adjusted lot has no open inspection.
+ * to adjust it. The stock is asked, not quality, because an adjusted lot has no open inspection.
  */
 async function assertSettled(
   tx: AppDatabase,
   { branchId, ports }: CompleteOrderOptions,
-  { order, movements }: { order: OrderRow; movements: readonly PostedMovement[] },
+  movements: readonly PostedMovement[],
 ): Promise<void> {
-  const readOpen = requirePort(ports.openInspectionsOfOrder, 'openInspectionsOfOrder');
-  const [openRequest] = await readOpen(tx, order.id);
-  if (openRequest !== undefined) {
-    refuseUnsettled(openRequest);
-  }
   const lots = await lotsMadeBy(tx, ports, movements);
   if (lots.length === 0) {
     return;
@@ -88,7 +79,9 @@ async function assertSettled(
   const readAwaiting = requirePort(ports.stockAwaitingInspection, 'stockAwaitingInspection');
   const [awaiting] = await readAwaiting(tx, { branchId, lots });
   if (awaiting !== undefined) {
-    refuseUnsettled(`lot ${awaiting.lotCode}, ${awaiting.onHand.value} ${awaiting.onHand.unit}`);
+    const { lotCode, onHand } = awaiting;
+    const detail = `lot ${lotCode}, ${onHand.value} ${onHand.unit}`;
+    throw new ProductionRefusal(productionOrderErrors.outputNotSettled, ORDER_FIELD, detail);
   }
 }
 
@@ -134,7 +127,7 @@ export function completeOrderCommand(
       assertMayMove(order, toStatus, expectedVersion);
       const movements = await movementsOfOrder(tx, options.ports, order);
       await assertMainOutputReported(tx, order, movements);
-      await assertSettled(tx, options, { order, movements });
+      await assertSettled(tx, options, movements);
       await closeRequest(session, options, request);
       const auditedRow = await endOrder(session, order, { toStatus });
       return {
