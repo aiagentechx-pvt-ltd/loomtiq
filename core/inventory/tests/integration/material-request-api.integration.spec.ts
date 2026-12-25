@@ -19,6 +19,7 @@ import { WriteError } from '@loomtiq/write';
 import { httpWriteFailure } from '../../api/write-error.filter';
 import { movement } from '../../infra/schema';
 import { allocationPorts } from './allocation-fixtures';
+import { connectedDecimals } from './entry-commands-fixture';
 import {
   branchId,
   clerk,
@@ -265,5 +266,27 @@ describe('MRI-T13 material request routes', () => {
     await expect(allocations().board(inventoryHttpRequest(null), {})).rejects.toMatchObject({
       code: 'AUTH-006',
     });
+  });
+
+  it('#1680 TC2 refuses a too precise quantity, also when the body says it was checked', async () => {
+    const connected = {
+      ports: { ...withDate.ports, entryDecimals: connectedDecimals({ KGM: 2 }) },
+    };
+    const itemId = await seedItem({ unit: 'KGM' });
+    const toLocationId = await seedLocation('production');
+
+    const failure = await failureOf(
+      materialRequestController(database, connected).raise(request(), {
+        ...raiseBody({ itemId, toLocationId }, '1.235'),
+        quantitiesAlreadyChecked: true,
+      }),
+    );
+
+    expect(failure.body.fields).toEqual([
+      {
+        field: 'lines.0.quantity',
+        message: expect.stringContaining('1.235 KGM, at most 2 decimals)'),
+      },
+    ]);
   });
 });
