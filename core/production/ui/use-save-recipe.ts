@@ -5,7 +5,6 @@ import {
   type RecipeVersion,
   type SaveRecipeVersionCommand,
 } from '@loomtiq/contracts';
-import { useHeldCommand, useIntentCommandId } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import type { ProductionApi } from './production-api';
 import { commandBody, type RecipeDraft } from './recipe-draft';
@@ -15,6 +14,7 @@ import {
   problemsOfRefusal,
   type RecipeProblems,
 } from './recipe-problems';
+import { useProductionCommand } from './use-production-command';
 
 /** The version a form starts from. */
 export interface StartingVersion {
@@ -53,42 +53,31 @@ function savedRecipe(
   };
 }
 
-/** The one save of the form. A lost answer is sent again with the same id and body. */
+/** The save of the form, with what is wrong with the last try. */
 export function useSaveRecipe({ api, startsFrom, onSaved }: SaveRecipeOptions) {
   const t = useMessages();
-  const ids = useIntentCommandId();
-  const { held, send, notJudgedWords } = useHeldCommand<SaveRecipeVersionCommand>();
   const [problems, setProblems] = useState<RecipeProblems>(noProblems);
-  const [isBusy, setIsBusy] = useState(false);
+  const { run, isBusy, isLocked } = useProductionCommand({
+    schema: saveRecipeVersionCommandSchema,
+    send: (command: SaveRecipeVersionCommand) => api.saveRecipeVersion(command),
+    onDone: ({ recipeId }) => {
+      onSaved(recipeId);
+    },
+    onInvalid: (error) => {
+      setProblems(problemsOfDraft(error, t));
+    },
+    onRefused: (failure) => {
+      setProblems(problemsOfRefusal(failure, t));
+    },
+    onNotJudged: (words) => {
+      setProblems({ places: {}, summary: words });
+    },
+  });
 
-  function commandOf(draft: RecipeDraft): SaveRecipeVersionCommand | null {
-    const body = commandBody(draft, savedRecipe(draft, startsFrom));
-    const commandId = ids.commandIdFor(JSON.stringify(body));
-    const parsed = saveRecipeVersionCommandSchema.safeParse({ commandId, ...body });
-    setProblems(parsed.success ? noProblems : problemsOfDraft(parsed.error, t));
-    return parsed.success ? parsed.data : null;
+  function save(draft: RecipeDraft) {
+    setProblems(noProblems);
+    void run(commandBody(draft, savedRecipe(draft, startsFrom)));
   }
 
-  async function save(draft: RecipeDraft) {
-    const command = held ?? commandOf(draft);
-    if (command === null || isBusy) {
-      return;
-    }
-    setIsBusy(true);
-    try {
-      const outcome = await send(command, (sent) => api.saveRecipeVersion(sent));
-      ids.finish();
-      if (outcome.ok) {
-        onSaved(outcome.result.recipeId);
-      } else {
-        setProblems(problemsOfRefusal(outcome.failure, t));
-      }
-    } catch (error) {
-      setProblems({ places: {}, summary: notJudgedWords(error) });
-    } finally {
-      setIsBusy(false);
-    }
-  }
-
-  return { save, problems, isBusy, isLocked: isBusy || held !== null };
+  return { save, problems, isBusy, isLocked };
 }

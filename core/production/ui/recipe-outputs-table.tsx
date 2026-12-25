@@ -3,10 +3,11 @@ import { recipeOutputRoles } from '@loomtiq/contracts';
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
 import { CellInput } from './cell-input';
 import { CellProblem } from './cell-problem';
+import { CellSelect } from './cell-select';
 import { ItemCell } from './item-cell';
 import { itemText } from './item-text';
 import type { PickedItem } from './picked-item';
-import { blankOutput, type OutputDraft, type RecipeBasis } from './recipe-draft';
+import { blankOutput, changeOfItem, type OutputDraft, type RecipeBasis } from './recipe-draft';
 import { TitledTable } from './titled-table';
 import type { FindItems } from './use-item-search';
 
@@ -60,7 +61,12 @@ function RoleCell({ output, labelOf, onChange }: OutputRowProps) {
 function OutputItemCell(props: OutputRowProps) {
   const { output, mainItem, findItems, labelOf, problemOf, onChange } = props;
   if (output.role === 'main') {
-    return <>{mainItem === null ? null : itemText(mainItem)}</>;
+    return (
+      <>
+        {mainItem === null ? null : itemText(mainItem)}
+        <CellProblem words={problemOf('item') ?? problemOf('variant')} />
+      </>
+    );
   }
   return (
     <ItemCell
@@ -71,9 +77,8 @@ function OutputItemCell(props: OutputRowProps) {
       findItems={findItems}
       itemProblem={problemOf('item')}
       variantProblem={problemOf('variant')}
-      onChange={({ item, variantId }) => {
-        const isOtherItem = item.id !== output.item?.id;
-        onChange({ item, variantId, ...(isOtherItem ? { unit: item.baseUnit ?? '' } : {}) });
+      onChange={(chosen) => {
+        onChange(changeOfItem(output.item, chosen));
       }}
     />
   );
@@ -110,8 +115,9 @@ function ExpectedCells({ output, basis, units, labelOf, problemOf, onChange }: O
           }}
         />
         {isByQuantity && output.expectedKind === 'quantity' ? (
-          <Select
-            aria-label={labelOf('production.recipeForm.unit')}
+          <CellSelect
+            label={labelOf('production.recipeForm.unit')}
+            problem={problemOf('unit')}
             value={output.unit === '' ? undefined : output.unit}
             options={units}
             searchable

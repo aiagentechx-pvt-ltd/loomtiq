@@ -13,7 +13,7 @@ import {
 import { useMessages } from '@loomtiq/ui/shell';
 import { ItemField } from './item-field';
 import { itemText } from './item-text';
-import { blankRecipe, draftOf, recipeBases, type RecipeDraft } from './recipe-draft';
+import { blankRecipe, draftOf, onBasis, recipeBases, type RecipeDraft } from './recipe-draft';
 import { RecipeFormActions } from './recipe-form-actions';
 import { RecipeLinesTable } from './recipe-lines-table';
 import { RecipeOutputsTable } from './recipe-outputs-table';
@@ -111,7 +111,7 @@ function BasisFields(props: FieldsProps & { isNew: boolean }) {
             label: t(`production.recipe.basis.${basis}`),
           }))}
           onChange={(chosen) => {
-            onChange({ basis: recipeBases.find((known) => known === chosen) ?? draft.basis });
+            onChange(onBasis(draft, recipeBases.find((known) => known === chosen) ?? draft.basis));
           }}
         />
         <BatchField {...props} />
@@ -173,7 +173,10 @@ export function RecipeVersionForm(props: RecipeVersionFormProps) {
         draft={draft}
         isChanged={draft !== opened}
         isBusy={isBusy}
-        onSave={() => void save(draft)}
+        isLocked={isLocked}
+        onSave={() => {
+          save(draft);
+        }}
         onLeave={onCancel}
       />
     </Stack>

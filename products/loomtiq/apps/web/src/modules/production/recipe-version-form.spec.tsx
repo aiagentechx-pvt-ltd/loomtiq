@@ -1,12 +1,14 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import axe from 'axe-core';
 import { describe, expect, it, vi } from 'vitest';
+import type { Recipe } from '@loomtiq/contracts';
 import { WriteErrorCode } from '@loomtiq/write/envelope';
 import {
   MemoryProductionApi,
   NewRecipeScreen,
   productionSampleIds,
   RecipeScreen,
+  sampleRecipes,
   type ProductionApi,
 } from '@loomtiq/production/ui';
 import {
@@ -20,6 +22,18 @@ import {
 const writeGrants = productionGrants('recipe', 'view', 'save');
 const approveGrants = productionGrants('recipe', 'view', 'approve');
 const writing = { findItems: findSampleItems, loadUnits: loadSampleUnits };
+
+const kitItem = { id: productionSampleIds.kitItem, code: 'KIT-01', name: 'Starter kit' };
+
+/** The sample recipes with the kit, which has variants, as every material. */
+const [, recipeOfKits = null] = sampleRecipes.map((recipe): Recipe => ({
+  ...recipe,
+  versions: recipe.versions.map((version) =>
+    version.basis === 'by_quantity'
+      ? { ...version, lines: version.lines.map((line) => ({ ...line, item: kitItem })) }
+      : version,
+  ),
+}));
 
 type SaveRecipeVersion = ProductionApi['saveRecipeVersion'];
 
@@ -154,6 +168,20 @@ describe('recipe version form, by quantity', () => {
     expect(screen.getByLabelText(/^Batch the quantities are for/)).toBeInTheDocument();
   });
 
+  it('clears an expected quantity when the recipe turns to percentages', async () => {
+    await openVersionByQuantity();
+    fireEvent.click(screen.getByLabelText('By percentage'));
+    expect(screen.getByLabelText('Expected, output 1')).toHaveValue('');
+  });
+
+  it('offers the variants of a material that was saved without one', async () => {
+    showRecipe({ api: { recipe: () => Promise.resolve(recipeOfKits) } });
+    fireEvent.click(await screen.findByRole('button', { name: 'New version' }));
+    expect(
+      await screen.findByRole('combobox', { name: 'Variant, material 1' }),
+    ).toBeInTheDocument();
+  });
+
   it('#1520 TC3 offers no rounding difference', async () => {
     await openVersionByQuantity();
     expect(screen.queryByLabelText(/Takes the rounding difference/)).not.toBeInTheDocument();
@@ -188,6 +216,12 @@ describe('recipe version form, by quantity', () => {
   });
 });
 
+const refuseAsChanged = () =>
+  Promise.resolve({
+    ok: false as const,
+    failure: { code: 'conflict', message: 'The version was changed meanwhile.' },
+  });
+
 describe('publishing and retiring a version', () => {
   const publish = () => screen.queryByRole('button', { name: /^Publish/ });
 
@@ -219,17 +253,45 @@ describe('publishing and retiring a version', () => {
       grants: approveGrants,
       personId: productionSampleIds.otherAuthor,
       api: {
-        publishRecipeVersion: () =>
-          Promise.resolve({
-            ok: false,
-            failure: { code: 'conflict', message: 'The version was changed meanwhile.' },
-          }),
+        publishRecipeVersion: refuseAsChanged,
       },
     });
     fireEvent.click(await screen.findByRole('button', { name: 'Publish' }));
     const dialog = await screen.findByRole('dialog', { name: 'Publish version 2' });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Publish' }));
-    expect(await within(dialog).findByRole('alert')).toBeInTheDocument();
+    expect(
+      await within(dialog).findByText(/The version was changed meanwhile/),
+    ).toBeInTheDocument();
+  });
+
+  it('reads the recipe again when a refused publish is closed', async () => {
+    const memory = new MemoryProductionApi(sampleRecipes);
+    const recipe = vi.fn<ProductionApi['recipe']>((recipeId) => memory.recipe(recipeId));
+    showRecipe({
+      grants: approveGrants,
+      personId: productionSampleIds.otherAuthor,
+      api: { recipe, publishRecipeVersion: refuseAsChanged },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Publish' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Publish version 2' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Publish' }));
+    await within(dialog).findByText(/The version was changed meanwhile/);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Leave as it is' }));
+    await waitFor(() => {
+      expect(recipe).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it('keeps showing the version that was retired', async () => {
+    showRecipe({ grants: approveGrants });
+    fireEvent.click(await screen.findByRole('button', { name: 'Version 1' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Retire' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Retire version 1' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Retire' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(await screen.findByRole('heading', { name: 'Version 1' })).toBeInTheDocument();
   });
 
   it('offers to change a draft only to its author', async () => {
@@ -261,13 +323,39 @@ describe('saving a recipe version', () => {
     expect(screen.getByLabelText('Stage, material 1')).toHaveValue('Slow mix');
   });
 
+  it('#1520 TC5 shows at the main output what the API refused about it', async () => {
+    await openDraft({
+      saveRecipeVersion: () =>
+        Promise.resolve({
+          ok: false,
+          failure: {
+            code: WriteErrorCode.invalid,
+            message: 'x',
+            fields: [{ field: 'outputs.0', message: 'The unit does not fit the batch.' }],
+          },
+        }),
+    });
+    fireEvent.click(saveButton());
+    const outputs = screen.getByRole('table', { name: 'Outputs' });
+    expect(
+      await within(outputs).findByText('The unit does not fit the batch.'),
+    ).toBeInTheDocument();
+  });
+
+  it('cannot be left while the answer to a save is lost', async () => {
+    await openDraft({ saveRecipeVersion: () => Promise.reject(new Error('offline')) });
+    fireEvent.click(saveButton());
+    await screen.findByRole('alert');
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+  });
+
   it('sends the same command again after an answer that was lost', async () => {
     const save = memorySave().mockRejectedValueOnce(new Error('offline'));
     await openDraft({ saveRecipeVersion: save });
     fireEvent.click(saveButton());
     await screen.findByRole('alert');
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled();
+      expect(saveButton()).not.toHaveAttribute('aria-busy', 'true');
     });
     fireEvent.click(saveButton());
     await waitFor(() => {
@@ -303,10 +391,13 @@ describe('saving a recipe version', () => {
     expect(onNavigate).not.toHaveBeenCalled();
   });
 
-  it.each(['light', 'dark'] as const)('has no accessibility fault in %s', async (colorScheme) => {
-    const { container } = showNewRecipe({ colorScheme });
-    await formIsReady();
-    const { violations } = await axe.run(container, { resultTypes: ['violations'] });
-    expect(violations).toEqual([]);
-  });
+  it.each(['light', 'dark'] as const)(
+    '#1520 TC6 has no accessibility fault in %s',
+    async (colorScheme) => {
+      const { container } = showNewRecipe({ colorScheme });
+      await formIsReady();
+      const { violations } = await axe.run(container, { resultTypes: ['violations'] });
+      expect(violations).toEqual([]);
+    },
+  );
 });

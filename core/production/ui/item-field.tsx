@@ -1,8 +1,9 @@
 import { InlineAlert, LookupSelect } from '@loomtiq/ui/form';
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
-import type { PickedItem } from './picked-item';
+import type { ChosenItem, PickedItem } from './picked-item';
 import { useItemPicker } from './use-item-picker';
 import type { FindItems } from './use-item-search';
+import { useVariantsOf } from './use-variants-of';
 
 export interface ItemFieldProps {
   itemLabelKey: MessageKey;
@@ -13,7 +14,7 @@ export interface ItemFieldProps {
   findItems: FindItems;
   itemProblem: string | undefined;
   variantProblem: string | undefined;
-  onChange: (chosen: { item: PickedItem; variantId: string }) => void;
+  onChange: (chosen: ChosenItem) => void;
 }
 
 /** The item a record is about, found by typing its code or name, and its variant when it has any. */
@@ -21,7 +22,7 @@ export function ItemField(props: ItemFieldProps) {
   const { itemLabelKey, variantLabelKey, item, variantId, findItems, onChange } = props;
   const t = useMessages();
   const { kind, search, options, itemOf } = useItemPicker(findItems, item);
-  const variants = item?.variants ?? [];
+  const variants = useVariantsOf(item, findItems);
   return (
     <>
       <LookupSelect
@@ -32,7 +33,9 @@ export function ItemField(props: ItemFieldProps) {
         loading={kind === 'loading'}
         options={options}
         error={props.itemProblem}
-        hint={item?.variants === null ? t('production.items.tooManyVariants') : undefined}
+        hint={
+          item !== null && variants === null ? t('production.items.tooManyVariants') : undefined
+        }
         onSearch={search}
         onChange={(itemId) => {
           const chosen = itemOf(itemId);
@@ -42,7 +45,7 @@ export function ItemField(props: ItemFieldProps) {
         }}
       />
       {kind === 'failed' ? <InlineAlert tone="error" title={t('production.items.error')} /> : null}
-      {item === null || variants.length === 0 ? null : (
+      {item === null || variants === null || variants.length === 0 ? null : (
         <LookupSelect
           labelKey={variantLabelKey}
           name="variantId"

@@ -4839,7 +4839,7 @@ export const en = {
   'production.recipeForm.save': 'Save draft',
   'production.recipeForm.error.fields': 'Correct the fields marked below.',
   'production.recipeForm.error.required': 'Fill in this field.',
-  'production.recipeForm.error.notNumber': 'Enter a number above zero.',
+  'production.recipeForm.error.notNumber': 'Enter a number above zero, with at most 6 decimals.',
   'production.recipeForm.error.toleranceUnder': 'Enter a number from 0 to 100.',
   'production.recipeForm.error.toleranceOver': 'Enter zero or a number above it.',
   'production.recipeForm.error.link': 'Choose both the lot attribute and the rule, or neither.',

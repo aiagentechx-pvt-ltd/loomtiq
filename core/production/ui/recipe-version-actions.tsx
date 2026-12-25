@@ -10,7 +10,7 @@ export interface RecipeVersionActionsProps {
   /** The signed-in person, who may not publish what they wrote. */
   personId: string;
   /** Absent when no version can be written here. */
-  onWrite?: (overwrites: boolean) => void;
+  writing?: { onEditDraft: () => void; onNewVersion: () => void };
   onStep: (step: VersionStep) => void;
 }
 
@@ -32,30 +32,18 @@ function PublishAction({ isOwn, onPublish }: { isOwn: boolean; onPublish: () => 
 
 /** What the person may do with the version on show. */
 export function RecipeVersionActions(props: RecipeVersionActionsProps) {
-  const { version, grants, personId, onWrite, onStep } = props;
+  const { version, grants, personId, writing, onStep } = props;
   const t = useMessages();
   const isOwn = version.createdBy.id === personId;
-  const write = mayDo(grants, 'production.recipe.save') ? onWrite : undefined;
+  const maySave = mayDo(grants, 'production.recipe.save');
   const mayApprove = mayDo(grants, 'production.recipe.approve');
   return (
     <div className="lq-page-actions">
-      {write !== undefined && isOwn && version.status === 'draft' ? (
-        <Button
-          onClick={() => {
-            write(true);
-          }}
-        >
-          {t('production.recipe.edit')}
-        </Button>
+      {maySave && writing !== undefined && isOwn && version.status === 'draft' ? (
+        <Button onClick={writing.onEditDraft}>{t('production.recipe.edit')}</Button>
       ) : null}
-      {write !== undefined ? (
-        <Button
-          onClick={() => {
-            write(false);
-          }}
-        >
-          {t('production.recipe.newVersion')}
-        </Button>
+      {maySave && writing !== undefined ? (
+        <Button onClick={writing.onNewVersion}>{t('production.recipe.newVersion')}</Button>
       ) : null}
       {mayApprove && version.status === 'draft' ? (
         <PublishAction

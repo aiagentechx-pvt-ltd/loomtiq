@@ -1,6 +1,6 @@
 import type { RecipeVersion, SaveRecipeVersionCommand } from '@loomtiq/contracts';
 import { parseDecimal, plainString } from '@loomtiq/decimal';
-import { pickedFromRecord, type PickedItem } from './picked-item';
+import { pickedFromRecord, type ChosenItem, type PickedItem } from './picked-item';
 
 export type RecipeBasis = RecipeVersion['basis'];
 export const recipeBases: readonly RecipeBasis[] = ['by_percentage', 'by_quantity'];
@@ -19,7 +19,7 @@ export interface LineDraft {
   unit: string;
   under: string;
   over: string;
-  takesDifference: boolean;
+  isBalance: boolean;
   linkAttribute: string;
   linkRule: LinkRule | '';
 }
@@ -58,10 +58,16 @@ export function blankLine(stage = ''): LineDraft {
     unit: '',
     under: '0',
     over: '0',
-    takesDifference: false,
+    isBalance: false,
     linkAttribute: '',
     linkRule: '',
   };
+}
+
+/** A row with another item starts in the base unit of that item, and any variant is of that item only. */
+export function changeOfItem(before: PickedItem | null, chosen: ChosenItem) {
+  const isOtherItem = chosen.item.id !== before?.id;
+  return { ...chosen, ...(isOtherItem ? { unit: chosen.item.baseUnit ?? '' } : {}) };
 }
 
 export function blankOutput(role: OutputRole): OutputDraft {
@@ -97,7 +103,7 @@ function lineOf(line: RecipeVersion['lines'][number]): LineDraft {
     unit: 'quantity' in line ? line.quantity.unit : '',
     under: line.tolerance.underPercent,
     over: line.tolerance.overPercent,
-    takesDifference: 'balance' in line && line.balance,
+    isBalance: 'balance' in line && line.balance,
     linkAttribute: line.linkAttributeKey ?? '',
     linkRule: line.linkRule ?? '',
   };
@@ -135,6 +141,19 @@ export function draftOf(version: RecipeVersion): RecipeDraft {
   };
 }
 
+/** The draft on another basis. A quantity expected of an output says nothing as a percentage, so it is cleared. */
+export function onBasis(
+  draft: RecipeDraft,
+  basis: RecipeBasis,
+): Pick<RecipeDraft, 'basis' | 'outputs'> {
+  const outputs = draft.outputs.map((output) =>
+    basis === 'by_percentage' && output.expectedKind === 'quantity'
+      ? { ...output, expectedKind: 'share' as const, expected: '' }
+      : output,
+  );
+  return { basis, outputs };
+}
+
 /** The percentages typed so far, added up exactly. Text that is no number counts as nothing. */
 export function sumOfPercentages(lines: readonly LineDraft[]): string {
   const sum = lines.reduce((total, line) => {
@@ -165,7 +184,7 @@ function lineBody(line: LineDraft, basis: RecipeBasis) {
         linkAttributeKey: orNull(line.linkAttribute),
         linkRule: orNull(line.linkRule),
       }
-    : { ...shared, percentage: line.amount.trim(), balance: line.takesDifference };
+    : { ...shared, percentage: line.amount.trim(), balance: line.isBalance };
 }
 
 function outputBody(output: OutputDraft, draft: RecipeDraft) {

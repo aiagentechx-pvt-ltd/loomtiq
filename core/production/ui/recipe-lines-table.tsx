@@ -1,10 +1,11 @@
-import { Button, Checkbox, Select, type SelectOption } from '@loomtiq/ui/form';
+import { Button, Checkbox, type SelectOption } from '@loomtiq/ui/form';
 import { recipeLinkRules } from '@loomtiq/contracts';
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
 import { CellInput } from './cell-input';
 import { CellProblem } from './cell-problem';
+import { CellSelect } from './cell-select';
 import { ItemCell } from './item-cell';
-import { blankLine, type LineDraft, type RecipeBasis } from './recipe-draft';
+import { blankLine, changeOfItem, type LineDraft, type RecipeBasis } from './recipe-draft';
 import { TitledTable } from './titled-table';
 import type { FindItems } from './use-item-search';
 
@@ -38,8 +39,9 @@ function LinkCell({ line, labelOf, problemOf, onChange }: LineCellsProps) {
           onChange({ linkAttribute });
         }}
       />
-      <Select
-        aria-label={labelOf('production.recipeForm.linkRule')}
+      <CellSelect
+        label={labelOf('production.recipeForm.linkRule')}
+        problem={problemOf('linkRule')}
         value={line.linkRule}
         options={[
           { value: '', label: t('production.recipeForm.linkRule.none') },
@@ -52,7 +54,6 @@ function LinkCell({ line, labelOf, problemOf, onChange }: LineCellsProps) {
           onChange({ linkRule });
         }}
       />
-      <CellProblem words={problemOf('linkRule')} />
     </>
   );
 }
@@ -70,8 +71,9 @@ function QuantityCells(props: LineCellsProps) {
             onChange({ amount });
           }}
         />
-        <Select
-          aria-label={labelOf('production.recipeForm.unit')}
+        <CellSelect
+          label={labelOf('production.recipeForm.unit')}
+          problem={problemOf('unit')}
           value={line.unit === '' ? undefined : line.unit}
           options={units}
           searchable
@@ -103,9 +105,9 @@ function PercentageCells({ line, labelOf, problemOf, onChange }: LineCellsProps)
       <td>
         <Checkbox
           aria-label={labelOf('production.recipeForm.balance')}
-          checked={line.takesDifference}
-          onChange={(takesDifference) => {
-            onChange({ takesDifference });
+          checked={line.isBalance}
+          onChange={(isBalance) => {
+            onChange({ isBalance });
           }}
         />
       </td>
@@ -162,9 +164,8 @@ function LineRow(
           findItems={findItems}
           itemProblem={problemOf('item')}
           variantProblem={problemOf('variant')}
-          onChange={({ item, variantId }) => {
-            const isOtherItem = item.id !== line.item?.id;
-            onChange({ item, variantId, ...(isOtherItem ? { unit: item.baseUnit ?? '' } : {}) });
+          onChange={(chosen) => {
+            onChange(changeOfItem(line.item, chosen));
           }}
         />
       </td>

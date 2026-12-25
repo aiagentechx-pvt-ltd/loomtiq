@@ -13,26 +13,25 @@ export interface RecipeProblems {
 
 export const noProblems: RecipeProblems = { places: {}, summary: null };
 
-/** The part of a line or an output that a path of the command is about, by its first word there. */
+/** The part of a line or an output that a path of the command is about: the whole path or its first word. */
 const partPlaces: Readonly<Record<string, string>> = {
   itemId: 'item',
   variantId: 'variant',
   stage: 'stage',
   quantity: 'amount',
+  'quantity.unit': 'unit',
   percentage: 'amount',
   'tolerance.underPercent': 'under',
   'tolerance.overPercent': 'over',
   linkAttributeKey: 'linkAttribute',
   linkRule: 'linkRule',
   expected: 'expected',
+  'expected.quantity.unit': 'unit',
 };
 
 const wholePlaces: Readonly<Record<string, string>> = {
   'recipe.outputItemId': 'outputItem',
   'recipe.outputVariantId': 'outputVariant',
-  // The main output is the item of the recipe, which is chosen at the top.
-  'outputs.0.itemId': 'outputItem',
-  'outputs.0.variantId': 'outputVariant',
   'baseBatch.value': 'baseBatch',
   'baseBatch.unit': 'batchUnit',
   batchUnit: 'batchUnit',
@@ -50,8 +49,12 @@ function placeOf(path: string): string | null {
   if (list === undefined || index === undefined) {
     return null;
   }
-  const place = partPlaces[part ?? ''] ?? partPlaces[part?.split('.')[0] ?? ''];
-  return `${list}.${index}.${place ?? 'item'}`;
+  if (part === undefined) {
+    // The server names only the row when its item or its unit does not fit the recipe.
+    return `${list}.${index}.item`;
+  }
+  const [firstWord = part] = part.split('.');
+  return `${list}.${index}.${partPlaces[part] ?? partPlaces[firstWord] ?? 'item'}`;
 }
 
 /** Keeps the first problem of each place, and gives the words of those without one. */

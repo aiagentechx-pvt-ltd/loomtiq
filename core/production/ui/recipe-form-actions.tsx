@@ -11,13 +11,15 @@ export interface RecipeFormActionsProps {
   /** Whether something was typed that Cancel would throw away. */
   isChanged: boolean;
   isBusy: boolean;
+  /** Whether the last save has no known result yet: leaving would lose its command. */
+  isLocked: boolean;
   onSave: () => void;
   onLeave: () => void;
 }
 
 /** The running sum, Cancel, and Save: turned off with the reason while a recipe by percentage is not 100. */
 export function RecipeFormActions(props: RecipeFormActionsProps) {
-  const { draft, isChanged, isBusy, onSave, onLeave } = props;
+  const { draft, isChanged, isBusy, isLocked, onSave, onLeave } = props;
   const t = useMessages();
   const [isAsked, setIsAsked] = useState(false);
   const isByPercentage = draft.basis === 'by_percentage';
@@ -30,7 +32,7 @@ export function RecipeFormActions(props: RecipeFormActionsProps) {
         }
       >
         <Button
-          disabled={isBusy}
+          disabled={isLocked}
           onClick={() => {
             if (isChanged) {
               setIsAsked(true);
