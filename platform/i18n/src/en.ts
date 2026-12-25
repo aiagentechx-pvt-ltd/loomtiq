@@ -3071,6 +3071,7 @@ export const en = {
   'purchasing.review.decision.return': 'Return to supplier',
   'purchasing.review.decisions.noDecision': 'No decision needed',
   'purchasing.review.decisions.noDecisionCaption': 'It does not change what is posted.',
+  'purchasing.review.packageIssue': 'Flagged: {reason}',
   'purchasing.review.issue.weight': 'Weight mismatch',
   'purchasing.review.issue.countShort': 'Count short',
   'purchasing.review.issue.countExcess': 'Count over',

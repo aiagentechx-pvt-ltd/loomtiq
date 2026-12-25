@@ -49,7 +49,7 @@ function lineOf(args: { counted: string; discrepancies?: DiscrepancyDraft[] }): 
 const packages = createPurchasingReceivingSample().receivedPackages;
 
 function discrepancyRowsOf(line: ReceivingLineState): DiscrepancyDecisionRow[] {
-  return decisionRows([line], []).filter((row) => row.type === 'discrepancy');
+  return decisionRows([line], [], []).filter((row) => row.type === 'discrepancy');
 }
 
 describe('review decision rows', () => {
@@ -59,16 +59,16 @@ describe('review decision rows', () => {
     ];
     const beyond = packages.filter(isBeyondTolerance);
 
-    const rows = decisionRows(lines, packages);
+    const rows = decisionRows(lines, packages, []);
 
     expect(rows.map((row) => row.type)).toEqual([
       'discrepancy',
       'discrepancy',
       ...beyond.map(() => 'weight'),
     ]);
-    const unresolved = decisionRows([lineOf({ counted: '96' })], []);
+    const unresolved = decisionRows([lineOf({ counted: '96' })], [], []);
     expect(unresolved).toEqual([expect.objectContaining({ type: 'count', direction: 'short' })]);
-    expect(decisionRows([lineOf({ counted: '103' })], [])).toEqual([
+    expect(decisionRows([lineOf({ counted: '103' })], [], [])).toEqual([
       expect.objectContaining({ type: 'count', direction: 'excess' }),
     ]);
   });
@@ -90,8 +90,8 @@ describe('review decision rows', () => {
   });
 
   it('RCV-U9 TC1 asks nothing of a count that matches or a line with the discrepancy recorded', () => {
-    expect(decisionRows([lineOf({ counted: '100.000' })], [])).toEqual([]);
-    expect(decisionRows([lineOf({ counted: 'abc' })], [])).toEqual([]);
+    expect(decisionRows([lineOf({ counted: '100.000' })], [], [])).toEqual([]);
+    expect(decisionRows([lineOf({ counted: 'abc' })], [], [])).toEqual([]);
     const recorded = lineOf({ counted: '96', discrepancies: [discrepancyOf('short', '4')] });
     expect(decisionRows([recorded], []).map((row) => row.type)).toEqual(['discrepancy']);
   });
@@ -136,6 +136,6 @@ describe('review decision rows', () => {
   it('RCV-U9 TC9 has no rows for a delivery with no discrepancy, no unresolved count and weights in tolerance', () => {
     const withinOnly = packages.filter((row) => !isBeyondTolerance(row));
 
-    expect(decisionRows([lineOf({ counted: '100' })], withinOnly)).toEqual([]);
+    expect(decisionRows([lineOf({ counted: '100' })], withinOnly, [])).toEqual([]);
   });
 });

@@ -98,20 +98,21 @@ function CardBody(props: {
 
 export interface ReviewDecisionsCardProps {
   session: ReceivingSession;
-  /** The draft as the server saved it: the accepted quantities come from it. */
+  /** The draft as the server saved it: the accepted quantities and the flagged packages come from it. */
   draft: GoodsReceiptDetail;
   /** The packages read the review shares; weights beyond tolerance are rows. */
   packages: ReceivedPackagesView['state'];
 }
 
 /**
- * The review's decision table: each discrepancy to decide, each count to resolve, each weight finding.
+ * The review's decision table: each discrepancy to decide, each count to resolve, each finding.
  * The caller keys it by the saved draft's version, so a selection never outlives the save it was made on.
  */
 export function ReviewDecisionsCard({ session, draft, packages }: ReviewDecisionsCardProps) {
   const t = useMessages();
-  // Discrepancies come from the lines alone; only the weight findings wait for the packages.
-  const rows = decisionRows(session.lines, packages.kind === 'ready' ? packages.packages.rows : []);
+  // Only the weight findings wait for the packages.
+  const weighed = packages.kind === 'ready' ? packages.packages.rows : [];
+  const rows = decisionRows(session.lines, weighed, draft.packageIssues);
   const bulk = useBulkDecision(session, rows);
   const locked = session.confirmedNumber !== null || session.busy;
   const title = t('purchasing.review.decisions.title');
