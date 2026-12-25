@@ -10,6 +10,7 @@ import {
   writeErrorMessage,
   type WriteCaller,
 } from '@loomtiq/write';
+import type { ItemDefinitionTopics } from '../domain/pack';
 import type { ItemChangeListeners } from './item-listeners';
 
 /** Who is reading items or the feed. */
@@ -28,6 +29,8 @@ export interface MasterDataWriteDeps extends MasterDataCaller {
   readonly isActiveUnit: (tx: AppDatabase, unitId: string) => Promise<boolean>;
   /** Host registers each module's copy listener. Absent means none. */
   readonly listeners?: ItemChangeListeners;
+  /** The pack's attributes and classes. A save that sends an attribute value needs them. */
+  readonly definitions?: ItemDefinitionTopics;
 }
 
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
