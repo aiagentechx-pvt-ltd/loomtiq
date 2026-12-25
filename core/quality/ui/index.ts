@@ -11,6 +11,7 @@ export {
   CharacteristicCaptureScreen,
   type CharacteristicCaptureScreenProps,
 } from './characteristic-capture-screen';
+export { FinishLotButton, type FinishLotButtonProps } from './finish-lot-dialog';
 export type {
   CaptureOutcome,
   InspectionOutcome,

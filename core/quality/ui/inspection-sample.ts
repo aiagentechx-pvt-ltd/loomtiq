@@ -45,7 +45,7 @@ function sampleVerdict(defectCount: number): Score['verdict'] {
 }
 
 /** A simple deterministic score: no defect passes, one is within tolerance, more fail. */
-export function sampleScore(unit: Pick<InspectionUnitView, 'defects'>): Score {
+function sampleScore(unit: Pick<InspectionUnitView, 'defects'>): Score {
   const defectCount = unit.defects.length;
   return {
     verdict: sampleVerdict(defectCount),

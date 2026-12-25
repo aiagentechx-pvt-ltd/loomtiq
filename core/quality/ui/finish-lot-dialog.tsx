@@ -23,6 +23,7 @@ function FinishLotDialog({ api, run, refresh, onClose, onFinished }: FinishLotDi
   const { unitLabel, minimumUnits } = run.standard;
 
   async function confirm() {
+    setProblem(null);
     const refusal = await finishLot(run.requestId, run.requestVersion);
     setProblem(refusal?.sentence ?? null);
     if (refusal !== null) return;
@@ -55,7 +56,7 @@ function FinishLotDialog({ api, run, refresh, onClose, onFinished }: FinishLotDi
 export type FinishLotButtonProps = Omit<FinishLotDialogProps, 'onClose'> & {
   disabled: boolean;
   /** The id of the sentence that says why the button is disabled. */
-  reasonId: string | undefined;
+  reasonId?: string | undefined;
 };
 
 /** The Finish lot button, and the dialog it opens. A lot that is finished cannot be finished again. */
