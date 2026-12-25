@@ -45,7 +45,7 @@ function sampleVerdict(defectCount: number): Score['verdict'] {
 }
 
 /** A simple deterministic score: no defect passes, one is within tolerance, more fail. */
-export function sampleScore(unit: Pick<InspectionUnitView, 'defects'>): Score {
+function sampleScore(unit: Pick<InspectionUnitView, 'defects'>): Score {
   const defectCount = unit.defects.length;
   return {
     verdict: sampleVerdict(defectCount),
@@ -56,15 +56,17 @@ export function sampleScore(unit: Pick<InspectionUnitView, 'defects'>): Score {
   };
 }
 
-/** What `MemoryInspectionApi` serves: the setup, and the score of a unit. */
+/** What `MemoryInspectionApi` serves: the setup, and the scores of a unit and of the lot. */
 export interface InspectionSample {
   setup: InspectionSetup;
   scoreUnit: (unit: Pick<InspectionUnitView, 'defects' | 'measurements'>) => Score;
+  scoreLot: (units: readonly InspectionUnitView[]) => Score;
 }
 
 export const defectCountSample: InspectionSample = {
   setup: inspectionSetupSample,
   scoreUnit: sampleScore,
+  scoreLot: (units) => sampleScore({ defects: units.flatMap((unit) => unit.defects) }),
 };
 
 /** The highest figure of each characteristic, in the characteristic's own unit. */
@@ -90,6 +92,18 @@ function limitsScore({ measurements }: Pick<InspectionUnitView, 'measurements'>)
   };
 }
 
+/** The lot fails with its first failed unit, and counts how many failed. */
+function limitsLotScore(units: readonly InspectionUnitView[]): Score {
+  const failedCount = units.filter((unit) => unit.score?.verdict === 'fail').length;
+  return {
+    verdict: failedCount > 0 ? 'fail' : 'pass',
+    grade: null,
+    measures: [
+      { code: 'units_failed', value: String(failedCount), unit: null, decimals: 0, limit: null },
+    ],
+  };
+}
+
 /** A standard that judges each characteristic against its limits. */
 export const characteristicLimitsSample: InspectionSample = {
   setup: {
@@ -109,6 +123,7 @@ export const characteristicLimitsSample: InspectionSample = {
         measures: [
           { code: 'length', label: 'Length, m', decimals: 1 },
           { code: 'mass', label: 'Mass, kg', decimals: 1 },
+          { code: 'units_failed', label: 'Units failed', decimals: 0 },
         ],
         scoringMethodKey: 'characteristic_limits',
       },
@@ -118,4 +133,5 @@ export const characteristicLimitsSample: InspectionSample = {
     defects: [],
   },
   scoreUnit: limitsScore,
+  scoreLot: limitsLotScore,
 };

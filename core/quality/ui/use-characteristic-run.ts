@@ -9,6 +9,10 @@ export type CharacteristicRunState =
   /** `isStale` when the last read failed, so an older run is on screen. */
   | { kind: 'ready'; run: InspectionRun; standard: InspectionStandard; isStale: boolean };
 
+function afterFailedRead(current: CharacteristicRunState): CharacteristicRunState {
+  return current.kind === 'ready' ? { ...current, isStale: true } : { kind: 'failed' };
+}
+
 /**
  * The request's run as the server last answered it. A refresh keeps the run on screen until the new
  * one arrives, also when the read fails, so typed values and held command ids are not lost.
@@ -27,13 +31,13 @@ export function useCharacteristicRun(api: QualityInspectionApi, requestId: strin
       // By code alone, as the server does: an inspection goes on when a newer version is loaded.
       const standard = setup.standards.find((candidate) => candidate.code === code);
       if (standard === undefined) {
-        throw new Error(`The inspection names standard ${code}, which the setup does not list.`);
+        // The server cannot read such a run either.
+        setState(afterFailedRead);
+        return;
       }
       setState({ kind: 'ready', run, standard, isStale: false });
     } catch {
-      setState((current) =>
-        current.kind === 'ready' ? { ...current, isStale: true } : { kind: 'failed' },
-      );
+      setState(afterFailedRead);
     }
   }, [api, requestId]);
 
