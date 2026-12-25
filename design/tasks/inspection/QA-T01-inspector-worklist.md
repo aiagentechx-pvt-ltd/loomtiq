@@ -42,7 +42,7 @@ Read `platform/ui/DESIGN.md` and `core/quality/AGENTS.md` first.
 
 ### Sample data (neutral)
 
-Items "Steel bolt M8", "Cleaning solvent", "Cardboard carton". Units `PCS`, `KGM`, `LTR`. Unit types `drum`, `box`, `pallet`. Suppliers `SUP-001 First Supplier` and so on. No industry word.
+Items "Steel bolt M8", "Cleaning fluid", "Cardboard carton". Units `PCS`, `KGM`, `LTR`. Unit types `drum`, `box`, `pallet`. Suppliers `SUP-001 First Supplier` and so on. No industry word.
 
 ## Acceptance criteria and checks
 
