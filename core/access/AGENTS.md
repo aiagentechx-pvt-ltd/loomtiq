@@ -125,6 +125,7 @@ A cookie session is `active`, `locked` or `expired`, judged from the clock and t
 - The check fails closed: no `suppliers` port means every supplier user is refused. Do not add a fallback that treats a supplier user as staff.
 - `readOrCreateUser` never makes a user for a login ID that starts with a supplier's code (`supplierByCode`); only the invitation does.
 - Access names no purchasing key: the host passes `supplierPortal.routeKeys`. `toMenu` shows a supplier user only menus holding one of them.
+- The menu read's `scoringMethodsInUse` comes from the host's option of that name. It is the same for staff and supplier users and grants nothing: access never imports quality.
 
 ## Supplier users on the guard
 

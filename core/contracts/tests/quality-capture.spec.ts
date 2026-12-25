@@ -6,6 +6,7 @@ import {
   recordDefectSchema,
   voidResultLineSchema,
 } from '../src/quality-capture';
+import { inspectionStandardSchema } from '../src/quality-inspection';
 
 const commandId = '0199b2a0-7c31-7abc-8def-000000000010';
 const otherId = '0199b2a0-7c31-7abc-8def-000000000011';
@@ -226,5 +227,29 @@ describe('inspection run read', () => {
       units: [{ ...finishedUnit, score: badScore }],
     });
     expect(issuePaths(result)).toContain('units.0.score.measures.0.value');
+  });
+
+  it('#1438 TC1 keeps the scoring method key of the standard', () => {
+    const standard = { ...run.standard, scoringMethodKey: 'method_a' };
+    const result = inspectionRunSchema.parse({ ...run, standard });
+    expect(result.standard.scoringMethodKey).toBe('method_a');
+  });
+
+  it('#1438 TC2 parses a run from an older server, with no scoring method key', () => {
+    const result = inspectionRunSchema.parse(run);
+    expect(result.standard).not.toHaveProperty('scoringMethodKey');
+  });
+
+  it.each([
+    ['empty', ''],
+    ['not a code', 'Method A!'],
+  ])('#1438 TC3 refuses a scoring method key that is %s, as the standard does', (_name, key) => {
+    const inRun = inspectionRunSchema.safeParse({
+      ...run,
+      standard: { ...run.standard, scoringMethodKey: key },
+    });
+    const inStandard = inspectionStandardSchema.shape.scoringMethodKey.safeParse(key);
+    expect(issuePaths(inRun)).toEqual(['standard.scoringMethodKey']);
+    expect(inRun.error?.issues[0]?.message).toBe(inStandard.error?.issues[0]?.message);
   });
 });

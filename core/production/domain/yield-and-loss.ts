@@ -15,13 +15,6 @@ interface Link {
   readonly rule: (typeof recipeLinkRules)[number];
 }
 
-/** Pieces filled from one bulk lot. */
-interface PackedFromLot {
-  readonly pieces: string;
-  /** What the lot has for the attribute of the link. Null when it has nothing, or there is no link. */
-  readonly linkValue: Quantity | null;
-}
-
 /** One packed item, with the line of its recipe that takes the bulk, as the order copied it. */
 interface PackedItem {
   /** What the line expects for all the pieces of the order, in the unit the recipe states it in. */
@@ -29,11 +22,16 @@ interface PackedItem {
   readonly expectedPieces: string;
   /** Null when the unit table converts the unit of `exact`. */
   readonly link: Link | null;
-  readonly lots: readonly PackedFromLot[];
+  /** How many pieces were filled from the lot. */
+  readonly pieces: string;
+  /** What the lot has for the attribute of the link. Null when it has nothing, or there is no link. */
+  readonly linkValue: Quantity | null;
 }
 
-/** The order's main output, before it is packed. */
+/** One lot of the order's main output, before it is packed. */
 interface Bulk {
+  /** Null when the main output is not tracked by lot. */
+  readonly bulkLot: ProductionOrderPackingUse['bulkLot'];
   readonly baseUnit: string;
   readonly baseDecimals: number;
   readonly consumed: Quantity;
@@ -93,59 +91,52 @@ function linkFactor(
   return parseDecimal(linkValue.value).times(unitFactor(linkValue.unit)).times(linked.scale);
 }
 
-/** What the line expects for these pieces. Divided after the lots are added up, so that splitting pieces over lots changes nothing. */
-const forPieces = ({ exact, expectedPieces }: PackedItem, pieces: ExactDecimalValue) =>
+/** What the line expects for the pieces of this lot, in the unit the recipe states it in. */
+const forPieces = ({ exact, expectedPieces, pieces }: PackedItem) =>
   parseDecimal(exact.value).times(pieces).dividedBy(expectedPieces);
 
-function expectedByUnitTable(item: PackedItem, baseUnit: string): ExactDecimalValue {
-  const pieces = item.lots.reduce((sum, lot) => sum.plus(lot.pieces), parseDecimal('0'));
-  return exactIn({ value: forPieces(item, pieces), unit: item.exact.unit }, baseUnit);
-}
-
-/** Null when the value of one lot cannot link the units. */
+/** Null when the value of the lot cannot link the units. */
 function expectedByLink(item: PackedItem, link: Link, baseUnit: string): ExactDecimalValue | null {
   const { unit } = item.exact;
-  let weightedPieces = parseDecimal('0');
-  for (const { pieces, linkValue } of item.lots) {
-    const factor = linkFactor(linkValue, link.rule, { from: unit, to: baseUnit });
-    if (factor === null) {
-      return null;
-    }
-    const counted = parseDecimal(pieces);
-    weightedPieces = weightedPieces.plus(
-      link.rule === 'multiply' ? counted.times(factor) : counted.dividedBy(factor),
-    );
+  const factor = linkFactor(item.linkValue, link.rule, { from: unit, to: baseUnit });
+  if (factor === null) {
+    return null;
   }
-  return forPieces(item, weightedPieces).times(unitFactor(unit)).dividedBy(unitFactor(baseUnit));
+  const inBaseUnits = forPieces(item).times(unitFactor(unit));
+  const linked =
+    link.rule === 'multiply' ? inBaseUnits.times(factor) : inBaseUnits.dividedBy(factor);
+  return linked.dividedBy(unitFactor(baseUnit));
 }
 
 /**
- * What packing used of the bulk, on every packed item of the order together, against what their
- * recipes expect for these pieces. The difference is the loss, shown and never posted. When the
- * value of one lot cannot link the units, nothing is compared.
+ * What packing used of one bulk lot, on every packed item together, against what their recipes
+ * expect for these pieces. The difference is the loss, shown and never posted. When the value of
+ * the lot cannot link the units of one item, nothing is compared.
  */
 export function comparePackingUse(
   bulk: Bulk,
   packedItems: readonly PackedItem[],
 ): ProductionOrderPackingUse {
-  const { baseUnit, baseDecimals, consumed } = bulk;
+  const { bulkLot, baseUnit, baseDecimals, consumed } = bulk;
   assertSameUnit(consumed.unit, baseUnit);
   let exactlyExpected = parseDecimal('0');
   for (const item of packedItems) {
-    const { link } = item;
+    const { exact, link } = item;
     if (link === null) {
-      exactlyExpected = exactlyExpected.plus(expectedByUnitTable(item, baseUnit));
+      const byUnitTable = exactIn({ value: forPieces(item), unit: exact.unit }, baseUnit);
+      exactlyExpected = exactlyExpected.plus(byUnitTable);
       continue;
     }
     const ofItem = expectedByLink(item, link, baseUnit);
     if (ofItem === null) {
-      return { kind: 'not_comparable', consumed, attributeKey: link.attributeKey };
+      return { kind: 'not_comparable', bulkLot, consumed, attributeKey: link.attributeKey };
     }
     exactlyExpected = exactlyExpected.plus(ofItem);
   }
   const expected = roundHalfUp(exactlyExpected, baseDecimals);
   return {
     kind: 'compared',
+    bulkLot,
     expected: { value: expected, unit: baseUnit },
     consumed,
     loss: { value: subtractDecimal(consumed.value, expected), unit: baseUnit },

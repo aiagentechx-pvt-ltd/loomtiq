@@ -1,4 +1,5 @@
 import { eq } from 'drizzle-orm';
+import type { SourceDocument } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import { asUser, type TestDatabase } from '@loomtiq/testing';
 import { executeCommand } from '@loomtiq/write';
@@ -40,11 +41,15 @@ export const allocationPorts: AllocationPorts = {
 };
 
 /** Raises a request in kilograms for a new production place. */
-export async function raise(lines: readonly { itemId: string; value: string }[]) {
+export async function raise(
+  lines: readonly { itemId: string; value: string }[],
+  forDocument: SourceDocument | null = null,
+) {
   const floor = await seedLocation('production');
   const raised = await runCommand(raiseMaterialRequestCommand({ branchId: branchId(), ports }), {
     commandId: uuidv7(),
     businessDate: '2026-12-10',
+    forDocument,
     neededBy: '2026-12-15',
     toLocationId: floor,
     lines: lines.map((line) => ({

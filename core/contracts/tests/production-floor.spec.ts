@@ -45,10 +45,9 @@ const madeLine = {
 const packedLine = {
   kind: 'packed',
   itemId: secondId,
-  quantity: pieces('800'),
-  toLocationId: id,
   bulk: { stockKeyId: id, quantity: kilograms('1004') },
   materials: [{ orderLineId: id, stockKeyId: secondId, quantity: pieces('800') }],
+  pieces: [{ toLocationId: id, quantity: pieces('800') }],
 };
 const reportOf = (...lines: object[]) => ({ ...posting, orderId: id, lines });
 const leftover = {
@@ -59,7 +58,7 @@ const leftover = {
   quantity: kilograms('163'),
   toLocationId: secondId,
 };
-const reversal = { ...posting, orderId: id, movementId: secondId, reason: 'Weighed twice' };
+const reversal = { ...posting, orderId: id, movementId: secondId, reasonCode: 'entered_twice' };
 
 /** The paths a command is refused at; empty when it is accepted. */
 function refusedPaths(schema: z.ZodType, command: object): string[] {
@@ -144,38 +143,65 @@ describe('report the output of an order', () => {
     ['no bulk lot', { bulk: undefined }, 'lines.0.bulk'],
     ['a lot of its own', { lotCode: 'P-1' }, 'lines.0'],
     ['nothing about its materials', { materials: undefined }, 'lines.0.materials'],
+    ['no place for its pieces', { pieces: [] }, 'lines.0.pieces'],
   ])('#1488 TC5 refuses a packed line that names %s', (_name, change, path) => {
     const report = reportOf({ ...packedLine, ...change });
     expect(refusedPaths(reportOutputCommandSchema, report)).toEqual([path]);
   });
 
-  it('#1488 counts the bulk and the materials of packed lines towards the 500 stock lines', () => {
+  it('#1488 weighs the bulk once for pieces on several handling units', () => {
+    const onUnit = (code: string) => ({
+      toLocationId: id,
+      handlingUnit: { code, typeKey: 'type_carton' },
+      quantity: pieces('400'),
+    });
+    const report = reportOf({ ...packedLine, pieces: [onUnit('CTN-1'), onUnit('CTN-2')] });
+    expect(refusedPaths(reportOutputCommandSchema, report)).toEqual([]);
+  });
+
+  it('#1488 counts the bulk, the materials and the pieces of packed lines towards the 500 stock lines', () => {
     const packedLines = (count: number) => Array.from({ length: count }, () => packedLine);
     const postsFiveHundred = reportOf(...packedLines(166), madeLine, madeLine);
     expect(refusedPaths(reportOutputCommandSchema, postsFiveHundred)).toEqual([]);
     expect(refusedPaths(reportOutputCommandSchema, reportOf(...packedLines(167)))).toEqual([
       'lines',
     ]);
+    const [piece] = packedLine.pieces;
+    const onManyPlaces = { ...packedLine, pieces: Array.from({ length: 499 }, () => piece) };
+    expect(refusedPaths(reportOutputCommandSchema, reportOf(onManyPlaces))).toEqual(['lines']);
+  });
+
+  it('#1488 refuses more than 500 materials at the list of materials', () => {
+    const [material] = packedLine.materials;
+    const materials = Array.from({ length: 501 }, () => material);
+    expect(
+      refusedPaths(reportOutputCommandSchema, reportOf({ ...packedLine, materials })),
+    ).toContain('lines.0.materials');
   });
 
   it('#1488 refuses packed pieces that are not whole', () => {
-    const report = reportOf({ ...packedLine, quantity: pieces('800.5') });
+    const report = reportOf({
+      ...packedLine,
+      pieces: [{ toLocationId: id, quantity: pieces('800.5') }],
+    });
     const [issue] = reportOutputCommandSchema.safeParse(report).error?.issues ?? [];
     expect(issue?.message).toBe(productionOrderMessages.wholePieces);
   });
 });
 
 describe('correct what was posted on an order', () => {
-  it('#1488 TC6 refuses a reversal without a reason', () => {
-    expect(
-      refusedPaths(reverseOrderPostingCommandSchema, { ...reversal, reason: undefined }),
-    ).toEqual(['reason']);
-  });
+  it.each([[undefined], ['because'], ['']])(
+    '#1488 TC6 refuses a reversal with the reason %j',
+    (reasonCode) => {
+      expect(refusedPaths(reverseOrderPostingCommandSchema, { ...reversal, reasonCode })).toEqual([
+        'reasonCode',
+      ]);
+    },
+  );
 
-  it('#1488 refuses a note beside the reason of a reversal', () => {
-    expect(refusedPaths(reverseOrderPostingCommandSchema, { ...reversal, note: 'More' })).toEqual([
-      '',
-    ]);
+  it('#1488 keeps what the person wrote about a reversal as its note', () => {
+    const noted = { ...reversal, note: 'The scale was read twice' };
+    expect(reverseOrderPostingCommandSchema.parse(noted).note).toBe('The scale was read twice');
   });
 
   it.each([
