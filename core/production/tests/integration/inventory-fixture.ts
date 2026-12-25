@@ -7,14 +7,15 @@ import {
   createLocationCommand,
   describeHandlingUnits,
   describeStockLines,
+  holdMaterialRequest,
   issueAgainstRequestCommand,
   issueHandlingUnitsToProductionCommand,
   issueToProductionCommand,
   issueUnitsAgainstRequestCommand,
-  lockMaterialRequests,
   lockStockToProduce,
   productionReportCommand,
   permissions as inventoryPermissions,
+  PRODUCTION_ORDER_DOCUMENT_TYPE as ownDocumentType,
   raiseMaterialRequestCommand,
   readDocumentMovements,
   readMaterialRequest,
@@ -29,12 +30,7 @@ import {
 } from '@loomtiq/inventory';
 import { saveSeries } from '@loomtiq/numbering';
 import { executeCommand, type CommandDefinition } from '@loomtiq/write';
-import {
-  noteRequestIssued,
-  type HeldRequest,
-  type ProductionPorts,
-  type StockRecord,
-} from '../../index';
+import { noteRequestIssued, type ProductionPorts, type StockRecord } from '../../index';
 import { asPlanner, branchOf } from './order-fixture';
 import { author, catalogue, items, ports, variants } from './recipe-command-fixture';
 import { database, home } from './recipe-fixture';
@@ -182,24 +178,29 @@ export async function storedRequests(): Promise<MaterialRequest[]> {
   return found.flatMap((request) => request ?? []);
 }
 
-async function holdMaterialRequest(tx: AppDatabase, requestId: string): Promise<HeldRequest> {
-  await lockMaterialRequests(tx, [requestId]);
-  const held = await readMaterialRequestInTransaction(tx, inventoryPorts, requestId);
+/** Inventory holds the request, and its own read says what is still to issue. */
+const holdRequestWithLines: Required<ProductionPorts>['holdMaterialRequest'] = async (
+  tx,
+  wanted,
+) => {
+  const held = await holdMaterialRequest(tx, wanted);
   if (held === null) {
-    throw new Error(`inventory has no request ${requestId}`);
+    return null;
   }
-  const { materialRequestId, number, version, state, lines } = held;
-  const hasIssues = lines.some(({ issued }) => issued.value !== '0');
-  const isOpen = state === 'open';
-  const linesToIssue = lines
-    .filter(({ open }) => isOpen && open.value !== '0')
+  const request = await readMaterialRequestInTransaction(
+    tx,
+    inventoryPorts,
+    wanted.materialRequestId,
+  );
+  const linesToIssue = (request?.lines ?? [])
+    .filter(({ open }) => held.isOpen && open.value !== '0')
     .map(({ lineId: id, item, variant }) => ({
       id,
       itemId: item.id,
       variantId: variant?.id ?? null,
     }));
-  return { materialRequestId, number, version, isOpen, hasIssues, linesToIssue };
-}
+  return { ...held, linesToIssue };
+};
 
 /** Read beside the caller's transaction, which has locked these holds and not changed them yet. */
 const readRequestHolds: Required<ProductionPorts>['readRequestHolds'] = async (_tx, requestId) => {
@@ -332,9 +333,9 @@ export async function wiredToInventory({ hasOrderSeries = true } = {}): Promise<
           returnHandlingUnitsFromProductionCommand({ branchId, ports: inventoryPorts }),
           command,
         ),
-      holdMaterialRequest,
+      holdMaterialRequest: holdRequestWithLines,
       cancelMaterialRequest: ({ executeNested, branchId, command }) =>
-        executeNested(cancelMaterialRequestCommand({ branchId }), command),
+        executeNested(cancelMaterialRequestCommand({ branchId, ownDocumentType }), command),
     },
   };
 }

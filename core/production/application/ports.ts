@@ -163,13 +163,13 @@ export interface ProductionPorts {
   ) => Promise<RaiseMaterialRequestResult>;
   /**
    * Locks the request until the transaction ends, so that nobody issues against it meanwhile, and then
-   * reads it. An order names a request that exists, so an unknown id is an error.
+   * reads it. Null for an unknown id or a request of another branch.
    */
   readonly holdMaterialRequest?: (
     tx: AppDatabase,
-    materialRequestId: string,
-  ) => Promise<HeldRequest>;
-  /** Frees the stock it holds too. */
+    wanted: { readonly materialRequestId: string; readonly branchId: string },
+  ) => Promise<HeldRequest | null>;
+  /** Frees the stock it holds too. The host says that production owns the order's request, which nobody else may cancel. */
   readonly cancelMaterialRequest?: (
     call: CrossModuleCall<CancelMaterialRequestCommand>,
   ) => Promise<CancelMaterialRequestResult>;

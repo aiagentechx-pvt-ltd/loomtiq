@@ -82,7 +82,7 @@ function newLotRow(stamp: WriteStamp, entry: LotToStore) {
 }
 
 /** What names a lot: one item has a code only once. */
-type LotName = Pick<LotToStore, 'itemId' | 'code'>;
+export type LotName = Pick<LotToStore, 'itemId' | 'code'>;
 
 function pairsMatch(entries: readonly LotName[]): SQL {
   const matches: SQL[] = [];

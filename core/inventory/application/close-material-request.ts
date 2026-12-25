@@ -39,7 +39,7 @@ export function closeMaterialRequestCommand(
     handle: async ({ tx, input, scope, stamp }) => {
       assertBranchInScope(scope, factory.branchId);
       const request = await lockOpenRequestAt(tx, {
-        requestId: input.materialRequestId,
+        materialRequestId: input.materialRequestId,
         branchId: factory.branchId,
         version: input.version,
       });
