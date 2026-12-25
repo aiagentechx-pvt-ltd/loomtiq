@@ -61,9 +61,10 @@ describe('InlineAlert in a narrow place', () => {
   it('#1955 TC1 puts the action under the text in a narrow place', () => {
     wrap(<InlineAlert tone="warning" title="One pallet is on hold" action={action} />);
     expect(screen.getByRole('status')).toHaveStyle({ flexWrap: 'wrap' });
-    expect(screen.getByText('One pallet is on hold').parentElement).toHaveStyle({
-      flexBasis: '10rem',
-    });
+    expect(screen.getByText('One pallet is on hold').parentElement).toHaveAttribute(
+      'style',
+      'flex: 1 1 10rem;',
+    );
   });
 
   it('#1955 keeps the dismiss control in its corner', () => {
