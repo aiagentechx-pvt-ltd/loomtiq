@@ -34,7 +34,7 @@ export interface ItemVariantRecord {
   updatedBy: string;
 }
 
-function itemRecord(row: typeof item.$inferSelect): ItemRecord {
+export function itemRecord(row: typeof item.$inferSelect): ItemRecord {
   return {
     id: row.id,
     code: row.code,
