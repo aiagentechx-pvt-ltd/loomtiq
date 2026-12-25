@@ -99,4 +99,35 @@ describe('item api over HTTP', () => {
       [`${path}/${variant.id}`, { method: 'PATCH' }],
     ]);
   });
+
+  it('#1473 sends the file and what describes it as the two parts of an upload', async () => {
+    const file = new File(['code'], 'items.csv');
+    const commandId = '0199b2a0-7c31-7abc-8def-000000000701';
+    const result = { commandId, items: [{ id: sampleItem(1).id, code: 'ITEM-001' }] };
+    const fetchImpl = answering(result);
+    const api = httpItemApi(fetchImpl);
+
+    const answer = await api.commitImport({ commandId, file, fileFormat: 'csv' });
+
+    expect(answer).toEqual({ ok: true, record: result });
+    const [path, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    const body = init.body as FormData;
+    expect(path).toBe('/master-data/items/import');
+    expect(init.headers).toBeUndefined();
+    expect(body.get('payload')).toBe(JSON.stringify({ commandId, fileFormat: 'csv' }));
+    expect(body.get('file')).toBeInstanceOf(File);
+  });
+
+  it('#1473 checks a file at its own route', async () => {
+    const preview = { rows: [], readyCount: 0, refusedCount: 0 };
+    const fetchImpl = answering(preview);
+
+    const answer = await httpItemApi(fetchImpl).previewImport({
+      file: new File([], 'items.xlsx'),
+      fileFormat: 'xlsx',
+    });
+
+    expect(answer).toEqual({ ok: true, record: preview });
+    expect(fetchImpl).toHaveBeenCalledWith('/master-data/items/import/preview', expect.anything());
+  });
 });

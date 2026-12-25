@@ -1,6 +1,8 @@
 import {
   itemDefinitionsSchema,
   itemDetailSchema,
+  itemImportCommitResultSchema,
+  itemImportPreviewSchema,
   itemListPageSchema,
   itemSchema,
   itemVariantDetailSchema,
@@ -8,11 +10,12 @@ import {
 } from '@loomtiq/contracts';
 import { readCommandRefusal, readWriteSuccessData, withPathId } from '@loomtiq/write/envelope';
 import { z, type ZodType } from 'zod';
-import type { ItemApi, ItemListRequest, WriteResult } from './item-api';
+import type { ItemApi, ItemImportFile, ItemListRequest, WriteResult } from './item-api';
 
 const ITEMS = '/master-data/items';
 const ITEM = `${ITEMS}/{id}`;
 const DEFINITIONS = '/master-data/item-definitions';
+const IMPORT = `${ITEMS}/import`;
 const NOT_FOUND = 404;
 
 /** Browser client. The shell proxies `/master-data` to the api. */
@@ -31,10 +34,20 @@ export function httpItemApi(fetchImpl: typeof fetch = fetch): ItemApi {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(input),
     });
-    if (!response.ok) {
-      return { ok: false, failure: await readCommandRefusal(response) };
-    }
-    return { ok: true, record: schema.parse(await readWriteSuccessData(response)) };
+    return resultOf(response, schema);
+  }
+
+  async function upload<Saved>(
+    path: string,
+    { file, ...payload }: ItemImportFile,
+    schema: ZodType<Saved>,
+  ): Promise<WriteResult<Saved>> {
+    const body = new FormData();
+    body.append('payload', JSON.stringify(payload));
+    body.append('file', file);
+    // No content type: the browser writes the one of a multipart body, with its boundary.
+    const response = await fetchImpl(path, { method: 'POST', credentials: 'same-origin', body });
+    return resultOf(response, schema);
   }
 
   return {
@@ -64,7 +77,20 @@ export function httpItemApi(fetchImpl: typeof fetch = fetch): ItemApi {
       const path = withPathId(`${variantsPath(itemId)}/{variantId}`, '{variantId}', variantId);
       return send({ method: 'PATCH', path, schema: itemVariantSchema }, input);
     },
+    importTemplateHref: `${IMPORT}/template`,
+    previewImport: (file) => upload(`${IMPORT}/preview`, file, itemImportPreviewSchema),
+    commitImport: (command) => upload(IMPORT, command, itemImportCommitResultSchema),
   };
+}
+
+async function resultOf<Saved>(
+  response: Response,
+  schema: ZodType<Saved>,
+): Promise<WriteResult<Saved>> {
+  if (!response.ok) {
+    return { ok: false, failure: await readCommandRefusal(response) };
+  }
+  return { ok: true, record: schema.parse(await readWriteSuccessData(response)) };
 }
 
 async function successData(path: string, response: Response): Promise<unknown> {

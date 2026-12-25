@@ -3,13 +3,16 @@ import type {
   CreateItemVariantInput,
   ItemDefinitions,
   ItemDetail,
+  ItemImportCommitResult,
+  ItemImportPreview,
   ItemListPage,
   ItemVariantDetail,
   UpdateItemInput,
   UpdateItemVariantInput,
 } from '@loomtiq/contracts';
-import type { ItemApi, ItemListRequest, WriteResult } from './item-api';
+import type { ItemApi, ItemImportCommand, ItemListRequest, WriteResult } from './item-api';
 import { SAMPLE_USER } from './item-sample';
+import { memoryImportPreview, rowsRefused } from './memory-import';
 import { MemoryVariants } from './memory-variants';
 import { lateSave, missingRefusal, withSent } from './memory-writes';
 
@@ -17,6 +20,8 @@ const FIRST_VERSION = 1;
 
 /** Items kept in memory, for stories and screen tests. */
 export class MemoryItemApi implements ItemApi {
+  readonly importTemplateHref = '#item-import-template';
+  private readonly importResults = new Map<string, ItemImportCommitResult>();
   private items: readonly ItemDetail[];
   private readonly itemVariants: MemoryVariants;
   private readonly owner: { definitions: ItemDefinitions; from: 'item' };
@@ -25,6 +30,8 @@ export class MemoryItemApi implements ItemApi {
     items: readonly ItemDetail[],
     private readonly itemDefinitions: ItemDefinitions,
     variants: readonly ItemVariantDetail[] = [],
+    /** What every chosen file holds. Nothing here reads a file. */
+    private readonly fileItems: readonly CreateItemInput[] = [],
   ) {
     this.items = items;
     this.itemVariants = new MemoryVariants(variants, itemDefinitions);
@@ -115,6 +122,34 @@ export class MemoryItemApi implements ItemApi {
     input: UpdateItemVariantInput,
   ): Promise<WriteResult<ItemVariantDetail>> {
     return Promise.resolve(this.itemVariants.update(this.itemOf(itemId), variantId, input));
+  }
+
+  previewImport(): Promise<WriteResult<ItemImportPreview>> {
+    return Promise.resolve({ ok: true, record: memoryImportPreview(this.fileItems, this.items) });
+  }
+
+  async commitImport({
+    commandId,
+  }: ItemImportCommand): Promise<WriteResult<ItemImportCommitResult>> {
+    const stored = this.importResults.get(commandId);
+    if (stored) {
+      return { ok: true, record: stored };
+    }
+    const preview = memoryImportPreview(this.fileItems, this.items);
+    if (preview.refusedCount > 0) {
+      return { ok: false, failure: rowsRefused(preview) };
+    }
+    const items: ItemImportCommitResult['items'] = [];
+    for (const fileItem of this.fileItems) {
+      const created = await this.create(fileItem);
+      if (!created.ok) {
+        return created;
+      }
+      items.push({ id: created.record.id, code: created.record.code });
+    }
+    const result = { commandId, items };
+    this.importResults.set(commandId, result);
+    return { ok: true, record: result };
   }
 
   private itemOf(itemId: string): ItemDetail {

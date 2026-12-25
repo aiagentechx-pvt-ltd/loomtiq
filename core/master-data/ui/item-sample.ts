@@ -1,4 +1,9 @@
-import type { ItemDefinitions, ItemDetail, ItemVariantDetail } from '@loomtiq/contracts';
+import type {
+  CreateItemInput,
+  ItemDefinitions,
+  ItemDetail,
+  ItemVariantDetail,
+} from '@loomtiq/contracts';
 import type { ItemUnit } from './item-list';
 
 const UNIT_KG = '0199b2a0-7c31-7abc-8def-000000000901';
@@ -93,6 +98,17 @@ export const sampleItems: readonly ItemDetail[] = [
   sampleItem(3),
   sampleItem(4, { active: false }),
 ];
+
+/** What a chosen item file holds in the sample store: the codes of the first two sample items. */
+export const sampleFileItems: readonly CreateItemInput[] = [sampleItem(1), sampleItem(2)].map(
+  ({ code, name, baseUnitId, baseDecimals, roundMode }) => ({
+    code,
+    name,
+    baseUnitId,
+    baseDecimals,
+    roundMode,
+  }),
+);
 
 export function sampleVariant(
   number: number,

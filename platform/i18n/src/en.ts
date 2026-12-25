@@ -4950,6 +4950,20 @@ export const en = {
   'item.import.commit': 'Import',
   'item.import.rowOk': 'Ready',
   'item.import.rowRefused': 'Row {row}, column {column}: {reason}',
+  'item.import.file': 'Item file',
+  'item.import.limits':
+    'A .csv or .xlsx file of new items, with at most {rows} rows and {megabytes} MB.',
+  'item.import.tooLarge': 'The file is larger than {megabytes} MB.',
+  'item.import.wrongFormat': 'Choose a .csv or .xlsx file.',
+  'item.import.previewFailed': 'The file could not be checked.',
+  'item.import.noRows': 'The file has no rows.',
+  'item.import.ready': 'Rows ready to import: {count}',
+  'item.import.refused':
+    'Rows refused: {refused} of {total}. Correct the file and choose it again.',
+  'item.import.created': 'Items created: {count}',
+  'item.import.openList': 'Open the item list',
+  'item.import.col.row': 'Row',
+  'item.import.col.result': 'Result',
 } as const;
 
 export type MessageKey = keyof typeof en;
