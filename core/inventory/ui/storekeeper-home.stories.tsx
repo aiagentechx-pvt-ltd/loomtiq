@@ -29,6 +29,11 @@ export const Ready: Story = {
   args: { personName: 'Sam Lee', onOpenStock: () => {} },
 };
 
+/** The scan box is on: LOT-1 opens a lot, an unknown code is said under the box. */
+export const Scanning: Story = {
+  args: { personName: 'Sam Lee', onOpenScanned: () => {} },
+};
+
 /** The branch holds no stock yet. */
 export const Empty: Story = {
   args: { api: new FixedSummaryApi({ rows: [] }) },
