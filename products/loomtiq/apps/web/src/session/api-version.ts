@@ -12,7 +12,8 @@ function needsVersion(input: RequestInfo | URL): input is string {
 }
 
 /**
- * `fetch` that sends every app-relative path to the api under `/v1`, so no client names the version.
+ * `fetch` that sends every app-relative path to the api under `/v1`, so no client that calls `fetch`
+ * names the version. A plain link does not pass through here and names it itself.
  * Paths under `/auth`, paths already under `/v1` and absolute URLs (a storage upload, for one) pass unchanged.
  */
 export function withApiVersion(base: typeof fetch): typeof fetch {

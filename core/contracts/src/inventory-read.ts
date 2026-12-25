@@ -19,12 +19,14 @@ export const inventoryReadPaths = {
   stockSummary: '/v1/inventory/stock-summary',
   stock: '/v1/inventory/stock',
   stockLine: '/v1/inventory/stock/{stockKeyId}',
+  stockPickOrder: '/v1/inventory/stock/pick-order',
   ledger: '/v1/inventory/ledger',
   locations: '/v1/inventory/locations',
   handlingUnit: '/v1/inventory/handling-units/{handlingUnitId}',
   scan: '/v1/inventory/scan',
   putAwayQueue: '/v1/inventory/put-away-queue',
   placeRack: '/v1/inventory/locations/{locationId}/rack',
+  lotInputs: '/v1/inventory/lots/{lotId}/inputs',
 } as const;
 
 export const ledgerQueryNeedsOneTarget =
@@ -101,7 +103,15 @@ export const stockLineSchema = z.object({
   onHand: quantitySchema,
   reserved: quantitySchema.nullable(),
   availableToPromise: quantitySchema.nullable(),
-  lot: z.object({ id, code: z.string(), attributes: z.array(stockAttributeSchema) }).nullable(),
+  lot: z
+    .object({
+      id,
+      code: z.string(),
+      attributes: z.array(stockAttributeSchema),
+      /** The last day the lot may be used; null when it has none (ADR-0038 D2). Left out by a read that does not give it. */
+      expiryDate: businessDate.nullable().optional(),
+    })
+    .nullable(),
   handlingUnit: z
     .object({
       id,
@@ -270,19 +280,19 @@ export const scanQuerySchema = z.object({
 
 export type ScanQuery = z.infer<typeof scanQuerySchema>;
 
-const scannedItem = z.object({ id, code: z.string(), name: z.string() });
+const itemRef = z.object({ id, code: z.string(), name: z.string() });
 
 export const scanReferenceSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('variant'),
-    item: scannedItem,
+    item: itemRef,
     variantId: id,
     gtin: z.string(),
   }),
   z.object({
     kind: z.literal('lot'),
     lotId: id,
-    item: scannedItem,
+    item: itemRef,
     code: z.string(),
     originLotCode: z.string().nullable(),
   }),
@@ -317,3 +327,78 @@ export const scanResultSchema = z.object({
 });
 
 export type ScanResult = z.infer<typeof scanResultSchema>;
+
+/**
+ * How precisely an input is known (ADR-0028 D8): from the report that made the lot, or from another
+ * report of the same source document (D8's "by production order"). D8's exact level is not stored yet.
+ */
+export const lotTraceLevels = ['by_report', 'by_source_document'] as const;
+
+/** What was consumed to make a lot, one level back. */
+export const lotInputsSchema = z.object({
+  lot: z.object({ id, code: z.string(), item: itemRef }),
+  inputs: z.array(
+    z.object({
+      level: z.enum(lotTraceLevels),
+      movementId: id,
+      sourceDocument: z
+        .object({ type: z.string(), id: id.nullable(), code: z.string().nullable() })
+        .nullable(),
+      item: itemRef,
+      lot: z.object({ id, code: z.string() }).nullable(),
+      handlingUnit: z.object({ id, code: z.string() }).nullable(),
+      /** As entered. */
+      quantity: quantitySchema,
+    }),
+  ),
+  /** True when more inputs exist than the read returns. */
+  truncated: z.boolean(),
+});
+
+export type LotInputs = z.infer<typeof lotInputsSchema>;
+/** One item's stock in the order its allocation policy takes it (ADR-0038 D5). */
+export const pickOrderQuerySchema = z.object({
+  itemId: id,
+  placeId: id.optional(),
+});
+
+export type PickOrderQuery = z.infer<typeof pickOrderQuerySchema>;
+
+const pickOrderFacts = {
+  /** The lot's, or the earliest one in a handling unit's tree. */
+  expiryDate: businessDate.nullable(),
+  onHand: quantitySchema,
+  /** Expired, or with less life left than a dispatch needs: it cannot be picked. */
+  belowMinimumLife: z.boolean(),
+};
+
+const pickOrderLot = z.object({ id, code: z.string() }).nullable();
+
+export const pickOrderRowSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('loose'),
+    stockKeyId: id,
+    handlingUnit: z.null(),
+    lot: pickOrderLot,
+    ...pickOrderFacts,
+  }),
+  /** Stands for the whole tree, so it names no stock key; `lot` is null when the tree holds several. */
+  z.object({
+    kind: z.literal('unit'),
+    stockKeyId: z.null(),
+    handlingUnit: unitRef,
+    lot: pickOrderLot,
+    ...pickOrderFacts,
+  }),
+]);
+
+export type PickOrderRow = z.infer<typeof pickOrderRowSchema>;
+
+export const pickOrderSchema = z.object({
+  policy: z.object({ id: z.string(), version: z.number().int().min(1) }),
+  /** True when the policy takes the first expired first; a screen then shows the rows as an order to follow. */
+  ordered: z.boolean(),
+  rows: z.array(pickOrderRowSchema),
+});
+
+export type PickOrder = z.infer<typeof pickOrderSchema>;

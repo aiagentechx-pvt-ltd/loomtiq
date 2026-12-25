@@ -39,7 +39,7 @@ export async function insertDispensing(
   return id;
 }
 
-/** A new upper limit of 38.2 KGM, unless the test names more. */
+/** The first new upper limit of 38.2 KGM, unless the test names more. */
 export async function insertDeviation(
   tx: AppDatabase,
   tenant: SeededTenant,
@@ -51,6 +51,7 @@ export async function insertDeviation(
     id,
     branchId: branchOf(tenant),
     side: 'upper',
+    deviationNumber: 1,
     limitValue: '38.2',
     limitUnit: 'KGM',
     reason: 'The lot is weaker than usual',
