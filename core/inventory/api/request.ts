@@ -2,6 +2,7 @@ import { AuthError, AuthErrorCode } from '@loomtiq/auth';
 import type { VerifiedAuthContext } from '@loomtiq/tenancy';
 import { z } from 'zod';
 import { refuse } from '../application/line-support';
+import { PRODUCTION_ORDER_DOCUMENT_TYPE } from '../domain/reserved-document-type';
 
 export interface InventoryRequest {
   accessPrincipal?: {
@@ -26,7 +27,10 @@ export function signedInWithBranch(request: InventoryRequest): SignedIn {
     throw new AuthError(AuthErrorCode.unauthenticated, 'Sign in to use inventory.');
   }
   if (principal.activeBranchId === null) {
-    throw new AuthError(AuthErrorCode.outsideScope, 'Choose a branch before you post or view stock.');
+    throw new AuthError(
+      AuthErrorCode.outsideScope,
+      'Choose a branch before you post or view stock.',
+    );
   }
   return {
     loginId: principal.loginId,
@@ -36,16 +40,38 @@ export function signedInWithBranch(request: InventoryRequest): SignedIn {
   };
 }
 
-const bodyNamingSourceDocument = z.object({ sourceDocument: z.object({ type: z.string() }) });
+const DOCUMENT_NOT_ALLOWED = 'source_document_not_allowed';
+
+/** Null for a body that names no document there; the command's own schema judges the rest of it. */
+const documentType = z
+  .object({ type: z.string() })
+  .transform((document) => document.type)
+  .nullable()
+  .catch(null);
+const documentTypesOfBody = z.object({ sourceDocument: documentType, forDocument: documentType });
+
+type DocumentField = keyof z.output<typeof documentTypesOfBody>;
+
+function documentTypeNamed(body: unknown, field: DocumentField): string | null {
+  return documentTypesOfBody.safeParse(body).data?.[field] ?? null;
+}
 
 /**
  * Only a nested command may give a transfer a source document; over HTTP it would label a plain
  * move as serving a document.
  */
 export function refuseSourceDocumentOverHttp(body: unknown): void {
-  const named = bodyNamingSourceDocument.safeParse(body);
-  if (named.success) {
-    refuse('sourceDocument', 'source_document_not_allowed', named.data.sourceDocument.type);
+  const type = documentTypeNamed(body, 'sourceDocument');
+  if (type !== null) {
+    refuse('sourceDocument', DOCUMENT_NOT_ALLOWED, type);
+  }
+}
+
+/** Only the module that owns production orders may name one, in a nested command (ADR-0039 D1). */
+export function refuseProductionOrderOverHttp(body: unknown, field: DocumentField): void {
+  const type = documentTypeNamed(body, field);
+  if (type === PRODUCTION_ORDER_DOCUMENT_TYPE) {
+    refuse(field, DOCUMENT_NOT_ALLOWED, type);
   }
 }
 
