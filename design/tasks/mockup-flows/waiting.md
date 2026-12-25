@@ -161,7 +161,7 @@ Acceptance tests, in outline:
 - **Tag:** Phase 1. **Covers:** INS-FourPoint (Shade, GSM, Shrinkage, Relaxation), INS-Decision, TAB-FourPoint, INS-Worklist "Yarn"; P12, P13, P14, gate G4.
 - **Waits for:** An amendment of ADR-0026: today one request has one standard and one result. It follows the amendment for sampling (W19).
 - **Goal:** A lot is released only when every test it needs is done and passed.
-- **Scope:** A list of tests per standard, a result for each, laboratory results typed or attached, shade groups per unit, override with approval, test certificates. The follow-ups that RBP writes itself for characteristic limits come first and are not repeated here.
+- **Scope:** A list of tests per standard, a result for each, laboratory results typed or attached, shade groups per unit, override with approval, test certificates. The capture screen for characteristic limits is built (#1418) and takes one standard at a time.
 - **Core or template:** Core: tests, results and groups. Packs: which tests, limits and group names.
 
 Acceptance tests, in outline:

@@ -29,13 +29,14 @@ RBP reads this plan before any issue is opened. Until then the tasks exist only 
 - **Apparel flow:** nothing changes for a branch until it uses the new part.
 - **Packages:** `expo-camera` is approved. No other new dependency. NFC stays parked.
 
-RBP writes these follow-ups itself, so they are not in this plan: lot attributes on the receipt, demo fabric and yarn tracked by lot, the parameter check for characteristic limits, the measured result to the lot, the lot on a produced line with its trace, and the capture screen for characteristic limits (#1418, #1419).
+RBP writes these follow-ups itself, so they are not in this plan: lot attributes on the receipt, demo fabric and yarn tracked by lot, the parameter check for characteristic limits, the measured result to the lot, the lot on a produced line with its trace, and the capture screen for characteristic limits.
 
 ## 3. The process pack against the app
 
-Compared again on `develop` at **f95c2090** (25 Dec 2026) by reading the code and the ADRs. No tests were run. The first version was made at 3bdcad39. What changed since, for this plan:
+Compared again on `develop` at **35f89837** (25 Dec 2026) by reading the code and the ADRs. No tests were run. The first version was made at 3bdcad39. What changed since, for this plan:
 
 - goods receipts of items tracked by lot work, with the lot of each package (#1407, #1416), and the measured result reaches the lot (#1420 to #1422, #1436);
+- characteristic limits have their capture screen, and the web opens the screen that the scoring method names (#1418, #1419);
 - a produced line has its lot, and a lot can be traced one level back (#1423 to #1425);
 - the contracts, columns and ports for shelf life are there (#1540, #1541, #1543, #1546, #1547), the rules that use them are not yet;
 - the core reads its edition from configuration (lane E) and has a production module (lane P);
@@ -66,7 +67,7 @@ Across the steps: alerts (W13), scanning without a connection (W6), standards th
 
 ## 4. The mockups
 
-"Today" is the state on `develop` at f95c2090. "Built" means that the screen does its work, and what is left of the drawing waits.
+"Today" is the state on `develop` at 35f89837. "Built" means that the screen does its work, and what is left of the drawing waits.
 
 | Mockup                       | Today                                       | Tasks in this plan       | Rest waits in                                            |
 | ---------------------------- | ------------------------------------------- | ------------------------ | -------------------------------------------------------- |
@@ -241,7 +242,6 @@ These are the real collisions: the paints lanes (#1385) change the same tables o
 | Purchasing: migration and receipt draft     | #1553, #1554                             | RC2, RC8, RC9                      |
 | Purchasing: receipt line screen             | #1555                                    | RC3, RC10                          |
 | Quality: migrations and request source      | #1482, #1483                             | QA3, MG2, MG3                      |
-| Quality: scoring methods and capture pages  | #1418, #1419                             | QA1, QA8, QA9                      |
 | Shipping: refusals at gate-out              | #1556 with #1557                         | FA14                               |
 | Host: `pack-source.ts` and `ports.ts`       | #1457, #1517, #1518, #1557               | GP5, RC13, ST5, MG7: one at a time |
 | Paints pack: change log and words           | #1560                                    | RC7, ST4, ST30, MG6                |

@@ -12,8 +12,7 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Files:** `domain/scoring/acceptance-count-method.ts` (new), `domain/scoring/acceptance-count-params.ts` (new), `domain/scoring/registry.ts`, `domain/index.ts`, tests
 - **Copy this:** `domain/scoring/characteristic-limits-method.ts` and its parameters file
 - **After:** nothing in this plan
-- **Order against other work:** After #1418 and #1419, which open screens by scoring method.
-- **Out of scope:** Choosing numbers from the lot size, and pack standards that use the method: both need sampling (W19). The class codes come from the standard's parameters. Core and its fixtures name none.
+- **Out of scope:** Choosing numbers from the lot size, and pack standards that use the method: both need sampling (W19). The class codes come from the standard's parameters. Core and its fixtures name none. A capture screen for the method: until one is entered in the web's `capture-screens.ts`, such an inspection says that it has none.
 - **Size:** about 260 lines
 - **Review:** Usual review.
 
@@ -163,7 +162,6 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Files:** `ui/defects-along-roll.tsx` (new), `ui/capture-screen.tsx`, `ui/tablet-layout.tsx`, stories, catalogue keys under the module's prefix
 - **Copy this:** `ui/defects-table.tsx` for the figures it reads
 - **After:** QA7
-- **Order against other work:** After #1419, which changes how the web opens the capture pages.
 - **Out of scope:** Photos on a defect and the chosen sample (W19).
 - **Size:** about 200 lines
 - **Review:** Usual review.
@@ -185,16 +183,15 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Files:** `ui/standards-screen.tsx` (new), `ui/quality-read-api.ts`, the memory API, stories, catalogue keys `quality.standards.*`
 - **Copy this:** `products/loomtiq/modules/fabric-inspection/ui/point-limits-screen.tsx` for the layout
 - **After:** nothing in this plan
-- **Order against other work:** After #1419, which adds the limits page per scoring method.
 - **Out of scope:** Sampling (W19). Editing (W12).
 - **Size:** about 300 lines
 - **Review:** Usual review.
 
-| AC  | Given                                                | When                     | Then                                                                       | Test                           |
-| --- | ---------------------------------------------------- | ------------------------ | -------------------------------------------------------------------------- | ------------------------------ |
-| AC1 | Two standards                                        | The screen shows         | Each has its version, its tests with units and its scoring method in words | TC1 lists the standards        |
-| AC2 | Limits that the tenant set                           | The standard is selected | Those limits show, with a link to change them                              | TC2 shows the limits in force  |
-| AC3 | Sampling, "New standard", "Save draft" and "Publish" | The screen shows         | Each is turned off with its reason                                         | TC3 says what is not there yet |
+| AC  | Given                                                           | When                     | Then                                                                       | Test                           |
+| --- | --------------------------------------------------------------- | ------------------------ | -------------------------------------------------------------------------- | ------------------------------ |
+| AC1 | Two standards                                                   | The screen shows         | Each has its version, its tests with units and its scoring method in words | TC1 lists the standards        |
+| AC2 | Limits that the tenant set, for a method that has a limits page | The standard is selected | Those limits show, with a link to change them                              | TC2 shows the limits in force  |
+| AC3 | Sampling, "New standard", "Save draft" and "Publish"            | The screen shows         | Each is turned off with its reason                                         | TC3 says what is not there yet |
 
 ## QA10: Web page for the standards
 
