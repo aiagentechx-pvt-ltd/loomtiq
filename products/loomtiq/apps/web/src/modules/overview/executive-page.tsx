@@ -34,6 +34,7 @@ import {
 } from '@loomtiq/ui/shell';
 import { useSession } from '../../session/session';
 import { allows } from '../registry';
+import { executivePaths } from './executive-paths';
 import { ExecutiveTiles } from './executive-tiles';
 import { PeriodFilter } from './period-filter';
 
@@ -44,9 +45,6 @@ const openStates = ['requested', 'ready', 'in_progress', 'awaiting_decision'] as
 /** The counts come with every page of the worklist, so the smallest page is enough. */
 const COUNTS_PAGE_SIZE = 1;
 const DECISION_ROWS = 5;
-const WORKLIST_PATH = '/quality/worklist';
-const INBOUND_PATH = '/purchasing/inbound';
-const STOCK_PATH = '/inventory/stock';
 
 type InboundSummaryApi = Pick<PurchasingReadApi, 'inboundSummary'>;
 type WorklistApi = Pick<QualityReadApi, 'worklist'>;
@@ -245,14 +243,15 @@ function useExecutiveApis() {
   const [quality] = useState(() => httpQualityApi());
   const [inventory] = useState(() => httpInventoryReadApi());
   const [receivingMeasures] = useState(() => httpPurchasingMeasuresApi());
-  const [stockMeasures] = useState(() => httpInventoryMeasuresApi());
-  return { purchasing, quality, inventory, receivingMeasures, stockMeasures };
+  const [inventoryMeasures] = useState(() => httpInventoryMeasuresApi());
+  return { purchasing, quality, inventory, receivingMeasures, inventoryMeasures };
 }
 
 interface ExecutiveRights {
   canSeeArrivals: boolean;
   canSeeInspections: boolean;
   canSeeStock: boolean;
+  canSeeStockCounts: boolean;
   canDecide: boolean;
 }
 
@@ -263,6 +262,7 @@ function useExecutiveRights(): ExecutiveRights {
     canSeeArrivals: allows(menu, 'purchasing.expected-receipt.view'),
     canSeeInspections: allows(menu, 'quality.request.view'),
     canSeeStock: allows(menu, 'inventory.stock.view'),
+    canSeeStockCounts: allows(menu, 'inventory.stock-count.view'),
     canDecide: allows(menu, 'quality.disposition.save'),
   };
 }
@@ -278,10 +278,10 @@ function ExecutiveCards({ apis, rights, onOpenPath }: ExecutiveCardsProps) {
     onOpenPath(`/quality/requests/${encodeURIComponent(requestId)}`);
   };
   const openStockState = (stateKey: string) => {
-    onOpenPath(`${STOCK_PATH}?state=${encodeURIComponent(stateKey)}`);
+    onOpenPath(`${executivePaths.stock}?state=${encodeURIComponent(stateKey)}`);
   };
   const openWorklist = () => {
-    onOpenPath(WORKLIST_PATH);
+    onOpenPath(executivePaths.worklist);
   };
   return (
     <>
@@ -316,7 +316,9 @@ export default function ExecutivePage() {
   const apis = useExecutiveApis();
   const rights = useExecutiveRights();
   const [period, setPeriod] = useState<ReportPeriod>('last_30_days');
-  if (!rights.canSeeArrivals && !rights.canSeeInspections && !rights.canSeeStock) {
+  const canSeePeriodMeasure =
+    rights.canSeeArrivals || rights.canSeeInspections || rights.canSeeStockCounts;
+  if (!canSeePeriodMeasure && !rights.canSeeStock) {
     return <AccessDenied code="AUTH-005" />;
   }
   const openPath = (path: string) => {
@@ -328,22 +330,17 @@ export default function ExecutivePage() {
       titleKey="nav.overview.executive"
       subtitle={t('overview.executive.subtitle')}
       actions={
-        rights.canSeeArrivals ? <PeriodFilter period={period} onChange={setPeriod} /> : undefined
+        canSeePeriodMeasure ? <PeriodFilter period={period} onChange={setPeriod} /> : undefined
       }
     >
-      {rights.canSeeArrivals || rights.canSeeStock ? (
-        <ExecutiveTiles
-          period={period}
-          receivingApi={rights.canSeeArrivals ? apis.receivingMeasures : undefined}
-          stockApi={rights.canSeeStock ? apis.stockMeasures : undefined}
-          onOpenInbound={() => {
-            openPath(INBOUND_PATH);
-          }}
-          onOpenStock={() => {
-            openPath(STOCK_PATH);
-          }}
-        />
-      ) : null}
+      <ExecutiveTiles
+        period={period}
+        receivingApi={rights.canSeeArrivals ? apis.receivingMeasures : undefined}
+        qualityApi={rights.canSeeInspections ? apis.quality : undefined}
+        stockApi={rights.canSeeStock ? apis.inventoryMeasures : undefined}
+        countApi={rights.canSeeStockCounts ? apis.inventoryMeasures : undefined}
+        onOpenPath={openPath}
+      />
       <ExecutiveCards apis={apis} rights={rights} onOpenPath={openPath} />
       <p className="lq-section-note">{t('overview.executive.missing')}</p>
     </PageFrame>
