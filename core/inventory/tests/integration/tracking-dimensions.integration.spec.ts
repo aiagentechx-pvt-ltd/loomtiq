@@ -65,6 +65,18 @@ describe('tracking dimensions', () => {
     return row;
   }
 
+  function insertPolicy(itemId: string, columns: Partial<typeof trackingPolicy.$inferInsert>) {
+    return asUser(database, clerk(), (tx) =>
+      tx.insert(trackingPolicy).values({
+        id: uuidv7(),
+        ...stampInsert(writeStamp(clerk())),
+        itemId,
+        lotTracked: true,
+        ...columns,
+      }),
+    );
+  }
+
   async function receiveOne(itemId: string): Promise<string> {
     const bin = await seedLocation('storage');
     const received = await receiveStockAt(itemId, bin, qty('1', 'NAR'));
@@ -196,18 +208,6 @@ describe('tracking dimensions', () => {
       ),
     );
   });
-
-  function insertPolicy(itemId: string, columns: Partial<typeof trackingPolicy.$inferInsert>) {
-    return asUser(database, clerk(), (tx) =>
-      tx.insert(trackingPolicy).values({
-        id: uuidv7(),
-        ...stampInsert(writeStamp(clerk())),
-        itemId,
-        lotTracked: true,
-        ...columns,
-      }),
-    );
-  }
 
   it.each([
     { name: 'shelf life amount with no unit', columns: { shelfLifeAmount: 24 } },

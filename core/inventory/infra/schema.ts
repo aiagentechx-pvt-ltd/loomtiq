@@ -309,7 +309,10 @@ export const balance = inventory.table(
   ],
 );
 
-/** CHECK that a life span has both its amount, above zero, and a known unit, or neither. */
+/**
+ * CHECK that a life span has both its amount, above zero, and a known unit, or neither.
+ * The `is not null` tests are needed: a CHECK that comes to null passes, so half a span would be stored.
+ */
 function checkLifeSpan(amount: SQL, unit: SQL): SQL {
   return sql`(${amount} is null and ${unit} is null) or (${amount} is not null and ${unit} is not null and ${amount} > 0 and ${checkInList(unit, lifeSpanUnits)})`;
 }
