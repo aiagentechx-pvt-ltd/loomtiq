@@ -24,6 +24,8 @@ import { database, home } from './recipe-fixture';
 catalogue.register(inventoryPermissions);
 export const INVENTORY_KEYS = inventoryPermissions.map(permissionKey);
 
+export const TODAY = '2027-01-10';
+
 /** Inventory names units by id: one id for each unit code of the items. */
 const unitIds = new Map(Object.values(items).map(({ baseUnit }) => [baseUnit, uuidv7()]));
 const codesByUnitId = new Map([...unitIds].map(([unitCode, id]) => [id, unitCode]));
@@ -49,6 +51,7 @@ export const inventoryPorts: InventoryPorts = {
   unitCodes: async () => codesByUnitId,
   entryDecimals: async (_tx, { unitCodes }) =>
     new Map(unitCodes.map((unitCode) => [unitCode, { kind: 'not_listed' }])),
+  branchToday: async () => TODAY,
   trackingDefinitions: () => ({ attributes: [], handlingUnitTypes: [] }),
 };
 
@@ -67,9 +70,10 @@ const copyItems = () =>
     for (const { id, code, name, active, baseUnit, baseDecimals } of Object.values(items)) {
       const baseUnitId = unitIdOf(baseUnit);
       const roundMode = 'half-up';
+      const itemClass = null;
       const item: ItemData = {
         ...stamp(),
-        ...{ id, code, name, active, baseUnitId, baseDecimals, roundMode },
+        ...{ id, code, name, active, baseUnitId, baseDecimals, roundMode, itemClass },
       };
       const own = Object.values(variants).filter(({ itemId }) => itemId === id);
       const copies = own.map((variant): ItemVariantData => ({
@@ -122,8 +126,6 @@ const seedSeries = (documentType: string, prefix: string) =>
     const template = `${prefix}-{seq:5}`;
     await saveSeries(tx, { tenantId, actorId, companyId, documentType, prefix, template });
   });
-
-export const TODAY = '2027-01-10';
 
 /** Every material request inventory has, with its lines. */
 export async function storedRequests(): Promise<MaterialRequest[]> {

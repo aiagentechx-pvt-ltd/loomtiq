@@ -44,6 +44,7 @@ export {
   outboxEventSave,
   permissions,
   postgresSchema,
+  PRODUCTION_ORDER_DOCUMENT_TYPE,
   receiptSave,
   stockCountApprove,
   receiptStatus,
@@ -163,10 +164,13 @@ export type {
   CountAwaitingReview,
   EntryDecimals,
   InventoryPorts,
+  ReadShelfLifeRules,
   RequestIssued,
+  ShelfLifeRules,
 } from './application/ports';
 export type { InventoryReadPorts, InventoryReader } from './application/read-deps';
 export { readLedger } from './application/read-ledger';
+export { readLotInputs } from './application/read-lot-inputs';
 export { readMovement } from './application/read-movement';
 export {
   readOutboxEvents,
@@ -205,6 +209,7 @@ export { describeStockLines, type StockLineOfKey } from './application/describe-
 export { InventoryRefusal, type InventoryRefusalCode } from './application/line-support';
 export { readHandlingUnit } from './application/read-handling-unit';
 export { readItemsKeptInUnits } from './application/read-items-kept-in-units';
+export { readItemsTrackedByLot } from './application/read-items-tracked-by-lot';
 export { readLotCodes, readVariantCodes } from './application/read-codes';
 export { readScan } from './application/read-scan';
 export { readStock, readStockLine } from './application/read-stock';
@@ -243,6 +248,7 @@ export {
   reverseMovementCommand,
   type ReverseMovementFactoryInput,
 } from './application/reverse-movement';
+export { reverseDocumentMovementCommand } from './application/reverse-document-movement';
 export { inventory } from './infra';
 export { readAllocationProposal } from './application/read-allocation-proposal';
 export type { AllocationPorts } from './application/allocation-plan';

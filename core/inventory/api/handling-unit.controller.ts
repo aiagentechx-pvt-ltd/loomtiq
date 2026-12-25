@@ -36,6 +36,7 @@ import {
 } from '../domain/permissions';
 import type { InventoryDeps } from './deps';
 import {
+  refuseProductionOrderOverHttp,
   refuseSourceDocumentOverHttp,
   routeOf,
   signedInWithBranch,
@@ -134,6 +135,7 @@ export class HandlingUnitController {
   @RequirePermission(permissionKey(issueProductionSave))
   async issueUnitsToProduction(@Req() request: InventoryRequest, @Body() body: unknown) {
     const principal = signedInWithBranch(request);
+    refuseProductionOrderOverHttp(body, 'sourceDocument');
     return executeCommand(
       await writeCaller(principal, this.deps),
       issueHandlingUnitsToProductionCommand({
@@ -149,6 +151,7 @@ export class HandlingUnitController {
   @RequirePermission(permissionKey(returnProductionSave))
   async returnUnitsFromProduction(@Req() request: InventoryRequest, @Body() body: unknown) {
     const principal = signedInWithBranch(request);
+    refuseProductionOrderOverHttp(body, 'sourceDocument');
     return executeCommand(
       await writeCaller(principal, this.deps),
       returnHandlingUnitsFromProductionCommand({
@@ -164,6 +167,7 @@ export class HandlingUnitController {
   @RequirePermission(permissionKey(shipSave))
   async shipUnits(@Req() request: InventoryRequest, @Body() body: unknown) {
     const principal = signedInWithBranch(request);
+    refuseProductionOrderOverHttp(body, 'sourceDocument');
     return executeCommand(
       await writeCaller(principal, this.deps),
       shipHandlingUnitsCommand({ branchId: principal.branchId, ports: writePorts(this.deps) }),
