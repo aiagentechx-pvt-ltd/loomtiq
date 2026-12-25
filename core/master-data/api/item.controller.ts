@@ -1,8 +1,22 @@
-import { Controller, Get, Inject, Param, Query, Req, UseFilters } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Inject,
+  Param,
+  Patch,
+  Post,
+  Query,
+  Req,
+  UseFilters,
+} from '@nestjs/common';
 import { permissionKey, RequirePermission } from '@loomtiq/auth';
-import type { ItemAdminDeps } from '../application/deps';
+import type { ItemAdminDeps, MasterDataWriteDeps } from '../application/deps';
+import { createItem, updateItem } from '../application/item';
 import { readItemDetail, readItemList, type ItemReader } from '../application/item-list';
-import { itemView } from '../domain/permissions';
+import { itemEdit, itemSave, itemView } from '../domain/permissions';
 import { signedIn, type ItemRequest } from './request';
 import { ITEM_ADMIN_DEPS } from './tokens';
 import { WriteErrorFilter } from './write-error.filter';
@@ -24,9 +38,32 @@ export class ItemController {
     return { ['data']: await readItemDetail(this.readerOf(request), id) };
   }
 
+  @Post()
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(itemSave))
+  create(@Req() request: ItemRequest, @Body() body: unknown) {
+    return createItem(this.writerOf(request), body);
+  }
+
+  @Patch(':id')
+  @RequirePermission(permissionKey(itemEdit))
+  update(@Req() request: ItemRequest, @Param('id') id: string, @Body() body: unknown) {
+    return updateItem(this.writerOf(request), id, body);
+  }
+
   private readerOf(request: ItemRequest): ItemReader {
     const { auth, permissions } = signedIn(request);
     const { db, resolver, definitions } = this.deps;
     return { db, resolver, definitions, auth, granted: permissions };
+  }
+
+  private writerOf(request: ItemRequest): MasterDataWriteDeps {
+    const { auth, loginId, permissions } = signedIn(request);
+    return {
+      ...this.deps,
+      auth,
+      granted: permissions,
+      actor: { type: 'user', id: auth.userId, label: loginId },
+    };
   }
 }
