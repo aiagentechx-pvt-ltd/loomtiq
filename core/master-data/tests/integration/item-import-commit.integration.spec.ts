@@ -164,6 +164,15 @@ describe('item import commit', () => {
     });
   });
 
+  it('#1468 TC3 refuses a file that differs only in an unreadable cell under the same command id', async () => {
+    const commandId = uuidv7();
+    await commit(['A-1,One,KG,0,class_a,x,,'], { commandId, toBytes: typedCsvBytes });
+
+    await expect(
+      commit(['A-1,One,KG,0,class_a,x,1e3,'], { commandId, toBytes: typedCsvBytes }),
+    ).rejects.toMatchObject({ code: 'idempotency_conflict' });
+  });
+
   it('#1468 TC3 names every row as existing when the file comes under a new command id', async () => {
     await commit(THREE_ROWS);
 

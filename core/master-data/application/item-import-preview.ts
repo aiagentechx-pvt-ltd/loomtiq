@@ -14,11 +14,11 @@ import {
   type ItemAdminDeps,
   type MasterDataCaller,
 } from './deps';
+import type { ColumnFault } from './item-import-cells';
 import { itemImportHeaders } from './item-import-columns';
 import {
   parseItemImport,
   refusalsOf,
-  type ColumnFault,
   type ItemImportUpload,
   type ParsedItemRow,
 } from './item-import-parse';
