@@ -79,20 +79,28 @@ export async function lockOpenRequestsOfStock(
  */
 const NEWEST_DECISION_FIRST = desc(disposition.id);
 
+function idsOfAdjustments(decisions: readonly { id: string; action: string }[]): string[] {
+  return decisions.filter(({ action }) => action === ADJUST_ACTION).map(({ id }) => id);
+}
+
 /**
- * The adjustment the lot still waits for, or null. By item, variant and lot code, because a lot that
- * moved has another stock key. Only lots of production output count: a received lot with the same code
- * is another lot.
+ * The adjustments the lot still waits for. By item, variant and lot code, because a lot that moved has
+ * another stock key. Only lots of production output count: a received lot with the same code is
+ * another lot. The newest decision is taken per variant: a request that names none may be for any, and
+ * the release of one variant says nothing about another.
  */
-async function findOpenAdjustmentOfLot(
+async function findOpenAdjustmentsOfLot(
   tx: AppDatabase,
   request: RequestToDecide,
-): Promise<string | null> {
+): Promise<string[]> {
   if (request.source === GOODS_RECEIPT_SOURCE) {
-    return null;
+    return [];
   }
-  const [last] = await tx
-    .select({ id: disposition.id, action: disposition.action })
+  const lastPerVariant = await tx
+    .selectDistinctOn([inspectionRequest.variantId], {
+      id: disposition.id,
+      action: disposition.action,
+    })
     .from(disposition)
     .innerJoin(
       inspectionRequest,
@@ -108,9 +116,8 @@ async function findOpenAdjustmentOfLot(
         inArray(disposition.action, [ADJUST_ACTION, ...RELEASE_ACTIONS]),
       ),
     )
-    .orderBy(NEWEST_DECISION_FIRST)
-    .limit(1);
-  return last?.action === ADJUST_ACTION ? last.id : null;
+    .orderBy(inspectionRequest.variantId, NEWEST_DECISION_FIRST);
+  return idsOfAdjustments(lastPerVariant);
 }
 
 /** The adjustments these stock keys still wait for: a request may give the same stock another lot code. */
@@ -141,7 +148,7 @@ async function findOpenAdjustmentsOfKeys(
       ),
     )
     .orderBy(stockKey, NEWEST_DECISION_FIRST);
-  return lastPerKey.filter((last) => last.action === ADJUST_ACTION).map((last) => last.id);
+  return idsOfAdjustments(lastPerKey);
 }
 
 /** What a decision wants to release, and the request's own lot result. */
@@ -163,10 +170,9 @@ export async function awaitsRetest(
   release: ReleaseToCheck,
 ): Promise<boolean> {
   const { stockKeyIds, lotResultId } = release;
-  const ofLot = await findOpenAdjustmentOfLot(tx, request);
+  const ofLot = await findOpenAdjustmentsOfLot(tx, request);
   const ofKeys = await findOpenAdjustmentsOfKeys(tx, request.branchId, stockKeyIds);
-  const openAdjustmentIds = ofLot === null ? ofKeys : [ofLot, ...ofKeys];
-  return openAdjustmentIds.some(
+  return [...ofLot, ...ofKeys].some(
     (adjustmentId) => lotResultId === null || lotResultId < adjustmentId,
   );
 }

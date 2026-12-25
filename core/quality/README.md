@@ -75,7 +75,7 @@ Not covered: held stock that a plain inventory transfer moved to a key no reques
 After an `adjust`, a request on the lot or its stock key is released only when its own lot result was stored after that adjustment (`awaitsRetest`).
 
 - The lot is matched by item, variant and lot code. A request that names no variant may be for any of them.
-- The wait of the lot ends when a request of production output releases it. The wait of a stock key ends with any release of that key.
+- The wait of the lot ends when a request of production output for the same variant releases it. The wait of a stock key ends with any release of that key.
 - A lot from a goods receipt with the same code is another lot. It is held only when it lies on the same stock key.
 - A request that was inspected before the adjustment cannot be inspected again. For production output, decide it as `adjust` too and make a new request. Any other request can only be rejected, unless its stock key is released first through another request.
 - A decision on any request but one from a goods receipt first locks the open requests on the same lot or stock keys. Two decisions on one lot so run one after the other.

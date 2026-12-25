@@ -261,6 +261,15 @@ describe('releasing a lot that was held for an adjustment', () => {
     },
   );
 
+  it('#1652 TC2 does not release it through a manual request without a variant after another variant was released', async () => {
+    await adjustedLot({ variantId: variant.id });
+    const otherVariant = await requestIdOf(partElsewhere({ variantId: OTHER_VARIANT.id }));
+    await decideWith(status, decisionBody(otherVariant));
+    const requestId = await requestIdOf(manualRequest({ stockKeyId: uuidv7() }));
+
+    await expect(decideWith(status, decisionBody(requestId))).rejects.toMatchObject(NOT_INSPECTED);
+  });
+
   it('#1652 TC2 does not release it elsewhere under a variant the adjusted request left out', async () => {
     await adjustedLot();
     const requestId = await requestIdOf(partElsewhere({ variantId: variant.id }));
