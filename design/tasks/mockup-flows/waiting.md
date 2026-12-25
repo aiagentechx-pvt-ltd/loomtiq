@@ -1,13 +1,15 @@
 # What waits
 
-These parts are not ready to build. Each says what it waits for. The tests are the outline that the ready tasks will refine once the decision is made. The plan is [here](../../mockup-flows-plan.md).
+These parts are not ready to build. Each says what it waits for. The plan is [here](../../mockup-flows-plan.md).
+
+For the three texts that RBP writes (W4, W19, W20) and for the open decisions (W21, W22, W23), this page lists only what the text must answer. The other parts have an outline of tests, which the ready tasks refine once the decision is made.
 
 ## W1: Approvals: one inbox and one rule set for documents that need a second person
 
-- **Tag:** Phase 1. **Covers:** INV-Movements, GP-Hub, MOB-GatePass, INS-Decision, GRN-Confirm, INV-Overview; P05a, P13.
+- **Tag:** Phase 1. **Covers:** INV-Movements, GP-Hub, MOB-GatePass, INS-Decision, GRN-Confirm, INV-Overview; P05a, P13, INV-Stock "Adjust".
 - **Waits for:** A new ADR for the `core/approvals` module. ADR-0011 §6 and ADR-0025 decided that it comes, and that its design is written first.
 - **Goal:** A document that needs approval waits in an inbox, and is posted only after the right people said yes.
-- **Scope:** Rules by document type, amount and branch; levels; web inbox and handheld inbox; then the first users: adjustments and disposals above a limit, gate passes, a concession on a failed lot, an accepted deviation at receipt.
+- **Scope:** Rules by document type, amount and branch; levels; web inbox and handheld inbox; then the first users: adjustments and disposals above a limit, gate passes, a concession on a failed lot, an accepted deviation at receipt. Adjusting and scrapping stock by hand wait here too: ADR-0011 §6 posts such a movement only after approval. An adjustment sends the counted quantity and the quantity the person saw, and the server works out the difference, so that an old screen cannot adjust twice. The reasons to adjust and to scrap come from the pack, like the hold reasons of ST2.
 - **Core or template:** Core capability; reasons, words and limits in the packs.
 
 Acceptance tests, in outline:
@@ -17,6 +19,7 @@ Acceptance tests, in outline:
 3. A two-level rule needs both, in order.
 4. A refusal keeps its reason, and nothing is posted.
 5. With no rule set, every document behaves as today.
+6. An adjustment is refused when the stock is no longer the quantity that the person saw.
 
 ## W2: Supplier portal, second part: accept an order, answer a claim, type a packing list
 
@@ -37,7 +40,7 @@ Acceptance tests, in outline:
 ## W3: Vehicle loading at the supplier
 
 - **Tag:** Mockup. **Covers:** SUP-Loading, MOB-Loading; P02, P03.
-- **Waits for:** **The owner's yes** to the same amendment of ADR-0031 (D6 names vehicle loading). Scanning without a connection also waits for W6. RBP reads it before merge if loading moves stock.
+- **Waits for:** **The owner's yes** to the same amendment of ADR-0031 (D6 names vehicle loading). Scanning without a connection also waits for W6. RBP reads it before it is merged if loading moves stock.
 - **Goal:** A supplier scans packages onto a vehicle, and the packing list shows what was really loaded.
 - **Scope:** Loading session on the web and on a phone, scan against the packing list, vehicle capacity as a warning, seal, several vehicles for one packing list.
 - **Core or template:** Core capability; reasons, words and limits in the packs.
@@ -49,20 +52,19 @@ Acceptance tests, in outline:
 3. Closing the load names the packages left behind.
 4. The gate and the receiver see the loaded packages of each vehicle.
 
-## W4: Dock doors and arrival slots
+## W4: A vehicle held or turned away at the gate, dock doors and slots
 
-- **Tag:** Phase 1. **Covers:** GRN-Inbound, GRN-Gate, GRN-Receiving; P03.
-- **Waits for:** An amendment of ADR-0025: docks are named there as later work and have no design.
-- **Goal:** A delivery has a door and a time, and the board shows which doors are busy.
-- **Scope:** Doors per branch, booking a slot, assigning a door at the gate, late and early arrivals, two vehicles for one delivery. Messages to the supplier wait for the alerts issue.
-- **Core or template:** Core capability; reasons, words and limits in the packs.
+- **Tag:** Phase 1. **Covers:** GRN-Gate "Reject vehicle" and "Dock", GRN-Inbound "Dock schedule", GRN-Receiving, MOB-GatePass "Hold" and "Reject"; P03, P04, gate G1.
+- **Waits for:** The amendment of ADR-0025 that RBP writes. Today it says "Reject vehicle and dock assignment stay later work", and a gate visit changes once, at gate-out.
+- **Gives, once decided:** the vehicles that wait, on the gate page and on the handheld; the dock schedule of the inbound board.
 
-Acceptance tests, in outline:
+What it must answer:
 
-1. Two deliveries cannot have the same door at the same time.
-2. The board shows unloading, booked and late.
-3. The gate can assign a free door.
-4. A branch without doors works as today.
+1. Is a vehicle that may not enter a gate visit, or a record of its own that never becomes one?
+2. Who may hold, let in and turn away, and is a reason always needed?
+3. What happens to the expected receipt of a vehicle that is turned away?
+4. Is a dock door master data of the branch, and is it chosen at the gate, before, or both?
+5. Can one door have two deliveries at the same time, and who may change a booked slot?
 
 ## W5: Move tasks for forklift drivers, with priority
 
@@ -114,7 +116,7 @@ Acceptance tests, in outline:
 - **Tag:** Phase 1. **Covers:** GRN-Confirm, INS-Decision, INV-Movements "Disposal", GRN-MIS, SUP-Home; P05a, P15.
 - **Waits for:** A new ADR: a claim is only a word on a discrepancy today, and rejected goods at the dock make no ledger entry (ADR-0025 Q1).
 - **Goal:** What the supplier owes is one claim with its evidence, and rejected goods leave on a return document.
-- **Scope:** Claim from receipt differences and failed lots, its answer and settlement, a claim message for the connected system, a return dispatch with its gate pass. No accounting document and no finance screen: the debit note itself belongs to the connected system.
+- **Scope:** Claim from receipt differences and failed lots, its answer and settlement, a claim message for the connected system, a return dispatch with its gate pass. No accounting document and no finance screen: a debit note belongs to the connected system.
 - **Core or template:** Core capability; reasons, words and limits in the packs.
 
 Acceptance tests, in outline:
@@ -154,12 +156,12 @@ Acceptance tests, in outline:
 4. A blocked place takes no stock and says why.
 5. A pallet that would mix two lots is refused when the pack says so.
 
-## W11: Several tests on one lot: laboratory, shade, shrinkage, and more units after a failure
+## W11: Several tests on one lot: laboratory, shade, shrinkage
 
-- **Tag:** Phase 1. **Covers:** INS-FourPoint (Shade, GSM, Shrinkage, Relaxation), INS-Decision, TAB-FourPoint; P11a, P12, P13, P14, gate G4.
-- **Waits for:** An amendment of ADR-0026: today one request has one standard and one result. It also has to say when the sample is raised by itself.
+- **Tag:** Phase 1. **Covers:** INS-FourPoint (Shade, GSM, Shrinkage, Relaxation), INS-Decision, TAB-FourPoint, INS-Worklist "Yarn"; P12, P13, P14, gate G4.
+- **Waits for:** An amendment of ADR-0026: today one request has one standard and one result. It follows the amendment for sampling (W19).
 - **Goal:** A lot is released only when every test it needs is done and passed.
-- **Scope:** A list of tests per standard, a result for each, laboratory results typed or attached, shade groups per unit, override with approval, extra sampling after a failed unit, test certificates. The follow-ups RBP writes itself (measured result to the lot, the capture screen and the parameter check for characteristic limits) come first and are not repeated here.
+- **Scope:** A list of tests per standard, a result for each, laboratory results typed or attached, shade groups per unit, override with approval, test certificates. The follow-ups that RBP writes itself for characteristic limits come first and are not repeated here.
 - **Core or template:** Core: tests, results and groups. Packs: which tests, limits and group names.
 
 Acceptance tests, in outline:
@@ -167,13 +169,12 @@ Acceptance tests, in outline:
 1. A lot with one open test cannot be released whole.
 2. A failed laboratory test fails the lot with its reason.
 3. Each unit has its shade group, and a pallet can be built by group.
-4. One failed unit raises the sample as the plan says.
-5. A tenant that uses one test sees no change.
+4. A tenant that uses one test sees no change.
 
 ## W12: Standards a quality lead can edit and publish
 
 - **Tag:** Phase 1 (rules a client can set). **Covers:** INS-Standards.
-- **Waits for:** An amendment of ADR-0026. Its D1 says that Phase 1 has no tables for standards: they come from the pack.
+- **Waits for:** An amendment of ADR-0026. Its D1 keeps standards in the pack, and D7 of the 21 Dec amendment says "no tenant standards in Phase 1".
 - **Goal:** A quality lead writes a new version of a standard for a buyer, a supplier or an item class, with the date it starts.
 - **Scope:** Drafts, publishing, versions, which rule wins, and starting from the pack's standard.
 - **Core or template:** Core capability; reasons, words and limits in the packs.
@@ -270,3 +271,65 @@ Acceptance tests, in outline:
 1. Stock of one order is never offered to another.
 2. A transfer between orders keeps the total and the history.
 3. Stock without an order works as today.
+
+## W19: Sampling, further inspection and photos on a defect
+
+- **Tag:** Phase 1. **Covers:** INS-FourPoint, TAB-FourPoint, INS-Decision "Hold and inspect more", INS-Standards sampling, INS-Worklist "Trims AQL", MOB-Receive "sampling"; P07, P11, P11a.
+- **Waits for:** The amendment of ADR-0026 that RBP writes. The amendment of 21 Dec says "No sampling" for Phase 1 (D7), calls system-picked samples a later task that changes how a request is created (D2), and lets an inspection change state once (D3).
+- **Gives, once decided:** the sampling parts of the standards page (QA9), the sample in the unit picker and on the decision page, "Hold and inspect more", the photo of a defect.
+
+What it must answer:
+
+1. Where does a sampling plan live: the pack only, or also a setting of the branch?
+2. When are the units chosen, and is the choice stored with the request?
+3. Is a package that receiving flagged always in the sample? This is one customer's rule, so it is a setting and off by default.
+4. May an inspector take a chosen unit out, and with what reason?
+5. Are more units a second inspection of the same request, a new request, or a second round? An inspection that is finished does not open again today.
+6. Which result counts for the lot when there are two?
+7. Can accept and reject numbers follow the lot size (the method itself is QA1)?
+8. Does a photo belong to a defect or to a unit, who may see it, and how long is it kept?
+
+## W20: A delivery received in parts, and the inbound figures that measure it
+
+- **Tag:** Phase 1, and Next for the supplier figures. **Covers:** GRN-Confirm "Partial GRN", GRN-MIS; P05a.
+- **Waits for:** The decision on receipts in parts that RBP writes. ADR-0025 assumes one goods receipt for an expected receipt, and `newestReceipt` in `core/purchasing/domain/inbound-stage.ts` treats any confirmed receipt as final. The button "Approve and confirm" is W1.
+- **Gives, once decided:** "Partial GRN" on the review page; the GRN-MIS page with its contract, three separate reads (time per stage; packages per day and discrepancies by reason; figures per supplier), the screen and its web page.
+
+What it must answer:
+
+1. Can an expected receipt have more than one confirmed goods receipt, or does the rest become a new expected receipt?
+2. Which stage does the delivery have between the two?
+3. Are the missing packages still expected, and until when? Who closes them?
+4. Against what is a tolerance judged: each part or the whole?
+5. For the figures: which receipt counts for "on time", "in full" and the time per stage?
+
+## W21: Request material to the inspection place
+
+- **Tag:** Mockup. **Covers:** INS-Worklist "Request material to inspection zone".
+- **Waits for:** The open point of #888 (its task T9): a reading of ADR-0028 by the CTO office. `move-to-inspection.ts` works for loose stock and refuses a request made of handling units, and nearly every request is made of units.
+- **Gives, once decided:** the button on the worklist, turned off until then.
+
+What it must answer:
+
+1. May quality move whole handling units to an inspection place, or does it ask the store to do it (W5)?
+2. Does the button move the stock, or only ask for it?
+
+## W22: Prices on the supplier portal
+
+- **Tag:** Mockup. **Covers:** SUP-Home.
+- **Waits for:** **The owner's yes.** ADR-0031 D6 names the open orders, the upload and the gate pass, and no prices. The order page of GP8 to GP11 is built without them.
+- **Gives, once decided:** a price column on the supplier's order page.
+
+What must be answered:
+
+1. May a supplier see the price of its own order lines?
+
+## W23: "Report issue" on the handheld lookup
+
+- **Tag:** Mockup. **Covers:** MOB-Lookup "Report issue".
+- **Waits for:** A decision on what a report creates. Nothing in the app takes one today: a package flag (RC9) exists only while unloading, and a hold (FA2) changes stock.
+- **Gives, once decided:** the button on the lookup, turned off until then.
+
+What must be answered:
+
+1. Is it an inspection request for the unit, a note for the storekeeper, or a help desk ticket? Suggested: an inspection request, so that it lands in a list that someone works through.

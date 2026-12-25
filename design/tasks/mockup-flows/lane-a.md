@@ -1,136 +1,274 @@
 # Lane A: Receiving
 
-Folders: `core/purchasing` (staff side). Tasks are listed in the order they are built. The plan, the rules for every task and what waits for the owner are in [the mockup flows plan](../../mockup-flows-plan.md).
+Tasks are listed in the order they are built. "After" holds real needs only: a task whose needs are merged can start, whatever stands above it. The rules for every task and what waits are in [the mockup flows plan](../../mockup-flows-plan.md). A test is named after its row, for example `#123 TC1 keeps a trimmed note`.
 
-## A1: Contracts for the receipt note, the partial receipt and package issues
+## RC1: Contract: a note on a goods receipt
 
-- **Tag:** Phase 1. **Covers:** GRN-Confirm, GRN-Receiving, MOB-Receive; P05.
-- **Module:** core/contracts
-- **Goal:** The contract carries a note on a goods receipt, a choice to keep the delivery open at confirm, and an issue flagged on one package.
-- **Contract:** This task is the contract. Optional fields with defaults, so existing clients keep working.
-- **Generator:** None
-- **Files:** `core/contracts/src/purchasing-commands.ts`, `purchasing-goods-receipt-read.ts`, new `purchasing-package-issue.ts`, `index.ts`, tests beside them
-- **Copy this:** `core/contracts/src/purchasing-package-weight.ts`
-- **Depends on:** nothing in this plan
-- **Out of scope:** Server, tables and screens.
-- **Size:** S, about 150 lines
+- **Tag:** Phase 1. **Covers:** GRN-Confirm "Note".
+- **Module:** `core/contracts`
+- **Goal:** A goods receipt can carry a short note.
+- **Contract:** This task is the contract.
+- **Generator:** none
+- **Files:** `src/purchasing-commands.ts`, `src/purchasing-goods-receipt-read.ts`, `tests/`
+- **Copy this:** The optional fields that #1541 added to the same two files
+- **After:** nothing in this plan
+- **Order against other work:** After #1541 (merged).
+- **Out of scope:** Server and page. A receipt in parts (W20).
+- **Size:** about 60 lines
 - **Review:** Usual review.
 
-Acceptance tests:
+| AC  | Given                                                      | When         | Then                           | Test                                      |
+| --- | ---------------------------------------------------------- | ------------ | ------------------------------ | ----------------------------------------- |
+| AC1 | A draft with a note of 500 characters and spaces around it | It is parsed | The note is kept and trimmed   | TC1 keeps a trimmed note                  |
+| AC2 | A draft with a note of 501 characters                      | It is parsed | It is refused, naming the note | TC2 refuses a note that is too long       |
+| AC3 | A goods receipt read from before this change               | It is parsed | It parses and the note is null | TC3 reads an older receipt without a note |
 
-1. **TC1** A goods receipt note is trimmed text of at most 500 characters, or null; a longer one is refused with a message.
-2. **TC2** A confirm without `keepsDeliveryOpen` parses as false.
-3. **TC3** Flagging a package needs a `commandId`, a goods receipt, a declared package, a reason code and up to five photo ids; a missing `commandId` is refused.
-4. **TC4** The goods receipt read gives the note, whether the delivery stays open and the flagged issues of each package; a read made before this change still parses.
+## RC2: A goods receipt keeps its note
 
-## A2: A goods receipt keeps a note, and can be confirmed with the rest still to come
+- **Tag:** Phase 1. **Covers:** GRN-Confirm "Note".
+- **Module:** `core/purchasing`
+- **Goal:** The note is saved with the draft and never changes after confirm.
+- **Contract:** RC1.
+- **Generator:** `migration` for the column
+- **Files:** `infra/schema.ts` and a new migration (one nullable column), `infra/goods-receipt-repository.ts`, `application/goods-receipt-draft.ts`, `application/read-goods-receipt.ts`, `README.md`
+- **Copy this:** The `confirmed_on` column and `infra/migrations/0026_goods_receipt_confirmed_on.sql`
+- **After:** RC1
+- **Order against other work:** Purchasing migration turn: after #1553, which also changes the draft and its repository.
+- **Out of scope:** Any change to what a confirm posts.
+- **Size:** about 150 lines
+- **Review:** Usual review.
 
-- **Tag:** Phase 1. **Covers:** GRN-Confirm "Partial GRN"; P05a, partial and split receipts.
-- **Module:** core/purchasing
-- **Goal:** A clerk confirms what arrived now, and the same delivery stays on the inbound board for the packages that are still to come.
-- **Contract:** From A1.
-- **Generator:** None
-- **Files:** `infra/schema.ts` and a new migration (two nullable columns), `application/goods-receipt-draft.ts`, `application/goods-receipt-confirm.ts`, `infra/read-stage-queries.ts`, `domain/inbound-stage.ts`, `README.md`
-- **Copy this:** The `confirmed_on` column and its migration `0026_goods_receipt_confirmed_on.sql`
-- **Depends on:** A1
-- **Out of scope:** Backorder documents, claims, two vehicles unloading at the same time. The posting itself does not change.
-- **Size:** M, up to 400 lines
-- **Review:** **RBP reads it before it is merged**, after an independent stock review: it is on the path that confirms a receipt. It starts after #1407.
+| AC  | Given                       | When                             | Then                             | Test                             |
+| --- | --------------------------- | -------------------------------- | -------------------------------- | -------------------------------- |
+| AC1 | A draft receipt             | It is saved with a note          | The read gives the same note     | TC1 saves and reads the note     |
+| AC2 | A confirmed receipt         | A save with another note is sent | It is refused and the note stays | TC2 keeps the note after confirm |
+| AC3 | A receipt of another tenant | The note is read or saved        | It is not found                  | TC3 isolates the note by tenant  |
+| AC4 | A receipt without a note    | It is confirmed                  | It posts exactly as before       | TC4 leaves the posting unchanged |
 
-Acceptance tests:
-
-1. **TC1** A receipt confirmed without the choice behaves as today: the delivery is confirmed and leaves the active board.
-2. **TC2** A receipt confirmed with the delivery kept open posts the counted quantities once; the delivery stays on the active board and shows what is still expected.
-3. **TC3** A second goods receipt can be started on that delivery, and its expected quantities leave out the packages already received.
-4. **TC4** A package received on the first receipt is refused on the second.
-5. **TC5** The same confirm sent twice posts once.
-6. **TC6** The note is stored with the draft, and cannot change after confirm.
-
-## A3: Review page: partial goods receipt and the note
+## RC3: Review page: the note
 
 - **Tag:** Phase 1. **Covers:** GRN-Confirm.
-- **Module:** core/purchasing (ui)
-- **Goal:** The review page offers "Partial GRN" and a note, as the mockup shows.
-- **Contract:** From A1.
-- **Generator:** None
-- **Files:** `ui/review-confirm-cards.tsx`, `ui/review-actions.tsx`, `ui/memory-purchasing-api.ts`, stories, catalogue keys `purchasing.review.*` in every language
-- **Copy this:** `ui/review-confirm-cards.tsx` as it is (both choices are drawn, one is turned off)
-- **Depends on:** A2
-- **Out of scope:** Reject GRN, claims, the approval list.
-- **Size:** S, about 250 lines
+- **Module:** `core/purchasing` (`ui/`)
+- **Goal:** A clerk writes the note on the review page.
+- **Contract:** RC1.
+- **Generator:** none
+- **Files:** `ui/review-confirm-cards.tsx`, `ui/receiving-draft.ts`, `ui/memory-purchasing-api.ts`, stories, catalogue keys `purchasing.review.note*`
+- **Copy this:** The reason field of `ui/discrepancy-form.tsx`
+- **After:** RC2
+- **Order against other work:** After #1555, which changes `ui/receiving-draft.ts`.
+- **Out of scope:** "Partial GRN" and "Approve" (W20, W1).
+- **Size:** about 150 lines
 - **Review:** Usual review.
 
-Acceptance tests:
+| AC  | Given                      | When                       | Then                                         | Test                                    |
+| --- | -------------------------- | -------------------------- | -------------------------------------------- | --------------------------------------- |
+| AC1 | A draft with a note        | The page is opened again   | The note is there                            | TC1 shows the saved note                |
+| AC2 | A note that is being typed | The confirm is refused     | The note is still in the field               | TC2 keeps the note after a refusal      |
+| AC3 | A note of 501 characters   | The clerk leaves the field | The field says the limit and nothing is sent | TC3 names the limit of the note         |
+| AC4 | The choice "Partial GRN"   | The page shows             | It stays turned off with its reason          | TC4 keeps the partial choice turned off |
 
-1. **TC1** With packages missing, "Partial GRN" can be chosen and names how many packages stay open.
-2. **TC2** With nothing missing, "Partial GRN" is turned off with its reason.
-3. **TC3** The confirm button says which kind of receipt it confirms.
-4. **TC4** The note is saved with the draft and shows after a reload.
-5. **TC5** A refused confirm keeps the choice and the note.
+## RC4: Contract: an issue flagged on one package
 
-## A4: Flag an issue on one package while unloading
+- **Tag:** Phase 1. **Covers:** MOB-Receive "Flag issue"; P05.
+- **Module:** `core/contracts`
+- **Goal:** The contract carries a flag on one package, with its reason and photos.
+- **Contract:** This task is the contract.
+- **Generator:** none
+- **Files:** `src/purchasing-package-issue.ts` (new), `src/purchasing-goods-receipt-read.ts`, `src/index.ts`, `tests/`
+- **Copy this:** `src/purchasing-package-weight.ts`
+- **After:** nothing in this plan
+- **Order against other work:** Also changes a file of RC1: the later one keeps both additions.
+- **Out of scope:** Server and pages.
+- **Size:** about 140 lines
+- **Review:** Usual review.
 
-- **Tag:** Phase 1. **Covers:** MOB-Receive "Flag issue", GRN-Receiving; P05 condition check with photo.
-- **Module:** core/purchasing, with its pack data
-- **Goal:** A receiver flags one package as damaged, wet, unlabelled and so on, with photos, and the flag is kept with the receipt.
-- **Contract:** From A1. The reasons come from a new pack topic `package-issue-reasons`.
+| AC  | Given                                                                             | When         | Then                             | Test                                     |
+| --- | --------------------------------------------------------------------------------- | ------------ | -------------------------------- | ---------------------------------------- |
+| AC1 | A flag without a `commandId`                                                      | It is parsed | It is refused, naming the field  | TC1 needs a command id                   |
+| AC2 | A flag with a goods receipt, a declared package, a reason code and five photo ids | It is parsed | It parses                        | TC2 accepts five photos                  |
+| AC3 | A flag with six photo ids or the same id twice                                    | It is parsed | It is refused, naming the photos | TC3 refuses too many or repeated photos  |
+| AC4 | A goods receipt read from before this change                                      | It is parsed | Its packages have no flags       | TC4 reads an older receipt without flags |
+
+## RC5: The reasons for a package issue come from the pack
+
+- **Tag:** Phase 1. **Covers:** P05 condition check.
+- **Module:** `core/purchasing`
+- **Goal:** Purchasing reads its package issue reasons from a pack topic, and says when a pack has none.
+- **Contract:** RC4.
+- **Generator:** `query` for the reasons
+- **Files:** `domain/package-issue-pack.ts` (new), `application/read-package-issue-reasons.ts` (new), `api/receiving-depth.controller.ts`, `index.ts`, `README.md`
+- **Copy this:** `domain/package-weight-pack.ts` and the read behind `GET package-weight-reasons`
+- **After:** RC4
+- **Out of scope:** The words themselves (RC6, RC7). The table (RC8).
+- **Size:** about 180 lines
+- **Review:** Usual review.
+
+| AC  | Given                                         | When                 | Then                                         | Test                                |
+| --- | --------------------------------------------- | -------------------- | -------------------------------------------- | ----------------------------------- |
+| AC1 | A pack with the topic `package-issue-reasons` | The reasons are read | Each has its code and words                  | TC1 reads the reasons               |
+| AC2 | A pack without the topic                      | The reasons are read | The answer says that flags are not available | TC2 says when a pack has no reasons |
+| AC3 | A topic with the same code twice              | The pack is checked  | It is refused, naming the code               | TC3 refuses a repeated reason       |
+
+## RC6: Pack data: package issue reasons for apparel
+
+- **Tag:** Phase 1. **Covers:** P05.
+- **Module:** `packs/industry/apparel`
+- **Goal:** The apparel pack names its package issue reasons.
+- **Contract:** None: the topic of RC5.
+- **Generator:** none
+- **Files:** `purchasing/package-issue-reasons.json` (new), `i18n/en.json`, `CHANGELOG.md`, `pack.json` for the version
+- **Copy this:** `labelling/label-reprint-reasons.json`
+- **After:** RC5
+- **Out of scope:** Any code. The reasons are examples until the client confirms them.
+- **Size:** about 40 lines
+- **Review:** Usual review.
+
+| AC  | Given                                                                     | When                    | Then                       | Test                      |
+| --- | ------------------------------------------------------------------------- | ----------------------- | -------------------------- | ------------------------- |
+| AC1 | The topic file with four example reasons (damaged, wet, unlabelled, open) | `pnpm packs:check` runs | It passes                  | TC1 passes the pack check |
+| AC2 | A reason without its words in `i18n/en.json`                              | `pnpm packs:check` runs | It fails and names the key | TC2 names a missing word  |
+
+## RC7: Pack data: package issue reasons for paints
+
+- **Tag:** Phase 1. **Covers:** P05.
+- **Module:** `packs/industry/paints`
+- **Goal:** The paints pack names its package issue reasons.
+- **Contract:** None: the topic of RC5.
+- **Generator:** none
+- **Files:** `purchasing/package-issue-reasons.json` (new), `i18n/en.json`, `CHANGELOG.md`, `pack.json` for the version
+- **Copy this:** `labelling/label-reprint-reasons.json`
+- **After:** RC5
+- **Order against other work:** Shares `i18n/en.json` and `CHANGELOG.md` with the paints pack tasks (#1560): keep both additions.
+- **Out of scope:** Any code. The reasons are examples until the client confirms them.
+- **Size:** about 40 lines
+- **Review:** Usual review.
+
+| AC  | Given                                                                           | When                    | Then                       | Test                      |
+| --- | ------------------------------------------------------------------------------- | ----------------------- | -------------------------- | ------------------------- |
+| AC1 | The topic file with four example reasons (damaged, leaking, unlabelled, dented) | `pnpm packs:check` runs | It passes                  | TC1 passes the pack check |
+| AC2 | A reason without its words in `i18n/en.json`                                    | `pnpm packs:check` runs | It fails and names the key | TC2 names a missing word  |
+
+## RC8: A flagged package is kept with its receipt
+
+- **Tag:** Phase 1. **Covers:** P05.
+- **Module:** `core/purchasing`
+- **Goal:** A receipt has a table of package issues that only grows.
+- **Contract:** RC4.
 - **Generator:** `migration` for the table
-- **Files:** `domain/package-issue-pack.ts`, `infra/` table `goods_receipt_package_issue` (append-only) with its migrations and party scope, `application/flag-package-issue.ts`, `api/receiving-depth.controller.ts`; `packs/industry/*/purchasing/package-issue-reasons.json`; `tools/packs` only if the check does not find the topic by itself
-- **Copy this:** `application/package-weighing.ts`, `domain/package-weight-pack.ts`, `infra/package-weight-repository.ts`
-- **Depends on:** A1, A2
-- **Out of scope:** Splitting a line by itself, claims, blocking the confirm. The schema is core; the data file goes in both `packs/industry/apparel` and `packs/industry/paints` with its words in `i18n/en.json` and a CHANGELOG line. No industry word in `core/`.
-- **Size:** M, up to 400 lines
-- **Review:** Adds a table with its own row-level security. A separate reviewer reads it, and RBP reads it before it is merged.
+- **Files:** `infra/schema.ts` table `goods_receipt_package_issue` (append-only), a new migration, `infra/migration.json`, `infra/package-issue-repository.ts` (new)
+- **Copy this:** `infra/package-weight-repository.ts` and its table
+- **After:** RC4
+- **Order against other work:** Purchasing migration turn: after #1553 and RC2.
+- **Out of scope:** The command (RC9).
+- **Size:** about 200 lines
+- **Review:** An independent review, then **RBP reads it before it is merged**: a new table with its own row-level security.
 
-Acceptance tests:
+| AC  | Given                     | When                               | Then                                                                   | Test                             |
+| --- | ------------------------- | ---------------------------------- | ---------------------------------------------------------------------- | -------------------------------- |
+| AC1 | Two tenants with receipts | Each reads and writes flags        | Neither sees the other's                                               | TC1 passes the two-tenant suite  |
+| AC2 | A supplier user           | The flags are read                 | Only those of its own deliveries are visible, as the party policy says | TC2 passes the party-scope suite |
+| AC3 | A stored flag             | The app role updates or deletes it | The database refuses                                                   | TC3 never changes a stored flag  |
 
-1. **TC1** A flag with a reason from the pack is stored with who and when; a reason the pack lacks is refused by name.
-2. **TC2** The same command sent twice stores one flag.
-3. **TC3** A flag on a confirmed or discarded receipt is refused.
-4. **TC4** A flag changes no counted quantity and posts nothing.
-5. **TC5** Another tenant, and a supplier user, cannot read or write the flag (two-tenant and party-scope suites).
-6. **TC6** With a pack that has no such topic, the read says that flags are not available and nothing else changes.
-7. **TC7** `pnpm packs:check` passes for both packs.
+## RC9: Flag an issue on one package
 
-## A5: Receiving and review pages show flagged packages
-
-- **Tag:** Phase 1. **Covers:** GRN-Receiving, GRN-Confirm.
-- **Module:** core/purchasing (ui)
-- **Goal:** The office sees each flagged package with its reason and photos, and can flag one too.
-- **Contract:** From A1.
-- **Generator:** None
-- **Files:** `ui/receiving-lines-table.tsx` or the packages section beside it, `ui/review-decision-rows.ts`, `ui/review-decision-row-views.tsx`, memory API, stories, catalogue keys `purchasing.packageIssue.*`
-- **Copy this:** How a package beyond its weight tolerance shows as a finding in `ui/review-decision-rows.ts`
-- **Depends on:** A4
-- **Out of scope:** The handheld (E6).
-- **Size:** S, about 300 lines
+- **Tag:** Phase 1. **Covers:** MOB-Receive, GRN-Receiving; P05.
+- **Module:** `core/purchasing`
+- **Goal:** A receiver records that one package has an issue, with its reason and photos.
+- **Contract:** RC4.
+- **Generator:** `command` for the flag
+- **Files:** `application/flag-package-issue.ts` (new), `application/read-goods-receipt.ts`, `api/receiving-depth.controller.ts`, `README.md`. The permission is the one of weighing a package
+- **Copy this:** `application/package-weighing.ts` for the command and `application/goods-receipt-photos.ts` for the photos
+- **After:** RC5, RC8
+- **Order against other work:** After #1553, which changes `read-goods-receipt.ts`.
+- **Out of scope:** Splitting a line, a claim, blocking the confirm.
+- **Size:** about 300 lines
 - **Review:** Usual review.
 
-Acceptance tests:
+| AC  | Given                                    | When                              | Then                                            | Test                                   |
+| --- | ---------------------------------------- | --------------------------------- | ----------------------------------------------- | -------------------------------------- |
+| AC1 | An open receipt and a reason of the pack | A package is flagged              | The flag is stored with who and when            | TC1 flags a package                    |
+| AC2 | A reason that the pack lacks             | A package is flagged              | It is refused, naming the reason                | TC2 refuses an unknown reason          |
+| AC3 | A flag that was already stored           | The same command is sent again    | There is still one flag                         | TC3 stores a repeated command once     |
+| AC4 | A confirmed or discarded receipt         | A package is flagged              | It is refused                                   | TC4 refuses a closed receipt           |
+| AC5 | A flagged package                        | The receipt is read and confirmed | No quantity differs and the posting is the same | TC5 changes no quantity and no posting |
 
-1. **TC1** A flagged package shows its reason and photo count on the receiving page.
-2. **TC2** On the review page it is a finding row that says "No decision needed".
-3. **TC3** Flagging from the page sends one command, also after a lost answer.
-4. **TC4** Without reasons in the pack the action is turned off with its reason.
+## RC10: Receiving page: see and add package issues
 
-## A6: Inbound board and review page show the state of postings to the connected system
-
-- **Tag:** Mockup. **Covers:** GRN-Inbound, GRN-Confirm.
-- **Module:** products/loomtiq/apps/web, with the props of core/purchasing (ui)
-- **Goal:** A branch with a connection sees how many documents wait or failed. Today both places always say that no system is connected.
-- **Contract:** None. `integrationBacklogSchema` and `GET /v1/integration/backlog` exist.
-- **Generator:** None
-- **Files:** `core/purchasing/ui/inbound-summary-tiles.tsx`, `inbound-tile-ports.ts`, `review-confirm-cards.tsx`, `apps/web/src/modules/purchasing/inbound-page.tsx`, `receiving-page.tsx`
-- **Copy this:** `apps/web/src/modules/overview/postings-tile.tsx`
-- **Depends on:** A5
-- **Out of scope:** The status of one receipt, retries from the board.
-- **Size:** S, about 250 lines
+- **Tag:** Phase 1. **Covers:** GRN-Receiving.
+- **Module:** `core/purchasing` (`ui/`)
+- **Goal:** The office sees each flagged package while unloading, and can flag one too.
+- **Contract:** RC4.
+- **Generator:** none
+- **Files:** `ui/package-issue-dialog.tsx` (new), `ui/declared-packages.tsx`, `ui/http-purchasing-api.ts`, `ui/memory-receiving-helpers.ts`, stories, catalogue keys `purchasing.packageIssue.*`
+- **Copy this:** `ui/package-weight-row.tsx`, and `ui/post-held-command.ts` for a lost answer
+- **After:** RC9
+- **Order against other work:** After #1555, on the same page.
+- **Out of scope:** The handheld (FA10, FA11).
+- **Size:** about 280 lines
 - **Review:** Usual review.
 
-Acceptance tests:
+| AC  | Given                                | When                      | Then                                       | Test                                     |
+| --- | ------------------------------------ | ------------------------- | ------------------------------------------ | ---------------------------------------- |
+| AC1 | A package with a flag and two photos | The page shows            | Its row has the reason and "2 photos"      | TC1 shows the reason and the photo count |
+| AC2 | A flag whose answer was lost         | The person sends it again | The same command id is used                | TC2 repeats a lost flag with its id      |
+| AC3 | A pack without reasons               | The page shows            | "Flag issue" is turned off with its reason | TC3 turns the action off without reasons |
 
-1. **TC1** In a branch with a connection and three failed documents the tile shows 3 and links to the runs page.
-2. **TC2** In a branch without a connection the tile says so, as today.
-3. **TC3** A person who may not read the connector sees that they have no access, not a zero.
-4. **TC4** When the figure cannot be read, the tile says so and offers a retry.
-5. **TC5** Purchasing still imports no other module.
+## RC11: Review page: a flagged package is a finding
+
+- **Tag:** Phase 1. **Covers:** GRN-Confirm.
+- **Module:** `core/purchasing` (`ui/`)
+- **Goal:** The person who confirms sees every flagged package.
+- **Contract:** RC4.
+- **Generator:** none
+- **Files:** `ui/review-decision-rows.ts`, `ui/review-decision-row-views.tsx`, stories, catalogue keys `purchasing.review.packageIssue*`
+- **Copy this:** The row for a package beyond its weight tolerance in `ui/review-decision-rows.ts`
+- **After:** RC9
+- **Out of scope:** A claim from a flag (W8).
+- **Size:** about 150 lines
+- **Review:** Usual review.
+
+| AC  | Given                                  | When                                  | Then                                                         | Test                            |
+| --- | -------------------------------------- | ------------------------------------- | ------------------------------------------------------------ | ------------------------------- |
+| AC1 | A receipt with a flagged package       | The review page shows                 | A row names the package, its reason and "No decision needed" | TC1 lists a flagged package     |
+| AC2 | A receipt whose only finding is a flag | The clerk looks at the confirm button | It is not blocked by the flag                                | TC2 does not block the confirm  |
+| AC3 | A receipt without flags                | The page shows                        | It is as before                                              | TC3 shows nothing without flags |
+
+## RC12: Inbound board and review page can show how postings stand
+
+- **Tag:** Phase 1. **Covers:** GRN-Inbound, GRN-Confirm.
+- **Module:** `core/purchasing` (`ui/`)
+- **Goal:** Two places that say "no system connected" can show how many documents wait or failed.
+- **Contract:** Exists: `integrationBacklogSchema`.
+- **Generator:** none
+- **Files:** `ui/inbound-tile-ports.ts`, `ui/inbound-summary-tiles.tsx`, `ui/review-confirm-cards.tsx`, stories, catalogue keys `purchasing.postings.*`
+- **Copy this:** The `awaitingPutAway` tile and its `TileSource`
+- **After:** nothing in this plan
+- **Out of scope:** Reading the figure (GP12). The state of one receipt.
+- **Size:** about 180 lines
+- **Review:** Usual review.
+
+| AC  | Given                                      | When            | Then                                                       | Test                                 |
+| --- | ------------------------------------------ | --------------- | ---------------------------------------------------------- | ------------------------------------ |
+| AC1 | A source that gives 3 failed and 5 waiting | The board shows | The tile says 3 failed and 5 waiting and links to the runs | TC1 shows the figures                |
+| AC2 | No source, because no system is connected  | The board shows | The tile says so, as today                                 | TC2 says when nothing is connected   |
+| AC3 | A person without access to the connector   | The board shows | The tile says "no access" and never 0                      | TC3 never shows a zero for no access |
+| AC4 | A source that fails                        | The board shows | The tile says so and offers a retry                        | TC4 offers a retry                   |
+
+## RC13: The host loads the package issue reasons
+
+- **Tag:** Phase 1. **Covers:** P05.
+- **Module:** `products/loomtiq/apps/api`
+- **Goal:** Purchasing gets the reasons of the edition that runs.
+- **Contract:** None: the topic of RC5.
+- **Generator:** none
+- **Files:** `src/modules/pack-source.ts`, `src/modules/ports.ts`, `src/modules/ports.spec.ts`
+- **Copy this:** How `packageWeightPackSchema` is loaded in the same files
+- **After:** RC5, RC6
+- **Order against other work:** `pack-source.ts` is also changed by #1457: the later one keeps both additions.
+- **Size:** about 70 lines
+- **Review:** Usual review.
+
+| AC  | Given                                   | When                                    | Then                                             | Test                                  |
+| --- | --------------------------------------- | --------------------------------------- | ------------------------------------------------ | ------------------------------------- |
+| AC1 | The apparel edition                     | The reasons are read over the API       | Its reasons come back in English                 | TC1 serves the reasons of the edition |
+| AC2 | An edition whose pack has no such topic | The API starts and the reasons are read | It starts, and says that flags are not available | TC2 starts without the topic          |

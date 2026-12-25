@@ -1,272 +1,238 @@
 # Lane C: Quality
 
-Folders: `core/quality`, `modules/fabric-inspection`. Tasks are listed in the order they are built. The plan, the rules for every task and what waits for the owner are in [the mockup flows plan](../../mockup-flows-plan.md).
+Tasks are listed in the order they are built. "After" holds real needs only: a task whose needs are merged can start, whatever stands above it. The rules for every task and what waits are in [the mockup flows plan](../../mockup-flows-plan.md). A test is named after its row, for example `#123 TC1 keeps a trimmed note`.
 
-## C1: Sampling plans: how many units, and which ones
+## QA1: Scoring method that counts defects against accept and reject numbers
 
-- **Tag:** Phase 1. **Covers:** INS-Standards sampling; P07, P11.
-- **Module:** core/quality (domain), with its pack data
-- **Goal:** Quality can work out, from a plan and a lot, how many units to inspect and which ones, and gives the same answer every time.
-- **Contract:** None. The pack topic `sampling-plans` is owned here.
-- **Generator:** None
-- **Files:** new `domain/sampling/` (plan lookup, unit selection), `domain/pack/sampling-plans-pack.ts`, `domain/pack/index.ts`, tests; `packs/industry/*/quality/sampling-plans.json`
-- **Copy this:** `domain/scoring/characteristic-limits-method.ts` for a pure function, `domain/pack/standards-pack.ts` for a topic
-- **Depends on:** nothing in this plan
-- **Out of scope:** Using the plan (C4), skip-lot, raising the sample after a failure. The schema is core; the data file goes in both `packs/industry/apparel` and `packs/industry/paints` with its words in `i18n/en.json` and a CHANGELOG line. No industry word in `core/`. The numbers in the packs are examples until the client confirms them.
-- **Size:** M, up to 400 lines
+- **Tag:** Phase 1. **Covers:** INS-Standards "Ac / Re"; P11; ADR-0026 decision 5.
+- **Module:** `core/quality`
+- **Goal:** A lot passes or fails by how many defects of each class it has (`acceptance_count`).
+- **Contract:** None: it fills the contract in `domain/scoring/method.ts`.
+- **Generator:** none
+- **Files:** `domain/scoring/acceptance-count-method.ts` (new), `domain/scoring/acceptance-count-params.ts` (new), `domain/scoring/registry.ts`, `domain/index.ts`, tests
+- **Copy this:** `domain/scoring/characteristic-limits-method.ts` and its parameters file
+- **After:** nothing in this plan
+- **Order against other work:** After #1418 and #1419, which open screens by scoring method.
+- **Out of scope:** Choosing numbers from the lot size, and pack standards that use the method: both need sampling (W19). The class codes come from the standard's parameters. Core and its fixtures name none.
+- **Size:** about 260 lines
 - **Review:** Usual review.
 
-Acceptance tests:
+| AC  | Given                                                     | When                                 | Then                                                          | Test                                                           |
+| --- | --------------------------------------------------------- | ------------------------------------ | ------------------------------------------------------------- | -------------------------------------------------------------- |
+| AC1 | A class code of the parameters with accept 2 and reject 3 | The lot has 2, then 3, defects of it | It passes, then fails                                         | TC1 passes at the accept number and fails at the reject number |
+| AC2 | Two class codes, one of which fails                       | The lot is scored                    | The verdict is fail, naming the code, its count and its limit | TC2 takes the worst class                                      |
+| AC3 | The same defects in another order                         | The lot is scored                    | The result is the same                                        | TC3 does not depend on the order                               |
+| AC4 | An accept number that is not below its reject number      | The parameters are read              | They are refused, naming the class code                       | TC4 refuses numbers that overlap                               |
+| AC5 | A defect whose class code the parameters lack             | The lot is scored                    | It is refused, naming the code                                | TC5 refuses an unknown class                                   |
 
-1. **TC1** The methods `all`, `fixed`, `percentage` (rounded up, with a minimum and an optional maximum) and `acceptance_table` (bands of lot size) each give the sample size.
-2. **TC2** A sample is never larger than the lot and never below one.
-3. **TC3** The same request id and units always give the same choice, whatever order the units come in (property test).
-4. **TC4** A table with a gap or an overlap in its bands is refused with the band named.
-5. **TC5** A 40-unit lot at 10 percent with a minimum of 4 gives 4 units.
-6. **TC6** `pnpm packs:check` passes, and a plan that a standard names must exist.
+## QA2: Contract: assignment, the worklist figures and the last result of a unit
 
-## C2: Scoring method that counts defects against accept and reject numbers
-
-- **Tag:** Phase 1. **Covers:** INS-Standards "Ac / Re"; P11 AQL.
-- **Module:** core/quality (domain)
-- **Goal:** A lot passes or fails by its number of critical, major and minor defects (the `acceptance_count` method of the quality design).
-- **Contract:** None. It fills the existing scoring contract in `domain/scoring/method.ts`.
-- **Generator:** None
-- **Files:** new `domain/scoring/acceptance-count-method.ts` and its parameters file, `registry.ts`, `index.ts`, tests
-- **Copy this:** `domain/scoring/characteristic-limits-method.ts`
-- **Depends on:** C1
-- **Out of scope:** Choosing the numbers from a table by lot size (C4 passes them), pack standards that use the method.
-- **Size:** S, about 250 lines
-- **Review:** Usual review.
-
-Acceptance tests:
-
-1. **TC1** For each severity class, a count at or below the accept number passes and one at or above the reject number fails.
-2. **TC2** The lot verdict is the worst class, and names the class, its count and its limit.
-3. **TC3** Defects in any order give the same result.
-4. **TC4** Parameters with an accept number that is not below the reject number are refused.
-5. **TC5** All 4-point and characteristic-limits tests stay green, unchanged.
-6. **TC6** Fixtures use neutral words.
-
-## C3: Contracts for samples, assignment, further inspection and defect photos
-
-- **Tag:** Phase 1. **Covers:** INS-Worklist, INS-Decision, INS-FourPoint, MOB-Lookup.
-- **Module:** core/contracts
-- **Goal:** The contract carries the chosen sample, who is assigned, a request for more units, photos on a defect, and the last result of a handling unit.
-- **Contract:** This task is the contract. New fields are optional, so existing clients keep working.
-- **Generator:** None
-- **Files:** `core/contracts/src/quality-request.ts`, `quality-inspection.ts`, `quality-capture.ts`, `quality-result.ts`, new `quality-worklist.ts`, tests
+- **Tag:** Phase 1. **Covers:** INS-Worklist, MOB-Lookup.
+- **Module:** `core/contracts`
+- **Goal:** Quality's contract has who a request is given to, what is due, and how a unit scored last.
+- **Contract:** This task is the contract.
+- **Generator:** none
+- **Files:** `src/quality-request.ts`, `src/quality-result.ts`, `src/quality-worklist-summary.ts` (new), `src/index.ts`, `tests/`
 - **Copy this:** How `unitCount` was added to `worklistRowSchema`
-- **Depends on:** C2
-- **Out of scope:** Server and screens.
-- **Size:** S, about 250 lines
+- **After:** nothing in this plan
+- **Order against other work:** `src/index.ts` is shared with #1481: keep both additions.
+- **Out of scope:** Samples, more units, defect photos (W19).
+- **Size:** about 170 lines
 - **Review:** Usual review.
 
-Acceptance tests:
+| AC  | Given                                                    | When         | Then                                                                  | Test                                     |
+| --- | -------------------------------------------------------- | ------------ | --------------------------------------------------------------------- | ---------------------------------------- |
+| AC1 | A worklist page from before this change                  | It is parsed | It parses and nobody is assigned                                      | TC1 reads an older worklist              |
+| AC2 | An assignment without a `commandId` or a request version | It is parsed | It is refused, naming the field                                       | TC2 needs an id and a version            |
+| AC3 | A summary without any decision yet                       | It is parsed | The median turnaround is null and not 0                               | TC3 has no turnaround without a decision |
+| AC4 | A unit's last result                                     | It is parsed | It has the figure with its words, the grade, the verdict and the date | TC4 describes a last result              |
 
-1. **TC1** An inspection read made before this change still parses.
-2. **TC2** Assigning needs a `commandId`, a request, its version and a person, or null to take the assignment away.
-3. **TC3** Asking for more units needs a reason and a number from 1 to the units left.
-4. **TC4** A defect takes at most five photo ids, with no repeats.
-5. **TC5** The worklist summary gives due today, overdue, awaiting decision and the median turnaround as whole minutes or null.
-6. **TC6** The last result of a unit gives the figure, the grade, the verdict and the date.
-
-## C4: The system picks the sample units, when a branch switches it on
-
-- **Tag:** Phase 1. **Covers:** INS-FourPoint, MOB-Receive "sampling"; P07, P09, P11.
-- **Module:** core/quality, with a settings group in products/loomtiq/apps/api
-- **Goal:** With sampling switched on for a branch, the units to inspect are chosen from the plan when the request is made.
-- **Contract:** From C3.
-- **Generator:** `migration` for the table
-- **Files:** `infra/schema.ts` table `inspection_sample_unit` with its migrations, `application/create-request.ts`, `start-inspection.ts`, `finish-inspection.ts`, `ports.ts`; `apps/api/src/settings/groups.ts`
-- **Copy this:** `inspection_request_stock_key` for the table, `apps/api/src/settings/standard-limits.ts` for the setting
-- **Depends on:** C1, C3, A4
-- **Out of scope:** A different plan by supplier or buyer, raising the plan after a failure. If #888 changes how a request holds its units, follow it. It adds no rule of its own for a lot attribute or a capture screen for characteristic limits: RBP writes those issues.
-- **Size:** M, up to 400 lines
-- **Review:** Adds a table with its own row-level security. A separate reviewer reads it, and RBP reads it before it is merged.
-
-Acceptance tests:
-
-1. **TC1** The setting is off by default, and then every existing inspection test passes unchanged.
-2. **TC2** Switched on, a new request for 40 units with the 10 percent plan carries 4 chosen units.
-3. **TC3** A unit with a weight or package finding from receiving is always in the sample, on top of the plan.
-4. **TC4** The inspection cannot finish while a chosen unit is not inspected; the refusal names the units.
-5. **TC5** An inspector may add a unit. Taking a chosen one out needs a reason, which is kept.
-6. **TC6** The request is made in the same transaction as the receipt, and a repeat gives the same units.
-7. **TC7** The two-tenant suite passes.
-
-## C5: Screens show the chosen sample
-
-- **Tag:** Phase 1. **Covers:** INS-Worklist, INS-FourPoint, INS-Decision, TAB-FourPoint.
-- **Module:** core/quality (ui) and products/loomtiq/modules/fabric-inspection (ui)
-- **Goal:** An inspector sees which units to inspect, and the decision page shows the sample against the plan.
-- **Contract:** From C3.
-- **Generator:** None
-- **Files:** `core/quality/ui/start-inspection-dialog.tsx`, `decision-tiles.tsx`, `core/quality/ui/worklist-card-lines.ts`; `fabric-inspection/ui/unit-picker.tsx`; stories, catalogue keys `quality.sample.*`
-- **Copy this:** The minimum-units text in the start dialog
-- **Depends on:** C4
-- **Out of scope:** The receiving page (its picks exist only after the receipt is confirmed).
-- **Size:** S, about 300 lines
-- **Review:** Usual review.
-
-Acceptance tests:
-
-1. **TC1** The unit picker marks the chosen units and lists them first.
-2. **TC2** The worklist card says "4 of 40 units".
-3. **TC3** The decision page shows how many of the sample are inspected and how many failed.
-4. **TC4** With sampling off, all three look as today.
-5. **TC5** Taking a chosen unit out asks for a reason.
-
-## C8: "Hold and inspect more" sends a lot back for further units
-
-- **Tag:** Phase 1. **Covers:** INS-Decision "Hold and inspect more"; P11a by hand.
-- **Module:** core/quality
-- **Goal:** Instead of deciding, a person can ask for more units of the same lot to be inspected. The stock stays on hold.
-- **Contract:** From C3.
-- **Generator:** None
-- **Files:** `application/request-more-units.ts`, `infra/inspection-repository.ts`, `application/finish-inspection.ts`, `ui/disposition-options.ts`, `ui/decision-form.tsx`, a migration if the inspection needs a round number
-- **Copy this:** `application/decide-disposition.ts` for the checks and `finish-inspection.ts` for the lock order
-- **Depends on:** C4
-- **Out of scope:** An automatic rise of the sample after a failure, retest requests, concession.
-- **Size:** M, up to 400 lines
-- **Review:** A separate reviewer reads it, because it reopens a finished result. If the design needs a second inspection row instead, stop and comment.
-
-Acceptance tests:
-
-1. **TC1** Asking for 4 more units moves the request from awaiting decision back to in progress; no stock moves.
-2. **TC2** The first result stays readable, and the new lot result covers all inspected units.
-3. **TC3** With sampling on, the added units are chosen by the system; with it off, the inspector picks.
-4. **TC4** A request already decided, or with no unit left, is refused.
-5. **TC5** A repeat of the command changes nothing.
-
-## C6: Assign an inspection, and count what is due
+## QA3: Give an inspection request to a person
 
 - **Tag:** Mockup. **Covers:** INS-Worklist.
-- **Module:** core/quality
-- **Goal:** A request can be given to an inspector, and the worklist can say what is due, late and how long inspections take.
-- **Contract:** From C3.
-- **Generator:** None
-- **Files:** `infra/schema.ts` (assigned person, nullable) and a migration, `application/assign-request.ts`, `application/read-worklist-summary.ts`, `infra/worklist-queries.ts`, `domain/permissions.ts`
-- **Copy this:** `application/read-measures.ts` for the figures, `application/create-request.ts` for the command
-- **Depends on:** C8
-- **Out of scope:** Messages to the inspector, shifts, a target per standard.
-- **Size:** M, up to 400 lines
+- **Module:** `core/quality`
+- **Goal:** A request can be assigned, moved to someone else and cleared.
+- **Contract:** QA2.
+- **Generator:** `command` for the assignment, `migration` for the column
+- **Files:** `infra/schema.ts` and a new migration (one nullable column), `infra/request-repository.ts`, `application/assign-request.ts` (new), `infra/worklist-queries.ts`, `domain/permissions.ts`, `api/quality.controller.ts`, `README.md`
+- **Copy this:** `application/create-request.ts`
+- **After:** QA2
+- **Order against other work:** Quality migration turn: after #1482 and #1483.
+- **Out of scope:** Messages, shifts.
+- **Size:** about 330 lines
 - **Review:** Usual review.
 
-Acceptance tests:
+| AC  | Given                                                | When                   | Then                           | Test                         |
+| --- | ---------------------------------------------------- | ---------------------- | ------------------------------ | ---------------------------- |
+| AC1 | An open request and a person with the new permission | It is assigned         | The worklist names that person | TC1 assigns a request        |
+| AC2 | A request that changed meanwhile                     | An old version is sent | It is refused as a conflict    | TC2 refuses an old version   |
+| AC3 | A decided or cancelled request                       | It is assigned         | It is refused                  | TC3 refuses a closed request |
+| AC4 | Requests assigned to me, started by me, and neither  | My work is read        | The first two are listed       | TC4 lists my work            |
+| AC5 | The same command twice                               | It is sent             | There is one audit entry       | TC5 assigns once             |
 
-1. **TC1** A person with the new permission assigns, changes and clears an assignment; a stale version is refused.
-2. **TC2** A decided or cancelled request cannot be assigned.
-3. **TC3** "My work" is what is assigned to me, or started by me.
-4. **TC4** Due today and overdue follow the business date of the branch.
-5. **TC5** Median turnaround runs from the request to its first decision, over the last 30 days, and is null without any.
-6. **TC6** The summary is a fixed number of statements.
-
-## C7: Worklist page: my work, team and the four tiles
+## QA4: What is due, late and how long inspections take
 
 - **Tag:** Mockup. **Covers:** INS-Worklist.
-- **Module:** core/quality (ui)
-- **Goal:** The worklist shows My work and Team, and its tiles show real figures.
-- **Contract:** From C3.
-- **Generator:** None
-- **Files:** `ui/worklist-header-actions.tsx`, `worklist-tiles.tsx`, `worklist-tile-figures.ts`, `worklist-card-actions.ts`, stories, catalogue keys `quality.tile.*` and `quality.assign.*`
-- **Copy this:** `ui/worklist-tile-figures.ts`
-- **Depends on:** C6
-- **Out of scope:** Test-type tabs beyond the standards that exist, forklift state.
-- **Size:** S, about 300 lines
+- **Module:** `core/quality`
+- **Goal:** The server gives the four figures above the worklist.
+- **Contract:** QA2.
+- **Generator:** `query` for the summary
+- **Files:** `application/read-worklist-summary.ts` (new), `infra/worklist-queries.ts`, `api/quality.controller.ts`
+- **Copy this:** `application/read-measures.ts`
+- **After:** QA2
+- **Out of scope:** A target per standard.
+- **Size:** about 220 lines
 - **Review:** Usual review.
 
-Acceptance tests:
+| AC  | Given                                                           | When                | Then                                           | Test                                   |
+| --- | --------------------------------------------------------------- | ------------------- | ---------------------------------------------- | -------------------------------------- |
+| AC1 | Requests due yesterday, today and tomorrow on the branch's date | The summary is read | Overdue is 1 and due today is 1                | TC1 counts by the branch's date        |
+| AC2 | Three first decisions in the last 30 days                       | The summary is read | The median runs from request to first decision | TC2 gives the median turnaround        |
+| AC3 | A branch without requests                                       | The summary is read | The counts are 0 and the median is null        | TC3 has no median without decisions    |
+| AC4 | 5,000 requests                                                  | The summary is read | The number of statements is fixed              | TC4 reads a fixed number of statements |
 
-1. **TC1** "My work" and "Team" filter the board, and the address keeps the choice.
-2. **TC2** Due today, overdue (with the oldest), awaiting decision and median turnaround show the server's figures.
-3. **TC3** A tile without data shows a dash with its reason.
-4. **TC4** A card shows who has it, and can be assigned by someone with the permission.
-5. **TC5** The page is compared with `design/screens/INS-Worklist.dc.html` in a side-by-side picture.
+## QA5: Worklist: the four tiles show figures
 
-## C9: A defect can carry photos
+- **Tag:** Mockup. **Covers:** INS-Worklist.
+- **Module:** `core/quality` (`ui/`)
+- **Goal:** The tiles show what is due, late, waiting and how long it takes.
+- **Contract:** QA2.
+- **Generator:** none
+- **Files:** `ui/worklist-tiles.tsx`, `ui/worklist-tile-figures.ts`, `ui/quality-read-api.ts`, `ui/http-quality-api.ts`, `ui/memory-quality-read-api.ts`, stories, catalogue keys `quality.tile.*`
+- **Copy this:** The Awaiting decision tile
+- **After:** QA4
+- **Out of scope:** "My work" and "Team" are built already. "Request material" stays turned off (W21).
+- **Size:** about 150 lines
+- **Review:** Usual review.
 
-- **Tag:** Mockup. **Covers:** INS-FourPoint, TAB-FourPoint; P11 evidence.
-- **Module:** core/quality
-- **Goal:** An inspector attaches photos to a defect, and they are kept with it.
-- **Contract:** From C3.
-- **Generator:** `migration` for the table
-- **Files:** `infra/schema.ts` table `defect_photo` with its migrations, `application/record-defect.ts`, `application/read-inspection-run.ts`, `api/quality.controller.ts`
-- **Copy this:** Receipt photos: `core/purchasing/application/goods-receipt-photos.ts` and `read-goods-receipt-photo.ts`
-- **Depends on:** C7
-- **Out of scope:** Offline photos, editing pictures.
-- **Size:** S, about 300 lines
-- **Review:** Adds a table with its own row-level security. A separate reviewer reads it, and RBP reads it before it is merged.
+| AC  | Given                      | When            | Then                                                      | Test                                    |
+| --- | -------------------------- | --------------- | --------------------------------------------------------- | --------------------------------------- |
+| AC1 | A summary with all figures | The board shows | Each tile has its figure and the oldest late one is named | TC1 shows the figures                   |
+| AC2 | A median that is null      | The board shows | The tile has a dash and its reason                        | TC2 says why a figure is missing        |
+| AC3 | A summary that fails       | The board shows | The cards still show and the tiles say so                 | TC3 keeps the board when the tiles fail |
 
-Acceptance tests:
+## QA6: Worklist: assign from a card
 
-1. **TC1** Up to five photos are attached in the transaction that records the defect.
-2. **TC2** A photo of another tenant or another record is refused.
-3. **TC3** A voided defect keeps its photos.
-4. **TC4** Only someone who may read the inspection can open the photo.
-5. **TC5** The two-tenant suite passes.
+- **Tag:** Mockup. **Covers:** INS-Worklist.
+- **Module:** `core/quality` (`ui/`)
+- **Goal:** A card shows who has the request, and a lead can change it.
+- **Contract:** QA2.
+- **Generator:** none
+- **Files:** `ui/worklist-card.tsx`, `ui/worklist-card-actions.ts`, `ui/assign-request-dialog.tsx` (new), `ui/worklist-query.ts`, the memory API, stories, catalogue keys `quality.assign.*`
+- **Copy this:** `ui/record-receipt-result-dialog.tsx`
+- **After:** QA3
+- **Out of scope:** The tabs "Yarn" and "Trims AQL": tabs come from the standards of the pack, which has only the 4-point standard (see section 4 of the plan).
+- **Size:** about 260 lines
+- **Review:** Usual review.
 
-## C10: 4-point pages: defect photos and the defects along the roll
+| AC  | Given                           | When              | Then                                             | Test                                |
+| --- | ------------------------------- | ----------------- | ------------------------------------------------ | ----------------------------------- |
+| AC1 | An unassigned request           | A lead assigns it | The card names the person                        | TC1 shows who has it                |
+| AC2 | A person without the permission | The card shows    | There is no assign action                        | TC2 needs the permission            |
+| AC3 | "My work" is chosen             | The board shows   | It lists what is assigned to me or started by me | TC3 uses the assignment for my work |
+| AC4 | An assignment that conflicts    | It is sent        | The card is read again and says so               | TC4 recovers from a conflict        |
+
+## QA7: Kit: marks along a length
+
+- **Tag:** Mockup. **Covers:** INS-FourPoint.
+- **Module:** `platform/ui`
+- **Goal:** The kit can draw marks at their places along a measured length.
+- **Contract:** None.
+- **Generator:** none
+- **Files:** `src/components/length-strip.tsx` (new), its spec and story, `src/form/entry.ts`, `DESIGN.md`
+- **Copy this:** `src/components/stacked-meter.tsx`
+- **After:** nothing in this plan
+- **Out of scope:** Any word of an industry.
+- **Size:** about 220 lines
+- **Review:** Usual review.
+
+| AC  | Given                                 | When               | Then                                            | Test                                  |
+| --- | ------------------------------------- | ------------------ | ----------------------------------------------- | ------------------------------------- |
+| AC1 | Marks at 0, half and the whole length | The strip is drawn | They stand at the start, the middle and the end | TC1 places each mark                  |
+| AC2 | Two marks at the same place           | The strip is drawn | Both can be read                                | TC2 keeps marks at one place readable |
+| AC3 | A screen reader                       | The strip is read  | It hears a list of place and word               | TC3 has a text form                   |
+| AC4 | A mark beyond the length              | The strip is drawn | It throws, naming the place                     | TC4 refuses a mark beyond the end     |
+
+## QA8: 4-point page: the defects along the roll
 
 - **Tag:** Mockup. **Covers:** INS-FourPoint, TAB-FourPoint.
-- **Module:** products/loomtiq/modules/fabric-inspection
-- **Goal:** The capture pages take a photo with a defect and draw the defects along the roll.
-- **Contract:** From C3.
-- **Generator:** None
-- **Files:** `ui/add-defect-card.tsx`, `defects-table.tsx`, `tablet-defect-pad.tsx`, new `ui/defects-along-roll.tsx`; stories. If the drawing needs a part `@loomtiq/ui` lacks, that part is its own pull request in `platform/ui` first
-- **Copy this:** The photo picker of `core/purchasing/ui/photo-picker.tsx`; for the drawing, the kit's `StackedMeter` or `TileMap`
-- **Depends on:** C9
-- **Out of scope:** Override of a result, pause, other tests.
-- **Size:** M, up to 400 lines
+- **Module:** `products/loomtiq/modules/fabric-inspection`
+- **Goal:** An inspector sees where on the roll its defects are.
+- **Contract:** None.
+- **Generator:** none
+- **Files:** `ui/defects-along-roll.tsx` (new), `ui/capture-screen.tsx`, `ui/tablet-layout.tsx`, stories, catalogue keys under the module's prefix
+- **Copy this:** `ui/defects-table.tsx` for the figures it reads
+- **After:** QA7
+- **Order against other work:** After #1419, which changes how the web opens the capture pages.
+- **Out of scope:** Photos on a defect and the chosen sample (W19).
+- **Size:** about 200 lines
 - **Review:** Usual review.
 
-Acceptance tests:
+| AC  | Given                                       | When           | Then                                             | Test                                        |
+| --- | ------------------------------------------- | -------------- | ------------------------------------------------ | ------------------------------------------- |
+| AC1 | Defects at 12 m and 60 m on a roll of 80 m  | The page shows | Both are marked at their metre with their points | TC1 marks each defect                       |
+| AC2 | A roll without a measured length            | The page shows | The drawing says that the length is missing      | TC2 says when the length is missing         |
+| AC3 | A voided defect                             | The page shows | It is not marked                                 | TC3 leaves out a voided defect              |
+| AC4 | The finished page on a desktop and a tablet | It is compared | Both pictures are on the issue                   | TC4 matches INS-FourPoint and TAB-FourPoint |
 
-1. **TC1** A photo can be taken or chosen before the defect is added, and its count shows in the table.
-2. **TC2** The drawing places each defect at its metre, with its points, over the measured length.
-3. **TC3** Without a measured length the drawing says so.
-4. **TC4** The drawing has a text form for a screen reader.
-5. **TC5** The tablet layout stays inside one screen, and both are compared with their mockups in side-by-side pictures.
-
-## C11: Standards page: what is tested, how many units, and what passes
+## QA9: Standards screen: what is tested and what passes
 
 - **Tag:** Mockup. **Covers:** INS-Standards.
-- **Module:** core/quality (ui)
-- **Goal:** A quality lead sees every standard with its tests, its sampling plan and its pass rule, and can preview a lot size.
-- **Contract:** Small: `inspectionSetupSchema` gains the sampling plan of each standard, in its own pull request first.
-- **Generator:** None
-- **Files:** new `ui/standards-screen.tsx`, `application/read-inspection-setup.ts`, `apps/web/src/modules/quality/`, its route; catalogue keys `quality.standards.*`
-- **Copy this:** The point-limits page of `fabric-inspection/ui/point-limits-screen.tsx`
-- **Depends on:** C10, C5
-- **Out of scope:** Editing standards (its own issue, waiting for a change to ADR-0026).
-- **Size:** M, up to 400 lines
+- **Module:** `core/quality` (`ui/`)
+- **Goal:** A quality lead reads every standard with its tests and limits.
+- **Contract:** Exists: `inspectionSetupSchema` and `standardLimitsSchema`.
+- **Generator:** `screen` for the standards
+- **Files:** `ui/standards-screen.tsx` (new), `ui/quality-read-api.ts`, the memory API, stories, catalogue keys `quality.standards.*`
+- **Copy this:** `products/loomtiq/modules/fabric-inspection/ui/point-limits-screen.tsx` for the layout
+- **After:** nothing in this plan
+- **Order against other work:** After #1419, which adds the limits page per scoring method.
+- **Out of scope:** Sampling (W19). Editing (W12).
+- **Size:** about 300 lines
 - **Review:** Usual review.
 
-Acceptance tests:
+| AC  | Given                                                | When                     | Then                                                                       | Test                           |
+| --- | ---------------------------------------------------- | ------------------------ | -------------------------------------------------------------------------- | ------------------------------ |
+| AC1 | Two standards                                        | The screen shows         | Each has its version, its tests with units and its scoring method in words | TC1 lists the standards        |
+| AC2 | Limits that the tenant set                           | The standard is selected | Those limits show, with a link to change them                              | TC2 shows the limits in force  |
+| AC3 | Sampling, "New standard", "Save draft" and "Publish" | The screen shows         | Each is turned off with its reason                                         | TC3 says what is not there yet |
 
-1. **TC1** Each standard shows its version, characteristics with units, scoring method in words, sampling plan and limits.
-2. **TC2** Where the tenant set its own limits, those show, with a link to the limits page.
-3. **TC3** Entering a lot size of 40 shows how many units would be inspected.
-4. **TC4** "New standard", "Save draft" and "Publish" are turned off with their reason.
-5. **TC5** The page is compared with `design/screens/INS-Standards.dc.html` in a side-by-side picture.
+## QA10: Web page for the standards
 
-## C12: The last inspection result of a handling unit
+- **Tag:** Mockup. **Covers:** INS-Standards.
+- **Module:** `products/loomtiq/apps/web`
+- **Goal:** The standards have a page, an address and a menu entry.
+- **Contract:** None.
+- **Generator:** none
+- **Files:** `src/modules/quality/standards-page.tsx` (new), `src/modules/quality-routes.ts`, page spec
+- **Copy this:** `src/modules/quality/point-limits-page.tsx`
+- **After:** QA9
+- **Order against other work:** `quality-routes.ts` is also changed by #1474.
+- **Size:** about 80 lines
+- **Review:** Usual review.
+
+| AC  | Given                            | When               | Then                        | Test                          |
+| --- | -------------------------------- | ------------------ | --------------------------- | ----------------------------- |
+| AC1 | A person who may see inspections | The page is opened | The standards show          | TC1 opens with the permission |
+| AC2 | A person who may not             | The page is opened | Access is denied            | TC2 needs the permission      |
+| AC3 | The finished page                | It is compared     | The picture is on the issue | TC3 matches INS-Standards     |
+
+## QA11: The last inspection result of a handling unit
 
 - **Tag:** Mockup. **Covers:** MOB-Lookup, INV-Stock.
-- **Module:** core/quality
-- **Goal:** Another page can show the figure and grade of a unit, for example 6.2 and A.
-- **Contract:** From C3.
-- **Generator:** None
-- **Files:** `application/read-unit-last-results.ts`, `infra/inspection-queries.ts`, `api/quality.controller.ts`; the port that turns handling units into stock keys, wired in `apps/api`
-- **Copy this:** `application/read-measures.ts`
-- **Depends on:** C11
-- **Out of scope:** Showing it (E2 and D2).
-- **Size:** S, about 200 lines
+- **Module:** `core/quality`
+- **Goal:** Another screen can show how a unit scored, by its code.
+- **Contract:** QA2.
+- **Generator:** `query` for the results
+- **Files:** `application/read-unit-last-results.ts` (new), `infra/unit-result-queries.ts` (new), `api/quality.controller.ts`
+- **Copy this:** `application/read-receipt-releases.ts`
+- **After:** QA2
+- **Out of scope:** No host port is needed: `inspection_request_stock_key` keeps the code of the handling unit.
+- **Size:** about 180 lines
 - **Review:** Usual review.
 
-Acceptance tests:
-
-1. **TC1** For up to 50 handling units the read gives the newest finished result of each, in a fixed number of statements.
-2. **TC2** A unit without a result is left out.
-3. **TC3** A result of another branch or tenant is left out.
-4. **TC4** It needs the permission to view inspection requests.
+| AC  | Given                                             | When                    | Then                               | Test                               |
+| --- | ------------------------------------------------- | ----------------------- | ---------------------------------- | ---------------------------------- |
+| AC1 | A unit inspected twice                            | Its last result is read | The newest finished one comes back | TC1 gives the newest result        |
+| AC2 | 50 unit codes                                     | They are read           | The number of statements is fixed  | TC2 reads many units at once       |
+| AC3 | A unit without a result, or one of another branch | It is read              | It is left out                     | TC3 leaves out what it cannot give |
+| AC4 | A person who may not see inspections              | The read is called      | It is refused                      | TC4 needs the permission           |

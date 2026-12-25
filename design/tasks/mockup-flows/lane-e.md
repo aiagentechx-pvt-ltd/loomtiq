@@ -1,180 +1,292 @@
 # Lane E: Field app
 
-Folders: `apps/mobile`, `platform/mobile-ui`. Tasks are listed in the order they are built. The plan, the rules for every task and what waits for the owner are in [the mockup flows plan](../../mockup-flows-plan.md).
+Tasks are listed in the order they are built. "After" holds real needs only: a task whose needs are merged can start, whatever stands above it. The rules for every task and what waits are in [the mockup flows plan](../../mockup-flows-plan.md). A test is named after its row, for example `#123 TC1 keeps a trimmed note`.
 
-## E1: Handheld lookup: move to a bin and put on hold
+## FA1: Handheld lookup: move a unit to another bin
 
 - **Tag:** Phase 1. **Covers:** MOB-Lookup.
-- **Module:** products/loomtiq/apps/mobile
-- **Goal:** From a scanned unit, a storekeeper moves it to another bin or puts it on hold.
-- **Contract:** None. The whole-unit transfer and the status change exist; the reasons come from D1.
-- **Generator:** None
-- **Files:** `src/lookup/lookup-screen.tsx`, new `src/lookup/move-unit.tsx` and `src/lookup/hold-unit.tsx`, `src/navigation/`, catalogue keys `floor.lookup.*`
+- **Module:** `products/loomtiq/apps/mobile`
+- **Goal:** From a scanned unit, a storekeeper moves it to a scanned bin.
+- **Contract:** Exists: `transfer-handling-units`.
+- **Generator:** none
+- **Files:** `src/lookup/unit-card.tsx`, `src/lookup/move-unit.tsx` (new), `src/lookup/use-move-unit.ts` (new), catalogue keys `floor.lookup.move*`
 - **Copy this:** `src/putaway/unit-putaway.tsx` and `src/putaway/use-unit-putaway.ts`
-- **Depends on:** D1
-- **Out of scope:** Adjusting, printing. A real device check stays with a person.
-- **Size:** M, up to 400 lines
-- **Review:** **RBP reads it before it is merged**, after an independent stock review: it moves stock.
+- **After:** nothing in this plan
+- **Out of scope:** Printing (W16). A check on a real handheld stays with a person.
+- **Size:** about 280 lines
+- **Review:** An independent stock review, then **RBP reads it before it is merged**: it posts or frees stock.
 
-Acceptance tests:
+| AC  | Given                             | When                             | Then                                     | Test                           |
+| --- | --------------------------------- | -------------------------------- | ---------------------------------------- | ------------------------------ |
+| AC1 | A unit and a bin                  | The bin is scanned and confirmed | The unit is there and the card shows it  | TC1 moves a unit               |
+| AC2 | A bin whose zone refuses the unit | It is confirmed                  | The refusal shows in the worker's words  | TC2 says why a bin refuses     |
+| AC3 | A move whose answer was lost      | It is sent again                 | It is posted once                        | TC3 posts a repeated move once |
+| AC4 | No network, or no permission      | The card shows                   | The action is turned off with its reason | TC4 says why it cannot move    |
 
-1. **TC1** Move asks for the bin by scan, names the unit and the bin, and posts on confirm.
-2. **TC2** A bin whose zone does not take the unit is refused in the worker's words.
-3. **TC3** Hold asks for a reason from the pack; a unit that waits for quality cannot be changed.
-4. **TC4** A lost answer keeps the command, and sending again posts once.
-5. **TC5** Without the permission the action is turned off with its reason.
-6. **TC6** Offline, both are turned off as today.
+## FA2: Handheld lookup: put a unit on hold
 
-## E3: Field kit: a camera view that keeps scanning
+- **Tag:** Phase 1. **Covers:** MOB-Lookup; P15.
+- **Module:** `products/loomtiq/apps/mobile`
+- **Goal:** From a scanned unit, a storekeeper holds it with a reason.
+- **Contract:** ST1.
+- **Generator:** none
+- **Files:** `src/lookup/unit-card.tsx`, `src/lookup/hold-unit.tsx` (new), `src/lookup/use-hold-unit.ts` (new), catalogue keys `floor.lookup.hold*`
+- **Copy this:** `src/putaway/use-unit-putaway.ts` for the command, `src/receive/pause-reasons.ts` for the choice of a reason
+- **After:** ST5, ST6
+- **Out of scope:** Releasing on the handheld. "Report issue" (W23).
+- **Size:** about 230 lines
+- **Review:** An independent stock review, then **RBP reads it before it is merged**: it posts or frees stock.
 
-- **Tag:** Mockup. **Covers:** MOB-Camera.
-- **Module:** platform/mobile-ui
-- **Goal:** The kit has a full-screen camera view that collects many codes in one go, with a list and a result for each.
-- **Contract:** None.
-- **Generator:** None
-- **Files:** new `src/batch-scanner/` with its test and its entry in `index.ts`, `DESIGN.md`
-- **Copy this:** `src/viewfinder-card/viewfinder-card.tsx` and `platform/mobile-kit/src/scan/repeat-guard.ts`
-- **Depends on:** E1
-- **Out of scope:** New packages: `expo-camera` is there already. If sound or vibration needs one, leave it out and say so.
-- **Size:** M, up to 400 lines
+| AC  | Given                         | When                                 | Then                                     | Test                                  |
+| --- | ----------------------------- | ------------------------------------ | ---------------------------------------- | ------------------------------------- |
+| AC1 | An available unit             | It is held with a reason of the pack | The card shows "On hold" and the reason  | TC1 holds a unit                      |
+| AC2 | A unit that waits for quality | The card shows                       | The action is turned off with its reason | TC2 leaves quality's stock to quality |
+| AC3 | A hold whose answer was lost  | It is sent again                     | It is posted once                        | TC3 posts a repeated hold once        |
+| AC4 | A pack without reasons        | The card shows                       | The action is turned off with its reason | TC4 needs reasons                     |
+
+## FA9: Field kit: take one photo and send it
+
+- **Tag:** Phase 1. **Covers:** MOB-Receive; P05.
+- **Module:** `platform/mobile-kit`
+- **Goal:** The kit takes a photo with `expo-camera` and uploads it with the session.
+- **Contract:** Exists: `core/contracts/src/file.ts` and the files routes.
+- **Generator:** none
+- **Files:** `src/device/photo-camera.tsx` (new), `src/api/field-api.ts`, `src/index.ts`, their specs
+- **Copy this:** `src/device/barcode-camera.tsx`, and `core/purchasing/ui/upload-photo.ts` for the two calls
+- **After:** nothing in this plan
+- **Out of scope:** A new package: `takePictureAsync` of `expo-camera` is there. Photos kept for later (W6).
+- **Size:** about 260 lines
 - **Review:** Usual review.
 
-Acceptance tests:
+| AC  | Given                                           | When                 | Then                                              | Test                                  |
+| --- | ----------------------------------------------- | -------------------- | ------------------------------------------------- | ------------------------------------- |
+| AC1 | Camera access                                   | A photo is taken     | The caller gets its file and its size             | TC1 takes a photo                     |
+| AC2 | No camera access                                | The camera is opened | The caller is told once and nothing is drawn      | TC2 says when access is refused       |
+| AC3 | A photo that was sent but whose answer was lost | It is sent again     | One file id comes back                            | TC3 uploads once                      |
+| AC4 | A photo above the limit of the contract         | It is sent           | It is refused before the upload, naming the limit | TC4 refuses a photo that is too large |
 
-1. **TC1** Each new code is added once; the same code again shows "already scanned" and is not counted.
-2. **TC2** The caller says whether a code is accepted, and a refused one shows its reason.
-3. **TC3** The counts of new, repeated and refused codes show, and "Done" returns the accepted codes in order.
-4. **TC4** The torch can be switched when the device has one.
-5. **TC5** Every state has words, not only a colour or a sound.
+## FA10: Handheld receiving: flag a package
 
-## E4: Handheld receiving: scan many packages with the camera
-
-- **Tag:** Mockup. **Covers:** MOB-Camera, MOB-Receive.
-- **Module:** products/loomtiq/apps/mobile
-- **Goal:** While unloading, a receiver scans package after package with the camera and reviews them at the end.
-- **Contract:** None. Each package is recorded with the existing command.
-- **Generator:** None
-- **Files:** `src/receive/receive-screen.tsx`, `src/receive/use-receive-scans.ts`, new `src/receive/receive-batch.tsx`
-- **Copy this:** `src/receive/use-scan-sends.ts`
-- **Depends on:** E3
-- **Out of scope:** Working without a connection. A real device check stays with a person.
-- **Size:** M, up to 400 lines
+- **Tag:** Phase 1. **Covers:** MOB-Receive; P05.
+- **Module:** `products/loomtiq/apps/mobile`
+- **Goal:** A receiver flags the package in hand with a reason.
+- **Contract:** RC4.
+- **Generator:** none
+- **Files:** `src/receive/receive-cards.tsx`, `src/receive/flag-package.tsx` (new), `src/receive/use-flag-package.ts` (new), catalogue keys `floor.receive.flag.*`
+- **Copy this:** `src/receive/use-typed-reason.ts` and `src/receive/pause-reasons.ts`
+- **After:** RC9, RC13
+- **Out of scope:** The photo (FA11).
+- **Size:** about 220 lines
 - **Review:** Usual review.
 
-Acceptance tests:
+| AC  | Given                        | When                                    | Then                                     | Test                             |
+| --- | ---------------------------- | --------------------------------------- | ---------------------------------------- | -------------------------------- |
+| AC1 | A package in hand            | It is flagged with a reason of the pack | The list shows the reason beside it      | TC1 flags a package              |
+| AC2 | A flag whose answer was lost | It is sent again                        | There is one flag                        | TC2 records a repeated flag once |
+| AC3 | A pack without reasons       | The card shows                          | The action is turned off with its reason | TC3 needs reasons                |
 
-1. **TC1** A code that is not on this packing list is refused at once and listed as such.
-2. **TC2** A package already received is shown as already scanned.
-3. **TC3** On "Done" each accepted package is recorded once; one that fails stays in the list with its reason and can be sent again.
-4. **TC4** Leaving with unsent codes asks first.
-5. **TC5** The scanner of the device works as before.
+## FA11: Handheld receiving: a photo with the flag
 
-## E6: Handheld receiving: flag a package
-
-- **Tag:** Phase 1. **Covers:** MOB-Receive.
-- **Module:** products/loomtiq/apps/mobile
-- **Goal:** A receiver flags the package in hand with a reason and a photo.
-- **Contract:** From A1 and A4.
-- **Generator:** None
-- **Files:** `src/receive/receive-cards.tsx`, new `src/receive/flag-package.tsx`, catalogue keys `floor.receive.flag.*`
-- **Copy this:** `src/receive/use-typed-reason.ts` and the pause reasons
-- **Depends on:** A4, E4
-- **Out of scope:** Uploading later without a connection. If a photo upload needs a new package, leave the photo out and say so.
-- **Size:** S, about 300 lines
+- **Tag:** Phase 1. **Covers:** MOB-Receive; P05.
+- **Module:** `products/loomtiq/apps/mobile`
+- **Goal:** A flag carries up to five photos from the camera.
+- **Contract:** RC4.
+- **Generator:** none
+- **Files:** `src/receive/flag-package.tsx` (from FA10), `src/receive/use-flag-package.ts` (from FA10), catalogue keys `floor.receive.flag.photo*`
+- **Copy this:** FA10
+- **After:** FA9, FA10
+- **Out of scope:** A check on a real handheld stays with a person.
+- **Size:** about 180 lines
 - **Review:** Usual review.
 
-Acceptance tests:
+| AC  | Given                              | When                 | Then                                       | Test                                  |
+| --- | ---------------------------------- | -------------------- | ------------------------------------------ | ------------------------------------- |
+| AC1 | A flag with two photos             | It is sent           | The receipt shows the flag with both       | TC1 sends the photos with the flag    |
+| AC2 | A person who refuses camera access | A package is flagged | The flag can still be sent without a photo | TC2 flags without a camera            |
+| AC3 | A photo that fails to upload       | The flag is sent     | The screen says so and keeps both          | TC3 keeps the flag when a photo fails |
 
-1. **TC1** The reasons come from the pack.
-2. **TC2** A photo from the camera is attached; without camera permission the flag can still be sent.
-3. **TC3** The flagged package shows its reason in the list.
-4. **TC4** A lost answer sent again records one flag.
-5. **TC5** Without reasons in the pack the action is turned off as today.
-
-## E5: Handheld home: queue figures, and one scan box for everything
-
-- **Tag:** Mockup. **Covers:** MOB-Home.
-- **Module:** products/loomtiq/apps/mobile
-- **Goal:** The home shows what waits, and scanning any code opens the right screen.
-- **Contract:** None. The gate, put-away and inbound counts exist.
-- **Generator:** None
-- **Files:** `src/home/home.tsx`, `src/scan/scan-route.ts`, `src/scan/scan-handling.tsx`, `src/navigation/routes.ts`, catalogue keys `floor.home.*`
-- **Copy this:** `src/scan/scan-route.ts`
-- **Depends on:** E4
-- **Out of scope:** The approval inbox, RFID.
-- **Size:** M, up to 400 lines
-- **Review:** Usual review.
-
-Acceptance tests:
-
-1. **TC1** Vehicles on site, deliveries expected today and units awaiting put-away show with their figures, each only for someone who may see it.
-2. **TC2** A figure that cannot be read shows a dash.
-3. **TC3** Scanning a delivery's pass or packing list number opens receiving on that delivery.
-4. **TC4** Scanning a unit or a place opens the lookup, as today.
-5. **TC5** An unknown code says so in the worker's language.
-
-## E7: Handheld gate: the list of gate passes
-
-- **Tag:** Mockup. **Covers:** MOB-GatePassList.
-- **Module:** products/loomtiq/apps/mobile
-- **Goal:** A guard sees the passes of the day on the handheld, inbound, outbound and done.
-- **Contract:** From B1.
-- **Generator:** None
-- **Files:** new `src/gate/pass-list-screen.tsx`, `src/navigation/built-routes.ts`, `src/home/home.tsx`, catalogue keys `floor.gate.*`; kit parts only from `@loomtiq/mobile-ui`
-- **Copy this:** `src/receive/delivery-picker.tsx`
-- **Depends on:** B4, B2, E5
-- **Out of scope:** Approvals ("5 to approve" is left out until they exist).
-- **Size:** M, up to 400 lines
-- **Review:** Usual review.
-
-Acceptance tests:
-
-1. **TC1** Tabs Inbound, Outbound and Done today, each with its count.
-2. **TC2** A row shows the pass, vehicle, supplier or customer, packages and how long it waits.
-3. **TC3** Scanning a pass opens it.
-4. **TC4** A held vehicle shows its reason.
-5. **TC5** Without the gate permission the tile is not on the home.
-
-## E8: Handheld gate: check a pass, then gate in, gate out, hold or turn away
-
-- **Tag:** Mockup. **Covers:** MOB-GatePass.
-- **Module:** products/loomtiq/apps/mobile
-- **Goal:** A guard checks the vehicle against its pass on the handheld and records the result.
-- **Contract:** None new. The gate-in, gate-out, dispatch gate-out and hold commands exist after B2.
-- **Generator:** None
-- **Files:** new `src/gate/pass-check-screen.tsx`, `src/gate/use-gate-commands.ts`, catalogue keys `floor.gate.*`
-- **Copy this:** `core/gate/ui/security-checklist.tsx` for the checks, `src/receive/use-scan-commands.ts` for the commands
-- **Depends on:** E7
-- **Out of scope:** A signed pass, plate photo matching, RFID counts, weighbridge. A real device check stays with a person.
-- **Size:** M, up to 400 lines
-- **Review:** **RBP reads it before it is merged**, after an independent stock review: it moves stock.
-
-Acceptance tests:
-
-1. **TC1** The pass shows vehicle, driver, packing list, packages and seal.
-2. **TC2** The four security checks can be answered, and the seal can be scanned and compared.
-3. **TC3** "Gate in" records the visit with the checks; a delivery already on site is refused in words.
-4. **TC4** "Gate out" of a dispatch posts it once, and a refusal of stock names the unit.
-5. **TC5** "Hold" and "Reject" ask for a reason.
-6. **TC6** A lost answer sent again records once.
-
-## E2: Handheld lookup: stock of a lot, and the inspection result of a unit
+## FA3: Handheld lookup: the stock of a lot
 
 - **Tag:** Mockup. **Covers:** MOB-Lookup.
-- **Module:** products/loomtiq/apps/mobile
-- **Goal:** A lookup shows how much of the lot is in stock and where, and how the unit scored.
-- **Contract:** The `lotId` filter comes from D4 and the result from C12.
-- **Generator:** None
-- **Files:** `src/lookup/unit-card.tsx`, `src/lookup/stock-lines-card.tsx`, `src/lookup/use-read.ts`
+- **Module:** `products/loomtiq/apps/mobile`
+- **Goal:** A scanned lot shows how much there is and where.
+- **Contract:** ST13.
+- **Generator:** none
+- **Files:** `src/lookup/lookup-screen.tsx`, `src/lookup/stock-lines-card.tsx`, `src/lookup/use-read.ts`
 - **Copy this:** `src/lookup/place-card.tsx`
-- **Depends on:** D4, C12, E5
-- **Out of scope:** History beyond what is shown today.
-- **Size:** S, about 250 lines
+- **After:** ST14
+- **Size:** about 130 lines
 - **Review:** Usual review.
 
-Acceptance tests:
+| AC  | Given               | When           | Then                                                                            | Test                             |
+| --- | ------------------- | -------------- | ------------------------------------------------------------------------------- | -------------------------------- |
+| AC1 | A lot in two places | It is scanned  | Both lines show with place, state and quantity, and a total per unit of measure | TC1 shows the stock of a lot     |
+| AC2 | A lot without stock | It is scanned  | The card says so                                                                | TC2 says when a lot has no stock |
+| AC3 | The read fails      | The card shows | It offers a retry                                                               | TC3 offers a retry               |
 
-1. **TC1** A scanned lot shows its lines with place, state and quantity, and the total per unit of measure.
-2. **TC2** A scanned unit shows its last figure and grade in the industry's words, or "Not inspected".
-3. **TC3** Someone who may not see inspections sees that, not an empty value.
-4. **TC4** A failed read of one card leaves the others.
+## FA4: Handheld lookup: how a unit scored
+
+- **Tag:** Mockup. **Covers:** MOB-Lookup.
+- **Module:** `products/loomtiq/apps/mobile`
+- **Goal:** A scanned unit shows its last figure and grade.
+- **Contract:** QA2.
+- **Generator:** none
+- **Files:** `src/lookup/unit-card.tsx`, `src/lookup/use-read.ts`, catalogue keys `floor.lookup.result*`
+- **Copy this:** `src/lookup/stock-lines-card.tsx`
+- **After:** QA11
+- **Size:** about 120 lines
+- **Review:** Usual review.
+
+| AC  | Given                                | When                | Then                                              | Test                                   |
+| --- | ------------------------------------ | ------------------- | ------------------------------------------------- | -------------------------------------- |
+| AC1 | A unit with a finished result        | It is scanned       | Its figure and grade show in the industry's words | TC1 shows the last result              |
+| AC2 | A unit without a result              | It is scanned       | It says "Not inspected"                           | TC2 says when a unit was not inspected |
+| AC3 | A person who may not see inspections | The unit is scanned | The card says that, and the rest shows            | TC3 says when results are hidden       |
+
+## FA5: Field kit: a camera view that keeps scanning
+
+- **Tag:** Mockup. **Covers:** MOB-Camera.
+- **Module:** `platform/mobile-ui`
+- **Goal:** The kit collects many codes in one go and says what happened to each.
+- **Contract:** None.
+- **Generator:** none
+- **Files:** `src/batch-scanner/` (new), its spec, `src/index.ts`, `DESIGN.md`
+- **Copy this:** `src/viewfinder-card/viewfinder-card.tsx`; the camera itself comes in as a child, as there
+- **After:** nothing in this plan
+- **Out of scope:** Sound, vibration and the torch.
+- **Size:** about 260 lines
+- **Review:** Usual review.
+
+| AC  | Given                                          | When              | Then                                       | Test                           |
+| --- | ---------------------------------------------- | ----------------- | ------------------------------------------ | ------------------------------ |
+| AC1 | The same code twice                            | It is read        | It counts once and shows "already scanned" | TC1 counts a code once         |
+| AC2 | A code that the caller refuses                 | It is read        | It shows with the reason                   | TC2 shows a refused code       |
+| AC3 | Codes that were accepted, repeated and refused | "Done" is pressed | The accepted ones come back in order       | TC3 returns the accepted codes |
+| AC4 | A person who sees no colour and hears no sound | A code is read    | Words say the result                       | TC4 has words for each result  |
+
+## FA6: Handheld receiving: scan many packages with the camera
+
+- **Tag:** Mockup. **Covers:** MOB-Camera, MOB-Receive.
+- **Module:** `products/loomtiq/apps/mobile`
+- **Goal:** A receiver scans package after package and reviews them at the end.
+- **Contract:** Exists: the command per package.
+- **Generator:** none
+- **Files:** `src/receive/receive-batch.tsx` (new), `src/receive/receive-screen.tsx`, `src/receive/use-receive-scans.ts`
+- **Copy this:** `src/receive/use-scan-sends.ts`
+- **After:** FA5
+- **Out of scope:** Working without a connection (W6). A check on a real handheld stays with a person.
+- **Size:** about 320 lines
+- **Review:** Usual review.
+
+| AC  | Given                                  | When              | Then                                                       | Test                          |
+| --- | -------------------------------------- | ----------------- | ---------------------------------------------------------- | ----------------------------- |
+| AC1 | A code that is not on the packing list | It is read        | It is refused at once with its reason                      | TC1 refuses a foreign package |
+| AC2 | Three accepted packages                | "Done" is pressed | Each is recorded once                                      | TC2 records each package once |
+| AC3 | One of three that fails                | "Done" is pressed | It stays in the list with its reason and can be sent again | TC3 keeps a failed package    |
+| AC4 | Codes that were not sent               | The person leaves | The screen asks first                                      | TC4 asks before losing codes  |
+
+## FA7: Handheld home: what waits
+
+- **Tag:** Mockup. **Covers:** MOB-Home.
+- **Module:** `products/loomtiq/apps/mobile`
+- **Goal:** The home shows vehicles on site, deliveries expected today and units to put away.
+- **Contract:** Exists: the three reads.
+- **Generator:** none
+- **Files:** `src/home/home.tsx`, `src/home/use-queue-figures.ts` (new), catalogue keys `floor.home.queue.*`
+- **Copy this:** `src/putaway/use-suggestion.ts` for a read
+- **After:** nothing in this plan
+- **Out of scope:** Passes to approve (W1). RFID (W15).
+- **Size:** about 180 lines
+- **Review:** Usual review.
+
+| AC  | Given                                       | When           | Then                                    | Test                                   |
+| --- | ------------------------------------------- | -------------- | --------------------------------------- | -------------------------------------- |
+| AC1 | 4 vehicles on site and 12 units to put away | The home shows | Both figures are there                  | TC1 shows the figures                  |
+| AC2 | A person who may not see the gate           | The home shows | That figure is not drawn                | TC2 draws only what the person may see |
+| AC3 | A read that fails                           | The home shows | Its figure is a dash and the rest shows | TC3 keeps the other figures            |
+
+## FA8: Handheld home: scan a gate pass to open its delivery
+
+- **Tag:** Mockup. **Covers:** MOB-Home.
+- **Module:** `products/loomtiq/apps/mobile`
+- **Goal:** Scanning the pass of a delivery opens receiving on it.
+- **Contract:** Exists: `GET gate-passes/lookup`.
+- **Generator:** none
+- **Files:** `src/scan/scan-handling.tsx`, `src/scan/scan-route.ts`, catalogue keys `floor.home.scan*`
+- **Copy this:** `src/scan/scan-route.ts`
+- **After:** nothing in this plan
+- **Out of scope:** A vehicle number or a packing list number typed by hand.
+- **Size:** about 170 lines
+- **Review:** Usual review.
+
+| AC  | Given                                          | When          | Then                             | Test                               |
+| --- | ---------------------------------------------- | ------------- | -------------------------------- | ---------------------------------- |
+| AC1 | The pass of a delivery that is being unloaded  | It is scanned | Receiving opens on that delivery | TC1 opens the delivery             |
+| AC2 | The pass of a delivery that is not at the dock | It is scanned | The screen says where it stands  | TC2 says where the delivery stands |
+| AC3 | A unit, a lot or a place                       | It is scanned | It opens as today                | TC3 keeps the lookup               |
+| AC4 | An unknown code                                | It is scanned | The screen says so               | TC4 says when a code is unknown    |
+
+## FA12: Handheld gate: the list of passes
+
+- **Tag:** Mockup. **Covers:** MOB-GatePassList.
+- **Module:** `products/loomtiq/apps/mobile`
+- **Goal:** A guard sees the passes of the day.
+- **Contract:** GP1.
+- **Generator:** none
+- **Files:** `src/gate/pass-list-screen.tsx` (new), `src/gate/use-pass-list.ts` (new), `src/navigation/built-routes.ts`, `src/navigation/routes.ts`, `src/home/home.tsx`, catalogue keys `floor.gate.list.*`
+- **Copy this:** `src/receive/delivery-picker.tsx`
+- **After:** GP5
+- **Out of scope:** "To approve" (W1), a held vehicle (W4).
+- **Size:** about 300 lines
+- **Review:** Usual review.
+
+| AC  | Given                                 | When            | Then                                   | Test                               |
+| --- | ------------------------------------- | --------------- | -------------------------------------- | ---------------------------------- |
+| AC1 | Inbound, outbound and finished passes | A tab is chosen | Only its passes show, with their count | TC1 lists passes by tab            |
+| AC2 | A vehicle on site for 12 minutes      | The list shows  | Its row says so on the branch's clock  | TC2 shows how long a vehicle waits |
+| AC3 | A pass                                | It is scanned   | It opens                               | TC3 opens a scanned pass           |
+| AC4 | A person without the gate permission  | The home shows  | The tile is not there                  | TC4 needs the gate permission      |
+| AC5 | The finished screen                   | It is compared  | The picture is on the issue            | TC5 matches MOB-GatePassList       |
+
+## FA13: Handheld gate: check a pass and let the vehicle in
+
+- **Tag:** Mockup. **Covers:** MOB-GatePass; P04.
+- **Module:** `products/loomtiq/apps/mobile`
+- **Goal:** A guard answers the checks and records the gate-in.
+- **Contract:** Exists: the gate-in command.
+- **Generator:** none
+- **Files:** `src/gate/pass-check-screen.tsx` (new), `src/gate/use-gate-in.ts` (new), catalogue keys `floor.gate.check.*`
+- **Copy this:** `core/gate/ui/security-checklist.tsx` for the checks, `src/receive/use-scan-commands.ts` for the command
+- **After:** FA12
+- **Out of scope:** Hold and turn away (W4), devices (W17, W15).
+- **Size:** about 370 lines
+- **Review:** Usual review.
+
+| AC  | Given                                               | When                                            | Then                               | Test                                  |
+| --- | --------------------------------------------------- | ----------------------------------------------- | ---------------------------------- | ------------------------------------- |
+| AC1 | A pass with its seal                                | The seal is scanned and the checks are answered | "Gate in" records both             | TC1 records a gate-in with its checks |
+| AC2 | A seal that differs                                 | It is scanned                                   | The screen shows both numbers      | TC2 shows a seal that differs         |
+| AC3 | A delivery that is on site already                  | "Gate in" is pressed                            | The refusal shows in words         | TC3 refuses a second gate-in          |
+| AC4 | A gate-in whose answer was lost                     | It is sent again                                | There is one visit                 | TC4 records a repeated gate-in once   |
+| AC5 | "Hold", "Reject", weighbridge, plate photo and RFID | The screen shows                                | Each is turned off with its reason | TC5 says what waits                   |
+
+## FA14: Handheld gate: let a dispatch out
+
+- **Tag:** Mockup. **Covers:** MOB-GatePass.
+- **Module:** `products/loomtiq/apps/mobile`
+- **Goal:** A guard records the gate-out of a dispatch.
+- **Contract:** Exists: `POST dispatches/gate-out`.
+- **Generator:** none
+- **Files:** `src/gate/pass-check-screen.tsx` (from FA13), `src/gate/use-dispatch-gate-out.ts` (new), catalogue keys `floor.gate.out.*`
+- **Copy this:** `core/shipping/ui/use-gate-out.ts`
+- **After:** FA13
+- **Order against other work:** After #1556 and #1557 (released together), which add refusals at gate-out.
+- **Out of scope:** A check on a real handheld stays with a person.
+- **Size:** about 220 lines
+- **Review:** An independent stock review, then **RBP reads it before it is merged**: it posts or frees stock.
+
+| AC  | Given                            | When                    | Then                                        | Test                               |
+| --- | -------------------------------- | ----------------------- | ------------------------------------------- | ---------------------------------- |
+| AC1 | A dispatch that is ready         | "Gate out" is confirmed | It is shipped once and the pass says "left" | TC1 ships a dispatch               |
+| AC2 | Stock that is refused            | "Gate out" is confirmed | The refusal names the unit                  | TC2 names the refused unit         |
+| AC3 | A gate-out whose answer was lost | It is sent again        | The stock leaves once                       | TC3 posts a repeated gate-out once |

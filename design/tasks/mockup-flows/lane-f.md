@@ -1,204 +1,289 @@
 # Lane F: Management pages
 
-Folders: new files for measures and pages in `core/purchasing`, `core/quality` and `core/inventory`. Tasks are listed in the order they are built. The plan, the rules for every task and what waits for the owner are in [the mockup flows plan](../../mockup-flows-plan.md).
+Tasks are listed in the order they are built. "After" holds real needs only: a task whose needs are merged can start, whatever stands above it. The rules for every task and what waits are in [the mockup flows plan](../../mockup-flows-plan.md). A test is named after its row, for example `#123 TC1 keeps a trimmed note`.
 
-## F1: Contracts for the inbound, quality and stock dashboards
+## MG10: Contract: how healthy the stock is
 
-- **Tag:** Phase 1. **Covers:** GRN-MIS, INS-MIS, INV-MIS; process pack KPIs.
-- **Module:** core/contracts
-- **Goal:** The contract carries the figures of the three management pages.
+- **Tag:** Phase 1. **Covers:** INV-MIS; P17.
+- **Module:** `core/contracts`
+- **Goal:** The contract has stock age, stock that did not move, space and count accuracy.
 - **Contract:** This task is the contract.
-- **Generator:** None
-- **Files:** new `core/contracts/src/purchasing-delivery-measures.ts`, `quality-supplier-measures.ts`, `inventory-stock-health.ts`, `index.ts`, tests
-- **Copy this:** `core/contracts/src/purchasing-measures.ts` and `report-period.ts`
-- **Depends on:** nothing in this plan
-- **Out of scope:** Export formats, money.
-- **Size:** S, about 250 lines
-- **Review:** Usual review.
-
-Acceptance tests:
-
-1. **TC1** Every figure has a period beside the one before it, through `comparedSchema`.
-2. **TC2** A figure with nothing behind it is null, never zero.
-3. **TC3** A part larger than its whole is refused.
-4. **TC4** Quantities are decimal strings with their unit.
-5. **TC5** No name of an industry is in the contract: the average score is "headline measure" with its label.
-
-## F2: Inbound figures: time per stage, packages per day, discrepancies by reason
-
-- **Tag:** Phase 1. **Covers:** GRN-MIS.
-- **Module:** core/purchasing
-- **Goal:** The server gives how long each stage of receiving takes, how many packages arrive and why they differ.
-- **Contract:** From F1.
-- **Generator:** None
-- **Files:** new `application/read-delivery-measures.ts`, `infra/delivery-measure-queries.ts`, `api/measures.controller.ts`
-- **Copy this:** `application/read-receiving-measures.ts` and `infra/measure-queries.ts`
-- **Depends on:** F1
-- **Out of scope:** Inspection and put-away time (the page takes them from the existing dock-to-stock figures), claims.
-- **Size:** M, up to 400 lines
-- **Review:** Usual review.
-
-Acceptance tests:
-
-1. **TC1** Median gate-in to unloading, unloading, and unloading to confirm, for the period and the one before.
-2. **TC2** Packages received per day of the last 14 days, a day without any as zero.
-3. **TC3** Discrepancies by reason, largest first, in packages where they are known.
-4. **TC4** Receipts without a gate visit are left out of the first stage only.
-5. **TC5** A fixed number of statements, however many receipts.
-
-## F8: Stock health figures: age, no movement, space and count accuracy
-
-- **Tag:** Phase 1. **Covers:** INV-MIS.
-- **Module:** core/inventory
-- **Goal:** The server gives how old the stock is, what has not moved, how full the zones are and how exact the counts were.
-- **Contract:** From F1.
-- **Generator:** None
-- **Files:** new `application/read-stock-health.ts`, `infra/stock-health-queries.ts`, `api/measures.controller.ts`
-- **Copy this:** `application/read-stock-measures.ts` and `infra/measure-queries.ts`
-- **Depends on:** F2
-- **Out of scope:** Stock value, a suggested action, a past date. If it needs raw SQL, stop and comment.
-- **Size:** M, up to 400 lines
-- **Review:** Usual review.
-
-Acceptance tests:
-
-1. **TC1** Stock by age in six bands, counted from the first receipt of its lot and unit; stock returned from production keeps its date.
-2. **TC2** Lines without a movement for 90 days, and the ten that wait longest with item, lot, quantity and last movement.
-3. **TC3** Units against capacity per zone, for places with a capacity; how many places have none is given too.
-4. **TC4** Count accuracy per month for six months, an empty month as null.
-5. **TC5** Quantities of different units are never added: shares are in packages.
-6. **TC6** A fixed number of statements, checked on a seeded branch of 5,000 lines.
-
-## F3: Supplier delivery figures: on time, exact and with discrepancies
-
-- **Tag:** Next. **Covers:** GRN-MIS.
-- **Module:** core/purchasing
-- **Goal:** For each supplier the server gives how its deliveries arrived.
-- **Contract:** From F1.
-- **Generator:** None
-- **Files:** new `application/read-supplier-delivery.ts`, `infra/supplier-delivery-queries.ts`, `api/measures.controller.ts`
-- **Copy this:** F2
-- **Depends on:** F8
-- **Out of scope:** A grade, sharing with the supplier.
-- **Size:** S, about 300 lines
-- **Review:** Usual review.
-
-Acceptance tests:
-
-1. **TC1** On time means that the vehicle was gated in on or before the expected arrival date.
-2. **TC2** On time in full also needs the received quantity within tolerance of the declared one.
-3. **TC3** Each supplier shows its deliveries, on time, quantity accuracy, discrepancy share and average delay.
-4. **TC4** A supplier with no arrival in the period is not listed.
-5. **TC5** A supplier user cannot open the read.
-
-## F4: Page: inbound and supplier delivery
-
-- **Tag:** Phase 1. **Covers:** GRN-MIS.
-- **Module:** core/purchasing (ui)
-- **Goal:** A warehouse manager sees the inbound figures on one page.
-- **Contract:** From F1.
-- **Generator:** None
-- **Files:** new `ui/inbound-mis-screen.tsx` with its cards, `ui/http-measures-api.ts`, `apps/web/src/modules/purchasing/`, its route, stories, catalogue keys `purchasing.mis.*`
-- **Copy this:** `apps/web/src/modules/overview/executive-page.tsx`
-- **Depends on:** F3
-- **Out of scope:** Scheduled e-mails.
-- **Size:** M, up to 400 lines
-- **Review:** Usual review.
-
-Acceptance tests:
-
-1. **TC1** The six tiles, the packages-per-day chart, time per stage, discrepancies by reason and the supplier table show the figures.
-2. **TC2** Period and supplier can be filtered, and the address keeps them.
-3. **TC3** "Open supplier claims", "Category" and "Email weekly" are turned off with their reasons.
-4. **TC4** Export gives a CSV of what is shown.
-5. **TC5** One card that fails leaves the others.
-6. **TC6** The page is compared with `design/screens/GRN-MIS.dc.html` in a side-by-side picture.
-
-## F9: Page: stock health
-
-- **Tag:** Phase 1. **Covers:** INV-MIS.
-- **Module:** core/inventory (ui)
-- **Goal:** A plant head sees the age and state of the stock on one page.
-- **Contract:** From F1.
-- **Generator:** None
-- **Files:** new `ui/stock-health-screen.tsx` with its cards, `apps/web/src/modules/inventory/`, its route, stories, catalogue keys `inventory.mis.*`
-- **Copy this:** F4
-- **Depends on:** F8, F4
+- **Generator:** none
+- **Files:** `src/inventory-stock-health.ts` (new), `src/index.ts`, `tests/`
+- **Copy this:** `src/inventory-measures.ts`
+- **After:** nothing in this plan
 - **Out of scope:** Stock value.
-- **Size:** M, up to 400 lines
+- **Size:** about 130 lines
 - **Review:** Usual review.
 
-Acceptance tests:
+| AC  | Given                                    | When            | Then                            | Test                                 |
+| --- | ---------------------------------------- | --------------- | ------------------------------- | ------------------------------------ |
+| AC1 | Six age bands                            | They are parsed | Their parts add up to the whole | TC1 refuses bands that do not add up |
+| AC2 | The question for stock that did not move | It is parsed    | The caller names the days       | TC2 takes the days from the caller   |
+| AC3 | A zone without a capacity                | It is parsed    | Its share is null and not 0     | TC3 has no share without a capacity  |
 
-1. **TC1** Tiles, stock by age, space by zone, the slow-moving table and accuracy by month show the figures.
-2. **TC2** A zone without any capacity says so instead of 0 percent.
-3. **TC3** "Store", "Last buyer order", "Suggested action" and "Monthly email" are turned off or left out with their reasons.
-4. **TC4** Export gives a CSV.
-5. **TC5** The page is compared with `design/screens/INV-MIS.dc.html` in a side-by-side picture.
+## MG11: How old the stock is, and what did not move
 
-## F5: Quality figures by supplier, by defect and by week
+- **Tag:** Phase 1. **Covers:** INV-MIS; P17.
+- **Module:** `core/inventory`
+- **Goal:** The server gives stock by age and the lines that wait longest.
+- **Contract:** MG10.
+- **Generator:** `query` for the ages
+- **Files:** `application/read-stock-age.ts` (new), `infra/stock-age-queries.ts` (new), `api/measures.controller.ts`
+- **Copy this:** `application/read-stock-measures.ts` and `infra/measure-queries.ts`
+- **After:** MG10
+- **Order against other work:** After #1456 and #1552; lane U's #1566 and #1570 add ledger columns it does not read.
+- **Out of scope:** Raw SQL. Stock value, a suggested action, a past date.
+- **Size:** about 320 lines
+- **Review:** Usual review.
+
+| AC  | Given                                      | When                    | Then                                                                  | Test                                   |
+| --- | ------------------------------------------ | ----------------------- | --------------------------------------------------------------------- | -------------------------------------- |
+| AC1 | Stock received on different days           | Its age is read         | Each package is in the band of its first receipt on the branch's date | TC1 counts age from the first receipt  |
+| AC2 | Stock returned from production             | Its age is read         | It keeps the date of its first receipt                                | TC2 keeps the date after a return      |
+| AC3 | Lines that did not move for the asked days | The ten oldest are read | Each has item, lot, quantity and last movement                        | TC3 lists what waits longest           |
+| AC4 | A seeded branch of 5,000 lines             | The figures are read    | The number of statements is fixed                                     | TC4 reads a fixed number of statements |
+
+## MG12: How full the zones are, and how exact the counts were
+
+- **Tag:** Phase 1. **Covers:** INV-MIS; P16, P17.
+- **Module:** `core/inventory`
+- **Goal:** The server gives units against capacity per zone, and accuracy per month.
+- **Contract:** MG10.
+- **Generator:** `query` for the space
+- **Files:** `application/read-space-and-accuracy.ts` (new), `infra/space-queries.ts` (new), `api/measures.controller.ts`
+- **Copy this:** `application/read-count-measures.ts`, and `infra/suggestion-queries.ts` for the units in a place
+- **After:** MG10
+- **Out of scope:** Raw SQL.
+- **Size:** about 230 lines
+- **Review:** Usual review.
+
+| AC  | Given                              | When                 | Then                                                            | Test                                   |
+| --- | ---------------------------------- | -------------------- | --------------------------------------------------------------- | -------------------------------------- |
+| AC1 | Places with and without a capacity | The space is read    | The share uses the first, and the number of the others is given | TC1 counts only places with a capacity |
+| AC2 | Six months, one without a count    | The accuracy is read | That month is null                                              | TC2 leaves an empty month empty        |
+| AC3 | Many places                        | The figures are read | The number of statements is fixed                               | TC3 reads a fixed number of statements |
+
+## MG13: Stock health screen
+
+- **Tag:** Phase 1. **Covers:** INV-MIS.
+- **Module:** `core/inventory` (`ui/`)
+- **Goal:** A plant head sees the age and state of the stock.
+- **Contract:** MG10.
+- **Generator:** `screen` for the page
+- **Files:** `ui/stock-health-screen.tsx` (new), `ui/stock-age-card.tsx` (new), `ui/idle-stock-table.tsx` (new), `ui/measures-api.ts`, `ui/http-measures-api.ts`, `ui/memory-measures-api.ts`, stories, catalogue keys `inventory.mis.*`
+- **Copy this:** `products/loomtiq/apps/web/src/modules/overview/executive-page.tsx`
+- **After:** MG11, MG12
+- **Out of scope:** Stock value.
+- **Size:** about 390 lines
+- **Review:** Usual review.
+
+| AC  | Given                                                               | When              | Then                                                  | Test                                 |
+| --- | ------------------------------------------------------------------- | ----------------- | ----------------------------------------------------- | ------------------------------------ |
+| AC1 | The figures of a branch                                             | The screen shows  | Tiles, ages, space, idle stock and accuracy have them | TC1 shows the figures                |
+| AC2 | 30, 60, 90 or 180 days                                              | One is chosen     | The idle stock follows                                | TC2 lets the person choose the days  |
+| AC3 | A zone without a capacity                                           | The screen shows  | It says so and not 0 percent                          | TC3 says when a zone has no capacity |
+| AC4 | "Store", "Last buyer order", "Suggested action" and "Monthly email" | The screen shows  | Each is turned off with its reason                    | TC4 says what waits                  |
+| AC5 | The shown figures                                                   | They are exported | The CSV file has the same ones                        | TC5 exports what is shown            |
+
+## MG14: Web page for stock health
+
+- **Tag:** Phase 1. **Covers:** INV-MIS.
+- **Module:** `products/loomtiq/apps/web`
+- **Goal:** The page has an address and a menu entry.
+- **Contract:** None.
+- **Generator:** none
+- **Files:** `src/modules/inventory/stock-health-page.tsx` (new), `src/modules/inventory-routes.ts`, page spec
+- **Copy this:** `src/modules/overview/executive-page.tsx` for the filters in the address
+- **After:** MG13
+- **Size:** about 80 lines
+- **Review:** Usual review.
+
+| AC  | Given                             | When               | Then                        | Test                                |
+| --- | --------------------------------- | ------------------ | --------------------------- | ----------------------------------- |
+| AC1 | The number of days in the address | The page is opened | It is chosen                | TC1 keeps the filter in the address |
+| AC2 | A person without the permission   | The page is opened | Access is denied            | TC2 needs the permission            |
+| AC3 | The finished page                 | It is compared     | The picture is on the issue | TC3 matches INV-MIS                 |
+
+## MG1: Contract: quality figures by supplier
 
 - **Tag:** Next. **Covers:** INS-MIS.
-- **Module:** core/quality
-- **Goal:** The server gives how many lots were inspected, how they scored, and which defects weigh most.
-- **Contract:** From F1.
-- **Generator:** None
-- **Files:** new `application/read-supplier-quality.ts`, `infra/supplier-quality-queries.ts`, `api/measures.controller.ts`
+- **Module:** `core/contracts`
+- **Goal:** The contract has the figures of the supplier quality page.
+- **Contract:** This task is the contract.
+- **Generator:** none
+- **Files:** `src/quality-supplier-measures.ts` (new), `src/index.ts`, `tests/`
+- **Copy this:** `src/quality-measures.ts` and `comparedSchema` in `src/report-period.ts`
+- **After:** nothing in this plan
+- **Out of scope:** Money, sharing with a supplier.
+- **Size:** about 130 lines
+- **Review:** Usual review.
+
+| AC  | Given                             | When         | Then                                                        | Test                               |
+| --- | --------------------------------- | ------------ | ----------------------------------------------------------- | ---------------------------------- |
+| AC1 | A supplier without a scored lot   | It is parsed | Its average is null and not 0                               | TC1 has no average without lots    |
+| AC2 | More rejected than inspected lots | It is parsed | It is refused                                               | TC2 refuses a part above its whole |
+| AC3 | The average score                 | It is parsed | It is called the headline measure and carries its own words | TC3 names no industry              |
+| AC4 | An answer without a score         | It is parsed | The score is null                                           | TC4 works without a score          |
+
+## MG2: Quality figures by supplier
+
+- **Tag:** Next. **Covers:** INS-MIS.
+- **Module:** `core/quality`
+- **Goal:** The server gives how the lots of each supplier did.
+- **Contract:** MG1.
+- **Generator:** `query` for the figures
+- **Files:** `application/read-supplier-quality.ts` (new), `infra/supplier-quality-queries.ts` (new), `api/measures.controller.ts`
 - **Copy this:** `application/read-measures.ts` and `infra/measure-queries.ts`
-- **Depends on:** F9
-- **Out of scope:** Concessions and shade consistency (not recorded yet).
-- **Size:** M, up to 400 lines
+- **After:** MG1
+- **Order against other work:** `source` of a request changes in #1482: after it, and production output is left out.
+- **Out of scope:** Concessions and shade: not recorded yet.
+- **Size:** about 260 lines
 - **Review:** Usual review.
 
-Acceptance tests:
+| AC  | Given                                   | When                 | Then                                                                                 | Test                                   |
+| --- | --------------------------------------- | -------------------- | ------------------------------------------------------------------------------------ | -------------------------------------- |
+| AC1 | Two suppliers with lots in both periods | The figures are read | Each has lots, rejected lots, first-pass yield and average, beside the period before | TC1 compares two periods               |
+| AC2 | A lot scored by another method          | The average is read  | That lot is left out of it                                                           | TC2 averages one measure only          |
+| AC3 | Many lots                               | The figures are read | The number of statements is fixed                                                    | TC3 reads a fixed number of statements |
 
-1. **TC1** Lots inspected and rejected, first-pass yield, average headline measure and median turnaround, for the period and the one before.
-2. **TC2** The same per supplier, with the average null for lots scored by another method.
-3. **TC3** The average per week for 12 weeks, an empty week as null.
-4. **TC4** The five defects with the most points or the highest count, and the rest as "other".
-5. **TC5** Voided defects count nowhere.
-
-## F6: Supplier quality score from weights in the pack
+## MG3: Quality figures by week and by defect
 
 - **Tag:** Next. **Covers:** INS-MIS.
-- **Module:** core/quality (domain), with its pack data
-- **Goal:** A supplier gets a score from 0 to 100 and a grade, by weights that the pack sets.
-- **Contract:** None. The pack topic `scorecard` is owned here; the read of F5 carries the score.
-- **Generator:** None
-- **Files:** new `domain/scorecard/supplier-score.ts`, `domain/pack/scorecard-pack.ts`, `application/read-supplier-quality.ts`; `packs/industry/*/quality/scorecard.json`
-- **Copy this:** `domain/scoring/characteristic-limits-method.ts`
-- **Depends on:** F5, C1
-- **Out of scope:** Weights per tenant, showing it to suppliers. The schema is core; the data file goes in both `packs/industry/apparel` and `packs/industry/paints` with its words in `i18n/en.json` and a CHANGELOG line. No industry word in `core/`.
-- **Size:** S, about 300 lines
+- **Module:** `core/quality`
+- **Goal:** The server gives the trend and the defects that weigh most.
+- **Contract:** MG1.
+- **Generator:** `query` for the trend
+- **Files:** `application/read-quality-trend.ts` (new), `infra/quality-trend-queries.ts` (new), `api/measures.controller.ts`
+- **Copy this:** MG2
+- **After:** MG1
+- **Order against other work:** After #1482.
+- **Size:** about 230 lines
 - **Review:** Usual review.
 
-Acceptance tests:
+| AC  | Given                           | When                 | Then                                    | Test                           |
+| --- | ------------------------------- | -------------------- | --------------------------------------- | ------------------------------ |
+| AC1 | Twelve weeks, one without a lot | The trend is read    | That week is null                       | TC1 leaves an empty week empty |
+| AC2 | Seven kinds of defect           | The largest are read | Five are named and the rest are "other" | TC2 names the five largest     |
+| AC3 | A voided defect                 | The figures are read | It counts nowhere                       | TC3 leaves out a voided defect |
 
-1. **TC1** Weights that do not add up to 100 are refused by the pack check.
-2. **TC2** A part without data is left out and the other weights are scaled; with no part there is no score.
-3. **TC3** The same input gives the same score, with exact decimals (property test).
-4. **TC4** The grade follows the bands of the pack, and a score on the edge takes the better grade.
-5. **TC5** The trend compares with the period before: better, steady or worse, by a margin in the pack.
-
-## F7: Page: supplier quality
+## MG4: Supplier score from weights in the pack
 
 - **Tag:** Next. **Covers:** INS-MIS.
-- **Module:** core/quality (ui)
+- **Module:** `core/quality`
+- **Goal:** A supplier gets a score and a grade by the weights and bands of a pack topic.
+- **Contract:** MG1.
+- **Generator:** none
+- **Files:** `domain/scorecard/supplier-score.ts` (new), `domain/pack/scorecard-pack.ts` (new), `domain/pack/index.ts`, `application/read-supplier-quality.ts` (from MG2)
+- **Copy this:** `domain/scoring/characteristic-limits-method.ts` for a pure function
+- **After:** MG2
+- **Order against other work:** `domain/pack/` is also changed by lane I and P tasks on quality: keep both additions.
+- **Out of scope:** Anything about samples (W19), weights per tenant (W12), showing it to suppliers.
+- **Size:** about 280 lines
+- **Review:** Usual review.
+
+| AC  | Given                             | When                    | Then                                                             | Test                                   |
+| --- | --------------------------------- | ----------------------- | ---------------------------------------------------------------- | -------------------------------------- |
+| AC1 | Weights that do not add up to 100 | The pack is checked     | They are refused, naming the sum                                 | TC1 refuses weights that do not add up |
+| AC2 | A part without data               | The score is worked out | The other weights are scaled, and with no part there is no score | TC2 scales missing parts               |
+| AC3 | A score on the edge of two bands  | The grade is worked out | It takes the better one                                          | TC3 takes the better grade on an edge  |
+| AC4 | Any order of the same input       | The score is worked out | It is the same exact decimal                                     | TC4 gives an exact score               |
+
+## MG5: Pack data: supplier score weights for apparel
+
+- **Tag:** Next. **Covers:** INS-MIS.
+- **Module:** `packs/industry/apparel`
+- **Goal:** The pack sets the weights, the bands and the margin of the trend.
+- **Contract:** None: the topic of MG4.
+- **Generator:** none
+- **Files:** `quality/scorecard.json` (new), `i18n/en.json`, `CHANGELOG.md`, `pack.json` for the version
+- **Copy this:** `quality/defects.json`
+- **After:** MG4
+- **Out of scope:** Any code. The numbers are examples until the client confirms them.
+- **Size:** about 40 lines
+- **Review:** Usual review.
+
+| AC  | Given                      | When                    | Then                       | Test                      |
+| --- | -------------------------- | ----------------------- | -------------------------- | ------------------------- |
+| AC1 | Weights that add up to 100 | `pnpm packs:check` runs | It passes                  | TC1 passes the pack check |
+| AC2 | A band without its words   | `pnpm packs:check` runs | It fails and names the key | TC2 names a missing word  |
+
+## MG6: Pack data: supplier score weights for paints
+
+- **Tag:** Next. **Covers:** INS-MIS.
+- **Module:** `packs/industry/paints`
+- **Goal:** The pack sets the weights, the bands and the margin of the trend.
+- **Contract:** None: the topic of MG4.
+- **Generator:** none
+- **Files:** `quality/scorecard.json` (new), `i18n/en.json`, `CHANGELOG.md`, `pack.json` for the version
+- **Copy this:** `quality/defects.json`
+- **After:** MG4
+- **Order against other work:** After #1560, in the same `CHANGELOG.md`.
+- **Out of scope:** Any code. The numbers are examples until the client confirms them.
+- **Size:** about 40 lines
+- **Review:** Usual review.
+
+| AC  | Given                      | When                    | Then                       | Test                      |
+| --- | -------------------------- | ----------------------- | -------------------------- | ------------------------- |
+| AC1 | Weights that add up to 100 | `pnpm packs:check` runs | It passes                  | TC1 passes the pack check |
+| AC2 | A band without its words   | `pnpm packs:check` runs | It fails and names the key | TC2 names a missing word  |
+
+## MG7: The host loads the supplier score weights
+
+- **Tag:** Next. **Covers:** INS-MIS.
+- **Module:** `products/loomtiq/apps/api`
+- **Goal:** Quality gets the weights of the edition that runs.
+- **Contract:** None: the topic of MG4.
+- **Generator:** none
+- **Files:** `src/modules/pack-source.ts`, `src/modules/ports.ts`, `src/modules/apparel-quality.spec.ts`
+- **Copy this:** How `qualityPackTopics` is loaded in the same files
+- **After:** MG4, MG5
+- **Order against other work:** `pack-source.ts` is also changed by #1457.
+- **Size:** about 60 lines
+- **Review:** Usual review.
+
+| AC  | Given                        | When                                    | Then                                | Test                      |
+| --- | ---------------------------- | --------------------------------------- | ----------------------------------- | ------------------------- |
+| AC1 | The apparel edition          | The supplier figures are read           | Each supplier with data has a score | TC1 serves a score        |
+| AC2 | An edition without the topic | The API starts and the figures are read | The score is null                   | TC2 works without weights |
+
+## MG8: Supplier quality screen
+
+- **Tag:** Next. **Covers:** INS-MIS.
+- **Module:** `core/quality` (`ui/`)
 - **Goal:** A quality head sees which suppliers deliver good lots.
-- **Contract:** From F1.
-- **Generator:** None
-- **Files:** new `ui/supplier-quality-screen.tsx` with its cards, `apps/web/src/modules/quality/`, its route, stories, catalogue keys `quality.mis.*`
-- **Copy this:** F4
-- **Depends on:** F6, F4
-- **Out of scope:** Sharing.
-- **Size:** M, up to 400 lines
+- **Contract:** MG1.
+- **Generator:** `screen` for the page
+- **Files:** `ui/supplier-quality-screen.tsx` (new), `ui/supplier-quality-table.tsx` (new), `ui/quality-trend-card.tsx` (new), `ui/http-measures-api.ts` (new) and its memory version, stories, catalogue keys `quality.mis.*`
+- **Copy this:** `products/loomtiq/apps/web/src/modules/overview/executive-page.tsx`
+- **After:** MG2, MG3
+- **Size:** about 390 lines
 - **Review:** Usual review.
 
-Acceptance tests:
+| AC  | Given                                            | When              | Then                                                          | Test                      |
+| --- | ------------------------------------------------ | ----------------- | ------------------------------------------------------------- | ------------------------- |
+| AC1 | Figures for three suppliers                      | The screen shows  | The table ranks them, with score and trend where there is one | TC1 ranks the suppliers   |
+| AC2 | A supplier                                       | It is selected    | Tiles, trend and defects follow it                            | TC2 filters by supplier   |
+| AC3 | "Concessions", "Buyer" and "Share with supplier" | The screen shows  | Each is turned off with its reason                            | TC3 says what waits       |
+| AC4 | A card that fails                                | The screen shows  | The others still show                                         | TC4 keeps the other cards |
+| AC5 | The shown figures                                | They are exported | The CSV file has the same ones                                | TC5 exports what is shown |
 
-1. **TC1** Tiles, the ranked supplier table with score and trend, the weekly chart and the top defects show the figures.
-2. **TC2** The headline measure has the pack's words.
-3. **TC3** "Concessions given", "Buyer" and "Share with supplier" are turned off with their reasons.
-4. **TC4** Selecting a supplier filters the page.
-5. **TC5** Export gives a CSV.
-6. **TC6** The page is compared with `design/screens/INS-MIS.dc.html` in a side-by-side picture.
+## MG9: Web page for supplier quality
+
+- **Tag:** Next. **Covers:** INS-MIS.
+- **Module:** `products/loomtiq/apps/web`
+- **Goal:** The page has an address and a menu entry.
+- **Contract:** None.
+- **Generator:** none
+- **Files:** `src/modules/quality/supplier-quality-page.tsx` (new), `src/modules/quality-routes.ts`, page spec
+- **Copy this:** `src/modules/overview/executive-page.tsx` for the filters in the address
+- **After:** MG8
+- **Order against other work:** `quality-routes.ts` is also changed by #1474.
+- **Size:** about 80 lines
+- **Review:** Usual review.
+
+| AC  | Given                                  | When               | Then                        | Test                                 |
+| --- | -------------------------------------- | ------------------ | --------------------------- | ------------------------------------ |
+| AC1 | A period and a supplier in the address | The page is opened | Both are chosen             | TC1 keeps the filters in the address |
+| AC2 | A person without the permission        | The page is opened | Access is denied            | TC2 needs the permission             |
+| AC3 | The finished page                      | It is compared     | The picture is on the issue | TC3 matches INS-MIS                  |
