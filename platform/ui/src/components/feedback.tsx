@@ -44,11 +44,13 @@ export interface InlineAlertProps {
   onDismiss?: () => void;
 }
 
+const titleStyle = { fontWeight: 600 };
+const alertStyles = { title: titleStyle };
 /** In a narrow place the action goes under the text, so that the text keeps a readable width. */
-const alertStyles = {
+const wrappingAlertStyles = {
   root: { flexWrap: 'wrap' },
   section: { flex: '1 1 10rem' },
-  title: { fontWeight: 600 },
+  title: titleStyle,
 } as const;
 
 /**
@@ -79,6 +81,8 @@ export function InlineAlert({
     ) : (
       (actionButton ?? endSlot)
     );
+  // A dismiss control would wrap too and leave its corner, so an alert that has one stays on one line.
+  const isWrapping = actionSlot !== null && onDismiss === undefined;
   return (
     <Alert
       type={tone}
@@ -86,7 +90,7 @@ export function InlineAlert({
       role={tone === 'error' ? 'alert' : 'status'}
       title={title}
       description={description}
-      styles={alertStyles}
+      styles={isWrapping ? wrappingAlertStyles : alertStyles}
       action={actionSlot}
       closable={onDismiss ? { onClose: onDismiss } : false}
     />

@@ -55,16 +55,27 @@ describe('InlineAlert', () => {
 });
 
 describe('InlineAlert in a narrow place', () => {
-  // jsdom has no layout, so this checks the rule that lets a browser wrap the action.
+  // jsdom has no layout, so these check the rules that let a browser wrap the action.
+  const action = { label: 'Open', onClick: () => undefined };
+
   it('#1955 TC1 puts the action under the text in a narrow place', () => {
+    wrap(<InlineAlert tone="warning" title="One pallet is on hold" action={action} />);
+    expect(screen.getByRole('status')).toHaveStyle({ flexWrap: 'wrap' });
+    expect(screen.getByText('One pallet is on hold').parentElement).toHaveStyle({
+      flexBasis: '10rem',
+    });
+  });
+
+  it('#1955 keeps the dismiss control in its corner', () => {
     wrap(
       <InlineAlert
         tone="warning"
         title="One pallet is on hold"
-        action={{ label: 'Open', onClick: () => undefined }}
+        action={action}
+        onDismiss={() => undefined}
       />,
     );
-    expect(screen.getByRole('status')).toHaveStyle({ flexWrap: 'wrap' });
+    expect(screen.getByRole('status')).not.toHaveStyle({ flexWrap: 'wrap' });
   });
 });
 
