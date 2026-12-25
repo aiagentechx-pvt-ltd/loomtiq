@@ -7,7 +7,7 @@ import { currentNotices } from './notice.js';
 import { organization } from './schema.js';
 
 /** The application whose notices the sign-in page shows. */
-const WEB_APPLICATION = 'web';
+export const WEB_APPLICATION = 'web';
 
 /** Matches no organisation, so an unknown host does the same reads as a known one. */
 const NO_ORGANISATION = '00000000-0000-0000-0000-000000000000';

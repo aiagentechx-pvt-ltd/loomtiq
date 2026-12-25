@@ -4,7 +4,7 @@ import type { InventoryReadPorts } from './read-deps';
 
 export async function unitCodesOf(
   tx: AppDatabase,
-  ports: InventoryReadPorts,
+  ports: Pick<InventoryReadPorts, 'unitCodes'>,
   rows: readonly { baseUnitId: string }[],
 ) {
   return ports.unitCodes(tx, [...new Set(rows.map((row) => row.baseUnitId))]);

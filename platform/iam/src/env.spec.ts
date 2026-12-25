@@ -109,6 +109,27 @@ describe('loadEnv', () => {
     );
   });
 
+  it('#1412 TC7 reads the headline accent, the chips text and the document icon', () => {
+    const brand = {
+      headline: 'From dock to floor,',
+      headlineAccent: 'one thread.',
+      steps: [{ icon: 'document' as const, name: 'Notice', caption: 'Sent ahead' }],
+      chipsLabel: 'Built for plants in',
+      chips: ['North'],
+    };
+    expect(
+      loadEnv({ ...base, IAM_SIGN_IN_BRAND: JSON.stringify(brand) }).IAM_SIGN_IN_BRAND,
+    ).toEqual(brand);
+  });
+
+  it('#1412 TC7 refuses markup in the headline accent and the chips text', () => {
+    for (const field of ['headlineAccent', 'chipsLabel']) {
+      expect(() =>
+        loadEnv({ ...base, IAM_SIGN_IN_BRAND: JSON.stringify({ [field]: '<b>x</b>' }) }),
+      ).toThrow(new RegExp(field));
+    }
+  });
+
   it('trusts no proxy by default and reads the number of hops when set', () => {
     expect(loadEnv(base).IAM_TRUSTED_PROXY_HOPS).toBe(0);
     expect(loadEnv({ ...base, IAM_TRUSTED_PROXY_HOPS: '1' }).IAM_TRUSTED_PROXY_HOPS).toBe(1);

@@ -78,7 +78,7 @@ describe('allocation of stock that expires', () => {
   it('#1548 TC4 skips stock that expires before the day it is needed', async () => {
     const itemId = await seedLotTrackedItem();
     const validToday = await receiveInLot({ itemId, code: 'L1', expiryDate: '2027-01-15' });
-    const { lineIds } = await raise([{ itemId, value: '10' }], '2027-02-01');
+    const { lineIds } = await raise([{ itemId, value: '10' }], null, '2027-02-01');
 
     const proposal = await propose(lineIds);
 
@@ -92,7 +92,7 @@ describe('allocation of stock that expires', () => {
     const itemId = await seedLotTrackedItem();
     const expired = await receiveInLot({ itemId, code: 'L1', expiryDate: YESTERDAY });
     const lastDay = await receiveInLot({ itemId, code: 'L2', expiryDate: TODAY });
-    const { lineIds } = await raise([{ itemId, value: '20' }], '2026-12-15');
+    const { lineIds } = await raise([{ itemId, value: '20' }]);
 
     const proposal = await propose(lineIds);
 

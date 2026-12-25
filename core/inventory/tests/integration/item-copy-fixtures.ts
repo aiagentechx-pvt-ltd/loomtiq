@@ -16,6 +16,7 @@ export function sampleItem(overrides: Partial<ItemData> = {}): ItemData {
     baseUnitId: overrides.baseUnitId ?? uuidv7(),
     baseDecimals: overrides.baseDecimals ?? 0,
     roundMode: overrides.roundMode ?? 'half-up',
+    itemClass: overrides.itemClass ?? null,
     active: overrides.active ?? true,
     version: overrides.version ?? 1,
     createdAt: overrides.createdAt ?? stamp.createdAt,
