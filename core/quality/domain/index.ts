@@ -14,6 +14,7 @@ export {
   characteristicLimitsParamsSchema,
   type CharacteristicLimitsParams,
 } from './scoring/characteristic-limits-params';
+export { convertsTo } from './scoring/characteristic-figure';
 export {
   MissingCharacteristicsError,
   type JsonValue,
