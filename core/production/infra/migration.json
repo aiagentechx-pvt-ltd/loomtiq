@@ -1,4 +1,5 @@
 {
   "module": "production",
-  "schema": "production"
+  "schema": "production",
+  "appendOnlyTables": ["production_order_status_event"]
 }

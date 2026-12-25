@@ -1,6 +1,5 @@
 import { sql, type SQL } from 'drizzle-orm';
-import { inventoryCommandLimits, inventoryReadLimits } from '@loomtiq/contracts';
-import { MAX_STAGE_LENGTH } from '../domain/recipe';
+import { inventoryCommandLimits, inventoryReadLimits, recipeLimits } from '@loomtiq/contracts';
 
 const UNIT_CODE_PATTERN = `^[A-Za-z0-9]{1,${inventoryReadLimits.unitCodeLength}}$`;
 const CODE_PATTERN = `^[a-z0-9_]{1,${inventoryCommandLimits.codeLength}}$`;
@@ -19,4 +18,4 @@ export const isUnitCode = (column: SQL) => sql`${column} ~ ${sql.raw(`'${UNIT_CO
 export const isCode = (column: SQL) => sql`${column} ~ ${sql.raw(`'${CODE_PATTERN}'`)}`;
 
 export const isStage = (column: SQL) =>
-  sql`char_length(${column}) between 1 and ${sql.raw(String(MAX_STAGE_LENGTH))}`;
+  sql`char_length(${column}) between 1 and ${sql.raw(String(recipeLimits.stageLength))}`;
