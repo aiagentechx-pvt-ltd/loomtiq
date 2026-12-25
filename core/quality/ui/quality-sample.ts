@@ -18,7 +18,7 @@ function sampleId(kind: number, index: number): string {
 
 const items = [
   { code: 'ITEM-100', name: 'Steel bolt M8', unit: 'PCS' },
-  { code: 'ITEM-200', name: 'Cleaning solvent', unit: 'LTR' },
+  { code: 'ITEM-200', name: 'Cleaning fluid', unit: 'LTR' },
   { code: 'ITEM-300', name: 'Cardboard carton', unit: 'KGM' },
 ] as const;
 

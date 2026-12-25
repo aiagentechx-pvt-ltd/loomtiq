@@ -466,7 +466,7 @@ Industry *processes* (not industry *data*) are code. They live in the edition, c
 | Edition | Modules |
 | --- | --- |
 | Apparel | Cutting (marker, lay, dockets, bundle generation), sewing (line plans, bundle routes), tracking (operation scans, embellishment out and back), packing (prepacks, carton build) |
-| Paints (later) | Formulas with co-products and by-products, batch QC release, tinting |
+| Paints (later) | Tinting. Recipes with co-products and by-products, production orders and batch release are core production ([ADR-0039](decisions/0039-production-orders.md)) |
 
 **The exit test for this design (milestone M5).** The paints pack and the paints acceptance suite pass with **no change to core code** other than bug fixes.
 
