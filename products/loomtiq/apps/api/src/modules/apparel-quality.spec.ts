@@ -4,7 +4,8 @@ import { z } from 'zod';
 import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { editedApparelPack } from './edited-pack-support';
-import { DEFAULT_APPAREL_PACK_ROOT, loadQualityPack } from './pack-source';
+import { DEFAULT_EDITION } from './edition';
+import { loadQualityPack } from './pack-source';
 
 function registryWithFourPoint(): ScoringRegistry {
   const registry = createScoringRegistry();
@@ -44,7 +45,7 @@ describe('#963 apparel quality pack', () => {
   it('#963 TC1 a standard carries the version of the pack it came from', () => {
     const { version } = z
       .object({ version: z.string() })
-      .parse(JSON.parse(readFileSync(join(DEFAULT_APPAREL_PACK_ROOT, 'pack.json'), 'utf8')));
+      .parse(JSON.parse(readFileSync(join(DEFAULT_EDITION.industry.root, 'pack.json'), 'utf8')));
 
     const pack = loadQualityPack(registryWithFourPoint());
 
