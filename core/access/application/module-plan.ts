@@ -24,7 +24,7 @@ export const OPERATIONS_MODULES: readonly string[] = [
   'labelling',
   'integration',
 ];
-export const PRODUCTION_MODULES: readonly string[] = ['production'];
+const PRODUCTION_MODULES: readonly string[] = ['production'];
 
 /**
  * A module that is not named above is an operational one, so a new module is behind the paid
