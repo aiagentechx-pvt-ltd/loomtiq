@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { uuidv7 } from '@loomtiq/db';
-import { lockMaterialRequests, readMovements } from '@loomtiq/inventory';
+import { holdMaterialRequest, readMovements } from '@loomtiq/inventory';
 import { auditEntryProbe } from '@loomtiq/testing';
 import { deriveCommandId } from '@loomtiq/write';
 import { totalWith } from '../../domain';
@@ -216,16 +216,15 @@ describe('reporting the output of an order', () => {
   });
 
   it('#1509 holds the request before the order, as a store does that issues against it', async () => {
-    const requestId = await asPlanner((tx) =>
-      requestIdOfOrder(tx, { orderId, branchId: branchOf(home()) }),
-    );
+    const branchId = branchOf(home());
+    const requestId = await asPlanner((tx) => requestIdOfOrder(tx, { orderId, branchId }));
     const requestHeld = signal();
     const storeIssue = asPlanner(async (tx) => {
-      await lockMaterialRequests(tx, [requestId ?? '']);
+      await holdMaterialRequest(tx, { materialRequestId: requestId ?? '', branchId });
       requestHeld.give();
       await reachTheLock();
       // Ends in a deadlock when the report holds the order while it waits for the request.
-      await lockOrder(tx, { orderId, branchId: branchOf(home()) });
+      await lockOrder(tx, { orderId, branchId });
     });
     await requestHeld.given;
     await Promise.all([storeIssue, report(reportOf([made()]))]);
