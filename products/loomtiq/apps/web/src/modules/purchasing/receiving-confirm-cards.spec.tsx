@@ -234,10 +234,13 @@ describe('review confirm cards', () => {
     const api = newApi();
     renderReceiving(api);
     await openReview();
-    const read = Promise.withResolvers<undefined>();
+    let finishRead = () => {};
+    const readFinished = new Promise<void>((resolve) => {
+      finishRead = resolve;
+    });
     const goodsReceipt = api.goodsReceipt.bind(api);
     const readDraft = vi.spyOn(api, 'goodsReceipt').mockImplementation(async (id) => {
-      await read.promise;
+      await readFinished;
       return goodsReceipt(id);
     });
     fireEvent.change(noteField(), { target: { value: 'Two cartons were wet.' } });
@@ -248,7 +251,7 @@ describe('review confirm cards', () => {
     });
 
     expect(noteField()).toHaveAttribute('readonly');
-    read.resolve(undefined);
+    finishRead();
     await waitFor(() => {
       expect(noteField()).not.toHaveAttribute('readonly');
     });
