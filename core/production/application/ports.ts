@@ -143,8 +143,15 @@ interface CrossModuleCall<Command> {
   readonly command: Command;
 }
 
+/** The lot that an output went into. */
+export interface LotOfOutput {
+  readonly itemId: string;
+  readonly variantId: string | null;
+  readonly lotCode: string;
+}
+
 /** A stock key that is held until its inspection. */
-export interface UninspectedStock {
+export interface UninspectedStock extends LotOfOutput {
   readonly stockKeyId: string;
   /** Null for loose stock. */
   readonly handlingUnitCode: string | null;
@@ -228,17 +235,14 @@ export interface ProductionPorts {
     itemIds: readonly string[],
   ) => Promise<ReadonlySet<string>>;
   /**
-   * What is held of a lot until its inspection and is in no open request: after quality asked to
-   * adjust the lot, all of it. A report adds it to the inspection it opens.
+   * What is held of these lots with the reason `awaiting_qc` and is in no open request: after quality
+   * asked to adjust a lot, all of it. A report adds it to the inspection it opens. Stock that is held
+   * for another reason stays out, or the release of the inspection would free it too. Stock that was
+   * moved since its request opened is still in that request.
    */
-  readonly uninspectedStockOfLot?: (
+  readonly uninspectedStockOfLots?: (
     tx: AppDatabase,
-    lot: {
-      readonly branchId: string;
-      readonly itemId: string;
-      readonly variantId: string | null;
-      readonly lotCode: string;
-    },
+    asked: { readonly branchId: string; readonly lots: readonly LotOfOutput[] },
   ) => Promise<readonly UninspectedStock[]>;
   /** Quality's own request. It takes a number of the company. */
   readonly createInspectionRequest?: (

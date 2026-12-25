@@ -4,7 +4,7 @@ import { deriveCommandId, WriteError, type CommandSession } from '@loomtiq/write
 import { inspectionGroups, totalWith } from '../domain';
 import type { OrderOutputRow, OrderRow } from '../infra/order-repository';
 import { documentOf, ORDER_DOCUMENT_TYPE } from './held-order';
-import type { ProductionPorts, UninspectedStock } from './ports';
+import type { LotOfOutput, ProductionPorts, UninspectedStock } from './ports';
 import { RefusalAtFields, refuseField, requirePort } from './refusal';
 
 /** The type of a place where stock waits for its inspection. */
@@ -53,9 +53,7 @@ export async function assertQualityPlaces(
 }
 
 /** Stock that waits for an inspection, with all that its stock key holds. */
-interface StockToInspect extends UninspectedStock {
-  readonly itemId: string;
-  readonly variantId: string | null;
+interface StockToInspect extends Omit<UninspectedStock, 'lotCode'> {
   /** Null for an item without lots. */
   readonly lotCode: string | null;
   /** The line of the report that brings it to an inspection. */
@@ -63,6 +61,10 @@ interface StockToInspect extends UninspectedStock {
   /** False for stock of an adjusted lot that lay there before the report. */
   readonly isReported: boolean;
 }
+
+/** Lot codes may hold any character, so the three are kept apart by their JSON. */
+const lotKey = ({ itemId, variantId, lotCode }: LotOfOutput) =>
+  JSON.stringify([itemId, variantId, lotCode]);
 
 /** What the report posted. Its stock keys can hold more: after an adjustment the earlier part is still there, and only a request for all of it can release it. */
 async function reportedStock(
@@ -91,20 +93,35 @@ async function restOfLots(
   { branchId, ports }: InspectOptions,
   reported: readonly StockToInspect[],
 ): Promise<StockToInspect[]> {
-  const readUninspected = requirePort(ports.uninspectedStockOfLot, 'uninspectedStockOfLot');
-  const seen = new Set(reported.map(({ stockKeyId }) => stockKeyId));
-  const rest: StockToInspect[] = [];
+  const lots = new Map<string, LotOfOutput & Pick<StockToInspect, 'line'>>();
   for (const { itemId, variantId, lotCode, line } of reported) {
-    if (lotCode === null) {
-      continue;
+    if (lotCode !== null) {
+      const lot = { itemId, variantId, lotCode, line };
+      lots.set(lotKey(lot), lots.get(lotKey(lot)) ?? lot);
     }
-    const lot = { itemId, variantId, lotCode };
-    const found = await readUninspected(tx, { branchId, ...lot });
-    const unseen = found.filter(({ stockKeyId }) => !seen.has(stockKeyId));
-    unseen.forEach(({ stockKeyId }) => seen.add(stockKeyId));
-    rest.push(...unseen.map((stock) => ({ ...stock, ...lot, line, isReported: false })));
   }
-  return rest;
+  if (lots.size === 0) {
+    return [];
+  }
+  const readUninspected = requirePort(ports.uninspectedStockOfLots, 'uninspectedStockOfLots');
+  const found = await readUninspected(tx, {
+    branchId,
+    lots: [...lots.values()].map(({ itemId, variantId, lotCode }) => ({
+      itemId,
+      variantId,
+      lotCode,
+    })),
+  });
+  const reportedKeys = new Set(reported.map(({ stockKeyId }) => stockKeyId));
+  return found
+    .filter(({ stockKeyId }) => !reportedKeys.has(stockKeyId))
+    .map((stock) => {
+      const lot = lots.get(lotKey(stock));
+      if (lot === undefined) {
+        throw new Error(`Stock ${stock.stockKeyId} is of a lot that was not asked for.`);
+      }
+      return { ...stock, line: lot.line, isReported: false };
+    });
 }
 
 type StockGroup = ReturnType<typeof inspectionGroups<StockToInspect>>[number];

@@ -20,6 +20,7 @@ import {
   permissions as qualityPermissions,
   type QualityPorts,
 } from '@loomtiq/quality';
+import type { LotOfOutput } from '../../application/ports';
 import type { ProductionPorts } from '../../index';
 import {
   createPlace,
@@ -37,6 +38,8 @@ import { home } from './recipe-fixture';
 
 catalogue.register(qualityPermissions);
 export const REQUEST_KEY = 'quality.request.save';
+/** The reason of stock that waits for quality. Stock on hold for another reason is not its concern. */
+const AWAITING_INSPECTION = 'awaiting_qc';
 const QUALITY_KEYS = qualityPermissions.map(permissionKey);
 
 /** The stock keys of the requests that quality has not decided. Several requests can name one key, one after the other. */
@@ -60,7 +63,7 @@ async function keysUnderInspection(
 
 /**
  * Inventory and quality with their own commands, wired as a host does, with a store and two quality
- * places. The items in `toInspect` need an inspection. `opened` lists the requests production asked for.
+ * places. The items in `toInspect` need an inspection. `opened` lists the requests that production asked for, and `asked` the lots it asked about.
  */
 export async function wiredToQuality(toInspect: readonly string[]) {
   const wired = await wiredToInventory();
@@ -74,6 +77,7 @@ export async function wiredToQuality(toInspect: readonly string[]) {
     [otherQualityId, 'quality'],
   ]);
   const opened: CreateInspectionRequestInput[] = [];
+  const asked: (readonly LotOfOutput[])[] = [];
   const { lookupItems, lookupVariants, lookupPlaces } = wired.ports;
   const qualityPorts = {
     lookupItems,
@@ -95,23 +99,29 @@ export async function wiredToQuality(toInspect: readonly string[]) {
       return new Map([...known, ...others]);
     },
     itemsToInspect: async (_tx, ids) => new Set(ids.filter((id) => toInspect.includes(id))),
-    uninspectedStockOfLot: async (tx, lot) => {
+    uninspectedStockOfLots: async (tx, { lots }) => {
+      asked.push(lots);
       const covered = await keysUnderInspection(tx, opened);
       const { rows } = await readStock(inventoryReader(), readPorts, {});
-      return rows
-        .filter(
-          ({ item, variant, lot: found, status, stockKeyId }) =>
-            item.id === lot.itemId &&
-            (variant?.id ?? null) === lot.variantId &&
-            found?.code === lot.lotCode &&
-            status === 'quality_hold' &&
-            !covered.has(stockKeyId),
-        )
-        .map(({ stockKeyId, handlingUnit, onHand }) => ({
-          stockKeyId,
-          handlingUnitCode: handlingUnit?.code ?? null,
-          onHand,
-        }));
+      const waiting = rows.filter(
+        ({ statusReason, stockKeyId }) =>
+          statusReason === AWAITING_INSPECTION && !covered.has(stockKeyId),
+      );
+      return lots.flatMap((lot) =>
+        waiting
+          .filter(
+            ({ item, variant, lot: found }) =>
+              item.id === lot.itemId &&
+              (variant?.id ?? null) === lot.variantId &&
+              found?.code === lot.lotCode,
+          )
+          .map(({ stockKeyId, handlingUnit, onHand }) => ({
+            ...lot,
+            stockKeyId,
+            handlingUnitCode: handlingUnit?.code ?? null,
+            onHand,
+          })),
+      );
     },
     createInspectionRequest: ({ executeNested, branchId, companyId, command }) => {
       opened.push(command);
@@ -121,7 +131,7 @@ export async function wiredToQuality(toInspect: readonly string[]) {
       );
     },
   };
-  return { ...wired, ports, storeId, qualityId, otherQualityId, opened };
+  return { ...wired, ports, storeId, qualityId, otherQualityId, opened, asked };
 }
 
 /** Every inspection request quality has, oldest first, with its quantity as people write it. */
