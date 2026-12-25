@@ -2,12 +2,11 @@ import { MainAside, Stack } from '@loomtiq/ui/form';
 import { greetingKey, PageFrame, useMessages, type Crumb } from '@loomtiq/ui/shell';
 import { HomeScanBox, type HomeScanBoxProps } from './home-scan-box';
 import { HomeWorkTiles } from './home-work-tiles';
-import { NextUpCard } from './home-slot-cards';
 import type { InventoryReadApi } from './inventory-read-api';
-import type { MaterialRequestApi } from './material-request-api';
+import { NextUpCard } from './next-up-card';
 import { StockByStateCard } from './stock-by-state-card';
 import type { StockCountApi } from './stock-count-api';
-import { useHomeWork } from './use-home-work';
+import { useHomeWork, type HomeRequestReads } from './use-home-work';
 import { WatchOutCard } from './watch-out-card';
 
 const crumbs: Crumb[] = [{ labelKey: 'nav.inventory' }, { labelKey: 'nav.inventory.home' }];
@@ -24,17 +23,19 @@ export interface StorekeeperHomeProps {
   personName?: string;
   /** Called by the Waiting for put-away tile; without it the tile is not a button. */
   onOpenPutAway?: () => void;
-  /** Reads the Ready to issue tile; without it the tile says it needs access to material requests. */
-  requests?: Pick<MaterialRequestApi, 'boardSummary'>;
+  /** Reads the Ready to issue tile and the requests of Next up; without it both say they need access to material requests. */
+  requests?: HomeRequestReads;
   /** Called by the Ready to issue tile; without it the tile is not a button. */
   onOpenAllocation?: () => void;
+  /** Called by Start pick on a request with stock held for it; without it the button is not drawn. */
+  onStartPick?: (materialRequestId: string) => void;
   /** Reads the Open counts tile; without it the tile says it needs access to stock counts. */
   counts?: Pick<StockCountApi, 'counts'>;
   /** Called by the Open counts tile; without it the tile is not a button. */
   onOpenCounts?: () => void;
 }
 
-/** The four task tiles, then the task slot and the alerts beside the branch's stock by state. Reads only. */
+/** The four task tiles, then the next work and the alerts beside the branch's stock by state. Reads only. */
 export function StorekeeperHome({
   api,
   onOpenState,
@@ -42,6 +43,7 @@ export function StorekeeperHome({
   onOpenStock,
   personName,
   requests,
+  onStartPick,
   counts,
   ...openers
 }: StorekeeperHomeProps) {
@@ -58,7 +60,14 @@ export function StorekeeperHome({
     >
       <HomeWorkTiles work={work} {...openers} />
       <MainAside
-        main={<NextUpCard />}
+        main={
+          <NextUpCard
+            work={work}
+            onStartPick={onStartPick}
+            onOpenPutAway={openers.onOpenPutAway}
+            onOpenCounts={openers.onOpenCounts}
+          />
+        }
         aside={
           <Stack>
             <WatchOutCard
