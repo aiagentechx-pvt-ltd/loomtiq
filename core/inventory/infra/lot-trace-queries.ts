@@ -59,8 +59,9 @@ export async function findProductionEnds(tx: AppDatabase): Promise<ProductionEnd
 }
 
 /**
- * A reversed report made and consumed nothing. The reversal itself is never read here: its type is
- * not `production`, and its lines go into the output place, not out of it.
+ * Leaves out a movement that was reversed, but not the reversal itself. The lot trace never meets
+ * one: its type is not `production`, and its lines go into the output place, not out of it. A query
+ * over other movements asks for `reversal_of` to be null too.
  */
 export function isNotReversed(tx: AppDatabase): SQL {
   const reversal = alias(movement, 'reversal');
