@@ -22,16 +22,29 @@ export const qualityMessages = {
   reasonTooLong: `A reason is at most ${qualityLimits.reasonLength} characters.`,
   version: 'The version is a whole number from 1.',
   sourceDocumentRequired: 'A request from a goods receipt names its document.',
+  productionDocumentRequired: 'A request from production output names its production document.',
   stockKeyAndStockKeys: 'Name one stock key or a list of stock keys, not both.',
   stockKeysRepeat: 'A stock key appears once in a request.',
   stockKeyUnitDiffers: 'A stock key is in the unit of the lot.',
+  stockKeyLotMissing: 'State the lot of every stock key, or of none.',
+  stockKeysShareAnotherLot: 'All the stock keys are of one lot. Name that lot.',
+  stockKeysOfSeveralLots: 'The stock keys are of several lots. Do not name one of them for all.',
   receiptFilterIncomplete: "Give the receipt's module, type and id together.",
 } as const;
 
 /** incoming: new material. retest: material inspected again. ad_hoc: someone asked. */
 export const inspectionKinds = ['incoming', 'retest', 'ad_hoc'] as const;
-/** A daily retest-date job would be a fourth source; it is added when a task needs it. */
-export const inspectionSources = ['goods_receipt', 'manual', 'import'] as const;
+/**
+ * production_output: what a production order made (ADR-0039 D6). A daily retest-date job would be
+ * one more source; it is added when a task needs it.
+ */
+export const inspectionSources = [
+  'goods_receipt',
+  'manual',
+  'import',
+  'production_output',
+] as const;
+const PRODUCTION_MODULE = 'production';
 export const inspectionRequestStates = [
   'needs_standard',
   'requested',
@@ -74,6 +87,8 @@ export const inspectionLotSchema = z.object({
 export const requestStockKeySchema = z.object({
   stockKeyId: reference,
   handlingUnitCode: reference,
+  /** The lot of this unit's stock. Absent when its item is not tracked by lot. */
+  lotCode: reference.optional(),
   /** In the lot's unit. The keys add up to the lot quantity; the command checks that with exact decimals. */
   quantity: positiveQuantity,
 });
@@ -88,6 +103,42 @@ export const qualityStockKeyErrors = {
     message: 'This stock is already under inspection by another request.',
   },
 } as const;
+
+/**
+ * The stock keys state a lot each or none does. When they share one lot, the request names it. When
+ * they are of several, the request's own lot code is none of them: a receipt's number and line.
+ */
+function checkStockKeyLots(
+  command: {
+    lot: { lotCode: string };
+    stockKeys: readonly z.infer<typeof requestStockKeySchema>[];
+  },
+  context: z.RefinementCtx,
+): void {
+  const lotCodes = new Set(command.stockKeys.flatMap((key) => key.lotCode ?? []));
+  if (lotCodes.size === 0) {
+    return;
+  }
+  command.stockKeys.forEach((key, index) => {
+    if (key.lotCode === undefined) {
+      context.addIssue({
+        code: 'custom',
+        message: qualityMessages.stockKeyLotMissing,
+        path: ['stockKeys', index, 'lotCode'],
+      });
+    }
+  });
+  const isOneLot = lotCodes.size === 1;
+  if (lotCodes.has(command.lot.lotCode) !== isOneLot) {
+    context.addIssue({
+      code: 'custom',
+      message: isOneLot
+        ? qualityMessages.stockKeysShareAnotherLot
+        : qualityMessages.stockKeysOfSeveralLots,
+      path: ['lot', 'lotCode'],
+    });
+  }
+}
 
 export const createInspectionRequestSchema = z
   .object({
@@ -121,6 +172,12 @@ export const createInspectionRequestSchema = z
     message: qualityMessages.sourceDocumentRequired,
     path: ['sourceDocument'],
   })
+  .refine(
+    (command) =>
+      command.source !== 'production_output' ||
+      command.sourceDocument?.module === PRODUCTION_MODULE,
+    { message: qualityMessages.productionDocumentRequired, path: ['sourceDocument'] },
+  )
   .superRefine((command, context) => {
     if (command.stockKeys.length > 0 && command.stockKeyId !== null) {
       context.addIssue({
@@ -129,6 +186,7 @@ export const createInspectionRequestSchema = z
         path: ['stockKeys'],
       });
     }
+    checkStockKeyLots(command, context);
     const seenKeys = new Set<string>();
     command.stockKeys.forEach((key, index) => {
       if (seenKeys.has(key.stockKeyId)) {
@@ -225,6 +283,13 @@ export const requestReceiptResultSchema = z.object({
 
 export type RequestReceiptResult = z.infer<typeof requestReceiptResultSchema>;
 
+/** One lot of a request that covers several, with the handling units that hold it. */
+const requestLotSchema = z.object({
+  code: z.string(),
+  quantity: quantitySchema,
+  handlingUnitCodes: z.array(z.string()).min(1),
+});
+
 export const worklistRowSchema = z.object({
   requestId: id,
   number: z.string(),
@@ -237,6 +302,12 @@ export const worklistRowSchema = z.object({
   variant: variantRef.nullable(),
   supplier: namedRef.nullable(),
   lot: z.object({ code: z.string(), quantity: quantitySchema }),
+  /**
+   * Every lot the request covers, when there are several; `lot.code` is then a reference to the
+   * source, not a lot. Absent for one lot, for an item not tracked by lot, and for a request made
+   * before lots were stated.
+   */
+  lots: z.array(requestLotSchema).min(2).optional(),
   dueDate: z.iso.date().nullable(),
   /** Decided by the server from the branch business date. */
   isOverdue: z.boolean(),
@@ -264,10 +335,10 @@ export const worklistRowSchema = z.object({
     .optional(),
   /**
    * The receipt-level result of this request's source, or null when none is recorded.
-   * Absent on a worklist row that did not load it. A manual or import request has none.
+   * Absent on a worklist row that did not load it. Only a goods receipt request has one.
    */
   receiptResult: requestReceiptResultSchema.nullable().optional(),
-  /** The receipt this request belongs to. Absent for a manual or import request. */
+  /** The receipt this request belongs to. Absent unless the source is a goods receipt. */
   receipt: receiptRefSchema.optional(),
   /** When the lot result was stored. Null unless the request is awaiting a decision. Absent from an older server. */
   decisionWaitingSince: z.iso.datetime().nullable().optional(),

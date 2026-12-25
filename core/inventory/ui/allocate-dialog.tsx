@@ -1,4 +1,4 @@
-import type { AllocationBoardRow } from '@loomtiq/contracts';
+import type { AllocationBoardRow, AllocationProposal } from '@loomtiq/contracts';
 import { parseDecimal } from '@loomtiq/decimal';
 import { ErrorState, FormDialog, InlineAlert, LoadingState, quantityText } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
@@ -14,7 +14,17 @@ export interface AllocateDialogProps {
   onAllocated: () => void;
 }
 
-/** What will be held for each line and from which place, and what stock cannot cover. */
+/**
+ * Free stock passed over for its expiry date. Only this reason is shown: it is the one that leaves a
+ * line short beside stock the storekeeper can see. Stock another line holds has nothing free left.
+ */
+function freeStockExpiredByNeed(line: AllocationProposal['lines'][number]) {
+  return line.skipped.filter(
+    ({ reason, quantity }) => reason === 'expired' && !parseDecimal(quantity.value).isZero(),
+  );
+}
+
+/** What will be held for each line and from which place, what expires too soon, and what is short. */
 export function AllocateDialog({ api, rows, onClose, onAllocated }: AllocateDialogProps) {
   const t = useMessages();
   const { proposal, failure, isBusy, confirm } = useAllocate({
@@ -50,6 +60,14 @@ export function AllocateDialog({ api, rows, onClose, onAllocated }: AllocateDial
                       {t('inventory.allocate.hold', {
                         quantity: quantityText(taken.quantity),
                         location: taken.location.code,
+                      })}
+                    </li>
+                  ))}
+                  {freeStockExpiredByNeed(line).map((expired) => (
+                    <li key={expired.stockKeyId}>
+                      {t('inventory.allocate.skipped.expired', {
+                        quantity: quantityText(expired.quantity),
+                        location: expired.location.code,
                       })}
                     </li>
                   ))}

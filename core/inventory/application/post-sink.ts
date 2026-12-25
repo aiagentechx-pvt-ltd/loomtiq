@@ -28,6 +28,7 @@ import {
 } from './move-stock';
 import type { InventoryPorts } from './ports';
 import type { PostingLookups } from './posting-lookups';
+import { refuseExpiredStock, type RefusalName } from './refuse-expired-stock';
 
 /** Shared body for scrap, general issue, ship and adjustment. */
 export interface SinkCommand {
@@ -54,6 +55,9 @@ const sinkOfType: Record<string, VirtualLocationType> = {
   ship: 'customer',
   adjustment: 'adjustment',
 };
+
+/** Sinks that use the stock up. Expired stock may still be scrapped, counted and corrected. */
+const SINKS_THAT_USE_STOCK: readonly string[] = ['issue_general', 'ship'];
 
 interface SinkLineDraft {
   readonly index: number;
@@ -218,7 +222,13 @@ type StoredSinkMove = Awaited<ReturnType<typeof storeMoveLedger>>;
 export async function postSinkLines(
   session: SinkSession,
   context: SinkContext,
-  options: { type: string; command: SinkCommand; lookups: PostingLookups },
+  options: {
+    type: string;
+    command: SinkCommand;
+    lookups: PostingLookups;
+    /** How a refusal names expired stock of a line. Left out, by the line's stock key. */
+    nameOfLine?: (index: number) => RefusalName;
+  },
 ): Promise<StoredSinkMove> {
   const type = movementTypeOf(options.type);
   const sinkLocationType = sinkTypeOf(options.type);
@@ -235,6 +245,14 @@ export async function postSinkLines(
       placed: { line, index, sinkLocationId, sinkLocationType, lookups },
     }),
   );
+  if (SINKS_THAT_USE_STOCK.includes(options.type)) {
+    const nameOfLine = options.nameOfLine ?? ((index) => ({ field: `lines.${index}.stockKeyId` }));
+    const used = drafts.map(({ index, sinkDimensions }) => ({
+      ...nameOfLine(index),
+      lotId: sinkDimensions.lotId,
+    }));
+    await refuseExpiredStock(session, context, used);
+  }
   const trees = await lockAndReadUnitContents(session.tx, unitsAddedTo(drafts));
   const prepared = await finishSinkLines(session, drafts);
   refuseMovesIntoUnitsElsewhereOrFull(

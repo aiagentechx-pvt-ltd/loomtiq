@@ -36,6 +36,7 @@ import {
 } from './post-placement';
 import { refuseZoneMismatches } from './place-rules';
 import { loadPostingLookups, type PostingLookups } from './posting-lookups';
+import { refuseExpiredIntoProduction, type RefusalName } from './refuse-expired-stock';
 
 const UNIT_NOT_FOUND = 'The handling unit was not found.';
 export const UNITS_CHANGED = 'The handling units changed while this move waited. Try again.';
@@ -179,6 +180,25 @@ function toPlaceFieldOf(moving: readonly MovingKey[], draft: MoveLineDraft): str
   return `lines.${movingAt(moving, draft.index).lineIndex}.toLocationId`;
 }
 
+/** How a refusal names the content key at `index`: by the unit its command line names. */
+export function namedUnitOf<Line extends UnitNamedByLine>(
+  trees: UnitTrees,
+  moving: readonly MovingKey<Line>[],
+  index: number,
+): Required<RefusalName> {
+  const { line, lineIndex } = movingAt(moving, index);
+  const unitCode = trees.units.get(line.handlingUnitId)?.code ?? line.handlingUnitId;
+  return { field: `lines.${lineIndex}.handlingUnitId`, unitCode };
+}
+
+function draftsNamedByUnit(
+  trees: UnitTrees,
+  moving: readonly MovingKey[],
+  drafts: readonly MoveLineDraft[],
+) {
+  return drafts.map((draft) => ({ ...namedUnitOf(trees, moving, draft.index), draft }));
+}
+
 /** A named unit whose parent stays behind; a unit moving with an ancestor was refused. */
 export function unitsLeavingParents(
   trees: UnitTrees,
@@ -247,6 +267,8 @@ export async function postHandlingUnitMove(
     sourceDocumentType: source?.type ?? null,
   };
   const drafts = moving.map((key, index) => moveDraft(checks, key, index));
+  const namedDrafts = draftsNamedByUnit(trees, moving, drafts);
+  await refuseExpiredIntoProduction(session, context, { lookups, drafts: namedDrafts });
   await refuseZoneMismatches(tx, {
     branchId: context.branchId,
     ports: context.ports,
