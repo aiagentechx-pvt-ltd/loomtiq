@@ -39,9 +39,12 @@ interface DispenseOptions {
 type DispenseSession = CommandSession<DispenseCommand>;
 
 /** How inventory's commands name the stock they take. */
-const INVENTORY_STOCK_FIELD = /^(lines|consumed|movedKeys)\b/;
+const INVENTORY_STOCK_FIELD = /^(lines|consumed)\b/;
 
-/** Where the dispensing has what inventory refused: how much, or else which stock. */
+/**
+ * The field of this request for one that inventory refused. A dispensing names one stock and one
+ * quantity, so the line numbers of inventory say nothing to the person. Other fields keep their name.
+ */
 function requestField(field: string): string {
   if (!INVENTORY_STOCK_FIELD.test(field)) {
     return field;

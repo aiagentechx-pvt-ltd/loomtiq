@@ -214,10 +214,11 @@ describe('dispensing loose stock that is still in the store', () => {
     await expectNothingPosted();
   });
 
-  it('#1929 TC1 shows at the quantity that the store has no more, and takes back the issue against the request', async () => {
+  it('#1929 TC1 TC4 shows at the quantity that the store has no more, and takes back the issue against the request', async () => {
     const { take } = await orderWithStockInStore({ value: '100', isHeld: true });
     expect(await refusalOf(dispense(take('100.5')))).toMatchObject({
-      fields: [{ field: 'quantity' }],
+      code: 'WRITE-001',
+      fields: [{ field: 'quantity', message: expect.stringContaining('unreserved') }],
     });
     await expectNothingPosted('100');
   });
