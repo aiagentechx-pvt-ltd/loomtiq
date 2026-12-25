@@ -1,0 +1,147 @@
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import axe from 'axe-core';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { captureErrors } from '@loomtiq/contracts';
+import {
+  CharacteristicCaptureScreen,
+  characteristicLimitsSample,
+  MemoryInspectionApi,
+} from '@loomtiq/quality/ui';
+import { newCommandId } from '@loomtiq/ui/form';
+import { UiKitProvider } from '@loomtiq/ui/shell';
+
+const requestId = '0199b2a0-7c31-7abc-8def-010000000001';
+
+afterEach(cleanup);
+
+async function startedApi(): Promise<MemoryInspectionApi> {
+  const api = new MemoryInspectionApi(characteristicLimitsSample);
+  await api.startInspection({
+    commandId: newCommandId(),
+    businessDate: '2026-12-01',
+    requestId,
+    expectedRequestVersion: 1,
+    standardCode: 'standard_a',
+  });
+  return api;
+}
+
+function renderScreen(api: MemoryInspectionApi, canCapture = true) {
+  return render(
+    <UiKitProvider timeZone="UTC" colorScheme="light">
+      <CharacteristicCaptureScreen api={api} requestId={requestId} canCapture={canCapture} />
+    </UiKitProvider>,
+  );
+}
+
+const valueOf = (label: string) => screen.findByRole('textbox', { name: new RegExp(`^${label}`) });
+
+async function save(label: string, value: string) {
+  const box = await valueOf(label);
+  await userEvent.clear(box);
+  await userEvent.type(box, value);
+  await userEvent.click(screen.getByRole('button', { name: `Save ${label}` }));
+}
+
+async function recordBoth(length: string) {
+  await save('Length', length);
+  await screen.findByRole('button', { name: 'Void Length' });
+  await save('Mass', '4');
+  await screen.findByRole('button', { name: 'Void Mass' });
+}
+
+describe('characteristic capture screen', () => {
+  it("#1418 TC1 shows a row per characteristic of each unit, in the characteristic's own unit", async () => {
+    renderScreen(await startedApi());
+    for (const unitName of ['Unit 1', 'Unit 2']) {
+      await userEvent.click(await screen.findByRole('button', { name: unitName }));
+      expect(await screen.findByRole('heading', { name: new RegExp(unitName) })).toBeVisible();
+      expect(await valueOf('Length')).toHaveValue('');
+      expect(await valueOf('Mass')).toHaveValue('');
+      expect(document.querySelector('input[name="length-unit"]')).toHaveValue('MTR');
+      expect(document.querySelector('input[name="mass-unit"]')).toHaveValue('KGM');
+    }
+  });
+
+  it('#1418 TC2 sends the value and the chosen unit as typed', async () => {
+    const api = await startedApi();
+    const recordResult = vi.spyOn(api, 'recordResult');
+    renderScreen(api);
+    await valueOf('Length');
+    await userEvent.click(screen.getByRole('combobox', { name: 'Unit for Length' }));
+    await userEvent.click(await screen.findByTitle('cm'));
+    await save('Length', '12.5');
+    await waitFor(() => expect(recordResult).toHaveBeenCalledOnce());
+    expect(recordResult.mock.calls[0]?.[0]).toMatchObject({
+      characteristicCode: 'length',
+      value: { value: '12.5', unit: 'CMT' },
+    });
+  });
+
+  it("#1418 TC3 shows the server's refusal in the row and keeps the value", async () => {
+    const api = await startedApi();
+    vi.spyOn(api, 'recordResult').mockResolvedValue({
+      ok: false,
+      failure: captureErrors.characteristicUnitInvalid,
+    });
+    renderScreen(api);
+    await save('Length', '12.5');
+    expect(await screen.findByText(captureErrors.characteristicUnitInvalid.message)).toBeVisible();
+    expect(await valueOf('Length')).toHaveValue('12.5');
+    expect(await valueOf('Length')).toHaveAccessibleDescription(
+      captureErrors.characteristicUnitInvalid.message,
+    );
+  });
+
+  it('#1418 TC4 empties the row when its value is voided with a reason', async () => {
+    const api = await startedApi();
+    const voidLine = vi.spyOn(api, 'voidLine');
+    renderScreen(api);
+    await save('Length', '12.5');
+    await userEvent.click(await screen.findByRole('button', { name: 'Void Length' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(dialog.getByRole('button', { name: 'Void reading' })).toBeDisabled();
+    await userEvent.type(dialog.getByRole('textbox', { name: /^Reason/ }), 'Typed wrong');
+    await userEvent.click(dialog.getByRole('button', { name: 'Void reading' }));
+    expect(await screen.findByRole('button', { name: 'Save Length' })).toBeInTheDocument();
+    expect(await valueOf('Length')).toHaveValue('');
+    expect(voidLine.mock.calls[0]?.[0]).toMatchObject({ reason: 'Typed wrong' });
+  });
+
+  it('#1418 TC5 shows the verdict and the figures with their limits once the unit is finished', async () => {
+    renderScreen(await startedApi());
+    await recordBoth('21');
+    await userEvent.click(screen.getByRole('button', { name: 'Finish unit' }));
+    expect(await screen.findByText('Fail')).toBeVisible();
+    expect(screen.getByText('21.0 · limit 20')).toBeVisible();
+    expect(screen.getByText('4.0')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Void Length' })).not.toBeInTheDocument();
+  });
+
+  it('#1418 TC6 only shows the values to someone who may not capture', async () => {
+    renderScreen(await startedApi(), false);
+    expect(await valueOf('Length')).toHaveAttribute('readonly');
+    expect(screen.getByRole('combobox', { name: 'Unit for Length' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Save Length' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Finish unit' })).toBeDisabled();
+  });
+
+  it('#1418 TC7 has no accessibility violations with a recorded and an empty row', async () => {
+    const { container } = renderScreen(await startedApi());
+    await save('Length', '12.5');
+    await screen.findByRole('button', { name: 'Void Length' });
+    const results = await axe.run(container, { resultTypes: ['violations'] });
+    expect(results.violations).toEqual([]);
+  });
+
+  it('#1418 says so when the standard of the inspection is no longer set up', async () => {
+    const api = await startedApi();
+    vi.spyOn(api, 'setup').mockResolvedValue({
+      ...characteristicLimitsSample.setup,
+      standards: [],
+    });
+    renderScreen(api);
+    expect(await screen.findByText(/^Standard A, version 1, is no longer set up/)).toBeVisible();
+  });
+});
