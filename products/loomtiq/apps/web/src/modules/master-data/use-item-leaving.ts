@@ -17,15 +17,16 @@ export function useItemLeaving(): {
   variant: LeavingProps;
   /** A new key closes a variant that the user has left while the form still asks. */
   variantKey: number;
+  isVariantUnsaved: boolean;
 } {
   const { setDirty: setSessionDirty } = useSession();
   // The ref answers a navigation that starts before the next render, such as the one after a save.
-  const unsaved = useRef({ form: false, variant: false });
-  const [variantUnsaved, setVariantUnsaved] = useState(false);
+  const unsaved = useRef({ isFormUnsaved: false, isVariantUnsaved: false });
+  const [isVariantUnsaved, setIsVariantUnsaved] = useState(false);
   const [variantKey, setVariantKey] = useState(0);
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
-      (unsaved.current.form || unsaved.current.variant) &&
+      (unsaved.current.isFormUnsaved || unsaved.current.isVariantUnsaved) &&
       currentLocation.pathname !== nextLocation.pathname,
   );
   const blocked = blocker.state === 'blocked';
@@ -37,30 +38,30 @@ export function useItemLeaving(): {
     [setSessionDirty],
   );
 
-  function note(change: Partial<typeof unsaved.current>) {
+  function recordUnsaved(change: Partial<typeof unsaved.current>) {
     unsaved.current = { ...unsaved.current, ...change };
-    setVariantUnsaved(unsaved.current.variant);
-    setSessionDirty(unsaved.current.form || unsaved.current.variant);
+    setIsVariantUnsaved(unsaved.current.isVariantUnsaved);
+    setSessionDirty(unsaved.current.isFormUnsaved || unsaved.current.isVariantUnsaved);
   }
   const onLeavingStay = () => blocker.reset?.();
   const leavePage = () => blocker.proceed?.();
   return {
     form: {
-      onDirtyChange: (form) => {
-        note({ form });
+      onDirtyChange: (isFormUnsaved) => {
+        recordUnsaved({ isFormUnsaved });
       },
-      leaving: blocked && !variantUnsaved,
+      leaving: blocked && !isVariantUnsaved,
       onLeavingStay,
       onLeavingLeave: leavePage,
     },
     variant: {
-      onDirtyChange: (variant) => {
-        note({ variant });
+      onDirtyChange: (isVariantDirty) => {
+        recordUnsaved({ isVariantUnsaved: isVariantDirty });
       },
-      leaving: blocked && variantUnsaved,
+      leaving: blocked && isVariantUnsaved,
       onLeavingStay,
       onLeavingLeave: () => {
-        if (unsaved.current.form) {
+        if (unsaved.current.isFormUnsaved) {
           setVariantKey((key) => key + 1);
         } else {
           leavePage();
@@ -68,5 +69,6 @@ export function useItemLeaving(): {
       },
     },
     variantKey,
+    isVariantUnsaved,
   };
 }

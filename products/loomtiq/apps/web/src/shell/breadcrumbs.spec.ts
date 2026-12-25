@@ -74,6 +74,16 @@ describe('crumbsFor', () => {
     ]);
   });
 
+  it('#1474 names the list once above a record of the same path', () => {
+    const itemRoute = webRoutes.find((route) => route.path === 'master-data/items/*');
+
+    expect(crumbsFor(itemRoute, webRoutes, everything, 'new')).toEqual([
+      { labelKey: 'nav.masterData' },
+      { labelKey: 'nav.masterData.items', href: '/master-data/items' },
+      { labelKey: 'item.new' },
+    ]);
+  });
+
   it('draws nothing for a page outside the registry', () => {
     expect(crumbsFor(undefined, webRoutes, everything, undefined)).toEqual([]);
   });

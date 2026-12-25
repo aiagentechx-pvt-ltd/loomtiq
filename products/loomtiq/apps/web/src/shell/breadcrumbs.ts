@@ -10,6 +10,17 @@ function under(path: string, parent: string): boolean {
   return path !== parent && path.startsWith(`${parent}/`);
 }
 
+/** A list and its records can be two routes of one path. The first registered one names the crumb. */
+function firstPerPath(routes: readonly WebRoute[]): WebRoute[] {
+  const byPath = new Map<string, WebRoute>();
+  for (const route of routes) {
+    if (!byPath.has(pathOf(route))) {
+      byPath.set(pathOf(route), route);
+    }
+  }
+  return [...byPath.values()];
+}
+
 function leafOf(route: WebRoute, splat: string | undefined): Crumb | null {
   if (route.crumb) {
     return route.crumb(splat ?? '');
@@ -57,12 +68,11 @@ export function crumbsFor(
     return [];
   }
   const path = pathOf(route);
-  const parents = routes
-    .filter((item) => item !== route && (under(path, pathOf(item)) || item.path === route.parent))
-    // A list and its records can be two routes of one path. The path is one crumb.
-    .filter(
-      (item, index, all) => all.findIndex((other) => pathOf(other) === pathOf(item)) === index,
-    )
+  const parents = firstPerPath(
+    routes.filter(
+      (item) => pathOf(item) !== path && (under(path, pathOf(item)) || item.path === route.parent),
+    ),
+  )
     .sort((a, b) => pathOf(a).length - pathOf(b).length)
     .map((item): Crumb => ({
       labelKey: item.title.screenKey,

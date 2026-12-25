@@ -1,11 +1,16 @@
 import type { WebRoute } from './registry';
 
+const LIST_PATH = 'master-data/items';
+const ITEM_VIEW = 'master-data.item.view';
+const ITEM_SAVE = 'master-data.item.save';
+
 // registry.ts is at its max-lines limit; the item routes are listed here.
+// `permission` passes with any action on the screen, so `alsoNeeds` names the exact ones.
 export const itemRoutes: readonly WebRoute[] = [
   {
-    path: 'master-data/items',
-    permission: 'master-data.item.view',
-    alsoNeeds: ['master-data.item.view'],
+    path: LIST_PATH,
+    permission: ITEM_VIEW,
+    alsoNeeds: [ITEM_VIEW],
     corporateOnly: true,
     nav: { group: 'master-data', link: 'items' },
     title: {
@@ -16,9 +21,10 @@ export const itemRoutes: readonly WebRoute[] = [
   },
   {
     path: 'master-data/items/*',
-    href: 'master-data/items',
-    permission: 'master-data.item.view',
-    alsoNeeds: ['master-data.item.view'],
+    href: LIST_PATH,
+    parent: LIST_PATH,
+    permission: ITEM_VIEW,
+    alsoNeeds: [ITEM_VIEW],
     corporateOnly: true,
     title: {
       moduleKey: 'nav.masterData',
@@ -30,8 +36,10 @@ export const itemRoutes: readonly WebRoute[] = [
   },
   {
     path: 'master-data/items/import',
-    permission: 'master-data.item.save',
-    alsoNeeds: ['master-data.item.save'],
+    permission: ITEM_SAVE,
+    // The template and the list it ends on need the view right.
+    alsoNeeds: [ITEM_SAVE, ITEM_VIEW],
+    parent: LIST_PATH,
     corporateOnly: true,
     title: {
       moduleKey: 'nav.masterData',

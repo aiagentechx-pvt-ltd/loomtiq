@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { httpItemApi, ItemList, ItemListActions } from '@loomtiq/master-data/ui';
-import { AccessDenied } from '@loomtiq/ui/shell';
+import { ErrorState } from '@loomtiq/ui/form';
+import { AccessDenied, useMessages } from '@loomtiq/ui/shell';
 import { useSession } from '../../session/session';
 import { PageActions } from '../../shell/layout';
 import { allows } from '../registry';
@@ -11,8 +12,9 @@ import { useUnitCatalogue } from '../unit-lookup';
 export default function ItemListPage() {
   const { menu } = useSession();
   const navigate = useNavigate();
+  const t = useMessages();
   const [api] = useState(() => httpItemApi());
-  const { state } = useUnitCatalogue();
+  const { state, retry } = useUnitCatalogue();
 
   if (!allows(menu, 'master-data.item.view')) {
     return <AccessDenied code="AUTH-005" />;
@@ -29,6 +31,13 @@ export default function ItemListPage() {
           onImport={() => void navigate('/master-data/items/import')}
         />
       </PageActions>
+      {state.kind === 'failed' ? (
+        <ErrorState
+          titleKey="list.error.load"
+          titleVars={{ Entity: t('item.field.baseUnit') }}
+          onRetry={retry}
+        />
+      ) : null}
       <ItemList
         api={api}
         // Without the units the list still reads; its unit column shows a dash.

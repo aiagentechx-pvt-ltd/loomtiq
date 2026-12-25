@@ -1,9 +1,10 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter } from 'react-router';
 import type { ScopeAssignment } from '../../session/menu';
 import {
   MemoryItemApi,
   sampleDefinitions,
+  sampleItem,
   sampleItems,
   sampleUnits,
   sampleVariant,
@@ -24,8 +25,8 @@ vi.mock('@loomtiq/master-data/ui', async (importOriginal) => ({
 
 const ITEMS_LINK = 'Master data / Items and units';
 const LIST = '/master-data/items';
-const [firstItem] = sampleItems;
-const itemPath = `${LIST}/${firstItem?.id ?? ''}`;
+const firstItem = sampleItem(1);
+const itemPath = `${LIST}/${firstItem.id}`;
 const unitRows = sampleUnits.map((unit) => ({
   ...unit,
   name: 'Kilogram',
@@ -85,6 +86,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   queryClient.clear();
   localStorage.clear();
@@ -99,7 +101,7 @@ describe('item pages', () => {
 
     openAt(LIST, viewOnly);
 
-    expect(await screen.findByText(firstItem?.code ?? '')).toBeInTheDocument();
+    expect(await screen.findByText(firstItem.code)).toBeInTheDocument();
   });
 
   it('#1474 TC1 refuses a user who may not view items, and shows no link', async () => {
@@ -117,20 +119,33 @@ describe('item pages', () => {
     cleanup();
 
     openAt(LIST, viewOnly);
-    expect(await screen.findByText(firstItem?.code ?? '')).toBeInTheDocument();
+    expect(await screen.findByText(firstItem.code)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'New item' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Import items' })).toBeNull();
   });
 
-  it('#1474 TC2 lets only a user who may edit change an item', async () => {
-    openAt(itemPath, everyRight);
-    expect(await screen.findByRole('textbox', { name: /^Name/ })).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument();
-    cleanup();
+  it('#1474 TC2 lets a user who may edit, but not save, change the item only', async () => {
+    openAt(itemPath, { actions: ['view', 'edit'] });
 
-    openAt(itemPath, viewOnly);
-    expect(await screen.findByRole('textbox', { name: /^Name/ })).toHaveAttribute('readonly');
     expect(await screen.findByRole('table', { name: 'Variants' })).toBeInTheDocument();
+    expect(await screen.findByRole('textbox', { name: /^Name/ })).not.toHaveAttribute('readonly');
+    expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'New variant' })).toBeNull();
+  });
+
+  it('#1474 TC2 lets a user who may save, but not edit, add a variant only', async () => {
+    openAt(itemPath, { actions: ['view', 'save'] });
+
+    expect(await screen.findByRole('button', { name: 'New variant' })).toBeInTheDocument();
+    expect(await screen.findByRole('textbox', { name: /^Name/ })).toHaveAttribute('readonly');
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+  });
+
+  it('#1474 TC2 gives a view-only user no controls on an item', async () => {
+    openAt(itemPath, viewOnly);
+
+    expect(await screen.findByRole('table', { name: 'Variants' })).toBeInTheDocument();
+    expect(await screen.findByRole('textbox', { name: /^Name/ })).toHaveAttribute('readonly');
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'New variant' })).toBeNull();
   });
@@ -145,13 +160,19 @@ describe('item pages', () => {
   });
 
   it.each([LIST, itemPath, `${LIST}/import`])(
-    '#1474 TC3 refuses a branch user and a company user at %s',
+    '#1474 TC3 refuses a branch user at %s',
     async (path) => {
       openAt(path, { ...everyRight, assignment: { level: 'branch', branchId: 'branch-a' } });
-      expect(await screen.findByText(/AUTH-005/)).toBeInTheDocument();
-      cleanup();
 
+      expect(await screen.findByText(/AUTH-005/)).toBeInTheDocument();
+    },
+  );
+
+  it.each([LIST, itemPath, `${LIST}/import`])(
+    '#1474 TC3 refuses a company user at %s',
+    async (path) => {
       openAt(path, { ...everyRight, assignment: { level: 'company', companyId: 'company-a' } });
+
       expect(await screen.findByText(/AUTH-005/)).toBeInTheDocument();
     },
   );
@@ -178,7 +199,7 @@ describe('item pages', () => {
     await renameItem('Saved name');
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(async () => {
-      expect((await itemApi.get(firstItem?.id ?? ''))?.name).toBe('Saved name');
+      expect((await itemApi.get(firstItem.id))?.name).toBe('Saved name');
     });
     await renameItem('Changed again');
 
@@ -209,6 +230,38 @@ describe('item pages', () => {
     });
   });
 
+  it('#1474 TC5 keeps a variant being typed when the save of the item ends', async () => {
+    const router = openAt(itemPath, everyRight);
+    await renameItem('Changed name');
+    const answerSave = holdItemSave();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'New variant' }));
+    const label = await screen.findByRole('textbox', { name: /^Label/ });
+    fireEvent.change(label, { target: { value: 'Typed meanwhile' } });
+
+    await answerSave();
+
+    expect(screen.getByRole('textbox', { name: /^Label/ })).toHaveValue('Typed meanwhile');
+    await router.navigate(LIST);
+    expect(await discardButton()).toBeInTheDocument();
+  });
+
+  it('#1474 TC5 asks for what was typed while the item was being saved', async () => {
+    const router = openAt(itemPath, everyRight);
+    await renameItem('Changed name');
+    const answerSave = holdItemSave();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.change(screen.getByRole('textbox', { name: /^Name/ }), {
+      target: { value: 'Typed meanwhile' },
+    });
+
+    await answerSave();
+    await router.navigate(LIST);
+
+    expect(await discardButton()).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(itemPath);
+  });
+
   it('#1474 opens a new item on its own page once it is saved', async () => {
     const router = openAt(`${LIST}/new`, everyRight);
     await renameItem('New item');
@@ -223,6 +276,24 @@ describe('item pages', () => {
     expect(router.state.location.pathname).toMatch(/items\/[0-9a-f-]{36}$/);
   });
 });
+
+/** Holds the answer of the next item save until the returned function is called. */
+function holdItemSave(): () => Promise<void> {
+  const update = itemApi.update.bind(itemApi);
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  vi.spyOn(itemApi, 'update').mockImplementationOnce(async (...change) => {
+    await held;
+    return update(...change);
+  });
+  return () =>
+    act(async () => {
+      release();
+      await held;
+    });
+}
 
 async function renameItem(name: string) {
   const field = await screen.findByRole('textbox', { name: /^Name/ });

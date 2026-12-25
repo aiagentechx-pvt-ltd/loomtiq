@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { httpItemApi, ItemForm, VariantsPanel } from '@loomtiq/master-data/ui';
 import { ErrorState, LoadingState } from '@loomtiq/ui/form';
@@ -17,7 +17,7 @@ export default function ItemPage() {
   const [api] = useState(() => httpItemApi());
   const { state, retry } = useUnitCatalogue();
   const leaving = useItemLeaving();
-  const [savedVersion, setSavedVersion] = useState<number | null>(null);
+  const { variantsReadAt, setSavedVersion } = useVariantsReadAt(leaving.isVariantUnsaved);
 
   if (!allows(menu, 'master-data.item.view')) {
     return <AccessDenied code="AUTH-005" />;
@@ -50,14 +50,14 @@ export default function ItemPage() {
         {...leaving.form}
         onSaved={({ id, version }) => {
           setSavedVersion(version);
-          void navigate(`/master-data/items/${id}`, { replace: itemId === null });
+          void navigate(`/master-data/items/${id}`, { replace: true });
         }}
         onCancel={() => void navigate('/master-data/items')}
       />
       {itemId === null ? null : (
         // The class of the item decides what a variant needs, so a saved item reads them again.
         <VariantsPanel
-          key={`${itemId}:${String(savedVersion)}:${String(leaving.variantKey)}`}
+          key={`${itemId}:${String(variantsReadAt)}:${String(leaving.variantKey)}`}
           api={api}
           itemId={itemId}
           {...rights}
@@ -66,4 +66,17 @@ export default function ItemPage() {
       )}
     </>
   );
+}
+
+/** The saved version of the item that its variants were read for. */
+function useVariantsReadAt(isVariantUnsaved: boolean) {
+  const [savedVersion, setSavedVersion] = useState<number | null>(null);
+  const [variantsReadAt, setVariantsReadAt] = useState<number | null>(null);
+  // A save can end while the user types a variant. The variants are read again after that.
+  useEffect(() => {
+    if (!isVariantUnsaved) {
+      setVariantsReadAt(savedVersion);
+    }
+  }, [isVariantUnsaved, savedVersion]);
+  return { variantsReadAt, setSavedVersion };
 }
