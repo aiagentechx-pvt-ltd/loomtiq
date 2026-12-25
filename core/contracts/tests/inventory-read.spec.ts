@@ -8,6 +8,8 @@ import {
   ledgerRowSchema,
   locationListSchema,
   lotInputsSchema,
+  pickOrderQuerySchema,
+  pickOrderSchema,
   quantitySchema,
   scanQuerySchema,
   scanReferenceSchema,
@@ -340,5 +342,64 @@ describe('#755 quantity digits match the column', () => {
     expect(
       signedQuantitySchema.safeParse({ value: `-${fifteenDigits}`, unit: 'KGM' }).success,
     ).toBe(false);
+  });
+});
+
+describe('stock in pick order', () => {
+  const looseRow = {
+    kind: 'loose',
+    stockKeyId: id,
+    handlingUnit: null,
+    lot: { id, code: 'LOT-1' },
+    expiryDate: '2027-01-01',
+    onHand: { value: '12.5', unit: 'KGM' },
+    belowMinimumLife: false,
+  };
+  const unitRow = {
+    ...looseRow,
+    kind: 'unit',
+    stockKeyId: null,
+    handlingUnit: { id, code: 'HU-1', typeKey: 'type_box' },
+    lot: null,
+  };
+  const pickOrder = { policy: { id: 'policy_a', version: 1 }, ordered: true };
+
+  it('#1541 TC4 asks for one item, at one place or at all of them', () => {
+    expect(pickOrderQuerySchema.safeParse({}).success).toBe(false);
+    expect(pickOrderQuerySchema.parse({ itemId: id })).toEqual({ itemId: id });
+    expect(pickOrderQuerySchema.parse({ itemId: id, placeId: id }).placeId).toBe(id);
+  });
+
+  it('#1541 TC4 lists loose stock by its stock key and a handling unit as one row', () => {
+    const rows = [looseRow, unitRow];
+
+    expect(pickOrderSchema.parse({ ...pickOrder, rows }).rows).toEqual(rows);
+  });
+
+  it('#1541 TC4 refuses a loose row with no stock key and a unit row with no unit', () => {
+    for (const row of [
+      { ...looseRow, stockKeyId: null },
+      { ...unitRow, handlingUnit: null },
+    ]) {
+      expect(pickOrderSchema.safeParse({ ...pickOrder, rows: [row] }).success, row.kind).toBe(
+        false,
+      );
+    }
+  });
+});
+
+describe('expiry date on a stock line', () => {
+  it('#1541 TC5 reads a lot with an expiry date, with none, and with the field left out', () => {
+    const lot = { id, code: 'LOT-1', attributes: [] };
+
+    for (const readLot of [
+      { ...lot, expiryDate: '2027-01-01' },
+      { ...lot, expiryDate: null },
+      lot,
+    ]) {
+      expect(stockLineSchema.parse({ ...stockLineWithMissingData, lot: readLot }).lot).toEqual(
+        readLot,
+      );
+    }
   });
 });

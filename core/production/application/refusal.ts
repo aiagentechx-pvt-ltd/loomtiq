@@ -39,6 +39,7 @@ const STATUS_CODE: Record<ProductionError['code'], WriteErrorCode> = {
   order_recipe_version_not_usable: WriteErrorCode.invalid,
   order_packed_recipe_missing: WriteErrorCode.invalid,
   order_packed_recipe_unrelated: WriteErrorCode.invalid,
+  order_quantity_unit_mismatch: WriteErrorCode.invalid,
   order_output_repeated: WriteErrorCode.invalid,
   order_residue_does_not_fit: WriteErrorCode.invalid,
   order_needed_by_passed: WriteErrorCode.invalid,

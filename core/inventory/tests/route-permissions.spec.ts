@@ -1,4 +1,6 @@
 import 'reflect-metadata';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { permissionKey, REQUIRED_PERMISSION } from '@loomtiq/auth';
 import { AllocationController } from '../api/allocation.controller';
 import { HandlingUnitController } from '../api/handling-unit.controller';
@@ -214,5 +216,15 @@ describe('inventory routes check their own action', () => {
   ] as const)('#931 TC1 %s requires %s, a %s permission', (method, key, group) => {
     expect(requiredKey(InventoryController.prototype, method)).toBe(key);
     expect(byKey.get(key)?.group).toBe(group);
+  });
+
+  it('#1478 TC6 gives no route to the movements of a source document', () => {
+    const apiFolder = join(__dirname, '../api');
+    const routeFiles = readdirSync(apiFolder).filter((file) => file.endsWith('.controller.ts'));
+
+    expect(routeFiles).toContain('movement.controller.ts');
+    for (const file of routeFiles) {
+      expect(readFileSync(join(apiFolder, file), 'utf8')).not.toContain('readDocumentMovements');
+    }
   });
 });

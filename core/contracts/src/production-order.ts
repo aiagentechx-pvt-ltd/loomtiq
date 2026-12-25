@@ -105,6 +105,10 @@ export const productionOrderErrors = {
     code: 'order_place_not_production',
     message: 'Choose an active production place of this branch.',
   },
+  quantityUnitMismatch: {
+    code: 'order_quantity_unit_mismatch',
+    message: 'The recipe is stated in another kind of unit, so this quantity cannot be scaled.',
+  },
   recipeVersionNotUsable: {
     code: 'order_recipe_version_not_usable',
     message: 'Choose a published recipe version of the item to make.',
@@ -305,10 +309,17 @@ export const productionOrderOutputSchema = z.object({
   yield: quantitySchema.nullable(),
 });
 
-/** What packing used of the main output. Compared in its base unit, never posted (ADR-0039 D6). */
+/** A lot or a handling unit. */
+const stockRef = z.object({ id, code: z.string() });
+
+/** The lot of the main output that was packed. Null when that item is not tracked by lot. */
+const bulkLot = stockRef.nullable();
+
+/** What packing used of one lot of the main output. Compared in its base unit, never posted (ADR-0039 D6). */
 export const productionOrderPackingUseSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('compared'),
+    bulkLot,
     expected: quantitySchema,
     consumed: quantitySchema,
     /** Consumed beyond the expected quantity; below zero when packing used less. */
@@ -317,16 +328,14 @@ export const productionOrderPackingUseSchema = z.discriminatedUnion('kind', [
   /** The lot has no value for the attribute that links the two units. */
   z.object({
     kind: z.literal('not_comparable'),
+    bulkLot,
     consumed: quantitySchema,
     attributeKey: z.string(),
   }),
 ]);
 
-/** A lot or a handling unit. */
-const stockRef = z.object({ id, code: z.string() });
-
 /** A stock movement that names the order, with what it moved, so a person can tell which one to reverse. */
-const orderPostingSchema = movementSummarySchema.extend({
+export const productionOrderPostingSchema = movementSummarySchema.extend({
   /** The movement that undid this one. */
   reversedBy: id.nullable(),
   lines: z.array(
@@ -336,13 +345,13 @@ const orderPostingSchema = movementSummarySchema.extend({
   ),
 });
 
-const orderEventSchema = personAtInstant.extend({
+export const productionOrderEventSchema = personAtInstant.extend({
   /** Null on the first event. The same as `to` when a posting was reversed. */
   from: z.enum(productionOrderStatuses).nullable(),
   to: z.enum(productionOrderStatuses),
   reason: z.enum(productionOrderEventReasons),
-  /** What the person gave as the reason of a cancel or a reversal. */
-  reasonGiven: z.string().nullable(),
+  /** What the person chose as the reason of a cancel or a reversal. Null on every other event. */
+  reasonCode: code.nullable(),
   /** The stock movement that started the order, or the one that was reversed. */
   movementId: id.nullable(),
 });
@@ -360,11 +369,11 @@ export const productionOrderSchema = z.object({
    */
   residue: z.object({ quantity: signedExactQuantitySchema, lineNo: count.min(1) }).nullable(),
   outputs: z.array(productionOrderOutputSchema),
-  /** Null while nothing was packed. */
-  packingUse: productionOrderPackingUseSchema.nullable(),
+  /** One entry for each lot that was packed from; empty while nothing was packed. */
+  packingUse: z.array(productionOrderPackingUseSchema),
   /** The stock movements that name the order, oldest first. */
-  postings: z.array(orderPostingSchema),
-  history: z.array(orderEventSchema),
+  postings: z.array(productionOrderPostingSchema),
+  history: z.array(productionOrderEventSchema),
 });
 
 export type SaveProductionOrderCommand = z.infer<typeof saveProductionOrderCommandSchema>;
@@ -381,4 +390,6 @@ export type ProductionOrderPage = z.infer<typeof productionOrderPageSchema>;
 export type ProductionOrderLine = z.infer<typeof productionOrderLineSchema>;
 export type ProductionOrderOutput = z.infer<typeof productionOrderOutputSchema>;
 export type ProductionOrderPackingUse = z.infer<typeof productionOrderPackingUseSchema>;
+export type ProductionOrderPosting = z.infer<typeof productionOrderPostingSchema>;
+export type ProductionOrderEvent = z.infer<typeof productionOrderEventSchema>;
 export type ProductionOrder = z.infer<typeof productionOrderSchema>;

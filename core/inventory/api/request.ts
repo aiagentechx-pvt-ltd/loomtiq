@@ -2,7 +2,10 @@ import { AuthError, AuthErrorCode } from '@loomtiq/auth';
 import type { VerifiedAuthContext } from '@loomtiq/tenancy';
 import { z } from 'zod';
 import { refuse } from '../application/line-support';
-import { PRODUCTION_ORDER_DOCUMENT_TYPE } from '../domain/reserved-document-type';
+import {
+  MATERIAL_REQUEST_DOCUMENT_TYPE,
+  PRODUCTION_ORDER_DOCUMENT_TYPE,
+} from '../domain/reserved-document-type';
 
 export interface InventoryRequest {
   accessPrincipal?: {
@@ -66,6 +69,14 @@ function documentTypeNamed(body: unknown, field: DocumentField): string | null {
 export function refuseSourceDocumentOverHttp(body: unknown): void {
   const type = documentTypeNamed(body, 'sourceDocument');
   if (type !== null) {
+    refuse('sourceDocument', DOCUMENT_NOT_ALLOWED, type);
+  }
+}
+
+/** An issue against a material request has its own route, which also uses the request's holds. */
+export function refuseMaterialRequestOverHttp(body: unknown): void {
+  const type = documentTypeNamed(body, 'sourceDocument');
+  if (type === MATERIAL_REQUEST_DOCUMENT_TYPE) {
     refuse('sourceDocument', DOCUMENT_NOT_ALLOWED, type);
   }
 }

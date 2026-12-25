@@ -14,6 +14,7 @@ import {
   type WriteStamp,
 } from '@loomtiq/write';
 import { issueProductionSave } from '../domain/permissions';
+import { materialRequestDocument } from '../domain/reserved-document-type';
 import { findMovementWithLines } from '../infra/ledger-repository';
 import {
   lockMaterialRequests,
@@ -309,7 +310,7 @@ export function issueUnitsAgainstRequestCommand(
       const posted = await executeNested(issueHandlingUnitsToProductionCommand(factory), {
         commandId: deriveCommandId(input.commandId, NESTED_STEP),
         businessDate: input.businessDate,
-        sourceDocument: { type: 'material_request', id: request.id, code: request.number },
+        sourceDocument: materialRequestDocument(request),
         lines: input.lines.map((line) => ({
           handlingUnitId: line.handlingUnitId,
           toLocationId: request.toLocationId,
