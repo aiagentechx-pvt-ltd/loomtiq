@@ -1,15 +1,12 @@
-import {
-  recipeVersionStatuses,
-  type RecipeListQuery,
-  type RequestableItem,
-} from '@loomtiq/contracts';
+import { recipeVersionStatuses, type RecipeListQuery } from '@loomtiq/contracts';
 import { LookupSelect } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import { ItemFilter } from './item-filter';
+import type { PickedItem } from './picked-item';
 import type { FindItems } from './use-item-search';
 
 export interface RecipeFilterValues {
-  outputItem: RequestableItem | null;
+  outputItem: PickedItem | null;
   status: RecipeListQuery['status'];
 }
 

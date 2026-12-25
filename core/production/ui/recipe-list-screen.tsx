@@ -70,7 +70,7 @@ function RecipeList({ api, findItems, onOpen }: Omit<RecipeListScreenProps, 'gra
   const { outputItem, status } = filters;
   const fetchPage = useCallback(
     (pageToken: string | undefined) =>
-      api.recipes({ outputItemId: outputItem?.itemId, status, pageSize: PAGE_SIZE, pageToken }),
+      api.recipes({ outputItemId: outputItem?.id, status, pageSize: PAGE_SIZE, pageToken }),
     [api, outputItem, status],
   );
   const { state, loadMore, retry } = usePagedLoad(fetchPage);

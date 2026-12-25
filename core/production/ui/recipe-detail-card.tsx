@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { Recipe, RecipeVersion } from '@loomtiq/contracts';
 import {
   FactList,
@@ -93,8 +93,14 @@ function VersionList({ versions, shownId, onShow }: VersionListProps) {
   );
 }
 
+export interface RecipeDetailCardProps {
+  recipe: Recipe;
+  /** The buttons for the version on show. */
+  actionsOf: (version: RecipeVersion) => ReactNode;
+}
+
 /** The versions of a recipe, and the materials and outputs of the chosen one: the newest at first. */
-export function RecipeDetailCard({ recipe }: { recipe: Recipe }) {
+export function RecipeDetailCard({ recipe, actionsOf }: RecipeDetailCardProps) {
   const { versions } = recipe;
   const [chosenId, setChosenId] = useState<string | null>(null);
   const shown =
@@ -103,6 +109,7 @@ export function RecipeDetailCard({ recipe }: { recipe: Recipe }) {
     <MainAside
       main={
         <Stack>
+          {actionsOf(shown)}
           <VersionFacts version={shown} />
           <RecipeVersionLines version={shown} />
           <RecipeVersionOutputs version={shown} />
