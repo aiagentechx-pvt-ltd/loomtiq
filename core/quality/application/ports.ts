@@ -25,6 +25,31 @@ export interface NestedCall {
   readonly command: unknown;
 }
 
+/** A characteristic whose measurement is written to an inventory attribute (ADR-0026 decision 7). */
+export interface AttributeLink {
+  readonly characteristicCode: string;
+  readonly attributeCode: string;
+}
+
+/** What an inspection measured on the stock of one stock key, each value as it was entered. */
+export interface MeasuredSubject {
+  /** The same on a retry of the decision. */
+  readonly commandId: string;
+  readonly stockKeyId: string;
+  readonly values: readonly {
+    readonly attributeCode: string;
+    readonly value: string;
+    readonly unit: string;
+  }[];
+}
+
+/** The measured values of one decision; the host writes them inside its transaction. */
+export interface MeasuredAttributesCall {
+  readonly executeNested: CommandSession<unknown>['executeNested'];
+  readonly branchId: string;
+  readonly subjects: readonly MeasuredSubject[];
+}
+
 /** A stock key a decision or a move took stock from, with what other open requests wait for on it. */
 export interface MovedStockKey {
   readonly stockKeyId: string;
@@ -128,12 +153,22 @@ export interface QualityPorts {
   ) => Promise<readonly ReceivingFinding[]>;
   /**
    * The standards the pack lists, with the words resolved, each with the parameters its scoring
-   * method judges by. Without it, no standard can be chosen.
+   * method judges by and the characteristics it links to inventory attributes. Without it, no
+   * standard can be chosen.
    */
   readonly standards?: () => readonly {
     readonly standard: InspectionStandard;
     readonly parameters: ScoringParameters;
+    readonly attributeLinks?: readonly AttributeLink[];
   }[];
+  /**
+   * Writes what an inspection measured to the inspected stock, once per decision, after the stock
+   * moved. The host chooses the lot or handling unit. Without it, no measurement is written.
+   */
+  readonly recordMeasuredAttributes?: (
+    tx: AppDatabase,
+    call: MeasuredAttributesCall,
+  ) => Promise<void>;
   /**
    * The limits the tenant set for a standard, as they apply at the branch on its business date. Runs
    * in the command that starts an inspection. Without it, or for a limit left out, the pack's stands.
