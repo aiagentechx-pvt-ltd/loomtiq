@@ -3,6 +3,7 @@ import type { ReceivingMeasures, ReportPeriod } from '@loomtiq/contracts';
 import type { PurchasingMeasuresApi } from '@loomtiq/purchasing/ui';
 import { EmptyState, formatPlainDate, TrendChart } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
+import { DOCK_TO_STOCK_TARGET_HOURS, dockToStockTargetText } from './dock-to-stock-target';
 import { weekRows } from './executive-export-rows';
 import { LoadedCard } from './loaded-card';
 import { tenthsOfHours, tenthsText } from './measure-text';
@@ -48,6 +49,7 @@ export function DockToStockCard({ api }: DockToStockCardProps) {
                 values: weeks.map(({ medianMinutes }) => hoursText(medianMinutes)),
               },
             ]}
+            target={{ label: dockToStockTargetText(t), value: DOCK_TO_STOCK_TARGET_HOURS }}
           />
         )
       }

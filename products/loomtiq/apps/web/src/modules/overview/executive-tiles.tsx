@@ -13,6 +13,7 @@ import {
   sameDayShare,
   type ComparedFigure,
 } from './compared-figures';
+import { dockToStockTargetText } from './dock-to-stock-target';
 import {
   dockToStockRows,
   firstPassRows,
@@ -96,7 +97,10 @@ function dockToStockFigures(t: Translate, measures: ReceivingMeasures): TileFigu
     unit: 'hours',
     betterWhen: 'down',
     ...dockToStockHours(measures),
-    note: waitingCount === 0 ? undefined : t(waitingKey, { count: waitingCount }),
+    note: joinDetails(
+      dockToStockTargetText(t),
+      waitingCount === 0 ? undefined : t(waitingKey, { count: waitingCount }),
+    ),
   });
 }
 
