@@ -25,7 +25,8 @@ export function useReceiptNote(draft: GoodsReceiptDetail | null): ReceiptNote {
 }
 
 export function ReceiptNoteField({ note, readOnly }: { note: ReceiptNote; readOnly: boolean }) {
-  const [wasLeft, setWasLeft] = useState(false);
+  // The field comes back with the review, so an error shown before is shown again.
+  const [wasLeft, setWasLeft] = useState(note.error !== null);
   return (
     <TextField
       name="goodsReceiptNote"

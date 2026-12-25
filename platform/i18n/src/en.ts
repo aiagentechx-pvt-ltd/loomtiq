@@ -3025,7 +3025,7 @@ export const en = {
   'purchasing.review.confirm.partialReason':
     'Not available yet: partial receipts and backorders are not set up.',
   'purchasing.review.note': 'Note',
-  'purchasing.review.noteTooLong': 'The note is too long. It can have at most {max} characters.',
+  'purchasing.review.noteTooLong': 'A note is at most {max} characters.',
   'purchasing.review.approval.title': 'Approval',
   'purchasing.review.approval.needed':
     'Needed because a line is beyond tolerance. Someone with the approve permission, other than the person who saved the draft, must confirm.',

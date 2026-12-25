@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import axe from 'axe-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { inventoryCommandLimits } from '@loomtiq/contracts';
 import {
   MemoryPurchasingApi,
   ReceivingScreen,
@@ -198,9 +199,11 @@ describe('review confirm cards', () => {
     await openReview();
     const save = vi.spyOn(api, 'saveGoodsReceiptDraft');
     const confirm = vi.spyOn(api, 'confirmGoodsReceipt');
-    const limitText = 'The note is too long. It can have at most 500 characters.';
+    const limitText = 'A note is at most 500 characters.';
 
-    fireEvent.change(noteField(), { target: { value: 'x'.repeat(501) } });
+    fireEvent.change(noteField(), {
+      target: { value: 'x'.repeat(inventoryCommandLimits.noteLength + 1) },
+    });
     expect(screen.queryByText(limitText)).not.toBeInTheDocument();
     fireEvent.blur(noteField());
     expect(screen.getByText(limitText)).toBeInTheDocument();
@@ -209,6 +212,46 @@ describe('review confirm cards', () => {
     expect(await screen.findAllByText(limitText)).toHaveLength(2);
     expect(save).not.toHaveBeenCalled();
     expect(confirm).not.toHaveBeenCalled();
+  });
+
+  it('#1744 TC3 opens the review again with a note that is too long, so that it can be shortened', async () => {
+    const api = newApi();
+    renderReceiving(api);
+    await openReview();
+    const save = vi.spyOn(api, 'saveGoodsReceiptDraft');
+    const longNote = 'x'.repeat(inventoryCommandLimits.noteLength + 1);
+    fireEvent.change(noteField(), { target: { value: longNote } });
+    fireEvent.click(screen.getByRole('button', { name: 'Back to receiving' }));
+
+    await openReview();
+
+    expect(noteField()).toHaveValue(longNote);
+    expect(noteField()).toHaveAccessibleDescription('A note is at most 500 characters.');
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('#1744 TC1 takes no typing until the saved draft is read, so that none is overwritten', async () => {
+    const api = newApi();
+    renderReceiving(api);
+    await openReview();
+    const read = Promise.withResolvers<undefined>();
+    const goodsReceipt = api.goodsReceipt.bind(api);
+    const readDraft = vi.spyOn(api, 'goodsReceipt').mockImplementation(async (id) => {
+      await read.promise;
+      return goodsReceipt(id);
+    });
+    fireEvent.change(noteField(), { target: { value: 'Two cartons were wet.' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() => {
+      expect(readDraft).toHaveBeenCalled();
+    });
+
+    expect(noteField()).toHaveAttribute('readonly');
+    read.resolve(undefined);
+    await waitFor(() => {
+      expect(noteField()).not.toHaveAttribute('readonly');
+    });
   });
 
   it('#1744 TC4 keeps the partial choice turned off, with its reason', async () => {

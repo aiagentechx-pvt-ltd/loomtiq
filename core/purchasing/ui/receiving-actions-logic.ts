@@ -86,15 +86,19 @@ export async function saveDraft(handles: DraftHandles): Promise<string | null> {
   }
   handles.setBusy(true);
   handles.setActionError(null);
-  const result = await handles.api.saveGoodsReceiptDraft(command);
-  handles.setBusy(false);
-  if (!result.ok) {
-    handles.setActionError(refusalReason(result.failure));
-    return null;
+  try {
+    const result = await handles.api.saveGoodsReceiptDraft(command);
+    if (!result.ok) {
+      handles.setActionError(refusalReason(result.failure));
+      return null;
+    }
+    handles.setSavedAt(new Date().toISOString());
+    await reloadDraft(handles, result.receipt.goodsReceiptId);
+    return result.receipt.goodsReceiptId;
+  } finally {
+    // Only now: what is typed before the stored draft is read would be overwritten by it.
+    handles.setBusy(false);
   }
-  handles.setSavedAt(new Date().toISOString());
-  await reloadDraft(handles, result.receipt.goodsReceiptId);
-  return result.receipt.goodsReceiptId;
 }
 
 /** The refusal in plain words. A missing weight reason names the packages that still need one. */
@@ -117,7 +121,7 @@ function unsavedOn(handles: DraftHandles): boolean {
   return hasUnsavedChanges({
     lines: handles.lines,
     photoFileIds: handles.photoFileIds,
-    note: handles.note.text,
+    noteText: handles.note.text,
     saved: handles.savedDraft,
   });
 }
@@ -131,6 +135,16 @@ export async function saveDraftIfChanged(handles: DraftHandles): Promise<string 
   const unsaved = unsavedOn(handles);
   if (!unsaved && savedDraft !== null) return savedDraft.id;
   return saveDraft(handles);
+}
+
+/**
+ * As `saveDraftIfChanged`, but a note that cannot be saved does not keep the clerk from the review:
+ * its field is only there.
+ */
+export async function saveDraftForReview(handles: DraftHandles): Promise<string | null> {
+  const { savedDraft, note } = handles;
+  if (note.error !== null && savedDraft !== null) return savedDraft.id;
+  return saveDraftIfChanged(handles);
 }
 
 interface ReceiptToConfirm {
@@ -241,13 +255,13 @@ export async function confirmReceipt(args: {
     ...(acceptedLineIds.length === 0 ? {} : { shortLifeConfirmedLineIds: [...acceptedLineIds] }),
   });
   if (!confirmResult.ok) {
-    handles.setBusy(false);
-    confirmLock.current = false;
-    await showConfirmRefusal(
-      handles,
-      { goodsReceiptId: target.goodsReceiptId, acceptedLineIds },
-      confirmResult.failure,
-    );
+    const { goodsReceiptId } = target;
+    try {
+      await showConfirmRefusal(handles, { goodsReceiptId, acceptedLineIds }, confirmResult.failure);
+    } finally {
+      handles.setBusy(false);
+      confirmLock.current = false;
+    }
     return;
   }
   handles.setShortLifeRefusal(null);

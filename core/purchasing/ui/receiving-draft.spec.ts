@@ -130,8 +130,8 @@ describe('unsaved changes on the receiving screen', () => {
   it('#1744 TC1 sees a note that differs from the stored one, but not the space around it', async () => {
     const { saved, lines } = await savedScreen();
     const noted = { ...saved, note: 'Wet cartons.' };
-    const unsavedWith = (note: string) =>
-      hasUnsavedChanges({ lines, photoFileIds: saved.photoFileIds, note, saved: noted });
+    const unsavedWith = (noteText: string) =>
+      hasUnsavedChanges({ lines, photoFileIds: saved.photoFileIds, noteText, saved: noted });
 
     expect(unsavedWith(' Wet cartons. ')).toBe(false);
     expect(unsavedWith('Dry cartons.')).toBe(true);
@@ -142,10 +142,10 @@ describe('unsaved changes on the receiving screen', () => {
     const { saved, lines } = await savedScreen();
 
     expect(
-      hasUnsavedChanges({ note: '', lines, photoFileIds: [firstPhoto, secondPhoto], saved }),
+      hasUnsavedChanges({ noteText: '', lines, photoFileIds: [firstPhoto, secondPhoto], saved }),
     ).toBe(false);
     expect(
-      hasUnsavedChanges({ note: '', lines, photoFileIds: [secondPhoto, firstPhoto], saved }),
+      hasUnsavedChanges({ noteText: '', lines, photoFileIds: [secondPhoto, firstPhoto], saved }),
     ).toBe(false);
   });
 
@@ -155,7 +155,7 @@ describe('unsaved changes on the receiving screen', () => {
 
     expect(
       hasUnsavedChanges({
-        note: '',
+        noteText: '',
         lines: changeFirstLine(lines, { countedValue: '99.000' }),
         photoFileIds,
         saved,
@@ -163,7 +163,7 @@ describe('unsaved changes on the receiving screen', () => {
     ).toBe(true);
     expect(
       hasUnsavedChanges({
-        note: '',
+        noteText: '',
         lines: changeFirstLine(lines, { lotCode: 'LOT-NEW' }),
         photoFileIds,
         saved,
@@ -171,7 +171,7 @@ describe('unsaved changes on the receiving screen', () => {
     ).toBe(true);
     expect(
       hasUnsavedChanges({
-        note: '',
+        noteText: '',
         lines: changeFirstLine(lines, { toLocationId: receivingSampleIds.otherLocation }),
         photoFileIds,
         saved,
@@ -179,7 +179,7 @@ describe('unsaved changes on the receiving screen', () => {
     ).toBe(true);
     expect(
       hasUnsavedChanges({
-        note: '',
+        noteText: '',
         lines: changeFirstLine(lines, {
           discrepancies: [{ ...discrepancy, disposition: 'return' }],
         }),
@@ -195,7 +195,7 @@ describe('unsaved changes on the receiving screen', () => {
 
     expect(
       hasUnsavedChanges({
-        note: '',
+        noteText: '',
         lines: changeFirstLine(lines, { discrepancies: [discrepancy] }),
         photoFileIds,
         saved,
@@ -203,16 +203,18 @@ describe('unsaved changes on the receiving screen', () => {
     ).toBe(true);
     expect(
       hasUnsavedChanges({
-        note: '',
+        noteText: '',
         lines,
         photoFileIds: [...photoFileIds, '0199b2a0-7c31-7abc-8def-0000000000a3'],
         saved,
       }),
     ).toBe(true);
-    expect(hasUnsavedChanges({ note: '', lines, photoFileIds: [firstPhoto], saved })).toBe(true);
+    expect(hasUnsavedChanges({ noteText: '', lines, photoFileIds: [firstPhoto], saved })).toBe(
+      true,
+    );
     expect(
       hasUnsavedChanges({
-        note: '',
+        noteText: '',
         lines: changeFirstLine(lines, { lineId: null }),
         photoFileIds,
         saved,
@@ -223,7 +225,7 @@ describe('unsaved changes on the receiving screen', () => {
   it('#864 sees a change when nothing has been saved yet', async () => {
     const { lines } = await savedScreen();
 
-    expect(hasUnsavedChanges({ note: '', lines, photoFileIds: [], saved: null })).toBe(true);
+    expect(hasUnsavedChanges({ noteText: '', lines, photoFileIds: [], saved: null })).toBe(true);
   });
 });
 
@@ -256,7 +258,7 @@ describe('the dates of the lot on a receiving line', () => {
     expect(lotSent(opened)).toEqual(lot);
     expect(
       hasUnsavedChanges({
-        note: '',
+        noteText: '',
         lines: opened,
         photoFileIds: saved.photoFileIds,
         saved: dated,
@@ -305,20 +307,19 @@ describe('the dates of the lot on a receiving line', () => {
 describe('the note in the sample store', () => {
   it('#1744 TC1 keeps the note when a save leaves it out, and clears it with null', async () => {
     const { api, command } = savableDraft();
+    let saved: GoodsReceiptDetail | null = null;
     const saveNote = async (change: { note?: string | null }) => {
       const { note: _note, ...withoutNote } = command;
-      const open = saved;
       const result = await api.saveGoodsReceiptDraft({
         ...withoutNote,
         ...change,
-        goodsReceiptId: open?.id ?? null,
-        expectedVersion: open?.version ?? null,
+        goodsReceiptId: saved?.id ?? null,
+        expectedVersion: saved?.version ?? null,
       });
       if (!result.ok) throw new Error(result.failure.message);
       saved = await api.goodsReceipt(result.receipt.goodsReceiptId);
       return saved?.note;
     };
-    let saved: GoodsReceiptDetail | null = null;
 
     expect(await saveNote({ note: 'Wet cartons.' })).toBe('Wet cartons.');
     expect(await saveNote({})).toBe('Wet cartons.');

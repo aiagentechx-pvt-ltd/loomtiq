@@ -13,7 +13,7 @@ import {
   confirmReceipt as runConfirm,
   discardDraft as runDiscard,
   saveDraft as runSave,
-  saveDraftIfChanged as runSaveIfChanged,
+  saveDraftForReview as runSaveForReview,
   type DraftHandles,
 } from './receiving-actions-logic';
 import { usePhotoList, type PhotoList } from './photo-picker';
@@ -268,7 +268,7 @@ function sessionCommands(
     },
     saveDraft: () => saveWith(runSave),
     openReview: async () => {
-      if ((await saveWith(runSaveIfChanged)) === null) return;
+      if ((await saveWith(runSaveForReview)) === null) return;
       args.ui.setReviewOpened(true);
       args.setView('review');
     },
@@ -295,7 +295,7 @@ function photoRoomForDiscrepancy(onDiscrepancies: number, onReceipt: number): nu
   );
 }
 
-/** Carries the open draft's id, version and photos into the session when a load brings one. */
+/** Carries the open draft's id, version and photos into the session when a load brings one. `useReceiptNote` takes its note. */
 function useAdoptOpenDraft(
   draft: GoodsReceiptDetail | null,
   ui: ReturnType<typeof useReceivingUiState>,
