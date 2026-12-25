@@ -59,6 +59,8 @@ Recipes belong to the tenant, orders to a branch. A draft's lines and outputs ma
 
 `POST /v1/production/recipe-versions/publish` opens a draft to orders. Whoever wrote it cannot publish it, whatever rights they have. Older published versions stay open, because an order names the version it uses. `POST /v1/production/recipe-versions/retire` closes a published version to new orders, for good; orders made from it keep it.
 
+`GET /v1/production/recipes` lists the recipes, the newest first, with the newest version of each and the newest that orders may use. The status filter finds a recipe by any of its versions. `GET /v1/production/recipes/{recipeId}` gives one recipe with every version. Items that are inactive by now are still named.
+
 The host gives the module its lookups (`application/ports.ts`), because production does not import master data. Both answer inactive records too.
 
 ## Scaling and rounding
