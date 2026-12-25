@@ -1,8 +1,4 @@
-import {
-  productionOrderErrors,
-  productionOrderMessages,
-  type SaveProductionOrderCommand,
-} from '@loomtiq/contracts';
+import { productionOrderErrors, type SaveProductionOrderCommand } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import { parseDecimal } from '@loomtiq/decimal';
 import { isKnownUnit, unitInfo } from '@loomtiq/quantity';
@@ -81,13 +77,6 @@ function assertCountedInPieces(
   }
 }
 
-/** The contract compares ids as they were sent, so an item repeated in capitals gets here. */
-function assertPackedOnce(packed: readonly PackedOutput[]): void {
-  if (new Set(packed.map(itemText)).size < packed.length) {
-    refuseField('packedOutputs', productionOrderMessages.packedRepeated);
-  }
-}
-
 /** A published version never changes, so a packed item that is not an output now is none at the release. */
 function assertNoneOfRecipe(
   packed: readonly PackedOutput[],
@@ -111,9 +100,10 @@ function assertQuantityFits(
   batchUnit: string,
 ): void {
   if (!convertsTo(quantityUnit, batchUnit)) {
-    refuseField(
+    throw new ProductionRefusal(
+      productionOrderErrors.quantityUnitMismatch,
       'quantity.unit',
-      `${quantityUnit} does not convert to ${batchUnit}, the unit of the recipe.`,
+      `${quantityUnit}, ${batchUnit}`,
     );
   }
   const decimals = isKnownUnit(quantityUnit) ? unitInfo(quantityUnit).decimals : null;
@@ -149,7 +139,6 @@ export async function checkedOrderOf(
     expectedValue: quantity.value,
     expectedUnit: quantity.unit,
   }));
-  assertPackedOnce(packedOutputs);
   assertNoneOfRecipe(packedOutputs, recipeOutputs);
   const refs = [
     { ...content, field: 'itemId' },
