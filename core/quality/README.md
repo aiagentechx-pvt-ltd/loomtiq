@@ -19,7 +19,8 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 - **Severity class:** a named weight of a defect, listed in the pack; a catalogue defect lists the classes an inspector may choose for it.
 - **Zone:** a named part of a unit where a defect is found, listed in the pack.
 - **Scoring method:** a registered, versioned pure function that turns a unit's measurements and defects into measures, a grade and a verdict, and the finished units' scores into the lot's. A standard names one by key and gives it parameters.
-- **`characteristic_limits`:** the scoring method this module ships and every registry holds. It judges each characteristic its parameters list against that characteristic's limit set.
+- **`characteristic_limits`:** a scoring method this module ships and every registry holds. It judges each characteristic its parameters list against that characteristic's limit set.
+- **`acceptance_count`:** the other scoring method this module ships. It counts the defects of each severity class over the lot against that class's accept and reject numbers.
 - **Limit set:** the limits of one characteristic: their `unit`, `min` and `max` (at least one) and a `tolerance` ("0" when left out).
 - **Tolerance:** how far outside a limit a figure may be and still be accepted, flagged as within tolerance.
 - **Measure:** a named figure a scoring method returns, with the decimals to show it.
@@ -153,6 +154,14 @@ A standard that names `characteristic_limits` gives it parameters such as:
 Each measurement is converted to the unit of its limits, rounded once, half-up, to `resultDecimals`, and judged as rounded: at or inside the limits passes, outside by up to the tolerance is within tolerance, further fails. The worst characteristic decides the unit and the worst unit decides the lot. Defects do not change the verdict.
 
 The reasons are measures. A unit has one per listed characteristic, with a `limit` when its figure is outside one. A lot has `units_failed`, `units_within_tolerance` and, for each characteristic outside its limits, the furthest figure with that limit. So the standard lists every one of these codes under `measures`, the characteristics with `resultDecimals` as their decimals; the pack is refused at load when a code is left out, when limits name a characteristic the standard does not list, or when the characteristic's unit does not convert to the unit of its limits. Give no limit more decimals than `resultDecimals`: the figure is rounded before it is judged, the limit is not. List only characteristics the standard marks `required: true`: a listed one with no measurement stops the finish.
+
+A standard that names `acceptance_count` gives it the two numbers of each severity class:
+
+```json
+{ "classes": { "class_a": { "accept": 2, "reject": 3 }, "class_b": { "accept": 5, "reject": 6 } } }
+```
+
+The defects of a class are added up over the lot: up to `accept` passes, from `reject` on fails, and a count between the two is within tolerance, so a person decides. The worst class decides the lot. A unit is judged by the same numbers, so it fails alone only when it already fails the lot. Measurements do not change the verdict. A unit and a lot have one measure per class, named by the class code, with the accept number as its `limit` when the count is above it. So the standard lists every class code under `measures`, with 0 decimals, and the parameters list every class a defect may have: a defect of another class stops the finish and is named.
 
 ## Starting an inspection
 
