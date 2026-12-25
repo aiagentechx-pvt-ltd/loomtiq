@@ -243,7 +243,14 @@ describe('holding the output of an order for its inspection', () => {
     expect(await inspectionRequests()).toHaveLength(1);
   });
 
-  it('#1965 TC2 asks only for the new part where no moved stock lies, also where it lay before', async () => {
+  it('#1965 TC2 asks only for the new part at a place that no moved stock came to', async () => {
+    await report(reportOf(made()));
+    await moveStock(wired.qualityId, wired.otherQualityId);
+    await report(reportOf(moreAt(wired.thirdQualityId)));
+    expect((await inspectionRequests()).map(({ lotValue }) => lotValue)).toEqual(['500', '20']);
+  });
+
+  it('#1965 TC2 asks only for the new part at a place that the moved stock has left again', async () => {
     await report(reportOf(made()));
     await moveStock(wired.qualityId, wired.otherQualityId);
     await moveStock(wired.otherQualityId, wired.thirdQualityId);
