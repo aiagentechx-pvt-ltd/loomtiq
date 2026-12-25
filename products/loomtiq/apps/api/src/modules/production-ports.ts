@@ -20,6 +20,7 @@ import {
   readOpenHoldsOfRequest,
   returnFromProductionCommand,
   returnHandlingUnitsFromProductionCommand,
+  type DocumentMovementLine,
   type InventoryHttpPorts,
   type StockLineOfKey,
 } from '@loomtiq/inventory';
@@ -145,6 +146,15 @@ function stockRecordOf(line: StockLineOfKey, expiresOn: string | null): StockRec
   };
 }
 
+const movementLineOf = (line: DocumentMovementLine) => ({
+  stockKeyId: line.stockKeyId,
+  itemId: line.item.id,
+  variantId: line.variant?.id ?? null,
+  lotId: line.lotId,
+  effect: line.effect,
+  quantity: line.baseQuantity,
+});
+
 /** What production reads of inventory through inventory's own ports. */
 function stockReads(inventory: InventoryHttpPorts) {
   return {
@@ -164,14 +174,7 @@ function stockReads(inventory: InventoryHttpPorts) {
         movementId,
         movementType,
         reversalOf,
-        lines: lines.map(({ item, variant, lotId, stockKeyId, effect, baseQuantity }) => ({
-          stockKeyId,
-          itemId: item.id,
-          variantId: variant?.id ?? null,
-          lotId,
-          effect,
-          quantity: baseQuantity,
-        })),
+        lines: lines.map(movementLineOf),
       }));
     },
     holdMaterialRequest: async (tx, wanted) => {
