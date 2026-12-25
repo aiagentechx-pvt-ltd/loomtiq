@@ -43,7 +43,13 @@ export async function seedUnit(
     requestId,
     branchId,
     keys: [
-      { stockKeyId: STOCK_KEY, handlingUnitCode: 'HU-1', quantityValue: '1', quantityUnit: UNIT },
+      {
+        stockKeyId: STOCK_KEY,
+        handlingUnitCode: 'HU-1',
+        quantityValue: '1',
+        quantityUnit: UNIT,
+        lotCode: null,
+      },
     ],
   });
   const [run] = await tx

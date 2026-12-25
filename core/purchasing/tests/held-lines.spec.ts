@@ -1,4 +1,4 @@
-import type { ReceiveResult } from '@loomtiq/contracts';
+import type { LotInput, ReceiveResult } from '@loomtiq/contracts';
 import type { AcceptedLine } from '../application/accepted-lines';
 import { heldLinesOf } from '../application/held-lines';
 import type { ReceiveLinesToPost, ReceivedUnitToPost } from '../application/received-unit-posting';
@@ -52,13 +52,31 @@ function resultOf(stockKeyId: string, held: boolean): ResultLine {
   };
 }
 
+function lotOf(code: string): LotInput {
+  return {
+    code,
+    originPartyId: null,
+    originLotCode: null,
+    manufactureDate: null,
+    expiryDate: null,
+    retestDate: null,
+    attributes: [],
+  };
+}
+
 /** One origin per sent quantity: a unit code for a unit, null for a line without units. */
 function postOf(
-  sent: readonly { line: AcceptedLine; unit: string | null; quantity: string }[],
+  sent: readonly {
+    line: AcceptedLine;
+    unit: string | null;
+    quantity: string;
+    lotCode?: string;
+  }[],
 ): ReceiveLinesToPost {
   return {
-    lines: sent.map(({ quantity }) => ({
+    lines: sent.map(({ quantity, lotCode }) => ({
       itemId: 'item',
+      ...(lotCode === undefined ? {} : { lot: lotOf(lotCode) }),
       variantId: null,
       quantity: { value: quantity, unit: 'EA' },
       toLocationId: 'place-a',
@@ -89,6 +107,16 @@ describe('held lines', () => {
       { stockKeyId: 'k2', handlingUnitCode: 'U-2', quantity: { value: '0.2', unit: 'EA' } },
       { stockKeyId: 'k3', handlingUnitCode: 'U-3', quantity: { value: '2.5', unit: 'EA' } },
     ]);
+  });
+
+  it('#1643 TC1 gives each held unit the lot it was sent with', () => {
+    const toPost = postOf([
+      { line: first, unit: 'U-1', quantity: '1', lotCode: 'LOT-A' },
+      { line: first, unit: 'U-2', quantity: '2', lotCode: 'LOT-B' },
+    ]);
+    const held = heldLinesOf([resultOf('k1', true), resultOf('k2', true)], toPost);
+
+    expect(held[0]?.stockKeys.map((key) => key.lotCode)).toEqual(['LOT-A', 'LOT-B']);
   });
 
   it('QUA-U6 TC8 lists lines in order of first appearance when their units are mixed', () => {

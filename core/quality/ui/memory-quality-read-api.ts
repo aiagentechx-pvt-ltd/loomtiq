@@ -22,7 +22,8 @@ function isSearched(row: WorklistRow, search: string): boolean {
     needle === '' ||
     row.item.code.toLowerCase().includes(needle) ||
     row.item.name.toLowerCase().includes(needle) ||
-    row.lot.code.toLowerCase().includes(needle)
+    row.lot.code.toLowerCase().includes(needle) ||
+    (row.lots ?? []).some(({ code }) => code.toLowerCase().includes(needle))
   );
 }
 
