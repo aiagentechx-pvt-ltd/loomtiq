@@ -10,6 +10,12 @@ const policy: AllocationPolicy = {
   order: ['first_in'],
 };
 
+const firstExpiredPolicy: AllocationPolicy = {
+  ...policy,
+  id: 'policy_b',
+  order: ['first_expired', 'first_in'],
+};
+
 const ZERO = '0';
 
 function candidate(overrides: Partial<AllocationCandidate> & { stockKeyId: string }) {
@@ -19,6 +25,8 @@ function candidate(overrides: Partial<AllocationCandidate> & { stockKeyId: strin
     unreserved: '10',
     inHandlingUnit: false,
     firstInAt: new Date(Date.UTC(2026, 0, 1)),
+    expiryDate: null,
+    expired: false,
     ...overrides,
   } satisfies AllocationCandidate;
 }
@@ -30,6 +38,8 @@ const candidateArbitrary = fc.record({
   unreserved: fc.integer({ min: 0, max: 50 }).map(String),
   inHandlingUnit: fc.boolean(),
   firstInAt: fc.integer({ min: 0, max: 5 }).map((day) => new Date(Date.UTC(2026, 0, 1 + day))),
+  expiryDate: fc.constantFrom(null, '2027-01-01', '2027-03-01'),
+  expired: fc.boolean(),
 });
 
 const candidatesArbitrary = fc.uniqueArray(candidateArbitrary, {
@@ -43,6 +53,7 @@ function isEligible(item: AllocationCandidate): boolean {
     !item.inHandlingUnit &&
     item.status === 'available' &&
     ['storage', 'staging'].includes(item.locationType) &&
+    !item.expired &&
     compareDecimal(item.unreserved, ZERO) > 0
   );
 }
@@ -148,5 +159,51 @@ describe('allocate stock', () => {
     const onlyRoll = allocateStock(policy, '6', [roll]);
     expect(onlyRoll.taken).toEqual([]);
     expect(onlyRoll.short).toBe('6');
+  });
+
+  it('#1548 TC1 takes the earliest expiry first and undated stock last', () => {
+    const result = allocateStock(firstExpiredPolicy, '30', [
+      candidate({ stockKeyId: 'key_undated', firstInAt: new Date(Date.UTC(2025, 0, 1)) }),
+      candidate({ stockKeyId: 'key_march', expiryDate: '2027-03-01' }),
+      candidate({ stockKeyId: 'key_january', expiryDate: '2027-01-01' }),
+    ]);
+
+    expect(result.taken.map((taken) => taken.stockKeyId)).toEqual([
+      'key_january',
+      'key_march',
+      'key_undated',
+    ]);
+  });
+
+  it('#1548 TC2 takes the older stock, then the lower key id, when the expiry is the same', () => {
+    const sameExpiry = { expiryDate: '2027-01-01' };
+    const candidates = [
+      candidate({ stockKeyId: 'key_c', ...sameExpiry }),
+      candidate({ stockKeyId: 'key_b', ...sameExpiry }),
+      candidate({
+        stockKeyId: 'key_z',
+        firstInAt: new Date(Date.UTC(2025, 0, 1)),
+        ...sameExpiry,
+      }),
+    ];
+
+    const result = allocateStock(firstExpiredPolicy, '30', candidates);
+
+    expect(result.taken.map((taken) => taken.stockKeyId)).toEqual(['key_z', 'key_b', 'key_c']);
+    expect(allocateStock(firstExpiredPolicy, '30', [...candidates].reverse())).toEqual(result);
+  });
+
+  it('#1548 TC3 skips expired stock and says so, also when none of it is free', () => {
+    const result = allocateStock(firstExpiredPolicy, '30', [
+      candidate({ stockKeyId: 'key_1', expiryDate: '2026-12-24', expired: true }),
+      candidate({ stockKeyId: 'key_2', expiryDate: '2026-12-24', expired: true, unreserved: '0' }),
+      candidate({ stockKeyId: 'key_3', expiryDate: '2026-12-25' }),
+    ]);
+
+    expect(result.taken).toEqual([{ stockKeyId: 'key_3', quantity: '10' }]);
+    expect(result.skipped).toEqual([
+      { stockKeyId: 'key_1', reason: 'expired' },
+      { stockKeyId: 'key_2', reason: 'expired' },
+    ]);
   });
 });

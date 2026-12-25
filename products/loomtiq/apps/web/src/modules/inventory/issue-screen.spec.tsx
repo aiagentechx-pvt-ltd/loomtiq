@@ -164,6 +164,39 @@ describe('IssueScreen', () => {
     expect(issue.mock.calls[0][0].commandId).not.toBe(issue.mock.calls[1][0].commandId);
   });
 
+  it('#1562 TC1 names the expired lot and its date on the refused line', async () => {
+    const api = await allocatedApi();
+    vi.spyOn(api, 'issue').mockRejectedValue(
+      new InventoryCommandFailure({
+        code: 'stock_expired',
+        message: 'Server words.',
+        field: 'lines.0.stockKeyId',
+        fieldMessage: 'This stock is past its expiry date. It cannot be used. (L-9, 2026-12-10)',
+      }),
+    );
+    renderIssue(api);
+
+    await userEvent.click(within(await lineRow('ITEM-A')).getByRole('checkbox'));
+    await userEvent.click(confirmButton());
+
+    expect(
+      await within(await lineRow('ITEM-A')).findByText(
+        'Lot L-9 expired on 10 Dec 2026. Expired stock cannot be used.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('#1562 TC2 shows the words of the server for a refusal it has no words for', async () => {
+    const api = await allocatedApi();
+    vi.spyOn(api, 'issue').mockRejectedValue(refusal('route_not_allowed'));
+    renderIssue(api);
+
+    await userEvent.click(within(await lineRow('ITEM-A')).getByRole('checkbox'));
+    await userEvent.click(confirmButton());
+
+    expect(await screen.findByText('Server words.')).toBeInTheDocument();
+  });
+
   it('MRI-T17 TC5 shows the held lines but no pick, quantity box or confirm without the permission', async () => {
     renderIssue(await allocatedApi(), false);
 

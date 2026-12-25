@@ -189,6 +189,7 @@ async function otherTenantLotId(): Promise<string> {
         originLotCode: null,
         manufactureDate: null,
         expiryDate: null,
+        expirySource: null,
         retestDate: null,
       },
     ]),
