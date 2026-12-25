@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fireEvent, userEvent, within } from 'storybook/test';
-import type { HandlingUnitView, LocationRow, StockLine } from '@loomtiq/contracts';
+import type { HandlingUnitView, LocationRow, PickOrder, StockLine } from '@loomtiq/contracts';
 import { DispatchForm } from './dispatch-form';
 import { MemoryShippingApi } from './memory-shipping-api';
 
@@ -47,6 +47,29 @@ const sampleUnit: HandlingUnitView = {
   children: [],
   contents: [stockLine(11, '12.000000'), stockLine(12, '8.000000')],
   nestedContents: [],
+};
+
+/** Three lots of one item: L-1 has too little life left, and L-2 is the first to take. */
+const lotExpiryDates = ['2026-12-28', '2027-03-01', '2027-06-01'];
+
+const lotStock = lotExpiryDates.map((_, position) => ({
+  ...stockLine(position + 1, '40.000000'),
+  item: { id: sampleId(64, 1), code: 'item_1', name: 'Item 1' },
+  lot: { id: sampleId(66, position + 1), code: `L-${String(position + 1)}`, attributes: [] },
+}));
+
+const lotPickOrder: PickOrder = {
+  policy: { id: 'first_expired', version: 1 },
+  ordered: true,
+  rows: lotStock.map(({ stockKeyId, lot: { id, code }, onHand }, position) => ({
+    kind: 'loose',
+    stockKeyId,
+    handlingUnit: null,
+    lot: { id, code },
+    expiryDate: lotExpiryDates[position] ?? null,
+    onHand,
+    belowMinimumLife: position === 0,
+  })),
 };
 
 const placeLabel = 'Finished goods place';
@@ -108,6 +131,23 @@ export const UnitScanned: Story = {
     await userEvent.type(
       canvas.getByRole('textbox', { name: 'Scan or type a unit code' }),
       `${sampleUnit.code}{Enter}`,
+    );
+  },
+};
+
+/** Lots in the order they expire: the first has too little life left, and the last is taken out of order. */
+export const LotsInExpiryOrder: Story = {
+  args: {
+    loadStock: () => Promise.resolve(lotStock),
+    loadOrderedStock: () => Promise.resolve(lotPickOrder),
+  },
+  play: async (context) => {
+    await PlaceChosen.play?.(context);
+    await userEvent.type(
+      await within(context.canvasElement).findByRole('textbox', {
+        name: 'Quantity to take of item_1, lot L-3',
+      }),
+      '10',
     );
   },
 };
