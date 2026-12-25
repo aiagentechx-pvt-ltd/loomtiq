@@ -38,4 +38,22 @@ describe('http purchasing measures api', () => {
       httpPurchasingMeasuresApi(fetchImpl).receivingMeasures('quarter_to_date'),
     ).rejects.toThrow('quarter_to_date');
   });
+
+  it('#1276 reads the arrival packages', async () => {
+    const packages = { expectedNextSevenDays: 10, atGateOrUnloading: 20, receiptOpen: 30 };
+    const fetchImpl = vi.fn<typeof fetch>();
+    fetchImpl.mockResolvedValueOnce(new Response(JSON.stringify({ ['data']: packages })));
+
+    expect(await httpPurchasingMeasuresApi(fetchImpl).arrivalPackages()).toEqual(packages);
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe('/v1/purchasing/arrival-packages');
+  });
+
+  it('#1276 rejects a refused read of the arrival packages', async () => {
+    const fetchImpl = vi.fn<typeof fetch>();
+    fetchImpl.mockResolvedValueOnce(new Response('{}', { status: 403 }));
+
+    await expect(httpPurchasingMeasuresApi(fetchImpl).arrivalPackages()).rejects.toThrow(
+      'could not be loaded',
+    );
+  });
 });

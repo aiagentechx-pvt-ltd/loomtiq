@@ -1,4 +1,4 @@
-import { neutralizeFormula } from './csv-export';
+import { neutralizeFormula } from '@loomtiq/csv';
 
 /** Excel's number format code for text: a cell with it keeps what is typed as a string. */
 const TEXT_NUMBER_FORMAT = '@';

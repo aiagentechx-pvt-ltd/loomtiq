@@ -37,10 +37,12 @@ export function orgBusinessToday(now: () => Date = () => new Date()): BusinessTo
 
 /**
  * Today's date at one branch, for the modules whose `businessDateOf` takes only a branch id
- * (inventory, purchasing, quality). The branch is read as the signed-in caller of the running
+ * (inventory, purchasing, quality, shipping). The branch is read as the signed-in caller of the running
  * request, through org's public reads, so the caller's own scope applies. With no zone stored on
  * the branch the date is the UTC date, as `orgBusinessToday` gives. Outside a signed-in request
- * there is no caller to read as, and it refuses rather than guess a date.
+ * there is no caller to read as, and it refuses rather than guess a date. The read opens its own
+ * transaction, so ask before a command starts: inside one it would hold a second connection, and
+ * as many commands as the pool has connections would wait for each other.
  */
 export function businessDateAtBranch(
   env: { db: AppDatabase; resolver: ScopeResolver },

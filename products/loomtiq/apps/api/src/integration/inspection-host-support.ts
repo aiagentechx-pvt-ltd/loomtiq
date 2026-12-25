@@ -177,6 +177,7 @@ export function useInspectionHost(
   host: {
     printNetworks?: string;
     printerSender?: PrinterSender;
+    poolMax?: number;
     integrationFileRoot?: string;
   } = {},
 ) {
@@ -189,7 +190,8 @@ export function useInspectionHost(
     ({ app, baseUrl } = await startHostApiOn({
       database,
       issuer,
-      resolver: orgScopeResolver(database.app),
+      // A pool size counts only when the api runs on its own resolver.
+      ...(host.poolMax === undefined ? { resolver: orgScopeResolver(database.app) } : {}),
       ...host,
     }));
   });

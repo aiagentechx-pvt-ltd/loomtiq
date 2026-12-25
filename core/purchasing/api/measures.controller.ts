@@ -1,5 +1,6 @@
 import { Controller, Get, Inject, Query, Req, UseFilters } from '@nestjs/common';
 import { permissionKey, RequirePermission } from '@loomtiq/auth';
+import { readArrivalPackages } from '../application/read-arrival-packages';
 import { readReceivingMeasures } from '../application/read-receiving-measures';
 import { expectedReceiptView } from '../domain/permissions';
 import { reader } from './controller-support';
@@ -18,5 +19,11 @@ export class MeasuresController {
   @RequirePermission(permissionKey(expectedReceiptView))
   async receivingMeasures(@Req() request: PurchasingRequest, @Query() query: unknown) {
     return { ['data']: await readReceivingMeasures(reader(request, this.deps), query) };
+  }
+
+  @Get('arrival-packages')
+  @RequirePermission(permissionKey(expectedReceiptView))
+  async arrivalPackages(@Req() request: PurchasingRequest) {
+    return { ['data']: await readArrivalPackages(reader(request, this.deps)) };
   }
 }

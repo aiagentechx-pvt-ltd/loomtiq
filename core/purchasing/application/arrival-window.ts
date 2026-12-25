@@ -31,16 +31,21 @@ export function activeBranchOf(caller: PurchasingReadCaller): string {
   return caller.activeBranchId;
 }
 
+/** The first and last day of the next 7 days. */
+export function nextSevenDaysFrom(businessDate: string) {
+  return {
+    arrivalFrom: businessDate,
+    arrivalTo: addDaysToBusinessDate(businessDate, NEXT_DAYS_AFTER_TODAY),
+  };
+}
+
 /** The date bounds of a window. `overdue` has no lower bound and ends before the business date. */
 export function boundsOf(window: ArrivalWindow, businessDate: string) {
   switch (window) {
     case 'today':
       return { arrivalFrom: businessDate, arrivalTo: businessDate };
     case 'next_7_days':
-      return {
-        arrivalFrom: businessDate,
-        arrivalTo: addDaysToBusinessDate(businessDate, NEXT_DAYS_AFTER_TODAY),
-      };
+      return nextSevenDaysFrom(businessDate);
     case 'overdue':
       return { arrivalBefore: businessDate };
   }

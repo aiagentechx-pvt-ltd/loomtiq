@@ -3,9 +3,9 @@
  * theme in `themes.ts` (the header controls are `controlHeight`); these are the ones it has not.
  */
 export const shellMetrics = {
-  headerHeight: 52,
+  headerHeight: 64,
   /** The header's buttons and fields: their `controlHeight` in the chrome theme. */
-  headerControl: 36,
+  headerControl: 40,
   /** A small control in the header: the header Button's `controlHeightSM`. */
   headerControlSmall: 28,
   railWidth: 76,
@@ -20,8 +20,13 @@ export const shellMetrics = {
   railMarkerWidth: 3,
   railMarkerInset: 10,
   glyphSize: 18,
-  avatar: 24,
+  /** The bell, and the rail of the design's shell. */
+  glyphSizeLarge: 22,
+  avatar: 40,
+  avatarFontSize: 13,
   brandMark: 22,
+  /** The mark at the top of the rail of the design's shell. */
+  railMark: 36,
   moduleBarHeight: 44,
   /** Each tab's inline padding; antd draws the underline inside it, so tabs sit 24 apart text to text. */
   moduleTabPadding: 12,
