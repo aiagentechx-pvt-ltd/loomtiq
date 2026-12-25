@@ -291,8 +291,10 @@ describe('branch screen', () => {
       fireEvent.change(await screen.findByLabelText(/^Name/), {
         target: { value: 'Changed name' },
       });
-      // The question lies over the form, so only one Save can be reached.
-      fireEvent.click(await screen.findByRole('button', { name: 'Save' }));
+      const place = leaving
+        ? within(await screen.findByRole('dialog', { name: 'Unsaved changes' }))
+        : screen;
+      fireEvent.click(place.getByRole('button', { name: 'Save' }));
       await waitFor(() => {
         expect(update).toHaveBeenCalledOnce();
       });
