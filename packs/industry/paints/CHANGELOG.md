@@ -2,6 +2,10 @@
 
 Semver, see [ADR-0024](../../../design/decisions/0024-pack-format-and-loading.md): renaming or removing a key, or changing what a rule matches, is a major version; adding is a minor one.
 
+## 0.3.0
+
+- Receiving: four reasons to flag one package of a goods receipt: damaged, leaking, no label, dented. They are examples until the client confirms them. A minor version: only new keys.
+
 ## 0.2.0
 
 - Allocation: `paints_default` is version 2. It allocates the stock that expires first, then the oldest (ADR-0038 D5). Reservations made under version 1 keep it. A minor version: only the order of one policy changes, no key is renamed or removed, and no matching rule changes.
