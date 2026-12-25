@@ -2,17 +2,13 @@ import { z } from 'zod';
 import type { AttributeInput, AttributeValue } from '@loomtiq/contracts';
 import { parseDecimal } from '@loomtiq/decimal';
 import { unitDecimals } from '@loomtiq/quantity';
-import {
-  WriteError,
-  WriteErrorCode,
-  writeErrorMessage,
-  type AuditedRow,
-  type FieldError,
-} from '@loomtiq/write';
+import type { AuditedRow, FieldError } from '@loomtiq/write';
 import type { ItemAttributeDefinition, ItemDefinitionTopics } from '../domain/pack';
 import type { AttributeSubject, AttributeValueToAppend } from '../infra/attribute-value-repository';
+import { invalidFields } from './deps';
 
-const dateValueSchema = z.iso.date();
+/** PostgreSQL has no year 0. */
+const dateValueSchema = z.iso.date().refine((date) => !date.startsWith('0000-'));
 
 const noValue = {
   valueText: null,
@@ -55,9 +51,7 @@ export function acceptItemAttributes(
     }
   });
   if (refusals.length > 0) {
-    throw new WriteError(WriteErrorCode.invalid, writeErrorMessage(WriteErrorCode.invalid), {
-      fields: refusals,
-    });
+    throw invalidFields(refusals);
   }
   return accepted;
 }
@@ -85,60 +79,58 @@ function unitRefusal(
   if (unit === (unitCode ?? null)) {
     return null;
   }
-  const message =
-    unitCode === undefined
-      ? `Attribute "${code}" has no unit, but "${unit}" was sent.`
-      : `Attribute "${code}" is measured in ${unitCode}.`;
-  return { field: 'unit', message };
+  const expected = unitCode === undefined ? 'has no unit' : `is measured in ${unitCode}`;
+  const received = unit === null ? 'no unit' : `"${unit}"`;
+  return { field: 'unit', message: `Attribute "${code}" ${expected}, but ${received} was sent.` };
 }
 
 function valueRefusal(
   definition: ItemAttributeDefinition,
   value: string | boolean,
 ): FieldError | null {
-  const expected = expectedValue(definition, value);
+  const expected = expectationNotMet(definition, value);
   return expected === null
     ? null
-    : { field: 'value', message: `Attribute "${definition.code}" ${expected}` };
+    : {
+        field: 'value',
+        message: `Attribute "${definition.code}" takes ${expected}, but "${value}" was sent.`,
+      };
 }
 
-/** What the definition asks for, when the value is something else. */
-function expectedValue(
+/** What the definition asks for, or null when the value fits it. */
+function expectationNotMet(
   definition: ItemAttributeDefinition,
   value: string | boolean,
 ): string | null {
   if (definition.valueType === 'boolean') {
-    return typeof value === 'boolean' ? null : 'is true or false.';
+    return typeof value === 'boolean' ? null : 'true or false';
   }
   if (typeof value === 'boolean') {
-    return 'is not true or false.';
+    return `a ${definition.valueType} value`;
   }
   switch (definition.valueType) {
     case 'decimal':
-      return expectedDecimalPlaces(definition, value);
+      return decimalPlacesNotMet(definition, value);
     case 'date':
-      return dateValueSchema.safeParse(value).success ? null : 'is a date, YYYY-MM-DD.';
+      return dateValueSchema.safeParse(value).success ? null : 'a date as YYYY-MM-DD';
     case 'enumerated':
       return definition.allowedValues?.some((allowed) => allowed.value === value)
         ? null
-        : `does not allow "${value}".`;
+        : 'one of its listed values';
     case 'text':
       return null;
   }
 }
 
 /** The contract already refused a value with a unit that is no decimal or too large to store. */
-function expectedDecimalPlaces(
-  { unitCode }: ItemAttributeDefinition,
-  value: string,
-): string | null {
+function decimalPlacesNotMet({ unitCode }: ItemAttributeDefinition, value: string): string | null {
   if (unitCode === undefined) {
-    return 'has no unit in its definition.';
+    throw new Error(`The decimal attribute with value "${value}" has no unit in its definition.`);
   }
   const allowed = unitDecimals(unitCode);
   return parseDecimal(value).decimalPlaces() <= allowed
     ? null
-    : `has at most ${allowed} decimal places.`;
+    : `at most ${allowed} decimal places`;
 }
 
 export function attributeRows(
@@ -167,7 +159,9 @@ function valueColumns(definition: ItemAttributeDefinition, { value, unit }: Attr
       return { ...noValue, valueDecimal: value, valueUnit: unit };
     case 'date':
       return { ...noValue, valueDate: value };
-    default:
+    case 'text':
+    case 'enumerated':
+    case 'boolean':
       return { ...noValue, valueText: value };
   }
 }

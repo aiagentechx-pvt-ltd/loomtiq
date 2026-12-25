@@ -8,6 +8,7 @@ import {
   WriteError,
   WriteErrorCode,
   writeErrorMessage,
+  type FieldError,
   type WriteCaller,
 } from '@loomtiq/write';
 import type { ItemDefinitionTopics } from '../domain/pack';
@@ -49,8 +50,12 @@ export function assertGranted(granted: ReadonlySet<string>, key: string): void {
 }
 
 export function invalid(field: string, message: string): WriteError {
+  return invalidFields([{ field, message }]);
+}
+
+export function invalidFields(fields: readonly FieldError[]): WriteError {
   return new WriteError(WriteErrorCode.invalid, writeErrorMessage(WriteErrorCode.invalid), {
-    fields: [{ field, message }],
+    fields,
   });
 }
 

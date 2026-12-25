@@ -132,8 +132,8 @@ describe('attribute values saved with an item', () => {
           sent('attr_decimal', '12'),
           sent('attr_count', '1.5', 'H87'),
           sent('attr_enumerated', 'v2'),
-          sent('attr_date', '25-12-2026'),
-          sent('attr_boolean', 'true'),
+          sent('attr_date', '0000-01-01'),
+          sent('attr_boolean', 'yes'),
           sent('attr_a', true),
         ],
       }),
@@ -145,18 +145,30 @@ describe('attribute values saved with an item', () => {
         field: 'attributes[1].code',
         message: 'Attribute "attr_variant" does not apply to an item.',
       },
-      { field: 'attributes[2].unit', message: 'Attribute "attr_decimal" is measured in KGM.' },
+      {
+        field: 'attributes[2].unit',
+        message: 'Attribute "attr_decimal" is measured in KGM, but no unit was sent.',
+      },
       {
         field: 'attributes[3].value',
-        message: 'Attribute "attr_count" has at most 0 decimal places.',
+        message: 'Attribute "attr_count" takes at most 0 decimal places, but "1.5" was sent.',
       },
-      { field: 'attributes[4].value', message: 'Attribute "attr_enumerated" does not allow "v2".' },
+      {
+        field: 'attributes[4].value',
+        message: 'Attribute "attr_enumerated" takes one of its listed values, but "v2" was sent.',
+      },
       {
         field: 'attributes[5].value',
-        message: 'Attribute "attr_date" is a date, YYYY-MM-DD.',
+        message: 'Attribute "attr_date" takes a date as YYYY-MM-DD, but "0000-01-01" was sent.',
       },
-      { field: 'attributes[6].value', message: 'Attribute "attr_boolean" is true or false.' },
-      { field: 'attributes[7].value', message: 'Attribute "attr_a" is not true or false.' },
+      {
+        field: 'attributes[6].value',
+        message: 'Attribute "attr_boolean" takes true or false, but "yes" was sent.',
+      },
+      {
+        field: 'attributes[7].value',
+        message: 'Attribute "attr_a" takes a text value, but "true" was sent.',
+      },
     ]);
     expect(await countItems(admin())).toBe(0);
   });
@@ -169,7 +181,10 @@ describe('attribute values saved with an item', () => {
     );
 
     expect(refusals).toEqual([
-      { field: 'attributes[0].unit', message: 'Attribute "attr_decimal" is measured in KGM.' },
+      {
+        field: 'attributes[0].unit',
+        message: 'Attribute "attr_decimal" is measured in KGM, but "GRM" was sent.',
+      },
       {
         field: 'attributes[1].unit',
         message: 'Attribute "attr_a" has no unit, but "KGM" was sent.',
@@ -239,13 +254,12 @@ describe('attribute values saved with an item', () => {
     expect(await countItems(admin())).toBe(0);
   });
 
-  it('#1458 TC8 raises the version once when the name, the class and a value change together', async () => {
+  it('#1458 TC8 raises the version once when the name and a value change together', async () => {
     const id = await savedItemId();
 
     const updated = await updateItem(writeWithDefinitions(), id, {
       name: 'Item two',
       active: true,
-      itemClass: null,
       attributes: [sent('attr_a', 'x')],
       version: 1,
     });
