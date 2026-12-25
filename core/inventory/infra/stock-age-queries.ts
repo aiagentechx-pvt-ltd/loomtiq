@@ -4,6 +4,7 @@ import { virtualLocationTypes } from '../domain/location-type';
 import { location } from './schema';
 import { stockKeyHistory } from './stock-key-history';
 
+/** With the virtual places, what `stockLinePlaceTypes` of the stock measures leaves out. */
 const PRODUCTION_PLACE = 'production';
 
 /** Its own list, not a join of the places: see `stock-key-history.ts`. */
@@ -61,7 +62,6 @@ function datedStockKeys(tx: AppDatabase, { branchId, places }: StockAgeScope) {
       lotId: key.lotId,
       locationId: key.locationId,
       onHand: key.onHand,
-      lastMovedOn: key.lastMovedOn,
       // Over all keys of the package, also those that are empty now: taking stock out moves it too.
       packageLastMovedOn: sql<string>`max(${key.lastMovedOn}) over (partition by ${packageId})`.as(
         'package_last_moved_on',
@@ -87,7 +87,6 @@ function datedStockLines(tx: AppDatabase, scope: StockAgeScope) {
       lotId: key.lotId,
       onHand: key.onHand,
       firstReceivedOn: key.firstReceivedOn,
-      lastMovedOn: key.lastMovedOn,
       packageLastMovedOn: key.packageLastMovedOn,
     })
     .from(key)
@@ -148,7 +147,7 @@ export async function findIdleStockLines(
   { limit, ...filter }: IdleStockFilter & { readonly limit: number },
 ) {
   const line = idleStockLines(tx, filter);
-  const lastMovedOn = sql<string>`max(${line.lastMovedOn})::text`;
+  const lastMovedOn = sql<string>`max(${line.packageLastMovedOn})::text`;
   const firstReceivedOn = sql<string>`min(${line.firstReceivedOn})::text`;
   return tx
     .select({
