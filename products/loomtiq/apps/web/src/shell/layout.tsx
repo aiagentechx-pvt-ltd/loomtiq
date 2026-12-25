@@ -27,7 +27,7 @@ import { markSignedOut } from '../session/sign-out-notice';
 import { markTabStarted, tabStarted } from '../session/tab-start';
 import { crumbsFor, pageTitleKey } from './breadcrumbs';
 import { buildStatusBar } from './build-info';
-import { withHelpdesk } from './helpdesk';
+import { useHelpdesk, withHelpdesk } from './helpdesk';
 import { OutletBoundary } from './boundary';
 import { usePreference } from './home-preferences';
 import { navigationFor } from './navigation';
@@ -57,18 +57,6 @@ export function PageActions({ children }: { children: ReactNode }) {
     return null;
   }
   return createPortal(children, slot);
-}
-
-function useWide(): boolean {
-  const [wide, setWide] = useState(() => window.matchMedia('(min-width: 1600px)').matches);
-  useEffect(() => {
-    const query = window.matchMedia('(min-width: 1600px)');
-    const update = () => setWide(query.matches);
-    update();
-    query.addEventListener('change', update);
-    return () => query.removeEventListener('change', update);
-  }, []);
-  return wide;
 }
 
 const loadSessionWarning = () => import('./session-warning');
@@ -205,10 +193,7 @@ function switchedView(
 
 function isWebRoute(handle: unknown): handle is WebRoute {
   return (
-    typeof handle === 'object' &&
-    handle !== null &&
-    'permission' in handle &&
-    'title' in handle
+    typeof handle === 'object' && handle !== null && 'permission' in handle && 'title' in handle
   );
 }
 
@@ -217,7 +202,6 @@ export function ShellLayout({ routes }: { routes: readonly WebRoute[] }) {
   const navigate = useNavigate();
   const matches = useMatches();
   const t = useMessages();
-  const wide = useWide();
   const [stayed, setStayed] = useState(false);
   const { pathname: shownPath } = useLocation();
   // "Still signed in" belongs to the screen it was shown on.
@@ -249,6 +233,7 @@ export function ShellLayout({ routes }: { routes: readonly WebRoute[] }) {
   const recentUser = readyMenu ? `${readyMenu.user.tenantId}:${readyMenu.user.id}` : null;
   const recentRoute = matched && isWebRoute(matched.handle) ? matched.handle : undefined;
   const recentSplat = matched?.params['*'];
+  const helpdesk = useHelpdesk(readyMenu, recentRoute);
   // My Home's Recent widget: each screen or record opened, kept in this browser only.
   useEffect(() => {
     if (!recentUser || !recentRoute) {
@@ -305,7 +290,7 @@ export function ShellLayout({ routes }: { routes: readonly WebRoute[] }) {
       <AppShell
         products={shellProducts(party)}
         scope={{
-          ...toScopeSwitcher(menu, wide, session.goneBranchIds),
+          ...toScopeSwitcher(menu, session.goneBranchIds),
           ...party?.scope,
           dirty: session.dirty,
           onSaveDirty: session.saveDirty,
@@ -349,7 +334,8 @@ export function ShellLayout({ routes }: { routes: readonly WebRoute[] }) {
           // A save that fails puts the rail back as it was, which the person sees.
           onPinChange: (next) => void pins.save(next).catch(() => undefined),
         }}
-        statusBar={withHelpdesk(buildStatusBar(), menu, route)}
+        statusBar={withHelpdesk(buildStatusBar(), helpdesk)}
+        help={helpdesk?.help}
       >
         {stayed ? <p role="status">{t('shell.session.stayed')}</p> : null}
         {session.switchFailure ? (
@@ -383,6 +369,7 @@ export function ShellLayout({ routes }: { routes: readonly WebRoute[] }) {
           </PageActionsContext.Provider>
         </CommandOwnerProvider>
       </AppShell>
+      {helpdesk?.panel}
       {passwordOpen ? (
         <Suspense fallback={null}>
           <ChangePassword

@@ -23,8 +23,6 @@ import {
 } from './create-dispatch-fixture';
 import { branchOf, home } from './dispatch-fixture';
 
-export const businessDateOf = () => Promise.resolve(HOST_BUSINESS_DATE);
-
 interface StockPosting {
   readonly commandId: string;
 }
@@ -159,7 +157,7 @@ export async function readyDispatch(
   const command = createDispatchCommand({
     branchId: branchOf(home()),
     ports: stock.ports(),
-    businessDateOf,
+    businessDate: HOST_BUSINESS_DATE,
   });
   const created = await executeCommand(await callerWith(home().users.corporate), command, {
     commandId: uuidv7(),
@@ -185,7 +183,7 @@ export async function gateOutWith(
   const command = recordDispatchGateOutCommand({
     branchId,
     ports: shipping.ports(),
-    businessDateOf,
+    businessDate: HOST_BUSINESS_DATE,
   });
   return executeCommand(await callerWith(home().users.corporate, granted), command, body);
 }

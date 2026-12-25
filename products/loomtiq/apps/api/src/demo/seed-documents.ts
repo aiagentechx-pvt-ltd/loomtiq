@@ -7,6 +7,7 @@ import {
   savePurchaseOrderCommand,
   saveSupplierWaitingTermsCommand,
   submitExpectedReceiptCommand,
+  type DatedCommandOptions,
   type PurchasingCommandOptions,
 } from '@loomtiq/purchasing';
 import { withScopedTransaction } from '@loomtiq/tenancy';
@@ -90,13 +91,13 @@ export interface DocumentSeedInput {
 }
 
 /** The seed runs outside a signed-in request, so it gives purchasing its own business date. */
-export function demoPurchasingOptions(input: DocumentSeedInput): PurchasingCommandOptions {
+export function demoPurchasingOptions(input: DocumentSeedInput): DatedCommandOptions {
   return {
     branchId: input.branchId,
     companyId: input.companyId,
     ports: input.ports.purchasing,
     granted: input.actor.granted,
-    businessDateOf: () => Promise.resolve(input.today),
+    businessDate: input.today,
   };
 }
 

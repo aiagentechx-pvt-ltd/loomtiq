@@ -32,7 +32,7 @@ Reads (`application/read-dispatches.ts`) take a `ShippingReader` (the controller
 
 ## Routes
 
-`ShippingModule.register({ databaseUrl, catalogue, resolver, ports, businessDateOf, personNames, branchNames, pool, db })`. Every route needs a signed-in user with an active branch (otherwise `AUTH-006`); the command factories close over that branch, never a body field. A coded `ShippingRefusal` is sent as HTTP 422 with its own code; any other write error keeps its status (an id sent again with another body is 409 `idempotency_conflict`).
+`ShippingModule.register({ databaseUrl, catalogue, resolver, ports, businessDateOf, personNames, branchNames, pool, db })`. Every route needs a signed-in user with an active branch (otherwise `AUTH-006`); the command factories close over that branch, never a body field. The controller asks for the business date before create and gate-out start, because the host reads it over a connection of its own; asked inside the command's transaction, it could use up the pool. A coded `ShippingRefusal` is sent as HTTP 422 with its own code; any other write error keeps its status (an id sent again with another body is 409 `idempotency_conflict`).
 
 | Method | Path                               | Permission               | Answers                                  |
 | ------ | ---------------------------------- | ------------------------ | ---------------------------------------- |
@@ -59,6 +59,7 @@ Permission keys: `shipping.dispatch.view`, `shipping.dispatch.save`, `shipping.g
 | Insert refused with `dispatch_pass_code_chk`               | The pass code is not `dp-` and a lowercase UUID                                                                                        |
 | Insert refused with a unique violation on a pass or number | The number, pass number or pass code is already used in the tenant                                                                     |
 | Update or delete of a line refused with 42501              | `dispatch_line` is insert-only: the app role has no UPDATE or DELETE on it (`migration.json`)                                          |
+| Many creates or gate-outs at once wait 10 seconds, and some fail | A host port opens a transaction of its own inside the command, so the connection pool runs out. Ask the host in the controller, before the command starts |
 | Create refused with `stock_line_not_found`                 | The stock key has no stock in this branch (unknown id, or another branch's)                                                            |
 | Create refused with `stock_in_handling_unit`               | A loose line names a key that sits in a unit: name the unit instead                                                                    |
 | Create refused with `stock_not_dispatchable`               | The key is not `available`, or its place is not storage or staging                                                                     |

@@ -25,13 +25,12 @@ import {
 } from '../infra/goods-receipt-repository';
 import { findOrderLines } from '../infra/purchase-order-repository';
 import { openQuantities } from './accepted-lines';
-import { commandBusinessDate } from './command-business-date';
 import { assertBranchInScope, invalid } from './errors';
 import { loadDraft, loadOpenDraft, staleDraft } from './goods-receipt-load';
 import { assertExpectedReceiptKeptWithUnits } from './goods-receipt-draft-units';
 import { attachReceiptPhotos } from './goods-receipt-photos';
 import { orderLineRefusal } from './expected-receipt';
-import type { PurchasingCommandOptions } from './options';
+import type { DatedCommandOptions, PurchasingCommandOptions } from './options';
 import { refuseStoredLineId } from './stored-line-id';
 
 type DraftInput = SaveGoodsReceiptDraftInput;
@@ -219,7 +218,7 @@ async function persistDraftOrRefuse(
 }
 
 export function saveGoodsReceiptDraftCommand(
-  options: PurchasingCommandOptions,
+  options: DatedCommandOptions,
 ): CommandDefinition<DraftInput, GoodsReceiptResult> {
   return {
     module: 'purchasing',
@@ -235,7 +234,7 @@ export function saveGoodsReceiptDraftCommand(
       const header = {
         supplierId: input.supplierId,
         expectedReceiptId: input.expectedReceiptId,
-        businessDate: await commandBusinessDate(options),
+        businessDate: options.businessDate,
         deliveryNoteRef: input.deliveryNoteRef,
         vehicleRef: input.vehicleRef,
         saverName: actor.label,
