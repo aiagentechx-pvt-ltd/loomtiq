@@ -4,9 +4,9 @@ import { asUser, type TestDatabase } from '@loomtiq/testing';
 import { executeCommand } from '@loomtiq/write';
 import {
   allocateCommand,
+  type AllocateFactoryInput,
   raiseMaterialRequestCommand,
   type AllocationPolicyPack,
-  type AllocationPorts,
 } from '../../index';
 import { balance } from '../../infra/schema';
 import {
@@ -34,18 +34,22 @@ const oldestFirst: AllocationPolicyPack = {
   ],
 };
 
-export const allocationPorts: AllocationPorts = {
+export const allocationPorts: AllocateFactoryInput['ports'] = {
   unitCodes: ports.unitCodes,
+  branchToday: ports.branchToday,
   allocationPolicy: () => oldestFirst,
 };
 
 /** Raises a request in kilograms for a new production place. */
-export async function raise(lines: readonly { itemId: string; value: string }[]) {
+export async function raise(
+  lines: readonly { itemId: string; value: string }[],
+  neededBy = '2026-12-15',
+) {
   const floor = await seedLocation('production');
   const raised = await runCommand(raiseMaterialRequestCommand({ branchId: branchId(), ports }), {
     commandId: uuidv7(),
     businessDate: '2026-12-10',
-    neededBy: '2026-12-15',
+    neededBy,
     toLocationId: floor,
     lines: lines.map((line) => ({
       itemId: line.itemId,

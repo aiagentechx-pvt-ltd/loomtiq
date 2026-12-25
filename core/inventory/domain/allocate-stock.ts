@@ -54,6 +54,9 @@ function ineligibleReason(candidate: AllocationCandidate): SkipReason | null {
   if (!issueSourceLocationTypes.has(candidate.locationType)) {
     return 'not_issuable_place';
   }
+  if (candidate.expired) {
+    return 'expired';
+  }
   return compareDecimal(candidate.unreserved, ZERO) > 0 ? null : 'no_unreserved_quantity';
 }
 
