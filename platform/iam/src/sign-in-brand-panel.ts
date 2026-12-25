@@ -29,12 +29,12 @@ const loopIcon = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 export const brandPanelCss = `
     :root {
       color-scheme: light;
-      /* Colours match platform/ui/src/theme/palette.ts (copied; no product ui import). */
+      /* Copied from platform/ui/src/theme/palette.ts (no product ui import). The brand panel and the button have the colours of the approved design (#1412). */
       --lq-page: #F3F5F7;
       --lq-page-text: #5B6873;
       --lq-page-strong: #1F2A33;
       --lq-page-line: #DFE5EA;
-      --lq-brand-bg: #034F63;
+      --lq-brand-bg: #04404F;
       --lq-brand-text: #E4F2F7;
       --lq-brand-strong: #FFFFFF;
       --lq-brand-marker: #7FD8F0;

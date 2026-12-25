@@ -173,7 +173,7 @@ const formCss = `
       padding: 0 12px;
       background: var(--lq-color-surface);
       border: 1px solid var(--lq-color-control-border);
-      border-radius: 8px;
+      border-radius: 10px;
     }
     .field:focus-within .field-box { border-color: var(--lq-color-primary); box-shadow: 0 0 0 1px var(--lq-color-primary); }
     .field.bad .field-box { border-color: var(--lq-color-error); box-shadow: 0 0 0 1px var(--lq-color-error); }
@@ -230,7 +230,7 @@ const formCss = `
       width: 100%;
       height: 48px;
       border: 0;
-      border-radius: 8px;
+      border-radius: 10px;
       background: var(--lq-color-submit);
       color: var(--lq-color-on-primary);
       font: inherit;
