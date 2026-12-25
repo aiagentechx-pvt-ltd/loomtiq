@@ -5,30 +5,32 @@ import {
   itemMasterMessages,
   itemSchema,
   updateItemSchema,
+  type AttributeValue,
   type CreateItemInput,
   type ItemData,
   type UpdateItemInput,
 } from '@loomtiq/contracts';
-import { executeWrite, type WriteCommand } from '@loomtiq/write';
+import { executeWrite, type WriteCommand, type WriteStamp } from '@loomtiq/write';
 import { itemEdit, itemSave } from '../domain/permissions';
+import { appendAttributeValues, findCurrentValues } from '../infra/attribute-value-repository';
 import {
   findItem,
   insertItem,
   updateItem as persistItem,
   type ItemRecord,
 } from '../infra/item-repository';
-import {
-  assertCorporate,
-  invalid,
-  UUID,
-  writeCaller,
-  type MasterDataWriteDeps,
-} from './deps';
+import { assertCorporate, invalid, UUID, writeCaller, type MasterDataWriteDeps } from './deps';
+import { acceptItemAttributes, attributeAuditFields, attributeRows } from './item-attributes';
 import { ItemChangeListeners } from './item-listeners';
 import { toItemData } from './map';
 
 const SAVE = permissionKey(itemSave);
 const EDIT = permissionKey(itemEdit);
+
+/** An item with its own current values. Its variants' values are not here. */
+interface ItemWithValues extends ItemRecord {
+  readonly attributes: readonly AttributeValue[];
+}
 
 export async function createItem(
   deps: MasterDataWriteDeps,
@@ -51,7 +53,7 @@ export async function updateItem(
 
 function createItemCommand(
   deps: MasterDataWriteDeps,
-): WriteCommand<CreateItemInput, ItemRecord> {
+): WriteCommand<CreateItemInput, ItemWithValues> {
   return {
     module: 'master-data',
     entity: 'item',
@@ -60,25 +62,8 @@ function createItemCommand(
     expectedVersion: () => null,
     load: () => Promise.resolve(null),
     uniqueField: { field: 'code', message: itemMasterMessages.itemCodeTaken },
-    write: async ({ tx, input, stamp }) => {
-      if (!(await deps.isActiveUnit(tx, input.baseUnitId))) {
-        throw invalid('baseUnitId', itemMasterMessages.unitNotFound);
-      }
-      const id = uuidv7();
-      await insertItem(tx, {
-        id,
-        code: input.code,
-        name: input.name,
-        baseUnitId: input.baseUnitId,
-        baseDecimals: input.baseDecimals,
-        roundMode: input.roundMode,
-        stamp,
-      });
-      const saved = await rereadItem(tx, id);
-      await notifyItemChange({ deps, tx, tenantId: stamp.tenantId, record: saved });
-      return saved;
-    },
-    auditedRows: (_session, record) => [
+    write: ({ tx, input, stamp }) => insertItemWithValues(tx, { deps, input, stamp }),
+    auditedRows: ({ input }, record) => [
       {
         entity: 'item',
         entityId: record.id,
@@ -91,6 +76,7 @@ function createItemCommand(
           { field: 'base_decimals', after: record.baseDecimals },
           { field: 'round_mode', after: record.roundMode },
           { field: 'active', after: record.active },
+          ...attributeAuditFields(input.attributes, { after: record.attributes }),
         ],
       },
     ],
@@ -101,18 +87,19 @@ function createItemCommand(
 function updateItemCommand(
   deps: MasterDataWriteDeps,
   id: string,
-): WriteCommand<UpdateItemInput, ItemRecord> {
+): WriteCommand<UpdateItemInput, ItemWithValues> {
   return {
     module: 'master-data',
     entity: 'item',
     permission: { kind: 'catalogue', key: EDIT },
     schema: updateItemSchema,
     expectedVersion: (input) => input.version,
-    load: (tx) => (UUID.test(id) ? findItem(tx, id) : Promise.resolve(null)),
+    load: (tx) => (UUID.test(id) ? findItemWithValues(tx, id) : Promise.resolve(null)),
     write: async ({ tx, input, existing, stamp }) => {
       if (!existing) {
         return 'conflict';
       }
+      const accepted = acceptItemAttributes(deps.definitions, input.attributes);
       const written = await persistItem(tx, {
         current: { id: existing.id, version: existing.version },
         input: { name: input.name, active: input.active },
@@ -121,11 +108,13 @@ function updateItemCommand(
       if (written === 'conflict') {
         return 'conflict';
       }
+      const subject = { itemId: existing.id, variantId: null, subjectVersion: stamp.version };
+      await appendAttributeValues(tx, stamp, attributeRows(accepted, subject));
       const saved = await rereadItem(tx, existing.id);
       await notifyItemChange({ deps, tx, tenantId: stamp.tenantId, record: saved });
       return saved;
     },
-    auditedRows: ({ existing }, record) => [
+    auditedRows: ({ input, existing }, record) => [
       {
         entity: 'item',
         entityId: record.id,
@@ -134,6 +123,10 @@ function updateItemCommand(
         fields: [
           { field: 'name', before: existing?.name ?? null, after: record.name },
           { field: 'active', before: existing?.active ?? null, after: record.active },
+          ...attributeAuditFields(input.attributes, {
+            before: existing?.attributes ?? [],
+            after: record.attributes,
+          }),
         ],
       },
     ],
@@ -141,8 +134,44 @@ function updateItemCommand(
   };
 }
 
-async function rereadItem(tx: AppDatabase, id: string): Promise<ItemRecord> {
-  const saved = await findItem(tx, id);
+/** Checks, stores and announces one new item with its values. The caller audits it. */
+async function insertItemWithValues(
+  tx: AppDatabase,
+  { deps, input, stamp }: { deps: MasterDataWriteDeps; input: CreateItemInput; stamp: WriteStamp },
+): Promise<ItemWithValues> {
+  if (!(await deps.isActiveUnit(tx, input.baseUnitId))) {
+    throw invalid('baseUnitId', itemMasterMessages.unitNotFound);
+  }
+  const accepted = acceptItemAttributes(deps.definitions, input.attributes);
+  const id = uuidv7();
+  await insertItem(tx, {
+    id,
+    code: input.code,
+    name: input.name,
+    baseUnitId: input.baseUnitId,
+    baseDecimals: input.baseDecimals,
+    roundMode: input.roundMode,
+    stamp,
+  });
+  const subject = { itemId: id, variantId: null, subjectVersion: stamp.version };
+  await appendAttributeValues(tx, stamp, attributeRows(accepted, subject));
+  const saved = await rereadItem(tx, id);
+  await notifyItemChange({ deps, tx, tenantId: stamp.tenantId, record: saved });
+  return saved;
+}
+
+async function findItemWithValues(tx: AppDatabase, id: string): Promise<ItemWithValues | null> {
+  const found = await findItem(tx, id);
+  if (!found) {
+    return null;
+  }
+  const values = await findCurrentValues(tx, [id]);
+  const ownValues = values.filter((value) => value.variantId === null);
+  return { ...found, attributes: ownValues.map((value) => value.attribute) };
+}
+
+async function rereadItem(tx: AppDatabase, id: string): Promise<ItemWithValues> {
+  const saved = await findItemWithValues(tx, id);
   if (!saved) {
     throw new Error('The item was not visible after the write.');
   }
