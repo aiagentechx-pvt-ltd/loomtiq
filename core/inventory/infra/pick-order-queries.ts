@@ -22,7 +22,8 @@ export interface PickKeyFilter {
 
 /**
  * The driving query: the item's available stock with on-hand above zero at the branch's physical
- * places. Lots and handling units are looked up by id afterwards, never joined here (#531).
+ * places, in stock key id order. Lots and handling units are looked up by id afterwards, never joined
+ * here (#531).
  */
 export function findPickKeys(tx: AppDatabase, filter: PickKeyFilter): Promise<PickKeyRow[]> {
   return tx
@@ -35,12 +36,12 @@ export function findPickKeys(tx: AppDatabase, filter: PickKeyFilter): Promise<Pi
     })
     .from(stockKey)
     .innerJoin(
-      balance,
-      and(eq(balance.tenantId, stockKey.tenantId), eq(balance.stockKeyId, stockKey.id)),
+      location,
+      and(eq(location.id, stockKey.locationId), eq(location.tenantId, stockKey.tenantId)),
     )
     .innerJoin(
-      location,
-      and(eq(location.tenantId, stockKey.tenantId), eq(location.id, stockKey.locationId)),
+      balance,
+      and(eq(balance.tenantId, stockKey.tenantId), eq(balance.stockKeyId, stockKey.id)),
     )
     .where(
       and(

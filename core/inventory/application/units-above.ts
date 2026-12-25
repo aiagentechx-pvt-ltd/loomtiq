@@ -17,8 +17,3 @@ export function unitsAbove(
   }
   return path;
 }
-
-/** The ids without repeats and without nulls. */
-export function uniqueIds(ids: readonly (string | null)[]): string[] {
-  return [...new Set(ids.flatMap((id) => (id === null ? [] : [id])))];
-}

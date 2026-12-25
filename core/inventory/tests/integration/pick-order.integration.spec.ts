@@ -52,7 +52,7 @@ const sixMonthPorts = {
 type PickOrderPorts = Parameters<typeof readPickOrder>[1];
 
 function pickOrderOf(
-  query: { itemId: string; placeId?: string },
+  query: { itemId?: string; placeId?: string },
   withPorts: PickOrderPorts = firstExpiredPorts,
   reader = stockReaderOf(database, clerk()),
 ): Promise<PickOrder> {
@@ -133,6 +133,27 @@ describe('pick order of an item', () => {
     ]);
   });
 
+  it('#1552 TC2 a pallet with an expired lot of another item is marked, as it leaves whole', async () => {
+    const storage = await seedLocation('storage');
+    const itemId = await unitItem(true);
+    const otherItemId = await unitItem(true);
+    await receiveAt(0, [
+      boxInLot(itemId, storage, { code: 'B1', expiryDate: '2027-05-31' }),
+      boxInLot(otherItemId, storage, { code: 'B2', expiryDate: YESTERDAY }),
+    ]);
+
+    const read = await pickOrderOf({ itemId });
+
+    expect(read.rows).toEqual([
+      expect.objectContaining({
+        lot: null,
+        expiryDate: YESTERDAY,
+        onHand: nar('10'),
+        belowMinimumLife: true,
+      }),
+    ]);
+  });
+
   it("#1552 TC3 marks stock with less life than the tenant's dispatch minimum", async () => {
     const itemId = await seedLotTrackedItem();
     await receiveInLot({ itemId, code: 'SHORT', expiryDate: IN_FOUR_MONTHS });
@@ -193,7 +214,7 @@ describe('pick order of an item', () => {
     }
     const storage = await seedLocation('storage');
     const free = await receiveOn(0, storage);
-    const elsewhere = await receiveOn(0, await seedLocation('receiving'));
+    const partlyUsed = await receiveOn(0, await seedLocation('storage'));
     await receiveOn(1, await seedLocation('storage', 1));
     const held = await receiveOn(0, await seedLocation('storage'));
     await runCommand(changeStatusCommand({ branchId: branchId(), ports }), {
@@ -214,10 +235,14 @@ describe('pick order of an item', () => {
       commandId: uuidv7(),
       businessDate: TODAY,
       reasonCode: 'sample',
-      lines: [{ stockKeyId: elsewhere, quantity: qty('4', 'KGM') }],
+      lines: [{ stockKeyId: partlyUsed, quantity: qty('4', 'KGM') }],
     });
 
-    expect(stockKeysOf(await pickOrderOf({ itemId }))).toEqual([free, elsewhere]);
+    const read = await pickOrderOf({ itemId });
+    expect(read.rows.map(({ stockKeyId, onHand }) => ({ stockKeyId, onHand }))).toEqual([
+      { stockKeyId: free, onHand: qty('10', 'KGM') },
+      { stockKeyId: partlyUsed, onHand: qty('6', 'KGM') },
+    ]);
     expect(stockKeysOf(await pickOrderOf({ itemId, placeId: storage }))).toEqual([free]);
   });
 
@@ -256,18 +281,14 @@ describe('pick order of an item', () => {
     }
   });
 
-  it('#1552 an item with no stock gives no rows, and a query without an item is refused', async () => {
+  it('#1552 an item with no stock gives no rows', async () => {
     const itemId = await seedItem({ unit: 'KGM' });
 
     expect((await pickOrderOf({ itemId })).rows).toEqual([]);
-    await expect(
-      readPickOrder(stockReaderOf(database, clerk()), firstExpiredPorts, {
-        query: {},
-        branchId: branchId(),
-        today: TODAY,
-        at: new Date(),
-      }),
-    ).rejects.toMatchObject({ fields: [{ field: 'itemId' }] });
+  });
+
+  it('#1552 refuses a query that names no item', async () => {
+    await expect(pickOrderOf({})).rejects.toMatchObject({ fields: [{ field: 'itemId' }] });
   });
 
   it('#1552 the route judges the active branch on its own date', async () => {

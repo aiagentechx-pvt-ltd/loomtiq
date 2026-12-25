@@ -17,6 +17,7 @@ import { findLocations, type LocationRecord } from '../infra/location-repository
 import { findLots, type StoredLot } from '../infra/lot-repository';
 import { findPutAwayKeys, type PutAwayKeyRow } from '../infra/put-away-queue-queries';
 import { lastMovementsForKeys } from '../infra/stock-queries';
+import { presentIds } from './present-ids';
 import {
   parseQuery,
   readInScope,
@@ -24,7 +25,7 @@ import {
   type InventoryReader,
 } from './read-deps';
 import { quantityIn, unitCodesOf } from './read-quantities';
-import { unitsAbove, uniqueIds } from './units-above';
+import { unitsAbove } from './units-above';
 
 const RECEIVING_PLACE = 'receiving';
 
@@ -122,9 +123,9 @@ async function loadLookups(
   groups: readonly QueueGroup[],
 ): Promise<Lookups> {
   const keys = groups.flatMap((group) => group.keys);
-  const items = await findItemCopies(tx, uniqueIds(keys.map((key) => key.itemId)));
-  const lots = await findLots(tx, uniqueIds(keys.map((key) => key.lotId)));
-  const places = await findLocations(tx, uniqueIds(keys.map((key) => key.locationId)));
+  const items = await findItemCopies(tx, presentIds(keys.map((key) => key.itemId)));
+  const lots = await findLots(tx, presentIds(keys.map((key) => key.lotId)));
+  const places = await findLocations(tx, presentIds(keys.map((key) => key.locationId)));
   const unitCodes = await unitCodesOf(tx, ports, [...items.values()]);
   return { items, lots, places, unitCodes };
 }
@@ -238,7 +239,7 @@ export async function readPutAwayQueue(
   const after = decodeIdCursor(parsed.pageToken);
   return readInScope(reader, async (tx) => {
     const keys = await findPutAwayKeys(tx);
-    const units = await readUnitsAndParents(tx, uniqueIds(keys.map((key) => key.handlingUnitId)));
+    const units = await readUnitsAndParents(tx, presentIds(keys.map((key) => key.handlingUnitId)));
     const groups = groupKeys(keys, units);
     const ahead = groups
       .filter((group) => group.bucket === parsed.bucket)
