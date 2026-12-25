@@ -19,10 +19,7 @@ export interface DocumentMovementLine {
   readonly effect: LineEffect;
   readonly item: { readonly id: string; readonly code: string; readonly name: string };
   readonly variant: { readonly id: string; readonly code: string; readonly label: string } | null;
-  /**
-   * The key that lost or gained the stock. A move between two places names the one it left, so the
-   * reversal of such a move names the other one.
-   */
+  /** The key that lost or gained the stock (`stockEndOf`). */
   readonly stockKeyId: string;
   readonly lotId: string | null;
   readonly quantity: Quantity;
@@ -50,11 +47,19 @@ function effectOf({ fromEnd, toEnd }: MovementLineRow): LineEffect {
   return placeTypes.includes('consumption') ? 'consumed' : 'other';
 }
 
+/**
+ * The end that lost or gained the stock. A move between two places names the one it left, so the
+ * reversal of such a move names the other one.
+ */
+export function stockEndOf({ fromEnd, toEnd }: MovementLineRow): MovementLineEnd {
+  return isVirtual(fromEnd) ? toEnd : fromEnd;
+}
+
 function documentLineOf(
   line: MovementLineRow,
   codes: ReadonlyMap<string, string>,
 ): DocumentMovementLine {
-  const stockEnd = isVirtual(line.fromEnd) ? line.toEnd : line.fromEnd;
+  const stockEnd = stockEndOf(line);
   return {
     lineId: line.lineId,
     lineNumber: line.lineNumber,
@@ -68,7 +73,7 @@ function documentLineOf(
   };
 }
 
-function linesByMovement(lines: readonly MovementLineRow[]): Map<string, MovementLineRow[]> {
+export function linesByMovement(lines: readonly MovementLineRow[]): Map<string, MovementLineRow[]> {
   const byMovement = new Map<string, MovementLineRow[]>();
   for (const line of lines) {
     const linesOfMovement = byMovement.get(line.movementId) ?? [];

@@ -97,6 +97,7 @@ describe('#920 label subjects', () => {
         name: 'Bin A1',
         type: 'bin',
         path: 'STO-A1/R1/A1',
+        active: true,
       },
     ]);
     vi.mocked(readDeclaredPackageSubjects).mockResolvedValue([
