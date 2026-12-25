@@ -144,8 +144,16 @@ export const productionOrderLine = production.table(
       columns: [table.tenantId, table.branchId, table.orderId],
       foreignColumns: [productionOrder.tenantId, productionOrder.branchId, productionOrder.id],
     }).onDelete('restrict'),
+    foreignKey({
+      name: 'production_order_line_packed_output_fk',
+      columns: [table.tenantId, table.orderId, table.packedOutputNumber],
+      foreignColumns: [
+        productionOrderOutput.tenantId,
+        productionOrderOutput.orderId,
+        productionOrderOutput.outputNumber,
+      ],
+    }).onDelete('restrict'),
     check('production_order_line_number_chk', sql`${table.lineNumber} >= 1`),
-    check('production_order_line_packed_output_chk', sql`${table.packedOutputNumber} >= 1`),
     check('production_order_line_stage_chk', isStage(sql`${table.stage}`)),
     check(
       'production_order_line_extra_chk',
@@ -185,7 +193,8 @@ export const productionOrderLine = production.table(
 /**
  * What an order is expected to bring in: the outputs of its recipe version, scaled at release, and
  * the items it is packed in. What it brought in is read from inventory's movements, never stored.
- * On a draft only the packed outputs have rows.
+ * On a draft only the packed outputs have rows, and they may change. After the release nothing does;
+ * the order repository will refuse it (#1500), not the database.
  */
 export const productionOrderOutput = production.table(
   'production_order_output',
@@ -198,10 +207,10 @@ export const productionOrderOutput = production.table(
     role: text('role').notNull(),
     itemId: uuid('item_id').notNull(),
     variantId: uuid('variant_id'),
-    /** For a packed output, the count of pieces. Zero when a small share rounds to nothing. */
+    /** On a packed output, the count of pieces, at least one. On any other, zero when a small share rounds to nothing. */
     expectedValue: quantityColumn('expected_value').notNull(),
     expectedUnit: text('expected_unit').notNull(),
-    /** The version of the packed item's own recipe that was copied at release. Null for every other output. */
+    /** The version of the packed item's own recipe, copied at release. Null until then, and on every other output. */
     packedRecipeVersionId: uuid('packed_recipe_version_id'),
   },
   (table) => [
@@ -271,6 +280,9 @@ export const productionOrderStatusEvent = production.table(
   },
   (table) => [
     index('production_order_status_event_order_idx').on(table.tenantId, table.orderId),
+    uniqueIndex('production_order_status_event_completed_uidx')
+      .on(table.tenantId, table.orderId)
+      .where(sql`${table.reason} = 'completed'`),
     foreignKey({
       name: 'production_order_status_event_order_fk',
       columns: [table.tenantId, table.branchId, table.orderId],
@@ -287,6 +299,12 @@ export const productionOrderStatusEvent = production.table(
     check(
       'production_order_status_event_reason_chk',
       inList(sql`${table.reason}`, productionOrderEventReasons),
+    ),
+    // Each reason leads to one status. A reversal changes none, and every reason that is not named
+    // here has the name of its status.
+    check(
+      'production_order_status_event_reason_status_chk',
+      sql`${table.toStatus} = case when ${table.reason} = 'saved' then 'draft' when ${table.reason} in ('first_issue', 'first_dispensing', 'first_output') then 'in_progress' when ${table.reason} = 'posting_reversed' then ${table.fromStatus} else ${table.reason} end`,
     ),
     check(
       'production_order_status_event_first_chk',

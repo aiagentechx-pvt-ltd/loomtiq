@@ -1,6 +1,6 @@
 {
-  "id": "5548baf2-e89c-4f7e-9b15-701fc9cdf769",
-  "prevId": "81d0fd85-0c0b-495d-8e8a-0f23693b15ef",
+  "id": "cf32133e-27a8-457a-88f4-7da007a53ba4",
+  "prevId": "d862771a-1d37-4659-aabe-4efa1f7e7c3d",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1157,6 +1157,24 @@
           ],
           "onUpdate": "no action",
           "onDelete": "restrict"
+        },
+        "production_order_line_packed_output_fk": {
+          "name": "production_order_line_packed_output_fk",
+          "tableFrom": "production_order_line",
+          "columnsFrom": [
+            "tenant_id",
+            "order_id",
+            "packed_output_number"
+          ],
+          "tableTo": "production_order_output",
+          "schemaTo": "production",
+          "columnsTo": [
+            "tenant_id",
+            "order_id",
+            "output_number"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         }
       },
       "compositePrimaryKeys": {},
@@ -1186,10 +1204,6 @@
         "production_order_line_number_chk": {
           "name": "production_order_line_number_chk",
           "value": "\"production\".\"production_order_line\".\"line_number\" >= 1"
-        },
-        "production_order_line_packed_output_chk": {
-          "name": "production_order_line_packed_output_chk",
-          "value": "\"production\".\"production_order_line\".\"packed_output_number\" >= 1"
         },
         "production_order_line_stage_chk": {
           "name": "production_order_line_stage_chk",
@@ -1594,6 +1608,28 @@
           "with": {},
           "method": "btree",
           "concurrently": false
+        },
+        "production_order_status_event_completed_uidx": {
+          "name": "production_order_status_event_completed_uidx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "order_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"production\".\"production_order_status_event\".\"reason\" = 'completed'",
+          "concurrently": false
         }
       },
       "foreignKeys": {
@@ -1631,6 +1667,10 @@
         "production_order_status_event_reason_chk": {
           "name": "production_order_status_event_reason_chk",
           "value": "\"production\".\"production_order_status_event\".\"reason\" in ('saved', 'released', 'first_issue', 'first_dispensing', 'first_output', 'completed', 'closed', 'cancelled', 'posting_reversed')"
+        },
+        "production_order_status_event_reason_status_chk": {
+          "name": "production_order_status_event_reason_status_chk",
+          "value": "\"production\".\"production_order_status_event\".\"to_status\" = case when \"production\".\"production_order_status_event\".\"reason\" = 'saved' then 'draft' when \"production\".\"production_order_status_event\".\"reason\" in ('first_issue', 'first_dispensing', 'first_output') then 'in_progress' when \"production\".\"production_order_status_event\".\"reason\" = 'posting_reversed' then \"production\".\"production_order_status_event\".\"from_status\" else \"production\".\"production_order_status_event\".\"reason\" end"
         },
         "production_order_status_event_first_chk": {
           "name": "production_order_status_event_first_chk",

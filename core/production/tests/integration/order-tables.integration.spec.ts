@@ -1,11 +1,13 @@
 import { eq } from 'drizzle-orm';
-import { uuidv7, type AppDatabase } from '@loomtiq/db';
+import { uuidv7 } from '@loomtiq/db';
 import { asUser, defineTenantIsolation, expectPostgres } from '@loomtiq/testing';
 import { productionOrder, productionOrderLine } from '../../infra/order-schema';
 import {
+  asPlanner,
   branchOf,
   insertOrder,
   insertOrderLine,
+  insertOrderOutput,
   type NewOrder,
   type NewOrderLine,
 } from './order-fixture';
@@ -63,9 +65,6 @@ describe('production order tables', () => {
   beforeEach(async () => {
     await database.reset();
   });
-
-  const asPlanner = <Result>(run: (tx: AppDatabase) => Promise<Result>) =>
-    asUser(database, home().users.corporate, run);
 
   it('#1490 TC3 keeps drafts without a number, and a number once per tenant', async () => {
     const numbered = { status: 'released', number: 'ORD-1' };
@@ -165,6 +164,19 @@ describe('production order tables', () => {
       asPlanner(async (tx) => {
         await insertOrderLine(tx, home(), { ...line, orderId: await insertOrder(tx, home()) });
       }),
+    );
+  });
+
+  it('#1491 refuses a line of a packed output that the order does not have', async () => {
+    const orderId = await asPlanner(async (tx) => {
+      const id = await insertOrder(tx, home());
+      await insertOrderOutput(tx, home(), { orderId: id, outputNumber: 1 });
+      await insertOrderLine(tx, home(), { orderId: id, packedOutputNumber: 1 });
+      return id;
+    });
+    const line = { orderId, lineNumber: 2, packedOutputNumber: 2 };
+    await expectPostgres(FOREIGN_KEY_VIOLATION, () =>
+      asPlanner((tx) => insertOrderLine(tx, home(), line)),
     );
   });
 

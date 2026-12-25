@@ -1,12 +1,12 @@
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
-import type { SeededTenant } from '@loomtiq/testing';
+import { asUser, type SeededTenant } from '@loomtiq/testing';
 import {
   productionOrder,
   productionOrderLine,
   productionOrderOutput,
   productionOrderStatusEvent,
 } from '../../infra/order-schema';
-import { insertVersion, stampOf } from './recipe-fixture';
+import { database, home, insertVersion, stampOf } from './recipe-fixture';
 
 export function branchOf(tenant: SeededTenant): string {
   const branch = tenant.branches[0];
@@ -15,6 +15,9 @@ export function branchOf(tenant: SeededTenant): string {
   }
   return branch.id;
 }
+
+export const asPlanner = <Result>(run: (tx: AppDatabase) => Promise<Result>) =>
+  asUser(database, home().users.corporate, run);
 
 export type NewOrder = Partial<typeof productionOrder.$inferInsert>;
 export type NewOrderLine = Partial<typeof productionOrderLine.$inferInsert> & { orderId: string };
