@@ -941,6 +941,31 @@ export {
   type UpdateItemInput,
   type UpdateItemVariantInput,
 } from './item-master';
+export {
+  commitItemImportSchema,
+  itemDefinitionsSchema,
+  itemImportCommitResultSchema,
+  itemImportCommitUploadSchema,
+  itemImportErrors,
+  itemImportLimits,
+  itemImportPreviewSchema,
+  itemImportRefusalSchema,
+  itemImportRowSchema,
+  itemImportUploadSchema,
+  itemListLimits,
+  itemListPageSchema,
+  itemListQuerySchema,
+  itemListRowSchema,
+  itemListStatuses,
+  type CommitItemImportInput,
+  type ItemDefinitions,
+  type ItemImportCommitResult,
+  type ItemImportPreview,
+  type ItemImportRow,
+  type ItemListPage,
+  type ItemListQuery,
+  type ItemListRow,
+} from './item-master-admin';
 export { currencyCode, moneySchema, unitPriceSchema, type Money } from './money';
 
 export {

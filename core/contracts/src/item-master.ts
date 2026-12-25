@@ -80,7 +80,7 @@ const trimmedText = (max: number, tooLongMessage: string) =>
     .trim()
     .max(max, tooLongMessage)
     .refine((text) => !text.includes('\u0000'), { message: gateMessages.textHasNul });
-const attributeText = trimmedText(
+export const attributeText = trimmedText(
   itemMasterLimits.attributeTextLength,
   itemMasterMessages.attributeTextTooLong,
 ).min(1, itemMasterMessages.attributeValueEmpty);
