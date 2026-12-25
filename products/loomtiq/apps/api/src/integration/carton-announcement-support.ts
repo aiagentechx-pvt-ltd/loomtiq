@@ -48,6 +48,7 @@ interface AnnouncedReceipt {
     purchaseOrderLineId: string;
     item: { code: string };
     quantity: { value: string; unit: string };
+    supplierLotCode: string | null;
     units: { unitId: string }[];
   }[];
 }

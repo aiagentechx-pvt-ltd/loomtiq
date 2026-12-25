@@ -154,12 +154,16 @@ export function hostUsers(database: TestDatabase, issuerOf: () => TestIssuer) {
   return { makeOwner: ownerMaker(database), makeUser: userMaker(database, issuerOf) };
 }
 
-/** The lines of a goods receipt over an expected receipt: the fabric to QUA-01, the rest to RCV-01. */
+/**
+ * The lines of a goods receipt over an expected receipt, each with the lot its delivery announces:
+ * the fabric to QUA-01, the rest to RCV-01.
+ */
 export function receiptLinesFor(
   expectedLines: readonly {
     purchaseOrderLineId: string;
     item: { code: string };
     quantity: { value: string; unit: string };
+    supplierLotCode: string | null;
   }[],
   fabricCode: string,
   locationIdOf: (code: string) => string,
@@ -169,7 +173,7 @@ export function receiptLinesFor(
     purchaseOrderLineId: line.purchaseOrderLineId,
     countedQuantity: line.quantity,
     toLocationId: locationIdOf(line.item.code === fabricCode ? 'QUA-01' : 'RCV-01'),
-    lot: null,
+    lot: line.supplierLotCode === null ? null : { code: line.supplierLotCode, attributes: [] },
     units: [],
     discrepancies: [],
   }));
