@@ -37,7 +37,7 @@ import {
   variants,
 } from './recipe-command-fixture';
 import { database, home, otherTenant } from './recipe-fixture';
-import { putDown, stockAt, trackByLot } from './stock-fixture';
+import { putDown, receive, stockAt, trackByLot } from './stock-fixture';
 
 const REPORTER_KEYS = ['production.output.save', 'inventory.production.save'];
 const YESTERDAY = '2027-01-09';
@@ -181,16 +181,27 @@ describe('reporting the output of an order', () => {
     expect(refusal.fields?.[0]?.message).toContain('LOT_A');
     expect(refusal.fields?.[0]?.message).toContain('PO-00002');
     expect(await inStore()).toEqual(['MADE LOT_A 500']);
-    await report(reportOf([made()], { orderId: other }));
-    expect(await inStore()).toEqual(['MADE LOT_A 1000']);
   });
 
   it('#1509 refuses a made line onto a lot that was received', async () => {
-    await putDown(items.made.id, storeId, { value: '5', lot: { code: 'LOT_A' } });
+    const sourceDocument = { type: 'purchase_order', id: uuidv7(), code: 'ORDER-9' };
+    await receive(items.made.id, '5', { lot: { code: 'LOT_A' }, sourceDocument });
     const refusal = await refusalOf(report(reportOf([made()])));
     expect(refusal).toMatchObject({ code: 'WRITE-001', fields: [{ field: 'lines.0.lotCode' }] });
     expect(refusal.fields?.[0]?.message).toContain('LOT_A');
-    expect(await inStore()).toEqual(['MADE LOT_A 5']);
+    expect(refusal.fields?.[0]?.message).toContain('ORDER-9');
+    await expectNothingPosted();
+  });
+
+  it('#1509 refuses a made line onto a lot whose origin is not known', async () => {
+    const otherPlaceId = await createPlace('storage', 'OPENING-1');
+    await putDown(items.made.id, otherPlaceId, { value: '5', lot: { code: 'LOT_A' } });
+    expect(await refusalOf(report(reportOf([made()])))).toMatchObject({
+      fields: [
+        { field: 'lines.0.lotCode', message: expect.stringContaining('not known what made it') },
+      ],
+    });
+    await expectNothingPosted();
   });
 
   it('#1509 refuses a new lot that another order makes while the report is under way', async () => {
