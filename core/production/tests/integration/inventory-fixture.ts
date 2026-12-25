@@ -329,7 +329,7 @@ export async function wiredToInventory({ hasOrderSeries = true } = {}): Promise<
       lookupStock,
       // No item needs an inspection. `wiredToQuality` changes that.
       itemsToInspect: async () => new Set(),
-      uninspectedStockOfLot: async () => [],
+      uninspectedStockOfLots: async () => [],
       createInspectionRequest: async () => {
         throw new Error('this fixture has no quality module');
       },
