@@ -96,7 +96,7 @@ Every field is optional. `steps` holds at most 6 items, and `icon` is one of a f
 - **AC2** Sign-in behaves exactly as before.
   - **TC3** The existing tests (`sign-in-page.spec.ts`, `sign-in-page-api.integration.spec.ts`) pass unchanged. Every state still renders: first visit, returning person, wrong code or password, access not active, timed out, signed in elsewhere, signing in, and the forced new password.
 - **AC3** The brand text is configuration.
-  - **TC4** (unit) With no brand configuration, the panel shows the product name only.
+  - **TC4** (unit) With no brand configuration, the panel shows the mark and the product name only.
   - **TC5** (unit) With a sample configuration, every headline, step and chip comes from it. a search of `platform/iam/src` for industry, country and ERP names prints nothing.
   - **TC6** (unit, `env.spec.ts`) A configuration with 7 steps, an unknown icon, or `<` in a field fails start-up with an error naming `IAM_SIGN_IN_BRAND` and the field.
 - **AC4** Motion is safe.
@@ -108,4 +108,4 @@ Every field is optional. `steps` holds at most 6 items, and `icon` is one of a f
 
 ## Out of scope
 
-SSO, two-step sign-in, email sign-in, password reset, the language picker, floor badge sign-in, and tenant routing: each is its own task with a contract, when the owner asks for it. The plant picker after sign-in (AUTH-03) is the branch step, restyled in [T04](T04-choose-branch-page-redesign.md). Adopting the design's font and colours (D6).
+SSO, two-step sign-in, email sign-in, password reset, the language picker, floor badge sign-in, and tenant routing: each is its own task with a contract, when the owner asks for it. The plant picker after sign-in (AUTH-03) is the branch step, restyled in [T04](T04-choose-branch-page-redesign.md). Adopting the design's font (D6).

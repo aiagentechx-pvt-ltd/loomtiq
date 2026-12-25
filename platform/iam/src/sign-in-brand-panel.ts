@@ -1,8 +1,8 @@
 import type { SignInBrand, SignInBrandIcon } from './env.js';
 
 /**
- * AUTH-01 brand panel for the IAM sign-in page: colour tokens (the kit's, and those of
- * `design/screens/AUTH-SignIn.dc.html` where marked), panel CSS, icons and markup from `IAM_SIGN_IN_BRAND`.
+ * AUTH-01 brand panel for the IAM sign-in page: colour tokens (light from
+ * `design/screens`, dark from the kit), panel CSS, icons and markup from `IAM_SIGN_IN_BRAND`.
  * Lives apart from `sign-in-page.ts` so loomtiq's growth is not hidden behind that file's
  * seeded length baseline. IAM must not import `@loomtiq/ui`.
  */
@@ -29,12 +29,13 @@ const loopIcon = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 export const brandPanelCss = `
     :root {
       color-scheme: light;
-      /* Copied from platform/tokens/src/palette.ts, because IAM must not import the product ui. */
+      /* Written out here, because IAM must not import the product ui. The page and form colours are
+         those of the screens in design/screens, with a darker field border for contrast. */
       --lq-page: #F3F5F7;
       --lq-page-text: #5B6873;
       --lq-page-strong: #1F2A33;
       --lq-page-line: #DFE5EA;
-      /* The panel's colours are the approved design's (AUTH-SignIn.dc.html), not the palette's. */
+      /* The brand panel, from design/screens/AUTH-SignIn.dc.html. */
       --lq-brand-bg: #04404F;
       --lq-brand-text: #E6F4F8;
       --lq-brand-lead: #CFE6EE;
@@ -44,14 +45,15 @@ export const brandPanelCss = `
       --lq-brand-tile: #0A5466;
       --lq-brand-line: rgb(127 216 240 / 0.4);
       --lq-brand-chip-line: rgb(169 207 219 / 0.45);
+      /* The form. */
       --lq-color-surface: #FFFFFF;
       --lq-color-text-base: #1F2A33;
       --lq-color-text-secondary: #5B6873;
       --lq-color-control-border: #858F97;
       --lq-color-primary: #1B6688;
-      /* The button and the focus mark are the approved design's too. */
       --lq-color-submit: #034F63;
       --lq-color-submit-hover: #023B4A;
+      --lq-color-check: #034F63;
       --lq-color-focus: #2580A5;
       --lq-color-focus-ring: rgb(37 128 165 / 0.18);
       --lq-color-on-primary: #FFFFFF;
@@ -81,6 +83,7 @@ export const brandPanelCss = `
         --lq-color-primary: #7DD5E1;
         --lq-color-submit: #1B6688;
         --lq-color-submit-hover: #0E4A64;
+        --lq-color-check: #7DD5E1;
         --lq-color-focus: #7DD5E1;
         --lq-color-focus-ring: rgb(125 213 225 / 0.18);
         --lq-color-error: #FFB2B5;
@@ -206,7 +209,7 @@ export const brandPanelCss = `
       justify-content: center;
       height: 28px;
       margin: 14px calc(50% / var(--step-count)) 0;
-      border: 2px dashed var(--lq-brand-line);
+      border: 2px dashed rgb(127 216 240 / 0.5);
       border-top: 0;
       border-radius: 0 0 18px 18px;
     }
@@ -253,7 +256,7 @@ export const brandPanelCss = `
       .brand-story { gap: 20px; }
       .brand-headline { font-size: 34px; }
     }
-    /* Phone width: the brand panel is a short band with the product name only. */
+    /* Phone width: the brand panel is a short band with the mark, the product name and the tag line. */
     @container signin (max-width: 599px) {
       .brand-panel { padding: 16px 20px; }
       .brand-story, .brand-chips { display: none; }

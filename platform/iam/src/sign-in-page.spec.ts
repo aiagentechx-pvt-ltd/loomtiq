@@ -148,7 +148,7 @@ describe('sign-in page', () => {
     expect(html).toContain('.shell {\n      container-type: inline-size;');
   });
 
-  it('shows the product name only when brand configuration is absent', () => {
+  it('shows no headline, step or chip when brand configuration is absent', () => {
     expect(html).toContain('class="brand-product">loomtiq</');
     expect(html).not.toContain('class="brand-headline"');
     expect(html).not.toContain('class="thread-step"');

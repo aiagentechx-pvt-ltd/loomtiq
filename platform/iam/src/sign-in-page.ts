@@ -220,7 +220,7 @@ const formCss = `
       flex: none;
       width: 18px;
       height: 18px;
-      accent-color: var(--lq-color-submit);
+      accent-color: var(--lq-color-check);
     }
 
     .submit {
@@ -241,7 +241,7 @@ const formCss = `
     }
     .submit:hover { background: var(--lq-color-submit-hover); }
     .submit[disabled] { opacity: 0.55; cursor: progress; }
-    :is(a, button, input):focus-visible { outline: 2px solid var(--lq-color-primary); outline-offset: 2px; }
+    :is(a, button, input):focus-visible { outline: 3px solid var(--lq-color-focus); outline-offset: 2px; }
     .field input:focus-visible { outline: none; }
     .support { margin: 0; font-size: 12px; }
 
