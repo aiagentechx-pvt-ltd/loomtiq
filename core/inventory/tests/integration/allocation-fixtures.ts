@@ -34,6 +34,20 @@ const oldestFirst: AllocationPolicyPack = {
   ],
 };
 
+/** Takes the earliest expiry date first, then the oldest stock. */
+export const firstExpired: AllocationPolicyPack = {
+  defaultPolicyId: 'policy_b',
+  policies: [
+    {
+      id: 'policy_b',
+      version: 1,
+      messageKey: 'inventory.allocation.policy.policyB',
+      consistency: 'none',
+      order: ['first_expired', 'first_in'],
+    },
+  ],
+};
+
 export const allocationPorts: AllocateFactoryInput['ports'] = {
   unitCodes: ports.unitCodes,
   branchToday: ports.branchToday,

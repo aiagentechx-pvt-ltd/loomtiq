@@ -7,9 +7,8 @@ import {
   readAllocationBoard,
   readAllocationProposal,
   type AllocateFactoryInput,
-  type AllocationPolicyPack,
 } from '../../index';
-import { allocationPorts, raise, receive } from './allocation-fixtures';
+import { allocationPorts, firstExpired, raise, receive } from './allocation-fixtures';
 import { TODAY, YESTERDAY, receiveInLot, seedLotTrackedItem } from './expired-stock-fixtures';
 import {
   branchId,
@@ -26,19 +25,6 @@ const database = useTestDatabase();
 useFixtureDatabase(database);
 
 const REQUEST_DATE = '2026-12-10';
-
-const firstExpired: AllocationPolicyPack = {
-  defaultPolicyId: 'policy_b',
-  policies: [
-    {
-      id: 'policy_b',
-      version: 1,
-      messageKey: 'inventory.allocation.policy.policyB',
-      consistency: 'none',
-      order: ['first_expired', 'first_in'],
-    },
-  ],
-};
 
 const firstExpiredPorts: AllocateFactoryInput['ports'] = {
   ...allocationPorts,

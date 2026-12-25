@@ -70,7 +70,8 @@ function earlierLineFirst(left: AllocationLineRow, right: AllocationLineRow): nu
   return byNumber !== 0 ? byNumber : left.lineNo - right.lineNo;
 }
 
-function defaultPolicyOf(ports: AllocationPorts): AllocationPolicy {
+/** The policy the pack names as its default. Refused when the host gave no policies, never guessed. */
+export function defaultPolicyOf(ports: AllocationPorts): AllocationPolicy {
   if (ports.allocationPolicy === undefined) {
     return refuseWith(allocationErrors.noAllocationPolicy, 'policy', 'none');
   }

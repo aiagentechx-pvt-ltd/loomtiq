@@ -24,6 +24,7 @@ import {
   type InventoryReader,
 } from './read-deps';
 import { quantityIn, unitCodesOf } from './read-quantities';
+import { unitsAbove, uniqueIds } from './units-above';
 
 const RECEIVING_PLACE = 'receiving';
 
@@ -79,24 +80,6 @@ function bucketOfKeys(keys: readonly PutAwayKeyRow[]): PutAwayBucket {
   return putAwayBuckets[Math.max(...ranks)] ?? 'released';
 }
 
-/** The unit a key sits in and every unit above it, outermost last. */
-function unitsAbove(
-  handlingUnitId: string | null,
-  units: ReadonlyMap<string, HandlingUnitNode>,
-): HandlingUnitNode[] {
-  const path: HandlingUnitNode[] = [];
-  let nextId = handlingUnitId;
-  while (nextId !== null && path.length <= units.size) {
-    const unit = units.get(nextId);
-    if (unit === undefined) {
-      throw new Error(`Handling unit ${nextId} was not read with its tree.`);
-    }
-    path.push(unit);
-    nextId = unit.parentHandlingUnitId;
-  }
-  return path;
-}
-
 function groupKeys(
   keys: readonly PutAwayKeyRow[],
   units: ReadonlyMap<string, HandlingUnitNode>,
@@ -131,10 +114,6 @@ function countByBucket(groups: readonly QueueGroup[]): Record<PutAwayBucket, num
     counts[group.bucket] += 1;
   });
   return counts;
-}
-
-function uniqueIds(ids: readonly (string | null)[]): string[] {
-  return [...new Set(ids.flatMap((id) => (id === null ? [] : [id])))];
 }
 
 async function loadLookups(
