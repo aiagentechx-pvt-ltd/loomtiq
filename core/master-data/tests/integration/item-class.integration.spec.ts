@@ -1,12 +1,8 @@
 import type { AttributeInput } from '@loomtiq/contracts';
 import { createItem, createItemVariant, updateItem, type ItemDefinitionTopics } from '../../index';
 import { attributeValue } from '../../infra/schema';
-import { definition, newItem, refusedFields, sent } from './attribute-fixtures';
+import { definition, itemClass, newItem, refusedFields, sent } from './attribute-fixtures';
 import { admin, countItems, database, historyFor, scoped, write } from './helpers';
-
-function itemClass(code: string, ...requiredAttributes: string[]) {
-  return { code, messageKey: `pack.sample.${code}`, requiredAttributes };
-}
 
 const definitions: ItemDefinitionTopics = {
   attributes: [

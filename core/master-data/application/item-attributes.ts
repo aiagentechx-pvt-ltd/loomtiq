@@ -18,6 +18,8 @@ const noValue = {
   valueBool: null,
 };
 
+type AttributeOwner = ItemAttributeDefinition['appliesTo'][number];
+
 /** A sent value that fits its definition. */
 interface AcceptedAttribute {
   readonly definition: ItemAttributeDefinition;
@@ -28,8 +30,9 @@ interface AcceptedAttribute {
  * Pairs each sent value with its definition. One refusal lists every value that does not fit.
  * Without the host's definitions nothing can be checked, so sending a value is a wiring error.
  */
-export function acceptItemAttributes(
+export function acceptAttributes(
   definitions: ItemDefinitionTopics | undefined,
+  owner: AttributeOwner,
   sentValues: readonly AttributeInput[] = [],
 ): AcceptedAttribute[] {
   if (sentValues.length === 0) {
@@ -43,7 +46,7 @@ export function acceptItemAttributes(
   const refusals: FieldError[] = [];
   sentValues.forEach((sent, index) => {
     const definition = byCode.get(sent.code);
-    const refusal = refusalOf(definition, sent);
+    const refusal = refusalOf(definition, owner, sent);
     if (refusal) {
       refusals.push({ ...refusal, field: `attributes[${index}].${refusal.field}` });
     } else if (definition) {
@@ -58,13 +61,14 @@ export function acceptItemAttributes(
 
 function refusalOf(
   definition: ItemAttributeDefinition | undefined,
+  owner: AttributeOwner,
   sent: AttributeInput,
 ): FieldError | null {
   if (!definition) {
     return { field: 'code', message: `Attribute "${sent.code}" is not defined.` };
   }
-  if (!definition.appliesTo.includes('item')) {
-    return { field: 'code', message: `Attribute "${sent.code}" does not apply to an item.` };
+  if (!definition.appliesTo.includes(owner)) {
+    return { field: 'code', message: `Attribute "${sent.code}" does not apply to ${owner}s.` };
   }
   if (sent.value === null) {
     return null;

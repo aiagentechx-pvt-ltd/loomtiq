@@ -143,7 +143,7 @@ describe('attribute values saved with an item', () => {
       { field: 'attributes[0].code', message: 'Attribute "attr_unknown" is not defined.' },
       {
         field: 'attributes[1].code',
-        message: 'Attribute "attr_variant" does not apply to an item.',
+        message: 'Attribute "attr_variant" does not apply to items.',
       },
       {
         field: 'attributes[2].unit',

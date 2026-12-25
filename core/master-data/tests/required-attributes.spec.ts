@@ -34,7 +34,7 @@ describe('required attributes of a class', () => {
     const item = { itemClass: 'class_item', attributeCodes: [], activeVariants: [] };
 
     expect(missingRequired(definitions, item)).toEqual([
-      { attributeCode: 'attr_item', variantCode: null },
+      { classCode: 'class_item', attributeCode: 'attr_item', variantCode: null },
     ]);
   });
 
@@ -46,8 +46,8 @@ describe('required attributes of a class', () => {
     };
 
     expect(missingRequired(definitions, item)).toEqual([
-      { attributeCode: 'attr_variant', variantCode: 'M' },
-      { attributeCode: 'attr_variant', variantCode: 'L' },
+      { classCode: 'class_variant', attributeCode: 'attr_variant', variantCode: 'M' },
+      { classCode: 'class_variant', attributeCode: 'attr_variant', variantCode: 'L' },
     ]);
     expect(missingRequired(definitions, { ...item, activeVariants: [] })).toEqual([]);
   });
@@ -69,13 +69,13 @@ describe('required attributes of a class', () => {
       name: 'nothing has a value',
       attributeCodes: [],
       activeVariants: [],
-      missing: [{ attributeCode: 'attr_both', variantCode: null }],
+      missing: [{ classCode: 'class_both', attributeCode: 'attr_both', variantCode: null }],
     },
     {
       name: 'one of two active variants has its own',
       attributeCodes: [],
       activeVariants: [variantWith('S', 'attr_both'), variantWith('M')],
-      missing: [{ attributeCode: 'attr_both', variantCode: 'M' }],
+      missing: [{ classCode: 'class_both', attributeCode: 'attr_both', variantCode: 'M' }],
     },
   ])('#1459 TC6 checks an attribute for both when $name', ({ missing, ...values }) => {
     expect(missingRequired(definitions, { itemClass: 'class_both', ...values })).toEqual(missing);

@@ -18,20 +18,40 @@ export function assertKnownClass(
   }
 }
 
+type ClassedItem = Pick<ItemRecord, 'id' | 'itemClass'>;
+
 /** Runs after the save's rows are stored, so it sees them. A refusal undoes the whole save. */
-export async function assertRequiredAttributes(
+export async function assertItemComplete(
   tx: AppDatabase,
   definitions: ItemDefinitionTopics | undefined,
-  item: Pick<ItemRecord, 'id' | 'itemClass'>,
+  item: ClassedItem,
 ): Promise<void> {
+  refuseMissing(await findMissing(tx, definitions, item));
+}
+
+/** As `assertItemComplete`, but only for what this variant lacks: the item's own gaps do not block it. */
+export async function assertVariantComplete(
+  tx: AppDatabase,
+  definitions: ItemDefinitionTopics | undefined,
+  { item, variantCode }: { item: ClassedItem; variantCode: string },
+): Promise<void> {
+  const missing = await findMissing(tx, definitions, item);
+  refuseMissing(missing.filter((attribute) => attribute.variantCode === variantCode));
+}
+
+async function findMissing(
+  tx: AppDatabase,
+  definitions: ItemDefinitionTopics | undefined,
+  item: ClassedItem,
+): Promise<MissingAttribute[]> {
   if (item.itemClass === null) {
-    return;
+    return [];
   }
   const variants = await findActiveVariants(tx, item.id);
   const values = await findCurrentValues(tx, [item.id]);
   const codesOf = (variantId: string | null) =>
     values.filter((value) => value.variantId === variantId).map((value) => value.attribute.code);
-  const missing = missingRequired(suppliedDefinitions(definitions), {
+  return missingRequired(suppliedDefinitions(definitions), {
     itemClass: item.itemClass,
     attributeCodes: codesOf(null),
     activeVariants: variants.map((variant) => ({
@@ -39,27 +59,26 @@ export async function assertRequiredAttributes(
       attributeCodes: codesOf(variant.id),
     })),
   });
-  refuseMissing(item.itemClass, missing);
 }
 
 function suppliedDefinitions(definitions: ItemDefinitionTopics | undefined): ItemDefinitionTopics {
   if (!definitions) {
-    throw new Error('An item class cannot be saved: the host supplied no `definitions`.');
+    throw new Error('The item class cannot be checked: the host supplied no `definitions`.');
   }
   return definitions;
 }
 
-function refuseMissing(itemClass: string, missing: readonly MissingAttribute[]): void {
+function refuseMissing(missing: readonly MissingAttribute[]): void {
   if (missing.length === 0) {
     return;
   }
   throw invalidFields(
-    missing.map(({ attributeCode, variantCode }) => ({
+    missing.map(({ classCode, attributeCode, variantCode }) => ({
       field: `attributes.${attributeCode}`,
       message:
         variantCode === null
-          ? `Class "${itemClass}" requires attribute "${attributeCode}".`
-          : `Class "${itemClass}" requires attribute "${attributeCode}" on variant "${variantCode}".`,
+          ? `Class "${classCode}" requires attribute "${attributeCode}".`
+          : `Class "${classCode}" requires attribute "${attributeCode}" on variant "${variantCode}".`,
     })),
   );
 }

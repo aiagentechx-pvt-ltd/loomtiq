@@ -17,6 +17,10 @@ export function definition(
   };
 }
 
+export function itemClass(code: string, ...requiredAttributes: string[]) {
+  return { code, messageKey: `pack.sample.${code}`, requiredAttributes };
+}
+
 export function sent(code: string, value: AttributeInput['value'], unit: string | null = null) {
   return { code, value, unit };
 }

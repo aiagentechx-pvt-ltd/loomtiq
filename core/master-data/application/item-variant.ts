@@ -5,14 +5,22 @@ import {
   itemMasterMessages,
   itemVariantSchema,
   updateItemVariantSchema,
+  type AttributeValue,
   type CreateItemVariantInput,
   type ItemVariantData,
   type UpdateItemVariantInput,
 } from '@loomtiq/contracts';
-import { executeWrite, isUniqueViolation, type WriteCommand } from '@loomtiq/write';
+import {
+  executeWrite,
+  isUniqueViolation,
+  type WriteCommand,
+  type WriteSession,
+} from '@loomtiq/write';
 import { itemEdit, itemSave } from '../domain/permissions';
+import { appendAttributeValues, findCurrentValues } from '../infra/attribute-value-repository';
 import {
   findItem,
+  findItemForShare,
   findVariant,
   findVariantByCode,
   findVariantByGtin,
@@ -20,18 +28,19 @@ import {
   updateVariant as persistVariant,
   type ItemVariantRecord,
 } from '../infra/item-repository';
-import {
-  assertCorporate,
-  invalid,
-  UUID,
-  writeCaller,
-  type MasterDataWriteDeps,
-} from './deps';
+import { assertCorporate, invalid, UUID, writeCaller, type MasterDataWriteDeps } from './deps';
+import { acceptAttributes, attributeAuditFields, attributeRows } from './item-attributes';
+import { assertVariantComplete } from './item-class';
 import { ItemChangeListeners } from './item-listeners';
 import { toItemData, toVariantData } from './map';
 
 const SAVE = permissionKey(itemSave);
 const EDIT = permissionKey(itemEdit);
+
+/** A variant with its own current values, without those it takes from its item. */
+interface VariantWithValues extends ItemVariantRecord {
+  readonly attributes: readonly AttributeValue[];
+}
 
 export async function createItemVariant(
   deps: MasterDataWriteDeps,
@@ -54,7 +63,7 @@ export async function updateItemVariant(
 
 function createVariantCommand(
   deps: MasterDataWriteDeps,
-): WriteCommand<CreateItemVariantInput, ItemVariantRecord> {
+): WriteCommand<CreateItemVariantInput, VariantWithValues> {
   return {
     module: 'master-data',
     entity: 'item_variant',
@@ -63,35 +72,8 @@ function createVariantCommand(
     expectedVersion: () => null,
     load: () => Promise.resolve(null),
     uniqueField: { field: 'code', message: itemMasterMessages.variantCodeTaken },
-    write: async ({ tx, input, stamp }) => {
-      const parent = await findItem(tx, input.itemId);
-      if (!parent) {
-        throw invalid('itemId', itemMasterMessages.itemNotFound);
-      }
-      if (!parent.active) {
-        throw invalid('itemId', itemMasterMessages.itemInactive);
-      }
-      if (await findVariantByCode(tx, parent.id, input.code)) {
-        throw invalid('code', itemMasterMessages.variantCodeTaken);
-      }
-      if (input.gtin !== null && (await findVariantByGtin(tx, input.gtin))) {
-        throw invalid('gtin', itemMasterMessages.variantGtinTaken);
-      }
-      const id = uuidv7();
-      await insertVariant(tx, {
-        id,
-        itemId: parent.id,
-        code: input.code,
-        label: input.label,
-        sku: input.sku,
-        gtin: input.gtin,
-        stamp,
-      });
-      const saved = await rereadVariant(tx, id);
-      await notifyVariantChange({ deps, tx, tenantId: stamp.tenantId, itemId: parent.id, variant: saved });
-      return saved;
-    },
-    auditedRows: (_session, record) => [
+    write: (session) => writeNewVariant(deps, session),
+    auditedRows: ({ input }, record) => [
       {
         entity: 'item_variant',
         entityId: record.id,
@@ -104,6 +86,7 @@ function createVariantCommand(
           { field: 'sku', after: record.sku },
           { field: 'gtin', after: record.gtin },
           { field: 'active', after: record.active },
+          ...attributeAuditFields(input.attributes, { after: record.attributes }),
         ],
       },
     ],
@@ -114,16 +97,16 @@ function createVariantCommand(
 function updateVariantCommand(
   deps: MasterDataWriteDeps,
   id: string,
-): WriteCommand<UpdateItemVariantInput, ItemVariantRecord> {
+): WriteCommand<UpdateItemVariantInput, VariantWithValues> {
   return {
     module: 'master-data',
     entity: 'item_variant',
     permission: { kind: 'catalogue', key: EDIT },
     schema: updateItemVariantSchema,
     expectedVersion: (input) => input.version,
-    load: (tx) => (UUID.test(id) ? findVariant(tx, id) : Promise.resolve(null)),
+    load: (tx) => (UUID.test(id) ? findVariantWithValues(tx, id) : Promise.resolve(null)),
     write: (session) => writeVariantUpdate(deps, session),
-    auditedRows: ({ existing }, record) => [
+    auditedRows: ({ input, existing }, record) => [
       {
         entity: 'item_variant',
         entityId: record.id,
@@ -134,6 +117,10 @@ function updateVariantCommand(
           { field: 'sku', before: existing?.sku ?? null, after: record.sku },
           { field: 'gtin', before: existing?.gtin ?? null, after: record.gtin },
           { field: 'active', before: existing?.active ?? null, after: record.active },
+          ...attributeAuditFields(input.attributes, {
+            before: existing?.attributes ?? [],
+            after: record.attributes,
+          }),
         ],
       },
     ],
@@ -141,20 +128,56 @@ function updateVariantCommand(
   };
 }
 
+async function writeNewVariant(
+  deps: MasterDataWriteDeps,
+  { tx, input, stamp }: WriteSession<CreateItemVariantInput, VariantWithValues>,
+): Promise<VariantWithValues> {
+  const parent = await findItemForShare(tx, input.itemId);
+  if (!parent) {
+    throw invalid('itemId', itemMasterMessages.itemNotFound);
+  }
+  if (!parent.active) {
+    throw invalid('itemId', itemMasterMessages.itemInactive);
+  }
+  if (await findVariantByCode(tx, parent.id, input.code)) {
+    throw invalid('code', itemMasterMessages.variantCodeTaken);
+  }
+  if (input.gtin !== null && (await findVariantByGtin(tx, input.gtin))) {
+    throw invalid('gtin', itemMasterMessages.variantGtinTaken);
+  }
+  const accepted = acceptAttributes(deps.definitions, 'variant', input.attributes);
+  const id = uuidv7();
+  await insertVariant(tx, {
+    id,
+    itemId: parent.id,
+    code: input.code,
+    label: input.label,
+    sku: input.sku,
+    gtin: input.gtin,
+    stamp,
+  });
+  const subject = { itemId: parent.id, variantId: id, subjectVersion: stamp.version };
+  await appendAttributeValues(tx, stamp, attributeRows(accepted, subject));
+  const saved = await rereadVariant(tx, id);
+  await assertVariantComplete(tx, deps.definitions, { item: parent, variantCode: saved.code });
+  await notifyVariantChange({
+    deps,
+    tx,
+    tenantId: stamp.tenantId,
+    itemId: parent.id,
+    variant: saved,
+  });
+  return saved;
+}
+
 async function writeVariantUpdate(
   deps: MasterDataWriteDeps,
-  session: {
-    tx: AppDatabase;
-    input: UpdateItemVariantInput;
-    existing: ItemVariantRecord | null;
-    stamp: { tenantId: string; actorId: string; at: Date; version: number };
-  },
-): Promise<ItemVariantRecord | 'conflict'> {
-  const { tx, input, existing, stamp } = session;
+  { tx, input, existing, stamp }: WriteSession<UpdateItemVariantInput, VariantWithValues>,
+): Promise<VariantWithValues | 'conflict'> {
   if (!existing) {
     return 'conflict';
   }
-  const parent = await findItem(tx, existing.itemId);
+  const parent = await findItemForShare(tx, existing.itemId);
   if (!parent) {
     throw invalid('itemId', itemMasterMessages.itemNotFound);
   }
@@ -164,6 +187,7 @@ async function writeVariantUpdate(
   if (input.gtin !== null && (await findVariantByGtin(tx, input.gtin, existing.id))) {
     throw invalid('gtin', itemMasterMessages.variantGtinTaken);
   }
+  const accepted = acceptAttributes(deps.definitions, 'variant', input.attributes);
   try {
     const written = await persistVariant(tx, {
       current: { id: existing.id, version: existing.version },
@@ -184,7 +208,13 @@ async function writeVariantUpdate(
     }
     throw error;
   }
+  const subject = { itemId: parent.id, variantId: existing.id, subjectVersion: stamp.version };
+  await appendAttributeValues(tx, stamp, attributeRows(accepted, subject));
   const saved = await rereadVariant(tx, existing.id);
+  // Another edit is not checked: the pack may have added a requirement since.
+  if (saved.active && (!existing.active || accepted.length > 0)) {
+    await assertVariantComplete(tx, deps.definitions, { item: parent, variantCode: saved.code });
+  }
   await notifyVariantChange({
     deps,
     tx,
@@ -195,8 +225,21 @@ async function writeVariantUpdate(
   return saved;
 }
 
-async function rereadVariant(tx: AppDatabase, id: string): Promise<ItemVariantRecord> {
-  const saved = await findVariant(tx, id);
+async function findVariantWithValues(
+  tx: AppDatabase,
+  id: string,
+): Promise<VariantWithValues | null> {
+  const found = await findVariant(tx, id);
+  if (!found) {
+    return null;
+  }
+  const values = await findCurrentValues(tx, [found.itemId]);
+  const ownValues = values.filter((value) => value.variantId === id);
+  return { ...found, attributes: ownValues.map((value) => value.attribute) };
+}
+
+async function rereadVariant(tx: AppDatabase, id: string): Promise<VariantWithValues> {
+  const saved = await findVariantWithValues(tx, id);
   if (!saved) {
     throw new Error('The variant was not visible after the write.');
   }
