@@ -30,53 +30,61 @@ const allowedValueSchema = z.object({
   messageKey: messageKeySchema,
 });
 
-const attributeDefinitionSchema = z
-  .object({
-    code: packCodeSchema,
-    messageKey: messageKeySchema,
-    appliesTo: z
-      .array(z.enum(attributeOwners))
-      .min(1, 'Applies to must list item, variant or both.'),
-    valueType: z.enum(attributeValueTypes),
-    unitCode: z.string().optional(),
-    allowedValues: z.array(allowedValueSchema).optional(),
-  })
-  .superRefine((attribute, ctx) => {
-    const fail = (path: string, message: string) =>
-      ctx.addIssue({ code: 'custom', path: [path], message });
+const attributeFieldsSchema = z.object({
+  code: packCodeSchema,
+  messageKey: messageKeySchema,
+  appliesTo: z.array(z.enum(attributeOwners)).min(1, 'Applies to must list item, variant or both.'),
+  valueType: z.enum(attributeValueTypes),
+  unitCode: z.string().optional(),
+  allowedValues: z.array(allowedValueSchema).optional(),
+});
 
-    if (new Set(attribute.appliesTo).size !== attribute.appliesTo.length) {
-      fail('appliesTo', 'Applies to lists a value more than once.');
+type AttributeFields = z.infer<typeof attributeFieldsSchema>;
+
+function hasRepeats(values: readonly string[]): boolean {
+  return new Set(values).size !== values.length;
+}
+
+function unitProblem({ valueType, unitCode }: AttributeFields): string | null {
+  if (valueType !== 'decimal') {
+    return unitCode === undefined ? null : 'Only a decimal attribute has a unit code.';
+  }
+  if (unitCode === undefined) {
+    return 'A decimal attribute needs a unit code.';
+  }
+  return isKnownUnit(unitCode) ? null : `Unit code "${unitCode}" is not a known unit.`;
+}
+
+function allowedValuesProblem({ valueType, allowedValues }: AttributeFields): string | null {
+  if (valueType !== 'enumerated') {
+    return allowedValues === undefined ? null : 'Only an enumerated attribute has allowed values.';
+  }
+  const values = allowedValues?.map((allowed) => allowed.value) ?? [];
+  if (values.length === 0) {
+    return 'An enumerated attribute lists at least one allowed value.';
+  }
+  return hasRepeats(values) ? 'Allowed values lists a value more than once.' : null;
+}
+
+const attributeDefinitionSchema = attributeFieldsSchema.superRefine((attribute, ctx) => {
+  const problems = {
+    appliesTo: hasRepeats(attribute.appliesTo) ? 'Applies to lists a value more than once.' : null,
+    unitCode: unitProblem(attribute),
+    allowedValues: allowedValuesProblem(attribute),
+  };
+  for (const [field, message] of Object.entries(problems)) {
+    if (message !== null) {
+      ctx.addIssue({ code: 'custom', path: [field], message });
     }
-    const isDecimal = attribute.valueType === 'decimal';
-    if (isDecimal && attribute.unitCode === undefined) {
-      fail('unitCode', 'A decimal attribute needs a unit code.');
-    }
-    if (!isDecimal && attribute.unitCode !== undefined) {
-      fail('unitCode', 'Only a decimal attribute has a unit code.');
-    }
-    if (attribute.unitCode !== undefined && !isKnownUnit(attribute.unitCode)) {
-      fail('unitCode', `Unit code "${attribute.unitCode}" is not a known unit.`);
-    }
-    const isEnumerated = attribute.valueType === 'enumerated';
-    const values = attribute.allowedValues?.map((allowed) => allowed.value) ?? [];
-    if (isEnumerated && values.length === 0) {
-      fail('allowedValues', 'An enumerated attribute lists at least one allowed value.');
-    }
-    if (!isEnumerated && attribute.allowedValues !== undefined) {
-      fail('allowedValues', 'Only an enumerated attribute has allowed values.');
-    }
-    if (new Set(values).size !== values.length) {
-      fail('allowedValues', 'Allowed values lists a value more than once.');
-    }
-  });
+  }
+});
 
 const itemClassSchema = z.object({
   code: packCodeSchema,
   messageKey: messageKeySchema,
   requiredAttributes: z
     .array(packCodeSchema)
-    .refine((codes) => new Set(codes).size === codes.length, {
+    .refine((codes) => !hasRepeats(codes), {
       message: 'Required attributes lists a code more than once.',
     })
     .default([]),
