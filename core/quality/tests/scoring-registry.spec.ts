@@ -47,6 +47,15 @@ describe('scoring registry', () => {
     expect(() => registry.register(fakeMethod('method_a'))).toThrow(/method_a/);
   });
 
+  it('#1387 TC16 a new registry already holds characteristic_limits, and refuses its key a second time', () => {
+    const registry = createScoringRegistry();
+    const registerAgain = () => registry.register(fakeMethod('characteristic_limits'));
+
+    expect(registry.get('characteristic_limits').version).toBe(1);
+    expect(registerAgain).toThrow(DuplicateScoringMethodError);
+    expect(registerAgain).toThrow(/characteristic_limits/);
+  });
+
   it('#943 TC2 names the key of a method that is not registered', () => {
     const registry = createScoringRegistry();
     registry.register(fakeMethod('method_a'));
