@@ -1,2 +1,3 @@
 export { moduleName, postgresSchema } from './name';
 export { permissions } from './permissions';
+export { recipeBasisProblems, type LineOnBasis } from './recipe-basis';
