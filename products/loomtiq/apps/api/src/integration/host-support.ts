@@ -67,10 +67,14 @@ async function adminRows(
   }
 }
 
-/** Makes the owner, who holds every registered permission, straight in the test database. */
+/**
+ * Makes the owner, who holds every registered permission, straight in the test database. Left out,
+ * the tenant is the demo's.
+ */
 function ownerMaker(database: TestDatabase) {
-  return async function makeOwner(): Promise<{ id: string; tenantId: string }> {
-    const tenant = demoTenantOf(database);
+  return async function makeOwner(
+    tenant: { id: string } = demoTenantOf(database),
+  ): Promise<{ id: string; tenantId: string }> {
     const id = uuidv7();
     const roleId = uuidv7();
     await adminRows(
