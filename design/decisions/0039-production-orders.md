@@ -97,7 +97,7 @@ The module is one feature in the plan (ADR-0019). A tenant that only stores and 
 
 ## Decisions on open questions
 
-These are the recorded defaults. The owner and the CTO office accept or change them with this ADR.
+The owner and the CTO office accepted every default below on 25 Dec 2026.
 
 | #   | Question                                            | Default                                                                                |
 | --- | --------------------------------------------------- | -------------------------------------------------------------------------------------- |
@@ -119,7 +119,7 @@ These are the recorded defaults. The owner and the CTO office accept or change t
 - **Events:** `production.order_released.v1`, `production.order_completed.v1`, `production.order_closed.v1`, `production.order_cancelled.v1`, and `production.output_reported.v1`. Nothing in this ADR waits for them. Each outbox today belongs to its own module: inventory's is tied to movements and workforce's to employees. Production's own outbox table comes with the first reader.
 - **Movements:** the order reference is not missing on reports. The source document carries it.
 - **Pack:** one new topic, the reasons for an extra line.
-- **Inventory design §10.2** changes: the paints row keeps tinting only. The design is edited after this ADR is accepted.
+- **Inventory design §10.2** changes: the paints row keeps tinting only. The design is changed to match in #1395.
 - **Screens:** recipes and orders follow the base admin pattern, with no mockup. Dispensing and packing on the field app need designs.
 - **Apparel behaves as today.** Its floor keeps posting through inventory until it uses the module.
 
@@ -135,12 +135,12 @@ The code does not have these, and the plan does not list them all. Each is neutr
 | 4   | Reverse a movement of a source document, only through the module that owns it                                                                                           | inventory                                  | D4 (corrections), Q7             |
 | 5   | An inspection source for production output, and inspection of a variant. ADR-0026's answer Q4 limits the first version to incoming goods and retests, so this widens it | quality                                    | D6                               |
 | 6   | Write a measured result to the lot's attribute (ADR-0026 decision 7). Inventory's command exists; quality does not call it yet                                          | quality                                    | D6, expected quantity of packing |
-| 7   | An outcome that keeps a failed lot open for an adjustment. Today a decision releases or rejects                                                                         | quality; ADR-0026 amendment of 25 Dec 2026 | D6                               |
+| 7   | A disposition that keeps a failed lot held for an adjustment. Today a decision releases or rejects                                                                      | quality; ADR-0026 amendment of 25 Dec 2026 | D6                               |
 | 8   | The units of #143, such as kilogram per litre, so a lot can hold the value that links two units                                                                         | platform                                   | D6, expected quantity of packing |
 | 9   | A goods receipt that passes its lot to inventory (ADR-0038, Consequences)                                                                                               | purchasing                                 | D5, bought materials by lot      |
 | 10  | Refuse the document type `production_order` on inventory's public routes                                                                                                | inventory                                  | D1                               |
 
-If one is refused, only the decisions beside it wait. D2 and D3 need none of them, and D1 needs only row 10.
+Until one is built, only the decisions beside it wait. D2 and D3 need none of them, and D1 needs only row 10.
 
 ### Tested against the industries
 
