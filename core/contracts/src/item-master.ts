@@ -47,8 +47,12 @@ export const itemMasterMessages = {
   attributeTextTooLong: `A value must be at most ${itemMasterLimits.attributeTextLength} characters.`,
   attributeDecimal: 'A value with a unit is a decimal number.',
   attributeReasonTooLong: `Reason must be at most ${itemMasterLimits.attributeReasonLength} characters.`,
+  attributeReasonEmpty: 'Enter a reason, or leave it out.',
   attributesTooMany: `A save takes at most ${itemMasterLimits.attributesMax} attribute values.`,
   attributeRepeated: 'An attribute is listed twice.',
+  definitionUnit: 'A decimal attribute has a unit, and no other attribute has one.',
+  definitionAllowedValues:
+    'An enumerated attribute has values to choose from, and no other attribute has any.',
 } as const;
 
 const codePattern = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
@@ -80,7 +84,7 @@ const trimmedText = (max: number, tooLongMessage: string) =>
     .trim()
     .max(max, tooLongMessage)
     .refine((text) => !text.includes('\u0000'), { message: gateMessages.textHasNul });
-const attributeText = trimmedText(
+export const attributeText = trimmedText(
   itemMasterLimits.attributeTextLength,
   itemMasterMessages.attributeTextTooLong,
 ).min(1, itemMasterMessages.attributeValueEmpty);
@@ -99,7 +103,9 @@ export const attributeInputSchema = z
     reason: trimmedText(
       itemMasterLimits.attributeReasonLength,
       itemMasterMessages.attributeReasonTooLong,
-    ).optional(),
+    )
+      .min(1, itemMasterMessages.attributeReasonEmpty)
+      .optional(),
   })
   .refine(
     ({ value, unit }) =>

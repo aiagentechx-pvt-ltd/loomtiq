@@ -24,6 +24,23 @@ describe('decide disposition', () => {
     expect(decideDispositionSchema.safeParse({ ...decision, action: 'hold' }).success).toBe(false);
   });
 
+  it('#1481 TC3 accepts the action adjust, for the lot and for one of its stock keys', () => {
+    const adjusted = {
+      ...decision,
+      action: 'adjust',
+      unitActions: [{ stockKeyId: unitKey, action: 'adjust' }],
+    };
+    expect(decideDispositionSchema.safeParse(adjusted).success).toBe(true);
+  });
+
+  it('#1481 TC4 stores adjust and partial_release', () => {
+    expect(storedDispositionActions).toEqual(expect.arrayContaining(['adjust', 'partial_release']));
+  });
+
+  it('#1481 TC5 still refuses an unknown action', () => {
+    expect(decideDispositionSchema.safeParse({ ...decision, action: 'found' }).success).toBe(false);
+  });
+
   it('DEMO-C1 TC6 accepts a posted result with a movement and a recorded one without', () => {
     const result = { commandId: id, dispositionId: id, version: 1 };
     expect(
@@ -70,8 +87,8 @@ describe('decide disposition', () => {
   });
 
   it('FPI-05 TC4 keeps the merged actions and states and stores a split as partial_release', () => {
-    expect(dispositionActions).toEqual(['release', 'reject']);
-    expect(storedDispositionActions).toEqual(['release', 'reject', 'partial_release']);
+    expect(dispositionActions).toEqual(['release', 'reject', 'adjust']);
+    expect(storedDispositionActions).toEqual(['release', 'reject', 'adjust', 'partial_release']);
     expect(dispositionStates).toContain('posted');
     expect(
       dispositionResultSchema.safeParse({

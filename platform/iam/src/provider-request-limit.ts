@@ -12,6 +12,7 @@ const WINDOW_SECONDS = 60;
  */
 const LIMITS = [
   { path: TOKEN_PATH, limit: 200 },
+  // The sign-in page comes next and allows as many loads: change `PAGE_LOADS_PER_WINDOW` with it.
   { path: '/oauth2/authorize', limit: 200 },
   { path: REVOKE_PATH, limit: 200 },
   // The field app reads it before each of the requests above.

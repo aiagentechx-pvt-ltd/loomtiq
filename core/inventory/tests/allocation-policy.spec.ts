@@ -20,6 +20,14 @@ describe('allocation policy pack', () => {
     expect(allocationPolicyPackSchema.safeParse(validPack).success).toBe(true);
   });
 
+  it('#1548 TC1 accepts first expired as an order, alone or before first in', () => {
+    const policies = [
+      { ...policy, order: ['first_expired', 'first_in'] },
+      { ...policy, id: 'policy_b', order: ['first_expired'] },
+    ];
+    expect(pathsOf({ ...validPack, policies })).toEqual([]);
+  });
+
   it('MRI-T01 TC6 refuses an unknown order key with its path', () => {
     const pack = { ...validPack, policies: [{ ...policy, order: ['first_in', 'order_x'] }] };
     expect(pathsOf(pack)).toEqual(['policies.0.order.1']);

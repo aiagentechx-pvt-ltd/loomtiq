@@ -1,0 +1,805 @@
+{
+  "id": "3ba14178-27d9-4523-b53c-57098014f3b6",
+  "prevId": "c4df533e-fa43-4417-aa63-1405ea95fb20",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "master_data.attribute_value": {
+      "name": "attribute_value",
+      "schema": "master_data",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "item_id": {
+          "name": "item_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "variant_id": {
+          "name": "variant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "attribute_code": {
+          "name": "attribute_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "subject_version": {
+          "name": "subject_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "value_type": {
+          "name": "value_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cleared": {
+          "name": "cleared",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "value_text": {
+          "name": "value_text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "value_decimal": {
+          "name": "value_decimal",
+          "type": "numeric(20, 6)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "value_unit": {
+          "name": "value_unit",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "value_date": {
+          "name": "value_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "value_bool": {
+          "name": "value_bool",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "attribute_value_item_version_uidx": {
+          "name": "attribute_value_item_version_uidx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "item_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "attribute_code",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "subject_version",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"master_data\".\"attribute_value\".\"variant_id\" is null",
+          "concurrently": false
+        },
+        "attribute_value_variant_version_uidx": {
+          "name": "attribute_value_variant_version_uidx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "variant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "attribute_code",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "subject_version",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"master_data\".\"attribute_value\".\"variant_id\" is not null",
+          "concurrently": false
+        },
+        "attribute_value_tenant_item_idx": {
+          "name": "attribute_value_tenant_item_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "item_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "attribute_value_item_fk": {
+          "name": "attribute_value_item_fk",
+          "tableFrom": "attribute_value",
+          "columnsFrom": [
+            "tenant_id",
+            "item_id"
+          ],
+          "tableTo": "item",
+          "schemaTo": "master_data",
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "attribute_value_variant_fk": {
+          "name": "attribute_value_variant_fk",
+          "tableFrom": "attribute_value",
+          "columnsFrom": [
+            "tenant_id",
+            "item_id",
+            "variant_id"
+          ],
+          "tableTo": "item_variant",
+          "schemaTo": "master_data",
+          "columnsTo": [
+            "tenant_id",
+            "item_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "attribute_value_code_chk": {
+          "name": "attribute_value_code_chk",
+          "value": "\"master_data\".\"attribute_value\".\"attribute_code\" ~ '^[a-z0-9][a-z0-9_]{0,39}$'"
+        },
+        "attribute_value_type_chk": {
+          "name": "attribute_value_type_chk",
+          "value": "\"master_data\".\"attribute_value\".\"value_type\" in ('text', 'decimal', 'date', 'boolean', 'enumerated')"
+        },
+        "attribute_value_columns_chk": {
+          "name": "attribute_value_columns_chk",
+          "value": "case\n    when \"master_data\".\"attribute_value\".\"cleared\" then num_nonnulls(\"master_data\".\"attribute_value\".\"value_text\", \"master_data\".\"attribute_value\".\"value_decimal\", \"master_data\".\"attribute_value\".\"value_unit\", \"master_data\".\"attribute_value\".\"value_date\", \"master_data\".\"attribute_value\".\"value_bool\") = 0\n    when \"master_data\".\"attribute_value\".\"value_type\" = 'decimal' then num_nonnulls(\"master_data\".\"attribute_value\".\"value_text\", \"master_data\".\"attribute_value\".\"value_decimal\", \"master_data\".\"attribute_value\".\"value_unit\", \"master_data\".\"attribute_value\".\"value_date\", \"master_data\".\"attribute_value\".\"value_bool\") = 2 and \"master_data\".\"attribute_value\".\"value_decimal\" is not null and \"master_data\".\"attribute_value\".\"value_unit\" is not null\n    when \"master_data\".\"attribute_value\".\"value_type\" = 'date' then num_nonnulls(\"master_data\".\"attribute_value\".\"value_text\", \"master_data\".\"attribute_value\".\"value_decimal\", \"master_data\".\"attribute_value\".\"value_unit\", \"master_data\".\"attribute_value\".\"value_date\", \"master_data\".\"attribute_value\".\"value_bool\") = 1 and \"master_data\".\"attribute_value\".\"value_date\" is not null\n    when \"master_data\".\"attribute_value\".\"value_type\" = 'boolean' then num_nonnulls(\"master_data\".\"attribute_value\".\"value_text\", \"master_data\".\"attribute_value\".\"value_decimal\", \"master_data\".\"attribute_value\".\"value_unit\", \"master_data\".\"attribute_value\".\"value_date\", \"master_data\".\"attribute_value\".\"value_bool\") = 1 and \"master_data\".\"attribute_value\".\"value_bool\" is not null\n    else num_nonnulls(\"master_data\".\"attribute_value\".\"value_text\", \"master_data\".\"attribute_value\".\"value_decimal\", \"master_data\".\"attribute_value\".\"value_unit\", \"master_data\".\"attribute_value\".\"value_date\", \"master_data\".\"attribute_value\".\"value_bool\") = 1 and \"master_data\".\"attribute_value\".\"value_text\" is not null\n  end"
+        },
+        "attribute_value_text_len_chk": {
+          "name": "attribute_value_text_len_chk",
+          "value": "\"master_data\".\"attribute_value\".\"value_text\" is null or (\"master_data\".\"attribute_value\".\"value_text\" ~ '[^[:space:]]' and char_length(\"master_data\".\"attribute_value\".\"value_text\") <= 1000)"
+        },
+        "attribute_value_unit_chk": {
+          "name": "attribute_value_unit_chk",
+          "value": "\"master_data\".\"attribute_value\".\"value_unit\" is null or \"master_data\".\"attribute_value\".\"value_unit\" ~ '^[A-Za-z0-9]{1,10}$'"
+        },
+        "attribute_value_version_chk": {
+          "name": "attribute_value_version_chk",
+          "value": "\"master_data\".\"attribute_value\".\"subject_version\" >= 1"
+        },
+        "attribute_value_reason_len_chk": {
+          "name": "attribute_value_reason_len_chk",
+          "value": "\"master_data\".\"attribute_value\".\"reason\" is null or char_length(\"master_data\".\"attribute_value\".\"reason\") <= 200"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "master_data.item": {
+      "name": "item",
+      "schema": "master_data",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "base_unit_id": {
+          "name": "base_unit_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "base_decimals": {
+          "name": "base_decimals",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "round_mode": {
+          "name": "round_mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'half-up'"
+        },
+        "active": {
+          "name": "active",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "item_class": {
+          "name": "item_class",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "item_tenant_code_lower_uidx": {
+          "name": "item_tenant_code_lower_uidx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "lower(\"code\")",
+              "isExpression": true,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "item_tenant_id_uk": {
+          "name": "item_tenant_id_uk",
+          "columns": [
+            "tenant_id",
+            "id"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "item_code_len_chk": {
+          "name": "item_code_len_chk",
+          "value": "char_length(\"master_data\".\"item\".\"code\") between 1 and 40"
+        },
+        "item_name_len_chk": {
+          "name": "item_name_len_chk",
+          "value": "char_length(btrim(\"master_data\".\"item\".\"name\")) between 1 and 200"
+        },
+        "item_base_decimals_chk": {
+          "name": "item_base_decimals_chk",
+          "value": "\"master_data\".\"item\".\"base_decimals\" between 0 and 6"
+        },
+        "item_round_mode_chk": {
+          "name": "item_round_mode_chk",
+          "value": "\"master_data\".\"item\".\"round_mode\" in ('half-up', 'half-even')"
+        },
+        "item_item_class_chk": {
+          "name": "item_item_class_chk",
+          "value": "\"master_data\".\"item\".\"item_class\" is null or \"master_data\".\"item\".\"item_class\" ~ '^[a-z0-9][a-z0-9_]{0,39}$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "master_data.item_variant": {
+      "name": "item_variant",
+      "schema": "master_data",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "item_id": {
+          "name": "item_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sku": {
+          "name": "sku",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "gtin": {
+          "name": "gtin",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "active": {
+          "name": "active",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        }
+      },
+      "indexes": {
+        "item_variant_tenant_item_code_lower_uidx": {
+          "name": "item_variant_tenant_item_code_lower_uidx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "item_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "lower(\"code\")",
+              "isExpression": true,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "item_variant_tenant_gtin_uidx": {
+          "name": "item_variant_tenant_gtin_uidx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "gtin",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"master_data\".\"item_variant\".\"gtin\" is not null",
+          "concurrently": false
+        },
+        "item_variant_tenant_sku_idx": {
+          "name": "item_variant_tenant_sku_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "sku",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "item_variant_item_fk": {
+          "name": "item_variant_item_fk",
+          "tableFrom": "item_variant",
+          "columnsFrom": [
+            "tenant_id",
+            "item_id"
+          ],
+          "tableTo": "item",
+          "schemaTo": "master_data",
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "item_variant_tenant_id_uk": {
+          "name": "item_variant_tenant_id_uk",
+          "columns": [
+            "tenant_id",
+            "id"
+          ],
+          "nullsNotDistinct": false
+        },
+        "item_variant_tenant_item_id_uk": {
+          "name": "item_variant_tenant_item_id_uk",
+          "columns": [
+            "tenant_id",
+            "item_id",
+            "id"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "item_variant_code_len_chk": {
+          "name": "item_variant_code_len_chk",
+          "value": "char_length(\"master_data\".\"item_variant\".\"code\") between 1 and 40"
+        },
+        "item_variant_label_len_chk": {
+          "name": "item_variant_label_len_chk",
+          "value": "char_length(btrim(\"master_data\".\"item_variant\".\"label\")) between 1 and 200"
+        },
+        "item_variant_sku_len_chk": {
+          "name": "item_variant_sku_len_chk",
+          "value": "\"master_data\".\"item_variant\".\"sku\" is null or char_length(\"master_data\".\"item_variant\".\"sku\") between 1 and 40"
+        },
+        "item_variant_gtin_chk": {
+          "name": "item_variant_gtin_chk",
+          "value": "\"master_data\".\"item_variant\".\"gtin\" is null or \"master_data\".\"item_variant\".\"gtin\" ~ '^([0-9]{8}|[0-9]{12,14})$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "master_data.party": {
+      "name": "party",
+      "schema": "master_data",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "active": {
+          "name": "active",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        }
+      },
+      "indexes": {
+        "party_tenant_code_lower_uidx": {
+          "name": "party_tenant_code_lower_uidx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "lower(\"code\")",
+              "isExpression": true,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "party_tenant_id_uk": {
+          "name": "party_tenant_id_uk",
+          "columns": [
+            "tenant_id",
+            "id"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "party_code_len_chk": {
+          "name": "party_code_len_chk",
+          "value": "char_length(\"master_data\".\"party\".\"code\") between 1 and 40"
+        },
+        "party_name_len_chk": {
+          "name": "party_name_len_chk",
+          "value": "char_length(btrim(\"master_data\".\"party\".\"name\")) between 1 and 200"
+        },
+        "party_role_chk": {
+          "name": "party_role_chk",
+          "value": "\"master_data\".\"party\".\"role\" in ('supplier')"
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {
+    "master_data": "master_data"
+  },
+  "views": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

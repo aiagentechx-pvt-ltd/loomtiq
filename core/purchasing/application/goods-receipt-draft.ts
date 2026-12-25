@@ -170,6 +170,8 @@ async function checkedLines(
       unit: orderLine.unit,
       toLocationId: line.toLocationId,
       lotCode: line.lot?.code ?? null,
+      lotManufactureDate: line.lot?.manufactureDate ?? null,
+      lotExpiryDate: line.lot?.expiryDate ?? null,
       discrepancies,
     };
   });
