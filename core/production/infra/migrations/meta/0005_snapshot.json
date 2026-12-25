@@ -1,6 +1,6 @@
 {
-  "id": "2f606c97-da14-4f8d-b86b-0dc91b4ec96a",
-  "prevId": "8d2df4ca-f6b2-48b0-be7e-75ad8982c5dc",
+  "id": "9ce2615d-ac5e-4cc5-9b32-96195fbe2d24",
+  "prevId": "e326aa77-0cae-4d88-ae58-d0407bd1add0",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1716,8 +1716,8 @@
           "name": "production_order_status_event_first_chk",
           "value": "(\"production\".\"production_order_status_event\".\"from_status\" is null) = (\"production\".\"production_order_status_event\".\"reason\" = 'saved')"
         },
-        "production_order_status_event_reason_given_chk": {
-          "name": "production_order_status_event_reason_given_chk",
+        "production_order_status_event_reason_code_given_chk": {
+          "name": "production_order_status_event_reason_code_given_chk",
           "value": "(\"production\".\"production_order_status_event\".\"reason_code\" is not null) = (\"production\".\"production_order_status_event\".\"reason\" in ('cancelled', 'posting_reversed'))"
         },
         "production_order_status_event_reason_code_chk": {
