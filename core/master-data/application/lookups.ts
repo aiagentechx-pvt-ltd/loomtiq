@@ -1,9 +1,20 @@
-import { masterPartyLimits, type ItemData, type MasterPartyData } from '@loomtiq/contracts';
+import {
+  itemDetailSchema,
+  itemVariantDetailSchema,
+  masterPartyLimits,
+  type ItemData,
+  type ItemDetail,
+  type ItemVariantDetail,
+  type MasterPartyData,
+} from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
-import { findItemsByCodes, findItemsByIds } from '../infra/item-repository';
+import type { ItemDefinitionTopics } from '../domain/pack';
+import { findItemsByCodes, findItemsByIds, findVariantsByItemIds } from '../infra/item-repository';
 import { findPartiesByCodes, findPartiesByIds } from '../infra/party-repository';
+import { resolveVariantAttributes } from './attribute-resolve';
+import { readCurrentValues } from './current-values';
 import { invalid } from './deps';
-import { toItemData, toPartyData } from './map';
+import { toItemData, toPartyData, toVariantData } from './map';
 
 function assertWithinLimit(field: 'ids' | 'codes', values: readonly string[]): void {
   if (values.length > masterPartyLimits.lookupIdsMax) {
@@ -54,4 +65,40 @@ export async function readItemsByCodes(
     return [];
   }
   return (await findItemsByCodes(tx, codes)).map(toItemData);
+}
+
+/** Items by id with their own current values, two queries. Unknown ids are left out. */
+export async function readItemDetails(
+  tx: AppDatabase,
+  ids: readonly string[],
+): Promise<ItemDetail[]> {
+  const items = await readItemsByIds(tx, ids);
+  const valuesOf = await readCurrentValues(tx, ids);
+  return items.map((item) => itemDetailSchema.parse({ ...item, attributes: valuesOf(item.id) }));
+}
+
+/**
+ * Every variant of the items, active or not, with the values that apply to it, two queries. Unknown
+ * ids are left out.
+ */
+export async function readVariantDetails(
+  tx: AppDatabase,
+  itemIds: readonly string[],
+  definitions: ItemDefinitionTopics,
+): Promise<ItemVariantDetail[]> {
+  assertWithinLimit('ids', itemIds);
+  if (itemIds.length === 0) {
+    return [];
+  }
+  const variants = await findVariantsByItemIds(tx, itemIds);
+  const valuesOf = await readCurrentValues(tx, itemIds);
+  return variants.map((variant) =>
+    itemVariantDetailSchema.parse({
+      ...toVariantData(variant),
+      attributes: resolveVariantAttributes(definitions, {
+        own: valuesOf(variant.id),
+        item: valuesOf(variant.itemId),
+      }),
+    }),
+  );
 }

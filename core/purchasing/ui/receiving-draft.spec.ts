@@ -63,6 +63,7 @@ describe('receiving line figures', () => {
       version: null,
       commandId: '0199b2a0-7c31-7abc-8def-0a0000000001',
       invalidQuantity: 'Enter a valid counted quantity.',
+      expiryBeforeManufacture: 'The expiry date is before the manufacture date.',
       photoFileIds: [],
     });
 
@@ -100,6 +101,7 @@ async function savedScreen(discrepancies: DiscrepancyDraft[] = []): Promise<{
     version: null,
     commandId: '0199b2a0-7c31-7abc-8def-0a0000000002',
     invalidQuantity: 'Enter a valid counted quantity.',
+    expiryBeforeManufacture: 'The expiry date is before the manufacture date.',
     photoFileIds: [firstPhoto, secondPhoto],
   });
   if ('error' in command) throw new Error(command.error);
@@ -199,5 +201,74 @@ describe('unsaved changes on the receiving screen', () => {
     const { lines } = await savedScreen();
 
     expect(hasUnsavedChanges({ lines, photoFileIds: [], saved: null })).toBe(true);
+  });
+});
+
+describe('the dates of the lot on a receiving line', () => {
+  const draftOf = (lines: ReceivingLineState[]) =>
+    buildDraftCommand({
+      lines,
+      expected: createPurchasingReceivingSample().expectedReceipt,
+      goodsReceiptId: null,
+      version: null,
+      commandId: '0199b2a0-7c31-7abc-8def-0a0000000003',
+      invalidQuantity: 'Enter a valid counted quantity.',
+      expiryBeforeManufacture: 'The expiry date is before the manufacture date.',
+      photoFileIds: [],
+    });
+  const lotSent = (lines: ReceivingLineState[]) => {
+    const command = draftOf(lines);
+    if ('error' in command) throw new Error(command.error);
+    return command.lines[0]?.lot;
+  };
+  const lot = { code: 'L-9', attributes: [], manufactureDate: '2026-12-20', expiryDate: null };
+
+  it('#1555 TC2 a saved draft of an item tracked by lot keeps its dates when it is saved again', async () => {
+    const { saved, lines } = await savedScreen();
+    const dated = { ...saved, lines: saved.lines.map((line) => ({ ...line, lot })) };
+
+    const opened = applyDraft(changeFirstLine(lines, { trackedByLot: true }), dated);
+
+    expect(lotSent(opened)).toEqual(lot);
+    expect(
+      hasUnsavedChanges({ lines: opened, photoFileIds: saved.photoFileIds, saved: dated }),
+    ).toBe(false);
+  });
+
+  it('#1555 TC1 an item not tracked by lot sends no dates, because its line shows none', async () => {
+    const { lines } = await savedScreen();
+    const typed = { lotCode: 'L-9', manufactureDate: '2026-12-20', expiryDate: '2028-12-20' };
+
+    expect(lotSent(changeFirstLine(lines, { ...typed, trackedByLot: false }))).toMatchObject({
+      manufactureDate: null,
+      expiryDate: null,
+    });
+  });
+
+  it('#1555 TC2 a date left blank is sent as null', async () => {
+    const { lines } = await savedScreen();
+
+    expect(lotSent(changeFirstLine(lines, { lotCode: 'L-9', trackedByLot: true }))).toMatchObject({
+      manufactureDate: null,
+      expiryDate: null,
+    });
+  });
+
+  it('#1555 TC2 a lot that expires before it was made is not saved', async () => {
+    const { lines } = await savedScreen();
+    const line = { lotCode: 'L-9', trackedByLot: true, manufactureDate: '2026-12-20' };
+
+    expect(draftOf(changeFirstLine(lines, { ...line, expiryDate: '2026-12-19' }))).toEqual({
+      error: 'The expiry date is before the manufacture date.',
+    });
+  });
+
+  it('#1555 TC2 a lot that expires on the day it was made is saved', async () => {
+    const { lines } = await savedScreen();
+    const line = { lotCode: 'L-9', trackedByLot: true, manufactureDate: '2026-12-20' };
+
+    expect(lotSent(changeFirstLine(lines, { ...line, expiryDate: '2026-12-20' }))).toMatchObject({
+      expiryDate: '2026-12-20',
+    });
   });
 });

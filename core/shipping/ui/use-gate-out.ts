@@ -6,7 +6,8 @@ import {
 } from '@loomtiq/contracts';
 import { branchPlainDate, useHeldCommand, useIntentCommandId } from '@loomtiq/ui/form';
 import { useBranchClock, useMessages, type MessageKey } from '@loomtiq/ui/shell';
-import { isAlreadySaved } from '@loomtiq/write/envelope';
+import { isAlreadySaved, type WriteFailureBody } from '@loomtiq/write/envelope';
+import { lifeRefusalWords } from './life-refusal-words';
 import type { ShippingApi } from './shipping-api';
 
 export type GateOutApi = Pick<ShippingApi, 'lookupDispatch' | 'gateOut'>;
@@ -126,9 +127,9 @@ function useGateOutCommand() {
 type Messages = ReturnType<typeof useMessages>;
 
 /** The words for a refusal: ours for the ones the guard can act on, the server's for the rest. */
-function refusalText(failure: { code: string; message: string }, t: Messages): string {
+function refusalText(failure: WriteFailureBody, t: Messages): string {
   const words = refusalWords[failure.code];
-  return words === undefined ? failure.message : t(words);
+  return words === undefined ? (lifeRefusalWords(failure, t) ?? failure.message) : t(words);
 }
 
 /**

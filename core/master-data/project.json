@@ -19,6 +19,7 @@
           "projects": [
             "platform-db",
             "platform-decimal",
+            "platform-migration",
             "platform-quantity",
             "platform-tenancy",
             "platform-auth",
@@ -48,6 +49,9 @@
       "options": {
         "cwd": "core/master-data"
       }
+    },
+    "test": {
+      "inputs": ["...", "{workspaceRoot}/core/master-data/ui/**/*"]
     }
   }
 }
