@@ -55,9 +55,18 @@ The portal's address rate limit counts `request.ip` under `TRUSTED_PROXY_HOPS`. 
 | `OUTBOX_PRUNE_MAX_PER_TENANT`    | `1000`  | Most outbox events one pass deletes for one tenant, from 100 to 10000. The next pass continues. A log warning names a tenant that reached the limit.                                                                                                                                                                                                                                                                     |
 | `PRINT_ALLOWED_NETWORKS`         | empty   | Comma-separated IPv4 ranges the label printers sit in, such as `192.168.10.0/24,10.20.0.0/16` (ADR-0033 D3). Empty: printing is off, and a printer save or a print answers `printing_not_configured`. A bad entry stops start-up and is named by its place in the list (never echoed), as is a range wider than a /8. Loopback, link-local (`169.254/16`), `0/8` and addresses from 224 up are refused even when listed. |
 | `INTEGRATION_FILE_ROOT`          | empty   | Full path of the existing folder that file connections write below, one folder for each tenant. Every replica must see the same one, and nothing may clean it up (see the [file adapter](../../modules/integration-file/README.md#deployment)). Empty: no file adapter, so nothing is sent.                                                                                                                              |
+| `EDITION`                        | empty   | The templates this deployment runs, separated by commas: one industry, then any countries. Empty: `apparel` (see [Edition](#edition)). A wrong value stops start-up and lists every problem.                                                                                                                                                                                                                             |
 | `OTEL_EXPORTER_OTLP_ENDPOINT`    | empty   | Address of the trace collector. Empty: tracing is off. A bad address stops start-up (see [Traces](#traces)).                                                                                                                                                                                                                                                                                                             |
 
 The workers read the tenant lists (IAM's organisations, and those with a user) at most once every 5 minutes (`TENANT_LIST_REFRESH_MS`). A tenant that signs its first user in is picked up within that time.
+
+## Edition
+
+`EDITION` names one industry template and any number of country templates by their folder under `packs/industry` or `packs/country` ([ADR-0035](../../../../design/decisions/0035-editions-by-configuration.md)). `src/modules/edition.ts` reads it once at start. Left out, the edition is apparel with no country. One of the first log lines names the templates and says whether they were set or defaulted.
+
+The API does not start when an entry is empty (a comma at the end counts); when an id has no folder, is both an industry and a country, or is named twice; when `pack.json` cannot be read or disagrees with its folder; or when there are two industries, or countries without one.
+
+**Changing the industry of a deployment that holds stock is not supported.** The stock carries the old pack's attribute codes and unit types.
 
 ## Traces
 
