@@ -48,6 +48,7 @@ export async function refuseExpiredStock(
     const lot = lotId === null ? undefined : lots.get(lotId);
     if (lot && isExpired(lot.expiryDate, today)) {
       const stockName = unitCode === undefined ? lot.code : `${unitCode}, ${lot.code}`;
+      // The issue screen reads the lot and the date from this text (ui/expired-lot-words.ts).
       refuseWith(shelfLifeErrors.stockExpired, field, `${stockName}, ${lot.expiryDate}`);
     }
   }

@@ -15,10 +15,19 @@ describe('the words for an expired lot', () => {
     );
   });
 
-  it('#1562 TC2 has none for another refusal, or for a detail without a lot', () => {
+  it('#1562 TC1 reads a lot code that holds brackets itself', () => {
+    expect(wordsFor({ code, fieldMessage: `${message} (B12(A), 2026-12-24)` })).toBe(
+      'Lot B12(A) expired on 24 Dec 2026. Expired stock cannot be used.',
+    );
+  });
+
+  it('#1562 TC2 gives no words for a refusal with another code', () => {
     const otherCode = trackingErrors.lotMismatch.code;
 
     expect(wordsFor({ code: otherCode, fieldMessage: 'Other. (L-9, 2026-12-24)' })).toBeNull();
+  });
+
+  it('#1562 TC2 gives no words when the detail names no lot', () => {
     expect(wordsFor({ code, fieldMessage: message })).toBeNull();
     expect(wordsFor({ code })).toBeNull();
   });

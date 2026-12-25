@@ -2376,7 +2376,8 @@ export const en = {
   'inventory.allocate.title': 'Allocate stock',
   'inventory.allocate.confirm': 'Allocate',
   'inventory.allocate.hold': 'Hold {quantity} at {location}',
-  'inventory.allocate.skipped.expired': 'Expired, not held: {quantity} at {location}',
+  'inventory.allocate.skipped.expired':
+    'Not held, expired by the day it is needed: {quantity} at {location}',
   'inventory.allocate.short': 'Short by {quantity}',
   'inventory.allocate.error.load': 'What would be held could not be loaded.',
   'inventory.allocate.error.invalid': 'Choose at least one request line.',
