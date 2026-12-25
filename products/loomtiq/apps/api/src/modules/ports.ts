@@ -74,9 +74,11 @@ import { labellingPorts, type LabellingHostInput } from './labelling-ports';
 import { receivingFindingsPort } from './receiving-findings';
 import { shippingPorts } from './shipping-ports';
 import { readEntryDecimals, readEntryDecimalsOrUnitList } from './unit-ports';
+import { branchTodayInTransaction } from '../business-date';
 import type { FloorPushEvent } from '../push/floor-push';
 import { declaredGroups } from '../settings/groups';
 import { orgHierarchy } from '../settings/org-hierarchy';
+import { shelfLifeRulesPort } from '../settings/shelf-life';
 import {
   selectStandardsWithLimits,
   tenantLimitsPort,
@@ -115,15 +117,6 @@ export function buildModulePorts(input: ModulePortsInput): ModulePorts {
   const stockCountRules = loadStockCountRules(input.apparelPackRoot);
   const placeZones = loadPlaceZones(input.apparelPackRoot);
   const placeZoneLabels = placeZones && loadPlaceZoneLabels(placeZones, input.apparelPackRoot);
-  const inventory = inventoryPorts({
-    stockStates,
-    trackingDefinitions,
-    allocationPolicy,
-    stockCountRules,
-    placeZones,
-    placeZoneLabels,
-    floorPush: input.floorPush,
-  });
   const packageWeightRules = loadPackageWeightRules(input.apparelPackRoot);
   // Apparel is the only edition, so its method is registered whatever the pack lists.
   const scoringMethods = createScoringRegistry();
@@ -137,6 +130,16 @@ export function buildModulePorts(input: ModulePortsInput): ModulePorts {
     registry: new GroupRegistry(declaredGroups(standardsWithLimits)),
     hierarchy: orgHierarchy,
   };
+  const inventory = inventoryPorts({
+    stockStates,
+    trackingDefinitions,
+    allocationPolicy,
+    stockCountRules,
+    placeZones,
+    placeZoneLabels,
+    floorPush: input.floorPush,
+    settings,
+  });
   const quality = qualityPorts(inventory, {
     packageWeightRules,
     floorPush: input.floorPush,
@@ -175,6 +178,7 @@ interface InventoryPortSetup {
   readonly stockCountRules: StockCountPack | undefined;
   readonly placeZones: PlaceZonesPack | undefined;
   readonly placeZoneLabels: Readonly<Record<string, string>> | undefined;
+  readonly settings: SettingsDeps;
 }
 
 /** The people who approve stock counts at a branch hear when a count waits for review. */
@@ -189,6 +193,7 @@ function inventoryPorts(setup: InventoryPortSetup): InventoryHttpPorts {
     placeZones,
     placeZoneLabels,
     floorPush,
+    settings,
   } = setup;
   return {
     ...(floorPush && {
@@ -210,6 +215,8 @@ function inventoryPorts(setup: InventoryPortSetup): InventoryHttpPorts {
     unitCodes: readUnitCodes,
     entryDecimals: readEntryDecimalsOrUnitList,
     companyOfBranch: companyIdOfBranch,
+    branchToday: branchTodayInTransaction(),
+    shelfLifeRules: shelfLifeRulesPort(settings),
     stockStates: () => stockStates,
     trackingDefinitions: () => trackingDefinitions,
     ...(allocationPolicy ? { allocationPolicy: () => allocationPolicy } : {}),
