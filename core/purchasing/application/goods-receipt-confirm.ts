@@ -279,6 +279,7 @@ async function receivedUnitsToPost(
       quantityUnit: unit.quantityUnit,
       purchaseOrderLineId: unit.purchaseOrderLineId,
       pallet: { code: pallet.code, typeKey: pallet.typeKey },
+      lotCode: declaredPackage.lotCode,
       attributes: [...supplier, ...measured],
     };
   });

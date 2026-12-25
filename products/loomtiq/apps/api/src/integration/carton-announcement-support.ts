@@ -33,8 +33,12 @@ interface ThreadCartons {
   linePieces: string;
   /** Turns handling-unit tracking on for the thread, which has no stock and no policy in the demo. */
   keptInUnits: boolean;
-  /** The lot on the receipt line. With `keptInUnits` it also turns lot tracking on; without, it does not. */
+  /** With `keptInUnits`, also turns lot tracking on for the thread. */
+  trackedByLot?: boolean;
+  /** The lot on the receipt line. */
   lotCode?: string;
+  /** The lot each carton declares, in carton order; one left out declares none. */
+  cartonLotCodes?: readonly string[];
 }
 
 interface AnnouncedReceipt {
@@ -113,7 +117,7 @@ export async function announceThreadCartons(
   if (cartons.keptInUnits) {
     await trackThreadCartons(step, shift, {
       itemId: threadLine.item.id,
-      lotTracked: cartons.lotCode !== undefined,
+      lotTracked: cartons.trackedByLot ?? false,
     });
   }
   const announced = await step<{ expectedReceiptId: string }>(shift, {
@@ -138,6 +142,7 @@ export async function announceThreadCartons(
           units: Array.from({ length: cartons.cartonCount }, (_, index) => ({
             label: `CARTON-${index + 1}`,
             typeKey: 'carton',
+            lotCode: cartons.cartonLotCodes?.[index] ?? null,
             quantity: { value: cartons.cartonPieces, unit: 'H87' },
             attributes: [],
           })),
