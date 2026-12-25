@@ -1,5 +1,5 @@
 import { productionFloorErrors } from '@loomtiq/contracts';
-import { judgeDispensing, judgeFinish, lineLimits } from '../domain';
+import { judgeDispensing, judgeFinish, limitsWith, lineLimits } from '../domain';
 
 type Dispensing = Parameters<typeof judgeDispensing>[0];
 
@@ -143,5 +143,21 @@ describe('judging what is dispensed against an order line', () => {
     expect(
       dispense('1', { line: linked, stock: { ...usableStock, status: 'blocked' } }),
     ).toMatchObject({ refusal: productionFloorErrors.stockHeld });
+  });
+
+  it('#1507 takes a new limit up to the other one, and none beyond it', () => {
+    expect(limitsWith(line, 'upper', kilograms('36.63'))).toEqual({ kind: 'accepted' });
+    expect(limitsWith(line, 'upper', kilograms('36.629'))).toEqual({
+      kind: 'reversed',
+      detail: 'line 1: 36.630 KGM above 36.629 KGM',
+    });
+    const higher = { ...line, deviations: [accepted('upper', '40')] };
+    expect(limitsWith(higher, 'lower', kilograms('40'))).toEqual({ kind: 'accepted' });
+    expect(limitsWith(higher, 'lower', kilograms('40.001'))).toMatchObject({ kind: 'reversed' });
+  });
+
+  it('#1507 has no use for a new limit on a line without limits', () => {
+    const linked = { ...line, rounded: null };
+    expect(limitsWith(linked, 'upper', kilograms('1'))).toEqual({ kind: 'no_limits' });
   });
 });

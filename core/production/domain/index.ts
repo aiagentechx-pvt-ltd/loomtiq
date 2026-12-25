@@ -6,6 +6,7 @@ export { judgeMove, judgePosting } from './order-status';
 export {
   judgeDispensing,
   judgeFinish,
+  limitsWith,
   lineLimits,
   totalWith,
   type JudgedLine,

@@ -303,3 +303,16 @@ export async function moveOrder(
     .insert(productionOrderStatusEvent)
     .values({ ...partOf({ id, branchId, stamp }), fromStatus: status, ...event });
 }
+
+/** Stores who finished a line, and when. The caller holds the order and has judged the total. */
+export async function finishOrderLine(
+  tx: AppDatabase,
+  { id, version }: Pick<OrderLineRow, 'id' | 'version'>,
+  { finishedByName, stamp }: { readonly finishedByName: string; readonly stamp: WriteStamp },
+): Promise<void> {
+  const finish = { finishedAt: stamp.at, finishedById: stamp.actorId, finishedByName };
+  await tx
+    .update(productionOrderLine)
+    .set({ ...finish, ...stampUpdate({ ...stamp, version: version + 1 }) })
+    .where(eq(productionOrderLine.id, id));
+}

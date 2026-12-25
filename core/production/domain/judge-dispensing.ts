@@ -137,3 +137,28 @@ export function judgeFinish(line: JudgedLine): DispensingRefusal | null {
     detail: `line ${line.lineNumber}: ${quantityText(line.dispensed)} against ${quantityText(limits.lower)}`,
   };
 }
+
+type LimitsWithNew =
+  | { readonly kind: 'accepted' }
+  /** A linked line is not judged, so a limit would do nothing. */
+  | { readonly kind: 'no_limits' }
+  | { readonly kind: 'reversed'; readonly detail: string };
+
+/** Whether a line may get this limit in place of the one it has on that side. */
+export function limitsWith(
+  line: JudgedLine,
+  side: Deviation['side'],
+  quantity: Quantity,
+): LimitsWithNew {
+  const limits = lineLimits(line);
+  if (limits === null) {
+    return { kind: 'no_limits' };
+  }
+  const lower = side === 'lower' ? quantity : limits.lower;
+  const upper = side === 'upper' ? quantity : limits.upper;
+  if (compareQuantity(lower, upper) > 0) {
+    const detail = `line ${line.lineNumber}: ${quantityText(lower)} above ${quantityText(upper)}`;
+    return { kind: 'reversed', detail };
+  }
+  return { kind: 'accepted' };
+}
