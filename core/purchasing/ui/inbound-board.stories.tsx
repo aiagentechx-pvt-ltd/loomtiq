@@ -87,6 +87,19 @@ export const GateTileFailed: Story = {
   args: { vehiclesOnSite: () => Promise.reject(new Error('The gate read failed.')) },
 };
 
+/** A system is connected: the Posting issues tile counts what failed and what waits. */
+export const PostingIssues: Story = {
+  args: {
+    postings: { kind: 'ready', backlog: { failed: 3, pending: 5 } },
+    onOpenPostings: doNothing,
+  },
+};
+
+/** The figures of the connected system could not be read: a press on the tile tries again. */
+export const PostingsFailedToLoad: Story = {
+  args: { postings: { kind: 'failed', onRetry: doNothing } },
+};
+
 const uploadApi = new MemoryPurchasingApi({ currentUserId: receivingSamplePeople.counter.id });
 /** With a packing list API the header offers Upload packing list (Excel) beside + New ASN. */
 export const WithUpload: Story = {
