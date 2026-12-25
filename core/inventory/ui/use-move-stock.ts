@@ -34,8 +34,8 @@ const movedStockSchema = z.object({
 
 /** One press of Move: the command to send, and the stock it is about. */
 const moveAttemptSchema = z.discriminatedUnion('kind', [
-  movedStockSchema.extend({ kind: z.literal('line'), command: transferCommandSchema }),
-  movedStockSchema.extend({ kind: z.literal('unit'), command: moveHandlingUnitsCommandSchema }),
+  movedStockSchema.extend({ kind: z.literal('moveLine'), command: transferCommandSchema }),
+  movedStockSchema.extend({ kind: z.literal('moveUnit'), command: moveHandlingUnitsCommandSchema }),
 ]);
 type MoveAttempt = z.output<typeof moveAttemptSchema>;
 
@@ -49,12 +49,12 @@ interface MoveInput {
 function moveLinesOf({ line }: StockToMove, { quantity, toLocationId }: MoveInput) {
   if (line.handlingUnit !== null) {
     return {
-      kind: 'unit' as const,
+      kind: 'moveUnit' as const,
       lines: [{ handlingUnitId: line.handlingUnit.id, toLocationId }],
     };
   }
   return {
-    kind: 'line' as const,
+    kind: 'moveLine' as const,
     lines: [
       {
         stockKeyId: line.stockKeyId,
@@ -68,7 +68,7 @@ function moveLinesOf({ line }: StockToMove, { quantity, toLocationId }: MoveInpu
 /** Sends the move and names the line where the stock now is. */
 async function postMove(apis: StockMoveApis, attempt: MoveAttempt): Promise<string | null> {
   const { lines } =
-    attempt.kind === 'line'
+    attempt.kind === 'moveLine'
       ? await apis.commands.transfer(attempt.command)
       : await apis.unitCommands.transferUnits(attempt.command);
   const moved = lines.find((line) => line.fromStockKeyId === attempt.stockKeyId);
@@ -112,7 +112,7 @@ export interface UseMoveStockOptions {
 /** Sends one move at a time and keeps it, with its command id, while its answer is not known. */
 function useMoveSend({ apis, onMoved, onRefused }: UseMoveStockOptions) {
   const { held, offer, send, dropOffer, notJudgedWords } = useHeldCommand({
-    place: 'inventory.stockMove',
+    place: 'inventory.stock',
     schema: moveAttemptSchema,
   });
   const [outcome, setOutcome] = useState<MoveOutcome>(null);
