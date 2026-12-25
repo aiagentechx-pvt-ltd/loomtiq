@@ -32,16 +32,18 @@ Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The modu
 
 ## Tables
 
-| Table                   | Holds                                                                                                  |
-| ----------------------- | ------------------------------------------------------------------------------------------------------ |
-| `recipe`                | The item and variant a recipe makes. One recipe for each                                               |
-| `recipe_version`        | A numbered version on one basis: by quantity, for a base batch, or by percentage. Its author made it   |
-| `recipe_line`           | A material of a version: a quantity or a percentage, as its version's basis says, and its tolerance    |
-| `recipe_output`         | What a version brings in, with the share of the batch or the quantity expected                         |
-| `production_order`      | How much of one item is made, where, by when and from which recipe version                             |
-| `production_order_line` | The order's own copy of a recipe line, scaled: exact and rounded, with its limits, and who finished it |
+| Table                           | Holds                                                                                                          |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `recipe`                        | The item and variant a recipe makes. One recipe for each                                                       |
+| `recipe_version`                | A numbered version on one basis: by quantity, for a base batch, or by percentage. Its author made it           |
+| `recipe_line`                   | A material of a version: a quantity or a percentage, as its version's basis says, and its tolerance            |
+| `recipe_output`                 | What a version brings in, with the share of the batch or the quantity expected                                 |
+| `production_order`              | How much of one item is made, where, by when and from which recipe version                                     |
+| `production_order_line`         | The order's own copy of a recipe line, scaled: exact and rounded, with its limits, and who finished it         |
+| `production_order_output`       | What an order is expected to bring in, packed pieces included. What it brought in is read from inventory       |
+| `production_order_status_event` | Append-only: every change of an order's status and every reversed posting, and at the close its yield and loss |
 
-Recipes belong to the tenant, orders to a branch. A draft's lines and outputs may be rewritten, so the recipe tables are not append-only: the recipe repository will refuse a change to a published or retired version (#1495), and the order repository one to a released order's lines, except their finish (#1500). The database does not.
+Recipes belong to the tenant, orders to a branch. A draft's lines and outputs may be rewritten, so the recipe tables are not append-only: the recipe repository will refuse a change to a published or retired version (#1495), and the order repository one to a released order's lines and outputs, except the finish of a line (#1500). The database does not.
 
 ## Permissions
 

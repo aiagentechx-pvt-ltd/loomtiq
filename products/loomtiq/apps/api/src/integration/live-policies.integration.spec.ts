@@ -44,6 +44,8 @@ const branchTables = [
   'org.branch_setting',
   'production.production_order',
   'production.production_order_line',
+  'production.production_order_output',
+  'production.production_order_status_event',
   'purchasing.expected_receipt',
   'purchasing.expected_receipt_line',
   'purchasing.expected_receipt_unit',
