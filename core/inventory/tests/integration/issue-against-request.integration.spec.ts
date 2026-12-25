@@ -124,7 +124,7 @@ describe('MRI-T09 issue against a request', () => {
     expect(await stateOf(held.requestId)).toBe('closed');
   });
 
-  it('MRI-T09 TC2 keeps the rest reserved and the request open after a partial issue', async () => {
+  it('MRI-T09 TC2, #1477 TC4 keeps the rest reserved and the request open after a partial issue', async () => {
     const held = await heldRequest('4');
 
     const { data: issued } = await issueAs(

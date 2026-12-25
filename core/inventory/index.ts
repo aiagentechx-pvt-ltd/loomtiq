@@ -159,7 +159,12 @@ export {
   releaseReservationsCommand,
   type ReleaseReservationsFactoryInput,
 } from './application/release-reservations';
-export type { CountAwaitingReview, EntryDecimals, InventoryPorts } from './application/ports';
+export type {
+  CountAwaitingReview,
+  EntryDecimals,
+  InventoryPorts,
+  RequestIssued,
+} from './application/ports';
 export type { InventoryReadPorts, InventoryReader } from './application/read-deps';
 export { readLedger } from './application/read-ledger';
 export { readMovement } from './application/read-movement';
@@ -176,6 +181,7 @@ export {
 export { readMovements } from './application/read-movements';
 export {
   readMaterialRequest,
+  readMaterialRequestInTransaction,
   readMaterialRequests,
   readRequestReservations,
 } from './application/read-material-requests';
