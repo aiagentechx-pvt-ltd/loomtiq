@@ -6,7 +6,7 @@ Other modules import only `index.ts` (`@loomtiq/production`).
 
 Migrations live in `infra/migrations` and are applied by the platform migration runner. See `platform/db/README.md`.
 
-Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The module has its name and permissions so far; the tables, commands and screens come in later tasks.
+Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The module has its permissions and the recipe tables so far; the order tables, commands and screens come in later tasks.
 
 ## Glossary
 
@@ -20,6 +20,17 @@ Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The modu
 | Yield      | What an output brought in, against what was expected of it.                                                        |
 | Loss       | The bulk consumed in packing beyond the expected quantity.                                                         |
 | Deviation  | A new limit for one order line, accepted with a reason by somebody who then cannot dispense against it.            |
+
+## Tables
+
+| Table            | Holds                                                                                                |
+| ---------------- | ---------------------------------------------------------------------------------------------------- |
+| `recipe`         | The item and variant a recipe makes. One recipe for each                                             |
+| `recipe_version` | A numbered version on one basis: by quantity, for a base batch, or by percentage. Its author made it |
+| `recipe_line`    | A material of a version: a quantity or a percentage, as its version's basis says, and its tolerance  |
+| `recipe_output`  | What a version brings in, with the share of the batch or the quantity expected                       |
+
+Recipes belong to the tenant, not to a branch. A draft's lines and outputs may be rewritten, so these tables are not append-only: the repository refuses a change to a published or retired version.
 
 ## Permissions
 
