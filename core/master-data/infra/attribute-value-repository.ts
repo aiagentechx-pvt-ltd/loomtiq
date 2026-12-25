@@ -47,7 +47,7 @@ export async function appendAttributeValues(
   await tx
     .insert(attributeValue)
     .values(
-      rows.map((row) => ({ id: uuidv7(), ...stampInsert({ ...stamp, version: 1 }), ...row })),
+      rows.map((row) => ({ ...row, id: uuidv7(), ...stampInsert({ ...stamp, version: 1 }) })),
     );
 }
 

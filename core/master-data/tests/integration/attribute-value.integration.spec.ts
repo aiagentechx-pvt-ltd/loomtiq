@@ -5,7 +5,6 @@ import {
   countingDatabase,
   defineAppendOnlyTenantIsolation,
   expectPostgres,
-  useTestDatabase,
   type SeededUser,
 } from '@loomtiq/testing';
 import { withScopedTransaction } from '@loomtiq/tenancy';
@@ -17,13 +16,12 @@ import {
 } from '../../infra/attribute-value-repository';
 import { findItem, insertItem, insertVariant } from '../../infra/item-repository';
 import { attributeValue, item } from '../../infra/schema';
+import { admin, database } from './helpers';
 
 const CHECK_VIOLATION = '23514';
 const FOREIGN_KEY_VIOLATION = '23503';
 const UNIQUE_VIOLATION = '23505';
 const NO_PRIVILEGE = '42501';
-
-const database = useTestDatabase();
 
 function stampOf(user: SeededUser): WriteStamp {
   return { tenantId: user.tenantId, actorId: user.id, at: new Date(), version: 1 };
@@ -55,6 +53,14 @@ async function storeVariant(tx: AppDatabase, user: SeededUser, itemId: string): 
     stamp: stampOf(user),
   });
   return id;
+}
+
+async function storeItemWithVariant(
+  tx: AppDatabase,
+  user: SeededUser,
+): Promise<{ itemId: string; variantId: string }> {
+  const itemId = await storeItem(tx, user);
+  return { itemId, variantId: await storeVariant(tx, user, itemId) };
 }
 
 const emptyColumns = {
@@ -108,7 +114,6 @@ defineAppendOnlyTenantIsolation({
 });
 
 describe('master-data attribute values', () => {
-  const admin = (): SeededUser => database.fixture.tenants[0].users.corporate;
   const asAdmin = <Result>(run: (tx: AppDatabase) => Promise<Result>): Promise<Result> =>
     asUser(database, admin(), run);
   const append = (rows: readonly AttributeValueToAppend[]): Promise<void> =>
@@ -159,10 +164,7 @@ describe('master-data attribute values', () => {
   });
 
   it("#1455 TC4 refuses a second value of a variant's code and version, and takes a higher version", async () => {
-    const { itemId, variantId } = await asAdmin(async (tx) => {
-      const storedItemId = await storeItem(tx, admin());
-      return { itemId: storedItemId, variantId: await storeVariant(tx, admin(), storedItemId) };
-    });
+    const { itemId, variantId } = await asAdmin((tx) => storeItemWithVariant(tx, admin()));
     await append([textValue(itemId), textValue(itemId, { variantId })]);
 
     await expectPostgres(UNIQUE_VIOLATION, () => append([textValue(itemId, { variantId })]));
@@ -170,10 +172,8 @@ describe('master-data attribute values', () => {
   });
 
   it('#1455 TC4 refuses a value that names a variant of another item', async () => {
-    const { otherItemId, variantId } = await asAdmin(async (tx) => ({
-      otherItemId: await storeItem(tx, admin()),
-      variantId: await storeVariant(tx, admin(), await storeItem(tx, admin())),
-    }));
+    const { variantId } = await asAdmin((tx) => storeItemWithVariant(tx, admin()));
+    const otherItemId = await asAdmin((tx) => storeItem(tx, admin()));
 
     await expectPostgres(FOREIGN_KEY_VIOLATION, () =>
       append([textValue(otherItemId, { variantId })]),
@@ -181,10 +181,7 @@ describe('master-data attribute values', () => {
   });
 
   it('#1455 TC5 reads the newest value of each item and variant, and none that was cleared', async () => {
-    const { itemId, variantId } = await asAdmin(async (tx) => {
-      const storedItemId = await storeItem(tx, admin());
-      return { itemId: storedItemId, variantId: await storeVariant(tx, admin(), storedItemId) };
-    });
+    const { itemId, variantId } = await asAdmin((tx) => storeItemWithVariant(tx, admin()));
     await append([
       textValue(itemId, { subjectVersion: 2, valueText: 'newest' }),
       textValue(itemId, { subjectVersion: 1, valueText: 'older' }),
