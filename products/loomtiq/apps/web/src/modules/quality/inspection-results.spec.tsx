@@ -142,7 +142,7 @@ describe('decision screen with an inspection', () => {
     expect(within(table).getByRole('row', { name: /^LOT-A .* 0 of 1 / })).toBeInTheDocument();
   });
 
-  it('#1643 TC6 counts no inspected units while the inspection cannot be read', async () => {
+  it('#1643 TC6 shows a dash for each lot when the inspection cannot be read', async () => {
     const quantity = { value: '10', unit: 'KG' };
     const lots = [
       { code: 'LOT-A', quantity, handlingUnitCodes: ['UNIT-1'] },
