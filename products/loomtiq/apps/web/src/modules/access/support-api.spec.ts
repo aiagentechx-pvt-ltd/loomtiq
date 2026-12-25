@@ -135,8 +135,8 @@ describe('support ticket read', () => {
     expect(result).toEqual({ ok: false, failure: expect.objectContaining({ code: 'WRITE-002' }) });
   });
 
-  it('builds the attachment download route', () => {
-    expect(ticketAttachmentHref('t1', 'a/1')).toBe('/support/tickets/t1/attachments/a%2F1');
+  it('#1676 TC1 links an attachment under the version the API serves', () => {
+    expect(ticketAttachmentHref('t/1', 'a/1')).toBe('/v1/support/tickets/t%2F1/attachments/a%2F1');
   });
 });
 
