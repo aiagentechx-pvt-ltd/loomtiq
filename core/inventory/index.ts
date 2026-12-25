@@ -215,6 +215,7 @@ export {
 } from './application/read-uncovered-stock';
 export { readStockKeyLocationType } from './application/read-stock-key-location';
 export { readStockKeyPlaces, type StockKeyPlace } from './application/read-stock-key-places';
+export { readStockKeyTracking, type StockKeyTracking } from './application/read-stock-key-tracking';
 export { readStockSummary } from './application/read-summary';
 export { readStockTotals, type StockTotal } from './application/read-stock-totals';
 export {
