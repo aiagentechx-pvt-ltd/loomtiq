@@ -12,10 +12,11 @@ import {
   receiveStockCommand,
   setInspectionRequiredCommand,
   setTrackingDimensionsCommand,
+  type InventoryPorts,
 } from '../../index';
 import { handlingUnitTypesPackSchema } from '../../domain';
 import { handlingUnit } from '../../infra/handling-unit-schema';
-import { stockKey } from '../../infra/schema';
+import { movement, stockKey } from '../../infra/schema';
 import { findReservationsOfLine } from '../../infra/reservation-repository';
 import {
   balanceOf,
@@ -155,12 +156,20 @@ async function raise(lines: { itemId: string; value: string }[]) {
   return raised.data;
 }
 
+interface IssueOptions {
+  readonly commandId?: string;
+  readonly extraPorts?: Pick<InventoryPorts, 'requestIssued'>;
+}
+
 function issueUnits(
   body: { materialRequestId: string; lines: { requestLineId: string; handlingUnitId: string }[] },
-  commandId = uuidv7(),
+  { commandId = uuidv7(), extraPorts = {} }: IssueOptions = {},
 ) {
   return runCommand(
-    issueUnitsAgainstRequestCommand({ branchId: branchId(), ports: rollPorts }),
+    issueUnitsAgainstRequestCommand({
+      branchId: branchId(),
+      ports: { ...rollPorts, ...extraPorts },
+    }),
     { commandId, businessDate: DAY, ...body },
     GRANTED,
   );
@@ -203,6 +212,31 @@ describe('issue whole units against a material request', () => {
     }
   });
 
+  it('#1642 TC3 still names the request as the source document of its movement', async () => {
+    const itemId = await rollItem();
+    const roll = await receiveRoll({
+      itemId,
+      placeId: await seedLocation('storage'),
+      code: 'R1',
+      value: '50',
+    });
+    const request = await raise([{ itemId, value: '50' }]);
+    const [requestLineId = ''] = request.lineIds;
+
+    const { data: issued } = await issueUnits({
+      materialRequestId: request.materialRequestId,
+      lines: [{ requestLineId, handlingUnitId: roll }],
+    });
+
+    const [posted] = await asUser(database, clerk(), (tx) =>
+      tx.select().from(movement).where(eq(movement.id, issued.movementId)),
+    );
+    expect(posted).toMatchObject({
+      sourceDocumentType: 'material_request',
+      sourceDocumentId: request.materialRequestId,
+    });
+  });
+
   it('INV-M2-T23b TC2 leaves the request open when the rolls do not cover the line', async () => {
     const itemId = await rollItem();
     const store = await seedLocation('storage');
@@ -215,6 +249,30 @@ describe('issue whole units against a material request', () => {
     });
 
     expect(issued.requestState).toBe('open');
+  });
+
+  it('#1477 TC5 tells the owner of the request about an issue of whole units', async () => {
+    const itemId = await rollItem();
+    const store = await seedLocation('storage');
+    const roll = await receiveRoll({ itemId, placeId: store, code: 'R1', value: '50' });
+    const request = await raise([{ itemId, value: '60' }]);
+    const requestIssued = vi.fn<NonNullable<InventoryPorts['requestIssued']>>();
+
+    const { data: issued } = await issueUnits(
+      {
+        materialRequestId: request.materialRequestId,
+        lines: [{ requestLineId: request.lineIds[0] ?? '', handlingUnitId: roll }],
+      },
+      { extraPorts: { requestIssued } },
+    );
+
+    expect(requestIssued.mock.calls.map(([, event]) => event)).toEqual([
+      expect.objectContaining({
+        materialRequestId: request.materialRequestId,
+        forDocument: null,
+        movementId: issued.movementId,
+      }),
+    ]);
   });
 
   interface RefusalSetup {
@@ -359,15 +417,15 @@ describe('issue whole units against a material request', () => {
       lines: [{ requestLineId: lineId, handlingUnitId: first }],
     };
 
-    const firstRun = await issueUnits(body, commandId);
-    const replayed = await issueUnits(body, commandId);
+    const firstRun = await issueUnits(body, { commandId });
+    const replayed = await issueUnits(body, { commandId });
 
     expect(replayed.data).toEqual(firstRun.data);
     expect(await reservationsOf(lineId)).toHaveLength(1);
     await expect(
       issueUnits(
         { ...body, lines: [{ requestLineId: lineId, handlingUnitId: second }] },
-        commandId,
+        { commandId },
       ),
     ).rejects.toMatchObject({ code: 'idempotency_conflict' });
   });

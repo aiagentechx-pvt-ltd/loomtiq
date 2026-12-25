@@ -37,7 +37,10 @@ export {
   type StartInspectionFactoryInput,
 } from './application/start-inspection';
 export type {
+  AttributeLink,
   InspectionRequested,
+  MeasuredAttributesCall,
+  MeasuredSubject,
   NamedRecord,
   NestedCall,
   QualityPorts,
@@ -70,6 +73,7 @@ export {
   characteristicLimitsMethod,
   characteristicLimitsParamsSchema,
   checkQualityPack,
+  convertsTo,
   createScoringRegistry,
   defectsPackSchema,
   DuplicateScoringMethodError,

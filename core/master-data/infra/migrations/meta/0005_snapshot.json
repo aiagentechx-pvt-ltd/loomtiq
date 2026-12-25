@@ -1,5 +1,5 @@
 {
-  "id": "5c016067-bffa-470c-a3cc-ef734bca8caa",
+  "id": "c4df533e-fa43-4417-aa63-1405ea95fb20",
   "prevId": "55e8a0c5-fe51-42bd-bc08-d0ea99a2d522",
   "version": "7",
   "dialect": "postgresql",
@@ -269,6 +269,14 @@
         "attribute_value_columns_chk": {
           "name": "attribute_value_columns_chk",
           "value": "case\n    when \"master_data\".\"attribute_value\".\"cleared\" then num_nonnulls(\"master_data\".\"attribute_value\".\"value_text\", \"master_data\".\"attribute_value\".\"value_decimal\", \"master_data\".\"attribute_value\".\"value_unit\", \"master_data\".\"attribute_value\".\"value_date\", \"master_data\".\"attribute_value\".\"value_bool\") = 0\n    when \"master_data\".\"attribute_value\".\"value_type\" = 'decimal' then num_nonnulls(\"master_data\".\"attribute_value\".\"value_text\", \"master_data\".\"attribute_value\".\"value_decimal\", \"master_data\".\"attribute_value\".\"value_unit\", \"master_data\".\"attribute_value\".\"value_date\", \"master_data\".\"attribute_value\".\"value_bool\") = 2 and \"master_data\".\"attribute_value\".\"value_decimal\" is not null and \"master_data\".\"attribute_value\".\"value_unit\" is not null\n    when \"master_data\".\"attribute_value\".\"value_type\" = 'date' then num_nonnulls(\"master_data\".\"attribute_value\".\"value_text\", \"master_data\".\"attribute_value\".\"value_decimal\", \"master_data\".\"attribute_value\".\"value_unit\", \"master_data\".\"attribute_value\".\"value_date\", \"master_data\".\"attribute_value\".\"value_bool\") = 1 and \"master_data\".\"attribute_value\".\"value_date\" is not null\n    when \"master_data\".\"attribute_value\".\"value_type\" = 'boolean' then num_nonnulls(\"master_data\".\"attribute_value\".\"value_text\", \"master_data\".\"attribute_value\".\"value_decimal\", \"master_data\".\"attribute_value\".\"value_unit\", \"master_data\".\"attribute_value\".\"value_date\", \"master_data\".\"attribute_value\".\"value_bool\") = 1 and \"master_data\".\"attribute_value\".\"value_bool\" is not null\n    else num_nonnulls(\"master_data\".\"attribute_value\".\"value_text\", \"master_data\".\"attribute_value\".\"value_decimal\", \"master_data\".\"attribute_value\".\"value_unit\", \"master_data\".\"attribute_value\".\"value_date\", \"master_data\".\"attribute_value\".\"value_bool\") = 1 and \"master_data\".\"attribute_value\".\"value_text\" is not null\n  end"
+        },
+        "attribute_value_text_len_chk": {
+          "name": "attribute_value_text_len_chk",
+          "value": "\"master_data\".\"attribute_value\".\"value_text\" is null or (\"master_data\".\"attribute_value\".\"value_text\" ~ '[^[:space:]]' and char_length(\"master_data\".\"attribute_value\".\"value_text\") <= 1000)"
+        },
+        "attribute_value_unit_chk": {
+          "name": "attribute_value_unit_chk",
+          "value": "\"master_data\".\"attribute_value\".\"value_unit\" is null or \"master_data\".\"attribute_value\".\"value_unit\" ~ '^[A-Za-z0-9]{1,10}$'"
         },
         "attribute_value_version_chk": {
           "name": "attribute_value_version_chk",

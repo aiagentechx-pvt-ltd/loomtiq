@@ -135,6 +135,7 @@ const trustedProxyHops = z
 
 /** Icons the sign-in brand panel can draw as inline SVG. */
 const SIGN_IN_BRAND_ICONS = [
+  'document',
   'truck',
   'gate',
   'box',
@@ -162,9 +163,13 @@ const signInBrandObject = z.object({
   tagLine: brandPlain.optional(),
   eyebrow: brandPlain.optional(),
   headline: brandPlain.optional(),
+  /** The end of the headline, in the accent colour. Shown only with a headline. */
+  headlineAccent: brandPlain.optional(),
   lead: brandPlain.optional(),
   steps: z.array(signInBrandStep).max(6).optional(),
   loopLabel: brandPlain.optional(),
+  /** The words before the chips. Shown only with chips. */
+  chipsLabel: brandPlain.optional(),
   chips: z.array(brandPlain).max(4).optional(),
 });
 
@@ -172,7 +177,7 @@ export type SignInBrand = z.infer<typeof signInBrandObject>;
 
 /**
  * Optional JSON for the sign-in brand panel (`IAM_SIGN_IN_BRAND`).
- * Empty or unset means the panel shows the product name only.
+ * Empty or unset means the panel shows the mark and the product name only.
  */
 const signInBrand = z
   .union([z.string(), z.undefined()])
@@ -217,7 +222,7 @@ const baseSchema = z.object({
   IAM_DISPLAY_NAME: z.string().trim().min(1),
   /**
    * Optional brand-panel copy for the sign-in page (JSON). Industry, country and ERP words
-   * belong here, never in platform code. Unset: product name only.
+   * belong here, never in platform code. Unset: the mark and the product name only.
    */
   IAM_SIGN_IN_BRAND: signInBrand,
   IAM_WEB_REDIRECT_URIS: absoluteUrlList,
