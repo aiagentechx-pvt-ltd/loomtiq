@@ -1,7 +1,7 @@
 import { productionOrderLimits } from '@loomtiq/contracts';
-import { parseDecimal, plainString, roundExact, type ExactDecimalValue } from '@loomtiq/decimal';
+import { parseDecimal, plainString, type ExactDecimalValue } from '@loomtiq/decimal';
 import type { Quantity } from '@loomtiq/quantity';
-import { convertsTo, exactIn, unitFactor, type ExactFigure } from './exact-conversion';
+import { convertsTo, exactIn, roundHalfUp, unitFactor, type ExactFigure } from './exact-conversion';
 
 interface ScalableLine {
   readonly lineNumber: number;
@@ -95,16 +95,14 @@ const perBatch = (quantity: Quantity, batch: Quantity, order: Quantity): ExactFi
 });
 
 const cutToExactDecimals = ({ value, unit }: ExactFigure): Quantity => ({
-  value: plainString(
-    parseDecimal(roundExact(value, productionOrderLimits.exactDecimals, 'half-up')),
-  ),
+  value: plainString(parseDecimal(roundHalfUp(value, productionOrderLimits.exactDecimals))),
   unit,
 });
 
 type RoundingOfItem = Pick<ScalableLine, 'baseUnit' | 'baseDecimals'>;
 
 const roundedToBase = (figure: ExactFigure, item: RoundingOfItem): Quantity => ({
-  value: roundExact(exactIn(figure, item.baseUnit), item.baseDecimals, 'half-up'),
+  value: roundHalfUp(exactIn(figure, item.baseUnit), item.baseDecimals),
   unit: item.baseUnit,
 });
 
@@ -131,7 +129,7 @@ function withResidue(
 ): Quantity | null {
   const { value, unit } = rounded;
   const exact = parseDecimal(value).plus(residue.dividedBy(unitFactor(unit)));
-  const taken = { value: roundExact(exact, baseDecimals, 'half-up'), unit };
+  const taken = { value: roundHalfUp(exact, baseDecimals), unit };
   const isExact = inBaseOfDimension(taken).minus(inBaseOfDimension(rounded)).equals(residue);
   return isExact && !exact.isNegative() ? taken : null;
 }
