@@ -104,7 +104,8 @@ The host gives the module its lookups (`application/ports.ts`), because producti
 `POST /v1/production/orders/cancel` withdraws a draft or a released order, with a reason. The reason is kept on the event `cancelled`. In the same transaction the material request is cancelled, which frees the stock held for the order.
 
 - An order that is released or in progress is refused with `order_already_started` once anything was issued, dispensed or reported. A completed, closed or cancelled one is refused with `order_step_not_allowed`. The first refusal names what started the order, or the number of the request that stock was issued against.
-- A request that the store cancelled or closed itself, before anything was issued, stays as it is.
+- Only the order cancels its material request. The store is refused when it tries.
+- A request that is closed already, with nothing issued against it, stays as it is.
 - An order with an open request also needs `inventory.material-request.cancel`. A draft does not.
 
 ## Permissions

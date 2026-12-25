@@ -40,7 +40,7 @@ async function assertNotStarted(
   }
 }
 
-/** Frees the stock of the order. A request that the store cancelled or closed itself holds none. */
+/** Frees the stock of the order. A request that is no longer open holds none. */
 async function cancelRequest(
   { input, executeNested }: CancelSession,
   { branchId, ports }: CancelOrderOptions,

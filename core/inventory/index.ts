@@ -113,7 +113,6 @@ export {
   shipCommand,
   type SinkStockFactoryInput,
 } from './application/sink-stock';
-export { lockMaterialRequests } from './infra/material-request-repository';
 export {
   raiseMaterialRequestCommand,
   type RaiseMaterialRequestFactoryInput,

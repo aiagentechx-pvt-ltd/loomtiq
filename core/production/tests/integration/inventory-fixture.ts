@@ -1,21 +1,21 @@
 import { permissionKey } from '@loomtiq/auth';
 import type { ItemData, ItemVariantData, MaterialRequest } from '@loomtiq/contracts';
-import { uuidv7, type AppDatabase } from '@loomtiq/db';
+import { uuidv7 } from '@loomtiq/db';
 import {
   applyItemChange,
   cancelMaterialRequestCommand,
   createLocationCommand,
-  lockMaterialRequests,
+  holdMaterialRequest,
   permissions as inventoryPermissions,
+  PRODUCTION_ORDER_DOCUMENT_TYPE as ownDocumentType,
   raiseMaterialRequestCommand,
   readMaterialRequest,
-  readMaterialRequestInTransaction,
   readMaterialRequests,
   type InventoryPorts,
 } from '@loomtiq/inventory';
 import { saveSeries } from '@loomtiq/numbering';
 import { executeCommand, type CommandDefinition } from '@loomtiq/write';
-import type { HeldRequest, ProductionPorts } from '../../index';
+import type { ProductionPorts } from '../../index';
 import { asPlanner, branchOf } from './order-fixture';
 import { author, catalogue, items, ports, variants } from './recipe-command-fixture';
 import { database, home } from './recipe-fixture';
@@ -143,17 +143,6 @@ export async function storedRequests(): Promise<MaterialRequest[]> {
   return found.flatMap((request) => request ?? []);
 }
 
-async function holdMaterialRequest(tx: AppDatabase, requestId: string): Promise<HeldRequest> {
-  await lockMaterialRequests(tx, [requestId]);
-  const held = await readMaterialRequestInTransaction(tx, inventoryPorts, requestId);
-  if (held === null) {
-    throw new Error(`inventory has no request ${requestId}`);
-  }
-  const { materialRequestId, number, version, state, lines } = held;
-  const hasIssues = lines.some(({ issued }) => issued.value !== '0');
-  return { materialRequestId, number, version, isOpen: state === 'open', hasIssues };
-}
-
 /** Inventory with the items, a production place and the number series, and production wired to it as a host does. */
 export async function wiredToInventory({ hasOrderSeries = true } = {}): Promise<{
   placeId: string;
@@ -183,7 +172,7 @@ export async function wiredToInventory({ hasOrderSeries = true } = {}): Promise<
         executeNested(raiseMaterialRequestCommand({ branchId, ports: inventoryPorts }), command),
       holdMaterialRequest,
       cancelMaterialRequest: ({ executeNested, branchId, command }) =>
-        executeNested(cancelMaterialRequestCommand({ branchId }), command),
+        executeNested(cancelMaterialRequestCommand({ branchId, ownDocumentType }), command),
     },
   };
 }
