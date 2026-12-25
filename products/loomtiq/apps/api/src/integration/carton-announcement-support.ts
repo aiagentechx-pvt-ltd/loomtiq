@@ -169,14 +169,13 @@ export async function announceThreadCartons(
 /**
  * The thread has no stock yet, so it can be kept in handling units. The seeded announcement of it
  * has no cartons, so it is voided and announced again with them, which are received on one pallet
- * into the place, marked for inspection, and confirmed.
+ * into the place and marked for inspection. Gives the draft, ready to confirm.
  */
-export async function receiveMarkedCartons(
-  host: InspectionHost,
+export async function draftMarkedCartons(
+  { step, saveDraftReceipt }: Pick<InspectionHost, 'step' | 'saveDraftReceipt'>,
   shift: InspectionShift,
   cartons: ThreadCartons & { placeCode: string },
-): Promise<void> {
-  const { step, saveDraftReceipt, confirmReceipt } = host;
+): Promise<{ goodsReceiptId: string; version: number }> {
   const detail = await announceThreadCartons(step, shift, cartons);
   const lot = cartons.lotCode === undefined ? null : { code: cartons.lotCode, attributes: [] };
   const draft = await saveDraftReceipt(shift, {
@@ -214,6 +213,16 @@ export async function receiveMarkedCartons(
       palletCode: PALLET.code,
     },
   });
+  return draft;
+}
+
+/** Drafts the marked cartons and confirms their receipt. */
+export async function receiveMarkedCartons(
+  host: InspectionHost,
+  shift: InspectionShift,
+  cartons: ThreadCartons & { placeCode: string },
+): Promise<void> {
+  const draft = await draftMarkedCartons(host, shift, cartons);
   // A shortage beyond tolerance needs a confirmer who did not enter it.
-  await confirmReceipt(shift, shift.approver, draft);
+  await host.confirmReceipt(shift, shift.approver, draft);
 }

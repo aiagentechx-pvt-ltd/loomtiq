@@ -23,11 +23,13 @@ import {
   isDecisionNeeded,
   type DecisionSubtitleText,
 } from './decision-header-facts';
+import { lotNames } from './lot-names';
 import { useInspectionView, type InspectionReads, type InspectionView } from './inspection-view';
 import { usePartialRelease, type PartialBlock } from './partial-release';
 import type { QualityDecisionApi } from './quality-read-api';
 import { ReceivingFindingsSection } from './receiving-findings';
 import { RequestChips } from './request-chips';
+import { RequestLotsCard } from './request-lots-card';
 import { TestResultsCard } from './test-results-card';
 
 export interface DispositionScreenProps {
@@ -179,6 +181,7 @@ function DispositionStack({
 }: DispositionStackProps) {
   const t = useMessages();
   const units = view?.run.units ?? [];
+  const isInspectionKnown = inspection.kind === 'ready' || inspection.kind === 'none';
   const isDecidable = isDecisionNeeded(props.row.state);
   return (
     <Stack>
@@ -192,6 +195,9 @@ function DispositionStack({
         onChanged={props.onReceiptChanged}
       />
       <DecisionTiles view={view} unitCount={props.row.unitCount} />
+      {props.row.lots === undefined ? null : (
+        <RequestLotsCard lots={props.row.lots} units={isInspectionKnown ? units : null} />
+      )}
       <TestResultsCard inspection={inspection} unitCount={props.row.unitCount} />
       <ReceivingFindingsSection api={props.api} requestId={props.row.requestId} />
       {isDecidable ? null : <p role="status">{t(undecidedWords(props.row))}</p>}
@@ -244,8 +250,10 @@ function DispositionBody({
   return (
     <PageFrame
       crumbs={[...dispositionCrumbs, { label: row.number }]}
-      titleKey="quality.disposition.heading"
-      titleVars={{ lot: row.lot.code }}
+      titleKey={
+        row.lots === undefined ? 'quality.disposition.heading' : 'quality.disposition.headingOfLots'
+      }
+      titleVars={{ lot: lotNames(row) }}
       subtitle={decisionSubtitle(row, subtitleText(t))}
       actions={<HeaderChips row={row} decidedHere={decidedHere} />}
     >
