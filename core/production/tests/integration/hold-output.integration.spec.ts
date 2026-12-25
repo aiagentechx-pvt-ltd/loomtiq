@@ -1,4 +1,5 @@
 import { uuidv7 } from '@loomtiq/db';
+import { deriveCommandId } from '@loomtiq/write';
 import { floor, kilograms } from './floor-command-fixture';
 import { TODAY } from './inventory-fixture';
 import { planner, publish, saveDraft, storedOrders } from './order-command-fixture';
@@ -69,17 +70,22 @@ async function expectNothingPosted() {
   expect(await storedOrders()).toMatchObject([{ status: 'released', version: 2 }]);
 }
 
-/** Releases an order that makes the inspected item, or its variant, and a co-product nobody inspects. */
-async function releaseOrder(variantId: string | null = null) {
+async function releaseOrderBy(version: { recipeVersionId: string; variantId: string | null }) {
+  const draft = await saveDraft(wired, version);
+  const { data: released } = await orders(wired.ports).release(planner(), draft);
+  return released.orderId;
+}
+
+/** Releases an order that makes the inspected item, or its variant, and a co-product nobody inspects. Gives its recipe version. */
+async function releaseOrder(variantId: string | null = null): Promise<string> {
   const main = { ...byPercentage.outputs[0], variantId };
   const expected = { kind: 'share', percent: '0.5' };
   const { recipeVersionId } = await publish({
     recipe: { kind: 'new', outputItemId: items.made.id, outputVariantId: variantId },
     outputs: [main, { role: 'co_product', itemId: items.binder.id, expected }],
   });
-  const draft = await saveDraft(wired, { recipeVersionId, variantId });
-  const { data: released } = await orders(wired.ports).release(planner(), draft);
-  orderId = released.orderId;
+  orderId = await releaseOrderBy({ recipeVersionId, variantId });
+  return recipeVersionId;
 }
 
 beforeEach(async () => {
@@ -88,9 +94,11 @@ beforeEach(async () => {
 });
 
 describe('holding the output of an order for its inspection', () => {
+  let recipeVersionId: string;
+
   beforeEach(async () => {
     await trackByLot(items.made.id);
-    await releaseOrder();
+    recipeVersionId = await releaseOrder();
   });
 
   it('#1510 TC1 posts it on hold in a quality place, with a request for its lot', async () => {
@@ -121,6 +129,15 @@ describe('holding the output of an order for its inspection', () => {
     const body = reportOf(coProduct(), made({ toLocationId: wired.storeId }));
     expect(await refusalOf(report(body))).toMatchObject({
       fields: [{ field: 'lines.1.toLocationId' }],
+    });
+    await expectNothingPosted();
+  });
+
+  it('#1510 TC1 refuses output without a lot, with nothing posted', async () => {
+    const body = reportOf(coProduct(), made({ lotCode: null }));
+    expect(await refusalOf(report(body))).toMatchObject({
+      code: 'WRITE-001',
+      fields: [{ field: 'lines.1.lotCode' }],
     });
     await expectNothingPosted();
   });
@@ -164,6 +181,19 @@ describe('holding the output of an order for its inspection', () => {
     ]);
   });
 
+  it('#1510 TC3 refuses the output of another order into a lot to adjust', async () => {
+    const { data: first } = await report(reportOf(made()));
+    await decide(first.inspectionRequestIds[0] ?? '', 'adjust');
+    const otherOrderId = await releaseOrderBy({ recipeVersionId, variantId: null });
+    const body = { ...reportOf(made({ quantity: kilograms('20') })), orderId: otherOrderId };
+    expect(await refusalOf(report(body))).toMatchObject({
+      code: 'WRITE-001',
+      fields: [{ field: 'lines.0.lotCode', message: expect.stringContaining('PO-00001') }],
+    });
+    expect(await stockLinesAt(wired.qualityId)).toEqual(['LOT_A 500 quality_hold awaiting_qc']);
+    expect(await inspectionRequests()).toHaveLength(1);
+  });
+
   it('#1510 TC1 asks for the quantity in the unit of the item', async () => {
     await report(reportOf(made({ quantity: { value: '2500', unit: 'GRM' } })));
     expect(await inspectionRequests()).toMatchObject([{ lotValue: '2.5', lotUnit: 'KGM' }]);
@@ -174,7 +204,9 @@ describe('holding the output of an order for its inspection', () => {
     const first = await report(body);
     expect(await report(body)).toEqual(first);
     expect(await inspectionRequests()).toHaveLength(1);
-    expect(wired.opened).toHaveLength(1);
+    expect(wired.opened.map(({ commandId }) => commandId)).toEqual([
+      deriveCommandId(body.commandId, 'inspection_request:lines.0'),
+    ]);
   });
 
   it('#1510 TC6 refuses a second part of a lot while its request is open, with the number of the request', async () => {
@@ -304,14 +336,6 @@ describe('adding to handling units of a lot', () => {
       code: 'stock_key_under_inspection',
       fields: [{ field: 'lines.0' }, { field: 'lines.1' }],
     });
-  });
-});
-
-describe('holding output of an item without lots', () => {
-  it('#1510 TC1 names the order and the output in place of the lot', async () => {
-    await releaseOrder();
-    await report(reportOf(made({ lotCode: null })));
-    expect(await inspectionRequests()).toMatchObject([{ lotCode: 'PO-00001-1' }]);
   });
 });
 

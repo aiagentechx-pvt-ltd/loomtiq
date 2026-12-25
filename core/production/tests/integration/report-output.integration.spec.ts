@@ -46,6 +46,7 @@ const TOMORROW = '2027-01-11';
 let wired: Wired;
 let storeId: string;
 let orderId: string;
+let recipeVersionId: string;
 
 const made = (change: object = {}) => ({
   kind: 'made',
@@ -96,21 +97,26 @@ async function expectNothingPosted() {
   expect(await storedOrders()).toMatchObject([{ status: 'released', version: 2 }]);
 }
 
+/** A released order of 1,000 kilograms. Gives its id. */
+async function releaseOrder(): Promise<string> {
+  const draft = await saveDraft(wired, { recipeVersionId });
+  const { data: released } = await orders(wired.ports).release(planner(), draft);
+  return released.orderId;
+}
+
 beforeEach(async () => {
   await database.reset();
   wired = await wiredToInventory();
   storeId = await createPlace('storage', 'STORE-1');
   await trackByLot(items.made.id);
-  const { recipeVersionId } = await publish({
+  ({ recipeVersionId } = await publish({
     outputs: [
       ...byPercentage.outputs,
       { role: 'co_product', itemId: items.binder.id, expected: { kind: 'share', percent: '0.5' } },
       { role: 'by_product', itemId: items.filler.id, expected: { kind: 'share', percent: '0.5' } },
     ],
-  });
-  const draft = await saveDraft(wired, { recipeVersionId });
-  const { data: released } = await orders(wired.ports).release(planner(), draft);
-  orderId = released.orderId;
+  }));
+  orderId = await releaseOrder();
 });
 
 describe('reporting the output of an order', () => {
@@ -164,6 +170,47 @@ describe('reporting the output of an order', () => {
     await report(reportOf([made()], { businessDate: YESTERDAY }));
     await report(reportOf([made({ lotCode: 'LOT_B' })]));
     expect(await inStore()).toEqual(['MADE LOT_A 500', 'MADE LOT_B 500']);
+  });
+
+  it('#1509 refuses a made line onto a lot that another order made', async () => {
+    const other = await releaseOrder();
+    await report(reportOf([made()], { orderId: other }));
+    const ofBoth = reportOf([made({ lotCode: 'LOT_B' }), made()]);
+    const refusal = await refusalOf(report(ofBoth));
+    expect(refusal).toMatchObject({ code: 'WRITE-001', fields: [{ field: 'lines.1.lotCode' }] });
+    expect(refusal.fields?.[0]?.message).toContain('LOT_A');
+    expect(refusal.fields?.[0]?.message).toContain('PO-00002');
+    expect(await inStore()).toEqual(['MADE LOT_A 500']);
+    await report(reportOf([made()], { orderId: other }));
+    expect(await inStore()).toEqual(['MADE LOT_A 1000']);
+  });
+
+  it('#1509 refuses a made line onto a lot that was received', async () => {
+    await putDown(items.made.id, storeId, { value: '5', lot: { code: 'LOT_A' } });
+    const refusal = await refusalOf(report(reportOf([made()])));
+    expect(refusal).toMatchObject({ code: 'WRITE-001', fields: [{ field: 'lines.0.lotCode' }] });
+    expect(refusal.fields?.[0]?.message).toContain('LOT_A');
+    expect(await inStore()).toEqual(['MADE LOT_A 5']);
+  });
+
+  it('#1509 refuses a new lot that another order makes while the report is under way', async () => {
+    const other = await releaseOrder();
+    const isFirstLook = { value: true };
+    const overtaken: ProductionPorts = {
+      ...wired.ports,
+      lookupLots: async (tx, lots) => {
+        const found = await wired.ports.lookupLots(tx, lots);
+        if (isFirstLook.value) {
+          isFirstLook.value = false;
+          await report(reportOf([made()], { orderId: other }));
+        }
+        return found;
+      },
+    };
+    expect(await refusalOf(report(reportOf([made()]), overtaken))).toMatchObject({
+      fields: [{ field: 'lines.0.lotCode' }],
+    });
+    expect(await inStore()).toEqual(['MADE LOT_A 500']);
   });
 
   it('#1509 TC3 posts a co-product and a by-product as more lines of one movement', async () => {

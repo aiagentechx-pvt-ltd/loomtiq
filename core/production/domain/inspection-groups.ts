@@ -2,7 +2,7 @@
 interface HeldOutput {
   readonly itemId: string;
   readonly variantId: string | null;
-  readonly lotCode: string | null;
+  readonly lotCode: string;
   /** Null for loose stock. */
   readonly handlingUnitCode: string | null;
   readonly stockKeyId: string;

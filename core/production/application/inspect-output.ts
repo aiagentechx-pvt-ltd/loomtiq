@@ -3,7 +3,7 @@ import type { AppDatabase } from '@loomtiq/db';
 import { deriveCommandId, WriteError, type CommandSession } from '@loomtiq/write';
 import { inspectionGroups, totalWith } from '../domain';
 import type { OrderOutputRow, OrderRow } from '../infra/order-repository';
-import { documentOf, ORDER_DOCUMENT_TYPE } from './held-order';
+import { ORDER_DOCUMENT_TYPE } from './held-order';
 import type { LotOfOutput, ProductionPorts, UninspectedStock } from './ports';
 import { RefusalAtFields, refuseField, requirePort } from './refusal';
 
@@ -20,24 +20,37 @@ interface LineToInspect {
   /** Where the request names it. */
   readonly field: string;
   readonly toLocationId: string;
+  readonly lotCode: string | null;
 }
 
 /** The same after the posting. */
-export interface HeldLine extends LineToInspect {
+export interface HeldLine {
+  readonly field: string;
   readonly output: OrderOutputRow;
-  readonly lotCode: string | null;
+  readonly lotCode: string;
   readonly handlingUnitCode: string | null;
   readonly posted: ProductionResult['produced'][number];
 }
 
-/** Refuses held output at any place but a quality place. Inventory would take it anywhere, because it looks at a place only when stock is put away or transferred. */
-export async function assertQualityPlaces(
+/**
+ * Refuses held output without a lot, because an inspection is of a lot, and held output at any place
+ * but a quality place. Inventory would take it anywhere: it looks at a place only when stock is put
+ * away or transferred.
+ */
+export async function assertCanBeInspected(
   tx: AppDatabase,
   ports: ProductionPorts,
   lines: readonly LineToInspect[],
 ): Promise<void> {
   if (lines.length === 0) {
     return;
+  }
+  const withoutLot = lines.find(({ lotCode }) => lotCode === null);
+  if (withoutLot !== undefined) {
+    refuseField(
+      `${withoutLot.field}.lotCode`,
+      'Output that is inspected is inspected as a lot. Name its lot.',
+    );
   }
   const placeIds = [...new Set(lines.map(({ toLocationId }) => toLocationId))];
   const places = await requirePort(ports.lookupPlaces, 'lookupPlaces')(tx, placeIds);
@@ -53,9 +66,7 @@ export async function assertQualityPlaces(
 }
 
 /** Stock that waits for an inspection, with all that its stock key holds. */
-interface StockToInspect extends Omit<UninspectedStock, 'lotCode'> {
-  /** Null for an item without lots. */
-  readonly lotCode: string | null;
+interface StockToInspect extends UninspectedStock {
   /** The line of the report that brings it to an inspection. */
   readonly line: HeldLine;
   /** False for stock of an adjusted lot that lay there before the report. */
@@ -95,13 +106,8 @@ async function restOfLots(
 ): Promise<StockToInspect[]> {
   const lots = new Map<string, LotOfOutput & Pick<StockToInspect, 'line'>>();
   for (const { itemId, variantId, lotCode, line } of reported) {
-    if (lotCode !== null) {
-      const lot = { itemId, variantId, lotCode, line };
-      lots.set(lotKey(lot), lots.get(lotKey(lot)) ?? lot);
-    }
-  }
-  if (lots.size === 0) {
-    return [];
+    const lot = { itemId, variantId, lotCode, line };
+    lots.set(lotKey(lot), lots.get(lotKey(lot)) ?? lot);
   }
   const readUninspected = requirePort(ports.uninspectedStockOfLots, 'uninspectedStockOfLots');
   const found = await readUninspected(tx, {
@@ -135,9 +141,9 @@ function unitCodeOf({ handlingUnitCode, stockKeyId }: StockToInspect): string {
 }
 
 /** The stock of one request: a key for each handling unit, or the one key of loose stock. */
-function stockOf(group: StockGroup, order: OrderRow): RequestedStock {
+function stockOf(group: StockGroup): RequestedStock {
   const [first] = group;
-  const lotCode = first.lotCode ?? `${documentOf(order).code}-${first.line.output.outputNumber}`;
+  const { lotCode } = first;
   if (first.handlingUnitCode === null) {
     const lot = { lotCode, quantity: first.onHand, units: [] };
     return { stockKeyId: first.stockKeyId, stockKeys: [], lot };
@@ -146,7 +152,7 @@ function stockOf(group: StockGroup, order: OrderRow): RequestedStock {
   const stockKeys = [...byKey].map(([stockKeyId, stock]) => ({
     stockKeyId,
     handlingUnitCode: unitCodeOf(stock),
-    lotCode: stock.lotCode ?? undefined,
+    lotCode: stock.lotCode,
     quantity: stock.onHand,
   }));
   const quantity = stockKeys.map((key) => key.quantity).reduce(totalWith);
@@ -182,7 +188,7 @@ function requestFor(
     itemId: first.itemId,
     variantId: first.variantId,
     supplierId: null,
-    ...stockOf(group, order),
+    ...stockOf(group),
     dueDate: null,
     priority: 'normal',
     previousRequestId: null,
