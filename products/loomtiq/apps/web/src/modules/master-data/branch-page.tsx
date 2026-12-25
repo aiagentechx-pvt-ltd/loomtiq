@@ -18,7 +18,7 @@ export default function BranchPage() {
   const [options, setOptions] = useState<readonly BranchCompanyOption[]>([]);
   const [pickedCompany, setPickedCompany] = useState<string | null>(null);
   const menu = session.menu;
-  const formLeaving = useFormLeaving(leaf.length > 0);
+  const { form: leavingProps, leaveAfterSave } = useFormLeaving(leaf.length > 0);
 
   useEffect(() => {
     let cancelled = false;
@@ -87,15 +87,12 @@ export default function BranchPage() {
           canEdit={canEdit}
           defaultCompanyId={companyId}
           companyOptions={options}
-          {...formLeaving}
+          {...leavingProps}
           onCancel={() => openPage('/master-data/organisation/branches')}
           onSaved={(record) => {
-            // The question can be open: it was answered with Save, or a link was pressed meanwhile.
-            if (formLeaving.leaving) {
-              formLeaving.onLeavingLeave();
-            } else {
+            leaveAfterSave(() => {
               openPage(`/master-data/organisation/branches/${encodeURIComponent(record.code)}`);
-            }
+            });
           }}
           onMoved={(branchName, newCompanyName) => {
             openPage(

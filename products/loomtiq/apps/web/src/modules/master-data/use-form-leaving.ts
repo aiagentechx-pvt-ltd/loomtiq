@@ -9,7 +9,11 @@ type LeavingProps = Required<
 type OpenQuestion = Extract<Blocker, { state: 'blocked' }>;
 
 /** Asks before the user leaves unsaved changes of the page's one form, by any link in the app. */
-export function useFormLeaving(isFormOpen: boolean): LeavingProps {
+export function useFormLeaving(isFormOpen: boolean): {
+  form: LeavingProps;
+  /** Opens the saved record, or goes on to the page that the open question is about. */
+  leaveAfterSave: (openRecord: () => void) => void;
+} {
   const { setDirty: setSessionDirty } = useSession();
   // The ref answers a navigation that starts before the next render, such as the one after a save.
   const isUnsaved = useRef(false);
@@ -35,28 +39,39 @@ export function useFormLeaving(isFormOpen: boolean): LeavingProps {
     [setSessionDirty],
   );
 
+  const leaving = blocker.state === 'blocked';
+  function leavePage() {
+    answerQuestion((question) => {
+      question.proceed();
+    });
+  }
   return {
-    onDirtyChange: (isDirty) => {
-      isUnsaved.current = isDirty;
-      setSessionDirty(isDirty);
+    form: {
+      onDirtyChange: (isDirty) => {
+        isUnsaved.current = isDirty;
+        setSessionDirty(isDirty);
+      },
+      leaving,
+      onLeavingStay: () => {
+        answerQuestion((question) => {
+          question.reset();
+        });
+      },
+      onLeavingLeave: leavePage,
     },
-    leaving: blocker.state === 'blocked',
-    onLeavingStay: () => {
-      answerQuestion((question) => {
-        question.reset();
-      });
-    },
-    onLeavingLeave: () => {
-      answerQuestion((question) => {
-        question.proceed();
-      });
-    },
+    // The question can be open: it was answered with Save, or a link was pressed during the save.
+    leaveAfterSave: leaving
+      ? leavePage
+      : (openRecord) => {
+          openRecord();
+        },
   };
 }
 
 /**
- * Answers the open question, once. A save can end after the user has answered, and both the page
- * and the form answer when it does; the router throws on a second answer.
+ * Answers the open question, once. When a save ends, the page answers in `leaveAfterSave`, and then
+ * the form calls `onLeavingLeave`. The user may also have answered while the save ran. The router
+ * throws on a second answer.
  */
 function useAnswerOnce(blocker: Blocker) {
   const latest = useRef(blocker);

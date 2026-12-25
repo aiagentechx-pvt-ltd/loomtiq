@@ -14,7 +14,7 @@ export default function CompanyPage() {
   const leaf = params['*'] ?? '';
   const [api] = useState(() => httpCompanyApi());
   const menu = session.menu;
-  const formLeaving = useFormLeaving(leaf.length > 0);
+  const { form: leavingProps, leaveAfterSave } = useFormLeaving(leaf.length > 0);
 
   if (!menu || menu.assignment?.level === 'branch' || menu.assignment?.level === 'unit') {
     return <AccessDenied code="AUTH-005" />;
@@ -50,17 +50,14 @@ export default function CompanyPage() {
           code={creating ? null : leaf}
           canSave={canSave}
           canEdit={canEdit}
-          {...formLeaving}
+          {...leavingProps}
           onCancel={() => void navigate('/master-data/organisation/companies')}
           onSaved={(record) => {
-            // The question can be open: it was answered with Save, or a link was pressed meanwhile.
-            if (formLeaving.leaving) {
-              formLeaving.onLeavingLeave();
-            } else {
+            leaveAfterSave(() => {
               void navigate(
                 `/master-data/organisation/companies/${encodeURIComponent(record.code)}`,
               );
-            }
+            });
           }}
         />
       ) : (
