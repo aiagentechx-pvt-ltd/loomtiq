@@ -1,4 +1,8 @@
-import type { CreateInspectionRequestInput, ProductionResult } from '@loomtiq/contracts';
+import {
+  qualityStockKeyErrors,
+  type CreateInspectionRequestInput,
+  type ProductionResult,
+} from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import { deriveCommandId, WriteError, type CommandSession } from '@loomtiq/write';
 import { inspectionGroups, totalWith } from '../domain';
@@ -6,7 +10,7 @@ import type { OrderOutputRow, OrderRow } from '../infra/order-repository';
 import { ORDER_DOCUMENT_TYPE } from './held-order';
 import type { LotOfOutput, ProductionPorts, UninspectedStock } from './ports';
 import { storedId } from './recipe-content';
-import { RefusalAtFields, refuseField, requirePort } from './refusal';
+import { ProductionRefusal, RefusalAtFields, refuseField, requirePort } from './refusal';
 
 /** The type of a place where stock waits for its inspection. */
 const QUALITY_PLACE = 'quality';
@@ -100,19 +104,26 @@ async function reportedStock(
   });
 }
 
-/** What else is held of the lots reported and has no open request: the rest of a lot that quality asked to adjust. Nobody would ask for its inspection again. */
-async function restOfLots(
-  tx: AppDatabase,
-  { branchId, ports }: InspectOptions,
-  reported: readonly StockToInspect[],
-): Promise<StockToInspect[]> {
-  const lots = new Map<string, LotOfOutput & Pick<StockToInspect, 'line'>>();
+type ReportedLot = LotOfOutput & Pick<StockToInspect, 'line'>;
+
+/** The lots reported, each once, with the first line that reports it. */
+function lotsByKey(reported: readonly StockToInspect[]): ReadonlyMap<string, ReportedLot> {
+  const lots = new Map<string, ReportedLot>();
   for (const { itemId, variantId, lotCode, line } of reported) {
     const lot = { itemId, variantId, lotCode, line };
     lots.set(lotKey(lot), lots.get(lotKey(lot)) ?? lot);
   }
+  return lots;
+}
+
+/** All that is held of the lots reported and has no open request: this report, and the rest of a lot that quality asked to adjust. */
+function uninspectedOf(
+  tx: AppDatabase,
+  { branchId, ports }: InspectOptions,
+  lots: ReadonlyMap<string, ReportedLot>,
+): Promise<readonly UninspectedStock[]> {
   const readUninspected = requirePort(ports.uninspectedStockOfLots, 'uninspectedStockOfLots');
-  const found = await readUninspected(tx, {
+  return readUninspected(tx, {
     branchId,
     lots: [...lots.values()].map(({ itemId, variantId, lotCode }) => ({
       itemId,
@@ -120,8 +131,16 @@ async function restOfLots(
       lotCode,
     })),
   });
+}
+
+/** What the report did not touch. Nobody would ask for its inspection again. */
+function restOfLots(
+  uninspected: readonly UninspectedStock[],
+  lots: ReadonlyMap<string, ReportedLot>,
+  reported: readonly StockToInspect[],
+): StockToInspect[] {
   const reportedKeys = new Set(reported.map(({ stockKeyId }) => stockKeyId));
-  return found
+  return uninspected
     .filter(({ stockKeyId }) => !reportedKeys.has(stockKeyId))
     .map((stock) => {
       const lot = lots.get(lotKey(stock));
@@ -130,6 +149,23 @@ async function restOfLots(
       }
       return { ...stock, line: lot.line, isReported: false };
     });
+}
+
+/**
+ * Refuses output that was put down on stock which came there from a stock key of an open request.
+ * Quality refuses only the stock keys that a request names itself, so it has opened a second request
+ * for that stock by now, and the release of the second could free what the first one failed.
+ */
+function refuseMovedStockUnderInspection(
+  uninspected: readonly UninspectedStock[],
+  reported: readonly StockToInspect[],
+): void {
+  const uninspectedKeys = new Set(uninspected.map(({ stockKeyId }) => stockKeyId));
+  const covered = reported.find(({ stockKeyId }) => !uninspectedKeys.has(stockKeyId));
+  if (covered !== undefined) {
+    const { underInspection } = qualityStockKeyErrors;
+    throw new ProductionRefusal(underInspection, covered.line.field, covered.lotCode);
+  }
 }
 
 type StockGroup = ReturnType<typeof inspectionGroups<StockToInspect>>[number];
@@ -223,7 +259,9 @@ export async function openInspections(
   const open = requirePort(ports.createInspectionRequest, 'createInspectionRequest');
   const companyId = await requirePort(ports.companyOfBranch, 'companyOfBranch')(tx, branchId);
   const reported = await reportedStock(tx, ports, lines);
-  const rest = await restOfLots(tx, options, reported);
+  const lots = lotsByKey(reported);
+  const uninspected = await uninspectedOf(tx, options, lots);
+  const rest = restOfLots(uninspected, lots, reported);
   const requestIds: string[] = [];
   for (const group of inspectionGroups([...reported, ...rest])) {
     const command = requestFor(group, order, input.commandId);
@@ -233,5 +271,6 @@ export async function openInspections(
     });
     requestIds.push(requestId);
   }
+  refuseMovedStockUnderInspection(uninspected, reported);
   return requestIds;
 }

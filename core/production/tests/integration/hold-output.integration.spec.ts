@@ -1,7 +1,9 @@
 import { uuidv7 } from '@loomtiq/db';
+import { transferCommand } from '@loomtiq/inventory';
 import { deriveCommandId } from '@loomtiq/write';
 import { floor, kilograms } from './floor-command-fixture';
-import { TODAY } from './inventory-fixture';
+import { inventoryPorts, runInInventory, TODAY } from './inventory-fixture';
+import { branchOf } from './order-fixture';
 import { planner, publish, saveDraft, storedOrders } from './order-command-fixture';
 import {
   byPercentage,
@@ -19,7 +21,7 @@ import {
   REQUEST_KEY,
   wiredToQuality,
 } from './quality-fixture';
-import { database } from './recipe-fixture';
+import { database, home } from './recipe-fixture';
 import { putDown, stockAt, trackByLot } from './stock-fixture';
 
 const REPORTER_KEYS = ['production.output.save', 'inventory.production.save'];
@@ -225,6 +227,53 @@ describe('holding the output of an order for its inspection', () => {
     await report(reportOf(made()));
     await report(reportOf(made({ toLocationId: wired.otherQualityId })));
     expect(await inspectionRequests()).toMatchObject([{ lotValue: '500' }, { lotValue: '500' }]);
+  });
+
+  /** Moves held stock of the lot to the other quality place, as a person does it in inventory. */
+  async function moveHeldLot() {
+    const [held] = await stockAt(wired.qualityId);
+    const { onHand, stockKeyId } = held ?? {};
+    await runInInventory(transferCommand({ branchId: branchOf(home()), ports: inventoryPorts }), {
+      businessDate: TODAY,
+      lines: [{ stockKeyId, quantity: onHand, toLocationId: wired.otherQualityId }],
+    });
+  }
+
+  it('#1965 TC1 refuses a second part of a lot onto stock that was moved while its request is open', async () => {
+    await report(reportOf(made()));
+    await moveHeldLot();
+    const added = made({ quantity: kilograms('20'), toLocationId: wired.otherQualityId });
+    expect(await refusalOf(report(reportOf(coProduct(), added)))).toMatchObject({
+      code: 'stock_key_under_inspection',
+      fields: [{ field: 'lines.1', message: expect.stringContaining('LOT_A') }],
+    });
+    expect(await stockLinesAt(wired.otherQualityId)).toEqual([
+      'LOT_A 500 quality_hold awaiting_qc',
+    ]);
+    expect(await stockLinesAt(wired.storeId)).toEqual([]);
+    expect(await inspectionRequests()).toHaveLength(1);
+  });
+
+  it('#1965 TC3 asks for all of an adjusted lot at the place it was moved to', async () => {
+    const { data: first } = await report(reportOf(made()));
+    await decide(first.inspectionRequestIds[0] ?? '', 'adjust');
+    await moveHeldLot();
+    const added = made({ quantity: kilograms('20'), toLocationId: wired.otherQualityId });
+    await report(reportOf(added));
+    expect(await inspectionRequests()).toMatchObject([
+      { state: 'decided', lotValue: '500' },
+      { state: 'ready', lotValue: '520' },
+    ]);
+  });
+
+  it('#1965 TC2 asks only for the new part of a lot at a place that nothing was moved to', async () => {
+    await report(reportOf(made()));
+    await moveHeldLot();
+    const { data: second } = await report(
+      reportOf(made({ quantity: kilograms('20'), toLocationId: wired.thirdQualityId })),
+    );
+    expect(second.inspectionRequestIds).toHaveLength(1);
+    expect((await inspectionRequests()).slice(1)).toMatchObject([{ lotValue: '20' }]);
   });
 
   it('#1510 needs the right to request an inspection', async () => {
