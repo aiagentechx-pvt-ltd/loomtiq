@@ -240,7 +240,68 @@ describe('pack check', () => {
     assertProblem(['pack.json', '"country"', '"industry"']);
   });
 
-  it('#1447 TC7 accepts every pack of the repository', () => {
+  /** A pack that holds the topic `inventory/stock-states.json`. */
+  const statesPack = (kind, id) => ({
+    kind,
+    id,
+    topics: {
+      'inventory/stock-states.json': {
+        ...stockStates,
+        labels: [{ ...label, messageKey: `pack.${id}.on_hold` }],
+      },
+    },
+    i18n: { [`pack.${id}.on_hold`]: 'On hold' },
+  });
+
+  it('#1448 TC1 names a topic that an industry pack and a country pack both hold', () => {
+    freshPack();
+    addPack(statesPack('country', 'land'));
+    assert.deepEqual(problems(), [
+      'packs/industry/sample/inventory/stock-states.json and packs/country/land/inventory/stock-states.json: an industry pack and a country pack may not hold the same topic',
+    ]);
+  });
+
+  it('#1448 TC2 accepts a topic that two industry packs hold', () => {
+    freshPack();
+    addPack(statesPack('industry', 'other'));
+    assert.deepEqual(problems(), []);
+  });
+
+  it('#1448 TC3 accepts a topic that two country packs hold', () => {
+    freshPack({ topics: {}, i18n: {} });
+    addPack(statesPack('country', 'land'));
+    addPack(statesPack('country', 'coast'));
+    assert.deepEqual(problems(), []);
+  });
+
+  it('#1448 TC4 names a key that an industry pack defines and a country pack words again', () => {
+    freshPack();
+    addPack({ kind: 'country', id: 'land', i18n: { 'pack.sample.on_hold': 'Held' } });
+    assert.deepEqual(problems(), [
+      'packs/industry/sample/i18n/en.json and packs/country/land/i18n/en.json: "pack.sample.on_hold" has words in both an industry pack and a country pack',
+    ]);
+  });
+
+  it('#1448 TC4 names a key that an industry pack and a country pack both translate', () => {
+    freshPack();
+    addPack({ kind: 'country', id: 'land' });
+    const words = { 'shell.skip': 'Zum Inhalt' };
+    writeJson('i18n/de.json', words);
+    writeJson('i18n/de.json', words, join(repoRoot, 'packs', 'country', 'land'));
+    assert.deepEqual(problems(), [
+      'packs/industry/sample/i18n/de.json and packs/country/land/i18n/de.json: "shell.skip" has words in both an industry pack and a country pack',
+    ]);
+  });
+
+  it('#1448 TC5 accepts a key that two packs of one kind both translate', () => {
+    freshPack();
+    const words = { 'shell.skip': 'Skip' };
+    addPack({ kind: 'country', id: 'land', i18n: words });
+    addPack({ kind: 'country', id: 'coast', i18n: words });
+    assert.deepEqual(problems(), []);
+  });
+
+  it('#1447 TC7 #1448 TC6 accepts every pack of the repository', () => {
     const repository = join(dirname(fileURLToPath(import.meta.url)), '../..');
     const found = checkPacks({
       packsRoot: join(repository, 'packs'),

@@ -1,6 +1,8 @@
 /**
  * Fails if a pack is not valid (ADR-0024): `pack.json`, every `<module>/<topic>.json` against the
  * schema its core module exports, and the words of its `i18n/<language>.json` files (ADR-0035 D3).
+ * It also fails if an industry pack and a country pack hold the same topic, or words for the same key
+ * in one language: any two of them can be loaded together.
  *
  * Usage: node tools/packs/check-packs.mjs
  */
@@ -107,18 +109,26 @@ function readTopicKeys({ path, moduleName, topicName, topicsByModule, repoRoot, 
   return [...keys];
 }
 
-/** Every message key the pack's topic files use, each with the file that uses it. */
-function readUsedKeys({ packFolder, topicsByModule, repoRoot, problems }) {
+function listTopicFiles({ packFolder, repoRoot }) {
   return subfolders(packFolder)
     .filter((folder) => folder !== LANGUAGE_FOLDER)
     .flatMap((moduleName) =>
-      readdirSync(join(packFolder, moduleName)).flatMap((fileName) => {
+      readdirSync(join(packFolder, moduleName)).map((fileName) => {
         const path = join(packFolder, moduleName, fileName);
         const topicName = fileName.replace(/\.json$/, '');
-        const context = { path, moduleName, topicName, topicsByModule, repoRoot, problems };
-        return readTopicKeys(context).map((key) => ({ key, shown: shownPath(repoRoot, path) }));
+        return { path, moduleName, topicName, shown: shownPath(repoRoot, path) };
       }),
     );
+}
+
+/** Every message key the pack's topic files use, each with the file that uses it. */
+function readUsedKeys({ topicFiles, topicsByModule, repoRoot, problems }) {
+  return topicFiles.flatMap(({ shown, ...topicFile }) =>
+    readTopicKeys({ ...topicFile, topicsByModule, repoRoot, problems }).map((key) => ({
+      key,
+      shown,
+    })),
+  );
 }
 
 /** The keys of each `i18n/<language>.json` file of a pack; null for a file already reported as not valid. */
@@ -174,6 +184,7 @@ function readPackId({ packFolder, kind, name, repoRoot, problems }) {
 function readPack({ packsRoot, kind, name, topicsByModule, repoRoot, problems }) {
   const packFolder = join(packsRoot, kind, name);
   const id = readPackId({ packFolder, kind, name, repoRoot, problems });
+  const topicFiles = listTopicFiles({ packFolder, repoRoot });
   return {
     kind,
     keyPrefix: `pack.${id}.`,
@@ -181,7 +192,8 @@ function readPack({ packsRoot, kind, name, topicsByModule, repoRoot, problems })
       repoRoot,
       join(packFolder, LANGUAGE_FOLDER, `${SOURCE_LANGUAGE}.json`),
     ),
-    usedKeys: readUsedKeys({ packFolder, topicsByModule, repoRoot, problems }),
+    topicFiles,
+    usedKeys: readUsedKeys({ topicFiles, topicsByModule, repoRoot, problems }),
     languageFiles: readLanguageFiles({ packFolder, repoRoot, problems }),
   };
 }
@@ -238,6 +250,51 @@ function checkLanguageFile({ pack, file, translatableKeys, problems }) {
   });
 }
 
+/** The topics that an industry pack and a country pack both hold. */
+function checkSharedTopics({ industry, country, problems }) {
+  industry.topicFiles.forEach(({ moduleName, topicName, shown }) => {
+    const other = country.topicFiles.find(
+      (file) => file.moduleName === moduleName && file.topicName === topicName,
+    );
+    if (other) {
+      problems.push(
+        `${shown} and ${other.shown}: an industry pack and a country pack may not hold the same topic`,
+      );
+    }
+  });
+}
+
+/** The keys that an industry pack and a country pack both give words for in one language. */
+function checkSharedKeys({ industry, country, problems }) {
+  industry.languageFiles.forEach((file) => {
+    const other = country.languageFiles.find(({ language }) => language === file.language);
+    // Null keys: the file was already reported as not valid.
+    if (!other?.keys || !file.keys) {
+      return;
+    }
+    const otherKeys = new Set(other.keys);
+    file.keys
+      .filter((key) => otherKeys.has(key))
+      .forEach((key) =>
+        problems.push(
+          `${file.shown} and ${other.shown}: "${key}" has words in both an industry pack and a country pack`,
+        ),
+      );
+  });
+}
+
+/** Compares every industry pack with every country pack. Two packs of one kind may share both. */
+function checkClashes(packs, problems) {
+  const industries = packs.filter(({ kind }) => kind === 'industry');
+  const countries = packs.filter(({ kind }) => kind === 'country');
+  industries.forEach((industry) =>
+    countries.forEach((country) => {
+      checkSharedTopics({ industry, country, problems });
+      checkSharedKeys({ industry, country, problems });
+    }),
+  );
+}
+
 /**
  * Every problem found in the packs under `packsRoot` (`<kind>/<name>/`), each naming the file and
  * the key. `topicsByModule` maps a module's folder name to its topic schemas; `productKeys` are the
@@ -263,6 +320,7 @@ export function checkPacks({
       .filter(({ keys }) => keys !== null)
       .forEach((file) => checkLanguageFile({ pack, file, translatableKeys, problems }));
   });
+  checkClashes(packs, problems);
   return problems;
 }
 
