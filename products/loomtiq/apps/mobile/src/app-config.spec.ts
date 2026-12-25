@@ -23,7 +23,7 @@ it('#1780 TC1 asks for the camera for photos', () => {
   });
 });
 
-it('#1780 TC2 asks for nothing else in the app configuration', () => {
+it('#1780 TC2 sets no camera option but the camera text and the refusal of the microphone', () => {
   expect(Object.keys(cameraOptions() ?? {})).toEqual(['cameraPermission', 'recordAudioAndroid']);
   expect(appConfig(context).android?.permissions).toBeUndefined();
 });
