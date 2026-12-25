@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { after, before, describe, it } from 'node:test';
-import { checkPacks, loadTopicsByModule } from './check-packs.mjs';
+import { checkPacks, loadDeclarations } from './check-packs.mjs';
 
 const manifest = { id: 'sample', kind: 'industry', version: '1.0.0', description: 'A sample.' };
 const label = { key: 'on_hold', messageKey: 'pack.sample.on_hold', tone: 'amber', order: 1 };
@@ -37,16 +38,16 @@ const qualityCatalogue = Object.fromEntries(qualityKeys.map((key) => [`pack.samp
 const qualityTopics = { 'quality/defects.json': defects, 'quality/standards.json': standards };
 const catalogue = { 'pack.sample.on_hold': 'On hold' };
 
-let topicsByModule;
+let declarations;
 let repoRoot;
 let packFolder;
 
 before(async () => {
-  topicsByModule = await loadTopicsByModule();
+  declarations = await loadDeclarations();
 });
 
-function writeJson(relativePath, content) {
-  const path = join(packFolder, relativePath);
+function writeJson(relativePath, content, folder = packFolder) {
+  const path = join(folder, relativePath);
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, typeof content === 'string' ? content : JSON.stringify(content));
 }
@@ -59,7 +60,7 @@ function writePack({ pack = manifest, topics = { 'inventory/stock-states.json': 
 }
 
 function problems() {
-  return checkPacks({ packsRoot: join(repoRoot, 'packs'), topicsByModule, repoRoot });
+  return checkPacks({ packsRoot: join(repoRoot, 'packs'), ...declarations, repoRoot });
 }
 
 function assertProblem(expectedParts) {
@@ -159,5 +160,93 @@ describe('pack check', () => {
     delete withoutVersion.version;
     freshPack({ pack: withoutVersion });
     assertProblem(['pack.json', 'version']);
+  });
+
+  /** Adds a second pack beside the sample; the sample stays the pack `writeJson` writes to. */
+  function addPack({ kind, id, ...parts }) {
+    const samplePack = packFolder;
+    packFolder = join(repoRoot, 'packs', kind, id);
+    writePack({ pack: { ...manifest, id, kind }, topics: {}, i18n: {}, ...parts });
+    packFolder = samplePack;
+  }
+
+  it('#1447 TC1 names a key of a pack file without the pack prefix, with the file', () => {
+    const otherLabel = { ...label, messageKey: 'other.key' };
+    freshPack({
+      topics: { 'inventory/stock-states.json': { ...stockStates, labels: [otherLabel] } },
+      i18n: {},
+    });
+    assert.deepEqual(problems(), [
+      'packs/industry/sample/inventory/stock-states.json: "other.key" does not start with "pack.sample."',
+    ]);
+  });
+
+  it('#1447 TC1 takes the prefix from the id of the manifest', () => {
+    freshPack({ pack: { ...manifest, id: 'renamed' } });
+    assertProblem(['inventory/stock-states.json', '"pack.sample.on_hold"', '"pack.renamed."']);
+  });
+
+  it('#1447 TC2 names a translation in the English file of an industry pack', () => {
+    freshPack({ i18n: { ...catalogue, 'shell.skip': 'Skip' } });
+    assertProblem(['i18n/en.json', '"shell.skip"', 'may not translate']);
+  });
+
+  it('#1447 TC2 accepts a translation in the English file of a country pack', () => {
+    freshPack();
+    addPack({ kind: 'country', id: 'land', i18n: { 'shell.skip': 'Skip' } });
+    assert.deepEqual(problems(), []);
+  });
+
+  it('#1447 TC3 accepts a translation of a key of the product or of another pack', () => {
+    freshPack();
+    addPack({ kind: 'country', id: 'land' });
+    const words = { 'shell.skip': 'Zum Inhalt', 'pack.sample.on_hold': 'Gesperrt' };
+    writeJson('i18n/de.json', words, join(repoRoot, 'packs', 'country', 'land'));
+    assert.deepEqual(problems(), []);
+  });
+
+  it('#1447 TC3 names a translation of a key nobody defines', () => {
+    freshPack();
+    writeJson('i18n/de.json', { 'pack.lost.word': 'Wort' });
+    assertProblem(['i18n/de.json', '"pack.lost.word"', 'translates a key nobody defines']);
+  });
+
+  it('#1447 TC4 #1447 TC5 names an own key no pack file uses, in any language', () => {
+    freshPack();
+    writeJson('i18n/de.json', { 'pack.sample.spare': 'Ersatz' });
+    assertProblem(['i18n/de.json', '"pack.sample.spare"', 'not used']);
+  });
+
+  it('#1447 TC5 accepts the own words of a pack in another language', () => {
+    freshPack();
+    writeJson('i18n/de.json', { 'pack.sample.on_hold': 'Gesperrt' });
+    assert.deepEqual(problems(), []);
+  });
+
+  it('#1447 TC5 names an English file that is not JSON once, and no missing words', () => {
+    freshPack({ i18n: 'not json' });
+    const found = problems();
+    assert.equal(found.length, 1);
+    assert.match(found[0], /i18n\/en\.json: not valid JSON/);
+  });
+
+  it('#1447 TC6 names a manifest whose id differs from its folder', () => {
+    freshPack({ pack: { ...manifest, id: 'renamed' } });
+    assertProblem(['pack.json', '"renamed"', '"sample"']);
+  });
+
+  it('#1447 TC6 names a manifest whose kind differs from its parent folder', () => {
+    freshPack({ pack: { ...manifest, kind: 'country' } });
+    assertProblem(['pack.json', '"country"', '"industry"']);
+  });
+
+  it('#1447 TC7 accepts every pack of the repository', () => {
+    const repository = join(dirname(fileURLToPath(import.meta.url)), '../..');
+    const found = checkPacks({
+      packsRoot: join(repository, 'packs'),
+      ...declarations,
+      repoRoot: repository,
+    });
+    assert.deepEqual(found, []);
   });
 });

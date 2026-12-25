@@ -116,6 +116,16 @@ pnpm does not report an exception that is no longer needed, so remove it in the 
 
 `pnpm licenses:test` runs the tests for the licence-expression rules.
 
+## Pack check
+
+`pnpm packs:check` checks every pack under `packs/` (CI runs it too), and `pnpm packs:test` runs its tests. It refuses:
+
+- a manifest whose `id` or `kind` differs from its folders;
+- a topic file that no module declares or that does not fit its schema;
+- a key in a pack file that does not start with `pack.<id>.`, or that has no words in `i18n/en.json`;
+- a `pack.<id>.` key in a language file that no pack file uses;
+- any other key in a language file, unless it translates a key that the product or a pack defines. An industry pack's `en.json` may translate nothing, because English is the source.
+
 ## Sign-in bundle budget
 
 `pnpm bundle:check` fails when the scripts and stylesheets that the built web `index.html` names weigh more than `maxGzipBytes` in `tools/bundle-budget/budget.json`. The browser loads them all before the sign-in page shows. Fonts and pages loaded on demand do not count. Run `pnpm exec nx run loomtiq-web:build --skip-nx-cache` first. CI runs both on every pull request into `main`.
