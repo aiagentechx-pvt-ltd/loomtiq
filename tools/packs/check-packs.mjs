@@ -112,7 +112,7 @@ function readTopicContent({ path, moduleName, topicName, topicsByModule, repoRoo
   return result.data;
 }
 
-/** The topic files of a pack, each with what it holds. */
+/** The topic files of a pack, each with its content; undefined for a file reported as not valid. */
 function readTopicFiles({ packFolder, topicsByModule, repoRoot, problems }) {
   return subfolders(packFolder)
     .filter((folder) => folder !== LANGUAGE_FOLDER)
