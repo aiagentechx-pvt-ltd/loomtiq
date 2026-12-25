@@ -1,18 +1,10 @@
 import { uuidv7 } from '@loomtiq/db';
-import { asUser, useTestDatabase } from '@loomtiq/testing';
+import { useTestDatabase } from '@loomtiq/testing';
 import { readZoneFill } from '../../application/read-zone-fill';
-import { savePlaceRuleCommand } from '../../index';
-import { insertLocation } from '../../infra/location-repository';
 import { nar, receiveAt, unitItem } from './handling-unit-fixtures';
-import {
-  branchId,
-  clerk,
-  ports,
-  runCommand,
-  unitCodeOf,
-  useFixtureDatabase,
-} from './inventory-fixtures';
+import { branchId, clerk, ports, unitCodeOf, useFixtureDatabase } from './inventory-fixtures';
 import { inventoryHttpRequest, measuresController } from './inventory-http-fixture';
+import { seedStoragePlace } from './place-rule-fixture';
 import { countingReaderOf, stockReaderOf, stockReadPorts } from './stock-read-fixture';
 
 const database = useTestDatabase();
@@ -37,31 +29,12 @@ async function seedPlace(
   path: string,
   { zoneKey, capacityUnits, boxes, onBranch = 0 }: PlaceInput,
 ): Promise<void> {
-  const id = uuidv7();
-  const user = clerk();
-  await asUser(database, user, (tx) =>
-    insertLocation(tx, {
-      id,
-      branchId: branchId(onBranch),
-      parentId: null,
-      locationType: 'storage',
-      code: path.replaceAll('/', '-'),
-      name: path,
-      path,
-      tenantId: user.tenantId,
-      actorId: user.id,
-      at: new Date(),
-    }),
-  );
-  if (zoneKey !== null || capacityUnits !== null) {
-    await runCommand(savePlaceRuleCommand({ branchId: branchId(onBranch), ports: zonePorts }), {
-      commandId: uuidv7(),
-      locationId: id,
-      expectedVersion: null,
-      zoneKey,
-      capacityUnits,
-    });
-  }
+  const placeId = await seedStoragePlace(database, path, {
+    zoneKey,
+    capacityUnits,
+    onBranch,
+    ports: zonePorts,
+  });
   const itemId = await unitItem();
   await receiveAt(
     onBranch,
@@ -69,7 +42,7 @@ async function seedPlace(
       itemId,
       variantId: null,
       quantity: nar('1'),
-      toLocationId: id,
+      toLocationId: placeId,
       handlingUnit: { code: `B-${uuidv7()}`, typeKey: 'type_box', parent: null },
     })),
   );
