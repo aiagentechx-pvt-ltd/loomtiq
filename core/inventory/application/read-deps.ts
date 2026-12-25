@@ -9,6 +9,7 @@ import {
 import { fieldsFromIssues, WriteError, WriteErrorCode, writeErrorMessage } from '@loomtiq/write';
 import type { PlaceZonesPack } from '../domain/place-zone';
 import type { StockStateRule } from '../domain/stock-state';
+import type { ReadShelfLifeRules } from './ports';
 
 /** Who is reading: reads see the branches of the caller's scope. */
 export interface InventoryReader {
@@ -39,6 +40,8 @@ export interface InventoryReadPorts {
   readonly placeZones?: () => PlaceZonesPack;
   /** Each zone's name in English by zone key, resolved by the host once at start like the stock-state labels. */
   readonly placeZoneLabels?: () => Readonly<Record<string, string>>;
+  /** Absent: a dispatch needs no life beyond today. Not read until #1552. */
+  readonly shelfLifeRules?: ReadShelfLifeRules;
 }
 
 export function readInScope<Result>(

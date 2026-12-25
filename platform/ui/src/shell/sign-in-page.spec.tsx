@@ -172,10 +172,17 @@ describe('SignInPage, form variant states', () => {
     expect(screen.getByLabelText('Employee code').getAttribute('aria-invalid')).toBeNull();
   });
 
+  it('#1579 TC1 names no number of minutes to a person signed out for being idle', async () => {
+    await renderForm({ state: 'timed-out', employee: priya });
+    const status = screen.getByRole('status');
+    expect(within(status).getByText('Signed out after a time without activity')).toBeTruthy();
+    expect(status.textContent).not.toMatch(/\d/);
+  });
+
   it('timed-out uses the returning layout with an info status', async () => {
     await renderForm({ state: 'timed-out', employee: priya });
     const status = screen.getByRole('status');
-    expect(within(status).getByText('Signed out after 5 minutes without activity')).toBeTruthy();
+    expect(within(status).getByText('Signed out after a time without activity')).toBeTruthy();
     expect(
       within(status).getByText('Unsaved work is kept as a draft where the screen supports it.'),
     ).toBeTruthy();

@@ -17,6 +17,7 @@ import {
   inventoryCommandLimits,
   itemMasterLimits,
   itemRoundModes,
+  lifeSpanUnits,
   stockStatuses,
 } from '@loomtiq/contracts';
 import { standardColumns, uuidV7PrimaryKey } from '@loomtiq/db';
@@ -24,6 +25,7 @@ import { inventory } from './inventory-pg';
 import { quantityColumn } from '@loomtiq/quantity/columns';
 import { branchScopeColumns } from '@loomtiq/tenancy';
 import { locationTypes, virtualLocationTypes } from '../domain/location-type';
+import { expirySources } from '../domain/lot-expiry';
 import { ownerKinds } from '../domain/stock-key';
 import { handlingUnit } from './handling-unit-schema';
 import { checkInList } from './schema-checks';
@@ -46,6 +48,8 @@ export const itemCopy = inventory.table(
     baseUnitId: uuid('base_unit_id').notNull(),
     baseDecimals: integer('base_decimals').notNull(),
     roundMode: text('round_mode').notNull(),
+    /** The pack's code of the item's class. Null: no class, or not saved since the column was added. */
+    itemClass: text('item_class'),
     active: boolean('active').notNull(),
   },
   (table) => [
@@ -55,6 +59,11 @@ export const itemCopy = inventory.table(
       sql`${table.baseDecimals} between 0 and ${sql.raw(String(itemMasterLimits.baseDecimalsMax))}`,
     ),
     check('item_copy_round_mode_chk', checkInList(sql`${table.roundMode}`, itemRoundModes)),
+    // The same form as on master data's item, so a class it stores is never refused here.
+    check(
+      'item_copy_item_class_chk',
+      sql`${table.itemClass} is null or ${table.itemClass} ~ '^[a-z0-9][a-z0-9_]{0,${sql.raw(String(itemMasterLimits.codeLength - 1))}}$'`,
+    ),
   ],
 );
 
@@ -153,6 +162,8 @@ export const lot = inventory.table(
     manufactureDate: date('manufacture_date', { mode: 'string' }),
     expiryDate: date('expiry_date', { mode: 'string' }),
     retestDate: date('retest_date', { mode: 'string' }),
+    /** Where the expiry date came from. Null when the lot has no expiry date, or is older than this column. */
+    expirySource: text('expiry_source'),
   },
   (table) => [
     unique('lot_tenant_id_uk').on(table.tenantId, table.id),
@@ -176,6 +187,7 @@ export const lot = inventory.table(
       'lot_manufacture_expiry_chk',
       sql`${table.manufactureDate} is null or ${table.expiryDate} is null or ${table.manufactureDate} <= ${table.expiryDate}`,
     ),
+    check('lot_expiry_source_chk', checkInList(sql`${table.expirySource}`, expirySources)),
   ],
 );
 
@@ -305,8 +317,17 @@ export const balance = inventory.table(
 );
 
 /**
+ * CHECK that a life span has both its amount, above zero, and a known unit, or neither.
+ * The `is not null` tests are needed: a CHECK that comes to null passes, so half a span would be stored.
+ */
+function checkLifeSpan(amount: SQL, unit: SQL): SQL {
+  return sql`(${amount} is null and ${unit} is null) or (${amount} is not null and ${unit} is not null and ${amount} > 0 and ${checkInList(unit, lifeSpanUnits)})`;
+}
+
+/**
  * Tracking policy for one item (ADR-0028). Inspection and the tracking dimensions.
- * An expiry date can be required only when the item is tracked by lot.
+ * An expiry date can be required only when the item is tracked by lot. The same
+ * holds for the shelf life and the two minimums (ADR-0038).
  * The standard `version` is the row version.
  */
 export const trackingPolicy = inventory.table(
@@ -319,6 +340,12 @@ export const trackingPolicy = inventory.table(
     lotTracked: boolean('lot_tracked').notNull().default(false),
     expiryRequired: boolean('expiry_required').notNull().default(false),
     handlingUnitTracked: boolean('handling_unit_tracked').notNull().default(false),
+    shelfLifeAmount: integer('shelf_life_amount'),
+    shelfLifeUnit: text('shelf_life_unit'),
+    receiptMinLifeAmount: integer('receipt_min_life_amount'),
+    receiptMinLifeUnit: text('receipt_min_life_unit'),
+    dispatchMinLifeAmount: integer('dispatch_min_life_amount'),
+    dispatchMinLifeUnit: text('dispatch_min_life_unit'),
   },
   (table) => [
     unique('tracking_policy_tenant_id_uk').on(table.tenantId, table.id),
@@ -331,6 +358,22 @@ export const trackingPolicy = inventory.table(
     check(
       'tracking_policy_expiry_needs_lot_chk',
       sql`${table.expiryRequired} = false or ${table.lotTracked} = true`,
+    ),
+    check(
+      'tracking_policy_shelf_life_chk',
+      checkLifeSpan(sql`${table.shelfLifeAmount}`, sql`${table.shelfLifeUnit}`),
+    ),
+    check(
+      'tracking_policy_receipt_min_life_chk',
+      checkLifeSpan(sql`${table.receiptMinLifeAmount}`, sql`${table.receiptMinLifeUnit}`),
+    ),
+    check(
+      'tracking_policy_dispatch_min_life_chk',
+      checkLifeSpan(sql`${table.dispatchMinLifeAmount}`, sql`${table.dispatchMinLifeUnit}`),
+    ),
+    check(
+      'tracking_policy_life_needs_lot_chk',
+      sql`${table.lotTracked} = true or (${table.shelfLifeAmount} is null and ${table.receiptMinLifeAmount} is null and ${table.dispatchMinLifeAmount} is null)`,
     ),
   ],
 );

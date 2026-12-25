@@ -1,0 +1,1 @@
+CREATE INDEX "movement_source_document_idx" ON "inventory"."movement" USING btree ("tenant_id","source_document_type","source_document_id","source_document_code");

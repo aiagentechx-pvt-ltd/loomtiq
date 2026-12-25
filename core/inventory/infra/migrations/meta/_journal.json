@@ -246,6 +246,27 @@
       "when": 1798123000315,
       "tag": "0034_outbox_prunable",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1798190131967,
+      "tag": "0035_movement_source_document_index",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1798194978048,
+      "tag": "0036_shelf_life_columns",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1798202894142,
+      "tag": "0037_item_copy_item_class",
+      "breakpoints": true
     }
   ]
 }
