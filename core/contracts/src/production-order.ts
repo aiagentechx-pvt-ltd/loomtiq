@@ -1,8 +1,20 @@
 import { z } from 'zod';
-import { code, commandId, positiveQuantity } from './inventory-commands';
-import { movementSummarySchema } from './inventory-movement';
-import { pageSize, pageToken, quantitySchema, signedQuantitySchema } from './inventory-read';
-import { recipeOutputRoles } from './production-recipe';
+import {
+  code,
+  commandId,
+  inventoryCommandLimits,
+  inventoryCommandMessages,
+  positiveQuantity,
+} from './inventory-commands';
+import { movementLineSchema, movementSummarySchema } from './inventory-movement';
+import {
+  inventoryReadLimits,
+  pageSize,
+  pageToken,
+  quantitySchema,
+  signedQuantitySchema,
+} from './inventory-read';
+import { itemVariantKey, recipeLinkRules, recipeOutputRoles } from './production-recipe';
 import { count, date, id, namedRef, person, variantRef } from './purchasing-refs';
 
 /**
@@ -10,7 +22,7 @@ import { count, date, id, namedRef, person, variantRef } from './purchasing-refs
  * material request. in_progress: something was issued, dispensed or reported. completed: all output
  * is reported and settled. closed: its variances were reviewed. cancelled: withdrawn before it started.
  */
-export const orderStatuses = [
+export const productionOrderStatuses = [
   'draft',
   'released',
   'in_progress',
@@ -20,10 +32,10 @@ export const orderStatuses = [
 ] as const;
 
 /** `packed`: pieces filled from the order's main output, by the packed item's own recipe (ADR-0039 D6). */
-export const orderOutputRoles = [...recipeOutputRoles, 'packed'] as const;
+export const productionOrderOutputRoles = [...recipeOutputRoles, 'packed'] as const;
 
 /** Why the status changed or a posting was undone. A cancel and a reversal also have a reason of their own. */
-export const orderEventReasons = [
+export const productionOrderEventReasons = [
   'saved',
   'released',
   'first_issue',
@@ -36,7 +48,7 @@ export const orderEventReasons = [
 ] as const;
 
 /** One place for the endpoint paths, so the screens and the API cannot drift apart. */
-export const orderPaths = {
+export const productionOrderPaths = {
   list: '/v1/production/orders',
   detail: '/v1/production/orders/{orderId}',
   save: '/v1/production/orders',
@@ -46,7 +58,7 @@ export const orderPaths = {
   cancel: '/v1/production/orders/cancel',
 } as const;
 
-export const orderLimits = {
+export const productionOrderLimits = {
   /**
    * The decimals of a scaled figure before it is rounded: exact for a percentage of a batch. A
    * quantity divided by its base batch may never end, and is cut here.
@@ -54,20 +66,21 @@ export const orderLimits = {
   exactDecimals: 14,
 } as const;
 
-export const orderMessages = {
+export const productionOrderMessages = {
   wholePieces: 'Packed pieces are a whole number.',
   packedRepeated: 'A packed item and variant is on an order once.',
+  packedIsMade: 'The item this order makes cannot also be one of its packed items.',
   neededDatesReversed: 'The "from" date must not be after the "to" date.',
 } as const;
 
 /** Why an order that has not started is withdrawn. */
-export const orderCancelReasons = [
+export const productionOrderCancelReasons = [
   'no_longer_needed',
   'entered_in_error',
   'material_not_available',
 ] as const;
 
-export const orderErrors = {
+export const productionOrderErrors = {
   orderNotFound: {
     code: 'order_not_found',
     message: 'There is no production order with this id in this branch.',
@@ -95,6 +108,10 @@ export const orderErrors = {
   packedRecipeMissing: {
     code: 'order_packed_recipe_missing',
     message: 'A packed item has no published recipe by quantity.',
+  },
+  outputRepeated: {
+    code: 'order_output_repeated',
+    message: 'A packed item is already an output of the recipe.',
   },
   residueDoesNotFit: {
     code: 'order_residue_does_not_fit',
@@ -125,62 +142,70 @@ const packedOutputInput = z.object({
   itemId: id,
   variantId: id.nullable().default(null),
   /** Pieces, in the item's piece unit. */
-  count: positiveQuantity.refine((pieces) => /^[0-9]+$/.test(pieces.value), {
-    message: orderMessages.wholePieces,
+  quantity: positiveQuantity.refine((pieces) => /^[0-9]+$/.test(pieces.value), {
+    message: productionOrderMessages.wholePieces,
     path: ['value'],
   }),
 });
 
-const packedKey = (packed: { itemId: string; variantId: string | null }) =>
-  `${packed.itemId}:${packed.variantId ?? ''}`;
-
 /** The branch comes from the signed-in user, never from the body. */
-export const saveOrderCommandSchema = z.object({
-  commandId,
-  /** The draft to write over. Null makes a new order. */
-  draft: z.object({ orderId: id, expectedVersion: version }).nullable().default(null),
-  itemId: id,
-  variantId: id.nullable().default(null),
-  quantity: positiveQuantity,
-  productionPlaceId: id,
-  /** A business date at the branch; the material request takes the same one. */
-  neededBy: date,
-  recipeVersionId: id,
-  packedOutputs: z
-    .array(packedOutputInput)
-    .refine((packed) => new Set(packed.map(packedKey)).size === packed.length, {
-      message: orderMessages.packedRepeated,
-    })
-    .default([]),
-});
+export const saveProductionOrderCommandSchema = z
+  .object({
+    commandId,
+    /** The draft to write over. Null makes a new order. */
+    draft: z.object({ orderId: id, expectedVersion: version }).nullable().default(null),
+    itemId: id,
+    variantId: id.nullable().default(null),
+    quantity: positiveQuantity,
+    productionPlaceId: id,
+    /** A business date at the branch; the material request takes the same one. */
+    neededBy: date,
+    recipeVersionId: id,
+    packedOutputs: z
+      .array(packedOutputInput)
+      .max(inventoryCommandLimits.linesMax, inventoryCommandMessages.linesTooMany)
+      .refine((packed) => new Set(packed.map(itemVariantKey)).size === packed.length, {
+        message: productionOrderMessages.packedRepeated,
+      })
+      .default([]),
+  })
+  /** Output is reported by item and variant, so a repeated one could not be told apart. */
+  .refine(
+    (order) =>
+      !order.packedOutputs.some((packed) => itemVariantKey(packed) === itemVariantKey(order)),
+    {
+      message: productionOrderMessages.packedIsMade,
+      path: ['packedOutputs'],
+    },
+  );
 
-export const saveOrderResultSchema = z.object({ commandId, orderId: id, version });
+export const saveProductionOrderResultSchema = z.object({ commandId, orderId: id, version });
 
 const orderToChange = { commandId, orderId: id, expectedVersion: version };
 
-export const releaseOrderCommandSchema = z.object(orderToChange);
-export const completeOrderCommandSchema = z.object(orderToChange);
-export const closeOrderCommandSchema = z.object(orderToChange);
-export const cancelOrderCommandSchema = z.object({
+export const releaseProductionOrderCommandSchema = z.object(orderToChange);
+export const completeProductionOrderCommandSchema = z.object(orderToChange);
+export const closeProductionOrderCommandSchema = z.object(orderToChange);
+export const cancelProductionOrderCommandSchema = z.object({
   ...orderToChange,
-  reasonCode: z.enum(orderCancelReasons),
+  reasonCode: z.enum(productionOrderCancelReasons),
 });
 
-export const orderStatusResultSchema = z.object({
+export const productionOrderStatusResultSchema = z.object({
   commandId,
   orderId: id,
-  status: z.enum(orderStatuses),
+  status: z.enum(productionOrderStatuses),
   version,
 });
 
-export const releaseOrderResultSchema = orderStatusResultSchema.extend({
+export const releaseProductionOrderResultSchema = productionOrderStatusResultSchema.extend({
   number: z.string(),
   materialRequestId: id,
 });
 
-export const orderListQuerySchema = z
+export const productionOrderListQuerySchema = z
   .object({
-    status: z.enum(orderStatuses).optional(),
+    status: z.enum(productionOrderStatuses).optional(),
     neededFrom: date.optional(),
     neededTo: date.optional(),
     pageSize,
@@ -189,7 +214,7 @@ export const orderListQuerySchema = z
   .refine(
     ({ neededFrom, neededTo }) =>
       neededFrom === undefined || neededTo === undefined || neededFrom <= neededTo,
-    { message: orderMessages.neededDatesReversed, path: ['neededTo'] },
+    { message: productionOrderMessages.neededDatesReversed, path: ['neededTo'] },
   );
 
 const orderFields = {
@@ -199,26 +224,33 @@ const orderFields = {
   item: namedRef,
   variant: variantRef.nullable(),
   quantity: quantitySchema,
-  status: z.enum(orderStatuses),
+  status: z.enum(productionOrderStatuses),
   neededBy: date,
 };
 
-export const orderRowSchema = z.object(orderFields);
+export const productionOrderRowSchema = z.object(orderFields);
 
-export const orderPageSchema = z.object({
-  rows: z.array(orderRowSchema),
+export const productionOrderPageSchema = z.object({
+  rows: z.array(productionOrderRowSchema),
   nextPageToken: z.string().nullable(),
 });
 
+const exactDigits = `(0|[1-9][0-9]{0,${inventoryReadLimits.integerDigits - 1}})(\\.[0-9]{1,${productionOrderLimits.exactDecimals}})?`;
+const { unit } = quantitySchema.shape;
+
 /** A scaled figure before rounding, so it may have more decimals than a quantity. */
 const exactQuantitySchema = z.object({
-  value: z.string().regex(new RegExp(`^[0-9]+(\\.[0-9]{1,${orderLimits.exactDecimals}})?$`)),
-  unit: quantitySchema.shape.unit,
+  value: z.string().regex(new RegExp(`^${exactDigits}$`)),
+  unit,
+});
+const signedExactQuantitySchema = z.object({
+  value: z.string().regex(new RegExp(`^-?${exactDigits}$`)),
+  unit,
 });
 
 const personAtInstant = z.object({ by: person, at: z.iso.datetime() });
 
-export const orderLineSchema = z.object({
+export const productionOrderLineSchema = z.object({
   /** Null on a draft: its lines are a preview and are fixed at release. */
   lineId: id.nullable(),
   lineNo: count.min(1),
@@ -229,30 +261,37 @@ export const orderLineSchema = z.object({
   stage: z.string().nullable(),
   /** Set on a line beyond the recipe: a code from the pack's reasons. */
   extraReasonCode: code.nullable(),
+  /** The lot attribute that links the unit of `exact` to the item's base unit, and how. Null on a line that needs none. */
+  linkAttributeKey: z.string().nullable(),
+  linkRule: z.enum(recipeLinkRules).nullable(),
+  /** In the unit the recipe states the line in. */
   exact: exactQuantitySchema,
-  /** In the item's base unit. */
-  rounded: quantitySchema,
-  lowerLimit: quantitySchema,
-  upperLimit: quantitySchema,
+  /**
+   * In the item's base unit, like the two limits. All three are null on a linked line: only the
+   * value of a lot gives its base quantity, and the order names no lot (ADR-0039 D6).
+   */
+  rounded: quantitySchema.nullable(),
+  lowerLimit: quantitySchema.nullable(),
+  upperLimit: quantitySchema.nullable(),
   /** The latest accepted one; its limits are the ones above. */
   deviation: personAtInstant.extend({ reason: z.string() }).nullable(),
   dispensed: quantitySchema,
   finished: personAtInstant.nullable(),
 });
 
-export const orderOutputSchema = z.object({
+export const productionOrderOutputSchema = z.object({
   outputNo: count.min(1),
-  role: z.enum(orderOutputRoles),
+  role: z.enum(productionOrderOutputRoles),
   item: namedRef,
   variant: variantRef.nullable(),
   expected: quantitySchema,
   reported: quantitySchema,
-  /** Reported against expected, in percent (unit P1). */
-  yield: quantitySchema,
+  /** Reported against expected, in percent (unit P1). Null when the expected quantity rounds to zero. */
+  yield: quantitySchema.nullable(),
 });
 
 /** What packing used of the main output. Compared in its base unit, never posted (ADR-0039 D6). */
-export const orderPackingUseSchema = z.discriminatedUnion('kind', [
+export const productionOrderPackingUseSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('compared'),
     expected: quantitySchema,
@@ -268,46 +307,65 @@ export const orderPackingUseSchema = z.discriminatedUnion('kind', [
   }),
 ]);
 
+/** A stock movement that names the order, with what it moved, so a person can tell which one to reverse. */
+const orderPostingSchema = movementSummarySchema.extend({
+  /** The movement that undid this one. */
+  reversedBy: id.nullable(),
+  lines: z.array(
+    movementLineSchema.pick({
+      lineId: true,
+      item: true,
+      variant: true,
+      from: true,
+      to: true,
+      baseQuantity: true,
+    }),
+  ),
+});
+
 const orderEventSchema = personAtInstant.extend({
   /** Null on the first event. The same as `to` when a posting was reversed. */
-  from: z.enum(orderStatuses).nullable(),
-  to: z.enum(orderStatuses),
-  reason: z.enum(orderEventReasons),
+  from: z.enum(productionOrderStatuses).nullable(),
+  to: z.enum(productionOrderStatuses),
+  reason: z.enum(productionOrderEventReasons),
   /** What the person gave as the reason of a cancel or a reversal. */
   reasonGiven: z.string().nullable(),
   /** The stock movement that started the order, or the one that was reversed. */
   movementId: id.nullable(),
 });
 
-export const orderSchema = z.object({
+export const productionOrderSchema = z.object({
   ...orderFields,
   version,
   productionPlace: z.object({ id, code: z.string() }),
   recipeVersion: z.object({ recipeId: id, recipeVersionId: id, versionNumber: count.min(1) }),
   materialRequest: z.object({ id, number: z.string() }).nullable(),
-  lines: z.array(orderLineSchema),
-  /** What rounding left over and the line that takes it. Null for a recipe by quantity, which has none. */
-  residue: z.object({ quantity: signedQuantitySchema, lineNo: count.min(1) }).nullable(),
-  outputs: z.array(orderOutputSchema),
+  lines: z.array(productionOrderLineSchema),
+  /**
+   * What rounding left over, exact and in the unit of the batch, and the line that takes it. Null
+   * for a recipe by quantity, which has none.
+   */
+  residue: z.object({ quantity: signedExactQuantitySchema, lineNo: count.min(1) }).nullable(),
+  outputs: z.array(productionOrderOutputSchema),
   /** Null while nothing was packed. */
-  packingUse: orderPackingUseSchema.nullable(),
+  packingUse: productionOrderPackingUseSchema.nullable(),
   /** The stock movements that name the order, oldest first. */
-  postings: z.array(movementSummarySchema.extend({ reversedBy: id.nullable() })),
+  postings: z.array(orderPostingSchema),
   history: z.array(orderEventSchema),
 });
 
-export type SaveOrderCommand = z.infer<typeof saveOrderCommandSchema>;
-export type SaveOrderResult = z.infer<typeof saveOrderResultSchema>;
-export type ReleaseOrderCommand = z.infer<typeof releaseOrderCommandSchema>;
-export type ReleaseOrderResult = z.infer<typeof releaseOrderResultSchema>;
-export type CompleteOrderCommand = z.infer<typeof completeOrderCommandSchema>;
-export type CloseOrderCommand = z.infer<typeof closeOrderCommandSchema>;
-export type CancelOrderCommand = z.infer<typeof cancelOrderCommandSchema>;
-export type OrderStatusResult = z.infer<typeof orderStatusResultSchema>;
-export type OrderListQuery = z.infer<typeof orderListQuerySchema>;
-export type OrderRow = z.infer<typeof orderRowSchema>;
-export type OrderPage = z.infer<typeof orderPageSchema>;
-export type OrderLine = z.infer<typeof orderLineSchema>;
-export type OrderOutput = z.infer<typeof orderOutputSchema>;
-export type OrderPackingUse = z.infer<typeof orderPackingUseSchema>;
-export type Order = z.infer<typeof orderSchema>;
+export type SaveProductionOrderCommand = z.infer<typeof saveProductionOrderCommandSchema>;
+export type SaveProductionOrderResult = z.infer<typeof saveProductionOrderResultSchema>;
+export type ReleaseProductionOrderCommand = z.infer<typeof releaseProductionOrderCommandSchema>;
+export type ReleaseProductionOrderResult = z.infer<typeof releaseProductionOrderResultSchema>;
+export type CompleteProductionOrderCommand = z.infer<typeof completeProductionOrderCommandSchema>;
+export type CloseProductionOrderCommand = z.infer<typeof closeProductionOrderCommandSchema>;
+export type CancelProductionOrderCommand = z.infer<typeof cancelProductionOrderCommandSchema>;
+export type ProductionOrderStatusResult = z.infer<typeof productionOrderStatusResultSchema>;
+export type ProductionOrderListQuery = z.infer<typeof productionOrderListQuerySchema>;
+export type ProductionOrderRow = z.infer<typeof productionOrderRowSchema>;
+export type ProductionOrderPage = z.infer<typeof productionOrderPageSchema>;
+export type ProductionOrderLine = z.infer<typeof productionOrderLineSchema>;
+export type ProductionOrderOutput = z.infer<typeof productionOrderOutputSchema>;
+export type ProductionOrderPackingUse = z.infer<typeof productionOrderPackingUseSchema>;
+export type ProductionOrder = z.infer<typeof productionOrderSchema>;

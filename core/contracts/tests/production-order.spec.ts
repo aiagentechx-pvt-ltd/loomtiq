@@ -1,13 +1,13 @@
 import {
-  cancelOrderCommandSchema,
-  closeOrderCommandSchema,
-  completeOrderCommandSchema,
-  orderListQuerySchema,
-  orderMessages,
-  orderSchema,
-  orderStatuses,
-  releaseOrderCommandSchema,
-  saveOrderCommandSchema,
+  cancelProductionOrderCommandSchema,
+  closeProductionOrderCommandSchema,
+  completeProductionOrderCommandSchema,
+  productionOrderListQuerySchema,
+  productionOrderMessages,
+  productionOrderSchema,
+  productionOrderStatuses,
+  releaseProductionOrderCommandSchema,
+  saveProductionOrderCommandSchema,
 } from '../src';
 
 const id = '0199b2a0-7c31-7abc-8def-000000000010';
@@ -28,7 +28,7 @@ const orderToChange = { commandId: id, orderId: id, expectedVersion: 2 };
 
 /** The refusals of a save as "path: message"; empty when it is accepted. */
 function refusals(command: unknown): string[] {
-  const result = saveOrderCommandSchema.safeParse(command);
+  const result = saveProductionOrderCommandSchema.safeParse(command);
   return (result.error?.issues ?? []).map((issue) => `${issue.path.join('.')}: ${issue.message}`);
 }
 
@@ -48,46 +48,53 @@ describe('save a production order', () => {
     expect(refusals({ ...saveBody, neededBy: instant })[0]).toMatch(/^neededBy: /);
   });
 
-  it('#1487 makes a new order unless a draft is named, and packs nothing unless told', () => {
-    const draft = { orderId: secondId, expectedVersion: 1 };
-    expect(saveOrderCommandSchema.parse(saveBody)).toMatchObject({
-      draft: null,
-      packedOutputs: [],
-    });
-    expect(saveOrderCommandSchema.parse({ ...saveBody, draft }).draft).toEqual(draft);
-  });
-
-  it('#1487 takes packed outputs in whole pieces', () => {
-    const packedAs = (count: string) => ({
-      ...saveBody,
-      packedOutputs: [{ itemId: secondId, count: pieces(count) }],
-    });
-    expect(refusals(packedAs('800'))).toEqual([]);
-    expect(refusals(packedAs('800.5'))).toEqual([
-      `packedOutputs.0.count.value: ${orderMessages.wholePieces}`,
-    ]);
-  });
-
-  it('#1487 refuses a packed item and variant listed twice', () => {
-    const packed = { itemId: secondId, count: pieces('10') };
-    expect(refusals({ ...saveBody, packedOutputs: [packed, packed] })).toEqual([
-      `packedOutputs: ${orderMessages.packedRepeated}`,
-    ]);
-    const variants = [packed, { ...packed, variantId: id }];
-    expect(refusals({ ...saveBody, packedOutputs: variants })).toEqual([]);
-  });
-});
-
-describe('change the status of a production order', () => {
   it('#1487 TC3 needs a command id on a save', () => {
     expect(refusals({ ...saveBody, commandId: undefined })[0]).toMatch(/^commandId: /);
   });
 
+  it('#1487 makes a new order unless a draft is named, and packs nothing unless told', () => {
+    const draft = { orderId: secondId, expectedVersion: 1 };
+    expect(saveProductionOrderCommandSchema.parse(saveBody)).toMatchObject({
+      draft: null,
+      packedOutputs: [],
+    });
+    expect(saveProductionOrderCommandSchema.parse({ ...saveBody, draft }).draft).toEqual(draft);
+  });
+
+  it('#1487 takes packed outputs in whole pieces', () => {
+    const packedAs = (value: string) => ({
+      ...saveBody,
+      packedOutputs: [{ itemId: secondId, quantity: pieces(value) }],
+    });
+    expect(refusals(packedAs('800'))).toEqual([]);
+    expect(refusals(packedAs('800.5'))).toEqual([
+      `packedOutputs.0.quantity.value: ${productionOrderMessages.wholePieces}`,
+    ]);
+  });
+
+  it('#1487 refuses a packed item and variant listed twice', () => {
+    const packed = { itemId: secondId, quantity: pieces('10') };
+    expect(refusals({ ...saveBody, packedOutputs: [packed, packed] })).toEqual([
+      `packedOutputs: ${productionOrderMessages.packedRepeated}`,
+    ]);
+    const variants = [packed, { ...packed, variantId: id }];
+    expect(refusals({ ...saveBody, packedOutputs: variants })).toEqual([]);
+  });
+
+  it('#1487 refuses the item the order makes as a packed item too', () => {
+    const packed = { itemId: id, quantity: pieces('10') };
+    expect(refusals({ ...saveBody, packedOutputs: [packed] })).toEqual([
+      `packedOutputs: ${productionOrderMessages.packedIsMade}`,
+    ]);
+  });
+});
+
+describe('change the status of a production order', () => {
   it.each([
-    ['release', releaseOrderCommandSchema],
-    ['complete', completeOrderCommandSchema],
-    ['close', closeOrderCommandSchema],
-    ['cancel', cancelOrderCommandSchema],
+    ['release', releaseProductionOrderCommandSchema],
+    ['complete', completeProductionOrderCommandSchema],
+    ['close', closeProductionOrderCommandSchema],
+    ['cancel', cancelProductionOrderCommandSchema],
   ])('#1487 TC3 needs the command id, the order id and the version read to %s', (_name, schema) => {
     const command = { ...orderToChange, reasonCode: 'entered_in_error' };
     expect(schema.safeParse(command).success).toBe(true);
@@ -99,14 +106,14 @@ describe('change the status of a production order', () => {
   it.each([[undefined], ['because']])(
     '#1487 TC4 refuses a cancel with the reason %s',
     (reasonCode) => {
-      expect(cancelOrderCommandSchema.safeParse({ ...orderToChange, reasonCode }).success).toBe(
-        false,
-      );
+      expect(
+        cancelProductionOrderCommandSchema.safeParse({ ...orderToChange, reasonCode }).success,
+      ).toBe(false);
     },
   );
 
   it('#1487 TC5 has the six statuses of ADR-0039', () => {
-    expect(orderStatuses).toEqual([
+    expect(productionOrderStatuses).toEqual([
       'draft',
       'released',
       'in_progress',
@@ -127,6 +134,8 @@ describe('production order reads', () => {
     variant: null,
     stage: null,
     extraReasonCode: null,
+    linkAttributeKey: null,
+    linkRule: null,
     exact: kilograms('333.33333333'),
     rounded: kilograms('333.333'),
     lowerLimit: kilograms('330'),
@@ -154,7 +163,7 @@ describe('production order reads', () => {
     postings: [],
     history: [],
   };
-  const parsesAs = (order: object) => orderSchema.safeParse(order).success;
+  const parsesAs = (order: object) => productionOrderSchema.safeParse(order).success;
 
   it('#1487 TC6 gives yield and loss as quantities with their units', () => {
     const output = {
@@ -173,7 +182,7 @@ describe('production order reads', () => {
       loss: kilograms('4'),
     };
     const order = { ...draftOrder, outputs: [output], packingUse };
-    expect(orderSchema.parse(order)).toEqual(order);
+    expect(productionOrderSchema.parse(order)).toEqual(order);
     const money = { amount: '4', currency: 'EUR' };
     expect(parsesAs({ ...order, packingUse: { ...packingUse, loss: money } })).toBe(false);
     expect(parsesAs({ ...order, outputs: [{ ...output, yield: money }] })).toBe(false);
@@ -185,11 +194,63 @@ describe('production order reads', () => {
       consumed: kilograms('1004'),
       attributeKey: 'density',
     };
-    expect(orderSchema.parse({ ...draftOrder, packingUse }).packingUse).toEqual(packingUse);
+    expect(productionOrderSchema.parse({ ...draftOrder, packingUse }).packingUse).toEqual(
+      packingUse,
+    );
   });
 
   it('#1487 TC7 shows the preview lines of a draft', () => {
-    expect(orderSchema.parse(draftOrder)).toEqual(draftOrder);
+    expect(productionOrderSchema.parse(draftOrder)).toEqual(draftOrder);
+  });
+
+  it('#1487 shows a line linked by a lot attribute without a base quantity', () => {
+    const linked = {
+      ...line,
+      linkAttributeKey: 'density',
+      linkRule: 'multiply',
+      exact: { value: '800', unit: 'LTR' },
+      rounded: null,
+      lowerLimit: null,
+      upperLimit: null,
+    };
+    expect(parsesAs({ ...draftOrder, lines: [linked] })).toBe(true);
+  });
+
+  it('#1487 keeps up to 14 decimals of an exact figure and of the residue', () => {
+    const orderWith = (value: string) => ({
+      ...draftOrder,
+      lines: [{ ...line, exact: kilograms(value) }],
+      residue: { quantity: kilograms(`-${value}`), lineNo: 1 },
+    });
+    expect(parsesAs(orderWith('0.12345678901234'))).toBe(true);
+    expect(parsesAs(orderWith('0.123456789012345'))).toBe(false);
+  });
+
+  it('#1487 shows what each posting moved', () => {
+    const posting = {
+      movementId: secondId,
+      movementType: 'production_report',
+      postedAt: instant,
+      businessDate: '2026-12-25',
+      postedBy: { id, name: 'Operator A' },
+      reasonCode: null,
+      sourceDocument: null,
+      reversalOf: null,
+      lineCount: 1,
+      reversedBy: null,
+      lines: [
+        {
+          lineId: id,
+          item,
+          variant: null,
+          from: { locationId: id, code: 'PRD-1', status: 'available' },
+          to: { locationId: secondId, code: 'CONSUMED', status: 'available' },
+          baseQuantity: kilograms('333'),
+        },
+      ],
+    };
+    const order = { ...draftOrder, postings: [posting] };
+    expect(productionOrderSchema.parse(order)).toEqual(order);
   });
 
   it.each(['exact', 'rounded', 'upperLimit', 'dispensed'])(
@@ -201,10 +262,15 @@ describe('production order reads', () => {
     },
   );
 
-  it('#1487 filters the list by status and needed-by dates in order', () => {
+  it('#1487 filters the list by status and needed-by dates', () => {
     const query = { status: 'released', neededFrom: '2026-12-01', neededTo: '2026-12-31' };
-    expect(orderListQuerySchema.parse(query)).toEqual({ ...query, pageSize: 50 });
+    expect(productionOrderListQuerySchema.parse(query)).toEqual({ ...query, pageSize: 50 });
+  });
+
+  it('#1487 refuses a needed-by range that ends before it starts', () => {
     const reversed = { neededFrom: '2026-12-31', neededTo: '2026-12-01' };
-    expect(orderListQuerySchema.safeParse(reversed).success).toBe(false);
+    expect(productionOrderListQuerySchema.safeParse(reversed).error?.issues[0]?.message).toBe(
+      productionOrderMessages.neededDatesReversed,
+    );
   });
 });

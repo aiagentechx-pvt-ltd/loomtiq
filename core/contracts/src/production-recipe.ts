@@ -143,7 +143,9 @@ const outputInput = {
 
 type OutputInput = z.infer<z.ZodObject<typeof outputInput>>;
 
-const outputKey = (output: OutputInput) => `${output.itemId}:${output.variantId ?? ''}`;
+/** Equal for the same item and variant. */
+export const itemVariantKey = (line: { itemId: string; variantId: string | null }) =>
+  `${line.itemId}:${line.variantId ?? ''}`;
 
 const outputsOf = <Output extends z.ZodType<OutputInput>>(output: Output) =>
   linesOf(output)
@@ -151,7 +153,7 @@ const outputsOf = <Output extends z.ZodType<OutputInput>>(output: Output) =>
       message: recipeMessages.oneMainOutput,
     })
     /** Output is reported by item and variant, so a repeated one could not be told apart. */
-    .refine((outputs) => new Set(outputs.map(outputKey)).size === outputs.length, {
+    .refine((outputs) => new Set(outputs.map(itemVariantKey)).size === outputs.length, {
       message: recipeMessages.outputRepeated,
     });
 
