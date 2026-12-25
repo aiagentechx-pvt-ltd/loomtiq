@@ -27,7 +27,7 @@ A script a person follows in the browser on a seeded demo. It is a **test run, n
 Made by the seed (`products/loomtiq/apps/api/src/demo/seed-data.ts`):
 
 - **Places:** Store A1 (`STO-A1`, type storage) and Cutting floor (`PRD-01`, type production).
-- **Opening stock at `STO-A1`** (`demoOpeningStock`): `FAB-WOV-01` 120, `BTN-SHELL-01` 600, `ZIP-NYL-01` 100. All Available, so the first request can be allocated before any inbound.
+- **Opening stock at `STO-A1`** (`demoOpeningStock` in `seed-opening-stock.ts`): `FAB-WOV-01` 120, `BTN-SHELL-01` 600, `ZIP-NYL-01` 100. All Available, so the first request can be allocated before any inbound.
 - **Two open material requests** to `PRD-01` (`demoMaterialRequests`):
   - `MR-00001`, for `CO-1001`, needed tomorrow: `FAB-WOV-01` 80 and `BTN-SHELL-01` 400. Covered by the opening stock.
   - `MR-00002`, for `CO-1002`, needed in three days: `ZIP-NYL-01` 300 and `THR-POLY-01` 30. Short: the zips are 100 of 300 and the thread has no stock.

@@ -212,6 +212,23 @@ describe('sign-in page back end (integration)', () => {
       expect((await info(hostB, { 'x-forwarded-host': hostA })).body).toEqual(b.body);
     });
 
+    it("#1412 TC3 shows a customer's own current notices on its sign-in page, escaped", async () => {
+      const a = await call(port, hostA, 'GET', '/sign-in', { 'x-forwarded-host': hostB });
+      const b = await call(port, hostB, 'GET', '/sign-in');
+      expect(a.text).toContain('&lt;b&gt;Demo&lt;/b&gt; maintenance');
+      expect(a.text).not.toContain('<b>Demo</b>');
+      expect(a.text).not.toContain('Secret of the other customer');
+      expect(a.text).not.toContain('Field app only');
+      expect(b.text).toContain('Secret of the other customer');
+      expect(b.text).not.toContain('maintenance');
+    });
+
+    it('#1412 TC5 names the environment in the footer of the sign-in page', async () => {
+      expect((await call(port, hostA, 'GET', '/sign-in')).text).toContain(
+        'Staging</span></footer>',
+      );
+    });
+
     it('answers an unknown host with the generic not-found, uncached, still varying on Host', async () => {
       const res = await info('stranger.example.com');
       expect(res.status).toBe(404);

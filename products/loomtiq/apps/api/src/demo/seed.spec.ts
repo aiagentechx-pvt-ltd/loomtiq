@@ -23,11 +23,10 @@ import {
   demoFinishedGoods,
   demoItems,
   demoItemsKeptInUnits,
+  demoItemsTrackedByLot,
   demoLocations,
   demoMaterialRequests,
   demoOpenPurchaseOrder,
-  demoOpeningStock,
-  demoOpeningStockB1,
   demoPurchaseOrders,
   demoReceivedRollOrder,
   demoRoles,
@@ -36,6 +35,7 @@ import {
 } from './seed-data';
 import { declaredPackagesOf, demoBusinessDate, demoDatesOf } from './seed-documents';
 import { parseSeedArgs, runSeedCli } from './seed-cli';
+import { demoOpeningStock, demoOpeningStockB1 } from './seed-opening-stock';
 import { seedDemo } from './seed';
 
 /** A typed database no test reaches: its pool never connects unless a query runs, and none runs. */
@@ -193,7 +193,31 @@ describe('HOST-2 demo seed contracts and grants', () => {
     );
   });
 
-  it('HOST-M2 TC2: no working role may set tracking dimensions', () => {
+  it('#1417 TC1 the two fabrics are tracked by lot, and every delivery and opening stock of them names one', () => {
+    expect([...demoItemsTrackedByLot].sort()).toEqual(['FAB-TWL-01', 'FAB-WOV-01']);
+    const trackedByLot = new Set<string>(demoItemsTrackedByLot);
+
+    const openingLots = demoOpeningStock.lines
+      .filter(({ itemCode }) => trackedByLot.has(itemCode))
+      .map((line) => ('lotCode' in line ? line.lotCode : null));
+    const announcedLots = [...demoPurchaseOrders, demoReceivedRollOrder]
+      .flatMap((order) => [...order.lines])
+      .filter(({ itemCode }) => trackedByLot.has(itemCode))
+      .flatMap((line) =>
+        'supplierLotCode' in line
+          ? [line.supplierLotCode]
+          : declaredPackagesOf(line).map(({ lotCode }) => lotCode),
+      );
+
+    expect(openingLots).toEqual(['WOV-LOT-1']);
+    expect(announcedLots).toEqual([
+      'WOV-LOT-2',
+      ...['TWL-LOT-1', 'TWL-LOT-1', 'TWL-LOT-1'],
+      ...['TWL-LOT-2', 'TWL-LOT-2', 'TWL-LOT-2'],
+    ]);
+  });
+
+  it('HOST-M2 TC2, #1417 TC5: no working role may set tracking dimensions', () => {
     const holders = demoRoles.filter((role) =>
       role.permissionKeys.some((key) => key === 'inventory.tracking-policy.save'),
     );

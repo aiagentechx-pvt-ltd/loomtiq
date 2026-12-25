@@ -33,6 +33,12 @@ interface ThreadCartons {
   linePieces: string;
   /** Turns handling-unit tracking on for the thread, which has no stock and no policy in the demo. */
   keptInUnits: boolean;
+  /** With `keptInUnits`, also turns lot tracking on for the thread. */
+  trackedByLot?: boolean;
+  /** The lot on the receipt line. */
+  lotCode?: string;
+  /** The lot each carton declares, in carton order; one left out declares none. */
+  cartonLotCodes?: readonly string[];
 }
 
 interface AnnouncedReceipt {
@@ -42,6 +48,7 @@ interface AnnouncedReceipt {
     purchaseOrderLineId: string;
     item: { code: string };
     quantity: { value: string; unit: string };
+    supplierLotCode: string | null;
     units: { unitId: string }[];
   }[];
 }
@@ -79,15 +86,19 @@ async function voidSeededAnnouncement(step: Step, shift: InspectionShift) {
   return { supplierId: seeded.supplier.id, threadLine };
 }
 
-async function keepInUnits(step: Step, shift: InspectionShift, itemId: string): Promise<void> {
+async function trackThreadCartons(
+  step: Step,
+  shift: InspectionShift,
+  item: { itemId: string; lotTracked: boolean },
+): Promise<void> {
   await step(shift, {
     method: 'POST',
     path: '/v1/inventory/tracking-policy/dimensions',
     bearer: shift.owner,
     body: {
       commandId: uuidv7(),
-      itemId,
-      lotTracked: false,
+      itemId: item.itemId,
+      lotTracked: item.lotTracked,
       expiryRequired: false,
       handlingUnitTracked: true,
     },
@@ -105,7 +116,10 @@ export async function announceThreadCartons(
 ): Promise<AnnouncedReceipt> {
   const { supplierId, threadLine } = await voidSeededAnnouncement(step, shift);
   if (cartons.keptInUnits) {
-    await keepInUnits(step, shift, threadLine.item.id);
+    await trackThreadCartons(step, shift, {
+      itemId: threadLine.item.id,
+      lotTracked: cartons.trackedByLot ?? false,
+    });
   }
   const announced = await step<{ expectedReceiptId: string }>(shift, {
     method: 'POST',
@@ -129,6 +143,7 @@ export async function announceThreadCartons(
           units: Array.from({ length: cartons.cartonCount }, (_, index) => ({
             label: `CARTON-${index + 1}`,
             typeKey: 'carton',
+            lotCode: cartons.cartonLotCodes?.[index] ?? null,
             quantity: { value: cartons.cartonPieces, unit: 'H87' },
             attributes: [],
           })),
@@ -163,13 +178,14 @@ export async function receiveMarkedCartons(
 ): Promise<void> {
   const { step, saveDraftReceipt, confirmReceipt } = host;
   const detail = await announceThreadCartons(step, shift, cartons);
+  const lot = cartons.lotCode === undefined ? null : { code: cartons.lotCode, attributes: [] };
   const draft = await saveDraftReceipt(shift, {
     bearer: shift.owner,
     supplierId: detail.supplier.id,
     expectedReceiptId: detail.expectedReceiptId,
     lines: receiptLinesFor(detail.lines, THREAD_CODE, () =>
       locationIdOf(shift, cartons.placeCode),
-    ).map((line) => ({ ...line, discrepancies: [SHORT_MARKED_INSPECT] })),
+    ).map((line) => ({ ...line, lot, discrepancies: [SHORT_MARKED_INSPECT] })),
   });
   const { goodsReceiptId } = draft;
   for (const unit of detail.lines.flatMap((line) => line.units)) {
