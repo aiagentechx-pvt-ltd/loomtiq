@@ -22,6 +22,8 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | Cancelled          | A dispatch withdrawn while `ready`, with a reason. Its lines and numbers stay, and its pass is refused at the gate.                                                                                     |
 | Gate-out           | The moment the guard records the dispatch leaving. Needs `shipping.gate-out.save`.                                                                                                                      |
 | Expiry date | The last day a lot may be used. The lot is expired from the next day. |
+| Pick order | An item's stock at one place in the order to take it. The host's page passes the read as `loadOrderedStock`; without it, or when the policy gives no order, the dispatch form shows no expiry dates. |
+| Short life | The tag on stock that is expired or has less life left than a dispatch needs. It stays in the list and cannot be taken. |
 | Dispatch minimum | The least life a lot must have left on the day it is judged. The item's own replaces the tenant's, and exactly the minimum is enough. |
 
 `createDispatchCommand` (`application/create-dispatch.ts`) needs `shipping.dispatch.save`. It checks the stock through the ports, refuses expired and short-life lots on the dispatch's business date (ADR-0038, `application/dispatch-life-check.ts`), numbers the dispatch and its pass last, and stores the dispatch `ready` with one line per stock key. There is no hold on the stock: the soft check counts the other ready dispatches.
@@ -74,6 +76,8 @@ Permission keys: `shipping.dispatch.view`, `shipping.dispatch.save`, `shipping.g
 | Create refused with `unit_not_mapped` | The branch is connected to an external system that has no mapping for the unit of a loose line. Map the unit |
 | Create refused with `dispatch_too_many_keys`               | The loose lines and the keys inside the named units together pass 500: make two dispatches                                             |
 | Create or gate-out refused with `stock_expired` | The lot is past its expiry date, its last day of use, on the day of the dispatch (create) or on the branch's date (gate-out). Cancel a waiting dispatch and make a new one without that lot |
+| The dispatch form says the expiry order could not be loaded | The pick order read failed. The stock can still be taken; the server checks its life again when the dispatch is made |
+| A scanned unit shows no expiry date | It holds no lots, the policy gives no order, or it stands inside a larger unit: the pick order names only the outer one |
 | Create or gate-out refused with `dispatch_life_too_short` | The lot has less life left than the item's own dispatch minimum, or else the tenant setting `shelf_life.dispatch_min_life_amount`, asks for. A dispatch that waited can pass the limit: cancel it and make a new one with a later lot |
 | Create refused with `number_taken` | Another dispatch has this dispatch or gate pass number, because two companies' series print the same numbers. Save this company's series with other fixed text in its template |
 | Create refused with `WRITE-001` naming a document type     | The company has no `dispatch` or `gate_pass` number series                                                                             |
