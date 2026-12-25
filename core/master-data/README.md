@@ -10,7 +10,7 @@ Other modules find parties and items by id (`readPartiesByIds`, `readItemsByIds`
 
 ### Item file
 
-`previewItemImport` checks a .csv or .xlsx file of new items and writes nothing. The first sheet is read, with the headers in its first row. An import never changes an existing item. At most 2,000 rows and 2 MB. Headers match ignoring letter case and extra spaces. A file with an unknown column, without a needed one or with one twice is refused before any row is read. `buildItemImportTemplate` makes the empty workbook.
+`previewItemImport` checks a .csv or .xlsx file of new items and writes nothing. Its routes are `GET /v1/master-data/items/import/template` (view), `POST /v1/master-data/items/import/preview` and `POST /v1/master-data/items/import` (save); an upload has the parts `file` and `payload`. The first sheet is read, with the headers in its first row. A .csv file is UTF-8. An import never changes an existing item. At most 2,000 rows and 2 MB. Headers match ignoring letter case and extra spaces. A file with an unknown column, without a needed one or with one twice is refused before any row is read. `buildItemImportTemplate` makes the empty workbook.
 
 `commitItemImport` saves a file whose rows are all ready, as one command in one transaction: every item or none. The rows are part of the command, so the same `commandId` answers a repeated send with the stored result and refuses another file. A new `commandId` for a saved file is refused, because the codes exist.
 
@@ -53,4 +53,6 @@ Other modules find parties and items by id (`readPartiesByIds`, `readItemsByIds`
 | A save fails with "the host supplied no `definitions`" | The write carries attribute values, sets a class, or adds or activates a variant of an item with a class, and `MasterDataWriteDeps.definitions` is not set. Pass the parsed pack topics |
 | A value is refused with "is not defined" | The code is not in the pack topic `attribute-definitions` of the packs the host loaded |
 | A save is refused with "requires attribute" | The item's class requires a value that the item, or the variant it names, does not have. Send the value in the same save, or set the variant's value first |
+| An import is refused with `item_rows_refused` | At least one row has a fault. The answer names each row and column; the preview of the same file shows them all |
+| An item file row is refused with "A number cell keeps 15 digits" | The spreadsheet holds a long number as a number, so its last digits may be lost. Format the column as text, as the template does |
 | A party is refused with "Another party already has this code." | Party codes are unique per tenant ignoring case; pick another code |

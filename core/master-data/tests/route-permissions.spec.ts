@@ -58,6 +58,11 @@ describe('item routes check their own action', () => {
       'master-data.item.save',
       'master-data.item.save',
     ]);
-    expect(Object.getOwnPropertyNames(ItemImportController.prototype)).toHaveLength(4);
+    expect(Object.getOwnPropertyNames(ItemImportController.prototype)).toEqual([
+      'constructor',
+      'template',
+      'preview',
+      'commit',
+    ]);
   });
 });

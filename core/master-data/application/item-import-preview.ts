@@ -17,7 +17,7 @@ import {
 import { itemImportHeaders } from './item-import-columns';
 import {
   parseItemImport,
-  type ImportRefusal,
+  type ColumnRefusal,
   type ItemImportUpload,
   type ParsedItemRow,
 } from './item-import-parse';
@@ -26,7 +26,7 @@ const SAVE = permissionKey(itemSave);
 
 export type ItemImporter = MasterDataCaller & Pick<ItemAdminDeps, 'definitions' | 'unitsByCodes'>;
 
-type UnitsByCode = Awaited<ReturnType<ItemAdminDeps['unitsByCodes']>>;
+export type UnitsByCode = Awaited<ReturnType<ItemAdminDeps['unitsByCodes']>>;
 
 /** Every row of the file as it would be saved or refused. Nothing is written. */
 export async function previewItemImport(
@@ -37,7 +37,7 @@ export async function previewItemImport(
   assertGranted(importer.granted, SAVE);
   const parsedRows = await parseItemImport(importer.definitions, upload);
   const { rows } = await readInTenant(importer, (tx) =>
-    checkStoredFaults(tx, importer.unitsByCodes, parsedRows),
+    addStoredRefusals(tx, importer.unitsByCodes, parsedRows),
   );
   const readyCount = rows.filter((row) => row.refusals.length === 0).length;
   return itemImportPreviewSchema.parse({
@@ -54,10 +54,10 @@ export async function previewItemImport(
 }
 
 /**
- * Adds the faults that only the database shows, one query for all codes and one for all units.
+ * Adds the refusals that only the database shows, one query for all codes and one for all units.
  * The units come back too, because a save needs their ids.
  */
-export async function checkStoredFaults(
+export async function addStoredRefusals(
   tx: AppDatabase,
   unitsByCodes: ItemAdminDeps['unitsByCodes'],
   rows: readonly ParsedItemRow[],
@@ -83,14 +83,14 @@ function valuesOf(rows: readonly ParsedItemRow[], header: string): string[] {
 function takenCodeRefusals(
   cells: ParsedItemRow['cells'],
   takenCodes: ReadonlySet<string>,
-): ImportRefusal[] {
+): ColumnRefusal[] {
   const code = cells[itemImportHeaders.code];
   return code !== undefined && takenCodes.has(code.toLowerCase())
     ? [{ column: itemImportHeaders.code, message: itemMasterMessages.itemCodeTaken }]
     : [];
 }
 
-function unitRefusals(cells: ParsedItemRow['cells'], units: UnitsByCode): ImportRefusal[] {
+function unitRefusals(cells: ParsedItemRow['cells'], units: UnitsByCode): ColumnRefusal[] {
   const unitCode = cells[itemImportHeaders.baseUnit];
   if (unitCode === undefined) {
     return [];

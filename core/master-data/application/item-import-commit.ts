@@ -32,7 +32,7 @@ import {
   type ItemImportUpload,
   type ParsedItemRow,
 } from './item-import-parse';
-import { checkStoredFaults } from './item-import-preview';
+import { addStoredRefusals, type UnitsByCode } from './item-import-preview';
 import { ItemImportRefusal } from './item-import-refusal';
 
 const SAVE = permissionKey(itemSave);
@@ -49,7 +49,11 @@ export async function commitItemImport(
   assertGranted(writer.granted, SAVE);
   const { commandId } = parseQuery(itemImportCommitUploadSchema, upload.payload);
   const parsedRows = await parseItemImport(writer.definitions, upload);
-  assertNoneRefused(parsedRows);
+  if (parsedRows.some(({ row }) => row === null)) {
+    // No command can carry these rows. Every other refusal waits for the receipt: a retry of a
+    // saved file must get its stored result, even when the pack has changed since.
+    assertNoneRefused(parsedRows);
+  }
   const command = commitItemImportCommand(writer, parsedRows);
   const body = { commandId, rows: parsedRows.map(({ row }) => row) };
   const caller = await writeCaller(writer);
@@ -78,10 +82,11 @@ function commitItemImportCommand(
     commandId: (input) => input.commandId,
     resultSchema: itemImportCommitResultSchema,
     handle: async ({ tx, input, stamp }) => {
-      const { rows, units } = await checkStoredFaults(tx, writer.unitsByCodes, parsedRows);
+      const { rows, units } = await addStoredRefusals(tx, writer.unitsByCodes, parsedRows);
       assertNoneRefused(rows);
       const items: ItemImportCommitResult['items'] = [];
       const auditedRows: AuditedRow[] = [];
+      // One at a time on purpose: each item gets the checks and listeners of `createItem` (#1468).
       for (const parsedRow of rows) {
         const newItem = newItemOf(writer, parsedRow, units);
         const saved = await insertItemWithValues(tx, { deps: writer, input: newItem, stamp });
@@ -109,7 +114,7 @@ function assertNoneRefused(rows: readonly ParsedItemRow[]): void {
 function newItemOf(
   { definitions }: ItemImportWriter,
   { rowNumber, row, cells }: ParsedItemRow,
-  units: Awaited<ReturnType<ItemAdminDeps['unitsByCodes']>>,
+  units: UnitsByCode,
 ): CreateItemInput {
   const unit = units.get(cells[itemImportHeaders.baseUnit] ?? '');
   if (!row || !unit) {

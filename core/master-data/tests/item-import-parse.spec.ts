@@ -1,3 +1,4 @@
+import ExcelJS from 'exceljs';
 import type { ItemDefinitionTopics } from '../index';
 import { parseItemImport } from '../application/item-import-parse';
 
@@ -30,6 +31,25 @@ async function parseCells(cells: Record<string, string>) {
   const [parsed] = await parseCsvText(`${line(Object.keys(all))}\n${line(Object.values(all))}\n`);
   if (!parsed) {
     throw new Error('The file has no row.');
+  }
+  return parsed;
+}
+
+/** A row of a workbook with typed cells, as a spreadsheet program saves it. */
+async function parseWorkbookRow([code, weight, day, flag]: readonly unknown[]) {
+  const workbook = new ExcelJS.Workbook();
+  const sheet = workbook.addWorksheet('Items');
+  sheet.addRow([
+    ...['code', 'name', 'base_unit', 'base_decimals'],
+    ...['attribute.attr_weight', 'attribute.attr_day', 'attribute.attr_flag'],
+  ]);
+  sheet.addRow([code, 'One', 'KG', 2, weight, day, flag]);
+  const [parsed] = await parseItemImport(definitions, {
+    payload: { fileFormat: 'xlsx' },
+    fileBytes: new Uint8Array(await workbook.xlsx.writeBuffer()),
+  });
+  if (!parsed) {
+    throw new Error('The workbook has no row.');
   }
   return parsed;
 }
@@ -71,14 +91,18 @@ describe('rows of an item file', () => {
     ]);
   });
 
-  it('#1466 TC2 refuses a class the pack does not list, and an attribute its class misses', async () => {
-    const unknown = await parseCells({ class: 'class_x' });
-    const incomplete = await parseCells({ class: 'class_a' });
+  it('#1466 TC2 refuses a class the pack does not list', async () => {
+    const parsed = await parseCells({ class: 'class_x' });
 
-    expect(unknown.refusals).toEqual([
+    expect(parsed.refusals).toEqual([
       { column: 'class', message: 'Item class "class_x" is not defined.' },
     ]);
-    expect(incomplete.refusals).toEqual([
+  });
+
+  it('#1466 TC2 refuses a row without an attribute its class requires', async () => {
+    const parsed = await parseCells({ class: 'class_a' });
+
+    expect(parsed.refusals).toEqual([
       { column: 'attribute.attr_text', message: 'Class "class_a" requires attribute "attr_text".' },
     ]);
   });
@@ -117,20 +141,56 @@ describe('rows of an item file', () => {
     ]);
   });
 
-  it('#1466 TC2 refuses a file over the size limit and one that is no spreadsheet', async () => {
-    const tooLarge = { payload: { fileFormat: 'csv' }, fileBytes: new Uint8Array(2_000_001) };
-    const noWorkbook = {
-      payload: { fileFormat: 'xlsx' },
-      fileBytes: new TextEncoder().encode('no workbook'),
-    };
+  it('#1466 TC2 refuses a file over the size limit', async () => {
+    const upload = { payload: { fileFormat: 'csv' }, fileBytes: new Uint8Array(2_000_001) };
 
-    await expect(parseItemImport(definitions, tooLarge)).rejects.toMatchObject({
+    await expect(parseItemImport(definitions, upload)).rejects.toMatchObject({
       refusalCode: 'item_file_too_large',
       status: 422,
     });
-    await expect(parseItemImport(definitions, noWorkbook)).rejects.toMatchObject({
+  });
+
+  it('#1466 TC2 refuses a file that is no spreadsheet and says why', async () => {
+    const fileBytes = new TextEncoder().encode('no workbook');
+
+    await expect(
+      parseItemImport(definitions, { payload: { fileFormat: 'xlsx' }, fileBytes }),
+    ).rejects.toMatchObject({
       refusalCode: 'item_file_unreadable',
+      fields: [{ field: 'file', message: expect.stringContaining('not a readable .xlsx') }],
     });
+  }, 30_000);
+
+  it.each([
+    { text: 'Red\u0000Paint', reason: 'characters that cannot be read' },
+    { text: 'Caf\uFFFD', reason: 'characters that cannot be read' },
+    { text: '#N/A', reason: 'formula of this cell failed' },
+  ])('#1466 TC2 refuses the damaged name $text once and reads no further', async (damaged) => {
+    const parsed = await parseCells({ name: damaged.text });
+
+    expect(parsed.refusals).toEqual([
+      { column: 'name', message: expect.stringContaining(damaged.reason) },
+    ]);
+    expect(parsed.cells).not.toHaveProperty('name');
+  });
+
+  it('#1466 TC4 reads number, date and yes or no cells of a workbook as exact text', async () => {
+    const parsed = await parseWorkbookRow(['A-1', 1.25, new Date('2027-02-01T00:00:00Z'), true]);
+
+    expect(parsed.refusals).toEqual([]);
+    expect(parsed.row?.attributes).toEqual({
+      attr_weight: '1.25',
+      attr_day: '2027-02-01',
+      attr_flag: 'true',
+    });
+  }, 30_000);
+
+  it('#1466 TC4 refuses a number cell with more digits than a spreadsheet keeps', async () => {
+    const parsed = await parseWorkbookRow([Number('1234567890123456789'), 1.25, null, null]);
+
+    expect(parsed.refusals).toEqual([
+      { column: 'code', message: expect.stringContaining('keeps 15 digits') },
+    ]);
   }, 30_000);
 
   it('#1466 TC2 refuses a file with more rows than one import takes', async () => {

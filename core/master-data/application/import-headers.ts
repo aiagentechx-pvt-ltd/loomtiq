@@ -1,7 +1,7 @@
 import { itemImportErrors } from '@loomtiq/contracts';
 import type { ItemDefinitionTopics } from '../domain/pack';
 import { invalid } from './deps';
-import { isSameHeader, itemImportColumns } from './item-import-columns';
+import { comparableHeader, isSameHeader, itemImportColumns } from './item-import-columns';
 import { ItemImportRefusal } from './item-import-refusal';
 
 /** Runs before any row is read. A column nobody reads would lose what the customer typed in it. */
@@ -30,9 +30,12 @@ export function assertImportHeaders(
 }
 
 function assertNoDoubledHeader(headers: readonly string[]): void {
-  const doubled = headers.filter(
-    (header) => headers.filter((candidate) => isSameHeader(candidate, header)).length > 1,
-  );
+  const asWritten = new Map<string, string[]>();
+  for (const header of headers) {
+    const key = comparableHeader(header);
+    asWritten.set(key, [...(asWritten.get(key) ?? []), header]);
+  }
+  const doubled = [...asWritten.values()].filter((written) => written.length > 1).flat();
   if (doubled.length > 0) {
     const found = doubled.map((header) => `"${header}"`).join(', ');
     throw invalid('file', `The file has the same column more than once: ${found}. Keep one.`);

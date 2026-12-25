@@ -41,9 +41,9 @@ export function itemImportColumns(definitions: ItemDefinitionTopics): ItemImport
 
 /** Headers match ignoring letter case and extra spaces. */
 export function isSameHeader(one: string, other: string): boolean {
-  return comparable(one) === comparable(other);
+  return comparableHeader(one) === comparableHeader(other);
 }
 
-function comparable(header: string): string {
+export function comparableHeader(header: string): string {
   return header.trim().replace(/\s+/g, ' ').toLowerCase();
 }
