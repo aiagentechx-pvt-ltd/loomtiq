@@ -10,7 +10,7 @@ export interface DispatchLooseTableProps {
   /** In the order to show them. */
   rows: readonly StockLine[];
   /** What the pick order says of a row, by its stock key id. With none, the table has no expiry column. */
-  picks: PickFactsById;
+  pickFacts: PickFactsById;
   typedOf: (row: StockLine) => string;
   problemOf: (row: StockLine) => QuantityProblem | null;
   /** The server's words for a refused line, by `stockKey`. */
@@ -23,9 +23,9 @@ function LooseRow({ row, ...choices }: Omit<DispatchLooseTableProps, 'rows'> & {
   const t = useMessages();
   const available = row.availableToPromise;
   const problem = choices.problemOf(row);
-  const pick = choices.picks.get(row.stockKeyId);
-  const isShortLife = pick?.belowMinimumLife ?? false;
-  const reasonId = useId();
+  const facts = choices.pickFacts.get(row.stockKeyId);
+  const isShortLife = facts?.belowMinimumLife ?? false;
+  const noteId = useId();
   const refusedWords = choices.refused[stockKey(row.stockKeyId)];
   return (
     <tr>
@@ -33,20 +33,20 @@ function LooseRow({ row, ...choices }: Omit<DispatchLooseTableProps, 'rows'> & {
         {row.item.code} {row.item.name}
         {row.variant === null ? null : ` ${row.variant.label}`}
       </td>
-      {choices.picks.size === 0 ? null : (
+      {choices.pickFacts.size === 0 ? null : (
         <td>
-          <ExpiryCell facts={pick} isPicked={choices.typedOf(row) !== ''} reasonId={reasonId} />
+          <ExpiryCell facts={facts} isPicked={choices.typedOf(row) !== ''} noteId={noteId} />
         </td>
       )}
       <td className="lq-qty">{quantityText(available)}</td>
       <td className="lq-qty">
         <Input
           aria-label={
-            pick?.lotCode
-              ? t('shipping.form.loose.lotQuantity', { item: row.item.code, lot: pick.lotCode })
+            facts?.lotCode
+              ? t('shipping.form.loose.lotQuantity', { item: row.item.code, lot: facts.lotCode })
               : t('shipping.form.loose.quantity', { item: row.item.code })
           }
-          aria-describedby={isShortLife ? reasonId : undefined}
+          aria-describedby={facts === undefined ? undefined : noteId}
           value={choices.typedOf(row)}
           disabled={choices.isLocked || isShortLife}
           onChange={(text) => {
@@ -78,7 +78,7 @@ export function DispatchLooseTable({ rows, ...choices }: DispatchLooseTableProps
       <thead>
         <tr>
           <th scope="col">{t('shipping.form.column.item')}</th>
-          {choices.picks.size === 0 ? null : (
+          {choices.pickFacts.size === 0 ? null : (
             <th scope="col">{t('shipping.form.column.expiry')}</th>
           )}
           <th scope="col" className="lq-qty">

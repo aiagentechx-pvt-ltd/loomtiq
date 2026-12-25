@@ -75,6 +75,7 @@ export async function assertLifeLeft(
     const lot = { expiryDate, itemMinimum: dispatchMinimumLife };
     const problem = lifeProblemOf(lot, { day, tenantMinimum });
     if (problem !== null) {
+      // The screens read the lot and date back out of this text: change `ui/life-refusal-words.ts` with it.
       refuseWith(REFUSAL_OF[problem], field, `${shownAs}, lot ${lotCode}, ${expiryDate}`);
     }
   }

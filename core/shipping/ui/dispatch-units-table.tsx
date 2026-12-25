@@ -2,14 +2,14 @@ import type { HandlingUnitView } from '@loomtiq/contracts';
 import { Button, quantityText } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import { ExpiryCell } from './expiry-cell';
-import type { PickFacts } from './pick-order';
+import type { PickFacts, PickFactsById } from './pick-order';
 import { sumQuantities, unitKey } from './use-create-dispatch';
 import { heldLinesOf } from './use-scanned-units';
 
 export interface DispatchUnitsTableProps {
   units: readonly HandlingUnitView[];
   /** What the pick order says of a unit, by its id. With none, the table has no expiry column. */
-  picks: Readonly<Record<string, PickFacts>>;
+  pickFacts: PickFactsById;
   /** The server's words for a refused unit, by `unitKey`. */
   refused: Readonly<Record<string, string>>;
   isLocked: boolean;
@@ -19,14 +19,14 @@ export interface DispatchUnitsTableProps {
 function UnitRow({
   unit,
   hasExpiry,
-  pick,
+  facts,
   refusedWords,
   isLocked,
   onRemove,
 }: {
   unit: HandlingUnitView;
   hasExpiry: boolean;
-  pick: PickFacts | undefined;
+  facts: PickFacts | undefined;
   refusedWords: string | undefined;
   isLocked: boolean;
   onRemove: DispatchUnitsTableProps['onRemove'];
@@ -50,7 +50,7 @@ function UnitRow({
       <td>{unit.location?.code ?? '—'}</td>
       {hasExpiry ? (
         <td>
-          <ExpiryCell facts={pick} isPicked />
+          <ExpiryCell facts={facts} isPicked />
         </td>
       ) : null}
       <td>
@@ -71,13 +71,13 @@ function UnitRow({
 /** The units on the dispatch: each goes whole, with everything it holds. */
 export function DispatchUnitsTable({
   units,
-  picks,
+  pickFacts,
   refused,
   isLocked,
   onRemove,
 }: DispatchUnitsTableProps) {
   const t = useMessages();
-  const hasExpiry = units.some(({ id }) => picks[id] !== undefined);
+  const hasExpiry = pickFacts.size > 0;
   const totalPieces = sumQuantities(units.flatMap(heldLinesOf).map((line) => line.onHand));
   return (
     <table className="lq-plan-table" aria-label={t('shipping.form.unit.table')}>
@@ -101,7 +101,7 @@ export function DispatchUnitsTable({
             key={unit.id}
             unit={unit}
             hasExpiry={hasExpiry}
-            pick={picks[unit.id]}
+            facts={pickFacts.get(unit.id)}
             refusedWords={refused[unitKey(unit.id)]}
             isLocked={isLocked}
             onRemove={onRemove}

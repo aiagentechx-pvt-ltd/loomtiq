@@ -40,8 +40,11 @@ export function itemsWithLots(stock: readonly StockLine[]): string[] {
   return [...new Set(stock.flatMap(({ item, lot }) => (lot === null ? [] : [item.id])))];
 }
 
-/** The items stay in the order met; the rows of each follow its pick order, those it does not name last. */
+/** Without facts, the rows as they came. With them, the items stay in the order met; the rows of each follow its pick order, those it does not name last. */
 export function inPickOrder(rows: readonly StockLine[], facts: PickFactsById): StockLine[] {
+  if (facts.size === 0) {
+    return [...rows];
+  }
   const positions = new Map([...facts.keys()].map((id, index) => [id, index]));
   const positionOf = (row: StockLine) => positions.get(row.stockKeyId) ?? positions.size;
   const itemIds = [...new Set(rows.map(({ item }) => item.id))];
@@ -58,6 +61,7 @@ export function unitPickFacts(
   orders: readonly PickOrder[],
 ): PickFacts | null {
   const found = orders.flatMap((order) => pickFactsOf(order).get(unit.id) ?? []);
+  // Every order gives a unit the same date and lot, those of its whole tree. Only the rest differs by item.
   const [one] = found;
   return one === undefined
     ? null

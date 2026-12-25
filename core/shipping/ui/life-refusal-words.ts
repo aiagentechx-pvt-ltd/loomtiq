@@ -20,8 +20,9 @@ export function lifeRefusalWords(
   t: ReturnType<typeof useMessages>,
 ): string | null {
   const key = lifeWords[failure.code];
-  const named = failure.fields?.[0]?.message.match(LOT_AND_DATE)?.groups;
-  return key !== undefined && named?.['lot'] && named['date']
-    ? t(key, { lot: named['lot'], date: formatPlainDate(named['date']) })
-    : null;
+  const { lot, date } = failure.fields?.[0]?.message.match(LOT_AND_DATE)?.groups ?? {};
+  if (key === undefined || lot === undefined || date === undefined) {
+    return null;
+  }
+  return t(key, { lot, date: formatPlainDate(date) });
 }

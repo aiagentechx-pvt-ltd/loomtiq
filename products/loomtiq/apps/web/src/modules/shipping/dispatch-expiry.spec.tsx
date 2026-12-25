@@ -26,6 +26,7 @@ function sampleId(kind: number, index: number): string {
 
 const place = { id: sampleId(60, 1), code: 'FG-01', type: 'storage', path: 'FG-01' };
 const item = { id: sampleId(64, 1), code: 'item_1', name: 'Item 1' };
+const otherItem = { id: sampleId(64, 2), code: 'item_2', name: 'Item 2' };
 const pieces = { value: '100.000000', unit: 'H87' };
 
 const lotOf = (index: number) => ({ id: sampleId(66, index), code: `L-${String(index)}` });
@@ -101,11 +102,13 @@ const shortThenTwoLots = pickOrderOf([
 function renderForm(options: {
   loadOrderedStock?: (itemId: string, placeId: string) => Promise<PickOrder>;
   createDispatch?: ShippingApi['createDispatch'];
+  stock?: StockLine[];
+  unit?: HandlingUnitView;
 }) {
   const createDispatch = vi.fn<ShippingApi['createDispatch']>(
     options.createDispatch ?? (() => Promise.reject(new Error('not sent in this test'))),
   );
-  const stock = [lotStock(1), lotStock(2), lotStock(3)];
+  const { stock = [lotStock(1), lotStock(2), lotStock(3)], unit = pallet } = options;
   render(
     <UiKitProvider timeZone="UTC" colorScheme="light">
       <DispatchForm
@@ -113,7 +116,7 @@ function renderForm(options: {
         loadPlaces={() => Promise.resolve([{ ...place, name: 'Finished goods' }])}
         loadStock={() => Promise.resolve(stock)}
         findUnit={() => Promise.resolve({ handlingUnitId: pallet.id, code: pallet.code })}
-        loadUnit={() => Promise.resolve(pallet)}
+        loadUnit={() => Promise.resolve(unit)}
         {...(options.loadOrderedStock && { loadOrderedStock: options.loadOrderedStock })}
         timeZone="UTC"
         onCreated={vi.fn()}
@@ -166,6 +169,7 @@ describe('dispatch form, stock with an expiry date', () => {
     expect(field).toBeDisabled();
     expect(field).toHaveAccessibleDescription('Too little life left to ship.');
     expect(rowOf(field).getByText('Short life')).toBeDefined();
+    expect(field.closest('tr')?.querySelector('[data-status-shape="triangle"]')).not.toBeNull();
   });
 
   it('#1558 TC3 a later lot can be taken, and its row says it is not the first to expire', async () => {
@@ -179,7 +183,8 @@ describe('dispatch form, stock with an expiry date', () => {
     await userEvent.type(first, '10');
     expect(screen.queryByText('Not the first to expire')).toBeNull();
     await userEvent.type(second, '5');
-    expect(rowOf(second).getByText('Not the first to expire')).toBeDefined();
+    expect(second).toHaveAccessibleDescription('Not the first to expire');
+    expect(second.closest('tr')).toHaveTextContent('Not the first to expire');
 
     for (const name of ['Customer', 'Customer reference', 'Vehicle', 'Driver']) {
       await userEvent.type(screen.getByRole('textbox', { name }), 'X-1');
@@ -207,6 +212,21 @@ describe('dispatch form, stock with an expiry date', () => {
     expect(screen.queryByRole('columnheader', { name: 'Expiry date' })).toBeNull();
   });
 
+  it('#1558 TC4 rows of several items keep their order when there is no pick order', async () => {
+    const stock = [lotStock(1), { ...lotStock(2), item: otherItem }, lotStock(3)];
+    renderForm({ stock });
+    await choosePlace();
+    await screen.findByRole('textbox', { name: 'Quantity to take of item_2' });
+
+    const fields = screen.getAllByRole('textbox', { name: /^Quantity to take of/ });
+
+    expect(fields.map((field) => field.getAttribute('aria-label'))).toEqual([
+      'Quantity to take of item_1',
+      'Quantity to take of item_2',
+      'Quantity to take of item_1',
+    ]);
+  });
+
   it('#1558 TC4 the stock can still be taken when its order cannot be read', async () => {
     renderForm({ loadOrderedStock: () => Promise.reject(new Error('offline')) });
     await choosePlace();
@@ -230,6 +250,35 @@ describe('dispatch form, stock with an expiry date', () => {
     expect(within(units).getByText('Not the first to expire')).toBeDefined();
   });
 
+  it('#1558 TC5 a pallet of two items goes out of order when either item has stock that expires before', async () => {
+    const unit = {
+      ...pallet,
+      nestedContents: [lotStock(11), { ...lotStock(12), item: otherItem }],
+    };
+    const earlierStock = [looseRow(3, '2027-01-15'), palletRow('2027-02-01')];
+    renderForm({
+      unit,
+      loadOrderedStock: (itemId) =>
+        Promise.resolve(
+          pickOrderOf(itemId === otherItem.id ? earlierStock : [palletRow('2027-02-01')]),
+        ),
+    });
+
+    await scanPallet();
+
+    expect(await screen.findByText('Not the first to expire')).toBeDefined();
+  });
+
+  it('#1558 TC4 a pallet goes on once, before its order is read, however often it is scanned', async () => {
+    renderForm({ loadOrderedStock: () => new Promise(() => undefined) });
+
+    await scanPallet();
+    await scanPallet();
+
+    const units = await screen.findByRole('table', { name: 'Units on this dispatch' });
+    expect(within(units).getAllByRole('button', { name: /Remove/ })).toHaveLength(1);
+  });
+
   it('#1558 TC2 a scanned pallet with too little life left is not added, and the scan says why', async () => {
     renderForm({
       loadOrderedStock: () => Promise.resolve(pickOrderOf([palletRow('2026-12-28', true)])),
@@ -251,7 +300,7 @@ describe('dispatch form, stock with an expiry date', () => {
     await scanPallet();
 
     expect(await screen.findByRole('table', { name: 'Units on this dispatch' })).toBeDefined();
-    expect(screen.getByText(/The expiry order could not be loaded/)).toBeDefined();
+    expect(await screen.findByText(/The expiry order could not be loaded/)).toBeDefined();
   });
 
   it('#1558 TC6 a lot is taken and undone with the keyboard alone, past the one that cannot be taken', async () => {

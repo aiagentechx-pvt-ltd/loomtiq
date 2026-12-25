@@ -2,7 +2,13 @@ import { useState } from 'react';
 import type { HandlingUnitView, StockLine } from '@loomtiq/contracts';
 import { formatPlainDate, textOrDash } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
-import { itemsWithLots, unitPickFacts, type LoadOrderedStock, type PickFacts } from './pick-order';
+import {
+  itemsWithLots,
+  unitPickFacts,
+  type LoadOrderedStock,
+  type PickFacts,
+  type PickFactsById,
+} from './pick-order';
 
 /** A handling unit as the scan route names it. The web page wires the route; shipping reads no inventory. */
 export interface UnitReference {
@@ -39,38 +45,50 @@ async function readUnitPick(
   );
 }
 
+interface ScannedUnit {
+  unit: HandlingUnitView;
+  /** Null until its order is read, and when there is none. */
+  facts: PickFacts | null;
+  hasOrderFailed: boolean;
+}
+
+function factsByUnit(scanned: readonly ScannedUnit[]): PickFactsById {
+  return new Map(
+    scanned.flatMap(({ unit, facts }) => (facts === null ? [] : [[unit.id, facts] as const])),
+  );
+}
+
 /** The units the clerk scanned onto the dispatch, and what the newest scan left to say. */
 export function useScannedUnits({ findUnit, loadUnit, loadOrderedStock }: ScannedUnitsOptions) {
   const t = useMessages();
-  const [units, setUnits] = useState<readonly HandlingUnitView[]>([]);
-  const [unitPicks, setUnitPicks] = useState<Readonly<Record<string, PickFacts>>>({});
+  const [scanned, setScanned] = useState<readonly ScannedUnit[]>([]);
   const [pendingScan, setPendingScan] = useState('');
   const [scanNote, setScanNote] = useState<string | null>(null);
-  const [hasOrderFailed, setHasOrderFailed] = useState(false);
 
-  async function unitPickOf(unit: HandlingUnitView): Promise<PickFacts | null> {
-    try {
-      const pick = await readUnitPick(unit, loadOrderedStock);
-      setHasOrderFailed(false);
-      return pick;
-    } catch {
-      // The unit still goes on: the server judges its life again when the dispatch is made.
-      setHasOrderFailed(true);
-      return null;
-    }
+  function removeUnit(unitId: string) {
+    setScanned((before) => before.filter(({ unit }) => unit.id !== unitId));
   }
 
-  async function add(unit: HandlingUnitView) {
-    const pick = await unitPickOf(unit);
-    if (pick?.belowMinimumLife) {
-      const date = pick.expiryDate === null ? textOrDash(null) : formatPlainDate(pick.expiryDate);
-      setScanNote(t('shipping.form.unit.shortLife', { code: unit.code, date }));
-      return;
+  function noteOrder(unitId: string, order: Omit<ScannedUnit, 'unit'>) {
+    setScanned((before) =>
+      before.map((entry) => (entry.unit.id === unitId ? { ...entry, ...order } : entry)),
+    );
+  }
+
+  /** Takes a unit with too little life left off again. A failed read leaves it on: the server checks its life too. */
+  async function checkLife(unit: HandlingUnitView) {
+    try {
+      const facts = await readUnitPick(unit, loadOrderedStock);
+      if (facts?.belowMinimumLife) {
+        removeUnit(unit.id);
+        const date = textOrDash(facts.expiryDate && formatPlainDate(facts.expiryDate));
+        setScanNote(t('shipping.form.unit.shortLife', { code: unit.code, date }));
+        return;
+      }
+      noteOrder(unit.id, { facts, hasOrderFailed: false });
+    } catch {
+      noteOrder(unit.id, { facts: null, hasOrderFailed: true });
     }
-    if (pick !== null) {
-      setUnitPicks((before) => ({ ...before, [unit.id]: pick }));
-    }
-    setUnits((before) => [...before, unit]);
   }
 
   async function scan(code: string) {
@@ -79,10 +97,17 @@ export function useScannedUnits({ findUnit, loadUnit, loadOrderedStock }: Scanne
       const reference = await findUnit(code);
       if (reference === null) {
         setScanNote(t('shipping.form.unit.notFound', { code }));
-      } else if (units.some((unit) => unit.id === reference.handlingUnitId)) {
+      } else if (scanned.some(({ unit }) => unit.id === reference.handlingUnitId)) {
         setScanNote(t('shipping.form.unit.repeated', { code: reference.code }));
       } else {
-        await add(await loadUnit(reference.handlingUnitId));
+        const unit = await loadUnit(reference.handlingUnitId);
+        // The unit goes on before its order is read, so a slow read never leaves it off the dispatch.
+        setScanned((before) =>
+          before.some((entry) => entry.unit.id === unit.id)
+            ? before
+            : [...before, { unit, facts: null, hasOrderFailed: false }],
+        );
+        await checkLife(unit);
       }
     } catch {
       setScanNote(t('shipping.form.unit.scanFailed', { code }));
@@ -90,15 +115,13 @@ export function useScannedUnits({ findUnit, loadUnit, loadOrderedStock }: Scanne
   }
 
   return {
-    units,
-    unitPicks,
+    units: scanned.map(({ unit }) => unit),
+    unitFacts: factsByUnit(scanned),
+    hasUnitOrderFailed: scanned.some((entry) => entry.hasOrderFailed),
     pendingScan,
     scanNote,
-    hasOrderFailed,
     scan,
     setPendingScan,
-    removeUnit: (unitId: string) => {
-      setUnits((before) => before.filter((unit) => unit.id !== unitId));
-    },
+    removeUnit,
   };
 }
