@@ -32,9 +32,9 @@ interface PlaceInput {
   readonly onBranch?: 0 | 1;
 }
 
-/** A storage place with its rule, and that many boxes of one item in it. */
+/** A storage place at the path with its rule, and that many boxes of one item in it. */
 async function seedPlace(
-  code: string,
+  path: string,
   { zoneKey, capacityUnits, boxes, onBranch = 0 }: PlaceInput,
 ): Promise<void> {
   const id = uuidv7();
@@ -45,9 +45,9 @@ async function seedPlace(
       branchId: branchId(onBranch),
       parentId: null,
       locationType: 'storage',
-      code,
-      name: code,
-      path: code,
+      code: path.replaceAll('/', '-'),
+      name: path,
+      path,
       tenantId: user.tenantId,
       actorId: user.id,
       at: new Date(),
@@ -116,6 +116,17 @@ describe('zone fill read', () => {
     });
   });
 
+  it('#1783 TC1 a place without a rule takes the one above it, a rule of its own replaces that whole', async () => {
+    await seedPlace('R-1', { zoneKey: 'bulk', capacityUnits: 10, boxes: 1 });
+    await seedPlace('R-1/01', { zoneKey: null, capacityUnits: null, boxes: 2 });
+    await seedPlace('R-1/02', { zoneKey: null, capacityUnits: 4, boxes: 1 });
+
+    expect((await zoneFill()).zones).toMatchObject([
+      { zone: { key: 'bulk' }, units: 3, capacityUnits: 20 },
+      { zone: null, units: 1, capacityUnits: 4 },
+    ]);
+  });
+
   it('#1783 TC1 names a zone by its key when the pack no longer lists it', async () => {
     await seedPlace('B-1', { zoneKey: 'bulk', capacityUnits: 4, boxes: 1 });
 
@@ -133,7 +144,9 @@ describe('zone fill read', () => {
 
     const answer = await routes.zoneFill(inventoryHttpRequest(branchId()));
 
-    expect(answer.data.zones.map((row) => row.zone?.key)).toEqual(['bulk']);
+    expect(answer.data.zones.map((row) => row.zone)).toEqual([
+      { key: 'bulk', label: 'Bulk store' },
+    ]);
   });
 
   it('#1783 TC3 sends as many statements for many places as for one', async () => {

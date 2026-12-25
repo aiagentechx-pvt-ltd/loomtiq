@@ -1,7 +1,6 @@
 import { countAccuracySchema, stockHealthLimits, type CountAccuracy } from '@loomtiq/contracts';
 import { monthWindowsUpTo } from '../domain/month-windows';
-import { findPostedCounts, lineTotalsByCount } from '../infra/stock-count-queries';
-import { accuracyIn } from './count-accuracy';
+import { accuracyIn, readPostedCounts } from './count-accuracy';
 import { readInScope, type InventoryReader } from './read-deps';
 
 /**
@@ -15,9 +14,7 @@ export function readCountAccuracy(
 ): Promise<CountAccuracy> {
   const windows = monthWindowsUpTo(businessDate, stockHealthLimits.accuracyMonths);
   return readInScope(reader, async (tx) => {
-    const counts = await findPostedCounts(tx, { branchId, windows });
-    const countIds = counts.map(({ id }) => id);
-    const posted = { counts, totals: await lineTotalsByCount(tx, countIds) };
+    const posted = await readPostedCounts(tx, { branchId, windows });
     return countAccuracySchema.parse({
       months: windows.map((window) => {
         const accuracy = accuracyIn(window, posted);

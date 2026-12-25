@@ -4,8 +4,7 @@ import {
   type CountMeasures,
 } from '@loomtiq/contracts';
 import { reportWindowsOf } from '@loomtiq/periods';
-import { findPostedCounts, lineTotalsByCount } from '../infra/stock-count-queries';
-import { accuracyIn } from './count-accuracy';
+import { accuracyIn, readPostedCounts } from './count-accuracy';
 import { parseQuery, readInScope, type InventoryReader } from './read-deps';
 
 /**
@@ -19,12 +18,10 @@ export function readCountMeasures(
   const { period } = parseQuery(reportPeriodQuerySchema, scope.query);
   const windows = reportWindowsOf(period, scope.businessDate);
   return readInScope(reader, async (tx) => {
-    const counts = await findPostedCounts(tx, {
+    const posted = await readPostedCounts(tx, {
       branchId: scope.branchId,
       windows: [windows.current, windows.previous],
     });
-    const countIds = counts.map(({ id }) => id);
-    const posted = { counts, totals: await lineTotalsByCount(tx, countIds) };
     return countMeasuresSchema.parse({
       accuracy: {
         current: accuracyIn(windows.current, posted),

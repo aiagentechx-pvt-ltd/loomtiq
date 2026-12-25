@@ -79,6 +79,7 @@ export class MeasuresController {
   async zoneFill(@Req() request: InventoryRequest) {
     const principal = signedInWithBranch(request);
     const reader = readerOf(principal, this.deps);
+    // Not readPortsOf: it leaves the zone ports out, and the zones would lose their order and words.
     return { ['data']: await readZoneFill(reader, this.deps.ports, principal.branchId) };
   }
 

@@ -1,5 +1,5 @@
 import { zoneFillSchema, type ZoneFill } from '@loomtiq/contracts';
-import { useByZone } from '../domain/zone-fill';
+import { fillByZone } from '../domain/zone-fill';
 import { readZonedPlaces } from './place-fill';
 import { readInScope, type InventoryReadPorts, type InventoryReader } from './read-deps';
 
@@ -12,11 +12,11 @@ export function readZoneFill(
   const zoneKeys = ports.placeZones?.().zones.map(({ key }) => key) ?? [];
   const labels = ports.placeZoneLabels?.() ?? {};
   return readInScope(reader, async (tx) => {
-    const zones = useByZone(zoneKeys, await readZonedPlaces(tx, branchId));
+    const zones = fillByZone(zoneKeys, await readZonedPlaces(tx, branchId));
     return zoneFillSchema.parse({
-      zones: zones.map(({ zoneKey, ...use }) => ({
+      zones: zones.map(({ zoneKey, ...fill }) => ({
         zone: zoneKey === null ? null : { key: zoneKey, label: labels[zoneKey] ?? zoneKey },
-        ...use,
+        ...fill,
       })),
     });
   });

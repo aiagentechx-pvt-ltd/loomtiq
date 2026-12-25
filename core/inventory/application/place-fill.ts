@@ -66,13 +66,13 @@ export async function readPlaceFill(
   return limited.map((place) => ({ ...place, used: used.get(place.id) ?? 0 }));
 }
 
-/** Every storage place of the branch with its zone, its capacity and what is in use. */
+/** Every storage place of the branch with its zone and capacity, and what is in use where it has one. */
 export async function readZonedPlaces(tx: AppDatabase, branchId: string): Promise<ZonedPlace[]> {
   const places = await placesWithRules(tx, [branchId]);
-  const used = await readUsedUnits(
-    tx,
-    places.map(({ id }) => id),
+  const limitedIds = places.flatMap(({ id, capacityUnits }) =>
+    capacityUnits === null ? [] : [id],
   );
+  const used = await readUsedUnits(tx, limitedIds);
   return places.map(({ id, zoneKey, capacityUnits }) => ({
     zoneKey,
     capacityUnits,
