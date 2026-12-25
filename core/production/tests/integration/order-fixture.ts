@@ -1,5 +1,7 @@
+import type { SQL } from 'drizzle-orm';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { asUser, type SeededTenant } from '@loomtiq/testing';
+import type { FinalFigures } from '../../domain/final-figures';
 import {
   productionOrder,
   productionOrderLine,
@@ -25,8 +27,12 @@ export type NewOrderLine = Partial<typeof productionOrderLine.$inferInsert> & { 
 export type NewOrderOutput = Partial<typeof productionOrderOutput.$inferInsert> & {
   orderId: string;
 };
-export type NewStatusEvent = Partial<typeof productionOrderStatusEvent.$inferInsert> & {
+export type NewStatusEvent = Partial<
+  Omit<typeof productionOrderStatusEvent.$inferInsert, 'finalFigures'>
+> & {
   orderId: string;
+  /** SQL for a value the type does not allow, so that a test can offer it to the database. */
+  finalFigures?: FinalFigures | SQL | null;
 };
 
 /** A draft of 1,000 KGM from a recipe version of its own, unless the test names more. */
