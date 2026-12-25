@@ -9,6 +9,7 @@ import {
   WriteError,
   WriteErrorCode,
   writeErrorMessage,
+  type FieldError,
   type WriteFailureBody,
 } from '@loomtiq/write';
 
@@ -95,21 +96,16 @@ export class ProductionRefusal extends WriteError {
   }
 }
 
-/** A refusal of another module, shown at the fields of this request that caused it. Its code and its words stay. */
+/** A refusal of another module, shown at the fields of this request that caused it. Its code, its status and its words stay. */
 export class RefusalAtFields extends WriteError {
   /** A module may give a refusal another status than its code has. */
   override readonly status: number;
 
   constructor(
     private readonly refused: WriteError,
-    fields: readonly string[],
+    fields: readonly FieldError[],
   ) {
-    super(refused.code, refused.message, {
-      fields: fields.flatMap((field) =>
-        (refused.fields ?? [refused]).map(({ message }) => ({ field, message })),
-      ),
-      cause: refused,
-    });
+    super(refused.code, refused.message, { fields, cause: refused });
     this.status = refused.status;
     this.name = 'RefusalAtFields';
   }
@@ -118,6 +114,18 @@ export class RefusalAtFields extends WriteError {
     const { code, message } = this.refused.toBody();
     return { ...super.toBody(), code, message };
   }
+}
+
+/** Throws what another module threw. The fields it refused get the names they have in this request. */
+export function showRefusalAt(error: unknown, requestField: (field: string) => string): never {
+  if (!(error instanceof WriteError) || error.fields === undefined) {
+    throw error;
+  }
+  const fields = error.fields.map(({ field, message }) => ({
+    field: requestField(field),
+    message,
+  }));
+  throw new RefusalAtFields(error, fields);
 }
 
 /** A refusal that the contract has no code for: the field, and why. */

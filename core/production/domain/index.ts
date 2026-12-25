@@ -7,12 +7,14 @@ export {
   judgeDispensing,
   judgeFinish,
   judgeNewLimit,
+  judgeStock,
   lineLimits,
   totalWith,
   type JudgedLine,
 } from './judge-dispensing';
 export { comparePackingUse, yieldOf } from './yield-and-loss';
 export { isSameLot, leftoverOf, type LotOfItem, type PostedMovement } from './leftover';
+export { packedByLot, type PackedLot } from './packed-by-lot';
 export { inspectionGroups } from './inspection-groups';
 export { splitOverHolds } from './split-over-holds';
 export { exactBaseQuantity } from './exact-base-quantity';

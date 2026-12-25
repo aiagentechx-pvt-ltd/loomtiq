@@ -180,9 +180,10 @@ Both need an order that is released or in progress, and a line that is not finis
 
 ## Reporting output
 
-`POST /v1/production/orders/report-output` brings what the order made into stock. An order may be reported in several parts. All made lines of one report are one movement of inventory: a production report with the order as its source document. It consumes nothing, because the materials were consumed when they were dispensed.
+`POST /v1/production/orders/report-output` brings what the order made into stock. An order may be reported in several parts. All made lines of one report are one movement of inventory: a production report with the order as its source document. It consumes nothing, because the materials were consumed when they were dispensed. Each packed line is a movement of its own ([Packing](#packing)).
 
 - Each line must be an item and variant that the order lists as its main output, a co-product or a by-product. Anything else is refused with `order_output_mismatch`, a packed item in a made line too.
+- What inventory refuses is shown at the line of the report that caused it, because one report can post several movements.
 - **The report that makes a lot gives it its manufacture date**, the business date of that report. A later report onto the same lot changes no date. An expiry date follows from the shelf life of the item; a report states none.
 - A report dated after today at the branch is refused, because a lot keeps its date for good. An earlier day is allowed.
 - What was reported is not stored in this module. It is read from inventory by the order. The audit names the quantity, the lot code and the movement under each output.
@@ -194,8 +195,18 @@ Both need an order that is released or in progress, and a line that is not finis
   - A lot that quality asked to adjust stays held without a request until the next report of that lot. That report also asks for the rest of the lot: its other handling units join the request, and loose stock at another place gets a request of its own, with that stock key added to the name of the line.
   - Two limits. The rest of an item without lots is not found, because nothing tells it from the stock of another order: put more of it into the same stock keys. And a request takes 500 handling units, so an adjusted lot of more than that cannot be reported again.
   - While a request is open, nothing can be added to its stock keys: not to its handling units, nor loose stock of the lot at the same place. Quality refuses it with `stock_key_under_inspection`, shown at the output lines of that lot with the number of the open request, and nothing is posted.
-- Packed pieces are refused. Packing comes in a later task, before a host calls this command.
 - The caller needs `production.output.save`, inventory's `inventory.production.save`, and `quality.request.save` for output that must be inspected.
+
+## Packing
+
+A packed line of the same route (`application/packed-lines.ts`, `application/pack-output.ts`) fills pieces of an item that the order lists as packed. It names the bulk with how much was drawn, the materials used, and where the pieces went. All is checked and locked before the first posting.
+
+- **One movement for each packed line** uses up the bulk and the materials and brings in the pieces. Inventory counts everything a movement uses as an input of everything it brings in, so two bulk lots never share one.
+- **The bulk** must be the item the order makes, available, and not past its last day. Where it lies elsewhere in the branch, a quality place too, inventory's transfer first brings it to the production place: loose stock as much as is drawn, a handling unit whole. What is left in the unit stays there, under a new stock key.
+- **The pieces get the code and the manufacture date of the bulk lot**, not the date of the report. An item that is not tracked by lot gets none. Pieces are counted in the unit of the order. Those that must be inspected are held like other output.
+- **A material** is a line of that packed item on this order, and its stock lies at the production place. It is judged and stored as a dispensing, so it counts in the total of the line. An empty list says that the materials were dispensed before.
+- **What packing used** (`application/packing-use.ts`) comes back for each bulk lot of the order so far: the bulk drawn, what the recipes expect for the pieces, and the loss. It is worked out from the movements that name the order. A reversed one does not count.
+- The caller also needs `inventory.transfer.save` when bulk has to be moved.
 
 ## Permissions
 

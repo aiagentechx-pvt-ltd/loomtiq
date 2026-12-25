@@ -17,6 +17,7 @@ import type {
   ProductionResult,
   ReturnFromProductionCommand,
   stockStatuses,
+  TransferCommand,
 } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import type { Quantity } from '@loomtiq/quantity';
@@ -113,6 +114,15 @@ export interface StockRecord {
   readonly onHand: Quantity;
 }
 
+/** A lot of inventory, whatever is left of it. */
+export interface LotRecord {
+  readonly id: string;
+  readonly code: string;
+  readonly manufactureDate: string | null;
+  /** Its measured values by attribute key. Those without a unit are left out. */
+  readonly attributes: ReadonlyMap<string, Quantity>;
+}
+
 /** A handling unit of inventory, wherever it is. */
 export interface HandlingUnitRecord {
   readonly id: string;
@@ -161,6 +171,12 @@ export interface ProductionPorts {
   readonly lookupStock?: LookupByIds<StockRecord>;
   /** Those of the lots named that exist already, whatever is left of them. */
   readonly lookupLots?: (tx: AppDatabase, lots: readonly LotName[]) => Promise<readonly LotName[]>;
+  readonly describeLots?: LookupByIds<LotRecord>;
+  /** Whether each of these items is tracked by lot. An item left out is not. */
+  readonly itemsTrackedByLot?: (
+    tx: AppDatabase,
+    itemIds: readonly string[],
+  ) => Promise<ReadonlyMap<string, boolean>>;
   readonly lookupHandlingUnits?: LookupByIds<HandlingUnitRecord>;
   /** Every movement that names the document, reversals too. Refuses a document with too many lines to read at once. */
   readonly readDocumentMovements?: (
@@ -214,6 +230,12 @@ export interface ProductionPorts {
   ) => Promise<PlaceResult>;
   /** The same, for whole handling units. */
   readonly issueHandlingUnitsToProduction?: (
+    call: CrossModuleCall<MoveHandlingUnitsCommand>,
+  ) => Promise<MoveHandlingUnitsResult>;
+  /** From any place of the branch to another. A packing moves its bulk with it, because an issue takes nothing from a quality place. */
+  readonly transferStock?: (call: CrossModuleCall<TransferCommand>) => Promise<PlaceResult>;
+  /** The same, for whole handling units. */
+  readonly transferHandlingUnits?: (
     call: CrossModuleCall<MoveHandlingUnitsCommand>,
   ) => Promise<MoveHandlingUnitsResult>;
   /** The reasons the packs give for a line beyond the recipe. None when no pack has the topic, and then every extra line is refused. */

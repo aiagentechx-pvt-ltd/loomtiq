@@ -20,7 +20,7 @@ import {
 } from './inventory-fixture';
 import { releaseNewOrder, type Wired } from './order-command-fixture';
 import { branchOf } from './order-fixture';
-import { items } from './recipe-command-fixture';
+import { items, refusalOf } from './recipe-command-fixture';
 import { home } from './recipe-fixture';
 
 const kilograms = (value: string) => ({ value, unit: 'KGM' });
@@ -101,14 +101,14 @@ export async function trackByLot(itemId: string, { inDrums = false } = {}): Prom
 export async function putDown(
   itemId: string,
   toLocationId: string,
-  line: { value: string; status?: string; lot?: object; handlingUnit?: object },
+  line: { value: string; unit?: string; status?: string; lot?: object; handlingUnit?: object },
 ): Promise<string> {
-  const { value, ...rest } = line;
+  const { value, unit = 'KGM', ...rest } = line;
   const command = openingBalanceCommand({ branchId: branchOf(home()), ports: inventoryPorts });
   const before = await stockAt(toLocationId);
   await runInInventory(command, {
     businessDate: TODAY,
-    lines: [{ itemId, variantId: null, quantity: kilograms(value), toLocationId, ...rest }],
+    lines: [{ itemId, variantId: null, quantity: { value, unit }, toLocationId, ...rest }],
   });
   const known = new Set(before.map(({ stockKeyId }) => stockKeyId));
   const added = (await stockAt(toLocationId)).find(({ stockKeyId }) => !known.has(stockKeyId));
@@ -145,4 +145,18 @@ export async function bring(
 export async function stockAt(locationId: string) {
   const { rows } = await readStock(inventoryReader(), readPorts, { locationId });
   return rows;
+}
+
+/** Inventory refuses to add to a lot when the manufacture date that is stated is not the one it has. */
+export async function expectLotDate(
+  { itemId, code, unit }: { itemId: string; code: string; unit?: string },
+  manufactureDate: string,
+): Promise<void> {
+  const placeId = await createPlace('storage', 'OPENING-1');
+  const addTo = (date: string) =>
+    putDown(itemId, placeId, { value: '1', unit, lot: { code, manufactureDate: date } });
+  expect(await refusalOf(addTo('2026-12-31'))).toMatchObject({
+    fields: [{ field: 'lines.0.lot.manufactureDate' }],
+  });
+  await addTo(manufactureDate);
 }

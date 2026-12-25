@@ -37,7 +37,7 @@ import {
   variants,
 } from './recipe-command-fixture';
 import { database, home, otherTenant } from './recipe-fixture';
-import { putDown, stockAt, trackByLot } from './stock-fixture';
+import { expectLotDate, stockAt, trackByLot } from './stock-fixture';
 
 const REPORTER_KEYS = ['production.output.save', 'inventory.production.save'];
 const YESTERDAY = '2027-01-09';
@@ -79,16 +79,8 @@ const inStore = async () =>
     .map(({ item, lot, onHand }) => `${item.code} ${lot?.code ?? '-'} ${onHand.value}`)
     .sort();
 
-/** Inventory refuses to add to a lot when the date that is stated is not the one it has. */
-async function expectLotMadeOn(manufactureDate: string) {
-  const placeId = await createPlace('storage', 'OPENING-1');
-  const addTo = (lot: object) =>
-    putDown(items.made.id, placeId, { value: '1', lot: { code: 'LOT_A', ...lot } });
-  expect(await refusalOf(addTo({ manufactureDate: '2026-12-31' }))).toMatchObject({
-    fields: [{ field: 'lines.0.lot.manufactureDate' }],
-  });
-  await addTo({ manufactureDate });
-}
+const expectLotMadeOn = (date: string) =>
+  expectLotDate({ itemId: items.made.id, code: 'LOT_A' }, date);
 
 /** Nothing came in, and the order did not start. */
 async function expectNothingPosted() {
@@ -287,23 +279,24 @@ describe('reporting the output of an order', () => {
     await expectNothingPosted();
   });
 
-  it('#1509 refuses packed pieces', async () => {
-    const packed = {
+  it('#1512 refuses pieces of an item that the order does not pack', async () => {
+    const notPacked = {
       kind: 'packed',
       itemId: items.packed.id,
       bulk: { stockKeyId: uuidv7(), quantity: kilograms('4') },
       materials: [],
       pieces: [{ toLocationId: storeId, quantity: { value: '4', unit: 'H87' } }],
     };
-    expect(await refusalOf(report(reportOf([packed])))).toMatchObject({
-      fields: [{ field: 'lines.0.kind' }],
+    expect(await refusalOf(report(reportOf([notPacked])))).toMatchObject({
+      code: 'order_output_mismatch',
+      fields: [{ field: 'lines.0.itemId' }],
     });
     await expectNothingPosted();
   });
 
   it('#1509 passes on the refusal of inventory when a lot has no code', async () => {
     expect(await refusalOf(report(reportOf([made({ lotCode: null })])))).toMatchObject({
-      fields: [{ field: 'produced.0.lot' }],
+      fields: [{ field: 'lines.0.lotCode' }],
     });
     await expectNothingPosted();
   });
