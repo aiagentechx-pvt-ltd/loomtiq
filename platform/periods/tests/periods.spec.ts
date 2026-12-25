@@ -91,6 +91,10 @@ describe('adding calendar months to a business date', () => {
     expect(addMonthsToBusinessDate('2027-08-31', 6)).toBe('2028-02-29');
   });
 
+  it('#1729 TC8 ends on 28 February twelve months after 29 February', () => {
+    expect(addMonthsToBusinessDate('2028-02-29', 12)).toBe('2029-02-28');
+  });
+
   it('#1542 TC3 keeps the day where it exists, over a year end too', () => {
     expect(addMonthsToBusinessDate('2026-01-15', 1)).toBe('2026-02-15');
     expect(addMonthsToBusinessDate('2026-01-15', 12)).toBe('2027-01-15');
