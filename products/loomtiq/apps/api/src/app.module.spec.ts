@@ -1,6 +1,8 @@
 import { Logger, type DynamicModule } from '@nestjs/common';
+import { rmSync } from 'node:fs';
 import { AppModule, EMPLOYMENT_EXIT_WORKER } from './app.module';
 import { loadEnv } from './env';
+import { apparelEditionAt, editedApparelPack } from './modules/edited-pack-support';
 import { TracingShutdown } from './observability/tracing-shutdown';
 import { INTEGRATION_DISPATCH_WORKER, STOCK_CHECK_WORKER } from './system/integration-providers';
 import { OUTBOX_PRUNE_WORKER } from './system/outbox-prune-providers';
@@ -50,6 +52,21 @@ describe('AppModule background workers', () => {
     );
     expect(on).toContain(SESSION_END_WORKER);
     expect(off).not.toContain(SESSION_END_WORKER);
+  });
+});
+
+describe('AppModule edition', () => {
+  it('#1442 TC8 reads the pack of the edition it is given, and the apparel pack without one', () => {
+    const packRoot = editedApparelPack([
+      { file: 'inventory/allocation-policy.json', was: '{', now: 'not json {' },
+    ]);
+    try {
+      const edition = apparelEditionAt(packRoot);
+      expect(() => AppModule.register(loadEnv(settings), { edition })).toThrow(packRoot);
+      expect(() => AppModule.register(loadEnv(settings))).not.toThrow();
+    } finally {
+      rmSync(packRoot, { recursive: true, force: true });
+    }
   });
 });
 

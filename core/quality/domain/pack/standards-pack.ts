@@ -30,6 +30,8 @@ const characteristicSchema = z.object({
   /** A unit code of the unit table, as the contract's characteristic has it (`MTR`, `INH`). */
   unit: quantitySchema.shape.unit,
   required: z.boolean(),
+  /** The inventory attribute this characteristic's measurement is written to. */
+  attributeCode: packCodeSchema.optional(),
 });
 
 const measureSchema = z.object({
@@ -68,6 +70,28 @@ function addRepeatedCodeIssues(
       });
     }
     seenCodes.add(repeatCode);
+  });
+}
+
+/** Inventory refuses a command that names an attribute twice, so two links to one would stop every decision. */
+function addRepeatedAttributeIssues(
+  standard: PackStandard,
+  index: number,
+  ctx: z.RefinementCtx,
+): void {
+  const linkedCodes = new Set<string>();
+  standard.characteristics.forEach(({ attributeCode }, characteristicIndex) => {
+    if (attributeCode === undefined) {
+      return;
+    }
+    if (linkedCodes.has(attributeCode)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['standards', index, 'characteristics', characteristicIndex, 'attributeCode'],
+        message: `Standard "${standard.code}" links attribute "${attributeCode}" to more than one characteristic.`,
+      });
+    }
+    linkedCodes.add(attributeCode);
   });
 }
 
@@ -174,6 +198,7 @@ export const standardsPackSchema = z
         ['standards', index, 'measures'],
         ctx,
       );
+      addRepeatedAttributeIssues(standard, index, ctx);
       addParameterIssue(standard, index, ctx);
       addCharacteristicLimitsIssues(standard, index, ctx);
     });

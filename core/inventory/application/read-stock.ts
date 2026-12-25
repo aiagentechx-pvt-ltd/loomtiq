@@ -23,6 +23,7 @@ import {
   pageStockKeyIds,
   type StockLineRow,
 } from '../infra/stock-queries';
+import { presentIds } from './present-ids';
 import {
   parseQuery,
   readInScope,
@@ -132,10 +133,6 @@ function toStockLine(input: {
     handlingUnit: handlingUnitOf(input.row, input.unitAttributes),
     lastMovementAt: input.lastMovementAt.toISOString(),
   });
-}
-
-function presentIds(ids: readonly (string | null)[]): string[] {
-  return [...new Set(ids.flatMap((id) => (id === null ? [] : [id])))];
 }
 
 /** A stock line with the branch its stock key belongs to. */

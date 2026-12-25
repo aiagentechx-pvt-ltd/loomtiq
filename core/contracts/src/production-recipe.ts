@@ -94,16 +94,21 @@ const lineInput = {
   linkRule: z.enum(recipeLinkRules).nullable().default(null),
 };
 
-const isLinkCompleteOrAbsent = (line: {
-  linkAttributeKey: string | null;
-  linkRule: string | null;
-}) => (line.linkAttributeKey === null) === (line.linkRule === null);
-const linkIncomplete = { message: recipeMessages.linkIncomplete, path: ['linkRule'] };
+type LinkInput = Record<'linkAttributeKey' | 'linkRule', string | null>;
+
+/** Refused at the field that is empty, so the screen marks the one to fill. */
+function refuseHalfLink({ linkAttributeKey, linkRule }: LinkInput, context: z.RefinementCtx) {
+  if ((linkAttributeKey === null) === (linkRule === null)) {
+    return;
+  }
+  const path = [linkRule === null ? 'linkRule' : 'linkAttributeKey'];
+  context.addIssue({ code: 'custom', message: recipeMessages.linkIncomplete, path });
+}
 
 /** Strict: a figure of the other basis is refused, not dropped. */
 const quantityLineSchema = z
   .strictObject({ ...lineInput, quantity: positiveQuantity })
-  .refine(isLinkCompleteOrAbsent, linkIncomplete);
+  .superRefine(refuseHalfLink);
 
 const percentageLineSchema = z
   .strictObject({
@@ -112,7 +117,7 @@ const percentageLineSchema = z
     /** Takes the rounding difference when the version is scaled; else the largest line does (ADR-0039 D3). */
     balance: z.boolean().default(false),
   })
-  .refine(isLinkCompleteOrAbsent, linkIncomplete);
+  .superRefine(refuseHalfLink);
 
 type PercentageLine = z.infer<typeof percentageLineSchema>;
 
@@ -178,8 +183,9 @@ const saveFields = {
   ]),
 };
 
+/** Strict, as the lines are: the batch of the other basis is refused, not dropped. */
 export const saveRecipeVersionCommandSchema = z.discriminatedUnion('basis', [
-  z.object({
+  z.strictObject({
     ...saveFields,
     basis: z.literal('by_quantity'),
     /** The batch the quantities are stated for, such as 1 piece or 1,000 kg. */
@@ -187,7 +193,7 @@ export const saveRecipeVersionCommandSchema = z.discriminatedUnion('basis', [
     lines: linesOf(quantityLineSchema),
     outputs: outputsOf(z.object({ ...outputInput, expected: expectedOutputSchema })),
   }),
-  z.object({
+  z.strictObject({
     ...saveFields,
     basis: z.literal('by_percentage'),
     batchUnit: unitCode,

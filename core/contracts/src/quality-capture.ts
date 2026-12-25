@@ -168,6 +168,8 @@ export const inspectionRunSchema = z.object({
     label: z.string(),
     unitLabel: z.string(),
     minimumUnits: z.number().int().min(1),
+    /** How the standard is scored, so a client can choose its capture screen. Absent from an older server. */
+    scoringMethodKey: code.optional(),
   }),
   units: z.array(inspectionUnitViewSchema),
   /** Null until the lot is finished. */
