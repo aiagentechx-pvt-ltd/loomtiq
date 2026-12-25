@@ -420,6 +420,7 @@ export const en = {
   'nav.processing.lots': 'Processing lots',
   'nav.inventory': 'Inventory',
   'nav.inventory.stock': 'Stock explorer',
+  'nav.inventory.stockHealth': 'Stock health',
   'nav.inventory.home': 'Storekeeper home',
   'nav.inventory.quality': 'Quality master',
   'nav.inventory.itemQuality': 'Item quality configuration',
