@@ -30,7 +30,7 @@ export interface MasterDataWriteDeps extends MasterDataCaller {
   readonly isActiveUnit: (tx: AppDatabase, unitId: string) => Promise<boolean>;
   /** Host registers each module's copy listener. Absent means none. */
   readonly listeners?: ItemChangeListeners;
-  /** The pack's attributes and classes. A save that sends an attribute value needs them. */
+  /** The pack's attributes and classes. A save that sends an attribute value or sets a class needs them. */
   readonly definitions?: ItemDefinitionTopics;
 }
 

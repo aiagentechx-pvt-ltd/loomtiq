@@ -77,6 +77,7 @@ function createItemCommand(
           { field: 'base_decimals', after: record.baseDecimals },
           { field: 'round_mode', after: record.roundMode },
           { field: 'active', after: record.active },
+          // Undefined writes no entry, so an item without a class reads as it did before classes.
           { field: 'item_class', after: record.itemClass ?? undefined },
           ...attributeAuditFields(input.attributes, { after: record.attributes }),
         ],
@@ -101,6 +102,7 @@ function updateItemCommand(
       if (!existing) {
         return 'conflict';
       }
+      // Absent keeps the class and null removes it, so `??` would be wrong here.
       const { itemClass = existing.itemClass } = input;
       const classChanged = itemClass !== existing.itemClass;
       if (classChanged) {

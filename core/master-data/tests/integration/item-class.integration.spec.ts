@@ -1,7 +1,5 @@
 import type { AttributeInput } from '@loomtiq/contracts';
-import { uuidv7 } from '@loomtiq/db';
-import { createItem, updateItem, type ItemDefinitionTopics } from '../../index';
-import { insertVariant } from '../../infra/item-repository';
+import { createItem, createItemVariant, updateItem, type ItemDefinitionTopics } from '../../index';
 import { attributeValue } from '../../infra/schema';
 import { definition, newItem, refusedFields, sent } from './attribute-fixtures';
 import { admin, countItems, database, historyFor, scoped, write } from './helpers';
@@ -51,21 +49,6 @@ function update(
 
 function countValues() {
   return scoped(admin(), (tx) => tx.$count(attributeValue));
-}
-
-async function storeVariant(itemId: string, code: string): Promise<void> {
-  const { tenantId, id: actorId } = admin();
-  await scoped(admin(), (tx) =>
-    insertVariant(tx, {
-      id: uuidv7(),
-      itemId,
-      code,
-      label: code,
-      sku: null,
-      gtin: null,
-      stamp: { tenantId, actorId, at: new Date(), version: 1 },
-    }),
-  );
 }
 
 describe('item class', () => {
@@ -123,7 +106,7 @@ describe('item class', () => {
 
   it('#1459 TC3 refuses a class whose variant attribute an active variant lacks', async () => {
     const created = await create(null);
-    await storeVariant(created.data.id, 'S');
+    await createItemVariant(write(), { itemId: created.data.id, code: 'S', label: 'Small' });
 
     expect(await refusedFields(update(created.data.id, { itemClass: 'class_c' }))).toEqual([
       {
