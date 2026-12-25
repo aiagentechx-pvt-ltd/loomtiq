@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, exists, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
 import {
   ADJUST_ACTION,
@@ -6,19 +6,93 @@ import {
   RELEASE_ACTION,
   RELEASE_ACTIONS,
   type RequestToDecide,
+  WAITING_STATES,
 } from './disposition-repository';
 import { dispositionLine } from './result-schema';
-import { disposition, inspectionRequest } from './schema';
+import {
+  disposition,
+  GOODS_RECEIPT_SOURCE,
+  inspectionRequest,
+  inspectionRequestStockKey,
+  PRODUCTION_OUTPUT_SOURCE,
+} from './schema';
 
-type RequestToRelease = Pick<RequestToDecide, 'branchId' | 'itemId' | 'lotCode'>;
+/**
+ * The requests of the branch for the same lot: the same item, variant and lot code. A request may
+ * leave the variant out, so one without a variant may be for any of them.
+ */
+function isSameLot({ branchId, itemId, variantId, lotCode }: RequestToDecide) {
+  return and(
+    eq(inspectionRequest.branchId, branchId),
+    eq(inspectionRequest.itemId, itemId),
+    variantId === null
+      ? undefined
+      : or(isNull(inspectionRequest.variantId), eq(inspectionRequest.variantId, variantId)),
+    eq(inspectionRequest.lotCode, lotCode),
+  );
+}
 
-/** Newest first. The id breaks a tie, and never `decided_on`, which is a business date. */
-const NEWEST_DECISION_FIRST = [desc(disposition.createdAt), desc(disposition.id)];
+/**
+ * Locks every open request, this one included, on the same lot or on one of its stock keys, in id
+ * order. Two decisions on one lot then run one after the other, and the second sees the first.
+ */
+export async function lockOpenRequestsOfStock(
+  tx: AppDatabase,
+  request: RequestToDecide,
+): Promise<void> {
+  const stockKeyIds = request.stockKeys.map((key) => key.stockKeyId);
+  if (request.stockKeyId !== null) {
+    stockKeyIds.push(request.stockKeyId);
+  }
+  // Not the left join of `openRequestOnKeys`: `for update` cannot lock the optional side of a join.
+  const unitOnKeys = tx
+    .select({ id: inspectionRequestStockKey.id })
+    .from(inspectionRequestStockKey)
+    .where(
+      and(
+        eq(inspectionRequestStockKey.tenantId, inspectionRequest.tenantId),
+        eq(inspectionRequestStockKey.requestId, inspectionRequest.id),
+        isOneOfKeys(inspectionRequestStockKey.stockKeyId, stockKeyIds),
+      ),
+    );
+  await tx
+    .select({ id: inspectionRequest.id })
+    .from(inspectionRequest)
+    .where(
+      and(
+        eq(inspectionRequest.branchId, request.branchId),
+        inArray(inspectionRequest.state, [...WAITING_STATES]),
+        or(
+          isSameLot(request),
+          isOneOfKeys(inspectionRequest.stockKeyId, stockKeyIds),
+          exists(unitOnKeys),
+        ),
+      ),
+    )
+    .orderBy(asc(inspectionRequest.id))
+    .for('update');
+}
 
-/** By item and lot code, because a lot that moved has another stock key. */
-async function isLotAwaitingRetest(tx: AppDatabase, request: RequestToRelease): Promise<boolean> {
+/**
+ * By id, which is made once the decision holds its locks. `created_at` is the instant the command
+ * started, so it is out of order when a decision waited for another one.
+ */
+const NEWEST_DECISION_FIRST = desc(disposition.id);
+
+/**
+ * The adjustment the lot still waits for, or null. By item, variant and lot code, because a lot that
+ * moved has another stock key. Only lots of production output count: a received lot with the same code
+ * is another lot.
+ */
+async function findOpenAdjustmentOfLot(
+  tx: AppDatabase,
+  request: RequestToDecide,
+): Promise<string | null> {
+  if (request.source === GOODS_RECEIPT_SOURCE) {
+    return null;
+  }
   const [last] = await tx
-    .select({ action: disposition.action })
+    .select({ id: disposition.id, action: disposition.action })
     .from(disposition)
     .innerJoin(
       inspectionRequest,
@@ -29,29 +103,28 @@ async function isLotAwaitingRetest(tx: AppDatabase, request: RequestToRelease): 
     )
     .where(
       and(
-        eq(inspectionRequest.branchId, request.branchId),
-        eq(inspectionRequest.itemId, request.itemId),
-        eq(inspectionRequest.lotCode, request.lotCode),
+        isSameLot(request),
+        eq(inspectionRequest.source, PRODUCTION_OUTPUT_SOURCE),
         inArray(disposition.action, [ADJUST_ACTION, ...RELEASE_ACTIONS]),
       ),
     )
-    .orderBy(...NEWEST_DECISION_FIRST)
+    .orderBy(NEWEST_DECISION_FIRST)
     .limit(1);
-  return last?.action === ADJUST_ACTION;
+  return last?.action === ADJUST_ACTION ? last.id : null;
 }
 
-/** By stock key, because a request may give the same stock another lot code. */
-async function isAnyKeyAwaitingRetest(
+/** The adjustments these stock keys still wait for: a request may give the same stock another lot code. */
+async function findOpenAdjustmentsOfKeys(
   tx: AppDatabase,
-  request: RequestToRelease,
+  branchId: string,
   stockKeyIds: readonly string[],
-): Promise<boolean> {
+): Promise<string[]> {
   if (stockKeyIds.length === 0) {
-    return false;
+    return [];
   }
   const stockKey = sql`lower(${dispositionLine.stockKeyId})`;
   const lastPerKey = await tx
-    .selectDistinctOn([stockKey], { action: dispositionLine.action })
+    .selectDistinctOn([stockKey], { id: disposition.id, action: dispositionLine.action })
     .from(dispositionLine)
     .innerJoin(
       disposition,
@@ -62,27 +135,38 @@ async function isAnyKeyAwaitingRetest(
     )
     .where(
       and(
-        eq(disposition.branchId, request.branchId),
+        eq(disposition.branchId, branchId),
         isOneOfKeys(dispositionLine.stockKeyId, stockKeyIds),
         inArray(dispositionLine.action, [ADJUST_ACTION, RELEASE_ACTION]),
       ),
     )
-    .orderBy(stockKey, ...NEWEST_DECISION_FIRST);
-  return lastPerKey.some((last) => last.action === ADJUST_ACTION);
+    .orderBy(stockKey, NEWEST_DECISION_FIRST);
+  return lastPerKey.filter((last) => last.action === ADJUST_ACTION).map((last) => last.id);
+}
+
+/** What a decision wants to release, and the request's own lot result. */
+export interface ReleaseToCheck {
+  readonly stockKeyIds: readonly string[];
+  readonly lotResultId: string | null;
 }
 
 /**
- * True when the lot, or one of these stock keys, was held for an adjustment and not released since.
- * Only a release ends the wait: it needed a new inspection, while a rejection may have covered
- * another part of the lot, or another lot on the same key.
+ * True when the lot, or one of the released stock keys, was held for an adjustment, was not released
+ * since, and the request has no lot result from after it. Only a release ends the wait for the other
+ * requests: a rejection may have covered another part of the lot, or another lot on the same key.
+ *
+ * Ids are compared, not times: both a result and a decision get theirs while they hold the request.
  */
 export async function awaitsRetest(
   tx: AppDatabase,
-  request: RequestToRelease,
-  stockKeyIds: readonly string[],
+  request: RequestToDecide,
+  release: ReleaseToCheck,
 ): Promise<boolean> {
-  return (
-    (await isLotAwaitingRetest(tx, request)) ||
-    (await isAnyKeyAwaitingRetest(tx, request, stockKeyIds))
+  const { stockKeyIds, lotResultId } = release;
+  const ofLot = await findOpenAdjustmentOfLot(tx, request);
+  const ofKeys = await findOpenAdjustmentsOfKeys(tx, request.branchId, stockKeyIds);
+  const openAdjustmentIds = ofLot === null ? ofKeys : [ofLot, ...ofKeys];
+  return openAdjustmentIds.some(
+    (adjustmentId) => lotResultId === null || lotResultId < adjustmentId,
   );
 }

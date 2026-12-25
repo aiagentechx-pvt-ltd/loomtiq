@@ -41,6 +41,7 @@ export interface RequestToDecide {
   readonly version: number;
   readonly state: string;
   readonly itemId: string;
+  readonly variantId: string | null;
   readonly stockKeyId: string | null;
   readonly lotCode: string;
   readonly lotValue: string;
@@ -72,6 +73,7 @@ const REQUEST_TO_DECIDE_COLUMNS = {
   version: inspectionRequest.version,
   state: inspectionRequest.state,
   itemId: inspectionRequest.itemId,
+  variantId: inspectionRequest.variantId,
   stockKeyId: inspectionRequest.stockKeyId,
   lotCode: inspectionRequest.lotCode,
   lotValue: inspectionRequest.lotValue,
@@ -105,7 +107,7 @@ export async function findRequestToDecide(
   return { ...found, stockKeys: await findStockKeysOfRequest(tx, found.id) };
 }
 
-/** The requests (the caller holds their locks) of a receipt, with their stock keys, in one pair of statements. */
+/** These requests with their stock keys, in one pair of statements. It locks nothing. */
 export async function findRequestsToDecide(
   tx: AppDatabase,
   request: { requestIds: readonly string[]; branchId: string },
@@ -130,7 +132,8 @@ export async function findRequestsToDecide(
     rows.map((row) => [row.id, { ...row, stockKeys: keysByRequest.get(row.id) ?? [] }]),
   );
   return request.requestIds.flatMap((requestId) => {
-    const found = byId.get(requestId);
+    // The same id in another letter case is the same request, and PostgreSQL answers in lower case.
+    const found = byId.get(requestId.toLowerCase());
     return found ? [found] : [];
   });
 }

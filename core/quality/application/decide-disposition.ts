@@ -19,12 +19,17 @@ import {
   type CommandSession,
 } from '@loomtiq/write';
 import { dispositionSave } from '../domain/permissions';
-import { awaitsRetest } from '../infra/adjusted-lot-queries';
+import {
+  awaitsRetest,
+  lockOpenRequestsOfStock,
+  type ReleaseToCheck,
+} from '../infra/adjusted-lot-queries';
 import { findRequestVerdicts } from '../infra/inspection-queries';
 import { findReceiptResult, receiptOf } from '../infra/receipt-result-repository';
-import { PRODUCTION_OUTPUT_SOURCE } from '../infra/schema';
+import { GOODS_RECEIPT_SOURCE, PRODUCTION_OUTPUT_SOURCE } from '../infra/schema';
 import {
   ADJUST_ACTION,
+  findRequestsToDecide,
   findRequestToDecide,
   insertDisposition,
   insertDispositionLines,
@@ -94,7 +99,24 @@ function loadDecidable(found: RequestToDecide | null, input: DecideDispositionIn
   return found;
 }
 
+/**
+ * Makes this decision wait for another one on the same lot, before it takes the request's own lock:
+ * taking the locks in two steps could deadlock. A received lot takes only its own lock: an adjustment
+ * on its stock key locks that row too, so those two still run one after the other.
+ */
+async function waitForDecisionsOnLot(
+  tx: AppDatabase,
+  branchId: string,
+  requestId: string,
+): Promise<void> {
+  const [request] = await findRequestsToDecide(tx, { requestIds: [requestId], branchId });
+  if (request !== undefined && request.source !== GOODS_RECEIPT_SOURCE) {
+    await lockOpenRequestsOfStock(tx, request);
+  }
+}
+
 async function loadRequest(tx: AppDatabase, branchId: string, input: DecideDispositionInput) {
+  await waitForDecisionsOnLot(tx, branchId, input.requestId);
   return loadDecidable(
     await findRequestToDecide(tx, { requestId: input.requestId, branchId }),
     input,
@@ -188,19 +210,19 @@ async function assertReleasable(
   if (released.some((line) => failedKeys.has(line.stockKeyId))) {
     throw new DecisionRefusal(qualityDecisionErrors.unitResultFailed, 'action');
   }
-  if (!verdicts.lotJudged) {
-    await refuseAdjustedStock(tx, request, released);
-  }
+  await refuseAdjustedStock(tx, request, {
+    stockKeyIds: released.map((line) => line.stockKeyId),
+    lotResultId: verdicts.lotResultId,
+  });
 }
 
 /** Stock that was held for an adjustment needs a new result: releasing it untested is a concession. */
 async function refuseAdjustedStock(
   tx: AppDatabase,
   request: RequestToDecide,
-  released: readonly PlannedStock[],
+  release: ReleaseToCheck,
 ): Promise<void> {
-  const stockKeyIds = released.map((line) => line.stockKeyId);
-  if (await awaitsRetest(tx, request, stockKeyIds)) {
+  if (await awaitsRetest(tx, request, release)) {
     refuseField('action', `${INSPECT_ADJUSTED_STOCK_MESSAGE} (${request.lotCode})`);
   }
 }
