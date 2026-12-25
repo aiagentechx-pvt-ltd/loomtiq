@@ -179,6 +179,7 @@ export function useInspectionHost(
     printerSender?: PrinterSender;
     poolMax?: number;
     integrationFileRoot?: string;
+    apparelPackRoot?: string;
   } = {},
 ) {
   let app: INestApplication;

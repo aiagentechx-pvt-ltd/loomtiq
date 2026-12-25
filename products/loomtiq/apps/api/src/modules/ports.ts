@@ -35,7 +35,6 @@ import { companyIdOfBranch, readBranch, type OrgCaller } from '@loomtiq/org';
 import {
   goodsReceiptSave,
   readExpectedReceiptsByIds,
-  readPackageWeightFindings,
   type PackageAttributeProblem,
   type PackageType,
   type PackageWeightRules,
@@ -70,7 +69,9 @@ import {
   type ResolvedStockStates,
 } from './pack-source';
 import { loadPlaceZoneLabels } from './place-zone-labels';
+import { measuredAttributesPort } from './measured-attributes';
 import { labellingPorts, type LabellingHostInput } from './labelling-ports';
+import { receivingFindingsPort } from './receiving-findings';
 import { shippingPorts } from './shipping-ports';
 import { readEntryDecimals, readEntryDecimalsOrUnitList } from './unit-ports';
 import type { FloorPushEvent } from '../push/floor-push';
@@ -409,17 +410,9 @@ function qualityPorts(
         call.command,
       ),
     lookupStockPlaces: readStockKeyPlaces,
+    recordMeasuredAttributes: measuredAttributesPort(inventory),
     companyOfBranch: companyIdOfBranch,
-    receivingFindings: async (tx, source) => {
-      if (source.module !== 'purchasing' || source.type !== 'goods_receipt') {
-        return [];
-      }
-      return readPackageWeightFindings(
-        tx,
-        { goodsReceiptId: source.id, goodsReceiptLineId: source.lineId },
-        packageWeightRules?.reasons ?? [],
-      );
-    },
+    receivingFindings: receivingFindingsPort(packageWeightRules),
   };
 }
 
