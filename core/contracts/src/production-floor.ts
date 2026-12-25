@@ -110,7 +110,7 @@ export const dispenseCommandSchema = z.object({
   quantity: positiveQuantity,
 });
 
-/** The next dispensing, or finishing the line, is judged against the new limit (ADR-0039 D5). */
+/** The next dispensing, or finishing the line, is judged against the new limit. It replaces the last one of the same side only (ADR-0039 D5). */
 export const acceptDeviationCommandSchema = z.object({
   ...commandIdEnvelope,
   orderLineId: id,
@@ -176,7 +176,7 @@ const stockLineCount = (line: z.infer<typeof outputLineSchema>) =>
   line.kind === 'made' ? 1 : 2 + line.materials.length;
 
 /**
- * Posts one stock movement for the made lines and one for each bulk lot that was packed, because
+ * Posts one stock movement for the made lines and one for each packed item and bulk lot, because
  * whatever one movement consumes counts as an input of everything it brings in (ADR-0028 D8).
  */
 export const reportOutputCommandSchema = z.object({
@@ -207,8 +207,8 @@ export const returnLeftoverCommandSchema = z.object({
 
 /** Undoes one stock movement of the order with a second one; the first stays as it was. */
 export const reverseOrderPostingCommandSchema = z
-  .object({ ...commandEnvelope, orderId: id, movementId: id, reason })
-  /** The reason is the note of the movement. */
+  .strictObject({ ...commandEnvelope, orderId: id, movementId: id, reason })
+  /** The reason becomes the note of the movement, so a second one is refused. */
   .omit({ note: true });
 
 /** The order after the command, and every movement it posted, in order. */

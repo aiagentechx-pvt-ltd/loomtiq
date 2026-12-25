@@ -172,6 +172,12 @@ describe('correct what was posted on an order', () => {
     ).toEqual(['reason']);
   });
 
+  it('#1488 refuses a note beside the reason of a reversal', () => {
+    expect(refusedPaths(reverseOrderPostingCommandSchema, { ...reversal, note: 'More' })).toEqual([
+      '',
+    ]);
+  });
+
   it.each([
     ['no order line', { orderLineId: undefined }, 'orderLineId'],
     ['a quantity without its unit', { quantity: { value: '163' } }, 'quantity.unit'],
