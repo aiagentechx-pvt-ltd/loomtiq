@@ -25,7 +25,7 @@ import { issueForDispensing, type StockToIssue } from './issue-for-dispensing';
 import { judgedLineOf, refusedFieldOf } from './judged-line';
 import { auditedDispensing } from './order-audit';
 import type { ProductionPorts, StockRecord } from './ports';
-import { ProductionRefusal, refuseField, requirePort } from './refusal';
+import { ProductionRefusal, refuseField, requirePort, showRefusalAt } from './refusal';
 import { stockForLine } from './stock-for-line';
 import { startOrder } from './start-order';
 
@@ -37,6 +37,17 @@ interface DispenseOptions {
 }
 
 type DispenseSession = CommandSession<DispenseCommand>;
+
+/** How inventory's commands name the stock they take. */
+const INVENTORY_STOCK_FIELD = /^(lines|consumed|movedKeys)\b/;
+
+/** Where the dispensing has what inventory refused: how much, or else which stock. */
+function requestField(field: string): string {
+  if (!INVENTORY_STOCK_FIELD.test(field)) {
+    return field;
+  }
+  return /\.quantity\b/.test(field) ? QUANTITY_FIELD : STOCK_FIELD;
+}
 
 /** The order and its line, both held, when they still take a dispensing. The request is held too, because stock is posted. */
 async function takeLineToDispense(
@@ -141,7 +152,9 @@ export function dispenseCommand(
       const quantity = baseQuantityFor(input.quantity, line, QUANTITY_FIELD);
       const dispensed = await judgeTotal(session, options, { line, stock, quantity });
       const taken = { order, request, line, stock, quantity };
-      const posted = await issueAndConsume(session, options, taken);
+      const posted = await issueAndConsume(session, options, taken).catch((error: unknown) =>
+        showRefusalAt(error, requestField),
+      );
       const rows = await insertDispensings(tx, stamp, [
         {
           line,

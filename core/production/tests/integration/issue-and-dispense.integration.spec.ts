@@ -214,15 +214,15 @@ describe('dispensing loose stock that is still in the store', () => {
     await expectNothingPosted();
   });
 
-  it('#1505 TC4 takes back the issue against the request when the store has no more', async () => {
+  it('#1929 TC1 shows at the quantity that the store has no more, and takes back the issue against the request', async () => {
     const { take } = await orderWithStockInStore({ value: '100', isHeld: true });
     expect(await refusalOf(dispense(take('100.5')))).toMatchObject({
-      fields: [{ field: 'lines.0.quantity' }],
+      fields: [{ field: 'quantity' }],
     });
     await expectNothingPosted('100');
   });
 
-  it('#1505 TC4 refuses stock at a place that nothing is issued from', async () => {
+  it('#1929 TC3 shows at the stock that nothing is issued from its place', async () => {
     const { take } = await orderWithStockInStore();
     const otherLineId = await createPlace('production', 'LINE-2');
     const elsewhere = await putDown(items.binder.id, otherLineId, {
@@ -231,6 +231,7 @@ describe('dispensing loose stock that is still in the store', () => {
     });
     expect(await refusalOf(dispense(take('10', { stockKeyId: elsewhere })))).toMatchObject({
       code: 'WRITE-001',
+      fields: [{ field: 'stockKeyId' }],
     });
     expect(await onHandAt(otherLineId)).toEqual(['50']);
     await expectNothingPosted();
@@ -265,7 +266,7 @@ describe('dispensing loose stock that is still in the store', () => {
     const { orderId, take } = await orderWithStockInStore({ value: '610', isHeld: true });
     const orderLineId = await addExtraLine(orderId);
     expect(await refusalOf(dispense(take('25', { orderLineId })))).toMatchObject({
-      fields: [{ field: 'lines.0.quantity' }],
+      fields: [{ field: 'quantity' }],
     });
     await expectNothingPosted('610');
   });
@@ -387,7 +388,7 @@ describe('dispensing from a drum that is still in the store', () => {
   it('#1505 TC4 leaves the drum in the store when it holds less than was dispensed', async () => {
     const { take } = await orderWithStockInStore({ value: '200', drum: 'DRUM-1' });
     expect(await refusalOf(dispense(take('200.5')))).toMatchObject({
-      fields: [{ field: 'consumed.0.quantity' }],
+      fields: [{ field: 'quantity' }],
     });
     await expectNothingPosted('200');
   });
