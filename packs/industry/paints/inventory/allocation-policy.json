@@ -3,10 +3,10 @@
   "policies": [
     {
       "id": "paints_default",
-      "version": 1,
+      "version": 2,
       "messageKey": "pack.paints.allocationPolicy.paints_default",
       "consistency": "none",
-      "order": ["first_in"]
+      "order": ["first_expired", "first_in"]
     }
   ]
 }
