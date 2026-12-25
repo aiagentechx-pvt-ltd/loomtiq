@@ -3,14 +3,15 @@ import { asUser, useTestDatabase, type SeededUser } from '@loomtiq/testing';
 import { deriveCommandId } from '@loomtiq/write';
 import {
   applyItemChange,
-  readHeldStockOfLot,
+  changeStatusCommand,
   readItemsToInspect,
+  readStockAwaitingInspection,
   receiveStockCommand,
   scrapCommand,
   setInspectionRequiredCommand,
   setTrackingDimensionsCommand,
   unpackCommand,
-  type HeldStockOfLot,
+  type StockAwaitingInspection,
 } from '../../index';
 import { DAY, factoryAt, nar, receiveAt } from './handling-unit-fixtures';
 import {
@@ -45,7 +46,14 @@ async function lotItem() {
     expiryRequired: false,
     handlingUnitTracked: true,
   });
-  return { itemId: item.id, variantId: variant.id, baseUnitId: item.baseUnitId };
+  const addVariant = async (code: string) => {
+    const added = sampleVariant(item.id, { code });
+    await asUser(database, clerk(), (tx) =>
+      applyItemChange({ tx, tenantId: clerk().tenantId, change: { item, variant: added } }),
+    );
+    return added.id;
+  };
+  return { itemId: item.id, variantId: variant.id, baseUnitId: item.baseUnitId, addVariant };
 }
 
 function setInspectionRequired(itemId: string, inspectionRequired: boolean) {
@@ -83,15 +91,13 @@ async function receiveBox(box: Box, onBranch: 0 | 1 = 0): Promise<string> {
   return received.lines[0]?.toStockKeyId ?? '';
 }
 
-const heldStockOf = (itemId: string, user: SeededUser = clerk()) =>
-  asUser(database, user, (tx) =>
-    readHeldStockOfLot(tx, {
-      branchId: branchId(),
-      itemId,
-      variantId: null,
-      lotCode: LOT_CODE,
-    }),
-  );
+type WantedLots = Parameters<typeof readStockAwaitingInspection>[1]['lots'];
+
+const awaitingStockOfLots = (lots: WantedLots, user: SeededUser = clerk()) =>
+  asUser(database, user, (tx) => readStockAwaitingInspection(tx, { branchId: branchId(), lots }));
+
+const awaitingStockOfLot = (itemId: string, user?: SeededUser) =>
+  awaitingStockOfLots([{ itemId, variantId: null, lotCode: LOT_CODE }], user);
 
 describe('what a report of output must know of its items and lots', () => {
   beforeEach(async () => {
@@ -126,17 +132,18 @@ describe('what a report of output must know of its items and lots', () => {
       new Set(['inventory.unpack.save']),
     );
 
-    const held = await heldStockOf(itemId);
+    const awaiting = await awaitingStockOfLot(itemId);
 
-    expect(held).toHaveLength(2);
-    expect(held).toEqual(
+    expect(awaiting).toHaveLength(2);
+    const lot = { itemId, variantId: null, lotCode: LOT_CODE, baseUnitId };
+    expect(awaiting).toEqual(
       expect.arrayContaining([
-        { stockKeyId: boxedKeyId, handlingUnitCode: 'BOX-1', onHand: '7.000000', baseUnitId },
+        { ...lot, stockKeyId: boxedKeyId, handlingUnitCode: 'BOX-1', onHand: '7.000000' },
         {
+          ...lot,
           stockKeyId: unpacked.lines[0]?.toStockKeyId,
           handlingUnitCode: null,
           onHand: '3.000000',
-          baseUnitId,
         },
       ]),
     );
@@ -159,29 +166,35 @@ describe('what a report of output must know of its items and lots', () => {
       lines: [{ stockKeyId: emptiedKeyId, quantity: nar('10') }],
     });
 
-    const held = await heldStockOf(itemId);
+    const awaiting = await awaitingStockOfLot(itemId);
 
-    expect(held.map(({ stockKeyId }) => stockKeyId)).toEqual([heldKeyId]);
+    expect(awaiting.map(({ stockKeyId }) => stockKeyId)).toEqual([heldKeyId]);
   });
 
-  it('#1868 TC3 gives the held stock of a variant when that variant is asked', async () => {
-    const { itemId, variantId } = await lotItem();
+  it('#1868 TC3, #1873 TC3 tells the variants of an item that share a lot code apart', async () => {
+    const { itemId, variantId, addVariant } = await lotItem();
+    const otherVariantId = await addVariant('other');
     const toLocationId = await seedLocation('storage');
-    await receiveBox({ itemId, toLocationId, boxCode: 'BOX-1' });
+    const lot = { itemId, lotCode: LOT_CODE };
+    const plainKeyId = await receiveBox({ itemId, toLocationId, boxCode: 'BOX-1' });
     const variantKeyId = await receiveBox({ itemId, toLocationId, boxCode: 'BOX-2', variantId });
+    await receiveBox({ itemId, toLocationId, boxCode: 'BOX-3', variantId: otherVariantId });
 
-    const held = await asUser(database, clerk(), (tx) =>
-      readHeldStockOfLot(tx, { branchId: branchId(), itemId, variantId, lotCode: LOT_CODE }),
-    );
+    const awaitingOne = await awaitingStockOfLots([{ ...lot, variantId }]);
+    const awaitingTwo = await awaitingStockOfLots([
+      { ...lot, variantId: null },
+      { ...lot, variantId },
+    ]);
 
-    expect(held.map(({ stockKeyId }) => stockKeyId)).toEqual([variantKeyId]);
+    expect(awaitingOne.map(({ stockKeyId }) => stockKeyId)).toEqual([variantKeyId]);
+    expect(awaitingTwo.map(({ stockKeyId }) => stockKeyId)).toEqual([plainKeyId, variantKeyId]);
   });
 
   it('#1868 TC4 gives the stock that the same transaction has just posted', async () => {
     const { itemId } = await lotItem();
     const toLocationId = await seedLocation('storage');
     const commandId = uuidv7();
-    let held: readonly HeldStockOfLot[] = [];
+    let awaiting: readonly StockAwaitingInspection[] = [];
 
     await runTogether(commandId, async (session) => {
       await session.executeNested(receiveStockCommand(factoryAt()), {
@@ -190,15 +203,13 @@ describe('what a report of output must know of its items and lots', () => {
         sourceDocument: null,
         lines: [boxLine({ itemId, toLocationId, boxCode: 'BOX-1' })],
       });
-      held = await readHeldStockOfLot(session.tx, {
+      awaiting = await readStockAwaitingInspection(session.tx, {
         branchId: branchId(),
-        itemId,
-        variantId: null,
-        lotCode: LOT_CODE,
+        lots: [{ itemId, variantId: null, lotCode: LOT_CODE }],
       });
     });
 
-    expect(held).toMatchObject([{ handlingUnitCode: 'BOX-1', onHand: '10.000000' }]);
+    expect(awaiting).toMatchObject([{ handlingUnitCode: 'BOX-1', onHand: '10.000000' }]);
   });
 
   it('#1868 TC5 leaves out the stock of another branch', async () => {
@@ -206,7 +217,7 @@ describe('what a report of output must know of its items and lots', () => {
     const toLocationId = await seedLocation('storage', 1);
     await receiveBox({ itemId, toLocationId, boxCode: 'BOX-1' }, 1);
 
-    expect(await heldStockOf(itemId)).toEqual([]);
+    expect(await awaitingStockOfLot(itemId)).toEqual([]);
   });
 
   it('#1868 TC5 leaves out the stock of another tenant', async () => {
@@ -217,8 +228,70 @@ describe('what a report of output must know of its items and lots', () => {
     const { itemId } = await lotItem();
     const toLocationId = await seedLocation('storage');
     await receiveBox({ itemId, toLocationId, boxCode: 'BOX-1' });
-    expect(await heldStockOf(itemId)).toHaveLength(1);
+    expect(await awaitingStockOfLot(itemId)).toHaveLength(1);
 
-    expect(await heldStockOf(itemId, otherTenant.users.corporate)).toEqual([]);
+    expect(await awaitingStockOfLot(itemId, otherTenant.users.corporate)).toEqual([]);
+  });
+
+  it('#1873 TC1 gives the stock of several lots in one call, each with its own item, variant and lot code', async () => {
+    const first = await lotItem();
+    const second = await lotItem();
+    const toLocationId = await seedLocation('storage');
+    const firstLot = { itemId: first.itemId, variantId: null, lotCode: LOT_CODE };
+    const secondLot = { itemId: second.itemId, variantId: second.variantId, lotCode: 'LOT-2' };
+    const firstKeyId = await receiveBox({
+      itemId: first.itemId,
+      toLocationId,
+      boxCode: 'BOX-1',
+    });
+    const secondKeyId = await receiveBox({ ...secondLot, toLocationId, boxCode: 'BOX-2' });
+
+    const awaiting = await awaitingStockOfLots([firstLot, secondLot]);
+
+    expect(awaiting).toHaveLength(2);
+    expect(awaiting).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ ...firstLot, stockKeyId: firstKeyId }),
+        expect.objectContaining({ ...secondLot, stockKeyId: secondKeyId }),
+      ]),
+    );
+  });
+
+  it('#1873 TC2 leaves out stock that is held for another reason', async () => {
+    const { itemId } = await lotItem();
+    const toLocationId = await seedLocation('storage');
+    const awaitingKeyId = await receiveBox({ itemId, toLocationId, boxCode: 'BOX-1' });
+    const claimedKeyId = await receiveBox({
+      itemId,
+      toLocationId,
+      boxCode: 'BOX-2',
+      holdForInspection: false,
+    });
+    await runCommand(changeStatusCommand(factoryAt()), {
+      commandId: uuidv7(),
+      businessDate: DAY,
+      reasonCode: 'claim',
+      lines: [
+        {
+          stockKeyId: claimedKeyId,
+          quantity: nar('10'),
+          toStatus: 'quality_hold',
+          toStatusReason: 'claim',
+        },
+      ],
+    });
+
+    const awaiting = await awaitingStockOfLot(itemId);
+
+    expect(awaiting.map(({ stockKeyId }) => stockKeyId)).toEqual([awaitingKeyId]);
+  });
+
+  it('#1873 TC4 gives nothing for no lots and for a lot that is not stored', async () => {
+    const { itemId } = await lotItem();
+    const toLocationId = await seedLocation('storage');
+    await receiveBox({ itemId, toLocationId, boxCode: 'BOX-1' });
+
+    expect(await awaitingStockOfLots([])).toEqual([]);
+    expect(await awaitingStockOfLots([{ itemId, variantId: null, lotCode: 'LOT-2' }])).toEqual([]);
   });
 });
