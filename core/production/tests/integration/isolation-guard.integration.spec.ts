@@ -4,6 +4,7 @@ import { eq } from 'drizzle-orm';
 import { pgSchema, text } from 'drizzle-orm/pg-core';
 import { asPlanner } from './order-fixture';
 
+const BLOCK_COMMENT = /\/\*[^]*?\*\//g;
 const SUITE_CALL =
   /^define(?:AppendOnly)?TenantIsolation\(\{\s*name: '[^']+',\s*schema: 'production',\s*table: '([a-z_]+)'/gm;
 
@@ -15,7 +16,9 @@ const databaseTables = pgSchema('information_schema').table('tables', {
 
 /** The tables a spec gives to the two-tenant suite. The call must start its line: one inside a `skip` or a comment does not count. */
 const tablesInSuite = (specSource: string) =>
-  [...specSource.matchAll(SUITE_CALL)].flatMap(([, table]) => table ?? []);
+  [...specSource.replaceAll(BLOCK_COMMENT, '').matchAll(SUITE_CALL)].flatMap(
+    ([, table]) => table ?? [],
+  );
 
 const folder = join(process.cwd(), 'tests/integration');
 const specSources = readdirSync(folder)
@@ -53,6 +56,7 @@ describe('the two-tenant isolation suite of production', () => {
       "defineTenantIsolation({\n  name: 'n',\n  schema: 'production',\n  table: 'recipe',";
     expect(tablesInSuite(call)).toEqual(['recipe']);
     expect(tablesInSuite(`// ${call}`)).toEqual([]);
+    expect(tablesInSuite(`/*\n${call}\n*/`)).toEqual([]);
     expect(tablesInSuite(`describe.skip('off', () => {\n  ${call}`)).toEqual([]);
   });
 });
