@@ -7,6 +7,7 @@ import {
   inventoryCommandErrors,
   materialRequestErrors,
   placeRuleErrors,
+  shelfLifeErrors,
   stockCountErrors,
   trackingErrors,
 } from '@loomtiq/contracts';
@@ -35,6 +36,8 @@ const UNPROCESSABLE_REFUSALS = [
   stockCountErrors.posterCounted,
   ...Object.values(trackingErrors),
   ...Object.values(handlingUnitErrors),
+  shelfLifeErrors.stockExpired,
+  shelfLifeErrors.receiptLifeTooShort,
   documentNumberErrors.numberTaken,
   entryDecimalsErrors.unitNotMapped,
 ] as const;

@@ -34,6 +34,8 @@ export interface GoodsReceiptLineRecord {
   unit: string;
   toLocationId: string;
   lotCode: string | null;
+  lotManufactureDate: string | null;
+  lotExpiryDate: string | null;
 }
 
 export interface DiscrepancyRecord {

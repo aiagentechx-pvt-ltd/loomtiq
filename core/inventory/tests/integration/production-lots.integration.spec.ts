@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { trackingErrors } from '@loomtiq/contracts';
+import { trackingErrors, type LifeSpan } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import { asUser, auditEntryProbe, useTestDatabase } from '@loomtiq/testing';
 import { productionReportCommand, setTrackingDimensionsCommand } from '../../index';
@@ -43,9 +43,9 @@ const producedPorts = {
 
 const DATED_LOT = { code: 'B-1', manufactureDate: '2026-12-20', expiryDate: '2028-12-20' };
 
-async function lotItem() {
+async function lotItem(shelfLife: LifeSpan | null = null) {
   const itemId = await seedItem({ unit: 'NAR' });
-  const policy = { lotTracked: true, expiryRequired: false, handlingUnitTracked: false };
+  const policy = { lotTracked: true, expiryRequired: false, handlingUnitTracked: false, shelfLife };
   await runCommand(setTrackingDimensionsCommand, { commandId: uuidv7(), itemId, ...policy });
   return itemId;
 }
@@ -216,5 +216,22 @@ describe('production output into lots', () => {
     const [made] = await storedLots();
     const unit = await storedUnit('C1');
     expect(key).toMatchObject({ lotId: made?.id, handlingUnitId: unit.id });
+  });
+
+  it('#1545 TC8 counts the shelf life from the manufacture date of a produced lot, and never from the report', async () => {
+    const itemId = await lotItem({ amount: 24, unit: 'month' });
+    const placeId = await seedLocation('storage');
+
+    await produce([
+      producedLine(itemId, placeId, { lot: { code: 'B-1', manufactureDate: '2026-12-20' } }),
+      producedLine(itemId, placeId, { lot: { code: 'B-2' } }),
+    ]);
+
+    const made = new Map((await storedLots()).map((stored) => [stored.code, stored]));
+    expect(made.get('B-1')).toMatchObject({
+      expiryDate: '2028-12-20',
+      expirySource: 'from_manufacture',
+    });
+    expect(made.get('B-2')).toMatchObject({ expiryDate: null, expirySource: null });
   });
 });
