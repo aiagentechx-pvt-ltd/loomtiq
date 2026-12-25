@@ -1,19 +1,21 @@
 import { permissionKey } from '@loomtiq/auth';
 import {
+  productionOrderErrors,
   saveProductionOrderCommandSchema,
   saveProductionOrderResultSchema,
   type SaveProductionOrderCommand,
   type SaveProductionOrderResult,
 } from '@loomtiq/contracts';
-import { uuidv7 } from '@loomtiq/db';
+import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import type { CommandDefinition } from '@loomtiq/write';
 import { orderSave } from '../domain/permissions';
-import { insertDraftOrder, overwriteDraftOrder } from '../infra/order-repository';
+import { insertDraftOrder, overwriteDraftOrder, type OrderRow } from '../infra/order-repository';
 import { auditedInsertOrDelete, auditedUpdate } from './audited-row';
+import { assertAsRead, holdOrder } from './held-order';
 import { auditedOutputs, orderValues } from './order-audit';
 import { checkedOrderOf } from './order-content';
 import type { ProductionPorts } from './ports';
-import { takeDraftOrder } from './take-draft-order';
+import { ProductionRefusal } from './refusal';
 
 const ORDER = 'production_order';
 
@@ -21,6 +23,21 @@ interface SaveOrderOptions {
   /** The active branch of the person: an order belongs to it. */
   readonly branchId: string;
   readonly ports: ProductionPorts;
+}
+
+/** The draft to write over, held until commit. */
+async function takeDraft(
+  tx: AppDatabase,
+  branchId: string,
+  { orderId, expectedVersion }: NonNullable<SaveProductionOrderCommand['draft']>,
+): Promise<OrderRow> {
+  const field = 'draft.orderId';
+  const order = await holdOrder(tx, { orderId, branchId }, field);
+  if (order.status !== 'draft') {
+    throw new ProductionRefusal(productionOrderErrors.orderNotDraft, field, order.status);
+  }
+  assertAsRead(order, expectedVersion);
+  return order;
 }
 
 /** Saves an order as a draft: a new one, or a draft written over. It has no number until its release. */
@@ -37,7 +54,7 @@ export function saveOrderCommand(
     resultSchema: saveProductionOrderResultSchema,
     handle: async ({ tx, input, actor, stamp }) => {
       const { commandId } = input;
-      const current = input.draft && (await takeDraftOrder(tx, branchId, input.draft));
+      const current = input.draft && (await takeDraft(tx, branchId, input.draft));
       const { content, packedOutputs } = await checkedOrderOf(tx, input, options);
       const id = current?.id ?? uuidv7();
       const draft = { id, branchId, content, packedOutputs, stamp };
@@ -54,7 +71,7 @@ export function saveOrderCommand(
         };
       }
       const replaced = await overwriteDraftOrder(tx, { ...draft, readVersion: current.version });
-      // `takeDraftOrder` holds the lock, so this is only for a caller that skipped it.
+      // `takeDraft` holds the lock, so this is only for a caller that skipped it.
       if (replaced === 'refused') {
         throw new Error(`Order ${id} changed while this command held it.`);
       }
