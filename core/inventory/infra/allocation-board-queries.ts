@@ -2,7 +2,8 @@ import { and, asc, eq, gt, inArray, lte, sql, type SQL } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
 import { addDecimal, subtractDecimal } from '@loomtiq/decimal';
 import { issuableStatuses, issueSourceLocationTypes } from '../domain/allocate-stock';
-import { loadAllocationCandidates } from './allocation-queries';
+import { loadAllocationCandidates, type AllocationCandidateRow } from './allocation-queries';
+import { findLots } from './lot-repository';
 import { materialRequest, materialRequestLine, reservation } from './material-request-schema';
 import { itemCopy } from './schema';
 
@@ -39,8 +40,11 @@ export interface BoardLineFilter {
 }
 
 export interface ItemStock {
-  /** What the allocation policy could take now: unreserved available stock on an issuing place. */
-  free: string;
+  /**
+   * What the allocation policy could take: unreserved available stock on an issuing place, by
+   * expiry date. The line it is for decides which of it has expired.
+   */
+  freeByExpiry: ReadonlyMap<string | null, string>;
   /** On hand in quality hold anywhere, plus available stock on a quality or receiving place. */
   waiting: string;
 }
@@ -140,31 +144,43 @@ export function loadBoardLines(tx: AppDatabase, filter: BoardLineFilter): Promis
   return filter.limit === undefined ? query : query.limit(filter.limit);
 }
 
+/** Stock in a handling unit is never reserved (INV-M2-T23a): it is issued as a whole unit. */
+function isFreeToAllocate(row: AllocationCandidateRow): boolean {
+  return (
+    row.handlingUnitId === null &&
+    issuableStatuses.has(row.status) &&
+    issueSourceLocationTypes.has(row.locationType)
+  );
+}
+
 /**
  * Free and waiting quantity for every branch, item and variant asked. Reuses the allocation
- * candidates, one query for all items, then adds them up by pool. Lines of one item all see
- * its whole free quantity (Q11).
+ * candidates, one query for all items, and reads their lots in one more, then adds them up by
+ * pool. Lines of one item all see its whole free quantity that is still good on their day (Q11).
  */
 export async function loadItemStock(
   tx: AppDatabase,
   filter: { branchIds: readonly string[]; itemIds: readonly string[] },
 ): Promise<Map<string, ItemStock>> {
   const rows = await loadAllocationCandidates(tx, filter);
-  const stock = new Map<string, ItemStock>();
+  const lotIds = rows.filter(isFreeToAllocate).flatMap((row) => row.lotId ?? []);
+  const lots = await findLots(tx, [...new Set(lotIds)]);
+  const stock = new Map<string, { freeByExpiry: Map<string | null, string>; waiting: string }>();
   for (const row of rows) {
-    // Stock in a handling unit is never reserved (INV-M2-T23a): it is issued as a whole unit.
     if (row.handlingUnitId !== null) {
       continue;
     }
     const key = stockPoolKey(row.branchId, row.itemId, row.variantId);
-    const known = stock.get(key) ?? { free: ZERO, waiting: ZERO };
+    const known = stock.get(key) ?? { freeByExpiry: new Map(), waiting: ZERO };
     const unreserved = subtractDecimal(row.onHand, row.reserved);
-    const isIssuable = issuableStatuses.has(row.status);
     if (row.status === HELD_STATUS) {
       known.waiting = addDecimal(known.waiting, row.onHand);
-    } else if (isIssuable && issueSourceLocationTypes.has(row.locationType)) {
-      known.free = addDecimal(known.free, unreserved);
-    } else if (isIssuable && WAITING_PLACE_TYPES.has(row.locationType)) {
+    } else if (isFreeToAllocate(row)) {
+      const lot = row.lotId === null ? undefined : lots.get(row.lotId);
+      const expiryDate = lot?.expiryDate ?? null;
+      const freeOfDate = known.freeByExpiry.get(expiryDate) ?? ZERO;
+      known.freeByExpiry.set(expiryDate, addDecimal(freeOfDate, unreserved));
+    } else if (issuableStatuses.has(row.status) && WAITING_PLACE_TYPES.has(row.locationType)) {
       known.waiting = addDecimal(known.waiting, unreserved);
     }
     stock.set(key, known);

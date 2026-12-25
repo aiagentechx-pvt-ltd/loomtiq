@@ -28,7 +28,11 @@ import { buildModulePorts } from '../modules/ports';
 import { shippingPorts } from '../modules/shipping-ports';
 import { registeredPermissions } from '../permissions';
 import { shelfLifeRulesPort } from '../settings/shelf-life';
-import { THREAD_CODE, receiveMarkedCartons } from './carton-announcement-support';
+import {
+  THREAD_CODE,
+  draftMarkedCartons,
+  receiveMarkedCartons,
+} from './carton-announcement-support';
 import { locationIdOf, useInspectionHost, type InspectionShift } from './inspection-host-support';
 import { confirmedOrder, firstSeededOrder } from './purchase-order-steps';
 
@@ -550,6 +554,78 @@ describe('#1407 a lot from its goods receipt to the gate through the host', () =
     const lotCodes = (await threadStock(shift)).map(({ lot }) => lot?.code);
     expect(lotCodes).toHaveLength(2);
     expect(lotCodes).toEqual(expect.arrayContaining(['L-7', 'L-9']));
+  });
+
+  it('#1643 TC1 TC6 opens one request for a line of two lots, and lists both with the units of each', async () => {
+    const shift = await startShift();
+
+    const draft = await draftMarkedCartons(host, shift, {
+      ...TWO_CARTONS,
+      trackedByLot: true,
+      lotCode: 'L-7',
+      cartonLotCodes: ['L-7', 'L-9'],
+    });
+    await confirmReceipt(shift, shift.approver, draft);
+
+    const { number } = await readReceipt(shift, draft.goodsReceiptId);
+    const unitsByLot = new Map(
+      (await threadStock(shift)).map(({ lot, handlingUnit }) => [lot?.code, handlingUnit?.code]),
+    );
+    const requests = await threadRequests(shift);
+    expect(requests).toHaveLength(1);
+    expect(requests[0]?.lot.code).toBe(`${number}-1`);
+    expect(requests[0]?.lots).toEqual([
+      { code: 'L-7', quantity: PIECES, handlingUnitCodes: [unitsByLot.get('L-7')] },
+      { code: 'L-9', quantity: PIECES, handlingUnitCodes: [unitsByLot.get('L-9')] },
+    ]);
+  });
+
+  it.each([
+    ['names no lot', {}],
+    ['names another', { lotCode: 'L-9' }],
+  ])('#1643 TC2 names the one lot of all the units when their line %s', async (_name, line) => {
+    const shift = await startShift();
+
+    await receiveMarkedCartons(host, shift, {
+      ...TWO_CARTONS,
+      ...line,
+      trackedByLot: true,
+      cartonLotCodes: ['L-7', 'L-7'],
+    });
+
+    const requests = await threadRequests(shift);
+    expect(requests.map(({ lot }) => lot.code)).toEqual(['L-7']);
+    expect(requests[0]?.lots).toBeUndefined();
+  });
+
+  it('#1643 TC3 lists no lots for an item not tracked by lot, whatever its packages declare', async () => {
+    const shift = await startShift();
+
+    await receiveMarkedCartons(host, shift, {
+      ...TWO_CARTONS,
+      lotCode: LOT_CODE,
+      cartonLotCodes: ['L-7', 'L-9'],
+    });
+
+    const requests = await threadRequests(shift);
+    expect(requests.map(({ lot }) => lot.code)).toEqual([LOT_CODE]);
+    expect(requests[0]?.lots).toBeUndefined();
+  });
+
+  it('#1643 TC4 opens no second request when the same confirm of two lots is sent twice', async () => {
+    const shift = await startShift();
+    const draft = await draftMarkedCartons(host, shift, {
+      ...TWO_CARTONS,
+      trackedByLot: true,
+      cartonLotCodes: ['L-7', 'L-9'],
+    });
+    const confirm = { ...confirmRequestOf(shift, draft), bearer: shift.approver };
+
+    const first = await step(shift, confirm);
+    const second = await step(shift, confirm);
+
+    expect(second).toEqual(first);
+    expect(await threadRequests(shift)).toHaveLength(1);
   });
 
   it('#1416 TC4 keeps no lot on the units of an item not tracked by lot, whatever their packages declare', async () => {

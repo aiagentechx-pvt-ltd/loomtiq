@@ -116,6 +116,23 @@ function receiveCommandOf(
   };
 }
 
+/**
+ * The lot code the request itself names: the one lot of all the held units, or the line's. Units of
+ * several lots share none, so the receipt's number and line stand in, as for a line with no lot. The
+ * contract refuses a request that names one of several lots, or not the one they share
+ * (`checkStockKeyLots`).
+ */
+function requestLotCode(held: HeldLine, receiptNumber: string): string {
+  const { line } = held.line;
+  const receiptLine = `${receiptNumber}-${line.lineNumber}`;
+  const unitLotCodes = new Set(held.stockKeys.flatMap((key) => key.lotCode ?? []));
+  if (unitLotCodes.size > 1) {
+    return receiptLine;
+  }
+  const [sharedLotCode] = unitLotCodes;
+  return sharedLotCode ?? line.lotCode ?? receiptLine;
+}
+
 function inspectionRequestOf(
   input: ConfirmGoodsReceiptInput,
   context: { receipt: GoodsReceiptRecord; number: string },
@@ -138,7 +155,7 @@ function inspectionRequestOf(
     stockKeyId: held.stockKeyId,
     stockKeys: [...held.stockKeys],
     lot: {
-      lotCode: line.lotCode ?? `${context.number}-${line.lineNumber}`,
+      lotCode: requestLotCode(held, context.number),
       quantity: { value: held.quantityValue, unit: line.unit },
       units: [],
     },

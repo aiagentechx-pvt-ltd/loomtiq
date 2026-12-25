@@ -1,5 +1,6 @@
 import type { DeliveryRow, InboundBoardRow, StockCountRow, WorklistRow } from '@loomtiq/contracts';
 import { documentName } from '@loomtiq/integration/ui';
+import { lotNames } from '@loomtiq/quality/ui';
 import { runsAddress } from '../integration/connector-addresses';
 import { receivingAddress } from '../purchasing/receiving-address';
 import type { Translate } from './measure-tile';
@@ -96,7 +97,12 @@ type DecisionWords = Omit<DecisionText, 'age' | 'wait'>;
 function lotText(t: Translate, row: WorklistRow, { canDecideLots }: DecisionRights): DecisionWords {
   return {
     key: row.requestId,
-    name: t('overview.executive.decisions.lot', { lot: row.lot.code, item: row.item.name }),
+    name: t(
+      row.lots === undefined
+        ? 'overview.executive.decisions.lot'
+        : 'overview.executive.decisions.lots',
+      { lot: lotNames(row), item: row.item.name },
+    ),
     why: t('quality.state.awaiting_decision'),
     tone: 'warning',
     address: canDecideLots ? `/quality/requests/${encodeURIComponent(row.requestId)}` : null,

@@ -45,6 +45,8 @@ export {
   createFieldApi,
 } from './api/field-api';
 export type { FieldApi, FieldApiInput } from './api/field-api';
+export { FILE_TOO_LARGE_CODE, UPLOAD_TIMEOUT_MS } from './api/file-upload';
+export type { FieldFile, UploadRules } from './api/file-upload';
 export { PROBE_TIMEOUT_MS, probeApi } from './api/reachability';
 export type { Reachability } from './api/reachability';
 

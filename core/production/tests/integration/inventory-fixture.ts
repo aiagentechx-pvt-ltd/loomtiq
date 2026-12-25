@@ -23,12 +23,12 @@ import {
   readDocumentMovements,
   readItemsToInspect,
   readItemsTrackedByLot,
+  readLotOrigins,
   readMaterialRequest,
   readMaterialRequestInTransaction,
   readMaterialRequests,
-  readRequestReservations,
+  readOpenHoldsOfRequest,
   readStockAwaitingInspection,
-  readStock,
   returnFromProductionCommand,
   returnHandlingUnitsFromProductionCommand,
   transferCommand,
@@ -60,6 +60,14 @@ function unitIdOf(unitCode: string): string {
     throw new Error(`the fixture has no unit ${unitCode}`);
   }
   return id;
+}
+
+function unitCodeOf(unitId: string): string {
+  const code = codesByUnitId.get(unitId);
+  if (code === undefined) {
+    throw new Error(`the fixture has no unit ${unitId}`);
+  }
+  return code;
 }
 
 const companyOfBranch: InventoryPorts['companyOfBranch'] = async (_tx, branchId) => {
@@ -218,17 +226,13 @@ const holdRequestWithLines: Required<ProductionPorts>['holdMaterialRequest'] = a
   return { ...held, linesToIssue };
 };
 
-/** Read beside the caller's transaction, which has locked these holds and not changed them yet. */
-const readRequestHolds: Required<ProductionPorts>['readRequestHolds'] = async (_tx, wanted) => {
-  const { materialRequestId } = wanted;
-  const { rows } = await readRequestReservations(inventoryReader(), readPorts, materialRequestId);
-  return rows
-    .filter(({ state }) => state === 'open')
-    .map(({ reservationId, stockKeyId, reserved: quantity }) => ({
-      reservationId,
-      stockKeyId,
-      quantity,
-    }));
+const readRequestHolds: Required<ProductionPorts>['readRequestHolds'] = async (tx, wanted) => {
+  const holds = await readOpenHoldsOfRequest(tx, wanted);
+  return holds.map(({ reservationId, stockKeyId, heldBase, baseUnitId }) => ({
+    reservationId,
+    stockKeyId,
+    quantity: { value: heldBase, unit: unitCodeOf(baseUnitId) },
+  }));
 };
 
 /** No lot has an expiry date here: a test that needs one gives it. */
@@ -282,14 +286,6 @@ async function lookupHandlingUnits(tx: AppDatabase, unitIds: readonly string[]) 
     ]),
   );
 }
-
-/** Read beside the caller's transaction, and only of lots that have stock. A host asks inventory for the lots themselves. */
-const lookupLots: Required<ProductionPorts>['lookupLots'] = async (_tx, named) => {
-  const { rows } = await readStock(inventoryReader(), readPorts, {});
-  return named.filter(({ itemId, code }) =>
-    rows.some(({ item, lot }) => item.id === itemId && lot?.code === code),
-  );
-};
 
 export const readMovementsOf: Required<ProductionPorts>['readDocumentMovements'] = async (
   tx,
@@ -379,7 +375,7 @@ export async function wiredToInventory({ hasOrderSeries = true } = {}): Promise<
         executeNested(transferCommand({ branchId, ports: inventoryPorts }), command),
       transferHandlingUnits: ({ executeNested, branchId, command }) =>
         executeNested(transferHandlingUnitsCommand({ branchId, ports: inventoryPorts }), command),
-      lookupLots,
+      lookupLots: readLotOrigins,
       readDocumentMovements: readMovementsOf,
       returnFromProduction: ({ executeNested, branchId, command }) =>
         executeNested(returnFromProductionCommand({ branchId, ports: inventoryPorts }), command),

@@ -84,7 +84,13 @@ defineAppendOnlyTenantIsolation({
     await insertRequestStockKeys(tx, stampFor(tenant), {
       ...owner,
       keys: [
-        { stockKeyId: 'key-1', handlingUnitCode: 'ROLL-1', quantityValue: '1', quantityUnit: UNIT },
+        {
+          stockKeyId: 'key-1',
+          handlingUnitCode: 'ROLL-1',
+          quantityValue: '1',
+          quantityUnit: UNIT,
+          lotCode: null,
+        },
       ],
     });
     const [row] = await tx
@@ -124,7 +130,13 @@ defineAppendOnlyTenantIsolation({
     await insertRequestStockKeys(tx, stampFor(victim), {
       ...owner,
       keys: [
-        { stockKeyId: 'key-2', handlingUnitCode: 'ROLL-2', quantityValue: '1', quantityUnit: UNIT },
+        {
+          stockKeyId: 'key-2',
+          handlingUnitCode: 'ROLL-2',
+          quantityValue: '1',
+          quantityUnit: UNIT,
+          lotCode: null,
+        },
       ],
     });
   },
@@ -288,7 +300,13 @@ describe('inspection request stock keys', () => {
           requestId: created.requestId,
           branchId,
           keys: [
-            { stockKeyId, handlingUnitCode: 'ROLL-9', quantityValue: '1', quantityUnit: UNIT },
+            {
+              stockKeyId,
+              handlingUnitCode: 'ROLL-9',
+              quantityValue: '1',
+              quantityUnit: UNIT,
+              lotCode: null,
+            },
           ],
         }),
       );
