@@ -12,11 +12,16 @@ const SKIP_DIRECTORIES = new Set([
 ]);
 
 const TABLE_EXPORT = /export const (\w+) = [\w.]+\.table\(/g;
+const DRIZZLE_CONFIG = join(sep, 'infra', 'drizzle.config.ts');
+const MAIN_SCHEMA = join(sep, 'infra', 'schema.ts');
+const SCHEMA_SETTING = /\bschema:\s*('[^']+'|\[\s*(?:'[^']+',?\s*)+\])/;
+const QUOTED_PATH = /'([^']+)'/g;
 const IMPORT_FROM = /import\s+(type\s+)?([\s\S]*?)\s+from\s+['"]([^'"]+)['"]/g;
 
 export interface SchemaTables {
   readonly moduleRoot: string;
   readonly schemaFile: string;
+  /** The module's tables, whichever of its schema files declares them. */
   readonly tables: readonly string[];
 }
 
@@ -63,13 +68,9 @@ export function findForeignTableWrites(input: {
 
 export function scanWorkspace(root: string): WriteViolation[] {
   const schemas = discoverSchemas(root);
-  const schemaFiles = new Set(schemas.map((schema) => schema.schemaFile));
   const files: SourceFile[] = [];
   walk(root, (path) => {
     if (!path.endsWith('.ts') && !path.endsWith('.tsx')) {
-      return;
-    }
-    if (schemaFiles.has(path)) {
       return;
     }
     files.push({ path, source: readFileSync(path, 'utf8') });
@@ -77,29 +78,54 @@ export function scanWorkspace(root: string): WriteViolation[] {
   return findForeignTableWrites({ schemas, files });
 }
 
+/**
+ * Lists each module's schema files from its `infra/drizzle.config.ts`: a table
+ * outside that list gets no migration, so the list is complete. `platform/iam`
+ * has no `infra/` folder, so its tables are not checked.
+ */
 export function discoverSchemas(root: string): SchemaTables[] {
   const found: SchemaTables[] = [];
   walk(root, (path) => {
-    if (!path.endsWith(`${sep}infra${sep}schema.ts`)) {
-      return;
+    if (path.endsWith(DRIZZLE_CONFIG)) {
+      found.push(...moduleSchemas(path));
     }
-    const source = readFileSync(path, 'utf8');
-    const tables: string[] = [];
-    for (const match of source.matchAll(TABLE_EXPORT)) {
-      if (match[1]) {
-        tables.push(match[1]);
-      }
+    if (path.endsWith(MAIN_SCHEMA) && !existsSync(join(dirname(path), 'drizzle.config.ts'))) {
+      throw new Error(`No drizzle.config.ts lists the schema files beside ${path}`);
     }
-    if (tables.length === 0) {
-      return;
-    }
-    found.push({
-      moduleRoot: dirname(dirname(path)),
-      schemaFile: path,
-      tables,
-    });
   });
   return found;
+}
+
+/**
+ * Every schema file carries all the module's tables, because one schema file
+ * may re-export a table that another declares.
+ */
+function moduleSchemas(configFile: string): SchemaTables[] {
+  const infra = dirname(configFile);
+  const schemaFiles = listedSchemaFiles(configFile).map((file) => resolve(infra, file));
+  const tables = schemaFiles.flatMap(declaredTables);
+  if (tables.length === 0) {
+    return [];
+  }
+  return schemaFiles.map((schemaFile) => ({ moduleRoot: dirname(infra), schemaFile, tables }));
+}
+
+/**
+ * Reads the config as text, because importing it would load drizzle-kit. A list
+ * that is not all quoted paths is refused, so no schema file is missed silently.
+ */
+function listedSchemaFiles(configFile: string): string[] {
+  const setting = SCHEMA_SETTING.exec(readFileSync(configFile, 'utf8'))?.[1] ?? '';
+  const files = [...setting.matchAll(QUOTED_PATH)].flatMap((match) => match[1] ?? []);
+  if (files.length === 0) {
+    throw new Error(`The schema setting is not a quoted path or a list of them in ${configFile}`);
+  }
+  return files;
+}
+
+function declaredTables(schemaFile: string): string[] {
+  const source = readFileSync(schemaFile, 'utf8');
+  return [...source.matchAll(TABLE_EXPORT)].flatMap((match) => match[1] ?? []);
 }
 
 interface Binding {

@@ -4173,6 +4173,8 @@ export const en = {
   'inspection.capture.voidReason': 'Corrected by the inspector',
   'inspection.capture.none': 'This request has no inspection yet.',
   'inspection.capture.error.load': 'The inspection could not be loaded.',
+  'inspection.capture.error.noScreen':
+    'This inspection uses the scoring method {method}, which has no capture screen.',
   'inspection.capture.error.send': 'The reading was not saved. Check the connection and try again.',
   'inspection.capture.error.invalid':
     'The reading could not be sent. Check the value and try again.',
@@ -4233,6 +4235,19 @@ export const en = {
   'inspection.capture.tablet.notMeasured': 'not measured',
   'inspection.capture.finish': 'Finish {unitLabel} and scan next',
   'inspection.capture.finishLot': 'Finish lot',
+  'inspection.characteristics.finish': 'Finish {unitLabel}',
+  'inspection.characteristics.result.outside': '{figure} · limit {limit}',
+  'inspection.characteristics.result.title': '{unitLabel} result',
+  'inspection.characteristics.save': 'Save',
+  'inspection.characteristics.saveRow': 'Save {label}',
+  'inspection.characteristics.stale':
+    'The inspection could not be read again, so what you see may be out of date.',
+  'inspection.characteristics.unsaved': 'Save or clear these values before finishing: {names}.',
+  'inspection.characteristics.void': 'Void',
+  'inspection.characteristics.void.confirm': 'Void reading',
+  'inspection.characteristics.void.reason': 'Reason',
+  'inspection.characteristics.void.title': 'Void the reading of {label}',
+  'inspection.characteristics.voidRow': 'Void {label}',
   'inspection.finishLot.title': 'Finish the lot',
   'inspection.finishLot.confirm': 'Finish lot',
   'inspection.finishLot.finished': '{unitLabel} finished: {finished} of {total}.',
