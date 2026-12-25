@@ -1,10 +1,9 @@
-import { recipeErrors, recipeMessages, type SaveRecipeVersionCommand } from '@loomtiq/contracts';
+import { recipeErrors, type SaveRecipeVersionCommand } from '@loomtiq/contracts';
 import { isKnownUnit } from '@loomtiq/quantity';
 import { WriteError, WriteErrorCode, writeErrorMessage } from '@loomtiq/write';
 import { recipeBasisProblems } from '../domain';
 import { convertsTo } from '../domain/exact-conversion';
 import type { VersionContent } from '../infra/recipe-repository';
-import { itemText } from './item-lookup';
 import type { ItemRecord } from './ports';
 import { ProductionRefusal } from './refusal';
 
@@ -135,12 +134,6 @@ function unknownUnits(version: VersionWithUnits, batchUnit: string): FieldProble
   ];
 }
 
-/** The contract compares the ids as they were sent, so an output repeated in capitals gets here. */
-function repeatedOutputs({ outputs }: VersionContent): FieldProblem[] {
-  const isRepeated = new Set(outputs.map(itemText)).size < outputs.length;
-  return isRepeated ? [{ field: 'outputs', message: recipeMessages.outputRepeated }] : [];
-}
-
 /** Refuses content that breaks the rules of its basis, naming every line and output that does. */
 export function assertFitsBasis(content: VersionContent, items: ReadonlyMap<string, Item>): void {
   const version = withUnits(content, items);
@@ -148,7 +141,6 @@ export function assertFitsBasis(content: VersionContent, items: ReadonlyMap<stri
     assertLinesInUnitOfBatch(version);
   }
   const fields = [
-    ...repeatedOutputs(content),
     ...recipeBasisProblems(version).map(basisProblem),
     ...unknownUnits(version, content.batchUnit),
   ];

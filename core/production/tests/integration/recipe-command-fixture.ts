@@ -77,7 +77,7 @@ export const author = () => home().users.corporate;
 const tolerance = { underPercent: '1', overPercent: '1' };
 
 /** 60 percent of the binder and 40 percent of the filler, in kilograms. */
-const byPercentage = {
+export const byPercentage = {
   basis: 'by_percentage',
   batchUnit: 'KGM',
   lines: [
@@ -103,10 +103,11 @@ export const byQuantity = {
 
 const newRecipe = { kind: 'new', outputItemId: items.made.id } as const;
 
+/** Saves by percentage, unless the change states a basis: a body holds the fields of one basis alone. */
 export const saveBody = (change: object = {}) => ({
   commandId: uuidv7(),
   recipe: newRecipe,
-  ...byPercentage,
+  ...('basis' in change ? {} : byPercentage),
   ...change,
 });
 

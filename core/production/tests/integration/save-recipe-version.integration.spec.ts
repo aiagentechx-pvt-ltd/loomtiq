@@ -5,6 +5,7 @@ import { overwriteDraft } from '../../infra/recipe-repository';
 import { recipe, recipeLine, recipeOutput, recipeVersion } from '../../infra/schema';
 import {
   author,
+  byPercentage,
   byQuantity,
   items,
   ports,
@@ -115,7 +116,8 @@ describe('saving a recipe version', () => {
     const first = await saved(body);
     expect(await saved(body)).toEqual(first);
     expect(await storedVersions()).toHaveLength(1);
-    expect(await refusalOf(save({ ...body, ...byQuantity }))).toMatchObject({
+    const otherPayload = saveBody({ ...byQuantity, commandId: body.commandId });
+    expect(await refusalOf(save(otherPayload))).toMatchObject({
       code: 'idempotency_conflict',
     });
   });
@@ -240,7 +242,7 @@ describe('saving a recipe version', () => {
   });
 
   it('#1495 takes ids in capitals as the same ids', async () => {
-    const [main] = saveBody().outputs;
+    const [main] = byPercentage.outputs;
     const outputs = [{ ...main, itemId: items.made.id.toUpperCase() }];
     const { recipeId } = await saved(saveBody());
     const again = saveBody({ recipe: { kind: 'existing', recipeId }, outputs });
@@ -252,7 +254,7 @@ describe('saving a recipe version', () => {
     ['an item that does not exist', { itemId: uuidv7() }],
     ['a variant of another item', { itemId: items.filler.id, variantId: variants.ofBinder.id }],
   ])('#1495 TC6 refuses a line with %s', async (_name, named) => {
-    const [first, second] = saveBody().lines;
+    const [first, second] = byPercentage.lines;
     const lines = [first, { ...second, ...named }];
     expect(await refusalOf(save(saveBody({ lines })))).toMatchObject({
       code: 'recipe_item_inactive',
@@ -262,7 +264,7 @@ describe('saving a recipe version', () => {
   });
 
   it('#1495 TC6 refuses an output with an inactive variant', async () => {
-    const [main] = saveBody().outputs;
+    const [main] = byPercentage.outputs;
     const outputs = [{ ...main, variantId: variants.retiredOfMade.id }];
     expect(await refusalOf(save(saveBody({ outputs })))).toMatchObject({
       code: 'recipe_item_inactive',
@@ -289,11 +291,11 @@ describe('saving a recipe version', () => {
 
   it('#1495 refuses a draft of another recipe', async () => {
     const first = await saved(saveBody());
-    const [main] = saveBody().outputs;
+    const [main] = byPercentage.outputs;
     const ofBinder = await saved(
       saveBody({
         recipe: { kind: 'new', outputItemId: items.binder.id },
-        lines: [{ ...saveBody().lines[0], itemId: items.filler.id, percentage: '100' }],
+        lines: [{ ...byPercentage.lines[0], itemId: items.filler.id, percentage: '100' }],
         outputs: [{ ...main, itemId: items.binder.id }],
       }),
     );
