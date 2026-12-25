@@ -55,7 +55,7 @@ export interface ReverseContext {
   readonly ownedDocument?: OwnedDocument;
 }
 
-export interface OwnedDocument {
+interface OwnedDocument {
   readonly expected: SourceDocument;
   /** The public reversal does not store its note, as before; this one does. */
   readonly note: string | null;
