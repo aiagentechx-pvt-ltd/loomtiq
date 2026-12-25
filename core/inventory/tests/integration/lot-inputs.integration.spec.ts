@@ -281,7 +281,7 @@ describe('lot inputs', () => {
     ).not.toBeNull();
   });
 
-  it('#1425 TC5 the route answers 404 for an unknown lot and an id that is none', async () => {
+  it('#1425 TC5 the route answers 404 for an unknown lot id and a malformed id', async () => {
     const itemId = await lotItem();
     await stockOnFloor([{ itemId, lotCode: 'R-1' }]);
     const lotId = await lotIdByCode(database, 'R-1');
