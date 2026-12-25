@@ -234,4 +234,16 @@ describe('inventory routes check their own action', () => {
       expect(readFileSync(join(apiFolder, file), 'utf8')).not.toContain('readDocumentMovements');
     }
   });
+
+  it('#1936 TC1 gives no route to the movements of a document in full', () => {
+    const apiFolder = join(__dirname, '../api');
+    const routeFiles = readdirSync(apiFolder).filter((file) => file.endsWith('.controller.ts'));
+
+    expect(routeFiles).toContain('movement.controller.ts');
+    for (const file of routeFiles) {
+      expect(readFileSync(join(apiFolder, file), 'utf8')).not.toContain(
+        'describeDocumentMovements',
+      );
+    }
+  });
 });

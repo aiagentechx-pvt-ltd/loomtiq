@@ -158,3 +158,14 @@ describe('memory inventory read api stock search', () => {
     expect(byLot.rows.every((row) => row.lot?.code.startsWith('LOT-4'))).toBe(true);
   });
 });
+
+describe('memory inventory read api scan', () => {
+  it('#1767 TC1 finds a lot by its code once and nothing for an unknown code', async () => {
+    const api = new MemoryInventoryReadApi();
+    const lot = inventorySample.lines.find((line) => line.lot !== null)?.lot;
+    const found = await api.scan(lot?.code ?? '');
+    expect(found?.references).toHaveLength(1);
+    expect(found?.references[0]).toMatchObject({ kind: 'lot', lotId: lot?.id });
+    expect((await api.scan('NOPE'))?.references).toEqual([]);
+  });
+});
