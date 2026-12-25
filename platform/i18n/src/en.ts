@@ -2992,6 +2992,8 @@ export const en = {
   'purchasing.receiving.shortLife.title': 'Short life left: confirm it to receive',
   'purchasing.receiving.shortLife.refusedTitle': 'Short life left: cannot be received',
   'purchasing.receiving.shortLife.confirm': 'Confirm short life',
+  'purchasing.receiving.shortLife.everyLot':
+    'You accept every lot on the line, also one that is not named here or has expired. Check their dates first.',
   'purchasing.receiving.backToReceiving': 'Back to receiving',
   'purchasing.receiving.review.heading': 'Review & confirm — {number}',
   'purchasing.receiving.review.crumb': 'Review & confirm',

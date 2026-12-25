@@ -46,14 +46,17 @@ export function ShortLifeStep({ session }: { session: ReceivingSession }) {
           : 'purchasing.receiving.shortLife.refusedTitle',
       )}
       description={
-        <ul>
-          {lines.map((line, index) => (
-            <li key={line.lineId} ref={index === 0 ? firstLineRef : undefined} tabIndex={-1}>
-              <RefusedRowName lineId={line.lineId} rows={session.lines} />{' '}
-              <ShortLifeWords line={line} mayConfirm={mayConfirm} />
-            </li>
-          ))}
-        </ul>
+        <>
+          <ul>
+            {lines.map((line, index) => (
+              <li key={line.lineId} ref={index === 0 ? firstLineRef : undefined} tabIndex={-1}>
+                <RefusedRowName lineId={line.lineId} rows={session.lines} />{' '}
+                <ShortLifeWords line={line} mayConfirm={mayConfirm} />
+              </li>
+            ))}
+          </ul>
+          {mayConfirm ? <p>{t('purchasing.receiving.shortLife.everyLot')}</p> : null}
+        </>
       }
       action={
         mayConfirm

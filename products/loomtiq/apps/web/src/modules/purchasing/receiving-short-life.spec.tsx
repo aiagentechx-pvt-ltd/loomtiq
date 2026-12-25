@@ -93,6 +93,7 @@ describe('a delivery with little life left', () => {
     expect(line).toHaveTextContent(
       'line 1, ITEM-001 Lot L-9 has too little life left. Its expiry date is 30 Dec 2026. Confirm to receive it anyway.',
     );
+    expect(screen.getByText(/^You accept every lot on the line/)).toBeDefined();
     expect(screen.queryByText(message)).toBeNull();
   });
 
@@ -150,6 +151,7 @@ describe('a delivery with little life left', () => {
     const refusal = await screen.findByRole('alert');
     expect(await within(refusal).findByText(/It cannot be received\.$/)).toBeInTheDocument();
     expect(screen.queryByRole('button', shortLifeButton)).toBeNull();
+    expect(screen.queryByText(/^You accept every lot on the line/)).toBeNull();
   });
 
   it('#1555 TC6 moves focus to the first line and says in words what is wrong', async () => {
