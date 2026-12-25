@@ -109,7 +109,10 @@ export interface MoveStockDialogProps {
   findPlaces: PlaceFinder;
 }
 
-/** Moves the stock of one line to another place. While a sent move has no answer the fields are locked, and Move sends the same one again. */
+/**
+ * Moves the stock of one line to another place. While a sent move has no answer the fields are
+ * locked, and Move sends the same one again.
+ */
 export function MoveStockDialog({ mover, stock, findPlaces }: MoveStockDialogProps) {
   const t = useMessages();
   const { line } = stock;

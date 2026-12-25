@@ -8,32 +8,24 @@ import type { PlaceFinder } from './use-place-search';
 function MoveNotices({ mover }: { mover: StockMover }) {
   const t = useMessages();
   const { held, offer, outcome, isBusy } = mover;
-  if (outcome?.kind === 'moved') {
-    return (
-      <InlineAlert
-        tone="success"
-        title={t('inventory.detail.move.done', { name: outcome.name })}
-        onDismiss={mover.dismissOutcome}
-      />
-    );
-  }
-  const isHeldHere = held !== null && offer === null;
+  // A move found after a reload is offered by its own notice, which draws Send again. One that lost
+  // its answer on this page is not, so the alert below offers it and cannot be dismissed.
+  const isOffered = offer?.kind === 'sendAgain';
+  const isHeldHere = held !== null && !isOffered;
   return (
     <>
-      <HeldCommandNotice
-        offer={offer}
-        subject={held === null ? undefined : t('inventory.detail.move.title', { name: held.name })}
-        isBusy={isBusy}
-        onSendAgain={() => void mover.sendAgain()}
-        onDrop={mover.drop}
-      />
-      {outcome === null ? null : (
+      {outcome?.kind === 'moved' ? (
+        <InlineAlert
+          tone="success"
+          title={t('inventory.detail.move.done', { name: outcome.name })}
+          onDismiss={mover.dismissOutcome}
+        />
+      ) : null}
+      {outcome?.kind === 'failed' ? (
         <InlineAlert
           tone="error"
           title={outcome.words}
-          description={
-            isHeldHere ? t('inventory.detail.move.title', { name: held.name }) : undefined
-          }
+          description={t('inventory.detail.move.title', { name: outcome.name })}
           end={
             isHeldHere ? (
               <Button size="small" busy={isBusy} onClick={() => void mover.sendAgain()}>
@@ -43,7 +35,18 @@ function MoveNotices({ mover }: { mover: StockMover }) {
           }
           onDismiss={isHeldHere ? undefined : mover.dismissOutcome}
         />
-      )}
+      ) : null}
+      <HeldCommandNotice
+        offer={offer}
+        subject={
+          held !== null && isOffered
+            ? t('inventory.detail.move.title', { name: held.name })
+            : undefined
+        }
+        isBusy={isBusy}
+        onSendAgain={() => void mover.sendAgain()}
+        onDrop={mover.drop}
+      />
     </>
   );
 }

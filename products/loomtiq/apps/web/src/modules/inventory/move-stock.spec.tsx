@@ -109,13 +109,15 @@ class StoreStock extends MemoryInventoryReadApi {
 
   transfer(command: TransferCommand): Promise<PlaceResult> {
     const [line] = command.lines;
-    return Promise.resolve(this.take(line?.stockKeyId ?? '', line?.quantity.value ?? ''));
+    if (line === undefined) throw new Error('The command has no line.');
+    return Promise.resolve(this.take(line.stockKeyId, line.quantity.value));
   }
 
   async transferUnits(command: MoveHandlingUnitsCommand) {
-    const [{ handlingUnitId } = { handlingUnitId: '' }] = command.lines;
+    const handlingUnitId = command.lines[0]?.handlingUnitId ?? '';
     const line = this.lines.find((held) => held.handlingUnit?.id === handlingUnitId);
-    const result = this.take(line?.stockKeyId ?? '', line?.onHand.value ?? '');
+    if (line === undefined) throw new Error(`No stock in the unit "${handlingUnitId}".`);
+    const result = this.take(line.stockKeyId, line.onHand.value);
     return { ...result, lines: result.lines.map((moved) => ({ ...moved, handlingUnitId })) };
   }
 }
@@ -257,13 +259,9 @@ describe('moving stock from the stock page', () => {
     expect(form.getByRole('button', { name: /Move$/ })).toBeEnabled();
   });
 
-  it('#1765 TC4 posts a repeated move once: the same command goes again, also after the dialog is closed', async () => {
-    const store = new StoreStock([looseLine]);
-    const fetchImpl: FetchStub = vi
-      .fn<typeof fetch>()
-      .mockResolvedValueOnce(busyGateway())
-      .mockResolvedValueOnce(busyGateway());
-    render(page(store, movesOver(fetchImpl)));
+  it('#1765 TC4 locks a move without an answer and sends the same command again from the dialog', async () => {
+    const fetchImpl: FetchStub = vi.fn(() => Promise.resolve(busyGateway()));
+    render(page(new StoreStock([looseLine]), movesOver(fetchImpl)));
 
     const form = await openMoveDialog(looseName);
     await choosePlace();
@@ -271,19 +269,62 @@ describe('moving stock from the stock page', () => {
     expect(await form.findByText(unknownWords)).toBeInTheDocument();
     expect(form.getByRole('combobox', { name: 'Move to' })).toBeDisabled();
     await pressMove();
-    await waitFor(() => expect(fetchImpl).toHaveBeenCalledTimes(2));
-    expect(await form.findByText(unknownWords)).toBeInTheDocument();
-    fireEvent.click(form.getByRole('button', { name: 'Cancel' }));
 
-    const card = await openLine(looseName);
-    expect(card.getByRole('button', { name: 'Move' })).toBeDisabled();
+    await waitFor(() => expect(fetchImpl).toHaveBeenCalledTimes(2));
+    expect(bodyOf(fetchImpl, 1)).toEqual(bodyOf(fetchImpl, 0));
+  });
+
+  it('#1765 TC4 posts a repeated move once: the page sends the same command after the dialog is closed', async () => {
+    const store = new StoreStock([looseLine]);
+    const fetchImpl: FetchStub = vi.fn<typeof fetch>().mockResolvedValueOnce(busyGateway());
+    render(page(store, movesOver(fetchImpl)));
+    const form = await openMoveDialog(looseName);
+    await choosePlace();
+    await pressMove();
+    await form.findByText(unknownWords);
+    fireEvent.click(form.getByRole('button', { name: 'Cancel' }));
+    expect((await openLine(looseName)).getByRole('button', { name: 'Move' })).toBeDisabled();
+
     const result = await store.transfer(transferCommandSchema.parse(bodyOf(fetchImpl, 0)));
     fetchImpl.mockResolvedValueOnce(Response.json({ ['data']: result }));
     fireEvent.click(screen.getByRole('button', { name: 'Send it again' }));
 
     expect(await screen.findByText(`${looseName} was moved`)).toBeInTheDocument();
     expect(bodyOf(fetchImpl, 1)).toEqual(bodyOf(fetchImpl, 0));
-    expect(bodyOf(fetchImpl, 2)).toEqual(bodyOf(fetchImpl, 0));
+  });
+
+  it('#1765 keeps the dialog open while its move is on the way', async () => {
+    const fetchImpl: FetchStub = vi.fn(() => new Promise<Response>(() => undefined));
+    render(page(new StoreStock([looseLine]), movesOver(fetchImpl)));
+    const form = await openMoveDialog(looseName);
+    await choosePlace();
+    await pressMove();
+
+    fireEvent.click(form.getByRole('button', { name: 'Cancel' }));
+
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('#1765 names the stock and reads the open line again when a move sent again is refused', async () => {
+    const words = 'There is not enough stock.';
+    const store = new StoreStock([looseLine]);
+    const fetchImpl: FetchStub = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(busyGateway())
+      .mockResolvedValueOnce(refusalAt('lines.0.quantity', words));
+    render(page(store, movesOver(fetchImpl)));
+    const form = await openMoveDialog(looseName);
+    await choosePlace();
+    await pressMove();
+    await form.findByText(unknownWords);
+    fireEvent.click(form.getByRole('button', { name: 'Cancel' }));
+    const readLine = vi.spyOn(store, 'stockLine');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Send it again' }));
+
+    expect(await screen.findByText(words)).toBeInTheDocument();
+    expect(screen.getByText(`Move ${looseName}`)).toBeInTheDocument();
+    await waitFor(() => expect(readLine).toHaveBeenCalledWith(looseLine.stockKeyId));
   });
 
   it('#1765 TC4 offers a move without an answer again after a reload', async () => {
@@ -300,6 +341,67 @@ describe('moving stock from the stock page', () => {
 
     await waitFor(() => expect(fetchImpl).toHaveBeenCalledTimes(2));
     expect(bodyOf(fetchImpl, 1)).toEqual(bodyOf(fetchImpl, 0));
+  });
+
+  /** Leaves one move without an answer and closes the page; returns its entry in the browser. */
+  async function leaveMoveUnanswered(fetchImpl: FetchStub) {
+    render(page(new StoreStock([looseLine]), movesOver(fetchImpl)));
+    const form = await openMoveDialog(looseName);
+    await choosePlace();
+    await pressMove();
+    await form.findByText(unknownWords);
+    cleanup();
+    const entryKey = localStorage.key(0) ?? '';
+    return { entryKey, entry: JSON.parse(localStorage.getItem(entryKey) ?? '{}') };
+  }
+
+  it('#1765 TC4 offers the next move without an answer beside the success of the first', async () => {
+    const fetchImpl: FetchStub = vi.fn(() => Promise.resolve(busyGateway()));
+    const { entryKey, entry } = await leaveMoveUnanswered(fetchImpl);
+    localStorage.setItem(`${entryKey}-other-tab`, JSON.stringify(entry));
+    const store = new StoreStock([looseLine]);
+    render(page(store, movesOf(store)));
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Send it again' }));
+
+    expect(await screen.findByText(`${looseName} was moved`)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Send it again' })).toBeInTheDocument();
+  });
+
+  it('#1765 TC4 sends a lost move again also beside an older one that can no longer be sent', async () => {
+    const fetchImpl: FetchStub = vi.fn(() => Promise.resolve(busyGateway()));
+    const { entryKey } = await leaveMoveUnanswered(fetchImpl);
+    const eightDaysAgo = new Date(Date.now() - 8 * 86_400_000).toISOString();
+    localStorage.setItem(entryKey, JSON.stringify({ sentAt: eightDaysAgo }));
+    render(page(new StoreStock([looseLine]), movesOver(fetchImpl)));
+    const form = await openMoveDialog(looseName);
+    await choosePlace();
+    await pressMove();
+    await form.findByText(unknownWords);
+
+    fireEvent.click(form.getByRole('button', { name: 'Cancel' }));
+
+    expect(await screen.findByRole('button', { name: 'Send it again' })).toBeInTheDocument();
+  });
+
+  it('#1765 reads the open line again when its stock moves onto that same line', async () => {
+    const store = new StoreStock([looseLine]);
+    const moves = movesOf(store);
+    vi.spyOn(moves.commands, 'transfer').mockResolvedValue({
+      commandId: movedKeyId,
+      movementId,
+      lineIds: [lineId],
+      lines: [{ lineId, fromStockKeyId: looseLine.stockKeyId, toStockKeyId: looseLine.stockKeyId }],
+    });
+    render(page(store, moves));
+    await openMoveDialog(looseName);
+    await choosePlace();
+    const readLine = vi.spyOn(store, 'stockLine');
+
+    await pressMove();
+
+    await screen.findByText(`${looseName} was moved`);
+    await waitFor(() => expect(readLine).toHaveBeenCalledWith(looseLine.stockKeyId));
   });
 
   it('#1765 TC5 needs the transfer permission', async () => {

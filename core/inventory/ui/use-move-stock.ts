@@ -45,17 +45,24 @@ interface MoveInput {
   toLocationId: string;
 }
 
-/** The lines of the command: one unit, or part of one loose line. */
-function moveLines({ line }: StockToMove, { quantity, toLocationId }: MoveInput) {
-  return line.handlingUnit === null
-    ? [
-        {
-          stockKeyId: line.stockKeyId,
-          quantity: { value: quantity, unit: line.onHand.unit },
-          toLocationId,
-        },
-      ]
-    : [{ handlingUnitId: line.handlingUnit.id, toLocationId }];
+/** Which of the two commands the move is, with its line: one whole unit, or part of a loose line. */
+function moveLinesOf({ line }: StockToMove, { quantity, toLocationId }: MoveInput) {
+  if (line.handlingUnit !== null) {
+    return {
+      kind: 'unit' as const,
+      lines: [{ handlingUnitId: line.handlingUnit.id, toLocationId }],
+    };
+  }
+  return {
+    kind: 'line' as const,
+    lines: [
+      {
+        stockKeyId: line.stockKeyId,
+        quantity: { value: quantity, unit: line.onHand.unit },
+        toLocationId,
+      },
+    ],
+  };
 }
 
 /** Sends the move and names the line where the stock now is. */
@@ -68,8 +75,9 @@ async function postMove(apis: StockMoveApis, attempt: MoveAttempt): Promise<stri
   return moved?.toStockKeyId ?? null;
 }
 
-/** What the last move left to say. */
-type MoveOutcome = { kind: 'moved'; name: string } | { kind: 'failed'; words: string } | null;
+/** What the last move left to say, with the name of the stock it was about. */
+type MoveOutcome =
+  { kind: 'moved'; name: string } | { kind: 'failed'; name: string; words: string } | null;
 
 /** The move command for what the person entered; undefined when it cannot be sent as it is. */
 function moveAttemptOf(input: {
@@ -79,9 +87,9 @@ function moveAttemptOf(input: {
   ids: ReturnType<typeof useIntentCommandId>;
 }): MoveAttempt | undefined {
   const { stock, fields, businessDate, ids } = input;
-  const lines = moveLines(stock, fields);
+  const { kind, lines } = moveLinesOf(stock, fields);
   return moveAttemptSchema.safeParse({
-    kind: stock.line.handlingUnit === null ? 'line' : 'unit',
+    kind,
     name: lineTitle(stock.line),
     stockKeyId: stock.line.stockKeyId,
     command: {
@@ -97,10 +105,12 @@ export interface UseMoveStockOptions {
   apis: StockMoveApis | undefined;
   /** Called after a move with the line where the stock now is, or null when that is not known. */
   onMoved: (stockKeyId: string | null) => void;
+  /** Called after a refusal: the stock may no longer be what the page shows. */
+  onRefused: () => void;
 }
 
 /** Sends one move at a time and keeps it, with its command id, while its answer is not known. */
-function useMoveSend({ apis, onMoved }: UseMoveStockOptions) {
+function useMoveSend({ apis, onMoved, onRefused }: UseMoveStockOptions) {
   const { held, offer, send, dropOffer, notJudgedWords } = useHeldCommand({
     place: 'inventory.stockMove',
     schema: moveAttemptSchema,
@@ -118,7 +128,9 @@ function useMoveSend({ apis, onMoved }: UseMoveStockOptions) {
       onMoved(stockKeyId);
     } catch (error) {
       const isRefused = error instanceof InventoryCommandFailure;
-      setOutcome({ kind: 'failed', words: isRefused ? error.message : notJudgedWords(error) });
+      const words = isRefused ? error.message : notJudgedWords(error);
+      setOutcome({ kind: 'failed', name: attempt.name, words });
+      if (isRefused) onRefused();
       if (isAlreadySaved(error)) onMoved(null);
     } finally {
       setIsBusy(false);
@@ -132,7 +144,7 @@ function useMoveSend({ apis, onMoved }: UseMoveStockOptions) {
  * Moves the stock of one line. The page owns this, not the dialog: a move whose answer was lost is
  * kept after the dialog closes, and is sent again with the same command id.
  */
-export function useMoveStock({ apis, onMoved }: UseMoveStockOptions) {
+export function useMoveStock({ apis, onMoved, onRefused }: UseMoveStockOptions) {
   const t = useMessages();
   const { timeZone } = useBranchClock();
   const ids = useIntentCommandId();
@@ -144,6 +156,7 @@ export function useMoveStock({ apis, onMoved }: UseMoveStockOptions) {
       setStockToMove(null);
       onMoved(stockKeyId);
     },
+    onRefused,
   });
 
   /** Sends what the person entered, or the move that has no answer yet. */
@@ -151,7 +164,8 @@ export function useMoveStock({ apis, onMoved }: UseMoveStockOptions) {
     const businessDate = branchPlainDate(new Date(), timeZone);
     const attempt = held ?? moveAttemptOf({ stock, fields, businessDate, ids });
     if (attempt === undefined) {
-      setOutcome({ kind: 'failed', words: t('inventory.detail.move.error.invalid') });
+      const words = t('inventory.detail.move.error.invalid');
+      setOutcome({ kind: 'failed', name: lineTitle(stock.line), words });
       return;
     }
     await sendMove(attempt);
@@ -165,6 +179,8 @@ export function useMoveStock({ apis, onMoved }: UseMoveStockOptions) {
       setStockToMove(stock);
     },
     close: () => {
+      // The answer of a running move belongs to this dialog, not to the next one.
+      if (isBusy) return;
       setStockToMove(null);
       // Without an answer the words stay: the notice on the page offers to send the move again.
       if (held === null) setOutcome(null);

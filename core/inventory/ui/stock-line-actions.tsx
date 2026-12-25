@@ -1,6 +1,6 @@
-import { stockAwaitsQuality, type MoveAction } from './move-action';
 import { Button, DisabledReason } from '@loomtiq/ui/form';
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
+import { stockAwaitsQuality, type MoveAction } from './move-action';
 import type { StockLabelPrintAction } from './stock-label-print-job';
 import type { StockToMove } from './use-move-stock';
 
@@ -30,9 +30,9 @@ export interface StockLineActionsProps {
 
 /**
  * The four actions the mockup draws on a stock line. One that cannot run is turned off and shows
- * why, so the slot is visible and not missing; holding and adjusting are not built yet. When the host gives a print action it
- * takes the place of the turned-off Reprint: it is asked for the line's handling unit (kind
- * `unit_face`) and for its place (kind `bin`).
+ * why, so the slot is visible and not missing; holding and adjusting are not built yet. When the
+ * host gives a print action it takes the place of the turned-off Reprint: it is asked for the
+ * line's handling unit (kind `unit_face`) and for its place (kind `bin`).
  */
 export function StockLineActions({ stock, move, printAction }: StockLineActionsProps) {
   const t = useMessages();

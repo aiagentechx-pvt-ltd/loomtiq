@@ -12,7 +12,7 @@ export interface MoveAction {
   onStart: (stock: StockToMove) => void;
 }
 
-function waits(line: StockLine): boolean {
+function isAwaitingQuality(line: StockLine): boolean {
   return line.statusReason === AWAITING_QUALITY;
 }
 
@@ -21,5 +21,8 @@ function waits(line: StockLine): boolean {
  * stock line, and a move makes a new line, so the decision would not find the stock.
  */
 export function stockAwaitsQuality({ line, unit }: StockToMove): boolean {
-  return waits(line) || (unit !== null && [...unit.contents, ...unit.nestedContents].some(waits));
+  return (
+    isAwaitingQuality(line) ||
+    (unit !== null && [...unit.contents, ...unit.nestedContents].some(isAwaitingQuality))
+  );
 }

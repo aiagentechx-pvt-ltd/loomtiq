@@ -264,6 +264,25 @@ function moveActionOf(mover: StockMover, move: StockMoveSetup | undefined): Move
   return move && { isUnanswered: mover.held !== null, onStart: mover.start };
 }
 
+/** The chosen line and the moves of its stock. After a move or a refusal the stock is read again. */
+function useChosenStock(move: StockMoveSetup | undefined, readPagesAgain: () => void) {
+  const [openStockKeyId, setOpenStockKeyId] = useState<string | null>(null);
+  const [cardReads, setCardReads] = useState(0);
+  const readAgain = () => {
+    setCardReads((count) => count + 1);
+    readPagesAgain();
+  };
+  const mover = useMoveStock({
+    apis: move,
+    onMoved: (stockKeyId) => {
+      setOpenStockKeyId(stockKeyId);
+      readAgain();
+    },
+    onRefused: readAgain,
+  });
+  return { openStockKeyId, setOpenStockKeyId, cardReads, mover };
+}
+
 function StockExplorerBody({
   api,
   states,
@@ -275,19 +294,11 @@ function StockExplorerBody({
   const [filters, setFilters] = useState<StockFilterValues>(() =>
     seedFilters(states, initialStateKey),
   );
-  const [openStockKeyId, setOpenStockKeyId] = useState<string | null>(null);
-
   const pages = useStockPages(api, filters);
   const { state, retry } = pages;
+  const { openStockKeyId, setOpenStockKeyId, cardReads, mover } = useChosenStock(move, retry);
   const locations = useKnownLocations(state);
   const labels = useStateLabels(states);
-  const mover = useMoveStock({
-    apis: move,
-    onMoved: (stockKeyId) => {
-      setOpenStockKeyId(stockKeyId);
-      retry();
-    },
-  });
 
   return (
     <>
@@ -315,6 +326,8 @@ function StockExplorerBody({
         }
         aside={
           <StockLinePanel
+            // A new key reads the line again, also when it stays the chosen one.
+            key={cardReads}
             api={api}
             stockKeyId={openStockKeyId}
             labels={labels}
