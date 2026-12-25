@@ -20,25 +20,19 @@ import {
 const maxParamsRestricted = [
   {
     selector: 'FunctionDeclaration[params.length>3]',
-    message:
-      'At most 3 parameters (R6). Pass a named options object; constructors are exempt.',
+    message: 'At most 3 parameters (R6). Pass a named options object; constructors are exempt.',
   },
   {
     selector: 'ArrowFunctionExpression[params.length>3]',
-    message:
-      'At most 3 parameters (R6). Pass a named options object; constructors are exempt.',
+    message: 'At most 3 parameters (R6). Pass a named options object; constructors are exempt.',
   },
   {
-    selector:
-      'MethodDefinition[kind=/^(method|get|set)$/] > FunctionExpression[params.length>3]',
-    message:
-      'At most 3 parameters (R6). Pass a named options object; constructors are exempt.',
+    selector: 'MethodDefinition[kind=/^(method|get|set)$/] > FunctionExpression[params.length>3]',
+    message: 'At most 3 parameters (R6). Pass a named options object; constructors are exempt.',
   },
   {
-    selector:
-      'FunctionExpression[params.length>3]:not(MethodDefinition > FunctionExpression)',
-    message:
-      'At most 3 parameters (R6). Pass a named options object; constructors are exempt.',
+    selector: 'FunctionExpression[params.length>3]:not(MethodDefinition > FunctionExpression)',
+    message: 'At most 3 parameters (R6). Pass a named options object; constructors are exempt.',
   },
 ];
 
@@ -86,9 +80,10 @@ const publicEntryOnly = {
     '!@loomtiq/gate/ui',
     '!@loomtiq/integration/ui',
     '!@loomtiq/shipping/ui',
+    '!@loomtiq/production/ui',
   ],
   message:
-    'Import a module only through its public index.ts. @loomtiq/ui/form, @loomtiq/ui/grid, @loomtiq/ui/shell, @loomtiq/ui/layout-screen, @loomtiq/write/envelope, @loomtiq/mobile-kit/device, @loomtiq/money/columns, @loomtiq/quantity/columns, the @loomtiq/schema-* entries listed in this file, @loomtiq/org/ui, @loomtiq/inventory/ui, @loomtiq/purchasing/ui, @loomtiq/quality/ui, @loomtiq/labelling/ui, @loomtiq/fabric-inspection/ui, @loomtiq/gate/ui, @loomtiq/integration/ui, @loomtiq/shipping/ui, and @loomtiq/access/ui are public entries, not deep imports.',
+    'Import a module only through its public index.ts. @loomtiq/ui/form, @loomtiq/ui/grid, @loomtiq/ui/shell, @loomtiq/ui/layout-screen, @loomtiq/write/envelope, @loomtiq/mobile-kit/device, @loomtiq/money/columns, @loomtiq/quantity/columns, the @loomtiq/schema-* entries listed in this file, @loomtiq/org/ui, @loomtiq/inventory/ui, @loomtiq/purchasing/ui, @loomtiq/quality/ui, @loomtiq/labelling/ui, @loomtiq/fabric-inspection/ui, @loomtiq/gate/ui, @loomtiq/integration/ui, @loomtiq/shipping/ui, @loomtiq/production/ui, and @loomtiq/access/ui are public entries, not deep imports.',
 };
 
 // A project's runtime tag describes its main entry (technical plan D24). Two public subpath
@@ -150,13 +145,11 @@ const noDynamicImport = [
 ];
 
 const schemaSourceRules = (importPatterns) => ({
-  'no-restricted-imports': ['error', { patterns: [publicEntryOnly, jobsWrapperOnly, ...importPatterns] }],
-  'no-restricted-syntax': [
+  'no-restricted-imports': [
     'error',
-    ...htmlInjection,
-    ...noDynamicImport,
-    ...maxParamsRestricted,
+    { patterns: [publicEntryOnly, jobsWrapperOnly, ...importPatterns] },
   ],
+  'no-restricted-syntax': ['error', ...htmlInjection, ...noDynamicImport, ...maxParamsRestricted],
 });
 
 const coreImportMessage =
@@ -187,12 +180,7 @@ const moduleBoundaries = (allow) => [
       },
       {
         sourceTag: 'product:loomtiq',
-        onlyDependOnLibsWithTags: [
-          'product:loomtiq',
-          'tier:core',
-          'tier:platform',
-          'tier:pack',
-        ],
+        onlyDependOnLibsWithTags: ['product:loomtiq', 'tier:core', 'tier:platform', 'tier:pack'],
       },
       // A pack is data (ADR-0024): it depends on nothing.
       {
@@ -274,10 +262,7 @@ export default tseslint.config(
       // assertion already come from typescript-eslint `strict` above.
       'id-denylist': ['error', 'data', 'tmp', 'obj', 'val'],
       'max-depth': ['error', 3],
-      'max-lines-per-function': [
-        'error',
-        { max: 60, skipBlankLines: true, skipComments: true },
-      ],
+      'max-lines-per-function': ['error', { max: 60, skipBlankLines: true, skipComments: true }],
       'sonarjs/cognitive-complexity': ['error', 15],
       'no-nested-ternary': 'error',
       'no-console': 'error',
@@ -367,7 +352,10 @@ export default tseslint.config(
     ],
     rules: {
       'loomtiq/no-antd-styling': 'off',
-      'no-restricted-imports': ['error', { patterns: [publicEntryOnly, jobsWrapperOnly, serverOnlyEntries] }],
+      'no-restricted-imports': [
+        'error',
+        { patterns: [publicEntryOnly, jobsWrapperOnly, serverOnlyEntries] },
+      ],
     },
   },
   {
@@ -420,7 +408,11 @@ export default tseslint.config(
   },
   {
     // The main entries of platform-decimal, platform-money and platform-quantity stay universal.
-    files: ['platform/decimal/src/**/*.ts', 'platform/money/src/**/*.ts', 'platform/quantity/src/**/*.ts'],
+    files: [
+      'platform/decimal/src/**/*.ts',
+      'platform/money/src/**/*.ts',
+      'platform/quantity/src/**/*.ts',
+    ],
     ignores: ['platform/money/src/columns.ts', 'platform/quantity/src/columns.ts'],
     rules: {
       'no-restricted-imports': [
@@ -451,7 +443,14 @@ export default tseslint.config(
     rules: {
       'no-restricted-imports': [
         'error',
-        { patterns: [{ regex: '^(?!zod$).*', message: '@loomtiq/write/envelope is a universal entry: it imports zod only.' }] },
+        {
+          patterns: [
+            {
+              regex: '^(?!zod$).*',
+              message: '@loomtiq/write/envelope is a universal entry: it imports zod only.',
+            },
+          ],
+        },
       ],
     },
   },
