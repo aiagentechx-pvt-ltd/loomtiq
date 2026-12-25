@@ -979,9 +979,9 @@ describe('App shell', () => {
     const menus = callsTo(fetchMock, '/auth/menu');
     expect(sentBranch(menus.at(-1)?.[1])).toBe('branch-b');
     expect(sessionStorage.getItem('loomtiq.tab.branch')).toBe('branch-b');
-    expect(
-      (await screen.findByText('Now in Hillside plant')).closest('[role="status"]'),
-    ).not.toBe(null);
+    expect((await screen.findByText('Now in Hillside plant')).closest('[role="status"]')).not.toBe(
+      null,
+    );
     const form = document.querySelector('form');
     expect(form?.getAttribute('action')).toBe('/auth/logout');
     expect(form?.getAttribute('method')).toBe('post');
@@ -1046,9 +1046,7 @@ describe('App shell', () => {
     vi.stubGlobal('fetch', fetchMock);
     renderAt('/master-data/organisation', [route(async () => ({ default: Probe }))]);
     expect(await screen.findByText('mount-1')).toBeTruthy();
-    expect(screen.getByRole('button', { name: /^Branch: / })).toHaveTextContent(
-      'Hillside plant',
-    );
+    expect(screen.getByRole('button', { name: /^Branch: / })).toHaveTextContent('Hillside plant');
     // The branch leaves the user's scope; the next session check is refused for it.
     refused.push('branch-b');
     document.dispatchEvent(new Event('visibilitychange'));
@@ -1160,7 +1158,9 @@ describe('App shell', () => {
     refused.push('branch-b');
     document.dispatchEvent(new Event('visibilitychange'));
     await vi.waitFor(() =>
-      expect(screen.getByRole('button', { name: /^Branch: / })).toHaveTextContent('Riverside plant'),
+      expect(screen.getByRole('button', { name: /^Branch: / })).toHaveTextContent(
+        'Riverside plant',
+      ),
     );
     expect(await screen.findByText('form-clean')).toBeTruthy();
   });
@@ -1235,6 +1235,23 @@ describe('App shell', () => {
     renderAt('/master-data/organisation', [route(async () => ({ default: Probe }))]);
     expect(await screen.findByText('mount-1')).toBeTruthy();
     expect(storedLayout()?.config.collapsed).toBe(false);
+  });
+
+  it('#1369 TC4 the dark theme chosen at the foot of the rail is kept in the browser', async () => {
+    vi.stubGlobal('fetch', installFetch({ menu: menu() }));
+    renderAt('/master-data/organisation', [route(async () => ({ default: Probe }))]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Open navigation' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Dark theme' }));
+    expect(storedLayout()?.config.theme).toBe('dark');
+  });
+
+  it('#1369 TC6 Help offers Raise a ticket to someone who may raise one', async () => {
+    const support = { module: 'support', menu: 'tickets', actions: ['save'] };
+    vi.stubGlobal('fetch', installFetch({ menu: menu({ menus: [...menu().menus, support] }) }));
+    renderAt('/master-data/organisation', [route(async () => ({ default: Probe }))]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Open navigation' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Help' }));
+    expect(await screen.findByRole('menuitem', { name: 'Raise a ticket' })).toBeTruthy();
   });
 
   it('follows a dark operating system on first load, the sign-in page included', async () => {
@@ -1430,9 +1447,7 @@ describe('Session states', () => {
     let replaced = false;
     fetchWith({
       '/auth/session': () =>
-        replaced
-          ? json({ code: 'AUTH-012', message: 'replaced' }, 401)
-          : envelope(activeSession),
+        replaced ? json({ code: 'AUTH-012', message: 'replaced' }, 401) : envelope(activeSession),
     });
     renderAt('/master-data/organisation', page());
     expect(await screen.findByText('loaded-page')).toBeTruthy();
@@ -1445,8 +1460,7 @@ describe('Session states', () => {
   it('goes to the sign-in page, timed out, when the session check says expired', async () => {
     let expired = false;
     fetchWith({
-      '/auth/session': () =>
-        envelope({ ...activeSession, state: expired ? 'expired' : 'active' }),
+      '/auth/session': () => envelope({ ...activeSession, state: expired ? 'expired' : 'active' }),
     });
     renderAt('/master-data/organisation', page());
     expect(await screen.findByText('loaded-page')).toBeTruthy();
@@ -1486,8 +1500,7 @@ describe('Session states', () => {
 
   it('keeps the warning at 0:00 while the server has not yet locked', async () => {
     fetchWith({
-      '/auth/session': () =>
-        envelope({ ...activeSession, warnAtSeconds: 0, idleLimitSeconds: 1 }),
+      '/auth/session': () => envelope({ ...activeSession, warnAtSeconds: 0, idleLimitSeconds: 1 }),
     });
     renderAt('/master-data/organisation', page());
     const dialog = await screen.findByRole('dialog', { name: 'Still there?' }, { timeout: 3000 });
@@ -1593,8 +1606,7 @@ describe('Session states', () => {
   it('shows the lock screen without a name after a reload while locked', async () => {
     fetchWith({
       '/auth/menu': () => json({ code: 'AUTH-011', message: 'locked' }, 403),
-      '/auth/session': () =>
-        envelope({ ...activeSession, idleLimitSeconds: 600, state: 'locked' }),
+      '/auth/session': () => envelope({ ...activeSession, idleLimitSeconds: 600, state: 'locked' }),
     });
     renderAt('/master-data/organisation', page());
     expect(
@@ -1899,9 +1911,7 @@ describe('All modules and pins', () => {
         .getAllByRole('link')
         .map((link) => link.textContent),
     ).toEqual(['Master data']);
-    fireEvent.click(
-      within(launcher).getByRole('button', { name: 'Unpin Master data from rail' }),
-    );
+    fireEvent.click(within(launcher).getByRole('button', { name: 'Unpin Master data from rail' }));
     await waitFor(() => expect(railNames()).toEqual(['My Home', 'More']));
     await waitFor(() => expect(savedPreferences()).toContainEqual({ pinnedModules: [] }));
     fireEvent.click(within(launcher).getByRole('button', { name: 'Pin Master data to rail' }));

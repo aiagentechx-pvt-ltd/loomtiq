@@ -1369,9 +1369,6 @@
   "platform/migration/tests/csv-export.spec.ts": {
     "no-nested-ternary": {
       "count": 1
-    },
-    "no-restricted-syntax": {
-      "count": 1
     }
   },
   "platform/migration/tests/import-flow.spec.ts": {
@@ -2264,7 +2261,7 @@
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 5
+      "count": 4
     }
   },
   "platform/ui/src/shell/home/add-widget-panel.tsx": {
@@ -2814,11 +2811,6 @@
   },
   "products/loomtiq/apps/web/src/shell/helpdesk.spec.tsx": {
     "id-denylist": {
-      "count": 1
-    }
-  },
-  "products/loomtiq/apps/web/src/shell/helpdesk.tsx": {
-    "max-lines-per-function": {
       "count": 1
     }
   },

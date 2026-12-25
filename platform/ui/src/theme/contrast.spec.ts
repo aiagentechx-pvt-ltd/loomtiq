@@ -11,6 +11,7 @@ import {
   chromeColourIds,
   chromeSet,
   loomtiqTheme,
+  solidTones,
   type ChromeColour,
   type ColorScheme,
   type Density,
@@ -245,6 +246,10 @@ function buildPairs(scheme: ColorScheme, density: Density): Pair[] {
   // A legend swatch is a square in the tile's fill with an edge, so a pale fill still shows.
   for (const [name, tone] of Object.entries(c.tones)) {
     nonText(`KIT-11 TC4 ${name} soft swatch edge on surface`, tone.strong, c.surface);
+  }
+  for (const [name, solid] of Object.entries(solidTones[scheme])) {
+    nonText(`#1367 TC3 ${name} solid meter part on the surface`, solid, c.surface);
+    nonText(`#1367 TC3 ${name} solid meter part on the track`, solid, c.muted);
   }
   nonText('KIT-11 TC4 Neutral soft swatch edge on surface', c.controlBorder, c.surface);
   nonText('KIT-11 TC4 Neutral strong swatch on surface', c.secondary, c.surface);

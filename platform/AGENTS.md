@@ -17,3 +17,5 @@ Read this file before editing `platform/`. Do not import `products/`. Do not add
 `platform/decimal`, `platform/quantity` and `platform/money` are the exact-number packages (ADR-0014 in `design/decisions/`). Quantity never imports money, and decimal imports neither.
 
 `platform/schema` is the schema-driven forms, grids, line items and designers, in several projects (`schema-core`, `schema-form`, `schema-grid`, `schema-designer`). Read `platform/schema/AGENTS.md` before editing it.
+
+`platform/csv` is the one place that writes CSV and makes spreadsheet cells safe (technical plan D40). An export on the server or in the browser uses it. Do not write a second rule.

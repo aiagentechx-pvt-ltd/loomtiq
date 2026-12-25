@@ -17,7 +17,7 @@
       "command": "tsc -p tsconfig.build.json",
       "dependsOn": [
         {
-          "projects": ["core-contracts", "core-integration", "platform-migration"],
+          "projects": ["core-contracts", "core-integration", "platform-csv"],
           "target": "build"
         }
       ],

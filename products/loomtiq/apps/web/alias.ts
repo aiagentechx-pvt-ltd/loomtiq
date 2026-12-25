@@ -75,6 +75,10 @@ export const webAliases = [
     replacement: source('../../../../core/contracts/src/index.ts'),
   },
   {
+    find: /^@loomtiq\/csv$/,
+    replacement: source('../../../../platform/csv/src/index.ts'),
+  },
+  {
     find: /^@loomtiq\/decimal$/,
     replacement: source('../../../../platform/decimal/src/index.ts'),
   },

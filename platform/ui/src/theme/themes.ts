@@ -459,11 +459,11 @@ export function buildChromeTheme(
         triggerBg: set.bg,
         headerColor: set.textActive,
         headerHeight: shellMetrics.headerHeight,
-        headerPadding: '0 16px',
+        headerPadding: '0 20px',
       },
       Button: {
         ...base.components?.Button,
-        // The header is one fixed band: its buttons and fields are 36 high and its small controls 28, in any density.
+        // The header is one fixed band: its buttons and fields are 40 high and its small controls 28, in any density.
         controlHeight: shellMetrics.headerControl,
         controlHeightSM: shellMetrics.headerControlSmall,
         paddingInline: 8,

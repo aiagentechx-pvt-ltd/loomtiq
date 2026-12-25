@@ -1,9 +1,10 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { lazy, Suspense, useRef, useState } from 'react';
+import { lazy, Suspense, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import {
   HelpdeskMenuButton,
   useMessages,
+  type HelpMenu,
   type HelpdeskMenuItem,
   type MessageKey,
   type StatusBarProps,
@@ -49,100 +50,127 @@ export function supportModules(
   });
 }
 
-function Helpdesk({ menu, route }: { menu: MenuResponse; route: WebRoute | undefined }) {
+/** The helpdesk entries of a person, with the count of open tickets once it has been read. */
+function helpdeskItems(
+  t: ReturnType<typeof useMessages>,
+  canView: boolean,
+  openTickets: number | undefined,
+): HelpdeskMenuItem[] {
+  const raise = { key: 'raise', label: t('support.view.raise') };
+  if (!canView) {
+    return [raise];
+  }
+  const mine = { key: 'mine', label: t('support.view.mine') };
+  if (openTickets === undefined) {
+    return [raise, mine];
+  }
+  const countLabel = t('support.myTicketsOpen', { count: openTickets });
+  return [raise, { ...mine, count: openTickets, countLabel }];
+}
+
+function RaisePanel({
+  menu,
+  route,
+  open,
+  onClose,
+}: {
+  menu: MenuResponse;
+  route: WebRoute | undefined;
+  open: boolean;
+  onClose: () => void;
+}) {
   const t = useMessages();
   const navigate = useNavigate();
   const queries = useQueryClient();
-  const button = useRef<HTMLButtonElement>(null);
+  const modules = supportModules(menu, t);
+  const current = route?.permission.split('.')[0];
+  return (
+    <Suspense fallback={null}>
+      <HelpdeskPanel
+        open={open}
+        modules={modules}
+        defaultModule={modules.some((item) => item.id === current) ? current : undefined}
+        onClose={onClose}
+        onRaised={() => {
+          // The menu's count and the My Home tickets widget read again.
+          void queries.invalidateQueries({ queryKey: ['support', 'tickets'] });
+        }}
+        myTickets={
+          allows(menu, 'support.tickets.view')
+            ? { href: MY_TICKETS_PATH, open: () => void navigate(MY_TICKETS_PATH) }
+            : undefined
+        }
+      />
+    </Suspense>
+  );
+}
+
+export interface Helpdesk {
+  /** The entries for the shell's Help, and for the status bar's Helpdesk button. */
+  help: HelpMenu;
+  /** The raise-a-ticket panel. Draw it once, beside the shell. */
+  panel: ReactNode;
+}
+
+/**
+ * The helpdesk of someone who may raise a ticket (`support.tickets.save`), and undefined for
+ * anyone else and before the menu is known.
+ */
+export function useHelpdesk(
+  menu: MenuResponse | null,
+  route: WebRoute | undefined,
+): Helpdesk | undefined {
+  const t = useMessages();
+  const navigate = useNavigate();
+  const openedFrom = useRef<HTMLElement | null>(null);
   const [menuOpened, setMenuOpened] = useState(false);
   const [panelLoaded, setPanelLoaded] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
-  const canView = allows(menu, 'support.tickets.view');
+  const canView = menu !== null && allows(menu, 'support.tickets.view');
   const count = useQuery({
-    queryKey: ['support', 'tickets', 'open-count', menu.user.id, menu.activeBranchId],
+    queryKey: ['support', 'tickets', 'open-count', menu?.user.id, menu?.activeBranchId],
     queryFn: async () => (await import('./helpdesk-chunk')).readOpenTicketCount(),
     // Read when the menu first opens, not on every page.
     enabled: canView && menuOpened,
   });
-  const modules = supportModules(menu, t);
-  const current = route?.permission.split('.')[0];
-  const items: HelpdeskMenuItem[] = [
-    { key: 'raise', label: t('support.view.raise') },
-    ...(canView
-      ? [
-          {
-            key: 'mine',
-            label: t('support.view.mine'),
-            ...(count.data === undefined
-              ? {}
-              : {
-                  count: count.data,
-                  countLabel: t('support.myTicketsOpen', { count: count.data }),
-                }),
-          },
-        ]
-      : []),
-  ];
-
-  return (
-    <>
-      <HelpdeskMenuButton
-        items={items}
-        buttonRef={button}
-        onOpenChange={(open) => {
-          if (open) {
-            if (menuOpened) {
-              void count.refetch();
-            }
-            setMenuOpened(true);
-          }
-        }}
-        onChoose={(key) => {
-          if (key === 'mine') {
-            void navigate(MY_TICKETS_PATH);
-            return;
-          }
-          setPanelLoaded(true);
-          setPanelOpen(true);
-        }}
-      />
-      {panelLoaded ? (
-        <Suspense fallback={null}>
-          <HelpdeskPanel
-            open={panelOpen}
-            modules={modules}
-            defaultModule={modules.some((item) => item.id === current) ? current : undefined}
-            onClose={() => {
-              setPanelOpen(false);
-              button.current?.focus();
-            }}
-            onRaised={() => {
-              // The menu's count and the My Home tickets widget read again.
-              void queries.invalidateQueries({ queryKey: ['support', 'tickets'] });
-            }}
-            myTickets={
-              canView
-                ? { href: MY_TICKETS_PATH, open: () => void navigate(MY_TICKETS_PATH) }
-                : undefined
-            }
-          />
-        </Suspense>
-      ) : null}
-    </>
-  );
+  if (!menu || !allows(menu, 'support.tickets.save')) {
+    return undefined;
+  }
+  const help: HelpMenu = {
+    items: helpdeskItems(t, canView, count.data),
+    onOpenChange: (open) => {
+      if (!open) {
+        return;
+      }
+      if (menuOpened) {
+        void count.refetch();
+      }
+      setMenuOpened(true);
+    },
+    onChoose: (key, opener) => {
+      if (key === 'mine') {
+        void navigate(MY_TICKETS_PATH);
+        return;
+      }
+      openedFrom.current = opener;
+      setPanelLoaded(true);
+      setPanelOpen(true);
+    },
+  };
+  const closePanel = () => {
+    setPanelOpen(false);
+    openedFrom.current?.focus();
+  };
+  const panel = panelLoaded ? (
+    <RaisePanel menu={menu} route={route} open={panelOpen} onClose={closePanel} />
+  ) : null;
+  return { help, panel };
 }
 
-/**
- * The status bar with the Helpdesk menu, for someone who may raise a ticket
- * (`support.tickets.save`). Anyone else gets the status bar as it was, which may be none.
- */
+/** The status bar with the Helpdesk menu. Without a helpdesk it stays as it was, which may be none. */
 export function withHelpdesk(
   base: StatusBarProps | undefined,
-  menu: MenuResponse,
-  route: WebRoute | undefined,
+  helpdesk: Helpdesk | undefined,
 ): StatusBarProps | undefined {
-  if (!allows(menu, 'support.tickets.save')) {
-    return base;
-  }
-  return { ...base, helpdesk: <Helpdesk menu={menu} route={route} /> };
+  return helpdesk ? { ...base, helpdesk: <HelpdeskMenuButton {...helpdesk.help} /> } : base;
 }

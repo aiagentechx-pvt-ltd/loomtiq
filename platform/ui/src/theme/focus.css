@@ -231,7 +231,9 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  width: min(100%, 200px);
+  /* Not min(100%, 200px): in a bar as wide as its content that is less, and the button beside it wraps. */
+  width: 200px;
+  max-width: 100%;
   font-size: 13px;
 }
 
@@ -1158,6 +1160,35 @@
   font-variant-numeric: tabular-nums;
 }
 
+.lq-section-plain {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+}
+
+.lq-section-plain > .lq-section-card-head,
+.lq-section-plain > .lq-section-card-body {
+  padding: 0;
+  border-bottom: 0;
+}
+
+.lq-section-plain .lq-section-note {
+  font-size: 12px;
+}
+
+/* Links at the end of a plain card's title are as quiet as a caption there. */
+.lq-section-plain .lq-section-card-end > nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+}
+
+.lq-section-plain .lq-section-card-end .ant-btn-link {
+  padding-inline: 0;
+  font-size: 12px;
+}
+
 .lq-section-inset {
   background: var(--lq-muted);
   border-radius: 8px;
@@ -1798,6 +1829,30 @@
   outline-color: var(--lq-table-header-text);
 }
 
+.lq-plan-table-scroll[data-rows='compact'] > .lq-plan-table {
+  font-size: 13px;
+}
+
+.lq-plan-table-scroll[data-rows='compact'] > .lq-plan-table td,
+.lq-plan-table-scroll[data-rows='compact'] > .lq-plan-table tbody th {
+  height: 36px;
+  padding: 4px 10px;
+}
+
+.lq-plan-table-scroll[data-rows='compact'] > .lq-plan-table thead th {
+  padding: 0 10px;
+}
+
+/* A link starts where its column's heading does. */
+.lq-plan-table-scroll[data-rows='compact'] > .lq-plan-table td .ant-btn-link {
+  padding-inline: 0;
+  font-size: inherit;
+}
+
+.lq-plan-table-scroll[data-rows='compact'] > .lq-plan-table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
 .lq-plan-table tbody th {
   font-weight: normal;
 }
@@ -1960,6 +2015,16 @@
   flex: none;
 }
 
+.lq-stacked-meter[data-size='large'] {
+  height: 24px;
+  border-radius: 4px;
+}
+
+/* The parts give way to the gaps between them, so that the last one is not cut off. */
+.lq-stacked-meter[data-size='large'] > span {
+  flex-shrink: 1;
+}
+
 .lq-stacked-meter-group {
   display: flex;
   width: 100%;
@@ -2029,6 +2094,24 @@
   color: var(--lq-text-secondary);
 }
 
+/* The part's word and value, when they open its records. */
+.lq-chart-legend-open {
+  display: inline-flex;
+  min-height: 24px;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.lq-chart-legend-open:hover {
+  text-decoration: underline;
+}
+
 /* Rows of a label, a bar, a value and a share. The bar repeats the text. */
 .lq-bar-list {
   display: flex;
@@ -2045,6 +2128,10 @@
   grid-template-columns: minmax(110px, 170px) 1fr auto auto;
   gap: 10px;
   font-size: 13px;
+}
+
+.lq-bar-list[data-shares='hidden'] > .lq-bar-row {
+  grid-template-columns: minmax(110px, 170px) 1fr minmax(56px, auto);
 }
 
 .lq-bar-track {
@@ -2106,6 +2193,12 @@
 .lq-trend-chart svg .lq-trend-target-label {
   fill: var(--lq-warning);
   font-weight: 700;
+}
+
+.lq-trend-chart svg .lq-trend-last-value {
+  fill: var(--lq-text);
+  font-size: 12px;
+  font-weight: var(--lq-font-weight-heading);
 }
 
 .lq-org-screen {

@@ -4,7 +4,7 @@ import {
   readReceivedPackages,
   recordReceivedUnitCommand,
   saveGoodsReceiptDraftCommand,
-  type PurchasingCommandOptions,
+  type DatedCommandOptions,
 } from '@loomtiq/purchasing';
 import { executeCommand } from '@loomtiq/write';
 import { demoReceivedRollOrder } from './seed-data';
@@ -24,7 +24,7 @@ export interface ReceivedRollsSeedInput extends DocumentSeedInput {
 }
 
 interface RollReceivingInput extends ReceivedRollsSeedInput {
-  readonly purchasing: PurchasingCommandOptions;
+  readonly purchasing: DatedCommandOptions;
 }
 
 interface DraftReceipt {
