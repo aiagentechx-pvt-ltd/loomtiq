@@ -1,10 +1,5 @@
 import type { ProductionOrderPackingUse, recipeLinkRules } from '@loomtiq/contracts';
-import {
-  parseDecimal,
-  roundExact,
-  subtractDecimal,
-  type ExactDecimalValue,
-} from '@loomtiq/decimal';
+import { parseDecimal, subtractDecimal, type ExactDecimalValue } from '@loomtiq/decimal';
 import {
   isKnownUnit,
   quantityFromExact,
@@ -12,7 +7,7 @@ import {
   type Quantity,
   type UnitDimension,
 } from '@loomtiq/quantity';
-import { exactIn, unitFactor } from './exact-conversion';
+import { exactIn, roundHalfUp, unitFactor } from './exact-conversion';
 import { assertSameUnit } from './same-unit';
 
 interface Link {
@@ -98,7 +93,7 @@ function linkFactor(
   return parseDecimal(linkValue.value).times(unitFactor(linkValue.unit)).times(linked.scale);
 }
 
-/** What the line expects for these pieces. Divided last, so that splitting pieces over lots changes nothing. */
+/** What the line expects for these pieces. Divided after the lots are added up, so that splitting pieces over lots changes nothing. */
 const forPieces = ({ exact, expectedPieces }: PackedItem, pieces: ExactDecimalValue) =>
   parseDecimal(exact.value).times(pieces).dividedBy(expectedPieces);
 
@@ -148,7 +143,7 @@ export function comparePackingUse(
     }
     exactlyExpected = exactlyExpected.plus(ofItem);
   }
-  const expected = roundExact(exactlyExpected, baseDecimals, 'half-up');
+  const expected = roundHalfUp(exactlyExpected, baseDecimals);
   return {
     kind: 'compared',
     expected: { value: expected, unit: baseUnit },

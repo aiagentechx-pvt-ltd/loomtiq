@@ -110,6 +110,21 @@ describe('what packing used of the bulk', () => {
     });
   });
 
+  it('#1511 expects the same however the pieces are split over lots', () => {
+    const inLitres = { baseUnit: 'LTR', baseDecimals: 3, consumed: { value: '1', unit: 'LTR' } };
+    const fromLots = (...pieces: string[]) =>
+      comparePackingUse(inLitres, [
+        {
+          exact: kilograms('0.75'),
+          expectedPieces: '100',
+          link: { attributeKey: 'density', rule: 'divide' },
+          lots: pieces.map((count) => ({ pieces: count, linkValue: kilogramsPerLitre('3') })),
+        },
+      ]);
+    expect(fromLots('3')).toMatchObject({ expected: { value: '0.008', unit: 'LTR' } });
+    expect(fromLots('1', '1', '1')).toEqual(fromLots('3'));
+  });
+
   it('#1511 links an area to a mass by a value in grams per square metre', () => {
     const areaPieces: PackedItem = {
       exact: { value: '100', unit: 'MTK' },
