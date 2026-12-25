@@ -18,9 +18,10 @@ import {
   type UnitMeasurement,
 } from './method';
 
-const characteristicLimitsKey = 'characteristic_limits';
+export const characteristicLimitsKey = 'characteristic_limits';
 
-const lotMeasures = {
+/** The codes of the counts a lot's score has, besides the characteristics'. */
+export const characteristicLimitsLotMeasures = {
   unitsFailed: 'units_failed',
   unitsWithinTolerance: 'units_within_tolerance',
 } as const;
@@ -126,8 +127,11 @@ function scoreLot({ unitScores }: ScoreLotInput): ScoreResult {
     String(verdicts.filter((verdict) => verdict === counted).length);
   return {
     measures: [
-      { code: lotMeasures.unitsFailed, value: countOf('fail') },
-      { code: lotMeasures.unitsWithinTolerance, value: countOf('within_tolerance') },
+      { code: characteristicLimitsLotMeasures.unitsFailed, value: countOf('fail') },
+      {
+        code: characteristicLimitsLotMeasures.unitsWithinTolerance,
+        value: countOf('within_tolerance'),
+      },
       ...furthestMeasurePerCharacteristic(unitScores),
     ],
     grade: null,
