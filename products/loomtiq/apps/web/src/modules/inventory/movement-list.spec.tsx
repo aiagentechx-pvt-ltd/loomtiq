@@ -74,7 +74,7 @@ describe('movement list', () => {
     const link = within(receiptRow).getByRole('link');
     expect(link).toHaveAttribute('href', movementHref(movementSampleIds.receipt));
     expect(link).toHaveTextContent(/1 Nov 2026.*13:30/);
-    expect(within(receiptRow).getByText('receipt')).toBeInTheDocument();
+    expect(within(receiptRow).getByText('Received')).toBeInTheDocument();
     expect(within(receiptRow).getByText('3')).toBeInTheDocument();
     expect(within(receiptRow).getByText('Store keeper')).toBeInTheDocument();
     const reversalRow = rows.find((row) => within(row).queryByText('Reversal') !== null);

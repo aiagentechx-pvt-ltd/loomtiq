@@ -116,7 +116,7 @@ describe('holding and releasing stock from the stock page', () => {
     expect(await card.findByRole('button', { name: 'Put on hold' })).toBeEnabled();
     const history = await card.findByRole('region', { name: 'History' });
     const [released] = await within(history).findAllByRole('listitem');
-    expect(released).toHaveTextContent('Hold released');
+    expect(released).toHaveTextContent(/^Status changed .* · Hold released/);
     const { rows } = await store.ledger({ stockKeyId: movedKeyId, pageSize: 1 });
     const [movement] = rows;
     if (movement === undefined) throw new Error('The release has no movement.');

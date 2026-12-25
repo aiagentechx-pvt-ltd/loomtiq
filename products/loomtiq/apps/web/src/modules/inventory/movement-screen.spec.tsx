@@ -63,7 +63,7 @@ describe('movement screen', () => {
     const table = await linesTable();
 
     expect(screen.getByRole('heading', { name: 'Stock movement' })).toBeInTheDocument();
-    expect(screen.getByText('receipt')).toBeInTheDocument();
+    expect(screen.getByText('Received')).toBeInTheDocument();
     expect(screen.getByText('2026-11-01')).toBeInTheDocument();
     expect(screen.getByText('Store keeper')).toBeInTheDocument();
     expect(screen.getByText('RN-901')).toBeInTheDocument();

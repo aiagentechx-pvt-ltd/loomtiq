@@ -171,7 +171,7 @@ describe('stock explorer', () => {
       .map((movement) => movement.textContent ?? '');
     expect(movements).toHaveLength(3);
     expect(movements[0]).toContain('Reversal');
-    expect(movements[2]).toContain('receipt');
+    expect(movements[2]).toContain('Received');
   });
 
   it('INV-T09 TC7 shows the error state when stock cannot be loaded', async () => {
@@ -565,7 +565,7 @@ describe('stock explorer', () => {
       const movements = await within(history).findAllByRole('listitem');
       expect(movements).toHaveLength(3);
       expect(movements[0]?.textContent).toContain(' · Reversal');
-      expect(movements[2]?.textContent).toContain('receipt');
+      expect(movements[2]?.textContent).toContain('Received');
       expect(movements[2]?.textContent).toContain(' → ');
     });
 
@@ -581,6 +581,18 @@ describe('stock explorer', () => {
 
       expect(await within(history).findByRole('list')).toBeVisible();
       expect(read).toHaveBeenCalledTimes(2);
+    });
+
+    it('#1957 TC1 names each movement in words', async () => {
+      renderExplorer(new MemoryInventoryReadApi());
+      openHandlingUnitLine(await stockTable(), 'HU-8');
+
+      const history = await screen.findByRole('region', { name: 'History' });
+      const movements = await within(history).findAllByRole('listitem');
+
+      for (const movement of movements) {
+        expect(movement.textContent).toMatch(/^[A-Z][a-z ]+ · /);
+      }
     });
 
     it('INV-S4 TC3 the card shows four turned-off actions, each with its reason', async () => {

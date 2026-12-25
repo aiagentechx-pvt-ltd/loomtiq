@@ -14,6 +14,7 @@ import {
 import { PageFrame, useBranchClock, useMessages, type Crumb } from '@loomtiq/ui/shell';
 import type { InventoryReadApi } from './inventory-read-api';
 import { useMovement } from './use-movement';
+import { useMovementTypeWords } from './use-movement-type-words';
 
 export interface MovementScreenProps {
   api: InventoryReadApi;
@@ -105,6 +106,7 @@ function MovementFrame({ listHref, children }: { listHref: string; children: Rea
 /** One posted movement: its facts and its lines, with more lines loaded on request. */
 export function MovementScreen({ api, movementId, listHref }: MovementScreenProps) {
   const t = useMessages();
+  const movementTypeWords = useMovementTypeWords();
   const { state, loadMore, retry } = useMovement(api, movementId);
 
   if (state.kind === 'loading') {
@@ -134,7 +136,7 @@ export function MovementScreen({ api, movementId, listHref }: MovementScreenProp
       <section className="lq-section-card" aria-label={t('inventory.movement.title')}>
         <div className="lq-section-card-body">
           <div className="lq-heading-row">
-            <StatusChip tone="neutral">{movement.movementType}</StatusChip>
+            <StatusChip tone="neutral">{movementTypeWords(movement.movementType)}</StatusChip>
             {movement.reversalOf === null ? null : (
               <StatusChip tone="warning">{t('inventory.movement.reversal')}</StatusChip>
             )}
