@@ -54,6 +54,20 @@ function click(name: string) {
   fireEvent.click(screen.getByRole('button', { name }));
 }
 
+/** Saves a label of V-1 after another user saved theirs, and returns the user's own edits. */
+async function saveAfterSomeoneElse() {
+  const api = apiWith(sampleVariant(1, { attributes: [ownText] }));
+  renderPanel(api);
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit V-1' }));
+  type(/^Label/, 'My label');
+  await api.updateVariant(
+    { itemId: item.id, variantId: sampleVariant(1).id },
+    { label: 'Their label', sku: null, gtin: null, active: true, version: 1 },
+  );
+  click('Save');
+  return within(await screen.findByRole('complementary', { name: 'Your edits' }));
+}
+
 describe('variants panel', () => {
   it('#1472 TC1 says in words whose value each attribute shows', async () => {
     renderPanel(
@@ -147,17 +161,8 @@ describe('variants panel', () => {
   });
 
   it('#1472 keeps the text of the user when someone else saved the variant first', async () => {
-    const api = apiWith(sampleVariant(1, { attributes: [ownText] }));
-    renderPanel(api);
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit V-1' }));
-    type(/^Label/, 'My label');
-    await api.updateVariant(
-      { itemId: item.id, variantId: sampleVariant(1).id },
-      { label: 'Their label', sku: null, gtin: null, active: true, version: 1 },
-    );
+    const yours = await saveAfterSomeoneElse();
 
-    click('Save');
-    const yours = within(await screen.findByRole('complementary', { name: 'Your edits' }));
     expect(yours.getByText('My label')).toBeInTheDocument();
     click('Re-apply all');
     click('Save again');
@@ -176,16 +181,7 @@ describe('variants panel', () => {
   });
 
   it('#1472 reads the variants again when the drawer closes after a conflict', async () => {
-    const api = apiWith(sampleVariant(1, { attributes: [ownText] }));
-    renderPanel(api);
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit V-1' }));
-    type(/^Label/, 'My label');
-    await api.updateVariant(
-      { itemId: item.id, variantId: sampleVariant(1).id },
-      { label: 'Their label', sku: null, gtin: null, active: true, version: 1 },
-    );
-    click('Save');
-    await screen.findByRole('complementary', { name: 'Your edits' });
+    await saveAfterSomeoneElse();
 
     fireEvent.click(screen.getAllByRole('button', { name: 'Close' })[0] ?? document.body);
     fireEvent.click(await screen.findByRole('button', { name: 'Discard' }));

@@ -20,7 +20,7 @@ import {
 const HTTP_UNAUTHORIZED = 401;
 
 /** What the server holds, as far as this form knows. */
-export interface SavedRecord<Saved, Draft> {
+interface SavedRecord<Saved, Draft> {
   /** Null until a new record is saved. */
   readonly record: Saved | null;
   readonly draft: Draft;
