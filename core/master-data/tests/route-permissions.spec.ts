@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { permissionKey, REQUIRED_PERMISSION } from '@loomtiq/auth';
 import { ItemController } from '../api/item.controller';
 import { ItemDefinitionsController } from '../api/item-definitions.controller';
+import { WriteErrorFilter } from '../api/write-error.filter';
 import { permissions } from '../domain/permissions';
 
 const PRIVATE_METHODS = ['constructor', 'readerOf', 'writerOf'];
@@ -38,6 +39,15 @@ describe('item routes check their own action', () => {
 
     expect(Reflect.getMetadata(REQUIRED_PERMISSION, definitions)).toBe('master-data.item.view');
   });
+
+  it.each([ItemController, ItemDefinitionsController])(
+    '#1464 TC1 answers a refusal of %o as a refusal, not as a server error',
+    (controller) => {
+      const filters: object[] = Reflect.getMetadata('__exceptionFilters__', controller) ?? [];
+
+      expect(filters.some((filter) => filter instanceof WriteErrorFilter)).toBe(true);
+    },
+  );
 
   it('#1464 TC1 keeps the definitions controller to its one route', () => {
     expect(Object.getOwnPropertyNames(ItemDefinitionsController.prototype)).toEqual([
