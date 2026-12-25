@@ -1,10 +1,15 @@
 import { sql, type SQL } from 'drizzle-orm';
+import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { inventoryCommandLimits, inventoryReadLimits, recipeLimits } from '@loomtiq/contracts';
 
 const UNIT_CODE_PATTERN = `^[A-Za-z0-9]{1,${inventoryReadLimits.unitCodeLength}}$`;
 const CODE_PATTERN = `^[a-z0-9_]{1,${inventoryCommandLimits.codeLength}}$`;
 
 // Every check here is true for null too, so a column that may be empty needs no check of its own.
+
+/** Two columns that are filled together. The one check here that is never null. */
+export const bothOrNeither = (first: AnyPgColumn, second: AnyPgColumn) =>
+  sql`(${first} is null) = (${second} is null)`;
 
 /** CHECK `column in ('a', 'b')` from a list of ours, never user input. */
 export function inList(column: SQL, values: readonly string[]): SQL {
