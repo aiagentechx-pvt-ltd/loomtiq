@@ -1,7 +1,7 @@
 import * as contracts from '../src/index';
 import {
   reverseDocumentMovementCommandSchema,
-  reverseDocumentMovementResultSchema,
+  movementResultSchema,
 } from '../src/inventory-commands';
 import {
   closeMaterialRequestCommandSchema,
@@ -81,7 +81,7 @@ describe('the contracts index', () => {
       closeMaterialRequestCommandSchema,
       closeMaterialRequestResultSchema,
       reverseDocumentMovementCommandSchema,
-      reverseDocumentMovementResultSchema,
+      movementResultSchema,
     });
   });
 });
