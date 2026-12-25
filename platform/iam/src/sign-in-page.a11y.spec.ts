@@ -21,9 +21,25 @@ function setColorScheme(scheme: 'light' | 'dark'): void {
 }
 
 describe('sign-in page accessibility', () => {
-  it('reports no axe violations in light and dark', async () => {
-    // Smallest page: product name only, no notices or footer. One document for both schemes.
-    const page = renderSignInPage({ product: 'loomtiq', notices: [], footer: [] });
+  it('#1412 TC9 gives every field, icon and landmark a valid name and role', async () => {
+    // Everything the page can show. jsdom has no layout, so contrast is checked in a real browser.
+    const page = renderSignInPage({
+      product: 'loomtiq',
+      brand: {
+        tagLine: 'Plant operations',
+        eyebrow: 'Dock · Store',
+        headline: 'From dock to floor,',
+        headlineAccent: 'one thread.',
+        lead: 'Every carton traced.',
+        steps: [{ icon: 'document', name: 'Notice', caption: 'Sent ahead' }],
+        loopLabel: 'Two-way sync',
+        chipsLabel: 'Built for plants in',
+        chips: ['North'],
+      },
+      notices: ['Stock count on Monday.'],
+      environment: 'Staging',
+      keepSignedInAllowed: true,
+    });
     document.open();
     document.write(page);
     document.close();
@@ -31,9 +47,10 @@ describe('sign-in page accessibility', () => {
     for (const scheme of ['light', 'dark'] as const) {
       setColorScheme(scheme);
       const results = await axe.run(document.body, { resultTypes: ['violations'] });
-      expect(results.violations, `${scheme}: ${JSON.stringify(results.violations, null, 2)}`).toEqual(
-        [],
-      );
+      expect(
+        results.violations,
+        `${scheme}: ${JSON.stringify(results.violations, null, 2)}`,
+      ).toEqual([]);
     }
   });
 });
