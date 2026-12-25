@@ -4822,6 +4822,8 @@ export const en = {
   'production.recipeForm.over': 'Allowed over, %',
   'production.recipeForm.stage.hint':
     'A stage, such as First mix, only orders the lines on the screen.',
+  'production.recipeForm.link.hint':
+    'A unit link names a lot attribute by its code, such as solid_share, and says whether to multiply or divide by it.',
   'production.recipeForm.balance': 'Takes the rounding difference',
   'production.recipeForm.linkAttribute': 'Lot attribute that links the units',
   'production.recipeForm.linkRule': 'Rule',

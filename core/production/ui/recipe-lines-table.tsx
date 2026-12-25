@@ -244,6 +244,9 @@ export function RecipeLinesTable(props: RecipeLinesTableProps) {
             {t('production.recipeForm.addLine')}
           </Button>
           <p className="lq-field-hint">{t('production.recipeForm.stage.hint')}</p>
+          {basis === 'by_quantity' ? (
+            <p className="lq-field-hint">{t('production.recipeForm.link.hint')}</p>
+          ) : null}
           <CellProblem words={problems['lines']} />
         </>
       }
