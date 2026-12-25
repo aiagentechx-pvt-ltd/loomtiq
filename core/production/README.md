@@ -6,7 +6,7 @@ Other modules import only `index.ts` (`@loomtiq/production`).
 
 Migrations live in `infra/migrations` and are applied by the platform migration runner. See `platform/db/README.md`.
 
-Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The module has its permissions and the tables of recipes and orders so far, and saves recipe versions; the other commands and the screens come in later tasks.
+Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The module has its permissions and the tables of recipes and orders so far, and saves, publishes and retires recipe versions; the other commands and the screens come in later tasks.
 
 ## Glossary
 
@@ -48,7 +48,7 @@ Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The modu
 
 Recipes belong to the tenant, orders to a branch. A draft's lines and outputs may be rewritten, so the recipe tables are not append-only: the recipe repository refuses a change to a published or retired version, and the order repository will refuse one to a released order's lines and outputs, except the finish of a line (#1500). The database does not.
 
-## Saving a recipe version
+## Recipe versions
 
 `POST /v1/production/recipe-versions` saves a draft.
 
@@ -56,6 +56,8 @@ Recipes belong to the tenant, orders to a branch. A draft's lines and outputs ma
 - For an existing recipe, a save that names no draft starts the next version. The author may write their own draft over, at the version they read. Naming somebody else's draft starts a new version and leaves theirs.
 - A published or retired version is never written over.
 - Every item and variant must exist and be active, the main output is the item and variant of the recipe, and the lines must fit the basis (`domain/recipe-basis.ts`).
+
+`POST /v1/production/recipe-versions/publish` opens a draft to orders. Whoever wrote it cannot publish it, whatever rights they have. Older published versions stay open, because an order names the version it uses. `POST /v1/production/recipe-versions/retire` closes a published version to new orders, for good; orders made from it keep it.
 
 The host gives the module its lookups (`application/ports.ts`), because production does not import master data. Both answer inactive records too.
 

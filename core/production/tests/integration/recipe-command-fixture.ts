@@ -74,6 +74,15 @@ export function requestBy(
 
 export const author = () => home().users.corporate;
 
+/** Another person of the same tenant, with the same rights. */
+export function colleague(): SeededUser {
+  const [found] = home().users.branch;
+  if (!found) {
+    throw new Error('the fixture needs a second user');
+  }
+  return found;
+}
+
 const tolerance = { underPercent: '1', overPercent: '1' };
 
 /** 60 percent of the binder and 40 percent of the filler, in kilograms. */

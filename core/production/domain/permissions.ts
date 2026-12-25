@@ -22,7 +22,7 @@ export const recipeSave = {
   moduleLabel: MODULE_LABEL,
 } as const satisfies PermissionDefinition;
 
-const recipeApprove = {
+export const recipeApprove = {
   module: 'production',
   menu: 'recipe',
   action: 'approve',

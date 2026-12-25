@@ -7,6 +7,7 @@ import {
   author,
   byPercentage,
   byQuantity,
+  colleague,
   items,
   ports,
   recipes,
@@ -45,15 +46,6 @@ const setStatus = (versionId: string, status: 'published' | 'retired') =>
   asPlanner((tx) =>
     tx.update(recipeVersion).set({ status }).where(eq(recipeVersion.id, versionId)),
   );
-
-/** Another person of the same tenant, with the rights to write recipes. */
-function colleague(): SeededUser {
-  const [found] = home().users.branch;
-  if (!found) {
-    throw new Error('the fixture needs a second user');
-  }
-  return found;
-}
 
 const overDraft = (
   first: { recipeId: string; recipeVersionId: string; version: number },
