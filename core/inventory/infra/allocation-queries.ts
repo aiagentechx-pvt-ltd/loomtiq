@@ -30,6 +30,7 @@ export interface AllocationCandidateRow {
   locationType: string;
   status: string;
   handlingUnitId: string | null;
+  lotId: string | null;
   onHand: string;
   reserved: string;
   /** The stock key's creation: when stock first arrived at that place (Q5). */
@@ -107,6 +108,7 @@ export function loadAllocationCandidates(
       locationType: location.locationType,
       status: stockKey.status,
       handlingUnitId: stockKey.handlingUnitId,
+      lotId: stockKey.lotId,
       firstInAt: stockKey.createdAt,
       onHand: sql<string>`coalesce(sum(${balance.qtyBase}), 0)::text`.mapWith(String),
       reserved: sql<string>`coalesce(sum(${balance.reservedBase}), 0)::text`.mapWith(String),
@@ -134,6 +136,7 @@ export function loadAllocationCandidates(
       stockKey.variantId,
       stockKey.status,
       stockKey.handlingUnitId,
+      stockKey.lotId,
       stockKey.createdAt,
       location.id,
       location.code,
