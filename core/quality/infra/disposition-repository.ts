@@ -16,6 +16,7 @@ import {
   inspectionRequest,
   inspectionRequestStockKey,
   inspectionUnit,
+  PRODUCTION_OUTPUT_SOURCE,
 } from './schema';
 
 export const RELEASE_ACTION = 'release';
@@ -41,6 +42,7 @@ export interface RequestToDecide {
   readonly lotCode: string;
   readonly lotValue: string;
   readonly lotUnit: string;
+  readonly source: string;
   readonly sourceModule: string | null;
   readonly sourceType: string | null;
   readonly sourceId: string | null;
@@ -61,25 +63,28 @@ export type NewDisposition = Omit<
   | 'decidedOn'
 > & { id: string; decidedOn: string | null };
 
+const REQUEST_TO_DECIDE_COLUMNS = {
+  id: inspectionRequest.id,
+  branchId: inspectionRequest.branchId,
+  version: inspectionRequest.version,
+  state: inspectionRequest.state,
+  stockKeyId: inspectionRequest.stockKeyId,
+  lotCode: inspectionRequest.lotCode,
+  lotValue: inspectionRequest.lotValue,
+  lotUnit: inspectionRequest.lotUnit,
+  source: inspectionRequest.source,
+  sourceModule: inspectionRequest.sourceModule,
+  sourceType: inspectionRequest.sourceType,
+  sourceId: inspectionRequest.sourceId,
+};
+
 /** The request must belong to the branch deciding it; the scope alone lets a user see several. */
 export async function findRequestToDecide(
   tx: AppDatabase,
   request: { requestId: string; branchId: string },
 ): Promise<RequestToDecide | null> {
   const rows = await tx
-    .select({
-      id: inspectionRequest.id,
-      branchId: inspectionRequest.branchId,
-      version: inspectionRequest.version,
-      state: inspectionRequest.state,
-      stockKeyId: inspectionRequest.stockKeyId,
-      lotCode: inspectionRequest.lotCode,
-      lotValue: inspectionRequest.lotValue,
-      lotUnit: inspectionRequest.lotUnit,
-      sourceModule: inspectionRequest.sourceModule,
-      sourceType: inspectionRequest.sourceType,
-      sourceId: inspectionRequest.sourceId,
-    })
+    .select(REQUEST_TO_DECIDE_COLUMNS)
     .from(inspectionRequest)
     .where(
       and(
@@ -95,20 +100,6 @@ export async function findRequestToDecide(
   }
   return { ...found, stockKeys: await findStockKeysOfRequest(tx, found.id) };
 }
-
-const REQUEST_TO_DECIDE_COLUMNS = {
-  id: inspectionRequest.id,
-  branchId: inspectionRequest.branchId,
-  version: inspectionRequest.version,
-  state: inspectionRequest.state,
-  stockKeyId: inspectionRequest.stockKeyId,
-  lotCode: inspectionRequest.lotCode,
-  lotValue: inspectionRequest.lotValue,
-  lotUnit: inspectionRequest.lotUnit,
-  sourceModule: inspectionRequest.sourceModule,
-  sourceType: inspectionRequest.sourceType,
-  sourceId: inspectionRequest.sourceId,
-};
 
 /** The requests (the caller holds their locks) of a receipt, with their stock keys, in one pair of statements. */
 export async function findRequestsToDecide(
@@ -251,6 +242,7 @@ function failedOnKeys(tx: AppDatabase, stockKeyIds: readonly string[]) {
     .from(receiptResult)
     .where(
       and(
+        ne(inspectionRequest.source, PRODUCTION_OUTPUT_SOURCE),
         eq(receiptResult.branchId, inspectionRequest.branchId),
         eq(receiptResult.sourceModule, inspectionRequest.sourceModule),
         eq(receiptResult.sourceType, inspectionRequest.sourceType),
@@ -262,13 +254,22 @@ function failedOnKeys(tx: AppDatabase, stockKeyIds: readonly string[]) {
 }
 
 /**
+ * The same rule as `receiptOf` answering null, in SQL: change both together. The source id is enough,
+ * because a request stores its whole source document or none of it.
+ */
+const HAS_NO_RECEIPT = or(
+  isNull(inspectionRequest.sourceId),
+  eq(inspectionRequest.source, PRODUCTION_OUTPUT_SOURCE),
+);
+
+/**
  * The number of the first open request on one of these stock keys that has not passed it: the
  * request still waits for its inspection, or its lot, receipt or unit on the key failed. Null when
- * there is none. `sources` says whether requests from a source document count too.
+ * there is none. `sources` says whether requests that came from a receipt count too.
  */
 export async function findUnpassedRequestNumberOnKeys(
   tx: AppDatabase,
-  wanted: WantedStockKeys & { sources: 'any' | 'without_document' },
+  wanted: WantedStockKeys & { sources: 'any' | 'without_receipt' },
 ): Promise<string | null> {
   if (wanted.stockKeyIds.length === 0) {
     return null;
@@ -280,7 +281,7 @@ export async function findUnpassedRequestNumberOnKeys(
     .where(
       and(
         openRequestOnKeys(wanted),
-        wanted.sources === 'any' ? undefined : isNull(inspectionRequest.sourceId),
+        wanted.sources === 'any' ? undefined : HAS_NO_RECEIPT,
         or(ne(inspectionRequest.state, JUDGED_STATE), failedOnKeys(tx, wanted.stockKeyIds)),
       ),
     )

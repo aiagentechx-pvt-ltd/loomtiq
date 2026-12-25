@@ -28,6 +28,8 @@ function lineOf(number: number, orderLineId: string, accepted: string) {
       unit: 'EA',
       toLocationId: PLACE_A,
       lotCode: null,
+      lotManufactureDate: null,
+      lotExpiryDate: null,
     },
     discrepancies: [],
     accepted,

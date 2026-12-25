@@ -8,6 +8,7 @@ import {
   itemRoundModes,
   materialRequestErrors,
   placeRuleErrors,
+  shelfLifeErrors,
   stockCountErrors,
   trackingErrors,
 } from '@loomtiq/contracts';
@@ -32,6 +33,7 @@ type InventoryCommandError =
   | (typeof allocationErrors)[keyof typeof allocationErrors]
   | (typeof stockCountErrors)[keyof typeof stockCountErrors]
   | (typeof trackingErrors)[keyof typeof trackingErrors]
+  | (typeof shelfLifeErrors)[keyof typeof shelfLifeErrors]
   | (typeof handlingUnitErrors)[keyof typeof handlingUnitErrors]
   | (typeof placeRuleErrors)[keyof typeof placeRuleErrors]
   | (typeof documentNumberErrors)[keyof typeof documentNumberErrors]

@@ -25,4 +25,8 @@ describe('master-data row level security', () => {
   it('MD-T03 TC7 embeds the tenant policy for party', () => {
     expect(migrationSql()).toContain(tenantPolicy('party'));
   });
+
+  it('#1455 TC1 embeds the tenant policy for attribute_value', () => {
+    expect(migrationSql()).toContain(tenantPolicy('attribute_value'));
+  });
 });
