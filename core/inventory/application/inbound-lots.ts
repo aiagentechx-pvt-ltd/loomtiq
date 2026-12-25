@@ -1,6 +1,7 @@
 import {
   inventoryCommandErrors,
   trackingErrors,
+  type LifeSpan,
   type LotInput,
   type StockAttribute,
 } from '@loomtiq/contracts';
@@ -13,23 +14,19 @@ import {
   missingRequiredAtReceipt,
   type AttributeValueProblem,
 } from '../domain/attribute-values';
+import { needsExpiryDate, type LotInflow } from '../domain/lot-expiry';
 import type { AttributeDefinition, TrackingDefinitions } from '../domain/tracking-pack';
 import {
   appendAttributeValues,
   type AttributeValueToAppend,
 } from '../infra/attribute-value-repository';
-import { findOrCreateLots, type StoredLot } from '../infra/lot-repository';
+import { findOrCreateLots, type LotToStore, type StoredLot } from '../infra/lot-repository';
 import {
   findLifeRulesForItems,
   type LifeRules,
   type TrackingDimensions,
 } from '../infra/tracking-policy-repository';
-import {
-  lotToStore,
-  needsExpiryDate,
-  refuseDifferentFacts,
-  type LotInflow,
-} from './inbound-lot-facts';
+import { lotToStore, refuseDifferentFacts } from './inbound-lot-facts';
 import { refuseWith } from './line-support';
 
 const UNTRACKED: TrackingDimensions = {
@@ -107,19 +104,7 @@ export async function resolveInboundLots(
     linesField: session.linesField ?? DEFAULT_LINES_FIELD,
   };
   refuseInboundLotShape(lines, checks);
-  const newLots = lines.flatMap(({ itemId, lot }) =>
-    lot === undefined
-      ? []
-      : [
-          lotToStore({
-            itemId,
-            lot,
-            lifeRules: checks.lifeRules.get(itemId),
-            inflow: checks.inflow,
-          }),
-        ],
-  );
-  const stored = await findOrCreateLots(session.tx, session.stamp, newLots);
+  const stored = await findOrCreateLots(session.tx, session.stamp, lotsToStore(lines, checks));
   refuseStoredLotFacts(lines, stored, checks);
   refuseMissingRequiredAttributes(lines, stored, checks);
   const lotIds = lotIdsOf(lines, stored);
@@ -215,6 +200,22 @@ function refuseBadAttributes(
   );
 }
 
+function shelfLifeOf(lifeRules: LotChecks['lifeRules'], itemId: string): LifeSpan | null {
+  return lifeRules.get(itemId)?.shelfLife ?? null;
+}
+
+function lotsToStore(
+  lines: readonly InboundLotLine[],
+  { lifeRules, inflow }: LotChecks,
+): LotToStore[] {
+  return lines.flatMap(({ itemId, lot }) => {
+    if (lot === undefined) {
+      return [];
+    }
+    return [lotToStore({ itemId, lot, shelfLife: shelfLifeOf(lifeRules, itemId), inflow })];
+  });
+}
+
 function requireStored(
   stored: ReadonlyMap<string, ReadonlyMap<string, StoredLot>>,
   itemId: string,
@@ -243,7 +244,7 @@ function refuseStoredLotFacts(
     const { expiryRequired } = policyOf(policies, line.itemId);
     const needsExpiry = needsExpiryDate({
       expiryRequired,
-      lifeRules: lifeRules.get(line.itemId),
+      shelfLife: shelfLifeOf(lifeRules, line.itemId),
       inflow,
     });
     if (needsExpiry && storedLot.expiryDate === null) {
