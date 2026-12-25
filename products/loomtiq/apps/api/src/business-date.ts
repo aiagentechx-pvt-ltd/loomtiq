@@ -1,7 +1,8 @@
 import type { BusinessToday } from '@loomtiq/access';
 import type { AppDatabase } from '@loomtiq/db';
 import type { ScopeResolver, VerifiedAuthContext } from '@loomtiq/tenancy';
-import { branchTimeZone, readBranch, readBranchTimeZones } from '@loomtiq/org';
+import type { InventoryPorts } from '@loomtiq/inventory';
+import { branchTimeZone, businessToday, readBranch, readBranchTimeZones } from '@loomtiq/org';
 
 /** The calendar date of an instant in a time zone, or in UTC when there is none. */
 export function plainDateIn(timeZone: string | null, at: Date): string {
@@ -33,6 +34,17 @@ export function orgBusinessToday(now: () => Date = () => new Date()): BusinessTo
       ? plainDateIn(null, at)
       : dates.reduce((least, date) => (date < least ? date : least));
   };
+}
+
+/**
+ * Today's date at one branch for a command that is already running: it reads the branch's time zone
+ * in the command's own transaction, so it takes no second connection. `businessDateAtBranch` below
+ * is for a caller that has not started one.
+ */
+export function branchTodayInTransaction(
+  now: () => Date = () => new Date(),
+): InventoryPorts['branchToday'] {
+  return (tx, branchId) => businessToday(tx, branchId, now());
 }
 
 /**

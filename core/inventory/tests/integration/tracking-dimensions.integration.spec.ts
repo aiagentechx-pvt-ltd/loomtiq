@@ -36,6 +36,8 @@ import {
 const database = useTestDatabase();
 useFixtureDatabase(database);
 
+const noLifeRules = { shelfLife: null, receiptMinimumLife: null, dispatchMinimumLife: null };
+
 describe('tracking dimensions', () => {
   beforeEach(async () => {
     await database.reset();
@@ -105,7 +107,7 @@ describe('tracking dimensions', () => {
     const flags = { lotTracked: true, expiryRequired: true, handlingUnitTracked: false };
     const commandId = uuidv7();
     const first = await setDimensions(itemId, flags, commandId);
-    expect(first.data).toEqual({ commandId, itemId, ...flags });
+    expect(first.data).toEqual({ commandId, itemId, ...flags, ...noLifeRules });
     expect(await policyOf(itemId)).toMatchObject({
       ...flags,
       inspectionRequired: false,
@@ -164,7 +166,7 @@ describe('tracking dimensions', () => {
       lines: [{ stockKeyId, quantity: qty('1', 'NAR') }],
     });
     const stored = await setDimensions(itemId, flags, commandId);
-    expect(stored.data).toEqual({ commandId, itemId, ...flags });
+    expect(stored.data).toEqual({ commandId, itemId, ...flags, ...noLifeRules });
     expect(await policyOf(itemId)).toMatchObject(flags);
   });
 
