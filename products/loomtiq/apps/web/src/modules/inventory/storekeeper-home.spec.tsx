@@ -736,6 +736,28 @@ describe('storekeeper home', () => {
       expect(within(nextUp()).getByText('More waiting: 2')).toBeVisible();
     });
 
+    it('#1769 TC1 marks the number of further rows when more counts wait on a next page', async () => {
+      const { rows } = await new MemoryStockCountApi().counts({ state: 'counting', pageSize: 1 });
+      const elevenCounts = Array.from({ length: 11 }, (_, index) =>
+        rows.map((row) => ({
+          ...row,
+          stockCountId: `0199b2a0-7c31-7abc-8def-45${String(index).padStart(10, '0')}`,
+        })),
+      ).flat();
+      const elevenUnits = Array.from({ length: 11 }, (_, index) =>
+        waitingRow(`PAL-${index}`, '2026-12-19T06:00:00.000Z'),
+      );
+      renderHome(queueOf(elevenUnits), undefined, {
+        work: {
+          counts: { counts: () => Promise.resolve({ rows: elevenCounts, nextPageToken: 'next' }) },
+        },
+      });
+
+      expect(await within(nextUp()).findByText('More waiting: 12+')).toBeVisible();
+      fireEvent.click(within(nextUp()).getByRole('tab', { name: 'Put-away' }));
+      expect(within(nextUp()).getByText('More waiting: 1')).toBeVisible();
+    });
+
     it('#1769 TC2 starts a pick only on a request that stock is held for', async () => {
       const { onStartPick } = await renderAllKinds();
 
@@ -747,12 +769,16 @@ describe('storekeeper home', () => {
 
     it('#1769 TC2 opens put-away and a count from their rows', async () => {
       const { onOpenPutAway, onOpenCount } = await renderAllKinds();
+      const { rows: sampleCounts } = await new MemoryStockCountApi().counts({
+        state: 'counting',
+        pageSize: 1,
+      });
 
       fireEvent.click(await screen.findByRole('button', { name: 'Open put-away of PAL-OLD' }));
       fireEvent.click(screen.getByRole('button', { name: 'Open SC-1' }));
 
       expect(onOpenPutAway).toHaveBeenCalledOnce();
-      expect(onOpenCount).toHaveBeenCalledExactlyOnceWith(expect.any(String));
+      expect(onOpenCount).toHaveBeenCalledExactlyOnceWith(sampleCounts[0]?.stockCountId);
     });
 
     it('#1769 TC3 filters by kind', async () => {
@@ -810,12 +836,12 @@ describe('storekeeper home', () => {
 
       expect(
         within(nextUp()).getByRole('columnheader', { name: 'Assigned' }),
-      ).toHaveAccessibleDescription('Nobody is assigned: assigning work is not set up yet.');
+      ).toHaveAccessibleDescription(/^Nobody is assigned: .* nothing can be started here\.$/);
       const later = within(nextUp()).getByRole('row', { name: /MR-LATER/ });
       expect(within(later).getAllByRole('cell').at(-1)).toHaveTextContent('—');
       expect(
         within(nextUp()).getByRole('columnheader', { name: 'Action' }),
-      ).toHaveAccessibleDescription('Nobody is assigned: assigning work is not set up yet.');
+      ).toHaveAccessibleDescription(/^Nobody is assigned: .* nothing can be started here\.$/);
     });
 
     it.each(['light', 'dark'] as const)('#1769 has no axe violations in %s', async (scheme) => {
