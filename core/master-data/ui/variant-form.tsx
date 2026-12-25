@@ -15,10 +15,11 @@ import {
 } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import { attributesOf } from './attribute-draft';
+import type { FormField } from './form-field';
 import type { ItemApi } from './item-api';
 import { AttributeSection, ConflictOrFields, FormIntro } from './record-form-parts';
 import { sendVariant } from './send-variant';
-import { useFormExit } from './use-form-exit';
+import { useFormExit, type LeavingProps } from './use-form-exit';
 import { useRecordForm } from './use-record-form';
 import {
   draftOfVariant,
@@ -34,8 +35,11 @@ export interface VariantFormProps {
   item: ItemDetail;
   /** Null for a new variant. */
   variant: ItemVariantDetail | null;
-  onSaved: () => void;
+  /** A save was answered, or got no answer: what the server holds may have changed. */
+  onSent: () => void;
+  /** The drawer is done: saved, or left without a save. */
   onClose: () => void;
+  leaving: LeavingProps;
 }
 
 /** New variant and Edit variant, in a drawer over the item. */
@@ -44,14 +48,15 @@ export function VariantForm({
   definitions,
   item,
   variant,
-  onSaved,
+  onSent,
   onClose,
+  leaving,
 }: VariantFormProps) {
   const t = useMessages();
   const formId = useId();
-  const form = useVariantForm(api, { definitions, item, variant });
-  const exit = useFormExit(form, { onSaved, onCancel: onClose });
   const fields = variantFormFields(definitions);
+  const form = useVariantForm({ api, definitions, item, variant, onSent }, fields);
+  const exit = useFormExit(form, { ...leaving, onSaved: onClose, onCancel: onClose });
   return (
     <>
       <EntityDrawer
@@ -99,17 +104,18 @@ export function VariantForm({
 }
 
 function useVariantForm(
-  api: ItemApi,
-  { definitions, item, variant }: Pick<VariantFormProps, 'definitions' | 'item' | 'variant'>,
+  { api, definitions, item, variant, onSent }: Omit<VariantFormProps, 'onClose' | 'leaving'>,
+  fields: readonly FormField<VariantDraft>[],
 ) {
   return useRecordForm<ItemVariantData, VariantDraft>({
     start: {
       record: variant,
       draft: variant ? draftOfVariant(variant, definitions) : newVariantDraft(definitions),
     },
-    fields: variantFormFields(definitions),
+    fields,
     attributes: attributesOf(definitions, 'variant'),
-    send: (draft, change) => sendVariant(api, draft, { itemId: item.id, ...change }),
+    send: (draft, change) =>
+      sendVariant(api, draft, { itemId: item.id, ...change }).finally(onSent),
     readLatest: async ({ id }) => {
       const latest = (await api.variants(item.id)).find((candidate) => candidate.id === id);
       return latest ? { record: latest, draft: draftOfVariant(latest, definitions) } : null;

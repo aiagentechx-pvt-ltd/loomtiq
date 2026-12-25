@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { LookupSelect, PlainDateField, TextField } from '@loomtiq/ui/form';
 import { Button, useMessages } from '@loomtiq/ui/shell';
 import { attributeField, type AttributeDefinition, type AttributeTexts } from './attribute-draft';
@@ -54,8 +55,10 @@ function AttributeField({
   onChange,
 }: AttributeFieldProps) {
   const t = useMessages();
-  const id = attributeField(definition.code);
-  const field = { id, name: id, label: definition.label, value: text, required, error };
+  // Not the name: the item form and a variant's drawer can show the same attribute at once.
+  const id = useId();
+  const name = attributeField(definition.code);
+  const field = { id, name, label: definition.label, value: text, required, error };
   switch (definition.valueType) {
     case 'text':
       return <TextField {...field} readOnly={readOnly} onChange={onChange} />;

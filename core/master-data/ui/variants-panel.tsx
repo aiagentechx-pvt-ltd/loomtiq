@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import type { ItemDefinitions, ItemVariantDetail } from '@loomtiq/contracts';
 import {
   EmptyState,
@@ -14,9 +14,11 @@ import { Button, useMessages } from '@loomtiq/ui/shell';
 import { attributesOf, attributeTexts, attributeWords } from './attribute-draft';
 import type { ItemApi } from './item-api';
 import { ItemStatusChips } from './item-chips';
+import type { LeavingProps } from './use-form-exit';
 import { VariantForm } from './variant-form';
 
-export interface VariantsPanelProps {
+/** The page hears of unsaved changes and asks to leave as it does with the item form. */
+export interface VariantsPanelProps extends LeavingProps {
   api: ItemApi;
   itemId: string;
   /** Holds `master-data.item.save`. */
@@ -27,29 +29,29 @@ export interface VariantsPanelProps {
 
 /** The item's variants, with whose value each attribute shows. */
 export function VariantsPanel(props: VariantsPanelProps) {
-  const [saveCount, setSaveCount] = useState(0);
-  return (
-    <LoadedVariants
-      // A new key reads the variants again.
-      key={saveCount}
-      {...props}
-      onSaved={() => {
-        setSaveCount((count) => count + 1);
-      }}
-    />
-  );
+  const [readCount, setReadCount] = useState(0);
+  const openerId = useRef<string | null>(null);
+  const readAgain = useCallback(() => {
+    setReadCount((count) => count + 1);
+  }, []);
+  // A new key reads the variants again.
+  return <LoadedVariants key={readCount} {...props} openerId={openerId} readAgain={readAgain} />;
 }
+
+interface LoadedVariantsProps extends VariantsPanelProps, VariantDrawerOptions {}
 
 function LoadedVariants({
   api,
   itemId,
   canSave,
   canEdit,
-  onSaved,
-}: VariantsPanelProps & { onSaved: () => void }) {
+  openerId,
+  readAgain,
+  ...leaving
+}: LoadedVariantsProps) {
   const t = useMessages();
-  const [edited, setEdited] = useState<ItemVariantDetail | 'new' | null>(null);
   const loaded = useVariants(api, itemId);
+  const drawer = useVariantDrawer(loaded.kind === 'ready', { openerId, readAgain });
   if (loaded.kind === 'loading') {
     return <LoadingState />;
   }
@@ -60,42 +62,86 @@ function LoadedVariants({
   }
   const { definitions, item, variants } = loaded.value;
   if (!item) {
-    return null;
+    return <p>{t('form.notFound')}</p>;
   }
   return (
     <SectionCard
       title={t('item.variants.title')}
       headerEnd={
         canSave ? (
-          <Button
-            onClick={() => {
-              setEdited('new');
-            }}
-          >
-            {t('item.variants.new')}
-          </Button>
+          <span id={openerIdOf('new')}>
+            <Button
+              onClick={() => {
+                drawer.open('new');
+              }}
+            >
+              {t('item.variants.new')}
+            </Button>
+          </span>
         ) : null
       }
     >
       <VariantTable
         definitions={definitions}
         variants={variants}
-        onEdit={canEdit ? setEdited : undefined}
+        onEdit={canEdit ? drawer.open : undefined}
       />
-      {edited ? (
+      {drawer.edited ? (
         <VariantForm
           api={api}
           definitions={definitions}
           item={item}
-          variant={edited === 'new' ? null : edited}
-          onSaved={onSaved}
-          onClose={() => {
-            setEdited(null);
-          }}
+          variant={drawer.edited === 'new' ? null : drawer.edited}
+          onSent={drawer.markStale}
+          onClose={drawer.close}
+          leaving={leaving}
         />
       ) : null}
     </SectionCard>
   );
+}
+
+interface VariantDrawerOptions {
+  /** Around the button that opened the drawer. It gets the focus back, also after a new read. */
+  openerId: RefObject<string | null>;
+  readAgain: () => void;
+}
+
+/** Which variant is open, and what follows when its drawer closes: a new read, then the focus. */
+function useVariantDrawer(isLoaded: boolean, { openerId, readAgain }: VariantDrawerOptions) {
+  const [edited, setEdited] = useState<ItemVariantDetail | 'new' | null>(null);
+  const [isStale, setIsStale] = useState(false);
+  const isShown = isLoaded && edited === null;
+
+  useEffect(() => {
+    if (!isShown) {
+      return;
+    }
+    if (isStale) {
+      readAgain();
+    } else if (openerId.current) {
+      document.getElementById(openerId.current)?.querySelector('button')?.focus();
+      openerId.current = null;
+    }
+  }, [isShown, isStale, openerId, readAgain]);
+
+  return {
+    edited,
+    open: (variant: ItemVariantDetail | 'new') => {
+      openerId.current = openerIdOf(variant);
+      setEdited(variant);
+    },
+    close: () => {
+      setEdited(null);
+    },
+    markStale: () => {
+      setIsStale(true);
+    },
+  };
+}
+
+function openerIdOf(variant: ItemVariantDetail | 'new'): string {
+  return variant === 'new' ? 'variant-new' : `variant-edit-${variant.id}`;
 }
 
 function useVariants(api: ItemApi, itemId: string) {
@@ -148,10 +194,10 @@ function VariantTable({ definitions, variants, onEdit }: VariantTableProps) {
                 <VariantValues definitions={definitions} variant={variant} />
               </td>
               <td>
-                <ItemStatusChips active={variant.active} incomplete={false} />
+                <ItemStatusChips active={variant.active} />
               </td>
               {onEdit ? (
-                <td>
+                <td id={openerIdOf(variant)}>
                   <Button
                     size="small"
                     aria-label={`${t('list.edit')} ${variant.code}`}

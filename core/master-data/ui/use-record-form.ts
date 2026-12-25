@@ -66,8 +66,10 @@ export function useRecordForm<Saved, Draft extends RecordDraft>({
   async function save(): Promise<Saved | null> {
     setSaving(true);
     try {
-      const texts = { texts: draft.attributes, savedTexts: saved.draft.attributes };
-      const sent = changedAttributes(attributes, texts);
+      const sent = changedAttributes(attributes, {
+        texts: draft.attributes,
+        savedTexts: saved.draft.attributes,
+      });
       const result = await send(draft, { existing: saved.record, attributes: sent });
       if (!result.ok) {
         await showRefusal(result.failure, sent);
@@ -132,6 +134,7 @@ function useRecordDraft<Draft extends RecordDraft>(
   function change(field: keyof Draft & string, next: Partial<Draft>) {
     setDraft((current) => ({ ...current, ...next }));
     setErrors((current) =>
+      // Only an item has a class of its own.
       field === 'itemClass' ? withoutClassErrors(current) : withoutFieldError(current, field),
     );
   }

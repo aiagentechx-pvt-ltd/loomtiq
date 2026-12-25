@@ -1,5 +1,5 @@
 import { httpItemApi } from './http-item-api';
-import { sampleItem } from './item-sample';
+import { sampleItem, sampleVariant } from './item-sample';
 
 const emptyPage = { rows: [], nextAfterCode: null, counts: { active: 0, inactive: 0 } };
 const firstPage = {
@@ -75,5 +75,28 @@ describe('item api over HTTP', () => {
 
     expect(await refusing.update('item', update)).toEqual({ ok: false, failure: refusal });
     await expect(failing.update('item', update)).rejects.toThrow('The server answered 502');
+  });
+
+  it('#1472 reads, creates and updates the variants under their item', async () => {
+    const variant = sampleVariant(1);
+    const { itemId, code, label, sku, gtin } = variant;
+    const reading = answering([variant]);
+    const writing = answering(variant);
+    const api = httpItemApi(writing);
+
+    const variants = await httpItemApi(reading).variants(itemId);
+    await api.createVariant({ itemId, code, label, sku, gtin });
+    await api.updateVariant(
+      { itemId, variantId: variant.id },
+      { label, sku, gtin, active: false, version: 1 },
+    );
+
+    const path = `/master-data/items/${itemId}/variants`;
+    expect(variants).toEqual([variant]);
+    expect(reading).toHaveBeenCalledWith(path, expect.anything());
+    expect(writing.mock.calls).toMatchObject([
+      [path, { method: 'POST' }],
+      [`${path}/${variant.id}`, { method: 'PATCH' }],
+    ]);
   });
 });

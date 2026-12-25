@@ -51,7 +51,10 @@ export function variantFormFields(definitions: ItemDefinitions): FormField<Varia
   ];
 }
 
-/** What the variant must have itself: the class requires it and the item has no value to give. */
+/**
+ * What the variant must have itself: the class requires it and the item has no value to give.
+ * Repeats `missingRequired` (`domain/required-attributes.ts`) for one variant, to mark the fields.
+ */
 export function requiredOfVariant(
   definitions: ItemDefinitions,
   { itemClass, attributes }: ItemDetail,

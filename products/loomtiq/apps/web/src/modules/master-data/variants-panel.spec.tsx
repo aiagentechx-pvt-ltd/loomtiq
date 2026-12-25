@@ -1,9 +1,11 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ItemDetail, ItemVariantDetail } from '@loomtiq/contracts';
 import {
+  ItemForm,
   MemoryItemApi,
   sampleDefinitions,
   sampleItem,
+  sampleUnits,
   sampleVariant,
   VariantsPanel,
 } from '@loomtiq/master-data/ui';
@@ -171,5 +173,50 @@ describe('variants panel', () => {
     click('Cancel');
 
     expect(await screen.findByText('Unsaved changes')).toBeInTheDocument();
+  });
+
+  it('#1472 reads the variants again when the drawer closes after a conflict', async () => {
+    const api = apiWith(sampleVariant(1, { attributes: [ownText] }));
+    renderPanel(api);
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit V-1' }));
+    type(/^Label/, 'My label');
+    await api.updateVariant(
+      { itemId: item.id, variantId: sampleVariant(1).id },
+      { label: 'Their label', sku: null, gtin: null, active: true, version: 1 },
+    );
+    click('Save');
+    await screen.findByRole('complementary', { name: 'Your edits' });
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Close' })[0] ?? document.body);
+    fireEvent.click(await screen.findByRole('button', { name: 'Discard' }));
+
+    expect(await screen.findByRole('cell', { name: 'Their label' })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Edit V-1' })).toHaveFocus();
+    });
+  });
+
+  it('#1472 keeps the fields of the item form and of the drawer apart', async () => {
+    const api = apiWith(sampleVariant(1, { attributes: [ownText, ownChoice] }));
+    render(
+      <UiKitProvider timeZone="Asia/Kolkata">
+        <ItemForm
+          api={api}
+          itemId={item.id}
+          units={sampleUnits}
+          canSave
+          canEdit
+          onSaved={() => undefined}
+          onCancel={() => undefined}
+        />
+        <VariantsPanel api={api} itemId={item.id} canSave canEdit />
+      </UiKitProvider>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit V-1' }));
+    const drawer = within(screen.getByRole('dialog'));
+
+    fireEvent.click(drawer.getByRole('button', { name: 'Clear value: Choice attribute' }));
+
+    expect(drawer.getByRole('combobox', { name: 'Choice attribute' })).toHaveFocus();
   });
 });

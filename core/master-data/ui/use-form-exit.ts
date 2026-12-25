@@ -1,13 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 
-export interface FormExitProps<Saved> {
+/** How a form and its page agree on leaving it. */
+export interface LeavingProps {
   onDirtyChange?: (dirty: boolean) => void;
-  onSaved: (record: Saved) => void;
-  onCancel: () => void;
   /** The user asked for another page while the form has changes. */
   leaving?: boolean;
   onLeavingStay?: () => void;
   onLeavingLeave?: () => void;
+}
+
+export interface FormExitProps<Saved> extends LeavingProps {
+  onSaved: (record: Saved) => void;
+  onCancel: () => void;
 }
 
 interface FormState<Saved> {

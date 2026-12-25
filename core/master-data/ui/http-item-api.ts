@@ -61,7 +61,7 @@ export function httpItemApi(fetchImpl: typeof fetch = fetch): ItemApi {
     createVariant: (input) =>
       send({ method: 'POST', path: variantsPath(input.itemId), schema: itemVariantSchema }, input),
     updateVariant({ itemId, variantId }, input) {
-      const path = `${variantsPath(itemId)}/${encodeURIComponent(variantId)}`;
+      const path = withPathId(`${variantsPath(itemId)}/{variantId}`, '{variantId}', variantId);
       return send({ method: 'PATCH', path, schema: itemVariantSchema }, input);
     },
   };
