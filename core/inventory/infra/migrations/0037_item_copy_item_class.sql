@@ -1,0 +1,2 @@
+ALTER TABLE "inventory"."item_copy" ADD COLUMN "item_class" text;--> statement-breakpoint
+ALTER TABLE "inventory"."item_copy" ADD CONSTRAINT "item_copy_item_class_chk" CHECK ("inventory"."item_copy"."item_class" is null or "inventory"."item_copy"."item_class" ~ '^[a-z0-9][a-z0-9_]{0,39}$');

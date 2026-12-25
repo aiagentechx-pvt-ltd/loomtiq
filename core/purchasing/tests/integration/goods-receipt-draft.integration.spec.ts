@@ -13,6 +13,7 @@ import {
 } from '../../index';
 import { findDiscrepancies } from '../../infra/goods-receipt-repository';
 import { readExpectedReceipt } from '../../application/read-expected-receipt';
+import { readGoodsReceipt } from '../../application/read-goods-receipt';
 import { insertPallet, insertReceivedUnit } from '../../infra/received-unit-repository';
 import { lockGoodsReceipt } from '../../infra/unloading-repository';
 import {
@@ -219,6 +220,66 @@ describe('purchasing goods receipt draft', () => {
       ['10.000000', '10.000000', '10.000000', 'EA'],
       ['5.000000', '5.000000', '5.000000', 'KG'],
     ]);
+  });
+
+  it('#1553 TC1 TC2 stores the dates of a lot and reads them back, null when none were given', async () => {
+    const base = draftBody(parties, await placeOrder(directory, parties));
+    const lots = [
+      { code: 'L-1', attributes: [], manufactureDate: '2026-12-20', expiryDate: '2028-12-20' },
+      { code: 'L-2', attributes: [] },
+    ];
+
+    const saved = await saveDraft({
+      ...base,
+      lines: base.lines.map((line, index) => ({ ...line, lot: lots[index] })),
+    });
+
+    const { lines } = await readGoodsReceipt(
+      readerFor(home().user, directory),
+      saved.data.goodsReceiptId,
+    );
+    expect(lines.map((line) => line.lot)).toEqual([
+      lots[0],
+      { ...lots[1], manufactureDate: null, expiryDate: null },
+    ]);
+  });
+
+  it('#1553 TC3 refuses a lot made after it expires', async () => {
+    const base = draftBody(parties, await placeOrder(directory, parties));
+    const reversed = { manufactureDate: '2028-12-20', expiryDate: '2026-12-20' };
+
+    await expect(
+      saveDraft({
+        ...base,
+        lines: [{ ...base.lines[0], lot: { code: 'L-1', attributes: [], ...reversed } }],
+      }),
+    ).rejects.toMatchObject({ fields: [{ field: 'lines[0].lot.expiryDate' }] });
+  });
+
+  it('#1553 TC3 the database refuses a lot made after it expires, whatever was checked before', async () => {
+    const lineIds = await placeOrder(directory, parties);
+    const saved = await saveDraft(draftBody(parties, lineIds));
+
+    const attempt = readAs(home().user, (tx) =>
+      tx
+        .update(goodsReceiptLine)
+        .set({ lotManufactureDate: '2028-12-20', lotExpiryDate: '2026-12-20' })
+        .where(eq(goodsReceiptLine.goodsReceiptId, saved.data.goodsReceiptId)),
+    );
+    await expect(attempt).rejects.toMatchObject({
+      cause: { constraint: 'goods_receipt_line_lot_dates_chk' },
+    });
+  });
+
+  it('#1553 TC4 a line with no lot stores no dates', async () => {
+    const lineIds = await placeOrder(directory, parties);
+
+    const saved = await saveDraft(draftBody(parties, lineIds));
+
+    const { lines } = await stored(saved.data.goodsReceiptId);
+    for (const line of lines) {
+      expect(line).toMatchObject({ lotCode: null, lotManufactureDate: null, lotExpiryDate: null });
+    }
   });
 
   it('PUR-T04 TC2 replaces lines on a change, names the last saver on a stale version', async () => {

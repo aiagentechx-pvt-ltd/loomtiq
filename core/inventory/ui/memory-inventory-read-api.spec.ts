@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { putAwayBuckets } from '@loomtiq/contracts';
+import { pickOrderSchema, putAwayBuckets } from '@loomtiq/contracts';
 import { inventorySample, movementSampleIds } from './inventory-sample';
 import { MemoryInventoryReadApi } from './memory-inventory-read-api';
 
@@ -98,6 +98,27 @@ describe('memory inventory read api put-away queue', () => {
     expect(queue.some((row) => row.contentsMore > 0)).toBe(true);
     expect(queue.some((row) => row.contents.some((content) => content.lot === null))).toBe(true);
     expect(new Set(queue.map((row) => row.rowKey)).size).toBe(queue.length);
+  });
+});
+
+describe('memory inventory read api pick order', () => {
+  it('#1552 lists the available sample stock of the item, at one place when asked', async () => {
+    const api = new MemoryInventoryReadApi();
+    const available = inventorySample.lines.filter((line) => line.status === 'available');
+    const [first] = available;
+    if (first === undefined) {
+      throw new Error('The sample has no available line.');
+    }
+    const ofItem = available.filter((line) => line.item.id === first.item.id);
+
+    const everywhere = await api.pickOrder({ itemId: first.item.id });
+    const atPlace = await api.pickOrder({ itemId: first.item.id, placeId: first.location.id });
+
+    expect(pickOrderSchema.parse(everywhere).rows).toHaveLength(ofItem.length);
+    expect(atPlace.rows.length).toBeGreaterThan(0);
+    expect(atPlace.rows).toHaveLength(
+      ofItem.filter((line) => line.location.id === first.location.id).length,
+    );
   });
 });
 

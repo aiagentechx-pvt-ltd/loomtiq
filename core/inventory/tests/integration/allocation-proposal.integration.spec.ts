@@ -47,10 +47,12 @@ const allocationPorts: AllocationPorts = {
   allocationPolicy: () => oldestFirst,
 };
 
+const TODAY = '2026-12-10';
+
 const reader = () => stockReaderOf(database, clerk());
 
 function propose(requestLineIds: readonly string[], withPorts: AllocationPorts = allocationPorts) {
-  return readAllocationProposal(reader(), withPorts, { requestLineIds });
+  return readAllocationProposal(reader(), withPorts, { query: { requestLineIds }, today: TODAY });
 }
 
 async function raise(input: { lines: { itemId: string; value: string }[]; neededBy?: string }) {
@@ -239,11 +241,13 @@ describe('MRI-T06 allocation proposal', () => {
     const counting = countingReaderOf(database, clerk());
     try {
       await readAllocationProposal(counting.reader, allocationPorts, {
-        requestLineIds: lineIds.slice(0, 2),
+        query: { requestLineIds: lineIds.slice(0, 2) },
+        today: TODAY,
       });
       const forTwo = counting.statements();
       const proposal = await readAllocationProposal(counting.reader, allocationPorts, {
-        requestLineIds: lineIds,
+        query: { requestLineIds: lineIds },
+        today: TODAY,
       });
       expect(proposal.lines).toHaveLength(FIFTY_LINES);
       expect(counting.statements() - forTwo).toBe(forTwo);
