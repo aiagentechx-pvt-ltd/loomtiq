@@ -1,10 +1,12 @@
 import { createServer, request as httpRequest } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
+import { vi } from 'vitest';
 import { addOrganizationHost } from './host.js';
 import { loadEnv } from './env.js';
 import { createNotice } from './notice.js';
 import { savePolicyLevel } from './policy.js';
+import { REQUESTS_PER_WINDOW } from './public-sign-in.js';
 import { ensureDatabase } from './ensure-database.sql-escape.js';
 import { decodeRemembered, encodeRemembered, REMEMBERED_COOKIE } from './remembered-employee.js';
 import { organization, session } from './schema.js';
@@ -255,6 +257,77 @@ describe('sign-in page back end (integration)', () => {
       // A new left-hand entry the client wrote does not make a new client.
       const rotated = await info(hostA, { 'x-forwarded-for': '1.2.3.4, 198.51.100.7' });
       expect(rotated.status).toBe(429);
+    });
+  });
+
+  describe('the limits of the sign-in page (#1434)', () => {
+    const pageFrom = (address: string, host = hostA) =>
+      call(port, host, 'GET', '/sign-in', { 'x-forwarded-for': address });
+
+    const loadUpToTheLimit = async (address: string): Promise<void> => {
+      for (let load = 1; load <= REQUESTS_PER_WINDOW; load += 1) {
+        expect((await pageFrom(address)).status).toBe(200);
+      }
+    };
+
+    it('#1434 TC1 refuses page loads past the limit of one address without reading the database', async () => {
+      await loadUpToTheLimit('198.51.100.21');
+      const read = vi.spyOn(running.db, 'select');
+      try {
+        const refused = await pageFrom('198.51.100.21');
+        expect(refused.status).toBe(429);
+        expect(refused.body).toEqual({ error: 'rate_limited' });
+        expect(refused.headers['retry-after']).toEqual(['60']);
+        expect(refused.headers['cache-control']).toEqual(['no-store']);
+        expect(read).not.toHaveBeenCalled();
+        // Another client is not slowed, and its load does read the database.
+        expect((await pageFrom('198.51.100.22')).status).toBe(200);
+        expect(read).toHaveBeenCalled();
+      } finally {
+        read.mockRestore();
+      }
+    });
+
+    it('#1434 TC2 counts sign-ins and reads of the public endpoint apart from page loads', async () => {
+      const address = '198.51.100.23';
+      const signInFrom = () =>
+        call(
+          port,
+          hostA,
+          'POST',
+          '/api/auth/sign-in/employee-code',
+          { 'x-forwarded-for': address },
+          { employeeCode: code, password: 'seed-password' },
+        );
+      expect((await signInFrom()).status).toBe(200);
+      expect((await info(hostA, { 'x-forwarded-for': address })).status).toBe(200);
+      // Every load up to the limit is still allowed after them.
+      await loadUpToTheLimit(address);
+      expect((await pageFrom(address)).status).toBe(429);
+      expect((await signInFrom()).status).toBe(200);
+      expect((await info(hostA, { 'x-forwarded-for': address })).status).toBe(200);
+    });
+
+    it('#1434 TC3 shows the five current notices that started first, on the page and the public endpoint', async () => {
+      const host = `c-${stamp}.sign-in.test`;
+      const organizationId = await makeOrganization('Customer with many notices', host);
+      const now = Date.now();
+      // Saved newest first, so the order they were saved in is not the order they started in.
+      for (let hoursAgo = 1; hoursAgo <= 8; hoursAgo += 1) {
+        await createNotice(running.db, {
+          organizationId,
+          application: null,
+          text: `Started ${hoursAgo} hours ago`,
+          validFrom: new Date(now - hoursAgo * 3_600_000),
+          validTo: null,
+          createdBy: 'test',
+        });
+      }
+      const startedFirst = [8, 7, 6, 5, 4].map((hoursAgo) => `Started ${hoursAgo} hours ago`);
+      const page = await pageFrom('198.51.100.24', host);
+      expect(page.text.match(/Started \d hours ago/g)).toEqual(startedFirst);
+      const answer = (await info(host)).body as { notices: { what: string }[] };
+      expect(answer.notices.map((notice) => notice.what)).toEqual(startedFirst);
     });
   });
 

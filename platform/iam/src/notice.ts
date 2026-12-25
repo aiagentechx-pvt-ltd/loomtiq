@@ -6,6 +6,9 @@ import { notice, organization } from './schema.js';
 /** The longest notice, in characters. The contract and the screen use the same limit. */
 export const NOTICE_TEXT_LIMIT = 500;
 
+/** How many current notices the sign-in page and the public endpoint show. */
+const CURRENT_NOTICES_SHOWN = 5;
+
 export type NoticeState = 'current' | 'scheduled' | 'past' | 'all';
 
 export class NoticeError extends Error {
@@ -99,7 +102,8 @@ export async function listNotices(
 
 /**
  * What the sign-in page shows: the notices of one organisation that are current at `now` and
- * apply to the application (its own, and those for every application), oldest first.
+ * apply to the application (its own, and those for every application), oldest first. Only the
+ * first `CURRENT_NOTICES_SHOWN` are read, because anyone can ask for them without signing in.
  */
 export async function currentNotices(
   db: IamDatabase,
@@ -118,7 +122,8 @@ export async function currentNotices(
         or(isNull(notice.validTo), gt(notice.validTo, now)),
       ),
     )
-    .orderBy(asc(notice.validFrom), asc(notice.id));
+    .orderBy(asc(notice.validFrom), asc(notice.id))
+    .limit(CURRENT_NOTICES_SHOWN);
   return rows;
 }
 
