@@ -8,6 +8,7 @@ export const placeRulePaths = {
   zones: '/v1/inventory/place-zones',
   withoutZone: '/v1/inventory/places-without-zone',
   suggestions: '/v1/inventory/put-away-suggestions',
+  nearlyFull: '/v1/inventory/nearly-full-places',
 } as const;
 
 export const placeRuleLimits = {
@@ -15,6 +16,7 @@ export const placeRuleLimits = {
   rulesPerBranchMax: 2000,
   suggestionUnitsMax: 50,
   withoutMax: 10,
+  nearlyFullPlacesMax: 10,
 } as const;
 
 export const placeRuleErrors = {
@@ -84,6 +86,27 @@ export const putAwaySuggestionSchema = z.object({
   noPlace: z.enum(putAwayNoPlaceReasons).nullable(),
 });
 
+/** The share of its capacity, in percent, from which a place counts as nearly full. The pack sets it. */
+export const nearlyFullPercentSchema = z.number().int().min(1).max(100);
+
+/** A place whose units reach the pack's share of its capacity. */
+export const nearlyFullPlaceSchema = z.object({
+  id: z.uuid(),
+  code: z.string(),
+  path: z.string(),
+  used: count,
+  capacityUnits: z.number().int().min(1),
+});
+
+/** The nearly full places of the caller's branches. `limitPercent` is null, and no place is listed, when the pack sets no share. */
+export const nearlyFullPlacesSchema = z.object({
+  limitPercent: nearlyFullPercentSchema.nullable(),
+  /** How many places are nearly full, also those left out of `places`. */
+  placeCount: count,
+  /** The fullest places, fullest first. */
+  places: z.array(nearlyFullPlaceSchema).max(placeRuleLimits.nearlyFullPlacesMax),
+});
+
 /** One place rule as a person reads it: the place, its zone and capacity, and the version to send back as `expectedVersion`. */
 export const placeRuleViewSchema = z.object({
   locationId: z.uuid(),
@@ -135,3 +158,5 @@ export type PlacesWithoutZone = z.infer<typeof placesWithoutZoneSchema>;
 export type SavePlaceRuleCommand = z.infer<typeof savePlaceRuleCommandSchema>;
 export type PutAwaySuggestionQuery = z.infer<typeof putAwaySuggestionQuerySchema>;
 export type PutAwaySuggestion = z.infer<typeof putAwaySuggestionSchema>;
+export type NearlyFullPlace = z.infer<typeof nearlyFullPlaceSchema>;
+export type NearlyFullPlaces = z.infer<typeof nearlyFullPlacesSchema>;

@@ -1,6 +1,8 @@
 import * as contractsIndex from '../src/index';
 import { placeRackSchema } from '../src/inventory-place-rack';
 import {
+  nearlyFullPercentSchema,
+  nearlyFullPlacesSchema,
   placeRuleErrors,
   placeRuleLimits,
   placeRuleListSchema,
@@ -144,5 +146,32 @@ describe('place rules contract', () => {
       [null, null],
     ]);
     expect(placeRuleListSchema.safeParse({ rows: [{ ...row, version: 0 }] }).success).toBe(false);
+  });
+
+  it('#1770 TC1 describes a nearly full place', () => {
+    const place = {
+      id,
+      code: 'A-01',
+      path: 'Main / Store / A-01',
+      used: 9,
+      capacityUnits: 10,
+    };
+    const answer = { limitPercent: 85, placeCount: 1, places: [place] };
+    expect(nearlyFullPlacesSchema.parse(answer)).toEqual(answer);
+    expect(
+      nearlyFullPlacesSchema.safeParse({ ...answer, places: [{ ...place, capacityUnits: null }] })
+        .success,
+    ).toBe(false);
+  });
+
+  it('#1770 TC2 says when no limit is set', () => {
+    const noLimit = { limitPercent: null, placeCount: 0, places: [] };
+    expect(nearlyFullPlacesSchema.parse(noLimit)).toEqual(noLimit);
+    expect(nearlyFullPlacesSchema.safeParse({ placeCount: 0, places: [] }).success).toBe(false);
+  });
+
+  it('#1770 a share is 1 to 100 percent', () => {
+    const isShare = (percent: number) => nearlyFullPercentSchema.safeParse(percent).success;
+    expect([0, 1, 100, 101].map(isShare)).toEqual([false, true, true, false]);
   });
 });
