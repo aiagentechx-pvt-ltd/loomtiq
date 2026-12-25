@@ -4,6 +4,7 @@ import { asUser, useTestDatabase } from '@loomtiq/testing';
 import { executeCommand } from '@loomtiq/write';
 import {
   allocateCommand,
+  type AllocateFactoryInput,
   changeStatusCommand,
   raiseMaterialRequestCommand,
   readAllocationProposal,
@@ -12,7 +13,6 @@ import {
   transferCommand,
   unpackCommand,
   type AllocationPolicyPack,
-  type AllocationPorts,
 } from '../../index';
 import { handlingUnitTypesPackSchema } from '../../domain';
 import { balance } from '../../infra/schema';
@@ -51,8 +51,9 @@ const oldestFirst: AllocationPolicyPack = {
   ],
 };
 
-const allocationPorts: AllocationPorts = {
+const allocationPorts: AllocateFactoryInput['ports'] = {
   unitCodes: ports.unitCodes,
+  branchToday: ports.branchToday,
   allocationPolicy: () => oldestFirst,
 };
 
@@ -297,7 +298,7 @@ describe('MRI-T07 allocate', () => {
     const proposal = await readAllocationProposal(
       stockReaderOf(database, clerk()),
       allocationPorts,
-      { requestLineIds: [lineId] },
+      { query: { requestLineIds: [lineId] }, today: '2026-12-11' },
     );
     expect(proposal.lines[0]?.skipped).toContainEqual(
       expect.objectContaining({ stockKeyId: rollKey, reason: 'in_handling_unit' }),

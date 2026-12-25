@@ -25,6 +25,9 @@ import { branchScopeColumns } from '@loomtiq/tenancy';
 
 export const quality = moduleSchema('quality');
 
+/** The source of a request for what a production order made. Its document is an order, never a receipt. */
+export const PRODUCTION_OUTPUT_SOURCE: (typeof inspectionSources)[number] = 'production_output';
+
 /** CHECK `column in ('a', 'b')` from a contract list (our values, never user input). */
 export function checkInList(column: SQL, values: readonly string[]): SQL {
   const list = values.map((value) => `'${value.replaceAll("'", "''")}'`).join(', ');

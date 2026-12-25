@@ -16,6 +16,7 @@ import { unitTakenOutAudit } from './move-handling-units';
 import {
   lockMovingKeys,
   movingAt,
+  namedUnitOf,
   unitsLeavingParents,
   type MovingKey,
   type UnitNamedByLine,
@@ -114,7 +115,12 @@ async function postShipment(
   const stored = await postSinkLines(
     { tx, stamp: session.stamp, actor: session.actor, input: command },
     factory,
-    { type: MOVEMENT_TYPE, command, lookups },
+    {
+      type: MOVEMENT_TYPE,
+      command,
+      lookups,
+      nameOfLine: (index) => namedUnitOf(trees, moving, index),
+    },
   );
   const lines = stored.lines.map((line, index) => ({
     handlingUnitId: movingAt(moving, index).content.handlingUnitId,

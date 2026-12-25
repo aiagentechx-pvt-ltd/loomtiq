@@ -33,6 +33,7 @@ function lotToStore(itemId: string, code: string, originPartyId: string | null =
     originLotCode: null,
     manufactureDate: null,
     expiryDate: null,
+    expirySource: null,
     retestDate: null,
   };
 }
@@ -92,6 +93,7 @@ function lotRow(user: SeededUser, itemId: string, code: string) {
     originLotCode: null,
     manufactureDate: null,
     expiryDate: null,
+    expirySource: null,
     retestDate: null,
   };
 }

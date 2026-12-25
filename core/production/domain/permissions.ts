@@ -2,7 +2,7 @@ import type { PermissionDefinition } from '@loomtiq/auth';
 
 const MODULE_LABEL = 'Production';
 
-const recipeView = {
+export const recipeView = {
   module: 'production',
   menu: 'recipe',
   action: 'view',
@@ -12,7 +12,7 @@ const recipeView = {
   moduleLabel: MODULE_LABEL,
 } as const satisfies PermissionDefinition;
 
-const recipeSave = {
+export const recipeSave = {
   module: 'production',
   menu: 'recipe',
   action: 'save',
@@ -22,7 +22,7 @@ const recipeSave = {
   moduleLabel: MODULE_LABEL,
 } as const satisfies PermissionDefinition;
 
-const recipeApprove = {
+export const recipeApprove = {
   module: 'production',
   menu: 'recipe',
   action: 'approve',
@@ -42,7 +42,7 @@ const orderView = {
   moduleLabel: MODULE_LABEL,
 } as const satisfies PermissionDefinition;
 
-const orderSave = {
+export const orderSave = {
   module: 'production',
   menu: 'order',
   action: 'save',
@@ -52,7 +52,7 @@ const orderSave = {
   moduleLabel: MODULE_LABEL,
 } as const satisfies PermissionDefinition;
 
-const orderEdit = {
+export const orderEdit = {
   module: 'production',
   menu: 'order',
   action: 'edit',
@@ -62,7 +62,7 @@ const orderEdit = {
   moduleLabel: MODULE_LABEL,
 } as const satisfies PermissionDefinition;
 
-const orderApprove = {
+export const orderApprove = {
   module: 'production',
   menu: 'order',
   action: 'approve',
@@ -72,7 +72,7 @@ const orderApprove = {
   moduleLabel: MODULE_LABEL,
 } as const satisfies PermissionDefinition;
 
-const orderCancel = {
+export const orderCancel = {
   module: 'production',
   menu: 'order',
   action: 'cancel',

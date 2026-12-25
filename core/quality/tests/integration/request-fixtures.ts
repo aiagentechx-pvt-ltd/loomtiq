@@ -19,6 +19,7 @@ import {
   createInspectionRequestCommand,
   INSPECTION_REQUEST_NUMBER_TYPE,
   permissions,
+  type ItemVariantRecord,
   type NamedRecord,
   type QualityPorts,
 } from '../../index';
@@ -64,6 +65,22 @@ function lookupIn(records: readonly NamedRecord[]) {
         return found ? [[id, found] as const] : [];
       }),
     );
+}
+
+/** A variant of `itemId`. */
+export const variant: ItemVariantRecord = {
+  id: uuidv7(),
+  itemId,
+  code: 'V-1',
+  label: 'Large',
+  active: true,
+};
+
+/** Knows the given variants, whatever is asked. */
+export function variantsPort(
+  known: readonly ItemVariantRecord[] = [variant],
+): NonNullable<QualityPorts['lookupVariants']> {
+  return async () => new Map(known.map((found) => [found.id, found]));
 }
 
 /** A stock key that sits in a storage location; every other key sits in quarantine. */
@@ -166,10 +183,22 @@ export function requestBody(overrides: Partial<CreateInspectionRequestInput> = {
   };
 }
 
+/** What the third line of order MO-1 made. */
+export function outputBody(overrides: Partial<CreateInspectionRequestInput> = {}) {
+  return requestBody({
+    source: 'production_output',
+    sourceDocument: { module: 'production', type: 'production_order', id: 'MO-1', lineId: 'L-3' },
+    supplierId: null,
+    ...overrides,
+  });
+}
+
 export async function create(
   user: SeededUser,
   body: unknown,
-  extraPorts: Partial<Pick<QualityPorts, 'inspectionRequested' | 'lookupStockLocationType'>> = {},
+  extraPorts: Partial<
+    Pick<QualityPorts, 'inspectionRequested' | 'lookupStockLocationType' | 'lookupVariants'>
+  > = {},
 ) {
   const branch = branchOf(home(), 0);
   const command = createInspectionRequestCommand({
