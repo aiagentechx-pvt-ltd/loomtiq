@@ -30,7 +30,7 @@ describe('discoverModules', () => {
       expect.objectContaining({
         moduleName: 'master-data',
         schema: 'master_data',
-        appendOnlyTables: [],
+        appendOnlyTables: ['attribute_value'],
       }),
     );
     expect(modules).toContainEqual(
