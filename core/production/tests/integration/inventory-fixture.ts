@@ -21,7 +21,7 @@ import {
   readMaterialRequest,
   readMaterialRequestInTransaction,
   readMaterialRequests,
-  readRequestReservations,
+  readOpenHoldsOfRequest,
   returnFromProductionCommand,
   returnHandlingUnitsFromProductionCommand,
   type InventoryPorts,
@@ -50,6 +50,14 @@ function unitIdOf(unitCode: string): string {
     throw new Error(`the fixture has no unit ${unitCode}`);
   }
   return id;
+}
+
+function unitCodeOf(unitId: string): string {
+  const code = codesByUnitId.get(unitId);
+  if (code === undefined) {
+    throw new Error(`the fixture has no unit ${unitId}`);
+  }
+  return code;
 }
 
 const companyOfBranch: InventoryPorts['companyOfBranch'] = async (_tx, branchId) => {
@@ -201,17 +209,13 @@ const holdRequestWithLines: Required<ProductionPorts>['holdMaterialRequest'] = a
   return { ...held, linesToIssue };
 };
 
-/** Read beside the caller's transaction, which has locked these holds and not changed them yet. */
-const readRequestHolds: Required<ProductionPorts>['readRequestHolds'] = async (_tx, wanted) => {
-  const { materialRequestId } = wanted;
-  const { rows } = await readRequestReservations(inventoryReader(), readPorts, materialRequestId);
-  return rows
-    .filter(({ state }) => state === 'open')
-    .map(({ reservationId, stockKeyId, reserved: quantity }) => ({
-      reservationId,
-      stockKeyId,
-      quantity,
-    }));
+const readRequestHolds: Required<ProductionPorts>['readRequestHolds'] = async (tx, wanted) => {
+  const holds = await readOpenHoldsOfRequest(tx, wanted);
+  return holds.map(({ reservationId, stockKeyId, heldBase, baseUnitId }) => ({
+    reservationId,
+    stockKeyId,
+    quantity: { value: heldBase, unit: unitCodeOf(baseUnitId) },
+  }));
 };
 
 /** No lot has an expiry date here: a test that needs one gives it. */
