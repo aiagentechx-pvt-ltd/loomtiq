@@ -148,30 +148,41 @@ describe('place rules contract', () => {
     expect(placeRuleListSchema.safeParse({ rows: [{ ...row, version: 0 }] }).success).toBe(false);
   });
 
-  it('#1770 TC1 describes a nearly full place', () => {
-    const place = {
+  describe('nearly full places', () => {
+    const nearlyFull = {
       id,
       code: 'A-01',
       path: 'Main / Store / A-01',
       used: 9,
       capacityUnits: 10,
     };
-    const answer = { limitPercent: 85, placeCount: 1, places: [place] };
-    expect(nearlyFullPlacesSchema.parse(answer)).toEqual(answer);
-    expect(
-      nearlyFullPlacesSchema.safeParse({ ...answer, places: [{ ...place, capacityUnits: null }] })
-        .success,
-    ).toBe(false);
-  });
+    const answer = { nearlyFullPercent: 85, placeCount: 1, places: [nearlyFull] };
+    const isAnswer = (changes: object) =>
+      nearlyFullPlacesSchema.safeParse({ ...answer, ...changes }).success;
 
-  it('#1770 TC2 says when no limit is set', () => {
-    const noLimit = { limitPercent: null, placeCount: 0, places: [] };
-    expect(nearlyFullPlacesSchema.parse(noLimit)).toEqual(noLimit);
-    expect(nearlyFullPlacesSchema.safeParse({ placeCount: 0, places: [] }).success).toBe(false);
-  });
+    it('#1770 TC1 describes a nearly full place', () => {
+      expect(nearlyFullPlacesSchema.parse(answer)).toEqual(answer);
+    });
 
-  it('#1770 a share is 1 to 100 percent', () => {
-    const isShare = (percent: number) => nearlyFullPercentSchema.safeParse(percent).success;
-    expect([0, 1, 100, 101].map(isShare)).toEqual([false, true, true, false]);
+    it('#1770 TC1 refuses a place without a capacity', () => {
+      expect(isAnswer({ places: [{ ...nearlyFull, capacityUnits: null }] })).toBe(false);
+    });
+
+    it('#1770 TC2 says when no limit is set', () => {
+      const noLimit = { nearlyFullPercent: null, placeCount: 0, places: [] };
+      expect(nearlyFullPlacesSchema.parse(noLimit)).toEqual(noLimit);
+      expect(isAnswer({ nearlyFullPercent: undefined })).toBe(false);
+    });
+
+    it('#1770 lists at most the ten fullest places and counts them all', () => {
+      const listOf = (length: number) => Array.from({ length }, () => nearlyFull);
+      expect(isAnswer({ placeCount: 11, places: listOf(10) })).toBe(true);
+      expect(isAnswer({ placeCount: 11, places: listOf(11) })).toBe(false);
+    });
+
+    it('#1770 takes 1 to 100 percent', () => {
+      const isPercent = (percent: number) => nearlyFullPercentSchema.safeParse(percent).success;
+      expect([0, 1, 100, 101].map(isPercent)).toEqual([false, true, true, false]);
+    });
   });
 });

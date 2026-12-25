@@ -86,24 +86,25 @@ export const putAwaySuggestionSchema = z.object({
   noPlace: z.enum(putAwayNoPlaceReasons).nullable(),
 });
 
-/** The share of its capacity, in percent, from which a place counts as nearly full. The pack sets it. */
+/** The percent of its capacity from which a place counts as nearly full. The pack sets it. */
 export const nearlyFullPercentSchema = z.number().int().min(1).max(100);
 
-/** A place whose units reach the pack's share of its capacity. */
+/** A place whose units reach the pack's percent of its capacity. */
 export const nearlyFullPlaceSchema = z.object({
   id: z.uuid(),
   code: z.string(),
   path: z.string(),
+  /** Outermost handling units plus loose stock lines, as a put-away suggestion counts them. */
   used: count,
   capacityUnits: z.number().int().min(1),
 });
 
-/** The nearly full places of the caller's branches. `limitPercent` is null, and no place is listed, when the pack sets no share. */
+/** The nearly full places of the caller's branches. `nearlyFullPercent` is null, and no place is listed, when the pack sets none. */
 export const nearlyFullPlacesSchema = z.object({
-  limitPercent: nearlyFullPercentSchema.nullable(),
+  nearlyFullPercent: nearlyFullPercentSchema.nullable(),
   /** How many places are nearly full, also those left out of `places`. */
   placeCount: count,
-  /** The fullest places, fullest first. */
+  /** The places with the most of their capacity in use, the fullest first. */
   places: z.array(nearlyFullPlaceSchema).max(placeRuleLimits.nearlyFullPlacesMax),
 });
 
