@@ -1,5 +1,8 @@
 import 'reflect-metadata';
+import { permissionKey } from '@loomtiq/auth';
 import {
+  dispatchResultSchema,
+  dispatchSheetSchema,
   goodsReceiptDetailSchema,
   goodsReceiptResultSchema,
   ledgerPageSchema,
@@ -13,10 +16,18 @@ import {
   type WorklistRow,
 } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
+import { orgScopeResolver } from '@loomtiq/org';
 import { addDaysToBusinessDate, addMonthsToBusinessDate } from '@loomtiq/periods';
+import { recordDispatchGateOutCommand } from '@loomtiq/shipping';
 import { withScopedTransaction } from '@loomtiq/tenancy';
 import { auditEntryProbe, useTestDatabase } from '@loomtiq/testing';
+import { executeCommand } from '@loomtiq/write';
 import { and, eq } from 'drizzle-orm';
+import { commandCaller, freshCatalogue } from '../demo/seed-context';
+import { buildModulePorts } from '../modules/ports';
+import { shippingPorts } from '../modules/shipping-ports';
+import { registeredPermissions } from '../permissions';
+import { shelfLifeRulesPort } from '../settings/shelf-life';
 import { THREAD_CODE, receiveMarkedCartons } from './carton-announcement-support';
 import { locationIdOf, useInspectionHost, type InspectionShift } from './inspection-host-support';
 import { confirmedOrder, firstSeededOrder } from './purchase-order-steps';
@@ -40,7 +51,7 @@ interface LotDates {
 }
 
 /** The demo inspects its thread, so every receipt of it lands on hold with an inspection request. */
-describe('#1407 a goods receipt of an item tracked by lot through the host', () => {
+describe('#1407 a lot from its goods receipt to the gate through the host', () => {
   const host = useInspectionHost(database);
   const { attempt, step, startShift, saveDraftReceipt, confirmReceipt } = host;
 
@@ -404,6 +415,120 @@ describe('#1407 a goods receipt of an item tracked by lot through the host', () 
     expect(await step(shift, confirmed)).toEqual(first);
     expect(await movementIdsOf(shift, THREAD_CODE)).toHaveLength(1);
   });
+
+  /** A dispatch takes stock from a store, not from the quality place. */
+  async function putInStore(shift: InspectionShift): Promise<void> {
+    const [thread] = await threadStock(shift);
+    await step(shift, {
+      method: 'POST',
+      path: '/v1/inventory/movements/transfer',
+      bearer: shift.owner,
+      body: {
+        commandId: uuidv7(),
+        businessDate: shift.seeded.businessDate,
+        lines: [
+          {
+            stockKeyId: thread?.stockKeyId,
+            quantity: PIECES,
+            toLocationId: locationIdOf(shift, 'FG-01'),
+          },
+        ],
+      },
+    });
+  }
+
+  /** A ready dispatch of thread whose lot may be used for twelve more days. */
+  async function dispatchDatedThread(shift: InspectionShift) {
+    await trackThreadByLot(shift);
+    const lastDay = addDaysToBusinessDate(shift.seeded.businessDate, 12);
+    const draft = await draftOf(shift, [
+      { itemCode: THREAD_CODE, lotCode: LOT_CODE, dates: { expiryDate: lastDay } },
+    ]);
+    await confirmReceipt(shift, shift.clerk, draft);
+    await releaseThread(shift);
+    await putInStore(shift);
+    const [thread] = await threadStock(shift);
+    const created = await step(shift, {
+      method: 'POST',
+      path: '/v1/shipping/dispatches',
+      bearer: shift.owner,
+      body: {
+        commandId: uuidv7(),
+        businessDate: shift.seeded.businessDate,
+        customerName: 'Customer A',
+        customerReference: 'ORD-0001',
+        vehicleRef: 'TRK-4471',
+        driverName: 'Driver A',
+        lines: [{ kind: 'stock', stockKeyId: thread?.stockKeyId, quantity: PIECES }],
+      },
+    });
+    const { dispatchId } = dispatchResultSchema.parse(created);
+    return { dispatchId, firstExpiredDay: addDaysToBusinessDate(lastDay, 1) };
+  }
+
+  /**
+   * Runs the command, not the route: the route reads one real date, and here the day shipping judges
+   * on and the day inventory judges on differ, as when midnight passes between them.
+   */
+  async function gateOutOn(
+    shift: InspectionShift,
+    dispatchId: string,
+    days: { ofDispatch: string; ofInventory: string },
+  ) {
+    const resolver = orgScopeResolver(database.app);
+    const { inventory, settings } = buildModulePorts({ db: database.app, resolver });
+    const caller = await commandCaller({
+      db: database.app,
+      catalogue: freshCatalogue(),
+      resolver,
+      auth: { ...shift.ownerIdentity, assignment: { level: 'corporate' } },
+      granted: new Set(registeredPermissions.map(permissionKey)),
+      actorLabel: 'Owner',
+    });
+    const gateOut = recordDispatchGateOutCommand({
+      branchId: shift.branchId,
+      ports: shippingPorts(
+        { ...inventory, branchToday: () => Promise.resolve(days.ofInventory) },
+        shelfLifeRulesPort(settings),
+      ),
+      businessDate: days.ofDispatch,
+    });
+    return executeCommand(caller, gateOut, {
+      commandId: uuidv7(),
+      businessDate: days.ofDispatch,
+      dispatchId,
+    });
+  }
+
+  it.each([
+    { judge: 'the dispatch', lateDay: 'ofDispatch' },
+    { judge: 'inventory', lateDay: 'ofInventory' },
+  ])(
+    '#1557 TC2 a lot that expired since the dispatch was made is refused at gate-out by $judge, and nothing ships',
+    async ({ lateDay }) => {
+      const shift = await startShift();
+      const { dispatchId, firstExpiredDay } = await dispatchDatedThread(shift);
+      const today = shift.seeded.businessDate;
+
+      const gateOut = gateOutOn(shift, dispatchId, {
+        ofDispatch: today,
+        ofInventory: today,
+        [lateDay]: firstExpiredDay,
+      });
+
+      await expect(gateOut).rejects.toMatchObject({
+        refusal: shelfLifeErrors.stockExpired,
+        fields: [{ field: 'dispatchId', message: expect.stringContaining(LOT_CODE) }],
+      });
+      const sheet = await step(shift, {
+        method: 'GET',
+        path: `/v1/shipping/dispatches/${dispatchId}`,
+        bearer: shift.owner,
+      });
+      expect(dispatchSheetSchema.parse(sheet).status).toBe('ready');
+      expect(await threadStock(shift)).toEqual([expect.objectContaining({ onHand: PIECES })]);
+    },
+  );
 
   const TWO_CARTONS = {
     cartonCount: 2,

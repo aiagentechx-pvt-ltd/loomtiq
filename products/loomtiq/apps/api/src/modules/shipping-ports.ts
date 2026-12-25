@@ -1,6 +1,12 @@
-import { dispatchErrors, inventoryCommandErrors, stockCountErrors } from '@loomtiq/contracts';
+import {
+  dispatchErrors,
+  inventoryCommandErrors,
+  shelfLifeErrors,
+  stockCountErrors,
+} from '@loomtiq/contracts';
 import {
   describeHandlingUnits,
+  describeStockLife,
   describeStockLines,
   InventoryRefusal,
   lockStockToShip,
@@ -8,6 +14,7 @@ import {
   shipHandlingUnitsCommand,
   type InventoryHttpPorts,
   type InventoryRefusalCode,
+  type ReadShelfLifeRules,
 } from '@loomtiq/inventory';
 import { companyIdOfBranch } from '@loomtiq/org';
 import { ShippingRefusal, type ShippingPorts } from '@loomtiq/shipping';
@@ -18,6 +25,8 @@ type DispatchRefusal = ConstructorParameters<typeof ShippingRefusal>[0];
 const DISPATCH_REFUSAL_OF = new Map<InventoryRefusalCode, DispatchRefusal>([
   [inventoryCommandErrors.insufficientStock.code, dispatchErrors.dispatchStockGone],
   [stockCountErrors.stockFrozen.code, dispatchErrors.dispatchPlaceCounting],
+  // Gate-out checks the life first; this is a lot that expired as the day changed meanwhile.
+  [shelfLifeErrors.stockExpired.code, shelfLifeErrors.stockExpired],
 ]);
 
 /**
@@ -37,12 +46,21 @@ function rethrowAsDispatchRefusal(error: unknown): never {
   throw new ShippingRefusal(refusal, 'dispatchId', detail);
 }
 
-/** Shipping's ports over inventory and org. Nested commands run under the caller's own rights. */
-export function shippingPorts(inventory: InventoryHttpPorts): ShippingPorts {
+/**
+ * Shipping's ports over inventory, org and the shelf-life settings. Nested commands run under the
+ * caller's own rights.
+ */
+export function shippingPorts(
+  inventory: InventoryHttpPorts,
+  readShelfLifeRules: ReadShelfLifeRules,
+): ShippingPorts {
   return {
     companyOfBranch: companyIdOfBranch,
     describeStockLines: (tx, stockKeyIds) => describeStockLines(tx, inventory, stockKeyIds),
     describeHandlingUnits,
+    describeStockLife,
+    dispatchMinimumLife: async (tx, asked) =>
+      (await readShelfLifeRules(tx, asked)).dispatchMinimumLife,
     entryDecimals: inventory.entryDecimals,
     lockStockToShip,
     shipStock: (call) =>
