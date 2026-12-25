@@ -13,12 +13,15 @@ export const WEB_APPLICATION = 'web';
 const NO_ORGANISATION = '00000000-0000-0000-0000-000000000000';
 
 /**
- * How often one address may load the sign-in page, and read the public endpoint, in one window.
- * Also the default limit of `createRequestLimiter`, which the floor device read uses.
+ * How often one address may load the sign-in page in one window: as often as it may ask
+ * `/oauth2/authorize` before it, so that the page is not the step that refuses a busy office.
  */
-export const CLIENT_LIMIT_REQUESTS = 60;
+export const PAGE_LOADS_PER_WINDOW = 200;
+/** The default limit of `createRequestLimiter`, which the public endpoint and the floor device read use. */
+const REQUESTS_PER_WINDOW = 60;
 /**
- * The window of that limit, and what `Retry-After` says past it: the longest wait, not the time left.
+ * The window of the page's limit and the public endpoint's, and what `Retry-After` says past it: the
+ * longest wait, not the time left.
  * Also the default window of `createRequestLimiter`: the floor device read and the floor activity
  * report use it and send a `RETRY_AFTER_SECONDS` of their own, so change those with it.
  */
@@ -30,7 +33,7 @@ const MAX_ADDRESSES = 10_000;
 export function createRequestLimiter(
   options: { limit?: number; windowMs?: number; maxKeys?: number } = {},
 ): (key: string, now?: number) => boolean {
-  const limit = options.limit ?? CLIENT_LIMIT_REQUESTS;
+  const limit = options.limit ?? REQUESTS_PER_WINDOW;
   const countRequest = createRequestCounter(options);
   return (key, now) => countRequest(key, now) <= limit;
 }
@@ -73,13 +76,16 @@ export function createRequestCounter(
 }
 
 /**
- * Whether a request's client address is still within `CLIENT_LIMIT_REQUESTS`, keyed the way the
- * sign-in throttle keys it. Ask before any database work. Each limit has its own counts, so make it
+ * Whether a request's client address is still within its limit, keyed the way the sign-in throttle
+ * keys it. Ask before any database work. Each limit has its own counts, so make it
  * once, not for each request. For the server's own routes; a Better Auth plugin uses
  * `createAddressLimit`.
  */
-export function createClientLimit(trustedProxyHops: number): (req: IncomingMessage) => boolean {
-  const allow = createRequestLimiter();
+export function createClientLimit(
+  trustedProxyHops: number,
+  limit = REQUESTS_PER_WINDOW,
+): (req: IncomingMessage) => boolean {
+  const allow = createRequestLimiter({ limit });
   return (req) => {
     const address = clientAddress({
       forwardedFor: header(req.headers['x-forwarded-for']),

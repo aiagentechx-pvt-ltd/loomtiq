@@ -6,7 +6,6 @@ import { addOrganizationHost } from './host.js';
 import { loadEnv } from './env.js';
 import { createNotice } from './notice.js';
 import { savePolicyLevel } from './policy.js';
-import { CLIENT_LIMIT_REQUESTS } from './public-sign-in.js';
 import { ensureDatabase } from './ensure-database.sql-escape.js';
 import { decodeRemembered, encodeRemembered, REMEMBERED_COOKIE } from './remembered-employee.js';
 import { organization, session } from './schema.js';
@@ -14,6 +13,8 @@ import { startIam, type RunningIam } from './server.js';
 import { externalAdminUrl, testDatabaseName } from './test-database.js';
 
 const secret = 'local-only-iam-secret-change-me-now';
+/** How many page loads one address has in a minute, as many as `/oauth2/authorize` allows. */
+const PAGE_LOADS_PER_MINUTE = 200;
 const code = `EMP-${randomUUID().slice(0, 8)}`;
 
 type Called = { status: number; body: unknown; text: string; headers: Record<string, string[]> };
@@ -265,7 +266,7 @@ describe('sign-in page back end (integration)', () => {
       call(port, host, 'GET', '/sign-in', { 'x-forwarded-for': address });
 
     const loadUpToTheLimit = async (address: string): Promise<void> => {
-      for (let load = 1; load <= CLIENT_LIMIT_REQUESTS; load += 1) {
+      for (let load = 1; load <= PAGE_LOADS_PER_MINUTE; load += 1) {
         expect((await pageFrom(address)).status).toBe(200);
       }
     };
@@ -308,11 +309,11 @@ describe('sign-in page back end (integration)', () => {
       expect((await info(hostA, { 'x-forwarded-for': address })).status).toBe(200);
     });
 
-    it('#1434 TC3 shows the five current notices that started first, on the page and the public endpoint', async () => {
+    it('#1434 TC3 shows the five current notices that started last, oldest first, on the page and the public endpoint', async () => {
       const host = `c-${stamp}.sign-in.test`;
       const organizationId = await makeOrganization('Customer with many notices', host);
       const now = Date.now();
-      // Saved newest first, so the order they were saved in is not the order they started in.
+      // Saved newest first, so the order they were saved in is not the order they are shown in.
       for (let hoursAgo = 1; hoursAgo <= 8; hoursAgo += 1) {
         await createNotice(running.db, {
           organizationId,
@@ -323,11 +324,11 @@ describe('sign-in page back end (integration)', () => {
           createdBy: 'test',
         });
       }
-      const startedFirst = [8, 7, 6, 5, 4].map((hoursAgo) => `Started ${hoursAgo} hours ago`);
+      const startedLast = [5, 4, 3, 2, 1].map((hoursAgo) => `Started ${hoursAgo} hours ago`);
       const page = await pageFrom('198.51.100.24', host);
-      expect(page.text.match(/Started \d hours ago/g)).toEqual(startedFirst);
+      expect(page.text.match(/Started \d hours ago/g)).toEqual(startedLast);
       const answer = (await info(host)).body as { notices: { what: string }[] };
-      expect(answer.notices.map((notice) => notice.what)).toEqual(startedFirst);
+      expect(answer.notices.map((notice) => notice.what)).toEqual(startedLast);
     });
   });
 

@@ -103,7 +103,8 @@ export async function listNotices(
 /**
  * What the sign-in page shows: the notices of one organisation that are current at `now` and
  * apply to the application (its own, and those for every application), oldest first. Only the
- * first `CURRENT_NOTICES_SHOWN` are read, because anyone can ask for them without signing in.
+ * last `CURRENT_NOTICES_SHOWN` to start are read: anyone can ask for them without signing in, and
+ * old notices without an end must not hide a new one.
  */
 export async function currentNotices(
   db: IamDatabase,
@@ -122,9 +123,9 @@ export async function currentNotices(
         or(isNull(notice.validTo), gt(notice.validTo, now)),
       ),
     )
-    .orderBy(asc(notice.validFrom), asc(notice.id))
+    .orderBy(desc(notice.validFrom), desc(notice.id))
     .limit(CURRENT_NOTICES_SHOWN);
-  return rows;
+  return rows.reverse();
 }
 
 export async function readNotice(

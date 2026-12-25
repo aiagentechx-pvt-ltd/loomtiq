@@ -8,10 +8,11 @@ import { findOrganizationIdByHost } from './host.js';
 import { currentNotices } from './notice.js';
 import { resolvePolicy } from './policy.js';
 import {
+  CLIENT_LIMIT_WINDOW_SECONDS,
   createClientLimit,
   createSignInInfoHandler,
+  PAGE_LOADS_PER_WINDOW,
   WEB_APPLICATION,
-  CLIENT_LIMIT_WINDOW_SECONDS,
 } from './public-sign-in.js';
 import {
   clearedRememberedCookie,
@@ -52,7 +53,7 @@ export function createHttpServer(
     trustedProxyHops: options.trustedProxyHops,
     environment: options.environment,
   });
-  const isPageWithinLimit = createClientLimit(options.trustedProxyHops);
+  const isPageWithinLimit = createClientLimit(options.trustedProxyHops, PAGE_LOADS_PER_WINDOW);
   return createServer((req, res) => {
     const url = URL.parse(req.url ?? '/', 'http://127.0.0.1');
     if (!url) {
