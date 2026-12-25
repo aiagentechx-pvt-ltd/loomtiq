@@ -283,6 +283,27 @@ it('#1776 TC3 while the move is sent a second press and a scan do nothing', asyn
   await act(async () => slow.release(networkFailure()));
 });
 
+it('#1776 TC3 two presses at once send one move', async () => {
+  const { calls } = await readyToConfirm({ moves: [networkFailure] });
+  const confirm = button('floor.lookup.move.confirm');
+  await act(async () => {
+    await Promise.all([fireEvent.press(confirm), fireEvent.press(confirm)]);
+  });
+  await screen.findByText(words('floor.lookup.move.unknown'));
+  expect(postsTo(calls)).toHaveLength(1);
+});
+
+it('#1776 TC3 a scan answered after Confirm does not change the bin that was sent', async () => {
+  const slow = held();
+  await readyToConfirm({ moves: [networkFailure], scans: { [THIRD_BIN.path]: slow.answer } });
+  await scanCode(THIRD_BIN.path);
+  await press('floor.lookup.move.confirm');
+  await screen.findByText(words('floor.lookup.move.unknown'));
+  await act(async () => slow.release(reply(foundBin(THIRD_BIN))));
+  expect(screen.getByText(NEW_BIN.code)).toBeTruthy();
+  expect(screen.queryByText(THIRD_BIN.code)).toBeNull();
+});
+
 it('#1776 TC3 a move that was saved before closes the step and asks to check it', async () => {
   const saved = () => answer(409, { code: 'idempotency_conflict', message: 'Used already.' });
   await readyToConfirm({ moves: [saved] });
