@@ -109,10 +109,10 @@ describe('#1407 a goods receipt of an item tracked by lot through the host', () 
     return stockPageSchema.parse(page).rows;
   }
 
-  async function threadMovementIds(shift: InspectionShift): Promise<string[]> {
+  async function movementIdsOf(shift: InspectionShift, itemCode: string): Promise<string[]> {
     const page = await step(shift, {
       method: 'GET',
-      path: `/v1/inventory/ledger?itemId=${itemIdOf(shift, THREAD_CODE)}`,
+      path: `/v1/inventory/ledger?itemId=${itemIdOf(shift, itemCode)}`,
       bearer: shift.storekeeper,
     });
     return ledgerPageSchema.parse(page).rows.map(({ movementId }) => movementId);
@@ -194,6 +194,7 @@ describe('#1407 a goods receipt of an item tracked by lot through the host', () 
       { itemCode: BUTTON_CODE, lotCode: null },
       { itemCode: THREAD_CODE, lotCode: null },
     ]);
+    const buttonMovementsBefore = await movementIdsOf(shift, BUTTON_CODE);
 
     const answer = await attempt(shift, confirmRequestOf(shift, draft));
 
@@ -206,7 +207,8 @@ describe('#1407 a goods receipt of an item tracked by lot through the host', () 
       status: 'draft',
       number: null,
     });
-    expect(await threadMovementIds(shift)).toEqual([]);
+    expect(await movementIdsOf(shift, THREAD_CODE)).toEqual([]);
+    expect(await movementIdsOf(shift, BUTTON_CODE)).toEqual(buttonMovementsBefore);
   });
 
   it('#1407 TC4 keeps the lot of the line on the stock of every handling unit', async () => {
@@ -264,7 +266,7 @@ describe('#1407 a goods receipt of an item tracked by lot through the host', () 
     const second = await step(shift, confirm);
 
     expect(second).toEqual(first);
-    expect(await threadMovementIds(shift)).toHaveLength(1);
+    expect(await movementIdsOf(shift, THREAD_CODE)).toHaveLength(1);
     expect(await threadStock(shift)).toEqual([expect.objectContaining({ onHand: PIECES })]);
   });
 });

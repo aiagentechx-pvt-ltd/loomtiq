@@ -33,7 +33,7 @@ interface ThreadCartons {
   linePieces: string;
   /** Turns handling-unit tracking on for the thread, which has no stock and no policy in the demo. */
   keptInUnits: boolean;
-  /** The lot on the receipt line. It needs `keptInUnits`, which turns lot tracking on with it. */
+  /** The lot on the receipt line. With `keptInUnits` it also turns lot tracking on; without, it does not. */
   lotCode?: string;
 }
 
