@@ -35,7 +35,6 @@ import { companyIdOfBranch, readBranch, type OrgCaller } from '@loomtiq/org';
 import {
   goodsReceiptSave,
   readExpectedReceiptsByIds,
-  readPackageWeightFindings,
   type PackageAttributeProblem,
   type PackageType,
   type PackageWeightRules,
@@ -57,10 +56,11 @@ import type { LabellingPorts } from '@loomtiq/labelling';
 import type { ShippingPorts } from '@loomtiq/shipping';
 import { GroupRegistry, type SettingsDeps } from '@loomtiq/settings';
 import { itemLookup } from './named-items';
+import { DEFAULT_EDITION, type Edition } from './edition';
 import {
   loadAllocationPolicy,
-  loadApparelPackageTypes,
-  loadApparelStockStates,
+  loadPackageTypes,
+  loadStockStates,
   loadPackageWeightRules,
   loadPlaceZones,
   loadQualityPack,
@@ -70,12 +70,16 @@ import {
   type ResolvedStockStates,
 } from './pack-source';
 import { loadPlaceZoneLabels } from './place-zone-labels';
+import { measuredAttributesPort } from './measured-attributes';
 import { labellingPorts, type LabellingHostInput } from './labelling-ports';
+import { receivingFindingsPort } from './receiving-findings';
 import { shippingPorts } from './shipping-ports';
 import { readEntryDecimals, readEntryDecimalsOrUnitList } from './unit-ports';
+import { branchTodayInTransaction } from '../business-date';
 import type { FloorPushEvent } from '../push/floor-push';
 import { declaredGroups } from '../settings/groups';
 import { orgHierarchy } from '../settings/org-hierarchy';
+import { shelfLifeRulesPort } from '../settings/shelf-life';
 import {
   selectStandardsWithLimits,
   tenantLimitsPort,
@@ -85,12 +89,12 @@ import {
 export interface ModulePortsInput {
   readonly db: AppDatabase;
   readonly resolver: ScopeResolver;
-  /** Override the apparel pack root in tests. */
-  readonly apparelPackRoot?: string;
+  /** The edition the host runs. Left out, the default one. */
+  readonly edition?: Edition;
   /** Tells the people who act on a floor event (`createFloorPush`). Left out, nobody is told. */
   readonly floorPush?: (event: FloorPushEvent) => Promise<void>;
   /** The printing settings: the allowed networks and, in a test, a fake sender. */
-  readonly labelling?: Omit<LabellingHostInput, 'apparelPackRoot'>;
+  readonly labelling?: Omit<LabellingHostInput, 'edition'>;
 }
 
 export interface ModulePorts {
@@ -108,26 +112,19 @@ export interface ModulePorts {
 
 /** Builds the three module port objects and the master-data item listener wiring. */
 export function buildModulePorts(input: ModulePortsInput): ModulePorts {
-  const stockStates = loadApparelStockStates(input.apparelPackRoot);
-  const trackingDefinitions = loadTrackingDefinitions(input.apparelPackRoot);
-  const allocationPolicy = loadAllocationPolicy(input.apparelPackRoot);
-  const stockCountRules = loadStockCountRules(input.apparelPackRoot);
-  const placeZones = loadPlaceZones(input.apparelPackRoot);
-  const placeZoneLabels = placeZones && loadPlaceZoneLabels(placeZones, input.apparelPackRoot);
-  const inventory = inventoryPorts({
-    stockStates,
-    trackingDefinitions,
-    allocationPolicy,
-    stockCountRules,
-    placeZones,
-    placeZoneLabels,
-    floorPush: input.floorPush,
-  });
-  const packageWeightRules = loadPackageWeightRules(input.apparelPackRoot);
+  const edition = input.edition ?? DEFAULT_EDITION;
+  const packRoot = edition.industry.root;
+  const stockStates = loadStockStates(packRoot);
+  const trackingDefinitions = loadTrackingDefinitions(packRoot);
+  const allocationPolicy = loadAllocationPolicy(packRoot);
+  const stockCountRules = loadStockCountRules(packRoot);
+  const placeZones = loadPlaceZones(packRoot);
+  const placeZoneLabels = placeZones && loadPlaceZoneLabels(placeZones, packRoot);
+  const packageWeightRules = loadPackageWeightRules(packRoot);
   // Apparel is the only edition, so its method is registered whatever the pack lists.
   const scoringMethods = createScoringRegistry();
   scoringMethods.register(fourPointMethod);
-  const qualityPack = loadQualityPack(scoringMethods, input.apparelPackRoot);
+  const qualityPack = loadQualityPack(scoringMethods, packRoot);
   const standardsWithLimits = selectStandardsWithLimits(
     qualityPack?.standards ?? [],
     scoringMethods,
@@ -136,6 +133,16 @@ export function buildModulePorts(input: ModulePortsInput): ModulePorts {
     registry: new GroupRegistry(declaredGroups(standardsWithLimits)),
     hierarchy: orgHierarchy,
   };
+  const inventory = inventoryPorts({
+    stockStates,
+    trackingDefinitions,
+    allocationPolicy,
+    stockCountRules,
+    placeZones,
+    placeZoneLabels,
+    floorPush: input.floorPush,
+    settings,
+  });
   const quality = qualityPorts(inventory, {
     packageWeightRules,
     floorPush: input.floorPush,
@@ -143,7 +150,12 @@ export function buildModulePorts(input: ModulePortsInput): ModulePorts {
     qualityPack,
     settings,
   });
-  const purchasing = purchasingPorts(input, { inventory, quality, packageWeightRules });
+  const purchasing = purchasingPorts(input, {
+    inventory,
+    quality,
+    packageWeightRules,
+    packageTypes: loadPackageTypes(trackingDefinitions, packRoot),
+  });
   const itemListeners = new ItemChangeListeners();
   itemListeners.register(applyItemChange);
   return {
@@ -152,13 +164,7 @@ export function buildModulePorts(input: ModulePortsInput): ModulePorts {
     gate: gatePorts(input.floorPush),
     quality,
     shipping: shippingPorts(inventory),
-    labelling: labellingPorts(
-      {
-        ...input.labelling,
-        ...(input.apparelPackRoot ? { apparelPackRoot: input.apparelPackRoot } : {}),
-      },
-      purchasing,
-    ),
+    labelling: labellingPorts({ ...input.labelling, edition }, purchasing),
     itemListeners,
     settings,
     standardsWithLimits,
@@ -174,6 +180,7 @@ interface InventoryPortSetup {
   readonly stockCountRules: StockCountPack | undefined;
   readonly placeZones: PlaceZonesPack | undefined;
   readonly placeZoneLabels: Readonly<Record<string, string>> | undefined;
+  readonly settings: SettingsDeps;
 }
 
 /** The people who approve stock counts at a branch hear when a count waits for review. */
@@ -188,6 +195,7 @@ function inventoryPorts(setup: InventoryPortSetup): InventoryHttpPorts {
     placeZones,
     placeZoneLabels,
     floorPush,
+    settings,
   } = setup;
   return {
     ...(floorPush && {
@@ -209,6 +217,8 @@ function inventoryPorts(setup: InventoryPortSetup): InventoryHttpPorts {
     unitCodes: readUnitCodes,
     entryDecimals: readEntryDecimalsOrUnitList,
     companyOfBranch: companyIdOfBranch,
+    branchToday: branchTodayInTransaction(),
+    shelfLifeRules: shelfLifeRulesPort(settings),
     stockStates: () => stockStates,
     trackingDefinitions: () => trackingDefinitions,
     ...(allocationPolicy ? { allocationPolicy: () => allocationPolicy } : {}),
@@ -255,16 +265,13 @@ function purchasingPorts(
     readonly inventory: InventoryHttpPorts;
     readonly quality: QualityPorts;
     readonly packageWeightRules: PackageWeightRules | undefined;
+    readonly packageTypes: readonly PackageType[];
   },
 ): PurchasingPorts {
-  const { inventory, quality, packageWeightRules } = wired;
-  const trackingDefinitions = inventory.trackingDefinitions();
-  const packages = {
-    packageTypes: loadApparelPackageTypes(trackingDefinitions, input.apparelPackRoot),
-    trackingDefinitions,
-  };
+  const { inventory, quality, packageWeightRules, packageTypes } = wired;
+  const packages = { packageTypes, trackingDefinitions: inventory.trackingDefinitions() };
   return {
-    packageTypes: () => packages.packageTypes,
+    packageTypes: () => packageTypes,
     ...(packageWeightRules ? { packageWeightRules: () => packageWeightRules } : {}),
     checkPackageAttributes: (typeKey, attributes) =>
       checkPackageAttributes(packages, typeKey, attributes),
@@ -409,17 +416,9 @@ function qualityPorts(
         call.command,
       ),
     lookupStockPlaces: readStockKeyPlaces,
+    recordMeasuredAttributes: measuredAttributesPort(inventory),
     companyOfBranch: companyIdOfBranch,
-    receivingFindings: async (tx, source) => {
-      if (source.module !== 'purchasing' || source.type !== 'goods_receipt') {
-        return [];
-      }
-      return readPackageWeightFindings(
-        tx,
-        { goodsReceiptId: source.id, goodsReceiptLineId: source.lineId },
-        packageWeightRules?.reasons ?? [],
-      );
-    },
+    receivingFindings: receivingFindingsPort(packageWeightRules),
   };
 }
 
