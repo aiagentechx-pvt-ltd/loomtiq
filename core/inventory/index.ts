@@ -83,7 +83,11 @@ export {
   type CreateLocationFactoryInput,
 } from './application/create-location';
 export { packCommand, unpackCommand, type PackStockFactoryInput } from './application/pack-stock';
-export { lockStockToChangeStatus, lockStockToShip } from './application/lock-stock-first';
+export {
+  lockStockToChangeStatus,
+  lockStockToProduce,
+  lockStockToShip,
+} from './application/lock-stock-first';
 export {
   issueHandlingUnitsToProductionCommand,
   putAwayHandlingUnitsCommand,
@@ -220,7 +224,7 @@ export { InventoryRefusal, type InventoryRefusalCode } from './application/line-
 export { readHandlingUnit } from './application/read-handling-unit';
 export { readItemsKeptInUnits } from './application/read-items-kept-in-units';
 export { readItemsTrackedByLot } from './application/read-items-tracked-by-lot';
-export { readLotCodes, readVariantCodes } from './application/read-codes';
+export { readLotCodes, readStoredLotNames, readVariantCodes } from './application/read-codes';
 export { readScan } from './application/read-scan';
 export { readStock, readStockLine } from './application/read-stock';
 export {
