@@ -14,7 +14,7 @@ const setupErrors = {
   },
 } as const;
 
-type ProductionError =
+export type ProductionError =
   (typeof recipeErrors)[keyof typeof recipeErrors] | (typeof setupErrors)[keyof typeof setupErrors];
 
 /** The status each refusal travels with. The body carries the production code, not this one. */

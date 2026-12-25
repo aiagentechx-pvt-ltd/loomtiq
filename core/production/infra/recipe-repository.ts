@@ -1,6 +1,7 @@
 import { eq, max } from 'drizzle-orm';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { isUniqueViolationOn, stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
+import type { recipeVersionStatuses } from '@loomtiq/contracts';
 import type { recipeBases } from '../domain/recipe';
 import { recipe, recipeLine, recipeOutput, recipeVersion } from './schema';
 
@@ -10,6 +11,8 @@ export type RecipeRow = typeof recipe.$inferSelect;
 export type RecipeVersionRow = typeof recipeVersion.$inferSelect;
 export type RecipeLineRow = typeof recipeLine.$inferSelect;
 export type RecipeOutputRow = typeof recipeOutput.$inferSelect;
+
+export type VersionStatus = (typeof recipeVersionStatuses)[number];
 
 /** What the repository sets on a line or an output itself. */
 type SetHere =
@@ -149,4 +152,15 @@ export async function overwriteDraft(
     .where(eq(recipeVersion.id, id));
   const written = await insertParts(tx, { recipeVersionId: id, content, stamp });
   return { dropped: { lines, outputs }, written };
+}
+
+/** Changes the status alone. The caller holds the version's lock and has checked the step. */
+export async function setVersionStatus(
+  tx: AppDatabase,
+  { id, status, stamp }: { id: string; status: VersionStatus; stamp: WriteStamp },
+): Promise<void> {
+  await tx
+    .update(recipeVersion)
+    .set({ status, ...stampUpdate(stamp) })
+    .where(eq(recipeVersion.id, id));
 }

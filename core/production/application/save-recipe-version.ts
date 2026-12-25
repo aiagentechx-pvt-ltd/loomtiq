@@ -20,11 +20,12 @@ import {
   type RecipeVersionRow,
   type VersionContent,
 } from '../infra/recipe-repository';
+import { changedSince } from './change-version-status';
 import { itemText, requireUsableItems } from './item-lookup';
 import type { ProductionPorts } from './ports';
 import { auditedOverwrite, auditedParts, auditedInsertOrDelete, batchValues } from './recipe-audit';
 import { assertFitsBasis, contentOf, storedRef } from './recipe-content';
-import { ProductionRefusal, versionConflict } from './refusal';
+import { ProductionRefusal } from './refusal';
 
 type SaveSession = CommandSession<SaveRecipeVersionCommand>;
 type SavedVersion = Pick<RecipeVersionRow, 'id' | 'versionNumber' | 'version'>;
@@ -35,10 +36,6 @@ type OwnRecipe = Pick<RecipeRow, 'id' | 'outputItemId' | 'outputVariantId'> & {
 };
 
 const VERSION = 'recipe_version';
-
-/** Only its author writes a draft over, so the author's name is that of the last change. */
-const changedSince = (draft: RecipeVersionRow) =>
-  versionConflict({ ...draft, updatedByName: draft.createdByName });
 
 /** The recipe named, held until commit, or a new one for its item and variant. */
 async function takeRecipe({ tx, input, stamp }: SaveSession): Promise<OwnRecipe> {
