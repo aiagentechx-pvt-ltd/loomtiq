@@ -1,0 +1,53 @@
+{
+  "types": [
+    {
+      "key": "can",
+      "messageKey": "pack.paints.handlingUnitType.can",
+      "maxContentKeys": 1,
+      "mayContain": [],
+      "requiredAttributes": []
+    },
+    {
+      "key": "pail",
+      "messageKey": "pack.paints.handlingUnitType.pail",
+      "maxContentKeys": 1,
+      "mayContain": [],
+      "requiredAttributes": []
+    },
+    {
+      "key": "drum",
+      "messageKey": "pack.paints.handlingUnitType.drum",
+      "maxContentKeys": 1,
+      "mayContain": [],
+      "requiredAttributes": []
+    },
+    {
+      "key": "ibc",
+      "messageKey": "pack.paints.handlingUnitType.ibc",
+      "maxContentKeys": 1,
+      "mayContain": [],
+      "requiredAttributes": []
+    },
+    {
+      "key": "bag",
+      "messageKey": "pack.paints.handlingUnitType.bag",
+      "maxContentKeys": 1,
+      "mayContain": [],
+      "requiredAttributes": []
+    },
+    {
+      "key": "carton",
+      "messageKey": "pack.paints.handlingUnitType.carton",
+      "maxContentKeys": 1,
+      "mayContain": [],
+      "requiredAttributes": []
+    },
+    {
+      "key": "pallet",
+      "messageKey": "pack.paints.handlingUnitType.pallet",
+      "maxContentKeys": 0,
+      "mayContain": ["can", "carton", "pail", "drum", "bag"],
+      "requiredAttributes": []
+    }
+  ]
+}

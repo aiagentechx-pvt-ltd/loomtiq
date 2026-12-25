@@ -1,0 +1,22 @@
+{
+  "attributes": [
+    {
+      "code": "solids_percent",
+      "messageKey": "pack.paints.attribute.solids_percent",
+      "appliesTo": ["lot"],
+      "valueType": "decimal",
+      "unitCode": "P1",
+      "sources": ["supplier", "measured"],
+      "requiredAtReceipt": false
+    },
+    {
+      "code": "flow_cup_time",
+      "messageKey": "pack.paints.attribute.flow_cup_time",
+      "appliesTo": ["lot"],
+      "valueType": "decimal",
+      "unitCode": "SEC",
+      "sources": ["supplier", "measured"],
+      "requiredAtReceipt": false
+    }
+  ]
+}

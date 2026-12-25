@@ -1,0 +1,14 @@
+{
+  "zones": [
+    {
+      "key": "general",
+      "messageKey": "pack.paints.placeZone.general",
+      "statuses": ["available"]
+    },
+    {
+      "key": "quarantine",
+      "messageKey": "pack.paints.placeZone.quarantine",
+      "statuses": ["quality_hold", "blocked", "damaged"]
+    }
+  ]
+}
