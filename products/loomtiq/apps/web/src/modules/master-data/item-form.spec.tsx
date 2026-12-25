@@ -8,7 +8,7 @@ import {
   type ItemFormProps,
 } from '@loomtiq/master-data/ui';
 import type { ItemDetail } from '@loomtiq/contracts';
-import { UiKitProvider } from '@loomtiq/ui/shell';
+import { en, UiKitProvider } from '@loomtiq/ui/shell';
 import { CommandNotJudgedError } from '@loomtiq/write/envelope';
 
 const HTTP_FORBIDDEN = 403;
@@ -273,6 +273,34 @@ describe('item form', () => {
       itemClass: 'class_b',
       attributes: [{ code: 'attr_boolean', value: false, unit: null }],
     });
+  });
+
+  it('#1735 TC1 TC2 locks a new item while it is saved, and gives it back when it is refused', async () => {
+    const api = sampleApi();
+    let refuse: () => void = () => undefined;
+    vi.spyOn(api, 'create').mockReturnValue(
+      new Promise((resolve) => {
+        refuse = () => {
+          resolve({ ok: false, failure: { code: 'WRITE-001', message: 'Not saved' } });
+        };
+      }),
+    );
+    renderForm(api);
+    const name = await screen.findByRole('textbox', { name: /^Name/ });
+    type(/^Name/, 'New item');
+    type(/^Code/, 'NEW-1');
+    await choose('Base unit', 'KG');
+
+    click('Save');
+
+    await waitFor(() => {
+      expect(name).toHaveAttribute('readonly');
+    });
+    expect(screen.queryByText(en['form.readOnly'])).toBeNull();
+    refuse();
+    expect(await screen.findByText('Not saved')).toBeInTheDocument();
+    expect(name).not.toHaveAttribute('readonly');
+    expect(name).toHaveValue('New item');
   });
 
   it('#1471 only shows the item to who may not edit', async () => {

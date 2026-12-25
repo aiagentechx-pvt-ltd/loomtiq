@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, lt, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, lt, sql } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
 import { itemCopy, itemVariantCopy, location, stockKey } from './schema';
 import { materialRequest, materialRequestLine, reservation } from './material-request-schema';
@@ -209,6 +209,31 @@ export async function totalReservationsByLine(
     .where(inArray(reservation.materialRequestLineId, [...lineIds]))
     .groupBy(reservation.materialRequestLineId);
   return new Map(rows.map((row) => [row.lineId, row]));
+}
+
+/** Whether anything was issued against the request, in part or in whole units. A return does not undo it. */
+export async function hasIssuedQuantity(
+  tx: AppDatabase,
+  materialRequestId: string,
+): Promise<boolean> {
+  const issued = await tx
+    .select({ reservationId: reservation.id })
+    .from(reservation)
+    .innerJoin(
+      materialRequestLine,
+      and(
+        eq(materialRequestLine.tenantId, reservation.tenantId),
+        eq(materialRequestLine.id, reservation.materialRequestLineId),
+      ),
+    )
+    .where(
+      and(
+        eq(materialRequestLine.materialRequestId, materialRequestId),
+        gt(reservation.consumedBase, '0'),
+      ),
+    )
+    .limit(1);
+  return issued.length > 0;
 }
 
 /** The reservations of one request, oldest first, with their key's item and place. */

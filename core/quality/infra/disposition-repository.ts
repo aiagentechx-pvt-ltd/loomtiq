@@ -222,6 +222,28 @@ export async function findOpenRequestNumberOnKeys(
   return found?.number ?? null;
 }
 
+/** Those of these stock keys that an open request of the branch names. The ids come back as asked. */
+export async function findStockKeysInOpenRequests(
+  tx: AppDatabase,
+  wanted: WantedStockKeys,
+): Promise<ReadonlySet<string>> {
+  if (wanted.stockKeyIds.length === 0) {
+    return new Set();
+  }
+  const rows = await tx
+    .select({
+      ownKeyId: inspectionRequest.stockKeyId,
+      unitKeyId: inspectionRequestStockKey.stockKeyId,
+    })
+    .from(inspectionRequest)
+    .leftJoin(inspectionRequestStockKey, STOCK_KEYS_OF_REQUEST)
+    .where(openRequestOnKeys(wanted));
+  const named = new Set(
+    rows.flatMap(({ ownKeyId, unitKeyId }) => [ownKeyId?.toLowerCase(), unitKeyId?.toLowerCase()]),
+  );
+  return new Set(wanted.stockKeyIds.filter((stockKeyId) => named.has(stockKeyId.toLowerCase())));
+}
+
 /** The request's lot or receipt failed, or one of its units on these stock keys did. */
 function failedOnKeys(tx: AppDatabase, stockKeyIds: readonly string[]) {
   const failedLot = tx
