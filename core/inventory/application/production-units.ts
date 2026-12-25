@@ -22,7 +22,7 @@ interface ProductionUnitContext {
 }
 
 /** The command array a refused lot or unit is named in. */
-const PRODUCED_FIELD = 'produced';
+export const PRODUCED_FIELD = 'produced';
 
 /**
  * Checks the tracking flags of the produced items, read once, and finds or makes the lots and

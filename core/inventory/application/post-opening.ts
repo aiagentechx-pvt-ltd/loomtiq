@@ -20,7 +20,7 @@ import { finishInboundUnitLines } from './handling-unit-contents';
 import { newQuantities, refuseTooManyDecimals, refuseWith } from './line-support';
 import type { InventoryPorts } from './ports';
 import { loadPostingLookups, type PostingLookups } from './posting-lookups';
-import { refuseExpiredIntoProduction } from './refuse-expired-stock';
+import { namedByLot, refuseExpiredIntoProduction } from './refuse-expired-stock';
 
 type OpeningLine = OpeningBalanceCommand['lines'][number];
 
@@ -93,11 +93,6 @@ function prepareLine(
     fromLocationId: openingLocationId,
     toLocationId: target.id,
   });
-}
-
-/** An opening line names no stock, so a refusal of expired stock names its lot's expiry date. */
-function namedByLot(drafts: readonly InboundLineDraft[]) {
-  return drafts.map((draft, index) => ({ field: `lines.${index}.lot.expiryDate`, draft }));
 }
 
 export type PostedOpening = PostedInbound;
