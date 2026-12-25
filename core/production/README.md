@@ -62,7 +62,7 @@ Recipes belong to the tenant, orders to a branch. A draft's lines and outputs ma
 
 - **Limits** (`domain/judge-dispensing.ts`): the percentages of a line applied to its rounded quantity, and cut inwards to the decimals of the item. Ten pieces with 15 percent either way are 9 to 11. An accepted deviation replaces one limit. The total dispensed is judged, never one dispensing alone.
 - **Yield and loss** (`domain/yield-and-loss.ts`): the yield is a percentage for each output. The loss is the bulk consumed beyond what the pieces should have taken, and is below zero when they took less. Neither posts stock.
-- **A bulk line in another unit** is compared through the value of each lot that was packed: a mass per volume, such as kilograms per litre, or a mass per area. If one lot has no value, zero, or a value of anything else, there is no figure at all.
+- **Packing is compared for each bulk lot alone.** A bulk line in another unit is compared through the value of the lot: a mass per volume, such as kilograms per litre, or a mass per area. A lot that has no value, zero, or a value of anything else gets no figure; the other lots do.
 
 ## Permissions
 
