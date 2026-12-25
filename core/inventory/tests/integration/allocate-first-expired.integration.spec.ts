@@ -5,6 +5,7 @@ import { executeCommand } from '@loomtiq/write';
 import {
   allocateCommand,
   readAllocationBoard,
+  readAllocationBoardSummary,
   readAllocationProposal,
   type AllocateFactoryInput,
 } from '../../index';
@@ -155,5 +156,88 @@ describe('allocation of stock that expires', () => {
       gap: qty('0', 'KGM'),
     };
     expect(figures).toEqual([free, free]);
+  });
+
+  async function boardRowOf(lineId: string) {
+    const board = await readAllocationBoard(stockReaderOf(database, clerk()), stockReadPorts(), {
+      businessDate: TODAY,
+      query: { window: 'all', pageSize: 100 },
+    });
+    return board.rows.find((row) => row.requestLineId === lineId);
+  }
+
+  it('#1716 TC1 the board is short by the whole quantity when the stock expires before it is needed', async () => {
+    const itemId = await seedLotTrackedItem();
+    await receiveInLot({ itemId, code: 'L1', expiryDate: '2027-01-15' });
+    const { lineIds } = await raise([{ itemId, value: '6' }], null, '2027-01-16');
+
+    expect(await boardRowOf(lineIds[0] ?? '')).toMatchObject({
+      coverage: 'short',
+      availableToAllocate: qty('0', 'KGM'),
+      gap: qty('6', 'KGM'),
+    });
+  });
+
+  it('#1716 TC2 the board counts only the good part of an item, on the day of each line', async () => {
+    const itemId = await seedLotTrackedItem();
+    await receiveInLot({ itemId, code: 'L1', expiryDate: YESTERDAY });
+    await receiveInLot({ itemId, code: 'L2', expiryDate: '2027-01-15' });
+    await receiveInLot({ itemId, code: 'L3', expiryDate: '2027-03-01' });
+    // Each lot holds ten kilograms. The first request was needed before today.
+    const past = await raise([{ itemId, value: '30' }]);
+    const lastDay = await raise([{ itemId, value: '30' }], null, '2027-01-15');
+    const later = await raise([{ itemId, value: '30' }], null, '2027-02-01');
+
+    const available = [];
+    for (const { lineIds } of [past, lastDay, later]) {
+      const row = await boardRowOf(lineIds[0] ?? '');
+      available.push(row?.availableToAllocate.value);
+    }
+
+    expect(available).toEqual(['20', '20', '10']);
+  });
+
+  it('#1716 the board reads the lots of all its lines in one statement', async () => {
+    const counting = countingReaderOf(database, clerk());
+    async function statementsOfBoard(): Promise<number> {
+      const before = counting.statements();
+      await readAllocationBoard(counting.reader, stockReadPorts(), {
+        businessDate: TODAY,
+        query: { window: 'all', pageSize: 100 },
+      });
+      return counting.statements() - before;
+    }
+    async function raiseForDatedLot() {
+      const itemId = await seedLotTrackedItem();
+      await receiveInLot({ itemId, code: 'L1', expiryDate: '2027-01-01' });
+      await raise([{ itemId, value: '1' }]);
+    }
+
+    try {
+      await raiseForDatedLot();
+      const withOneMore = await statementsOfBoard();
+      await raiseForDatedLot();
+      await raiseForDatedLot();
+      expect(await statementsOfBoard()).toBe(withOneMore);
+    } finally {
+      await counting.end();
+    }
+  });
+
+  it('#1716 TC2 the tiles count a line with expired stock only as short', async () => {
+    const summary = () =>
+      readAllocationBoardSummary(stockReaderOf(database, clerk()), {
+        businessDate: TODAY,
+        query: { window: 'all' },
+      });
+    const before = await summary();
+    const itemId = await seedLotTrackedItem();
+    await receiveInLot({ itemId, code: 'L1', expiryDate: YESTERDAY });
+    await raise([{ itemId, value: '6' }]);
+
+    expect(await summary()).toMatchObject({
+      short: before.short + 1,
+      fullyCovered: before.fullyCovered,
+    });
   });
 });
