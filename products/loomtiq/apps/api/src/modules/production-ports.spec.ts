@@ -1,7 +1,14 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describeLots, describeStockLife, describeStockLines } from '@loomtiq/inventory';
+import {
+  describeLots,
+  describeStockLife,
+  describeStockLines,
+  readEarlierStockKeys,
+  readStockAwaitingInspection,
+} from '@loomtiq/inventory';
 import { readItemsByIds } from '@loomtiq/master-data';
+import { readStockKeysInOpenRequest } from '@loomtiq/quality';
 import { readUnitCodes } from '@loomtiq/reference';
 import { DEFAULT_EDITION, type Edition } from './edition';
 import { apparelEditionAt, editedApparelPack } from './edited-pack-support';
@@ -13,10 +20,16 @@ vi.mock('@loomtiq/inventory', async (importOriginal) => ({
   describeLots: vi.fn(),
   describeStockLife: vi.fn(),
   describeStockLines: vi.fn(),
+  readEarlierStockKeys: vi.fn(),
+  readStockAwaitingInspection: vi.fn(),
 }));
 vi.mock('@loomtiq/master-data', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@loomtiq/master-data')>()),
   readItemsByIds: vi.fn(),
+}));
+vi.mock('@loomtiq/quality', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@loomtiq/quality')>()),
+  readStockKeysInOpenRequest: vi.fn(),
 }));
 vi.mock('@loomtiq/reference', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@loomtiq/reference')>()),
@@ -116,6 +129,49 @@ describe('#1517 what production reads of other modules', () => {
       handlingUnitId: null,
       onHand: { value: '5', unit: 'KGM' },
     });
+  });
+});
+
+describe('#1518 the stock of a lot that no inspection covers', () => {
+  const EARLIER_KEY_ID = '01900000-0000-7000-8000-0000000000a5';
+  const asked = {
+    branchId: 'branch',
+    lots: [{ itemId: ITEM_ID, variantId: null, lotCode: 'L-1' }],
+  };
+  const stock = {
+    itemId: ITEM_ID,
+    variantId: null,
+    lotCode: 'L-1',
+    stockKeyId: STOCK_KEY_ID,
+    handlingUnitCode: null,
+  };
+
+  beforeEach(() => {
+    vi.mocked(readStockAwaitingInspection).mockResolvedValue([
+      { ...stock, onHand: '5.500000', baseUnitId: UNIT_ID },
+    ]);
+    vi.mocked(readUnitCodes).mockResolvedValue(new Map([[UNIT_ID, 'KGM']]));
+    vi.mocked(readEarlierStockKeys).mockResolvedValue(
+      new Map([[STOCK_KEY_ID, new Set([EARLIER_KEY_ID])]]),
+    );
+  });
+
+  it('#1518 gives stock on hold with its quantity and unit when no request is open', async () => {
+    vi.mocked(readStockKeysInOpenRequest).mockResolvedValue(new Set());
+
+    expect(await portsOf().uninspectedStockOfLots?.(tx, asked)).toEqual([
+      { ...stock, onHand: { value: '5.5', unit: 'KGM' } },
+    ]);
+  });
+
+  it.each([
+    ['its own stock key', STOCK_KEY_ID],
+    ['the stock key it had before it was moved', EARLIER_KEY_ID],
+  ])('#1518 leaves out stock when an open request names %s', async (_name, requestedKeyId) => {
+    vi.mocked(readStockKeysInOpenRequest).mockResolvedValue(new Set([requestedKeyId]));
+
+    expect(await portsOf().uninspectedStockOfLots?.(tx, asked)).toEqual([]);
+    expect(await portsOf().stockAwaitingInspection?.(tx, asked)).toHaveLength(1);
   });
 });
 

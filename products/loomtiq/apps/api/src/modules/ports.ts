@@ -51,7 +51,7 @@ import { isActiveUnit, readUnitCodes, readUnitsByCodes } from '@loomtiq/referenc
 import type { LabellingPorts } from '@loomtiq/labelling';
 import type { ShippingPorts } from '@loomtiq/shipping';
 import { GroupRegistry, type SettingsDeps } from '@loomtiq/settings';
-import { itemLookup } from './named-items';
+import { itemLookup, lookupVariants } from './named-items';
 import { checkPackageAttributes } from './package-attributes';
 import { DEFAULT_EDITION, type Edition } from './edition';
 import { loadItemDefinitions, type LoadedItemDefinitions } from './item-definitions';
@@ -165,7 +165,7 @@ export function buildModulePorts(input: ModulePortsInput): ModulePorts {
     gate: gatePorts(input.floorPush),
     quality,
     shipping: shippingPorts(inventory, shelfLifeRulesPort(settings)),
-    production: productionPorts(inventory, edition),
+    production: productionPorts({ inventory, quality }, edition),
     labelling: labellingPorts({ ...input.labelling, edition }, purchasing),
     itemListeners,
     itemDefinitions: loadItemDefinitions(packRoot),
@@ -356,6 +356,7 @@ function qualityPorts(
     }),
     ...(floorPush && { inspectionRequested: tellInspectors(floorPush) }),
     lookupItems: itemLookup(),
+    lookupVariants,
     lookupSuppliers: namedParties,
     lookupStockLocationType: readStockKeyLocationType,
     changeStockStatus: (call) =>
