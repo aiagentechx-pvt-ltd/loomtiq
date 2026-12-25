@@ -170,13 +170,25 @@ describe('production order tables', () => {
   it('#1491 refuses a line of a packed output that the order does not have', async () => {
     const orderId = await asPlanner(async (tx) => {
       const id = await insertOrder(tx, home());
-      await insertOrderOutput(tx, home(), { orderId: id, outputNumber: 1 });
+      const packed = { role: 'packed', expectedValue: '800', expectedUnit: 'H87' };
+      await insertOrderOutput(tx, home(), { orderId: id, outputNumber: 1, ...packed });
       await insertOrderLine(tx, home(), { orderId: id, packedOutputNumber: 1 });
       return id;
     });
     const line = { orderId, lineNumber: 2, packedOutputNumber: 2 };
     await expectPostgres(FOREIGN_KEY_VIOLATION, () =>
       asPlanner((tx) => insertOrderLine(tx, home(), line)),
+    );
+  });
+
+  it('#1491 TC6 refuses a line of an output that is not packed', async () => {
+    const orderId = await asPlanner(async (tx) => {
+      const id = await insertOrder(tx, home());
+      await insertOrderOutput(tx, home(), { orderId: id, outputNumber: 1, role: 'main' });
+      return id;
+    });
+    await expectPostgres(FOREIGN_KEY_VIOLATION, () =>
+      asPlanner((tx) => insertOrderLine(tx, home(), { orderId, packedOutputNumber: 1 })),
     );
   });
 

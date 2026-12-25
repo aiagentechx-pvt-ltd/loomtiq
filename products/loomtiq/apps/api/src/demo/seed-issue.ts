@@ -3,7 +3,8 @@ import { openingBalanceCommand, raiseMaterialRequestCommand } from '@loomtiq/inv
 import { addDaysToBusinessDate } from '@loomtiq/periods';
 import { executeCommand, type WriteCaller } from '@loomtiq/write';
 import type { ModulePorts } from '../modules/ports';
-import { demoItems, demoMaterialRequests, demoOpeningStock, demoOpeningStockB1 } from './seed-data';
+import { demoItems, demoMaterialRequests } from './seed-data';
+import { demoOpeningStock, demoOpeningStockB1 } from './seed-opening-stock';
 
 interface IssueSeedInput {
   readonly ports: ModulePorts;
@@ -62,7 +63,11 @@ async function postOpeningStock(
   input: IssueSeedInput,
   opening: {
     readonly locationCode: string;
-    readonly lines: readonly { readonly itemCode: string; readonly value: string }[];
+    readonly lines: readonly {
+      readonly itemCode: string;
+      readonly value: string;
+      readonly lotCode?: string;
+    }[];
   },
 ): Promise<void> {
   const toLocationId = idOf(input.locationIds, opening.locationCode, 'location');
@@ -78,6 +83,7 @@ async function postOpeningStock(
         quantity: quantityOf(line.itemCode, line.value),
         toLocationId,
         status: 'available',
+        ...(line.lotCode === undefined ? {} : { lot: { code: line.lotCode } }),
       })),
     },
   );

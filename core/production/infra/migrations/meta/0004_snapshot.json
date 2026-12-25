@@ -1,5 +1,5 @@
 {
-  "id": "d862771a-1d37-4659-aabe-4efa1f7e7c3d",
+  "id": "e326aa77-0cae-4d88-ae58-d0407bd1add0",
   "prevId": "73fd9efb-7c37-420c-9259-20846517d672",
   "version": "7",
   "dialect": "postgresql",
@@ -1005,6 +1005,16 @@
           "primaryKey": false,
           "notNull": false
         },
+        "packed_output_role": {
+          "name": "packed_output_role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "generated": {
+            "as": "case when \"production\".\"production_order_line\".\"packed_output_number\" is not null then 'packed' end",
+            "type": "stored"
+          }
+        },
         "item_id": {
           "name": "item_id",
           "type": "uuid",
@@ -1166,12 +1176,14 @@
           "columnsFrom": [
             "tenant_id",
             "order_id",
-            "packed_output_number"
+            "packed_output_number",
+            "packed_output_role"
           ],
           "columnsTo": [
             "tenant_id",
             "order_id",
-            "output_number"
+            "output_number",
+            "role"
           ],
           "onDelete": "restrict",
           "onUpdate": "no action"
@@ -1370,6 +1382,16 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
+        },
+        "packed_recipe_basis": {
+          "name": "packed_recipe_basis",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "generated": {
+            "as": "case when \"production\".\"production_order_output\".\"packed_recipe_version_id\" is not null then 'by_quantity' end",
+            "type": "stored"
+          }
         }
       },
       "indexes": {
@@ -1422,11 +1444,13 @@
           "schemaTo": "production",
           "columnsFrom": [
             "tenant_id",
-            "packed_recipe_version_id"
+            "packed_recipe_version_id",
+            "packed_recipe_basis"
           ],
           "columnsTo": [
             "tenant_id",
-            "id"
+            "id",
+            "basis"
           ],
           "onDelete": "restrict",
           "onUpdate": "no action"
@@ -1441,6 +1465,16 @@
             "tenant_id",
             "order_id",
             "output_number"
+          ]
+        },
+        "production_order_output_number_role_uk": {
+          "name": "production_order_output_number_role_uk",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "order_id",
+            "output_number",
+            "role"
           ]
         },
         "production_order_output_item_uk": {
@@ -1562,8 +1596,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "reason_given": {
-          "name": "reason_given",
+        "reason_code": {
+          "name": "reason_code",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -1574,8 +1608,8 @@
           "primaryKey": false,
           "notNull": false
         },
-        "completion_figures": {
-          "name": "completion_figures",
+        "final_figures": {
+          "name": "final_figures",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
@@ -1609,8 +1643,8 @@
           "method": "btree",
           "with": {}
         },
-        "production_order_status_event_completed_uidx": {
-          "name": "production_order_status_event_completed_uidx",
+        "production_order_status_event_to_uidx": {
+          "name": "production_order_status_event_to_uidx",
           "columns": [
             {
               "expression": "tenant_id",
@@ -1623,10 +1657,16 @@
               "isExpression": false,
               "asc": true,
               "nulls": "last"
+            },
+            {
+              "expression": "to_status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
             }
           ],
           "isUnique": true,
-          "where": "\"production\".\"production_order_status_event\".\"reason\" = 'completed'",
+          "where": "\"production\".\"production_order_status_event\".\"reason\" <> 'posting_reversed'",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -1676,13 +1716,13 @@
           "name": "production_order_status_event_first_chk",
           "value": "(\"production\".\"production_order_status_event\".\"from_status\" is null) = (\"production\".\"production_order_status_event\".\"reason\" = 'saved')"
         },
-        "production_order_status_event_reason_given_chk": {
-          "name": "production_order_status_event_reason_given_chk",
-          "value": "(\"production\".\"production_order_status_event\".\"reason_given\" is not null) = (\"production\".\"production_order_status_event\".\"reason\" in ('cancelled', 'posting_reversed'))"
+        "production_order_status_event_reason_code_given_chk": {
+          "name": "production_order_status_event_reason_code_given_chk",
+          "value": "(\"production\".\"production_order_status_event\".\"reason_code\" is not null) = (\"production\".\"production_order_status_event\".\"reason\" in ('cancelled', 'posting_reversed'))"
         },
-        "production_order_status_event_reason_length_chk": {
-          "name": "production_order_status_event_reason_length_chk",
-          "value": "char_length(\"production\".\"production_order_status_event\".\"reason_given\") between 1 and 500"
+        "production_order_status_event_reason_code_chk": {
+          "name": "production_order_status_event_reason_code_chk",
+          "value": "\"production\".\"production_order_status_event\".\"reason_code\" ~ '^[a-z0-9_]{1,40}$'"
         },
         "production_order_status_event_movement_chk": {
           "name": "production_order_status_event_movement_chk",
@@ -1690,7 +1730,7 @@
         },
         "production_order_status_event_figures_chk": {
           "name": "production_order_status_event_figures_chk",
-          "value": "(\"production\".\"production_order_status_event\".\"completion_figures\" is not null) = (\"production\".\"production_order_status_event\".\"reason\" = 'completed')"
+          "value": "(\"production\".\"production_order_status_event\".\"final_figures\" is not null) = (\"production\".\"production_order_status_event\".\"reason\" = 'closed') and jsonb_typeof(\"production\".\"production_order_status_event\".\"final_figures\") = 'object'"
         }
       },
       "isRLSEnabled": false

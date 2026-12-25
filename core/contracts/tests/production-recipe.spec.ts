@@ -78,6 +78,16 @@ describe('save a recipe version', () => {
     );
   });
 
+  it('#1486 TC2 refuses a version that carries the batch of the other basis', () => {
+    const { baseBatch } = byQuantity;
+    expect(refusals({ ...byPercentage('100'), baseBatch })).toEqual([
+      expect.stringMatching(/^: .*baseBatch/),
+    ]);
+    expect(refusals({ ...byQuantity, batchUnit: 'KGM' })).toEqual([
+      expect.stringMatching(/^: .*batchUnit/),
+    ]);
+  });
+
   it.each([
     ['no main output', [{ ...mainOutput, role: 'co_product' }]],
     ['two main outputs', [mainOutput, { ...mainOutput, itemId: secondId }]],
@@ -99,9 +109,11 @@ describe('save a recipe version', () => {
 
   it('#1486 TC3 refuses an item and variant that is an output twice', () => {
     const coProduct = { ...mainOutput, role: 'co_product' };
-    expect(refusals({ ...byQuantity, outputs: [mainOutput, coProduct] })).toEqual([
-      `outputs: ${recipeMessages.outputRepeated}`,
-    ]);
+    for (const itemId of [id, id.toUpperCase()]) {
+      expect(refusals({ ...byQuantity, outputs: [mainOutput, { ...coProduct, itemId }] })).toEqual([
+        `outputs: ${recipeMessages.outputRepeated}`,
+      ]);
+    }
     const outputs = [mainOutput, { ...coProduct, variantId: secondId }];
     expect(refusals({ ...byQuantity, outputs })).toEqual([]);
   });
@@ -158,10 +170,10 @@ describe('save a recipe version', () => {
 
   it('#1486 TC7 needs both the lot attribute and the rule of a link, or neither', () => {
     const withLink = (link: object) => ({ ...byQuantity, lines: [{ ...quantityLine, ...link }] });
-    const refused = [`lines.0.linkRule: ${recipeMessages.linkIncomplete}`];
+    const refusedAt = (field: string) => [`lines.0.${field}: ${recipeMessages.linkIncomplete}`];
     expect(refusals(withLink({ linkAttributeKey: 'density', linkRule: 'multiply' }))).toEqual([]);
-    expect(refusals(withLink({ linkRule: 'divide' }))).toEqual(refused);
-    expect(refusals(withLink({ linkAttributeKey: 'density' }))).toEqual(refused);
+    expect(refusals(withLink({ linkRule: 'divide' }))).toEqual(refusedAt('linkAttributeKey'));
+    expect(refusals(withLink({ linkAttributeKey: 'density' }))).toEqual(refusedAt('linkRule'));
   });
 
   it('#1486 TC8 refuses a version by percentage without its batch unit', () => {

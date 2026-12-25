@@ -14,14 +14,24 @@ interface MovementLinePlace {
   readonly status: string;
 }
 
+/** One end of a line as stock: its key, the lot on it and the kind of place it is at. */
+export interface MovementLineEnd {
+  readonly stockKeyId: string;
+  readonly lotId: string | null;
+  readonly locationType: string;
+}
+
 export interface MovementLineRow {
   readonly lineId: string;
+  readonly movementId: string;
   readonly lineNumber: number;
   readonly itemId: string;
   readonly itemCode: string;
   readonly itemName: string;
   readonly baseUnitId: string;
   readonly variant: { readonly id: string; readonly code: string; readonly label: string } | null;
+  readonly fromEnd: MovementLineEnd;
+  readonly toEnd: MovementLineEnd;
   readonly from: MovementLinePlace;
   readonly to: MovementLinePlace;
   readonly quantityValue: string;
@@ -31,6 +41,7 @@ export interface MovementLineRow {
 
 export interface MovementLineRecord {
   readonly id: string;
+  readonly movementId: string;
   readonly lineNumber: number;
   readonly fromStockKeyId: string;
   readonly toStockKeyId: string;
@@ -72,7 +83,7 @@ function placeOf(
   lookups: MovementLineLookups,
   line: MovementLineRecord,
   stockKeyId: string,
-): { place: MovementLinePlace; key: StockKeyRecord } {
+): { place: MovementLinePlace; key: StockKeyRecord; end: MovementLineEnd } {
   const key = lookups.keys.get(stockKeyId);
   if (key === undefined) {
     throw new Error(`Movement line ${line.id} names stock key ${stockKeyId}, which was not found.`);
@@ -84,6 +95,7 @@ function placeOf(
   return {
     key,
     place: { locationId: location.id, code: location.code, status: key.status },
+    end: { stockKeyId: key.id, lotId: key.lotId, locationType: location.locationType },
   };
 }
 
@@ -114,12 +126,15 @@ function lineRowOf(line: MovementLineRecord, lookups: MovementLineLookups): Move
   const variant = variantOf(lookups, line, from.key);
   return {
     lineId: line.id,
+    movementId: line.movementId,
     lineNumber: line.lineNumber,
     itemId: item.id,
     itemCode: item.code,
     itemName: item.name,
     baseUnitId: item.baseUnitId,
     variant,
+    fromEnd: from.end,
+    toEnd: to.end,
     from: from.place,
     to: to.place,
     quantityValue: line.quantityValue,
