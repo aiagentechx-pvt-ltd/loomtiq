@@ -29,12 +29,12 @@ export interface ItemListRequest {
 export type WriteResult<Saved> =
   { ok: true; record: Saved } | { ok: false; failure: WriteFailureBody };
 
-type ItemImportUpload = z.infer<typeof itemImportUploadSchema>;
+type ItemFileDescription = z.infer<typeof itemImportUploadSchema>;
 
 /** How a file writes its numbers and dates. */
-export type ItemFileFormats = Omit<ItemImportUpload, 'fileFormat'>;
+export type ItemFileFormats = Omit<ItemFileDescription, 'fileFormat'>;
 
-export interface ItemImportFile extends ItemImportUpload {
+export interface ItemImportFile extends ItemFileDescription {
   file: File;
 }
 

@@ -15,8 +15,8 @@ export const fileMegabytesMax = itemImportLimits.fileBytesMax / BYTES_PER_MEGABY
 
 export type ItemImportApi = Pick<ItemApi, 'importTemplateHref' | 'previewImport' | 'commitImport'>;
 
-/** As the other imports start. */
-const firstFormats: ItemFileFormats = {
+/** Preselected on the screen, the same as in the purchase order and packing list imports. */
+const defaultFormats: ItemFileFormats = {
   decimalSeparator: '.',
   dateFormat: packingListDateFormats[0],
 };
@@ -35,7 +35,7 @@ export function useItemFile(api: ItemImportApi) {
   /** Only a file that passed the checks here, so nothing else can be sent. */
   const [upload, setUpload] = useState<ItemImportFile | null>(null);
   const [previewState, setPreviewState] = useState<PreviewState>({ kind: 'none' });
-  const [formats, setFormats] = useState(firstFormats);
+  const [formats, setFormats] = useState(defaultFormats);
   /** For a file that is still being read when the formats change. */
   const latestFormats = useRef(formats);
   const startStep = useLatestStep();
@@ -97,7 +97,10 @@ export function useItemFile(api: ItemImportApi) {
   };
 }
 
-/** Starts a step and answers whether it is still the last one. An earlier file then changes nothing. */
+/**
+ * Each call starts a step and gives a check: is this still the latest one? The answer to an earlier
+ * file or format is then ignored.
+ */
 function useLatestStep(): () => () => boolean {
   const lastStep = useRef(0);
   return () => {
