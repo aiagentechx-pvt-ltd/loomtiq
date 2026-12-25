@@ -17,15 +17,15 @@ import {
 } from '../application/module-plan';
 import { toMenu, type AccessPrincipal } from '../application/principal';
 
-/** A person who holds every key in `permissions`, in a tenant whose plan has `features`. */
-const principalWith = (features: string[], permissions: Set<string>): AccessPrincipal => ({
+/** A person who holds every key in `grantedKeys`, in a tenant whose plan has `features`. */
+const principalWith = (features: string[], grantedKeys: Set<string>): AccessPrincipal => ({
   tenantId: 't',
   userId: 'u',
   loginId: 'EMP-1',
   displayName: 'Ada',
   auth: null,
   scope: null,
-  permissions,
+  permissions: grantedKeys,
   branches: [],
   activeBranchId: null,
   accessExpiresAt: null,
@@ -97,9 +97,12 @@ describe('the plan feature of production', () => {
       .menus.flatMap((menu) => menu.actions.map((action) => `production.${menu.menu}.${action}`))
       .sort();
 
-  it('#1485 TC1 and TC5 maps production to a feature of its own, on purpose', () => {
+  it('#1485 TC1 maps production to a feature of its own', () => {
     expect(featureForModule('production')).toBe(PRODUCTION_FEATURE);
     expect(PRODUCTION_FEATURE).not.toBe(OPERATIONS_FEATURE);
+  });
+
+  it('#1485 TC5 names production in the map, not by the fallback', () => {
     expect(isModuleMapped('production')).toBe(true);
   });
 
