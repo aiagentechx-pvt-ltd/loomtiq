@@ -10,8 +10,10 @@ import {
 } from '@nestjs/common';
 import { permissionKey, RequirePermission } from '@loomtiq/auth';
 import { executeCommand } from '@loomtiq/write';
+import { requirePort } from '../application/refusal';
+import { releaseOrderCommand } from '../application/release-order';
 import { saveOrderCommand } from '../application/save-order';
-import { orderSave } from '../domain/permissions';
+import { orderApprove, orderSave } from '../domain/permissions';
 import { writeCallerOf, type ProductionDeps } from './deps';
 import { activeBranchOf, type ProductionRequest } from './request';
 import { PRODUCTION_DEPS } from './tokens';
@@ -30,6 +32,18 @@ export class OrderController {
   async save(@Req() request: ProductionRequest, @Body() body: unknown) {
     const { ports } = this.deps;
     const command = saveOrderCommand({ branchId: activeBranchOf(request), ports });
+    return executeCommand(await writeCallerOf(this.deps, request), command, body);
+  }
+
+  /** Fixes a draft with its number and its copy of the recipe, and requests its stock. */
+  @Post('release')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(orderApprove))
+  async release(@Req() request: ProductionRequest, @Body() body: unknown) {
+    const { ports } = this.deps;
+    const branchId = activeBranchOf(request);
+    const businessDate = await requirePort(ports.businessDateOf, 'businessDateOf')(branchId);
+    const command = releaseOrderCommand({ branchId, businessDate, ports });
     return executeCommand(await writeCallerOf(this.deps, request), command, body);
   }
 }

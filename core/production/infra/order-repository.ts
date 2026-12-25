@@ -1,9 +1,17 @@
-import { and, eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
-import { productionOrder, productionOrderOutput, productionOrderStatusEvent } from './order-schema';
+import {
+  productionOrder,
+  productionOrderLine,
+  productionOrderOutput,
+  productionOrderStatusEvent,
+} from './order-schema';
+
+export const ORDER_NUMBER_INDEX = 'production_order_number_uk';
 
 export type OrderRow = typeof productionOrder.$inferSelect;
+export type OrderLineRow = typeof productionOrderLine.$inferSelect;
 export type OrderOutputRow = typeof productionOrderOutput.$inferSelect;
 
 /** What a person says of an order. The rest is set by its steps. */
@@ -23,6 +31,28 @@ export type PackedOutput = Pick<
   OrderOutputRow,
   'outputNumber' | 'itemId' | 'variantId' | 'expectedValue' | 'expectedUnit'
 >;
+
+/** What a release sets on a line. The rest is for later steps, or the repository's own. */
+export type OrderLineCopy = Pick<
+  OrderLineRow,
+  | 'lineNumber'
+  | 'packedOutputNumber'
+  | 'itemId'
+  | 'variantId'
+  | 'stage'
+  | 'exactValue'
+  | 'exactUnit'
+  | 'roundedValue'
+  | 'baseUnit'
+  | 'residueValue'
+  | 'residueUnit'
+  | 'underPercent'
+  | 'overPercent'
+  | 'linkAttributeKey'
+  | 'linkRule'
+>;
+
+export type OrderOutputCopy = PackedOutput & Pick<OrderOutputRow, 'role' | 'packedRecipeVersionId'>;
 
 interface DraftToWrite {
   readonly id: string;
@@ -45,23 +75,62 @@ export async function lockOrder(
   return found ?? null;
 }
 
-async function insertPackedOutputs(
+/** The packed outputs of a draft, which has no others. */
+export function packedOutputsOf(tx: AppDatabase, orderId: string): Promise<OrderOutputRow[]> {
+  return tx
+    .select()
+    .from(productionOrderOutput)
+    .where(
+      and(eq(productionOrderOutput.orderId, orderId), eq(productionOrderOutput.role, 'packed')),
+    )
+    .orderBy(asc(productionOrderOutput.outputNumber));
+}
+
+interface PartsOwner {
+  readonly id: string;
+  readonly branchId: string;
+  readonly stamp: WriteStamp;
+}
+
+const partOf = ({ id, branchId, stamp }: PartsOwner) => ({
+  ...stampInsert({ ...stamp, version: 1 }),
+  id: uuidv7(),
+  branchId,
+  orderId: id,
+});
+
+async function insertOutputs(
   tx: AppDatabase,
-  { id, branchId, packedOutputs, stamp }: DraftToWrite,
+  owner: PartsOwner,
+  outputs: readonly OrderOutputCopy[],
 ): Promise<OrderOutputRow[]> {
-  if (packedOutputs.length === 0) {
+  if (outputs.length === 0) {
     return [];
   }
-  const rows = packedOutputs.map((packed) => ({
-    ...packed,
-    ...stampInsert({ ...stamp, version: 1 }),
-    id: uuidv7(),
-    branchId,
-    orderId: id,
-    role: 'packed',
-  }));
+  const rows = outputs.map((output) => ({ ...output, ...partOf(owner) }));
   return tx.insert(productionOrderOutput).values(rows).returning();
 }
+
+const deleteOutputs = (tx: AppDatabase, orderId: string): Promise<OrderOutputRow[]> =>
+  tx.delete(productionOrderOutput).where(eq(productionOrderOutput.orderId, orderId)).returning();
+
+const insertPackedOutputs = (tx: AppDatabase, draft: DraftToWrite): Promise<OrderOutputRow[]> =>
+  insertOutputs(
+    tx,
+    draft,
+    draft.packedOutputs.map((packed) => ({
+      ...packed,
+      role: 'packed',
+      packedRecipeVersionId: null,
+    })),
+  );
+
+const isDraftAt = (id: string, version: number) =>
+  and(
+    eq(productionOrder.id, id),
+    eq(productionOrder.status, 'draft'),
+    eq(productionOrder.version, version),
+  );
 
 /** A new draft at version 1, without a number, and the first event of its history. */
 export async function insertDraftOrder(
@@ -98,20 +167,63 @@ export async function overwriteDraftOrder(
   const changed = await tx
     .update(productionOrder)
     .set({ ...content, ...stampUpdate({ ...stamp, version: readVersion + 1 }) })
-    .where(
-      and(
-        eq(productionOrder.id, id),
-        eq(productionOrder.status, 'draft'),
-        eq(productionOrder.version, readVersion),
-      ),
-    )
+    .where(isDraftAt(id, readVersion))
     .returning({ id: productionOrder.id });
   if (changed.length === 0) {
     return 'refused';
   }
-  const dropped = await tx
-    .delete(productionOrderOutput)
-    .where(eq(productionOrderOutput.orderId, id))
-    .returning();
+  const dropped = await deleteOutputs(tx, id);
   return { dropped, written: await insertPackedOutputs(tx, draft) };
+}
+
+interface Release {
+  readonly number: string;
+  readonly materialRequestId: string | null;
+  readonly lines: readonly OrderLineCopy[];
+  /** All of them: the packed ones of the draft too, with the version each was copied from. */
+  readonly outputs: readonly OrderOutputCopy[];
+  readonly createdByName: string;
+  readonly stamp: WriteStamp;
+}
+
+/**
+ * Gives a draft its number, lines, outputs and event. This is the only place that writes lines, so
+ * those of a released order never change (ADR-0039 D3). The caller holds the order's lock.
+ */
+export async function releaseDraftOrder(
+  tx: AppDatabase,
+  order: Pick<OrderRow, 'id' | 'branchId' | 'version'>,
+  release: Release,
+): Promise<{ dropped: OrderOutputRow[]; outputs: OrderOutputRow[]; lines: OrderLineRow[] }> {
+  const { id, branchId, version } = order;
+  const { number, materialRequestId, createdByName, stamp } = release;
+  const changed = await tx
+    .update(productionOrder)
+    .set({
+      status: 'released',
+      number,
+      materialRequestId,
+      ...stampUpdate({ ...stamp, version: version + 1 }),
+    })
+    .where(isDraftAt(id, version))
+    .returning({ id: productionOrder.id });
+  if (changed.length === 0) {
+    throw new Error(`Order ${id} is not the draft at version ${version} that was locked.`);
+  }
+  const owner = { id, branchId, stamp };
+  const dropped = await deleteOutputs(tx, id);
+  // The lines name their packed output, so the outputs go in first.
+  const outputs = await insertOutputs(tx, owner, release.outputs);
+  const lines = await tx
+    .insert(productionOrderLine)
+    .values(release.lines.map((line) => ({ ...line, ...partOf(owner) })))
+    .returning();
+  await tx.insert(productionOrderStatusEvent).values({
+    ...partOf(owner),
+    fromStatus: 'draft',
+    toStatus: 'released',
+    reason: 'released',
+    createdByName,
+  });
+  return { dropped, outputs, lines };
 }

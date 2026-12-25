@@ -5,6 +5,8 @@ import {
   issueAgainstRequestCommand,
   readMaterialRequest,
   readMaterialRequestInTransaction,
+  readRequestReservations,
+  readRequestReservationsInTransaction,
   type InventoryPorts,
   type RequestIssued,
 } from '../../index';
@@ -150,5 +152,25 @@ describe('the owner of a material request hears of an issue', () => {
 
     expect(issuedInside).toEqual(['1.5']);
     expect(issuedOutside).toEqual(['0']);
+  });
+
+  it('#1740 TC1 reads what is still held inside the transaction of the issue', async () => {
+    const held = await heldRequest();
+    let heldInside: string[] = [];
+    let heldOutside: string[] = [];
+
+    await issueWith(async (tx, { materialRequestId }) => {
+      const inside = await readRequestReservationsInTransaction(tx, ports, materialRequestId);
+      const outside = await readRequestReservations(
+        stockReaderOf(database, clerk()),
+        stockReadPorts(),
+        materialRequestId,
+      );
+      heldInside = inside.rows.map((row) => row.reserved.value);
+      heldOutside = outside.rows.map((row) => row.reserved.value);
+    }, issueBody(held));
+
+    expect(heldInside).toEqual(['2.5']);
+    expect(heldOutside).toEqual(['4']);
   });
 });

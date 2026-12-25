@@ -6,7 +6,7 @@ Other modules import only `index.ts` (`@loomtiq/production`).
 
 Migrations live in `infra/migrations` and are applied by the platform migration runner. See `platform/db/README.md`.
 
-Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The module has its permissions and the tables of recipes and orders so far, and saves, publishes and retires recipe versions and saves orders as drafts; the other commands and the screens come in later tasks.
+Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The module has its permissions and the tables of recipes and orders so far. It saves, publishes and retires recipe versions, and saves and releases orders; the other commands and the screens come in later tasks.
 
 ## Glossary
 
@@ -46,7 +46,7 @@ Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The modu
 | `production_order_dispensing`   | Append-only: what was consumed against a line, by which movement, and every reversal of it                                 |
 | `production_order_deviation`    | Append-only: each new limit accepted for a line, with its reason. The one with the highest number of each side is in force |
 
-Recipes belong to the tenant, orders to a branch. A draft's lines and outputs may be rewritten, so the recipe tables are not append-only: the recipe repository refuses a change to a published or retired version, and the order repository will refuse one to a released order's lines and outputs, except the finish of a line (#1500). The database does not.
+Recipes belong to the tenant, orders to a branch. A draft's lines and outputs may be rewritten, so the recipe tables are not append-only: the recipe repository refuses a change to a published or retired version, and the order repository writes the lines and outputs of an order only while it is a draft. The database does not.
 
 ## Recipe versions
 
@@ -88,6 +88,16 @@ The host gives the module its lookups (`application/ports.ts`), because producti
 - The packed items are numbered after the outputs of the recipe, which join them at the release.
 - A new order gets the event `saved`. An edit has no event; the audit shows it field by field.
 - An order of another branch is not found, also by someone who works in both.
+
+## Releasing an order
+
+`POST /v1/production/orders/release` fixes a draft, in one transaction: the order gets its own copy of the recipe, scaled, a number from the `production_order` series of its company, and one material request in inventory.
+
+- The recipe version must still be published, every item active, the place an active production place, and the needed-by date today or later at the branch. Nothing is numbered or requested before all checks have passed.
+- Each packed item brings the lines of its own newest published version by quantity, after the lines of the order's recipe. That version must use the item the order makes, and be for a count of pieces.
+- **The request asks for the upper limit of each line**, with the lines of one item and variant added together. Three kinds of line are copied but not requested: one linked by a lot attribute, because only a lot gives its base quantity; the line of a packed item that uses what this order makes; and one whose limit is zero. An order with no other line has no request.
+- An order has at most 2,000 lines, and asks for at most 500 materials.
+- The request is raised under the person's own rights, so a release also needs `inventory.material-request.save`.
 
 ## Permissions
 
