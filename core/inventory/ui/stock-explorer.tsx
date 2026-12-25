@@ -31,17 +31,25 @@ import {
 } from './stock-filters';
 import { lineTitle, StockLinePanel } from './stock-line-panel';
 import { StockTable } from './stock-table';
-import { useKnownLocations } from './use-known-locations';
+import { useKnownLocations, type KnownLocation } from './use-known-locations';
 
 const crumbs: Crumb[] = [{ labelKey: 'nav.inventory' }, { labelKey: 'nav.inventory.stock' }];
 
 /** How long typing in the search field must pause before stock is asked for. */
 const STOCK_SEARCH_DEBOUNCE_MS = 300;
 
-export interface StockExplorerProps {
-  api: InventoryReadApi;
+/** What the filters start on; the person can change them afterwards. */
+interface InitialFilters {
   /** Seeds the State filter once. A key with no state label is ignored. */
   initialStateKey?: string;
+  /** Seeds the search field once. */
+  initialSearch?: string;
+  /** Seeds the Location filter once. */
+  initialLocation?: KnownLocation;
+}
+
+export interface StockExplorerProps extends InitialFilters {
+  api: InventoryReadApi;
   /** Shows an Allocate button under the table that opens the allocation board. */
   onOpenAllocation?: () => void;
   /** The host's print and reprint buttons for the chosen line's handling unit and place. Without it none show. */
@@ -170,22 +178,21 @@ function AvailabilityFootnote({
   );
 }
 
-interface StockExplorerBodyProps {
-  api: InventoryReadApi;
+interface StockExplorerBodyProps extends StockExplorerProps {
   states: readonly StockStateLabel[];
-  initialStateKey: string | undefined;
-  onOpenAllocation: (() => void) | undefined;
-  printAction: StockLabelPrintAction | undefined;
 }
 
 function seedFilters(
   states: readonly StockStateLabel[],
-  initialStateKey: string | undefined,
+  { initialStateKey, initialSearch, initialLocation }: InitialFilters,
 ): StockFilterValues {
-  const isKnownState = states.some((label) => label.key === initialStateKey);
-  return isKnownState && initialStateKey !== undefined
-    ? { ...noStockFilters, stateKey: initialStateKey }
-    : noStockFilters;
+  const knownState = states.find((label) => label.key === initialStateKey);
+  return {
+    ...noStockFilters,
+    search: initialSearch ?? '',
+    locationId: initialLocation?.id ?? '',
+    stateKey: knownState?.key ?? '',
+  };
 }
 
 /** The search text once typing has paused; the other filters need no wait. */
@@ -230,18 +237,16 @@ function useStateLabels(states: readonly StockStateLabel[]): StateLabels {
 function StockExplorerBody({
   api,
   states,
-  initialStateKey,
   onOpenAllocation,
   printAction,
+  ...initial
 }: StockExplorerBodyProps) {
   const t = useMessages();
-  const [filters, setFilters] = useState<StockFilterValues>(() =>
-    seedFilters(states, initialStateKey),
-  );
+  const [filters, setFilters] = useState<StockFilterValues>(() => seedFilters(states, initial));
   const [openStockKeyId, setOpenStockKeyId] = useState<string | null>(null);
 
   const { state, loadMore, retry } = useStockPages(api, filters);
-  const locations = useKnownLocations(state);
+  const locations = useKnownLocations(state, initial.initialLocation);
   const labels = useStateLabels(states);
 
   return (
@@ -287,12 +292,8 @@ function StockExplorerBody({
   );
 }
 
-function StockExplorerContent({
-  api,
-  initialStateKey,
-  onOpenAllocation,
-  printAction,
-}: StockExplorerProps) {
+function StockExplorerContent(props: StockExplorerProps) {
+  const { api } = props;
   const loadStateLabels = useCallback(() => api.stockStateLabels(), [api]);
   const stateLabels = useLoaded(loadStateLabels);
 
@@ -302,15 +303,7 @@ function StockExplorerContent({
   if (stateLabels.kind === 'loading') {
     return <LoadingState />;
   }
-  return (
-    <StockExplorerBody
-      api={api}
-      states={stateLabels.value.states}
-      initialStateKey={initialStateKey}
-      onOpenAllocation={onOpenAllocation}
-      printAction={printAction}
-    />
-  );
+  return <StockExplorerBody {...props} states={stateLabels.value.states} />;
 }
 
 /** Find stock lines, open one for its detail and history. Reads only. */

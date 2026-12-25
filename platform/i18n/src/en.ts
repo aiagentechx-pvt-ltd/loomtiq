@@ -2147,6 +2147,7 @@ export const en = {
   'inventory.home.nextUp.countLines': '{counted} of {total} lines counted',
   'inventory.home.nextUp.startPick': 'Start pick',
   'inventory.home.nextUp.startPickOf': 'Start pick {number}',
+  'inventory.home.nextUp.startPickReason': 'Start pick is off: it needs access to issue material.',
   'inventory.home.nextUp.open': 'Open',
   'inventory.home.nextUp.openPutAwayOf': 'Open put-away of {name}',
   'inventory.home.nextUp.openCountOf': 'Open {number}',

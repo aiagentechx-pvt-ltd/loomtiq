@@ -8,6 +8,12 @@ import { stockLabelPrintAction } from '../labelling/label-print-action';
 import { readReprintReasons } from '../labelling/reprint-reasons-api';
 import { allowsScreen } from '../registry';
 
+/** The place in the address. Without its name the filter shows the id until stock there names it. */
+function locationIn(params: URLSearchParams) {
+  const id = params.get('location');
+  return id === null ? undefined : { id, name: params.get('place') ?? id };
+}
+
 /** Route chunk. The stock explorer loads with this page, not with the shell entry. */
 export default function StockPage() {
   const session = useSession();
@@ -19,11 +25,12 @@ export default function StockPage() {
   if (!menu || !allowsScreen(menu, 'inventory.stock.view')) {
     return <AccessDenied code="AUTH-005" />;
   }
-  const stateKey = params.get('state');
   return (
     <StockExplorer
       api={api}
-      initialStateKey={stateKey || undefined}
+      initialStateKey={params.get('state') ?? undefined}
+      initialSearch={params.get('search') ?? undefined}
+      initialLocation={locationIn(params)}
       printAction={stockLabelPrintAction(menu, {
         api: labelling,
         readReasons: readReprintReasons,
