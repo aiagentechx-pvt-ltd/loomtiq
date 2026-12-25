@@ -72,7 +72,7 @@ describe('the stock keys that stock was moved from', () => {
     expect(await earlierKeysOf(stockKeyId)).toEqual(new Set());
   });
 
-  it('#1961 TC3 leaves out a move that was reversed', async () => {
+  it('#1961 TC3 leaves out a move that was reversed, and gives where the reversal brought the stock back from', async () => {
     const { stockKeyId } = await received();
     const moved = await moveTo(await seedLocation('storage'), stockKeyId);
     await runCommand(reverseDocumentMovementCommand(options()), {
@@ -82,7 +82,7 @@ describe('the stock keys that stock was moved from', () => {
     });
 
     expect(await earlierKeysOf(moved.stockKeyId)).toEqual(new Set());
-    expect(await earlierKeysOf(stockKeyId)).toEqual(new Set());
+    expect(await earlierKeysOf(stockKeyId)).toEqual(new Set([moved.stockKeyId]));
   });
 
   it('#1961 TC4 gives the other key of stock that was moved away and back', async () => {
