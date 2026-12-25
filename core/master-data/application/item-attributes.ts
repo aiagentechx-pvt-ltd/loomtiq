@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { AttributeInput, AttributeValue } from '@loomtiq/contracts';
+import { attributeInputSchema, type AttributeInput, type AttributeValue } from '@loomtiq/contracts';
 import { parseDecimal } from '@loomtiq/decimal';
 import { unitDecimals } from '@loomtiq/quantity';
 import type { AuditedRow, FieldError } from '@loomtiq/write';
@@ -57,6 +57,19 @@ export function acceptAttributes(
     throw invalidFields(refusals);
   }
   return accepted;
+}
+
+/** Why the value, sent for an item, does not fit its definition. Empty when it does. */
+export function itemValueProblems(
+  definition: ItemAttributeDefinition,
+  sent: AttributeInput,
+): string[] {
+  const shape = attributeInputSchema.safeParse(sent);
+  if (!shape.success) {
+    return shape.error.issues.map((issue) => issue.message);
+  }
+  const refusal = refusalOf(definition, 'item', shape.data);
+  return refusal ? [refusal.message] : [];
 }
 
 function refusalOf(

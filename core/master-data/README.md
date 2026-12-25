@@ -8,6 +8,20 @@ Party create goes through `createParty` (corporate, `master-data.party.save`). I
 
 Other modules find parties and items by id (`readPartiesByIds`, `readItemsByIds`) or by code (`readPartiesByCodes`, `readItemsByCodes`). `readItemDetails` and `readVariantDetails` find items, and the variants of items, by item id with their current attribute values, in two queries; each other lookup is one query. In all of them unknown values are left out and more than 200 are refused. Codes match ignoring case.
 
+### Item file
+
+`previewItemImport` checks a .csv or .xlsx file of new items and writes nothing. The first sheet is read, with the headers in its first row. An import never changes an existing item. At most 2,000 rows and 2 MB. The upload says how the file writes numbers (`decimalSeparator`) and dates (`dateFormat`), and nothing is guessed. A refused row names each fault with its code, the column, the reason and the text in the file.
+
+| Column | Needed | What it holds |
+| --- | --- | --- |
+| `code` | yes | The item's code. Refused when it exists, or is in an earlier row, ignoring case |
+| `name` | yes | The item's name |
+| `base_unit` | yes | The tenant's code of an active unit |
+| `base_decimals` | yes | A whole number, at most what the unit takes |
+| `round_mode` | no | `half-up` (when empty) or `half-even` |
+| `class` | no | The code of an item class of the pack |
+| `attribute.<code>` | no | One per pack attribute that applies to items. A decimal has the upload's separator and no grouping (`1.250` or `1,250`) and is in the attribute's unit; a date has the upload's date format; yes or no is `true` or `false` |
+
 ## Glossary
 
 | Term | Meaning |
@@ -37,4 +51,5 @@ Other modules find parties and items by id (`readPartiesByIds`, `readItemsByIds`
 | A save fails with "the host supplied no `definitions`" | The write carries attribute values, sets a class, or adds or activates a variant of an item with a class, and `MasterDataWriteDeps.definitions` is not set. Pass the parsed pack topics |
 | A value is refused with "is not defined" | The code is not in the pack topic `attribute-definitions` of the packs the host loaded |
 | A save is refused with "requires attribute" | The item's class requires a value that the item, or the variant it names, does not have. Send the value in the same save, or set the variant's value first |
+| An item file row is refused with `The number has "," in it` | The upload names the other decimal separator, or the number has digit grouping. Choose the file's separator, or take the grouping out |
 | A party is refused with "Another party already has this code." | Party codes are unique per tenant ignoring case; pick another code |
