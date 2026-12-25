@@ -2,7 +2,8 @@
  * Fails if a pack is not valid (ADR-0024): `pack.json`, every `<module>/<topic>.json` against the
  * schema its core module exports, and the words of its `i18n/<language>.json` files (ADR-0035 D3).
  * It also fails if an industry pack and a country pack hold the same topic, or words for the same key
- * in one language: any two of them can be loaded together.
+ * in one language: any two of them can be loaded together. Within one pack, an item class may require
+ * only attributes the pack defines, and two modules may not define the same attribute code (ADR-0036).
  *
  * Usage: node tools/packs/check-packs.mjs
  */
@@ -32,7 +33,11 @@ const moduleEntries = {
   purchasing: { entry: 'core/purchasing/index.ts', topicsExport: 'purchasingPackTopics' },
   quality: { entry: 'core/quality/index.ts', topicsExport: 'qualityPackTopics' },
   labelling: { entry: 'core/labelling/index.ts', topicsExport: 'labellingPackTopics' },
+  'master-data': { entry: 'core/master-data/index.ts', topicsExport: 'masterDataPackTopics' },
 };
+
+/** Master data's own check of its item classes against its attributes. */
+const itemClassCheck = { entry: 'core/master-data/index.ts', checkExport: 'checkMasterDataPack' };
 
 /** The product's own English words, which a pack may translate. */
 const productCatalogue = { entry: 'platform/i18n/src/index.ts', catalogueExport: 'en' };
@@ -49,8 +54,13 @@ function formatIssue(issue) {
   return key === '' ? issue.message : `${key}: ${issue.message}`;
 }
 
+/** The parsed file; undefined when it was reported. The API reads only files that end in `.json`. */
 function readJson(path, problems, repoRoot) {
   const shown = shownPath(repoRoot, path);
+  if (!path.endsWith('.json')) {
+    problems.push(`${shown}: the name of a pack file ends in ".json"`);
+    return undefined;
+  }
   try {
     return JSON.parse(readFileSync(path, 'utf8'));
   } catch (error) {
@@ -82,53 +92,59 @@ function subfolders(folder) {
     .map((entry) => entry.name);
 }
 
-/** The message keys one topic file uses; none when the file is not valid. */
-function readTopicKeys({ path, moduleName, topicName, topicsByModule, repoRoot, problems }) {
+/** What one topic file holds; `undefined` for a file reported here as not valid. */
+function readTopicContent({ path, moduleName, topicName, topicsByModule, repoRoot, problems }) {
   const shown = shownPath(repoRoot, path);
   const topics = topicsByModule[moduleName];
   if (topics === undefined) {
     problems.push(`${shown}: module "${moduleName}" does not declare pack topics`);
-    return [];
+    return undefined;
   }
   const schema = topics[topicName];
   if (schema === undefined) {
     problems.push(`${shown}: module "${moduleName}" has no topic "${topicName}"`);
-    return [];
+    return undefined;
   }
   const content = readJson(path, problems, repoRoot);
   if (content === undefined) {
-    return [];
+    return undefined;
   }
   const result = schema.safeParse(content);
   if (!result.success) {
     result.error.issues.forEach((issue) => problems.push(`${shown}: ${formatIssue(issue)}`));
-    return [];
+    return undefined;
   }
-  const keys = new Set();
-  collectMessageKeys(result.data, keys);
-  return [...keys];
+  return result.data;
 }
 
-function listTopicFiles({ packFolder, repoRoot }) {
+/** The topic files of a pack, each with its content; undefined for a file reported as not valid. */
+function readTopicFiles({ packFolder, topicsByModule, repoRoot, problems }) {
   return subfolders(packFolder)
     .filter((folder) => folder !== LANGUAGE_FOLDER)
     .flatMap((moduleName) =>
       readdirSync(join(packFolder, moduleName)).map((fileName) => {
         const path = join(packFolder, moduleName, fileName);
         const topicName = fileName.replace(/\.json$/, '');
-        return { path, moduleName, topicName, shown: shownPath(repoRoot, path) };
+        const content = readTopicContent({
+          path,
+          moduleName,
+          topicName,
+          topicsByModule,
+          repoRoot,
+          problems,
+        });
+        return { moduleName, topicName, shown: shownPath(repoRoot, path), content };
       }),
     );
 }
 
 /** Every message key the pack's topic files use, each with the file that uses it. */
-function readUsedKeys({ topicFiles, topicsByModule, repoRoot, problems }) {
-  return topicFiles.flatMap(({ shown, ...topicFile }) =>
-    readTopicKeys({ ...topicFile, topicsByModule, repoRoot, problems }).map((key) => ({
-      key,
-      shown,
-    })),
-  );
+function listUsedKeys(topicFiles) {
+  return topicFiles.flatMap(({ shown, content }) => {
+    const keys = new Set();
+    collectMessageKeys(content, keys);
+    return [...keys].map((key) => ({ key, shown }));
+  });
 }
 
 /** The keys of each `i18n/<language>.json` file of a pack; null for a file already reported as not valid. */
@@ -184,7 +200,7 @@ function readPackId({ packFolder, kind, name, repoRoot, problems }) {
 function readPack({ packsRoot, kind, name, topicsByModule, repoRoot, problems }) {
   const packFolder = join(packsRoot, kind, name);
   const id = readPackId({ packFolder, kind, name, repoRoot, problems });
-  const topicFiles = listTopicFiles({ packFolder, repoRoot });
+  const topicFiles = readTopicFiles({ packFolder, topicsByModule, repoRoot, problems });
   return {
     kind,
     keyPrefix: `pack.${id}.`,
@@ -193,7 +209,7 @@ function readPack({ packsRoot, kind, name, topicsByModule, repoRoot, problems })
       join(packFolder, LANGUAGE_FOLDER, `${SOURCE_LANGUAGE}.json`),
     ),
     topicFiles,
-    usedKeys: readUsedKeys({ topicFiles, topicsByModule, repoRoot, problems }),
+    usedKeys: listUsedKeys(topicFiles),
     languageFiles: readLanguageFiles({ packFolder, repoRoot, problems }),
   };
 }
@@ -250,12 +266,44 @@ function checkLanguageFile({ pack, file, translatableKeys, problems }) {
   });
 }
 
+function findTopicFile({ topicFiles }, moduleName, topicName) {
+  return topicFiles.find((file) => file.moduleName === moduleName && file.topicName === topicName);
+}
+
+/** ADR-0036 D3: a class requires only attributes the same pack defines. */
+function checkItemClasses(pack, checkMasterDataPack, problems) {
+  const classFile = findTopicFile(pack, 'master-data', 'item-classes');
+  const attributeFile = findTopicFile(pack, 'master-data', 'attribute-definitions');
+  // A file with a fault is already reported; without this, every class that needs it would be too.
+  // A missing file is not skipped: then the pack defines no attribute at all.
+  const attributesHaveProblems = attributeFile !== undefined && attributeFile.content === undefined;
+  if (classFile?.content === undefined || attributesHaveProblems) {
+    return;
+  }
+  checkMasterDataPack({
+    attributes: attributeFile?.content.attributes ?? [],
+    classes: classFile.content.classes,
+  }).forEach((problem) => problems.push(`${classFile.shown}: ${formatIssue(problem)}`));
+}
+
+/** ADR-0036 D1: one code has one meaning in a pack, whichever module defines it. */
+function checkAttributeCodes(pack, problems) {
+  const itemFile = findTopicFile(pack, 'master-data', 'attribute-definitions');
+  const stockFile = findTopicFile(pack, 'inventory', 'attribute-definitions');
+  const stockCodes = new Set(stockFile?.content?.attributes.map(({ code }) => code));
+  itemFile?.content?.attributes
+    .filter(({ code }) => stockCodes.has(code))
+    .forEach(({ code }) =>
+      problems.push(
+        `${itemFile.shown} and ${stockFile.shown}: attribute code "${code}" is defined in both`,
+      ),
+    );
+}
+
 /** The topics that an industry pack and a country pack both hold. */
 function checkSharedTopics({ industry, country, problems }) {
   industry.topicFiles.forEach(({ moduleName, topicName, shown }) => {
-    const other = country.topicFiles.find(
-      (file) => file.moduleName === moduleName && file.topicName === topicName,
-    );
+    const other = findTopicFile(country, moduleName, topicName);
     if (other) {
       problems.push(
         `${shown} and ${other.shown}: an industry pack and a country pack may not hold the same topic`,
@@ -298,12 +346,13 @@ function checkClashes(packs, problems) {
 /**
  * Every problem found in the packs under `packsRoot` (`<kind>/<name>/`), each naming the file and
  * the key. `topicsByModule` maps a module's folder name to its topic schemas; `productKeys` are the
- * keys of the product's own words.
+ * keys of the product's own words; `checkMasterDataPack` checks item classes against attributes.
  */
 export function checkPacks({
   packsRoot,
   topicsByModule,
   productKeys,
+  checkMasterDataPack,
   repoRoot = dirname(packsRoot),
 }) {
   const problems = [];
@@ -316,6 +365,8 @@ export function checkPacks({
   packs.forEach((pack) => {
     checkUsedKeys(pack, problems);
     checkSourceWords(pack, problems);
+    checkItemClasses(pack, checkMasterDataPack, problems);
+    checkAttributeCodes(pack, problems);
     pack.languageFiles
       .filter(({ keys }) => keys !== null)
       .forEach((file) => checkLanguageFile({ pack, file, translatableKeys, problems }));
@@ -325,8 +376,9 @@ export function checkPacks({
 }
 
 /**
- * Loads each core module's topic list and the product's message keys through Vite, the way their own
- * tests load them, so the check reads the same TypeScript source and path aliases and needs no build.
+ * Loads each core module's topic list, master data's class check and the product's message keys
+ * through Vite, the way their own tests load them, so the check reads the same TypeScript source and
+ * path aliases and needs no build.
  */
 export async function loadDeclarations() {
   const server = await createServer({
@@ -346,7 +398,12 @@ export async function loadDeclarations() {
     }
     const { entry, catalogueExport } = productCatalogue;
     const product = await server.ssrLoadModule(`/${entry}`);
-    return { topicsByModule, productKeys: Object.keys(product[catalogueExport]) };
+    const masterData = await server.ssrLoadModule(`/${itemClassCheck.entry}`);
+    return {
+      topicsByModule,
+      productKeys: Object.keys(product[catalogueExport]),
+      checkMasterDataPack: masterData[itemClassCheck.checkExport],
+    };
   } finally {
     await server.close();
   }
