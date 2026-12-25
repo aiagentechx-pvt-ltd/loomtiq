@@ -1,7 +1,13 @@
 import { eq } from 'drizzle-orm';
 import type { AttributeInput } from '@loomtiq/contracts';
 import { countingDatabase, type SeededUser } from '@loomtiq/testing';
-import { createItem, createItemVariant, updateItem, type ItemDefinitionTopics } from '../../index';
+import {
+  createItem,
+  createItemVariant,
+  updateItem,
+  updateItemVariant,
+  type ItemDefinitionTopics,
+} from '../../index';
 import { readItemDetail, readItemList, type ItemReader } from '../../application/item-list';
 import { itemVariant } from '../../infra/schema';
 import { definition, itemClass, newItem, sent } from './attribute-fixtures';
@@ -13,7 +19,7 @@ const definitions: ItemDefinitionTopics = {
     definition({ code: 'attr_variant', appliesTo: ['variant'] }),
     definition({ code: 'attr_both', appliesTo: ['item', 'variant'] }),
   ],
-  classes: [itemClass('class_a'), itemClass('class_b'), itemClass('class_c')],
+  classes: ['class_a', 'class_b', 'class_c', 'class_d', 'class_e'].map((code) => itemClass(code)),
 };
 /** The same pack after a release in which the classes require attributes that saved items lack. */
 const stricterDefinitions: ItemDefinitionTopics = {
@@ -22,6 +28,8 @@ const stricterDefinitions: ItemDefinitionTopics = {
     itemClass('class_a', 'attr_item'),
     itemClass('class_b', 'attr_variant'),
     itemClass('class_c', 'attr_both'),
+    itemClass('class_d', 'attr_item', 'attr_both'),
+    itemClass('class_e'),
   ],
 };
 
@@ -144,6 +152,18 @@ describe('item list and detail', () => {
       value('attr_both'),
     ]);
     await saveVariant(await saveItem({ code: 'C-VARIANT-LACKS', itemClass: 'class_c' }), 'S');
+    const variantCleared = await saveItem({ code: 'C-VARIANT-CLEARED', itemClass: 'class_c' });
+    const clearedId = await saveVariant(variantCleared, 'S', [value('attr_both')]);
+    await updateItemVariant({ ...write(), definitions }, clearedId, {
+      ...{ label: 'S', sku: null, gtin: null, active: true, version: 1 },
+      attributes: [sent('attr_both', null)],
+    });
+    await saveItem({
+      code: 'D-LACKS-ONE',
+      itemClass: 'class_d',
+      attributes: [value('attr_item')],
+    });
+    await saveItem({ code: 'E-REQUIRES-NOTHING', itemClass: 'class_e' });
     await saveItem({ code: 'UNCLASSIFIED' });
 
     const all = await readItemList(itemReader(), {});
@@ -156,7 +176,9 @@ describe('item list and detail', () => {
         ['A-LACKS', ['attr_item']],
         ['B-ONE-LACKS', ['attr_variant']],
         ['C-LACKS', ['attr_both']],
+        ['C-VARIANT-CLEARED', ['attr_both']],
         ['C-VARIANT-LACKS', ['attr_both']],
+        ['D-LACKS-ONE', ['attr_both']],
       ],
     );
     expect(incomplete.counts).toEqual(all.counts);
@@ -165,7 +187,7 @@ describe('item list and detail', () => {
   it('#1462 TC4 lists 50 items with the statements of 3, each with its class and values', async () => {
     for (let index = 0; index < 50; index += 1) {
       const code = `ITEM-${String(index).padStart(2, '0')}`;
-      await saveItem({ code, itemClass: 'class_b', attributes: [sent('attr_item', code)] });
+      await saveItem({ code, itemClass: 'class_c', attributes: [sent('attr_item', code)] });
     }
     const counting = countingDatabase(database.appUrl, 1);
     try {
@@ -174,14 +196,15 @@ describe('item list and detail', () => {
         const page = await readItemList({ ...itemReader(), db: counting.db }, query);
         return { rows: page.rows, statements: counting.statements() };
       };
-      const small = await statementsFor({ pageSize: '3' });
-      const large = await statementsFor({ pageSize: '50' });
+      const small = await statementsFor({ pageSize: '3', incomplete: 'true' });
+      const large = await statementsFor({ pageSize: '50', incomplete: 'true' });
 
       expect(large.rows).toHaveLength(50);
       expect(large.statements).toBe(small.statements);
       expect(small.rows[0]).toMatchObject({
-        itemClass: 'class_b',
+        itemClass: 'class_c',
         attributes: [{ code: 'attr_item', value: 'ITEM-00', from: 'item' }],
+        missingAttributes: ['attr_both'],
       });
     } finally {
       await counting.end();
@@ -215,7 +238,7 @@ describe('item list and detail', () => {
     expect((await readItemList(itemReader(otherAdmin()), {})).rows).toEqual([]);
   });
 
-  it('#1462 TC8 lists an item whose class the pack no longer lists as complete', async () => {
+  it('#1462 TC8 treats an item as complete when the pack no longer lists its class', async () => {
     await saveItem({ code: 'A-1', itemClass: 'class_a' });
     const withoutClasses = { ...definitions, classes: [] };
 
