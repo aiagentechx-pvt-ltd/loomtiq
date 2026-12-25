@@ -1,5 +1,7 @@
-import type { itemImportErrors } from '@loomtiq/contracts';
+import { itemImportErrors, itemImportLimits } from '@loomtiq/contracts';
 import { WriteError, WriteErrorCode, type FieldError, type WriteFailureBody } from '@loomtiq/write';
+
+const BYTES_PER_MEGABYTE = 1_000_000;
 
 type ItemImportError = (typeof itemImportErrors)[keyof typeof itemImportErrors];
 
@@ -19,4 +21,11 @@ export class ItemImportRefusal extends WriteError {
   override toBody(): WriteFailureBody {
     return { ...super.toBody(), code: this.refusalCode };
   }
+}
+
+export function fileTooLarge(): ItemImportRefusal {
+  const megabytes = itemImportLimits.fileBytesMax / BYTES_PER_MEGABYTE;
+  return new ItemImportRefusal(itemImportErrors.fileTooLarge, [
+    { field: 'file', message: `The file is larger than ${megabytes} MB.` },
+  ]);
 }

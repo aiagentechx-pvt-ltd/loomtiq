@@ -36,8 +36,8 @@ export async function previewItemImport(
   assertCorporate(importer.auth, SAVE);
   assertGranted(importer.granted, SAVE);
   const parsedRows = await parseItemImport(importer.definitions, upload);
-  const rows = await readInTenant(importer, (tx) =>
-    withStoredFaults(tx, importer.unitsByCodes, parsedRows),
+  const { rows } = await readInTenant(importer, (tx) =>
+    checkStoredFaults(tx, importer.unitsByCodes, parsedRows),
   );
   const readyCount = rows.filter((row) => row.refusals.length === 0).length;
   return itemImportPreviewSchema.parse({
@@ -53,16 +53,19 @@ export async function previewItemImport(
   });
 }
 
-/** Adds the faults that only the database shows, one query for all codes and one for all units. */
-async function withStoredFaults(
+/**
+ * Adds the faults that only the database shows, one query for all codes and one for all units.
+ * The units come back too, because a save needs their ids.
+ */
+export async function checkStoredFaults(
   tx: AppDatabase,
   unitsByCodes: ItemAdminDeps['unitsByCodes'],
   rows: readonly ParsedItemRow[],
-): Promise<ParsedItemRow[]> {
+): Promise<{ rows: ParsedItemRow[]; units: UnitsByCode }> {
   const items = await findItemsByCodes(tx, valuesOf(rows, itemImportHeaders.code));
   const units = await unitsByCodes(tx, valuesOf(rows, itemImportHeaders.baseUnit));
   const takenCodes = new Set(items.map((item) => item.code.toLowerCase()));
-  return rows.map((row) => ({
+  const checkedRows = rows.map((row) => ({
     ...row,
     refusals: [
       ...row.refusals,
@@ -70,6 +73,7 @@ async function withStoredFaults(
       ...unitRefusals(row.cells, units),
     ],
   }));
+  return { rows: checkedRows, units };
 }
 
 function valuesOf(rows: readonly ParsedItemRow[], header: string): string[] {

@@ -1,42 +1,20 @@
 import { countingDatabase } from '@loomtiq/testing';
-import { createItem, previewItemImport, type ItemDefinitionTopics } from '../../index';
-import type { ItemImporter } from '../../application/item-import-preview';
-import { definition, itemClass, newItem } from './attribute-fixtures';
-import {
-  admin,
-  branchUser,
-  countItems,
-  database,
-  otherAdmin,
-  reader,
-  UNIT_OK,
-  write,
-} from './helpers';
-
-const definitions: ItemDefinitionTopics = {
-  attributes: [definition({ code: 'attr_item' })],
-  classes: [itemClass('class_a', 'attr_item')],
-};
-const HEADERS = 'code,name,base_unit,base_decimals,class,attribute.attr_item';
-
-/** Stands in for the host's unit lookup, and notes the codes of each call. */
-function unitsByCodesOf(calls: string[][] = []): ItemImporter['unitsByCodes'] {
-  return (_tx, codes) => {
-    calls.push([...codes]);
-    const known = codes.filter((code) => code === 'KG');
-    return Promise.resolve(new Map(known.map((code) => [code, { id: UNIT_OK, decimals: 3 }])));
-  };
-}
+import { createItem } from '../../index';
+import { previewItemImport, type ItemImporter } from '../../application/item-import-preview';
+import { newItem } from './attribute-fixtures';
+import { admin, branchUser, countItems, database, otherAdmin, reader, write } from './helpers';
+import { csvBytes, importDefinitions, unitsByCodesOf } from './item-import-fixtures';
 
 function importer(user = admin(), granted?: readonly string[]): ItemImporter {
-  return { ...reader(user, granted), definitions, unitsByCodes: unitsByCodesOf() };
+  return {
+    ...reader(user, granted),
+    definitions: importDefinitions,
+    unitsByCodes: unitsByCodesOf(),
+  };
 }
 
 function csvFile(...lines: string[]) {
-  return {
-    payload: { fileFormat: 'csv' },
-    fileBytes: new TextEncoder().encode([HEADERS, ...lines].join('\n')),
-  };
+  return { payload: { fileFormat: 'csv' }, fileBytes: csvBytes(...lines) };
 }
 
 describe('item import preview', () => {

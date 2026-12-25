@@ -28,7 +28,7 @@ import {
   itemImportColumns,
   itemImportHeaders,
 } from './item-import-columns';
-import { ItemImportRefusal } from './item-import-refusal';
+import { fileTooLarge, ItemImportRefusal } from './item-import-refusal';
 
 export type ImportRefusal = ItemImportPreview['rows'][number]['refusals'][number];
 
@@ -67,7 +67,7 @@ export async function parseItemImport(
 ): Promise<ParsedItemRow[]> {
   const { fileFormat } = parseQuery(itemImportUploadSchema, payload);
   if (fileBytes.byteLength > itemImportLimits.fileBytesMax) {
-    throw new ItemImportRefusal(itemImportErrors.fileTooLarge);
+    throw fileTooLarge();
   }
   const table = await readTable(fileBytes, fileFormat);
   assertImportHeaders(definitions, table.headers);
@@ -210,6 +210,16 @@ function filledAttributes(cells: ParsedItemRow['cells'], definitions: ItemDefini
     const text = cells[attributeHeader(definition.code)];
     return text === undefined ? [] : [{ definition, text }];
   });
+}
+
+/** The values a save of this row sends. */
+export function rowAttributes(
+  cells: ParsedItemRow['cells'],
+  definitions: ItemDefinitionTopics,
+): AttributeInput[] {
+  return filledAttributes(cells, definitions).map(({ definition, text }) =>
+    attributeInputOf(definition, text),
+  );
 }
 
 /** What a save sends for the text of a cell. The file names no unit: a decimal is in the pack's. */

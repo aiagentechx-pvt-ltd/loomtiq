@@ -13,7 +13,7 @@ import {
   UseFilters,
 } from '@nestjs/common';
 import { permissionKey, RequirePermission } from '@loomtiq/auth';
-import type { ItemAdminDeps, MasterDataWriteDeps } from '../application/deps';
+import type { ItemAdminDeps } from '../application/deps';
 import { createItem, updateItem } from '../application/item';
 import {
   readItemDetail,
@@ -24,7 +24,7 @@ import {
 import { createItemVariant, updateVariantOfItem } from '../application/item-variant';
 import { itemEdit, itemSave, itemView } from '../domain/permissions';
 import { requireSameItemId, withItemId } from './path-item';
-import { signedIn, type ItemRequest } from './request';
+import { signedIn, writerOf, type ItemRequest } from './request';
 import { ITEM_ADMIN_DEPS } from './tokens';
 import { WriteErrorFilter } from './write-error.filter';
 
@@ -49,13 +49,13 @@ export class ItemController {
   @HttpCode(HttpStatus.OK)
   @RequirePermission(permissionKey(itemSave))
   create(@Req() request: ItemRequest, @Body() body: unknown) {
-    return createItem(this.writerOf(request), body);
+    return createItem(writerOf(this.deps, request), body);
   }
 
   @Patch(':id')
   @RequirePermission(permissionKey(itemEdit))
   update(@Req() request: ItemRequest, @Param('id') id: string, @Body() body: unknown) {
-    return updateItem(this.writerOf(request), id, body);
+    return updateItem(writerOf(this.deps, request), id, body);
   }
 
   @Get(':id/variants')
@@ -68,7 +68,7 @@ export class ItemController {
   @HttpCode(HttpStatus.OK)
   @RequirePermission(permissionKey(itemSave))
   async createVariant(@Req() request: ItemRequest, @Param('id') id: string, @Body() body: unknown) {
-    return createItemVariant(this.writerOf(request), withItemId(body, id));
+    return createItemVariant(writerOf(this.deps, request), withItemId(body, id));
   }
 
   @Patch(':id/variants/:variantId')
@@ -80,22 +80,12 @@ export class ItemController {
   ) {
     requireSameItemId(body, path.id);
     const variant = { id: path.variantId, itemId: path.id };
-    return updateVariantOfItem(this.writerOf(request), variant, body);
+    return updateVariantOfItem(writerOf(this.deps, request), variant, body);
   }
 
   private readerOf(request: ItemRequest): ItemReader {
     const { auth, permissions } = signedIn(request);
     const { db, resolver, definitions } = this.deps;
     return { db, resolver, definitions, auth, granted: permissions };
-  }
-
-  private writerOf(request: ItemRequest): MasterDataWriteDeps {
-    const { auth, loginId, permissions } = signedIn(request);
-    return {
-      ...this.deps,
-      auth,
-      granted: permissions,
-      actor: { type: 'user', id: auth.userId, label: loginId },
-    };
   }
 }

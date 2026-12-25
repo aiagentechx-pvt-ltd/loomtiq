@@ -1,6 +1,7 @@
 import type { AttributeInput, ItemDefinitions } from '@loomtiq/contracts';
 import { ItemController } from '../../api/item.controller';
 import { ItemDefinitionsController } from '../../api/item-definitions.controller';
+import { ItemImportController } from '../../api/item-import.controller';
 import { MasterDataModule, type ItemDefinitionTopics } from '../../index';
 import { definition, itemClass, newItem, refusedFields, sent } from './attribute-fixtures';
 import {
@@ -92,7 +93,7 @@ describe('variant and definition routes', () => {
 
     expect(MasterDataModule.register(deps)).toMatchObject({
       module: MasterDataModule,
-      controllers: [ItemController, ItemDefinitionsController],
+      controllers: [ItemController, ItemDefinitionsController, ItemImportController],
       providers: [{ useValue: deps }],
     });
   });

@@ -12,6 +12,8 @@ Other modules find parties and items by id (`readPartiesByIds`, `readItemsByIds`
 
 `previewItemImport` checks a .csv or .xlsx file of new items and writes nothing. The first sheet is read, with the headers in its first row. An import never changes an existing item. At most 2,000 rows and 2 MB. Headers match ignoring letter case and extra spaces. A file with an unknown column, without a needed one or with one twice is refused before any row is read. `buildItemImportTemplate` makes the empty workbook.
 
+`commitItemImport` saves a file whose rows are all ready, as one command in one transaction: every item or none. The rows are part of the command, so the same `commandId` answers a repeated send with the stored result and refuses another file. A new `commandId` for a saved file is refused, because the codes exist.
+
 | Column | Needed | What it holds |
 | --- | --- | --- |
 | `code` | yes | The item's code. Refused when it exists, or is in an earlier row, ignoring case |
