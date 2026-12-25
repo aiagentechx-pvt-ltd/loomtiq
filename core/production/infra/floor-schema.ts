@@ -22,7 +22,8 @@ import { production } from './schema';
  * movement that posted it. A reversal is a row of its own that names the row it undoes, with a
  * positive quantity too: a line's total is its dispensings (`reverses_id` null) less its reversals.
  * The key it points at lets it name only a dispensing, never another reversal, and only with the same
- * stock and quantity. The stock key, the lot and the movement are checked ids of inventory, not
+ * stock and quantity. The lot is not in that key, because a row without one would escape it; the
+ * command copies it (#1514). The stock key, the lot and the movement are checked ids of inventory, not
  * foreign keys. Listed in `migration.json`, like the deviations below.
  */
 export const productionOrderDispensing = production.table(
@@ -109,8 +110,8 @@ export const productionOrderDispensing = production.table(
 /**
  * Append-only: a new lower or upper limit for one order line, accepted with a reason. The row
  * with the highest number of each side is in force. An id or a time would not say which one is the
- * newest, because each API process makes its own. `created_by` accepted it; the dispense command will refuse that person
- * (#1504), not the database.
+ * newest, because each API process makes its own. `created_by` accepted it; the dispense command will
+ * refuse that person (#1504), not the database.
  */
 export const productionOrderDeviation = production.table(
   'production_order_deviation',
