@@ -27,6 +27,8 @@ CREATE TABLE "master_data"."attribute_value" (
     when "master_data"."attribute_value"."value_type" = 'boolean' then num_nonnulls("master_data"."attribute_value"."value_text", "master_data"."attribute_value"."value_decimal", "master_data"."attribute_value"."value_unit", "master_data"."attribute_value"."value_date", "master_data"."attribute_value"."value_bool") = 1 and "master_data"."attribute_value"."value_bool" is not null
     else num_nonnulls("master_data"."attribute_value"."value_text", "master_data"."attribute_value"."value_decimal", "master_data"."attribute_value"."value_unit", "master_data"."attribute_value"."value_date", "master_data"."attribute_value"."value_bool") = 1 and "master_data"."attribute_value"."value_text" is not null
   end),
+	CONSTRAINT "attribute_value_text_len_chk" CHECK ("master_data"."attribute_value"."value_text" is null or ("master_data"."attribute_value"."value_text" ~ '[^[:space:]]' and char_length("master_data"."attribute_value"."value_text") <= 1000)),
+	CONSTRAINT "attribute_value_unit_chk" CHECK ("master_data"."attribute_value"."value_unit" is null or "master_data"."attribute_value"."value_unit" ~ '^[A-Za-z0-9]{1,10}$'),
 	CONSTRAINT "attribute_value_version_chk" CHECK ("master_data"."attribute_value"."subject_version" >= 1),
 	CONSTRAINT "attribute_value_reason_len_chk" CHECK ("master_data"."attribute_value"."reason" is null or char_length("master_data"."attribute_value"."reason") <= 200)
 );
