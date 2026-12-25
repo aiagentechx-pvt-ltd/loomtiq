@@ -1,7 +1,9 @@
 import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { DEFAULT_APPAREL_PACK_ROOT, loadPlaceZones } from './pack-source';
+import { apparelEditionAt } from './edited-pack-support';
+import { DEFAULT_EDITION } from './edition';
+import { loadPlaceZones } from './pack-source';
 import { loadPlaceZoneLabels } from './place-zone-labels';
 import { buildModulePorts } from './ports';
 
@@ -11,7 +13,7 @@ describe('#932 place zones at start-up', () => {
   it('#932 TC3 a zone with an unknown status stops the load, naming the file and the status', () => {
     const packRoot = mkdtempSync(join(tmpdir(), 'place-zones-bad-status-'));
     try {
-      cpSync(DEFAULT_APPAREL_PACK_ROOT, packRoot, { recursive: true });
+      cpSync(DEFAULT_EDITION.industry.root, packRoot, { recursive: true });
       writeFileSync(
         join(packRoot, 'inventory', 'place-zones.json'),
         JSON.stringify({
@@ -20,7 +22,11 @@ describe('#932 place zones at start-up', () => {
       );
       expect(() => loadPlaceZones(packRoot)).toThrow(/place-zones\.json.*"dusty"/);
       expect(() =>
-        buildModulePorts({ db: {} as never, resolver: noOneResolves, apparelPackRoot: packRoot }),
+        buildModulePorts({
+          db: {} as never,
+          resolver: noOneResolves,
+          edition: apparelEditionAt(packRoot),
+        }),
       ).toThrow(/place-zones\.json.*"dusty"/);
     } finally {
       rmSync(packRoot, { recursive: true, force: true });
