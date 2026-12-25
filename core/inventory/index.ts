@@ -219,6 +219,10 @@ export {
   readHandlingUnitCodes,
   type HandlingUnitCode,
 } from './application/read-handling-unit-codes';
+export {
+  describeDocumentMovements,
+  type DescribedMovement,
+} from './application/describe-document-movements';
 export { describeLots, type LotDescription } from './application/describe-lots';
 export { describeStockLife, type StockLife } from './application/describe-stock-life';
 export { describeStockLines, type StockLineOfKey } from './application/describe-stock-lines';
