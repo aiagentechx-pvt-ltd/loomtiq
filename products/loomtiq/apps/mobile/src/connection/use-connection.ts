@@ -57,13 +57,18 @@ export function useConnection(apiBaseUrl: string, fetchImpl?: typeof fetch) {
         latest.current += 1;
         setConnection('online');
       },
-      // Any other API failure means the server answered, so the device is online.
+      // A failure with a status means the server answered, so the device is online. One without says
+      // nothing about the server: a file refused on the device, or a file store that failed.
       callFailed: (error) => {
         if (!(error instanceof FieldApiError)) {
           return;
         }
+        const unreachable = error.kind === FieldApiErrorKind.unreachable;
+        if (!unreachable && error.status === undefined) {
+          return;
+        }
         latest.current += 1;
-        setConnection(error.kind === FieldApiErrorKind.unreachable ? 'offline' : 'online');
+        setConnection(unreachable ? 'offline' : 'online');
       },
     }),
     [],

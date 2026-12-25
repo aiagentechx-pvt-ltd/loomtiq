@@ -3,15 +3,19 @@ import type { ItemData, ItemVariantData, MaterialRequest } from '@loomtiq/contra
 import { uuidv7 } from '@loomtiq/db';
 import {
   applyItemChange,
+  cancelMaterialRequestCommand,
   createLocationCommand,
+  holdMaterialRequest,
   permissions as inventoryPermissions,
+  PRODUCTION_ORDER_DOCUMENT_TYPE as ownDocumentType,
   raiseMaterialRequestCommand,
   readMaterialRequest,
   readMaterialRequests,
   type InventoryPorts,
+  type InventoryReadPorts,
 } from '@loomtiq/inventory';
 import { saveSeries } from '@loomtiq/numbering';
-import { executeCommand } from '@loomtiq/write';
+import { executeCommand, type CommandDefinition } from '@loomtiq/write';
 import type { ProductionPorts } from '../../index';
 import { asPlanner, branchOf } from './order-fixture';
 import { author, catalogue, items, ports, variants } from './recipe-command-fixture';
@@ -43,13 +47,24 @@ const companyOfBranch: InventoryPorts['companyOfBranch'] = async (_tx, branchId)
   return branch.companyId;
 };
 
-const inventoryPorts: InventoryPorts = {
+export const inventoryPorts: InventoryPorts = {
   companyOfBranch,
   unitCodes: async () => codesByUnitId,
   entryDecimals: async (_tx, { unitCodes }) =>
     new Map(unitCodes.map((unitCode) => [unitCode, { kind: 'not_listed' }])),
   branchToday: async () => TODAY,
-  trackingDefinitions: () => ({ attributes: [], handlingUnitTypes: [] }),
+  trackingDefinitions: () => ({
+    attributes: [],
+    handlingUnitTypes: [
+      {
+        key: 'type_drum',
+        messageKey: 'inventory.handlingUnit.type.drum',
+        maxContentKeys: 1,
+        mayContain: [],
+        requiredAttributes: [],
+      },
+    ],
+  }),
 };
 
 const stamp = () => ({
@@ -86,8 +101,11 @@ const copyItems = () =>
     }
   });
 
-/** A production place of inventory, at the active branch. */
-async function createProductionPlace(): Promise<string> {
+/** Runs a command of inventory as the planner, with every right. */
+export async function runInInventory<Input, Result>(
+  command: CommandDefinition<Input, Result>,
+  body: object,
+): Promise<Result> {
   const { tenantId, id: userId, assignment, email } = author();
   const auth = { tenantId, userId, assignment };
   const { resolver } = database;
@@ -100,12 +118,15 @@ async function createProductionPlace(): Promise<string> {
     scope: await resolver.resolve(auth),
     actor: { type: 'user' as const, id: userId, label: email },
   };
-  const place = { parentId: null, locationType: 'production', code: 'LINE-1', name: 'Line 1' };
+  const written = await executeCommand(caller, command, { commandId: uuidv7(), ...body });
+  return written.data;
+}
+
+/** A place of inventory at the active branch. */
+export async function createPlace(locationType: string, code: string): Promise<string> {
   const command = createLocationCommand({ branchId: branchOf(home()) });
-  const { data: created } = await executeCommand(caller, command, {
-    commandId: uuidv7(),
-    ...place,
-  });
+  const place = { parentId: null, locationType, code, name: code };
+  const created = await runInInventory(command, place);
   return created.locationId;
 }
 
@@ -118,15 +139,21 @@ const seedSeries = (documentType: string, prefix: string) =>
     await saveSeries(tx, { tenantId, actorId, companyId, documentType, prefix, template });
   });
 
-/** Every material request inventory has, with its lines. */
-export async function storedRequests(): Promise<MaterialRequest[]> {
+export const readPorts: InventoryReadPorts = {
+  unitCodes: async () => codesByUnitId,
+  stockStates: () => ({ labels: [], rules: [] }),
+};
+
+/** Reads inventory as the planner. */
+export function inventoryReader() {
   const { tenantId, id: userId, assignment } = author();
   const { app: db, resolver } = database;
-  const reader = { db, resolver, auth: { tenantId, userId, assignment } };
-  const readPorts = {
-    unitCodes: async () => codesByUnitId,
-    stockStates: () => ({ labels: [], rules: [] }),
-  };
+  return { db, resolver, auth: { tenantId, userId, assignment } };
+}
+
+/** Every material request inventory has, with its lines. */
+export async function storedRequests(): Promise<MaterialRequest[]> {
+  const reader = inventoryReader();
   const { rows } = await readMaterialRequests(reader, {});
   const found = await Promise.all(
     rows.map(({ materialRequestId }) => readMaterialRequest(reader, readPorts, materialRequestId)),
@@ -140,7 +167,7 @@ export async function wiredToInventory({ hasOrderSeries = true } = {}): Promise<
   ports: Required<ProductionPorts>;
 }> {
   await copyItems();
-  const placeId = await createProductionPlace();
+  const placeId = await createPlace('production', 'LINE-1');
   if (hasOrderSeries) {
     await seedSeries('production_order', 'PO');
   }
@@ -161,6 +188,9 @@ export async function wiredToInventory({ hasOrderSeries = true } = {}): Promise<
       businessDateOf: async () => TODAY,
       raiseMaterialRequest: ({ executeNested, branchId, command }) =>
         executeNested(raiseMaterialRequestCommand({ branchId, ports: inventoryPorts }), command),
+      holdMaterialRequest,
+      cancelMaterialRequest: ({ executeNested, branchId, command }) =>
+        executeNested(cancelMaterialRequestCommand({ branchId, ownDocumentType }), command),
     },
   };
 }
