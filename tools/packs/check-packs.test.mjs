@@ -47,6 +47,7 @@ const catalogue = { 'pack.sample.on_hold': 'On hold' };
 /** The packs of this repository that list hold reasons, each with the key of one reason. */
 const holdReasonPacks = [
   { issue: '#1761', pack: 'apparel', key: 'pack.apparel.holdReason.damage_suspected' },
+  { issue: '#1762', pack: 'paints', key: 'pack.paints.holdReason.leaking' },
 ];
 
 let declarations;
