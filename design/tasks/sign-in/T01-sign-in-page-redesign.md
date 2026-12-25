@@ -43,15 +43,17 @@ The setting's shape (all text plain, no HTML):
 {
   "tagLine": "Apparel plant operations",
   "eyebrow": "Gate · GRN · Inspection · Inventory",
-  "headline": "From supplier truck to cutting table, one thread.",
+  "headline": "From supplier truck to cutting table —",
+  "headlineAccent": "one thread.",
   "lead": "Every roll and carton traced across your plants, in two-way sync with your ERP.",
-  "steps": [{ "icon": "truck", "name": "ASN", "caption": "Supplier packs" }],
+  "steps": [{ "icon": "document", "name": "ASN", "caption": "Supplier packs" }],
   "loopLabel": "Two-way ERP sync",
+  "chipsLabel": "Built for apparel plants in",
   "chips": ["India", "Bangladesh", "Sri Lanka"]
 }
 ```
 
-Every field is optional. `steps` holds at most 6 items, and `icon` is one of a fixed list that the page draws: `truck`, `gate`, `box`, `check`, `shelf`, `scissors`. Take loomtiq's values from the design, shortened where the design's text is longer than these fields allow.
+Every field is optional. `steps` holds at most 6 items, and `icon` is one of a fixed list that the page draws: `document`, `truck`, `gate`, `box`, `check`, `shelf`, `scissors`. Take loomtiq's values from the design, shortened where the design's text is longer than these fields allow.
 
 - **No configuration:** the panel shows the product name only, on the plain panel background. No default headline, steps or chips.
 - **Validation:** the setting is checked with zod at start-up (R11). A bad value fails start-up with an error naming the setting and the field. Limits: at most 6 steps and 4 chips. Icons come from a fixed list of names that the page draws as inline SVG. No HTML in the text.
@@ -70,8 +72,8 @@ Every field is optional. `steps` holds at most 6 items, and `icon` is one of a f
 | "Keep me signed in" | Restyle | Shown only when the customer's policy allows it, as today. Don't write "30 days": the policy doesn't expose a duration |
 | Returning person ("not you?") | Restyle | Exists today; the design doesn't draw it, so follow the form's style |
 | Forced new password step | Restyle | Exists today (`#change-password`). Same panel, same fields and rules, in the design's field and button style. The owner confirmed it stays (25 Nov) |
-| Support-desk notices | Keep, restyled | They exist today. The design draws "All systems normal" in the footer instead. Keep the notices board below the form, in the design's amber alert style |
-| Footer: Help, Privacy, Terms, copyright | Restyle | Use today's footer items |
+| Support-desk notices | Keep, restyled | They exist today. The design draws "All systems normal" in the footer instead. Keep the notices board below the form, in the design's amber alert style. Since #1412 it shows the customer's own current notices |
+| Footer: Help, Privacy, Terms, copyright | Restyle | Since #1412 the footer shows only the environment label (`IAM_ENVIRONMENT_LABEL`) |
 | "Continue with company SSO" and the "or" divider | **Drop** | SSO isn't built yet (ADR-0010 is proposed) |
 | Language picker | **Drop** | Not built. The page's words are in `text`, so a language choice can come later |
 | "Forgot password?" link | **Drop** | No reset flow exists |

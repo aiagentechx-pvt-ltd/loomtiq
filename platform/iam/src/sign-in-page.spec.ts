@@ -60,7 +60,7 @@ describe('sign-in page', () => {
       'Signed out on this device',
       'Only one session can be active.',
       'Signing in',
-      "Can't sign in? The support desk sets and resets passwords: extension 4100.",
+      "Can't sign in? The support desk sets and resets passwords.",
     ]) {
       expect(html).toContain(words);
     }
@@ -72,24 +72,31 @@ describe('sign-in page', () => {
     expect(html).toContain("params.delete('reason')");
   });
 
-  it('shows the notice board and footer, and hides the board when there are no notices', () => {
-    expect(html).toContain('From the support desk');
-    expect(html).toContain('Demo Industries Pvt Ltd');
-    expect(html).toContain('loomtiq');
-    const bare = renderSignInPage({ product: 'loomtiq', notices: [], footer: [] });
-    expect(bare).not.toContain('class="notices"');
-    expect(bare).not.toContain('Demo Industries Pvt Ltd');
+  it('#1412 TC1 shows no notice, company, support address or extension that nobody entered', () => {
+    expect(html).not.toContain('class="notices"');
+    expect(html).not.toContain('<footer>');
+    for (const sample of ['Demo Industries', 'support@example.com', '4100', '21/11/2026']) {
+      expect(html).not.toContain(sample);
+    }
   });
 
-  it('escapes notice text and keeps the embedded words valid JSON', () => {
+  it('#1412 TC2 shows the notices it is given, escaped, and keeps the embedded words valid JSON', () => {
     const page = renderSignInPage({
       product: 'loomtiq',
-      notices: [{ when: '<b>x</b>', what: 'a "quote" & more' }],
+      notices: ['<b>Stock count</b> on Monday', 'a "quote" & more'],
     });
-    expect(page).not.toContain('<b>x</b>');
-    expect(page).toContain('&lt;b&gt;x&lt;/b&gt;');
+    expect(page).toContain('From the support desk');
+    expect(page).not.toContain('<b>Stock count</b>');
+    expect(page).toContain('&lt;b&gt;Stock count&lt;/b&gt; on Monday');
+    expect(page).toContain('a &quot;quote&quot; &amp; more');
     const json = /<script type="application\/json" id="text">([\s\S]*?)<\/script>/.exec(page);
     expect(() => JSON.parse(json?.[1] ?? '')).not.toThrow();
+  });
+
+  it('#1412 TC4 names the environment in the footer when there is one', () => {
+    const page = renderSignInPage({ product: 'loomtiq', environment: 'Staging <1>' });
+    expect(page).toContain('<footer>');
+    expect(page).toContain('Staging &lt;1&gt;');
   });
 
   it('takes the minimum length and the remembered person from the server, and reads no storage', () => {
@@ -127,7 +134,7 @@ describe('sign-in page', () => {
     expect(html).toMatch(/@media \(max-width: 899px\) \{\s*\.shell \{ flex-direction: column; \}/);
     expect(html).not.toMatch(/@container signin \(max-width: 899px\) \{\s*\.shell/);
     expect(html).toMatch(
-      /@container signin \(max-width: 599px\) \{[^@]*\.brand-copy, \.thread, \.brand-chips \{ display: none; \}/,
+      /@container signin \(max-width: 599px\) \{[^@]*\.brand-story, \.brand-chips \{ display: none; \}/,
     );
     expect(html).toContain('.form-panel { flex: 1 1 auto; width: 100%; }');
     expect(html).toContain('padding: 28px 20px 20px');
@@ -177,9 +184,34 @@ describe('sign-in page', () => {
     }
   });
 
+  it('#1412 TC6 draws the accent, the chips text and the document icon only when configured', () => {
+    const plain = renderSignInPage({
+      product: 'loomtiq',
+      brand: { headline: 'One thread', chips: ['North'] },
+    });
+    expect(plain).toContain('<p class="brand-headline">One thread</p>');
+    expect(plain).toContain('<div class="brand-chips"><span class="brand-chip">North</span></div>');
+
+    const full = renderSignInPage({
+      product: 'loomtiq',
+      brand: {
+        headline: 'From dock to floor,',
+        headlineAccent: 'one <thread>.',
+        steps: [{ icon: 'document', name: 'Notice', caption: 'Sent ahead' }],
+        chipsLabel: 'Built for plants in',
+        chips: ['North'],
+      },
+    });
+    expect(full).toContain(
+      'From dock to floor, <span class="brand-accent">one &lt;thread&gt;.</span></p>',
+    );
+    expect(full).toContain('<span>Built for plants in</span><span class="brand-chip">North</span>');
+    expect(full).toContain('<path d="M6 3h9l4 4v14H6z"/>');
+  });
+
   it('stops the thread dot when motion is reduced', () => {
     expect(html).toContain('prefers-reduced-motion: reduce');
-    expect(html).toContain('.thread-dot { left: 40%; animation: none; }');
+    expect(html).toContain('.thread-dot { left: 38%; animation: none; }');
     expect(html).toContain('animation: thread-run 7s linear infinite');
   });
 
@@ -192,8 +224,6 @@ describe('sign-in page', () => {
     const page = renderSignInPage({
       product: 'Acme',
       brand,
-      notices: [],
-      footer: [],
       keepSignedInAllowed: true,
     });
     const textJson = /<script type="application\/json" id="text">([\s\S]*?)<\/script>/.exec(page);

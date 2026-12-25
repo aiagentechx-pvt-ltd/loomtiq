@@ -135,6 +135,7 @@ const trustedProxyHops = z
 
 /** Icons the sign-in brand panel can draw as inline SVG. */
 const SIGN_IN_BRAND_ICONS = [
+  'document',
   'truck',
   'gate',
   'box',
@@ -162,9 +163,13 @@ const signInBrandObject = z.object({
   tagLine: brandPlain.optional(),
   eyebrow: brandPlain.optional(),
   headline: brandPlain.optional(),
+  /** The end of the headline, in the accent colour. Shown only with a headline. */
+  headlineAccent: brandPlain.optional(),
   lead: brandPlain.optional(),
   steps: z.array(signInBrandStep).max(6).optional(),
   loopLabel: brandPlain.optional(),
+  /** The words before the chips. Shown only with chips. */
+  chipsLabel: brandPlain.optional(),
   chips: z.array(brandPlain).max(4).optional(),
 });
 
