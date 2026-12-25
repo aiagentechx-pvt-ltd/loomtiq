@@ -35,7 +35,7 @@ function sampleOrders(): Order[] {
       branchId,
       orderDate: '2026-12-01',
       lineCount: 4,
-      openLineCount: 3,
+      openLineCount: 2,
       nextExpectedDate: '2026-12-12',
     },
     {

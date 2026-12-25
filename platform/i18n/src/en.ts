@@ -3700,6 +3700,7 @@ export const en = {
   'purchasing.supplierPackingList.gatePass': 'Gate pass',
   'purchasing.supplierPortal.crumb': 'Supplier portal',
   'purchasing.supplierPortal.order.branch': 'Deliver to',
+  'purchasing.supplierPortal.order.linesRegion': 'Order lines',
   'purchasing.supplierPortal.order.expected': 'Expected',
   'purchasing.supplierPortal.order.lineStatus': 'Status',
   'purchasing.supplierPortal.order.lineStatus.open': 'Open',

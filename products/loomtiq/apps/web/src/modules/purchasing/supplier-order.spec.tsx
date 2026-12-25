@@ -2,11 +2,13 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { supplierPortalErrors } from '@loomtiq/contracts';
 import {
   MemorySupplierPortalApi,
   sampleSupplierPortalOrder,
   SupplierHomeScreen,
   SupplierOrderScreen,
+  SupplierPortalRateLimitedError,
   supplierPortalSampleIds,
   type SupplierPortalApi,
 } from '@loomtiq/purchasing/ui';
@@ -71,7 +73,7 @@ describe('one order on the supplier portal', () => {
     expect(rows.map(cellsOf)).toEqual([
       ['1', 'ITEM-001 Sample item 1', '2,800 m', '0 m', '2,800 m', '12 Dec 2026', 'Open'],
       ['2', 'ITEM-002 Sample item 2', '1,200.5 m', '400.25 m', '800.25 m', '12 Dec 2026', 'Open'],
-      ['3', 'ITEM-003 Sample item 3', '600 m', '600 m', '0 m', '12 Dec 2026', 'Open'],
+      ['3', 'ITEM-003 Sample item 3', '600 m', '600 m', '0 m', '12 Dec 2026', 'Fully received'],
       ['4', 'ITEM-004 Sample item 4', '900 m', '850 m', '—', '—', 'Closed'],
     ]);
   });
@@ -100,6 +102,13 @@ describe('one order on the supplier portal', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
 
     expect(await screen.findByRole('table', { name: 'Lines' })).toBeInTheDocument();
+  });
+
+  it('#1816 TC3 shows the wait message when the portal answers too many requests', async () => {
+    const limited = new SupplierPortalRateLimitedError(supplierPortalErrors.rateLimited.message);
+    renderOrder({ order: () => Promise.reject(limited) });
+
+    expect(await screen.findByText(supplierPortalErrors.rateLimited.message)).toBeInTheDocument();
   });
 
   it('#1816 TC1 has no axe violations', async () => {
