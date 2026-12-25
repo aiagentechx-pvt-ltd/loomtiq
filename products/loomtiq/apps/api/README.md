@@ -72,7 +72,7 @@ The API does not start when an entry is empty (a comma at the end counts); when 
 
 A topic file is `<module>/<topic>.json` in a pack, and its schema is in the module's `…PackTopics`. When a module gets its first topic, add the module to `topicsByModule` in `src/modules/edition-topics.ts` and to `moduleEntries` in `tools/packs/check-packs.mjs`.
 
-`src/modules/item-definitions.ts` reads the item attributes and classes in `master-data/`, for the saves and for the screens (`ModulePorts.itemDefinitions`); #1465 passes them on. The start also stops when a class requires an attribute the pack does not define, or when one of their words is not in `i18n/en.json`. A pack without the files has neither.
+`src/modules/item-definitions.ts` reads the item attributes and classes in `master-data/`, for the saves and for the screens (`ModulePorts.itemDefinitions`), and `src/app.module.ts` gives them to the item routes of `@loomtiq/master-data`. The start also stops when a class requires an attribute the pack does not define, or when one of their words is not in `i18n/en.json`. A pack without the files has neither.
 
 **Changing the industry of a deployment that holds stock is not supported.** The stock carries the old pack's attribute codes and unit types.
 

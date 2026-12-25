@@ -135,23 +135,25 @@ describe('unit lookup', () => {
     expect(guarded.touched()).toBe(false);
   });
 
-  it('REF-T02 TC1 gives each unit its standard code and decimals from one query', async () => {
+  it('REF-T02 TC1 #1465 TC8 gives each unit its id, standard code and decimals from one query', async () => {
     const user = userOf(0);
     const result = await inTenant(user, async (tx) => {
-      await addUnitOnStandard(tx, user, { code: 'PCS', standardCode: 'H87' });
-      await addUnitOnStandard(tx, user, { code: 'MTR', standardCode: 'MTR' });
+      const pieceId = await addUnitOnStandard(tx, user, { code: 'PCS', standardCode: 'H87' });
+      const metreId = await addUnitOnStandard(tx, user, { code: 'MTR', standardCode: 'MTR' });
       const counting = countingSelects(tx);
       const found = await readUnitsByCodes(counting.db, ['PCS', 'MTR']);
-      return { selects: counting.selects(), found };
+      return { selects: counting.selects(), found, pieceId, metreId };
     });
     expect(result.selects).toBe(1);
     expect(result.found.get('PCS')).toEqual({
+      id: result.pieceId,
       code: 'PCS',
       standardCode: 'H87',
       decimals: 0,
       active: true,
     });
     expect(result.found.get('MTR')).toEqual({
+      id: result.metreId,
       code: 'MTR',
       standardCode: 'MTR',
       decimals: 6,
@@ -174,13 +176,14 @@ describe('unit lookup', () => {
 
   it('REF-T02 TC3 marks a retired unit inactive and finds a unit by a code in another case', async () => {
     const user = userOf(0);
-    const found = await inTenant(user, async (tx) => {
-      await addUnitOnStandard(tx, user, { code: 'MTR', standardCode: 'MTR' });
+    const { found, metreId } = await inTenant(user, async (tx) => {
+      const metreId = await addUnitOnStandard(tx, user, { code: 'MTR', standardCode: 'MTR' });
       const retired = await addUnitOnStandard(tx, user, { code: 'OLD', standardCode: 'H87' });
       await tx.update(unitOfMeasure).set({ active: false }).where(eq(unitOfMeasure.id, retired));
-      return readUnitsByCodes(tx, ['mtr', 'OLD']);
+      return { found: await readUnitsByCodes(tx, ['mtr', 'OLD']), metreId };
     });
     expect(found.get('mtr')).toEqual({
+      id: metreId,
       code: 'MTR',
       standardCode: 'MTR',
       decimals: 6,
