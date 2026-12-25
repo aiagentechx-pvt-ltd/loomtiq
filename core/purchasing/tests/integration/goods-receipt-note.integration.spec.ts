@@ -12,6 +12,7 @@ import {
   HOST_BUSINESS_DATE,
   optionsFor,
   readerFor,
+  type Home,
 } from './command-fixture';
 import { FakeInventory } from './fake-inventory';
 import { draftBody, placeOrder, type Parties } from './receiving-fixture';
@@ -25,7 +26,7 @@ const parties: Parties = {
 const NOTE = 'Two cartons were wet on the outside.';
 
 /** A person of another tenant, at a branch of their own. */
-function stranger(): ReturnType<typeof home> {
+function stranger(): Home {
   const tenant = database.fixture.tenants[1];
   const company = tenant?.companies[0];
   const branch = tenant?.branches.find((candidate) => candidate.companyId === company?.id);
@@ -44,18 +45,18 @@ async function saveDraft(body: object, at = home()) {
   return saved.data;
 }
 
-/** Saves a new draft, and gives a second save of it, at the version the client has read. */
+/** Saves a new draft; `resaveBody` is the body of a later save of it, at the version the client has read. */
 async function savedWith(header: { note?: string | null }) {
   const unchanged = draftBody(parties, await placeOrder(directory, parties));
   const { goodsReceiptId } = await saveDraft({ ...unchanged, ...header });
-  const again = (change: { note?: string | null }, expectedVersion = 1) => ({
+  const resaveBody = (change: { note?: string | null; expectedVersion?: number }) => ({
     ...unchanged,
+    expectedVersion: 1,
     ...change,
     commandId: uuidv7(),
     goodsReceiptId,
-    expectedVersion,
   });
-  return { goodsReceiptId, again };
+  return { goodsReceiptId, resaveBody };
 }
 
 async function noteOf(goodsReceiptId: string) {
@@ -96,35 +97,40 @@ describe('the note of a goods receipt', () => {
     expect(await auditedValues(home().user, goodsReceiptId, 'note')).toEqual([NOTE]);
   });
 
-  it('#1743 TC1 changes the note, and clears it with an empty one', async () => {
-    const { goodsReceiptId, again } = await savedWith({ note: NOTE });
+  it('#1743 TC1 replaces the note with the one a later save carries', async () => {
+    const { goodsReceiptId, resaveBody } = await savedWith({ note: NOTE });
 
-    await saveDraft(again({ note: 'All dry.' }));
+    await saveDraft(resaveBody({ note: 'All dry.' }));
+
     expect(await noteOf(goodsReceiptId)).toBe('All dry.');
+    expect(await auditedValues(home().user, goodsReceiptId, 'note')).toEqual([NOTE, 'All dry.']);
+  });
 
-    await saveDraft(again({ note: '' }, 2));
+  it('#1743 TC1 clears the note when a later save sends an empty one', async () => {
+    const { goodsReceiptId, resaveBody } = await savedWith({ note: NOTE });
+
+    await saveDraft(resaveBody({ note: '' }));
+
     expect(await noteOf(goodsReceiptId)).toBeNull();
-    expect(await auditedValues(home().user, goodsReceiptId, 'note')).toEqual([
-      NOTE,
-      'All dry.',
-      null,
-    ]);
+    expect(await auditedValues(home().user, goodsReceiptId, 'note')).toEqual([NOTE, null]);
   });
 
   it('#1743 TC1 keeps the note when a client that does not know it saves again', async () => {
-    const { goodsReceiptId, again } = await savedWith({ note: NOTE });
+    const { goodsReceiptId, resaveBody } = await savedWith({ note: NOTE });
 
-    await saveDraft(again({}));
+    await saveDraft(resaveBody({}));
 
     expect(await noteOf(goodsReceiptId)).toBe(NOTE);
     expect(await auditedValues(home().user, goodsReceiptId, 'note')).toEqual([NOTE]);
   });
 
-  it('#1743 TC2 keeps the note after confirm', async () => {
-    const { goodsReceiptId, again } = await savedWith({ note: NOTE });
+  it('#1743 TC2 refuses to change the note of a confirmed receipt', async () => {
+    const { goodsReceiptId, resaveBody } = await savedWith({ note: NOTE });
     await confirm(goodsReceiptId, new FakeInventory());
 
-    await expect(saveDraft(again({ note: 'Changed later.' }, 2))).rejects.toMatchObject({
+    await expect(
+      saveDraft(resaveBody({ note: 'Changed later.', expectedVersion: 2 })),
+    ).rejects.toMatchObject({
       fields: [{ message: 'The goods receipt is already confirmed.' }],
     });
 
@@ -132,12 +138,14 @@ describe('the note of a goods receipt', () => {
   });
 
   it('#1743 TC3 isolates the note by tenant', async () => {
-    const { goodsReceiptId, again } = await savedWith({ note: NOTE });
+    const { goodsReceiptId, resaveBody } = await savedWith({ note: NOTE });
 
     await expect(
       readGoodsReceipt(readerFor(stranger().user, directory), goodsReceiptId),
     ).rejects.toThrow(/not found/);
-    await expect(saveDraft(again({ note: 'Not mine.' }), stranger())).rejects.toThrow(/not found/);
+    await expect(saveDraft(resaveBody({ note: 'Not mine.' }), stranger())).rejects.toThrow(
+      /not found/,
+    );
 
     expect(await noteOf(goodsReceiptId)).toBe(NOTE);
   });
