@@ -1775,6 +1775,7 @@ export {
   dispenseResultSchema,
   finishLineCommandSchema,
   orderLineResultSchema,
+  orderReversalReasons,
   productionFloorErrors,
   productionFloorPaths,
   reportOutputCommandSchema,
