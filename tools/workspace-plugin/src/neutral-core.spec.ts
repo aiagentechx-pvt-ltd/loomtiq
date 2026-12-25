@@ -6,10 +6,12 @@ const workspaceRoot = join(__dirname, '../../..');
 const sharedTiers = ['core', 'platform'];
 
 /**
- * Rule 8 in AGENTS.md: shared code names no industry. These are the words of the paints edition.
- * "paints" is also the rendering verb ("paints the row"), so it counts only where no object follows.
+ * Rule 8 in AGENTS.md: shared code names no industry. These are the words of the paints edition;
+ * `platform/ui/src/neutral-words.spec.ts` and `core/production/tests/module-boundary.spec.ts` keep
+ * lists for their own folders. "paints" is also the rendering verb ("paints the row"), so it counts
+ * only where no object follows.
  */
-const industryWords =
+const paintsWords =
   /\b(coatings?|pigments?|resins?|solvents?|tinting|paints(?! (a|an|the|its|one|in)\b))\b/i;
 
 /** Files that must name a listed word, each with its reason. */
@@ -20,15 +22,21 @@ const allowedFiles = new Map([
   ],
 ]);
 
-const generatedFolders = new Set(['node_modules', 'dist', 'coverage', 'migrations', '.nx']);
+/** Built files, and migrations: a merged one is never edited (rule 7), so a word in it cannot be fixed. */
+const skippedFolders = new Set(['node_modules', 'dist', 'coverage', 'migrations', '.nx']);
 const textFile = /\.(tsx?|mjs|cjs|js|json|css|html|sql|md)$/;
 
 function textFilesIn(folder: string): string[] {
   return readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
     const path = join(folder, entry.name);
-    if (entry.isDirectory()) return generatedFolders.has(entry.name) ? [] : textFilesIn(path);
+    if (entry.isDirectory()) return skippedFolders.has(entry.name) ? [] : textFilesIn(path);
     return textFile.test(entry.name) ? [path] : [];
   });
+}
+
+/** `solventPercent` and `solvent_percent` as separate words. */
+function splitIdentifiers(line: string): string {
+  return line.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replaceAll('_', ' ');
 }
 
 function hitsInFile(root: string, path: string): string[] {
@@ -37,19 +45,19 @@ function hitsInFile(root: string, path: string): string[] {
   return readFileSync(path, 'utf8')
     .split('\n')
     .flatMap((line, index) => {
-      const word = line.match(industryWords)?.[0];
+      const word = splitIdentifiers(line).match(paintsWords)?.[0];
       return word ? [`${shortPath}:${index + 1} uses "${word}"`] : [];
     });
 }
 
-/** Every use of an industry word in the shared tiers below `root`. */
-function industryWordHits(root: string): string[] {
+/** Every use of a word of the paints edition in the shared tiers below `root`. */
+function paintsWordHits(root: string): string[] {
   return sharedTiers
     .flatMap((tier) => textFilesIn(join(root, tier)))
     .flatMap((path) => hitsInFile(root, path));
 }
 
-describe('shared code names no industry', () => {
+describe('shared code uses no word of the paints edition', () => {
   let plantedRoot: string;
 
   function plant(shortPath: string, text: string): void {
@@ -67,19 +75,19 @@ describe('shared code names no industry', () => {
     rmSync(plantedRoot, { recursive: true });
   });
 
-  it('#1538 TC1 finds no industry word in core or platform', () => {
-    expect(industryWordHits(workspaceRoot)).toEqual([]);
+  it('#1538 TC1 finds no such word in core or platform', () => {
+    expect(paintsWordHits(workspaceRoot)).toEqual([]);
   });
 
   it('#1538 TC1 leaves the rendering verb alone', () => {
     plant('platform/ui/row.ts', '// The kit paints the row before the first paint.\n');
-    expect(industryWordHits(plantedRoot)).toEqual([]);
+    expect(paintsWordHits(plantedRoot)).toEqual([]);
   });
 
-  it('#1538 TC2 names the file, line and word of a planted industry word', () => {
+  it('#1538 TC2 names the file, line and word where one is planted', () => {
     plant('core/stock/sample.ts', "export const names = [\n  'Resin A',\n];\n");
     plant('platform/units/units.md', 'Units for paints and food.\n');
-    expect(industryWordHits(plantedRoot)).toEqual([
+    expect(paintsWordHits(plantedRoot)).toEqual([
       'core/stock/sample.ts:2 uses "Resin"',
       'platform/units/units.md:1 uses "paints"',
     ]);
@@ -88,14 +96,15 @@ describe('shared code names no industry', () => {
   it('#1538 TC2 skips migrations and built files', () => {
     plant('core/stock/infra/migrations/0001.sql', '-- resin\n');
     plant('core/stock/dist/index.js', '// resin\n');
-    expect(industryWordHits(plantedRoot)).toEqual([]);
+    expect(paintsWordHits(plantedRoot)).toEqual([]);
   });
 
-  it.each([...allowedFiles])(
-    '#1538 TC3 allows %s with a reason, and it still needs it',
-    (path, reason) => {
-      expect(reason).not.toBe('');
-      expect(readFileSync(join(workspaceRoot, path), 'utf8')).toMatch(industryWords);
-    },
-  );
+  it('#1538 TC2 finds a word inside an identifier, and none across two words of one', () => {
+    plant('core/stock/lot.ts', 'const solventPercent = row.resin_lot;\nconst expiresIn = 1;\n');
+    expect(paintsWordHits(plantedRoot)).toEqual(['core/stock/lot.ts:1 uses "solvent"']);
+  });
+
+  it.each([...allowedFiles.keys()])('#1538 TC3 still needs the exception for %s', (path) => {
+    expect(readFileSync(join(workspaceRoot, path), 'utf8')).toMatch(paintsWords);
+  });
 });
