@@ -123,7 +123,10 @@ function assertWithinLineLimit(lineCount: number): void {
   }
 }
 
-/** The lot of a line of an item tracked by lot. A receipt states only its code. */
+/**
+ * The lot of a line of an item tracked by lot. Only the code is stated: the supplier may not be the
+ * lot's origin, and a stated origin or date must agree with the lot already stored.
+ */
 function lotOfTrackedLine(entry: AcceptedLine, lineIndex: number): LotInput {
   const { lotCode, lineNumber } = entry.line;
   if (lotCode === null) {

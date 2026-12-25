@@ -116,7 +116,7 @@ export interface PurchasingPorts {
     expectedReceiptIds: readonly string[],
   ) => Promise<ReadonlyMap<string, GateArrival>>;
   /**
-   * For each item id asked, whether its stock is kept by lot. Inventory refuses a tracked item
+   * For each item id asked, whether it is tracked by lot. Inventory refuses a tracked item
    * without a lot and any other item with one, so it is required: a host cannot leave it out unnoticed.
    */
   readonly itemsTrackedByLot: (

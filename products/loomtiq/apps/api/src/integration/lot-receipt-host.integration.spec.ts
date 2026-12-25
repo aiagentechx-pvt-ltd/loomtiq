@@ -76,6 +76,24 @@ describe('#1407 a goods receipt of an item tracked by lot through the host', () 
     });
   }
 
+  /** One confirm: sent twice it is the same command, and a refusal can be read from its answer. */
+  function confirmRequestOf(
+    shift: InspectionShift,
+    draft: { goodsReceiptId: string; version: number },
+  ) {
+    return {
+      method: 'POST' as const,
+      path: `${RECEIPTS_PATH}/${draft.goodsReceiptId}/confirm`,
+      bearer: shift.clerk,
+      body: {
+        commandId: uuidv7(),
+        businessDate: shift.seeded.businessDate,
+        goodsReceiptId: draft.goodsReceiptId,
+        expectedVersion: draft.version,
+      },
+    };
+  }
+
   async function receiveThread(shift: InspectionShift, lotCode: string | null): Promise<string> {
     const draft = await draftOf(shift, [{ itemCode: THREAD_CODE, lotCode }]);
     await confirmReceipt(shift, shift.clerk, draft);
@@ -177,17 +195,7 @@ describe('#1407 a goods receipt of an item tracked by lot through the host', () 
       { itemCode: THREAD_CODE, lotCode: null },
     ]);
 
-    const answer = await attempt(shift, {
-      method: 'POST',
-      path: `${RECEIPTS_PATH}/${draft.goodsReceiptId}/confirm`,
-      bearer: shift.clerk,
-      body: {
-        commandId: uuidv7(),
-        businessDate: shift.seeded.businessDate,
-        goodsReceiptId: draft.goodsReceiptId,
-        expectedVersion: draft.version,
-      },
-    });
+    const answer = await attempt(shift, confirmRequestOf(shift, draft));
 
     expect(answer.status).toBe(422);
     expect(answer.body.code).toBe(trackingErrors.lotRequired.code);
@@ -250,17 +258,7 @@ describe('#1407 a goods receipt of an item tracked by lot through the host', () 
     const shift = await startShift();
     await trackThreadByLot(shift);
     const draft = await draftOf(shift, [{ itemCode: THREAD_CODE, lotCode: LOT_CODE }]);
-    const confirm = {
-      method: 'POST' as const,
-      path: `${RECEIPTS_PATH}/${draft.goodsReceiptId}/confirm`,
-      bearer: shift.clerk,
-      body: {
-        commandId: uuidv7(),
-        businessDate: shift.seeded.businessDate,
-        goodsReceiptId: draft.goodsReceiptId,
-        expectedVersion: draft.version,
-      },
-    };
+    const confirm = confirmRequestOf(shift, draft);
 
     const first = await step(shift, confirm);
     const second = await step(shift, confirm);

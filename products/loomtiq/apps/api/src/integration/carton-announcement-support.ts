@@ -81,7 +81,7 @@ async function voidSeededAnnouncement(step: Step, shift: InspectionShift) {
   return { supplierId: seeded.supplier.id, threadLine };
 }
 
-async function keepInUnits(
+async function trackThreadCartons(
   step: Step,
   shift: InspectionShift,
   item: { itemId: string; lotTracked: boolean },
@@ -92,7 +92,8 @@ async function keepInUnits(
     bearer: shift.owner,
     body: {
       commandId: uuidv7(),
-      ...item,
+      itemId: item.itemId,
+      lotTracked: item.lotTracked,
       expiryRequired: false,
       handlingUnitTracked: true,
     },
@@ -110,7 +111,7 @@ export async function announceThreadCartons(
 ): Promise<AnnouncedReceipt> {
   const { supplierId, threadLine } = await voidSeededAnnouncement(step, shift);
   if (cartons.keptInUnits) {
-    await keepInUnits(step, shift, {
+    await trackThreadCartons(step, shift, {
       itemId: threadLine.item.id,
       lotTracked: cartons.lotCode !== undefined,
     });
