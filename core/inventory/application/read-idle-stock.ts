@@ -11,7 +11,11 @@ import { WriteError, WriteErrorCode, writeErrorMessage } from '@loomtiq/write';
 import { daysSince } from '../domain/stock-age';
 import { findItemCopies, findItemVariantCopies } from '../infra/item-copy-repository';
 import { findLots } from '../infra/lot-repository';
-import { countIdleStock, findIdleStockLines } from '../infra/stock-age-queries';
+import {
+  countIdleStock,
+  findIdleStockLines,
+  findPlacesOutsideWarehouse,
+} from '../infra/stock-age-queries';
 import { presentIds } from './present-ids';
 import { quantityIn, unitCodesOf } from './read-quantities';
 import {
@@ -42,7 +46,7 @@ function idleDaysOf(asked: number | undefined, choices: readonly number[]): numb
 
 type IdleStockLineRow = Awaited<ReturnType<typeof findIdleStockLines>>[number];
 
-function required<Found>(found: ReadonlyMap<string, Found>, id: string, subject: string): Found {
+function requireRow<Found>(found: ReadonlyMap<string, Found>, id: string, subject: string): Found {
   const row = found.get(id);
   if (row === undefined) {
     throw new Error(`Idle stock names ${subject} ${id}, which is not stored.`);
@@ -66,13 +70,13 @@ async function namedLines(
   const lots = await findLots(tx, presentIds(rows.map(({ lotId }) => lotId)));
   const codes = await unitCodesOf(tx, ports, [...items.values()]);
   return rows.map(({ itemId, variantId, lotId, onHand, ...line }) => {
-    const item = required(items, itemId, 'item');
-    const variant = variantId === null ? null : required(variants, variantId, 'variant');
+    const item = requireRow(items, itemId, 'item');
+    const variant = variantId === null ? null : requireRow(variants, variantId, 'variant');
     return {
       ...line,
       item: { id: item.id, code: item.code, name: item.name },
       variant: variant && { id: variant.id, code: variant.code, label: variant.label },
-      lotCode: lotId === null ? null : required(lots, lotId, 'lot').code,
+      lotCode: lotId === null ? null : requireRow(lots, lotId, 'lot').code,
       quantity: quantityIn(codes, item.baseUnitId, onHand),
       idleDays: daysSince(line.lastMovedOn, businessDate),
     };
@@ -87,12 +91,16 @@ export function readIdleStock(
 ): Promise<IdleStock> {
   const dayChoices = ports.stockHealth?.().idleDayChoices ?? [];
   const days = idleDaysOf(parseQuery(idleStockQuerySchema, query).days, dayChoices);
-  const lastMovedBy = days === null ? null : addDaysToBusinessDate(businessDate, -days);
+  const lastMovedOnOrBefore = days === null ? null : addDaysToBusinessDate(businessDate, -days);
   return readInScope(reader, async (tx) => {
-    const counts = await countIdleStock(tx, { branchId, lastMovedBy });
-    const rows = await findIdleStockLines(tx, {
+    const idle = {
       branchId,
-      lastMovedBy,
+      places: await findPlacesOutsideWarehouse(tx, branchId),
+      lastMovedOnOrBefore,
+    };
+    const counts = await countIdleStock(tx, idle);
+    const rows = await findIdleStockLines(tx, {
+      ...idle,
       limit: stockHealthLimits.idleLinesMax,
     });
     return idleStockSchema.parse({

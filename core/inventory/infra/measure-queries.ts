@@ -36,6 +36,20 @@ const awaitsPutAway = and(
 const countWhere = (condition: SQL | undefined) =>
   sql<number>`(count(*) filter (where ${condition}))::int`.mapWith(Number);
 
+/** What the branch has in stock of each item, at the same places as its stock lines. */
+export async function sumStockByItem(tx: AppDatabase, branchId: string) {
+  return tx
+    .select({ itemId: stockKey.itemId, onHand: sql<string>`sum(${balance.qtyBase})::text` })
+    .from(stockKey)
+    .innerJoin(balance, isBalanceOfKey)
+    .innerJoin(location, isPlaceOfKey)
+    .where(
+      and(eq(stockKey.branchId, branchId), inArray(location.locationType, stockLinePlaceTypes)),
+    )
+    .groupBy(stockKey.itemId)
+    .having(sql`sum(${balance.qtyBase}) > 0`);
+}
+
 /** One row per stock key of the branch with on-hand above zero, outside production. */
 function stockLines(tx: AppDatabase, branchId: string) {
   return tx
