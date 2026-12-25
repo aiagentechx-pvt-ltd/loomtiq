@@ -9,7 +9,7 @@ import {
   type NewOrder,
   type NewOrderLine,
 } from './order-fixture';
-import { database, home } from './recipe-fixture';
+import { database, home, otherTenant } from './recipe-fixture';
 
 const UNIQUE_VIOLATION = '23505';
 const CHECK_VIOLATION = '23514';
@@ -67,13 +67,15 @@ describe('production order tables', () => {
   const asPlanner = <Result>(run: (tx: AppDatabase) => Promise<Result>) =>
     asUser(database, home().users.corporate, run);
 
-  it('#1490 TC3 keeps drafts without a number, and refuses a number twice', async () => {
+  it('#1490 TC3 keeps drafts without a number, and a number once per tenant', async () => {
     const numbered = { status: 'released', number: 'ORD-1' };
     await asPlanner(async (tx) => {
       await insertOrder(tx, home());
       await insertOrder(tx, home());
       await insertOrder(tx, home(), numbered);
     });
+    const other = otherTenant();
+    await asUser(database, other.users.corporate, (tx) => insertOrder(tx, other, numbered));
     await expectPostgres(UNIQUE_VIOLATION, () =>
       asPlanner((tx) => insertOrder(tx, home(), numbered)),
     );
@@ -105,7 +107,7 @@ describe('production order tables', () => {
     );
   });
 
-  it('#1490 TC5 reads the figures of a line back exactly, before and after it is finished', async () => {
+  it('#1490 TC5 reads the figures of a line back exactly, and its finish', async () => {
     const finish = {
       finishedAt: new Date('2026-12-26T08:00:00Z'),
       finishedById: uuidv7(),
@@ -127,14 +129,14 @@ describe('production order tables', () => {
       return { open, finished };
     });
 
-    expect(stored.open).toMatchObject({
+    const figures = {
       exactValue: '333.12345678901234',
       roundedValue: '333.124000',
       residueValue: '-0.00000000000001',
       underPercent: '1.000000',
-      finishedAt: null,
-    });
-    expect(stored.finished).toMatchObject(finish);
+    };
+    expect(stored.open).toMatchObject({ ...figures, finishedAt: null });
+    expect(stored.finished).toMatchObject({ ...figures, ...finish });
   });
 
   const link = { linkAttributeKey: 'density', linkRule: 'multiply' };
@@ -155,7 +157,7 @@ describe('production order tables', () => {
     ['a link attribute without a rule', { linkAttributeKey: 'density', roundedValue: null }],
     ['a linked line with a base quantity', link],
     ['a line without a base quantity or a link', { roundedValue: null }],
-    ['a rounding difference without its unit', { residueValue: '0.1' }],
+    ['a residue without its unit', { residueValue: '0.1' }],
     ['a finish without who finished it', { finishedAt: new Date('2026-12-26T08:00:00Z') }],
     ['an exact figure of zero', { exactValue: '0' }],
   ])('#1490 TC5 refuses %s', async (_name, line) => {
@@ -166,12 +168,21 @@ describe('production order tables', () => {
     );
   });
 
+  it('#1490 refuses a second line with a residue on an order', async () => {
+    const residue = { residueValue: '0.001', residueUnit: 'KGM' };
+    const orderId = await asPlanner(async (tx) => {
+      const id = await insertOrder(tx, home());
+      await insertOrderLine(tx, home(), { orderId: id, ...residue });
+      return id;
+    });
+    await expectPostgres(UNIQUE_VIOLATION, () =>
+      asPlanner((tx) => insertOrderLine(tx, home(), { orderId, lineNumber: 2, ...residue })),
+    );
+  });
+
   it('#1490 TC6 refuses a line of an order of another tenant', async () => {
     const orderId = await asPlanner((tx) => insertOrder(tx, home()));
-    const other = database.fixture.tenants[1];
-    if (!other) {
-      throw new Error('the fixture needs two tenants');
-    }
+    const other = otherTenant();
     await expectPostgres(FOREIGN_KEY_VIOLATION, () =>
       asUser(database, other.users.corporate, (tx) => insertOrderLine(tx, other, { orderId })),
     );

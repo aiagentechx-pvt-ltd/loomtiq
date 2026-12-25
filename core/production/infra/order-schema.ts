@@ -10,6 +10,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { inventoryCommandLimits } from '@loomtiq/contracts';
@@ -23,7 +24,8 @@ import { production, recipeVersion } from './schema';
 
 /**
  * A scaled figure before it is rounded, as an exact decimal string. A percentage of a quantity has
- * up to 14 decimals: six of each, and two of the division by 100.
+ * up to 14 decimals: six of each, and two of the division by 100. A quantity divided by its base
+ * batch may never end, and is cut here.
  */
 const exactFigureColumn = (name: string) =>
   numeric(name, { precision: 28, scale: 14, mode: 'string' });
@@ -81,7 +83,8 @@ export const productionOrder = production.table(
 
 /**
  * A material of a released order: its own copy of a recipe line, scaled, or an extra line beyond the
- * recipe. A later recipe version never changes it. Only the finish is written afterwards.
+ * recipe. A later recipe version never changes it, and only the finish is written afterwards. The
+ * database does not enforce that: the order repository will (#1500).
  */
 export const productionOrderLine = production.table(
   'production_order_line',
@@ -91,7 +94,7 @@ export const productionOrderLine = production.table(
     ...branchScopeColumns(),
     orderId: uuid('order_id').notNull(),
     lineNumber: integer('line_number').notNull(),
-    /** The packed output whose own recipe the line comes from. */
+    /** The packed output whose own recipe the line comes from. Its row comes with #1491. */
     packedOutputNumber: integer('packed_output_number'),
     itemId: uuid('item_id').notNull(),
     variantId: uuid('variant_id'),
@@ -99,15 +102,16 @@ export const productionOrderLine = production.table(
     /** Beyond the recipe, with a code from the pack's reasons. */
     isExtra: boolean('is_extra').notNull().default(false),
     extraReasonCode: text('extra_reason_code'),
+    /** Before rounding, in the unit the recipe states the line in; by percentage, that of the order. */
     exactValue: exactFigureColumn('exact_value').notNull(),
     exactUnit: text('exact_unit').notNull(),
-    /** In the base unit, with the rounding difference if the line takes it. Null on a linked line. */
+    /** In the base unit, with the residue if the line takes it. Null on a linked line. */
     roundedValue: quantityColumn('rounded_value'),
     baseUnit: text('base_unit').notNull(),
-    /** The rounding difference this line takes, below zero when it gives some up. Null on every other line. */
+    /** What this line takes, in the unit of the order; below zero when it gives some up. One line has it. */
     residueValue: exactFigureColumn('residue_value'),
     residueUnit: text('residue_unit'),
-    /** The limits of the recipe line, in percent of the rounded quantity. */
+    /** The limits of the recipe line, in percent of the rounded quantity. A linked line is not judged. */
     underPercent: quantityColumn('under_percent').notNull(),
     overPercent: quantityColumn('over_percent').notNull(),
     /** On a linked line: the lot attribute that links the two units, by its code in inventory. */
@@ -118,12 +122,16 @@ export const productionOrderLine = production.table(
     finishedByName: text('finished_by_name'),
   },
   (table) => [
-    unique('production_order_line_tenant_branch_id_uk').on(
+    unique('production_order_line_order_id_uk').on(
       table.tenantId,
       table.branchId,
+      table.orderId,
       table.id,
     ),
     unique('production_order_line_number_uk').on(table.tenantId, table.orderId, table.lineNumber),
+    uniqueIndex('production_order_line_residue_uidx')
+      .on(table.tenantId, table.orderId)
+      .where(sql`${table.residueValue} is not null`),
     foreignKey({
       name: 'production_order_line_order_fk',
       columns: [table.tenantId, table.branchId, table.orderId],
@@ -152,7 +160,11 @@ export const productionOrderLine = production.table(
     ),
     check(
       'production_order_line_link_chk',
-      sql`(${table.linkAttributeKey} is null) = (${table.linkRule} is null) and (${table.linkAttributeKey} is null) = (${table.roundedValue} is not null)`,
+      sql`(${table.linkAttributeKey} is null) = (${table.linkRule} is null)`,
+    ),
+    check(
+      'production_order_line_linked_chk',
+      sql`(${table.linkAttributeKey} is not null) = (${table.roundedValue} is null)`,
     ),
     check('production_order_line_link_attribute_key_chk', isCode(sql`${table.linkAttributeKey}`)),
     check('production_order_line_link_rule_chk', inList(sql`${table.linkRule}`, linkRules)),

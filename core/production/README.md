@@ -20,7 +20,7 @@ Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The modu
 | Link          | The lot attribute (inventory's attribute code) that converts a line's unit to base units, and whether to multiply or divide by it. For comparison only. |
 | Extra line    | An order line beyond the recipe, with a reason from the pack.                                                                                           |
 | Linked line   | A line whose unit only a lot attribute links to the item's base unit, so the order has no base quantity for it.                                         |
-| Residue       | What rounding left over when a recipe by percentage was scaled. One line takes it.                                                                      |
+| Residue       | What rounding left over when a recipe by percentage was scaled. One line takes it: the balance line, or else the largest.                               |
 | Packed output | Pieces of another item, filled from the order's main output by that item's own recipe.                                                                  |
 | Order         | This much of one item, made from one recipe version, with a status of its own.                                                                          |
 | Dispensing    | Taking a weighed or counted quantity from a lot at the production place and consuming it against an order line.                                         |
@@ -41,7 +41,7 @@ Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The modu
 | `production_order`      | How much of one item is made, where, by when and from which recipe version                             |
 | `production_order_line` | The order's own copy of a recipe line, scaled: exact and rounded, with its limits, and who finished it |
 
-Recipes belong to the tenant, orders to a branch. A draft's lines and outputs may be rewritten, so the recipe tables are not append-only: the recipe repository will refuse a change to a published or retired version (#1495). The database does not.
+Recipes belong to the tenant, orders to a branch. A draft's lines and outputs may be rewritten, so the recipe tables are not append-only: the recipe repository will refuse a change to a published or retired version (#1495), and the order repository one to a released order's lines, except their finish (#1500). The database does not.
 
 ## Permissions
 

@@ -56,7 +56,7 @@ CREATE TABLE "production"."production_order_line" (
 	"finished_at" timestamp with time zone,
 	"finished_by_id" uuid,
 	"finished_by_name" text,
-	CONSTRAINT "production_order_line_tenant_branch_id_uk" UNIQUE("tenant_id","branch_id","id"),
+	CONSTRAINT "production_order_line_order_id_uk" UNIQUE("tenant_id","branch_id","order_id","id"),
 	CONSTRAINT "production_order_line_number_uk" UNIQUE("tenant_id","order_id","line_number"),
 	CONSTRAINT "production_order_line_number_chk" CHECK ("production"."production_order_line"."line_number" >= 1),
 	CONSTRAINT "production_order_line_packed_output_chk" CHECK ("production"."production_order_line"."packed_output_number" >= 1),
@@ -70,7 +70,8 @@ CREATE TABLE "production"."production_order_line" (
 	CONSTRAINT "production_order_line_residue_chk" CHECK (("production"."production_order_line"."residue_value" is null) = ("production"."production_order_line"."residue_unit" is null)),
 	CONSTRAINT "production_order_line_residue_unit_chk" CHECK ("production"."production_order_line"."residue_unit" ~ '^[A-Za-z0-9]{1,10}$'),
 	CONSTRAINT "production_order_line_tolerance_chk" CHECK ("production"."production_order_line"."under_percent" between 0 and 100 and "production"."production_order_line"."over_percent" >= 0),
-	CONSTRAINT "production_order_line_link_chk" CHECK (("production"."production_order_line"."link_attribute_key" is null) = ("production"."production_order_line"."link_rule" is null) and ("production"."production_order_line"."link_attribute_key" is null) = ("production"."production_order_line"."rounded_value" is not null)),
+	CONSTRAINT "production_order_line_link_chk" CHECK (("production"."production_order_line"."link_attribute_key" is null) = ("production"."production_order_line"."link_rule" is null)),
+	CONSTRAINT "production_order_line_linked_chk" CHECK (("production"."production_order_line"."link_attribute_key" is not null) = ("production"."production_order_line"."rounded_value" is null)),
 	CONSTRAINT "production_order_line_link_attribute_key_chk" CHECK ("production"."production_order_line"."link_attribute_key" ~ '^[a-z0-9_]{1,40}$'),
 	CONSTRAINT "production_order_line_link_rule_chk" CHECK ("production"."production_order_line"."link_rule" in ('multiply', 'divide')),
 	CONSTRAINT "production_order_line_finished_chk" CHECK (("production"."production_order_line"."finished_at" is null) = ("production"."production_order_line"."finished_by_id" is null) and ("production"."production_order_line"."finished_at" is null) = ("production"."production_order_line"."finished_by_name" is null))
@@ -78,4 +79,5 @@ CREATE TABLE "production"."production_order_line" (
 --> statement-breakpoint
 ALTER TABLE "production"."production_order" ADD CONSTRAINT "production_order_recipe_version_fk" FOREIGN KEY ("tenant_id","recipe_version_id") REFERENCES "production"."recipe_version"("tenant_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "production"."production_order_line" ADD CONSTRAINT "production_order_line_order_fk" FOREIGN KEY ("tenant_id","branch_id","order_id") REFERENCES "production"."production_order"("tenant_id","branch_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-CREATE INDEX "production_order_status_idx" ON "production"."production_order" USING btree ("tenant_id","branch_id","status","needed_by");
+CREATE INDEX "production_order_status_idx" ON "production"."production_order" USING btree ("tenant_id","branch_id","status","needed_by");--> statement-breakpoint
+CREATE UNIQUE INDEX "production_order_line_residue_uidx" ON "production"."production_order_line" USING btree ("tenant_id","order_id") WHERE "production"."production_order_line"."residue_value" is not null;

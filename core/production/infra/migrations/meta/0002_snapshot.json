@@ -1,5 +1,5 @@
 {
-  "id": "e7d2224c-6de7-400c-b6e8-b061e6994069",
+  "id": "41578bc3-03a8-4c61-9885-5bb26609989d",
   "prevId": "2eafa38f-99ea-4b6d-a085-fa4b10f148f7",
   "version": "7",
   "dialect": "postgresql",
@@ -1115,7 +1115,30 @@
           "notNull": false
         }
       },
-      "indexes": {},
+      "indexes": {
+        "production_order_line_residue_uidx": {
+          "name": "production_order_line_residue_uidx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "order_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"production\".\"production_order_line\".\"residue_value\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "production_order_line_order_fk": {
           "name": "production_order_line_order_fk",
@@ -1138,12 +1161,13 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "production_order_line_tenant_branch_id_uk": {
-          "name": "production_order_line_tenant_branch_id_uk",
+        "production_order_line_order_id_uk": {
+          "name": "production_order_line_order_id_uk",
           "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "branch_id",
+            "order_id",
             "id"
           ]
         },
@@ -1209,7 +1233,11 @@
         },
         "production_order_line_link_chk": {
           "name": "production_order_line_link_chk",
-          "value": "(\"production\".\"production_order_line\".\"link_attribute_key\" is null) = (\"production\".\"production_order_line\".\"link_rule\" is null) and (\"production\".\"production_order_line\".\"link_attribute_key\" is null) = (\"production\".\"production_order_line\".\"rounded_value\" is not null)"
+          "value": "(\"production\".\"production_order_line\".\"link_attribute_key\" is null) = (\"production\".\"production_order_line\".\"link_rule\" is null)"
+        },
+        "production_order_line_linked_chk": {
+          "name": "production_order_line_linked_chk",
+          "value": "(\"production\".\"production_order_line\".\"link_attribute_key\" is not null) = (\"production\".\"production_order_line\".\"rounded_value\" is null)"
         },
         "production_order_line_link_attribute_key_chk": {
           "name": "production_order_line_link_attribute_key_chk",
