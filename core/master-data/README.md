@@ -16,6 +16,8 @@ Other modules find parties and items by id (`readPartiesByIds`, `readItemsByIds`
 | variant | A form of one item (code, label, optional SKU and GTIN) |
 | attribute | A typed property of an item or a variant, such as a storage condition. The pack topic `attribute-definitions` defines each one |
 | item class | One group per item from the pack topic `item-classes`; it names the attributes its items must have |
+| subject | The item, or the one variant, that an attribute value belongs to. `subject_version` is that item's or variant's version after the save |
+| attribute value | One added row of `attribute_value` for a subject. The row with the highest `subject_version` is the current one; a `cleared` row means there is none |
 | base unit | The unit quantities of the item are stored in (`reference.unit_of_measure`) |
 | checked id | A UUID that names another module's row; the write path confirms it, there is no foreign key |
 | listener | A host-registered callback that runs inside the item write, before commit |

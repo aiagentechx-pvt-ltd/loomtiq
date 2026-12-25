@@ -36,6 +36,7 @@ describe('read variant and lot codes', () => {
           originLotCode: null,
           manufactureDate: null,
           expiryDate: null,
+          expirySource: null,
           retestDate: null,
         },
       ]);

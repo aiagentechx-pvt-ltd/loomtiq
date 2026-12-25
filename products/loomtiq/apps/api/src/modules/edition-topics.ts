@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { basename, extname, join } from 'node:path';
 import { inventoryPackTopics } from '@loomtiq/inventory';
 import { labellingPackTopics } from '@loomtiq/labelling';
+import { masterDataPackTopics } from '@loomtiq/master-data';
 import { purchasingPackTopics } from '@loomtiq/purchasing';
 import { qualityPackTopics } from '@loomtiq/quality';
 import type { z } from 'zod';
@@ -12,6 +13,7 @@ type PackTopics = Readonly<Record<string, z.ZodType>>;
 const topicsByModule: Readonly<Record<string, PackTopics>> = {
   inventory: inventoryPackTopics,
   labelling: labellingPackTopics,
+  'master-data': masterDataPackTopics,
   purchasing: purchasingPackTopics,
   quality: qualityPackTopics,
 };

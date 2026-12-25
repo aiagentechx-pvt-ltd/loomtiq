@@ -6,7 +6,7 @@
   "pack.paints.stockState.quarantine": "Quarantine",
   "pack.paints.stockState.issued": "Issued to production",
   "pack.paints.stockState.available": "Available",
-  "pack.paints.allocationPolicy.paints_default": "Oldest stock first",
+  "pack.paints.allocationPolicy.paints_default": "First expired first, then oldest stock",
   "pack.paints.attribute.solids_percent": "Solids",
   "pack.paints.attribute.flow_cup_time": "Flow cup time",
   "pack.paints.handlingUnitType.can": "Can",

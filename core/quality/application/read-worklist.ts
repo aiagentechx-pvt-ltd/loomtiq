@@ -33,7 +33,7 @@ import {
   type StoredReceiptResult,
 } from '../infra/receipt-result-repository';
 import { parseQuery } from './parse-query';
-import type { QualityPorts, StockPlace } from './ports';
+import type { ItemVariantRecord, QualityPorts, StockPlace } from './ports';
 
 /** Who reads, in which branch, and how master records are looked up. */
 export interface QualityReader {
@@ -45,6 +45,7 @@ export interface QualityReader {
     QualityPorts,
     | 'lookupItems'
     | 'lookupSuppliers'
+    | 'lookupVariants'
     | 'receivingFindings'
     | 'lookupStockPlaces'
     | 'standards'
@@ -59,28 +60,29 @@ export function inTenantScope<Result>(
   return withScopedTransaction(reader.db, reader.auth, reader.resolver, run);
 }
 
+/** What the rows of one page show beside their own record, read once for the page. */
+interface WorklistNames {
+  readonly items: ReadonlyMap<string, { code: string; name: string }>;
+  readonly suppliers: ReadonlyMap<string, { code: string; name: string }>;
+  readonly variants: ReadonlyMap<string, ItemVariantRecord>;
+  /** Undefined when the host reads no places. */
+  readonly places: ReadonlyMap<string, StockPlace> | undefined;
+  /** The keys of each request made of handling units; a request with none has no entry. */
+  readonly unitKeys: ReadonlyMap<string, readonly RequestStockKey[]>;
+  /** Units finished and in all, for each request that has an inspection. */
+  readonly progress: ReadonlyMap<string, { unitsFinished: number; unitsTotal: number }>;
+  /** The standard's code and label for each request that has an inspection. */
+  readonly standards: ReadonlyMap<string, { code: string; label: string }>;
+  readonly receiptResults: ReadonlyMap<string, StoredReceiptResult>;
+  /** When the lot result was stored, for each request that awaits its decision. */
+  readonly waitingSince: ReadonlyMap<string, Date>;
+}
+
 /**
  * One row of the worklist. The slice has no due date, tenant standard, inspector or concession,
  * so those columns are fixed; the pack standard a started request uses is `inspectionStandard`.
  */
-function worklistRowOf(
-  record: RequestRecord,
-  names: {
-    items: ReadonlyMap<string, { code: string; name: string }>;
-    suppliers: ReadonlyMap<string, { code: string; name: string }>;
-    /** Undefined when the host reads no places. */
-    places: ReadonlyMap<string, StockPlace> | undefined;
-    /** The keys of each request made of handling units; a request with none has no entry. */
-    unitKeys: ReadonlyMap<string, readonly RequestStockKey[]>;
-    /** Units finished and in all, for each request that has an inspection. */
-    progress: ReadonlyMap<string, { unitsFinished: number; unitsTotal: number }>;
-    /** The standard's code and label for each request that has an inspection. */
-    standards: ReadonlyMap<string, { code: string; label: string }>;
-    receiptResults: ReadonlyMap<string, StoredReceiptResult>;
-    /** When the lot result was stored, for each request that awaits its decision. */
-    waitingSince: ReadonlyMap<string, Date>;
-  },
-): WorklistRow {
+function worklistRowOf(record: RequestRecord, names: WorklistNames): WorklistRow {
   const item = names.items.get(record.itemId);
   const supplier = record.supplierId === null ? undefined : names.suppliers.get(record.supplierId);
   const keys = names.unitKeys.get(record.id);
@@ -100,7 +102,7 @@ function worklistRowOf(
       code: item?.code ?? record.itemId,
       name: item?.name ?? record.itemId,
     },
-    variant: null,
+    variant: variantRefOf(record, names.variants),
     supplier:
       record.supplierId === null
         ? null
@@ -127,6 +129,18 @@ function worklistRowOf(
     receiptResult: receiptResultOf(record, names.receiptResults),
     decisionWaitingSince: names.waitingSince.get(record.id)?.toISOString() ?? null,
   });
+}
+
+/** The variant's id stands in for its code and label when the host does not know it. */
+function variantRefOf(
+  { variantId }: RequestRecord,
+  variants: ReadonlyMap<string, ItemVariantRecord>,
+): WorklistRow['variant'] {
+  if (variantId === null) {
+    return null;
+  }
+  const variant = variants.get(variantId);
+  return { id: variantId, code: variant?.code ?? variantId, label: variant?.label ?? variantId };
 }
 
 function receiptResultOf(
@@ -178,6 +192,20 @@ async function standardLabelsOfRequests(
   );
 }
 
+async function variantsOfRequests(
+  tx: AppDatabase,
+  reader: QualityReader,
+  records: readonly RequestRecord[],
+): Promise<ReadonlyMap<string, ItemVariantRecord>> {
+  const variantIds = new Set(
+    records.flatMap(({ variantId }) => (variantId === null ? [] : [variantId])),
+  );
+  if (variantIds.size === 0) {
+    return new Map();
+  }
+  return (await reader.ports.lookupVariants?.(tx, [...variantIds])) ?? new Map();
+}
+
 export async function worklistRows(
   tx: AppDatabase,
   reader: QualityReader,
@@ -191,6 +219,7 @@ export async function worklistRows(
   ];
   const items = await reader.ports.lookupItems(tx, itemIds);
   const suppliers = await reader.ports.lookupSuppliers(tx, supplierIds);
+  const variants = await variantsOfRequests(tx, reader, records);
   const unitKeys = await findStockKeysOfRequests(
     tx,
     records.map((record) => record.id),
@@ -222,6 +251,7 @@ export async function worklistRows(
     worklistRowOf(record, {
       items,
       suppliers,
+      variants,
       places,
       unitKeys,
       progress,
