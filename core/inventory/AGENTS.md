@@ -2,7 +2,7 @@
 
 Work only in this module. Domain code does not import Nest, Drizzle, or another module's internals. The public surface is `index.ts`. Postgres schema `inventory` is configured in `infra/`. Add tables with a reviewed migration.
 
-`item_copy` and `item_variant_copy` are written only by `applyItemChange` (and the later backfill), never by hand. The master item tables live in `core/master-data`; do not import `@loomtiq/master-data` here.
+`item_copy` and `item_variant_copy` are written only by `applyItemChange` (and the later backfill), never by hand. The master item tables live in `core/master-data`; do not import `@loomtiq/master-data` here. `item_copy.item_class` is the pack's class code, for queries that need the class on every line; item attributes are never copied (ADR-0036 D4).
 
 Only the posting path creates stock keys. A posting creates its stock keys with one `internStockKeysInOrder` call, after every line is checked; never one line at a time (one insert and one select for all of them). The lot id on a key is a foreign key to that item's lot (`stock_key_lot_fk`). A posting takes that id from the lot row `findOrCreateLots` read or inserted, never from the command text. The handling unit id is a foreign key to that tenant's handling unit (`stock_key_handling_unit_fk`). Serial, segment and party ids on a key are checked ids until their tables and foreign keys arrive. An inbound variant must belong to the line's item (`assertInboundVariantsBelong`); otherwise the write would hit `stock_key_variant_fk`.
 
