@@ -3641,6 +3641,19 @@ export const en = {
   'purchasing.packages.weigh.label': 'Gross weight of {code}',
   'purchasing.packages.weigh.save': 'Save',
   'purchasing.packages.reason.label': 'Reason for {code}',
+  'purchasing.packageIssue.flag': 'Flag issue',
+  'purchasing.packageIssue.flagOn': 'Flag issue on {code}',
+  'purchasing.packageIssue.title': 'Flag an issue on {code}',
+  'purchasing.packageIssue.reason': 'Reason',
+  'purchasing.packageIssue.photos': 'Photos of the issue',
+  'purchasing.packageIssue.photoCount.one': '1 photo',
+  'purchasing.packageIssue.photoCount.many': '{count} photos',
+  'purchasing.packageIssue.photoLimit':
+    'A package issue holds at most {max} photos and a receipt {receiptMax}. No more can be added.',
+  'purchasing.packageIssue.notAvailable':
+    'No package issue reasons are set up, so a package cannot be flagged.',
+  'purchasing.packageIssue.savedNotShown':
+    'The issue is saved, but this page could not show it. Reload the page.',
   'purchasing.packages.confirmRefused':
     'Give a reason for each package beyond tolerance before confirming: {packages}.',
   'purchasing.history.purchaseOrder': 'Purchase order history',

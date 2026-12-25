@@ -10,6 +10,7 @@ import { PageFrame, translate, useMessages, type Crumb } from '@loomtiq/ui/shell
 import { DiscrepancyForm, type DiscrepancyDraft } from './discrepancy-form';
 import type { DocumentHistoryApi } from './document-history-api';
 import { ReceivingHistory } from './document-history-section';
+import { PackageIssueDialog } from './package-issue-dialog';
 import { PackageWeightsSection } from './package-weights-section';
 import { PhotoPicker } from './photo-picker';
 import type { PurchasingReceivingApi } from './purchasing-read-api';
@@ -170,6 +171,21 @@ function ReceivingDiscrepancyDialog(props: {
   );
 }
 
+function FlagPackageDialog(props: { api: PurchasingReceivingApi; packages: ReceivedPackagesView }) {
+  const { state, flagging } = props.packages;
+  if (state.kind !== 'ready') return null;
+  const row = state.packages.rows.find(({ packageId }) => packageId === flagging.openPackageId);
+  if (row === undefined) return null;
+  return (
+    <PackageIssueDialog
+      packageCode={row.packageCode}
+      reasons={state.issueReasons}
+      uploadPhoto={(file) => props.api.uploadPhoto(file)}
+      flagging={flagging}
+    />
+  );
+}
+
 function ReceivingColumns(props: {
   session: ReceivingSession;
   packages: ReceivedPackagesView;
@@ -260,6 +276,7 @@ function ReceivingWorkPage(
         session={session}
         reasonOptions={props.reasonOptions}
       />
+      <FlagPackageDialog api={props.api} packages={props.packages} />
     </PageFrame>
   );
 }
@@ -281,6 +298,7 @@ function ReceivingWorkspace(props: ReceivingWorkspaceProps) {
     api: props.api,
     goodsReceiptId: session.goodsReceiptId,
     confirmed: session.confirmedNumber !== null,
+    issues: session.packageIssues,
   });
   const headingRef = useHeadingFocusOnViewChange(session.reviewShown);
   const hasGateVisit = useGateVisitSeen(expected.id, waiting);

@@ -12,6 +12,8 @@ import {
   type ChipTone,
 } from '@loomtiq/ui/form';
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
+import { PackageIssueList } from './package-issue-list';
+import type { FlagPackageIssue } from './use-flag-package-issue';
 import type { WeighPackage } from './use-weigh-package';
 
 export type ReceivedPackageRow = ReceivedPackages['rows'][number];
@@ -130,6 +132,9 @@ export interface PackageWeightRowProps extends WeighProps {
   focusSignal: number;
   reasons: PackageWeightReasons['rows'];
   failure: string | null;
+  flagging: FlagPackageIssue;
+  /** The id of the line that says why no package can be flagged; undefined when one can. */
+  flagTurnedOffReasonId: string | undefined;
 }
 
 /** One declared package: its weights, the difference, the result and the reason given. */
@@ -152,6 +157,12 @@ export function PackageWeightRow(props: PackageWeightRowProps) {
       <td>
         <strong>{row.label}</strong>
         <div className="lq-qty">{row.packageCode}</div>
+        <PackageIssueList
+          row={row}
+          editable={props.editable}
+          turnedOffReasonId={props.flagTurnedOffReasonId}
+          flagging={props.flagging}
+        />
       </td>
       <td>{textOrDash(row.lotCode)}</td>
       <td className="lq-qty">{quantityText(row.quantity)}</td>
