@@ -12,15 +12,15 @@ Other modules find parties and items by id (`readPartiesByIds`, `readItemsByIds`
 
 `previewItemImport` checks a .csv or .xlsx file of new items and writes nothing. The first sheet is read, with the headers in its first row. An import never changes an existing item. At most 2,000 rows and 2 MB.
 
-| Column             | Needed | What it holds                                                                                                                                                                        |
-| ------------------ | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `code`             | yes    | The item's code. Refused when it exists, or is in an earlier row, ignoring case                                                                                                      |
-| `name`             | yes    | The item's name                                                                                                                                                                      |
-| `base_unit`        | yes    | The tenant's code of an active unit                                                                                                                                                  |
-| `base_decimals`    | yes    | A whole number, at most what the unit takes                                                                                                                                          |
-| `round_mode`       | no     | `half-up` (when empty) or `half-even`                                                                                                                                                |
-| `class`            | no     | The code of an item class of the pack                                                                                                                                                |
-| `attribute.<code>` | no     | One per pack attribute that applies to items. A decimal has a point and no grouping (`1.250`) and is in the attribute's unit; a date is `YYYY-MM-DD`; yes or no is `true` or `false` |
+| Column | Needed | What it holds |
+| --- | --- | --- |
+| `code` | yes | The item's code. Refused when it exists, or is in an earlier row, ignoring case |
+| `name` | yes | The item's name |
+| `base_unit` | yes | The tenant's code of an active unit |
+| `base_decimals` | yes | A whole number, at most what the unit takes |
+| `round_mode` | no | `half-up` (when empty) or `half-even` |
+| `class` | no | The code of an item class of the pack |
+| `attribute.<code>` | no | One per pack attribute that applies to items. A decimal has a point and no grouping (`1.250`) and is in the attribute's unit; a date is `YYYY-MM-DD`; yes or no is `true` or `false` |
 
 ## Glossary
 
