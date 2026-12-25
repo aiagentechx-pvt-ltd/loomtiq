@@ -11,7 +11,7 @@ import {
   createClientLimit,
   createSignInInfoHandler,
   WEB_APPLICATION,
-  WINDOW_SECONDS,
+  CLIENT_LIMIT_WINDOW_SECONDS,
 } from './public-sign-in.js';
 import {
   clearedRememberedCookie,
@@ -66,7 +66,7 @@ export function createHttpServer(
     }
     if (req.method === 'GET' && url.pathname === '/sign-in') {
       if (!isPageWithinLimit(req)) {
-        res.setHeader('retry-after', String(WINDOW_SECONDS));
+        res.setHeader('retry-after', String(CLIENT_LIMIT_WINDOW_SECONDS));
         sendError(res, 429, 'rate_limited');
         return;
       }

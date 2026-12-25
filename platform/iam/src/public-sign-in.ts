@@ -12,18 +12,25 @@ export const WEB_APPLICATION = 'web';
 /** Matches no organisation, so an unknown host does the same reads as a known one. */
 const NO_ORGANISATION = '00000000-0000-0000-0000-000000000000';
 
-/** How often one address may load the sign-in page, and read the public endpoint, in one window. */
-export const REQUESTS_PER_WINDOW = 60;
-/** The window of that limit, and what `Retry-After` says past it: the longest wait, not the time left. */
-export const WINDOW_SECONDS = 60;
-const WINDOW_MS = WINDOW_SECONDS * 1000;
+/**
+ * How often one address may load the sign-in page, and read the public endpoint, in one window.
+ * Also the default limit of `createRequestLimiter`, which the floor device read uses.
+ */
+export const CLIENT_LIMIT_REQUESTS = 60;
+/**
+ * The window of that limit, and what `Retry-After` says past it: the longest wait, not the time left.
+ * Also the default window of `createRequestLimiter`: the floor device read and the floor activity
+ * report use it and send a `RETRY_AFTER_SECONDS` of their own, so change those with it.
+ */
+export const CLIENT_LIMIT_WINDOW_SECONDS = 60;
+const WINDOW_MS = CLIENT_LIMIT_WINDOW_SECONDS * 1000;
 const MAX_ADDRESSES = 10_000;
 
 /** Whether a key, such as a client address, is still within its limit; it counts as `createRequestCounter` does. */
 export function createRequestLimiter(
   options: { limit?: number; windowMs?: number; maxKeys?: number } = {},
 ): (key: string, now?: number) => boolean {
-  const limit = options.limit ?? REQUESTS_PER_WINDOW;
+  const limit = options.limit ?? CLIENT_LIMIT_REQUESTS;
   const countRequest = createRequestCounter(options);
   return (key, now) => countRequest(key, now) <= limit;
 }
@@ -66,9 +73,10 @@ export function createRequestCounter(
 }
 
 /**
- * Whether a request's client address is still within `REQUESTS_PER_WINDOW`, keyed the way the
+ * Whether a request's client address is still within `CLIENT_LIMIT_REQUESTS`, keyed the way the
  * sign-in throttle keys it. Ask before any database work. Each limit has its own counts, so make it
- * once, not for each request.
+ * once, not for each request. For the server's own routes; a Better Auth plugin uses
+ * `createAddressLimit`.
  */
 export function createClientLimit(trustedProxyHops: number): (req: IncomingMessage) => boolean {
   const allow = createRequestLimiter();
@@ -143,7 +151,7 @@ export function createSignInInfoHandler(options: {
       'content-type': 'application/json; charset=utf-8',
       vary: 'Host',
       'cache-control': cache,
-      ...(status === 429 ? { 'retry-after': String(WINDOW_SECONDS) } : {}),
+      ...(status === 429 ? { 'retry-after': String(CLIENT_LIMIT_WINDOW_SECONDS) } : {}),
     });
     res.end(JSON.stringify(body));
   };

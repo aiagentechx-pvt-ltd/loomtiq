@@ -6,7 +6,7 @@ import { addOrganizationHost } from './host.js';
 import { loadEnv } from './env.js';
 import { createNotice } from './notice.js';
 import { savePolicyLevel } from './policy.js';
-import { REQUESTS_PER_WINDOW } from './public-sign-in.js';
+import { CLIENT_LIMIT_REQUESTS } from './public-sign-in.js';
 import { ensureDatabase } from './ensure-database.sql-escape.js';
 import { decodeRemembered, encodeRemembered, REMEMBERED_COOKIE } from './remembered-employee.js';
 import { organization, session } from './schema.js';
@@ -265,7 +265,7 @@ describe('sign-in page back end (integration)', () => {
       call(port, host, 'GET', '/sign-in', { 'x-forwarded-for': address });
 
     const loadUpToTheLimit = async (address: string): Promise<void> => {
-      for (let load = 1; load <= REQUESTS_PER_WINDOW; load += 1) {
+      for (let load = 1; load <= CLIENT_LIMIT_REQUESTS; load += 1) {
         expect((await pageFrom(address)).status).toBe(200);
       }
     };
