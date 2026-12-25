@@ -358,6 +358,14 @@ export const reverseCommandSchema = z.object({
   reasonCode: code,
 });
 
+/**
+ * Reverses one movement of a source document. Only the module that owns the document sends it, as a
+ * nested command; there is no route. It is refused when the movement names another document.
+ */
+export const reverseDocumentMovementCommandSchema = reverseCommandSchema.extend({
+  sourceDocument: sourceDocumentSchema,
+});
+
 /** A replay of the same command returns the same result (ADR-0008 §3). */
 export const movementResultSchema = z.object({
   commandId,
@@ -459,6 +467,7 @@ export type ScrapCommand = z.infer<typeof scrapCommandSchema>;
 export type OpeningBalanceCommand = z.infer<typeof openingBalanceCommandSchema>;
 export type ProductionReportCommand = z.infer<typeof productionReportCommandSchema>;
 export type ReverseCommand = z.infer<typeof reverseCommandSchema>;
+export type ReverseDocumentMovementCommand = z.infer<typeof reverseDocumentMovementCommandSchema>;
 export type MovementResult = z.infer<typeof movementResultSchema>;
 export type ShortLifeWarning = z.infer<typeof shortLifeWarningSchema>;
 export type ReceiveResult = z.infer<typeof receiveResultSchema>;

@@ -227,6 +227,7 @@ export class AppModule implements NestModule {
           branchContext: orgBranchContext(orgBusinessToday()),
           branchNames: orgBranchName(),
           branchNameList: orgBranchNameList(),
+          scoringMethodsInUse: () => modulePorts.scoringMethodsInUse,
           accessRequestMarker: accessRequestMarker,
           ...(iam.floor ? { floor: iam.floor } : {}),
           ...options.access,

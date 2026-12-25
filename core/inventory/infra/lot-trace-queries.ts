@@ -1,4 +1,5 @@
-import { and, asc, eq, inArray, isNull, ne, or, type SQL } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, ne, notExists, or, type SQL } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import type { AppDatabase } from '@loomtiq/db';
 import type { MovementHeaderRow } from './movement-queries';
 import { location, movement, movementLine, stockKey } from './schema';
@@ -58,8 +59,28 @@ export async function findProductionEnds(tx: AppDatabase): Promise<ProductionEnd
 }
 
 /**
- * The movements that made the lot, oldest first: a line leaves the output place with it. The place
- * decides, not the lot alone, because a line that consumes the lot names it too.
+ * A reversed report made and consumed nothing. The reversal itself is never read here: its type is
+ * not `production`, and its lines go into the output place, not out of it.
+ */
+function isNotReversed(tx: AppDatabase): SQL {
+  const reversal = alias(movement, 'reversal');
+  return notExists(
+    tx
+      .select({ id: reversal.id })
+      .from(reversal)
+      .where(
+        and(
+          eq(reversal.tenantId, movement.tenantId),
+          eq(reversal.branchId, movement.branchId),
+          eq(reversal.reversalOf, movement.id),
+        ),
+      ),
+  );
+}
+
+/**
+ * The movements that made the lot and still stand, oldest first: a line leaves the output place with
+ * it. The place decides, not the lot alone, because a line that consumes the lot names it too.
  */
 export function findMovementsThatMade(
   tx: AppDatabase,
@@ -80,7 +101,7 @@ export function findMovementsThatMade(
   return tx
     .select(productionMovementColumns)
     .from(movement)
-    .where(inArray(movement.id, madeIn))
+    .where(and(inArray(movement.id, madeIn), isNotReversed(tx)))
     .orderBy(asc(movement.id));
 }
 
@@ -115,7 +136,7 @@ function namesDocumentOf(row: ProductionMovementRow): SQL | undefined {
   );
 }
 
-/** The other production movements that name a document of the given ones, oldest first. */
+/** The other production movements that name a document of the given ones and still stand, oldest first. */
 export async function findMovementsOfSameDocuments(
   tx: AppDatabase,
   movements: readonly ProductionMovementRow[],
@@ -130,6 +151,7 @@ export async function findMovementsOfSameDocuments(
       and(
         eq(movement.movementType, PRODUCTION_KEY),
         or(...onePerDocument(movements).map(namesDocumentOf)),
+        isNotReversed(tx),
       ),
     )
     .orderBy(asc(movement.id));
