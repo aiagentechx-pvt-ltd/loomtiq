@@ -82,7 +82,7 @@ export function lotsNamedBy(
 /**
  * The date the shelf life of a receipt counts from: its business date, or the branch's date today
  * when that is earlier. A later business date would give the lot more life than it has. Today is
- * asked for only when a lot is dated by the receipt.
+ * asked for only when the receipt would date a lot, which may turn out to exist already.
  */
 export async function lotInflowOf(
   stated: StatedInflow,
