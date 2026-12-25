@@ -253,6 +253,9 @@ export const goodsReceiptLine = purchasing.table(
     /** Owner: inventory.location.id. */
     toLocationId: uuid('to_location_id').notNull(),
     lotCode: text('lot_code'),
+    /** From the lot's label, as counted. They describe `lot_code` only, never a package's own lot. */
+    lotManufactureDate: date('lot_manufacture_date', { mode: 'string' }),
+    lotExpiryDate: date('lot_expiry_date', { mode: 'string' }),
   },
   (table) => [
     unique('goods_receipt_line_tenant_branch_id_uk').on(table.tenantId, table.branchId, table.id),
@@ -280,6 +283,10 @@ export const goodsReceiptLine = purchasing.table(
     check(
       'goods_receipt_line_quantities_chk',
       sql`${table.expectedValue} >= 0 and ${table.openValue} >= 0 and ${table.countedValue} >= 0 and ${table.acceptedValue} >= 0`,
+    ),
+    check(
+      'goods_receipt_line_lot_dates_chk',
+      sql`${table.lotManufactureDate} <= ${table.lotExpiryDate}`,
     ),
     check('goods_receipt_line_unit_chk', unitCodeCheck(sql`${table.unit}`)),
   ],

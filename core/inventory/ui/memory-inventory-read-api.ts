@@ -11,6 +11,9 @@ import {
   type MovementPage,
   type MovementQuery,
   type MovementView,
+  type PickOrder,
+  type PickOrderQuery,
+  type PickOrderRow,
   type PlaceRack,
   type PutAwayBucket,
   type PutAwayQueuePage,
@@ -77,6 +80,21 @@ function containsText(row: PutAwayQueueRow, search: string): boolean {
   return texts.some((text) => text.toLowerCase().includes(search.toLowerCase()));
 }
 
+function toPickOrderRow(line: StockLine): PickOrderRow {
+  const { stockKeyId, handlingUnit, lot, onHand } = line;
+  const facts = {
+    lot: lot === null ? null : { id: lot.id, code: lot.code },
+    expiryDate: lot?.expiryDate ?? null,
+    onHand,
+    belowMinimumLife: false,
+  };
+  if (handlingUnit === null) {
+    return { kind: 'loose', stockKeyId, handlingUnit: null, ...facts };
+  }
+  const { id, code, typeKey } = handlingUnit;
+  return { kind: 'unit', stockKeyId: null, handlingUnit: { id, code, typeKey }, ...facts };
+}
+
 /** In-memory stock for the screen tests and for building screens before the backend exists. */
 export class MemoryInventoryReadApi implements InventoryReadApi {
   constructor(private readonly sample: InventorySample = inventorySample) {}
@@ -97,6 +115,15 @@ export class MemoryInventoryReadApi implements InventoryReadApi {
   stockLine(stockKeyId: string): Promise<StockLine | null> {
     const found = this.sample.lines.find((line) => line.stockKeyId === stockKeyId);
     return Promise.resolve(found ?? null);
+  }
+
+  /** The item's available sample lines in sample order, by a policy that sets no order to follow. */
+  pickOrder(query: PickOrderQuery): Promise<PickOrder> {
+    const rows = this.sample.lines
+      .filter((line) => line.item.id === query.itemId && line.status === 'available')
+      .filter((line) => query.placeId === undefined || line.location.id === query.placeId)
+      .map(toPickOrderRow);
+    return Promise.resolve({ policy: { id: 'policy_a', version: 1 }, ordered: false, rows });
   }
 
   ledger(query: LedgerQuery): Promise<LedgerPage> {

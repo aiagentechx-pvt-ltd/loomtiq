@@ -62,6 +62,7 @@ describe('inventory routes check their own action', () => {
     ['stockSummary', 'inventory.stock.view'],
     ['stock', 'inventory.stock.view'],
     ['stockLine', 'inventory.stock.view'],
+    ['pickOrder', 'inventory.stock.view'],
     ['ledger', 'inventory.ledger.view'],
     ['locations', 'inventory.stock.view'],
     ['placeRack', 'inventory.stock.view'],
@@ -75,6 +76,7 @@ describe('inventory routes check their own action', () => {
     if (
       method === 'ledger' ||
       method.startsWith('stock') ||
+      method === 'pickOrder' ||
       method === 'locations' ||
       method === 'placeRack'
     ) {
@@ -103,6 +105,11 @@ describe('inventory routes check their own action', () => {
       throw new Error(`missing permission ${key}`);
     }
     expect(definition.group).toBe('transaction');
+  });
+
+  it('#1552 the pick order route comes before the stock line route, which would match its path', () => {
+    const methods = Object.getOwnPropertyNames(InventoryController.prototype);
+    expect(methods.indexOf('pickOrder')).toBeLessThan(methods.indexOf('stockLine'));
   });
 
   it('FGD-T20 TC4 the item picker is read behind the stock view permission, which a finishing user holds', () => {
