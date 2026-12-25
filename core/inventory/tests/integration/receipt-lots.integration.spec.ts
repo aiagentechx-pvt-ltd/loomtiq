@@ -520,15 +520,83 @@ describe('receipt and opening balance with lots', () => {
       await trackItem(itemId, { shelfLife: SIX_MONTHS });
       const bin = await seedLocation('storage');
 
+      await receive(receiptBody([lineOf(itemId, bin, { code: 'L1' })]));
+
+      expect(await requireLot('L1')).toMatchObject({
+        expiryDate: '2027-06-02',
+        expirySource: 'from_receipt',
+      });
+    });
+
+    it('#1729 TC1 counts the shelf life from today at the branch when the receipt is dated later', async () => {
+      const itemId = await seedItem({ unit: 'NAR' });
+      await trackItem(itemId, { shelfLife: SIX_MONTHS });
+      const bin = await seedLocation('storage');
+
+      // Today at the branch is 3 December 2026 (`FIXTURE_TODAY`).
       await receive({
         ...receiptBody([lineOf(itemId, bin, { code: 'L1' })]),
-        businessDate: '2026-12-25',
+        businessDate: '2027-03-31',
       });
 
       expect(await requireLot('L1')).toMatchObject({
-        expiryDate: '2027-06-25',
+        expiryDate: '2027-06-03',
         expirySource: 'from_receipt',
       });
+    });
+
+    it('#1729 TC2 counts the shelf life from the date of a receipt dated before today', async () => {
+      const itemId = await seedItem({ unit: 'NAR' });
+      await trackItem(itemId, { shelfLife: SIX_MONTHS });
+      const bin = await seedLocation('storage');
+
+      await receive({
+        ...receiptBody([lineOf(itemId, bin, { code: 'L1' })]),
+        businessDate: '2026-11-15',
+      });
+
+      expect(await requireLot('L1')).toMatchObject({
+        expiryDate: '2027-05-15',
+        expirySource: 'from_receipt',
+      });
+    });
+
+    it.each([
+      { order: 'first', lots: [{ code: 'L1', expiryDate: STORED_EXPIRY }, { code: 'L1' }] },
+      { order: 'last', lots: [{ code: 'L1' }, { code: 'L1', expiryDate: STORED_EXPIRY }] },
+    ])(
+      '#1729 TC3 a new lot gets the expiry date that one of its lines states, stated $order',
+      async ({ lots }) => {
+        const itemId = await seedItem({ unit: 'NAR' });
+        await trackItem(itemId, { shelfLife: SIX_MONTHS });
+        const bin = await seedLocation('storage');
+
+        await receive(receiptBody(lots.map((lotInput) => lineOf(itemId, bin, lotInput))));
+
+        expect(await requireLot('L1')).toMatchObject({
+          expiryDate: STORED_EXPIRY,
+          expirySource: 'stated',
+        });
+      },
+    );
+
+    it('#1729 TC3 refuses a manufacture date after the expiry date another line of the lot states', async () => {
+      const itemId = await seedItem({ unit: 'NAR' });
+      await trackItem(itemId);
+      const bin = await seedLocation('storage');
+
+      await expect(
+        receive(
+          receiptBody([
+            lineOf(itemId, bin, { code: 'L1', manufactureDate: OTHER_EXPIRY }),
+            lineOf(itemId, bin, { code: 'L1', expiryDate: STORED_EXPIRY }),
+          ]),
+        ),
+      ).rejects.toMatchObject({
+        refusalCode: trackingErrors.lotMismatch.code,
+        fields: [{ field: 'lines.1.lot', message: expect.stringContaining('L1') }],
+      });
+      await expectNothingStored();
     });
 
     it('#1545 TC4 refuses opening stock with a shelf life and no date', async () => {
