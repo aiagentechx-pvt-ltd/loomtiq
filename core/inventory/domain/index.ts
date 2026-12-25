@@ -36,6 +36,7 @@ export {
   type MovementType,
 } from './movement-type';
 export { moduleName, postgresSchema } from './name';
+export { holdReasonsPackSchema, type HoldReasonsPack } from './hold-reasons-pack';
 export {
   placeZonesPackSchema,
   zoneTakesStatuses,
