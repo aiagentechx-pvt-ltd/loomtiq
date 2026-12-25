@@ -17,6 +17,7 @@ loomtiq is an industry-neutral manufacturing platform. Apparel is its first edit
 9. [Requirements baseline](requirements-baseline.md): the capabilities an apparel manufacturer needs and where each part lands in loomtiq.
 10. [Warehouse go-live plan](warehouse-go-live-plan.md): Phase 1 for the first warehouse client (fabric and cones, file exchange, 4-point, Android handhelds, Zebra printers). Accepted by the owner, 16 Dec 2026.
 11. [Paints edition plan](paints-edition-plan.md): the second edition, from formula to first-expired dispatch, in two tracks (industry-neutral core gaps behind ADR-0035 to 0039, and the paints pack and modules). Proposed, 25 Dec 2026.
+12. [Mockup flows plan](mockup-flows-plan.md): what the mockups and the inward process pack still need, the tasks in six lanes, and what waits for a decision. Proposed, 25 Dec 2026.
 
 Runbooks: [deploy loomtiq on the droplet](runbooks/deploy-droplet.md), the services, images, Traefik rules, first owner, backups, rollback and the live-steps checklist.
 
