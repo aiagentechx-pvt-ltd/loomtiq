@@ -19,7 +19,7 @@ export type { MaterialRequestApi } from './material-request-api';
 export { httpMaterialRequestApi, issueUnitsAgainstRequest } from './http-material-request-api';
 export { MemoryMaterialRequestApi } from './memory-material-request-api';
 export { materialRequestSample, type MaterialRequestSample } from './material-request-sample';
-export type { InventoryMeasuresApi } from './measures-api';
+export { IdleDaysRefusedError, type InventoryMeasuresApi } from './measures-api';
 export { httpInventoryMeasuresApi } from './http-measures-api';
 export { MemoryInventoryMeasuresApi } from './memory-measures-api';
 export type { StockCountApi } from './stock-count-api';

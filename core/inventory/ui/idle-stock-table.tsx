@@ -1,7 +1,7 @@
 import type { IdleStock, IdleStockLine } from '@loomtiq/contracts';
 import { DisabledReason, quantityText, Select } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
-import { countText, idleEmptyKey, idleLineName } from './stock-health-figures';
+import { countText, idleEmptyKey, idleLineName, idleNoteText } from './stock-health-figures';
 import { HealthCard } from './stock-health-card';
 import type { StockHealth } from './use-stock-health';
 
@@ -92,12 +92,10 @@ export function IdleStockCard({ health }: { health: StockHealth }) {
       emptyKeyOf={idleEmptyKey}
       footer={<IdleColumnsToCome />}
     >
-      {({ lines, items }) => (
+      {(idle) => (
         <>
-          <IdleLines lines={lines} />
-          <p className="lq-section-note">
-            {t('inventory.mis.idle.note', { count: countText(items) })}
-          </p>
+          <IdleLines lines={idle.lines} />
+          <p className="lq-section-note">{idleNoteText(t, idle)}</p>
         </>
       )}
     </HealthCard>

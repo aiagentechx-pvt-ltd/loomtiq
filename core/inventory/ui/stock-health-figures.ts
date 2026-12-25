@@ -1,9 +1,10 @@
-import type {
-  CountAccuracy,
-  IdleStock,
-  IdleStockLine,
-  StockAge,
-  ZoneFill,
+import {
+  stockHealthLimits,
+  type CountAccuracy,
+  type IdleStock,
+  type IdleStockLine,
+  type StockAge,
+  type ZoneFill,
 } from '@loomtiq/contracts';
 import { parseDecimal } from '@loomtiq/decimal';
 import { formatPlainDate } from '@loomtiq/ui/form';
@@ -155,12 +156,27 @@ export function zoneEmptyKey({ zones }: ZoneFill): MessageKey | null {
   return zones.length === 0 ? 'inventory.mis.zone.empty' : null;
 }
 
-/** Without days all stock counts as idle, and a list of it would call new goods dead stock. */
-export function idleEmptyKey({ days, lines }: IdleStock): MessageKey | null {
-  if (days === null) {
+/**
+ * The days that stock counts as idle after. Null when the pack offers none, also when an address
+ * names some: all stock then counts as idle, and a list of it would call new goods dead stock.
+ */
+export function offeredIdleDays({ days, dayChoices }: IdleStock): number | null {
+  return dayChoices.length === 0 ? null : days;
+}
+
+/** How many items wait, beside the few lines that are listed. */
+export function idleNoteText(t: Messages, { items }: IdleStock): string {
+  return t('inventory.mis.idle.note', {
+    max: stockHealthLimits.idleLinesMax,
+    count: countText(items),
+  });
+}
+
+export function idleEmptyKey(idle: IdleStock): MessageKey | null {
+  if (offeredIdleDays(idle) === null) {
     return 'inventory.mis.idle.noDays';
   }
-  return lines.length === 0 ? 'inventory.mis.idle.empty' : null;
+  return idle.lines.length === 0 ? 'inventory.mis.idle.empty' : null;
 }
 
 export function accuracyEmptyKey(accuracy: CountAccuracy): MessageKey | null {

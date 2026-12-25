@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { inventoryMeasurePaths } from '@loomtiq/contracts';
 import { httpInventoryMeasuresApi } from './http-measures-api';
+import { IdleDaysRefusedError } from './measures-api';
 import { MemoryInventoryMeasuresApi } from './memory-measures-api';
 import { stockHealthSample } from './stock-health-sample';
 
@@ -65,6 +66,18 @@ describe('http inventory measures api', () => {
 
     expect(await httpInventoryMeasuresApi(fetchImpl).idleStock({ days: 90 })).toEqual(idleStock);
     expect(fetchImpl.mock.calls[0]?.[0]).toBe('/v1/inventory/idle-stock?days=90');
+  });
+
+  it('#1786 TC2 tells days that the pack does not offer from a read that failed', async () => {
+    const fetchImpl = vi.fn<typeof fetch>();
+    const api = httpInventoryMeasuresApi(fetchImpl);
+
+    fetchImpl.mockResolvedValueOnce(reply({}, 400));
+    await expect(api.idleStock({ days: 7 })).rejects.toThrow(IdleDaysRefusedError);
+    fetchImpl.mockResolvedValueOnce(reply({}, 503));
+    await expect(api.idleStock({ days: 180 })).rejects.toThrow(
+      'The idle stock could not be loaded.',
+    );
   });
 
   it('#1786 says that the stock ages could not be loaded when the route refuses', async () => {

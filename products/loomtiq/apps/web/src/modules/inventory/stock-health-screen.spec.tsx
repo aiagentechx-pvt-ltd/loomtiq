@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  IdleDaysRefusedError,
   MemoryInventoryMeasuresApi,
   StockHealthActions,
   stockHealthSample,
@@ -149,15 +150,24 @@ describe('Stock health screen', () => {
     expect(screen.getByText('No movement 90 days')).toBeInTheDocument();
   });
 
-  it('#1786 TC2 trying again after days the pack does not offer takes its own', async () => {
+  it('#1786 TC2 days that the pack does not offer give its first choice', async () => {
     const api = apiWith();
-    vi.spyOn(api, 'idleStock').mockRejectedValueOnce(new Error('not offered'));
+    vi.spyOn(api, 'idleStock').mockRejectedValueOnce(new IdleDaysRefusedError(7));
     renderPage({ api, firstDays: 7 });
+
+    expect(await screen.findByText('No movement 90 days')).toBeInTheDocument();
+    expect(screen.getByTitle('90 days or longer')).toBeInTheDocument();
+  });
+
+  it('#1786 TC2 trying again after a read that failed keeps the days chosen', async () => {
+    const api = apiWith();
+    vi.spyOn(api, 'idleStock').mockRejectedValueOnce(new Error('offline'));
+    renderPage({ api, firstDays: 180 });
     const idle = await card('Slow-moving and dead stock');
 
     await userEvent.click(await within(idle).findByRole('button', { name: 'Try again' }));
 
-    expect(await screen.findByText('No movement 90 days')).toBeInTheDocument();
+    expect(await screen.findByText('No movement 180 days')).toBeInTheDocument();
   });
 
   it('#1786 TC3 says when a zone has no capacity, and not 0 percent', async () => {
@@ -229,6 +239,35 @@ describe('Stock health screen', () => {
     expect(ages).toHaveBeenCalledTimes(1);
   });
 
+  it('#1786 TC5 the file names each tile whose figure is missing, with the reason of the page', async () => {
+    const api = apiWith({ zoneFill: { zones: [] } });
+    vi.spyOn(api, 'stockMeasures').mockRejectedValueOnce(new Error('offline'));
+    renderPage({ api });
+    await screen.findByText('4,660');
+
+    expect(await exportedLines()).toEqual(
+      expect.arrayContaining([
+        'Key measures,Stock on hold,Did not load,',
+        'Key measures,Space used,No capacity set,',
+      ]),
+    );
+  });
+
+  it('#1786 TC5 a fall in the accuracy has a minus sign in the file', async () => {
+    const { months } = stockHealthSample.countAccuracy;
+    const fallen = months.map((month, index) =>
+      index === months.length - 1
+        ? { ...month, accuracy: { countedLines: 1000, matchedLines: 971 } }
+        : month,
+    );
+    renderPage({ api: apiWith({ countAccuracy: { months: fallen } }) });
+    await screen.findByText('4,660');
+
+    expect(await exportedLines()).toContain(
+      'Key measures,Change from the counted month before,-0.6,points',
+    );
+  });
+
   it('#1786 TC5 there is no export while a part still loads', () => {
     renderPage({ api: apiWith() });
 
@@ -263,6 +302,21 @@ describe('Stock health screen', () => {
     expect(within(idle).getByText(/this edition sets no days/)).toBeInTheDocument();
     expect(within(idle).queryByRole('table')).toBeNull();
     expect((await exportedLines()).join()).not.toContain('Satin Ivory');
+  });
+
+  it('#1786 TC2 a pack without days lists no idle stock, also when an address names days', async () => {
+    const { idleStock } = stockHealthSample;
+    renderPage({
+      api: apiWith({ idleStock: { ...idleStock, days: null, dayChoices: [] } }),
+      firstDays: 90,
+    });
+
+    const idle = await card('Slow-moving and dead stock');
+    expect(await within(idle).findByText(/this edition sets no days/)).toBeInTheDocument();
+    expect(await screen.findByText('No days are set for this edition')).toBeInTheDocument();
+    expect(await exportedLines()).toContain(
+      'Key measures,No movement,No days are set for this edition,',
+    );
   });
 
   it('#1786 TC1 a branch without stock has no shares, not 0 percent', async () => {
