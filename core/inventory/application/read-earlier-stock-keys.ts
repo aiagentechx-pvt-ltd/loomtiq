@@ -24,9 +24,9 @@ async function sourcesByKey(
  * A document that names a stock key does not follow the stock when somebody moves it, so a module
  * that looks for the document of some stock asks for its earlier keys too. A key can hold stock of
  * several moves, and then all their keys come back. The order of the moves is not looked at, so
- * they can include a key whose stock came to an earlier place only after this stock had left. Meant for stock of a lot: other stock shares its
- * keys with everything that ever passed through. Read inside the caller's transaction, without a
- * lock. Ids are in lower case, as stored.
+ * they can include a key whose stock came to an earlier place only after this stock had left.
+ * Meant for stock of a lot: other stock shares its keys with everything that ever passed through.
+ * Read inside the caller's transaction, without a lock. Ids are in lower case, as stored.
  */
 export async function readEarlierStockKeys(
   tx: AppDatabase,
