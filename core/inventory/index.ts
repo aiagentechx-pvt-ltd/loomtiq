@@ -237,6 +237,7 @@ export { readItemsTrackedByLot } from './application/read-items-tracked-by-lot';
 export { readLotCodes, readStoredLotNames, readVariantCodes } from './application/read-codes';
 export { readScan } from './application/read-scan';
 export { readStock, readStockLine } from './application/read-stock';
+export { readStockKeysTakenFrom } from './application/read-stock-keys-taken-from';
 export {
   readShortStock,
   readUncoveredStock,
