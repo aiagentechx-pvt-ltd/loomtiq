@@ -244,7 +244,7 @@ Status: **Proposed, 25 Dec 2026**, for the owner and the CTO office (#1726). It 
 - Up to five photos on a defect line, attached through `platform/files` as the gate and the goods receipt do.
 - A photo belongs to its defect line and is kept as long as that line, which is never deleted. Voiding the line keeps the photo (rule 7). A shorter keeping time would be one decision for every photo in the product, not for quality alone.
 - A photo is read through quality, with `quality.inspection.view` in the branch. There is no public link, and a supplier user never sees it (ADR-0031 D5).
-- **This changes Q13** for the photo of a defect only. The defect position map, and a photo of a unit that has no defect, stay out.
+- **This changes Q13** for the photo of a defect and for the defect position map. The map only draws where each defect lies along the unit, which the defect lines already hold, so it is a screen task with no new data. A photo of a unit that has no defect stays out.
 
 **What does not change.** D1, D3, D4 and D8 of 21 Dec, the levels of D6, and decision 8. Standards that a tenant edits as a whole stay a later lane. Several tests on one lot (laboratory, shade, shrinkage) and the concession are separate decisions.
 
