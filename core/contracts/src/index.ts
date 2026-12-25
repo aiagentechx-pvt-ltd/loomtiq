@@ -729,6 +729,7 @@ export {
 } from './inventory-commands';
 
 export {
+  changeHandlingUnitStatusCommandSchema,
   handlingUnitErrors,
   handlingUnitMessages,
   handlingUnitPaths,
@@ -740,6 +741,7 @@ export {
   packResultSchema,
   shipHandlingUnitsCommandSchema,
   unpackCommandSchema,
+  type ChangeHandlingUnitStatusCommand,
   type MoveHandlingUnitsCommand,
   type MoveHandlingUnitsResult,
   type NestHandlingUnitCommand,
@@ -749,6 +751,18 @@ export {
   type ShipHandlingUnitsCommand,
   type UnpackCommand,
 } from './inventory-handling-unit-commands';
+
+export {
+  holdReasonCodeSchema,
+  holdReasonListSchema,
+  holdReasonMessages,
+  holdReasonPaths,
+  holdReasonSchema,
+  holdReleasedReasonCode,
+  qualityHoldReasonCode,
+  type HoldReason,
+  type HoldReasonList,
+} from './inventory-hold-reasons';
 
 export {
   cancelMaterialRequestCommandSchema,
