@@ -1,6 +1,7 @@
 import { Fragment } from 'react';
 import { PlanTableCard, textOrDash } from '@loomtiq/ui/form';
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
+import { LotDates } from './lot-dates';
 import {
   ActionsCell,
   CountedCell,
@@ -57,6 +58,7 @@ function ReceivingLineRow(
         <td>{textOrDash(line.variantLabel)}</td>
         <td>
           <LotCell line={line} onChange={onChange} />
+          <LotDates line={line} onChange={onChange} />
         </td>
         <td className="lq-qty">
           <ExpectedCell line={line} />

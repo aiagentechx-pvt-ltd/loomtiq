@@ -30,6 +30,18 @@ function NoGateVisitReceivingScreen(props: Omit<ReceivingScreenProps, 'api'>) {
   return <ReceivingScreen api={api} {...props} />;
 }
 
+/** The delivered item is tracked by lot. */
+function LotTrackedReceivingScreen(props: Omit<ReceivingScreenProps, 'api'>) {
+  const [api] = useState(() => {
+    const sample = createPurchasingReceivingSample();
+    sample.expectedReceipt.lines.forEach((line) => {
+      line.trackedByLot = true;
+    });
+    return new MemoryPurchasingApi({ currentUserId: receivingSamplePeople.counter.id, sample });
+  });
+  return <ReceivingScreen api={api} {...props} />;
+}
+
 /** The first confirm is refused because the lot has too little life left; the next one posts. */
 function ShortLifeReceivingScreen(props: Omit<ReceivingScreenProps, 'api'>) {
   const [api] = useState(() => {
@@ -195,6 +207,16 @@ export const ReviewDecisions: Story = {
     await userEvent.click(await canvas.findByRole('button', { name: 'Add' }));
     await userEvent.click(await canvas.findByRole('button', { name: 'Review & confirm GRN' }));
     await canvas.findByRole('combobox', { name: /^Decision, / });
+  },
+};
+
+/** The item is tracked by lot, so its line asks for the lot's dates. Here it would expire before it was made. */
+export const LineLotDates: Story = {
+  render: (args) => <LotTrackedReceivingScreen {...args} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.type(await canvas.findByLabelText('Manufacture date'), '2026-12-20{Enter}');
+    await userEvent.type(await canvas.findByLabelText('Expiry date'), '2026-12-19{Enter}');
   },
 };
 

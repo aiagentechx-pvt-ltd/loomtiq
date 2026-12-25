@@ -396,6 +396,8 @@ export const expectedReceiptLineSchema = z.object({
   variant: variantRef.nullable(),
   quantity: positiveQuantity,
   supplierLotCode: z.string().nullable(),
+  /** The item's stock is kept by lot, so its receipt needs a lot and may carry the lot's dates. */
+  trackedByLot: z.boolean().default(false),
   units: z.array(z.object({ unitId: id, ...declaredUnitShape })),
 });
 

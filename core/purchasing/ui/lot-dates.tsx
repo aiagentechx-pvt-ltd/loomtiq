@@ -1,0 +1,35 @@
+import { PlainDateField } from '@loomtiq/ui/form';
+import { useMessages } from '@loomtiq/ui/shell';
+import { rowName, type LineCellProps } from './receiving-line-cells';
+import { hasLotDatesInOrder } from './receiving-draft';
+
+/** The lot's dates, for an item tracked by lot. They belong to a lot, so they wait for its code. */
+export function LotDates({ line, onChange }: LineCellProps) {
+  const t = useMessages();
+  if (!line.trackedByLot) return null;
+  const hasLotCode = line.lotCode.trim() !== '';
+  return (
+    <div role="group" aria-label={t('purchasing.receiving.lotDatesFor', { row: rowName(line, t) })}>
+      {hasLotCode ? null : (
+        <p className="lq-field-hint">{t('purchasing.receiving.lotDatesNeedLot')}</p>
+      )}
+      <PlainDateField
+        labelKey="purchasing.receiving.manufactureDate"
+        name={`manufactureDate-${line.purchaseOrderLineId}`}
+        value={line.manufactureDate ?? undefined}
+        disabled={!hasLotCode}
+        onChange={(manufactureDate) => onChange({ ...line, manufactureDate })}
+      />
+      <PlainDateField
+        labelKey="purchasing.receiving.expiryDate"
+        name={`expiryDate-${line.purchaseOrderLineId}`}
+        value={line.expiryDate ?? undefined}
+        disabled={!hasLotCode}
+        error={
+          hasLotDatesInOrder(line) ? undefined : t('purchasing.receiving.expiryBeforeManufacture')
+        }
+        onChange={(expiryDate) => onChange({ ...line, expiryDate })}
+      />
+    </div>
+  );
+}

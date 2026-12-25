@@ -21,6 +21,7 @@ export interface DraftHandles {
   /** The draft as the server last stored it, which the lines are compared with; null before a save. */
   savedDraft: GoodsReceiptDetail | null;
   invalidQuantity: string;
+  expiryBeforeManufacture: string;
   /** The plain words for a confirm refused for missing weight reasons, naming the packages. */
   reasonsMissingText: (packageCodes: string) => string;
   photoFileIds: string[];
@@ -62,6 +63,7 @@ function draftCommandOf(handles: DraftHandles) {
     version: handles.version,
     commandId: newCommandId(),
     invalidQuantity: handles.invalidQuantity,
+    expiryBeforeManufacture: handles.expiryBeforeManufacture,
     photoFileIds: handles.photoFileIds,
   });
 }

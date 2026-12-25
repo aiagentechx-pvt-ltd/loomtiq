@@ -31,7 +31,9 @@ export function linesFromExpected(
       openQuantity,
       countedValue: line.quantity.value,
       lotCode: line.supplierLotCode ?? '',
-      savedLot: null,
+      trackedByLot: line.trackedByLot,
+      manufactureDate: null,
+      expiryDate: null,
       toLocationId: defaultLocationId,
       declaredUnits: line.units,
       discrepancies: [],
@@ -53,7 +55,8 @@ export function applyDraft(
       lineId: saved.lineId,
       countedValue: saved.countedQuantity.value,
       lotCode: saved.lot?.code ?? '',
-      savedLot: saved.lot,
+      manufactureDate: saved.lot?.manufactureDate ?? null,
+      expiryDate: saved.lot?.expiryDate ?? null,
       toLocationId: saved.toLocation.id,
       discrepancies: saved.discrepancies.map((discrepancy) => ({
         kind: discrepancy.kind,
@@ -118,16 +121,23 @@ export function withTolerance(next: ReceivingLineState): ReceivingLineState {
   return { ...next, toleranceResult: result, needsApproval: result !== 'within' };
 }
 
+/** False when the lot would expire before it was made. A missing date has no order. */
+export function hasLotDatesInOrder(
+  line: Pick<ReceivingLineState, 'manufactureDate' | 'expiryDate'>,
+): boolean {
+  const { manufactureDate, expiryDate } = line;
+  return manufactureDate === null || expiryDate === null || manufactureDate <= expiryDate;
+}
+
 function draftLotOf(line: ReceivingLineState): SaveGoodsReceiptDraftInput['lines'][number]['lot'] {
   const code = line.lotCode.trim();
   if (code === '') return null;
-  // Another code is another lot, so the dates of the saved one do not go with it.
-  const dated = line.savedLot?.code === code ? line.savedLot : null;
+  // The screen shows the dates of a tracked item only, and never sends dates the clerk can't see.
   return {
     code,
     attributes: [],
-    manufactureDate: dated?.manufactureDate ?? null,
-    expiryDate: dated?.expiryDate ?? null,
+    manufactureDate: line.trackedByLot ? line.manufactureDate : null,
+    expiryDate: line.trackedByLot ? line.expiryDate : null,
   };
 }
 
@@ -138,6 +148,7 @@ export function buildDraftCommand(args: {
   version: number | null;
   commandId: string;
   invalidQuantity: string;
+  expiryBeforeManufacture: string;
   /** The receipt's own photos; each discrepancy carries its own. */
   photoFileIds: string[];
 }): SaveGoodsReceiptDraftInput | { error: string } {
@@ -148,6 +159,7 @@ export function buildDraftCommand(args: {
       unit: line.expectedQuantity.unit,
     });
     if (!counted.success) return { error: args.invalidQuantity };
+    if (!hasLotDatesInOrder(line)) return { error: args.expiryBeforeManufacture };
     parsedLines.push({
       lineId: line.lineId,
       purchaseOrderLineId: line.purchaseOrderLineId,

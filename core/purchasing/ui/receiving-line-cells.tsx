@@ -95,7 +95,14 @@ export function LotCell({ line, onChange }: LineCellProps) {
     <Input
       aria-label={t('purchasing.receiving.lotFor', { row: rowName(line, t) })}
       value={line.lotCode}
-      onChange={(lotCode) => onChange({ ...line, lotCode })}
+      onChange={(lotCode) =>
+        // The dates belong to a lot: with its code gone, they go too.
+        onChange(
+          lotCode.trim() === ''
+            ? { ...line, lotCode, manufactureDate: null, expiryDate: null }
+            : { ...line, lotCode },
+        )
+      }
     />
   );
 }
