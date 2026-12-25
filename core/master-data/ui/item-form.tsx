@@ -80,7 +80,7 @@ function LoadedItemForm({ definitions, item, ...props }: LoadedItemFormProps) {
   const exit = useFormExit(form, props);
   const isNew = form.record === null;
   const readOnly = isNew ? !props.canSave : !props.canEdit;
-  // The page opens a new item again once it is saved, and would drop what was typed meanwhile.
+  // Once a new item is saved, the page loads it as a saved item, and would drop what was typed.
   const isLocked = readOnly || (isNew && form.saving);
   return (
     <>
