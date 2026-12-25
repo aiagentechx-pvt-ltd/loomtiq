@@ -7,10 +7,10 @@ import { applyOrgSeed, useTestDatabase, type SeededUser } from '@loomtiq/testing
 import { withScopedTransaction, type VerifiedAuthContext } from '@loomtiq/tenancy';
 import { orgScopeResolver } from '@loomtiq/org';
 import { branchTodayInTransaction } from '../business-date';
+import { buildModulePorts } from '../modules/ports';
 import { declaredGroups } from '../settings/groups';
 import { orgHierarchy } from '../settings/org-hierarchy';
 import { settingsPermissions } from '../settings/permissions';
-import { shelfLifeRulesPort } from '../settings/shelf-life';
 import { SettingsController } from '../settings/settings.controller';
 import type { SettingsHost } from '../settings/signed-in';
 
@@ -210,14 +210,20 @@ describe('settings API over the real organisation', () => {
       return withScopedTransaction(db, auth, orgScopeResolver(database.app), ask);
     }
 
-    const rulesAtBranch = () =>
-      inCommand((tx) =>
-        shelfLifeRulesPort(settings)(tx, {
+    /** Asks the port the host wires, so a port left out of the wiring fails here too. */
+    const rulesAtBranch = () => {
+      const { inventory } = buildModulePorts({
+        db: database.app,
+        resolver: orgScopeResolver(database.app),
+      });
+      return inCommand(async (tx) =>
+        inventory.shelfLifeRules?.(tx, {
           tenantId: corporate.tenantId,
           branchId,
           at: new Date(),
         }),
       );
+    };
 
     const setForTenant = (attribute: string, value: unknown) =>
       controller.set(request(corporate), 'shelf_life', attribute, 'tenant', {
@@ -248,13 +254,14 @@ describe('settings API over the real organisation', () => {
       await setForTenant('dispatch_min_life_amount', 0);
       await setForTenant('dispatch_min_life_unit', 'month');
 
-      expect((await rulesAtBranch()).dispatchMinimumLife).toBeNull();
+      expect((await rulesAtBranch())?.dispatchMinimumLife).toBeNull();
     });
 
-    it('#1547 TC4 #1547 TC5 a running command gets the date of the branch, on its own connection', async () => {
+    it('#1547 TC4 #1547 TC5 a running command gets the date of the branch without a second connection', async () => {
       await sql('update org.branch set time_zone = $1 where id = $2', ['Asia/Dhaka', branchId]);
       /** 18:30 UTC is 00:30 the next day at UTC+6. */
       const lateEvening = new Date('2026-12-25T18:30:00Z');
+      // One connection only: a read that opened a second one would wait for it and never finish.
       const pool = createPool(database.appUrl, 1);
       try {
         const today = await inCommand(
