@@ -225,6 +225,20 @@ describe('the dates of the lot on a receiving line', () => {
     expect(datesSent(applyDraft(lines, dated))).toEqual(lot);
   });
 
+  it('#1555 TC2 another lot code does not take the dates of the saved lot', async () => {
+    const { lines } = await savedScreen();
+    const savedLot = { code: 'L-9', attributes: [], expiryDate: '2028-12-20' };
+
+    expect(datesSent(changeFirstLine(lines, { lotCode: 'L-10', savedLot }))).toMatchObject({
+      code: 'L-10',
+      expiryDate: null,
+    });
+    expect(datesSent(changeFirstLine(lines, { lotCode: 'L-9 ', savedLot }))).toMatchObject({
+      code: 'L-9',
+      expiryDate: '2028-12-20',
+    });
+  });
+
   it('#1555 TC2 a lot without dates is sent with null for each', async () => {
     const { lines } = await savedScreen();
 

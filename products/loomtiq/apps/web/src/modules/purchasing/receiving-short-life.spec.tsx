@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { shelfLifeErrors, type ConfirmGoodsReceiptInput } from '@loomtiq/contracts';
 import {
+  createPurchasingReceivingSample,
   MemoryPurchasingApi,
   ReceivingScreen,
   receivingSampleIds,
@@ -18,20 +19,44 @@ afterEach(cleanup);
 
 const { code, message } = shelfLifeErrors.receiptLifeTooShort;
 
-/** Refuses the only line for short life, the way the server does, until the confirm accepts it. */
+/** One delivery of two lines of one item: lines 3 and 5 of the purchase order. */
+function twoLineSample() {
+  const sample = createPurchasingReceivingSample();
+  const secondLineId = '0199b2a0-7c31-7abc-8def-000000001555';
+  const [orderLine] = sample.purchaseOrder.lines;
+  const [expectedLine] = sample.expectedReceipt.lines;
+  if (!orderLine || !expectedLine) throw new Error('The sample has no line.');
+  sample.purchaseOrder.lines = [
+    { ...orderLine, lineNumber: 3 },
+    { ...orderLine, lineId: secondLineId, lineNumber: 5 },
+  ];
+  sample.expectedReceipt.lines = [
+    expectedLine,
+    { ...expectedLine, purchaseOrderLineId: secondLineId },
+  ];
+  return sample;
+}
+
+/** Refuses the first line that is not accepted for short life, one at a time, the way the server does. */
 class ShortLifeApi extends MemoryPurchasingApi {
   readonly confirms: ConfirmGoodsReceiptInput[] = [];
 
-  constructor(private readonly refusedPart: 'shortLifeConfirmed' | 'lot.expiryDate') {
-    super({ currentUserId: receivingSamplePeople.counter.id });
+  constructor(
+    private readonly refusedPart: 'shortLifeConfirmed' | 'lot.expiryDate',
+    sample = createPurchasingReceivingSample(),
+  ) {
+    super({ currentUserId: receivingSamplePeople.counter.id, sample });
   }
 
   override async confirmGoodsReceipt(
     command: ConfirmGoodsReceiptInput,
   ): Promise<PurchasingWriteResult> {
     this.confirms.push(command);
-    if (command.shortLifeConfirmedLineIds !== undefined) return super.confirmGoodsReceipt(command);
-    const field = `lines.0.${this.refusedPart}`;
+    const draft = await this.goodsReceipt(command.goodsReceiptId);
+    const accepted = command.shortLifeConfirmedLineIds ?? [];
+    const refused = (draft?.lines ?? []).findIndex(({ lineId }) => !accepted.includes(lineId));
+    if (refused === -1) return super.confirmGoodsReceipt(command);
+    const field = `lines.${refused}.${this.refusedPart}`;
     const detail = `${message} (L-9, 2026-12-30, 5 days left)`;
     return { ok: false, failure: { code, message, fields: [{ field, message: detail }] } };
   }
@@ -66,7 +91,7 @@ describe('a delivery with little life left', () => {
     expect(await screen.findByRole('button', shortLifeButton)).toBeEnabled();
     const line = screen.getByText(/^Lot L-9 has too little life left/).closest('li');
     expect(line).toHaveTextContent(
-      'ITEM-001 Lot L-9 has too little life left. Its expiry date is 30 Dec 2026. Confirm to receive it anyway.',
+      'line 1, ITEM-001 Lot L-9 has too little life left. Its expiry date is 30 Dec 2026. Confirm to receive it anyway.',
     );
     expect(screen.queryByText(message)).toBeNull();
   });
@@ -86,7 +111,24 @@ describe('a delivery with little life left', () => {
     expect(screen.queryByRole('button', shortLifeButton)).toBeNull();
   });
 
-  it('#1555 TC4 asks again after a line is changed, because another lot was accepted', async () => {
+  it('#1555 TC4 accepts one short line after the other, named by purchase order line', async () => {
+    const api = new ShortLifeApi('shortLifeConfirmed', twoLineSample());
+    await confirmOnce(api);
+
+    await screen.findByText('line 3, ITEM-001');
+    await userEvent.click(screen.getByRole('button', shortLifeButton));
+    await screen.findByText('line 5, ITEM-001');
+    await userEvent.click(screen.getByRole('button', shortLifeButton));
+
+    await screen.findByText(/^Confirmed as GRN-/);
+    const acceptedCounts = api.confirms.map(
+      ({ shortLifeConfirmedLineIds }) => shortLifeConfirmedLineIds?.length ?? 0,
+    );
+    expect(acceptedCounts).toEqual([0, 1, 2]);
+    expect(new Set(api.confirms.map(({ commandId }) => commandId)).size).toBe(3);
+  });
+
+  it('#1555 TC4 asks again after a line is changed', async () => {
     const api = new ShortLifeApi('shortLifeConfirmed');
     await confirmOnce(api);
     await screen.findByRole('button', shortLifeButton);
@@ -94,9 +136,12 @@ describe('a delivery with little life left', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Back to receiving' }));
     await userEvent.type(await screen.findByLabelText(/^Lot, /), 'X');
     await userEvent.click(screen.getByRole('button', { name: 'Review & confirm GRN' }));
-
-    await screen.findByRole('button', { name: 'Confirm GRN' });
+    const confirmButton = await screen.findByRole('button', { name: 'Confirm GRN' });
     expect(screen.queryByRole('button', shortLifeButton)).toBeNull();
+    await userEvent.click(confirmButton);
+
+    expect(await screen.findByRole('button', shortLifeButton)).toBeEnabled();
+    expect(api.confirms[1]?.shortLifeConfirmedLineIds).toBeUndefined();
   });
 
   it('#1555 TC5 offers no confirmation where the tenant refuses short life', async () => {

@@ -12,7 +12,7 @@ export function lineEditors(
 ) {
   const setLines: typeof storeLines = (update) => {
     // What a person accepted was judged on the lines as they were.
-    ui.setShortLife(null);
+    ui.setShortLifeRefusal(null);
     storeLines(update);
   };
   function updateLine(next: ReceivingLineState) {

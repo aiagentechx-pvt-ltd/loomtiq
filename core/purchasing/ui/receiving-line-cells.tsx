@@ -89,16 +89,13 @@ function countedText(line: ReceivingLineState): string {
   return quantityText({ value: counted, unit: line.expectedQuantity.unit });
 }
 
-/** Another lot code is another lot, so the dates of the one before go with it. */
 export function LotCell({ line, onChange }: LineCellProps) {
   const t = useMessages();
   return (
     <Input
       aria-label={t('purchasing.receiving.lotFor', { row: rowName(line, t) })}
       value={line.lotCode}
-      onChange={(lotCode) =>
-        onChange({ ...line, lotCode, manufactureDate: null, expiryDate: null })
-      }
+      onChange={(lotCode) => onChange({ ...line, lotCode })}
     />
   );
 }

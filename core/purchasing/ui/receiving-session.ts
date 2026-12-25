@@ -63,7 +63,7 @@ export interface ReceivingSession {
   busy: boolean;
   actionError: string | null;
   /** The lines the last confirm was refused for because of short life; null for none. */
-  shortLife: ShortLifeRefusal | null;
+  shortLifeRefusal: ShortLifeRefusal | null;
   confirmedNumber: string | null;
   discardOpen: boolean;
   discardReason: string;
@@ -89,7 +89,7 @@ export interface ReceivingSession {
   ) => void;
   saveDraft: () => Promise<string | null>;
   confirmReceipt: () => Promise<void>;
-  /** Confirms again, accepting the lines `shortLife` names and those accepted before them. */
+  /** Confirms again, accepting the lines `shortLifeRefusal` names and those accepted before them. */
   confirmShortLife: () => Promise<void>;
   discardDraft: () => Promise<void>;
   /** Saves the draft when something changed, then shows the review page. A refused save keeps the receiving page and says why. */
@@ -193,7 +193,7 @@ function draftHandlesFor(args: {
     },
     setBusy: args.ui.setBusy,
     setActionError: args.ui.setActionError,
-    setShortLife: args.ui.setShortLife,
+    setShortLifeRefusal: args.ui.setShortLifeRefusal,
     setGoodsReceiptId: args.ui.setGoodsReceiptId,
     setVersion: args.ui.setVersion,
     setLines: args.loaded.setLines,
@@ -210,12 +210,12 @@ interface ConfirmCommandArgs {
 
 /** The first confirm, and the one that accepts the lines it was refused for because of short life. */
 function confirmCommands({ loadState, draftHandles, ui, onConfirmed }: ConfirmCommandArgs) {
-  async function confirmAccepting(shortLifeAccepted: readonly string[], confirmCommandId: string) {
+  async function confirmAccepting(acceptedLineIds: readonly string[], confirmCommandId: string) {
     if (loadState.kind !== 'ready') return;
     await runConfirm({
       handles: draftHandles(loadState.value.expected),
       confirmCommandId,
-      shortLifeAccepted,
+      acceptedLineIds,
       confirmLock: ui.confirmLock,
       confirmedOnce: ui.confirmedOnce,
       onConfirmed,
@@ -225,11 +225,11 @@ function confirmCommands({ loadState, draftHandles, ui, onConfirmed }: ConfirmCo
   return {
     confirmReceipt: () => confirmAccepting([], ui.confirmCommandId),
     confirmShortLife: async () => {
-      const { shortLife, shortLifeIntent } = ui;
-      if (shortLife === null) return;
+      const { shortLifeRefusal, shortLifeIntent } = ui;
+      if (shortLifeRefusal === null || ui.busy) return;
       const accepted = [
-        ...shortLife.acceptedLineIds,
-        ...shortLife.lines.map(({ lineId }) => lineId),
+        ...shortLifeRefusal.acceptedLineIds,
+        ...shortLifeRefusal.lines.map(({ lineId }) => lineId),
       ];
       await confirmAccepting(accepted, shortLifeIntent.commandIdFor(accepted.join()));
     },
@@ -253,7 +253,7 @@ function sessionCommands(
   return {
     reload: () => {
       args.ui.setActionError(null);
-      args.ui.setShortLife(null);
+      args.ui.setShortLifeRefusal(null);
       args.ui.setSavedAt(null);
       args.ui.setSavedDraft(null);
       args.ui.setDraftDiscarded(false);
@@ -390,7 +390,7 @@ export function useReceivingSession(args: {
     draftDiscarded: ui.draftDiscarded,
     busy: ui.busy,
     actionError: ui.actionError,
-    shortLife: ui.shortLife,
+    shortLifeRefusal: ui.shortLifeRefusal,
     confirmedNumber: ui.confirmedNumber,
     discardOpen: ui.discardOpen,
     discardReason: ui.discardReason,

@@ -16,6 +16,7 @@ const line: ReceivingLineState = {
   openQuantity: quantity,
   countedValue: '100.000',
   lotCode: '',
+  savedLot: null,
   toLocationId: 'loc-1',
   declaredUnits: [],
   discrepancies: [],

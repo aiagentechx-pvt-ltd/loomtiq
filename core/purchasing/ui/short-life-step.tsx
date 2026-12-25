@@ -17,19 +17,26 @@ function ShortLifeWords({ line, mayConfirm }: { line: ShortLifeLine; mayConfirm:
   );
 }
 
+/** The row's name as the lines table says it, by purchase order line and not by receipt line. */
+function RefusedRowName(props: { lineId: string; rows: ReceivingSession['lines'] }) {
+  const t = useMessages();
+  const row = props.rows.find(({ lineId }) => lineId === props.lineId);
+  return row ? <strong>{rowName(row, t)}</strong> : null;
+}
+
 /**
  * The lines whose lot has too little life left, and the button that accepts them. A tenant that
  * refuses short life gets the lines without the button (ADR-0038 D4).
  */
 export function ShortLifeStep({ session }: { session: ReceivingSession }) {
   const t = useMessages();
-  const { shortLife } = session;
+  const { shortLifeRefusal } = session;
   const firstLineRef = useRef<HTMLLIElement>(null);
   useEffect(() => {
-    if (shortLife !== null) firstLineRef.current?.focus();
-  }, [shortLife]);
-  if (shortLife === null) return null;
-  const { lines, mayConfirm } = shortLife;
+    if (shortLifeRefusal !== null) firstLineRef.current?.focus();
+  }, [shortLifeRefusal]);
+  if (shortLifeRefusal === null) return null;
+  const { lines, mayConfirm } = shortLifeRefusal;
   return (
     <InlineAlert
       tone={mayConfirm ? 'warning' : 'error'}
@@ -42,7 +49,7 @@ export function ShortLifeStep({ session }: { session: ReceivingSession }) {
         <ul>
           {lines.map((line, index) => (
             <li key={line.lineId} ref={index === 0 ? firstLineRef : undefined} tabIndex={-1}>
-              <strong>{rowName(line, t)}</strong>{' '}
+              <RefusedRowName lineId={line.lineId} rows={session.lines} />{' '}
               <ShortLifeWords line={line} mayConfirm={mayConfirm} />
             </li>
           ))}

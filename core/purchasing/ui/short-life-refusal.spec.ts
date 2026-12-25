@@ -5,8 +5,8 @@ import { shortLifeRefusalOf } from './short-life-refusal';
 const { code, message } = shelfLifeErrors.receiptLifeTooShort;
 
 const lines = [
-  { lineId: 'line-one', lineNumber: 1, item: { code: 'ITEM-001' } },
-  { lineId: 'line-two', lineNumber: 2, item: { code: 'ITEM-002' } },
+  { lineId: 'line-one', lineNumber: 1 },
+  { lineId: 'line-two', lineNumber: 2 },
 ];
 const refusedAt = (field: string, detail: string) => ({
   code,
@@ -23,7 +23,7 @@ describe('a confirm refused for short life', () => {
       acceptedLineIds: ['line-one'],
       lines: [
         {
-          ...lines[1],
+          lineId: 'line-two',
           lot: { code: 'L-9', expiryDate: '2026-12-30' },
           reason: `${message} (L-9, 2026-12-30, 5 days left)`,
         },

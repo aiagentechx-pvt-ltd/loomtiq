@@ -19,7 +19,7 @@ export function useReceivingUiState() {
   const [draftDiscarded, setDraftDiscarded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [shortLife, setShortLife] = useState<ShortLifeRefusal | null>(null);
+  const [shortLifeRefusal, setShortLifeRefusal] = useState<ShortLifeRefusal | null>(null);
   const shortLifeIntent = useIntentCommandId();
   const [confirmedNumber, setConfirmedNumber] = useState<string | null>(null);
   const [discardOpen, setDiscardOpen] = useState(false);
@@ -50,8 +50,8 @@ export function useReceivingUiState() {
     setBusy,
     actionError,
     setActionError,
-    shortLife,
-    setShortLife,
+    shortLifeRefusal,
+    setShortLifeRefusal,
     shortLifeIntent,
     confirmedNumber,
     setConfirmedNumber,

@@ -1,11 +1,9 @@
-import { shelfLifeErrors } from '@loomtiq/contracts';
+import { shelfLifeErrors, type GoodsReceiptLine } from '@loomtiq/contracts';
 import type { WriteFailureBody } from '@loomtiq/write/envelope';
 
 /** A receipt line whose lot has too little life left. */
 export interface ShortLifeLine {
   readonly lineId: string;
-  readonly lineNumber: number;
-  readonly item: { readonly code: string };
   /** Null when the refusal does not name them; `reason` then says what is wrong. */
   readonly lot: { readonly code: string; readonly expiryDate: string } | null;
   readonly reason: string;
@@ -37,19 +35,21 @@ function lotNamedIn(message: string): ShortLifeLine['lot'] {
 /** The lines a confirm was refused for because of short life; null for any other refusal. */
 export function shortLifeRefusalOf(
   failure: WriteFailureBody,
-  draftLines: readonly Pick<ShortLifeLine, 'lineId' | 'lineNumber' | 'item'>[],
+  draftLines: readonly Pick<GoodsReceiptLine, 'lineId' | 'lineNumber'>[],
   acceptedLineIds: readonly string[],
 ): ShortLifeRefusal | null {
   if (failure.code !== shelfLifeErrors.receiptLifeTooShort.code) return null;
   const refused = (failure.fields ?? []).flatMap(({ field, message }) => {
     const named = field.match(REFUSED_FIELD)?.groups;
-    const line = draftLines.find((row) => row.lineNumber === Number(named?.['index']) + 1);
-    if (!named || !line) return [];
-    const { lineId, lineNumber, item } = line;
+    if (!named) return [];
+    // The field counts lines from 0, the receipt from 1.
+    const lineNumber = Number(named['index']) + 1;
+    const line = draftLines.find((row) => row.lineNumber === lineNumber);
+    if (!line) return [];
     return [
       {
         mayConfirm: named['part'] === 'shortLifeConfirmed',
-        line: { lineId, lineNumber, item, lot: lotNamedIn(message), reason: message },
+        line: { lineId: line.lineId, lot: lotNamedIn(message), reason: message },
       },
     ];
   });

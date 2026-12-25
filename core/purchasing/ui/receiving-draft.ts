@@ -31,8 +31,7 @@ export function linesFromExpected(
       openQuantity,
       countedValue: line.quantity.value,
       lotCode: line.supplierLotCode ?? '',
-      manufactureDate: null,
-      expiryDate: null,
+      savedLot: null,
       toLocationId: defaultLocationId,
       declaredUnits: line.units,
       discrepancies: [],
@@ -54,8 +53,7 @@ export function applyDraft(
       lineId: saved.lineId,
       countedValue: saved.countedQuantity.value,
       lotCode: saved.lot?.code ?? '',
-      manufactureDate: saved.lot?.manufactureDate ?? null,
-      expiryDate: saved.lot?.expiryDate ?? null,
+      savedLot: saved.lot,
       toLocationId: saved.toLocation.id,
       discrepancies: saved.discrepancies.map((discrepancy) => ({
         kind: discrepancy.kind,
@@ -123,8 +121,14 @@ export function withTolerance(next: ReceivingLineState): ReceivingLineState {
 function draftLotOf(line: ReceivingLineState): SaveGoodsReceiptDraftInput['lines'][number]['lot'] {
   const code = line.lotCode.trim();
   if (code === '') return null;
-  const { manufactureDate, expiryDate } = line;
-  return { code, attributes: [], manufactureDate, expiryDate };
+  // Another code is another lot, so the dates of the saved one do not go with it.
+  const dated = line.savedLot?.code === code ? line.savedLot : null;
+  return {
+    code,
+    attributes: [],
+    manufactureDate: dated?.manufactureDate ?? null,
+    expiryDate: dated?.expiryDate ?? null,
+  };
 }
 
 export function buildDraftCommand(args: {
