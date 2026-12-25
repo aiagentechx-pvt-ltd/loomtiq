@@ -5,6 +5,9 @@
  */
 export const PRODUCTION_ORDER_DOCUMENT_TYPE = 'production_order';
 
+/** The text of a refusal at a document the caller may not name or act for. */
+export const DOCUMENT_NOT_ALLOWED = 'source_document_not_allowed';
+
 /**
  * The source document type of an issue against a material request. Only the commands that issue
  * against the request name it, because they also use its holds; an issue that only named the
