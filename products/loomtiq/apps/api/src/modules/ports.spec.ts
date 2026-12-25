@@ -24,6 +24,7 @@ import {
 import { en } from '@loomtiq/i18n';
 import { readItemsByCodes, readPartiesByCodes } from '@loomtiq/master-data';
 import { companyIdOfBranch } from '@loomtiq/org';
+import { readPackageIssueReasons } from '@loomtiq/purchasing';
 import { createInspectionRequestCommand, readReceiptReleases } from '@loomtiq/quality';
 import { readUnitsByCodes } from '@loomtiq/reference';
 import { ShippingRefusal } from '@loomtiq/shipping';
@@ -878,5 +879,49 @@ describe('FGD-T14 shipping ports', () => {
         .catch((error: unknown) => error);
       expect(failure).toBe(thrown);
     }
+  });
+});
+
+describe('#1754 package issue reasons', () => {
+  let packRoot: string;
+
+  beforeEach(() => {
+    packRoot = mkdtempSync(join(tmpdir(), 'package-issue-pack-'));
+    cpSync(DEFAULT_EDITION.industry.root, packRoot, { recursive: true });
+  });
+
+  afterEach(() => {
+    rmSync(packRoot, { recursive: true, force: true });
+  });
+
+  function reasonsOf(edition = DEFAULT_EDITION) {
+    const resolver = { resolve: () => Promise.reject(new Error('not used')) };
+    const ports = buildModulePorts({ db: {} as never, resolver, edition });
+    return readPackageIssueReasons(ports.purchasing).rows;
+  }
+
+  it('#1754 TC1 serves the reasons of the edition', () => {
+    expect(reasonsOf()).toEqual([
+      { code: 'damaged', label: 'Damaged' },
+      { code: 'wet', label: 'Wet' },
+      { code: 'unlabelled', label: 'No label' },
+      { code: 'open', label: 'Open or torn' },
+    ]);
+  });
+
+  it('#1754 TC2 starts without the topic and then offers no reasons', () => {
+    rmSync(join(packRoot, 'purchasing', 'package-issue-reasons.json'));
+
+    expect(reasonsOf(apparelEditionAt(packRoot))).toEqual([]);
+  });
+
+  it('stops the start at a reason with no English text, naming the key', () => {
+    const messageKey = 'pack.apparel.packageIssueReason.reason_a';
+    writeFileSync(
+      join(packRoot, 'purchasing', 'package-issue-reasons.json'),
+      JSON.stringify({ reasons: [{ code: 'reason_a', messageKey }] }),
+    );
+
+    expect(() => reasonsOf(apparelEditionAt(packRoot))).toThrow(messageKey);
   });
 });

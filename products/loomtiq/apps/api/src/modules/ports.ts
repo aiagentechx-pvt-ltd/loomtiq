@@ -36,6 +36,7 @@ import {
   type PackageType,
   type PackageWeightRules,
   type PurchasingPorts,
+  type WordedReason,
 } from '@loomtiq/purchasing';
 import {
   confirmRelease,
@@ -59,6 +60,7 @@ import {
   loadAllocationPolicy,
   loadPackageTypes,
   loadStockStates,
+  loadPackageIssueReasons,
   loadPackageWeightRules,
   loadPlaceZones,
   loadQualityPack,
@@ -152,6 +154,7 @@ export function buildModulePorts(input: ModulePortsInput): ModulePorts {
     inventory,
     quality,
     packageWeightRules,
+    packageIssueReasons: loadPackageIssueReasons(packRoot),
     packageTypes: loadPackageTypes(trackingDefinitions, packRoot),
   });
   const itemListeners = new ItemChangeListeners();
@@ -238,14 +241,16 @@ function purchasingPorts(
     readonly inventory: InventoryHttpPorts;
     readonly quality: QualityPorts;
     readonly packageWeightRules: PackageWeightRules | undefined;
+    readonly packageIssueReasons: readonly WordedReason[] | undefined;
     readonly packageTypes: readonly PackageType[];
   },
 ): PurchasingPorts {
-  const { inventory, quality, packageWeightRules, packageTypes } = wired;
+  const { inventory, quality, packageWeightRules, packageIssueReasons, packageTypes } = wired;
   const packages = { packageTypes, trackingDefinitions: inventory.trackingDefinitions() };
   return {
     packageTypes: () => packageTypes,
     ...(packageWeightRules ? { packageWeightRules: () => packageWeightRules } : {}),
+    ...(packageIssueReasons ? { packageIssueReasons: () => packageIssueReasons } : {}),
     checkPackageAttributes: (typeKey, attributes) =>
       checkPackageAttributes(packages, typeKey, attributes),
     lookupItems: itemLookup(),
