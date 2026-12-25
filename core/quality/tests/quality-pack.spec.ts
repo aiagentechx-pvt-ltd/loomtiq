@@ -46,6 +46,14 @@ function standardsWith(changes: object, count = 1) {
   return { standards: Array.from({ length: count }, () => ({ ...standard, ...changes })) };
 }
 
+/** The two characteristics of the standard, linked to these attributes. */
+function linkedTo(...attributeCodes: string[]) {
+  return standard.characteristics.map((characteristic, index) => ({
+    ...characteristic,
+    attributeCode: attributeCodes[index],
+  }));
+}
+
 const limitsStandard = {
   ...standard,
   scoringMethodKey: 'characteristic_limits',
@@ -218,6 +226,24 @@ describe('quality pack topics', () => {
     expect(problems.map((problem) => [problem.file, problem.path])).toContainEqual([
       'standards.json',
       path,
+    ]);
+  });
+
+  it('#1420 accepts characteristics that each link to their own attribute', () => {
+    const content = standardsWith({ characteristics: linkedTo('attr_a', 'attr_b') });
+
+    expect(checkQualityPack(content, validDefects)).toEqual([]);
+  });
+
+  it('#1420 refuses two characteristics of a standard that link to the same attribute', () => {
+    const content = standardsWith({ characteristics: linkedTo('attr_a', 'attr_a') });
+
+    expect(checkQualityPack(content, validDefects)).toEqual([
+      {
+        file: 'standards.json',
+        path: 'standards.0.characteristics.1.attributeCode',
+        message: 'Standard "standard_a" links attribute "attr_a" to more than one characteristic.',
+      },
     ]);
   });
 

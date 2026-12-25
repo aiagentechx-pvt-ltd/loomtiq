@@ -27,6 +27,7 @@ export const STATE: Record<PlanUsage['state'], { key: MessageKey; tone: ChipTone
 export const FEATURE: Readonly<Record<string, MessageKey>> = {
   core: 'access.plan.feature.core',
   'food-ops': 'access.plan.feature.food-ops',
+  production: 'access.plan.feature.production',
   portals: 'access.plan.feature.portals',
 };
 
