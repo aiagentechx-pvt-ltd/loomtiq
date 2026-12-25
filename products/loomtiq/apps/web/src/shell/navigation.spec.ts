@@ -193,3 +193,21 @@ describe('header search over the navigation', () => {
     expect(found('users')).toEqual([]);
   });
 });
+
+describe('limits pages by scoring method', () => {
+  const pointLimits = { module: 'quality', menu: 'standard-limit', actions: ['view'] };
+  const linksFor = (scoringMethods?: readonly string[]) =>
+    navigationFor({ ...menu('corporate', [pointLimits]), scoringMethods }, webRoutes).flatMap(
+      (group) => group.links.map((link) => link.key),
+    );
+
+  it('#1419 TC4 leaves the point limits page out when no loaded standard uses four_point', () => {
+    expect(linksFor(['characteristic_limits'])).not.toContain('point-limits');
+    expect(linksFor([])).not.toContain('point-limits');
+  });
+
+  it('#1419 TC4 shows the point limits page when a loaded standard uses four_point, or an older api names no methods', () => {
+    expect(linksFor(['characteristic_limits', 'four_point'])).toContain('point-limits');
+    expect(linksFor(undefined)).toContain('point-limits');
+  });
+});

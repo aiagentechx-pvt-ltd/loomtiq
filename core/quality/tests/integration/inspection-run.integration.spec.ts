@@ -151,7 +151,12 @@ describe('inspection run read', () => {
       requestState: 'in_progress',
       state: 'open',
       lotResult: null,
-      standard: { code: standardA.code, version: 2, minimumUnits: 2 },
+      standard: {
+        code: standardA.code,
+        version: 2,
+        minimumUnits: 2,
+        scoringMethodKey: standardA.scoringMethodKey,
+      },
     });
     expect(run.units).toHaveLength(FEW_UNITS);
   });

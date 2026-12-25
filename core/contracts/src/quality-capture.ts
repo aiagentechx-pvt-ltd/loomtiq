@@ -168,6 +168,8 @@ export const inspectionRunSchema = z.object({
     label: z.string(),
     unitLabel: z.string(),
     minimumUnits: z.number().int().min(1),
+    /** The method the inspection started with, which decides its capture screen. Absent from an older api. */
+    scoringMethodKey: code.optional(),
   }),
   units: z.array(inspectionUnitViewSchema),
   /** Null until the lot is finished. */

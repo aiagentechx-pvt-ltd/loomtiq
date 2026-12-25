@@ -35,6 +35,8 @@ export interface MenuResponse {
   assignment: ScopeAssignment | null;
   branches: readonly string[];
   menus: readonly MenuGrant[];
+  /** The scoring methods the host's standards use, which decide the limits pages. Left out for a supplier user. */
+  scoringMethods?: readonly string[];
   accessExpiresAt: string | null;
 }
 

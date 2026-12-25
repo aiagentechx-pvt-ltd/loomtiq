@@ -48,6 +48,7 @@ import { bootstrapOwnerEnabled, type AppEnv } from './env';
 import { FilesModule } from './files/files.module';
 import { storageFromEnv, type FileStorage } from './files/storage';
 import { integrationPorts } from './modules/integration-ports';
+import { scoringMethodKeysOf } from './modules/pack-source';
 import { buildModulePorts } from './modules/ports';
 import { supplierDirectory } from './modules/supplier-directory';
 import { SettingsModule } from './settings/settings.module';
@@ -229,6 +230,7 @@ export class AppModule implements NestModule {
             describe: describeScopeUnits,
           },
           suppliers: supplierDirectory(),
+          scoringMethods: scoringMethodKeysOf(modulePorts.quality.standards?.() ?? []),
           supplierPortal: { routeKeys: supplierPortalRouteKeys, roleKeys: supplierRoleKeys },
           ...(scope.pool && scope.db ? { pool: scope.pool, db: scope.db } : {}),
         }),

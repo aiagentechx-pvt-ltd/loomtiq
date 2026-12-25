@@ -1,6 +1,7 @@
 import { PermissionCatalogue, permissionKey } from '@loomtiq/auth';
 import { permissions } from '../domain/permissions';
 import { toMenu, type AccessPrincipal } from '../application/principal';
+import { AccessService, type AccessDeps } from '../application/session';
 
 const portalKeys = ['purchasing.supplier-portal.view', 'purchasing.supplier-portal.save'];
 const catalogue = new PermissionCatalogue();
@@ -50,5 +51,19 @@ describe('the menu of a supplier user (SUP-A02)', () => {
 
   it('SUP-A02 TC3 a supplier user has no menu when the host passed no portal keys', () => {
     expect(toMenu(principal(supplier), catalogue).menus).toEqual([]);
+  });
+});
+
+describe('the scoring methods on the menu', () => {
+  const service = (scoringMethods?: readonly string[]) =>
+    new AccessService({ catalogue, scoringMethods } as unknown as AccessDeps);
+
+  it('#1419 TC4 names the methods the host passed to staff', () => {
+    expect(service(['method_a']).menu(principal(null)).scoringMethods).toEqual(['method_a']);
+    expect(service().menu(principal(null))).not.toHaveProperty('scoringMethods');
+  });
+
+  it('#1419 TC4 names none to a supplier user', () => {
+    expect(service(['method_a']).menu(principal(supplier))).not.toHaveProperty('scoringMethods');
   });
 });

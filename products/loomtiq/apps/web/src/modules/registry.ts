@@ -7,6 +7,7 @@ import { movementRoutes } from './inventory-routes';
 import { labellingRoutes } from './labelling-routes';
 import { overviewRoutes } from './overview-routes';
 import { newExpectedReceiptRoute } from './purchasing-routes';
+import { methodInUseAllows } from './quality/capture-screens';
 import { qualityRoutes } from './quality-routes';
 import { gateOutRoutes, shippingRoutes } from './shipping-routes';
 
@@ -96,13 +97,17 @@ export function allowsScreen(menu: MenuResponse | null, permission: string): boo
 
 /**
  * The route may be opened: its own screen, or for a landing page any screen it gathers, and
- * every right in `alsoNeeds`.
+ * every right in `alsoNeeds`. A limits page also needs a loaded standard that uses its method.
  */
 export function routeAllowed(menu: MenuResponse | null, route: WebRoute): boolean {
   const opensScreen = route.anyOf
     ? route.anyOf.some((permission) => allowsScreen(menu, permission))
     : allowsScreen(menu, route.permission);
-  return opensScreen && (route.alsoNeeds ?? []).every((permission) => allows(menu, permission));
+  return (
+    opensScreen &&
+    methodInUseAllows(route.path, menu?.scoringMethods) &&
+    (route.alsoNeeds ?? []).every((permission) => allows(menu, permission))
+  );
 }
 
 /** Eager registry. Page modules load only from `lazy`. */

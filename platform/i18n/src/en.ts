@@ -4163,6 +4163,8 @@ export const en = {
   'inspection.capture.voidReason': 'Corrected by the inspector',
   'inspection.capture.none': 'This request has no inspection yet.',
   'inspection.capture.error.load': 'The inspection could not be loaded.',
+  'inspection.capture.error.noScreen':
+    'This inspection uses the scoring method {method}, which has no capture screen.',
   'inspection.capture.error.send': 'The reading was not saved. Check the connection and try again.',
   'inspection.capture.error.invalid':
     'The reading could not be sent. Check the value and try again.',

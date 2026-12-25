@@ -32,6 +32,7 @@ import {
   loadApparelPackageTypes,
   loadPlaceZones,
   loadTrackingDefinitions,
+  scoringMethodKeysOf,
 } from './pack-source';
 import { buildModulePorts } from './ports';
 import { readEntryDecimalsOrUnitList } from './unit-ports';
@@ -89,6 +90,14 @@ describe('HOST-1 module ports', () => {
     expect(factoryShape(nested[0]?.factory).name).toBe('receive_stock');
     expect(factoryShape(nested[1]?.factory).name).toBe('create_inspection_request');
     expect(factoryShape(nested[2]?.factory).name).toBe('change_status');
+  });
+
+  it('#1419 TC4 names each scoring method that a loaded standard uses, once', () => {
+    const ports = buildModulePorts({
+      db: {} as never,
+      resolver: { resolve: () => Promise.reject(new Error('not used')) },
+    });
+    expect(scoringMethodKeysOf(ports.quality.standards?.() ?? [])).toEqual(['four_point']);
   });
 
   it('INS-T09 TC1 the transfer port runs the transfer nested with the given branch and body, and places come from inventory', async () => {
