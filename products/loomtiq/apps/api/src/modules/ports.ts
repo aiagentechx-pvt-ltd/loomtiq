@@ -56,10 +56,11 @@ import type { LabellingPorts } from '@loomtiq/labelling';
 import type { ShippingPorts } from '@loomtiq/shipping';
 import { GroupRegistry, type SettingsDeps } from '@loomtiq/settings';
 import { itemLookup } from './named-items';
+import { DEFAULT_EDITION, type Edition } from './edition';
 import {
   loadAllocationPolicy,
-  loadApparelPackageTypes,
-  loadApparelStockStates,
+  loadPackageTypes,
+  loadStockStates,
   loadPackageWeightRules,
   loadPlaceZones,
   loadQualityPack,
@@ -86,12 +87,12 @@ import {
 export interface ModulePortsInput {
   readonly db: AppDatabase;
   readonly resolver: ScopeResolver;
-  /** Override the apparel pack root in tests. */
-  readonly apparelPackRoot?: string;
+  /** The edition the host runs. Left out, the default one. */
+  readonly edition?: Edition;
   /** Tells the people who act on a floor event (`createFloorPush`). Left out, nobody is told. */
   readonly floorPush?: (event: FloorPushEvent) => Promise<void>;
   /** The printing settings: the allowed networks and, in a test, a fake sender. */
-  readonly labelling?: Omit<LabellingHostInput, 'apparelPackRoot'>;
+  readonly labelling?: Omit<LabellingHostInput, 'edition'>;
 }
 
 export interface ModulePorts {
@@ -109,12 +110,14 @@ export interface ModulePorts {
 
 /** Builds the three module port objects and the master-data item listener wiring. */
 export function buildModulePorts(input: ModulePortsInput): ModulePorts {
-  const stockStates = loadApparelStockStates(input.apparelPackRoot);
-  const trackingDefinitions = loadTrackingDefinitions(input.apparelPackRoot);
-  const allocationPolicy = loadAllocationPolicy(input.apparelPackRoot);
-  const stockCountRules = loadStockCountRules(input.apparelPackRoot);
-  const placeZones = loadPlaceZones(input.apparelPackRoot);
-  const placeZoneLabels = placeZones && loadPlaceZoneLabels(placeZones, input.apparelPackRoot);
+  const edition = input.edition ?? DEFAULT_EDITION;
+  const packRoot = edition.industry.root;
+  const stockStates = loadStockStates(packRoot);
+  const trackingDefinitions = loadTrackingDefinitions(packRoot);
+  const allocationPolicy = loadAllocationPolicy(packRoot);
+  const stockCountRules = loadStockCountRules(packRoot);
+  const placeZones = loadPlaceZones(packRoot);
+  const placeZoneLabels = placeZones && loadPlaceZoneLabels(placeZones, packRoot);
   const inventory = inventoryPorts({
     stockStates,
     trackingDefinitions,
@@ -124,11 +127,11 @@ export function buildModulePorts(input: ModulePortsInput): ModulePorts {
     placeZoneLabels,
     floorPush: input.floorPush,
   });
-  const packageWeightRules = loadPackageWeightRules(input.apparelPackRoot);
+  const packageWeightRules = loadPackageWeightRules(packRoot);
   // Apparel is the only edition, so its method is registered whatever the pack lists.
   const scoringMethods = createScoringRegistry();
   scoringMethods.register(fourPointMethod);
-  const qualityPack = loadQualityPack(scoringMethods, input.apparelPackRoot);
+  const qualityPack = loadQualityPack(scoringMethods, packRoot);
   const standardsWithLimits = selectStandardsWithLimits(
     qualityPack?.standards ?? [],
     scoringMethods,
@@ -144,7 +147,12 @@ export function buildModulePorts(input: ModulePortsInput): ModulePorts {
     qualityPack,
     settings,
   });
-  const purchasing = purchasingPorts(input, { inventory, quality, packageWeightRules });
+  const purchasing = purchasingPorts(input, {
+    inventory,
+    quality,
+    packageWeightRules,
+    packageTypes: loadPackageTypes(trackingDefinitions, packRoot),
+  });
   const itemListeners = new ItemChangeListeners();
   itemListeners.register(applyItemChange);
   return {
@@ -153,13 +161,7 @@ export function buildModulePorts(input: ModulePortsInput): ModulePorts {
     gate: gatePorts(input.floorPush),
     quality,
     shipping: shippingPorts(inventory),
-    labelling: labellingPorts(
-      {
-        ...input.labelling,
-        ...(input.apparelPackRoot ? { apparelPackRoot: input.apparelPackRoot } : {}),
-      },
-      purchasing,
-    ),
+    labelling: labellingPorts({ ...input.labelling, edition }, purchasing),
     itemListeners,
     settings,
     standardsWithLimits,
@@ -256,16 +258,13 @@ function purchasingPorts(
     readonly inventory: InventoryHttpPorts;
     readonly quality: QualityPorts;
     readonly packageWeightRules: PackageWeightRules | undefined;
+    readonly packageTypes: readonly PackageType[];
   },
 ): PurchasingPorts {
-  const { inventory, quality, packageWeightRules } = wired;
-  const trackingDefinitions = inventory.trackingDefinitions();
-  const packages = {
-    packageTypes: loadApparelPackageTypes(trackingDefinitions, input.apparelPackRoot),
-    trackingDefinitions,
-  };
+  const { inventory, quality, packageWeightRules, packageTypes } = wired;
+  const packages = { packageTypes, trackingDefinitions: inventory.trackingDefinitions() };
   return {
-    packageTypes: () => packages.packageTypes,
+    packageTypes: () => packageTypes,
     ...(packageWeightRules ? { packageWeightRules: () => packageWeightRules } : {}),
     checkPackageAttributes: (typeKey, attributes) =>
       checkPackageAttributes(packages, typeKey, attributes),
