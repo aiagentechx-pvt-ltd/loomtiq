@@ -18,6 +18,15 @@ export interface NamedRecord {
   readonly active: boolean;
 }
 
+/** A variant of an item, as the host looks it up in master data. */
+export interface ItemVariantRecord {
+  readonly id: string;
+  readonly itemId: string;
+  readonly code: string;
+  readonly label: string;
+  readonly active: boolean;
+}
+
 /** The call another module's command needs: the host runs it inside this transaction. */
 export interface NestedCall {
   readonly executeNested: CommandSession<unknown>['executeNested'];
@@ -97,6 +106,14 @@ export interface QualityPorts {
     tx: AppDatabase,
     supplierIds: readonly string[],
   ) => Promise<ReadonlyMap<string, NamedRecord>>;
+  /**
+   * The variants with these ids; an unknown id is left out. Without it, creating a request that
+   * names a variant throws, and the worklist shows a stored variant by its id.
+   */
+  readonly lookupVariants?: (
+    tx: AppDatabase,
+    variantIds: readonly string[],
+  ) => Promise<ReadonlyMap<string, ItemVariantRecord>>;
   /** The type of the location a stock key sits in; null when the key is unknown. Runs in the command's transaction. */
   readonly lookupStockLocationType: (tx: AppDatabase, stockKeyId: string) => Promise<string | null>;
   /** Changes a stock status through inventory (QA-T03). */
