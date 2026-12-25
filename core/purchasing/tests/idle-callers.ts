@@ -30,6 +30,7 @@ const unreachablePorts: PurchasingPorts = {
   packageTypes: notReached,
   checkPackageAttributes: notReached,
   findGateArrivals: notReached,
+  itemsTrackedByLot: notReached,
   receiveStock: notReached,
   createInspectionRequest: notReached,
 };
