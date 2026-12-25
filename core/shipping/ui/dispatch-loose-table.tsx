@@ -2,7 +2,7 @@ import { useId } from 'react';
 import type { StockLine } from '@loomtiq/contracts';
 import { Input, quantityText } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
-import { ExpiryCell } from './expiry-cell';
+import { ExpiryCell, pickNoteKey } from './expiry-cell';
 import type { PickFactsById } from './pick-order';
 import { stockKey, type QuantityProblem } from './use-create-dispatch';
 
@@ -25,6 +25,7 @@ function LooseRow({ row, ...choices }: Omit<DispatchLooseTableProps, 'rows'> & {
   const problem = choices.problemOf(row);
   const facts = choices.pickFacts.get(row.stockKeyId);
   const isShortLife = facts?.belowMinimumLife ?? false;
+  const isPicked = choices.typedOf(row) !== '';
   const noteId = useId();
   const refusedWords = choices.refused[stockKey(row.stockKeyId)];
   return (
@@ -35,7 +36,7 @@ function LooseRow({ row, ...choices }: Omit<DispatchLooseTableProps, 'rows'> & {
       </td>
       {choices.pickFacts.size === 0 ? null : (
         <td>
-          <ExpiryCell facts={facts} isPicked={choices.typedOf(row) !== ''} noteId={noteId} />
+          <ExpiryCell facts={facts} isPicked={isPicked} noteId={noteId} />
         </td>
       )}
       <td className="lq-qty">{quantityText(available)}</td>
@@ -46,7 +47,7 @@ function LooseRow({ row, ...choices }: Omit<DispatchLooseTableProps, 'rows'> & {
               ? t('shipping.form.loose.lotQuantity', { item: row.item.code, lot: facts.lotCode })
               : t('shipping.form.loose.quantity', { item: row.item.code })
           }
-          aria-describedby={facts === undefined ? undefined : noteId}
+          aria-describedby={pickNoteKey(facts, isPicked) === null ? undefined : noteId}
           value={choices.typedOf(row)}
           disabled={choices.isLocked || isShortLife}
           onChange={(text) => {

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { HandlingUnitView, StockLine } from '@loomtiq/contracts';
 import { formatPlainDate, textOrDash } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
@@ -58,70 +58,88 @@ function factsByUnit(scanned: readonly ScannedUnit[]): PickFactsById {
   );
 }
 
-/** The units the clerk scanned onto the dispatch, and what the newest scan left to say. */
+/** The units on the dispatch. The ids are also kept apart, so that scans that overlap see the units as they are now. */
+function useUnitList() {
+  const [scanned, setScanned] = useState<readonly ScannedUnit[]>([]);
+  const unitIds = useRef(new Set<string>());
+  return {
+    scanned,
+    has: (unitId: string) => unitIds.current.has(unitId),
+    add: (unit: HandlingUnitView) => {
+      unitIds.current.add(unit.id);
+      setScanned((before) => [...before, { unit, facts: null, hasOrderFailed: false }]);
+    },
+    remove: (unitId: string) => {
+      unitIds.current.delete(unitId);
+      setScanned((before) => before.filter(({ unit }) => unit.id !== unitId));
+    },
+    noteOrder: (unitId: string, order: Omit<ScannedUnit, 'unit'>) => {
+      setScanned((before) =>
+        before.map((entry) => (entry.unit.id === unitId ? { ...entry, ...order } : entry)),
+      );
+    },
+  };
+}
+
+/** The units the clerk scanned onto the dispatch, and what the newest scans left to say. */
 export function useScannedUnits({ findUnit, loadUnit, loadOrderedStock }: ScannedUnitsOptions) {
   const t = useMessages();
-  const [scanned, setScanned] = useState<readonly ScannedUnit[]>([]);
+  const list = useUnitList();
   const [pendingScan, setPendingScan] = useState('');
   const [scanNote, setScanNote] = useState<string | null>(null);
-
-  function removeUnit(unitId: string) {
-    setScanned((before) => before.filter(({ unit }) => unit.id !== unitId));
-  }
-
-  function noteOrder(unitId: string, order: Omit<ScannedUnit, 'unit'>) {
-    setScanned((before) =>
-      before.map((entry) => (entry.unit.id === unitId ? { ...entry, ...order } : entry)),
-    );
-  }
+  // Apart from the scan note: a unit is taken off after the next scan may have started.
+  const [takenOffNotes, setTakenOffNotes] = useState<readonly string[]>([]);
 
   /** Takes a unit with too little life left off again. A failed read leaves it on: the server checks its life too. */
   async function checkLife(unit: HandlingUnitView) {
     try {
       const facts = await readUnitPick(unit, loadOrderedStock);
       if (facts?.belowMinimumLife) {
-        removeUnit(unit.id);
+        list.remove(unit.id);
         const date = textOrDash(facts.expiryDate && formatPlainDate(facts.expiryDate));
-        setScanNote(t('shipping.form.unit.shortLife', { code: unit.code, date }));
+        const note = t('shipping.form.unit.shortLife', { code: unit.code, date });
+        setTakenOffNotes((before) => [...before, note]);
         return;
       }
-      noteOrder(unit.id, { facts, hasOrderFailed: false });
+      list.noteOrder(unit.id, { facts, hasOrderFailed: false });
     } catch {
-      noteOrder(unit.id, { facts: null, hasOrderFailed: true });
+      list.noteOrder(unit.id, { facts: null, hasOrderFailed: true });
     }
   }
 
   async function scan(code: string) {
     setScanNote(null);
+    setTakenOffNotes([]);
     try {
       const reference = await findUnit(code);
       if (reference === null) {
         setScanNote(t('shipping.form.unit.notFound', { code }));
-      } else if (scanned.some(({ unit }) => unit.id === reference.handlingUnitId)) {
-        setScanNote(t('shipping.form.unit.repeated', { code: reference.code }));
-      } else {
-        const unit = await loadUnit(reference.handlingUnitId);
-        // The unit goes on before its order is read, so a slow read never leaves it off the dispatch.
-        setScanned((before) =>
-          before.some((entry) => entry.unit.id === unit.id)
-            ? before
-            : [...before, { unit, facts: null, hasOrderFailed: false }],
-        );
-        await checkLife(unit);
+        return;
       }
+      const unit = list.has(reference.handlingUnitId)
+        ? null
+        : await loadUnit(reference.handlingUnitId);
+      if (unit === null || list.has(unit.id)) {
+        setScanNote(t('shipping.form.unit.repeated', { code: reference.code }));
+        return;
+      }
+      // The unit goes on before its order is read, so a slow read never leaves it off the dispatch.
+      list.add(unit);
+      await checkLife(unit);
     } catch {
       setScanNote(t('shipping.form.unit.scanFailed', { code }));
     }
   }
 
+  const notes = [...takenOffNotes, ...(scanNote === null ? [] : [scanNote])];
   return {
-    units: scanned.map(({ unit }) => unit),
-    unitFacts: factsByUnit(scanned),
-    hasUnitOrderFailed: scanned.some((entry) => entry.hasOrderFailed),
+    units: list.scanned.map(({ unit }) => unit),
+    unitFacts: factsByUnit(list.scanned),
+    hasUnitOrderFailed: list.scanned.some((entry) => entry.hasOrderFailed),
     pendingScan,
-    scanNote,
+    scanNote: notes.length === 0 ? null : notes.join(' '),
     scan,
     setPendingScan,
-    removeUnit,
+    removeUnit: list.remove,
   };
 }

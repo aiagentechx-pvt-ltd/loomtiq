@@ -103,12 +103,12 @@ function renderForm(options: {
   loadOrderedStock?: (itemId: string, placeId: string) => Promise<PickOrder>;
   createDispatch?: ShippingApi['createDispatch'];
   stock?: StockLine[];
-  unit?: HandlingUnitView;
+  loadUnit?: () => Promise<HandlingUnitView>;
 }) {
   const createDispatch = vi.fn<ShippingApi['createDispatch']>(
     options.createDispatch ?? (() => Promise.reject(new Error('not sent in this test'))),
   );
-  const { stock = [lotStock(1), lotStock(2), lotStock(3)], unit = pallet } = options;
+  const { stock = [lotStock(1), lotStock(2), lotStock(3)] } = options;
   render(
     <UiKitProvider timeZone="UTC" colorScheme="light">
       <DispatchForm
@@ -116,7 +116,7 @@ function renderForm(options: {
         loadPlaces={() => Promise.resolve([{ ...place, name: 'Finished goods' }])}
         loadStock={() => Promise.resolve(stock)}
         findUnit={() => Promise.resolve({ handlingUnitId: pallet.id, code: pallet.code })}
-        loadUnit={() => Promise.resolve(unit)}
+        loadUnit={options.loadUnit ?? (() => Promise.resolve(pallet))}
         {...(options.loadOrderedStock && { loadOrderedStock: options.loadOrderedStock })}
         timeZone="UTC"
         onCreated={vi.fn()}
@@ -257,7 +257,7 @@ describe('dispatch form, stock with an expiry date', () => {
     };
     const earlierStock = [looseRow(3, '2027-01-15'), palletRow('2027-02-01')];
     renderForm({
-      unit,
+      loadUnit: () => Promise.resolve(unit),
       loadOrderedStock: (itemId) =>
         Promise.resolve(
           pickOrderOf(itemId === otherItem.id ? earlierStock : [palletRow('2027-02-01')]),
@@ -269,11 +269,21 @@ describe('dispatch form, stock with an expiry date', () => {
     expect(await screen.findByText('Not the first to expire')).toBeDefined();
   });
 
-  it('#1558 TC4 a pallet goes on once, before its order is read, however often it is scanned', async () => {
-    renderForm({ loadOrderedStock: () => new Promise(() => undefined) });
+  it('#1558 TC4 a pallet scanned twice before it is loaded goes on once, before its order is read', async () => {
+    const loads: ((unit: HandlingUnitView) => void)[] = [];
+    renderForm({
+      loadUnit: () => new Promise((resolve) => loads.push(resolve)),
+      loadOrderedStock: () => new Promise(() => undefined),
+    });
+    await scanPallet();
+    await scanPallet();
+    await vi.waitFor(() => {
+      expect(loads).toHaveLength(2);
+    });
 
-    await scanPallet();
-    await scanPallet();
+    for (const finishLoad of loads) {
+      finishLoad(pallet);
+    }
 
     const units = await screen.findByRole('table', { name: 'Units on this dispatch' });
     expect(within(units).getAllByRole('button', { name: /Remove/ })).toHaveLength(1);
@@ -292,6 +302,24 @@ describe('dispatch form, stock with an expiry date', () => {
       ),
     ).toBeDefined();
     expect(screen.queryByRole('table', { name: 'Units on this dispatch' })).toBeNull();
+  });
+
+  it('#1558 TC2 the reason a pallet came off stays when the next scan has its own message', async () => {
+    let answerOrder: (order: PickOrder) => void = () => undefined;
+    renderForm({
+      loadOrderedStock: () =>
+        new Promise((resolve) => {
+          answerOrder = resolve;
+        }),
+    });
+    await scanPallet();
+    await screen.findByRole('table', { name: 'Units on this dispatch' });
+    await scanPallet();
+    await screen.findByText('Unit P1 is already on this dispatch.');
+
+    answerOrder(pickOrderOf([palletRow('2026-12-28', true)]));
+
+    expect(await screen.findByText(/Unit P1 has too little life left to ship/)).toBeDefined();
   });
 
   it('#1558 TC4 a pallet still goes on when its order cannot be read', async () => {
