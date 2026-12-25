@@ -24,6 +24,9 @@ export function unitsByCodesOf(calls: string[][] = []): ItemImporter['unitsByCod
   };
 }
 
+/** What the upload of these files says about them. */
+export const csvUpload = { fileFormat: 'csv', decimalSeparator: '.', dateFormat: 'YYYY-MM-DD' };
+
 export function csvBytes(...lines: string[]): Uint8Array {
   return new TextEncoder().encode([HEADERS, ...lines].join('\n'));
 }
