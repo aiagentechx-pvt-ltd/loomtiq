@@ -161,6 +161,7 @@ export {
 export type { CountAwaitingReview, EntryDecimals, InventoryPorts } from './application/ports';
 export type { InventoryReadPorts, InventoryReader } from './application/read-deps';
 export { readLedger } from './application/read-ledger';
+export { readLotInputs } from './application/read-lot-inputs';
 export { readMovement } from './application/read-movement';
 export {
   readOutboxEvents,
