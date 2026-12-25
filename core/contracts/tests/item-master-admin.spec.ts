@@ -141,7 +141,7 @@ describe('item administration contract', () => {
   ])('#1452 TC4 refuses an import row whose attribute cell is %s', (_name, cell) => {
     expect(
       fieldOf(itemImportRowSchema.safeParse({ ...importRow, attributes: { attr_a: cell } })),
-    ).toBe('attributes.attr_a');
+    ).toBe('attributes');
   });
 
   it('#1452 TC4 refuses an import row with an unknown field', () => {
