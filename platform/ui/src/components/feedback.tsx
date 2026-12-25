@@ -44,6 +44,13 @@ export interface InlineAlertProps {
   onDismiss?: () => void;
 }
 
+/** In a narrow place the action goes under the text, so that the text keeps a readable width. */
+const alertStyles = {
+  root: { flexWrap: 'wrap' },
+  section: { flex: '1 1 10rem' },
+  title: { fontWeight: 600 },
+} as const;
+
 /**
  * An alert inside a page or panel that stays until dealt with (C1 "Inline alert"). A problem is
  * announced at once (`role="alert"`); the other tones are a polite status.
@@ -79,7 +86,7 @@ export function InlineAlert({
       role={tone === 'error' ? 'alert' : 'status'}
       title={title}
       description={description}
-      styles={{ title: { fontWeight: 600 } }}
+      styles={alertStyles}
       action={actionSlot}
       closable={onDismiss ? { onClose: onDismiss } : false}
     />
