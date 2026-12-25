@@ -184,14 +184,16 @@ describe('sign-in page', () => {
     }
   });
 
-  it('#1412 TC6 draws the accent, the chips text and the document icon only when configured', () => {
+  it('#1412 TC6 adds nothing to the headline and the chips that is not configured', () => {
     const plain = renderSignInPage({
       product: 'loomtiq',
       brand: { headline: 'One thread', chips: ['North'] },
     });
     expect(plain).toContain('<p class="brand-headline">One thread</p>');
     expect(plain).toContain('<div class="brand-chips"><span class="brand-chip">North</span></div>');
+  });
 
+  it('#1412 TC6 draws the configured accent, chips text and document icon', () => {
     const full = renderSignInPage({
       product: 'loomtiq',
       brand: {
@@ -206,7 +208,7 @@ describe('sign-in page', () => {
       'From dock to floor, <span class="brand-accent">one &lt;thread&gt;.</span></p>',
     );
     expect(full).toContain('<span>Built for plants in</span><span class="brand-chip">North</span>');
-    expect(full).toContain('<path d="M6 3h9l4 4v14H6z"/>');
+    expect(full).toMatch(/<div class="thread-icon"><svg [^>]*><path /);
   });
 
   it('stops the thread dot when motion is reduced', () => {

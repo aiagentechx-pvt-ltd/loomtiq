@@ -177,7 +177,7 @@ export type SignInBrand = z.infer<typeof signInBrandObject>;
 
 /**
  * Optional JSON for the sign-in brand panel (`IAM_SIGN_IN_BRAND`).
- * Empty or unset means the panel shows the product name only.
+ * Empty or unset means the panel shows the mark and the product name only.
  */
 const signInBrand = z
   .union([z.string(), z.undefined()])
@@ -222,7 +222,7 @@ const baseSchema = z.object({
   IAM_DISPLAY_NAME: z.string().trim().min(1),
   /**
    * Optional brand-panel copy for the sign-in page (JSON). Industry, country and ERP words
-   * belong here, never in platform code. Unset: product name only.
+   * belong here, never in platform code. Unset: the mark and the product name only.
    */
   IAM_SIGN_IN_BRAND: signInBrand,
   IAM_WEB_REDIRECT_URIS: absoluteUrlList,

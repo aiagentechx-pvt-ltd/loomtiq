@@ -17,7 +17,7 @@ import { brandPanelCss, renderBrandPanel } from './sign-in-brand-panel.js';
 export type SignInPageOptions = {
   /** Product name on the brand line and page title. From `IAM_DISPLAY_NAME`. */
   product: string;
-  /** Brand-panel copy from `IAM_SIGN_IN_BRAND`, or null / omitted for the product name only. */
+  /** Brand-panel copy from `IAM_SIGN_IN_BRAND`, or null / omitted for the mark and the product name only. */
   brand?: SignInBrand | null;
   /** The customer's current notices, plain text in the order to show them. None hides the board. */
   notices?: readonly string[];
@@ -175,7 +175,7 @@ const formCss = `
       border: 1px solid var(--lq-color-control-border);
       border-radius: 10px;
     }
-    .field:focus-within .field-box { border-color: var(--lq-color-primary); box-shadow: 0 0 0 1px var(--lq-color-primary); }
+    .field:focus-within .field-box { border-color: var(--lq-color-focus); box-shadow: 0 0 0 3px var(--lq-color-focus-ring); }
     .field.bad .field-box { border-color: var(--lq-color-error); box-shadow: 0 0 0 1px var(--lq-color-error); }
     .field-icon { flex: none; width: 18px; height: 18px; color: var(--lq-color-text-secondary); }
     .field input {
@@ -192,7 +192,8 @@ const formCss = `
       font-weight: 600;
     }
     #code { font-variant-numeric: tabular-nums; letter-spacing: 0.04em; }
-    .toggle { flex: none; min-width: 48px; height: 46px; padding: 0 4px; border: 0; background: none; font: inherit; font-size: 13px; font-weight: 800; color: var(--lq-color-primary); cursor: pointer; }
+    /* 48px to press: the margins reach over the box's border. */
+    .toggle { flex: none; min-width: 48px; height: 48px; margin: -1px 0; padding: 0 4px; border: 0; background: none; font: inherit; font-size: 13px; font-weight: 800; color: var(--lq-color-primary); cursor: pointer; }
     .field-error { margin: -10px 0 0; font-size: 12px; line-height: 16px; color: var(--lq-color-error); }
     .field-error[id] { padding-left: 2px; }
     .field.off { opacity: 0.55; }
@@ -219,7 +220,7 @@ const formCss = `
       flex: none;
       width: 18px;
       height: 18px;
-      accent-color: var(--lq-color-primary);
+      accent-color: var(--lq-color-submit);
     }
 
     .submit {

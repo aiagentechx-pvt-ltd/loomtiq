@@ -1,8 +1,8 @@
 import type { SignInBrand, SignInBrandIcon } from './env.js';
 
 /**
- * AUTH-01 brand panel for the IAM sign-in page: theme colour tokens (kept in step with
- * `platform/ui/src/theme/palette.ts`), panel CSS, icons and markup from `IAM_SIGN_IN_BRAND`.
+ * AUTH-01 brand panel for the IAM sign-in page: colour tokens (the kit's, and those of
+ * `design/screens/AUTH-SignIn.dc.html` where marked), panel CSS, icons and markup from `IAM_SIGN_IN_BRAND`.
  * Lives apart from `sign-in-page.ts` so loomtiq's growth is not hidden behind that file's
  * seeded length baseline. IAM must not import `@loomtiq/ui`.
  */
@@ -29,23 +29,31 @@ const loopIcon = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 export const brandPanelCss = `
     :root {
       color-scheme: light;
-      /* Copied from platform/ui/src/theme/palette.ts (no product ui import). The brand panel and the button have the colours of the approved design (#1412). */
+      /* Copied from platform/tokens/src/palette.ts, because IAM must not import the product ui. */
       --lq-page: #F3F5F7;
       --lq-page-text: #5B6873;
       --lq-page-strong: #1F2A33;
       --lq-page-line: #DFE5EA;
+      /* The panel's colours are the approved design's (AUTH-SignIn.dc.html), not the palette's. */
       --lq-brand-bg: #04404F;
-      --lq-brand-text: #E4F2F7;
+      --lq-brand-text: #E6F4F8;
+      --lq-brand-lead: #CFE6EE;
+      --lq-brand-quiet: #A9CFDB;
       --lq-brand-strong: #FFFFFF;
       --lq-brand-marker: #7FD8F0;
-      --lq-brand-line: rgb(228 242 247 / 0.28);
+      --lq-brand-tile: #0A5466;
+      --lq-brand-line: rgb(127 216 240 / 0.4);
+      --lq-brand-chip-line: rgb(169 207 219 / 0.45);
       --lq-color-surface: #FFFFFF;
       --lq-color-text-base: #1F2A33;
       --lq-color-text-secondary: #5B6873;
       --lq-color-control-border: #858F97;
       --lq-color-primary: #1B6688;
+      /* The button and the focus mark are the approved design's too. */
       --lq-color-submit: #034F63;
       --lq-color-submit-hover: #023B4A;
+      --lq-color-focus: #2580A5;
+      --lq-color-focus-ring: rgb(37 128 165 / 0.18);
       --lq-color-on-primary: #FFFFFF;
       --lq-color-error: #A3262A;
       --lq-color-error-soft: #FBE7E7;
@@ -73,6 +81,8 @@ export const brandPanelCss = `
         --lq-color-primary: #7DD5E1;
         --lq-color-submit: #1B6688;
         --lq-color-submit-hover: #0E4A64;
+        --lq-color-focus: #7DD5E1;
+        --lq-color-focus-ring: rgb(125 213 225 / 0.18);
         --lq-color-error: #FFB2B5;
         --lq-color-warn: #F8B785;
         --lq-color-error-soft: #3F2528;
@@ -110,12 +120,13 @@ export const brandPanelCss = `
     .brand-tag {
       margin: 0;
       padding-left: 10px;
-      border-left: 1px solid var(--lq-brand-line);
+      border-left: 1px solid var(--lq-brand-chip-line);
       font-size: 12px;
       line-height: 16px;
       font-weight: 700;
+      color: var(--lq-brand-quiet);
     }
-    .brand-story { display: flex; flex-direction: column; gap: 56px; }
+    .brand-story { display: flex; flex-direction: column; gap: 56px; margin-block: auto; }
     .brand-copy { display: flex; flex-direction: column; gap: 16px; max-width: 720px; }
     .brand-eyebrow {
       margin: 0;
@@ -135,9 +146,9 @@ export const brandPanelCss = `
       color: var(--lq-brand-strong);
     }
     .brand-accent { color: var(--lq-brand-marker); }
-    .brand-lead { margin: 0; max-width: 560px; font-size: 17px; line-height: 1.5; }
+    .brand-lead { margin: 0; max-width: 560px; font-size: 17px; line-height: 1.5; color: var(--lq-brand-lead); }
 
-    .thread { max-width: 820px; padding-bottom: 16px; }
+    .thread { --icon-size: 56px; max-width: 820px; padding-bottom: 16px; }
     .thread-steps { display: flex; position: relative; }
     .thread-step {
       flex: 1 1 0;
@@ -151,15 +162,14 @@ export const brandPanelCss = `
       z-index: 1;
     }
     .thread-icon {
-      width: 56px;
-      height: 56px;
+      width: var(--icon-size);
+      height: var(--icon-size);
       margin-bottom: 6px;
       display: flex;
       align-items: center;
       justify-content: center;
       border-radius: 16px;
-      /* Opaque, so the rail does not show through. */
-      background: color-mix(in srgb, var(--lq-brand-bg), var(--lq-brand-strong) 8%);
+      background: var(--lq-brand-tile);
       border: 1px solid var(--lq-brand-line);
     }
     .thread-icon svg { width: 24px; height: 24px; }
@@ -170,12 +180,13 @@ export const brandPanelCss = `
       font-weight: 800;
       color: var(--lq-brand-strong);
     }
-    .thread-caption { margin: 0; font-size: 12px; line-height: 16px; }
+    .thread-caption { margin: 0; font-size: 12px; line-height: 16px; color: var(--lq-brand-quiet); }
+    /* From the middle of the first icon to the middle of the last, half a step from each end. */
     .thread-rail {
       position: absolute;
-      left: 8.33%;
-      right: 8.33%;
-      top: 27px;
+      left: calc(50% / var(--step-count));
+      right: calc(50% / var(--step-count));
+      top: calc(var(--icon-size) / 2 - 1px);
       height: 2px;
       background: var(--lq-brand-line);
     }
@@ -194,8 +205,8 @@ export const brandPanelCss = `
       display: flex;
       justify-content: center;
       height: 28px;
-      margin: 14px 8.33% 0;
-      border: 2px dashed rgb(127 216 240 / 0.5);
+      margin: 14px calc(50% / var(--step-count)) 0;
+      border: 2px dashed var(--lq-brand-line);
       border-top: 0;
       border-radius: 0 0 18px 18px;
     }
@@ -213,21 +224,22 @@ export const brandPanelCss = `
       white-space: nowrap;
     }
     .thread-loop-label svg { width: 18px; height: 18px; color: var(--lq-brand-marker); }
-    .brand-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; line-height: 18px; }
+    .brand-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; line-height: 18px; color: var(--lq-brand-quiet); }
     .brand-chip {
       padding: 3px 10px;
       border-radius: 9999px;
-      border: 1px solid var(--lq-brand-line);
+      border: 1px solid var(--lq-brand-chip-line);
       font-weight: 700;
+      color: var(--lq-brand-text);
     }
     @container signin (max-width: 1279px) {
       .brand-panel { flex: 1 1 53%; padding: 32px 36px 28px; gap: 24px; }
       .brand-story { gap: 40px; }
       .brand-headline { font-size: 40px; }
       .brand-lead { font-size: 15px; }
-      .thread-icon { width: 48px; height: 48px; border-radius: 14px; }
+      .thread { --icon-size: 48px; }
+      .thread-icon { border-radius: 14px; }
       .thread-icon svg { width: 22px; height: 22px; }
-      .thread-rail { top: 23px; }
       .thread-caption { display: none; }
     }
     @container signin (max-width: 899px) {
@@ -297,7 +309,7 @@ function brandThreadHtml(brand: SignInBrand): string {
     brand.loopLabel !== undefined
       ? `<div class="thread-loop"><span class="thread-loop-label">${loopIcon}${escape(brand.loopLabel)}</span></div>`
       : '';
-  return `<div class="thread" aria-hidden="true">
+  return `<div class="thread" style="--step-count: ${steps.length}" aria-hidden="true">
         <div class="thread-steps">
           <div class="thread-rail"><span class="thread-dot"></span></div>
           ${stepHtml}

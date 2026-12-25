@@ -46,7 +46,7 @@ describe('sign-in page in the browser', () => {
     expect(page.querySelector('kbd')).toBeNull();
   });
 
-  it('#1412 TC8 hides the whole employee code field for a returning person until "Not you?"', () => {
+  it('#1412 TC10 hides the whole employee code field for a returning person until "Not you?"', () => {
     const page = openPage({ remembered: { code: 'E-1', name: 'Ada Lovelace' } }, accepted);
     const codeField = find(page, '#code-field');
     expect(codeField.hidden).toBe(true);
@@ -55,7 +55,7 @@ describe('sign-in page in the browser', () => {
     expect(codeField.hidden).toBe(false);
   });
 
-  it('#1412 TC8 marks both fields after a wrong password and lets the person try again', async () => {
+  it('#1412 TC10 marks both fields after a wrong password and lets the person try again', async () => {
     const page = openPage({}, { status: 401, body: {} });
     signIn(page);
     expect(find(page, '#submit').getAttribute('aria-busy')).toBe('true');
@@ -65,7 +65,7 @@ describe('sign-in page in the browser', () => {
     expect(find<HTMLButtonElement>(page, '#submit').disabled).toBe(false);
   });
 
-  it('#1412 TC8 asks for a new password after a temporary one', async () => {
+  it('#1412 TC10 asks for a new password after a temporary one', async () => {
     const page = openPage(
       {},
       { status: 200, body: { mustChangePassword: true, changeTicket: 'ticket' } },

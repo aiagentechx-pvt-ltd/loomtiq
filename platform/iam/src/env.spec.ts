@@ -109,7 +109,7 @@ describe('loadEnv', () => {
     );
   });
 
-  it('#1412 TC7 reads the headline accent, the chips text and the document icon, without markup', () => {
+  it('#1412 TC7 reads the headline accent, the chips text and the document icon', () => {
     const brand = {
       headline: 'From dock to floor,',
       headlineAccent: 'one thread.',
@@ -120,6 +120,9 @@ describe('loadEnv', () => {
     expect(
       loadEnv({ ...base, IAM_SIGN_IN_BRAND: JSON.stringify(brand) }).IAM_SIGN_IN_BRAND,
     ).toEqual(brand);
+  });
+
+  it('#1412 TC7 refuses markup in the headline accent and the chips text', () => {
     for (const field of ['headlineAccent', 'chipsLabel']) {
       expect(() =>
         loadEnv({ ...base, IAM_SIGN_IN_BRAND: JSON.stringify({ [field]: '<b>x</b>' }) }),
