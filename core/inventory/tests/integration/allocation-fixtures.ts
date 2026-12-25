@@ -5,9 +5,9 @@ import { asUser, type TestDatabase } from '@loomtiq/testing';
 import { executeCommand } from '@loomtiq/write';
 import {
   allocateCommand,
+  type AllocateFactoryInput,
   raiseMaterialRequestCommand,
   type AllocationPolicyPack,
-  type AllocationPorts,
 } from '../../index';
 import { balance } from '../../infra/schema';
 import {
@@ -35,8 +35,23 @@ const oldestFirst: AllocationPolicyPack = {
   ],
 };
 
-export const allocationPorts: AllocationPorts = {
+/** Takes the earliest expiry date first, then the oldest stock. */
+export const firstExpired: AllocationPolicyPack = {
+  defaultPolicyId: 'policy_b',
+  policies: [
+    {
+      id: 'policy_b',
+      version: 1,
+      messageKey: 'inventory.allocation.policy.policyB',
+      consistency: 'none',
+      order: ['first_expired', 'first_in'],
+    },
+  ],
+};
+
+export const allocationPorts: AllocateFactoryInput['ports'] = {
   unitCodes: ports.unitCodes,
+  branchToday: ports.branchToday,
   allocationPolicy: () => oldestFirst,
 };
 
@@ -44,13 +59,14 @@ export const allocationPorts: AllocationPorts = {
 export async function raise(
   lines: readonly { itemId: string; value: string }[],
   forDocument: SourceDocument | null = null,
+  neededBy = '2026-12-15',
 ) {
   const floor = await seedLocation('production');
   const raised = await runCommand(raiseMaterialRequestCommand({ branchId: branchId(), ports }), {
     commandId: uuidv7(),
     businessDate: '2026-12-10',
     forDocument,
-    neededBy: '2026-12-15',
+    neededBy,
     toLocationId: floor,
     lines: lines.map((line) => ({
       itemId: line.itemId,

@@ -5,6 +5,7 @@ import {
   assertPostable,
   assertTransition,
   buildMonthlyFiscalYear,
+  daysBetween,
   PeriodError,
   type PeriodRights,
 } from '../src';
@@ -173,5 +174,15 @@ describe('assertPostable', () => {
     expect(
       codeOf(() => assertPostable({ status: 'soft_closed' }, { allowSoftClosed: true })),
     ).toBeNull();
+  });
+});
+
+describe('days between two business dates', () => {
+  it.each([
+    { to: '2027-01-04', days: 10 },
+    { to: '2026-12-25', days: 0 },
+    { to: '2026-12-24', days: -1 },
+  ])('#1551 counts $days days from 2026-12-25 to $to', ({ to, days }) => {
+    expect(daysBetween('2026-12-25', to)).toBe(days);
   });
 });

@@ -1,1 +1,1 @@
-export { ProductionModule } from './production.module';
+export { ProductionModule, type ProductionModuleOptions } from './production.module';

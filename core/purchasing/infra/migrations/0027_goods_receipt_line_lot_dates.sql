@@ -1,0 +1,3 @@
+ALTER TABLE "purchasing"."goods_receipt_line" ADD COLUMN "lot_manufacture_date" date;--> statement-breakpoint
+ALTER TABLE "purchasing"."goods_receipt_line" ADD COLUMN "lot_expiry_date" date;--> statement-breakpoint
+ALTER TABLE "purchasing"."goods_receipt_line" ADD CONSTRAINT "goods_receipt_line_lot_dates_chk" CHECK ("purchasing"."goods_receipt_line"."lot_manufacture_date" <= "purchasing"."goods_receipt_line"."lot_expiry_date");

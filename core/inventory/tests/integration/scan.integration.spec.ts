@@ -55,6 +55,7 @@ async function seedLot(itemId: string, code: string): Promise<string> {
         originLotCode: null,
         manufactureDate: null,
         expiryDate: null,
+        expirySource: null,
         retestDate: null,
       },
     ]),

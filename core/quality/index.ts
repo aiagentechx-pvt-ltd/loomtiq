@@ -41,6 +41,7 @@ export type {
   InspectionRequested,
   MeasuredAttributesCall,
   MeasuredSubject,
+  ItemVariantRecord,
   NamedRecord,
   NestedCall,
   QualityPorts,
