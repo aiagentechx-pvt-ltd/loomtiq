@@ -9,6 +9,9 @@ import {
 } from '@loomtiq/master-data/ui';
 import type { ItemDetail } from '@loomtiq/contracts';
 import { UiKitProvider } from '@loomtiq/ui/shell';
+import { CommandNotJudgedError } from '@loomtiq/write/envelope';
+
+const HTTP_FORBIDDEN = 403;
 
 const complete = sampleItem(1, {
   itemClass: 'class_a',
@@ -209,6 +212,89 @@ describe('item form', () => {
     expect(
       await screen.findByText('Needed for this class: Text attribute, Decimal attribute'),
     ).toBeInTheDocument();
+  });
+
+  it('#1471 TC6 goes to the page the user asked for once the running save has ended', async () => {
+    const api = sampleApi(complete);
+    const heard = { onSaved: vi.fn(), onLeavingStay: vi.fn(), onLeavingLeave: vi.fn() };
+    const page = (leaving: boolean) => (
+      <UiKitProvider timeZone="Asia/Kolkata">
+        <ItemForm
+          api={api}
+          itemId={complete.id}
+          units={sampleUnits}
+          canSave
+          canEdit
+          onCancel={() => undefined}
+          leaving={leaving}
+          {...heard}
+        />
+      </UiKitProvider>
+    );
+    const { rerender } = render(page(false));
+    await screen.findByRole('textbox', { name: /^Name/ });
+    type(/^Name/, 'Changed');
+    rerender(page(true));
+    const dialog = await screen.findByRole('dialog', { name: 'Unsaved changes' });
+
+    const save = within(dialog).getByRole('button', { name: 'Save' });
+    fireEvent.click(save);
+    fireEvent.click(save);
+
+    await waitFor(() => {
+      expect(heard.onLeavingLeave).toHaveBeenCalledOnce();
+    });
+    expect(heard.onLeavingStay).not.toHaveBeenCalled();
+    expect(heard.onSaved).not.toHaveBeenCalled();
+  });
+
+  it('#1471 creates an item with its class and values', async () => {
+    const api = sampleApi();
+    const create = vi.spyOn(api, 'create');
+    const { onSaved } = renderForm(api);
+    await screen.findByRole('textbox', { name: /^Code/ });
+    type(/^Code/, 'NEW-1');
+    type(/^Name/, 'New item');
+    await choose('Base unit', 'KG');
+    await choose('Class', 'Class B');
+    await choose('Yes or no attribute', 'No');
+
+    click('Save');
+
+    await waitFor(() => {
+      expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({ code: 'NEW-1' }));
+    });
+    expect(create).toHaveBeenCalledWith({
+      code: 'NEW-1',
+      name: 'New item',
+      baseUnitId: sampleUnits[0]?.id,
+      baseDecimals: 0,
+      roundMode: 'half-up',
+      itemClass: 'class_b',
+      attributes: [{ code: 'attr_boolean', value: false, unit: null }],
+    });
+  });
+
+  it('#1471 only shows the item to who may not edit', async () => {
+    renderForm(sampleApi(complete), { itemId: complete.id, canEdit: false });
+
+    expect(await screen.findByRole('textbox', { name: /^Name/ })).toHaveAttribute('readonly');
+    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Clear value/ })).not.toBeInTheDocument();
+  });
+
+  it('#1471 shows why the server turned a save away', async () => {
+    const api = sampleApi(complete);
+    vi.spyOn(api, 'update').mockRejectedValueOnce(
+      new CommandNotJudgedError(HTTP_FORBIDDEN, 'You may not edit items.'),
+    );
+    renderForm(api, { itemId: complete.id });
+    await screen.findByRole('textbox', { name: /^Name/ });
+    type(/^Name/, 'Changed');
+
+    click('Save');
+
+    expect(await screen.findByText('You may not edit items.')).toBeInTheDocument();
   });
 
   it('#1471 says that the item may be saved when the server gave no answer', async () => {

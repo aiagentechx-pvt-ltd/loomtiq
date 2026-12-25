@@ -1,4 +1,5 @@
 import { httpItemApi } from './http-item-api';
+import { sampleItem } from './item-sample';
 
 const emptyPage = { rows: [], nextAfterCode: null, counts: { active: 0, inactive: 0 } };
 const firstPage = {
@@ -38,5 +39,41 @@ describe('item api over HTTP', () => {
     await expect(httpItemApi(answering(null, 403)).definitions()).rejects.toThrow(
       'GET /master-data/item-definitions answered 403',
     );
+  });
+
+  it('#1471 answers null for an item that does not exist', async () => {
+    const fetchImpl = answering(null, 404);
+
+    expect(await httpItemApi(fetchImpl).get('a/b')).toBeNull();
+    expect(fetchImpl).toHaveBeenCalledWith('/master-data/items/a%2Fb', expect.anything());
+  });
+
+  it('#1471 creates with POST and updates with PATCH', async () => {
+    const item = sampleItem(1);
+    const fetchImpl = answering(item);
+    const api = httpItemApi(fetchImpl);
+    const { code, name, baseUnitId, baseDecimals, roundMode } = item;
+
+    const created = await api.create({ code, name, baseUnitId, baseDecimals, roundMode });
+    await api.update(item.id, { name, active: false, version: 1 });
+
+    expect(created).toMatchObject({ ok: true, item: { code } });
+    expect(fetchImpl.mock.calls).toMatchObject([
+      ['/master-data/items', { method: 'POST' }],
+      [
+        `/master-data/items/${item.id}`,
+        { method: 'PATCH', body: JSON.stringify({ name, active: false, version: 1 }) },
+      ],
+    ]);
+  });
+
+  it('#1471 returns a refusal, and throws when the server did not judge the save', async () => {
+    const refusal = { code: 'WRITE-001', message: 'Refused.' };
+    const update = { name: 'Item', active: true, version: 1 };
+    const refusing = httpItemApi(() => Promise.resolve(Response.json(refusal, { status: 400 })));
+    const failing = httpItemApi(() => Promise.resolve(new Response('', { status: 502 })));
+
+    expect(await refusing.update('item', update)).toEqual({ ok: false, failure: refusal });
+    await expect(failing.update('item', update)).rejects.toThrow('The server answered 502');
   });
 });

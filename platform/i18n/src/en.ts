@@ -4926,8 +4926,8 @@ export const en = {
   'item.field.empty': 'Fill in this field.',
   'item.field.class': 'Class',
   'item.field.noClass': 'No class',
-  'item.form.notAnswered':
-    'The server did not answer, so the item may or may not be saved. Check the list before you save again.',
+  'item.form.notConfirmed':
+    'The save was not confirmed, so the item may or may not be saved. Check the list before you save again.',
   'item.attributes.title': 'Attributes',
   'item.attributes.missing': 'Needed for this class: {codes}',
   'item.attributes.clear': 'Clear value',

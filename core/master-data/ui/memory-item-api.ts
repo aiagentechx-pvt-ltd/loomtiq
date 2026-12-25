@@ -86,13 +86,17 @@ export class MemoryItemApi implements ItemApi {
       return { ok: false, failure: lateSave(stored) };
     }
     const { itemClass = stored.itemClass } = input;
-    return this.save({
+    const changed = {
       ...stored,
       ...input,
       itemClass,
       version: stored.version + 1,
       attributes: this.withSent(stored.attributes, attributes),
-    });
+    };
+    // As on the server: an incomplete item can still be renamed or deactivated.
+    return itemClass === stored.itemClass && attributes.length === 0
+      ? this.store(changed)
+      : this.save(changed);
   }
 
   private save(item: ItemDetail): Promise<ItemWriteResult> {
@@ -100,6 +104,10 @@ export class MemoryItemApi implements ItemApi {
     if (missing.length > 0) {
       return Promise.resolve({ ok: false, failure: incomplete(item, missing) });
     }
+    return this.store(item);
+  }
+
+  private store(item: ItemDetail): Promise<ItemWriteResult> {
     this.items = [...this.items.filter(({ id }) => id !== item.id), item];
     return Promise.resolve({ ok: true, item });
   }

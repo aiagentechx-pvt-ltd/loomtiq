@@ -41,4 +41,5 @@ The item screens are in `ui/` (`@loomtiq/master-data/ui`): `ItemList`, `ItemList
 | A value is refused with "is not defined" | The code is not in the pack topic `attribute-definitions` of the packs the host loaded |
 | A save is refused with "requires attribute" | The item's class requires a value that the item, or the variant it names, does not have. Send the value in the same save, or set the variant's value first |
 | The list shows a dash for the unit | The unit is not in the `units` the page passed to `ItemList` |
+| A saved attribute is empty in the form | The pack now gives it another type or unit. The old value stays until someone enters a new one |
 | A party is refused with "Another party already has this code." | Party codes are unique per tenant ignoring case; pick another code |

@@ -27,6 +27,10 @@ export function attributeField(code: string): string {
   return `${ATTRIBUTE_PREFIX}${code}`;
 }
 
+export function isAttributeField(field: string): boolean {
+  return field.startsWith(ATTRIBUTE_PREFIX);
+}
+
 export function itemAttributes({ attributes }: ItemDefinitions): AttributeDefinition[] {
   return attributes.filter(({ appliesTo }) => appliesTo.includes('item'));
 }
@@ -72,7 +76,7 @@ export function changedAttributes(
 ): AttributeInput[] {
   return itemAttributes(definitions).flatMap((definition) => {
     const text = (draft.attributes[definition.code] ?? '').trim();
-    if (text === saved.attributes[definition.code]) {
+    if (text === (saved.attributes[definition.code] ?? '').trim()) {
       return [];
     }
     return [{ code: definition.code, value: valueOf(definition, text), unit: definition.unit }];
@@ -105,6 +109,9 @@ export function takeField(draft: ItemDraft, from: ItemDraft, field: string): Ite
     case 'itemClass':
       return { ...draft, itemClass: from.itemClass };
     default: {
+      if (!isAttributeField(field)) {
+        throw new Error(`The item form cannot put the field "${field}" back.`);
+      }
       const code = field.slice(ATTRIBUTE_PREFIX.length);
       const text = from.attributes[code] ?? '';
       return { ...draft, attributes: { ...draft.attributes, [code]: text } };

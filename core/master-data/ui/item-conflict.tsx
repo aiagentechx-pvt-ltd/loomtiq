@@ -3,6 +3,7 @@ import type { ItemDefinitions } from '@loomtiq/contracts';
 import { diffConflict, formatPlainDate, SaveConflictView } from '@loomtiq/ui/form';
 import { translate } from '@loomtiq/ui/shell';
 import { attributeField, itemAttributes, type ItemDraft } from './item-draft';
+import { changeableFields } from './item-field-labels';
 import type { ItemConflict } from './use-item-form';
 
 export interface ItemConflictViewProps {
@@ -22,20 +23,11 @@ export function ItemConflictView({
   onSave,
   children,
 }: ItemConflictViewProps) {
-  const labels = [
-    { name: 'name', label: translate('item.field.name') },
-    { name: 'active', label: translate('item.field.active') },
-    { name: 'itemClass', label: translate('item.field.class') },
-    ...itemAttributes(definitions).map(({ code, label }) => ({
-      name: attributeField(code),
-      label,
-    })),
-  ];
   const fields = diffConflict({
     loaded: wordsOf(conflict.loaded, definitions),
     draft: wordsOf(conflict.yours, definitions),
     server: wordsOf(conflict.latest, definitions),
-    fields: labels,
+    fields: changeableFields(definitions),
   });
   return (
     <SaveConflictView

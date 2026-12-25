@@ -1,21 +1,31 @@
 import { useState } from 'react';
 import type { AttributeInput, ItemData, ItemDefinitions, ItemDetail } from '@loomtiq/contracts';
 import { translate } from '@loomtiq/ui/shell';
-import type { ConflictBody, WriteFailureBody } from '@loomtiq/write/envelope';
+import {
+  CommandNotJudgedError,
+  type ConflictBody,
+  type WriteFailureBody,
+} from '@loomtiq/write/envelope';
 import type { ItemApi } from './item-api';
 import {
   attributeField,
   changedAttributes,
   draftOfItem,
-  itemAttributes,
   newItemDraft,
   takeField,
   type ItemDraft,
 } from './item-draft';
-import { itemFormErrors, noErrors, withoutFieldError, type ItemFormErrors } from './item-refusal';
+import { itemFields } from './item-field-labels';
+import {
+  itemFormErrors,
+  noErrors,
+  withoutClassErrors,
+  withoutFieldError,
+  type ItemFormErrors,
+} from './item-refusal';
 import { sendItem } from './send-item';
 
-const CORE_FIELDS = ['code', 'name', 'baseUnitId', 'baseDecimals', 'roundMode', 'itemClass'];
+const HTTP_UNAUTHORIZED = 401;
 
 /** What the server holds, as far as this form knows. */
 interface SavedItem {
@@ -48,9 +58,6 @@ export function useItemForm(
 
   /** The saved item, or null when it was not saved; the form then says why. */
   async function save(): Promise<ItemData | null> {
-    if (saving) {
-      return null;
-    }
     setSaving(true);
     try {
       const attributes = changedAttributes(definitions, { draft, saved: saved.draft });
@@ -63,8 +70,8 @@ export function useItemForm(
       setErrors(noErrors);
       setConflict(null);
       return result.item;
-    } catch {
-      setErrors({ byField: {}, others: [translate('item.form.notAnswered')] });
+    } catch (error) {
+      setErrors({ byField: {}, others: [unconfirmedWords(error)] });
       return null;
     } finally {
       setSaving(false);
@@ -103,8 +110,18 @@ function errorsOf(
   if (fields.length === 0) {
     return { byField: {}, others: [message] };
   }
-  const attributeFields = itemAttributes(definitions).map(({ code }) => attributeField(code));
-  return itemFormErrors(fields, { sent, shownFields: [...CORE_FIELDS, ...attributeFields] });
+  const shownFields = itemFields(definitions).map(({ name }) => name);
+  return itemFormErrors(fields, { sent, shownFields });
+}
+
+/** Why a save has no judgement: turned away before it was read, or no usable answer at all. */
+function unconfirmedWords(error: unknown): string {
+  if (!(error instanceof CommandNotJudgedError) || error.outcome !== 'notJudged') {
+    return translate('item.form.notConfirmed');
+  }
+  return error.status === HTTP_UNAUTHORIZED
+    ? translate('floor.receive.action.signedOut')
+    : error.message;
 }
 
 /** What the user has entered, and what is wrong with it. */
@@ -112,10 +129,11 @@ function useItemDraft(start: ItemDraft) {
   const [draft, setDraft] = useState(start);
   const [errors, setErrors] = useState<ItemFormErrors>(noErrors);
 
-  function change(field: string, next: Partial<ItemDraft>) {
+  function change(field: keyof ItemDraft, next: Partial<ItemDraft>) {
     setDraft((current) => ({ ...current, ...next }));
-    // Another class requires other attributes, so what was missing no longer holds.
-    setErrors((current) => (field === 'itemClass' ? noErrors : withoutFieldError(current, field)));
+    setErrors((current) =>
+      field === 'itemClass' ? withoutClassErrors(current) : withoutFieldError(current, field),
+    );
   }
 
   function changeAttribute(code: string, text: string) {

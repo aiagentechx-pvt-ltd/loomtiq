@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ItemData, ItemDefinitions, ItemDetail } from '@loomtiq/contracts';
+import { useCallback } from 'react';
+import type { ItemDefinitions, ItemDetail } from '@loomtiq/contracts';
 import {
   EntityPage,
   ErrorState,
@@ -15,11 +15,13 @@ import type { ItemApi } from './item-api';
 import { ItemConflictView } from './item-conflict';
 import { ItemCoreFields } from './item-core-fields';
 import { itemAttributes, requiredAttributes } from './item-draft';
+import { itemFields } from './item-field-labels';
 import type { ItemUnit } from './item-list';
 import type { ItemFormErrors } from './item-refusal';
+import { useFormExit, type FormExitProps } from './use-form-exit';
 import { useItemForm } from './use-item-form';
 
-export interface ItemFormProps {
+export interface ItemFormProps extends FormExitProps {
   api: ItemApi;
   /** Null for a new item. */
   itemId: string | null;
@@ -28,13 +30,6 @@ export interface ItemFormProps {
   canSave: boolean;
   /** Holds `master-data.item.edit`. */
   canEdit: boolean;
-  onDirtyChange?: (dirty: boolean) => void;
-  onSaved: (item: ItemData) => void;
-  onCancel: () => void;
-  /** The user asked for another page while the form has changes. */
-  leaving?: boolean;
-  onLeavingStay?: () => void;
-  onLeavingLeave?: () => void;
 }
 
 /** New item and Edit item. The page supplies the units and says when the user wants to leave. */
@@ -70,76 +65,33 @@ type LoadedItemFormProps = ItemFormProps & {
 function LoadedItemForm({ definitions, item, ...props }: LoadedItemFormProps) {
   const t = useMessages();
   const form = useItemForm(props.api, { definitions, item });
-  const [closing, setClosing] = useState(false);
+  const exit = useFormExit(form, props);
   const readOnly = form.item === null ? !props.canSave : !props.canEdit;
-  const reportDirty = useDirtyReport(form.dirty, props.onDirtyChange);
-
-  async function save() {
-    const saved = await form.save();
-    if (saved) {
-      moveOn(() => {
-        props.onSaved(saved);
-      });
-    } else {
-      stay();
-    }
-  }
-
-  function moveOn(next: () => void) {
-    setClosing(false);
-    // The page may move on at once, before it hears that nothing is unsaved.
-    reportDirty(false);
-    if (props.leaving) {
-      props.onLeavingLeave?.();
-    } else {
-      next();
-    }
-  }
-
-  function stay() {
-    setClosing(false);
-    props.onLeavingStay?.();
-  }
-
   return (
     <>
       <EntityPage
         readOnly={readOnly || form.conflict !== null}
         busy={form.saving}
-        onSave={() => void save()}
-        onCancel={form.dirty ? () => setClosing(true) : props.onCancel}
+        onSave={() => void exit.save()}
+        onCancel={exit.cancel}
       >
         <ItemFields
           definitions={definitions}
           form={form}
           units={props.units}
           readOnly={readOnly}
-          onSave={() => void save()}
+          onSave={() => void exit.save()}
         />
       </EntityPage>
       <UnsavedChangesGuard
-        open={closing || props.leaving === true}
+        open={exit.isAsking}
         record={form.item?.code ?? t('item.new')}
-        onStay={stay}
-        onDiscard={() => {
-          moveOn(props.onCancel);
-        }}
-        onSave={() => void save()}
+        onStay={exit.stay}
+        onDiscard={exit.discard}
+        onSave={() => void exit.save()}
       />
     </>
   );
-}
-
-/** Tells the page whether there are changes, and returns the way to tell it at once. */
-function useDirtyReport(dirty: boolean, onDirtyChange: ItemFormProps['onDirtyChange']) {
-  const latest = useRef(onDirtyChange);
-  latest.current = onDirtyChange;
-  useEffect(() => {
-    latest.current?.(dirty);
-  }, [dirty]);
-  return (changed: boolean) => {
-    latest.current?.(changed);
-  };
 }
 
 interface ItemFieldsProps {
@@ -175,17 +127,22 @@ function EditableFields({ definitions, form, units, readOnly }: ItemFieldsProps)
   const { draft, errors } = form;
   const attributes = itemAttributes(definitions);
   const required = requiredAttributes(definitions, draft);
-  const missing = required.filter(({ code }) => draft.attributes[code] === '');
+  const isNew = form.item === null;
+  // Values on a saved item's variants can also satisfy the class, and this form does not know them.
+  const missing = required.filter(
+    ({ code, appliesTo }) =>
+      draft.attributes[code] === '' && (isNew || !appliesTo.includes('variant')),
+  );
   return (
     <>
-      <ErrorSummary errors={errors} />
+      <ErrorSummary errors={errors} definitions={definitions} />
       <p className="lq-form-legend">{t('form.required.legend')}</p>
       {readOnly ? <p className="lq-form-legend">{t('form.readOnly')}</p> : null}
       <ItemCoreFields
         draft={draft}
         classes={definitions.classes}
         units={units}
-        isNew={form.item === null}
+        isNew={isNew}
         readOnly={readOnly}
         errors={errors.byField}
         onChange={form.change}
@@ -214,15 +171,23 @@ function EditableFields({ definitions, form, units, readOnly }: ItemFieldsProps)
   );
 }
 
-function ErrorSummary({ errors: { byField, others } }: { errors: ItemFormErrors }) {
+interface ErrorSummaryProps {
+  errors: ItemFormErrors;
+  definitions: ItemDefinitions;
+}
+
+function ErrorSummary({ errors: { byField, others }, definitions }: ErrorSummaryProps) {
   const t = useMessages();
-  const messages = [...others, ...Object.values(byField)];
-  return messages.length === 0 ? null : (
+  const refused = itemFields(definitions).filter(({ name }) => byField[name]);
+  return refused.length + others.length === 0 ? null : (
     <div className="lq-form-summary" role="alert">
-      {others.length === messages.length ? null : <p>{t('form.validation.summary')}</p>}
+      {refused.length === 0 ? null : <p>{t('form.validation.summary')}</p>}
       <ul>
-        {messages.map((message) => (
+        {[...new Set(others)].map((message) => (
           <li key={message}>{message}</li>
+        ))}
+        {refused.map(({ name, label }) => (
+          <li key={name}>{`${label}: ${byField[name] ?? ''}`}</li>
         ))}
       </ul>
     </div>

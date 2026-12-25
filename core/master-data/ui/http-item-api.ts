@@ -4,10 +4,11 @@ import {
   itemListPageSchema,
   itemSchema,
 } from '@loomtiq/contracts';
-import { readCommandRefusal, readWriteSuccessData } from '@loomtiq/write/envelope';
+import { readCommandRefusal, readWriteSuccessData, withPathId } from '@loomtiq/write/envelope';
 import type { ItemApi, ItemListRequest, ItemWriteResult } from './item-api';
 
 const ITEMS = '/master-data/items';
+const ITEM = `${ITEMS}/{id}`;
 const DEFINITIONS = '/master-data/item-definitions';
 const NOT_FOUND = 404;
 
@@ -63,7 +64,7 @@ async function successData(path: string, response: Response): Promise<unknown> {
 }
 
 function itemPath(itemId: string): string {
-  return `${ITEMS}/${encodeURIComponent(itemId)}`;
+  return withPathId(ITEM, '{id}', itemId);
 }
 
 /** The server refuses an empty value, so a filter that is not set is left out. */

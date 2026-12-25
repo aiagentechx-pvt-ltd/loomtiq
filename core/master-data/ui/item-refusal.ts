@@ -1,6 +1,6 @@
 import type { AttributeInput } from '@loomtiq/contracts';
 import type { FieldError } from '@loomtiq/write/envelope';
-import { attributeField } from './item-draft';
+import { attributeField, isAttributeField } from './item-draft';
 
 /** Why a save was refused: messages under their fields, and the others above the form. */
 export interface ItemFormErrors {
@@ -13,7 +13,10 @@ export const noErrors: ItemFormErrors = { byField: {}, others: [] };
 /** A sent value is named by its place in the list, a missing one by its code. */
 const SENT_ATTRIBUTE = /^attributes\[(\d+)\]/;
 
-/** Puts each message at its field. `shownFields` are the fields the form has. */
+/**
+ * Puts each message at its field. The kit's `mapWriteFailure` does not know the place of a sent
+ * attribute, and drops the messages of fields that are not shown.
+ */
 export function itemFormErrors(
   refusals: readonly FieldError[],
   { sent, shownFields }: { sent: readonly AttributeInput[]; shownFields: readonly string[] },
@@ -38,6 +41,18 @@ function fieldNameOf(field: string, sent: readonly AttributeInput[]): string {
 }
 
 export function withoutFieldError(errors: ItemFormErrors, field: string): ItemFormErrors {
-  const byField = Object.entries(errors.byField).filter(([name]) => name !== field);
+  return keepFieldErrors(errors, (name) => name !== field);
+}
+
+/** Another class requires other attributes, so what was wrong with them no longer holds. */
+export function withoutClassErrors(errors: ItemFormErrors): ItemFormErrors {
+  return keepFieldErrors(errors, (name) => name !== 'itemClass' && !isAttributeField(name));
+}
+
+function keepFieldErrors(
+  errors: ItemFormErrors,
+  isKept: (field: string) => boolean,
+): ItemFormErrors {
+  const byField = Object.entries(errors.byField).filter(([name]) => isKept(name));
   return { ...errors, byField: Object.fromEntries(byField) };
 }

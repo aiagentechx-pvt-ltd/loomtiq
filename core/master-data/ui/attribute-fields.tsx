@@ -49,10 +49,17 @@ interface AttributeFieldProps {
   onChange: (text: string) => void;
 }
 
-function AttributeField({ definition, text, readOnly, onChange, ...marks }: AttributeFieldProps) {
+function AttributeField({
+  definition,
+  text,
+  required,
+  error,
+  readOnly,
+  onChange,
+}: AttributeFieldProps) {
   const t = useMessages();
   const id = attributeField(definition.code);
-  const field = { id, name: id, label: definition.label, value: text, ...marks };
+  const field = { id, name: id, label: definition.label, value: text, required, error };
   switch (definition.valueType) {
     case 'text':
       return <TextField {...field} readOnly={readOnly} onChange={onChange} />;
@@ -78,7 +85,12 @@ function AttributeField({ definition, text, readOnly, onChange, ...marks }: Attr
       );
     case 'enumerated':
       return (
-        <ChoiceOrNone {...field} options={definition.allowedValues} {...{ readOnly, onChange }} />
+        <ChoiceOrNone
+          {...field}
+          options={definition.allowedValues}
+          readOnly={readOnly}
+          onChange={onChange}
+        />
       );
     case 'boolean':
       return (
@@ -88,7 +100,8 @@ function AttributeField({ definition, text, readOnly, onChange, ...marks }: Attr
             { value: 'true', label: t('item.attributes.yes') },
             { value: 'false', label: t('item.attributes.no') },
           ]}
-          {...{ readOnly, onChange }}
+          readOnly={readOnly}
+          onChange={onChange}
         />
       );
   }
@@ -120,6 +133,8 @@ function ChoiceOrNone({ options, readOnly, onChange, ...field }: ChoiceOrNonePro
           aria-label={`${t('item.attributes.clear')}: ${field.label}`}
           onClick={() => {
             onChange('');
+            // The button goes away with the value, so the focus moves to the field.
+            document.getElementById(field.id)?.focus();
           }}
         >
           {t('item.attributes.clear')}

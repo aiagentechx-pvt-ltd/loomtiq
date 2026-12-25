@@ -24,7 +24,7 @@ export interface ItemCoreFieldsProps {
   readOnly: boolean;
   /** Field name to its message. */
   errors: Readonly<Record<string, string>>;
-  onChange: (field: string, next: Partial<ItemDraft>) => void;
+  onChange: (field: keyof ItemDraft, next: Partial<ItemDraft>) => void;
 }
 
 export function ItemCoreFields(props: ItemCoreFieldsProps) {
