@@ -228,6 +228,8 @@ export { readItemsKeptInUnits } from './application/read-items-kept-in-units';
 export { readItemsToInspect } from './application/read-items-to-inspect';
 export { readItemsTrackedByLot } from './application/read-items-tracked-by-lot';
 export { readLotCodes, readStoredLotNames, readVariantCodes } from './application/read-codes';
+export { readLotOrigins, type LotOrigin } from './application/read-lot-origins';
+export { readOpenHoldsOfRequest, type OpenHold } from './application/read-request-holds';
 export { readScan } from './application/read-scan';
 export { readStock, readStockLine } from './application/read-stock';
 export {

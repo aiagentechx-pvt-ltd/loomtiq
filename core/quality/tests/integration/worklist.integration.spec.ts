@@ -78,6 +78,27 @@ describe('inspection worklist', () => {
     return created.requestId;
   }
 
+  /** A request made of one unit for each lot code, ten metres each. */
+  async function addRequestOfLots(line: string, lotCodes: readonly string[]) {
+    const body = requestBody({
+      sourceDocument: { module: 'purchasing', type: 'goods_receipt', id: 'GR-1', lineId: line },
+      stockKeyId: null,
+      stockKeys: lotCodes.map((lotCode, index) => ({
+        stockKeyId: uuidv7(),
+        handlingUnitCode: `UNIT-${line}-${index + 1}`,
+        lotCode,
+        quantity: { value: '10', unit: 'MTR' },
+      })),
+      lot: {
+        lotCode: new Set(lotCodes).size === 1 ? (lotCodes[0] ?? '') : `GR-1-${line}`,
+        quantity: { value: String(lotCodes.length * 10), unit: 'MTR' },
+        units: [],
+      },
+    });
+    const { data: created } = await create(clerk(), body);
+    return created.requestId;
+  }
+
   function readerWithPlaces(placeOfKey: (stockKeyId: string) => StockPlace | undefined) {
     const calls: (readonly string[])[] = [];
     const withPlaces: QualityReader = {
@@ -249,6 +270,43 @@ describe('inspection worklist', () => {
     });
     expect(calls).toHaveLength(1);
     expect([...(calls[0] ?? [])].sort()).toEqual([...keyIds].sort());
+  });
+
+  it('#1643 TC6 lists every lot of a request with its quantity and units, on the worklist and on the request', async () => {
+    const requestId = await addRequestOfLots('L-1', ['LOT-B', 'LOT-A', 'LOT-B']);
+
+    const page = worklistPageSchema.parse(await readPage());
+    const row = await readRequest(reader(), requestId);
+
+    const lots = [
+      { code: 'LOT-A', quantity: { value: '10', unit: 'MTR' }, handlingUnitCodes: ['UNIT-L-1-2'] },
+      {
+        code: 'LOT-B',
+        quantity: { value: '20', unit: 'MTR' },
+        handlingUnitCodes: ['UNIT-L-1-1', 'UNIT-L-1-3'],
+      },
+    ];
+    expect(page.rows[0]?.lots).toEqual(lots);
+    expect(row.lots).toEqual(lots);
+  });
+
+  it('#1643 TC2 lists no lots for a request whose units are all of one lot', async () => {
+    await addRequestOfLots('L-1', ['LOT-A', 'LOT-A']);
+
+    const page = worklistPageSchema.parse(await readPage());
+
+    expect(page.rows[0]).toMatchObject({ lot: { code: 'LOT-A' } });
+    expect(page.rows[0]).not.toHaveProperty('lots');
+  });
+
+  it('#1643 TC6 finds a request once by any of its lots, and counts it once', async () => {
+    const requestId = await addRequestOfLots('L-1', ['LOT-A', 'LOT-B', 'LOT-B']);
+    await addRequestOfLots('L-2', ['LOT-C', 'LOT-D']);
+
+    const page = worklistPageSchema.parse(await readPage({ search: 'lot-b' }));
+
+    expect(page.rows.map((row) => row.requestId)).toEqual([requestId]);
+    expect(page.countsByState.reduce((total, { count }) => total + count, 0)).toBe(1);
   });
 
   it.each([

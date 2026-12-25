@@ -146,6 +146,8 @@ export const inspectionRequestStockKey = quality.table(
     handlingUnitCode: text('handling_unit_code').notNull(),
     quantityValue: quantityColumn('quantity_value').notNull(),
     quantityUnit: text('quantity_unit').notNull(),
+    /** The lot of the unit's stock; null for an item not tracked by lot, and on rows stored before it was kept. */
+    lotCode: text('lot_code'),
   },
   (table) => [
     unique('inspection_request_stock_key_uk').on(table.tenantId, table.requestId, table.stockKeyId),
