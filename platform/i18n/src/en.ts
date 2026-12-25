@@ -3627,6 +3627,7 @@ export const en = {
   'purchasing.packages.column.measured': 'Measured gross',
   'purchasing.packages.column.difference': 'Difference',
   'purchasing.packages.column.status': 'Status',
+  'purchasing.packages.column.issues': 'Issues',
   'purchasing.packages.column.reason': 'Reason',
   'purchasing.packages.status.within': 'Within',
   'purchasing.packages.status.over': 'Over',

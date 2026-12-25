@@ -22,6 +22,7 @@ const columnWords = [
   'purchasing.packages.column.difference',
   'purchasing.packages.column.status',
   'purchasing.packages.column.reason',
+  'purchasing.packages.column.issues',
 ] as const satisfies readonly MessageKey[];
 
 const numericColumns: ReadonlySet<MessageKey> = new Set([

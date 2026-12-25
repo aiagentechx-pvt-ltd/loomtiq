@@ -137,7 +137,7 @@ export interface PackageWeightRowProps extends WeighProps {
   flagTurnedOffNoteId: string | undefined;
 }
 
-/** One declared package: its weights, the difference, the result and the reason given. */
+/** One declared package: its weights, the difference, the result, the reason given and the issues flagged on it. */
 export function PackageWeightRow(props: PackageWeightRowProps) {
   const t = useMessages();
   const { row, highlighted } = props;
@@ -157,12 +157,6 @@ export function PackageWeightRow(props: PackageWeightRowProps) {
       <td>
         <strong>{row.label}</strong>
         <div className="lq-qty">{row.packageCode}</div>
-        <PackageIssueList
-          row={row}
-          editable={props.editable}
-          turnedOffNoteId={props.flagTurnedOffNoteId}
-          flagging={props.flagging}
-        />
       </td>
       <td>{textOrDash(row.lotCode)}</td>
       <td className="lq-qty">{quantityText(row.quantity)}</td>
@@ -184,6 +178,14 @@ export function PackageWeightRow(props: PackageWeightRowProps) {
       </td>
       <td>
         <ReasonCell {...props} />
+      </td>
+      <td>
+        <PackageIssueList
+          row={row}
+          editable={props.editable}
+          turnedOffNoteId={props.flagTurnedOffNoteId}
+          flagging={props.flagging}
+        />
       </td>
     </tr>
   );
