@@ -13,7 +13,7 @@ export function ItemStatusChips({ active, incomplete }: ItemStatusChipsProps) {
     <>
       <StatusChip tone={active ? 'success' : 'neutral'}>
         {t(active ? 'status.active' : 'status.inactive')}
-      </StatusChip>
+      </StatusChip>{' '}
       {incomplete ? <StatusChip tone="warning">{t('item.chip.incomplete')}</StatusChip> : null}
     </>
   );

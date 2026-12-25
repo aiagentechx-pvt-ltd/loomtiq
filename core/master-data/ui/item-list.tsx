@@ -197,7 +197,7 @@ function itemColumns(
   ];
 }
 
-/** The server orders by code only, so no column offers a sort. */
+/** The server orders by code only, so no header offers a sort. */
 function column(definition: ColDef<ItemListRow>): ColDef<ItemListRow> {
   return {
     sortable: false,
