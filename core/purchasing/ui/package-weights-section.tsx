@@ -39,7 +39,7 @@ interface PackageTableProps {
   weighing: WeighPackage;
   flagging: FlagPackageIssue;
   /** The id of the line that says why no package can be flagged; undefined when one can. */
-  flagTurnedOffReasonId: string | undefined;
+  flagTurnedOffNoteId: string | undefined;
 }
 
 function PackageTable(props: PackageTableProps) {
@@ -69,7 +69,7 @@ function PackageTable(props: PackageTableProps) {
             held={weighing.held}
             onWeigh={weighing.weigh}
             flagging={props.flagging}
-            flagTurnedOffReasonId={props.flagTurnedOffReasonId}
+            flagTurnedOffNoteId={props.flagTurnedOffNoteId}
           />
         ))}
       </tbody>
@@ -90,8 +90,8 @@ function ReasonsMissing({ count }: { count: number }) {
 interface PackageListProps {
   packages: ReceivedPackagesView;
   reasons: PackageWeightReasons['rows'];
-  /** Without one no package can be flagged. */
-  issueReasons: PackageIssueReasons['rows'];
+  /** Without one no package can be flagged; null when they could not be read. */
+  issueReasons: PackageIssueReasons['rows'] | null;
   reasonsMissing: number;
   confirmed: boolean;
 }
@@ -114,17 +114,23 @@ function PackageFilters({ packages }: { packages: ReceivedPackagesView }) {
   );
 }
 
+/** Why no package can be flagged; null when one can. */
+function flagTurnedOffWords(reasons: PackageIssueReasons['rows'] | null): MessageKey | null {
+  if (reasons === null) return 'purchasing.packageIssue.reasonsFailed';
+  return reasons.length === 0 ? 'purchasing.packageIssue.notAvailable' : null;
+}
+
 function PackageList(props: PackageListProps) {
   const t = useMessages();
   const { packages } = props;
-  const turnedOffReasonId = useId();
-  const isFlagTurnedOff = !props.confirmed && props.issueReasons.length === 0;
+  const turnedOffNoteId = useId();
+  const turnedOffWords = props.confirmed ? null : flagTurnedOffWords(props.issueReasons);
   return (
     <>
       {props.confirmed ? null : <ReasonsMissing count={props.reasonsMissing} />}
-      {isFlagTurnedOff ? (
-        <p id={turnedOffReasonId} className="lq-section-note">
-          {t('purchasing.packageIssue.notAvailable')}
+      {turnedOffWords ? (
+        <p id={turnedOffNoteId} className="lq-section-note">
+          {t(turnedOffWords)}
         </p>
       ) : null}
       {packages.shown.length === 0 ? (
@@ -137,7 +143,7 @@ function PackageList(props: PackageListProps) {
           scan={packages.scan}
           weighing={packages.weighing}
           flagging={packages.flagging}
-          flagTurnedOffReasonId={isFlagTurnedOff ? turnedOffReasonId : undefined}
+          flagTurnedOffNoteId={turnedOffWords ? turnedOffNoteId : undefined}
         />
       )}
     </>
@@ -162,7 +168,7 @@ function LoadedPackages(props: { packages: ReceivedPackagesView; confirmed: bool
   );
 }
 
-/** Why an offered command was not saved, when its package is not in the table to say it there. */
+/** What an offered command came to, when its package is not in the table to say it there. */
 function FailureOutsideTable(props: {
   packages: ReceivedPackagesView;
   failed: PackageCommandState<unknown>['failed'];

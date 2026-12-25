@@ -321,6 +321,7 @@ async function rereadIssues(args: {
   const read = await api.goodsReceipt(ui.goodsReceiptId).catch(() => null);
   if (read === null) return false;
   const { packageIssues } = read;
+  // The session holds the draft once it saved it; before that it is the one the page opened with.
   ui.setSavedDraft((current) => ({ ...(current ?? openedWith ?? read), packageIssues }));
   return true;
 }
@@ -334,18 +335,19 @@ function useSessionPhotos(args: {
 }): Pick<ReceivingSession, 'receiptPhotos' | 'discrepancyPhotoLimit' | 'packageIssues'> {
   const { api, loaded, ui, savedDraft } = args;
   const stored = savedDraft?.packageIssues ?? noIssues;
-  const onIssues = stored.reduce((count, issue) => count + issue.photoFileIds.length, 0);
-  const onDiscrepancies = discrepancyPhotoCount(loaded.lines);
-  const room = purchasingLimits.photosPerReceiptMax - onDiscrepancies - onIssues;
-  const receiptPhotos = usePhotoList((file) => api.uploadPhoto(file), room);
+  const issuePhotoCount = stored.reduce((count, issue) => count + issue.photoFileIds.length, 0);
+  const discrepancyPhotos = discrepancyPhotoCount(loaded.lines);
+  const receiptPhotoLimit =
+    purchasingLimits.photosPerReceiptMax - discrepancyPhotos - issuePhotoCount;
+  const receiptPhotos = usePhotoList((file) => api.uploadPhoto(file), receiptPhotoLimit);
   useAdoptOpenDraft(loaded.draft, ui, receiptPhotos);
-  const roomLeft = room - receiptPhotos.photos.length;
+  const photosLeft = receiptPhotoLimit - receiptPhotos.photos.length;
   return {
     receiptPhotos,
-    discrepancyPhotoLimit: Math.min(purchasingLimits.photosPerDiscrepancyMax, roomLeft),
+    discrepancyPhotoLimit: Math.min(purchasingLimits.photosPerDiscrepancyMax, photosLeft),
     packageIssues: {
       stored,
-      photoLimit: Math.min(packageIssueLimits.photosPerIssueMax, roomLeft),
+      photoLimit: Math.min(packageIssueLimits.photosPerIssueMax, photosLeft),
       reread: () => rereadIssues({ api, openedWith: loaded.draft, ui }),
     },
   };

@@ -37,7 +37,7 @@ function HeldFlag(props: { held: FlagPackageIssueInput; reasons: PackageIssueRea
 export function PackageIssueDialog(props: PackageIssueDialogProps) {
   const t = useMessages();
   const { reasons, flagging } = props;
-  const { held, failed } = flagging;
+  const { held, failed, openPackageId } = flagging;
   const [reasonCode, setReasonCode] = useState('');
   const photos = usePhotoList(props.uploadPhoto, flagging.photoLimit);
   const isIncomplete = reasonCode === '' || photos.uploading;
@@ -51,7 +51,7 @@ export function PackageIssueDialog(props: PackageIssueDialogProps) {
       onConfirm={() => void flagging.flag({ reasonCode, photoFileIds: photos.fileIds })}
       onCancel={flagging.closeDialog}
     >
-      {failed ? <p role="alert">{failed.message}</p> : null}
+      {failed?.packageId === openPackageId ? <p role="alert">{failed.message}</p> : null}
       {held ? (
         <HeldFlag held={held} reasons={reasons} />
       ) : (

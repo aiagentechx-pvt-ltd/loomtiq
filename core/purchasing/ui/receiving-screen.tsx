@@ -173,7 +173,7 @@ function ReceivingDiscrepancyDialog(props: {
 
 function FlagPackageDialog(props: { api: PurchasingReceivingApi; packages: ReceivedPackagesView }) {
   const { state, flagging } = props.packages;
-  if (state.kind !== 'ready') return null;
+  if (state.kind !== 'ready' || state.issueReasons === null) return null;
   const row = state.packages.rows.find(({ packageId }) => packageId === flagging.openPackageId);
   if (row === undefined) return null;
   return (
@@ -259,7 +259,13 @@ function ReceivingWorkPage(
       titleKey="purchasing.receiving.heading"
       headingRef={props.headingRef}
       {...receivingHeading(props.expected)}
-      actions={<ReceivingHeaderActions session={session} startedAt={props.startedAt} />}
+      actions={
+        <ReceivingHeaderActions
+          session={session}
+          startedAt={props.startedAt}
+          hasHeldFlag={props.packages.flagging.held !== null}
+        />
+      }
     >
       <Stack>
         <ReceivingConfirmedAlert session={session} />

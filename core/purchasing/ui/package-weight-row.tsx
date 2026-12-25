@@ -134,7 +134,7 @@ export interface PackageWeightRowProps extends WeighProps {
   failure: string | null;
   flagging: FlagPackageIssue;
   /** The id of the line that says why no package can be flagged; undefined when one can. */
-  flagTurnedOffReasonId: string | undefined;
+  flagTurnedOffNoteId: string | undefined;
 }
 
 /** One declared package: its weights, the difference, the result and the reason given. */
@@ -160,7 +160,7 @@ export function PackageWeightRow(props: PackageWeightRowProps) {
         <PackageIssueList
           row={row}
           editable={props.editable}
-          turnedOffReasonId={props.flagTurnedOffReasonId}
+          turnedOffNoteId={props.flagTurnedOffNoteId}
           flagging={props.flagging}
         />
       </td>

@@ -17,10 +17,11 @@ import {
   receivingSampleReasons,
   type PackageIssueWriteResult,
 } from '@loomtiq/purchasing/ui';
-import { UiKitProvider } from '@loomtiq/ui/shell';
+import { SignedIn } from '../signed-in';
 
 afterEach(() => {
   cleanup();
+  window.localStorage.clear();
 });
 
 const counter = { currentUserId: receivingSamplePeople.counter.id };
@@ -30,6 +31,8 @@ const answerLostText = 'The result is not known. Press again: sending it again i
 class FlagRecordingApi extends MemoryPurchasingApi {
   readonly flags: FlagPackageIssueInput[] = [];
   nextAnswer: 'given' | 'lost' | 'refused' = 'given';
+  /** Holds each answer back until it settles. */
+  answerWaitsFor: Promise<void> = Promise.resolve();
   receiptReadFails = false;
 
   override async flagPackageIssue(
@@ -38,6 +41,7 @@ class FlagRecordingApi extends MemoryPurchasingApi {
     this.flags.push(command);
     const answer = this.nextAnswer;
     this.nextAnswer = 'given';
+    await this.answerWaitsFor;
     if (answer === 'refused') {
       return { ok: false, failure: { ...packageIssueErrors.reasonUnknown } };
     }
@@ -53,9 +57,10 @@ class FlagRecordingApi extends MemoryPurchasingApi {
   }
 }
 
-async function openDraftScreen(api: MemoryPurchasingApi) {
+function renderReceiving(api: MemoryPurchasingApi) {
+  cleanup();
   render(
-    <UiKitProvider timeZone="UTC" colorScheme="light">
+    <SignedIn>
       <ReceivingScreen
         api={api}
         expectedReceiptId={receivingSampleIds.expectedReceipt}
@@ -65,8 +70,12 @@ async function openDraftScreen(api: MemoryPurchasingApi) {
         canApprove={false}
         onConfirmed={vi.fn()}
       />
-    </UiKitProvider>,
+    </SignedIn>,
   );
+}
+
+async function openDraftScreen(api: MemoryPurchasingApi) {
+  renderReceiving(api);
   await userEvent.click(await screen.findByRole('button', { name: 'Save draft' }));
   await screen.findByRole('table', { name: 'Packages' });
 }
@@ -176,7 +185,7 @@ describe('package issues on the receiving screen', () => {
 
     expect(
       await screen.findByText(
-        'The issue is saved, but this page could not show it. Reload the page.',
+        'The issue is saved, but this page could not show it yet. Save the draft to see it.',
       ),
     ).toBeInTheDocument();
   });
@@ -191,5 +200,89 @@ describe('package issues on the receiving screen', () => {
     await userEvent.upload(screen.getByLabelText('Receipt photos'), photosNamed(...names));
 
     expect(screen.getByLabelText('Receipt photos')).toBeDisabled();
+  });
+
+  it('#1751 TC1 shows the issues of a draft that is opened again, and only shows them once it is confirmed', async () => {
+    const api = new FlagRecordingApi(counter);
+    await openDraftScreen(api);
+    await sendFrom(await fillFlag('PKG-000002', photosNamed('side.png', 'top.png')));
+    await screen.findByText('2 photos');
+
+    renderReceiving(api);
+    expect(await screen.findByText('2 photos')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Review & confirm GRN' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Confirm GRN' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Back to receiving' }));
+
+    expect(await screen.findByText('2 photos')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Flag issue on/ })).not.toBeInTheDocument();
+  });
+
+  it('#1751 TC2 offers a lost flag again when the receipt is opened again', async () => {
+    const api = new FlagRecordingApi(counter);
+    await openDraftScreen(api);
+    api.nextAnswer = 'lost';
+    const dialog = await fillFlag('PKG-000002');
+    await sendFrom(dialog);
+    await within(dialog).findByText(answerLostText);
+
+    renderReceiving(api);
+    await userEvent.click(await screen.findByRole('button', { name: 'Send it again' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Send it again' })).not.toBeInTheDocument();
+    });
+    const [lost, repeated] = api.flags;
+    expect(repeated).toEqual(lost);
+    expect(screen.getAllByText('Torn')).toHaveLength(1);
+  });
+
+  it('#1751 TC2 keeps the review closed until a lost flag is sent again', async () => {
+    const api = new FlagRecordingApi(counter);
+    await openDraftScreen(api);
+    api.nextAnswer = 'lost';
+    const dialog = await fillFlag('PKG-000002');
+    await sendFrom(dialog);
+    await within(dialog).findByText(answerLostText);
+    expect(
+      screen.getByRole('button', { name: 'Review & confirm GRN', hidden: true }),
+    ).toBeDisabled();
+
+    await sendFrom(dialog);
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Review & confirm GRN' })).toBeEnabled();
+    });
+  });
+
+  it('#1751 keeps the dialog of a flag open while its answer is on the way', async () => {
+    let giveAnswer = () => {};
+    const api = new FlagRecordingApi(counter);
+    await openDraftScreen(api);
+    api.answerWaitsFor = new Promise<void>((resolve) => {
+      giveAnswer = resolve;
+    });
+    const dialog = await fillFlag('PKG-000002');
+    await sendFrom(dialog);
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    giveAnswer();
+
+    await waitFor(() => {
+      expect(rowOf('PKG-000002')).toHaveTextContent('Torn');
+    });
+  });
+
+  it('#1751 a package can still be weighed when the issue reasons cannot be read', async () => {
+    const api = new MemoryPurchasingApi(counter);
+    vi.spyOn(api, 'packageIssueReasons').mockRejectedValue(new Error('offline'));
+    await openDraftScreen(api);
+
+    expect(screen.getByRole('textbox', { name: 'Gross weight of PKG-000004' })).toBeEnabled();
+    expect(flagButton('PKG-000002')).toBeDisabled();
+    expect(flagButton('PKG-000002')).toHaveAccessibleDescription(
+      'The package issue reasons could not be loaded, so a package cannot be flagged now.',
+    );
   });
 });
