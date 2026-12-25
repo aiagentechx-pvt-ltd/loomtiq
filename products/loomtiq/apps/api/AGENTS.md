@@ -72,6 +72,8 @@ A pass that reads while `database.reset()` empties the tables can deadlock with 
 
 `standard-limits.ts` declares the limits a tenant sets for a pack standard (ADR-0026, amendment of 24 Dec 2026): one value per standard code, for the whole tenant only. The standard's scoring method names the limits and checks them, so nothing here knows a limit's name. `standard-limits.controller.ts` serves `quality/standard-limits` with `quality.standard-limit.view` and `.edit`. The general settings routes reach the same value, and a write there also needs `quality.standard-limit.edit`. Setting the limits, or reading them for the tenant, needs an assignment to the whole tenant: a branch user with the key gets `AUTH-006`. A user with `master-data.settings.view` reads the values that reach their own branch through the general routes.
 
+`shelf-life.ts` declares what a tenant requires of a lot's life (ADR-0038 D4): warn or refuse at receipt, and the least life at dispatch, where an amount of 0 means none. `shelfLifeRulesPort` answers inventory's port from it. Inventory's `branchToday` port is `branchTodayInTransaction` (`src/business-date.ts`), which reads in the command's own transaction: never wire `businessDateAtBranch` there, because it opens a second connection.
+
 ## Measured values from quality to inventory
 
 `src/modules/measured-attributes.ts` wires quality's `recordMeasuredAttributes` to `recordAttributesCommand` with reason code `quality_result`. A value goes to the handling unit when the stock key has one and its type takes the attribute, otherwise to the lot when the attribute applies to lots, otherwise nowhere. It is converted to the unit of the attribute's definition.

@@ -8,6 +8,7 @@ import {
   type MaterialRequestPage,
   type RequestReservations,
 } from '@loomtiq/contracts';
+import type { AppDatabase } from '@loomtiq/db';
 import { ExactDecimal, parseDecimal, plainString } from '@loomtiq/decimal';
 import { z } from 'zod';
 import { decodeIdCursor, encodeIdCursor } from '../domain/page-cursor';
@@ -79,52 +80,62 @@ export async function readMaterialRequests(
 }
 
 /**
- * One request with each line's requested, allocated (still held), issued and open
- * quantity, all in the item's base unit. Null when the request is not in scope.
+ * One request with each line's requested, allocated (still held), issued and open quantity, all in
+ * the item's base unit, as the caller's transaction sees it: for a module that must check what was
+ * issued before it writes. Null when the request is not in scope.
  */
+export async function readMaterialRequestInTransaction(
+  tx: AppDatabase,
+  ports: Pick<InventoryReadPorts, 'unitCodes'>,
+  materialRequestId: string,
+): Promise<MaterialRequest | null> {
+  const header = await findMaterialRequestHeader(tx, materialRequestId);
+  if (header === null) {
+    return null;
+  }
+  const lines = await loadRequestLines(tx, [header.id]);
+  const totals = await totalReservationsByLine(
+    tx,
+    lines.map((line) => line.lineId),
+  );
+  const codes = await unitCodesOf(tx, ports, lines);
+  return materialRequestSchema.parse({
+    ...headerFields(header),
+    lineCount: lines.length,
+    version: header.version,
+    note: header.note,
+    lines: lines.map((line) => {
+      const issued = totals.get(line.lineId)?.consumed ?? '0';
+      const open = ExactDecimal.max(
+        parseDecimal(line.requestedBase).minus(parseDecimal(issued)),
+        parseDecimal('0'),
+      );
+      return {
+        lineId: line.lineId,
+        lineNo: line.lineNo,
+        item: { id: line.itemId, code: line.itemCode, name: line.itemName },
+        variant:
+          line.variantId === null
+            ? null
+            : { id: line.variantId, code: line.variantCode, label: line.variantLabel },
+        requested: quantityIn(codes, line.baseUnitId, line.requestedBase),
+        allocated: quantityIn(codes, line.baseUnitId, totals.get(line.lineId)?.held ?? '0'),
+        issued: quantityIn(codes, line.baseUnitId, issued),
+        open: quantityIn(codes, line.baseUnitId, plainString(open)),
+      };
+    }),
+  });
+}
+
+/** One request with its line quantities, read in a transaction of its own. Null when it is not in the caller's scope. */
 export async function readMaterialRequest(
   reader: InventoryReader,
   ports: InventoryReadPorts,
   materialRequestId: string,
 ): Promise<MaterialRequest | null> {
-  return readInScope(reader, async (tx) => {
-    const header = await findMaterialRequestHeader(tx, materialRequestId);
-    if (header === null) {
-      return null;
-    }
-    const lines = await loadRequestLines(tx, [header.id]);
-    const totals = await totalReservationsByLine(
-      tx,
-      lines.map((line) => line.lineId),
-    );
-    const codes = await unitCodesOf(tx, ports, lines);
-    return materialRequestSchema.parse({
-      ...headerFields(header),
-      lineCount: lines.length,
-      version: header.version,
-      note: header.note,
-      lines: lines.map((line) => {
-        const issued = totals.get(line.lineId)?.consumed ?? '0';
-        const open = ExactDecimal.max(
-          parseDecimal(line.requestedBase).minus(parseDecimal(issued)),
-          parseDecimal('0'),
-        );
-        return {
-          lineId: line.lineId,
-          lineNo: line.lineNo,
-          item: { id: line.itemId, code: line.itemCode, name: line.itemName },
-          variant:
-            line.variantId === null
-              ? null
-              : { id: line.variantId, code: line.variantCode, label: line.variantLabel },
-          requested: quantityIn(codes, line.baseUnitId, line.requestedBase),
-          allocated: quantityIn(codes, line.baseUnitId, totals.get(line.lineId)?.held ?? '0'),
-          issued: quantityIn(codes, line.baseUnitId, issued),
-          open: quantityIn(codes, line.baseUnitId, plainString(open)),
-        };
-      }),
-    });
-  });
+  return readInScope(reader, (tx) =>
+    readMaterialRequestInTransaction(tx, ports, materialRequestId),
+  );
 }
 
 function heldOf(row: ReservationDetailRow) {

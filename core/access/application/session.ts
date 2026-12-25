@@ -177,6 +177,8 @@ export interface AccessDeps {
   suppliers?: SupplierDirectory;
   /** The key lists of the supplier portal. Without them a supplier user has no menu. */
   supplierPortal?: SupplierPortal;
+  /** The scoring methods in use, read on each menu read. Without it the menu says nothing about them. */
+  scoringMethodsInUse?: () => readonly string[];
   /** Says what went wrong where the sign-in carries on regardless. The host sends it to its log. */
   report?: (message: string) => void;
   /** The clock every session time is read from. Tests set it; the default is the system clock. */
@@ -781,7 +783,10 @@ export class AccessService {
   }
 
   private menuOf(principal: AccessPrincipal): MenuResponse {
-    return toMenu(principal, this.deps.catalogue, this.deps.supplierPortal?.routeKeys);
+    return toMenu(principal, this.deps.catalogue, {
+      portalKeys: this.deps.supplierPortal?.routeKeys,
+      scoringMethodsInUse: this.deps.scoringMethodsInUse?.(),
+    });
   }
 
   private async authenticateBearer(
