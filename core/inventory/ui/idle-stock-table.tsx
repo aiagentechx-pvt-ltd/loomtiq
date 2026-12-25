@@ -1,14 +1,14 @@
 import type { IdleStock, IdleStockLine } from '@loomtiq/contracts';
-import { DisabledReason, EmptyState, quantityText, Select } from '@loomtiq/ui/form';
+import { DisabledReason, quantityText, Select } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
-import { countText, idleLineName } from './stock-health-figures';
+import { countText, idleEmptyKey, idleLineName } from './stock-health-figures';
 import { HealthCard } from './stock-health-card';
 import type { StockHealth } from './use-stock-health';
 
-type IdleDaysSelectProps = Pick<StockHealth, 'dayChoices' | 'idleDays' | 'chooseDays'>;
+type IdleDaysSelectProps = Pick<StockHealth, 'dayChoices' | 'idleDays' | 'onDaysChange'>;
 
 /** The days a pack offers. Without a choice there is nothing to ask. */
-function IdleDaysSelect({ dayChoices, idleDays, chooseDays }: IdleDaysSelectProps) {
+function IdleDaysSelect({ dayChoices, idleDays, onDaysChange }: IdleDaysSelectProps) {
   const t = useMessages();
   if (dayChoices.length === 0 || idleDays === null) {
     return null;
@@ -22,7 +22,7 @@ function IdleDaysSelect({ dayChoices, idleDays, chooseDays }: IdleDaysSelectProp
         label: t('inventory.mis.idle.daysOption', { days }),
       }))}
       onChange={(days) => {
-        chooseDays(Number(days));
+        onDaysChange(Number(days));
       }}
     />
   );
@@ -82,21 +82,22 @@ function IdleColumnsToCome() {
 
 /** The stock that has waited longest without a movement, for the days chosen. */
 export function IdleStockCard({ health }: { health: StockHealth }) {
+  const t = useMessages();
   return (
     <HealthCard
       titleKey="inventory.mis.idle.title"
       errorKey="inventory.mis.idle.error"
       headerEnd={<IdleDaysSelect {...health} />}
       part={health.idleStock}
+      emptyKeyOf={idleEmptyKey}
+      footer={<IdleColumnsToCome />}
     >
-      {({ lines }) => (
+      {({ lines, items }) => (
         <>
-          {lines.length === 0 ? (
-            <EmptyState kind="nothing-yet" titleKey="inventory.mis.idle.empty" compact />
-          ) : (
-            <IdleLines lines={lines} />
-          )}
-          <IdleColumnsToCome />
+          <IdleLines lines={lines} />
+          <p className="lq-section-note">
+            {t('inventory.mis.idle.note', { count: countText(items) })}
+          </p>
         </>
       )}
     </HealthCard>

@@ -71,9 +71,9 @@ function idleFigures(t: Messages, { days, packages, items }: IdleStock): TileFig
   };
 }
 
-function accuracyFigures(t: Messages, accuracy: CountAccuracy | null): TileFigures {
+function accuracyFigures(t: Messages, accuracy: CountAccuracy): TileFigures {
   const label = t('inventory.mis.tile.accuracy');
-  const latest = accuracy && latestAccuracy(accuracy);
+  const latest = latestAccuracy(accuracy);
   if (latest === null) {
     return nothingToShow(label, t('inventory.mis.accuracy.empty'));
   }
@@ -164,7 +164,7 @@ export function StockHealthTiles({ health }: { health: StockHealth }) {
         part={health.idleStock}
         figuresOf={idleFigures}
       />
-      {health.canSeeCounts ? (
+      {health.countAccuracy ? (
         <HealthTile
           label={t('inventory.mis.tile.accuracy')}
           part={health.countAccuracy}

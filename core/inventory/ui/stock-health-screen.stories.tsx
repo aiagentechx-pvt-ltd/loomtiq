@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { PageFrame } from '@loomtiq/ui/shell';
 import { MemoryInventoryMeasuresApi } from './memory-measures-api';
@@ -15,7 +16,13 @@ interface StockHealthPageProps {
 
 /** The screen under the header a host gives it. */
 function StockHealthPage({ api, canSeeCounts }: StockHealthPageProps) {
-  const health = useStockHealth(api, canSeeCounts ? api : undefined);
+  const [chosenDays, setChosenDays] = useState<number>();
+  const health = useStockHealth({
+    stockApi: api,
+    countApi: canSeeCounts ? api : undefined,
+    chosenDays,
+    onDaysChange: setChosenDays,
+  });
   return (
     <PageFrame
       crumbs={[]}

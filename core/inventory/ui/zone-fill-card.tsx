@@ -1,8 +1,13 @@
 import type { ZoneFill } from '@loomtiq/contracts';
 import { parseDecimal } from '@loomtiq/decimal';
-import { BarList, EmptyState, type BarListRow } from '@loomtiq/ui/form';
+import { BarList, type BarListRow } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
-import { countText, type ZoneRow } from './stock-health-figures';
+import {
+  placesNotCounted,
+  placesNotCountedText,
+  zoneEmptyKey,
+  type ZoneRow,
+} from './stock-health-figures';
 import { HealthCard } from './stock-health-card';
 import type { HealthPart } from './use-stock-health';
 
@@ -27,15 +32,12 @@ function barRow(t: Messages, { zone, sharePercent }: ZoneRow): BarListRow {
       };
 }
 
-function PlacesNotCounted({ zones }: ZoneFill) {
+function PlacesNotCounted({ count }: { count: number }) {
   const t = useMessages();
-  const count = zones.reduce((total, zone) => total + zone.placesWithoutCapacity, 0);
   if (count === 0) {
     return null;
   }
-  const key =
-    count === 1 ? 'inventory.mis.zone.notCounted.one' : 'inventory.mis.zone.notCounted.other';
-  return <p className="lq-section-note">{t(key, { count: countText(count) })}</p>;
+  return <p className="lq-section-note">{placesNotCountedText(t, count)}</p>;
 }
 
 /** How full the storage places of each zone are, against the capacity set for them. */
@@ -47,17 +49,14 @@ export function ZoneFillCard({ part }: { part: HealthPart<ZoneFill> }) {
       errorKey="inventory.mis.zone.error"
       headerEnd={t('inventory.mis.zone.scope')}
       part={part}
+      emptyKeyOf={zoneEmptyKey}
     >
-      {({ zones }) =>
-        zones.length === 0 ? (
-          <EmptyState kind="nothing-yet" titleKey="inventory.mis.zone.empty" compact />
-        ) : (
-          <>
-            <BarList shares="hidden" rows={zones.map((row) => barRow(t, row))} />
-            <PlacesNotCounted zones={zones} />
-          </>
-        )
-      }
+      {(fill) => (
+        <>
+          <BarList shares="hidden" rows={fill.zones.map((row) => barRow(t, row))} />
+          <PlacesNotCounted count={placesNotCounted(fill)} />
+        </>
+      )}
     </HealthCard>
   );
 }

@@ -1,4 +1,5 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { useState } from 'react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -24,10 +25,18 @@ const apiWith = (health: Partial<StockHealthSample> = {}) =>
 interface PageProps {
   api: InventoryMeasuresApi;
   canSeeCounts?: boolean;
+  /** The days the page opens with, as an address can name them. */
+  firstDays?: number;
 }
 
-function Page({ api, canSeeCounts = true }: PageProps) {
-  const health = useStockHealth(api, canSeeCounts ? api : undefined);
+function Page({ api, canSeeCounts = true, firstDays }: PageProps) {
+  const [chosenDays, setChosenDays] = useState(firstDays);
+  const health = useStockHealth({
+    stockApi: api,
+    countApi: canSeeCounts ? api : undefined,
+    chosenDays,
+    onDaysChange: setChosenDays,
+  });
   return (
     <main>
       <StockHealthActions health={health} branchName="Unit P03" businessDate="2026-12-24" />
@@ -45,6 +54,16 @@ function renderPage(props: PageProps) {
 }
 
 const card = (title: string) => screen.findByRole('region', { name: title });
+
+async function chooseDays(option: string) {
+  await userEvent.click(screen.getByRole('combobox', { name: 'Days without a movement' }));
+  // The chosen days carry the same title above the list, so the last one is the option.
+  const listed = (await screen.findAllByTitle(option)).at(-1);
+  if (!listed) {
+    throw new Error(`No option reads ${option}.`);
+  }
+  await userEvent.click(listed);
+}
 
 /** The lines of the file that Export saves, without the lines on what it covers. */
 async function exportedLines(): Promise<string[]> {
@@ -90,7 +109,9 @@ describe('Stock health screen', () => {
       }),
     ).toBeInTheDocument();
     const accuracy = await card('Count accuracy by month');
-    expect(within(accuracy).getByText(/Aug 2026 97.0% · Sep 2026 no count/)).toBeInTheDocument();
+    expect(
+      within(accuracy).getByText(/Aug 2026 97.0% · Sep 2026 no posted count/),
+    ).toBeInTheDocument();
   });
 
   it('#1786 TC2 offers the days of the pack, and the idle stock follows', async () => {
@@ -98,12 +119,45 @@ describe('Stock health screen', () => {
     const idle = await card('Slow-moving and dead stock');
     await within(idle).findByRole('table');
 
-    await userEvent.click(within(idle).getByRole('combobox', { name: 'Days without a movement' }));
-    await userEvent.click(await screen.findByTitle('180 days or longer'));
+    await chooseDays('180 days or longer');
 
     expect(await screen.findByText('No movement 180 days')).toBeInTheDocument();
     expect(within(idle).getByText(/Satin Ivory/)).toBeInTheDocument();
     expect(within(idle).queryByText(/Twill/)).toBeNull();
+  });
+
+  it('#1786 TC2 a late answer does not replace the one of the days chosen after it', async () => {
+    const { idleStock } = stockHealthSample;
+    const api = apiWith();
+    renderPage({ api });
+    const idle = await card('Slow-moving and dead stock');
+    await within(idle).findByRole('table');
+    let answerLate: (late: typeof idleStock) => void = () => undefined;
+    vi.spyOn(api, 'idleStock').mockReturnValueOnce(
+      new Promise((resolve) => {
+        answerLate = resolve;
+      }),
+    );
+
+    await chooseDays('180 days or longer');
+    await chooseDays('90 days or longer');
+    expect(await screen.findByText('No movement 90 days')).toBeInTheDocument();
+    await act(async () => {
+      answerLate({ ...idleStock, days: 180 });
+    });
+
+    expect(screen.getByText('No movement 90 days')).toBeInTheDocument();
+  });
+
+  it('#1786 TC2 trying again after days the pack does not offer takes its own', async () => {
+    const api = apiWith();
+    vi.spyOn(api, 'idleStock').mockRejectedValueOnce(new Error('not offered'));
+    renderPage({ api, firstDays: 7 });
+    const idle = await card('Slow-moving and dead stock');
+
+    await userEvent.click(await within(idle).findByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByText('No movement 90 days')).toBeInTheDocument();
   });
 
   it('#1786 TC3 says when a zone has no capacity, and not 0 percent', async () => {
@@ -144,7 +198,11 @@ describe('Stock health screen', () => {
         'Key measures,Quantity in stock,421800.000,m',
         'Key measures,Older than 180 days,10.0,%',
         'Key measures,No movement 90 days,612,packages',
-        'Key measures,Record accuracy (counts),98.1,%',
+        'Key measures,"Record accuracy (counts), Dec 2026",98.1,%',
+        'Key measures,Change from the counted month before,0.4,points',
+        'Key measures,Older than 180 days,466,packages',
+        'Key measures,Fullest: Inspection zone,,',
+        'Space used by zone,12 storage places have no capacity and are not counted.,,',
         'Key measures,Space used,88.6,%',
         'Key measures,Stock on hold,2.5,%',
         'Stock by age,0–30 days,41.0,%',
@@ -164,7 +222,7 @@ describe('Stock health screen', () => {
     const zones = await card('Space used by zone');
     const retry = await within(zones).findByRole('button', { name: 'Try again' });
 
-    expect(await exportedLines()).toContain('Space used by zone,Did not load');
+    expect(await exportedLines()).toContain('Space used by zone,Did not load,,');
     await userEvent.click(retry);
 
     expect(await within(zones).findByText('87.0%')).toBeInTheDocument();
@@ -201,6 +259,10 @@ describe('Stock health screen', () => {
     expect(await screen.findByText('No age bands are set for this edition.')).toBeInTheDocument();
     expect(await screen.findAllByText('No days are set for this edition')).toHaveLength(2);
     expect(screen.queryByRole('combobox')).toBeNull();
+    const idle = await card('Slow-moving and dead stock');
+    expect(within(idle).getByText(/this edition sets no days/)).toBeInTheDocument();
+    expect(within(idle).queryByRole('table')).toBeNull();
+    expect((await exportedLines()).join()).not.toContain('Satin Ivory');
   });
 
   it('#1786 TC1 a branch without stock has no shares, not 0 percent', async () => {

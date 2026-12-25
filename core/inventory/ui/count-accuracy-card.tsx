@@ -1,7 +1,12 @@
 import type { CountAccuracy } from '@loomtiq/contracts';
-import { EmptyState, TrendChart } from '@loomtiq/ui/form';
+import { TrendChart } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
-import { monthAccuracies, monthText, type MonthAccuracy } from './stock-health-figures';
+import {
+  accuracyEmptyKey,
+  monthAccuracies,
+  monthText,
+  type MonthAccuracy,
+} from './stock-health-figures';
 import { HealthCard } from './stock-health-card';
 import type { HealthPart } from './use-stock-health';
 
@@ -18,8 +23,28 @@ function MonthFigures({ months }: { months: readonly MonthAccuracy[] }) {
   return <p className="lq-section-note">{figures.join(MONTH_SEPARATOR)}</p>;
 }
 
+function MonthColumns({ months }: { months: readonly MonthAccuracy[] }) {
+  const t = useMessages();
+  return (
+    <>
+      <TrendChart
+        name={t('inventory.mis.accuracy.title')}
+        kind="columns"
+        categories={months.map(({ monthStartsOn }) => monthText(monthStartsOn))}
+        series={[
+          {
+            label: t('inventory.mis.accuracy.percent'),
+            values: months.map(({ percent }) => percent),
+          },
+        ]}
+      />
+      <MonthFigures months={months} />
+    </>
+  );
+}
+
 /** The share of counted lines that matched the record, month by month. */
-export function CountAccuracyCard({ part }: { part: HealthPart<CountAccuracy | null> }) {
+export function CountAccuracyCard({ part }: { part: HealthPart<CountAccuracy> }) {
   const t = useMessages();
   return (
     <HealthCard
@@ -27,29 +52,9 @@ export function CountAccuracyCard({ part }: { part: HealthPart<CountAccuracy | n
       errorKey="inventory.mis.accuracy.error"
       headerEnd={t('inventory.mis.accuracy.scope')}
       part={part}
+      emptyKeyOf={accuracyEmptyKey}
     >
-      {(accuracy) => {
-        const months = accuracy === null ? [] : monthAccuracies(accuracy);
-        if (months.every(({ percent }) => percent === null)) {
-          return <EmptyState kind="nothing-yet" titleKey="inventory.mis.accuracy.empty" compact />;
-        }
-        return (
-          <>
-            <TrendChart
-              name={t('inventory.mis.accuracy.title')}
-              kind="columns"
-              categories={months.map(({ monthStartsOn }) => monthText(monthStartsOn))}
-              series={[
-                {
-                  label: t('inventory.mis.accuracy.percent'),
-                  values: months.map(({ percent }) => percent),
-                },
-              ]}
-            />
-            <MonthFigures months={months} />
-          </>
-        );
-      }}
+      {(accuracy) => <MonthColumns months={monthAccuracies(accuracy)} />}
     </HealthCard>
   );
 }

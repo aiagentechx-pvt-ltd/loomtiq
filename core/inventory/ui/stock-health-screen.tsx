@@ -22,7 +22,7 @@ export function StockHealthScreen({ health }: StockHealthScreenProps) {
       />
       <ColumnPair
         first={<IdleStockCard health={health} />}
-        second={health.canSeeCounts ? <CountAccuracyCard part={health.countAccuracy} /> : null}
+        second={health.countAccuracy ? <CountAccuracyCard part={health.countAccuracy} /> : null}
       />
     </>
   );

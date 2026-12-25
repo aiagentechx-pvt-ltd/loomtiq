@@ -1,6 +1,13 @@
-import type { CountAccuracy, IdleStockLine, StockAge, ZoneFill } from '@loomtiq/contracts';
+import type {
+  CountAccuracy,
+  IdleStock,
+  IdleStockLine,
+  StockAge,
+  ZoneFill,
+} from '@loomtiq/contracts';
 import { parseDecimal } from '@loomtiq/decimal';
 import { formatPlainDate } from '@loomtiq/ui/form';
+import type { MessageKey, useMessages } from '@loomtiq/ui/shell';
 
 /** The figures of the stock health page as text, so that the page and its file show the same ones. */
 
@@ -8,6 +15,7 @@ const TENTHS_OF_PERCENT_PER_WHOLE = 1000;
 const TENTHS_PER_PERCENT = 10;
 const NAME_SEPARATOR = ' · ';
 
+type Messages = ReturnType<typeof useMessages>;
 export type ZoneRow = ZoneFill['zones'][number];
 
 /** The part in tenths of a percent of the whole. Null when there is no whole to measure. */
@@ -33,6 +41,7 @@ export function countText(count: number): string {
 
 /** "Jul 2026" for the first day of that month. */
 export function monthText(monthStartsOn: string): string {
+  // The kit has no month format. Its plain date reads "1 Jul 2026", so the day is dropped.
   const [, month, year] = formatPlainDate(monthStartsOn).split(' ');
   return `${month} ${year}`;
 }
@@ -64,7 +73,10 @@ export function spaceUse({ zones }: ZoneFill): SpaceUse | null {
   const units = limited.reduce((total, { row }) => total + row.units, 0);
   const capacityUnits = limited.reduce((total, zone) => total + zone.capacityUnits, 0);
   const percent = percentText(units, capacityUnits);
-  return fullest === undefined || percent === null ? null : { percent, fullestZone: fullest.row };
+  if (fullest === undefined || percent === null) {
+    return null;
+  }
+  return { percent, fullestZone: fullest.row };
 }
 
 export interface MonthAccuracy {
@@ -118,4 +130,39 @@ export function idleLineName({ item, variant, lotCode }: IdleStockLine): string 
   return [`${item.code} ${item.name}`, variant?.label, lotCode]
     .filter((part) => part !== null && part !== undefined)
     .join(NAME_SEPARATOR);
+}
+
+/** The storage places that no zone's share counts. */
+export function placesNotCounted({ zones }: ZoneFill): number {
+  return zones.reduce((total, zone) => total + zone.placesWithoutCapacity, 0);
+}
+
+export function placesNotCountedText(t: Messages, count: number): string {
+  const key =
+    count === 1 ? 'inventory.mis.zone.notCounted.one' : 'inventory.mis.zone.notCounted.other';
+  return t(key, { count: countText(count) });
+}
+
+/** What a card and the file say when there is nothing to list. Null when there is something. */
+export function ageEmptyKey({ packages, bands }: StockAge): MessageKey | null {
+  if (packages === 0) {
+    return 'inventory.mis.noStock';
+  }
+  return bands === null ? 'inventory.mis.age.noBands' : null;
+}
+
+export function zoneEmptyKey({ zones }: ZoneFill): MessageKey | null {
+  return zones.length === 0 ? 'inventory.mis.zone.empty' : null;
+}
+
+/** Without days all stock counts as idle, and a list of it would call new goods dead stock. */
+export function idleEmptyKey({ days, lines }: IdleStock): MessageKey | null {
+  if (days === null) {
+    return 'inventory.mis.idle.noDays';
+  }
+  return lines.length === 0 ? 'inventory.mis.idle.empty' : null;
+}
+
+export function accuracyEmptyKey(accuracy: CountAccuracy): MessageKey | null {
+  return latestAccuracy(accuracy) === null ? 'inventory.mis.accuracy.empty' : null;
 }

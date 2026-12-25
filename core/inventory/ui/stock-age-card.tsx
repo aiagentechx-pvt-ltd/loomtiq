@@ -1,7 +1,7 @@
 import type { StockAge } from '@loomtiq/contracts';
-import { BarList, EmptyState } from '@loomtiq/ui/form';
+import { BarList } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
-import { percentText } from './stock-health-figures';
+import { ageEmptyKey, percentText } from './stock-health-figures';
 import { HealthCard } from './stock-health-card';
 import type { HealthPart } from './use-stock-health';
 
@@ -35,16 +35,9 @@ export function StockAgeCard({ part }: { part: HealthPart<StockAge> }) {
       errorKey="inventory.mis.age.error"
       headerEnd={t('inventory.mis.age.scope')}
       part={part}
+      emptyKeyOf={ageEmptyKey}
     >
-      {({ bands, packages }) => {
-        if (packages === 0) {
-          return <EmptyState kind="nothing-yet" titleKey="inventory.mis.noStock" compact />;
-        }
-        if (bands === null) {
-          return <EmptyState kind="nothing-yet" titleKey="inventory.mis.age.noBands" compact />;
-        }
-        return <AgeBars bands={bands} packages={packages} />;
-      }}
+      {({ bands, packages }) => <AgeBars bands={bands ?? []} packages={packages} />}
     </HealthCard>
   );
 }
