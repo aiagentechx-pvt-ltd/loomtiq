@@ -17,6 +17,8 @@ Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The modu
 | Dispensing | Taking a weighed or counted quantity from a lot at the production place and consuming it against an order line.    |
 | Output     | What an order brings into stock: its main output, any co-products and by-products, and the pieces it is packed in. |
 | Tolerance  | The percentage allowed under and over a line's quantity, judged on the total dispensed.                            |
+| Yield      | What an output brought in, against what was expected of it.                                                        |
+| Loss       | The bulk consumed in packing beyond the expected quantity.                                                         |
 | Deviation  | A new limit for one order line, accepted with a reason by somebody who then cannot dispense against it.            |
 
 ## Permissions
