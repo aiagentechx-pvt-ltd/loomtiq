@@ -10,6 +10,7 @@ import {
   receivingSamplePeople,
   receivingSampleReasons,
 } from '@loomtiq/purchasing/ui';
+import { newCommandId } from '@loomtiq/ui/form';
 import { UiKitProvider, type UiKitProviderProps } from '@loomtiq/ui/shell';
 
 afterEach(() => {
@@ -345,4 +346,66 @@ describe('review decision table', () => {
       expect(result.violations).toEqual([]);
     },
   );
+});
+
+/** Saves the draft, then opens the page on it again with one package flagged and two photos. */
+async function reopenWithFlaggedPackage(api: MemoryPurchasingApi) {
+  await startOnWorkPage(api);
+  fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+  await screen.findByRole('table', { name: 'Packages' });
+  const expected = await api.expectedReceipt(receivingSampleIds.expectedReceipt);
+  const flagged = createPurchasingReceivingSample().receivedPackages[1];
+  if (!expected?.openGoodsReceiptId || !flagged) throw new Error('There is no draft to flag.');
+  const answer = await api.flagPackageIssue({
+    commandId: newCommandId(),
+    goodsReceiptId: expected.openGoodsReceiptId,
+    packageId: flagged.packageId,
+    reasonCode: 'torn',
+    photoFileIds: [newCommandId(), newCommandId()],
+  });
+  expect(answer.ok).toBe(true);
+  cleanup();
+  await startOnWorkPage(api);
+}
+
+/** A delivery whose weights are all within tolerance, so only a flag can be a finding. */
+function apiWithoutWeightFindings() {
+  const sample = createPurchasingReceivingSample();
+  sample.receivedPackages.forEach((row) => {
+    row.weighing = null;
+  });
+  return new MemoryPurchasingApi({ currentUserId: receivingSamplePeople.counter.id, sample });
+}
+
+describe('a flagged package on the review page', () => {
+  it('#1752 TC1 lists a flagged package', async () => {
+    await reopenWithFlaggedPackage(apiWithoutWeightFindings());
+    await openReview();
+
+    const row = rowOf('PKG-000002');
+    expect(row).toHaveTextContent('Flagged: Torn');
+    expect(row).toHaveTextContent('Photos: 2');
+    expect(row).toHaveTextContent('No decision needed');
+    expect(within(row).queryByRole('combobox')).not.toBeInTheDocument();
+  });
+
+  it('#1752 TC2 does not block the confirm', async () => {
+    await reopenWithFlaggedPackage(apiWithoutWeightFindings());
+    await openReview();
+
+    const confirm = screen.getByRole('button', { name: 'Confirm GRN' });
+    expect(confirm).toBeEnabled();
+    fireEvent.click(confirm);
+
+    expect(await screen.findByText(/Confirmed as GRN-/)).toBeInTheDocument();
+    expect(rowOf('PKG-000002')).toHaveTextContent('Flagged: Torn');
+  });
+
+  it('#1752 TC3 shows nothing without flags', async () => {
+    await startOnWorkPage(apiWithoutWeightFindings());
+    fireEvent.click(screen.getByRole('button', { name: 'Review & confirm GRN' }));
+
+    expect(await screen.findByText('Nothing to decide')).toBeInTheDocument();
+    expect(screen.queryByText(/^Flagged: /)).not.toBeInTheDocument();
+  });
 });

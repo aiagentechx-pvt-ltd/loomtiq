@@ -1,3 +1,4 @@
+import type { PackageIssue } from '@loomtiq/contracts';
 import { describe, expect, it } from 'vitest';
 import type { DiscrepancyDraft } from './discrepancy-form';
 import { isBeyondTolerance } from './package-weight-row';
@@ -93,7 +94,7 @@ describe('review decision rows', () => {
     expect(decisionRows([lineOf({ counted: '100.000' })], [], [])).toEqual([]);
     expect(decisionRows([lineOf({ counted: 'abc' })], [], [])).toEqual([]);
     const recorded = lineOf({ counted: '96', discrepancies: [discrepancyOf('short', '4')] });
-    expect(decisionRows([recorded], []).map((row) => row.type)).toEqual(['discrepancy']);
+    expect(decisionRows([recorded], [], []).map((row) => row.type)).toEqual(['discrepancy']);
   });
 
   it('RCV-U9 TC3 offers Allow for short and excess but not for damaged or wrong item', () => {
@@ -123,6 +124,7 @@ describe('review decision rows', () => {
         }),
       ],
       [],
+      [],
     );
     const selected = new Set(['line-1:0', 'line-1:1']);
 
@@ -137,5 +139,24 @@ describe('review decision rows', () => {
     const withinOnly = packages.filter((row) => !isBeyondTolerance(row));
 
     expect(decisionRows([lineOf({ counted: '100' })], withinOnly, [])).toEqual([]);
+  });
+
+  it('#1752 TC1 lists a flagged package after the weights, and a bulk decision never reaches it', () => {
+    const issue: PackageIssue = {
+      issueId: '0199b2a0-7c31-7abc-8def-140000000001',
+      packageId: '0199b2a0-7c31-7abc-8def-120000000002',
+      packageCode: 'PKG-000002',
+      packageLabel: 'SUP-PKG-002',
+      reason: { code: 'torn', label: 'Torn' },
+      photoFileIds: [],
+      flaggedAt: '2026-12-01T08:00:00.000Z',
+      flaggedBy: { id: '0199b2a0-7c31-7abc-8def-000000000001', name: 'Receiver' },
+    };
+
+    const rows = decisionRows([lineOf({ counted: '100' })], packages, [issue]);
+
+    expect(rows.at(-1)).toEqual({ type: 'packageIssue', key: `issue:${issue.issueId}`, issue });
+    const allKeys = new Set(rows.map((row) => row.key));
+    expect(planBulkDecision(rows, allKeys, 'claim')).toEqual({ apply: [], skipped: [] });
   });
 });
