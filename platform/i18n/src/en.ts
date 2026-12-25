@@ -2379,9 +2379,11 @@ export const en = {
   'inventory.allocate.error.insufficientStock':
     'The stock changed and no longer covers this. The new proposal is shown.',
   'inventory.allocate.error.noPolicy': 'No allocation rule applies to this request.',
-  'inventory.refusal.stockExpired': 'This lot expired on {date}. Expired stock cannot be used.',
+  'inventory.refusal.stockExpired': 'Lot {lot} expired on {date}. Expired stock cannot be used.',
   'inventory.refusal.receiptLifeTooShort':
-    'Only {days} days of life are left on lot {lot}. Confirm to receive it anyway.',
+    'Lot {lot} has too little life left. Its expiry date is {date}. Confirm to receive it anyway.',
+  'inventory.refusal.receiptLifeNotAccepted':
+    'Lot {lot} has too little life left. Its expiry date is {date}. It cannot be received.',
   'inventory.issue.table': 'Stock held for this request',
   'inventory.issue.column.pick': 'Pick',
   'inventory.issue.column.held': 'Held',
@@ -4058,14 +4060,14 @@ export const en = {
   'shipping.form.error.notEntered':
     'The code {code} was typed but not entered. Press Enter to add it, or clear the box.',
   'shipping.form.error.quantities': 'Correct the quantities marked below.',
-  'shipping.refusal.dispatchLifeTooShort':
-    'Lot {lot} has less than {minimum} of life left. Choose stock with more life.',
   'shipping.form.error.noLines': 'Add a unit or take loose stock.',
   'shipping.form.error.places': 'The places could not be loaded.',
   'shipping.form.error.stock': 'The stock of this place could not be loaded.',
   'shipping.form.totals.units': 'Units: {count}',
   'shipping.form.totals.pieces': 'Pieces: {quantity}',
   'shipping.form.submit': 'Create dispatch',
+  'shipping.refusal.dispatchLifeTooShort':
+    'Lot {lot} has less than {minimum} of life left. Choose stock with more life.',
   'shipping.sheet.title': 'Dispatch documents',
   'shipping.sheet.print': 'Print',
   'shipping.sheet.error': 'The dispatch could not be loaded.',
