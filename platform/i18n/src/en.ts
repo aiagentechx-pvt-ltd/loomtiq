@@ -2532,7 +2532,7 @@ export const en = {
   'inventory.mis.idle.empty': 'No stock has waited this long.',
   'inventory.mis.idle.noDays': 'Nothing is listed, because this edition sets no days.',
   'inventory.mis.idle.note':
-    'The lines that wait longest, at most 10. {count} items have stock that waits.',
+    'The lines that wait longest, at most {max}. {count} items have stock that waits.',
   'inventory.mis.idle.error': 'The stock that does not move could not be loaded.',
   'inventory.mis.idle.lastOrder': 'Last customer order',
   'inventory.mis.idle.lastOrder.reason': 'Stock does not name an order yet',

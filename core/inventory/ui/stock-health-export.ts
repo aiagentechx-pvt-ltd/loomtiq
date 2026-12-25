@@ -11,12 +11,13 @@ import type { MessageKey, useMessages } from '@loomtiq/ui/shell';
 import {
   accuracyEmptyKey,
   ageEmptyKey,
-  countText,
   idleEmptyKey,
   idleLineName,
+  idleNoteText,
   latestAccuracy,
   monthAccuracies,
   monthText,
+  offeredIdleDays,
   oldPackages,
   percentText,
   placesNotCounted,
@@ -46,8 +47,12 @@ function noteLine(words: string): FigureLine {
   return [words, NO_FIGURE, NO_UNIT];
 }
 
-function ageTileLines(t: Messages, age: StockAge): FigureLine[] {
-  const { packages, quantities } = age;
+/** A measure without a figure, with the reason that the page gives. */
+function reasonLine(measure: string, reason: string): FigureLine {
+  return [measure, reason, NO_UNIT];
+}
+
+function stockTileLines(t: Messages, { packages, quantities }: StockAge): FigureLine[] {
   return [
     [t('inventory.mis.tile.packages'), String(packages), t('inventory.mis.export.packages')],
     ...quantities.map(({ value, unit }): FigureLine => [
@@ -55,30 +60,34 @@ function ageTileLines(t: Messages, age: StockAge): FigureLine[] {
       value,
       unitSymbol(unit),
     ]),
-    ...oldStockLines(t, age),
   ];
 }
 
-function oldStockLines(t: Messages, age: StockAge): FigureLine[] {
+function oldTileLines(t: Messages, age: StockAge): FigureLine[] {
   const packages = oldPackages(age);
   if (age.oldAfterDays === null || packages === null) {
-    return [[t('inventory.mis.tile.old'), NO_FIGURE, PERCENT]];
+    return [reasonLine(t('inventory.mis.tile.old'), t('inventory.mis.tile.noDays'))];
   }
   const label = t('inventory.mis.tile.olderThan', { days: age.oldAfterDays });
+  const share = percentText(packages, age.packages);
+  if (share === null) {
+    return [reasonLine(label, t('inventory.mis.noStock'))];
+  }
   return [
-    [label, percentText(packages, age.packages) ?? NO_FIGURE, PERCENT],
+    [label, share, PERCENT],
     [label, String(packages), t('inventory.mis.export.packages')],
   ];
 }
 
-function idleTileLines(t: Messages, { days, packages, items }: IdleStock): FigureLine[] {
+function idleTileLines(t: Messages, idle: IdleStock): FigureLine[] {
+  const days = offeredIdleDays(idle);
   if (days === null) {
-    return [[t('inventory.mis.tile.idle'), NO_FIGURE, t('inventory.mis.export.packages')]];
+    return [reasonLine(t('inventory.mis.tile.idle'), t('inventory.mis.tile.noDays'))];
   }
   const label = t('inventory.mis.tile.idleFor', { days });
   return [
-    [label, String(packages), t('inventory.mis.export.packages')],
-    [label, String(items), t('inventory.mis.export.items')],
+    [label, String(idle.packages), t('inventory.mis.export.packages')],
+    [label, String(idle.items), t('inventory.mis.export.items')],
   ];
 }
 
@@ -86,7 +95,7 @@ function accuracyTileLines(t: Messages, accuracy: CountAccuracy): FigureLine[] {
   const label = t('inventory.mis.tile.accuracy');
   const latest = latestAccuracy(accuracy);
   if (latest === null) {
-    return [[label, NO_FIGURE, PERCENT]];
+    return [reasonLine(label, t('inventory.mis.accuracy.empty'))];
   }
   const { change, percent, monthStartsOn } = latest;
   const figure: FigureLine = [`${label}, ${monthText(monthStartsOn)}`, percent, PERCENT];
@@ -104,15 +113,16 @@ function spaceTileLines(t: Messages, fill: ZoneFill): FigureLine[] {
   const use = spaceUse(fill);
   const label = t('inventory.mis.tile.space');
   if (use === null) {
-    return [[label, NO_FIGURE, PERCENT]];
+    return [reasonLine(label, t('inventory.mis.zone.noCapacity'))];
   }
   const zone = use.fullestZone.zone?.label ?? t('inventory.mis.zone.none');
   return [[label, use.percent, PERCENT], noteLine(t('inventory.mis.tile.fullest', { zone }))];
 }
 
 function heldTileLines(t: Messages, { heldStockLines, stockLines }: StockMeasures): FigureLine[] {
-  const share = percentText(heldStockLines, stockLines) ?? NO_FIGURE;
-  return [[t('inventory.mis.tile.held'), share, PERCENT]];
+  const label = t('inventory.mis.tile.held');
+  const share = percentText(heldStockLines, stockLines);
+  return [share === null ? reasonLine(label, t('inventory.mis.noStock')) : [label, share, PERCENT]];
 }
 
 function bandLines(t: Messages, { bands, packages }: StockAge): FigureLine[] {
@@ -135,9 +145,9 @@ function zoneLines(t: Messages, fill: ZoneFill): FigureLine[] {
   ];
 }
 
-function idleStockLines(t: Messages, { lines, items }: IdleStock): FigureLine[] {
+function idleStockLines(t: Messages, idle: IdleStock): FigureLine[] {
   return [
-    ...lines.flatMap((line): FigureLine[] => {
+    ...idle.lines.flatMap((line): FigureLine[] => {
       const name = idleLineName(line);
       return [
         [name, String(line.packages), t('inventory.mis.export.packages')],
@@ -145,7 +155,7 @@ function idleStockLines(t: Messages, { lines, items }: IdleStock): FigureLine[] 
         [name, String(line.idleDays), t('inventory.mis.export.idleDays')],
       ];
     }),
-    noteLine(t('inventory.mis.idle.note', { count: countText(items) })),
+    noteLine(idleNoteText(t, idle)),
   ];
 }
 
@@ -160,6 +170,8 @@ function monthLines(t: Messages, accuracy: CountAccuracy): FigureLine[] {
 interface ExportedPart<Value> {
   readonly section: MessageKey;
   readonly part: HealthPart<Value>;
+  /** Names the tile in the file when its part did not load. A card has its section's name. */
+  readonly tile?: MessageKey;
   readonly figuresOf: (t: Messages, value: Value) => FigureLine[];
   /** A card's words when it has nothing to list. */
   readonly emptyKeyOf?: (value: Value) => MessageKey | null;
@@ -167,11 +179,12 @@ interface ExportedPart<Value> {
 
 function figureLinesOf<Value>(
   t: Messages,
-  { part, figuresOf, emptyKeyOf }: ExportedPart<Value>,
+  { part, tile, figuresOf, emptyKeyOf }: ExportedPart<Value>,
 ): FigureLine[] {
   // Nothing is exported while a part still loads, so a part without figures has failed.
   if (part.read.kind !== 'ready') {
-    return [noteLine(t('inventory.mis.export.failed'))];
+    const failed = t('inventory.mis.export.failed');
+    return [tile === undefined ? noteLine(failed) : reasonLine(t(tile), failed)];
   }
   const emptyKey = emptyKeyOf?.(part.read.value) ?? null;
   return emptyKey === null ? figuresOf(t, part.read.value) : [noteLine(t(emptyKey))];
@@ -186,13 +199,44 @@ function tileLines(t: Messages, health: StockHealth): string[][] {
   const { stockAge, idleStock, zoneFill, stockMeasures, countAccuracy } = health;
   const section = 'inventory.mis.export.tiles';
   return [
-    ...linesOf(t, { section, part: stockAge, figuresOf: ageTileLines }),
-    ...linesOf(t, { section, part: idleStock, figuresOf: idleTileLines }),
+    ...linesOf(t, {
+      section,
+      part: stockAge,
+      tile: 'inventory.mis.tile.packages',
+      figuresOf: stockTileLines,
+    }),
+    ...linesOf(t, {
+      section,
+      part: stockAge,
+      tile: 'inventory.mis.tile.old',
+      figuresOf: oldTileLines,
+    }),
+    ...linesOf(t, {
+      section,
+      part: idleStock,
+      tile: 'inventory.mis.tile.idle',
+      figuresOf: idleTileLines,
+    }),
     ...(countAccuracy
-      ? linesOf(t, { section, part: countAccuracy, figuresOf: accuracyTileLines })
+      ? linesOf(t, {
+          section,
+          part: countAccuracy,
+          tile: 'inventory.mis.tile.accuracy',
+          figuresOf: accuracyTileLines,
+        })
       : []),
-    ...linesOf(t, { section, part: zoneFill, figuresOf: spaceTileLines }),
-    ...linesOf(t, { section, part: stockMeasures, figuresOf: heldTileLines }),
+    ...linesOf(t, {
+      section,
+      part: zoneFill,
+      tile: 'inventory.mis.tile.space',
+      figuresOf: spaceTileLines,
+    }),
+    ...linesOf(t, {
+      section,
+      part: stockMeasures,
+      tile: 'inventory.mis.tile.held',
+      figuresOf: heldTileLines,
+    }),
   ];
 }
 

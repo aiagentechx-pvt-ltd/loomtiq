@@ -10,7 +10,9 @@ import {
   zoneFillSchema,
 } from '@loomtiq/contracts';
 import { queryString, readData, send } from './http-inventory-read-api';
-import type { InventoryMeasuresApi } from './measures-api';
+import { IdleDaysRefusedError, type InventoryMeasuresApi } from './measures-api';
+
+const BAD_REQUEST = 400;
 
 /** Browser client for the measure routes. The shell proxies `/v1` to the api. */
 export function httpInventoryMeasuresApi(fetchImpl: typeof fetch = fetch): InventoryMeasuresApi {
@@ -40,12 +42,17 @@ export function httpInventoryMeasuresApi(fetchImpl: typeof fetch = fetch): Inven
       ),
     stockAge: () =>
       read(stockHealthPaths.stockAge, stockAgeSchema, 'The stock ages could not be loaded.'),
-    idleStock: (query) =>
-      read(
-        `${stockHealthPaths.idleStock}?${queryString(query)}`,
-        idleStockSchema,
-        'The idle stock could not be loaded.',
-      ),
+    idleStock: async (query) => {
+      const response = await send(fetchImpl, `${stockHealthPaths.idleStock}?${queryString(query)}`);
+      // The days are all that this read asks for, so they are what a bad request is about.
+      if (response.status === BAD_REQUEST && query.days !== undefined) {
+        throw new IdleDaysRefusedError(query.days);
+      }
+      if (!response.ok) {
+        throw new Error('The idle stock could not be loaded.');
+      }
+      return idleStockSchema.parse(await readData(response));
+    },
     zoneFill: () =>
       read(
         stockHealthPaths.zoneFill,

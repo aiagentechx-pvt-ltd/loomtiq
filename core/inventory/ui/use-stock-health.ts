@@ -1,7 +1,8 @@
 import { useCallback, useState } from 'react';
-import type { CountAccuracy } from '@loomtiq/contracts';
+import type { CountAccuracy, IdleStock } from '@loomtiq/contracts';
 import { useLoaded } from '@loomtiq/ui/form';
-import type { InventoryMeasuresApi } from './measures-api';
+import { IdleDaysRefusedError, type InventoryMeasuresApi } from './measures-api';
+import { offeredIdleDays } from './stock-health-figures';
 
 type StockHealthApi = Pick<
   InventoryMeasuresApi,
@@ -28,7 +29,20 @@ function useHealthPart<Value>(load: () => Promise<Value>): HealthPart<Value> {
   return { read: useLoaded(loadAttempt), retry };
 }
 
+/** Stands in without a `countApi`, because a hook cannot be left out. It is never shown. */
 const noCounts: CountAccuracy = { months: [] };
+
+/** The days can come from an old address and be offered no more: the pack's first choice is read then. */
+async function readIdleStock(api: StockHealthApi, days: number | undefined): Promise<IdleStock> {
+  try {
+    return await api.idleStock({ days });
+  } catch (error) {
+    if (error instanceof IdleDaysRefusedError) {
+      return api.idleStock({});
+    }
+    throw error;
+  }
+}
 
 export interface StockHealthInput {
   readonly stockApi: StockHealthApi;
@@ -36,7 +50,7 @@ export interface StockHealthInput {
   readonly countApi?: CountAccuracyApi;
   /** The days without a movement, kept by the page. Without them the server takes the pack's first choice. */
   readonly chosenDays?: number;
-  readonly onDaysChange: (days: number | undefined) => void;
+  readonly onDaysChange: (days: number) => void;
 }
 
 /**
@@ -48,9 +62,9 @@ export function useStockHealth({ stockApi, countApi, chosenDays, onDaysChange }:
   const stockAge = useHealthPart(useCallback(() => stockApi.stockAge(), [stockApi]));
   const zoneFill = useHealthPart(useCallback(() => stockApi.zoneFill(), [stockApi]));
   const stockMeasures = useHealthPart(useCallback(() => stockApi.stockMeasures(), [stockApi]));
-  const idleRead = useHealthPart(
+  const idleStock = useHealthPart(
     useCallback(async () => {
-      const idle = await stockApi.idleStock({ days: chosenDays });
+      const idle = await readIdleStock(stockApi, chosenDays);
       // Kept, so that the choice stays on the page while other days are read.
       setDayChoices(idle.dayChoices);
       return idle;
@@ -59,17 +73,7 @@ export function useStockHealth({ stockApi, countApi, chosenDays, onDaysChange }:
   const accuracyRead = useHealthPart(
     useCallback(() => countApi?.countAccuracy() ?? Promise.resolve(noCounts), [countApi]),
   );
-  const idleStock = {
-    read: idleRead.read,
-    retry: () => {
-      if (dayChoices.length === 0) {
-        // The days may come from an old address and be offered no more: ask for the pack's own.
-        onDaysChange(undefined);
-      }
-      idleRead.retry();
-    },
-  };
-  const reads = [stockAge, zoneFill, stockMeasures, idleRead, accuracyRead];
+  const reads = [stockAge, zoneFill, stockMeasures, idleStock, accuracyRead];
   return {
     stockAge,
     zoneFill,
@@ -77,7 +81,11 @@ export function useStockHealth({ stockApi, countApi, chosenDays, onDaysChange }:
     idleStock,
     countAccuracy: countApi === undefined ? null : accuracyRead,
     dayChoices,
-    idleDays: chosenDays ?? (idleRead.read.kind === 'ready' ? idleRead.read.value.days : null),
+    /** Those of the answer once it is there, because they can differ from the days asked for. */
+    idleDays:
+      idleStock.read.kind === 'ready'
+        ? offeredIdleDays(idleStock.read.value)
+        : (chosenDays ?? null),
     onDaysChange,
     /** False while a part still loads: the file would miss it. */
     isComplete: reads.every(({ read }) => read.kind !== 'loading'),

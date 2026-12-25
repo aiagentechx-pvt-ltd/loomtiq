@@ -12,6 +12,7 @@ import {
   countText,
   latestAccuracy,
   monthText,
+  offeredIdleDays,
   oldPackages,
   percentText,
   spaceUse,
@@ -59,15 +60,15 @@ function oldStockFigures(t: Messages, age: StockAge): TileFigures {
   };
 }
 
-function idleFigures(t: Messages, { days, packages, items }: IdleStock): TileFigures {
-  // Without days all stock counts as idle, which says nothing.
+function idleFigures(t: Messages, idle: IdleStock): TileFigures {
+  const days = offeredIdleDays(idle);
   if (days === null) {
     return nothingToShow(t('inventory.mis.tile.idle'), t('inventory.mis.tile.noDays'));
   }
   return {
     label: t('inventory.mis.tile.idleFor', { days }),
-    value: countText(packages),
-    detail: t('inventory.mis.tile.idleItems', { count: countText(items) }),
+    value: countText(idle.packages),
+    detail: t('inventory.mis.tile.idleItems', { count: countText(idle.items) }),
   };
 }
 
