@@ -238,7 +238,7 @@ describe('#105 the apparel and paints units', () => {
   });
 });
 
-describe('#143 units for density, viscosity, dimensionless readings and fineness', () => {
+describe('#143 units for density, viscosity, dimensionless readings and micrometres', () => {
   it('#143 TC1 converts kilograms per litre to grams per litre', () => {
     expect(convertQuantity(quantity('1.32', 'B35'), 'GL', 'half-up')).toEqual(quantity('1320', 'GL'));
   });
@@ -251,7 +251,7 @@ describe('#143 units for density, viscosity, dimensionless readings and fineness
     expect(convertQuantity(quantity('25', '4H'), 'MMT', 'half-up')).toEqual(quantity('0.025', 'MMT'));
   });
 
-  it('#143 TC4 never converts a dimensionless reading to a percent', () => {
+  it('#143 TC4 refuses to convert a dimensionless reading to a percent', () => {
     expect(() => convertQuantity(quantity('1', 'C62'), 'P1', 'half-up')).toThrow(
       /C62 .*no fixed conversion to P1/,
     );
@@ -269,12 +269,16 @@ describe('#143 units for density, viscosity, dimensionless readings and fineness
     for (const [code, name, dimension, factor, decimals] of rows) {
       expect(unitInfo(code)).toEqual({ code, name, dimension, factor, decimals });
     }
+    expect(() => unitInfo('C99')).toThrow(/Unknown unit C99/);
+  });
+
+  it('#143 TC5 has a base unit of factor 1 for density, viscosity and dimensionless readings', () => {
     expect(BASE_UNITS).toMatchObject({
       mass_per_volume: 'B35',
       dynamic_viscosity: 'C24',
       dimensionless: 'C62',
     });
-    expect(() => unitInfo('C99')).toThrow(/Unknown unit C99/);
+    for (const code of ['B35', 'C24', 'C62']) expect(unitInfo(code).factor).toBe('1');
   });
 });
 

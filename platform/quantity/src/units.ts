@@ -111,7 +111,7 @@ const UNIT_ROWS: ReadonlyArray<readonly [string, string, UnitDimension, string |
   // Dynamic viscosity
   ['C24', 'millipascal second', 'dynamic_viscosity', '1', 6],
   ['C7', 'centipoise', 'dynamic_viscosity', '1', 6],
-  // Dimensionless: a reading on a scale, not a share, so it never converts to a percent
+  // Dimensionless: a reading on a scale, not a share, so it is kept apart from percent
   ['C62', 'one', 'dimensionless', '1', 6],
   // Ratio, for readings such as moisture or yield
   ['P1', 'percent', 'ratio', '1', 6],
