@@ -301,6 +301,8 @@ describe('tracking dimensions', () => {
         { fieldName: 'shelf_life_amount', after: 24 },
         { fieldName: 'shelf_life_unit', after: 'month' },
         { fieldName: 'receipt_min_life_amount', after: 6 },
+        { fieldName: 'receipt_min_life_unit', after: 'month' },
+        { fieldName: 'dispatch_min_life_amount', after: 90 },
         { fieldName: 'dispatch_min_life_unit', after: 'day' },
       ]),
     );
