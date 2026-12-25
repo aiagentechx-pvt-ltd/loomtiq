@@ -63,7 +63,7 @@ export function MoveStockDialog({ changer, stock, findPlaces }: MoveStockDialogP
   const { line } = stock;
   const [quantity, setQuantity] = useState(() => freeAmountOf(line));
   const [toLocationId, setToLocationId] = useState('');
-  const isLocked = changer.isBusy || changer.held !== null;
+  const isLocked = changer.isBusy || changer.unanswered !== null;
   return (
     <FormDialog
       open

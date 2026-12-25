@@ -274,7 +274,7 @@ function actionSetupOf(
       canMove: changes.canMove,
       canChangeStatus: changes.canChangeStatus,
       onOpenInspection: changes.onOpenInspection,
-      isUnanswered: changer.held !== null,
+      isUnanswered: changer.unanswered !== null,
       onOpen: changer.open,
     }
   );
@@ -313,7 +313,7 @@ function StockExplorerBody({
   const pages = useStockPages(api, filters);
   const { state, retry } = pages;
   const { openStockKeyId, setOpenStockKeyId, cardReads, changer } = useChosenStock(changes, retry);
-  const reasons = useHoldReasons(api);
+  const holdReasons = useHoldReasons(api);
   const locations = useKnownLocations(state);
   const labels = useStateLabels(states);
 
@@ -321,7 +321,7 @@ function StockExplorerBody({
     <>
       <StockFilters values={filters} locations={locations} states={states} onChange={setFilters} />
       {changes ? (
-        <StockChanges changer={changer} findPlaces={changes.findPlaces} reasons={reasons} />
+        <StockChanges changer={changer} findPlaces={changes.findPlaces} holdReasons={holdReasons} />
       ) : null}
       <MainAside
         main={
@@ -351,7 +351,7 @@ function StockExplorerBody({
             stockKeyId={openStockKeyId}
             labels={labels}
             setup={actionSetupOf(changer, changes)}
-            reasonWords={reasons.wordsOf}
+            reasonWords={holdReasons.wordsOf}
             printAction={printAction}
           />
         }

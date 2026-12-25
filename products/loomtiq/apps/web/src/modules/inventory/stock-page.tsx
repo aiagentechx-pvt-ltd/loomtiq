@@ -15,9 +15,7 @@ import { stockLabelPrintAction } from '../labelling/label-print-action';
 import { readReprintReasons } from '../labelling/reprint-reasons-api';
 import { allows, allowsScreen } from '../registry';
 import { placePathFinder } from './place-finder';
-import { findInspectionRequestId } from './stock-inspection';
-
-const WORKLIST_PATH = '/quality/worklist';
+import { useOpenInspection } from './use-open-inspection';
 
 /** A transfer takes production too, but stock goes there by an issue. */
 const findPlacesToMoveTo = placePathFinder('storage,staging,receiving,quality');
@@ -32,20 +30,15 @@ export default function StockPage() {
   const [unitCommands] = useState(() => httpHandlingUnitApi());
   const [labelling] = useState(() => httpLabellingApi());
   const [quality] = useState(() => httpQualityApi());
+  const { openWorklist, openRequestOf } = useOpenInspection({ stock: api, quality });
   const menu = session.menu;
   if (!menu || !allowsScreen(menu, 'inventory.stock.view')) {
     return <AccessDenied code="AUTH-005" />;
   }
+  const openInspection = allowsScreen(menu, 'quality.disposition.save')
+    ? (line: StockLine) => void openRequestOf(line)
+    : openWorklist;
   const stateKey = params.get('state');
-
-  /** Opens the request that decides the line, or the worklist when it cannot be named or opened. */
-  async function openInspection(line: StockLine, canOpenRequest: boolean) {
-    const requestId = canOpenRequest
-      ? await findInspectionRequestId({ stock: api, quality }, line).catch(() => undefined)
-      : undefined;
-    void navigate(requestId === undefined ? WORKLIST_PATH : `/quality/requests/${requestId}`);
-  }
-
   return (
     <StockExplorer
       api={api}
@@ -56,9 +49,7 @@ export default function StockPage() {
         findPlaces: findPlacesToMoveTo,
         canMove: allows(menu, 'inventory.transfer.save'),
         canChangeStatus: allows(menu, 'inventory.status-change.save'),
-        onOpenInspection: allowsScreen(menu, 'quality.request.view')
-          ? (line) => void openInspection(line, allowsScreen(menu, 'quality.disposition.save'))
-          : undefined,
+        onOpenInspection: allowsScreen(menu, 'quality.request.view') ? openInspection : undefined,
       }}
       printAction={stockLabelPrintAction(menu, {
         api: labelling,

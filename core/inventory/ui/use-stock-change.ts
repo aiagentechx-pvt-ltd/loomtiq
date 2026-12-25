@@ -38,7 +38,13 @@ export interface UseStockChangeOptions {
 
 /** Sends one change at a time and keeps it, with its command id, while its answer is not known. */
 function useChangeSend({ apis, onChanged, onRefused }: UseStockChangeOptions) {
-  const { held, offer, send, dropOffer, notJudgedWords } = useHeldCommand({
+  const {
+    held: unanswered,
+    offer,
+    send,
+    dropOffer,
+    notJudgedWords,
+  } = useHeldCommand({
     place: 'inventory.stock',
     schema: stockChangeAttemptSchema,
   });
@@ -65,7 +71,7 @@ function useChangeSend({ apis, onChanged, onRefused }: UseStockChangeOptions) {
     }
   }
 
-  return { held, offer, dropOffer, outcome, setOutcome, isBusy, sendChange };
+  return { unanswered, offer, dropOffer, outcome, setOutcome, isBusy, sendChange };
 }
 
 /**
@@ -77,7 +83,7 @@ export function useStockChange({ apis, onChanged, onRefused }: UseStockChangeOpt
   const { timeZone } = useBranchClock();
   const ids = useIntentCommandId();
   const [opened, setOpened] = useState<OpenedChange | null>(null);
-  const { held, offer, dropOffer, outcome, setOutcome, isBusy, sendChange } = useChangeSend({
+  const { unanswered, offer, dropOffer, outcome, setOutcome, isBusy, sendChange } = useChangeSend({
     apis,
     onChanged: (stockKeyId) => {
       ids.finish();
@@ -90,7 +96,7 @@ export function useStockChange({ apis, onChanged, onRefused }: UseStockChangeOpt
   /** Sends what the person entered, or the change that has no answer yet. */
   async function confirm(stock: ChosenStock, change: StockChange) {
     const businessDate = branchPlainDate(new Date(), timeZone);
-    const attempt = held ?? stockChangeAttemptOf({ stock, change, businessDate, ids });
+    const attempt = unanswered ?? stockChangeAttemptOf({ stock, change, businessDate, ids });
     if (attempt === undefined) {
       const { action } = change;
       const words = t(`inventory.detail.${action}.error.invalid`);
@@ -112,17 +118,17 @@ export function useStockChange({ apis, onChanged, onRefused }: UseStockChangeOpt
       if (isBusy) return;
       setOpened(null);
       // Without an answer the words stay: the notice on the page offers to send the change again.
-      if (held === null) setOutcome(null);
+      if (unanswered === null) setOutcome(null);
     },
     outcome,
     dismissOutcome: () => setOutcome(null),
     isBusy,
     /** The change whose answer was lost, or null. No other change starts before it is settled. */
-    held,
+    unanswered,
     offer,
     confirm,
     sendAgain: async () => {
-      if (held !== null) await sendChange(held);
+      if (unanswered !== null) await sendChange(unanswered);
     },
     drop: () => {
       dropOffer();

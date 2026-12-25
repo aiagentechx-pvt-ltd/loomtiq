@@ -93,9 +93,9 @@ describe('moving stock from the stock page', () => {
   it('#1765 TC2 moves the whole unit', async () => {
     const parent = { id: movedKeyId, code: 'PAL-9', typeKey: 'pallet' };
     const store = new StoreStock([unitLine], { parent });
-    const moves = changesOf(store);
-    const transferUnits = vi.spyOn(moves.unitCommands, 'transferUnits');
-    render(page(store, moves));
+    const changes = changesOf(store);
+    const transferUnits = vi.spyOn(changes.unitCommands, 'transferUnits');
+    render(page(store, changes));
 
     const form = await openMoveDialog(unitCode);
     expect(
@@ -255,14 +255,14 @@ describe('moving stock from the stock page', () => {
 
   it('#1765 reads the open line again when its stock moves onto that same line', async () => {
     const store = new StoreStock([looseLine]);
-    const moves = changesOf(store);
-    vi.spyOn(moves.commands, 'transfer').mockResolvedValue({
+    const changes = changesOf(store);
+    vi.spyOn(changes.commands, 'transfer').mockResolvedValue({
       commandId: movedKeyId,
       movementId,
       lineIds: [lineId],
       lines: [{ lineId, fromStockKeyId: looseLine.stockKeyId, toStockKeyId: looseLine.stockKeyId }],
     });
-    render(page(store, moves));
+    render(page(store, changes));
     await openMoveDialog(looseName);
     await choosePlace();
     const readLine = vi.spyOn(store, 'stockLine');

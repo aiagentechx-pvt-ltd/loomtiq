@@ -76,7 +76,9 @@ describe('holding and releasing stock from the stock page', () => {
     fireEvent.click(within(held).getByRole('button', { name: /^ITEM-/ }));
     const card = within(await screen.findByRole('region', { name: looseName }));
     expect(await card.findByRole('button', { name: 'Release' })).toBeEnabled();
-    expect(card.getAllByText('Damage suspected')).not.toHaveLength(0);
+    expect(card.getByText('Damage suspected', { exact: true })).toBeInTheDocument();
+    const history = await card.findByRole('region', { name: 'History' });
+    expect(await within(history).findByText(/ · Damage suspected/)).toBeInTheDocument();
   });
 
   it('#1766 TC2 holds the whole unit', async () => {
@@ -113,8 +115,10 @@ describe('holding and releasing stock from the stock page', () => {
     const history = await card.findByRole('region', { name: 'History' });
     const [released] = await within(history).findAllByRole('listitem');
     expect(released).toHaveTextContent('Hold released');
-    const [sampleActor] = (await store.ledger({ stockKeyId: movedKeyId, pageSize: 1 })).rows;
-    expect(released).toHaveTextContent(sampleActor?.postedBy.name ?? 'no name');
+    const { rows } = await store.ledger({ stockKeyId: movedKeyId, pageSize: 1 });
+    const [movement] = rows;
+    if (movement === undefined) throw new Error('The release has no movement.');
+    expect(released).toHaveTextContent(movement.postedBy.name);
   });
 
   it('#1766 TC3 releases part of a held loose line', async () => {
@@ -219,6 +223,25 @@ describe('holding and releasing stock from the stock page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Send it again' }));
 
     expect(await screen.findByText(`${looseName} was put on hold`)).toBeInTheDocument();
+    expect(bodyOf(fetchImpl, 1)).toEqual(bodyOf(fetchImpl, 0));
+  });
+
+  it.each([
+    { stock: 'loose stock', name: looseName, line: looseLine },
+    { stock: 'a whole unit', name: unitCode, line: unitLine },
+  ])('#1766 TC6 offers a hold of $stock again after a reload', async ({ name, line }) => {
+    const fetchImpl: FetchStub = vi.fn(() => Promise.resolve(busyGateway()));
+    render(page(new StoreStock([line]), changesOver(fetchImpl)));
+    const form = await openDialog(name, 'Put on hold');
+    await chooseReason();
+    await press('Put on hold');
+    await form.findByText(unknownWords);
+    cleanup();
+
+    render(page(new StoreStock([line]), changesOver(fetchImpl)));
+    fireEvent.click(await screen.findByRole('button', { name: 'Send it again' }));
+
+    await waitFor(() => expect(fetchImpl).toHaveBeenCalledTimes(2));
     expect(bodyOf(fetchImpl, 1)).toEqual(bodyOf(fetchImpl, 0));
   });
 

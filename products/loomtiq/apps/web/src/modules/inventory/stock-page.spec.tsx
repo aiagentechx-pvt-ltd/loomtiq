@@ -97,6 +97,7 @@ const movedToInspection = () =>
     rows: [
       {
         ...sampleMovement,
+        direction: 'in' as const,
         sourceDocument: { type: 'inspection_request', id: requestId, code: 'IR-1' },
       },
     ],

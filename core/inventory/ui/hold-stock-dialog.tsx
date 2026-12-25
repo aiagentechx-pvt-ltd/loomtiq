@@ -8,22 +8,22 @@ import type { HoldReasonRead } from './use-hold-reasons';
 import type { StockChanger } from './use-stock-change';
 
 function ReasonField({
-  reasons: { reasons, retry },
+  holdReasons: { reasonList, retry },
   reasonCode,
   isLocked,
   onChange,
 }: {
-  reasons: HoldReasonRead;
+  holdReasons: HoldReasonRead;
   reasonCode: string;
   isLocked: boolean;
   onChange: (reasonCode: string) => void;
 }) {
   const t = useMessages();
-  if (reasons.kind === 'loading') return <LoadingState />;
-  if (reasons.kind === 'failed') {
+  if (reasonList.kind === 'loading') return <LoadingState />;
+  if (reasonList.kind === 'failed') {
     return <ErrorState titleKey="inventory.detail.hold.error.reasons" onRetry={retry} />;
   }
-  if (reasons.value.reasons.length === 0) {
+  if (reasonList.value.reasons.length === 0) {
     return <InlineAlert tone="info" title={t('inventory.detail.hold.noReasons')} />;
   }
   return (
@@ -36,7 +36,7 @@ function ReasonField({
         aria-label={t('inventory.detail.hold.reasonLabel')}
         placeholder={t('inventory.detail.hold.chooseReason')}
         value={reasonCode === '' ? undefined : reasonCode}
-        options={reasons.value.reasons.map(({ code, label }) => ({ value: code, label }))}
+        options={reasonList.value.reasons.map(({ code, label }) => ({ value: code, label }))}
         disabled={isLocked}
         onChange={onChange}
       />
@@ -48,19 +48,19 @@ export interface HoldStockDialogProps {
   changer: StockChanger;
   action: 'hold' | 'release';
   stock: ChosenStock;
-  reasons: HoldReasonRead;
+  holdReasons: HoldReasonRead;
 }
 
 /**
  * Puts the stock of one line on hold for a reason, or releases what a person held. While a sent
  * change has no answer the fields are locked, and the button sends the same one again.
  */
-export function HoldStockDialog({ changer, action, stock, reasons }: HoldStockDialogProps) {
+export function HoldStockDialog({ changer, action, stock, holdReasons }: HoldStockDialogProps) {
   const t = useMessages();
   const { line } = stock;
   const [enteredQuantity, setQuantity] = useState(() => freeAmountOf(line));
   const [reasonCode, setReasonCode] = useState('');
-  const isLocked = changer.isBusy || changer.held !== null;
+  const isLocked = changer.isBusy || changer.unanswered !== null;
   const quantity = enteredQuantity.trim();
   return (
     <FormDialog
@@ -90,7 +90,7 @@ export function HoldStockDialog({ changer, action, stock, reasons }: HoldStockDi
         />
         {action === 'hold' ? (
           <ReasonField
-            reasons={reasons}
+            holdReasons={holdReasons}
             reasonCode={reasonCode}
             isLocked={isLocked}
             onChange={setReasonCode}

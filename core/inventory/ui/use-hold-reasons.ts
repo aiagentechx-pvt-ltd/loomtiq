@@ -13,15 +13,15 @@ export function useHoldReasons(api: Pick<InventoryReadApi, 'holdReasons'>) {
   // Each loader is a new function, so setting one again reads the reasons again.
   const newLoader = () => () => api.holdReasons();
   const [loadReasons, setLoadReasons] = useState(newLoader);
-  const reasons = useLoaded(loadReasons);
+  const reasonList = useLoaded(loadReasons);
 
   const wordsOf: ReasonWords = (code) => {
     if (code === qualityHoldReasonCode) return t('inventory.holdReason.quality');
     if (code === holdReleasedReasonCode) return t('inventory.holdReason.released');
-    const listed = reasons.kind === 'ready' ? reasons.value.reasons : [];
+    const listed = reasonList.kind === 'ready' ? reasonList.value.reasons : [];
     return listed.find((reason) => reason.code === code)?.label ?? code;
   };
-  return { reasons, wordsOf, retry: () => setLoadReasons(newLoader) };
+  return { reasonList, wordsOf, retry: () => setLoadReasons(newLoader) };
 }
 
 export type HoldReasonRead = ReturnType<typeof useHoldReasons>;

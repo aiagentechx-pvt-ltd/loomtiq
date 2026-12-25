@@ -65,7 +65,18 @@ export const stockChangeAttemptSchema = z.discriminatedUnion('kind', [
 ]);
 export type StockChangeAttempt = z.output<typeof stockChangeAttemptSchema>;
 
-type CommandParts = { kind: StockChangeAttempt['kind']; fields: object };
+type AttemptInput = z.input<typeof stockChangeAttemptSchema>;
+/** Leaves the id and the date out of each command of a union. */
+type WithoutIdAndDate<Command> = Command extends unknown
+  ? Omit<Command, 'commandId' | 'businessDate'>
+  : never;
+/** What a change sends, without its id and date: each kind with the fields of its own command. */
+type CommandParts = {
+  [Kind in AttemptInput['kind']]: {
+    kind: Kind;
+    fields: WithoutIdAndDate<Extract<AttemptInput, { kind: Kind }>['command']>;
+  };
+}[AttemptInput['kind']];
 
 /** The command of a change of a whole handling unit, without its id and date. */
 function unitCommandOf(handlingUnitId: string, change: StockChange): CommandParts {
