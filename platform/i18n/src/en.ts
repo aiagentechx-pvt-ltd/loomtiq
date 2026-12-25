@@ -4228,8 +4228,9 @@ export const en = {
   'inspection.characteristics.result.title': '{unitLabel} result',
   'inspection.characteristics.save': 'Save',
   'inspection.characteristics.saveRow': 'Save {label}',
-  'inspection.characteristics.standardGone':
-    '{standard}, version {version}, is no longer set up, so its readings cannot be shown here.',
+  'inspection.characteristics.stale':
+    'The inspection could not be read again, so what you see may be out of date.',
+  'inspection.characteristics.unsaved': 'Save or clear these values before finishing: {names}.',
   'inspection.characteristics.void': 'Void',
   'inspection.characteristics.void.confirm': 'Void reading',
   'inspection.characteristics.void.reason': 'Reason',

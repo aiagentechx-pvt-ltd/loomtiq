@@ -7,13 +7,14 @@ function acceptedUnitCodes(characteristicUnit: string): string[] {
     return [characteristicUnit];
   }
   const { dimension, factor } = unitInfo(characteristicUnit);
+  if (factor === null) {
+    return [characteristicUnit];
+  }
   const convertible = Object.values(UNITS).filter(
     (unit) =>
       unit.code !== characteristicUnit && unit.dimension === dimension && unit.factor !== null,
   );
-  return factor === null
-    ? [characteristicUnit]
-    : [characteristicUnit, ...convertible.map((unit) => unit.code)];
+  return [characteristicUnit, ...convertible.map((unit) => unit.code)];
 }
 
 export function unitOptions(characteristicUnit: string): { value: string; label: string }[] {

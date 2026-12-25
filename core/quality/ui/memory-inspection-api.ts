@@ -53,6 +53,12 @@ export class MemoryInspectionApi implements QualityInspectionApi {
 
   constructor(private readonly sample: InspectionSample = defectCountSample) {}
 
+  /** An open unit is scored as soon as nothing it needs is missing, as the server does. */
+  private scored(unit: InspectionUnitView): InspectionUnitView {
+    const isMissing = unit.missingCharacteristics.length > 0;
+    return { ...unit, score: isMissing ? null : this.sample.scoreUnit(unit) };
+  }
+
   private unitRun(unitId: string): InspectionRun | undefined {
     return [...this.runs.values()].find((run) =>
       run.units.some((unit) => unit.inspectionUnitId === unitId),
@@ -142,22 +148,23 @@ export class MemoryInspectionApi implements QualityInspectionApi {
     return Promise.resolve(
       this.changeUnit(
         command,
-        (unit) => ({
-          ...unit,
-          measurements: [
-            ...unit.measurements,
-            {
-              lineId,
-              characteristicCode: command.characteristicCode,
-              value: command.value,
-              recordedBy: SAMPLE_PERSON,
-              recordedAt: SAMPLE_INSTANT,
-            },
-          ],
-          missingCharacteristics: unit.missingCharacteristics.filter(
-            (code) => code !== command.characteristicCode,
-          ),
-        }),
+        (unit) =>
+          this.scored({
+            ...unit,
+            measurements: [
+              ...unit.measurements,
+              {
+                lineId,
+                characteristicCode: command.characteristicCode,
+                value: command.value,
+                recordedBy: SAMPLE_PERSON,
+                recordedAt: SAMPLE_INSTANT,
+              },
+            ],
+            missingCharacteristics: unit.missingCharacteristics.filter(
+              (code) => code !== command.characteristicCode,
+            ),
+          }),
         lineId,
       ),
     );
@@ -198,13 +205,12 @@ export class MemoryInspectionApi implements QualityInspectionApi {
           const voidedCodes = unit.measurements
             .filter((line) => line.lineId === command.lineId)
             .map((line) => line.characteristicCode);
-          return {
+          return this.scored({
             ...unit,
             defects,
             measurements,
             missingCharacteristics: [...unit.missingCharacteristics, ...voidedCodes],
-            score: this.sample.scoreUnit({ defects, measurements }),
-          };
+          });
         },
         command.lineId,
       ),

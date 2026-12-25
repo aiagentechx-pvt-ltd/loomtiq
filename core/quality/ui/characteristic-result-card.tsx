@@ -1,11 +1,8 @@
-import { formatDecimal, parseDecimal, plainString } from '@loomtiq/decimal';
 import type { InspectionStandard, InspectionUnitView, Score } from '@loomtiq/contracts';
-import { FactList, SectionCard, StatusChip } from '@loomtiq/ui/form';
+import { FactList, SectionCard } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
-import { verdictLook } from './verdict-look';
-
-/** Language of the digit grouping until the branch language is available to screens. */
-const DISPLAY_LOCALE = 'en';
+import { limitText, measureText } from './decision-header-facts';
+import { UnitVerdict } from './test-results-card';
 
 interface CharacteristicResultCardProps {
   unit: InspectionUnitView;
@@ -22,33 +19,25 @@ function labelOf(entries: readonly { code: string; label: string }[], code: stri
 /** Every figure of the unit; one outside its limits also names the limit it is outside. */
 function Figures({ score, standard }: { score: Score; standard: InspectionStandard }) {
   const t = useMessages();
-  const look = verdictLook[score.verdict];
 
   function figureText(measure: Measure): string {
-    const figure = formatDecimal(measure.value, DISPLAY_LOCALE, measure.decimals);
+    const figure = measureText(measure);
     return measure.limit === null
       ? figure
       : t('inspection.characteristics.result.outside', {
           figure,
-          limit: plainString(parseDecimal(measure.limit)),
+          limit: limitText(measure.limit),
         });
   }
 
   return (
-    <>
-      <div>
-        <StatusChip tone={look.tone} shape={look.shape}>
-          {t(look.key)}
-        </StatusChip>
-      </div>
-      <FactList
-        entries={score.measures.map((measure) => ({
-          key: measure.code,
-          label: labelOf(standard.measures, measure.code),
-          value: figureText(measure),
-        }))}
-      />
-    </>
+    <FactList
+      entries={score.measures.map((measure) => ({
+        key: measure.code,
+        label: labelOf(standard.measures, measure.code),
+        value: figureText(measure),
+      }))}
+    />
   );
 }
 
@@ -66,7 +55,12 @@ export function CharacteristicResultCard({
   return (
     <SectionCard title={t('inspection.characteristics.result.title', { unitLabel })}>
       {missingNames === '' && score !== null ? (
-        <Figures score={score} standard={standard} />
+        <>
+          <div>
+            <UnitVerdict unit={unit} />
+          </div>
+          <Figures score={score} standard={standard} />
+        </>
       ) : (
         <p role="status">
           {missingNames === ''

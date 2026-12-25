@@ -6,10 +6,13 @@ export type CharacteristicRunState =
   | { kind: 'loading' }
   | { kind: 'failed' }
   | { kind: 'none' }
-  /** `standard` is null when the setup no longer lists the standard the run was started with. */
-  | { kind: 'ready'; run: InspectionRun; standard: InspectionStandard | null };
+  /** `isStale` when the last read failed, so an older run is on screen. */
+  | { kind: 'ready'; run: InspectionRun; standard: InspectionStandard; isStale: boolean };
 
-/** The request's run as the server last answered it. A refresh keeps the run on screen until the new one arrives. */
+/**
+ * The request's run as the server last answered it. A refresh keeps the run on screen until the new
+ * one arrives, also when the read fails, so typed values and held command ids are not lost.
+ */
 export function useCharacteristicRun(api: QualityInspectionApi, requestId: string) {
   const [state, setState] = useState<CharacteristicRunState>({ kind: 'loading' });
 
@@ -20,13 +23,17 @@ export function useCharacteristicRun(api: QualityInspectionApi, requestId: strin
         setState({ kind: 'none' });
         return;
       }
-      const { code, version } = run.standard;
-      const standard = setup.standards.find(
-        (candidate) => candidate.code === code && candidate.version === version,
-      );
-      setState({ kind: 'ready', run, standard: standard ?? null });
+      const { code } = run.standard;
+      // By code alone, as the server does: an inspection goes on when a newer version is loaded.
+      const standard = setup.standards.find((candidate) => candidate.code === code);
+      if (standard === undefined) {
+        throw new Error(`The inspection names standard ${code}, which the setup does not list.`);
+      }
+      setState({ kind: 'ready', run, standard, isStale: false });
     } catch {
-      setState({ kind: 'failed' });
+      setState((current) =>
+        current.kind === 'ready' ? { ...current, isStale: true } : { kind: 'failed' },
+      );
     }
   }, [api, requestId]);
 
