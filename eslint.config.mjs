@@ -75,6 +75,7 @@ const publicEntryOnly = {
     '!@loomtiq/schema-designer/grid',
     '!@loomtiq/schema-designer/style.css',
     '!@loomtiq/org/ui',
+    '!@loomtiq/master-data/ui',
     '!@loomtiq/access/ui',
     '!@loomtiq/workforce/ui',
     '!@loomtiq/inventory/ui',

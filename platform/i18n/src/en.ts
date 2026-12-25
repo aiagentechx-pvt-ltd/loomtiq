@@ -4900,6 +4900,9 @@ export const en = {
   'production.pack.loss': 'Loss: {quantity}',
 
   'item.title': 'Items',
+  'list.entity.item': 'item',
+  'list.entity.items': 'items',
+  'item.search.placeholder': 'Search code or name',
   'item.new': 'New item',
   'item.edit': 'Edit item',
   'item.import': 'Import items',
@@ -4910,6 +4913,7 @@ export const en = {
   'item.col.status': 'Status',
   'item.chip.incomplete': 'Incomplete',
   'item.filter.class': 'Class',
+  'item.filter.class.all': 'All classes',
   'item.filter.incomplete': 'Incomplete only',
   'item.field.code': 'Code',
   'item.field.name': 'Name',
