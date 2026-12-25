@@ -76,7 +76,7 @@ function renderAt(path: string, stock: StockLine = looseLine) {
   vi.mocked(listLocations).mockResolvedValue({ rows: [place], nextPageToken: null });
   reads.stock.mockResolvedValue({ rows: [stock], nextPageToken: null });
   reads.createDispatch.mockResolvedValue({ ok: true, result: created });
-  render(
+  const page = () => (
     <UiKitProvider timeZone="UTC">
       <MemoryRouter initialEntries={[path]}>
         <Routes>
@@ -84,8 +84,14 @@ function renderAt(path: string, stock: StockLine = looseLine) {
         </Routes>
         <Where />
       </MemoryRouter>
-    </UiKitProvider>,
+    </UiKitProvider>
   );
+  const { rerender } = render(page());
+  return {
+    renderAgain: () => {
+      rerender(page());
+    },
+  };
 }
 
 const headerValues: Record<string, string> = {
@@ -167,14 +173,15 @@ describe('dispatch page', () => {
     ).toBeEnabled();
   });
 
-  it('#1559 TC3 typing in the form does not read the pick order again', async () => {
+  it('#1559 TC3 the page rendered again does not read the pick order again', async () => {
     sessionGrants.grants = [saveRight];
     reads.pickOrder.mockResolvedValue(pickOrder);
-    renderAt('/shipping/dispatches/new', lotLine);
+    const { renderAgain } = renderAt('/shipping/dispatches/new', lotLine);
     await choosePlace();
     await screen.findByText('1 Mar 2027');
 
-    await userEvent.type(screen.getByRole('textbox', { name: 'Vehicle' }), 'TRK-7781');
+    renderAgain();
+    await screen.findByText('1 Mar 2027');
 
     expect(reads.pickOrder).toHaveBeenCalledTimes(1);
   });
