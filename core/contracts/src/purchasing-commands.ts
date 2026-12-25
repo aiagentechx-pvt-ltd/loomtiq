@@ -10,7 +10,7 @@ import {
   positiveQuantity,
   reference,
 } from './inventory-commands';
-import { quantitySchema, stockAttributeSchema } from './inventory-read';
+import { quantitySchema } from './inventory-read';
 import { currencyCode, unitPriceSchema } from './money';
 import {
   declaredUnitSchema,
@@ -22,7 +22,7 @@ import {
 } from './purchasing-read';
 import {
   discrepancyShape,
-  goodsReceiptStatuses,
+  goodsReceiptLot,
   receivedUnitShape,
   unpostedDiscrepancyKinds,
 } from './purchasing-goods-receipt-read';
@@ -376,7 +376,7 @@ const goodsReceiptLine = z.object({
   /** May be zero: nothing of this line arrived. */
   countedQuantity: quantitySchema,
   toLocationId: id,
-  lot: z.object({ code: reference, attributes: z.array(stockAttributeSchema) }).nullable(),
+  lot: goodsReceiptLot.nullable(),
   units: z.array(z.object(receivedUnitShape)),
   discrepancies: z.array(discrepancyInput).max(purchasingLimits.discrepanciesPerLineMax),
 });
@@ -415,6 +415,8 @@ export const confirmGoodsReceiptSchema = z.object({
   ...commandEnvelope,
   goodsReceiptId: id,
   expectedVersion: version,
+  /** The lines a person accepts although their lot has little life left (ADR-0038 D4). Not read until #1554. */
+  shortLifeConfirmedLineIds: z.array(id).max(inventoryCommandLimits.linesMax).optional(),
 });
 export const discardGoodsReceiptDraftSchema = z.object({
   ...commandIdEnvelope,
@@ -423,19 +425,9 @@ export const discardGoodsReceiptDraftSchema = z.object({
   reason,
 });
 
-/** Confirming returns the stock movement. A replay returns the same result (ADR-0008). */
-export const goodsReceiptResultSchema = z.object({
-  commandId,
-  goodsReceiptId: id,
-  version,
-  status: z.enum(goodsReceiptStatuses),
-  movementId: id.nullable(),
-});
-
 export type SaveGoodsReceiptDraftInput = z.infer<typeof saveGoodsReceiptDraftSchema>;
 export type ConfirmGoodsReceiptInput = z.infer<typeof confirmGoodsReceiptSchema>;
 export type DiscardGoodsReceiptDraftInput = z.infer<typeof discardGoodsReceiptDraftSchema>;
-export type GoodsReceiptResult = z.infer<typeof goodsReceiptResultSchema>;
 
 export const purchasingCommandPaths = {
   goodsReceiptDraft: '/v1/purchasing/goods-receipts',
