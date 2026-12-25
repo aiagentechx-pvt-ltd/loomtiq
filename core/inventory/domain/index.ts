@@ -59,6 +59,7 @@ export {
   type CountScopePlace,
 } from './stock-count-scope';
 export { countVariance, splitIntoBatches, stockCountAllows } from './stock-count';
+export { PRODUCTION_ORDER_DOCUMENT_TYPE } from './reserved-document-type';
 export { receiptStatus, type ReceiptStatus } from './receipt-status';
 export {
   classifyStockState,

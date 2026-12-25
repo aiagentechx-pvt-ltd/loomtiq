@@ -387,6 +387,16 @@ describe('INTEGRATION_FILE_ROOT', () => {
   });
 });
 
+describe('EDITION', () => {
+  it('#1442 TC1 is absent when left out or blank, and otherwise kept as written', () => {
+    const editionOf = (setting?: string) => loadEnv(validSource({ EDITION: setting })).EDITION;
+
+    expect(editionOf()).toBeUndefined();
+    expect(editionOf('')).toBeUndefined();
+    expect(editionOf('industry_a,country_a')).toBe('industry_a,country_a');
+  });
+});
+
 describe('OTEL_EXPORTER_OTLP_ENDPOINT', () => {
   it.each(['collector.internal', 'localhost:4318'])('#170 TC1 %s stops start-up', (address) => {
     expect(() => loadEnv(validSource({ OTEL_EXPORTER_OTLP_ENDPOINT: address }))).toThrow(
