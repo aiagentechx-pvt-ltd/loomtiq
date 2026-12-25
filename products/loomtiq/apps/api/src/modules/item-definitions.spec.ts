@@ -1,10 +1,8 @@
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { itemDefinitionsSchema } from '@loomtiq/contracts';
-import { apparelEditionAt } from './edited-pack-support';
+import { apparelEditionAt, editedApparelPack } from './edited-pack-support';
 import { topicFileProblems, topicFilesOf } from './edition-topics';
-import { DEFAULT_EDITION } from './edition';
 import { loadItemDefinitions } from './item-definitions';
 import { readEnglishMessages } from './pack-source';
 import { buildModulePorts } from './ports';
@@ -43,8 +41,7 @@ describe('item definitions of the pack', () => {
   let packRoot: string;
 
   beforeEach(() => {
-    packRoot = mkdtempSync(join(tmpdir(), 'item-definitions-'));
-    cpSync(DEFAULT_EDITION.industry.root, packRoot, { recursive: true });
+    packRoot = editedApparelPack([]);
   });
 
   afterEach(() => {
