@@ -4,13 +4,17 @@ import {
   closePalletCommand,
   confirmGoodsReceiptCommand,
   discardGoodsReceiptDraftCommand,
+  flagPackageIssueCommand,
   recordPackageWeightCommand,
   recordReceivedUnitCommand,
   recordUnloadingCommand,
   saveGoodsReceiptDraftCommand,
   type DatedCommandOptions,
 } from '../../index';
-import { goodsReceiptPackageWeight } from '../../infra/declared-package-schema';
+import {
+  goodsReceiptPackageIssue,
+  goodsReceiptPackageWeight,
+} from '../../infra/declared-package-schema';
 import {
   goodsReceiptPalletClosure,
   goodsReceiptReceivedUnit,
@@ -82,6 +86,7 @@ function storedReceiving() {
     units: await tx.select().from(goodsReceiptReceivedUnit),
     closures: await tx.select().from(goodsReceiptPalletClosure),
     weighings: await tx.select().from(goodsReceiptPackageWeight),
+    flags: await tx.select().from(goodsReceiptPackageIssue),
     unloading: await tx.select().from(goodsReceiptUnloadingEvent),
   }));
 }
@@ -118,6 +123,13 @@ const CHANGES: readonly (readonly [string, DraftChange])[] = Object.entries({
       packageId: spareBoxId,
       grossWeight: { value: '10', unit: 'KGM' },
       reasonCode: null,
+    }),
+  'package flag': (options, { goodsReceiptId, spareBoxId }) =>
+    run(flagPackageIssueCommand(options), {
+      businessDate: HOST_BUSINESS_DATE,
+      goodsReceiptId,
+      packageId: spareBoxId,
+      reasonCode: 'reason_a',
     }),
   unloading: (options, { goodsReceiptId }) =>
     run(recordUnloadingCommand(options), { goodsReceiptId, action: 'start', reason: null }),
