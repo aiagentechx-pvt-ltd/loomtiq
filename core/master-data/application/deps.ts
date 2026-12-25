@@ -22,6 +22,12 @@ export interface MasterDataCaller {
   readonly granted: ReadonlySet<string>;
 }
 
+/** Active units by the tenant's own code, one query for all codes. Unknown codes are left out. */
+type UnitsByCodes = (
+  tx: AppDatabase,
+  codes: readonly string[],
+) => Promise<ReadonlyMap<string, { readonly id: string; readonly decimals: number }>>;
+
 /** What an item write needs beyond the caller's session. */
 export interface MasterDataWriteDeps extends MasterDataCaller {
   readonly catalogue: PermissionCatalogue;
@@ -32,6 +38,15 @@ export interface MasterDataWriteDeps extends MasterDataCaller {
   readonly listeners?: ItemChangeListeners;
   /** The pack's attributes and classes. Needed by a save that sends a value or sets a class, and by a new or activated variant of an item with a class. */
   readonly definitions?: ItemDefinitionTopics;
+}
+
+/** What the host passes once for the item routes. The caller's session comes with each request. */
+export interface ItemAdminDeps extends Pick<
+  MasterDataWriteDeps,
+  'db' | 'resolver' | 'catalogue' | 'isActiveUnit' | 'listeners'
+> {
+  readonly definitions: ItemDefinitionTopics;
+  readonly unitsByCodes: UnitsByCodes;
 }
 
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;

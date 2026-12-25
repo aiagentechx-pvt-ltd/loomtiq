@@ -15,7 +15,7 @@ export {
   ItemChangeListeners,
   type ItemChangeListener,
 } from './application/item-listeners';
-export type { MasterDataCaller, MasterDataWriteDeps } from './application/deps';
+export type { ItemAdminDeps, MasterDataCaller, MasterDataWriteDeps } from './application/deps';
 export { moduleName, postgresSchema } from './domain/name';
 export {
   itemEdit,

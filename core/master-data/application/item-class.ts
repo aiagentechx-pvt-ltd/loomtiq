@@ -1,8 +1,12 @@
 import type { AppDatabase } from '@loomtiq/db';
 import type { ItemDefinitionTopics } from '../domain/pack';
 import { missingRequired, type MissingAttribute } from '../domain/required-attributes';
-import { findCurrentValues } from '../infra/attribute-value-repository';
-import { findVariantsByItemIds, type ItemRecord } from '../infra/item-repository';
+import {
+  findVariantsByItemIds,
+  type ItemRecord,
+  type ItemVariantRecord,
+} from '../infra/item-repository';
+import { readCurrentValues, type ValuesOf } from './current-values';
 import { invalid, invalidFields } from './deps';
 
 /** The class must be one the host's packs list. No class needs no definitions. */
@@ -48,14 +52,22 @@ async function findMissing(
     return [];
   }
   const variants = await findVariantsByItemIds(tx, [item.id]);
-  const values = await findCurrentValues(tx, [item.id]);
-  const codesOf = (variantId: string | null) =>
-    values.filter((value) => value.variantId === variantId).map((value) => value.attribute.code);
-  return missingRequired(suppliedDefinitions(definitions), {
+  const valuesOf = await readCurrentValues(tx, [item.id]);
+  return findMissingAttributes(suppliedDefinitions(definitions), item, { variants, valuesOf });
+}
+
+/** `missingRequired` for a stored item. `variants` may hold those of other items too. */
+export function findMissingAttributes(
+  definitions: ItemDefinitionTopics,
+  item: ClassedItem,
+  stored: { variants: readonly ItemVariantRecord[]; valuesOf: ValuesOf },
+): MissingAttribute[] {
+  const codesOf = (subjectId: string) => stored.valuesOf(subjectId).map(({ code }) => code);
+  return missingRequired(definitions, {
     itemClass: item.itemClass,
-    attributeCodes: codesOf(null),
-    activeVariants: variants
-      .filter((variant) => variant.active)
+    attributeCodes: codesOf(item.id),
+    activeVariants: stored.variants
+      .filter((variant) => variant.itemId === item.id && variant.active)
       .map((variant) => ({ variantCode: variant.code, attributeCodes: codesOf(variant.id) })),
   });
 }

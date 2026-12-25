@@ -2,7 +2,6 @@ import {
   itemDetailSchema,
   itemVariantDetailSchema,
   masterPartyLimits,
-  type AttributeValue,
   type ItemData,
   type ItemDetail,
   type ItemVariantDetail,
@@ -10,10 +9,10 @@ import {
 } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import type { ItemDefinitionTopics } from '../domain/pack';
-import { findCurrentValues } from '../infra/attribute-value-repository';
 import { findItemsByCodes, findItemsByIds, findVariantsByItemIds } from '../infra/item-repository';
 import { findPartiesByCodes, findPartiesByIds } from '../infra/party-repository';
 import { resolveVariantAttributes } from './attribute-resolve';
+import { readCurrentValues } from './current-values';
 import { invalid } from './deps';
 import { toItemData, toPartyData, toVariantData } from './map';
 
@@ -74,7 +73,7 @@ export async function readItemDetails(
   ids: readonly string[],
 ): Promise<ItemDetail[]> {
   const items = await readItemsByIds(tx, ids);
-  const valuesOf = await readValuesBySubject(tx, ids);
+  const valuesOf = await readCurrentValues(tx, ids);
   return items.map((item) => itemDetailSchema.parse({ ...item, attributes: valuesOf(item.id) }));
 }
 
@@ -92,7 +91,7 @@ export async function readVariantDetails(
     return [];
   }
   const variants = await findVariantsByItemIds(tx, itemIds);
-  const valuesOf = await readValuesBySubject(tx, itemIds);
+  const valuesOf = await readCurrentValues(tx, itemIds);
   return variants.map((variant) =>
     itemVariantDetailSchema.parse({
       ...toVariantData(variant),
@@ -102,17 +101,4 @@ export async function readVariantDetails(
       }),
     }),
   );
-}
-
-/** The current values of the items and their variants, looked up by the id each belongs to. */
-async function readValuesBySubject(
-  tx: AppDatabase,
-  itemIds: readonly string[],
-): Promise<(subjectId: string) => AttributeValue[]> {
-  const valuesBySubject = new Map<string, AttributeValue[]>();
-  for (const { itemId, variantId, attribute } of await findCurrentValues(tx, itemIds)) {
-    const subjectId = variantId ?? itemId;
-    valuesBySubject.set(subjectId, [...(valuesBySubject.get(subjectId) ?? []), attribute]);
-  }
-  return (subjectId) => valuesBySubject.get(subjectId) ?? [];
 }
