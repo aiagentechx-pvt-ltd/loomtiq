@@ -11,7 +11,13 @@ import {
   requestBy,
   variants,
 } from './recipe-command-fixture';
-import { decide, inspectionRequests, REQUEST_KEY, wiredToQuality } from './quality-fixture';
+import {
+  decide,
+  decisionsOf,
+  inspectionRequests,
+  REQUEST_KEY,
+  wiredToQuality,
+} from './quality-fixture';
 import { database } from './recipe-fixture';
 import { stockAt, trackByLot } from './stock-fixture';
 
@@ -49,7 +55,7 @@ const report = (body: object, keys: readonly string[] = [...REPORTER_KEYS, REQUE
   floor(wired.ports).reportOutput(requestBy(colleague(), keys), body);
 
 /** What lies at a place: the lot, the quantity, and the status with its reason. */
-const heldAt = async (placeId: string) =>
+const stockLinesAt = async (placeId: string) =>
   (await stockAt(placeId))
     .map(({ lot, onHand, status, statusReason }) =>
       [lot?.code ?? '-', onHand.value, status, statusReason ?? '-'].join(' '),
@@ -57,8 +63,8 @@ const heldAt = async (placeId: string) =>
     .sort();
 
 async function expectNothingPosted() {
-  expect(await heldAt(wired.qualityId)).toEqual([]);
-  expect(await heldAt(wired.storeId)).toEqual([]);
+  expect(await stockLinesAt(wired.qualityId)).toEqual([]);
+  expect(await stockLinesAt(wired.storeId)).toEqual([]);
   expect(await inspectionRequests()).toEqual([]);
   expect(await storedOrders()).toMatchObject([{ status: 'released', version: 2 }]);
 }
@@ -89,7 +95,7 @@ describe('holding the output of an order for its inspection', () => {
 
   it('#1510 TC1 posts it on hold in a quality place, with a request for its lot', async () => {
     const { data: reported } = await report(reportOf(made()));
-    expect(await heldAt(wired.qualityId)).toEqual(['LOT_A 500 quality_hold awaiting_qc']);
+    expect(await stockLinesAt(wired.qualityId)).toEqual(['LOT_A 500 quality_hold awaiting_qc']);
     const [stock] = await stockAt(wired.qualityId);
     const requests = await inspectionRequests();
     expect(requests).toMatchObject([
@@ -123,13 +129,13 @@ describe('holding the output of an order for its inspection', () => {
     const { data: reported } = await report(reportOf(made(), made()));
     const [requestId = ''] = reported.inspectionRequestIds;
     await decide(requestId, 'release');
-    expect(await heldAt(wired.qualityId)).toEqual(['LOT_A 1000 available -']);
+    expect(await stockLinesAt(wired.qualityId)).toEqual(['LOT_A 1000 available -']);
   });
 
   it('#1510 TC2 opens no request for output that needs no inspection', async () => {
     const { data: reported } = await report(reportOf(coProduct()), REPORTER_KEYS);
     expect(reported.inspectionRequestIds).toEqual([]);
-    expect(await heldAt(wired.storeId)).toEqual(['- 12 available -']);
+    expect(await stockLinesAt(wired.storeId)).toEqual(['- 12 available -']);
     expect(await inspectionRequests()).toEqual([]);
   });
 
@@ -142,6 +148,25 @@ describe('holding the output of an order for its inspection', () => {
       { id: firstId, state: 'decided', lotValue: '500' },
       { id: second.inspectionRequestIds[0], state: 'ready', lotValue: '520' },
     ]);
+    expect(await decisionsOf(firstId)).toMatchObject([{ action: 'adjust', state: 'recorded' }]);
+  });
+
+  it('#1510 TC3 opens a request of its own for the rest of the lot at another place', async () => {
+    const { data: first } = await report(reportOf(made()));
+    const [firstId = ''] = first.inspectionRequestIds;
+    await decide(firstId, 'adjust');
+    const added = made({ quantity: kilograms('20'), toLocationId: wired.otherQualityId });
+    const { data: second } = await report(reportOf(added));
+    expect(second.inspectionRequestIds).toHaveLength(2);
+    expect((await inspectionRequests()).slice(1)).toMatchObject([
+      { state: 'ready', lotValue: '20' },
+      { state: 'ready', lotValue: '500' },
+    ]);
+  });
+
+  it('#1510 TC1 asks for the quantity in the unit of the item', async () => {
+    await report(reportOf(made({ quantity: { value: '2500', unit: 'GRM' } })));
+    expect(await inspectionRequests()).toMatchObject([{ lotValue: '2.5', lotUnit: 'KGM' }]);
   });
 
   it('#1510 TC4 opens one request when the same report is sent again', async () => {
@@ -159,8 +184,8 @@ describe('holding the output of an order for its inspection', () => {
       code: 'stock_key_under_inspection',
       fields: [{ field: 'lines.1', message: expect.stringContaining('INSP-00001') }],
     });
-    expect(await heldAt(wired.qualityId)).toEqual(['LOT_A 500 quality_hold awaiting_qc']);
-    expect(await heldAt(wired.storeId)).toEqual([]);
+    expect(await stockLinesAt(wired.qualityId)).toEqual(['LOT_A 500 quality_hold awaiting_qc']);
+    expect(await stockLinesAt(wired.storeId)).toEqual([]);
     expect(await inspectionRequests()).toHaveLength(1);
   });
 
@@ -205,10 +230,52 @@ describe('holding output in handling units', () => {
     const { data: reported } = await report(reportOf(drum('DRUM-1', '200'), drum('DRUM-2', '180')));
     const [requestId = ''] = reported.inspectionRequestIds;
     await decide(requestId, 'release');
-    expect(await heldAt(wired.qualityId)).toEqual([
+    expect(await stockLinesAt(wired.qualityId)).toEqual([
       'LOT_A 180 available -',
       'LOT_A 200 available -',
     ]);
+  });
+});
+
+describe('adding to handling units of a lot', () => {
+  beforeEach(async () => {
+    await trackByLot(items.made.id, { inDrums: true });
+    await releaseOrder();
+  });
+
+  it.each([
+    ['one of its handling units', 'DRUM-1', { 'DRUM-1': '220', 'DRUM-2': '180' }],
+    ['a new handling unit', 'DRUM-3', { 'DRUM-3': '20', 'DRUM-1': '200', 'DRUM-2': '180' }],
+  ])(
+    '#1510 TC3 asks for the whole lot again when an adjustment adds to %s',
+    async (_where, code, expected) => {
+      const { data: first } = await report(reportOf(drum('DRUM-1', '200'), drum('DRUM-2', '180')));
+      await decide(first.inspectionRequestIds[0] ?? '', 'adjust');
+      const { data: second } = await report(reportOf(drum(code, '20')));
+      expect(second.inspectionRequestIds).toHaveLength(1);
+      const asked = wired.opened[1]?.stockKeys.map(({ handlingUnitCode, quantity }) => [
+        handlingUnitCode,
+        quantity.value,
+      ]);
+      expect(Object.fromEntries(asked ?? [])).toEqual(expected);
+      expect((await inspectionRequests())[1]).toMatchObject({ lotValue: '400' });
+    },
+  );
+
+  it('#1510 TC1 names a handling unit once when two lines go into it', async () => {
+    await report(reportOf(drum('DRUM-1', '200'), drum('DRUM-1', '30')));
+    expect(wired.opened[0]?.stockKeys).toMatchObject([
+      { handlingUnitCode: 'DRUM-1', quantity: kilograms('230') },
+    ]);
+  });
+
+  it('#1510 TC6 shows the refusal on every line of the lot it may be about', async () => {
+    await report(reportOf(drum('DRUM-1', '200')));
+    const body = reportOf(drum('DRUM-4', '50'), drum('DRUM-1', '30'));
+    expect(await refusalOf(report(body))).toMatchObject({
+      code: 'stock_key_under_inspection',
+      fields: [{ field: 'lines.0' }, { field: 'lines.1' }],
+    });
   });
 });
 

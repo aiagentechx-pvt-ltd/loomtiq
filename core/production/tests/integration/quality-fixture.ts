@@ -1,10 +1,12 @@
+import { eq } from 'drizzle-orm';
 import { permissionKey } from '@loomtiq/auth';
 import type { CreateInspectionRequestInput } from '@loomtiq/contracts';
-import { uuidv7 } from '@loomtiq/db';
+import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { addDecimal } from '@loomtiq/decimal';
 import {
   changeStatusCommand,
   readShortStock,
+  readStock,
   readStockKeyLocationType,
   readStockKeyPlaces,
   readUncoveredStock,
@@ -12,6 +14,7 @@ import {
 import {
   createInspectionRequestCommand,
   decideDispositionCommand,
+  disposition,
   INSPECTION_REQUEST_NUMBER_TYPE,
   inspectionRequest,
   permissions as qualityPermissions,
@@ -21,6 +24,8 @@ import type { ProductionPorts } from '../../index';
 import {
   createPlace,
   inventoryPorts,
+  inventoryReader,
+  readPorts,
   runAsPlanner,
   seedSeries,
   TODAY,
@@ -33,6 +38,25 @@ import { home } from './recipe-fixture';
 catalogue.register(qualityPermissions);
 export const REQUEST_KEY = 'quality.request.save';
 const QUALITY_KEYS = qualityPermissions.map(permissionKey);
+
+/** The stock keys of the requests that quality has not decided. Several requests can name one key, one after the other. */
+async function keysUnderInspection(
+  tx: AppDatabase,
+  opened: readonly CreateInspectionRequestInput[],
+) {
+  const requests = await tx.select().from(inspectionRequest);
+  const openLines = new Set(
+    requests.filter(({ state }) => state !== 'decided').map(({ sourceLineId }) => sourceLineId),
+  );
+  return new Set(
+    opened
+      .filter(({ sourceDocument }) => openLines.has(sourceDocument?.lineId ?? null))
+      .flatMap((command) => [
+        command.stockKeyId,
+        ...command.stockKeys.map(({ stockKeyId }) => stockKeyId),
+      ]),
+  );
+}
 
 /**
  * Inventory and quality with their own commands, wired as a host does, with a store and two quality
@@ -71,6 +95,24 @@ export async function wiredToQuality(toInspect: readonly string[]) {
       return new Map([...known, ...others]);
     },
     itemsToInspect: async (_tx, ids) => new Set(ids.filter((id) => toInspect.includes(id))),
+    uninspectedStockOfLot: async (tx, lot) => {
+      const covered = await keysUnderInspection(tx, opened);
+      const { rows } = await readStock(inventoryReader(), readPorts, {});
+      return rows
+        .filter(
+          ({ item, variant, lot: found, status, stockKeyId }) =>
+            item.id === lot.itemId &&
+            (variant?.id ?? null) === lot.variantId &&
+            found?.code === lot.lotCode &&
+            status === 'quality_hold' &&
+            !covered.has(stockKeyId),
+        )
+        .map(({ stockKeyId, handlingUnit, onHand }) => ({
+          stockKeyId,
+          handlingUnitCode: handlingUnit?.code ?? null,
+          onHand,
+        }));
+    },
     createInspectionRequest: ({ executeNested, branchId, companyId, command }) => {
       opened.push(command);
       return executeNested(
@@ -113,3 +155,7 @@ export async function decide(requestId: string, action: 'adjust' | 'release'): P
   const body = { commandId: uuidv7(), requestId, expectedRequestVersion: 1, action };
   await runAsPlanner(command, body, QUALITY_KEYS);
 }
+
+/** What quality decided about a request, as it is stored. */
+export const decisionsOf = (requestId: string) =>
+  asPlanner((tx) => tx.select().from(disposition).where(eq(disposition.requestId, requestId)));

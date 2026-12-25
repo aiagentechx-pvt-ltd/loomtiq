@@ -1,12 +1,11 @@
 import type { CreateInspectionRequestInput, ProductionResult } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
-import type { Quantity } from '@loomtiq/quantity';
 import { deriveCommandId, WriteError, type CommandSession } from '@loomtiq/write';
 import { inspectionGroups, totalWith } from '../domain';
 import type { OrderOutputRow, OrderRow } from '../infra/order-repository';
-import { ORDER_DOCUMENT_TYPE } from './held-order';
-import type { ProductionPorts } from './ports';
-import { RefusalAtField, refuseField, requirePort } from './refusal';
+import { documentOf, ORDER_DOCUMENT_TYPE } from './held-order';
+import type { ProductionPorts, UninspectedStock } from './ports';
+import { RefusalAtFields, refuseField, requirePort } from './refusal';
 
 /** The type of a place where stock waits for its inspection. */
 const QUALITY_PLACE = 'quality';
@@ -53,100 +52,152 @@ export async function assertQualityPlaces(
   }
 }
 
-/** What each stock key holds now. That can be more than this report brought in: after an adjustment the earlier part is still there, and only a request for all of it can release it. */
-async function quantitiesHeld(
+/** Stock that waits for an inspection, with all that its stock key holds. */
+interface StockToInspect extends UninspectedStock {
+  readonly itemId: string;
+  readonly variantId: string | null;
+  /** Null for an item without lots. */
+  readonly lotCode: string | null;
+  /** The line of the report that brings it to an inspection. */
+  readonly line: HeldLine;
+  /** False for stock of an adjusted lot that lay there before the report. */
+  readonly isReported: boolean;
+}
+
+/** What the report posted. Its stock keys can hold more: after an adjustment the earlier part is still there, and only a request for all of it can release it. */
+async function reportedStock(
   tx: AppDatabase,
   ports: ProductionPorts,
   lines: readonly HeldLine[],
-): Promise<(line: HeldLine) => Quantity> {
+): Promise<StockToInspect[]> {
   const stockKeyIds = [...new Set(lines.map(({ posted }) => posted.toStockKeyId))];
   const stock = await requirePort(ports.lookupStock, 'lookupStock')(tx, stockKeyIds);
-  return ({ posted: { toStockKeyId } }) => {
-    const found = stock.get(toStockKeyId);
-    if (found === undefined) {
-      throw new Error(`Stock ${toStockKeyId} was posted but cannot be read back.`);
+  return lines.map((line) => {
+    const { itemId, variantId } = line.output;
+    const { lotCode, handlingUnitCode } = line;
+    const stockKeyId = line.posted.toStockKeyId;
+    const onHand = stock.get(stockKeyId)?.onHand;
+    if (onHand === undefined) {
+      throw new Error(`Stock ${stockKeyId} was posted but cannot be read back.`);
     }
-    return found.onHand;
-  };
+    const lot = { itemId, variantId, lotCode };
+    return { ...lot, handlingUnitCode, stockKeyId, onHand, line, isReported: true };
+  });
 }
 
+/** What else is held of the lots reported and has no open request: the rest of a lot that quality asked to adjust. Nobody would ask for its inspection again. */
+async function restOfLots(
+  tx: AppDatabase,
+  { branchId, ports }: InspectOptions,
+  reported: readonly StockToInspect[],
+): Promise<StockToInspect[]> {
+  const readUninspected = requirePort(ports.uninspectedStockOfLot, 'uninspectedStockOfLot');
+  const seen = new Set(reported.map(({ stockKeyId }) => stockKeyId));
+  const rest: StockToInspect[] = [];
+  for (const { itemId, variantId, lotCode, line } of reported) {
+    if (lotCode === null) {
+      continue;
+    }
+    const lot = { itemId, variantId, lotCode };
+    const found = await readUninspected(tx, { branchId, ...lot });
+    const unseen = found.filter(({ stockKeyId }) => !seen.has(stockKeyId));
+    unseen.forEach(({ stockKeyId }) => seen.add(stockKeyId));
+    rest.push(...unseen.map((stock) => ({ ...stock, ...lot, line, isReported: false })));
+  }
+  return rest;
+}
+
+type StockGroup = ReturnType<typeof inspectionGroups<StockToInspect>>[number];
 type RequestedStock = Pick<CreateInspectionRequestInput, 'stockKeyId' | 'stockKeys' | 'lot'>;
 
-/** The stock of one request: a key for each handling unit, or the one key of loose stock. */
-function stockOf(
-  group: readonly [HeldLine, ...HeldLine[]],
-  order: OrderRow,
-  heldOf: (line: HeldLine) => Quantity,
-): RequestedStock {
-  const [first] = group;
-  const lotCode = first.lotCode ?? `${order.number}-${first.output.outputNumber}`;
-  if (first.handlingUnitCode === null) {
-    const lot = { lotCode, quantity: heldOf(first), units: [] };
-    return { stockKeyId: first.posted.toStockKeyId, stockKeys: [], lot };
+function unitCodeOf({ handlingUnitCode, stockKeyId }: StockToInspect): string {
+  if (handlingUnitCode === null) {
+    throw new Error(`Loose stock ${stockKeyId} is in a group of handling units.`);
   }
-  const byKey = new Map(group.map((line) => [line.posted.toStockKeyId, line]));
-  const stockKeys = [...byKey].map(([stockKeyId, line]) => ({
+  return handlingUnitCode;
+}
+
+/** The stock of one request: a key for each handling unit, or the one key of loose stock. */
+function stockOf(group: StockGroup, order: OrderRow): RequestedStock {
+  const [first] = group;
+  const lotCode = first.lotCode ?? `${documentOf(order).code}-${first.line.output.outputNumber}`;
+  if (first.handlingUnitCode === null) {
+    const lot = { lotCode, quantity: first.onHand, units: [] };
+    return { stockKeyId: first.stockKeyId, stockKeys: [], lot };
+  }
+  const byKey = new Map(group.map((stock) => [stock.stockKeyId, stock]));
+  const stockKeys = [...byKey].map(([stockKeyId, stock]) => ({
     stockKeyId,
-    handlingUnitCode: line.handlingUnitCode ?? '',
-    lotCode: line.lotCode ?? undefined,
-    quantity: heldOf(line),
+    handlingUnitCode: unitCodeOf(stock),
+    lotCode: stock.lotCode ?? undefined,
+    quantity: stock.onHand,
   }));
   const quantity = stockKeys.map((key) => key.quantity).reduce(totalWith);
   return { stockKeyId: null, stockKeys, lot: { lotCode, quantity, units: [] } };
 }
 
 /**
- * Opens the inspections of the output that was just posted on hold (ADR-0039 D6), and gives their
- * ids. A request names the movement line, not the line of the order, because an order reports one
- * output in several parts and again after an adjustment.
+ * Names a request within its report: by the movement line it covers first. Quality takes one request
+ * for a line, so stock that lay there before the report adds its stock key.
+ */
+function nameWithin(name: string, { isReported, stockKeyId }: StockToInspect): string {
+  return isReported ? name : `${name}/${stockKeyId}`;
+}
+
+function requestFor(
+  group: StockGroup,
+  order: OrderRow,
+  commandId: string,
+): CreateInspectionRequestInput {
+  const [first] = group;
+  const { field, posted } = first.line;
+  return {
+    commandId: deriveCommandId(commandId, `inspection_request:${nameWithin(field, first)}`),
+    // Quality's kind for any new material, made here or bought.
+    kind: 'incoming',
+    source: 'production_output',
+    sourceDocument: {
+      module: 'production',
+      type: ORDER_DOCUMENT_TYPE,
+      id: order.id,
+      lineId: nameWithin(posted.lineId, first),
+    },
+    itemId: first.itemId,
+    variantId: first.variantId,
+    supplierId: null,
+    ...stockOf(group, order),
+    dueDate: null,
+    priority: 'normal',
+    previousRequestId: null,
+    note: null,
+  };
+}
+
+/**
+ * Opens the inspections of the output that was just posted on hold, and of what is still held of the
+ * same lots after an adjustment (ADR-0039 D6). Gives the ids of the requests. A request names the
+ * movement line, not the line of the order, because an order reports one output several times.
  */
 export async function openInspections(
   { tx, input, executeNested }: CommandSession<{ readonly commandId: string }>,
-  { branchId, ports }: InspectOptions,
+  options: InspectOptions,
   { order, lines }: { readonly order: OrderRow; readonly lines: readonly HeldLine[] },
 ): Promise<string[]> {
   if (lines.length === 0) {
     return [];
   }
+  const { branchId, ports } = options;
   const open = requirePort(ports.createInspectionRequest, 'createInspectionRequest');
   const companyId = await requirePort(ports.companyOfBranch, 'companyOfBranch')(tx, branchId);
-  const heldOf = await quantitiesHeld(tx, ports, lines);
-  const groups = inspectionGroups(
-    lines.map((line) => ({
-      ...line,
-      itemId: line.output.itemId,
-      variantId: line.output.variantId,
-      stockKeyId: line.posted.toStockKeyId,
-    })),
-  );
+  const reported = await reportedStock(tx, ports, lines);
+  const rest = await restOfLots(tx, options, reported);
   const requestIds: string[] = [];
-  for (const group of groups) {
-    const [{ field, output, posted }] = group;
-    const { requestId } = await open({
-      executeNested,
-      branchId,
-      companyId,
-      command: {
-        commandId: deriveCommandId(input.commandId, `inspection_request:${field}`),
-        kind: 'incoming',
-        source: 'production_output',
-        sourceDocument: {
-          module: 'production',
-          type: ORDER_DOCUMENT_TYPE,
-          id: order.id,
-          lineId: posted.lineId,
-        },
-        itemId: output.itemId,
-        variantId: output.variantId,
-        supplierId: null,
-        ...stockOf(group, order, heldOf),
-        dueDate: null,
-        priority: 'normal',
-        previousRequestId: null,
-        note: null,
-      },
-    }).catch((error: unknown) => {
-      throw error instanceof WriteError ? new RefusalAtField(error, field) : error;
+  for (const group of inspectionGroups([...reported, ...rest])) {
+    const command = requestFor(group, order, input.commandId);
+    const opened = open({ executeNested, branchId, companyId, command });
+    const { requestId } = await opened.catch((error: unknown) => {
+      const fields = [...new Set(group.map(({ line }) => line.field))];
+      throw error instanceof WriteError ? new RefusalAtFields(error, fields) : error;
     });
     requestIds.push(requestId);
   }

@@ -144,6 +144,15 @@ interface CrossModuleCall<Command> {
 }
 
 /** The host wires each port. They are optional because the module is registered before they all exist (#1516 to #1518): a command or a read that needs a missing one answers `port_not_wired`. */
+/** A stock key that is held until its inspection. */
+export interface UninspectedStock {
+  readonly stockKeyId: string;
+  /** Null for loose stock. */
+  readonly handlingUnitCode: string | null;
+  /** All that lies there, in the base unit of the item. */
+  readonly onHand: Quantity;
+}
+
 export interface ProductionPorts {
   readonly lookupItems?: LookupByIds<ItemRecord>;
   readonly lookupVariants?: LookupByIds<ItemVariantRecord>;
@@ -218,6 +227,19 @@ export interface ProductionPorts {
     tx: AppDatabase,
     itemIds: readonly string[],
   ) => Promise<ReadonlySet<string>>;
+  /**
+   * What is held of a lot until its inspection and is in no open request: after quality asked to
+   * adjust the lot, all of it. A report adds it to the inspection it opens.
+   */
+  readonly uninspectedStockOfLot?: (
+    tx: AppDatabase,
+    lot: {
+      readonly branchId: string;
+      readonly itemId: string;
+      readonly variantId: string | null;
+      readonly lotCode: string;
+    },
+  ) => Promise<readonly UninspectedStock[]>;
   /** Quality's own request. It takes a number of the company. */
   readonly createInspectionRequest?: (
     call: CrossModuleCall<CreateInspectionRequestInput> & { readonly companyId: string },

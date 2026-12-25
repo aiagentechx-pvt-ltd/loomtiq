@@ -95,17 +95,19 @@ export class ProductionRefusal extends WriteError {
   }
 }
 
-/** A refusal of another module, shown at the field of this request that caused it. Its code and its words stay. */
-export class RefusalAtField extends WriteError {
+/** A refusal of another module, shown at the fields of this request that caused it. Its code and its words stay. */
+export class RefusalAtFields extends WriteError {
   constructor(
     private readonly refused: WriteError,
-    field: string,
+    fields: readonly string[],
   ) {
     super(refused.code, refused.message, {
-      fields: (refused.fields ?? [refused]).map(({ message }) => ({ field, message })),
+      fields: fields.flatMap((field) =>
+        (refused.fields ?? [refused]).map(({ message }) => ({ field, message })),
+      ),
       cause: refused,
     });
-    this.name = 'RefusalAtField';
+    this.name = 'RefusalAtFields';
   }
 
   override toBody(): WriteFailureBody {
