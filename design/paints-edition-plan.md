@@ -2,9 +2,19 @@
 
 Product owner's plan, 25 Dec 2026, after the owner's go ("start planning the paints edition"). The client order is apparel first, then paints (product scope §2). The apparel warehouse flow (receiving to dispatch) and the warehouse client's Phase 1 are built; apparel's production modules (cutting, sewing) are not. This is the next edition.
 
-**Status: proposed.** The product choices in §5 are the product owner's recorded defaults. The core changes in §6 each need an ADR approved by the CTO office before any of their tasks start. §10 lists what the owner answers.
+**Status: proposed.** The product choices in §6 are the product owner's recorded defaults. The core changes in §7 each need an ADR approved by the CTO office before any of their tasks start. §11 lists what the owner answers.
 
-## 1. Why, and what done looks like
+## 1. Core and templates
+
+The core is the same for every client: no industry and no country in it. Templates sit on top (owner, 25 Dec 2026):
+
+- **An industry template** is the industry's pack (data) plus, only where the industry needs code, its edition module. Apparel's is the apparel pack and the 4-point module; paints' is the paints pack and, in P3, the tinting module. Pharma, aqua processing and the other industries in the product scope get theirs the same way.
+- **A country template** is a country pack: languages, the units shown by default, date and number formats, label wording rules. It never carries code.
+- **An edition** is the set of templates switched on for a deployment: one industry template and any number of country templates (ADR-0035).
+
+So paints is a template, and everything this plan adds to core is a gap that pharma, aqua processing and others need too. §7 names, for each core change, which other industries use it.
+
+## 2. Why, and what done looks like
 
 A paint plant runs on batches. It makes a batch by weight from a formula, tests it, adjusts it until it is within its limits, releases it, fills it into cans by volume and ships the oldest stock first. Each step needs a number someone can trust: the weight of each raw material, the batch's measured density, the date it expires.
 
@@ -16,9 +26,9 @@ A paint plant runs on batches. It makes a batch by weight from a formula, tests 
 4. The released batch is filled into cans of each pack size. The batch's measured density gives the weight the fill should have used, and the difference shows as filling loss.
 5. Each can carries the batch's lot, manufacture date and expiry date, and the batch label prints.
 6. Dispatch picks first expired, first out, and refuses stock with less shelf life left than the setting.
-7. The paint-plant acceptance suite (§9) passes.
+7. The paint-plant acceptance suite (§10) passes.
 
-## 2. Scope
+## 3. Scope
 
 | Phase                   | Contents                                                                                                                                                                                                                                                                      |
 | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -28,7 +38,7 @@ A paint plant runs on batches. It makes a batch by weight from a formula, tests 
 | **Deferred**            | Returnable drums and IBCs with deposits (G7, its own ADR); tanks where lots blend (G8); holding a whole lot and retest holds (G14); several industries on one deployment (G11); safety data sheet management                                                                  |
 | **Out of scope**        | Costing and stock value (the client's ERP values stock; this product is MES only); material requirements planning; sales prices; regulatory submissions; any client's name or data                                                                                            |
 
-## 3. Where things stand
+## 4. Where things stand
 
 | Needed                                                                                 | Today                                                                                                 | Track                                            |
 | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
@@ -51,17 +61,17 @@ A paint plant runs on batches. It makes a batch by weight from a formula, tests 
 
 No screen mockup covers production or paints. New screens follow the base admin pattern (owner, 17 Dec 2026) until mockups exist.
 
-## 4. Approaches
+## 5. Approaches
 
 |       | Approach                                                                                                                                                                                                                                  | Trade-off                                                                                                                                                                                                                                    |
 | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | A     | Build the paints edition first and work around the gaps inside it                                                                                                                                                                         | Quickest to show, but density conversion, FEFO and production orders would live in paints code. Brewing, food and pharma would each build them again, and the inventory design's exit test (paints with no core change) fails. **Rejected.** |
 | B     | Close every core gap, then build the edition                                                                                                                                                                                              | Clean, but nothing paints-shaped can be shown for weeks, and the gaps would be built without a client flow to test them against                                                                                                              |
-| **C** | **Two tracks.** Core gaps are built as industry-neutral features, each behind its own ADR. Paints work that needs no approval starts now. Each edition task starts when the core piece under it lands. The target is the thin slice in §1 | Chosen. Progress shows early, core stays neutral, and every gap is tested against a real flow                                                                                                                                                |
+| **C** | **Two tracks.** Core gaps are built as industry-neutral features, each behind its own ADR. Paints work that needs no approval starts now. Each edition task starts when the core piece under it lands. The target is the thin slice in §2 | Chosen. Progress shows early, core stays neutral, and every gap is tested against a real flow                                                                                                                                                |
 
-**The exit test, read plainly.** The five gaps in §6 are on the core roadmap for several industries whatever paints does: product scope gaps G9 and G16, ADR-0002 and ADR-0024 for editions, and the requirements baseline for production. The inventory design's exit test applies to paints itself: once those land, paints adds pack data and one edition module (tinting), and changes no core table.
+**The exit test, read plainly.** The five gaps in §7 are on the core roadmap for several industries whatever paints does: product scope gaps G9 and G16, ADR-0002 and ADR-0024 for editions, and the requirements baseline for production. The inventory design's exit test applies to paints itself: once those land, paints adds pack data and one edition module (tinting), and changes no core table.
 
-## 5. Product decisions (recorded defaults)
+## 6. Product decisions (recorded defaults)
 
 The owner's rule is that clients give no requirements and the product owner decides (product scope §1). These follow common practice in paint and coatings plants.
 
@@ -81,26 +91,26 @@ The owner's rule is that clients give no requirements and the product owner deci
 14. **Labels.** A drum label for raw materials at receipt (the existing receipt labels), a batch label for the bulk container, a can label (product, colour, pack size, batch, manufacture and expiry dates, pictogram codes) and a pallet label, as pack templates.
 15. **Field app.** Dispensing (scan the order, scan the lot, enter or read the weight) and filling (count cans per pack size) are new. Put-away, lookup and loading are reused.
 16. **Demo data.** An invented coatings company with invented products. No client name, no client data, nothing taken from the earlier reference application.
-17. **One edition per deployment.** The edition is chosen when the API starts. A paints deployment runs the paints edition only, and so does the acceptance suite. A paints demo therefore needs its own deployment, decided with the owner when deployments resume. A list of packs per tenant (G11) stays deferred.
+17. **One industry template per deployment.** The templates are chosen when the API starts. A paints deployment runs the paints template (with any country templates) and no other industry, and so does the acceptance suite. A paints demo therefore needs its own deployment, decided with the owner when deployments resume. A list of packs per tenant (G11) stays deferred.
 18. **Who owns the batch order.** Core production owns the recipe, the order and its status (draft, released, in progress, completed, closed, cancelled). Dispensing and adjustment are issues against the order; an adjustment is an issue beyond the recipe, with a reason. Filling is an output report. The paints edition adds data, not a batch module; its only module is tinting (P3).
 
-## 6. Core gaps: the proposed ADRs
+## 7. Core gaps: the proposed ADRs
 
 Each ADR is industry-neutral: it names no paint word and is tested against at least two other industries in the product scope. None of its tasks starts before the owner's yes.
 
-| ADR                                       | What changes in core                                                                                                                                                                                                                                                                                                                                                                    | Who else uses it                                            |
-| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| **0035 Editions by configuration**        | The host reads which edition runs: its packs, its edition modules and the scoring methods they register. One edition per deployment. Replaces the hard-wired `apparelPackRoot`                                                                                                                                                                                                          | Every edition after apparel                                 |
-| **0036 Item attributes and item classes** | Items and variants carry attribute values whose definitions come from the pack (`appliesTo: item` or `variant`), and items carry an item class code. Extends ADR-0027's item master: master-data gains one table and one column                                                                                                                                                         | Food, pharma, chemicals, medical distribution, dark stores  |
-| **0037 Conversion by lot**                | An item may convert between two units by a lot attribute (density, potency). The movement line keeps the quantity as entered and the factor used; the balance stays in the base unit. Nullable columns only (G9, first part). Not on the thin slice's path                                                                                                                              | Brewing, pharma, chemicals, fabric mills                    |
-| **0038 Shelf life and FEFO**              | Expiry worked out from the item's shelf life; the least shelf life left accepted at receipt and at dispatch, by setting; the order `first_expired` in ADR-0011's allocation policy; expired stock never allocated or dispatched (G16)                                                                                                                                                   | Food, pharma, medical distribution, pharmacies, dark stores |
-| **0039 Production orders**                | A core `production` module: an order for an output item and quantity, made from a versioned recipe (lines by quantity or by percentage of the batch, each with a tolerance), with its own status. Issued against through material requests, with issues beyond the recipe allowed with a reason; reported through `productionReport`, with co-products and by-products as extra outputs | Apparel cutting and sewing orders, brewing, food, pharma    |
+| ADR                                       | What changes in core                                                                                                                                                                                                                                                                                                                                                                    | Who else uses it                                                                                                                                                             |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **0035 Editions by configuration**        | The host reads which templates run when it starts: one industry template (its pack, its edition modules and the scoring methods they register) and any number of country templates (country packs, which carry no code). Replaces the hard-wired `apparelPackRoot`. A list per tenant (G11) stays out                                                                                   | Every industry and country after apparel                                                                                                                                     |
+| **0036 Item attributes and item classes** | Items and variants carry attribute values whose definitions come from the pack (`appliesTo: item` or `variant`), and items carry an item class code. Extends ADR-0027's item master: master-data gains one table and one column                                                                                                                                                         | Pharma (storage conditions, controlled class), aqua processing (species, size grade, catch area), food, chemicals, medical distribution                                      |
+| **0037 Conversion by lot**                | An item may convert between two units by a lot attribute (density, potency). The movement line keeps the quantity as entered and the factor used; the balance stays in the base unit. Nullable columns only (G9, first part). Not on the thin slice's path                                                                                                                              | Pharma (potency by assay), aqua processing (count per kilogram), brewing, chemicals, fabric mills. Catch weight, the second real quantity, is G9's second part and stays out |
+| **0038 Shelf life and FEFO**              | Expiry worked out from the item's shelf life; the least shelf life left accepted at receipt and at dispatch, by setting; the order `first_expired` in ADR-0011's allocation policy; expired stock never allocated or dispatched (G16)                                                                                                                                                   | Pharma (expiry and retest), aqua processing (chilled and frozen shelf life), food, medical distribution, pharmacies, dark stores                                             |
+| **0039 Production orders**                | A core `production` module: an order for an output item and quantity, made from a versioned recipe (lines by quantity or by percentage of the batch, each with a tolerance), with its own status. Issued against through material requests, with issues beyond the recipe allowed with a reason; reported through `productionReport`, with co-products and by-products as extra outputs | Pharma batch manufacturing, aqua processing (whole fish to fillets, with heads and shells as by-products), apparel cutting and sewing orders, brewing, food                  |
 
 **Also needs the owner's yes: #143's contract change.** Three new dimensions in `unitDimensions`: `mass_per_volume`, `dynamic_viscosity` and `dimensionless`. Six new units with UN/ECE Recommendation 20 codes: kilogram per litre (B35) and gram per litre (GL) for density and VOC; millipascal second (C24) and centipoise (C7) for viscosity; "one" (C62) for colour difference and gloss readings; and micrometre (4H, in `length`) for fineness of grind. Flow-cup viscosity is read in seconds, which already exist.
 
 **Core tasks under ADRs already accepted:** `characteristic_limits` (ADR-0026 decision 5) and store classes (ADR-0011 §5, after ADR-0036).
 
-## 7. The paints edition
+## 8. The paints edition
 
 | Part                                                                                                                                                                                                                                                                                                                                     | Where                                                        | Phase |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ----- |
@@ -108,9 +118,9 @@ Each ADR is industry-neutral: it names no paint word and is tested against at le
 | Tinting module: colour formulas and tinting jobs                                                                                                                                                                                                                                                                                         | `products/loomtiq/modules/tinting`, tagged `industry:paints` | P3    |
 | Paints demo seed and the paint-plant acceptance suite                                                                                                                                                                                                                                                                                    | `products/loomtiq/apps/api` (seed), acceptance spec          | P2    |
 
-The pack can be written and checked now (`tools/packs`), but the host loads it only after ADR-0035. Attributes whose units are missing wait for #143, and item and variant attributes wait for ADR-0036. There is no paints batch module: formulas, dispensing, adjustment and filling are core production plus pack data (§5, decision 18).
+The pack can be written and checked now (`tools/packs`), but the host loads it only after ADR-0035. Attributes whose units are missing wait for #143, and item and variant attributes wait for ADR-0036. There is no paints batch module: formulas, dispensing, adjustment and filling are core production plus pack data (§6, decision 18).
 
-## 8. Lanes and order
+## 9. Lanes and order
 
 | Lane                        | Work                                                                                                                                | Starts          |
 | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | --------------- |
@@ -126,7 +136,7 @@ The pack can be written and checked now (`tools/packs`), but the host loads it o
 
 Each lane's tasks are issues in the ready-task shape of `design/ai-coding-tools.md` §3. Ready issues exist now only for lanes Q, K and D. A lane that waits on an ADR gets its issues when the ADR is accepted, so they are written against the decision as it stands.
 
-## 9. Acceptance: the paint-plant suite
+## 10. Acceptance: the paint-plant suite
 
 A golden dataset loaded through the seed, run end to end, as the inventory design §11 asks:
 
@@ -141,7 +151,7 @@ A golden dataset loaded through the seed, run end to end, as the inventory desig
 - **PP9** The two-tenant isolation suite covers every new table.
 - **PP10** `core/` contains no paint word (a lint or grep check).
 
-## 10. For the owner
+## 11. For the owner
 
 Yes or no on each:
 
@@ -154,9 +164,9 @@ Yes or no on each:
 
 Everything else here is the product owner's recorded default and can be changed by saying so.
 
-## 11. Not checked, and risks
+## 12. Not checked, and risks
 
-- No paint client has described its plant. The process in §5 is common practice, not a client's.
+- No paint client has described its plant. The process in §6 is common practice, not a client's.
 - Five ADRs is the largest core change since inventory M2. Lane order keeps them independent so a no on one stops only its own lane.
 - A paints demo needs a second deployment on the droplet, which is already close to its memory limit (8 GB).
 - Production orders in core will also be used by apparel later; their design must be checked against cutting and sewing before it is accepted, not only against paints.
