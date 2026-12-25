@@ -5,6 +5,7 @@ import { asUser, useTestDatabase } from '@loomtiq/testing';
 import { WriteError } from '@loomtiq/write';
 import { httpWriteFailure } from '../../api/write-error.filter';
 import {
+  holdMaterialRequest,
   issueUnitsAgainstRequestCommand,
   readAllocationBoard,
   unpackCommand,
@@ -249,6 +250,23 @@ describe('issue whole units against a material request', () => {
     });
 
     expect(issued.requestState).toBe('open');
+  });
+
+  it('#1852 TC2 says that something was issued after an issue of a whole roll', async () => {
+    const itemId = await rollItem();
+    const placeId = await seedLocation('storage');
+    const roll = await receiveRoll({ itemId, placeId, code: 'R1', value: '50' });
+    const { materialRequestId, lineIds } = await raise([{ itemId, value: '60' }]);
+    await issueUnits({
+      materialRequestId,
+      lines: [{ requestLineId: lineIds[0] ?? '', handlingUnitId: roll }],
+    });
+
+    const held = await asUser(database, clerk(), (tx) =>
+      holdMaterialRequest(tx, { materialRequestId, branchId: branchId() }),
+    );
+
+    expect(held).toMatchObject({ isOpen: true, hasIssues: true });
   });
 
   it('#1477 TC5 tells the owner of the request about an issue of whole units', async () => {

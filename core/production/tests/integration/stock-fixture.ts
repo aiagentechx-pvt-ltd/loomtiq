@@ -1,6 +1,6 @@
 import {
   allocateCommand,
-  cancelMaterialRequestCommand,
+  closeMaterialRequestCommand,
   issueAgainstRequestCommand,
   openingBalanceCommand,
   readStock,
@@ -82,12 +82,9 @@ export const issue = (
     },
   );
 
-/** The store cancels a request in inventory's own screen. */
-export const cancelInStore = (request: { materialRequestId: string; expectedVersion: number }) =>
-  runInInventory(cancelMaterialRequestCommand({ branchId: branchOf(home()) }), {
-    ...request,
-    reasonCode: 'not_needed',
-  });
+/** Closes a request as done, whatever is still open on it. */
+export const closeRequest = (request: { materialRequestId: string; version: number }) =>
+  runInInventory(closeMaterialRequestCommand({ branchId: branchOf(home()) }), request);
 
 /** Keeps an item by lot, and in drums when it is said. Do this before the item has stock. */
 export async function trackByLot(itemId: string, { inDrums = false } = {}): Promise<void> {

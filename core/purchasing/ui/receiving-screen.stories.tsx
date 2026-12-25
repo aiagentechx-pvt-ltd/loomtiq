@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { shelfLifeErrors } from '@loomtiq/contracts';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { userEvent, within } from 'storybook/test';
 import { MemoryPurchasingApi } from './memory-purchasing-api';
@@ -25,6 +26,41 @@ function NoGateVisitReceivingScreen(props: Omit<ReceivingScreenProps, 'api'>) {
     const sample = createPurchasingReceivingSample();
     sample.waitingStatus = null;
     return new MemoryPurchasingApi({ currentUserId: receivingSamplePeople.counter.id, sample });
+  });
+  return <ReceivingScreen api={api} {...props} />;
+}
+
+/** The delivered item is tracked by lot. */
+function LotTrackedReceivingScreen(props: Omit<ReceivingScreenProps, 'api'>) {
+  const [api] = useState(() => {
+    const sample = createPurchasingReceivingSample();
+    sample.expectedReceipt.lines.forEach((line) => {
+      line.trackedByLot = true;
+    });
+    return new MemoryPurchasingApi({ currentUserId: receivingSamplePeople.counter.id, sample });
+  });
+  return <ReceivingScreen api={api} {...props} />;
+}
+
+/** The first confirm is refused because the lot has too little life left; the next one posts. */
+function ShortLifeReceivingScreen(props: Omit<ReceivingScreenProps, 'api'>) {
+  const [api] = useState(() => {
+    const store = new MemoryPurchasingApi({ currentUserId: receivingSamplePeople.counter.id });
+    const post = store.confirmGoodsReceipt.bind(store);
+    const { code, message } = shelfLifeErrors.receiptLifeTooShort;
+    const detail = `${message} (LOT-001, 2027-01-04, 10 days left)`;
+    store.confirmGoodsReceipt = (command) =>
+      command.shortLifeConfirmedLineIds === undefined
+        ? Promise.resolve({
+            ok: false,
+            failure: {
+              code,
+              message,
+              fields: [{ field: 'lines.0.shortLifeConfirmed', message: detail }],
+            },
+          })
+        : post(command);
+    return store;
   });
   return <ReceivingScreen api={api} {...props} />;
 }
@@ -171,6 +207,27 @@ export const ReviewDecisions: Story = {
     await userEvent.click(await canvas.findByRole('button', { name: 'Add' }));
     await userEvent.click(await canvas.findByRole('button', { name: 'Review & confirm GRN' }));
     await canvas.findByRole('combobox', { name: /^Decision, / });
+  },
+};
+
+/** The item is tracked by lot, so its line asks for the lot's dates. Here it would expire before it was made. */
+export const LineLotDates: Story = {
+  render: (args) => <LotTrackedReceivingScreen {...args} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.type(await canvas.findByLabelText('Manufacture date'), '2026-12-20{Enter}');
+    await userEvent.type(await canvas.findByLabelText('Expiry date'), '2026-12-19{Enter}');
+  },
+};
+
+/** A lot with little life left: the confirm names its line and asks to accept it. */
+export const ReviewShortLife: Story = {
+  render: (args) => <ShortLifeReceivingScreen {...args} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Review & confirm GRN' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Confirm GRN' }));
+    await canvas.findByRole('button', { name: 'Confirm short life' });
   },
 };
 

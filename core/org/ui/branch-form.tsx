@@ -31,6 +31,7 @@ import {
 } from '@loomtiq/ui/form';
 import { translate, useMessages } from '@loomtiq/ui/shell';
 import type { BranchApi } from './branch-api';
+import { useHasLeft } from './use-has-left';
 
 const KNOWN_FIELDS = [
   'code',
@@ -178,6 +179,7 @@ export function BranchForm({
   const [moveCompanyId, setMoveCompanyId] = useState('');
   const baseline = useRef<BranchData | null>(null);
   const recordRef = useRef(record);
+  const hasLeft = useHasLeft();
   const onDirtyRef = useRef(onDirtyChange);
   const onSavedRef = useRef(onSaved);
   const onMovedRef = useRef(onMoved);
@@ -194,10 +196,11 @@ export function BranchForm({
     mode: 'onTouched',
   });
   const { errors, isDirty, submitCount } = form.formState;
+  const hasChanges = isDirty || conflict !== null;
 
   useEffect(() => {
-    onDirtyRef.current?.(isDirty || conflict !== null);
-  }, [isDirty, conflict]);
+    onDirtyRef.current?.(hasChanges);
+  }, [hasChanges]);
 
   useEffect(() => {
     if (creating) {
@@ -264,6 +267,9 @@ export function BranchForm({
     const result = await Promise.resolve(
       creating || !current ? api.create(values) : api.update(current.code, values),
     );
+    if (hasLeft.current) {
+      return false;
+    }
     if (result.ok) {
       baseline.current = result.data;
       setRecord(result.data);
@@ -304,7 +310,7 @@ export function BranchForm({
   }
 
   function requestCancel() {
-    if (isDirty || conflict) {
+    if (hasChanges) {
       setClosing(true);
       return;
     }
@@ -329,6 +335,22 @@ export function BranchForm({
     onCancel?.();
   }
 
+  function saveFromGuard() {
+    // With invalid fields, the question closes too, so that the user sees them.
+    void form.handleSubmit(async (values) => {
+      const isSaved = await save(values);
+      if (hasLeft.current) {
+        return;
+      }
+      if (!isSaved) {
+        stay();
+        return;
+      }
+      setClosing(false);
+      onLeavingLeave?.();
+    }, stay)();
+  }
+
   async function confirmMove() {
     const current = recordRef.current;
     if (!current || !target) {
@@ -338,6 +360,9 @@ export function BranchForm({
     const result = await Promise.resolve(
       api.move(current.code, { version: current.version, companyId: target.id }),
     );
+    if (hasLeft.current) {
+      return;
+    }
     if (!result.ok) {
       if (result.failure.code === 'WRITE-003') {
         setMoveError(result.failure.message);
@@ -599,10 +624,14 @@ export function BranchForm({
             onChange={setMoveCompanyId}
           />
           <div className="lq-form-row-end">
-            <Button disabled={!target || sameCompany} onClick={() => setMoveOpen(true)}>
+            <Button
+              disabled={!target || sameCompany || hasChanges}
+              onClick={() => setMoveOpen(true)}
+            >
               {t('branch.move.action')}
             </Button>
           </div>
+          {hasChanges ? <p className="lq-form-legend">{t('branch.move.unsaved')}</p> : null}
           {sameCompany ? (
             <p className="lq-field-error" role="alert">
               {t('branch.move.sameCompany')}
@@ -679,17 +708,7 @@ export function BranchForm({
         record={recordLabel}
         onStay={stay}
         onDiscard={discard}
-        onSave={() => {
-          void form.handleSubmit(async (values) => {
-            const ok = await save(values);
-            setClosing(false);
-            if (ok) {
-              onLeavingLeave?.();
-              return;
-            }
-            onLeavingStay?.();
-          })();
-        }}
+        onSave={saveFromGuard}
       />
       <ConfirmDialog
         open={moveOpen}

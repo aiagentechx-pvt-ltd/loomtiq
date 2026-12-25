@@ -1,5 +1,5 @@
 import { and, eq } from 'drizzle-orm';
-import { dispatchErrors } from '@loomtiq/contracts';
+import { dispatchErrors, shelfLifeErrors } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import { asUser, auditEntryProbe } from '@loomtiq/testing';
 import { deriveCommandId, WriteError, WriteErrorCode } from '@loomtiq/write';
@@ -35,7 +35,7 @@ const bodyOf = (dispatchId: string) => ({
   dispatchId,
 });
 
-const gateOut = (body: object, options?: { granted?: string[]; branchId?: string }) =>
+const gateOut = (body: object, options?: Parameters<typeof gateOutWith>[2]) =>
   gateOutWith(shipping, body, options);
 
 async function stored(dispatchId: string) {
@@ -412,5 +412,50 @@ describe('dispatch gate-out', () => {
       refused,
     );
     await expectStillReady(dispatchId);
+  });
+
+  it('#1556 TC4 refuses a dispatch whose lot became short of life while it waited, ships nothing and leaves it ready', async () => {
+    stock.tenantMinimumLife = { amount: 6, unit: 'month' };
+    const stockKeyId = stock.addKey({ lotCode: 'L-1', expiryDate: '2027-08-22' });
+    const unitId = stock.addUnit([stockKeyId], { code: 'U1' });
+    const { dispatchId, number } = await readyDispatch(stock, [
+      { kind: 'unit', handlingUnitId: unitId },
+    ]);
+
+    const attempt = gateOut(bodyOf(dispatchId), { businessDate: '2027-03-22' });
+
+    await expect(attempt).rejects.toMatchObject({
+      fields: [
+        {
+          field: 'dispatchId',
+          message: `${shelfLifeErrors.dispatchLifeTooShort.message} (${number}: unit U1, lot L-1, 2027-08-22)`,
+        },
+      ],
+    });
+    expect(shipping.unitCommands).toEqual([]);
+    await expectStillReady(dispatchId);
+  });
+
+  it('#1556 TC4 refuses a dispatch whose loose lot expired while it waited', async () => {
+    const stockKeyId = stock.addKey({ lotCode: 'L-1', expiryDate: '2026-12-24' });
+    const { dispatchId } = await readyDispatch(stock, [
+      { kind: 'stock', stockKeyId, quantity: { value: '100', unit: 'H87' } },
+    ]);
+
+    const late = gateOut(bodyOf(dispatchId), { businessDate: '2026-12-25' });
+
+    expect(await refusalCodeOf(late)).toBe(shelfLifeErrors.stockExpired.code);
+    await expectStillReady(dispatchId);
+  });
+
+  it('#1556 TC4 lets a loose lot out on its last day of use', async () => {
+    const stockKeyId = stock.addKey({ lotCode: 'L-1', expiryDate: '2026-12-24' });
+    const { dispatchId } = await readyDispatch(stock, [
+      { kind: 'stock', stockKeyId, quantity: { value: '100', unit: 'H87' } },
+    ]);
+
+    await gateOut(bodyOf(dispatchId), { businessDate: '2026-12-24' });
+
+    expect(await stored(dispatchId)).toMatchObject({ status: 'shipped' });
   });
 });

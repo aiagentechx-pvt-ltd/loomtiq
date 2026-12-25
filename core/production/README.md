@@ -104,7 +104,8 @@ The host gives the module its lookups (`application/ports.ts`), because producti
 `POST /v1/production/orders/cancel` withdraws a draft or a released order, with a reason. The reason is kept on the event `cancelled`. In the same transaction the material request is cancelled, which frees the stock held for the order.
 
 - An order that is released or in progress is refused with `order_already_started` once anything was issued, dispensed or reported. A completed, closed or cancelled one is refused with `order_step_not_allowed`. The first refusal names what started the order, or the number of the request that stock was issued against.
-- A request that the store cancelled or closed itself, before anything was issued, stays as it is.
+- Only the order cancels its material request. The store is refused when it tries. It may still let one hold go; when that happens at the same moment, the cancel answers `write_conflict_retry`, changes nothing and can be sent again.
+- A request that is closed already, with nothing issued against it, stays as it is.
 - An order with an open request also needs `inventory.material-request.cancel`. A draft does not.
 
 ## How an order starts
@@ -168,9 +169,10 @@ The stock postings inside these commands also need inventory's own keys.
 
 ## Troubleshooting
 
-| Symptom                                                 | Likely cause                                                                                                                                                                 |
-| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `module-boundary.spec.ts` lists a file under TC3 or TC4 | The file imports below another module's `index.ts`, or inventory imports production                                                                                          |
-| `isolation-guard.integration.spec.ts` lists a table     | No spec gives the table to `defineTenantIsolation` or `defineAppendOnlyTenantIsolation`, or the call does not start its line with `name`, `schema` and `table` in that order |
-| A request answers `port_not_wired`                      | The host did not pass the port it names to `ProductionModule.register`                                                                                                       |
-| `module-boundary.spec.ts` lists a file under TC5        | The file uses an industry word; the list is `industryWords` in that spec                                                                                                     |
+| Symptom                                                  | Likely cause                                                                                                                                                                                                |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `module-boundary.spec.ts` lists a file under TC3 or TC4  | The file imports below another module's `index.ts`, or inventory imports production                                                                                                                         |
+| `isolation-guard.integration.spec.ts` lists a table      | No spec gives the table to `defineTenantIsolation` or `defineAppendOnlyTenantIsolation`, or the call does not start its line with `name`, `schema` and `table` in that order                                |
+| A request answers `port_not_wired`                       | The host did not pass the port it names to `ProductionModule.register`                                                                                                                                      |
+| A release answers "The quantity is too small for line …" | The line comes to nothing at the decimals of its item, or the rounding of the other lines used up the balance line. Order more, or use an item that is kept to more decimals: those of an item never change |
+| `module-boundary.spec.ts` lists a file under TC5         | The file uses an industry word; the list is `industryWords` in that spec                                                                                                                                    |

@@ -115,9 +115,15 @@ function storeLines(
     });
 }
 
-/** A figure is kept to 14 decimals, so a small line of a small order may leave nothing. */
+/**
+ * A small line of a small order may leave nothing at the decimals of its item, and a balance line may
+ * give its all to the rounding of the others. The product would then be made without it. A linked
+ * line has no rounded figure, so only its exact one counts.
+ */
 function assertNoLineIsZero(lines: readonly OrderLineCopy[]): void {
-  const vanished = lines.find(({ exactValue }) => parseDecimal(exactValue).isZero());
+  const vanished = lines.find(({ exactValue, roundedValue }) =>
+    parseDecimal(roundedValue ?? exactValue).isZero(),
+  );
   if (vanished !== undefined) {
     refuseField(ORDER_FIELD, `The quantity is too small for line ${vanished.lineNumber}.`);
   }

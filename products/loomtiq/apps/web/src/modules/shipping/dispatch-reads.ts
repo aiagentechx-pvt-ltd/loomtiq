@@ -6,6 +6,7 @@ import {
   scanResultSchema,
   type HandlingUnitView,
   type LocationRow,
+  type PickOrder,
   type StockLine,
 } from '@loomtiq/contracts';
 import { httpInventoryReadApi, listLocations } from '@loomtiq/inventory/ui';
@@ -55,6 +56,11 @@ export async function loadAvailableStock(placeId: string): Promise<StockLine[]> 
     pageToken = page.nextPageToken ?? undefined;
   } while (pageToken !== undefined);
   return lines;
+}
+
+/** The stock of one item at one place, in the order to pick it. */
+export function loadPickOrder(itemId: string, placeId: string): Promise<PickOrder> {
+  return httpInventoryReadApi().pickOrder({ itemId, placeId });
 }
 
 /** The handling unit a scanned text names, or null when it names none. */
