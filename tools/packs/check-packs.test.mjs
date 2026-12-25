@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
-import { checkPacks, loadTopicsByModule } from './check-packs.mjs';
+import { checkPacks, loadPackRules } from './check-packs.mjs';
 
 const manifest = { id: 'sample', kind: 'industry', version: '1.0.0', description: 'A sample.' };
 const label = { key: 'on_hold', messageKey: 'pack.sample.on_hold', tone: 'amber', order: 1 };
@@ -35,14 +35,20 @@ const standards = {
 const qualityKeys = ['minor', 'stain', 'standard_a', 'unit_a', 'length'];
 const qualityCatalogue = Object.fromEntries(qualityKeys.map((key) => [`pack.sample.${key}`, key]));
 const qualityTopics = { 'quality/defects.json': defects, 'quality/standards.json': standards };
+const itemAttribute = { code: 'attr_a', messageKey: 'pack.sample.attr_a', appliesTo: ['item'], valueType: 'text' };
+const itemAttributes = { attributes: [itemAttribute] };
+const itemClasses = {
+  classes: [{ code: 'class_a', messageKey: 'pack.sample.class_a', requiredAttributes: ['attr_a'] }],
+};
+const stockAttribute = { ...itemAttribute, appliesTo: ['lot'], sources: ['supplier'] };
 const catalogue = { 'pack.sample.on_hold': 'On hold' };
 
-let topicsByModule;
+let packRules;
 let repoRoot;
 let packFolder;
 
 before(async () => {
-  topicsByModule = await loadTopicsByModule();
+  packRules = await loadPackRules();
 });
 
 function writeJson(relativePath, content) {
@@ -59,7 +65,7 @@ function writePack({ pack = manifest, topics = { 'inventory/stock-states.json': 
 }
 
 function problems() {
-  return checkPacks({ packsRoot: join(repoRoot, 'packs'), topicsByModule, repoRoot });
+  return checkPacks({ packsRoot: join(repoRoot, 'packs'), ...packRules, repoRoot });
 }
 
 function assertProblem(expectedParts) {
@@ -159,5 +165,67 @@ describe('pack check', () => {
     delete withoutVersion.version;
     freshPack({ pack: withoutVersion });
     assertProblem(['pack.json', 'version']);
+  });
+
+  function freshMasterDataPack(topics) {
+    const usedKeys = JSON.stringify(topics).match(/pack\.sample\.\w+/g) ?? [];
+    freshPack({ topics, i18n: Object.fromEntries(usedKeys.map((key) => [key, key])) });
+  }
+
+  it('#1454 TC1 accepts a class that requires an attribute the pack defines', () => {
+    freshMasterDataPack({
+      'master-data/attribute-definitions.json': itemAttributes,
+      'master-data/item-classes.json': itemClasses,
+    });
+    assert.deepEqual(problems(), []);
+  });
+
+  it('#1454 TC2 names a class that requires an attribute the pack does not define', () => {
+    freshMasterDataPack({
+      'master-data/attribute-definitions.json': {
+        attributes: [{ ...itemAttribute, code: 'attr_b' }],
+      },
+      'master-data/item-classes.json': itemClasses,
+    });
+    assertProblem(['master-data/item-classes.json', '"class_a"', '"attr_a"']);
+  });
+
+  it('#1454 TC3 names both files when item and stock attributes share a code', () => {
+    freshMasterDataPack({
+      'inventory/attribute-definitions.json': { attributes: [stockAttribute] },
+      'master-data/attribute-definitions.json': itemAttributes,
+    });
+    assertProblem([
+      'master-data/attribute-definitions.json',
+      'inventory/attribute-definitions.json',
+      '"attr_a"',
+    ]);
+  });
+
+  it('#1454 TC4 accepts item and stock attributes with different codes', () => {
+    freshMasterDataPack({
+      'inventory/attribute-definitions.json': { attributes: [{ ...stockAttribute, code: 'attr_b' }] },
+      'master-data/attribute-definitions.json': itemAttributes,
+    });
+    assert.deepEqual(problems(), []);
+  });
+
+  it('#1454 TC5 names every required attribute when the pack defines none', () => {
+    freshMasterDataPack({
+      'master-data/item-classes.json': {
+        classes: [{ ...itemClasses.classes[0], requiredAttributes: ['attr_a', 'attr_b'] }],
+      },
+    });
+    assertProblem(['master-data/item-classes.json', '"attr_a"']);
+    assertProblem(['master-data/item-classes.json', '"attr_b"']);
+  });
+
+  it('#1454 TC5 reports only the attribute file when that file is not valid', () => {
+    freshMasterDataPack({
+      'master-data/attribute-definitions.json': { attributes: [{ ...itemAttribute, code: 'Bad' }] },
+      'master-data/item-classes.json': itemClasses,
+    });
+    assert.ok(problems().every((problem) => !problem.includes('requires')));
+    assertProblem(['master-data/attribute-definitions.json', 'attributes.0.code']);
   });
 });
