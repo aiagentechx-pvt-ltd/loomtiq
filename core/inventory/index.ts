@@ -196,6 +196,7 @@ export {
   readMaterialRequestInTransaction,
   readMaterialRequests,
   readRequestReservations,
+  readRequestReservationsInTransaction,
 } from './application/read-material-requests';
 export {
   readStockCountReview,
