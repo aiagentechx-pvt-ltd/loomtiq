@@ -85,6 +85,20 @@ async function voidElsewhere(api: MemoryInspectionApi): Promise<string> {
   return inspectionUnitId;
 }
 
+/** The screen after the server recorded a length of 12.5 and its answer never came. */
+async function recordedWithLostAnswer() {
+  const api = await startedApi();
+  const applyRecord = api.recordResult.bind(api);
+  const recordResult = vi.spyOn(api, 'recordResult').mockImplementationOnce(async (command) => {
+    await applyRecord(command);
+    throw new Error('offline');
+  });
+  renderScreen(api);
+  await save('Length', '12.5');
+  await screen.findByRole('button', { name: 'Void Length' });
+  return { api, recordResult };
+}
+
 describe('characteristic capture screen', () => {
   it("#1418 TC1 shows a row per characteristic of each unit, in the characteristic's own unit", async () => {
     renderScreen(await startedApi());
@@ -205,15 +219,7 @@ describe('characteristic capture screen', () => {
   });
 
   it('#1418 TC4 empties the row and records anew after the answer of the first save was lost', async () => {
-    const api = await startedApi();
-    const applyRecord = api.recordResult.bind(api);
-    const recordResult = vi.spyOn(api, 'recordResult').mockImplementationOnce(async (command) => {
-      await applyRecord(command);
-      throw new Error('offline');
-    });
-    renderScreen(api);
-    await save('Length', '12.5');
-    await screen.findByRole('button', { name: 'Void Length' });
+    const { recordResult } = await recordedWithLostAnswer();
     expect(screen.queryByText(/^Not saved\./)).not.toBeInTheDocument();
     await voidLength();
     await screen.findByRole('button', { name: 'Save Length' });
@@ -242,15 +248,7 @@ describe('characteristic capture screen', () => {
   });
 
   it('#1418 records anew when someone else voided the reading whose answer was lost', async () => {
-    const api = await startedApi();
-    const applyRecord = api.recordResult.bind(api);
-    const recordResult = vi.spyOn(api, 'recordResult').mockImplementationOnce(async (command) => {
-      await applyRecord(command);
-      throw new Error('offline');
-    });
-    renderScreen(api);
-    await save('Length', '12.5');
-    await screen.findByRole('button', { name: 'Void Length' });
+    const { api, recordResult } = await recordedWithLostAnswer();
     await voidElsewhere(api);
     vi.spyOn(api, 'finishUnit').mockResolvedValue({
       ok: false,
