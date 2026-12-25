@@ -61,7 +61,7 @@ export interface UnitOfInspection {
 export interface StoredUnitScore {
   readonly verdict: string;
   readonly grade: string | null;
-  readonly measures: readonly { code: string; value: string }[];
+  readonly measures: readonly { code: string; value: string; limitValue: string | null }[];
 }
 
 const inspectionToScoreColumns = {
@@ -180,6 +180,7 @@ export async function findStoredUnitScores(
       unitResultId: resultMeasure.unitResultId,
       code: resultMeasure.code,
       value: resultMeasure.value,
+      limitValue: resultMeasure.limitValue,
     })
     .from(resultMeasure)
     .where(
