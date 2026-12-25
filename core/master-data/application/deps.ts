@@ -1,6 +1,7 @@
 import type { z } from 'zod';
 import type { AuditActor } from '@loomtiq/audit';
 import { AuthError, AuthErrorCode, type PermissionCatalogue } from '@loomtiq/auth';
+import type { ItemDefinitions } from '@loomtiq/contracts';
 import { withTenantTransaction, type AppDatabase } from '@loomtiq/db';
 import type { ScopeResolver, VerifiedAuthContext } from '@loomtiq/tenancy';
 import {
@@ -46,6 +47,8 @@ export interface ItemAdminDeps extends Pick<
   'db' | 'resolver' | 'catalogue' | 'isActiveUnit' | 'listeners'
 > {
   readonly definitions: ItemDefinitionTopics;
+  /** The same definitions with their English words, for the item screens. */
+  readonly definitionsView: ItemDefinitions;
   readonly unitsByCodes: UnitsByCodes;
 }
 

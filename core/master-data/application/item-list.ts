@@ -5,6 +5,7 @@ import {
   type ItemDetail,
   type ItemListPage,
   type ItemListQuery,
+  type ItemVariantDetail,
 } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import { WriteError, WriteErrorCode, writeErrorMessage } from '@loomtiq/write';
@@ -22,7 +23,7 @@ import {
   type MasterDataCaller,
 } from './deps';
 import { findMissingAttributes } from './item-class';
-import { readItemDetails } from './lookups';
+import { readItemDetails, readVariantDetails } from './lookups';
 import { toItemData } from './map';
 
 const VIEW = permissionKey(itemView);
@@ -45,6 +46,15 @@ export async function readItemList(reader: ItemReader, query: unknown): Promise<
       counts: await countItemsByStatus(tx, filter),
     });
   });
+}
+
+/** Every variant of the item, active or not. The item must exist: an empty list means it has none. */
+export async function readItemVariants(
+  reader: ItemReader,
+  itemId: string,
+): Promise<ItemVariantDetail[]> {
+  await readItemDetail(reader, itemId);
+  return readInTenant(reader, (tx) => readVariantDetails(tx, [itemId], reader.definitions));
 }
 
 export async function readItemDetail(reader: ItemReader, id: string): Promise<ItemDetail> {

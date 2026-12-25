@@ -42,6 +42,12 @@ interface VariantWithValues extends ItemVariantRecord {
   readonly attributes: readonly AttributeValue[];
 }
 
+interface VariantToUpdate {
+  readonly id: string;
+  /** When given, the variant must belong to this item. */
+  readonly itemId?: string;
+}
+
 export async function createItemVariant(
   deps: MasterDataWriteDeps,
   body: unknown,
@@ -51,13 +57,31 @@ export async function createItemVariant(
   return { ['data']: itemVariantSchema.parse(result['data']) };
 }
 
-export async function updateItemVariant(
+export function updateItemVariant(
   deps: MasterDataWriteDeps,
   id: string,
   body: unknown,
 ): Promise<Record<'data', ItemVariantData>> {
+  return saveVariantUpdate(deps, { id }, body);
+}
+
+/** As `updateItemVariant`, but a variant of another item is not found. */
+export function updateVariantOfItem(
+  deps: MasterDataWriteDeps,
+  variant: { id: string; itemId: string },
+  body: unknown,
+): Promise<Record<'data', ItemVariantData>> {
+  return saveVariantUpdate(deps, variant, body);
+}
+
+async function saveVariantUpdate(
+  deps: MasterDataWriteDeps,
+  variant: VariantToUpdate,
+  body: unknown,
+): Promise<Record<'data', ItemVariantData>> {
   assertCorporate(deps.auth, EDIT);
-  const result = await executeWrite(await writeCaller(deps), updateVariantCommand(deps, id), body);
+  const command = updateVariantCommand(deps, variant);
+  const result = await executeWrite(await writeCaller(deps), command, body);
   return { ['data']: itemVariantSchema.parse(result['data']) };
 }
 
@@ -96,7 +120,7 @@ function createVariantCommand(
 
 function updateVariantCommand(
   deps: MasterDataWriteDeps,
-  id: string,
+  { id, itemId }: VariantToUpdate,
 ): WriteCommand<UpdateItemVariantInput, VariantWithValues> {
   return {
     module: 'master-data',
@@ -104,7 +128,11 @@ function updateVariantCommand(
     permission: { kind: 'catalogue', key: EDIT },
     schema: updateItemVariantSchema,
     expectedVersion: (input) => input.version,
-    load: (tx) => (UUID.test(id) ? findVariantWithValues(tx, id) : Promise.resolve(null)),
+    load: async (tx) => {
+      const found = UUID.test(id) ? await findVariantWithValues(tx, id) : null;
+      const isOfAnotherItem = itemId !== undefined && found?.itemId !== itemId;
+      return isOfAnotherItem ? null : found;
+    },
     write: (session) => writeVariantUpdate(deps, session),
     auditedRows: ({ input, existing }, record) => [
       {

@@ -1,6 +1,7 @@
 import { Module, type DynamicModule } from '@nestjs/common';
 import type { ItemAdminDeps } from '../application/deps';
 import { ItemController } from './item.controller';
+import { ItemDefinitionsController } from './item-definitions.controller';
 import { MasterDataController } from './master-data.controller';
 import { ITEM_ADMIN_DEPS } from './tokens';
 
@@ -12,7 +13,7 @@ export class MasterDataModule {
   static register(deps: ItemAdminDeps): DynamicModule {
     return {
       module: MasterDataModule,
-      controllers: [ItemController],
+      controllers: [ItemController, ItemDefinitionsController],
       providers: [{ provide: ITEM_ADMIN_DEPS, useValue: deps }],
     };
   }
