@@ -1,10 +1,11 @@
 import type { PlaceZonesPack } from '@loomtiq/inventory';
-import { DEFAULT_APPAREL_PACK_ROOT, englishText, readEnglishMessages } from './pack-source';
+import { DEFAULT_EDITION } from './edition';
+import { englishText, readEnglishMessages } from './pack-source';
 
 /** Each zone's name in English by zone key; a zone with no word in the pack stops the start. */
 export function loadPlaceZoneLabels(
   zones: PlaceZonesPack,
-  packRoot: string = DEFAULT_APPAREL_PACK_ROOT,
+  packRoot: string = DEFAULT_EDITION.industry.root,
 ): Readonly<Record<string, string>> {
   const messages = readEnglishMessages(packRoot);
   return Object.fromEntries(

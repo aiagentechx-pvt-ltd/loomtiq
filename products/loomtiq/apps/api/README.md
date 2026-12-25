@@ -80,7 +80,7 @@ A proxy in front of the API must accept 2 MB as well, or it refuses the command 
 
 ## Label printing
 
-`src/modules/labelling-ports.ts` gives `@loomtiq/labelling` its ports: label subjects from inventory (`describeHandlingUnits`, `readLocationsByIds`) and purchasing (`readDeclaredPackageSubjects`), the guarded sender of `@loomtiq/print`, new pallet codes from the company's `pallet` number series (`allocateBlock`), and the pack's label layouts and reprint reasons (`packs/industry/apparel/labelling`). `AppModuleOptions.printerSender` lets a test pass a fake sender.
+`src/modules/labelling-ports.ts` gives `@loomtiq/labelling` its ports: label subjects from inventory (`describeHandlingUnits`, `readLocationsByIds`) and purchasing (`readDeclaredPackageSubjects`), the guarded sender of `@loomtiq/print`, new pallet codes from the company's `pallet` number series (`allocateBlock`), and the label layouts and reprint reasons of the edition's pack (`labelling/`). The edition is `AppModuleOptions.edition`; left out, it is apparel ([ADR-0035](../../../../design/decisions/0035-editions-by-configuration.md)). `AppModuleOptions.printerSender` lets a test pass a fake sender.
 
 **Deployment precondition (ADR-0033 D1, D9, Q1):** the API must have a network route to each printer's TCP port 9100, on the premises or by a site VPN, and `PRINT_ALLOWED_NETWORKS` must list the printers' ranges. Without a route a print answers `printer_unreachable`; a relay is a separate decision and is not built. The company needs a number series with document type `pallet` (the demo seed makes `PAL-{seq:6}`); without it new pallet labels refuse with `series_not_found`.
 
