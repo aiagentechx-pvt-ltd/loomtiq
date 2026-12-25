@@ -5,6 +5,7 @@ import {
   openingBalanceCommand,
   productionReportCommand,
   readLotInputs,
+  reverseDocumentMovementCommand,
   setTrackingDimensionsCommand,
 } from '../../index';
 import { homeTenant, tenantBranchUser } from './branch-fixture';
@@ -103,6 +104,16 @@ async function report(input: {
     },
   );
   return posted;
+}
+
+async function reverse(movementId: string) {
+  await runCommand(reverseDocumentMovementCommand({ branchId: branchId(), ports: unitPorts }), {
+    commandId: uuidv7(),
+    businessDate: DAY,
+    movementId,
+    sourceDocument: ORDER,
+    reasonCode: 'wrong_lot',
+  });
 }
 
 async function inputsOf(lotCode: string, reader = readerOf()): Promise<LotInputs> {
@@ -229,6 +240,42 @@ describe('lot inputs', () => {
       'by_report BULK-1',
       'by_source_document R-1',
     ]);
+  });
+
+  describe('after a report was reversed', () => {
+    async function rawLots(...lotCodes: string[]) {
+      const itemId = await lotItem();
+      return stockOnFloor(lotCodes.map((lotCode) => ({ itemId, lotCode })));
+    }
+
+    it('#1640 TC1 lists nothing for a lot whose only report was reversed', async () => {
+      const consumedKeys = await rawLots('R-1');
+      const produced = [{ itemId: await lotItem(), lotCode: 'B-1' }];
+      const { movementId } = await report({ consumedKeys, produced });
+      await reverse(movementId);
+
+      expect(levelsAndLots(await inputsOf('B-1'))).toEqual([]);
+    });
+
+    it('#1640 TC2 lists only the inputs of the report that still stands', async () => {
+      const [wrongKey = '', rightKey = ''] = await rawLots('R-1', 'R-2');
+      const produced = [{ itemId: await lotItem(), lotCode: 'B-1' }];
+      const { movementId } = await report({ consumedKeys: [wrongKey], produced });
+      await report({ consumedKeys: [rightKey], produced });
+      await reverse(movementId);
+
+      expect(levelsAndLots(await inputsOf('B-1'))).toEqual(['by_report R-2']);
+    });
+
+    it('#1640 TC3 leaves out a reversed report of the same source document', async () => {
+      const [ownKey = '', otherKey = ''] = await rawLots('R-1', 'R-2');
+      const produced = [{ itemId: await lotItem(), lotCode: 'B-1' }];
+      await report({ consumedKeys: [ownKey], produced });
+      const { movementId } = await report({ consumedKeys: [otherKey] });
+      await reverse(movementId);
+
+      expect(levelsAndLots(await inputsOf('B-1'))).toEqual(['by_report R-1']);
+    });
   });
 
   it('#1425 TC3 a lot that no report made has no inputs, also after a report consumed it', async () => {
