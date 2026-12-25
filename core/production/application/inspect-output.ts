@@ -25,7 +25,7 @@ interface LineToInspect {
   readonly lotCode: string | null;
 }
 
-/** The same after the posting. */
+/** An output line that was posted on hold. It has a lot, because one without is refused before the posting. */
 export interface HeldLine {
   readonly field: string;
   readonly output: OrderOutputRow;
@@ -51,7 +51,7 @@ export async function assertCanBeInspected(
   if (withoutLot !== undefined) {
     refuseField(
       withoutLot.lotField,
-      'Output that is inspected is inspected as a lot, and this has none.',
+      'This output must be inspected first, and an inspection is of a lot. Name its lot, or have the item tracked by lot.',
     );
   }
   const placeIds = [...new Set(lines.map(({ toLocationId }) => storedId(toLocationId)))];
