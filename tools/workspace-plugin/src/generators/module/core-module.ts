@@ -1,4 +1,4 @@
-import { joinPathFragments, names, offsetFromRoot, type Tree } from '@nx/devkit';
+import { joinPathFragments, names, offsetFromRoot, type Tree, updateJson } from '@nx/devkit';
 import type { ModuleLocation } from './generator';
 
 export const MODULE_PATTERN = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
@@ -68,6 +68,25 @@ export function writeCoreUiProject(tree: Tree, location: ModuleLocation): void {
       2,
     ),
   );
+}
+
+type TypeScriptPaths = Record<string, string[]>;
+
+export function updateTypeScriptPaths(tree: Tree, change: (paths: TypeScriptPaths) => void): void {
+  updateJson(
+    tree,
+    'tsconfig.base.json',
+    (json: { compilerOptions?: { paths?: TypeScriptPaths } }) => {
+      json.compilerOptions ??= {};
+      json.compilerOptions.paths ??= {};
+      change(json.compilerOptions.paths);
+      return json;
+    },
+  );
+}
+
+export function registerWebUiPath(paths: TypeScriptPaths, location: ModuleLocation): void {
+  paths[`${location.importPath}/ui`] = [joinPathFragments(location.directory, 'ui/index.ts')];
 }
 
 /** A core module's web UI has its own `ui/tsconfig.json`, so the server project leaves all of `ui/` out. */
