@@ -1,29 +1,34 @@
-import {
-  attributeValueSchema,
-  type AttributeInput,
-  type AttributeValue,
-  type CreateItemInput,
-  type ItemDefinitions,
-  type ItemDetail,
-  type ItemListPage,
-  type UpdateItemInput,
+import type {
+  CreateItemInput,
+  CreateItemVariantInput,
+  ItemDefinitions,
+  ItemDetail,
+  ItemListPage,
+  ItemVariantDetail,
+  UpdateItemInput,
+  UpdateItemVariantInput,
 } from '@loomtiq/contracts';
-import { WriteErrorCode, type WriteFailureBody } from '@loomtiq/write/envelope';
-import type { ItemApi, ItemListRequest, ItemWriteResult } from './item-api';
-import { attributeField } from './item-draft';
+import type { ItemApi, ItemListRequest, WriteResult } from './item-api';
 import { SAMPLE_USER } from './item-sample';
+import { MemoryVariants } from './memory-variants';
+import { lateSave, missingRefusal, withSent } from './memory-writes';
 
 const FIRST_VERSION = 1;
 
 /** Items kept in memory, for stories and screen tests. */
 export class MemoryItemApi implements ItemApi {
   private items: readonly ItemDetail[];
+  private readonly itemVariants: MemoryVariants;
+  private readonly owner: { definitions: ItemDefinitions; from: 'item' };
 
   constructor(
     items: readonly ItemDetail[],
     private readonly itemDefinitions: ItemDefinitions,
+    variants: readonly ItemVariantDetail[] = [],
   ) {
     this.items = items;
+    this.itemVariants = new MemoryVariants(variants, itemDefinitions);
+    this.owner = { definitions: itemDefinitions, from: 'item' };
   }
 
   definitions(): Promise<ItemDefinitions> {
@@ -58,7 +63,7 @@ export class MemoryItemApi implements ItemApi {
     itemClass = null,
     attributes = [],
     ...input
-  }: CreateItemInput): Promise<ItemWriteResult> {
+  }: CreateItemInput): Promise<WriteResult<ItemDetail>> {
     const now = new Date().toISOString();
     return this.save({
       ...input,
@@ -70,20 +75,17 @@ export class MemoryItemApi implements ItemApi {
       createdBy: SAMPLE_USER,
       updatedAt: now,
       updatedBy: SAMPLE_USER,
-      attributes: this.withSent([], attributes),
+      attributes: withSent([], attributes, this.owner),
     });
   }
 
-  async update(
+  update(
     itemId: string,
     { attributes = [], ...input }: UpdateItemInput,
-  ): Promise<ItemWriteResult> {
-    const stored = await this.get(itemId);
-    if (!stored) {
-      throw new Error(`There is no item ${itemId}.`);
-    }
+  ): Promise<WriteResult<ItemDetail>> {
+    const stored = this.itemOf(itemId);
     if (stored.version !== input.version) {
-      return { ok: false, failure: lateSave(stored) };
+      return Promise.resolve({ ok: false, failure: lateSave(stored) });
     }
     const { itemClass = stored.itemClass } = input;
     const changed = {
@@ -91,7 +93,7 @@ export class MemoryItemApi implements ItemApi {
       ...input,
       itemClass,
       version: stored.version + 1,
-      attributes: this.withSent(stored.attributes, attributes),
+      attributes: withSent(stored.attributes, attributes, this.owner),
     };
     // As on the server: an incomplete item can still be renamed or deactivated.
     return itemClass === stored.itemClass && attributes.length === 0
@@ -99,17 +101,41 @@ export class MemoryItemApi implements ItemApi {
       : this.save(changed);
   }
 
-  private save(item: ItemDetail): Promise<ItemWriteResult> {
+  async variants(itemId: string): Promise<ItemVariantDetail[]> {
+    const item = await this.get(itemId);
+    return item ? this.itemVariants.of(item) : [];
+  }
+
+  createVariant(input: CreateItemVariantInput): Promise<WriteResult<ItemVariantDetail>> {
+    return Promise.resolve(this.itemVariants.create(this.itemOf(input.itemId), input));
+  }
+
+  updateVariant(
+    { itemId, variantId }: { itemId: string; variantId: string },
+    input: UpdateItemVariantInput,
+  ): Promise<WriteResult<ItemVariantDetail>> {
+    return Promise.resolve(this.itemVariants.update(this.itemOf(itemId), variantId, input));
+  }
+
+  private itemOf(itemId: string): ItemDetail {
+    const item = this.items.find(({ id }) => id === itemId);
+    if (!item) {
+      throw new Error(`There is no item ${itemId}.`);
+    }
+    return item;
+  }
+
+  private save(item: ItemDetail): Promise<WriteResult<ItemDetail>> {
     const missing = this.missingOf(item);
     if (missing.length > 0) {
-      return Promise.resolve({ ok: false, failure: incomplete(item, missing) });
+      return Promise.resolve({ ok: false, failure: missingRefusal(item.itemClass, missing) });
     }
     return this.store(item);
   }
 
-  private store(item: ItemDetail): Promise<ItemWriteResult> {
+  private store(item: ItemDetail): Promise<WriteResult<ItemDetail>> {
     this.items = [...this.items.filter(({ id }) => id !== item.id), item];
-    return Promise.resolve({ ok: true, item });
+    return Promise.resolve({ ok: true, record: item });
   }
 
   private missingOf({ itemClass, attributes }: ItemDetail): string[] {
@@ -117,53 +143,6 @@ export class MemoryItemApi implements ItemApi {
       this.itemDefinitions.classes.find(({ code }) => code === itemClass)?.required ?? [];
     return required.filter((code) => !attributes.some((attribute) => attribute.code === code));
   }
-
-  private withSent(
-    stored: readonly AttributeValue[],
-    sent: readonly AttributeInput[],
-  ): AttributeValue[] {
-    const kept = stored.filter(({ code }) => !sent.some((input) => input.code === code));
-    return [...kept, ...sent.flatMap((input) => this.storedValue(input))];
-  }
-
-  private storedValue({ code, value, unit }: AttributeInput): AttributeValue[] {
-    const definition = this.itemDefinitions.attributes.find((attribute) => attribute.code === code);
-    return definition && value !== null
-      ? [
-          attributeValueSchema.parse({
-            code,
-            from: 'item',
-            valueType: definition.valueType,
-            value,
-            unit,
-          }),
-        ]
-      : [];
-  }
-}
-
-function lateSave(stored: ItemDetail): WriteFailureBody {
-  return {
-    code: WriteErrorCode.conflict,
-    message: 'Someone else saved this item first.',
-    conflict: {
-      version: stored.version,
-      changedBy: { type: 'user', displayName: 'Sample user' },
-      changedAt: stored.updatedAt,
-      server: stored,
-    },
-  };
-}
-
-function incomplete({ itemClass }: ItemDetail, missing: readonly string[]): WriteFailureBody {
-  return {
-    code: WriteErrorCode.invalid,
-    message: 'The request is not valid.',
-    fields: missing.map((code) => ({
-      field: attributeField(code),
-      message: `Class "${String(itemClass)}" requires attribute "${code}".`,
-    })),
-  };
 }
 
 function matches(item: ItemDetail, { search, itemClass }: ItemListRequest): boolean {

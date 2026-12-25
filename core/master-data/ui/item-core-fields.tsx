@@ -6,10 +6,9 @@ import {
   ReadOnlyField,
   SwitchField,
   TextField,
-  textOrDash,
 } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
-import type { ItemDraft } from './item-draft';
+import { unitWords, type ItemDraft } from './item-draft';
 import type { ItemUnit } from './item-list';
 
 /** A class code starts with a letter or a digit, so this is none. */
@@ -133,10 +132,13 @@ function MeasureFields({ draft, units, readOnly, errors, onChange }: ItemCoreFie
 
 function LockedMeasureFields({ draft, units }: ItemCoreFieldsProps) {
   const t = useMessages();
-  const unit = units.find(({ id }) => id === draft.baseUnitId);
   return (
     <>
-      <ReadOnlyField locked labelKey="item.field.baseUnit" value={textOrDash(unit?.code)} />
+      <ReadOnlyField
+        locked
+        labelKey="item.field.baseUnit"
+        value={unitWords(units, draft.baseUnitId)}
+      />
       <ReadOnlyField locked labelKey="item.field.baseDecimals" value={String(draft.baseDecimals)} />
       <ReadOnlyField
         locked

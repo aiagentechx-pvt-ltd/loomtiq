@@ -1,4 +1,4 @@
-import type { ItemDefinitions, ItemDetail } from '@loomtiq/contracts';
+import type { ItemDefinitions, ItemDetail, ItemVariantDetail } from '@loomtiq/contracts';
 import type { ItemUnit } from './item-list';
 
 const UNIT_KG = '0199b2a0-7c31-7abc-8def-000000000901';
@@ -10,6 +10,7 @@ export const sampleDefinitions: ItemDefinitions = {
   classes: [
     { code: 'class_a', label: 'Class A', required: ['attr_text', 'attr_decimal'] },
     { code: 'class_b', label: 'Class B', required: [] },
+    { code: 'class_c', label: 'Class C', required: ['attr_variant', 'attr_choice'] },
   ],
   attributes: [
     {
@@ -39,7 +40,7 @@ export const sampleDefinitions: ItemDefinitions = {
     {
       code: 'attr_choice',
       label: 'Choice attribute',
-      appliesTo: ['item'],
+      appliesTo: ['item', 'variant'],
       valueType: 'enumerated',
       unit: null,
       allowedValues: [
@@ -92,3 +93,26 @@ export const sampleItems: readonly ItemDetail[] = [
   sampleItem(3),
   sampleItem(4, { active: false }),
 ];
+
+export function sampleVariant(
+  number: number,
+  changes: Partial<ItemVariantDetail> = {},
+): ItemVariantDetail {
+  const { createdAt, createdBy, updatedAt, updatedBy } = sampleItem(number);
+  return {
+    id: `0199b2a0-7c31-7abc-8def-0000000008${String(number).padStart(2, '0')}`,
+    itemId: sampleItem(1).id,
+    code: `V-${String(number)}`,
+    label: `Variant ${String(number)}`,
+    sku: null,
+    gtin: null,
+    active: true,
+    version: 1,
+    createdAt,
+    createdBy,
+    updatedAt,
+    updatedBy,
+    attributes: [],
+    ...changes,
+  };
+}

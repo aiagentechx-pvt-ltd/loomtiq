@@ -1,27 +1,25 @@
 import { useCallback } from 'react';
-import type { ItemDefinitions, ItemDetail } from '@loomtiq/contracts';
+import type { ItemData, ItemDefinitions, ItemDetail } from '@loomtiq/contracts';
 import {
   EntityPage,
   ErrorState,
-  FormSection,
   InlineAlert,
   LoadingState,
   UnsavedChangesGuard,
   useLoaded,
 } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
-import { AttributeFields } from './attribute-fields';
+import { attributesOf, requiredOf } from './attribute-draft';
 import type { ItemApi } from './item-api';
-import { ItemConflictView } from './item-conflict';
 import { ItemCoreFields } from './item-core-fields';
-import { itemAttributes, requiredAttributes } from './item-draft';
-import { itemFields } from './item-field-labels';
+import { draftOfItem, itemFormFields, newItemDraft, type ItemDraft } from './item-draft';
 import type { ItemUnit } from './item-list';
-import type { ItemFormErrors } from './item-refusal';
+import { AttributeSection, ConflictOrFields, FormIntro } from './record-form-parts';
+import { sendItem } from './send-item';
 import { useFormExit, type FormExitProps } from './use-form-exit';
-import { useItemForm } from './use-item-form';
+import { useRecordForm } from './use-record-form';
 
-export interface ItemFormProps extends FormExitProps {
+export interface ItemFormProps extends FormExitProps<ItemData> {
   api: ItemApi;
   /** Null for a new item. */
   itemId: string | null;
@@ -64,9 +62,23 @@ type LoadedItemFormProps = ItemFormProps & {
 
 function LoadedItemForm({ definitions, item, ...props }: LoadedItemFormProps) {
   const t = useMessages();
-  const form = useItemForm(props.api, { definitions, item });
+  const { api, units } = props;
+  const fields = itemFormFields(definitions, units);
+  const form = useRecordForm<ItemData, ItemDraft>({
+    start: {
+      record: item,
+      draft: item ? draftOfItem(item, definitions) : newItemDraft(definitions),
+    },
+    fields,
+    attributes: attributesOf(definitions, 'item'),
+    send: (draft, change) => sendItem(api, draft, change),
+    readLatest: async ({ id }) => {
+      const latest = await api.get(id);
+      return latest && { record: latest, draft: draftOfItem(latest, definitions) };
+    },
+  });
   const exit = useFormExit(form, props);
-  const readOnly = form.item === null ? !props.canSave : !props.canEdit;
+  const readOnly = form.record === null ? !props.canSave : !props.canEdit;
   return (
     <>
       <EntityPage
@@ -75,17 +87,14 @@ function LoadedItemForm({ definitions, item, ...props }: LoadedItemFormProps) {
         onSave={() => void exit.save()}
         onCancel={exit.cancel}
       >
-        <ItemFields
-          definitions={definitions}
-          form={form}
-          units={props.units}
-          readOnly={readOnly}
-          onSave={() => void exit.save()}
-        />
+        <ConflictOrFields form={form} fields={fields} onSave={() => void exit.save()}>
+          <FormIntro errors={form.errors} fields={fields} readOnly={readOnly} />
+          <ItemFields form={form} definitions={definitions} units={units} readOnly={readOnly} />
+        </ConflictOrFields>
       </EntityPage>
       <UnsavedChangesGuard
         open={exit.isAsking}
-        record={form.item?.code ?? t('item.new')}
+        record={form.record?.code ?? t('item.new')}
         onStay={exit.stay}
         onDiscard={exit.discard}
         onSave={() => void exit.save()}
@@ -95,39 +104,18 @@ function LoadedItemForm({ definitions, item, ...props }: LoadedItemFormProps) {
 }
 
 interface ItemFieldsProps {
+  form: ReturnType<typeof useRecordForm<ItemData, ItemDraft>>;
   definitions: ItemDefinitions;
-  form: ReturnType<typeof useItemForm>;
   units: readonly ItemUnit[];
   readOnly: boolean;
 }
 
-/** The fields, with the user's own values beside them after a version conflict. */
-function ItemFields({ onSave, ...fields }: ItemFieldsProps & { onSave: () => void }) {
-  const { definitions, form } = fields;
-  const { conflict } = form;
-  if (!conflict) {
-    return <EditableFields {...fields} />;
-  }
-  return (
-    <ItemConflictView
-      definitions={definitions}
-      conflict={conflict}
-      onReapply={(names) => {
-        form.reapply(conflict.yours, names);
-      }}
-      onSave={onSave}
-    >
-      <EditableFields {...fields} />
-    </ItemConflictView>
-  );
-}
-
-function EditableFields({ definitions, form, units, readOnly }: ItemFieldsProps) {
+function ItemFields({ form, definitions, units, readOnly }: ItemFieldsProps) {
   const t = useMessages();
-  const { draft, errors } = form;
-  const attributes = itemAttributes(definitions);
-  const required = requiredAttributes(definitions, draft);
-  const isNew = form.item === null;
+  const { draft } = form;
+  const attributes = attributesOf(definitions, 'item');
+  const required = requiredOf(attributes, definitions, draft.itemClass);
+  const isNew = form.record === null;
   // Values on a saved item's variants can also satisfy the class, and this form does not know them.
   const missing = required.filter(
     ({ code, appliesTo }) =>
@@ -135,16 +123,13 @@ function EditableFields({ definitions, form, units, readOnly }: ItemFieldsProps)
   );
   return (
     <>
-      <ErrorSummary errors={errors} definitions={definitions} />
-      <p className="lq-form-legend">{t('form.required.legend')}</p>
-      {readOnly ? <p className="lq-form-legend">{t('form.readOnly')}</p> : null}
       <ItemCoreFields
         draft={draft}
         classes={definitions.classes}
         units={units}
         isNew={isNew}
         readOnly={readOnly}
-        errors={errors.byField}
+        errors={form.errors.byField}
         onChange={form.change}
       />
       {missing.length === 0 ? null : (
@@ -155,41 +140,12 @@ function EditableFields({ definitions, form, units, readOnly }: ItemFieldsProps)
           })}
         />
       )}
-      {attributes.length === 0 ? null : (
-        <FormSection titleKey="item.attributes.title">
-          <AttributeFields
-            definitions={attributes}
-            texts={draft.attributes}
-            requiredCodes={required.map(({ code }) => code)}
-            errors={errors.byField}
-            readOnly={readOnly}
-            onChange={form.changeAttribute}
-          />
-        </FormSection>
-      )}
+      <AttributeSection
+        form={form}
+        attributes={attributes}
+        required={required}
+        readOnly={readOnly}
+      />
     </>
-  );
-}
-
-interface ErrorSummaryProps {
-  errors: ItemFormErrors;
-  definitions: ItemDefinitions;
-}
-
-function ErrorSummary({ errors: { byField, others }, definitions }: ErrorSummaryProps) {
-  const t = useMessages();
-  const refused = itemFields(definitions).filter(({ name }) => byField[name]);
-  return refused.length + others.length === 0 ? null : (
-    <div className="lq-form-summary" role="alert">
-      {refused.length === 0 ? null : <p>{t('form.validation.summary')}</p>}
-      <ul>
-        {[...new Set(others)].map((message) => (
-          <li key={message}>{message}</li>
-        ))}
-        {refused.map(({ name, label }) => (
-          <li key={name}>{`${label}: ${byField[name] ?? ''}`}</li>
-        ))}
-      </ul>
-    </div>
   );
 }

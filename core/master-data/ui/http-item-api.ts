@@ -3,9 +3,12 @@ import {
   itemDetailSchema,
   itemListPageSchema,
   itemSchema,
+  itemVariantDetailSchema,
+  itemVariantSchema,
 } from '@loomtiq/contracts';
 import { readCommandRefusal, readWriteSuccessData, withPathId } from '@loomtiq/write/envelope';
-import type { ItemApi, ItemListRequest, ItemWriteResult } from './item-api';
+import { z, type ZodType } from 'zod';
+import type { ItemApi, ItemListRequest, WriteResult } from './item-api';
 
 const ITEMS = '/master-data/items';
 const ITEM = `${ITEMS}/{id}`;
@@ -18,11 +21,10 @@ export function httpItemApi(fetchImpl: typeof fetch = fetch): ItemApi {
     return successData(path, await fetchImpl(path, { credentials: 'same-origin' }));
   }
 
-  async function send(
-    method: 'POST' | 'PATCH',
-    path: string,
+  async function send<Saved>(
+    { method, path, schema }: { method: 'POST' | 'PATCH'; path: string; schema: ZodType<Saved> },
     input: object,
-  ): Promise<ItemWriteResult> {
+  ): Promise<WriteResult<Saved>> {
     const response = await fetchImpl(path, {
       method,
       credentials: 'same-origin',
@@ -32,8 +34,7 @@ export function httpItemApi(fetchImpl: typeof fetch = fetch): ItemApi {
     if (!response.ok) {
       return { ok: false, failure: await readCommandRefusal(response) };
     }
-    const item = itemSchema.parse(await readWriteSuccessData(response));
-    return { ok: true, item };
+    return { ok: true, record: schema.parse(await readWriteSuccessData(response)) };
   }
 
   return {
@@ -51,8 +52,18 @@ export function httpItemApi(fetchImpl: typeof fetch = fetch): ItemApi {
       }
       return itemDetailSchema.parse(await successData(path, response));
     },
-    create: (input) => send('POST', ITEMS, input),
-    update: (itemId, input) => send('PATCH', itemPath(itemId), input),
+    create: (input) => send({ method: 'POST', path: ITEMS, schema: itemSchema }, input),
+    update: (itemId, input) =>
+      send({ method: 'PATCH', path: itemPath(itemId), schema: itemSchema }, input),
+    async variants(itemId) {
+      return z.array(itemVariantDetailSchema).parse(await read(variantsPath(itemId)));
+    },
+    createVariant: (input) =>
+      send({ method: 'POST', path: variantsPath(input.itemId), schema: itemVariantSchema }, input),
+    updateVariant({ itemId, variantId }, input) {
+      const path = `${variantsPath(itemId)}/${encodeURIComponent(variantId)}`;
+      return send({ method: 'PATCH', path, schema: itemVariantSchema }, input);
+    },
   };
 }
 
@@ -65,6 +76,10 @@ async function successData(path: string, response: Response): Promise<unknown> {
 
 function itemPath(itemId: string): string {
   return withPathId(ITEM, '{id}', itemId);
+}
+
+function variantsPath(itemId: string): string {
+  return `${itemPath(itemId)}/variants`;
 }
 
 /** The server refuses an empty value, so a filter that is not set is left out. */

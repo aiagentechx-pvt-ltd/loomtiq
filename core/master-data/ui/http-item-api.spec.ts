@@ -57,7 +57,7 @@ describe('item api over HTTP', () => {
     const created = await api.create({ code, name, baseUnitId, baseDecimals, roundMode });
     await api.update(item.id, { name, active: false, version: 1 });
 
-    expect(created).toMatchObject({ ok: true, item: { code } });
+    expect(created).toMatchObject({ ok: true, record: { code } });
     expect(fetchImpl.mock.calls).toMatchObject([
       ['/master-data/items', { method: 'POST' }],
       [

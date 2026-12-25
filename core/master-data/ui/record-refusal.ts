@@ -1,14 +1,21 @@
 import type { AttributeInput } from '@loomtiq/contracts';
-import type { FieldError } from '@loomtiq/write/envelope';
-import { attributeField, isAttributeField } from './item-draft';
+import { translate } from '@loomtiq/ui/shell';
+import {
+  fieldsFromIssues,
+  WriteErrorCode,
+  type FieldError,
+  type WriteFailureBody,
+} from '@loomtiq/write/envelope';
+import type { ZodError } from 'zod';
+import { attributeField, isAttributeField } from './attribute-draft';
 
 /** Why a save was refused: messages under their fields, and the others above the form. */
-export interface ItemFormErrors {
+export interface RecordFormErrors {
   readonly byField: Readonly<Record<string, string>>;
   readonly others: readonly string[];
 }
 
-export const noErrors: ItemFormErrors = { byField: {}, others: [] };
+export const noErrors: RecordFormErrors = { byField: {}, others: [] };
 
 /** A sent value is named by its place in the list, a missing one by its code. */
 const SENT_ATTRIBUTE = /^attributes\[(\d+)\]/;
@@ -17,10 +24,14 @@ const SENT_ATTRIBUTE = /^attributes\[(\d+)\]/;
  * Puts each message at its field. The kit's `mapWriteFailure` does not know the place of a sent
  * attribute, and drops the messages of fields that are not shown.
  */
-export function itemFormErrors(
-  refusals: readonly FieldError[],
-  { sent, shownFields }: { sent: readonly AttributeInput[]; shownFields: readonly string[] },
-): ItemFormErrors {
+export function recordFormErrors(
+  { message: general, fields: refusals = [] }: WriteFailureBody,
+  { sent, fields }: { sent: readonly AttributeInput[]; fields: readonly { name: string }[] },
+): RecordFormErrors {
+  if (refusals.length === 0) {
+    return { byField: {}, others: [general] };
+  }
+  const shownFields = fields.map(({ name }) => name);
   const byField: Record<string, string> = {};
   const others: string[] = [];
   for (const { field, message } of refusals) {
@@ -40,19 +51,34 @@ function fieldNameOf(field: string, sent: readonly AttributeInput[]): string {
   return attribute ? attributeField(attribute.code) : field;
 }
 
-export function withoutFieldError(errors: ItemFormErrors, field: string): ItemFormErrors {
+export function withoutFieldError(errors: RecordFormErrors, field: string): RecordFormErrors {
   return keepFieldErrors(errors, (name) => name !== field);
 }
 
 /** Another class requires other attributes, so what was wrong with them no longer holds. */
-export function withoutClassErrors(errors: ItemFormErrors): ItemFormErrors {
+export function withoutClassErrors(errors: RecordFormErrors): RecordFormErrors {
   return keepFieldErrors(errors, (name) => name !== 'itemClass' && !isAttributeField(name));
 }
 
 function keepFieldErrors(
-  errors: ItemFormErrors,
+  errors: RecordFormErrors,
   isKept: (field: string) => boolean,
-): ItemFormErrors {
+): RecordFormErrors {
   const byField = Object.entries(errors.byField).filter(([name]) => isKept(name));
   return { ...errors, byField: Object.fromEntries(byField) };
+}
+
+interface Refused {
+  ok: false;
+  failure: WriteFailureBody;
+}
+
+/** The answer to a draft that breaks the contract, in the shape of a refusal by the server. */
+export function refusedByContract(error: ZodError): Refused {
+  return refusedFields(fieldsFromIssues(error.issues));
+}
+
+export function refusedFields(fields: FieldError[]): Refused {
+  const message = translate('form.validation.summary');
+  return { ok: false, failure: { code: WriteErrorCode.invalid, message, fields } };
 }

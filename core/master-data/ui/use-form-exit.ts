@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ItemData } from '@loomtiq/contracts';
 
-export interface FormExitProps {
+export interface FormExitProps<Saved> {
   onDirtyChange?: (dirty: boolean) => void;
-  onSaved: (item: ItemData) => void;
+  onSaved: (record: Saved) => void;
   onCancel: () => void;
   /** The user asked for another page while the form has changes. */
   leaving?: boolean;
@@ -11,27 +10,23 @@ export interface FormExitProps {
   onLeavingLeave?: () => void;
 }
 
-interface FormState {
+interface FormState<Saved> {
   readonly dirty: boolean;
   readonly saving: boolean;
-  /** The saved item, or null when it was not saved. */
-  readonly save: () => Promise<ItemData | null>;
+  /** The saved record, or null when it was not saved. */
+  readonly save: () => Promise<Saved | null>;
 }
 
 /** The ways out of the form: a save, Cancel, and the page's own links. Unsaved changes ask first. */
-export function useFormExit({ dirty, saving, save }: FormState, props: FormExitProps) {
+export function useFormExit<Saved>(
+  { dirty, saving, save }: FormState<Saved>,
+  props: FormExitProps<Saved>,
+) {
   const [isClosing, setIsClosing] = useState(false);
   // The user can leave, or ask to, while a save runs. Its answer needs the props of that moment.
   const latest = useRef(props);
   latest.current = props;
-  const hasLeft = useRef(false);
-
-  useEffect(() => {
-    hasLeft.current = false;
-    return () => {
-      hasLeft.current = true;
-    };
-  }, []);
+  const hasLeft = useHasLeft();
 
   useEffect(() => {
     latest.current.onDirtyChange?.(dirty);
@@ -68,22 +63,34 @@ export function useFormExit({ dirty, saving, save }: FormState, props: FormExitP
         props.onCancel();
       }
     },
-    /** Goes to the page the user asked for, or else to where the page shows a saved item. */
+    /** Goes to the page the user asked for, or else to where the page shows a saved record. */
     save: async () => {
       if (saving) {
         return;
       }
-      const item = await save();
+      const record = await save();
       if (hasLeft.current) {
         return;
       }
-      if (item) {
+      if (record) {
         moveOn(() => {
-          latest.current.onSaved(item);
+          latest.current.onSaved(record);
         });
       } else {
         stay();
       }
     },
   };
+}
+
+/** True once the form is gone from the page. */
+function useHasLeft() {
+  const hasLeft = useRef(false);
+  useEffect(() => {
+    hasLeft.current = false;
+    return () => {
+      hasLeft.current = true;
+    };
+  }, []);
+  return hasLeft;
 }

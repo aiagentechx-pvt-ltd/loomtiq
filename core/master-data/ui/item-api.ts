@@ -1,10 +1,14 @@
 import type {
   CreateItemInput,
+  CreateItemVariantInput,
   ItemData,
   ItemDefinitions,
   ItemDetail,
   ItemListPage,
+  ItemVariantData,
+  ItemVariantDetail,
   UpdateItemInput,
+  UpdateItemVariantInput,
 } from '@loomtiq/contracts';
 import type { WriteFailureBody } from '@loomtiq/write/envelope';
 
@@ -18,8 +22,8 @@ export interface ItemListRequest {
   pageSize: number;
 }
 
-export type ItemWriteResult =
-  { ok: true; item: ItemData } | { ok: false; failure: WriteFailureBody };
+export type WriteResult<Saved> =
+  { ok: true; record: Saved } | { ok: false; failure: WriteFailureBody };
 
 /** The item screens talk to this port. HTTP and the sample store both fit. */
 export interface ItemApi {
@@ -28,6 +32,13 @@ export interface ItemApi {
   list(request: ItemListRequest): Promise<ItemListPage>;
   /** Null when there is no such item. */
   get(itemId: string): Promise<ItemDetail | null>;
-  create(input: CreateItemInput): Promise<ItemWriteResult>;
-  update(itemId: string, input: UpdateItemInput): Promise<ItemWriteResult>;
+  create(input: CreateItemInput): Promise<WriteResult<ItemData>>;
+  update(itemId: string, input: UpdateItemInput): Promise<WriteResult<ItemData>>;
+  /** Every variant of the item, active or not. A value says whether it is the variant's own. */
+  variants(itemId: string): Promise<ItemVariantDetail[]>;
+  createVariant(input: CreateItemVariantInput): Promise<WriteResult<ItemVariantData>>;
+  updateVariant(
+    variant: { itemId: string; variantId: string },
+    input: UpdateItemVariantInput,
+  ): Promise<WriteResult<ItemVariantData>>;
 }

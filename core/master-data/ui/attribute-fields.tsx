@@ -1,14 +1,10 @@
-import type { ItemDefinitions } from '@loomtiq/contracts';
 import { LookupSelect, PlainDateField, TextField } from '@loomtiq/ui/form';
 import { Button, useMessages } from '@loomtiq/ui/shell';
-import { attributeField } from './item-draft';
-
-type AttributeDefinition = ItemDefinitions['attributes'][number];
+import { attributeField, type AttributeDefinition, type AttributeTexts } from './attribute-draft';
 
 export interface AttributeFieldsProps {
   definitions: readonly AttributeDefinition[];
-  /** Attribute code to its text. Empty text means no value. */
-  texts: Readonly<Record<string, string>>;
+  texts: AttributeTexts;
   requiredCodes: readonly string[];
   /** Field name to its message. */
   errors: Readonly<Record<string, string>>;
@@ -112,7 +108,7 @@ interface ChoiceOrNoneProps extends Omit<AttributeFieldProps, 'definition' | 'te
   name: string;
   label: string;
   value: string;
-  options: ItemDefinitions['attributes'][number]['allowedValues'];
+  options: AttributeDefinition['allowedValues'];
 }
 
 /** The kit's select cannot be emptied, so a chosen value has its own button to clear it. */
