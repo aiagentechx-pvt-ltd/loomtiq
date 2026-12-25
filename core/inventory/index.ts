@@ -221,6 +221,10 @@ export {
   readHandlingUnitCodes,
   type HandlingUnitCode,
 } from './application/read-handling-unit-codes';
+export {
+  describeDocumentMovements,
+  type DescribedMovement,
+} from './application/describe-document-movements';
 export { describeLots, type LotDescription } from './application/describe-lots';
 export { describeStockLife, type StockLife } from './application/describe-stock-life';
 export { describeStockLines, type StockLineOfKey } from './application/describe-stock-lines';
@@ -232,6 +236,7 @@ export { readItemsTrackedByLot } from './application/read-items-tracked-by-lot';
 export { readLotCodes, readStoredLotNames, readVariantCodes } from './application/read-codes';
 export { readScan } from './application/read-scan';
 export { readStock, readStockLine } from './application/read-stock';
+export { readStockKeysTakenFrom } from './application/read-stock-keys-taken-from';
 export {
   readShortStock,
   readUncoveredStock,

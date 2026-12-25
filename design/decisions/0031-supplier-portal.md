@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | **Accepted by the owner and the CTO office, 14 Dec 2026**: D1 to D9 as written, and the recommended default for every question in "Decisions on open questions" |
+| Status | **Accepted by the owner and the CTO office, 14 Dec 2026**: D1 to D9 as written, and the recommended default for every question in "Decisions on open questions"; **amended 26 Dec 2026**: a supplier sees the prices of its own order lines |
 | Builds on | [ADR-0025](0025-purchasing-and-goods-receipt.md) (D27, §6), [ADR-0008](0008-idempotent-commands.md), [ADR-0016](0016-foreign-keys-and-module-boundaries.md), [ADR-0020](0020-menu-model.md), [ADR-0022](0022-branch-step-in-the-product.md), technical plan D30 |
 | Changes | Technical plan D30 ("no portal") for the supplier portal only. A customer portal still needs its own ADR |
 
@@ -244,3 +244,12 @@ Each question has a recommended default. On 14 Dec 2026 the CTO office accepted 
 | Q19 | Purchasing's policies call access's `access.session_party_id()`: a cross-module dependency in SQL that ADR-0016 otherwise avoids | **Accept it as the one named exception.** The access migration sorts first, and purchasing's integration tests migrate access first. The alternative, the helper in `platform/tenancy`, would move a query on access's table into platform | Accepted (default) |
 | Q20 | A session whose user has no access row reads as staff | **Keep null for an unknown user, and close the case for supplier logins** (D4): the invitation writes the row with the login, and a first sign-in never creates a row for a supplier-shaped login ID. Failing closed would need system callers marked in the session first | Accepted (default) |
 | Q21 | Which plan sells the portal | **The existing `portals` feature.** Without it, no invitation and no supplier sign-in. A purchasing-only plan keeps the buyer uploading packing lists | Accepted (default) |
+
+## Amendment, 26 Dec 2026: a supplier sees the prices of its own order lines
+
+Status: **Accepted by the owner, 26 Dec 2026.** It adds one line to D6.
+
+- **Decision.** On the page of one of its own orders, a supplier user sees the price of each order line with its currency, as the order line stores it ([ADR-0025](0025-purchasing-and-goods-receipt.md), Q3). It is read-only. A line that has no price shows none.
+- **Why it is safe.** The database already lets a supplier session read only that supplier's orders (D4), so the price it sees is one it agreed to.
+- **What stays out.** Totals, taxes, the waiting charge, and any price of another document. The upload and its template carry no price. Accepting or rejecting an order because of its price stays in "Not in this version" of D6.
+- **Consequences.** The supplier's order read gains the optional price of a line, and the order page a price column (`SUP-Home`). No table changes.

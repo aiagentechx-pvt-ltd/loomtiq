@@ -47,7 +47,10 @@ export async function readAllocationBoard(
     const last = lines[lines.length - 1];
     return allocationBoardPageSchema.parse({
       rows: lines.map((line) => {
-        const { need, allocated, waiting, coverage } = coverageOfLine(line, stock);
+        const { need, allocated, waiting, coverage } = coverageOfLine(line, {
+          stock,
+          today: businessDate,
+        });
         return {
           requestLineId: line.lineId,
           materialRequestId: line.requestId,

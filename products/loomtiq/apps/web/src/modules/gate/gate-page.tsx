@@ -5,6 +5,7 @@ import { AccessDenied } from '@loomtiq/ui/shell';
 import { GateScreen, httpGateApi, type ExpectedReceiptChoice } from '@loomtiq/gate/ui';
 import { httpPurchasingApi } from '@loomtiq/purchasing/ui';
 import { useSession } from '../../session/session';
+import { usePostingState } from '../integration/posting-state';
 import { allows, allowsScreen } from '../registry';
 import { useWeightUnits } from '../weight-units';
 
@@ -56,6 +57,7 @@ export default function GatePage() {
   const choices = useExpectedReceiptChoices();
   const { load: weightUnitsLoad, retry: retryWeightUnits } = useWeightUnits();
   const menu = session.menu;
+  const { postings, onOpenPostings } = usePostingState(menu);
 
   const loadWaiting = useCallback(
     async (expectedReceiptIds: readonly string[]) => {
@@ -98,6 +100,8 @@ export default function GatePage() {
         weightUnitsLoad.kind === 'failed' ? { onRetry: retryWeightUnits } : undefined
       }
       findGatePass={(code) => purchasing.gatePassByCode(code)}
+      postings={postings}
+      onOpenPostings={onOpenPostings}
       canRecordGateIn={allows(menu, 'gate.visit.save')}
       canRecordGateOut={allows(menu, 'gate.visit.edit')}
     />

@@ -5,41 +5,31 @@ import {
   productionOrder,
   productionOrderLine,
   productionOrderOutput,
-  productionOrderStatusEvent,
 } from '../../infra/order-schema';
 import type { ProductionPorts } from '../../index';
-import { INVENTORY_KEYS, storedRequests, TODAY, wiredToInventory } from './inventory-fixture';
+import { storedRequests, TODAY, wiredToInventory } from './inventory-fixture';
+import {
+  planner,
+  publish,
+  saveDraft,
+  storedEvents,
+  storedOrders,
+  tolerance,
+} from './order-command-fixture';
 import { asPlanner } from './order-fixture';
 import {
   ALL_KEYS,
   author,
   byQuantity,
-  colleague,
   items,
   orders,
   recipes,
   refusalOf,
   requestBy,
-  saveBody,
 } from './recipe-command-fixture';
 import { database } from './recipe-fixture';
 
 let wired: Awaited<ReturnType<typeof wiredToInventory>>;
-
-const planner = () => requestBy(author(), [...ALL_KEYS, ...INVENTORY_KEYS]);
-const tolerance = { underPercent: '1', overPercent: '1' };
-
-/** A recipe version written by one person and published by another. */
-async function publish(change: object = {}) {
-  const { data: draft } = await recipes().saveVersion(requestBy(author()), saveBody(change));
-  const { recipeId, recipeVersionId, version: expectedVersion } = draft;
-  await recipes().publishVersion(requestBy(colleague()), {
-    commandId: uuidv7(),
-    recipeVersionId,
-    expectedVersion,
-  });
-  return { recipeId, recipeVersionId };
-}
 
 /** Half a kilogram of the made item and one of the filler, for each piece. */
 const packedRecipe = (change: object = {}) => ({
@@ -56,24 +46,12 @@ const packedRecipe = (change: object = {}) => ({
 
 const tenPieces = { itemId: items.packed.id, quantity: { value: '10', unit: 'H87' } };
 
-async function saveOrder(recipeVersionId: string, change: object = {}) {
-  const { data: draft } = await orders(wired.ports).save(planner(), {
-    commandId: uuidv7(),
-    itemId: items.made.id,
-    quantity: { value: '1000', unit: 'KGM' },
-    productionPlaceId: wired.placeId,
-    neededBy: '2027-01-15',
-    recipeVersionId,
-    ...change,
-  });
-  return { commandId: uuidv7(), orderId: draft.orderId, expectedVersion: draft.version };
-}
+const saveOrder = (recipeVersionId: string, change: object = {}) =>
+  saveDraft(wired, { recipeVersionId, ...change });
 
 const release = (body: object, ports: ProductionPorts = wired.ports) =>
   orders(ports).release(planner(), body);
 
-const storedOrders = () =>
-  asPlanner((tx) => tx.select().from(productionOrder).orderBy(asc(productionOrder.id)));
 const storedLines = () =>
   asPlanner((tx) =>
     tx.select().from(productionOrderLine).orderBy(asc(productionOrderLine.lineNumber)),
@@ -81,10 +59,6 @@ const storedLines = () =>
 const storedOutputs = () =>
   asPlanner((tx) =>
     tx.select().from(productionOrderOutput).orderBy(asc(productionOrderOutput.outputNumber)),
-  );
-const storedEvents = () =>
-  asPlanner((tx) =>
-    tx.select().from(productionOrderStatusEvent).orderBy(asc(productionOrderStatusEvent.id)),
   );
 
 /** The next release still gets the first number, and nothing of the refused one is stored. */
