@@ -226,6 +226,13 @@ describe('sign-in page', () => {
     expect(highContrastFocus).toContain('outline: 3px solid Highlight');
   });
 
+  it('#1598 TC1 gives the submit button an edge in high-contrast mode', () => {
+    const highContrastRules = /@media \(forced-colors: active\) \{([\s\S]*?)\n {4}\}/.exec(
+      html,
+    )?.[1];
+    expect(highContrastRules).toContain('.submit { border: 1px solid ButtonText; }');
+  });
+
   it('stops the thread dot when motion is reduced', () => {
     expect(html).toContain('prefers-reduced-motion: reduce');
     expect(html).toContain('.thread-dot { left: 38%; animation: none; }');
