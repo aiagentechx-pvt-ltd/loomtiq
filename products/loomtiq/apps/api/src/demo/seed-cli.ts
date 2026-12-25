@@ -3,7 +3,8 @@ import { createDatabase, createPool, loadDotEnv } from '@loomtiq/db';
 import { createDatabase as createIamDatabase, listOrganizationIds } from '@loomtiq/iam';
 import { orgScopeResolver } from '@loomtiq/org';
 import { describeTarget } from '../system/backfill-plan-allocations';
-import { resolveSeedActor, seedDemo } from './seed';
+import { PACKS_ROOT, startingEdition } from '../modules/edition';
+import { requireSeedEdition, resolveSeedActor, seedDemo } from './seed';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const USAGE =
@@ -52,13 +53,15 @@ interface SeedCliIo {
   ask(question: string): Promise<string>;
 }
 
-/** Prints the target, confirms, resolves the owner, and runs the demo seed. */
-async function runSeedCli(
+/** Refuses an edition the seed is not for, then prints the target, confirms, resolves the owner, and runs the demo seed. */
+export async function runSeedCli(
   argv: readonly string[],
   env: NodeJS.ProcessEnv,
   io: SeedCliIo = defaultIo(),
 ): Promise<void> {
   const args = parseSeedArgs(argv);
+  // `seedDemo` checks this too, but only after the confirmation and the first connection.
+  const edition = requireSeedEdition(startingEdition(env.EDITION, PACKS_ROOT).edition);
   const databaseUrl = requireDatabaseUrl(env);
   await confirmTarget(io, args.yes, databaseUrl);
   await withAppDatabase(databaseUrl, async (db) => {
@@ -74,6 +77,7 @@ async function runSeedCli(
       resolver: orgScopeResolver(db),
       tenantId: actor.tenantId,
       userId: actor.userId,
+      edition,
     });
     logSeedResult(io, result);
   });
@@ -128,10 +132,7 @@ async function withAppDatabase(
   }
 }
 
-function logSeedResult(
-  io: SeedCliIo,
-  result: Awaited<ReturnType<typeof seedDemo>>,
-): void {
+function logSeedResult(io: SeedCliIo, result: Awaited<ReturnType<typeof seedDemo>>): void {
   io.log(`Organisation: ${result.organisationId}`);
   io.log(`Company:      ${result.companyId}`);
   io.log(`Branch:       ${result.branchId}`);

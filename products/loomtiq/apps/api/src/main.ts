@@ -8,24 +8,30 @@ import { applyApiVersionPrefix } from './api-prefix';
 import { applyBodyLimits } from './body-limit';
 import { type AppEnv, EnvironmentSettingsError, loadEnv } from './env';
 import { createLogger, PinoNestLogger } from './observability/logger';
+import { PACKS_ROOT, startingEdition, type StartingEdition } from './modules/edition';
 import { requestLogging } from './observability/request-logging';
 
 const logger = createLogger();
 
 async function bootstrap(): Promise<void> {
   let env: AppEnv;
+  let chosenEdition: StartingEdition;
   try {
     env = loadEnv();
+    chosenEdition = startingEdition(env.EDITION, PACKS_ROOT);
   } catch (error) {
     const message = error instanceof EnvironmentSettingsError ? error.message : String(error);
     logger.fatal(message);
     process.exit(1);
   }
 
+  logger.info(chosenEdition.logLine);
+
   // Nest holds its start-up lines until `useLogger`, so they come out as JSON too.
-  const app = await NestFactory.create<NestExpressApplication>(AppModule.register(env), {
-    bufferLogs: true,
-  });
+  const app = await NestFactory.create<NestExpressApplication>(
+    AppModule.register(env, { edition: chosenEdition.edition }),
+    { bufferLogs: true },
+  );
   app.useLogger(new PinoNestLogger(logger));
   app.use(requestLogging(logger));
   applyBodyLimits(app);

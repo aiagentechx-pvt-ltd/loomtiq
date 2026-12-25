@@ -11,7 +11,7 @@ function plan(overrides: Partial<PlanUsage> = {}): PlanUsage {
     validFrom: '2026-04-01',
     validTo: '2027-03-31',
     isDefault: false,
-    features: ['core', 'food-ops'],
+    features: ['core', 'food-ops', 'production'],
     resources: [
       { kind: 'named-user', limit: 50, inUse: 42 },
       { kind: 'site', limit: 12, inUse: 12 },
@@ -56,6 +56,7 @@ describe('Plan and usage panel', () => {
     const modules = screen.getByRole('list', { name: 'Modules in your plan' });
     expect(within(modules).getByText('Core MES')).toBeTruthy();
     expect(within(modules).getByText('Food operations')).toBeTruthy();
+    expect(within(modules).getByText('Production orders')).toBeTruthy();
     const users = row('Named users');
     expect(within(users).getByText('50')).toBeTruthy();
     expect(within(users).getByText('42')).toBeTruthy();
