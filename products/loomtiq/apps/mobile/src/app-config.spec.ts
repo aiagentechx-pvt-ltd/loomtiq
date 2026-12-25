@@ -23,7 +23,7 @@ it('#1780 TC1 asks for the camera for photos', () => {
   });
 });
 
-it('#1780 TC2 asks for nothing else than before', () => {
+it('#1780 TC2 asks for nothing else in the app configuration', () => {
   expect(Object.keys(cameraOptions() ?? {})).toEqual(['cameraPermission']);
   expect(appConfig(context).android?.permissions).toBeUndefined();
 });
