@@ -44,6 +44,7 @@ import {
 } from '../domain/permissions';
 import type { InventoryDeps } from './deps';
 import {
+  refuseMaterialRequestOverHttp,
   refuseProductionOrderOverHttp,
   refuseSourceDocumentOverHttp,
   signedInWithBranch,
@@ -129,6 +130,7 @@ export class MovementController {
   async issueToProduction(@Req() request: InventoryRequest, @Body() body: unknown) {
     const principal = signedInWithBranch(request);
     refuseProductionOrderOverHttp(body, 'sourceDocument');
+    refuseMaterialRequestOverHttp(body);
     return executeCommand(
       await writeCaller(principal, this.deps),
       issueToProductionCommand({ branchId: principal.branchId, ports: writePorts(this.deps) }),

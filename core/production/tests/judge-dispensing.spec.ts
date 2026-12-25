@@ -1,4 +1,4 @@
-import { productionFloorErrors } from '@loomtiq/contracts';
+import { productionFloorErrors, shelfLifeErrors } from '@loomtiq/contracts';
 import { judgeDispensing, judgeFinish, lineLimits } from '../domain';
 
 type Dispensing = Parameters<typeof judgeDispensing>[0];
@@ -95,7 +95,7 @@ describe('judging what is dispensed against an order line', () => {
     const expiring = (expiresOn: string) => ({ stock: { ...usableStock, expiresOn } });
     expect(dispense('1', expiring('2026-12-25'))).toBeNull();
     expect(dispense('1', expiring('2026-12-24'))).toEqual({
-      refusal: productionFloorErrors.stockExpired,
+      refusal: shelfLifeErrors.stockExpired,
       detail: 'LOT-1: 2026-12-24',
     });
   });

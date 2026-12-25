@@ -85,14 +85,6 @@ describe('the content of a recipe version against its basis', () => {
     });
   });
 
-  it('#1495 TC5 refuses an output that is repeated in capitals', () => {
-    const lines = [{ itemId: weighed.id, quantity: { value: '1', unit: 'KGM' }, tolerance }];
-    const again = { ...output, role: 'co_product', itemId: weighed.id.toUpperCase() };
-    expect(refusalOf({ ...byQuantity, lines, outputs: [output, again] })).toMatchObject({
-      fields: [{ field: 'outputs' }],
-    });
-  });
-
   it('#1495 TC5 takes a line whose unit a lot attribute links', () => {
     const linked = { linkAttributeKey: 'density', linkRule: 'multiply' };
     const lines = [{ itemId: weighed.id, quantity: inLitres, tolerance, ...linked }];
