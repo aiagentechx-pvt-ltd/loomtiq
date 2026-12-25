@@ -1,7 +1,7 @@
 import type { ProductionOrderPackingUse } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import type { Quantity } from '@loomtiq/quantity';
-import { comparePackingUse, packedByLot, type PackedLot } from '../domain';
+import { comparePackingUse, packedByLot, type PackedLot, type PostedMovement } from '../domain';
 import {
   orderLinesOf,
   orderOutputsOf,
@@ -10,7 +10,7 @@ import {
   type OrderRow,
 } from '../infra/order-repository';
 import { takesBulk } from './bulk-line';
-import { ORDER_DOCUMENT_TYPE } from './held-order';
+import { movementsOfOrder } from './held-order';
 import { lookUpItems } from './item-lookup';
 import { requireLot } from './packed-lines';
 import { plainFigure } from './plain-figure';
@@ -54,23 +54,22 @@ function packedItemsOf(
   );
 }
 
-/**
- * What packing used of each bulk lot on the whole order so far, against what the recipes expect
- * (ADR-0039 D6). Worked out from the movements of the order; nothing is stored or posted.
- */
-export async function packingUseOf(
+/** The outputs of an order, and every movement posted for it. */
+interface PostedOrder {
+  readonly order: OrderRow;
+  readonly outputs: readonly OrderOutputRow[];
+  readonly movements: readonly PostedMovement[];
+}
+
+const isPacked = ({ role }: OrderOutputRow) => role === 'packed';
+
+/** What packing used of each bulk lot, for a caller that has read the movements of the order. */
+export async function packingUseFromMovements(
   tx: AppDatabase,
   ports: ProductionPorts,
-  order: OrderRow,
+  { order, outputs, movements }: PostedOrder,
 ): Promise<ProductionOrderPackingUse[]> {
-  const packedOutputs = (await orderOutputsOf(tx, order.id)).filter(
-    ({ role }) => role === 'packed',
-  );
-  if (packedOutputs.length === 0) {
-    return [];
-  }
-  const read = requirePort(ports.readDocumentMovements, 'readDocumentMovements');
-  const movements = await read(tx, { type: ORDER_DOCUMENT_TYPE, id: order.id });
+  const packedOutputs = outputs.filter(isPacked);
   const packedLots = packedByLot(movements, order, packedOutputs);
   if (packedLots.length === 0) {
     return [];
@@ -95,5 +94,25 @@ export async function packingUseOf(
       },
       packedItemsOf(packed, bulkLines, lot?.attributes ?? new Map()),
     );
+  });
+}
+
+/**
+ * What packing used of each bulk lot on the whole order so far, against what the recipes expect
+ * (ADR-0039 D6). Worked out from the movements of the order; nothing is stored or posted.
+ */
+export async function packingUseOf(
+  tx: AppDatabase,
+  ports: ProductionPorts,
+  order: OrderRow,
+): Promise<ProductionOrderPackingUse[]> {
+  const outputs = await orderOutputsOf(tx, order.id);
+  if (!outputs.some(isPacked)) {
+    return [];
+  }
+  return packingUseFromMovements(tx, ports, {
+    order,
+    outputs,
+    movements: await movementsOfOrder(tx, ports, order),
   });
 }

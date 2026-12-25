@@ -6,7 +6,7 @@ Other modules import only `index.ts` (`@loomtiq/production`).
 
 Migrations live in `infra/migrations` and are applied by the platform migration runner. See `platform/db/README.md`.
 
-Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The module has its permissions and the tables of recipes and orders so far. It saves, publishes and retires recipe versions, saves, releases and cancels orders, dispenses materials from the line or straight from the store, accepts a new limit for a line, finishes one, adds a line beyond the recipe, returns what was not used, and reports the output of an order; the other commands and the screens come in later tasks.
+Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The module has its permissions and the tables of recipes and orders so far. It saves, publishes and retires recipe versions, saves, releases, cancels, completes and closes orders, dispenses materials from the line or straight from the store, accepts a new limit for a line, finishes one, adds a line beyond the recipe, returns what was not used, and reports the output of an order; the other commands and the screens come in later tasks.
 
 ## Glossary
 
@@ -32,6 +32,7 @@ Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The modu
 | Bulk          | The order's main output, before it is packed.                                                                                                           |
 | Yield         | What an output brought in, against what was expected of it.                                                                                             |
 | Loss          | The bulk consumed in packing beyond the expected quantity.                                                                                              |
+| Final figures | Expected, reported and yield of each output, and what packing used of each bulk lot. Stored once, when the order is closed.                             |
 | Deviation     | A new limit for one order line, accepted with a reason by somebody who then cannot dispense against it.                                                 |
 
 ## Tables
@@ -209,6 +210,24 @@ A packed line of the same route (`application/packed-lines.ts`, `application/pac
 - **A material** is a line of that packed item on this order, and its stock lies at the production place. It is judged and stored as a dispensing, so it counts in the total of the line. An empty list says that the materials were dispensed before.
 - **What packing used** (`application/packing-use.ts`) comes back for each bulk lot of the order so far: the bulk drawn, what the recipes expect for the pieces, and the loss. It is worked out from the movements that name the order. A reversed one does not count.
 - The caller also needs `inventory.transfer.save` when bulk has to be moved.
+
+## Completing and closing an order
+
+`POST /v1/production/orders/complete` ends the production of an order that is in progress. The person decides when all output is reported.
+
+- The main output must have been reported, less what was reversed. Otherwise the answer is `order_main_output_not_reported`.
+- No output may still wait for quality: not for an inspection, and not for a new report after quality asked to adjust the lot. Otherwise the answer is `order_output_not_settled`, with the number of the request or the lot. The check covers the whole lot, so two orders that report into one lot wait for each other. An adjusted item without lots is not found, because nothing tells it from the stock of another order.
+- The material request is closed as done, which frees the stock it still holds. A request that was issued in full is closed already. When a store lets one hold go at the same moment, the answer is `write_conflict_retry`, nothing changes and the completion can be sent again.
+- A low yield refuses nothing. After the completion the order takes only returns of what was not used, and corrections.
+- The caller needs `production.order.edit`, and `inventory.material-request.cancel` while the request is open.
+
+`POST /v1/production/orders/close` ends the review of a completed order. Nothing is posted against it afterwards.
+
+- **The final figures are stored once, on the event `closed`** (`domain/final-figures.ts`): expected, reported and yield for each output, and what packing used of each bulk lot. Until then they are worked out from the movements of the order, because a correction can still change them.
+- A posting that was reversed does not count, and neither does its reversal (`domain/standing-movements.ts`).
+- A correction after the completion may leave no main output. The order can still be closed; its yield is then zero.
+- Inventory refuses to read more than 500 movement lines of one document, so a longer order cannot be completed or closed yet (#1890).
+- The caller needs `production.order.approve`.
 
 ## Permissions
 

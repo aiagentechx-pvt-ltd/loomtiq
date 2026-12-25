@@ -6,7 +6,6 @@ import { addDecimal } from '@loomtiq/decimal';
 import {
   changeStatusCommand,
   readShortStock,
-  readStock,
   readStockKeyLocationType,
   readStockKeyPlaces,
   readUncoveredStock,
@@ -26,8 +25,6 @@ import type { ProductionPorts } from '../../index';
 import {
   createPlace,
   inventoryPorts,
-  inventoryReader,
-  readPorts,
   runAsPlanner,
   runInInventory,
   seedSeries,
@@ -40,8 +37,6 @@ import { home } from './recipe-fixture';
 
 catalogue.register(qualityPermissions);
 export const REQUEST_KEY = 'quality.request.save';
-/** The reason of stock that waits for quality. Stock on hold for another reason is not its concern. */
-const AWAITING_INSPECTION = 'awaiting_qc';
 const QUALITY_KEYS = qualityPermissions.map(permissionKey);
 
 /** The stock keys of the requests that quality has not decided. Several requests can name one key, one after the other. */
@@ -103,29 +98,18 @@ export async function wiredToQuality(toInspect: readonly string[]) {
         });
       return new Map([...known, ...others]);
     },
-    uninspectedStockOfLots: async (tx, { lots }) => {
-      asked.push(lots);
+    uninspectedStockOfLots: async (tx, wanted) => {
+      asked.push(wanted.lots);
       const covered = await keysUnderInspection(tx, opened);
-      const { rows } = await readStock(inventoryReader(), readPorts, {});
-      const waiting = rows.filter(
-        ({ statusReason, stockKeyId }) =>
-          statusReason === AWAITING_INSPECTION && !covered.has(stockKeyId),
-      );
-      return lots.flatMap((lot) =>
-        waiting
-          .filter(
-            ({ item, variant, lot: found }) =>
-              item.id === lot.itemId &&
-              (variant?.id ?? null) === lot.variantId &&
-              found?.code === lot.lotCode,
-          )
-          .map(({ stockKeyId, handlingUnit, onHand }) => ({
-            ...lot,
-            stockKeyId,
-            handlingUnitCode: handlingUnit?.code ?? null,
-            onHand,
-          })),
-      );
+      const waiting = await wired.ports.stockAwaitingInspection(tx, wanted);
+      return waiting.filter(({ stockKeyId }) => !covered.has(stockKeyId));
+    },
+    openInspectionsOfOrder: async (tx, orderId) => {
+      const requests = await tx
+        .select()
+        .from(inspectionRequest)
+        .where(eq(inspectionRequest.sourceId, orderId));
+      return requests.filter(({ state }) => state !== 'decided').map(({ number }) => number);
     },
     createInspectionRequest: ({ executeNested, branchId, companyId, command }) => {
       opened.push(command);

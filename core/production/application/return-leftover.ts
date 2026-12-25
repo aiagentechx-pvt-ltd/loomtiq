@@ -24,7 +24,7 @@ import { baseQuantityFor, LINE_FIELD } from './held-line';
 import {
   documentOf,
   holdOrderWithRequest,
-  ORDER_DOCUMENT_TYPE,
+  movementsOfOrder,
   ORDER_FIELD,
   REQUEST_DOCUMENT_TYPE,
   statusOf,
@@ -78,10 +78,11 @@ async function takeLineOfOrder(
 async function movementsOf(
   tx: AppDatabase,
   ports: ProductionPorts,
-  { id, materialRequestId }: OrderRow,
+  order: OrderRow,
 ): Promise<PostedMovement[]> {
+  const { materialRequestId } = order;
   const read = requirePort(ports.readDocumentMovements, 'readDocumentMovements');
-  const ofOrder = await read(tx, { type: ORDER_DOCUMENT_TYPE, id });
+  const ofOrder = await movementsOfOrder(tx, ports, order);
   const ofRequest =
     materialRequestId === null
       ? []
