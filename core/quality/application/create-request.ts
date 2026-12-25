@@ -140,6 +140,7 @@ function stockKeyRows(input: CreateInspectionRequestInput): RequestStockKey[] {
       handlingUnitCode: key.handlingUnitCode,
       quantityValue: key.quantity.value,
       quantityUnit: key.quantity.unit,
+      lotCode: key.lotCode ?? null,
     }))
     .sort((left, right) => (left.stockKeyId < right.stockKeyId ? -1 : 1));
 }

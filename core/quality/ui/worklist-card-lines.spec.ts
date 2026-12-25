@@ -74,6 +74,18 @@ describe('worklist card lines', () => {
     });
   });
 
+  it('#1643 TC6 leads with every lot of a request that covers several', async () => {
+    const quantity = { value: '1', unit: 'KG' };
+    const lots = [
+      { code: 'LOT-A', quantity, handlingUnitCodes: ['UNIT-1'] },
+      { code: 'LOT-B', quantity, handlingUnitCodes: ['UNIT-2'] },
+    ];
+
+    const lines = worklistCardLines({ ...(await sampleRowIn('ready')), lots }, 'Incoming');
+
+    expect(lines[0]?.values).toMatchObject({ lot: 'LOT-A, LOT-B' });
+  });
+
   it('INS-U3 TC5 leaves out a missing supplier and a missing place', async () => {
     const row: WorklistRow = { ...(await sampleRowIn('ready')), supplier: null, place: null };
 

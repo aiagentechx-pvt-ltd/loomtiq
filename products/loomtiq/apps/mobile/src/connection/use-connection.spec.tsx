@@ -149,6 +149,20 @@ it('APP-FA02 TC2 a refusal from the server does not turn the connection Offline'
   expect(result.current.connection).toBe('online');
 });
 
+it('#1778 a file refused on the device before any call leaves the connection Offline', async () => {
+  const fetchImpl = healthAnswers(false);
+  const { result } = await renderHook(() => useConnection(API, fetchImpl));
+  await act(async () => undefined);
+  await act(async () =>
+    result.current.report.callFailed(
+      new FieldApiError(FieldApiErrorKind.refused, 'The file is too large.', {
+        code: 'file_too_large',
+      }),
+    ),
+  );
+  expect(result.current.connection).toBe('offline');
+});
+
 it('APP-FA02 TC3 when the app returns to the foreground a check runs', async () => {
   const fetchImpl = healthAnswers(true);
   await renderHook(() => useConnection(API, fetchImpl));

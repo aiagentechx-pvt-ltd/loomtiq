@@ -3,12 +3,13 @@ import type { AppDatabase } from '@loomtiq/db';
 import { stampInsert, type WriteStamp } from '@loomtiq/write';
 import { inspectionRequestStockKey } from './schema';
 
-/** One stock key of a request made of handling units, with its unit's code and quantity. */
+/** One stock key of a request made of handling units, with its unit's code, quantity and lot. */
 export interface RequestStockKey {
   readonly stockKeyId: string;
   readonly handlingUnitCode: string;
   readonly quantityValue: string;
   readonly quantityUnit: string;
+  readonly lotCode: string | null;
 }
 
 /** The request the keys belong to, the branch that owns it, and the keys. */
@@ -57,6 +58,7 @@ export async function findStockKeysOfRequests(
       handlingUnitCode: inspectionRequestStockKey.handlingUnitCode,
       quantityValue: inspectionRequestStockKey.quantityValue,
       quantityUnit: inspectionRequestStockKey.quantityUnit,
+      lotCode: inspectionRequestStockKey.lotCode,
     })
     .from(inspectionRequestStockKey)
     .where(inArray(inspectionRequestStockKey.requestId, [...requestIds]))

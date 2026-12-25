@@ -1,0 +1,1 @@
+ALTER TABLE "quality"."inspection_request_stock_key" ADD COLUMN "lot_code" text;

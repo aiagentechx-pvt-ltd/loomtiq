@@ -1,10 +1,10 @@
 # ADR-0026: Quality and incoming inspection: a core module that decides, with scoring methods registered by editions
 
-|           |                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Status    | **Accepted by the owner and the CTO office, 30 Nov 2026 (D29)**, with the answers and the amendment in "Owner's answers" below; **amended 21 Dec 2026**: 4-point inspection in Phase 1 (see Amendment); **amended 24 Dec 2026**: a tenant sets its own point limits; **amended 25 Dec 2026**: a failed lot of production output stays held for an adjustment (see Amendment, 25 Dec 2026)                             |
-| Builds on | [ADR-0002](0002-tiers-platform-core-editions.md) (tiers), [ADR-0004](0004-inventory-core.md) and [ADR-0011](0011-inventory-allocation-and-stock-segregation.md) (inventory, statuses, approvals, measured attributes), [ADR-0008](0008-idempotent-commands.md) (idempotent commands), [ADR-0016](0016-foreign-keys-and-module-boundaries.md) (module boundaries), [ADR-0024](0024-pack-format-and-loading.md) (packs) |
-| Design    | [quality-design.md](../quality-design.md)                                                                                                                                                                                                                                                                                                                                                                             |
+|           |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Status    | **Accepted by the owner and the CTO office, 30 Nov 2026 (D29)**, with the answers and the amendment in "Owner's answers" below; **amended 21 Dec 2026**: 4-point inspection in Phase 1 (see Amendment); **amended 24 Dec 2026**: a tenant sets its own point limits; **amended 25 Dec 2026**: a failed lot of production output stays held for an adjustment (see Amendment, 25 Dec 2026); **amended 25 Dec 2026, accepted 26 Dec 2026**: sampling plans, further inspection and photos of a defect (see the last amendment) |
+| Builds on | [ADR-0002](0002-tiers-platform-core-editions.md) (tiers), [ADR-0004](0004-inventory-core.md) and [ADR-0011](0011-inventory-allocation-and-stock-segregation.md) (inventory, statuses, approvals, measured attributes), [ADR-0008](0008-idempotent-commands.md) (idempotent commands), [ADR-0016](0016-foreign-keys-and-module-boundaries.md) (module boundaries), [ADR-0024](0024-pack-format-and-loading.md) (packs)                                                                                                        |
+| Design    | [quality-design.md](../quality-design.md)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 
 ## Context
 
@@ -153,3 +153,124 @@ Status: **Accepted by the owner and the CTO office, 25 Dec 2026**, with [ADR-003
 - **Other sources do not change.** A request from a goods receipt, or one created on screen or imported, follows D6 of the amendment of 21 Dec 2026, as amended by the owner on 23 Dec 2026: nothing is released at the level that failed. `adjust` is refused on any request whose source is not a production order.
 
 **Consequences.** The disposition command gains the action `adjust`, refused for every other source, and one migration adds it to the disposition action check. It is its own task (ADR-0039, row 7), built after quality has an inspection source for production output (row 5).
+
+## Amendment, 25 Dec 2026: sampling plans, further inspection and photos of a defect
+
+Status: **Accepted by the owner and the CTO office, 26 Dec 2026**, as written (#1726). It changes D2, D7 and Q13 of the amendment of 21 Dec 2026, and the sentence of the amendment of 24 Dec 2026 that keeps sampling in the pack. It brings back the owner's answer Q5 of 30 Nov 2026. Its decisions are numbered S1 to S8, so that they are not mixed up with D1 to D8 of 21 Dec.
+
+**Context.** The owner asked on 25 Dec 2026 for every flow of the approved screens and every step of the customer's inward process in the app. Three parts of inspection are drawn on those screens and named in that process (steps P07, P11 and P11a), and the amendment of 21 Dec leaves them out. What the screens show and what the code does today, checked on develop at `89de58eb`:
+
+- `INS-Standards` gives each standard a sampling rule: the share of units to inspect with a minimum ("10% rolls, min 4"), how they are chosen (every nth, random or by hand), and what happens when a unit fails ("Increase to 30% and re-check", "Inspect 100%", "Hold lot"). A trims standard takes its sample size and its accept and reject numbers from the lot size.
+- `INS-Decision` shows "Rolls inspected 12 / 40 · plan: 10%, min 4 · raised to 30% after a fail". Beside release and reject it offers "Hold and re-inspect: inspect 30% more rolls before deciding".
+- `INS-FourPoint` has a photo on a defect.
+- Today a standard has `minimumUnits` and nothing else about a sample. The inspector picks or scans each unit (D2), and D7 says "No sampling".
+- A request has one inspection (`inspection_tenant_request_uk`), an inspection has one lot result, and a request has one disposition (`disposition_tenant_request_uk`). A finished inspection is not opened again (D3).
+- The disposition action `adjust` (the amendment above) already keeps a lot held and is followed by a new request.
+- A request can name the request it follows (`previousRequestId`). One request is allowed for a source line (`inspection_request_source_line_uidx`).
+- Quality can already ask which units receiving flagged, through the host port `receivingFindings`. Today a finding is a package whose weight is beyond its tolerance.
+- A defect line holds no photo. The gate and the goods receipt attach photos through `platform/files`.
+
+**Decision.**
+
+**S1. A sampling plan is part of a standard, in the pack.**
+
+- A standard in `quality/standards.json` may carry a `sampling` block. A standard without one works as today: the inspector picks the units, and `minimumUnits` is enforced.
+- The block states:
+  - the method: `all`, `fixed`, `percentage` (with a minimum and an optional maximum) or `acceptance_table` (S7);
+  - the basis: handling units or pieces;
+  - the selection: `systematic` (every nth unit), `random` or `manual`;
+  - whether flagged units join the sample (S3);
+  - what a failed unit does to the sample (S5).
+- There are still no plan tables and no save or publish command: D1 stands.
+- **A tenant may set the plan's numbers:** the percentage, the minimum, the maximum, the fixed count, the higher percentage of S5 and the switch of S3. They are effective-dated tenant settings over the pack's values, as the point limits are (amendment of 24 Dec 2026), with a quality permission of their own. The method, the basis and the selection stay in the pack. **This changes the amendment of 24 Dec 2026**, which kept all of sampling in the pack.
+- Options:
+  - (a) In the standard, in the pack, with tenant numbers. _Chosen._
+  - (b) Plan tables that a tenant edits and publishes. That is the lane of tenant-editable standards (decisions 4 and 10), which stays later.
+  - (c) A setting of the branch. It would be a third place to look, and the point limits are already per tenant.
+
+**S2. The system picks the sample when the inspection starts, and stores it.**
+
+- At Start, not when the request is created: the inspector chooses the standard at Start (D2), and the plan belongs to the standard. Creating a request does not change.
+- The units of the request are ordered by their code. `systematic` takes every nth unit from a starting place, and `random` draws without repeats. Both use a generator seeded by the request id, so a retry picks the same units. They are pure functions with property tests ([quality-design §4.3](../quality-design.md#43-sampling-plans)).
+- The sample is stored with the inspection, one row per unit, with where the unit came from: the plan, a flag (S3), a failed unit (S5) or the inspector (S4). The rows are append-only (D3).
+- With `manual` the inspector picks the units, and the plan's count is what must be finished.
+- An inspection with a plan finishes only when every unit of its sample is finished. `minimumUnits` remains the rule for a standard without a plan.
+- A request that has no handling units has nothing to pick from. The plan is skipped, and the run says so.
+- A request that names several lots (#1643) is sampled lot by lot: the plan's count is worked out for each lot, so no lot is left out of the sample.
+- **This changes D2 and D7.** It is the owner's answer Q5 again: the system picks the sample units.
+
+**S3. Units that receiving flagged can always be in the sample. It is a switch, off by default.**
+
+- When the switch is on, every unit of the request that has a receiving finding joins the sample, on top of the plan's count. The findings come through the port that exists. Other kinds of finding join as receiving records them.
+- "Flagged units are always inspected" is one customer's rule, so core does not assume it (rule 8). The pack's value is off, and a tenant turns it on (S1).
+
+**S4. An inspector may add a unit, and may take one out with a reason.**
+
+- Adding a unit stays as it is today.
+- Taking a unit out is for one that cannot be inspected, for example one that cannot be found. It needs `quality.inspection.save` and a reason code from the pack. It is a new row, not a delete. A unit that has a result is not taken out, and neither is a unit that joined through a flag (S3) or a failed unit (S5).
+- When a unit from the plan is taken out, the system picks the next one by the same rule, while one is left.
+
+**S5. More units are inspected in two ways. Neither opens a finished inspection again.**
+
+- **By rule, while the inspection is open.** The plan says what a failed unit does: nothing, raise the sample to a higher percentage, or inspect every unit. When a unit is finished with the verdict `fail`, the sample grows, once. The inspection is still open, so no state goes back, and it cannot finish before the larger sample is done.
+- **By hand, after the result.** The decision gets one more action, `inspect_more`, with the number of further units. It works as `adjust` does:
+  - it posts no inventory command, and the stock stays `awaiting_qc`;
+  - the request becomes `decided` with the action `inspect_more`;
+  - in the same transaction a new request is created for the same stock. It names the request it follows (`previousRequestId`) and keeps that request's source document, so the receipt level of D6 and the receiving findings still apply to it.
+- `inspect_more` is for every source. It needs a finished inspection on the request and the permission `quality.disposition.save`. It covers the whole request, never some units of it.
+- **A lot whose result is `fail` needs a second person.** A further round can turn the verdict, so asking for it is treated as a concession is (decision 8): it also needs `quality.inspection.approve`, from a person who captured none of the results. A lot that has not failed needs no approval, because `inspect_more` releases nothing.
+- It is refused when every unit of the lot has a result. A request without handling units has one result for the whole lot, so it is always refused there. Testing the same stock again is a retest, which this amendment does not change.
+- Options for "by hand":
+  - (a) Open the finished inspection again. Rejected: D3.
+  - (b) A second inspection under the same request. The request would go back from `awaiting_decision` to `in_progress`, and both unique keys named in the context would change.
+  - (c) A new request that follows the first. _Chosen._ Nothing goes back, each round keeps its results and its decision, and it is the shape `adjust` already has.
+
+**S6. The newest round decides, and it counts every unit inspected so far.**
+
+- A follow-up request runs with the standard and the stored parameters of the request it follows (D4). Limits that a tenant changed in between do not apply, because units of both rounds are judged together. This narrows D2 for a follow-up: its standard is not chosen again.
+- Its sample is picked from the units that have no result in an earlier round. A unit is inspected once.
+- Its lot result is worked out over every unit finished in any round. The earlier lot results stay as they were stored.
+- D6 reads over the rounds: a unit that failed in any round is never released, and the lot verdict is the newest one. The receipt level does not change.
+- A lot that was first decided `inspect_more` did not pass the first time, and the first-pass figure counts it so.
+
+**S7. Accept and reject numbers may follow the lot size.**
+
+- The method `acceptance_table` names a table in a new pack topic, `quality/sampling-tables.json`. A row is a band of lot size with a sample size and, for each severity class of the standard, an accept number and a reject number. Core knows bands and numbers only. Which published table an industry uses is pack data (rule 8).
+- At Start the row for the lot size is resolved and stored with the inspection's parameters (D4). The scoring method `acceptance_count` reads its numbers there, so a later edit of the table changes no past result.
+- With the basis `pieces` the sample is a number of pieces. The inspector states how many pieces of each opened unit were checked, and the inspection finishes when the pieces checked reach the sample size. The pieces checked are stored on the inspection unit.
+
+**S8. A defect may have photos.**
+
+- Up to five photos on a defect line, attached through `platform/files` as the gate and the goods receipt do.
+- A photo belongs to its defect line and is kept as long as that line, which is never deleted. Voiding the line keeps the photo (rule 7). A shorter keeping time would be one decision for every photo in the product, not for quality alone.
+- A photo is read through quality, with `quality.inspection.view` in the branch. There is no public link, and a supplier user never sees it (ADR-0031 D5).
+- **This changes Q13** for the photo of a defect and for the defect position map. The map only draws where each defect lies along the unit, which the defect lines already hold, so it is a screen task with no new data. A photo of a unit that has no defect stays out.
+
+**What does not change.** D1, D3, D4 and D8 of 21 Dec, the levels of D6, and decision 8. Standards that a tenant edits as a whole stay a later lane. Several tests on one lot (laboratory, shade, shrinkage) and the concession are separate decisions.
+
+**Decisions on open questions.** Each has a recommended default.
+
+| #   | Question                                     | Default                                                                                                                                                                                                                                       |
+| --- | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Q1  | May a tenant set the plan's numbers          | Yes, as it sets the point limits (S1)                                                                                                                                                                                                         |
+| Q2  | What seeds the choice of units               | The request id, as the design says (S2)                                                                                                                                                                                                       |
+| Q3  | How often a failed unit raises the sample    | Once for an inspection (S5)                                                                                                                                                                                                                   |
+| Q4  | A limit on the number of rounds              | None. Every round is on record, a failed unit stays failed, and a lot that failed needs a second person for each further round (S5). A cap can become a field of the plan                                                                     |
+| Q5  | Who may ask for more units by hand           | `quality.disposition.save`. For a lot that failed, also the approval of decision 8 (S5)                                                                                                                                                       |
+| Q6  | The lot size that a table is read with       | The number of handling units, or the quantity in pieces for the basis `pieces` (S7)                                                                                                                                                           |
+| Q7  | Photos on a defect                           | Five at most, each within the size limit of a gate photo (S8)                                                                                                                                                                                 |
+| Q8  | Where the photo is taken                     | On the capture screen, which is the web app on a tablet. The handheld follows when it captures results                                                                                                                                        |
+| Q9  | When the apparel pack's standard gets a plan | Not before the client has confirmed its figures, so go-live does not change. The proposal is what `INS-Standards` draws: 10 percent with a minimum of 3, every nth unit, 30 percent after a failed unit, and the switch for flagged units off |
+
+**Consequences.**
+
+- Contracts: the `sampling` block of a standard, the sample on the inspection run, the action `inspect_more`, the request that a request follows, and photo ids on a defect line. A new request field is optional and a new result field has a default, so an old retry keeps its fingerprint (rule 11).
+- Tables in `core/quality`: the sample units of an inspection (append-only), and the pieces checked on an inspection unit. A follow-up uses `previousRequestId`, so the link needs no column. The key that allows one request for a source line is narrowed to requests that follow no other. One migration does this and adds `inspect_more` to the disposition action check. Each new table has `tenant_id`, forced row-level security and the two-tenant suite. No raw SQL file and no new dependency.
+- The pack check learns the topic `quality/sampling-tables.json` and the `sampling` block.
+- The tasks are written after the answer. They take their turn in quality's migration queue after #1482 and #1483. The `acceptance_count` method is its own task and comes before S7.
+- A standard that has no plan does not change, so nothing changes for a tenant until its pack standard gets one.
+
+**Alternatives considered:** the options under S1 and S5, and two more.
+
+- **Pick the sample when the request is created**, as answer Q5 first said. Rejected for now: the standard is not known until Start (D2). When standards are matched automatically, the pick can move earlier without changing what is stored.
+- **Treat "inspect more" as reopening by an approver** ([quality-design §4.4](../quality-design.md#44-results-and-defects)). Rejected: it changes a finished inspection, and it puts a routine step of the plan behind an approval.
