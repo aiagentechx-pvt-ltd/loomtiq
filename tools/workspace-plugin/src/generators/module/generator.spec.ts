@@ -278,7 +278,7 @@ describe('moduleGenerator with uiOnly', () => {
 
     await expect(
       moduleGenerator(tree, { tier: 'core', name: 'inventory', uiOnly: true }),
-    ).rejects.toThrow('core/inventory');
+    ).rejects.toThrow('Module does not exist: core/inventory');
     expect(uiFiles.filter((path) => tree.exists(path))).toEqual([]);
   });
 
