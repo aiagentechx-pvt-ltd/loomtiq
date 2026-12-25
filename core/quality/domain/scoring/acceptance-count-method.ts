@@ -32,21 +32,28 @@ function judge(count: string, { accept, reject }: ClassNumbers): InspectionVerdi
   return compareDecimal(count, String(reject)) >= 0 ? 'fail' : 'within_tolerance';
 }
 
-/** Adds the counts per class and judges each total. The worst class decides. */
-function scoreCounts(
+function totalByClassOf(
   classes: AcceptanceCountParams['classes'],
   counts: readonly ClassCount[],
-): ScoreResult {
-  const totalByClass = new Map(Object.keys(classes).map((classCode) => [classCode, NO_DEFECTS]));
+): ReadonlyMap<string, string> {
+  const totalByClass = new Map<string, string>();
   for (const { classCode, count } of counts) {
-    const total = totalByClass.get(classCode);
-    if (total === undefined) {
+    if (!Object.hasOwn(classes, classCode)) {
       throw new RangeError(
         `Severity class "${classCode}" has no accept and reject numbers in the ${acceptanceCountKey} parameters.`,
       );
     }
-    totalByClass.set(classCode, addDecimal(total, count));
+    totalByClass.set(classCode, addDecimal(totalByClass.get(classCode) ?? NO_DEFECTS, count));
   }
+  return totalByClass;
+}
+
+/** Judges the total of each class. The worst class decides. */
+function scoreCounts(
+  classes: AcceptanceCountParams['classes'],
+  counts: readonly ClassCount[],
+): ScoreResult {
+  const totalByClass = totalByClassOf(classes, counts);
   const judged = Object.entries(classes).map(([classCode, numbers]) => {
     const total = totalByClass.get(classCode) ?? NO_DEFECTS;
     const verdict = judge(total, numbers);

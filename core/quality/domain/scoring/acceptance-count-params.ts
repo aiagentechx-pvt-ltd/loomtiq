@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { packCodeSchema } from '../pack/defects-pack';
 
-/** The most defects of one class a lot may have, and the count from which it fails. */
+/** The most defects of one class a lot may have, and the count from which it fails. Strict, so a misspelt number is refused. */
 const classNumbersSchema = z.strictObject({
   accept: z.number().int().min(0),
   reject: z.number().int().min(1),

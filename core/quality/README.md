@@ -21,6 +21,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 - **Scoring method:** a registered, versioned pure function that turns a unit's measurements and defects into measures, a grade and a verdict, and the finished units' scores into the lot's. A standard names one by key and gives it parameters.
 - **`characteristic_limits`:** a scoring method this module ships and every registry holds. It judges each characteristic its parameters list against that characteristic's limit set.
 - **`acceptance_count`:** the other scoring method this module ships. It counts the defects of each severity class over the lot against that class's accept and reject numbers.
+- **Accept number, reject number:** the most defects of a class with which a lot passes, and the count from which it fails.
 - **Limit set:** the limits of one characteristic: their `unit`, `min` and `max` (at least one) and a `tolerance` ("0" when left out).
 - **Tolerance:** how far outside a limit a figure may be and still be accepted, flagged as within tolerance.
 - **Measure:** a named figure a scoring method returns, with the decimals to show it.
@@ -161,7 +162,7 @@ A standard that names `acceptance_count` gives it the two numbers of each severi
 { "classes": { "class_a": { "accept": 2, "reject": 3 }, "class_b": { "accept": 5, "reject": 6 } } }
 ```
 
-The defects of a class are added up over the lot: up to `accept` passes, from `reject` on fails, and a count between the two is within tolerance, so a person decides. The worst class decides the lot. A unit is judged by the same numbers, so it fails alone only when it already fails the lot. Measurements do not change the verdict. A unit and a lot have one measure per class, named by the class code, with the accept number as its `limit` when the count is above it. So the standard lists every class code under `measures`, with 0 decimals, and the parameters list every class a defect may have: a defect of another class stops the finish and is named.
+The defects of a class are added up over the lot: up to `accept` passes, from `reject` on fails, and a count between the two is within tolerance, so a person decides. The worst class decides the lot. A unit is judged by the same numbers, so it fails alone only when it already fails the lot. Measurements do not change the verdict. A unit and a lot have one measure per class, named by the class code, with the accept number as its `limit` when the count is above it. So the standard lists every class code under `measures`, with 0 decimals, and the parameters list every class of the pack's defects: a defect of another class is refused by name, and until it is voided the inspection can be neither read nor finished. The pack check does not verify either list yet: a class code left out of `measures` stops the finish, not the load.
 
 ## Starting an inspection
 
