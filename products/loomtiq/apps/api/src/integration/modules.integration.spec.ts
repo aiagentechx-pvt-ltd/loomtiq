@@ -10,6 +10,7 @@ import {
   createItem,
   permissions as masterDataPermissions,
 } from '@loomtiq/master-data';
+import { applyEntitlement } from '@loomtiq/entitlements';
 import { orgScopeResolver } from '@loomtiq/org';
 import {
   createUnitOfMeasure,
@@ -30,6 +31,7 @@ import { applyItemChange } from '@loomtiq/inventory';
 import { AppModule } from '../app.module';
 import { applyApiVersionPrefix } from '../api-prefix';
 import type { AppEnv } from '../env';
+import { PRODUCT_KEY } from '../plan-resources';
 import { buildModulePorts } from '../modules/ports';
 
 const database = useTestDatabase();
@@ -144,6 +146,23 @@ describe('HOST-1 registered inventory, purchasing and quality modules', () => {
       branchId: branch.id,
       token: () => issuer.issueAccessToken({ id, tenantId: tenant.id, loginId: code }),
     };
+  }
+
+  async function planWith(features: string[]): Promise<void> {
+    await applyEntitlement(database.app, {
+      tenantId: home().id,
+      operator: { id: uuidv7(), label: 'platform ops' },
+      plan: {
+        product: PRODUCT_KEY,
+        planCode: 'test',
+        features,
+        limits: {},
+        validFrom: '2020-01-01',
+        validTo: null,
+        state: 'active',
+      },
+      today: '2026-12-25',
+    });
   }
 
   async function fetchJson(request: {
@@ -331,5 +350,30 @@ describe('HOST-1 registered inventory, purchasing and quality modules', () => {
     );
     expect(items).toHaveLength(0);
     expect(rolled).toHaveLength(0);
+  });
+
+  it('#1516 TC3 serves the recipes when the plan includes production', async () => {
+    await planWith(['core', 'food-ops', 'production']);
+    const user = await makeUser('PRD-HOST', ['production.recipe.view']);
+    const recipes = await fetchJson({
+      verb: 'GET',
+      route: '/v1/production/recipes',
+      token: await user.token(),
+      branchId: user.branchId,
+    });
+    expect(recipes.status).toBe(200);
+    expect(recipes.body['data']).toMatchObject({ rows: [] });
+  });
+
+  it('#1516 TC4 refuses a production route and leaves production out of the menu when the plan lacks it', async () => {
+    await planWith(['core', 'food-ops']);
+    const user = await makeUser('PRD-HOST', ['production.recipe.view', 'inventory.stock.view']);
+    const request = { verb: 'GET', token: await user.token(), branchId: user.branchId };
+    const refused = await fetchJson({ ...request, route: '/v1/production/recipes' });
+    expect(refused).toMatchObject({ status: 403, body: { code: 'ENT-003', module: 'production' } });
+
+    const menu = await fetchJson({ ...request, route: '/auth/menu' });
+    const modules = (menu.body['menus'] as { module: string }[]).map(({ module }) => module);
+    expect(modules).toEqual(['inventory']);
   });
 });
