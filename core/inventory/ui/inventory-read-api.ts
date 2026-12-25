@@ -5,6 +5,8 @@ import type {
   MovementPage,
   MovementQuery,
   MovementView,
+  PickOrder,
+  PickOrderQuery,
   PlaceRack,
   PutAwayQueuePage,
   PutAwayQueueQuery,
@@ -24,6 +26,8 @@ export interface InventoryReadApi {
   stock(query: StockQuery): Promise<StockPage>;
   /** Resolves to null when no line has this key. */
   stockLine(stockKeyId: string): Promise<StockLine | null>;
+  /** The item's available stock in the order the default allocation policy takes it, whole handling units as one row. */
+  pickOrder(query: PickOrderQuery): Promise<PickOrder>;
   ledger(query: LedgerQuery): Promise<LedgerPage>;
   /** One posted movement with a page of its lines. Resolves to null when no movement has this id. */
   movement(movementId: string, query: MovementQuery): Promise<MovementView | null>;

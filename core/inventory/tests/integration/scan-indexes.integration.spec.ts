@@ -35,6 +35,7 @@ describe('INV-F2 indexes for the scan resolver', () => {
           originLotCode: null,
           manufactureDate: null,
           expiryDate: null,
+          expirySource: null,
           retestDate: null,
         },
       ]);

@@ -20,11 +20,12 @@ import { insertReservations, type NewReservation } from '../infra/reservation-re
 import { planAllocation, type AllocationPorts, type PlannedLine } from './allocation-plan';
 import { changeBalancesTogether, type BalanceStep } from './balance-changes';
 import { refuse, refuseWith } from './line-support';
+import type { InventoryPorts } from './ports';
 
 export interface AllocateFactoryInput {
   /** The principal's active branch, never a body field. */
   readonly branchId: string;
-  readonly ports: AllocationPorts;
+  readonly ports: AllocationPorts & Pick<InventoryPorts, 'branchToday'>;
 }
 
 interface Hold {
@@ -132,7 +133,10 @@ export function allocateCommand(
         refuse('branch', 'The branch is outside your scope.', factory.branchId);
       }
       await lockMaterialRequests(tx, await findRequestIdsOfLines(tx, input.requestLineIds));
-      const plan = await planAllocation(tx, factory.ports, input.requestLineIds);
+      const plan = await planAllocation(tx, factory.ports, {
+        requestLineIds: input.requestLineIds,
+        readToday: () => factory.ports.branchToday(tx, factory.branchId),
+      });
       if (plan.lines.some((line) => line.branchId !== factory.branchId)) {
         throw new WriteError(WriteErrorCode.notFound, writeErrorMessage(WriteErrorCode.notFound));
       }

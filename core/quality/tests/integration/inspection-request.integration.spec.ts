@@ -27,6 +27,7 @@ import {
   requestBody,
   stampFor,
   storageKeyId,
+  variantsPort,
 } from './request-fixtures';
 
 /** The tenant and the branch a row is written for. */
@@ -274,11 +275,11 @@ describe('inspection request', () => {
     ['an unknown item', { itemId: uuidv7() }, 'itemId'],
     ['an inactive item', { itemId: inactiveItemId }, 'itemId'],
     ['an inactive supplier', { supplierId: inactiveSupplierId }, 'supplierId'],
-    ['a variant', { variantId: uuidv7() }, 'variantId'],
+    ['an unknown variant', { variantId: uuidv7() }, 'variantId'],
   ])('QA-T02 TC4 refuses %s with its field', async (_name, overrides, field) => {
-    await expect(create(clerk(), requestBody(overrides))).rejects.toMatchObject({
-      fields: [{ field }],
-    });
+    await expect(
+      create(clerk(), requestBody(overrides), { lookupVariants: variantsPort([]) }),
+    ).rejects.toMatchObject({ fields: [{ field }] });
   });
 
   it('QA-T02 TC4 accepts a goods receipt request with no stock key', async () => {

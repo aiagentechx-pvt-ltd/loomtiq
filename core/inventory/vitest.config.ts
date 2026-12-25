@@ -20,6 +20,7 @@ export default defineConfig({
       'ui/http-stock-count-api.spec.ts',
       'ui/memory-stock-count-api.spec.ts',
       'ui/allocation-coverage.spec.ts',
+      'ui/expired-lot-words.spec.ts',
       'ui/count-review-logic.spec.ts',
       'ui/state-meters.spec.ts',
       'ui/state-shares.spec.ts',

@@ -10,7 +10,7 @@ Integration tests run against a private cluster: `pnpm exec nx run core-referenc
 
 | Term | Meaning |
 | --- | --- |
-| Unit lookup | `isActiveUnit`, `readUnitCodes` and `readUnitsByCodes` (tenant unit code to standard code, decimals and active flag): reads the host gives to master data and inventory, inside the caller's transaction |
+| Unit lookup | `isActiveUnit`, `readUnitCodes` and `readUnitsByCodes` (tenant unit code to id, standard code, decimals and active flag): reads the host gives to master data and inventory, inside the caller's transaction |
 
 ## Troubleshooting
 
