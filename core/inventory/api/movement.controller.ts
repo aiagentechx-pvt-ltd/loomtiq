@@ -43,7 +43,13 @@ import {
   transferSave,
 } from '../domain/permissions';
 import type { InventoryDeps } from './deps';
-import { refuseSourceDocumentOverHttp, signedInWithBranch, type InventoryRequest } from './request';
+import {
+  refuseMaterialRequestOverHttp,
+  refuseProductionOrderOverHttp,
+  refuseSourceDocumentOverHttp,
+  signedInWithBranch,
+  type InventoryRequest,
+} from './request';
 import { INVENTORY_DEPS } from './tokens';
 import { writeCaller, writePorts } from './write-session';
 import { WriteErrorFilter } from './write-error.filter';
@@ -61,6 +67,7 @@ export class MovementController {
   @RequirePermission(permissionKey(receiptSave))
   async receiveStock(@Req() request: InventoryRequest, @Body() body: unknown) {
     const principal = signedInWithBranch(request);
+    refuseProductionOrderOverHttp(body, 'sourceDocument');
     return executeCommand(
       await writeCaller(principal, this.deps),
       receiveStockCommand({ branchId: principal.branchId, ports: writePorts(this.deps) }),
@@ -122,6 +129,8 @@ export class MovementController {
   @RequirePermission(permissionKey(issueProductionSave))
   async issueToProduction(@Req() request: InventoryRequest, @Body() body: unknown) {
     const principal = signedInWithBranch(request);
+    refuseProductionOrderOverHttp(body, 'sourceDocument');
+    refuseMaterialRequestOverHttp(body);
     return executeCommand(
       await writeCaller(principal, this.deps),
       issueToProductionCommand({ branchId: principal.branchId, ports: writePorts(this.deps) }),
@@ -134,6 +143,7 @@ export class MovementController {
   @RequirePermission(permissionKey(returnProductionSave))
   async returnFromProduction(@Req() request: InventoryRequest, @Body() body: unknown) {
     const principal = signedInWithBranch(request);
+    refuseProductionOrderOverHttp(body, 'sourceDocument');
     return executeCommand(
       await writeCaller(principal, this.deps),
       returnFromProductionCommand({ branchId: principal.branchId, ports: writePorts(this.deps) }),
@@ -158,6 +168,7 @@ export class MovementController {
   @RequirePermission(permissionKey(shipSave))
   async ship(@Req() request: InventoryRequest, @Body() body: unknown) {
     const principal = signedInWithBranch(request);
+    refuseProductionOrderOverHttp(body, 'sourceDocument');
     return executeCommand(
       await writeCaller(principal, this.deps),
       shipCommand({ branchId: principal.branchId, ports: writePorts(this.deps) }),
@@ -194,6 +205,7 @@ export class MovementController {
   @RequirePermission(permissionKey(productionSave))
   async productionReport(@Req() request: InventoryRequest, @Body() body: unknown) {
     const principal = signedInWithBranch(request);
+    refuseProductionOrderOverHttp(body, 'sourceDocument');
     return executeCommand(
       await writeCaller(principal, this.deps),
       productionReportCommand({ branchId: principal.branchId, ports: writePorts(this.deps) }),

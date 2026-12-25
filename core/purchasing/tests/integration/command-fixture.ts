@@ -221,6 +221,8 @@ export function optionsFor(
       lookupSuppliersByCode: directory.lookupByCode,
       lookupLocations: directory.lookup,
       companyOfBranch: () => Promise.resolve(at.company.id),
+      itemsTrackedByLot: (_tx, itemIds) =>
+        Promise.resolve(new Map(itemIds.map((id) => [id, false]))),
       ...fakePackagePorts,
       ...gate.ports(),
       ...inventory.ports(),
