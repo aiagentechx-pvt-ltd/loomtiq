@@ -9,9 +9,10 @@ import {
   type OrderOutputRow,
   type OrderRow,
 } from '../infra/order-repository';
+import { takesBulk } from './bulk-line';
 import { ORDER_DOCUMENT_TYPE } from './held-order';
 import { lookUpItems } from './item-lookup';
-import { requireLot, takesBulk } from './packed-lines';
+import { requireLot } from './packed-lines';
 import { plainFigure } from './plain-figure';
 import type { ProductionPorts } from './ports';
 import { requirePort } from './refusal';

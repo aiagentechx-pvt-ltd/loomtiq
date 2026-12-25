@@ -15,7 +15,7 @@ import { holdOrderWithRequest, ORDER_FIELD, statusOf } from './held-order';
 import { openInspections } from './inspect-output';
 import { itemText } from './item-lookup';
 import { auditedReport } from './order-audit';
-import { judgeOutputs, postReport, type OutputToPost } from './output-to-post';
+import { itemsHeldOf, lotNamed, postReport, type OutputToPost } from './output-to-post';
 import { lockStockToPack, postPackings } from './pack-output';
 import { packingsOf, type NamedPackedLine } from './packed-lines';
 import { packingUseOf } from './packing-use';
@@ -116,15 +116,7 @@ function lotToPost(
     return undefined;
   }
   const exists = storedLots.some((lot) => lot.itemId === storedId(itemId) && lot.code === code);
-  return {
-    code,
-    originPartyId: null,
-    originLotCode: null,
-    manufactureDate: exists ? null : businessDate,
-    expiryDate: null,
-    retestDate: null,
-    attributes: [],
-  };
+  return lotNamed(code, exists ? null : businessDate);
 }
 
 async function madeOutputs(
@@ -135,6 +127,7 @@ async function madeOutputs(
   const storedLots = await storedLotsOf(tx, ports, lines);
   return lines.map(({ field, made }) => ({
     field,
+    itemField: `${field}.itemId`,
     lotField: `${field}.lotCode`,
     output: outputOf(made, field, outputs),
     quantity: made.quantity,
@@ -154,10 +147,14 @@ async function contentOf(session: ReportSession, options: ReportOutputOptions, o
   const context = { tx, ports, order, outputs, packedById: stamp.actorId, today };
   const packings = await packingsOf(context, packedLines);
   const pieces = packings.flatMap((packing) => packing.pieces);
-  const judged = await judgeOutputs(tx, ports, [...made, ...pieces]);
+  const heldItems = await itemsHeldOf(tx, ports, [...made, ...pieces]);
+  const withHold = (output: OutputToPost) => ({
+    ...output,
+    isHeld: heldItems.has(output.output.itemId),
+  });
   return {
-    made: made.map(judged),
-    packings: packings.map((packing) => ({ ...packing, pieces: packing.pieces.map(judged) })),
+    made: made.map(withHold),
+    packings: packings.map((packing) => ({ ...packing, pieces: packing.pieces.map(withHold) })),
   };
 }
 

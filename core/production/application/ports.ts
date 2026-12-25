@@ -239,7 +239,7 @@ export interface ProductionPorts {
   readonly issueHandlingUnitsToProduction?: (
     call: CrossModuleCall<MoveHandlingUnitsCommand>,
   ) => Promise<MoveHandlingUnitsResult>;
-  /** From any place of the branch to another. A packing moves its bulk with it, because an issue takes nothing from a quality place. */
+  /** From any place of the branch to another. A packing moves its bulk with it, because an issue takes nothing from a quality place. Inventory judges the decimals of what was typed here, so the host does not say that they were checked. */
   readonly transferStock?: (call: CrossModuleCall<TransferCommand>) => Promise<PlaceResult>;
   /** The same, for whole handling units. */
   readonly transferHandlingUnits?: (

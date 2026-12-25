@@ -10,6 +10,7 @@ import {
   readStockKeyLocationType,
   readStockKeyPlaces,
   readUncoveredStock,
+  setInspectionRequiredCommand,
 } from '@loomtiq/inventory';
 import {
   createInspectionRequestCommand,
@@ -28,6 +29,7 @@ import {
   inventoryReader,
   readPorts,
   runAsPlanner,
+  runInInventory,
   seedSeries,
   TODAY,
   wiredToInventory,
@@ -68,6 +70,9 @@ async function keysUnderInspection(
 export async function wiredToQuality(toInspect: readonly string[]) {
   const wired = await wiredToInventory();
   await seedSeries(INSPECTION_REQUEST_NUMBER_TYPE, 'INSP');
+  for (const itemId of toInspect) {
+    await runInInventory(setInspectionRequiredCommand, { itemId, inspectionRequired: true });
+  }
   const storeId = await createPlace('storage', 'STORE-1');
   const qualityId = await createPlace('quality', 'QUALITY-1');
   const otherQualityId = await createPlace('quality', 'QUALITY-2');
@@ -98,7 +103,6 @@ export async function wiredToQuality(toInspect: readonly string[]) {
         });
       return new Map([...known, ...others]);
     },
-    itemsToInspect: async (_tx, ids) => new Set(ids.filter((id) => toInspect.includes(id))),
     uninspectedStockOfLots: async (tx, { lots }) => {
       asked.push(lots);
       const covered = await keysUnderInspection(tx, opened);

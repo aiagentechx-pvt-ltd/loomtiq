@@ -23,7 +23,8 @@ export interface OutputToPost extends Pick<
 > {
   /** Where the request names it. */
   readonly field: string;
-  /** Where the request names its lot. */
+  /** Where the request names its item, and its lot. */
+  readonly itemField: string;
   readonly lotField: string;
   readonly output: OrderOutputRow;
 }
@@ -58,17 +59,28 @@ export interface PostedReport {
 
 type Envelope = Pick<ProductionReportCommand, 'commandId' | 'businessDate' | 'device' | 'note'>;
 
-/** Finds out which outputs must be inspected; those must go to a quality place. Gives what says so of each. */
-export async function judgeOutputs(
+/** A lot that a report makes or adds to. Its expiry date follows from the shelf life of the item. */
+export const lotNamed = (code: string, manufactureDate: string | null): OutputToPost['lot'] => ({
+  code,
+  originPartyId: null,
+  originLotCode: null,
+  manufactureDate,
+  expiryDate: null,
+  retestDate: null,
+  attributes: [],
+});
+
+/** Which of these outputs must be inspected, by the id of the item. Those must go to a quality place. */
+export async function itemsHeldOf(
   tx: AppDatabase,
   ports: ProductionPorts,
   outputs: readonly OutputToPost[],
-): Promise<(output: OutputToPost) => JudgedOutput> {
+): Promise<ReadonlySet<string>> {
   const itemIds = [...new Set(outputs.map(({ output }) => output.itemId))];
   const toInspect = await requirePort(ports.itemsToInspect, 'itemsToInspect')(tx, itemIds);
-  const isHeld = ({ output }: OutputToPost) => toInspect.has(output.itemId);
-  await assertQualityPlaces(tx, ports, outputs.filter(isHeld));
-  return (output) => ({ ...output, isHeld: isHeld(output) });
+  const held = outputs.filter(({ output }) => toInspect.has(output.itemId));
+  await assertQualityPlaces(tx, ports, held);
+  return toInspect;
 }
 
 /** A line as inventory takes it. */
@@ -101,12 +113,19 @@ function heldLines(outputs: readonly JudgedOutput[], { produced }: ProductionRes
   });
 }
 
+function outputField({ field, itemField, lotField }: OutputToPost, part: string): string {
+  if (part === 'itemId' || part === 'variantId') {
+    return itemField;
+  }
+  return /^lot\b/.test(part) ? lotField : `${field}.${part}`;
+}
+
 /** Where the request has what inventory refused. A report posts several movements, so its own numbers say nothing to the person. */
 function requestField(field: string, { consumed, produced }: ReportToPost): string {
   const [, producedIndex, producedPart = ''] = PRODUCED_FIELD.exec(field) ?? [];
   const output = produced[Number(producedIndex)];
   if (output !== undefined) {
-    return /^lot\b/.test(producedPart) ? output.lotField : `${output.field}.${producedPart}`;
+    return outputField(output, producedPart);
   }
   const [, consumedIndex, consumedPart = ''] = CONSUMED_FIELD.exec(field) ?? [];
   const stock = consumed[Number(consumedIndex)];

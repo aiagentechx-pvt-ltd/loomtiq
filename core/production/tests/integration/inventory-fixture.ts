@@ -6,6 +6,7 @@ import {
   cancelMaterialRequestCommand,
   createLocationCommand,
   describeHandlingUnits,
+  describeLots,
   describeStockLines,
   issueAgainstRequestCommand,
   issueHandlingUnitsToProductionCommand,
@@ -17,8 +18,8 @@ import {
   permissions as inventoryPermissions,
   raiseMaterialRequestCommand,
   readDocumentMovements,
+  readItemsToInspect,
   readItemsTrackedByLot,
-  readLotCodes,
   readMaterialRequest,
   readMaterialRequestInTransaction,
   readMaterialRequests,
@@ -313,8 +314,6 @@ export async function wiredToInventory({ hasOrderSeries = true } = {}): Promise<
     locationType: 'production',
     active: true,
   };
-  // Inventory shows no manufacture date yet, so the fixture remembers what it was told.
-  const manufactureDates = new Map<string, string>();
   const lotValues = new Map<string, Quantity>();
   return {
     placeId,
@@ -327,21 +326,14 @@ export async function wiredToInventory({ hasOrderSeries = true } = {}): Promise<
       raiseMaterialRequest: ({ executeNested, branchId, command }) =>
         executeNested(raiseMaterialRequestCommand({ branchId, ports: inventoryPorts }), command),
       lookupStock,
-      // No item needs an inspection. `wiredToQuality` changes that.
-      itemsToInspect: async () => new Set(),
+      itemsToInspect: readItemsToInspect,
       uninspectedStockOfLots: async () => [],
       createInspectionRequest: async () => {
         throw new Error('this fixture has no quality module');
       },
       extraReasons: () => [{ code: 'reason_a', messageKey: 'pack.sample.reason_a' }],
-      reportProduction: ({ executeNested, branchId, command }) => {
-        for (const { lot } of command.produced) {
-          if (lot?.manufactureDate) {
-            manufactureDates.set(lot.code, lot.manufactureDate);
-          }
-        }
-        return executeNested(productionReportCommand({ branchId, ports: inventoryPorts }), command);
-      },
+      reportProduction: ({ executeNested, branchId, command }) =>
+        executeNested(productionReportCommand({ branchId, ports: inventoryPorts }), command),
       readRequestHolds,
       lockStockToProduce,
       issueAgainstRequest: ({ executeNested, branchId, command }) =>
@@ -358,24 +350,16 @@ export async function wiredToInventory({ hasOrderSeries = true } = {}): Promise<
       lookupHandlingUnits,
       itemsTrackedByLot: readItemsTrackedByLot,
       describeLots: async (tx, lotIds) => {
-        const codes = await readLotCodes(tx, lotIds);
+        const lots = await describeLots(tx, lotIds);
         return new Map(
-          [...codes].map(([id, code]) => [
+          [...lots].map(([id, { code, manufactureDate }]) => [
             id,
-            {
-              id,
-              code,
-              manufactureDate: manufactureDates.get(code) ?? null,
-              attributes: lotValues,
-            },
+            { id, code, manufactureDate, attributes: lotValues },
           ]),
         );
       },
       transferStock: ({ executeNested, branchId, command }) =>
-        executeNested(
-          transferCommand({ branchId, ports: inventoryPorts, quantitiesAlreadyChecked: true }),
-          command,
-        ),
+        executeNested(transferCommand({ branchId, ports: inventoryPorts }), command),
       transferHandlingUnits: ({ executeNested, branchId, command }) =>
         executeNested(transferHandlingUnitsCommand({ branchId, ports: inventoryPorts }), command),
       lookupLots,

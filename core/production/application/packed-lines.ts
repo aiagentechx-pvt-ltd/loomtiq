@@ -1,24 +1,21 @@
-import {
-  productionFloorErrors,
-  shelfLifeErrors,
-  type ReportOutputCommand,
-} from '@loomtiq/contracts';
+import { productionFloorErrors, type ReportOutputCommand } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import type { Quantity } from '@loomtiq/quantity';
-import { judgeDispensing, judgeStock, totalWith, type JudgedLine } from '../domain';
+import { judgeDispensing, judgeStock, totalWith } from '../domain';
 import {
   orderLinesOf,
   type OrderLineRow,
   type OrderOutputRow,
   type OrderRow,
 } from '../infra/order-repository';
+import { takesBulk } from './bulk-line';
 import { baseQuantityFor } from './held-line';
 import { itemText } from './item-lookup';
-import { judgedLineOf } from './judged-line';
-import type { OutputToPost, StockToConsume } from './output-to-post';
+import { judgedLinesOf, refusedFieldOf } from './judged-line';
+import { lotNamed, type OutputToPost, type StockToConsume } from './output-to-post';
 import type { LotRecord, ProductionPorts, StockRecord } from './ports';
 import { storedId, storedRef } from './recipe-content';
-import { ProductionRefusal, refuseField, requirePort, type ProductionError } from './refusal';
+import { ProductionRefusal, refuseField, requirePort } from './refusal';
 import { stockAtTheLineIn, stockByKey, stockForLineIn } from './stock-for-line';
 
 type PackedLine = Extract<ReportOutputCommand['lines'][number], { kind: 'packed' }>;
@@ -61,10 +58,6 @@ interface PackingContext {
   /** Today at the branch. */
   readonly today: string;
 }
-
-/** Whether a line of the order takes what the order itself makes. */
-export const takesBulk = (line: OrderLineRow, order: OrderRow) =>
-  line.packedOutputNumber !== null && itemText(line) === itemText(order);
 
 function packedOutputOf(
   { field, packed }: NamedPackedLine,
@@ -127,8 +120,8 @@ function materialLineOf(
   return line;
 }
 
-/** What the pieces of one packed line are filled from, and where it is looked up. */
-interface Found {
+/** Where the materials of a packed line are found, and the packed output they are for. */
+interface MaterialSources {
   readonly stockById: StockById;
   readonly lines: readonly OrderLineRow[];
   readonly output: OrderOutputRow;
@@ -137,7 +130,7 @@ interface Found {
 const materialsOf = (
   order: OrderRow,
   { field: lineField, packed }: NamedPackedLine,
-  { stockById, lines, output }: Found,
+  { stockById, lines, output }: MaterialSources,
 ): PackingMaterial[] =>
   packed.materials.map(({ orderLineId, stockKeyId, quantity }, index) => {
     const field = `${lineField}.materials.${index}`;
@@ -167,15 +160,7 @@ function lotOfPieces(
   if (bulkLot === null || trackedByLot.get(output.itemId) !== true) {
     return undefined;
   }
-  return {
-    code: bulkLot.code,
-    originPartyId: null,
-    originLotCode: null,
-    manufactureDate: bulkLot.manufactureDate,
-    expiryDate: null,
-    retestDate: null,
-    attributes: [],
-  };
+  return lotNamed(bulkLot.code, bulkLot.manufactureDate);
 }
 
 /** Pieces are counted in the unit the order counts them in, never weighed. */
@@ -191,6 +176,7 @@ function piecesOf(
     }
     return {
       field: pieceField,
+      itemField: `${field}.itemId`,
       lotField: `${field}.bulk.stockKeyId`,
       output,
       quantity,
@@ -201,29 +187,24 @@ function piecesOf(
   });
 }
 
-function fieldOf(refusal: ProductionError, { field }: PackingMaterial): string {
-  const { stockHeld, aboveUpperLimit } = productionFloorErrors;
-  if (refusal === stockHeld || refusal === shelfLifeErrors.stockExpired) {
-    return `${field}.stockKeyId`;
-  }
-  return `${field}.${refusal === aboveUpperLimit ? 'quantity' : 'orderLineId'}`;
-}
-
-/** Judges each material as a dispensing. Several may be for one line, so the total grows as they are read. */
+/** Judges each material as a dispensing. Several may be for one line, so its total grows from one to the next. */
 async function judgeMaterials(
   { tx, ports, packedById, today }: PackingContext,
   materials: readonly PackingMaterial[],
 ): Promise<void> {
-  const judged = new Map<string, JudgedLine>();
-  for (const material of materials) {
-    const { stock, baseQuantity: quantity } = material;
-    const line = judged.get(material.line.id) ?? (await judgedLineOf(tx, material.line, ports));
+  const orderLines = materials.map(({ line }) => line);
+  const judged = await judgedLinesOf(tx, orderLines, ports);
+  for (const { field, line: orderLine, stock, baseQuantity: quantity } of materials) {
+    const line = judged.get(orderLine.id);
+    if (line === undefined) {
+      throw new Error(`Order line ${orderLine.id} was not judged.`);
+    }
     const refused = judgeDispensing({ line, stock, quantity, dispensedById: packedById, today });
     if (refused !== null) {
-      const field = fieldOf(refused.refusal, material);
-      throw new ProductionRefusal(refused.refusal, field, refused.detail);
+      const refusedField = `${field}.${refusedFieldOf(refused.refusal)}`;
+      throw new ProductionRefusal(refused.refusal, refusedField, refused.detail);
     }
-    judged.set(material.line.id, { ...line, dispensed: totalWith(line.dispensed, quantity) });
+    judged.set(orderLine.id, { ...line, dispensed: totalWith(line.dispensed, quantity) });
   }
 }
 
