@@ -1,0 +1,158 @@
+# Paints edition: plan
+
+Product owner's plan, 25 Dec 2026, after the owner's go ("start planning the paints edition"). The client order is apparel first, then paints (product scope §2). The apparel MES flow and the warehouse client's Phase 1 are built; this is the next edition.
+
+**Status: proposed.** The product choices in §5 are the product owner's recorded defaults. The core changes in §6 each need an ADR approved by the CTO office before any of their tasks start. §10 lists what the owner answers.
+
+## 1. Why, and what done looks like
+
+A paint plant runs on batches. It makes a batch by weight from a formula, tests it, adjusts it until it is within its limits, releases it, fills it into cans by volume and ships the oldest stock first. Each step needs a number someone can trust: the weight of each raw material, the batch's measured density, the date it expires.
+
+**Done means:** one batch goes from formula to dispatch in the running app, on a paints deployment, with no paint word in core code:
+
+1. A batch order is made from a formula for a target weight.
+2. Raw materials are dispensed by weight against the order, each from a scanned lot.
+3. The batch is sampled. Quality scores it with the standard's limits; a failed result leads to an adjustment and a new test.
+4. The released batch is filled into cans of each pack size. Litres come from the batch's measured density.
+5. Each can carries the batch's lot, manufacture date and expiry date, and the batch label prints.
+6. Dispatch picks first expired, first out, and refuses stock with less shelf life left than the setting.
+7. The paint-plant acceptance suite (§9) passes.
+
+## 2. Scope
+
+| Phase | Contents |
+| --- | --- |
+| **P1: the stock model** | The paints pack; the units it needs; item attributes and classes; conversion by lot density; shelf-life rules and FEFO; store classes for flammable goods; the `characteristic_limits` scoring method; the edition switch |
+| **P2: making a batch** | Core production orders with recipes; the paints batch module (formula lines by percentage, dispensing, adjustment, filling); field app dispensing and filling; batch and can labels; the paints demo seed; the paint-plant acceptance suite |
+| **P3: tinting** | Colour formulas; a tinting job that turns a base can and colourants into a tinted can, with genealogy |
+| **Deferred** | Returnable drums and IBCs with deposits (G7, its own ADR); tanks where lots blend (G8); holding a whole lot and retest holds (G14); several industries on one deployment (G11); safety data sheet management |
+| **Out of scope** | Costing and stock value (the client's ERP values stock; this product is MES only); material requirements planning; sales prices; regulatory submissions; any client's name or data |
+
+## 3. Where things stand
+
+| Needed | Today | Track |
+| --- | --- | --- |
+| Lots with expiry and retest dates | Built (ADR-0028 D3) | Reuse |
+| Material requests, issue to production, production report with genealogy by report | Built (`issueAgainstRequest`, `issueToProduction`, `productionReport`) | Reuse |
+| Quality hold, inspection run, disposition, scoring registry | Built (ADR-0026) | Reuse |
+| Label printing with pack templates | Built (ADR-0033) | Reuse |
+| Place zones | Built (ADR-0034) | Reuse |
+| `characteristic_limits` scoring method | Decided (ADR-0026 D5), not built | Core task, no new ADR |
+| Units for viscosity, density, VOC, gloss, colour difference | Missing (G10, #143) | Contract change: owner's yes |
+| Choosing an edition's packs and modules | The host loads the apparel pack only (`apparelPackRoot`) | Core: ADR-0035 |
+| Item attributes (shelf life, hazard data, nominal density) and item classes | Items have code, name, base unit and rounding only | Core: ADR-0036 |
+| Conversion by lot (litres from kilograms by the batch's density) | Designed (inventory design §6.4), not built (G9) | Core: ADR-0037 |
+| Expiry from shelf life, least shelf life at receipt and dispatch, FEFO | Allocation has `first_in` only (G16) | Core: ADR-0038 |
+| Store classes (flammable goods only in flammable stores) | Decided (ADR-0011 §5), not built | Core task after ADR-0036 |
+| Production orders with recipes | None, for any industry. The requirements baseline and the platform plan place them in core production | Core: ADR-0039 |
+| Paint formula handling, adjustment, filling, tinting | None | Paints edition modules |
+
+No screen mockup covers production or paints. New screens follow the base admin pattern (owner, 17 Dec 2026) until mockups exist.
+
+## 4. Approaches
+
+| | Approach | Trade-off |
+| --- | --- | --- |
+| A | Build the paints edition first and work around the gaps inside it | Quickest to show, but density conversion, FEFO and production orders would live in paints code. Brewing, food and pharma would each build them again, and the inventory design's exit test (paints with no core change) fails. **Rejected.** |
+| B | Close every core gap, then build the edition | Clean, but nothing paints-shaped can be shown for weeks, and the gaps would be built without a client flow to test them against |
+| **C** | **Two tracks.** Core gaps are built as industry-neutral features, each behind its own ADR. Paints work that needs no approval starts now. Each edition task starts when the core piece under it lands. The target is the thin slice in §1 | Chosen. Progress shows early, core stays neutral, and every gap is tested against a real flow |
+
+## 5. Product decisions (recorded defaults)
+
+The owner's rule is that clients give no requirements and the product owner decides (product scope §1). These follow common practice in paint and coatings plants.
+
+1. **The process.** Formula → batch order → dispense → make → sample and test → adjust (zero or more times) → release → fill → label → put away → dispatch. Making (premix, grind, let-down) is one step in P2; stages are instructions on the formula, not postings.
+2. **Units.** Bulk batches and raw materials are kept in kilograms. Finished goods are counted in cans, each of a pack size in litres. A batch's measured density (kg/L) converts between them, per lot.
+3. **Items.** Raw materials (resins, pigments, solvents, additives, colourant pastes), packaging (cans, lids, labels), the bulk batch item, and finished goods whose variants are colour (or base) × pack size, with pack sizes 1, 4, 10 and 20 L in the demo data.
+4. **Formula.** Versioned. Lines are raw materials in percent by weight, summing to 100, each with a tolerance and a stage. A batch order scales the lines to its target weight and keeps a copy of the formula version it used.
+5. **Dispensing.** Each line is weighed and posted as an issue against the batch order, from a scanned lot. A weight outside the line's tolerance is refused unless someone with the approve permission accepts it with a reason.
+6. **Testing.** A sample is taken after let-down. The standard lists viscosity, density, colour difference (ΔE against the colour standard), gloss, fineness of grind, solids and VOC as lot characteristics, scored by `characteristic_limits`. Measured values are written to the lot's attributes (ADR-0026 decision 7).
+7. **Adjustment.** After a failed test, extra raw materials are added and posted against the same batch order, with a reason, and a new inspection run starts. The batch keeps every run.
+8. **Release.** The existing disposition releases the batch lot from `quality_hold`. A rejected batch stays held; what happens to it (rework or scrap) is a disposition.
+9. **Filling.** A production report consumes bulk kilograms of the released batch and outputs cans of each pack size. The cans carry the batch's lot. Filling loss is the difference and shows as yield. Packaging (cans, lids, labels) is consumed by count.
+10. **Shelf life.** The item states its shelf life in months (24 in the demo for decorative paint). A finished-goods lot's expiry date is its manufacture date plus the shelf life. Raw materials take the supplier's date, or their own shelf life from receipt when the label has none.
+11. **Least shelf life left.** Receipt warns below the item's minimum; dispatch refuses stock below the tenant's minimum (6 months in the demo). Both are settings, never code.
+12. **FEFO.** The paints allocation policy picks first expired, then first in.
+13. **Hazards.** Items carry UN number, hazard class, packing group and GHS pictogram codes as attributes. Flammable goods (an item class) may only be stored in places of a flammable store class. Mixed-storage tables between classes are deferred.
+14. **Labels.** A drum label for raw materials at receipt (the existing receipt labels), a batch label for the bulk container, a can label (product, colour, pack size, batch, manufacture and expiry dates, pictogram codes) and a pallet label, as pack templates.
+15. **Field app.** Dispensing (scan the order, scan the lot, enter or read the weight) and filling (count cans per pack size) are new. Put-away, lookup and loading are reused.
+16. **Demo data.** An invented coatings company with invented products. No client name, no client data, nothing taken from the earlier reference application.
+17. **One edition per deployment.** A paints deployment runs the paints edition only. A paints demo therefore needs its own deployment, decided with the owner when deployments resume (G11 stays deferred).
+
+## 6. Core gaps: the proposed ADRs
+
+Each ADR is industry-neutral: it names no paint word and is tested against at least two other industries in the product scope. None of its tasks starts before the owner's yes.
+
+| ADR | What changes in core | Who else uses it |
+| --- | --- | --- |
+| **0035 Editions by configuration** | The host reads which edition runs: its packs, its edition modules and the scoring methods they register. One edition per deployment. Replaces the hard-wired `apparelPackRoot` | Every edition after apparel |
+| **0036 Item attributes and item classes** | Items carry attribute values whose definitions come from the pack (`appliesTo: item`), and an item class code. Master-data gains one table and one column | Food, pharma, chemicals, medical distribution, dark stores |
+| **0037 Conversion by lot** | An item may convert between two units by a lot attribute (density, potency). The movement line keeps the quantity as entered and the factor used; the balance stays in the base unit. Nullable columns only (G9, first part) | Brewing, pharma, chemicals, fabric mills |
+| **0038 Shelf life and FEFO** | Expiry worked out from the item's shelf life; the least shelf life left accepted at receipt and at dispatch, by setting; the allocation order `first_expired`; expired stock moves to hold (G16) | Food, pharma, medical distribution, pharmacies, dark stores |
+| **0039 Production orders** | A core `production` module: an order for an output item and quantity, made from a versioned recipe (lines by quantity or by percentage of the batch), issued against through material requests, reported through `productionReport`, with co-products and by-products as extra outputs | Apparel cutting and sewing orders, brewing, food, pharma |
+
+**Also needs the owner's yes: #143's contract change.** New unit dimensions in `unitDimensions` for viscosity, density, mass concentration (VOC), colour difference and gloss, with UN/ECE Recommendation 20 codes where they exist.
+
+**Core tasks under ADRs already accepted:** `characteristic_limits` (ADR-0026 D5) and store classes (ADR-0011 §5, after ADR-0036).
+
+## 7. The paints edition
+
+| Part | Where | Phase |
+| --- | --- | --- |
+| Paints pack: lot and item attributes, handling-unit types (can, pail, drum, IBC, bag, pallet), stock states, quality standards and defects, label templates and reprint reasons, place zones, allocation policy, translations | `packs/industry/paints` (builds on PACK-T03) | P1 |
+| Batch module: formula, scaling, dispensing rules, adjustment, filling with density, its screens and field app steps | `products/loomtiq/modules/paint-batching`, tagged `industry:paints` | P2 |
+| Tinting module: colour formulas and tinting jobs | `products/loomtiq/modules/tinting`, tagged `industry:paints` | P3 |
+| Paints demo seed and the paint-plant acceptance suite | `products/loomtiq/apps/api` (seed), acceptance spec | P2 |
+
+The pack can be written and checked now (`tools/packs`), but the host loads it only after ADR-0035. Attributes whose units are missing wait for #143.
+
+## 8. Lanes and order
+
+| Lane | Work | Starts |
+| --- | --- | --- |
+| **Q. Quality** | `characteristic_limits` method, its standard parameters and tests against a paint batch, a trim and a chemical | Now |
+| **K. Pack** | Paints pack, part 1: handling-unit types, stock states, defects, reprint reasons, zones, translations, attributes whose units exist | Now |
+| **D. ADR texts** | The full texts of ADR-0035 to 0039, status Proposed, for the owner's approval | Now |
+| **E. Editions** | ADR-0035 tasks | After its yes |
+| **I. Items** | ADR-0036 tasks, then store classes | After its yes |
+| **U. Units and conversion** | #143, then ADR-0037 tasks, then pack part 2 (the remaining attributes) | After the yeses |
+| **S. Shelf life** | ADR-0038 tasks | After its yes |
+| **P. Production** | ADR-0039 tasks, then the batch module, field app steps, labels, seed and suite | After its yes |
+| **T. Tinting** | Tinting module | After P2 |
+
+Each lane's tasks are issues in the ready-task shape of `design/ai-coding-tools.md` §3. Issues for lanes that wait on an ADR are written but carry no cloud label until the ADR is accepted.
+
+## 9. Acceptance: the paint-plant suite
+
+A golden dataset loaded through the seed, run end to end, as the inventory design §11 asks:
+
+- **PP1** A formula scales to a 1,000 kg batch order, and every line's quantity is exact.
+- **PP2** Dispensing outside a line's tolerance is refused, and accepted with an approver and a reason.
+- **PP3** A failed test, one adjustment and a passing retest release the batch; both runs stay.
+- **PP4** Filling 1,000 kg at a measured density of 1.25 kg/L gives 800 L, as cans of each pack size, with the loss recorded.
+- **PP5** Each can's lot has the batch's manufacture date and an expiry 24 months later.
+- **PP6** Dispatch picks the can that expires first and refuses one with less than 6 months left.
+- **PP7** A flammable item can't be put away outside a flammable store.
+- **PP8** Genealogy goes from a can back to the batch and to every raw-material lot dispensed into it.
+- **PP9** The two-tenant isolation suite covers every new table.
+- **PP10** `core/` contains no paint word (a lint or grep check).
+
+## 10. For the owner
+
+Yes or no on each:
+
+1. ADR-0035, editions by configuration.
+2. ADR-0036, item attributes and item classes.
+3. ADR-0037, conversion by lot.
+4. ADR-0038, shelf life and FEFO.
+5. ADR-0039, production orders in core.
+6. #143's new unit dimensions.
+
+Everything else here is the product owner's recorded default and can be changed by saying so.
+
+## 11. Not checked, and risks
+
+- No paint client has described its plant. The process in §5 is common practice, not a client's.
+- Five ADRs is the largest core change since inventory M2. Lane order keeps them independent so a no on one stops only its own lane.
+- A paints demo needs a second deployment on the droplet, which is already close to its memory limit (8 GB).
+- Production orders in core will also be used by apparel later; their design must be checked against cutting and sewing before it is accepted, not only against paints.
