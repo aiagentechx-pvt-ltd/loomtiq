@@ -1,9 +1,10 @@
 import { eq } from 'drizzle-orm';
 import { uuidv7 } from '@loomtiq/db';
+import { cancelMaterialRequestCommand } from '@loomtiq/inventory';
 import { deriveCommandId } from '@loomtiq/write';
 import { productionOrder } from '../../infra/order-schema';
 import type { ProductionPorts } from '../../index';
-import { storedRequests, wiredToInventory } from './inventory-fixture';
+import { runInInventory, storedRequests, wiredToInventory } from './inventory-fixture';
 import {
   nextStep,
   planner,
@@ -14,7 +15,7 @@ import {
   storedOrders,
   type Wired,
 } from './order-command-fixture';
-import { asPlanner, insertStatusEvent } from './order-fixture';
+import { asPlanner, branchOf, insertStatusEvent } from './order-fixture';
 import {
   ALL_KEYS,
   author,
@@ -24,7 +25,7 @@ import {
   requestBy,
 } from './recipe-command-fixture';
 import { database, home } from './recipe-fixture';
-import { cancelInStore, issue, releaseWithHeldStock } from './stock-fixture';
+import { closeRequest, issue, releaseWithHeldStock } from './stock-fixture';
 
 let wired: Wired;
 
@@ -139,12 +140,12 @@ describe('cancelling an order', () => {
     const { body } = await releaseNewOrder(wired);
     const changing: ProductionPorts = {
       ...wired.ports,
-      holdMaterialRequest: async (tx, materialRequestId) => {
+      holdMaterialRequest: async (tx, wanted) => {
         const change = { materialRequestId: uuidv7() };
         await asPlanner((other) =>
           other.update(productionOrder).set(change).where(orderRow(body.orderId)),
         );
-        return wired.ports.holdMaterialRequest(tx, materialRequestId);
+        return wired.ports.holdMaterialRequest(tx, wanted);
       },
     };
     expect(await refusalOf(cancel(body, changing))).toMatchObject({ code: 'write_conflict_retry' });
@@ -223,12 +224,31 @@ describe('cancelling an order', () => {
     expect(await storedEvents()).toHaveLength(3);
   });
 
-  it('#1501 cancels an order whose request the store cancelled itself', async () => {
+  it('#1501 cancels an order whose request is closed already', async () => {
+    const { body, request } = await releaseNewOrder(wired);
+    const { materialRequestId, version } = request;
+    await closeRequest({ materialRequestId, version });
+    expect(await cancel(body)).toMatchObject({ ['data']: { status: 'cancelled' } });
+    expect(await storedRequests()).toMatchObject([{ state: 'closed', version: 2 }]);
+  });
+
+  it('#1501 leaves the cancel of the request to the order: the store itself is refused', async () => {
     const { body, request } = await releaseNewOrder(wired);
     const { materialRequestId, version: expectedVersion } = request;
-    await cancelInStore({ materialRequestId, expectedVersion });
-    expect(await cancel(body)).toMatchObject({ ['data']: { status: 'cancelled' } });
-    expect(await storedRequests()).toMatchObject([{ state: 'cancelled', version: 2 }]);
+    const byStore = cancelMaterialRequestCommand({ branchId: branchOf(home()) });
+    const sent = { materialRequestId, expectedVersion, reasonCode: 'not_needed' };
+    expect(await refusalOf(runInInventory(byStore, sent))).toMatchObject({
+      fields: [{ field: 'materialRequestId' }],
+    });
+    await cancel(body);
+    expect(await storedRequests()).toMatchObject([{ state: 'cancelled' }]);
+  });
+
+  it('#1501 stops at an order that names a request its branch does not have', async () => {
+    const { body } = await releaseNewOrder(wired);
+    const without: ProductionPorts = { ...wired.ports, holdMaterialRequest: async () => null };
+    await expect(cancel(body, without)).rejects.toThrow('has no material request');
+    expect(await storedOrders()).toMatchObject([{ status: 'released' }]);
   });
 
   it('#1501 changes nothing without the right to cancel the request', async () => {

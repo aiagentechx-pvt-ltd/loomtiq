@@ -1,21 +1,22 @@
 import { permissionKey } from '@loomtiq/auth';
 import type { ItemData, ItemVariantData, MaterialRequest } from '@loomtiq/contracts';
-import { uuidv7, type AppDatabase } from '@loomtiq/db';
+import { uuidv7 } from '@loomtiq/db';
 import {
   applyItemChange,
   cancelMaterialRequestCommand,
   createLocationCommand,
-  lockMaterialRequests,
+  holdMaterialRequest,
   permissions as inventoryPermissions,
+  PRODUCTION_ORDER_DOCUMENT_TYPE as ownDocumentType,
   raiseMaterialRequestCommand,
   readMaterialRequest,
-  readMaterialRequestInTransaction,
   readMaterialRequests,
   type InventoryPorts,
+  type InventoryReadPorts,
 } from '@loomtiq/inventory';
 import { saveSeries } from '@loomtiq/numbering';
 import { executeCommand, type CommandDefinition } from '@loomtiq/write';
-import type { HeldRequest, ProductionPorts } from '../../index';
+import type { ProductionPorts } from '../../index';
 import { asPlanner, branchOf } from './order-fixture';
 import { author, catalogue, items, ports, variants } from './recipe-command-fixture';
 import { database, home } from './recipe-fixture';
@@ -52,7 +53,18 @@ export const inventoryPorts: InventoryPorts = {
   entryDecimals: async (_tx, { unitCodes }) =>
     new Map(unitCodes.map((unitCode) => [unitCode, { kind: 'not_listed' }])),
   branchToday: async () => TODAY,
-  trackingDefinitions: () => ({ attributes: [], handlingUnitTypes: [] }),
+  trackingDefinitions: () => ({
+    attributes: [],
+    handlingUnitTypes: [
+      {
+        key: 'type_drum',
+        messageKey: 'inventory.handlingUnit.type.drum',
+        maxContentKeys: 1,
+        mayContain: [],
+        requiredAttributes: [],
+      },
+    ],
+  }),
 };
 
 const stamp = () => ({
@@ -127,31 +139,26 @@ const seedSeries = (documentType: string, prefix: string) =>
     await saveSeries(tx, { tenantId, actorId, companyId, documentType, prefix, template });
   });
 
-/** Every material request inventory has, with its lines. */
-export async function storedRequests(): Promise<MaterialRequest[]> {
+export const readPorts: InventoryReadPorts = {
+  unitCodes: async () => codesByUnitId,
+  stockStates: () => ({ labels: [], rules: [] }),
+};
+
+/** Reads inventory as the planner. */
+export function inventoryReader() {
   const { tenantId, id: userId, assignment } = author();
   const { app: db, resolver } = database;
-  const reader = { db, resolver, auth: { tenantId, userId, assignment } };
-  const readPorts = {
-    unitCodes: async () => codesByUnitId,
-    stockStates: () => ({ labels: [], rules: [] }),
-  };
+  return { db, resolver, auth: { tenantId, userId, assignment } };
+}
+
+/** Every material request inventory has, with its lines. */
+export async function storedRequests(): Promise<MaterialRequest[]> {
+  const reader = inventoryReader();
   const { rows } = await readMaterialRequests(reader, {});
   const found = await Promise.all(
     rows.map(({ materialRequestId }) => readMaterialRequest(reader, readPorts, materialRequestId)),
   );
   return found.flatMap((request) => request ?? []);
-}
-
-async function holdMaterialRequest(tx: AppDatabase, requestId: string): Promise<HeldRequest> {
-  await lockMaterialRequests(tx, [requestId]);
-  const held = await readMaterialRequestInTransaction(tx, inventoryPorts, requestId);
-  if (held === null) {
-    throw new Error(`inventory has no request ${requestId}`);
-  }
-  const { materialRequestId, number, version, state, lines } = held;
-  const hasIssues = lines.some(({ issued }) => issued.value !== '0');
-  return { materialRequestId, number, version, isOpen: state === 'open', hasIssues };
 }
 
 /** Inventory with the items, a production place and the number series, and production wired to it as a host does. */
@@ -183,7 +190,7 @@ export async function wiredToInventory({ hasOrderSeries = true } = {}): Promise<
         executeNested(raiseMaterialRequestCommand({ branchId, ports: inventoryPorts }), command),
       holdMaterialRequest,
       cancelMaterialRequest: ({ executeNested, branchId, command }) =>
-        executeNested(cancelMaterialRequestCommand({ branchId }), command),
+        executeNested(cancelMaterialRequestCommand({ branchId, ownDocumentType }), command),
     },
   };
 }

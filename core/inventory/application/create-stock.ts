@@ -73,8 +73,8 @@ export function refuseMovementLineProblem(field: string, problem: MovementLinePr
   return refuse(field, problem.problem, problem.value);
 }
 
-/** Own-stock dimensions for a new inbound key (receipt or opening). */
-function inboundOwnDimensions(input: {
+/** Own-stock dimensions for a new inbound key (receipt, opening or production output). */
+export function inboundOwnDimensions(input: {
   branchId: string;
   itemId: string;
   variantId: string | null;

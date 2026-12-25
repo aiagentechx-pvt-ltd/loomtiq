@@ -12,6 +12,7 @@ const aliases: Record<string, string> = {
   '@loomtiq/ui/grid': 'platform/ui/src/grid/index.ts',
   '@loomtiq/ui': 'platform/ui/src/index.ts',
   '@loomtiq/org/ui': 'core/org/ui/index.ts',
+  '@loomtiq/master-data/ui': 'core/master-data/ui/index.ts',
   '@loomtiq/workforce/ui': 'core/workforce/ui/index.ts',
   '@loomtiq/access/ui': 'core/access/ui/index.ts',
   '@loomtiq/contracts': 'core/contracts/src/index.ts',
@@ -88,6 +89,7 @@ describe('web entry chunk', () => {
         text.includes('@loomtiq/ui/grid') ||
         text.includes('@loomtiq/ui/form') ||
         text.includes('@loomtiq/org/ui') ||
+        text.includes('@loomtiq/master-data/ui') ||
         text.includes('@loomtiq/workforce/ui') ||
         text.includes('@loomtiq/access/ui')
       );
@@ -120,6 +122,14 @@ describe('web entry chunk', () => {
     );
     expect(fullZod).toEqual([]);
     expect(staticGraph().has(join(repoRoot, 'platform/ui/src/shell/layout/config.ts'))).toBe(true);
+  });
+
+  it('#1474 TC6 loads each item page through its own route import', () => {
+    const itemRoutes = readFileSync(join(webRoot, 'src/modules/master-data-routes.ts'), 'utf8');
+    for (const page of ['item-list-page', 'item-page', 'item-import-page']) {
+      expect(itemRoutes).toContain(`import('./master-data/${page}')`);
+      expect([...staticGraph()].filter((file) => file.includes(`/${page}.`))).toEqual([]);
+    }
   });
 
   it('loads screens through route imports', () => {
