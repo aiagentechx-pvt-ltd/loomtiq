@@ -41,14 +41,23 @@ const bottleneck = () => screen.queryByText(/^Bottleneck/)?.textContent ?? null;
 afterEach(cleanup);
 
 describe('material pipeline card', () => {
-  it('#1282 TC1 shows the five stages in order with their packages and share of all bars', async () => {
+  it('#1282 TC1 shows the five stages in order with their packages', async () => {
     expect(await renderedBars({ arrivalsApi: arrivalsApi(), stockApi: stockApi() })).toEqual([
-      'Expected in 7 days4,82056.9%',
-      'At the gate or unloading6908.1%',
-      'Received, receipt open1,06012.5%',
-      'In inspection1,49417.6%',
-      'Released, awaiting put-away4124.9%',
+      'Expected in 7 days4,820',
+      'At the gate or unloading690',
+      'Received, receipt open1,060',
+      'In inspection1,494',
+      'Released, awaiting put-away412',
     ]);
+  });
+
+  it('#1284 TC6 draws each bar against the longest one', async () => {
+    await renderedBars({ arrivalsApi: arrivalsApi(), stockApi: stockApi() });
+
+    const lengths = screen
+      .getAllByRole('listitem')
+      .map((bar) => bar.querySelector<HTMLElement>('i')?.style.width);
+    expect(lengths).toEqual(['100%', '14.3%', '22%', '31%', '8.5%']);
   });
 
   it('#1282 TC2 names the largest stage after the expected one, with its share of those four', async () => {
@@ -68,19 +77,16 @@ describe('material pipeline card', () => {
     expect(bottleneck()).toMatch(/^Bottleneck: Received, receipt open, with 40\.0%/);
   });
 
-  it.each([
-    { expectedNextSevenDays: 12, share: '100.0%' },
-    { expectedNextSevenDays: 0, share: '0.0%' },
-  ])(
+  it.each([{ expectedNextSevenDays: 12 }, { expectedNextSevenDays: 0 }])(
     '#1282 TC2 names no bottleneck when nothing has arrived and $expectedNextSevenDays are expected',
-    async ({ expectedNextSevenDays, share }) => {
+    async ({ expectedNextSevenDays }) => {
       const bars = await renderedBars({
         arrivalsApi: arrivalsApi({ expectedNextSevenDays, atGateOrUnloading: 0, receiptOpen: 0 }),
         stockApi: stockApi({ packagesInInspection: 0, packagesAwaitingPutAway: 0 }),
       });
 
-      expect(bars[0]).toBe(`Expected in 7 days${expectedNextSevenDays}${share}`);
-      expect(bars[4]).toBe('Released, awaiting put-away00.0%');
+      expect(bars[0]).toBe(`Expected in 7 days${expectedNextSevenDays}`);
+      expect(bars[4]).toBe('Released, awaiting put-away0');
       expect(bottleneck()).toBeNull();
     },
   );
@@ -89,9 +95,9 @@ describe('material pipeline card', () => {
     const bars = await renderedBars({ arrivalsApi: arrivalsApi() });
 
     expect(bars).toEqual([
-      'Expected in 7 days4,82073.4%',
-      'At the gate or unloading69010.5%',
-      'Received, receipt open1,06016.1%',
+      'Expected in 7 days4,820',
+      'At the gate or unloading690',
+      'Received, receipt open1,060',
     ]);
     expect(screen.getByText(/because you cannot see stock/)).toBeVisible();
     expect(bottleneck()).toBeNull();
@@ -100,7 +106,7 @@ describe('material pipeline card', () => {
   it('#1282 TC3 shows the two stock stages to a person who cannot see arrivals', async () => {
     const bars = await renderedBars({ stockApi: stockApi() });
 
-    expect(bars).toEqual(['In inspection1,49478.4%', 'Released, awaiting put-away41221.6%']);
+    expect(bars).toEqual(['In inspection1,494', 'Released, awaiting put-away412']);
     expect(screen.getByText(/because you cannot see arrivals/)).toBeVisible();
     expect(bottleneck()).toBeNull();
   });

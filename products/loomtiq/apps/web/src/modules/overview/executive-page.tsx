@@ -1,186 +1,41 @@
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import type { InboundSummary, ReportPeriod, WorklistPage, WorklistRow } from '@loomtiq/contracts';
+import type { ReportPeriod } from '@loomtiq/contracts';
 import { httpIntegrationApi } from '@loomtiq/integration/ui';
 import {
   httpInventoryMeasuresApi,
   httpInventoryReadApi,
-  StockByStateCard,
-  type StockByStateCardProps,
+  httpStockCountApi,
+  StockShareCard,
+  type StockShareCardProps,
 } from '@loomtiq/inventory/ui';
+import { httpPurchasingApi, httpPurchasingMeasuresApi } from '@loomtiq/purchasing/ui';
+import { httpQualityApi } from '@loomtiq/quality/ui';
+import { ColumnPair } from '@loomtiq/ui/form';
 import {
-  httpPurchasingApi,
-  httpPurchasingMeasuresApi,
-  type PurchasingReadApi,
-} from '@loomtiq/purchasing/ui';
-import { httpQualityApi, tileFigure, type QualityReadApi } from '@loomtiq/quality/ui';
-import {
-  Button,
-  ColumnPair,
-  EmptyState,
-  FactList,
-  formatPlainDate,
-  textOrDash,
-} from '@loomtiq/ui/form';
-import { AccessDenied, PageFrame, useMessages, type Crumb } from '@loomtiq/ui/shell';
+  AccessDenied,
+  PageFrame,
+  useMessages,
+  type Crumb,
+  type PageFrameProps,
+} from '@loomtiq/ui/shell';
 import { useSession } from '../../session/session';
+import { knownBranchName } from '../../shell/scope-view';
 import { allows } from '../registry';
+import { DecisionsCard } from './decisions-card';
 import { DockToStockCard } from './dock-to-stock-card';
-import { executivePaths } from './executive-paths';
+import { executivePaths, type OpenPath } from './executive-paths';
 import { ExecutiveTiles } from './executive-tiles';
-import { LoadedCard, useRetry } from './loaded-card';
+import { useRetry } from './loaded-card';
+import type { DecisionRights } from './open-decisions';
 import { PeriodFilter } from './period-filter';
 import { PipelineCard } from './pipeline-card';
 
 const crumbs: Crumb[] = [{ labelKey: 'nav.overview' }, { labelKey: 'nav.overview.executive' }];
 
-/** The states still waiting for someone, in the order the work moves through them. */
-const openStates = ['requested', 'ready', 'in_progress', 'awaiting_decision'] as const;
-/** The counts come with every page of the worklist, so the smallest page is enough. */
-const COUNTS_PAGE_SIZE = 1;
-const DECISION_ROWS = 5;
-
-type InboundSummaryApi = Pick<PurchasingReadApi, 'inboundSummary'>;
-type WorklistApi = Pick<QualityReadApi, 'worklist'>;
-
-function ArrivalsCard({ api }: { api: InboundSummaryApi }) {
-  const t = useMessages();
-  const load = useCallback(() => api.inboundSummary(), [api]);
-  return (
-    <LoadedCard<InboundSummary>
-      titleKey="overview.executive.arrivals.title"
-      headerEnd={t('overview.executive.arrivals.unit')}
-      load={load}
-      errorKey="overview.executive.arrivals.error"
-    >
-      {(summary) => (
-        <FactList
-          entries={[
-            {
-              key: 'expectedToday',
-              label: t('purchasing.summary.expectedToday'),
-              value: String(summary.expectedToday),
-            },
-            {
-              key: 'overdue',
-              label: t('overview.executive.arrivals.overdue'),
-              value: String(summary.overdue),
-            },
-            {
-              key: 'unloading',
-              label: t('purchasing.stage.unloading'),
-              value: String(summary.unloading),
-            },
-          ]}
-        />
-      )}
-    </LoadedCard>
-  );
-}
-
-function InspectionCard({ api }: { api: WorklistApi }) {
-  const t = useMessages();
-  const load = useCallback(() => api.worklist({ pageSize: COUNTS_PAGE_SIZE }), [api]);
-  return (
-    <LoadedCard<WorklistPage>
-      titleKey="overview.executive.inspection.title"
-      headerEnd={t('overview.executive.inspection.unit')}
-      load={load}
-      errorKey="quality.error.load"
-    >
-      {({ countsByState }) => (
-        <FactList
-          entries={openStates.map((state) => ({
-            key: state,
-            label: t(`quality.state.${state}`),
-            value: textOrDash(tileFigure(countsByState, state)),
-          }))}
-        />
-      )}
-    </LoadedCard>
-  );
-}
-
-interface DecisionTableProps {
-  rows: readonly WorklistRow[];
-  /** Opens a request's decision page; without it the numbers are plain text. */
-  onOpenDecision?: (requestId: string) => void;
-}
-
-function DecisionTable({ rows, onOpenDecision }: DecisionTableProps) {
-  const t = useMessages();
-  return (
-    <table className="lq-plan-table" aria-label={t('overview.executive.decisions.title')}>
-      <thead>
-        <tr>
-          <th scope="col">{t('overview.executive.decisions.request')}</th>
-          <th scope="col">{t('overview.executive.decisions.item')}</th>
-          <th scope="col">{t('overview.executive.decisions.due')}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map(({ requestId, number, item, dueDate }) => (
-          <tr key={requestId}>
-            <td>
-              {onOpenDecision ? (
-                <Button
-                  kind="link"
-                  size="small"
-                  onClick={() => {
-                    onOpenDecision(requestId);
-                  }}
-                >
-                  {number}
-                </Button>
-              ) : (
-                number
-              )}
-            </td>
-            <td>{item.name}</td>
-            <td>{textOrDash(dueDate === null ? null : formatPlainDate(dueDate))}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
-}
-
-interface DecisionsCardProps extends Pick<DecisionTableProps, 'onOpenDecision'> {
-  api: WorklistApi;
-  onOpenWorklist: () => void;
-}
-
-function DecisionsCard({ api, onOpenDecision, onOpenWorklist }: DecisionsCardProps) {
-  const t = useMessages();
-  const load = useCallback(
-    () => api.worklist({ state: 'awaiting_decision', pageSize: DECISION_ROWS }),
-    [api],
-  );
-  return (
-    <LoadedCard<WorklistPage>
-      titleKey="overview.executive.decisions.title"
-      headerEnd={
-        <Button kind="link" size="small" onClick={onOpenWorklist}>
-          {t('overview.executive.decisions.openWorklist')}
-        </Button>
-      }
-      load={load}
-      errorKey="quality.error.load"
-    >
-      {({ rows }) =>
-        rows.length === 0 ? (
-          <EmptyState kind="nothing-yet" titleKey="overview.executive.decisions.empty" compact />
-        ) : (
-          <DecisionTable rows={rows} onOpenDecision={onOpenDecision} />
-        )
-      }
-    </LoadedCard>
-  );
-}
-
-function StockCard(props: Omit<StockByStateCardProps, 'onRetry'>) {
+function StockCard(props: Omit<StockShareCardProps, 'onRetry'>) {
   const { attempt, retry } = useRetry();
-  return <StockByStateCard key={attempt} {...props} onRetry={retry} />;
+  return <StockShareCard key={attempt} {...props} onRetry={retry} />;
 }
 
 /** The API clients, made once for each time the page opens. */
@@ -190,16 +45,24 @@ function useExecutiveApis() {
   const [inventory] = useState(() => httpInventoryReadApi());
   const [receivingMeasures] = useState(() => httpPurchasingMeasuresApi());
   const [inventoryMeasures] = useState(() => httpInventoryMeasuresApi());
+  const [stockCounts] = useState(() => httpStockCountApi());
   const [integration] = useState(() => httpIntegrationApi());
-  return { purchasing, quality, inventory, receivingMeasures, inventoryMeasures, integration };
+  return {
+    purchasing,
+    quality,
+    inventory,
+    receivingMeasures,
+    inventoryMeasures,
+    stockCounts,
+    integration,
+  };
 }
 
-interface ExecutiveRights {
+interface ExecutiveRights extends DecisionRights {
   canSeeArrivals: boolean;
   canSeeInspections: boolean;
   canSeeStock: boolean;
   canSeeStockCounts: boolean;
-  canDecide: boolean;
   canSeePostings: boolean;
 }
 
@@ -211,7 +74,8 @@ function useExecutiveRights(): ExecutiveRights {
     canSeeInspections: allows(menu, 'quality.request.view'),
     canSeeStock: allows(menu, 'inventory.stock.view'),
     canSeeStockCounts: allows(menu, 'inventory.stock-count.view'),
-    canDecide: allows(menu, 'quality.disposition.save'),
+    canDecideLots: allows(menu, 'quality.disposition.save'),
+    canOpenReceipts: allows(menu, 'purchasing.goods-receipt.view'),
     canSeePostings: allows(menu, 'integration.delivery.view'),
   };
 }
@@ -240,43 +104,44 @@ function ExecutiveCharts({ apis, rights }: ExecutiveChartsProps) {
 }
 
 interface ExecutiveCardsProps extends ExecutiveChartsProps {
-  onOpenPath: (path: string) => void;
+  onOpenPath: OpenPath;
 }
 
 function ExecutiveCards({ apis, rights, onOpenPath }: ExecutiveCardsProps) {
-  const openDecision = (requestId: string) => {
-    onOpenPath(`/quality/requests/${encodeURIComponent(requestId)}`);
-  };
+  const canSeeDecisions =
+    rights.canSeeInspections ||
+    rights.canSeeArrivals ||
+    rights.canSeeStockCounts ||
+    rights.canSeePostings;
   const openStockState = (stateKey: string) => {
     onOpenPath(`${executivePaths.stock}?state=${encodeURIComponent(stateKey)}`);
   };
-  const openWorklist = () => {
-    onOpenPath(executivePaths.worklist);
-  };
   return (
-    <>
-      <ColumnPair
-        first={
-          rights.canSeeStock ? (
-            <StockCard api={apis.inventory} onOpenState={openStockState} />
-          ) : null
-        }
-        second={
-          rights.canSeeInspections ? (
-            <DecisionsCard
-              api={apis.quality}
-              onOpenDecision={rights.canDecide ? openDecision : undefined}
-              onOpenWorklist={openWorklist}
-            />
-          ) : null
-        }
-      />
-      <ColumnPair
-        first={rights.canSeeArrivals ? <ArrivalsCard api={apis.purchasing} /> : null}
-        second={rights.canSeeInspections ? <InspectionCard api={apis.quality} /> : null}
-      />
-    </>
+    <ColumnPair
+      first={
+        rights.canSeeStock ? <StockCard api={apis.inventory} onOpenState={openStockState} /> : null
+      }
+      second={
+        canSeeDecisions ? (
+          <DecisionsCard
+            lotApi={rights.canSeeInspections ? apis.quality : undefined}
+            receiptApi={rights.canSeeArrivals ? apis.purchasing : undefined}
+            countApi={rights.canSeeStockCounts ? apis.stockCounts : undefined}
+            postingApi={rights.canSeePostings ? apis.integration : undefined}
+            rights={rights}
+            onOpenPath={onOpenPath}
+          />
+        ) : null
+      }
+    />
   );
+}
+
+/** The page says which branch it is about, once that branch's name has loaded. */
+function pageTitle(branch?: string): Pick<PageFrameProps, 'titleKey' | 'titleVars'> {
+  return branch === undefined
+    ? { titleKey: 'overview.executive.title' }
+    : { titleKey: 'overview.executive.titleOf', titleVars: { branch } };
 }
 
 /** Route chunk. The figures a manager looks at first; each tile and card needs its own grant. */
@@ -285,7 +150,9 @@ export default function ExecutivePage() {
   const navigate = useNavigate();
   const apis = useExecutiveApis();
   const rights = useExecutiveRights();
-  const branchId = useSession().menu?.activeBranchId;
+  const { menu } = useSession();
+  const branchId = menu?.activeBranchId;
+  const branchName = menu && branchId ? knownBranchName(menu, branchId) : undefined;
   const [period, setPeriod] = useState<ReportPeriod>('last_30_days');
   const canSeePeriodMeasure =
     rights.canSeeArrivals || rights.canSeeInspections || rights.canSeeStockCounts;
@@ -298,7 +165,7 @@ export default function ExecutivePage() {
   return (
     <PageFrame
       crumbs={crumbs}
-      titleKey="nav.overview.executive"
+      {...pageTitle(branchName)}
       subtitle={t('overview.executive.subtitle')}
       actions={
         canSeePeriodMeasure ? <PeriodFilter period={period} onChange={setPeriod} /> : undefined

@@ -47,9 +47,9 @@ function totalOf(bars: readonly PipelineBar[]): number {
   return bars.reduce((total, { packages }) => total + packages, 0);
 }
 
-/** The part as a percentage of the total; 0 when there are no packages at all. */
-function shareText(packages: number, total: number): string {
-  return tenthsText(tenthsOfPercent(packages, total) ?? 0);
+/** The packages as a percentage of the whole they are compared with; 0 when that is 0. */
+function shareText(packages: number, whole: number): string {
+  return tenthsText(tenthsOfPercent(packages, whole) ?? 0);
 }
 
 /**
@@ -68,17 +68,19 @@ function bottleneckOf(
   return { stage: largest.stage, share: shareText(largest.packages, total) };
 }
 
+/** Each bar is drawn against the longest one. */
 function PipelineBars({ bars }: { bars: readonly PipelineBar[] }) {
   const t = useMessages();
-  const total = totalOf(bars);
+  const longest = Math.max(...bars.map(({ packages }) => packages));
   const bottleneck = bottleneckOf(bars);
   return (
     <>
       <BarList
+        shares="hidden"
         rows={bars.map(({ stage, packages }) => ({
           label: t(stageKeys[stage]),
           value: countText(packages),
-          percent: shareText(packages, total),
+          percent: shareText(packages, longest),
         }))}
       />
       {bottleneck ? (

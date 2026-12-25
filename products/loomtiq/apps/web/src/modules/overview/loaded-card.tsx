@@ -6,7 +6,8 @@ interface CardBodyProps<Value> {
   /** Wrap it in `useCallback`, as `useLoaded` asks. */
   load: () => Promise<Value>;
   errorKey: MessageKey;
-  children: (value: Value) => ReactNode;
+  /** `retry` reads this card again. */
+  children: (value: Value, retry: () => void) => ReactNode;
 }
 
 function CardBody<Value>({
@@ -22,7 +23,7 @@ function CardBody<Value>({
   if (read.kind === 'failed') {
     return <ErrorState titleKey={errorKey} onRetry={onRetry} />;
   }
-  return children(read.value);
+  return children(read.value, onRetry);
 }
 
 /** How often the person asked to try again. As a key it mounts its card anew, so that card alone reads again. */
@@ -44,7 +45,7 @@ export function LoadedCard<Value>({ titleKey, headerEnd, ...body }: LoadedCardPr
   const t = useMessages();
   const { attempt, retry } = useRetry();
   return (
-    <SectionCard title={t(titleKey)} headerEnd={headerEnd}>
+    <SectionCard variant="plain" title={t(titleKey)} headerEnd={headerEnd}>
       <CardBody key={attempt} {...body} onRetry={retry} />
     </SectionCard>
   );

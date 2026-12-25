@@ -7,6 +7,7 @@ import { httpPurchasingApi, InboundBoard, NO_ACCESS } from '@loomtiq/purchasing/
 import { useSession } from '../../session/session';
 import { allows, allowsScreen } from '../registry';
 import { canEnterExpectedReceipt, canReplaceExpectedReceipt } from './expected-receipt-access';
+import { receivingAddress } from './receiving-address';
 
 const GATE_PATH = '/purchasing/gate';
 const NEW_EXPECTED_RECEIPT_PATH = '/purchasing/inbound/new';
@@ -19,13 +20,6 @@ const TILE_PAGE_SIZE = 1;
 /** The board offers an action only when it is given one. */
 function actionWhen(isAllowed: boolean, action: () => void): (() => void) | undefined {
   return isAllowed ? action : undefined;
-}
-
-function receivingPath(expectedReceiptId: string, goodsReceiptId: string | null): string {
-  const path = `/purchasing/receiving/${encodeURIComponent(expectedReceiptId)}`;
-  return goodsReceiptId === null
-    ? path
-    : `${path}?goodsReceipt=${encodeURIComponent(goodsReceiptId)}`;
 }
 
 /** Route chunk. The inbound board loads with this page, not with the shell entry. */
@@ -74,7 +68,7 @@ export default function InboundPage() {
       onGateIn={actionWhen(canOpenGate, openGate)}
       onOpenRow={(row) => {
         if (row.expectedReceiptId !== null) {
-          void navigate(receivingPath(row.expectedReceiptId, row.goodsReceiptId));
+          void navigate(receivingAddress(row.expectedReceiptId, row.goodsReceiptId));
         }
       }}
       onPrintLabels={(expectedReceiptId) => {

@@ -11,7 +11,7 @@ import type { PurchasingMeasuresApi } from '@loomtiq/purchasing/ui';
 import type { QualityReadApi } from '@loomtiq/quality/ui';
 import { KpiTiles, textOrDash } from '@loomtiq/ui/form';
 import type { MessageKey } from '@loomtiq/ui/shell';
-import { executivePaths } from './executive-paths';
+import { executivePaths, type OpenPath } from './executive-paths';
 import { changeBetween, tenthsOfHours, tenthsOfPercent, tenthsText } from './measure-text';
 import {
   MeasureTile,
@@ -142,8 +142,6 @@ function stockOnHoldFigures(
     detail: t('overview.executive.tile.ofStockLines'),
   };
 }
-
-type OpenPath = (path: string) => void;
 
 interface PeriodTilesProps<Api> {
   api: Api;
