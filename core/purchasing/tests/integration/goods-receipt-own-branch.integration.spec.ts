@@ -124,13 +124,16 @@ const CHANGES: readonly (readonly [string, DraftChange])[] = Object.entries({
       grossWeight: { value: '10', unit: 'KGM' },
       reasonCode: null,
     }),
-  'package flag': (options, { goodsReceiptId, spareBoxId }) =>
-    run(flagPackageIssueCommand(options), {
+  'package flag': (options, { goodsReceiptId, spareBoxId }) => {
+    const packageIssueReasons = () => [{ code: 'reason_a', label: 'Reason A' }];
+    const ports = { ...options.ports, packageIssueReasons };
+    return run(flagPackageIssueCommand({ ...options, ports }), {
       businessDate: HOST_BUSINESS_DATE,
       goodsReceiptId,
       packageId: spareBoxId,
       reasonCode: 'reason_a',
-    }),
+    });
+  },
   unloading: (options, { goodsReceiptId }) =>
     run(recordUnloadingCommand(options), { goodsReceiptId, action: 'start', reason: null }),
 } satisfies Record<string, DraftChange>);
