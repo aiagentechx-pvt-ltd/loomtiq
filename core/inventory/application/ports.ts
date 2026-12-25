@@ -101,7 +101,7 @@ export interface InventoryPorts {
   /**
    * Today's business date at a branch, read inside the caller's transaction. Expiry is judged on it,
    * never on the business date a client sends (ADR-0038 D6). Required, so that a host cannot turn
-   * the check off by leaving it out. Ask through `todayAfterDatedLot`.
+   * the check off by leaving it out. A posting asks through `todayAfterDatedLot`.
    */
   readonly branchToday: (tx: AppDatabase, branchId: string) => Promise<string>;
   /**

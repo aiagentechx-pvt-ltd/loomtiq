@@ -9,12 +9,14 @@ import { compareDecimal, parseDecimal, plainString, subtractDecimal } from '@loo
 import { WriteError, WriteErrorCode, writeErrorMessage } from '@loomtiq/write';
 import { allocateStock } from '../domain/allocate-stock';
 import type { AllocationCandidate, AllocationPolicy } from '../domain/allocation-policy';
+import { isExpired } from '../domain/lot-expiry';
 import {
   loadAllocationCandidates,
   loadAllocationLines,
   type AllocationCandidateRow,
   type AllocationLineRow,
 } from '../infra/allocation-queries';
+import { findLots } from '../infra/lot-repository';
 import { refuseWith } from './line-support';
 import type { InventoryPorts } from './ports';
 
@@ -25,6 +27,12 @@ type SkipReason = (typeof allocationSkipReasons)[number];
 
 /** What a plan needs from the host: unit codes and the policy pack. */
 export type AllocationPorts = Pick<InventoryPorts, 'unitCodes' | 'allocationPolicy'>;
+
+export interface PlanRequest {
+  readonly requestLineIds: readonly string[];
+  /** The date at the branch now. Called only when some stock of the items has an expiry date. */
+  readonly readToday: () => Promise<string>;
+}
 
 interface PlannedTaken {
   stockKeyId: string;
@@ -103,6 +111,37 @@ function unitOf(codes: ReadonlyMap<string, string>, line: AllocationLineRow): st
   return code;
 }
 
+interface StockLife {
+  readonly expiryDateOf: ReadonlyMap<string, string>;
+  /** Null when no stock of the plan has an expiry date, so nothing needs judging. */
+  readonly today: string | null;
+}
+
+/** The expiry date by stock key. Sends no statement when no stock has a lot. */
+async function stockLifeOf(
+  tx: AppDatabase,
+  rows: readonly AllocationCandidateRow[],
+  readToday: PlanRequest['readToday'],
+): Promise<StockLife> {
+  const lots = await findLots(tx, [...new Set(rows.flatMap((row) => row.lotId ?? []))]);
+  const expiryDateOf = new Map<string, string>();
+  for (const { stockKeyId, lotId } of rows) {
+    const expiryDate = lotId === null ? null : lots.get(lotId)?.expiryDate;
+    if (expiryDate) {
+      expiryDateOf.set(stockKeyId, expiryDate);
+    }
+  }
+  return { expiryDateOf, today: expiryDateOf.size === 0 ? null : await readToday() };
+}
+
+/**
+ * Stock is judged on the day the line needs it, or on today when that day has passed. Without dated
+ * stock today was never read, and the day has no effect.
+ */
+function judgingDayOf(line: AllocationLineRow, today: string | null): string {
+  return today !== null && today > line.neededBy ? today : line.neededBy;
+}
+
 interface LinePlanInput {
   line: AllocationLineRow;
   policy: AllocationPolicy;
@@ -110,18 +149,27 @@ interface LinePlanInput {
   /** What is still free at each stock key; this call lowers it by what the line takes. */
   unreservedOf: Map<string, string>;
   unit: string;
+  life: StockLife;
 }
 
-function planLine(input: LinePlanInput): PlannedLine {
-  const { line, policy, unreservedOf } = input;
-  const candidates = input.pool.map((row): AllocationCandidate => ({
+function candidateOf(input: LinePlanInput, row: AllocationCandidateRow): AllocationCandidate {
+  const { line, life, unreservedOf } = input;
+  const expiryDate = life.expiryDateOf.get(row.stockKeyId) ?? null;
+  return {
     stockKeyId: row.stockKeyId,
     status: row.status,
     locationType: row.locationType,
     unreserved: unreservedOf.get(row.stockKeyId) ?? ZERO,
     inHandlingUnit: row.handlingUnitId !== null,
     firstInAt: row.firstInAt,
-  }));
+    expiryDate,
+    expired: isExpired(expiryDate, judgingDayOf(line, life.today)),
+  };
+}
+
+function planLine(input: LinePlanInput): PlannedLine {
+  const { line, policy, unreservedOf } = input;
+  const candidates = input.pool.map((row) => candidateOf(input, row));
   const freeBefore = new Map(
     candidates.map((candidate) => [candidate.stockKeyId, candidate.unreserved]),
   );
@@ -155,7 +203,7 @@ function planLine(input: LinePlanInput): PlannedLine {
 export async function planAllocation(
   tx: AppDatabase,
   ports: AllocationPorts,
-  requestLineIds: readonly string[],
+  { requestLineIds, readToday }: PlanRequest,
 ): Promise<AllocationPlan> {
   const policy = defaultPolicyOf(ports);
   const found = await loadAllocationLines(tx, requestLineIds);
@@ -171,6 +219,7 @@ export async function planAllocation(
     branchIds: [...new Set(found.map((line) => line.branchId))],
     itemIds: [...new Set(found.map((line) => line.itemId))],
   });
+  const life = await stockLifeOf(tx, rows, readToday);
   const pools = poolsOf(rows);
   const unreservedOf = new Map(
     rows.map((row) => [row.stockKeyId, subtractDecimal(row.onHand, row.reserved)]),
@@ -186,6 +235,7 @@ export async function planAllocation(
       pool: pools.get(poolKey(line.branchId, line.itemId, line.variantId)) ?? [],
       unreservedOf,
       unit: unitOf(codes, line),
+      life,
     }),
   );
   return { lines, places };
