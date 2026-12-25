@@ -19,6 +19,7 @@ import {
   type ProductionMovementRow,
   type TracedLot,
 } from '../infra/lot-trace-queries';
+import { presentIds } from './present-ids';
 import { readInScope, type InventoryReader } from './read-deps';
 import { sourceDocumentOf } from './read-movement';
 
@@ -73,10 +74,6 @@ function requireRow<Row>(rows: ReadonlyMap<string, Row>, id: string, kind: strin
     throw new Error(`The lot trace names ${kind} ${id}, which was not found.`);
   }
   return row;
-}
-
-function presentIds(ids: readonly (string | null)[]): string[] {
-  return [...new Set(ids.flatMap((id) => (id === null ? [] : [id])))];
 }
 
 /** Gives each consumed line its codes: one id-list statement each for items, lots and units. */

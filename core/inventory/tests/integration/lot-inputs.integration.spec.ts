@@ -266,7 +266,7 @@ describe('lot inputs', () => {
     }
   });
 
-  it('#1425 TC5 a lot of another tenant, an unknown lot and an id that is none answer 404', async () => {
+  it('#1425 TC5 a lot of another tenant is not found', async () => {
     const itemId = await lotItem();
     await stockOnFloor([{ itemId, lotCode: 'R-1' }]);
     const lotId = await lotIdByCode(database, 'R-1');
@@ -276,6 +276,15 @@ describe('lot inputs', () => {
     }
 
     expect(await readLotInputs(readerOf(otherTenant.users.corporate), lotId)).toBeNull();
+    expect(
+      await readLotInputs(readerOf(homeTenant(database).users.corporate), lotId),
+    ).not.toBeNull();
+  });
+
+  it('#1425 TC5 the route answers 404 for an unknown lot and an id that is none', async () => {
+    const itemId = await lotItem();
+    await stockOnFloor([{ itemId, lotCode: 'R-1' }]);
+    const lotId = await lotIdByCode(database, 'R-1');
     const controller = inventoryHttpController(database);
     const request = inventoryHttpRequest(branchId());
     expect((await controller.lotInputs(request, lotId)).data.lot.code).toBe('R-1');

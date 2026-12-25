@@ -84,21 +84,24 @@ export function findMovementsThatMade(
     .orderBy(asc(movement.id));
 }
 
-/** One movement for each document the movements name. */
-function onePerDocument(movements: readonly ProductionMovementRow[]): ProductionMovementRow[] {
-  const byDocument = new Map(
-    movements.map((row) => [
-      JSON.stringify([
-        row.sourceDocumentType,
-        row.sourceDocumentId ?? [row.branchId, row.sourceDocumentCode],
-      ]),
-      row,
-    ]),
-  );
-  return [...byDocument.values()];
+/** Equal for two movements when `namesDocumentOf` matches the same document for both. */
+function documentKeyOf(row: ProductionMovementRow): string {
+  if (row.sourceDocumentId !== null) {
+    return JSON.stringify([row.sourceDocumentType, row.sourceDocumentId]);
+  }
+  return JSON.stringify([row.sourceDocumentType, row.branchId, row.sourceDocumentCode]);
 }
 
-/** A document with no id is known by its code, and only in its branch: two branches may type the same. */
+/** One movement for each document the movements name. */
+function onePerDocument(movements: readonly ProductionMovementRow[]): ProductionMovementRow[] {
+  return [...new Map(movements.map((row) => [documentKeyOf(row), row])).values()];
+}
+
+/**
+ * A document with no id is known by its code, and only in its branch: two branches may type the
+ * same. A production report always names a type and a code; '' only fits the nullable columns, and
+ * matches nothing.
+ */
 function namesDocumentOf(row: ProductionMovementRow): SQL | undefined {
   const sameType = eq(movement.sourceDocumentType, row.sourceDocumentType ?? '');
   if (row.sourceDocumentId !== null) {
@@ -134,11 +137,10 @@ export async function findMovementsOfSameDocuments(
   return rows.filter((row) => !knownIds.has(row.movementId));
 }
 
-/** What the consumed lines are read by. */
 interface ConsumedLinesFilter {
   readonly movements: readonly ProductionMovementRow[];
   readonly consumptionPlaceIds: readonly string[];
-  /** The lot whose lines are left out, when the caller must not see it. */
+  /** Lines that consume this lot are left out: a lot is no input of itself. */
   readonly exceptLotId?: string;
   readonly limit: number;
 }
