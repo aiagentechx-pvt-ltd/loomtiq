@@ -20,12 +20,12 @@ const PLACES_SEPARATOR = ', ';
 const KINDS = ['issue', 'put_away', 'count'] as const satisfies readonly NextUpKind[];
 
 interface NextUpActions {
-  /** Called by Start pick with the request; without it the button is not drawn. */
+  /** Called by Start pick with the request; without it the row has a dash. */
   onStartPick?: (materialRequestId: string) => void;
-  /** Called by Open on put-away work; without it the button is not drawn. */
+  /** Called by Open on put-away work; without it the row has a dash. */
   onOpenPutAway?: () => void;
-  /** Called by Open on a count; without it the button is not drawn. */
-  onOpenCounts?: () => void;
+  /** Called by Open on a count with its id; without it the row has a dash. */
+  onOpenCount?: (stockCountId: string) => void;
 }
 
 export interface NextUpCardProps extends NextUpActions {
@@ -40,6 +40,7 @@ interface TaskCells {
   subject: string;
   from: string;
   quantity: string;
+  /** Null draws a dash. */
   action: ReactNode;
 }
 
@@ -49,20 +50,6 @@ interface CellWords {
 }
 
 type TaskOf<Kind extends NextUpKind> = Extract<NextUpTask, { kind: Kind }>;
-
-function OpenButton({ name, onOpen }: { name: string; onOpen: (() => void) | undefined }) {
-  const t = useMessages();
-  if (onOpen === undefined) return null;
-  return (
-    <Button
-      size="small"
-      aria-label={t('inventory.home.nextUp.openTask', { name })}
-      onClick={onOpen}
-    >
-      {t('inventory.home.nextUp.open')}
-    </Button>
-  );
-}
 
 function issueCells(
   task: TaskOf<'issue'>,
@@ -103,14 +90,22 @@ function putAwayCells(
     subject,
     from: row.location.code,
     quantity: contentsLine(row, t),
-    action: <OpenButton name={subject} onOpen={onOpenPutAway} />,
+    action: onOpenPutAway ? (
+      <Button
+        size="small"
+        aria-label={t('inventory.home.nextUp.openPutAwayOf', { name: subject })}
+        onClick={onOpenPutAway}
+      >
+        {t('inventory.home.nextUp.open')}
+      </Button>
+    ) : null,
   };
 }
 
 function countCells(
   { count }: TaskOf<'count'>,
   { t, formatDateTime }: CellWords,
-  onOpenCounts: NextUpActions['onOpenCounts'],
+  onOpenCount: NextUpActions['onOpenCount'],
 ): TaskCells {
   return {
     key: count.stockCountId,
@@ -121,7 +116,15 @@ function countCells(
       counted: count.countedLineCount,
       total: count.lineCount,
     }),
-    action: <OpenButton name={count.number} onOpen={onOpenCounts} />,
+    action: onOpenCount ? (
+      <Button
+        size="small"
+        aria-label={t('inventory.home.nextUp.openCountOf', { number: count.number })}
+        onClick={() => onOpenCount(count.stockCountId)}
+      >
+        {t('inventory.home.nextUp.open')}
+      </Button>
+    ) : null,
   };
 }
 
@@ -132,11 +135,19 @@ function cellsOf(task: NextUpTask, words: CellWords, actions: NextUpActions): Ta
     case 'put_away':
       return putAwayCells(task, words, actions.onOpenPutAway);
     case 'count':
-      return countCells(task, words, actions.onOpenCounts);
+      return countCells(task, words, actions.onOpenCount);
   }
 }
 
-function NextUpTable({ tasks, ...actions }: { tasks: readonly NextUpTask[] } & NextUpActions) {
+function NextUpTable({
+  tasks,
+  hasMoreCounts,
+  ...actions
+}: {
+  tasks: readonly NextUpTask[];
+  /** Counts wait on a page that was not read. */
+  hasMoreCounts: boolean;
+} & NextUpActions) {
   const t = useMessages();
   const { formatDateTime } = useBranchClock();
   const reasonId = useId();
@@ -155,7 +166,9 @@ function NextUpTable({ tasks, ...actions }: { tasks: readonly NextUpTask[] } & N
               <th scope="col" aria-describedby={reasonId}>
                 {t('inventory.home.nextUp.column.assigned')}
               </th>
-              <th scope="col">{t('inventory.home.nextUp.column.action')}</th>
+              <th scope="col" aria-describedby={reasonId}>
+                {t('inventory.home.nextUp.column.action')}
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -169,7 +182,7 @@ function NextUpTable({ tasks, ...actions }: { tasks: readonly NextUpTask[] } & N
                   <td>{cells.from}</td>
                   <td>{cells.quantity}</td>
                   <td>{textOrDash(null)}</td>
-                  <td>{cells.action}</td>
+                  <td>{cells.action ?? textOrDash(null)}</td>
                 </tr>
               );
             })}
@@ -177,7 +190,9 @@ function NextUpTable({ tasks, ...actions }: { tasks: readonly NextUpTask[] } & N
         </table>
       </PlanTableCard>
       {more > 0 && (
-        <p className="lq-section-note">{t('inventory.home.nextUp.more', { count: more })}</p>
+        <p className="lq-section-note">
+          {t('inventory.home.nextUp.more', { count: hasMoreCounts ? `${more}+` : more })}
+        </p>
       )}
       <p id={reasonId} className="lq-section-note">
         {t('inventory.home.nextUp.assignedReason')}
@@ -188,15 +203,14 @@ function NextUpTable({ tasks, ...actions }: { tasks: readonly NextUpTask[] } & N
 
 const noAccessKeys = {
   issue: 'inventory.home.nextUp.noAccess.issue',
-  // The home always has the put-away read, so this is never drawn.
-  put_away: 'inventory.home.nextUp.failed.put_away',
   count: 'inventory.home.nextUp.noAccess.count',
-} as const satisfies Record<NextUpKind, MessageKey>;
+} as const satisfies Record<Exclude<NextUpKind, 'put_away'>, MessageKey>;
 
 /** What a read that gave no work says: that it failed, or the access it needs. */
 function missingKey(kind: NextUpKind, read: HomeRead<unknown>): MessageKey | null {
   if (read.kind === 'failed') return `inventory.home.nextUp.failed.${kind}`;
-  if (read.kind === 'noAccess') return noAccessKeys[kind];
+  // The home always has the put-away read, so it never lacks access.
+  if (read.kind === 'noAccess' && kind !== 'put_away') return noAccessKeys[kind];
   return null;
 }
 
@@ -222,6 +236,8 @@ export function NextUpCard({ work, ...actions }: NextUpCardProps) {
     ...tasksOf(work.putAway, ({ rows }) => putAwayTasks(rows)),
     ...tasksOf(work.openCounts, ({ rows }) => countTasks(rows)),
   ].filter((task) => kinds.includes(task.kind));
+  const hasMoreCounts =
+    kinds.includes('count') && work.openCounts.kind === 'ready' && work.openCounts.value.hasMore;
   const isLoading = kinds.some((kind) => reads[kind].kind === 'loading');
   const missing = kinds.flatMap((kind) => missingKey(kind, reads[kind]) ?? []);
 
@@ -241,9 +257,17 @@ export function NextUpCard({ work, ...actions }: NextUpCardProps) {
       }
     >
       {isLoading && <LoadingState />}
-      {!isLoading && tasks.length > 0 && <NextUpTable tasks={tasks} {...actions} />}
+      {!isLoading && tasks.length > 0 && (
+        <NextUpTable tasks={tasks} hasMoreCounts={hasMoreCounts} {...actions} />
+      )}
       {!isLoading && tasks.length === 0 && missing.length === 0 && (
-        <EmptyState kind="all-done" titleKey="inventory.home.nextUp.empty" compact />
+        <EmptyState
+          kind="all-done"
+          titleKey={
+            chosen === 'all' ? 'inventory.home.nextUp.empty' : 'inventory.home.nextUp.emptyKind'
+          }
+          compact
+        />
       )}
       {missing.map((key) => (
         <p key={key} className="lq-section-note">

@@ -21,7 +21,7 @@ export interface StorekeeperHomeProps {
   onOpenStock?: () => void;
   /** Who is greeted. Without it the title is the screen's name. */
   personName?: string;
-  /** Called by the Waiting for put-away tile; without it the tile is not a button. */
+  /** Called by the Waiting for put-away tile, the hold alert and the put-away rows of Next up; without it they have no action. */
   onOpenPutAway?: () => void;
   /** Reads the Ready to issue tile and the requests of Next up; without it both say they need access to material requests. */
   requests?: HomeRequestReads;
@@ -29,10 +29,12 @@ export interface StorekeeperHomeProps {
   onOpenAllocation?: () => void;
   /** Called by Start pick on a request with stock held for it; without it the button is not drawn. */
   onStartPick?: (materialRequestId: string) => void;
-  /** Reads the Open counts tile; without it the tile says it needs access to stock counts. */
+  /** Reads the Open counts tile, the counts of Next up and those in review; without it the tile and Next up say they need access. */
   counts?: Pick<StockCountApi, 'counts'>;
-  /** Called by the Open counts tile; without it the tile is not a button. */
+  /** Called by the Open counts tile and the review alert; without it they have no action. */
   onOpenCounts?: () => void;
+  /** Called by Open on a count of Next up with its id; without it the row has no action. */
+  onOpenCount?: (stockCountId: string) => void;
 }
 
 /** The four task tiles, then the next work and the alerts beside the branch's stock by state. Reads only. */
@@ -45,6 +47,7 @@ export function StorekeeperHome({
   requests,
   onStartPick,
   counts,
+  onOpenCount,
   ...openers
 }: StorekeeperHomeProps) {
   const t = useMessages();
@@ -65,7 +68,7 @@ export function StorekeeperHome({
             work={work}
             onStartPick={onStartPick}
             onOpenPutAway={openers.onOpenPutAway}
-            onOpenCounts={openers.onOpenCounts}
+            onOpenCount={onOpenCount}
           />
         }
         aside={

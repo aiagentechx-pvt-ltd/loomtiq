@@ -2148,10 +2148,12 @@ export const en = {
   'inventory.home.nextUp.startPick': 'Start pick',
   'inventory.home.nextUp.startPickOf': 'Start pick {number}',
   'inventory.home.nextUp.open': 'Open',
-  'inventory.home.nextUp.openTask': 'Open {name}',
+  'inventory.home.nextUp.openPutAwayOf': 'Open put-away of {name}',
+  'inventory.home.nextUp.openCountOf': 'Open {number}',
   'inventory.home.nextUp.assignedReason': 'Nobody is assigned: assigning work is not set up yet.',
   'inventory.home.nextUp.more': 'More waiting: {count}',
   'inventory.home.nextUp.empty': 'No work is waiting',
+  'inventory.home.nextUp.emptyKind': 'No work of this kind is waiting',
   'inventory.home.nextUp.table': 'Work in order',
   'inventory.home.nextUp.noAccess.issue':
     'Issue work is left out: it needs access to material requests.',

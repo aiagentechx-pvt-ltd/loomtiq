@@ -14,7 +14,7 @@ import { readAllPages } from './read-all-pages';
 import type { StockCountApi } from './stock-count-api';
 
 /** The days the Ready to issue tile and the Next up list look ahead. Overdue requests are in it. */
-const READY_TO_ISSUE_WINDOW = 'next_7_days';
+const REQUESTS_WINDOW = 'next_7_days';
 
 /** How one tile's read stands. `noAccess` means the app gave no way to read it. */
 export type HomeRead<Value> =
@@ -87,7 +87,7 @@ async function readRequestLines(
   }
   const pages = await readAllPages((pageToken) =>
     requests.board({
-      window: READY_TO_ISSUE_WINDOW,
+      window: REQUESTS_WINDOW,
       pageSize: inventoryReadLimits.pageSizeMax,
       pageToken,
     }),
@@ -109,7 +109,7 @@ export function useHomeWork(props: {
   const putAway = useLoaded(useCallback(() => readPutAway(api), [api]));
   const readyToIssue = useLoaded(
     useCallback(
-      () => (requests ? requests.boardSummary(READY_TO_ISSUE_WINDOW) : Promise.resolve(null)),
+      () => (requests ? requests.boardSummary(REQUESTS_WINDOW) : Promise.resolve(null)),
       [requests],
     ),
   );

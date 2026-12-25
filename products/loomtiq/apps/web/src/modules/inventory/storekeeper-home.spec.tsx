@@ -34,7 +34,13 @@ function renderHome(
     colorScheme?: UiKitProviderProps['colorScheme'];
     work?: Pick<
       StorekeeperHomeProps,
-      'onOpenPutAway' | 'requests' | 'onStartPick' | 'onOpenAllocation' | 'counts' | 'onOpenCounts'
+      | 'onOpenPutAway'
+      | 'requests'
+      | 'onStartPick'
+      | 'onOpenCount'
+      | 'onOpenAllocation'
+      | 'counts'
+      | 'onOpenCounts'
     >;
   } = {},
 ) {
@@ -230,7 +236,7 @@ describe('storekeeper home', () => {
       ).toBeVisible();
     });
 
-    it('INV-H1 TC3 keeps the slot cards when the summary cannot be read', async () => {
+    it('INV-H1 TC3 keeps the Next up card when the summary cannot be read', async () => {
       const api = new MemoryInventoryReadApi();
       api.stockSummary = () => Promise.reject(new Error('The summary service is down.'));
       renderHome(api);
@@ -661,7 +667,7 @@ describe('storekeeper home', () => {
 
     const requestId = '0199b2a0-7c31-7abc-8def-440000000010';
 
-    async function renderAllKinds(work: Parameters<typeof renderHome>[2] = {}) {
+    async function renderAllKinds(options: Parameters<typeof renderHome>[2] = {}) {
       const requests = requestsWith([
         await requestLine({
           materialRequestId: '0199b2a0-7c31-7abc-8def-440000000011',
@@ -679,6 +685,12 @@ describe('storekeeper home', () => {
           number: 'MR-TODAY',
           neededBy: '2026-12-22',
         }),
+        await requestLine({
+          materialRequestId: requestId,
+          number: 'MR-TODAY',
+          neededBy: '2026-12-19',
+          need: { value: '0', unit: 'MTR' },
+        }),
       ]);
       const api = queueOf(
         [waitingRow('PAL-NEW', '2026-12-20T06:00:00.000Z')],
@@ -686,22 +698,22 @@ describe('storekeeper home', () => {
       );
       const onStartPick = vi.fn();
       const onOpenPutAway = vi.fn();
-      const onOpenCounts = vi.fn();
+      const onOpenCount = vi.fn();
       const view = renderHome(api, undefined, {
-        ...work,
+        ...options,
         work: {
           requests,
           counts: await countNumbered('SC-1'),
           onStartPick,
           onOpenPutAway,
-          onOpenCounts,
-          ...work.work,
+          onOpenCount,
+          ...options.work,
         },
       });
-      return { ...view, onStartPick, onOpenPutAway, onOpenCounts };
+      return { ...view, onStartPick, onOpenPutAway, onOpenCount };
     }
 
-    it('#1769 TC1 orders the work: requests by date, then put-away by age, then counts', async () => {
+    it('#1769 TC1 orders the work: open requests by date, then put-away by age, then counts', async () => {
       await renderAllKinds();
 
       expect(await rowsShown()).toEqual([
@@ -733,14 +745,14 @@ describe('storekeeper home', () => {
       expect(screen.queryByRole('button', { name: 'Start pick MR-LATER' })).toBeNull();
     });
 
-    it('#1769 TC2 opens put-away and the counts from their rows', async () => {
-      const { onOpenPutAway, onOpenCounts } = await renderAllKinds();
+    it('#1769 TC2 opens put-away and a count from their rows', async () => {
+      const { onOpenPutAway, onOpenCount } = await renderAllKinds();
 
-      fireEvent.click(await screen.findByRole('button', { name: 'Open PAL-OLD' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Open put-away of PAL-OLD' }));
       fireEvent.click(screen.getByRole('button', { name: 'Open SC-1' }));
 
       expect(onOpenPutAway).toHaveBeenCalledOnce();
-      expect(onOpenCounts).toHaveBeenCalledOnce();
+      expect(onOpenCount).toHaveBeenCalledExactlyOnceWith(expect.any(String));
     });
 
     it('#1769 TC3 filters by kind', async () => {
@@ -750,6 +762,17 @@ describe('storekeeper home', () => {
       fireEvent.click(within(nextUp()).getByRole('tab', { name: 'Put-away' }));
 
       expect((await rowsShown()).map(([, , subject]) => subject)).toEqual(['PAL-OLD', 'PAL-NEW']);
+    });
+
+    it('#1769 TC3 says so when no work of the chosen kind waits', async () => {
+      renderHome(queueOf([waitingRow('PAL-1', '2026-12-19T06:00:00.000Z')]), undefined, {
+        work: { requests: requestsWith([]) },
+      });
+      await rowsShown();
+
+      fireEvent.click(within(nextUp()).getByRole('tab', { name: 'Issue' }));
+
+      expect(within(nextUp()).getByText('No work of this kind is waiting')).toBeVisible();
     });
 
     it('#1769 TC4 shows what it could read and says what is missing', async () => {
@@ -788,7 +811,11 @@ describe('storekeeper home', () => {
       expect(
         within(nextUp()).getByRole('columnheader', { name: 'Assigned' }),
       ).toHaveAccessibleDescription('Nobody is assigned: assigning work is not set up yet.');
-      expect(within(nextUp()).queryByRole('button', { name: /Assign/ })).toBeNull();
+      const later = within(nextUp()).getByRole('row', { name: /MR-LATER/ });
+      expect(within(later).getAllByRole('cell').at(-1)).toHaveTextContent('—');
+      expect(
+        within(nextUp()).getByRole('columnheader', { name: 'Action' }),
+      ).toHaveAccessibleDescription('Nobody is assigned: assigning work is not set up yet.');
     });
 
     it.each(['light', 'dark'] as const)('#1769 has no axe violations in %s', async (scheme) => {

@@ -22,6 +22,11 @@ export type NextUpKind = NextUpTask['kind'];
 
 type IssueTask = Extract<NextUpTask, { kind: 'issue' }>;
 
+/** A line that was issued in full stays on the board of its open request, with nothing left to issue. */
+function isOpen(line: AllocationBoardRow): boolean {
+  return compareDecimal(line.need.value, '0') > 0;
+}
+
 function holdsStock(line: AllocationBoardRow): boolean {
   return compareDecimal(line.allocated.value, '0') > 0;
 }
@@ -51,7 +56,7 @@ function withLine(task: IssueTask | undefined, line: AllocationBoardRow): IssueT
 /** One task per request with open lines, the one needed first on top. */
 export function issueTasks(lines: readonly AllocationBoardRow[]): NextUpTask[] {
   const taskByRequest = new Map<string, IssueTask>();
-  for (const line of lines) {
+  for (const line of lines.filter(isOpen)) {
     const { materialRequestId } = line;
     taskByRequest.set(materialRequestId, withLine(taskByRequest.get(materialRequestId), line));
   }

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import type { StockSummary } from '@loomtiq/contracts';
+import type { AllocationBoardPage, AllocationBoardQuery, StockSummary } from '@loomtiq/contracts';
 import { MemoryInventoryReadApi } from './memory-inventory-read-api';
 import { MemoryMaterialRequestApi } from './memory-material-request-api';
 import { MemoryStockCountApi } from './memory-stock-count-api';
@@ -13,6 +13,17 @@ class FixedSummaryApi extends MemoryInventoryReadApi {
 
   override stockSummary(): Promise<StockSummary> {
     return Promise.resolve(this.summary);
+  }
+}
+
+/** The sample board with stock held for its first line, so the list has a pick to start. */
+class HeldStockRequestApi extends MemoryMaterialRequestApi {
+  override async board(query: AllocationBoardQuery): Promise<AllocationBoardPage> {
+    const page = await super.board(query);
+    return {
+      ...page,
+      rows: page.rows.map((row, index) => (index === 0 ? { ...row, allocated: row.need } : row)),
+    };
   }
 }
 
@@ -61,11 +72,12 @@ export const TwoUnits: Story = {
 export const WithWork: Story = {
   args: {
     personName: 'Sam Lee',
-    requests: new MemoryMaterialRequestApi(),
+    requests: new HeldStockRequestApi(),
     counts: new MemoryStockCountApi(),
     onOpenPutAway: () => {},
     onOpenAllocation: () => {},
     onStartPick: () => {},
+    onOpenCount: () => {},
     onOpenCounts: () => {},
   },
 };

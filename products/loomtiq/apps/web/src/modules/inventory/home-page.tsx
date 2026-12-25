@@ -24,7 +24,6 @@ export default function HomePage() {
   const canPutAway = allowsScreen(menu, 'inventory.put-away.save');
   // The reads need the exact view action the server checks; any action on the screen is not enough.
   const canSeeRequests = allows(menu, 'inventory.material-request.view');
-  const canIssue = allows(menu, 'inventory.issue-production.save');
   const canSeeCounts = allows(menu, 'inventory.stock-count.view');
   return (
     <StorekeeperHome
@@ -49,13 +48,6 @@ export default function HomePage() {
         canSeeRequests
           ? () => {
               void navigate('/inventory/allocation');
-            }
-          : undefined
-      }
-      onStartPick={
-        canIssue
-          ? (materialRequestId) => {
-              void navigate(`/inventory/issue/${encodeURIComponent(materialRequestId)}`);
             }
           : undefined
       }
