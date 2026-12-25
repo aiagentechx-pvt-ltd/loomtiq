@@ -246,18 +246,19 @@ describe('lots on a worklist row', () => {
   const lotA = { code: 'LOT-A', quantity: meters, handlingUnitCodes: ['U-1', 'U-2'] };
   const lotB = { code: 'LOT-B', quantity: meters, handlingUnitCodes: ['U-3'] };
 
-  it('#1643 TC6 keeps every lot with the units of each, and reads a row without them', () => {
+  it('#1643 TC6 keeps every lot with the units of each', () => {
     expect(worklistRowSchema.parse({ ...row, lots: [lotA, lotB] }).lots).toEqual([lotA, lotB]);
-    expect(worklistRowSchema.parse(row).lots).toBeUndefined();
   });
 
-  it('#1643 TC6 refuses a list of one lot, and a lot with no unit', () => {
-    const problemsOf = (lots: object[]) =>
-      issuePaths(worklistRowSchema.safeParse({ ...row, lots }));
-    expect(problemsOf([lotA])).toEqual(['lots']);
-    expect(problemsOf([lotA, { ...lotB, handlingUnitCodes: [] }])).toEqual([
-      'lots.1.handlingUnitCodes',
-    ]);
+  it('#1643 TC3 reads a row that lists no lots', () => {
+    expect(worklistRowSchema.parse(row)).toEqual(row);
+  });
+
+  it.each([
+    ['a list of one lot', [lotA], 'lots'],
+    ['a lot with no unit', [lotA, { ...lotB, handlingUnitCodes: [] }], 'lots.1.handlingUnitCodes'],
+  ])('#1643 TC6 refuses %s', (_name, lots, path) => {
+    expect(issuePaths(worklistRowSchema.safeParse({ ...row, lots }))).toEqual([path]);
   });
 });
 
@@ -446,24 +447,30 @@ describe('several stock keys on a request', () => {
     expect(parsed.stockKeys).toEqual(stockKeys);
   });
 
-  it('#1643 TC2 refuses a request that names another lot than the one all its units are of', () => {
+  it.each([
+    ['another lot than the one all its units are of', ['LOT-A', 'LOT-A'], 'LOT-B'],
+    ['one lot for units of several', ['LOT-A', 'LOT-B'], 'LOT-A'],
+  ])('#1643 TC1 refuses a request that names %s', (_name, [lotOne, lotTwo], lotCode) => {
     const stockKeys = [
-      { ...keyOne, lotCode: 'LOT-A' },
-      { ...keyTwo, lotCode: 'LOT-A' },
+      { ...keyOne, lotCode: lotOne },
+      { ...keyTwo, lotCode: lotTwo },
     ];
-    const named = (lotCode: string) =>
-      createInspectionRequestSchema.safeParse(
-        withKeys(stockKeys, { lot: { ...request.lot, lotCode } }),
-      );
-    expect(named('LOT-A').success).toBe(true);
-    expect(issuePaths(named('LOT-B'))).toEqual(['lot.lotCode']);
+    const result = createInspectionRequestSchema.safeParse(
+      withKeys(stockKeys, { lot: { ...request.lot, lotCode } }),
+    );
+    expect(issuePaths(result)).toEqual(['lot.lotCode']);
   });
 
-  it('#1643 TC1 refuses a lot on some of the stock keys only', () => {
+  it('#1643 TC2 takes a request that names the lot all its units are of', () => {
+    const stockKeys = [keyOne, keyTwo].map((key) => ({ ...key, lotCode: request.lot.lotCode }));
+    expect(createInspectionRequestSchema.safeParse(withKeys(stockKeys)).success).toBe(true);
+  });
+
+  it('#1643 TC1 refuses a lot on some of the stock keys only, naming the key without one', () => {
     const result = createInspectionRequestSchema.safeParse(
-      withKeys([{ ...keyOne, lotCode: 'LOT-A' }, keyTwo]),
+      withKeys([{ ...keyOne, lotCode: request.lot.lotCode }, keyTwo]),
     );
-    expect(issuePaths(result)).toEqual(['stockKeys']);
+    expect(issuePaths(result)).toEqual(['stockKeys.1.lotCode']);
   });
 
   it('#1643 TC3 adds nothing to a stock key that states no lot', () => {
