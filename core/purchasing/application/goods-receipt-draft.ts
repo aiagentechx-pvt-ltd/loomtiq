@@ -258,6 +258,7 @@ export function saveGoodsReceiptDraftCommand(
           version,
           status: 'draft',
           movementId: null,
+          shortLifeWarnings: [],
         },
         auditedRows: [
           {

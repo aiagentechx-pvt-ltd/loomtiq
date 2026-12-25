@@ -321,11 +321,11 @@ describe('Ticket detail', () => {
     );
     const list = within(await screen.findByRole('list', { name: 'Attachments' }));
     const png = list.getByRole('link', { name: 'error.png (2 KB)' });
-    expect(png).toHaveAttribute('href', '/support/tickets/t1/attachments/a1');
+    expect(png).toHaveAttribute('href', '/v1/support/tickets/t1/attachments/a1');
     expect(png).toHaveAttribute('download', 'error.png');
     expect(list.getByRole('link', { name: 'log.txt (3.0 MB)' })).toHaveAttribute(
       'href',
-      '/support/tickets/t1/attachments/a%202',
+      '/v1/support/tickets/t1/attachments/a%202',
     );
   });
 

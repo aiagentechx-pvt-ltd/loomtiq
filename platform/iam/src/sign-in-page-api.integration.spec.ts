@@ -1,6 +1,7 @@
 import { createServer, request as httpRequest } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
+import { vi } from 'vitest';
 import { addOrganizationHost } from './host.js';
 import { loadEnv } from './env.js';
 import { createNotice } from './notice.js';
@@ -12,6 +13,8 @@ import { startIam, type RunningIam } from './server.js';
 import { externalAdminUrl, testDatabaseName } from './test-database.js';
 
 const secret = 'local-only-iam-secret-change-me-now';
+/** How many page loads one address has in a minute, as many as `/oauth2/authorize` allows. */
+const PAGE_LOADS_PER_MINUTE = 200;
 const code = `EMP-${randomUUID().slice(0, 8)}`;
 
 type Called = { status: number; body: unknown; text: string; headers: Record<string, string[]> };
@@ -212,6 +215,23 @@ describe('sign-in page back end (integration)', () => {
       expect((await info(hostB, { 'x-forwarded-host': hostA })).body).toEqual(b.body);
     });
 
+    it("#1412 TC3 shows a customer's own current notices on its sign-in page, escaped", async () => {
+      const a = await call(port, hostA, 'GET', '/sign-in', { 'x-forwarded-host': hostB });
+      const b = await call(port, hostB, 'GET', '/sign-in');
+      expect(a.text).toContain('&lt;b&gt;Demo&lt;/b&gt; maintenance');
+      expect(a.text).not.toContain('<b>Demo</b>');
+      expect(a.text).not.toContain('Secret of the other customer');
+      expect(a.text).not.toContain('Field app only');
+      expect(b.text).toContain('Secret of the other customer');
+      expect(b.text).not.toContain('maintenance');
+    });
+
+    it('#1412 TC5 names the environment in the footer of the sign-in page', async () => {
+      expect((await call(port, hostA, 'GET', '/sign-in')).text).toContain(
+        'Staging</span></footer>',
+      );
+    });
+
     it('answers an unknown host with the generic not-found, uncached, still varying on Host', async () => {
       const res = await info('stranger.example.com');
       expect(res.status).toBe(404);
@@ -222,7 +242,7 @@ describe('sign-in page back end (integration)', () => {
       expect(missing.body).toEqual(res.body);
     });
 
-    it('is rate limited by the address behind the trusted proxy, not by a header the client wrote', async () => {
+    it('#1686 TC4 is rate limited by the address behind the trusted proxy, not by a header the client wrote, and says so in JSON', async () => {
       const from = (n: number) => ({ 'x-forwarded-for': `198.51.100.${n}` });
       let last = 0;
       for (let i = 0; i < 70; i += 1) {
@@ -230,6 +250,8 @@ describe('sign-in page back end (integration)', () => {
       }
       expect(last).toBe(429);
       const limited = await info(hostA, from(7));
+      expect(limited.body).toEqual({ error: 'rate_limited' });
+      expect(limited.headers['content-type']).toEqual(['application/json; charset=utf-8']);
       expect(limited.headers['cache-control']).toEqual(['no-store']);
       expect(limited.headers.vary).toEqual(['Host']);
       expect(limited.headers['retry-after']).toEqual(['60']);
@@ -238,6 +260,80 @@ describe('sign-in page back end (integration)', () => {
       // A new left-hand entry the client wrote does not make a new client.
       const rotated = await info(hostA, { 'x-forwarded-for': '1.2.3.4, 198.51.100.7' });
       expect(rotated.status).toBe(429);
+    });
+  });
+
+  describe('the limits of the sign-in page (#1434)', () => {
+    const pageFrom = (address: string, host = hostA) =>
+      call(port, host, 'GET', '/sign-in', { 'x-forwarded-for': address });
+
+    const loadUpToTheLimit = async (address: string): Promise<void> => {
+      for (let load = 1; load <= PAGE_LOADS_PER_MINUTE; load += 1) {
+        expect((await pageFrom(address)).status).toBe(200);
+      }
+    };
+
+    it('#1434 TC1 #1686 TC1 refuses page loads past the limit of one address with a readable page, without reading the database', async () => {
+      await loadUpToTheLimit('198.51.100.21');
+      const read = vi.spyOn(running.db, 'select');
+      try {
+        const refused = await pageFrom('198.51.100.21');
+        expect(refused.status).toBe(429);
+        expect(refused.headers['content-type']).toEqual(['text/html; charset=utf-8']);
+        expect(refused.text).toContain('Wait a minute, then try again.');
+        // Nothing of the customer, whose name and current notice the page itself could show.
+        expect(refused.text).not.toMatch(/Page Demo|maintenance/);
+        expect(refused.headers['retry-after']).toEqual(['60']);
+        expect(refused.headers['cache-control']).toEqual(['no-store']);
+        expect(read).not.toHaveBeenCalled();
+        // Another client is not slowed, and its load does read the database.
+        expect((await pageFrom('198.51.100.22')).status).toBe(200);
+        expect(read).toHaveBeenCalled();
+      } finally {
+        read.mockRestore();
+      }
+    });
+
+    it('#1434 TC2 counts sign-ins and reads of the public endpoint apart from page loads', async () => {
+      const address = '198.51.100.23';
+      const signInFrom = () =>
+        call(
+          port,
+          hostA,
+          'POST',
+          '/api/auth/sign-in/employee-code',
+          { 'x-forwarded-for': address },
+          { employeeCode: code, password: 'seed-password' },
+        );
+      expect((await signInFrom()).status).toBe(200);
+      expect((await info(hostA, { 'x-forwarded-for': address })).status).toBe(200);
+      // Every load up to the limit is still allowed after them.
+      await loadUpToTheLimit(address);
+      expect((await pageFrom(address)).status).toBe(429);
+      expect((await signInFrom()).status).toBe(200);
+      expect((await info(hostA, { 'x-forwarded-for': address })).status).toBe(200);
+    });
+
+    it('#1434 TC3 shows the five current notices that started last, oldest first, on the page and the public endpoint', async () => {
+      const host = `c-${stamp}.sign-in.test`;
+      const organizationId = await makeOrganization('Customer with many notices', host);
+      const now = Date.now();
+      // Saved newest first, so the order they were saved in is not the order they are shown in.
+      for (let hoursAgo = 1; hoursAgo <= 8; hoursAgo += 1) {
+        await createNotice(running.db, {
+          organizationId,
+          application: null,
+          text: `Started ${hoursAgo} hours ago`,
+          validFrom: new Date(now - hoursAgo * 3_600_000),
+          validTo: null,
+          createdBy: 'test',
+        });
+      }
+      const startedLast = [5, 4, 3, 2, 1].map((hoursAgo) => `Started ${hoursAgo} hours ago`);
+      const page = await pageFrom('198.51.100.24', host);
+      expect(page.text.match(/Started \d hours ago/g)).toEqual(startedLast);
+      const answer = (await info(host)).body as { notices: { what: string }[] };
+      expect(answer.notices.map((notice) => notice.what)).toEqual(startedLast);
     });
   });
 

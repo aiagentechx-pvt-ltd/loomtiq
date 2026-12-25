@@ -120,6 +120,9 @@ export const demoItems = [
 /** Kept in handling units from the start: tracking is set before any of them has stock. */
 export const demoItemsKeptInUnits = ['BAG-POLY-01', 'TEE-CREW-01', 'FAB-TWL-01'] as const;
 
+/** The fabrics, bought by dye lot. Every posting of them names a lot, the opening stock included. */
+export const demoItemsTrackedByLot = ['FAB-WOV-01', 'FAB-TWL-01'] as const;
+
 /**
  * Finished T-shirts in cartons at the finished-goods store, and part of one carton unpacked as
  * loose pieces, so one dispatch can take whole cartons and loose stock.
@@ -185,7 +188,12 @@ export const demoPurchaseOrders = [
     vehicleRef: 'DHAKA-METRO-TA-1101',
     note: 'Trim for Savar cutting',
     lines: [
-      { itemCode: 'FAB-WOV-01', value: '100', unitPrice: '450.00' },
+      {
+        itemCode: 'FAB-WOV-01',
+        value: '100',
+        unitPrice: '450.00',
+        supplierLotCode: 'WOV-LOT-2',
+      },
       { itemCode: 'BTN-SHELL-01', value: '500', unitPrice: '2.50' },
       { itemCode: 'ZIP-NYL-01', value: '200', unitPrice: '15.00' },
     ],
@@ -227,7 +235,11 @@ export const demoPurchaseOrders = [
         itemCode: 'FAB-TWL-01',
         value: '273',
         unitPrice: '520.00',
-        packages: { ...demoRoll, labels: ['TWL-ROLL-1', 'TWL-ROLL-2', 'TWL-ROLL-3'] },
+        packages: {
+          ...demoRoll,
+          labels: ['TWL-ROLL-1', 'TWL-ROLL-2', 'TWL-ROLL-3'],
+          lotCode: 'TWL-LOT-1',
+        },
       },
     ],
   },
@@ -248,7 +260,11 @@ export const demoReceivedRollOrder = {
       itemCode: 'FAB-TWL-01',
       value: '273',
       unitPrice: '520.00',
-      packages: { ...demoRoll, labels: ['TWL-ROLL-4', 'TWL-ROLL-5', 'TWL-ROLL-6'] },
+      packages: {
+        ...demoRoll,
+        labels: ['TWL-ROLL-4', 'TWL-ROLL-5', 'TWL-ROLL-6'],
+        lotCode: 'TWL-LOT-2',
+      },
     },
   ],
   /** The pallet code is outside the seeded pallet series, whose first numbers stay free. */
@@ -280,22 +296,6 @@ export const NUMBER_SERIES = [
   { documentType: 'dispatch', template: 'DSP-{seq:5}' },
   { documentType: 'pallet', template: 'PAL-{seq:6}' },
 ] as const;
-
-/** Stock already in the store, so the first request can be allocated before any inbound. */
-export const demoOpeningStock = {
-  locationCode: 'STO-A1',
-  lines: [
-    { itemCode: 'FAB-WOV-01', value: '120' },
-    { itemCode: 'BTN-SHELL-01', value: '600' },
-    { itemCode: 'ZIP-NYL-01', value: '100' },
-  ],
-} as const;
-
-/** A second store for stock-count demos; no material request names these labels. */
-export const demoOpeningStockB1 = {
-  locationCode: 'STO-B1',
-  lines: [{ itemCode: 'LBL-CARE-01', value: '400' }],
-} as const;
 
 /**
  * Two open requests for the cutting floor. The zips are short until an inbound, and the thread

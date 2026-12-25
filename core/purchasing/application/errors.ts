@@ -9,6 +9,7 @@ import {
   purchasingCommandErrors,
   receivedUnitErrors,
   supplierPortalErrors,
+  trackingErrors,
 } from '@loomtiq/contracts';
 import { WriteError, WriteErrorCode, writeErrorMessage } from '@loomtiq/write';
 import type { ResolvedScope } from '@loomtiq/tenancy';
@@ -29,7 +30,8 @@ type PurchasingCommandError =
   | (typeof receivedUnitErrors)[keyof typeof receivedUnitErrors]
   | (typeof entryDecimalsErrors)[keyof typeof entryDecimalsErrors]
   | (typeof documentNumberErrors)[keyof typeof documentNumberErrors]
-  | (typeof supplierPortalErrors)['supplierNotYours' | 'notASupplierUser'];
+  | (typeof supplierPortalErrors)['supplierNotYours' | 'notASupplierUser']
+  | (typeof trackingErrors)['lotRequired'];
 
 /** Union of every `purchasingCommandErrors[*].code`. */
 export type PurchasingRefusalCode = PurchasingCommandError['code'];

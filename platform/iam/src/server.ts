@@ -5,8 +5,15 @@ import { CLIENT_ADDRESS_HEADER, libraryClientAddress, PEER_HEADER } from './clie
 import type { IamEnv, SignInBrand } from './env.js';
 import { errorKind } from './error-kind.js';
 import { findOrganizationIdByHost } from './host.js';
+import { currentNotices } from './notice.js';
 import { resolvePolicy } from './policy.js';
-import { createSignInInfoHandler } from './public-sign-in.js';
+import {
+  CLIENT_LIMIT_WINDOW_SECONDS,
+  createClientLimit,
+  createSignInInfoHandler,
+  PAGE_LOADS_PER_WINDOW,
+  WEB_APPLICATION,
+} from './public-sign-in.js';
 import {
   clearedRememberedCookie,
   decodeRemembered,
@@ -19,6 +26,7 @@ import type { Iam } from './login.js';
 import { migrateIam } from './migrate.js';
 import { seedDevIdentity } from './seed.js';
 import { renderSignInPage } from './sign-in-page.js';
+import { renderRefusedPage } from './sign-in-refused-page.js';
 import { createAuth } from './auth.js';
 
 export type HttpServerOptions = {
@@ -46,6 +54,8 @@ export function createHttpServer(
     trustedProxyHops: options.trustedProxyHops,
     environment: options.environment,
   });
+  const refusePageLoad = createPageRefusal(options);
+  const isPageWithinLimit = createClientLimit(options.trustedProxyHops, PAGE_LOADS_PER_WINDOW);
   return createServer((req, res) => {
     const url = URL.parse(req.url ?? '/', 'http://127.0.0.1');
     if (!url) {
@@ -58,6 +68,10 @@ export function createHttpServer(
       return;
     }
     if (req.method === 'GET' && url.pathname === '/sign-in') {
+      if (!isPageWithinLimit(req)) {
+        refusePageLoad(res);
+        return;
+      }
       void sendSignIn(db, req.headers.host, req.headers.cookie, options, res);
       return;
     }
@@ -144,12 +158,27 @@ function sendError(res: ServerResponse, status: number, error: string): void {
   res.end(JSON.stringify({ error }));
 }
 
+/** Makes the answer to a page load past the limit. The page is built once, so that a refusal costs next to nothing. */
+function createPageRefusal(
+  options: Pick<HttpServerOptions, 'displayName' | 'signInBrand'>,
+): (res: ServerResponse) => void {
+  const page = renderRefusedPage({ product: options.displayName, brand: options.signInBrand });
+  return (res) => {
+    res.writeHead(429, {
+      'content-type': 'text/html; charset=utf-8',
+      'cache-control': 'no-store',
+      'retry-after': String(CLIENT_LIMIT_WINDOW_SECONDS),
+    });
+    res.end(page);
+  };
+}
+
 /** The sign-in page belongs to a customer. An unknown host gets the same not-found as an unknown path. */
 async function sendSignIn(
   db: IamDatabase,
   host: string | undefined,
   cookie: string | undefined,
-  options: Pick<HttpServerOptions, 'secret' | 'displayName' | 'signInBrand'>,
+  options: Pick<HttpServerOptions, 'secret' | 'displayName' | 'signInBrand' | 'environment'>,
   res: ServerResponse,
 ): Promise<void> {
   try {
@@ -159,7 +188,9 @@ async function sendSignIn(
       res.end(JSON.stringify({ error: 'not_found' }));
       return;
     }
+    // One after the other: anyone can load this page, so a load holds one pool connection, not two.
     const { values } = await resolvePolicy(db, organizationId, null);
+    const notices = await currentNotices(db, organizationId, WEB_APPLICATION);
     // A customer that does not allow remembering never has a person shown, whatever the cookie holds.
     const remembered = values.rememberEmployeeAllowed
       ? decodeRemembered(readCookieValue(cookie, REMEMBERED_COOKIE), options.secret)
@@ -169,6 +200,8 @@ async function sendSignIn(
       renderSignInPage({
         product: options.displayName,
         brand: options.signInBrand,
+        notices: notices.map((notice) => notice.text),
+        environment: options.environment,
         minPasswordLength: values.password.minLength,
         remembered,
         keepSignedInAllowed: values.keepSignedInAllowed,
