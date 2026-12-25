@@ -143,8 +143,10 @@ export {
   expandCountScope,
   stockCountMaxLines,
   stockCountPackSchema,
+  stockHealthPackSchema,
   type CountScopePlace,
   type StockCountPack,
+  type StockHealthPack,
 } from './domain';
 export {
   cancelMaterialRequestCommand,
