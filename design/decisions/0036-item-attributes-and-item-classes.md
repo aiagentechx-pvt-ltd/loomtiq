@@ -25,6 +25,7 @@ Every industry says things about an item that never change from lot to lot: a st
 - The topic is `master-data/attribute-definitions`. Each definition has a code, a word key, `appliesTo` (`item`, `variant` or both), a value type, a unit code for a decimal, and the allowed values for an enumerated type.
 - The value types are the five inventory already uses: text, decimal, date, boolean, enumerated. A decimal is a decimal string with its unit (rule 3).
 - **Lot and handling-unit definitions stay with inventory.** Each module defines what it owns, and a tenant that buys quality without inventory still has item attributes.
+- **One code has one meaning in a pack.** The two topics may not define the same code. An item attribute named `shade` beside a lot attribute named `shade` is refused by the pack check, which names both files. D5 settles a variant against its item, and nothing then has to settle an item against a lot.
 - A definition states no source. Master data is entered by the tenant or its import, not measured.
 
 ### D2. Values are kept as rows that are only added
@@ -79,7 +80,7 @@ These are the recorded defaults. The owner and the CTO office accept or change t
 - **`core/master-data`:** one new table, `attribute_value`, with `tenant_id`, forced row-level security and a place in the two-tenant isolation suite (rule 1). One new nullable column, `item.item_class`. Two pack topics with their schemas. The save commands learn both. No item screen, route or import exists yet: items are written by the demo seed only. Lane I builds those with these fields.
 - **`core/inventory`:** one nullable column on `item_copy`, and one more field in the listener.
 - **Contracts:** the item and variant read shapes gain `itemClass` and `attributes`. The save commands gain optional fields, so an older client keeps working.
-- **Pack check:** it learns the module `master-data` with its two topics, and the check between them (D3).
+- **Pack check:** it learns the module `master-data` with its two topics and the check between them (D3). It also refuses a code that both `master-data/attribute-definitions` and `inventory/attribute-definitions` define (D1).
 - **Migration order:** master data's migration first, then inventory's. Each module's queue takes one schema change at a time. Both only add, and no row is rewritten.
 - **Apparel behaves as today.** Its pack lists no class and no item attribute until someone adds them.
 - **Risk:** a class change does not move stock. Until store classes exist nothing checks where a newly classed item lies.
