@@ -44,6 +44,7 @@ export {
   outboxEventSave,
   permissions,
   postgresSchema,
+  PRODUCTION_ORDER_DOCUMENT_TYPE,
   receiptSave,
   stockCountApprove,
   receiptStatus,
