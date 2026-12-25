@@ -201,6 +201,15 @@ describe('scaling a recipe version to an order', () => {
     expect(roundedOf(scaleRecipe(version, { value: '1', unit: 'TNE' }))).toEqual(['5.000']);
   });
 
+  it('#1494 rounds a tie up after a division that never ends', () => {
+    const lines = [
+      { ...quantityLine(1, { value: '1', unit: 'GRO' }), baseUnit: 'H87', baseDecimals: 0 },
+    ];
+    const baseBatch = { value: '288', unit: 'H87' };
+    const version = { basis: 'by_quantity', baseBatch, lines, outputs: [] } as const;
+    expect(roundedOf(scaleRecipe(version, { value: '11', unit: 'H87' }))).toEqual(['6']);
+  });
+
   it.each(['LTR', 'SET', 'own'])(
     '#1494 does not scale an order in %s to a batch in kilograms',
     (unit) => {

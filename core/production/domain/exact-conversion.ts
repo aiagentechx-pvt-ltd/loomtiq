@@ -1,4 +1,4 @@
-import { plainString, type ExactDecimalValue } from '@loomtiq/decimal';
+import { plainString, roundExact, type ExactDecimalValue } from '@loomtiq/decimal';
 import { isKnownUnit, unitInfo } from '@loomtiq/quantity';
 
 /** Whether the unit table alone converts the first unit to the second. A unit converts to itself. */
@@ -32,4 +32,12 @@ export function exactIn(figure: ExactFigure, toUnit: string): ExactDecimalValue 
     throw new RangeError(`${plainString(value)} ${unit} does not convert to ${toUnit}.`);
   }
   return value.times(unitFactor(unit)).dividedBy(unitFactor(toUnit));
+}
+
+/** Fewer than the 80 digits at which a division that never ends is cut. */
+const SAFE_DIGITS = 60;
+
+/** Rounds once, half-up. Drops the last digits first: a division may leave a tie as 5.4999…, which would go down. */
+export function roundHalfUp(value: ExactDecimalValue, decimals: number): string {
+  return roundExact(value.toSignificantDigits(SAFE_DIGITS), decimals, 'half-up');
 }
