@@ -205,6 +205,7 @@ export { describeStockLines, type StockLineOfKey } from './application/describe-
 export { InventoryRefusal, type InventoryRefusalCode } from './application/line-support';
 export { readHandlingUnit } from './application/read-handling-unit';
 export { readItemsKeptInUnits } from './application/read-items-kept-in-units';
+export { readItemsTrackedByLot } from './application/read-items-tracked-by-lot';
 export { readLotCodes, readVariantCodes } from './application/read-codes';
 export { readScan } from './application/read-scan';
 export { readStock, readStockLine } from './application/read-stock';
