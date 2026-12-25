@@ -13,16 +13,19 @@ import {
   finishUnit,
   finishUnitBody,
   startRun,
+  startRunOf,
   storedRequestOf,
 } from './finish-fixtures';
 import {
   branchOf,
   callerOf,
+  create,
   createSeries,
   createUnitRequest,
   database,
   fakeStatusPort,
   home,
+  outputBody,
   stampFor,
 } from './request-fixtures';
 
@@ -109,6 +112,20 @@ describe('decide a request whose standard links a characteristic to an attribute
       [first.stockKeyId]: measured('12.5'),
       [second.stockKeyId]: measured('12.5'),
     });
+  });
+
+  it('#1483 TC2 sends nothing when a produced lot is adjusted, because it is not settled', async () => {
+    const { data: request } = await create(clerk(), outputBody());
+    const { units } = await startRunOf(request.requestId, { minimumUnits: 1 });
+    for (const unit of units) {
+      await captureUnit(unit.id);
+    }
+    await finishRun(request.requestId, units);
+
+    const { data: decided } = await decide(decisionBody(request.requestId, { action: 'adjust' }));
+
+    expect(decided.state).toBe('recorded');
+    expect(recordMeasuredAttributes).not.toHaveBeenCalled();
   });
 
   it('#1420 TC4 sends nothing for a unit that is not finished, even with a measurement', async () => {

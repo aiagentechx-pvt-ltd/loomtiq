@@ -4,6 +4,7 @@ import {
   inspectionRequestStates,
   inspectionSources,
   markRequestReadySchema,
+  qualityMessages,
   qualityReadPaths,
   qualityStockKeyErrors,
   requestStockKeySchema,
@@ -71,6 +72,36 @@ describe('create inspection request', () => {
     const result = createInspectionRequestSchema.safeParse({ ...request, source: 'goods_receipt' });
     expect(issuePaths(result)).toContain('sourceDocument');
     expect(createInspectionRequestSchema.safeParse(request).success).toBe(true);
+  });
+
+  it.each([
+    ['no source document', null],
+    [
+      'a source document of another module',
+      { module: 'purchasing', type: 'doc_a', id: 'D-1', lineId: null },
+    ],
+  ])('#1481 TC1 refuses production output with %s', (_name, sourceDocument) => {
+    const result = createInspectionRequestSchema.safeParse({
+      ...request,
+      source: 'production_output',
+      sourceDocument,
+    });
+    expect(issuePaths(result)).toEqual(['sourceDocument']);
+    expect(result.error?.issues[0]?.message).toBe(qualityMessages.productionDocumentRequired);
+  });
+
+  it('#1481 TC2 accepts production output that names its production document', () => {
+    const output = {
+      ...request,
+      source: 'production_output',
+      sourceDocument: { module: 'production', type: 'doc_a', id: 'D-1', lineId: null },
+    };
+    expect(createInspectionRequestSchema.safeParse(output).success).toBe(true);
+  });
+
+  it('#1481 TC5 still refuses an unknown source', () => {
+    const result = createInspectionRequestSchema.safeParse({ ...request, source: 'found' });
+    expect(issuePaths(result)).toEqual(['source']);
   });
 
   it('QA-T00 TC3 accepts a request with no supplier and no variant', () => {
@@ -224,8 +255,46 @@ describe('place on a worklist row', () => {
   });
 });
 
+describe('lots on a worklist row', () => {
+  const row = {
+    requestId: id,
+    number: 'IR-00001',
+    version: 1,
+    kind: 'incoming',
+    source: 'manual',
+    state: 'requested',
+    priority: 'normal',
+    item: { id, code: 'I1', name: 'Item one' },
+    variant: null,
+    supplier: null,
+    lot: { code: 'GRN-1-1', quantity: meters },
+    dueDate: null,
+    isOverdue: false,
+    concessionAsked: false,
+    standard: null,
+    inspector: null,
+  };
+  const lotA = { code: 'LOT-A', quantity: meters, handlingUnitCodes: ['U-1', 'U-2'] };
+  const lotB = { code: 'LOT-B', quantity: meters, handlingUnitCodes: ['U-3'] };
+
+  it('#1643 TC6 keeps every lot with the units of each', () => {
+    expect(worklistRowSchema.parse({ ...row, lots: [lotA, lotB] }).lots).toEqual([lotA, lotB]);
+  });
+
+  it('#1643 TC3 reads a row that lists no lots', () => {
+    expect(worklistRowSchema.parse(row)).toEqual(row);
+  });
+
+  it.each([
+    ['a list of one lot', [lotA], 'lots'],
+    ['a lot with no unit', [lotA, { ...lotB, handlingUnitCodes: [] }], 'lots.1.handlingUnitCodes'],
+  ])('#1643 TC6 refuses %s', (_name, lots, path) => {
+    expect(issuePaths(worklistRowSchema.safeParse({ ...row, lots }))).toEqual([path]);
+  });
+});
+
 describe('constants', () => {
-  it('QA-T00 TC7 keeps the design states in order and the three sources', () => {
+  it('QA-T00 TC7 keeps the design states in order and the four sources', () => {
     expect(inspectionRequestStates).toEqual([
       'needs_standard',
       'requested',
@@ -235,7 +304,7 @@ describe('constants', () => {
       'decided',
       'cancelled',
     ]);
-    expect(inspectionSources).toEqual(['goods_receipt', 'manual', 'import']);
+    expect(inspectionSources).toEqual(['goods_receipt', 'manual', 'import', 'production_output']);
   });
 });
 
@@ -396,6 +465,47 @@ describe('several stock keys on a request', () => {
         worklistRowSchema.safeParse({ ...row, inspectionStandard: { code: 'x', label: '' } }),
       ),
     ).toContain('inspectionStandard.label');
+  });
+
+  it('#1643 TC1 takes the lot of each stock key when the units are of several lots', () => {
+    const stockKeys = [
+      { ...keyOne, lotCode: 'LOT-A' },
+      { ...keyTwo, lotCode: 'LOT-B' },
+    ];
+    const parsed = createInspectionRequestSchema.parse(
+      withKeys(stockKeys, { lot: { ...request.lot, lotCode: 'GRN-1-1' } }),
+    );
+    expect(parsed.stockKeys).toEqual(stockKeys);
+  });
+
+  it.each([
+    ['another lot than the one all its units are of', ['LOT-A', 'LOT-A'], 'LOT-B'],
+    ['one lot for units of several', ['LOT-A', 'LOT-B'], 'LOT-A'],
+  ])('#1643 TC1 refuses a request that names %s', (_name, [lotOne, lotTwo], lotCode) => {
+    const stockKeys = [
+      { ...keyOne, lotCode: lotOne },
+      { ...keyTwo, lotCode: lotTwo },
+    ];
+    const result = createInspectionRequestSchema.safeParse(
+      withKeys(stockKeys, { lot: { ...request.lot, lotCode } }),
+    );
+    expect(issuePaths(result)).toEqual(['lot.lotCode']);
+  });
+
+  it('#1643 TC2 takes a request that names the lot all its units are of', () => {
+    const stockKeys = [keyOne, keyTwo].map((key) => ({ ...key, lotCode: request.lot.lotCode }));
+    expect(createInspectionRequestSchema.safeParse(withKeys(stockKeys)).success).toBe(true);
+  });
+
+  it('#1643 TC1 refuses a lot on some of the stock keys only, naming the key without one', () => {
+    const result = createInspectionRequestSchema.safeParse(
+      withKeys([{ ...keyOne, lotCode: request.lot.lotCode }, keyTwo]),
+    );
+    expect(issuePaths(result)).toEqual(['stockKeys.1.lotCode']);
+  });
+
+  it('#1643 TC3 adds nothing to a stock key that states no lot', () => {
+    expect(createInspectionRequestSchema.parse(withKeys([keyOne])).stockKeys).toEqual([keyOne]);
   });
 
   it('QUA-U1 TC6 exports the stock key schema and the do-not-add-up error', () => {

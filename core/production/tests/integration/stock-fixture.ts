@@ -34,10 +34,10 @@ async function allocate(requestLineIds: readonly string[]): Promise<string[]> {
     order: ['first_in' as const],
   };
   const allocationPolicy = () => ({ defaultPolicyId: policy.id, policies: [policy] });
-  const { unitCodes } = inventoryPorts;
+  const { unitCodes, branchToday } = inventoryPorts;
   const command = allocateCommand({
     branchId: branchOf(home()),
-    ports: { unitCodes, allocationPolicy },
+    ports: { unitCodes, branchToday, allocationPolicy },
   });
   const { lines } = await runInInventory(command, { businessDate: TODAY, requestLineIds });
   return lines.flatMap(({ taken }) => taken.map(({ reservationId }) => reservationId));

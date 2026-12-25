@@ -4,6 +4,7 @@ export {
   addMonthsToBusinessDate,
   assertBusinessDate,
   buildMonthlyFiscalYear,
+  daysBetween,
   type FiscalYearDraft,
   type PeriodDraft,
 } from './domain/calendar';
