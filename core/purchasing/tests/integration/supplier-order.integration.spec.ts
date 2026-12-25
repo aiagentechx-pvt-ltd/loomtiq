@@ -129,24 +129,22 @@ describe('one order on the supplier portal', () => {
     const user = await userOfSupplier(ownSupplier);
     const order = await readAsSupplier(user, await placeOrder());
 
-    expect(Object.keys(order)).not.toEqual(expect.arrayContaining(['note', 'currency']));
+    expect(Object.keys(order).sort()).toEqual(['branchId', 'lines', 'orderDate', 'purchaseOrder']);
     expect(JSON.stringify(order)).not.toMatch(/price|Pay late|Second source/i);
   });
 
   it('#1815 TC1 runs as many selects for one line as for three', async () => {
     const user = await userOfSupplier(ownSupplier);
     const line = { orderedValue: '10', received: '1' };
-    const selectsFor = async (lines: PlacedLine[]) => {
-      const orderId = await placeOrder({ lines });
+    const selectsFor = async (number: string, lines: PlacedLine[]) => {
+      const orderId = await placeOrder({ number, lines });
       const reader = { ...readerFor(user, directory), partyId: ownSupplier };
       return selectsRunBy((db) => readSupplierOrder({ ...reader, db }, orderId));
     };
 
-    const selectsForOne = await selectsFor([line]);
+    const selectsForOne = await selectsFor('PO-00001', [line]);
     expect(selectsForOne).toBeGreaterThan(0);
-    await database.reset();
-    await userOfSupplier(ownSupplier);
-    expect(await selectsFor([line, line, line])).toBe(selectsForOne);
+    expect(await selectsFor('PO-00002', [line, line, line])).toBe(selectsForOne);
   });
 
   it('#1815 TC2 hides the orders of others', async () => {
@@ -169,11 +167,22 @@ describe('one order on the supplier portal', () => {
     const atOtherBranch = await placeOrder({ number: 'PO-00003', branchId: elsewhere.id });
 
     await expect(readAsSupplier(user, atHome)).resolves.toMatchObject({ branchId: homeBranchId });
-    for (const hidden of [ofOtherSupplier, atOtherBranch, uuidv7(), 'PO-00001']) {
+    for (const hidden of [ofOtherSupplier, atOtherBranch]) {
       await expect(readAsSupplier(user, hidden)).rejects.toMatchObject({
         code: WriteErrorCode.notFound,
       });
     }
+  });
+
+  it.each([
+    ['is unknown', uuidv7()],
+    ['is not a UUID', 'PO-00001'],
+  ])('#1815 TC2 answers not found for an id that %s', async (_case, orderId) => {
+    const user = await userOfSupplier(ownSupplier);
+
+    await expect(readAsSupplier(user, orderId)).rejects.toMatchObject({
+      code: WriteErrorCode.notFound,
+    });
   });
 
   it.each(['draft', 'cancelled', 'closed'])(

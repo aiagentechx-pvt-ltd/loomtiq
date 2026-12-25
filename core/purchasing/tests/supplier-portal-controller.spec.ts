@@ -72,6 +72,7 @@ describe('the supplier portal routes', () => {
 
   it.each([
     ['home', () => controller.home(staff)],
+    ['order (#1815 TC4)', () => controller.order(staff, orderId)],
     ['packingListTemplate', () => controller.packingListTemplate(staff, {} as never)],
     ['packingListPreview', () => controller.packingListPreview(staff, upload, '{}')],
     ['packingListCommit', () => controller.packingListCommit(staff, upload, '{}')],
@@ -91,12 +92,6 @@ describe('the supplier portal routes', () => {
       }
     },
   );
-
-  it('#1815 TC4 is closed to staff', async () => {
-    await expect(controller.order(staff, orderId)).rejects.toMatchObject({
-      refusalCode: supplierPortalErrors.notASupplierUser.code,
-    });
-  });
 
   it('SUP-U04 TC2 another purchasing refusal still answers 422', () => {
     const refusal = new PurchasingRefusal(supplierPortalErrors.supplierNotYours, []);

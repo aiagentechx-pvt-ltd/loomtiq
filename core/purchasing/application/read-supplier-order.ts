@@ -16,6 +16,7 @@ import {
   type PurchasingReadCaller,
 } from './read-support';
 
+/** The id comes from the address: one that is not a UUID would fail in the database as a server error. */
 const orderIdSchema = z.uuid();
 
 /**

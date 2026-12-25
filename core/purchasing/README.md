@@ -138,6 +138,7 @@ A purchase order is saved (draft, no number), then confirmed (number, version 2)
 | `GET expected-receipts/:id/gate-pass`, `GET gate-passes/lookup?code=`         | `purchasing.expected-receipt.view`   |
 | `GET supplier-portal/home`, `GET supplier-portal/packing-lists/template`      | `purchasing.supplier-portal.view`    |
 | `GET supplier-portal/expected-receipts/:id/gate-pass`                         | `purchasing.supplier-portal.view`    |
+| `GET supplier-portal/purchase-orders/:id`                                     | `purchasing.supplier-portal.view`    |
 | `POST supplier-portal/packing-lists/preview` (multipart)                      | `purchasing.supplier-portal.save`    |
 | `POST supplier-portal/packing-lists` (multipart)                              | `purchasing.supplier-portal.save`    |
 | `POST supplier-portal/gate-passes`                                            | `purchasing.supplier-portal.save`    |
