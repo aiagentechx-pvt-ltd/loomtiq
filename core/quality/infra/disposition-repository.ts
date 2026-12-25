@@ -63,26 +63,28 @@ export type NewDisposition = Omit<
   | 'decidedOn'
 > & { id: string; decidedOn: string | null };
 
+const REQUEST_TO_DECIDE_COLUMNS = {
+  id: inspectionRequest.id,
+  branchId: inspectionRequest.branchId,
+  version: inspectionRequest.version,
+  state: inspectionRequest.state,
+  stockKeyId: inspectionRequest.stockKeyId,
+  lotCode: inspectionRequest.lotCode,
+  lotValue: inspectionRequest.lotValue,
+  lotUnit: inspectionRequest.lotUnit,
+  source: inspectionRequest.source,
+  sourceModule: inspectionRequest.sourceModule,
+  sourceType: inspectionRequest.sourceType,
+  sourceId: inspectionRequest.sourceId,
+};
+
 /** The request must belong to the branch deciding it; the scope alone lets a user see several. */
 export async function findRequestToDecide(
   tx: AppDatabase,
   request: { requestId: string; branchId: string },
 ): Promise<RequestToDecide | null> {
   const rows = await tx
-    .select({
-      id: inspectionRequest.id,
-      branchId: inspectionRequest.branchId,
-      version: inspectionRequest.version,
-      state: inspectionRequest.state,
-      stockKeyId: inspectionRequest.stockKeyId,
-      lotCode: inspectionRequest.lotCode,
-      lotValue: inspectionRequest.lotValue,
-      lotUnit: inspectionRequest.lotUnit,
-      source: inspectionRequest.source,
-      sourceModule: inspectionRequest.sourceModule,
-      sourceType: inspectionRequest.sourceType,
-      sourceId: inspectionRequest.sourceId,
-    })
+    .select(REQUEST_TO_DECIDE_COLUMNS)
     .from(inspectionRequest)
     .where(
       and(
@@ -98,21 +100,6 @@ export async function findRequestToDecide(
   }
   return { ...found, stockKeys: await findStockKeysOfRequest(tx, found.id) };
 }
-
-const REQUEST_TO_DECIDE_COLUMNS = {
-  id: inspectionRequest.id,
-  branchId: inspectionRequest.branchId,
-  version: inspectionRequest.version,
-  state: inspectionRequest.state,
-  stockKeyId: inspectionRequest.stockKeyId,
-  lotCode: inspectionRequest.lotCode,
-  lotValue: inspectionRequest.lotValue,
-  lotUnit: inspectionRequest.lotUnit,
-  source: inspectionRequest.source,
-  sourceModule: inspectionRequest.sourceModule,
-  sourceType: inspectionRequest.sourceType,
-  sourceId: inspectionRequest.sourceId,
-};
 
 /** The requests (the caller holds their locks) of a receipt, with their stock keys, in one pair of statements. */
 export async function findRequestsToDecide(
