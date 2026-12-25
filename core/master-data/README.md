@@ -8,7 +8,7 @@ Party create goes through `createParty` (corporate, `master-data.party.save`). I
 
 Other modules find parties and items by id (`readPartiesByIds`, `readItemsByIds`) or by code (`readPartiesByCodes`, `readItemsByCodes`). `readItemDetails` and `readVariantDetails` find items, and the variants of items, by item id with their current attribute values, in two queries; each other lookup is one query. In all of them unknown values are left out and more than 200 are refused. Codes match ignoring case.
 
-The item screens are in `ui/` (`@loomtiq/master-data/ui`): `ItemList` and `ItemListActions`, with an HTTP port and one in memory for stories and tests. The page passes the units and opens the form. The server pages by the last code, so `ItemPager` turns page numbers into codes. With "Incomplete only" on, the footer counts the items seen so far, plus one while more follow, because the list read has no such total.
+The item screens are in `ui/` (`@loomtiq/master-data/ui`): `ItemList`, `ItemListActions` and `ItemForm`, with an HTTP port and one in memory for stories and tests. The page passes the units and opens the form. The server pages by the last code, so `ItemPager` turns page numbers into codes. With "Incomplete only" on, the footer counts the items seen so far, plus one while more follow, because the list read has no such total. `ItemForm` creates and edits an item. It sends only the attributes that changed, and `value: null` for one that was emptied. After a version conflict it reads the item again, because the refusal carries no attribute values.
 
 ## Glossary
 

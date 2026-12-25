@@ -1,5 +1,6 @@
+export { ItemForm, type ItemFormProps } from './item-form';
 export { httpItemApi } from './http-item-api';
-export type { ItemApi, ItemListRequest } from './item-api';
+export type { ItemApi, ItemListRequest, ItemWriteResult } from './item-api';
 export {
   ItemList,
   ItemListActions,
