@@ -9,6 +9,12 @@ pnpm exec nx g @loomtiq/module --tier=product --product=loomtiq --name=<m>
 
 The generator writes `domain/`, `application/`, `infra/`, `api/`, `tests/`, `index.ts`, `README.md`, and `AGENTS.md`, plus the Nx project tags `module:<name>`, `type:domain`, `type:application`, `type:infra` and `type:api`, and the tier tag: `tier:core` for a core module, `product:<product>` for an edition module. It also adds the TypeScript path that points at `index.ts`: `@loomtiq/<name>` for a core module, `@<product>/<name>` for an edition module.
 
+To add the `ui/` project to a core module that has none, run the generator with `--tier=core --name=<m> --uiOnly`. It writes only `ui/` and the alias `@loomtiq/<m>/ui`. Then edit three files by hand:
+
+- the module's `tsconfig.json`: exclude `ui/**`;
+- its `vitest.config.ts`: include `ui/**/*.spec.ts`;
+- `eslint.config.mjs`: add the alias to the public entries.
+
 A core module is placed at `core/<name>`, with its screens in its own `ui/` project. For an edition module:
 
 Operational names: inventory, quality, purchasing, sales, production, logistics, finance, workforce, assembly, packing, plating, coating, processing. They are placed at `products/<product>/modules/<name>`.
@@ -122,6 +128,7 @@ pnpm does not report an exception that is no longer needed, so remove it in the 
 
 - a manifest whose `id` or `kind` differs from its folders;
 - a topic file that no module declares or that does not fit its schema;
+- a topic or language file whose name does not end in `.json`, because the API would not read it;
 - a key in a pack file that does not start with `pack.<id>.`, or that has no words in `i18n/en.json`;
 - a `pack.<id>.` key in a language file that no pack file uses;
 - any other key in a language file, unless it translates a key that the product or a pack defines. An industry pack's `en.json` may translate nothing, because English is the source;

@@ -369,7 +369,22 @@ describe('pack check', () => {
     assertProblem(['master-data/attribute-definitions.json', 'attributes.0.code']);
   });
 
-  it('#1447 TC7 #1448 TC6 #1454 TC6 accepts every pack of the repository', () => {
+  it('#1610 TC1 names a topic file without the .json ending, which the API would not read', () => {
+    freshPack({ topics: { 'inventory/stock-states': stockStates }, i18n: {} });
+    assert.deepEqual(problems(), [
+      'packs/industry/sample/inventory/stock-states: the name of a pack file ends in ".json"',
+    ]);
+  });
+
+  it('#1610 TC2 names a language file without the .json ending', () => {
+    freshPack();
+    writeJson('i18n/de', { 'pack.sample.on_hold': 'Gesperrt' });
+    assert.deepEqual(problems(), [
+      'packs/industry/sample/i18n/de: the name of a pack file ends in ".json"',
+    ]);
+  });
+
+  it('#1610 TC3 #1447 TC7 #1448 TC6 #1454 TC6 accepts every pack of the repository', () => {
     const repository = join(dirname(fileURLToPath(import.meta.url)), '../..');
     const found = checkPacks({
       packsRoot: join(repository, 'packs'),

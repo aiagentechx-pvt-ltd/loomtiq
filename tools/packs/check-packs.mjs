@@ -54,8 +54,13 @@ function formatIssue(issue) {
   return key === '' ? issue.message : `${key}: ${issue.message}`;
 }
 
+/** The parsed file; undefined when it was reported. The API reads only files that end in `.json`. */
 function readJson(path, problems, repoRoot) {
   const shown = shownPath(repoRoot, path);
+  if (!path.endsWith('.json')) {
+    problems.push(`${shown}: the name of a pack file ends in ".json"`);
+    return undefined;
+  }
   try {
     return JSON.parse(readFileSync(path, 'utf8'));
   } catch (error) {

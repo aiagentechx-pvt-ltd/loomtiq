@@ -24,6 +24,10 @@ const allowedFiles = new Map([
     'platform/i18n/tests/production-words.spec.ts',
     'It lists the industry words the production texts may not use.',
   ],
+  [
+    'platform/i18n/tests/item-keys.spec.ts',
+    'It lists the industry words the item texts may not use.',
+  ],
 ]);
 
 /** Built files, and migrations: a merged one is never edited (rule 7), so a word in it cannot be fixed. */
