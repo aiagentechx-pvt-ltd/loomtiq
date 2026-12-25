@@ -1,14 +1,13 @@
 import { Logger } from '@nestjs/common';
 import { permissionKey } from '@loomtiq/auth';
-import type { StockAttribute } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import type { ScopeResolver } from '@loomtiq/tenancy';
 import {
   applyItemChange,
   changeStatusCommand,
   lockStockToChangeStatus,
-  checkAttributeValues,
   readItemsKeptInUnits,
+  readItemsTrackedByLot,
   readLocationsByIds,
   readShortStock,
   readUncoveredStock,
@@ -35,7 +34,6 @@ import { companyIdOfBranch, readBranch, type OrgCaller } from '@loomtiq/org';
 import {
   goodsReceiptSave,
   readExpectedReceiptsByIds,
-  type PackageAttributeProblem,
   type PackageType,
   type PackageWeightRules,
   type PurchasingPorts,
@@ -56,6 +54,7 @@ import type { LabellingPorts } from '@loomtiq/labelling';
 import type { ShippingPorts } from '@loomtiq/shipping';
 import { GroupRegistry, type SettingsDeps } from '@loomtiq/settings';
 import { itemLookup } from './named-items';
+import { checkPackageAttributes } from './package-attributes';
 import { DEFAULT_EDITION, type Edition } from './edition';
 import {
   loadAllocationPolicy,
@@ -228,37 +227,6 @@ function inventoryPorts(setup: InventoryPortSetup): InventoryHttpPorts {
   };
 }
 
-interface PackageSetup {
-  readonly packageTypes: readonly PackageType[];
-  readonly trackingDefinitions: TrackingDefinitions;
-}
-
-/**
- * The problems with the attributes declared on a package: values inventory's rules refuse, then
- * the required attributes left out. A type the edition does not offer is a bug in the caller.
- */
-function checkPackageAttributes(
-  packages: PackageSetup,
-  typeKey: string,
-  attributes: readonly StockAttribute[],
-): PackageAttributeProblem[] {
-  const type = packages.packageTypes.find((candidate) => candidate.typeKey === typeKey);
-  if (!type) {
-    throw new Error(`Package type ${typeKey} is not set up for the edition.`);
-  }
-  const invalid = checkAttributeValues(packages.trackingDefinitions.attributes, {
-    target: 'handling_unit',
-    values: attributes,
-    handlingUnitTypeKey: typeKey,
-    handlingUnitTypes: packages.trackingDefinitions.handlingUnitTypes,
-  }).map(({ attributeCode }) => ({ attributeCode, problem: 'invalid' as const }));
-  const declaredCodes = new Set(attributes.map((attribute) => attribute.code));
-  const missing = type.attributes
-    .filter((attribute) => attribute.required && !declaredCodes.has(attribute.code))
-    .map((attribute) => ({ attributeCode: attribute.code, problem: 'missing' as const }));
-  return [...invalid, ...missing];
-}
-
 function purchasingPorts(
   input: ModulePortsInput,
   wired: {
@@ -292,6 +260,7 @@ function purchasingPorts(
     findGateArrivals,
     findReceiptReleases: readReceiptReleases,
     itemsKeptInUnits: readItemsKeptInUnits,
+    itemsTrackedByLot: readItemsTrackedByLot,
     receiveStock: (call) =>
       call.executeNested(
         receiveStockCommand({ branchId: call.branchId, ports: inventory }),

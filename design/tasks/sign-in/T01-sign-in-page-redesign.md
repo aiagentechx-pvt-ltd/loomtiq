@@ -14,7 +14,7 @@
 
 The owner approved the design on 25 Nov 2026 (D10): the sign-in screen AUTH-01 in the approved warehouse screen design, with its tablet layouts. It replaces this task's earlier plan, a 70:30 split with a pointer-reactive "threads" animation. Where this file and the design differ, this file wins: it removes everything the design shows that loomtiq doesn't do yet.
 
-**Look.** Take the layout, structure, sizes and motion from the design. Take colours and the font from the page's existing `--lq-*` variables. The owner adopted the design's look (D6, 25 Nov); T03 changes those variables' values for every screen, this page included.
+**Look.** Take the layout, structure, sizes and motion from the design. Take the font from the page's existing `--lq-*` variables. Colours are the design's wherever they pass WCAG contrast, else the kit's (owner, 25 Dec, #1412). The owner adopted the design's look (D6, 25 Nov); T03 changes those variables' values for every screen, this page included.
 
 ## Layout
 
@@ -43,19 +43,21 @@ The setting's shape (all text plain, no HTML):
 {
   "tagLine": "Apparel plant operations",
   "eyebrow": "Gate · GRN · Inspection · Inventory",
-  "headline": "From supplier truck to cutting table, one thread.",
+  "headline": "From supplier truck to cutting table —",
+  "headlineAccent": "one thread.",
   "lead": "Every roll and carton traced across your plants, in two-way sync with your ERP.",
-  "steps": [{ "icon": "truck", "name": "ASN", "caption": "Supplier packs" }],
+  "steps": [{ "icon": "document", "name": "ASN", "caption": "Supplier packs" }],
   "loopLabel": "Two-way ERP sync",
+  "chipsLabel": "Built for apparel plants in",
   "chips": ["India", "Bangladesh", "Sri Lanka"]
 }
 ```
 
-Every field is optional. `steps` holds at most 6 items, and `icon` is one of a fixed list that the page draws: `truck`, `gate`, `box`, `check`, `shelf`, `scissors`. Take loomtiq's values from the design, shortened where the design's text is longer than these fields allow.
+Every field is optional. `steps` holds at most 6 items, and `icon` is one of a fixed list that the page draws: `document`, `truck`, `gate`, `box`, `check`, `shelf`, `scissors`. Take loomtiq's values from the design, shortened where the design's text is longer than these fields allow.
 
-- **No configuration:** the panel shows the product name only, on the plain panel background. No default headline, steps or chips.
+- **No configuration:** the panel shows the mark and the product name only, on the plain panel background. No default headline, steps or chips.
 - **Validation:** the setting is checked with zod at start-up (R11). A bad value fails start-up with an error naming the setting and the field. Limits: at most 6 steps and 4 chips. Icons come from a fixed list of names that the page draws as inline SVG. No HTML in the text.
-- **Background:** the panel uses the design's woven pattern (two repeating linear gradients) in the theme's dark chrome colour.
+- **Background:** the panel uses the design's woven pattern (two repeating linear gradients) in the design's dark teal.
 
 ## The form panel: what stays, what is restyled, what is dropped
 
@@ -70,8 +72,8 @@ Every field is optional. `steps` holds at most 6 items, and `icon` is one of a f
 | "Keep me signed in" | Restyle | Shown only when the customer's policy allows it, as today. Don't write "30 days": the policy doesn't expose a duration |
 | Returning person ("not you?") | Restyle | Exists today; the design doesn't draw it, so follow the form's style |
 | Forced new password step | Restyle | Exists today (`#change-password`). Same panel, same fields and rules, in the design's field and button style. The owner confirmed it stays (25 Nov) |
-| Support-desk notices | Keep, restyled | They exist today. The design draws "All systems normal" in the footer instead. Keep the notices board below the form, in the design's amber alert style |
-| Footer: Help, Privacy, Terms, copyright | Restyle | Use today's footer items |
+| Support-desk notices | Keep, restyled | They exist today. The design draws "All systems normal" in the footer instead. Keep the notices board below the form, in the design's amber alert style. Since #1412 it shows the customer's own current notices |
+| Footer: Help, Privacy, Terms, copyright | Restyle | Since #1412 the footer shows only the environment label (`IAM_ENVIRONMENT_LABEL`) |
 | "Continue with company SSO" and the "or" divider | **Drop** | SSO isn't built yet (ADR-0010 is proposed) |
 | Language picker | **Drop** | Not built. The page's words are in `text`, so a language choice can come later |
 | "Forgot password?" link | **Drop** | No reset flow exists |
@@ -94,7 +96,7 @@ Every field is optional. `steps` holds at most 6 items, and `icon` is one of a f
 - **AC2** Sign-in behaves exactly as before.
   - **TC3** The existing tests (`sign-in-page.spec.ts`, `sign-in-page-api.integration.spec.ts`) pass unchanged. Every state still renders: first visit, returning person, wrong code or password, access not active, timed out, signed in elsewhere, signing in, and the forced new password.
 - **AC3** The brand text is configuration.
-  - **TC4** (unit) With no brand configuration, the panel shows the product name only.
+  - **TC4** (unit) With no brand configuration, the panel shows the mark and the product name only.
   - **TC5** (unit) With a sample configuration, every headline, step and chip comes from it. a search of `platform/iam/src` for industry, country and ERP names prints nothing.
   - **TC6** (unit, `env.spec.ts`) A configuration with 7 steps, an unknown icon, or `<` in a field fails start-up with an error naming `IAM_SIGN_IN_BRAND` and the field.
 - **AC4** Motion is safe.
@@ -106,4 +108,4 @@ Every field is optional. `steps` holds at most 6 items, and `icon` is one of a f
 
 ## Out of scope
 
-SSO, two-step sign-in, email sign-in, password reset, the language picker, floor badge sign-in, and tenant routing: each is its own task with a contract, when the owner asks for it. The plant picker after sign-in (AUTH-03) is the branch step, restyled in [T04](T04-choose-branch-page-redesign.md). Adopting the design's font and colours (D6).
+SSO, two-step sign-in, email sign-in, password reset, the language picker, floor badge sign-in, and tenant routing: each is its own task with a contract, when the owner asks for it. The plant picker after sign-in (AUTH-03) is the branch step, restyled in [T04](T04-choose-branch-page-redesign.md). Adopting the design's font (D6).
