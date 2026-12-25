@@ -6,7 +6,7 @@ Other modules import only `index.ts` (`@loomtiq/production`).
 
 Migrations live in `infra/migrations` and are applied by the platform migration runner. See `platform/db/README.md`.
 
-Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The module has its permissions and the tables of recipes and orders so far, and saves, publishes and retires recipe versions; the other commands and the screens come in later tasks.
+Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The module has its permissions and the tables of recipes and orders so far, and saves, publishes and retires recipe versions and saves orders as drafts; the other commands and the screens come in later tasks.
 
 ## Glossary
 
@@ -78,6 +78,16 @@ The host gives the module its lookups (`application/ports.ts`), because producti
 - **Limits** (`domain/judge-dispensing.ts`): the percentages of a line applied to its rounded quantity, and cut inwards to the decimals of the item. Ten pieces with 15 percent either way are 9 to 11. An accepted deviation replaces one limit. The total dispensed is judged, never one dispensing alone.
 - **Yield and loss** (`domain/yield-and-loss.ts`): the yield is a percentage for each output. The loss is the bulk consumed beyond what the pieces should have taken, and is below zero when they took less. Neither posts stock.
 - **A bulk line in another unit** is compared through the value of each lot that was packed: a mass per volume, such as kilograms per litre, or a mass per area. If one lot has no value, zero, or a value of anything else, there is no figure at all.
+
+## Saving an order
+
+`POST /v1/production/orders` saves an order of the active branch as a draft: what it makes, how much, at which production place, by when, from which recipe version, and the items it is packed in. It has no number until its release. Anyone with `production.order.save` may write a draft over; a released order never changes.
+
+- The recipe version must be published and make this item and variant. It cannot be retired while the save runs.
+- The quantity may be in any unit that converts to the unit of the recipe. Pieces of a packed item are counted in its own base unit alone, such as pieces, bags or boxes, and never in a weight.
+- The packed items are numbered after the outputs of the recipe, which join them at the release.
+- A new order gets the event `saved`. An edit has no event; the audit shows it field by field.
+- An order of another branch is not found, also by someone who works in both.
 
 ## Permissions
 

@@ -7,6 +7,8 @@ import {
   type RecipeVersionRow,
   type VersionStatus,
 } from '../infra/recipe-repository';
+import { auditedUpdate } from './audited-row';
+import { NO_BRANCH } from './recipe-audit';
 import { ProductionRefusal, versionConflict, type ProductionError } from './refusal';
 
 /** What publishing and retiring a version both ask for. */
@@ -55,14 +57,11 @@ export async function moveVersion(
   return {
     result: { commandId, recipeVersionId: id, status, version },
     auditedRows: [
-      {
-        entity: 'recipe_version',
-        entityId: id,
-        action: 'update',
-        branchId: null,
-        fields: [{ field: 'status', before: current.status, after: status }],
-        outcome: 'updated',
-      },
+      auditedUpdate(
+        { ...NO_BRANCH, entity: 'recipe_version', entityId: id },
+        { status: current.status },
+        { status },
+      ),
     ],
   };
 }

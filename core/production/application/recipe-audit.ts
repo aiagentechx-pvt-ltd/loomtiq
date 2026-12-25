@@ -5,12 +5,15 @@ import type {
   RecipeVersionRow,
   VersionParts,
 } from '../infra/recipe-repository';
+import { auditedInsertOrDelete, type AuditedValues } from './audited-row';
 import { plainFigure } from './plain-figure';
 
 type Action = 'insert' | 'delete';
-type Values = Readonly<Record<string, string | number | boolean | null>>;
 
-const lineValues = (line: RecipeLineRow): Values => ({
+/** Recipes belong to the tenant. */
+export const NO_BRANCH = { branchId: null } as const;
+
+const lineValues = (line: RecipeLineRow): AuditedValues => ({
   recipe_version_id: line.recipeVersionId,
   line_number: line.lineNumber,
   item_id: line.itemId,
@@ -26,7 +29,7 @@ const lineValues = (line: RecipeLineRow): Values => ({
   link_rule: line.linkRule,
 });
 
-const outputValues = (output: RecipeOutputRow): Values => ({
+const outputValues = (output: RecipeOutputRow): AuditedValues => ({
   recipe_version_id: output.recipeVersionId,
   output_number: output.outputNumber,
   role: output.role,
@@ -37,27 +40,18 @@ const outputValues = (output: RecipeOutputRow): Values => ({
   expected_unit: output.expectedUnit,
 });
 
-/** The audit row of a record that was inserted or deleted, with every field. */
-export function auditedInsertOrDelete(
-  { entity, entityId, action }: { entity: string; entityId: string; action: Action },
-  values: Values,
-): AuditedRow {
-  const fields = Object.entries(values).map(([field, value]) =>
-    action === 'insert' ? { field, after: value } : { field, before: value },
-  );
-  const outcome = action === 'insert' ? 'created' : 'updated';
-  return { entity, entityId, action, branchId: null, fields, outcome };
-}
-
 /** One row for each line and each output that came with a version, or went from it. */
 export function auditedParts({ lines, outputs }: VersionParts, action: Action): AuditedRow[] {
   return [
     ...lines.map((line) =>
-      auditedInsertOrDelete({ entity: 'recipe_line', entityId: line.id, action }, lineValues(line)),
+      auditedInsertOrDelete(
+        { ...NO_BRANCH, entity: 'recipe_line', entityId: line.id, action },
+        lineValues(line),
+      ),
     ),
     ...outputs.map((output) =>
       auditedInsertOrDelete(
-        { entity: 'recipe_output', entityId: output.id, action },
+        { ...NO_BRANCH, entity: 'recipe_output', entityId: output.id, action },
         outputValues(output),
       ),
     ),
@@ -66,26 +60,8 @@ export function auditedParts({ lines, outputs }: VersionParts, action: Action): 
 
 type Batch = Pick<RecipeVersionRow, 'basis' | 'batchQuantity' | 'batchUnit'>;
 
-export const batchValues = ({ basis, batchQuantity, batchUnit }: Batch): Values => ({
+export const batchValues = ({ basis, batchQuantity, batchUnit }: Batch): AuditedValues => ({
   basis,
   batch_quantity: plainFigure(batchQuantity),
   batch_unit: batchUnit,
 });
-
-/** The audit row of a draft written over: its basis and batch, before and after. */
-export function auditedOverwrite(versionId: string, before: Batch, after: Batch): AuditedRow {
-  const old = batchValues(before);
-  const fields = Object.entries(batchValues(after)).map(([field, value]) => ({
-    field,
-    before: old[field] ?? null,
-    after: value,
-  }));
-  return {
-    entity: 'recipe_version',
-    entityId: versionId,
-    action: 'update',
-    branchId: null,
-    fields,
-    outcome: 'updated',
-  };
-}

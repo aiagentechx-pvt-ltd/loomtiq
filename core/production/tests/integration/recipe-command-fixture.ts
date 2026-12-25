@@ -2,9 +2,17 @@ import { PermissionCatalogue, permissionKey } from '@loomtiq/auth';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import type { SeededUser } from '@loomtiq/testing';
 import { WriteError } from '@loomtiq/write';
+import { OrderController } from '../../api/order.controller';
 import { RecipeController } from '../../api/recipe.controller';
 import type { ProductionRequest } from '../../api/request';
-import { permissions, type ItemRecord, type ItemVariantRecord } from '../../index';
+import {
+  permissions,
+  type ItemRecord,
+  type ItemVariantRecord,
+  type PlaceRecord,
+  type ProductionPorts,
+} from '../../index';
+import { branchOf } from './order-fixture';
 import { database, home } from './recipe-fixture';
 
 const catalogue = new PermissionCatalogue();
@@ -25,6 +33,7 @@ export const items = {
   made: item('MADE'),
   binder: item('BINDER'),
   filler: item('FILLER'),
+  packed: item('PACKED', { baseUnit: 'H87', baseDecimals: 0 }),
   liquid: item('LIQUID', { baseUnit: 'LTR' }),
   retired: item('RETIRED', { active: false }),
 };
@@ -49,24 +58,58 @@ function lookupIn<Found extends { id: string }>(records: readonly Found[]) {
     new Map(records.filter(({ id }) => ids.includes(id)).map((found) => [found.id, found]));
 }
 
+export type PlaceKey = 'line' | 'closedLine' | 'store' | 'lineElsewhere';
+
+/** Read when they are looked up: the branches are made anew for each test. */
+export function places(): Record<PlaceKey, PlaceRecord> {
+  const place = (last: string, change: Partial<PlaceRecord> = {}): PlaceRecord => ({
+    id: `00000000-0000-7000-8000-00000000000${last}`,
+    code: `PLACE-${last}`,
+    branchId: branchOf(home()),
+    locationType: 'production',
+    active: true,
+    ...change,
+  });
+  return {
+    line: place('1'),
+    closedLine: place('2', { active: false }),
+    store: place('3', { locationType: 'storage' }),
+    lineElsewhere: place('4', { branchId: otherBranch() }),
+  };
+}
+
+/** The second branch of the tenant. */
+export function otherBranch(): string {
+  const [, second] = home().branches;
+  if (!second) {
+    throw new Error('the fixture needs a second branch');
+  }
+  return second.id;
+}
+
 export const ports = {
   lookupItems: lookupIn(Object.values(items)),
   lookupVariants: lookupIn(Object.values(variants)),
+  lookupPlaces: async (tx: AppDatabase, ids: readonly string[]) =>
+    lookupIn(Object.values(places()))(tx, ids),
 };
 
-export const recipes = (
-  wired: ConstructorParameters<typeof RecipeController>[0]['ports'] = ports,
-  db: AppDatabase = database.app,
-) => new RecipeController({ db, catalogue, resolver: database.resolver, ports: wired });
+export const recipes = (wired: ProductionPorts = ports, db: AppDatabase = database.app) =>
+  new RecipeController({ db, catalogue, resolver: database.resolver, ports: wired });
+
+export const orders = (wired: ProductionPorts = ports) =>
+  new OrderController({ db: database.app, catalogue, resolver: database.resolver, ports: wired });
 
 export function requestBy(
   user: SeededUser,
   granted: readonly string[] = ALL_KEYS,
+  activeBranchId: string | null = branchOf(home()),
 ): ProductionRequest {
   return {
     accessPrincipal: {
       loginId: user.email,
       permissions: new Set(granted),
+      activeBranchId,
       auth: { tenantId: user.tenantId, userId: user.id, assignment: user.assignment },
     },
   };
