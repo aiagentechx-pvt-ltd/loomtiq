@@ -6,7 +6,7 @@ Other modules import only `index.ts` (`@loomtiq/production`).
 
 Migrations live in `infra/migrations` and are applied by the platform migration runner. See `platform/db/README.md`.
 
-Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The module has its permissions and the tables of recipes and orders so far; the commands and screens come in later tasks.
+Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The module has its permissions and the tables of recipes and orders so far. It saves, publishes and retires recipe versions, and saves and releases orders; the other commands and the screens come in later tasks.
 
 ## Glossary
 
@@ -26,22 +26,78 @@ Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The modu
 | Dispensing    | Taking a weighed or counted quantity from a lot at the production place and consuming it against an order line.                                         |
 | Output        | What an order brings into stock: its main output, any co-products and by-products, and the pieces it is packed in.                                      |
 | Tolerance     | The percentage allowed under and over a line's quantity, judged on the total dispensed.                                                                 |
+| Bulk          | The order's main output, before it is packed.                                                                                                           |
 | Yield         | What an output brought in, against what was expected of it.                                                                                             |
 | Loss          | The bulk consumed in packing beyond the expected quantity.                                                                                              |
 | Deviation     | A new limit for one order line, accepted with a reason by somebody who then cannot dispense against it.                                                 |
 
 ## Tables
 
-| Table                   | Holds                                                                                                  |
-| ----------------------- | ------------------------------------------------------------------------------------------------------ |
-| `recipe`                | The item and variant a recipe makes. One recipe for each                                               |
-| `recipe_version`        | A numbered version on one basis: by quantity, for a base batch, or by percentage. Its author made it   |
-| `recipe_line`           | A material of a version: a quantity or a percentage, as its version's basis says, and its tolerance    |
-| `recipe_output`         | What a version brings in, with the share of the batch or the quantity expected                         |
-| `production_order`      | How much of one item is made, where, by when and from which recipe version                             |
-| `production_order_line` | The order's own copy of a recipe line, scaled: exact and rounded, with its limits, and who finished it |
+| Table                           | Holds                                                                                                                      |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `recipe`                        | The item and variant a recipe makes. One recipe for each                                                                   |
+| `recipe_version`                | A numbered version on one basis: by quantity, for a base batch, or by percentage. Its author made it                       |
+| `recipe_line`                   | A material of a version: a quantity or a percentage, as its version's basis says, and its tolerance                        |
+| `recipe_output`                 | What a version brings in, with the share of the batch or the quantity expected                                             |
+| `production_order`              | How much of one item is made, where, by when and from which recipe version                                                 |
+| `production_order_line`         | The order's own copy of a recipe line, scaled: exact and rounded, with its limits, and who finished it                     |
+| `production_order_output`       | What an order is expected to bring in, packed pieces included. What it brought in is read from inventory                   |
+| `production_order_status_event` | Append-only: every change of an order's status and every reversed posting, and at the close its yield and loss             |
+| `production_order_dispensing`   | Append-only: what was consumed against a line, by which movement, and every reversal of it                                 |
+| `production_order_deviation`    | Append-only: each new limit accepted for a line, with its reason. The one with the highest number of each side is in force |
 
-Recipes belong to the tenant, orders to a branch. A draft's lines and outputs may be rewritten, so the recipe tables are not append-only: the recipe repository will refuse a change to a published or retired version (#1495), and the order repository one to a released order's lines, except their finish (#1500). The database does not.
+Recipes belong to the tenant, orders to a branch. A draft's lines and outputs may be rewritten, so the recipe tables are not append-only: the recipe repository refuses a change to a published or retired version, and the order repository writes the lines and outputs of an order only while it is a draft. The database does not.
+
+## Recipe versions
+
+`POST /v1/production/recipe-versions` saves a draft.
+
+- A new recipe is for one item, or one variant of it, and there is only one for each.
+- For an existing recipe, a save that names no draft starts the next version. The author may write their own draft over, at the version they read. Naming somebody else's draft starts a new version and leaves theirs.
+- A published or retired version is never written over.
+- Every item and variant must exist and be active, the main output is the item and variant of the recipe, and the lines must fit the basis (`domain/recipe-basis.ts`).
+
+`POST /v1/production/recipe-versions/publish` opens a draft to orders. Whoever wrote it cannot publish it, whatever rights they have. Older published versions stay open, because an order names the version it uses. `POST /v1/production/recipe-versions/retire` closes a published version to new orders, for good; orders made from it keep it.
+
+`GET /v1/production/recipes` lists the recipes, the newest first, with the newest version of each and the newest that orders may use. The status filter finds a recipe by any of its versions. `GET /v1/production/recipes/{recipeId}` gives one recipe with every version. Items that are inactive by now are still named.
+
+The host gives the module its lookups (`application/ports.ts`), because production does not import master data. They answer inactive records too.
+
+## Scaling and rounding
+
+`scaleRecipe` in `domain/scale-recipe.ts` turns a recipe version into the lines and expected outputs of an order.
+
+- Every figure is an exact decimal until it is rounded once, to the base decimals of its item. A tie goes up: 0.0005 at three decimals is 0.001.
+- By percentage, each line is rounded alone. What is then left of the order's quantity, above or below zero, goes to the balance line. Without one it goes to the line of the largest percentage, and to the lowest line number where two are equal. The lines then add up to the order exactly.
+- When the item of that line has too few decimals for what is left, or would end below zero, nothing is scaled and the figure is given back.
+- By quantity, each line is rounded alone and nothing is left over.
+- An order in another unit than the batch, such as grams against kilograms, is scaled in its own unit.
+
+## Limits, yield and loss
+
+- **Limits** (`domain/judge-dispensing.ts`): the percentages of a line applied to its rounded quantity, and cut inwards to the decimals of the item. Ten pieces with 15 percent either way are 9 to 11. An accepted deviation replaces one limit. The total dispensed is judged, never one dispensing alone.
+- **Yield and loss** (`domain/yield-and-loss.ts`): the yield is a percentage for each output. The loss is the bulk consumed beyond what the pieces should have taken, and is below zero when they took less. Neither posts stock.
+- **Packing is compared for each bulk lot alone.** A bulk line in another unit is compared through the value of the lot: a mass per volume, such as kilograms per litre, or a mass per area. A lot that has no value, zero, or a value of anything else gets no figure; the other lots do.
+
+## Saving an order
+
+`POST /v1/production/orders` saves an order of the active branch as a draft: what it makes, how much, at which production place, by when, from which recipe version, and the items it is packed in. It has no number until its release. Anyone with `production.order.save` may write a draft over; a released order never changes.
+
+- The recipe version must be published and make this item and variant. It cannot be retired while the save runs.
+- The quantity may be in any unit that converts to the unit of the recipe, and has no more decimals than that unit takes: no half pieces. Pieces of a packed item are counted in its own base unit alone, such as pieces, bags or boxes, and never in a weight.
+- The packed items are numbered after the outputs of the recipe, which join them at the release.
+- A new order gets the event `saved`. An edit has no event; the audit shows it field by field.
+- An order of another branch is not found, also by someone who works in both.
+
+## Releasing an order
+
+`POST /v1/production/orders/release` fixes a draft, in one transaction: the order gets its own copy of the recipe, scaled, a number from the `production_order` series of its company, and one material request in inventory.
+
+- The recipe version must still be published, every item active, the place an active production place, and the needed-by date today or later at the branch. Nothing is numbered or requested before all checks have passed.
+- Each packed item brings the lines of its own newest published version by quantity, after the lines of the order's recipe. That version must use the item the order makes, and be for a count of pieces.
+- **The request asks for the upper limit of each line**, with the lines of one item and variant added together. Three kinds of line are copied but not requested: one linked by a lot attribute, because only a lot gives its base quantity; the line of a packed item that uses what this order makes; and one whose limit is zero. An order with no other line has no request.
+- An order has at most 2,000 lines, and asks for at most 500 materials.
+- The request is raised under the person's own rights, so a release also needs `inventory.material-request.save`.
 
 ## Permissions
 
@@ -63,7 +119,9 @@ The stock postings inside these commands also need inventory's own keys.
 
 ## Troubleshooting
 
-| Symptom                                                 | Likely cause                                                                        |
-| ------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `module-boundary.spec.ts` lists a file under TC3 or TC4 | The file imports below another module's `index.ts`, or inventory imports production |
-| `module-boundary.spec.ts` lists a file under TC5        | The file uses an industry word; the list is `industryWords` in that spec            |
+| Symptom                                                 | Likely cause                                                                                                                                                                 |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `module-boundary.spec.ts` lists a file under TC3 or TC4 | The file imports below another module's `index.ts`, or inventory imports production                                                                                          |
+| `isolation-guard.integration.spec.ts` lists a table     | No spec gives the table to `defineTenantIsolation` or `defineAppendOnlyTenantIsolation`, or the call does not start its line with `name`, `schema` and `table` in that order |
+| A request answers `port_not_wired`                      | The host did not pass the port it names to `ProductionModule.register`                                                                                                       |
+| `module-boundary.spec.ts` lists a file under TC5        | The file uses an industry word; the list is `industryWords` in that spec                                                                                                     |

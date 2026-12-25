@@ -10,6 +10,7 @@ import {
 import { compareDecimal, parseDecimal } from '@loomtiq/decimal';
 import { branchPlainDate, useHeldCommand, useIntentCommandId, useLoaded } from '@loomtiq/ui/form';
 import { useBranchClock, useMessages } from '@loomtiq/ui/shell';
+import { expiredLotWords } from './expired-lot-words';
 import { InventoryCommandFailure } from './http-inventory-command-api';
 import type { MaterialRequestApi } from './material-request-api';
 
@@ -59,7 +60,7 @@ function refusalWords(error: InventoryCommandFailure, t: Messages): string {
   if (error.code === materialRequestErrors.requestNotOpen.code) {
     return t('inventory.issue.error.notOpen');
   }
-  return error.message;
+  return expiredLotWords(error, t) ?? error.message;
 }
 
 /** A refusal that names one line of the command, such as `lines.0.quantity` or `lines[0].quantity`. */

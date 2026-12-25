@@ -38,7 +38,7 @@ await transitionPeriod(tx, {
 
 ## Calendar steps
 
-`addDaysToBusinessDate(date, days)` and `addMonthsToBusinessDate(date, months)` step a business date by the calendar, with no clock and no time zone. A month step ends on the month's last day when the day does not exist there: 31 August plus six months is 28 February, or 29 in a leap year. It takes zero or more whole months and refuses anything else with `invalid_months`.
+`addDaysToBusinessDate(date, days)` and `addMonthsToBusinessDate(date, months)` step a business date by the calendar, with no clock and no time zone. A month step ends on the month's last day when the day does not exist there: 31 August plus six months is 28 February, or 29 in a leap year. It takes zero or more whole months and refuses anything else with `invalid_months`. `daysBetween(from, to)` is how many days `to` is after `from`, below zero when it is before.
 
 ## Report windows
 

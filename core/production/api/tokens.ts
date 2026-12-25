@@ -1,0 +1,3 @@
+export const PRODUCTION_DEPS = Symbol('PRODUCTION_DEPS');
+export const PRODUCTION_POOL = Symbol('PRODUCTION_POOL');
+export const PRODUCTION_OWNS_POOL = Symbol('PRODUCTION_OWNS_POOL');

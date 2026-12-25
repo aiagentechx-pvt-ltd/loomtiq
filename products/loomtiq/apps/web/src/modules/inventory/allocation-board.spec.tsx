@@ -224,6 +224,43 @@ describe('Allocate from the board', () => {
     expect(within(dialog).getByText('Short by 14 m')).toBeInTheDocument();
   });
 
+  it('#1562 TC3 names only the free stock passed over because it expires before the day of need', async () => {
+    const api = new MemoryMaterialRequestApi();
+    const readProposal = api.proposal.bind(api);
+    vi.spyOn(api, 'proposal').mockImplementation(async (query) => {
+      const { lines } = await readProposal(query);
+      return {
+        lines: lines.map((line) => {
+          const [bin1, bin2] = line.taken;
+          const none = { ...bin1.quantity, value: '0' };
+          return {
+            ...line,
+            skipped: [
+              { ...bin1, reason: 'expired' as const },
+              { ...bin2, reason: 'need_met' as const },
+              {
+                ...bin2,
+                stockKeyId: crypto.randomUUID(),
+                quantity: none,
+                reason: 'expired' as const,
+              },
+            ],
+          };
+        }),
+      };
+    });
+    renderBoard(api, true);
+
+    const dialog = await openDialogForShortRow();
+
+    await within(dialog).findByText('Hold 12 m at BIN-1');
+    expect(
+      within(dialog)
+        .getAllByText(/^Not held/)
+        .map((entry) => entry.textContent),
+    ).toEqual(['Not held, expired by the day it is needed: 12 m at BIN-1']);
+  });
+
   it('MRI-T16 TC2 sends one command with one id, reuses it on retry and reloads the board', async () => {
     const api = new MemoryMaterialRequestApi();
     const allocate = vi.spyOn(api, 'allocate');

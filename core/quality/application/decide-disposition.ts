@@ -21,6 +21,7 @@ import {
 import { dispositionSave } from '../domain/permissions';
 import { findRequestVerdicts } from '../infra/inspection-queries';
 import { findReceiptResult, receiptOf } from '../infra/receipt-result-repository';
+import { PRODUCTION_OUTPUT_SOURCE } from '../infra/schema';
 import {
   findRequestToDecide,
   insertDisposition,
@@ -38,6 +39,11 @@ import { refuseShortStock, refuseUncoveredStock } from './uncovered-stock';
 
 const DECIDABLE_STATES = ['ready', 'awaiting_decision'];
 const STATUS_CHANGE_PURPOSE = 'change-status';
+/** Keeps a failed lot of production output held, to be corrected and tested again (ADR-0026, 25 Dec 2026). */
+const ADJUST = 'adjust';
+const ADJUST_OUTPUT_ONLY_MESSAGE =
+  'Only a lot of production output can be adjusted, and this request has another source.';
+const ADJUST_WHOLE_LOT_MESSAGE = 'A lot is adjusted as a whole, not with other actions.';
 const PARTIAL_RELEASE = 'partial_release';
 const PARTIAL_REASON_CODE = 'quality_partial';
 
@@ -57,11 +63,17 @@ export interface DecideDispositionFactoryInput {
   >;
 }
 
-/** What each action does to the held stock. */
+/** What each action that moves stock does to the held stock. */
 const STOCK_TARGETS = {
   release: { reasonCode: 'quality_release', toStatus: 'available', toStatusReason: null },
   reject: { reasonCode: 'quality_reject', toStatus: 'blocked', toStatusReason: 'rejected' },
 } as const;
+
+function refuseField(field: string, message: string): never {
+  throw new WriteError(WriteErrorCode.invalid, writeErrorMessage(WriteErrorCode.invalid), {
+    fields: [{ field, message }],
+  });
+}
 
 function conflict(): WriteError {
   return new WriteError(WriteErrorCode.conflict, writeErrorMessage(WriteErrorCode.conflict));
@@ -75,9 +87,7 @@ function loadDecidable(found: RequestToDecide | null, input: DecideDispositionIn
     throw conflict();
   }
   if (!DECIDABLE_STATES.includes(found.state)) {
-    throw new WriteError(WriteErrorCode.invalid, writeErrorMessage(WriteErrorCode.invalid), {
-      fields: [{ field: 'requestId', message: qualityDecisionErrors.requestNotReady.message }],
-    });
+    refuseField('requestId', qualityDecisionErrors.requestNotReady.message);
   }
   return found;
 }
@@ -95,6 +105,13 @@ type DecisionAction = UnitAction | typeof PARTIAL_RELEASE;
 interface PlannedStock extends HeldStock {
   readonly action: UnitAction;
 }
+
+/** Planned stock that a decision takes off its key; `adjust` leaves it where it is. */
+interface MovedLine extends HeldStock {
+  readonly action: keyof typeof STOCK_TARGETS;
+}
+
+const isMoved = (line: PlannedStock): line is PlannedStock & MovedLine => line.action !== ADJUST;
 
 /** Each key's action is its own entry or the default; an entry for a key the request lacks is refused. */
 function planStock(held: readonly HeldStock[], input: DecideDispositionInput): PlannedStock[] {
@@ -119,6 +136,27 @@ function decisionAction(planned: readonly PlannedStock[], input: DecideDispositi
     return PARTIAL_RELEASE;
   }
   return actions.values().next().value ?? input.action;
+}
+
+/**
+ * Only a lot of production output is adjusted, and only as a whole: a decision that mixes actions
+ * is stored as a partial release, which an adjustment is not. The lot need not have failed: nothing
+ * is released, so an inspector may hold back a lot nobody tested yet.
+ */
+function assertAdjustable(
+  request: RequestToDecide,
+  planned: readonly PlannedStock[],
+  action: DecisionAction,
+): void {
+  if (action !== ADJUST && !planned.some((line) => line.action === ADJUST)) {
+    return;
+  }
+  if (request.source !== PRODUCTION_OUTPUT_SOURCE) {
+    refuseField('action', `${ADJUST_OUTPUT_ONLY_MESSAGE} (${request.source})`);
+  }
+  if (action !== ADJUST) {
+    refuseField('unitActions', ADJUST_WHOLE_LOT_MESSAGE);
+  }
 }
 
 /**
@@ -161,6 +199,13 @@ async function refuseFailedReceipt(tx: AppDatabase, request: RequestToDecide): P
   }
 }
 
+function planDecision(request: RequestToDecide, input: DecideDispositionInput) {
+  const planned = planStock(heldStock(request), input);
+  const action = decisionAction(planned, input);
+  assertAdjustable(request, planned, action);
+  return { planned, action };
+}
+
 function dispositionLineOf(line: PlannedStock): NewDispositionLine {
   return {
     stockKeyId: line.stockKeyId,
@@ -171,21 +216,24 @@ function dispositionLineOf(line: PlannedStock): NewDispositionLine {
   };
 }
 
+/** The reason code all the moved stock shares, or the one of a split decision. */
+function reasonCodeOf(moved: readonly MovedLine[]): string {
+  const reasonCodes = new Set(moved.map((line) => STOCK_TARGETS[line.action].reasonCode));
+  const [sharedReasonCode = PARTIAL_REASON_CODE] = reasonCodes;
+  return reasonCodes.size > 1 ? PARTIAL_REASON_CODE : sharedReasonCode;
+}
+
 function statusChangeBody(
   input: DecideDispositionInput,
-  planned: readonly PlannedStock[],
-  context: { dispositionId: string; businessDate: string; action: DecisionAction },
+  moved: readonly MovedLine[],
+  context: { dispositionId: string; businessDate: string },
 ): ChangeStatusCommand {
-  const reasonCode =
-    context.action === PARTIAL_RELEASE
-      ? PARTIAL_REASON_CODE
-      : STOCK_TARGETS[context.action].reasonCode;
   return {
     commandId: deriveCommandId(input.commandId, STATUS_CHANGE_PURPOSE),
     businessDate: context.businessDate,
-    reasonCode,
+    reasonCode: reasonCodeOf(moved),
     dispositionId: context.dispositionId,
-    lines: planned.map((line) => ({
+    lines: moved.map((line) => ({
       stockKeyId: line.stockKeyId,
       quantity: line.quantity,
       toStatus: STOCK_TARGETS[line.action].toStatus,
@@ -195,26 +243,25 @@ function statusChangeBody(
 }
 
 interface DecisionToPost {
-  readonly planned: readonly PlannedStock[];
-  readonly action: DecisionAction;
+  readonly moved: readonly MovedLine[];
   readonly dispositionId: string;
 }
 
-/** Moves every held stock key through inventory. Null when the request holds no stock key. */
+/** Moves the stock through inventory. Null when the decision moves none. */
 async function changeHeldStock(
   session: CommandSession<DecideDispositionInput>,
   factory: DecideDispositionFactoryInput,
   decision: DecisionToPost,
 ): Promise<string | null> {
-  const { planned, action, dispositionId } = decision;
-  if (planned.length === 0) {
+  const { moved, dispositionId } = decision;
+  if (moved.length === 0) {
     return null;
   }
   const businessDate = factory.businessDate ?? session.stamp.at.toISOString().slice(0, 10);
   const result = await factory.ports.changeStockStatus({
     executeNested: session.executeNested,
     branchId: factory.branchId,
-    command: statusChangeBody(session.input, planned, { dispositionId, businessDate, action }),
+    command: statusChangeBody(session.input, moved, { dispositionId, businessDate }),
   });
   return movementResultSchema.parse(result).movementId;
 }
@@ -239,19 +286,19 @@ async function postStock(
 async function markDecidedAndCheckStock(
   { tx, stamp }: CommandSession<DecideDispositionInput>,
   { branchId, ports }: DecideDispositionFactoryInput,
-  { request, planned }: { request: RequestToDecide; planned: readonly PlannedStock[] },
+  { request, moved }: { request: RequestToDecide; moved: readonly MovedLine[] },
 ): Promise<void> {
   if (!(await markRequestDecided(tx, request, { ...stamp, version: request.version + 1 }))) {
     throw conflict();
   }
   const field = 'requestId';
-  const released = planned.filter((line) => line.action === 'release');
+  const released = moved.filter((line) => line.action === 'release');
   await refuseReleaseOfSharedStock(
     tx,
     request,
     released.map((line) => line.stockKeyId),
   );
-  await refuseUncoveredStock(tx, ports, { branchId, moved: planned, field });
+  await refuseUncoveredStock(tx, ports, { branchId, moved, field });
   await refuseShortStock(tx, ports, { branchId, moved: released, field });
 }
 
@@ -271,11 +318,11 @@ export function decideDispositionCommand(
         throw new AuthError(AuthErrorCode.outsideScope, 'The branch is outside your scope.');
       }
       const request = await loadRequest(tx, factory.branchId, input);
-      const planned = planStock(heldStock(request), input);
+      const { planned, action } = planDecision(request, input);
       await assertReleasable(tx, { request, planned }, input);
-      const action = decisionAction(planned, input);
+      const moved = planned.filter(isMoved);
       const dispositionId = uuidv7();
-      const movementId = await postStock(session, factory, { planned, action, dispositionId });
+      const movementId = await postStock(session, factory, { moved, dispositionId });
       const state = movementId === null ? 'recorded' : 'posted';
       await insertDisposition(tx, stamp, {
         id: dispositionId,
@@ -293,7 +340,7 @@ export function decideDispositionCommand(
         branchId: factory.branchId,
         lines: planned.map(dispositionLineOf),
       });
-      await markDecidedAndCheckStock(session, factory, { request, planned });
+      await markDecidedAndCheckStock(session, factory, { request, moved });
       return {
         result: {
           commandId: input.commandId,

@@ -147,7 +147,7 @@ export const handlingUnitInputSchema = z.object({
 });
 
 /** A decimal string with no digit from 1 to 9 is zero ("0", "0.0", "-0"). */
-const hasNonZeroDigit = (value: string) => /[1-9]/.test(value);
+export const hasNonZeroDigit = (value: string) => /[1-9]/.test(value);
 
 export const positiveQuantity = quantitySchema.refine(
   (quantity) => hasNonZeroDigit(quantity.value),

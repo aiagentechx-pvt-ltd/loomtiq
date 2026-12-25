@@ -1,5 +1,10 @@
 import { and, eq } from 'drizzle-orm';
-import { dispatchErrors, documentNumberErrors, entryDecimalsErrors } from '@loomtiq/contracts';
+import {
+  dispatchErrors,
+  documentNumberErrors,
+  entryDecimalsErrors,
+  shelfLifeErrors,
+} from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { asUser, auditEntryProbe, countingDatabase, type CountingDatabase } from '@loomtiq/testing';
 import { executeCommand } from '@loomtiq/write';
@@ -505,5 +510,69 @@ describe('create dispatch', () => {
 
     expect(fifty).toEqual(one);
     expect(one).toMatchObject({ stockCalls: 2, unitCalls: 1, decimalCalls: 1 });
+  });
+
+  it('#1556 TC1 refuses a lot that expired yesterday, and stores nothing', async () => {
+    const stockKeyId = stock.addKey({ lotCode: 'L-1', expiryDate: '2026-12-21' });
+
+    const body = await refusalBody(create(bodyOf([loose(stockKeyId, '10')])));
+
+    expect(body).toMatchObject({
+      code: shelfLifeErrors.stockExpired.code,
+      fields: [
+        {
+          field: 'lines.0.stockKeyId',
+          message: `${shelfLifeErrors.stockExpired.message} (item_a, lot L-1, 2026-12-21)`,
+        },
+      ],
+    });
+    expect(await storedDispatches()).toEqual([]);
+  });
+
+  it('#1556 TC2 refuses a lot with less life left than the tenant needs', async () => {
+    stock.tenantMinimumLife = { amount: 6, unit: 'month' };
+    const fiveMonths = stock.addKey({ lotCode: 'L-1', expiryDate: '2027-05-22' });
+
+    const refused = await refusalBody(create(bodyOf([loose(fiveMonths, '10')])));
+
+    expect(refused.code).toBe(shelfLifeErrors.dispatchLifeTooShort.code);
+  });
+
+  it("#1556 TC2 lets a lot through that has the item's own shorter minimum", async () => {
+    stock.tenantMinimumLife = { amount: 6, unit: 'month' };
+    const ownMinimum = stock.addKey({
+      lotCode: 'L-2',
+      expiryDate: '2027-01-03',
+      minimumLife: { amount: 10, unit: 'day' },
+    });
+
+    await create(bodyOf([loose(ownMinimum, '10')]));
+
+    expect(await storedDispatches()).toHaveLength(1);
+  });
+
+  it('#1556 TC5 does not ask for the least life of the tenant when no lot has an expiry date', async () => {
+    await create(bodyOf([loose(stock.addKey({ lotCode: 'L-1' }), '10')]));
+
+    expect(stock.minimumLifeCalls).toBe(0);
+  });
+
+  it('#1556 TC3 refuses a unit whose tree holds one short lot, naming the unit', async () => {
+    stock.tenantMinimumLife = { amount: 30, unit: 'day' };
+    const good = stock.addKey({ lotCode: 'L-1', expiryDate: '2028-01-01' });
+    const short = stock.addKey({ lotCode: 'L-2', expiryDate: '2027-01-10' });
+    const unitId = stock.addUnit([good, short], { code: 'PAL-1' });
+
+    const body = await refusalBody(create(bodyOf([loose(stock.addKey(), '10'), whole(unitId)])));
+
+    expect(body).toMatchObject({
+      code: shelfLifeErrors.dispatchLifeTooShort.code,
+      fields: [
+        {
+          field: 'lines.1.handlingUnitId',
+          message: expect.stringContaining('PAL-1: item_a, lot L-2, 2027-01-10'),
+        },
+      ],
+    });
   });
 });

@@ -196,6 +196,7 @@ export {
   readMaterialRequestInTransaction,
   readMaterialRequests,
   readRequestReservations,
+  readRequestReservationsInTransaction,
 } from './application/read-material-requests';
 export {
   readStockCountReview,
@@ -213,6 +214,7 @@ export {
   readHandlingUnitCodes,
   type HandlingUnitCode,
 } from './application/read-handling-unit-codes';
+export { describeStockLife, type StockLife } from './application/describe-stock-life';
 export { describeStockLines, type StockLineOfKey } from './application/describe-stock-lines';
 export { InventoryRefusal, type InventoryRefusalCode } from './application/line-support';
 export { readHandlingUnit } from './application/read-handling-unit';

@@ -25,7 +25,7 @@ interface ProductionUnitContext {
 const PRODUCED_FIELD = 'produced';
 
 /**
- * Checks the tracking policies of the produced items, read once, and finds or makes the lots and
+ * Checks the tracking flags of the produced items, read once, and finds or makes the lots and
  * the units their lines name: lots first, as a receipt does. Lot ids and units are one (or null)
  * per produced line, in line order.
  */
@@ -41,9 +41,13 @@ export async function resolveProducedLotsAndUnits(
       input.produced.map((line) => line.itemId),
     ),
   };
-  const lotSession = { tx, stamp, linesField: PRODUCED_FIELD };
-  const lots = await resolveInboundLots(lotSession, tracking, input.produced);
-  const unitSession = { ...lotSession, branchId: context.branchId };
+  const lineSession = { tx, stamp, linesField: PRODUCED_FIELD };
+  const lots = await resolveInboundLots(
+    { ...lineSession, inflow: { kind: 'production' } },
+    tracking,
+    input.produced,
+  );
+  const unitSession = { ...lineSession, branchId: context.branchId };
   const units = await resolveInboundUnits(unitSession, tracking, input.produced);
   return { ...lots, ...units };
 }

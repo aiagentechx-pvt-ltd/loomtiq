@@ -39,7 +39,7 @@ export interface ReceiveLinesToPost {
 }
 
 /** What a receive line puts in stock: its item, with the lot when the item is tracked by lot. */
-type StockToReceive = Pick<ReceiveLine, 'itemId' | 'lot'>;
+type StockToReceive = Pick<ReceiveLine, 'itemId' | 'lot' | 'shortLifeConfirmed'>;
 
 interface PlacedUnit {
   readonly unit: ReceivedUnitToPost;
@@ -125,17 +125,43 @@ function assertWithinLineLimit(lineCount: number): void {
   }
 }
 
+type LotDates = Pick<LotInput, 'manufactureDate' | 'expiryDate'>;
+
+const lotKeyOf = (itemId: string, lotCode: string | null) => `${itemId}/${lotCode}`;
+
+/** The dates the lines state for each lot. One lot may be on several lines and be dated on one of them. */
+function statedLotDates(
+  lines: readonly AcceptedLine[],
+  items: ReadonlyMap<string, string>,
+): ReadonlyMap<string, LotDates> {
+  const datesOfLot = new Map<string, LotDates>();
+  for (const { line } of lines) {
+    const key = lotKeyOf(itemOf(items, line.purchaseOrderLineId), line.lotCode);
+    const earlier = datesOfLot.get(key);
+    datesOfLot.set(key, {
+      manufactureDate: earlier?.manufactureDate ?? line.lotManufactureDate,
+      expiryDate: earlier?.expiryDate ?? line.lotExpiryDate,
+    });
+  }
+  return datesOfLot;
+}
+
 /**
  * The lot of a unit, or of a line without units, of an item tracked by lot: the one its package
- * names, or else its line's. Only the code is stated: the supplier may not be the lot's origin, and
- * a stated origin or date must agree with the lot already stored.
+ * names, or else its line's. The line's dates describe the line's lot only, so a unit of another lot
+ * takes the dates of a line that names that lot, or none. Every receive line of a new lot states the
+ * same dates, because inventory makes the lot from the first and compares the rest. No origin is stated: the supplier may not be the lot's origin, and a stated origin
+ * must agree with the lot already stored.
  */
 function lotToReceive(
   entry: AcceptedLine,
   lineIndex: number,
-  unit: ReceivedUnitToPost | null,
+  source: {
+    unit: ReceivedUnitToPost | null;
+    datesOf: (lotCode: string) => LotDates | undefined;
+  },
 ): LotInput {
-  const lotCode = unit?.lotCode ?? entry.line.lotCode;
+  const lotCode = source.unit?.lotCode ?? entry.line.lotCode;
   if (lotCode === null) {
     refuseWith(
       trackingErrors.lotRequired,
@@ -143,12 +169,14 @@ function lotToReceive(
       `line ${entry.line.lineNumber}`,
     );
   }
+  const ownDates = lotCode === entry.line.lotCode ? entry.line : null;
+  const dates = source.datesOf(lotCode);
   return {
     code: lotCode,
     originPartyId: null,
     originLotCode: null,
-    manufactureDate: null,
-    expiryDate: null,
+    manufactureDate: ownDates?.lotManufactureDate ?? dates?.manufactureDate ?? null,
+    expiryDate: ownDates?.lotExpiryDate ?? dates?.expiryDate ?? null,
     retestDate: null,
     attributes: [],
   };
@@ -197,8 +225,11 @@ export function receiveLinesOf(input: {
   /** Whether each item is tracked by lot, by item id. */
   readonly trackedByLot: ReadonlyMap<string, boolean>;
   readonly units: readonly ReceivedUnitToPost[];
+  /** The lines whose lots a person accepted although they have little life left; none when left out. */
+  readonly shortLifeConfirmedLineIds?: ReadonlySet<string>;
 }): ReceiveLinesToPost {
   const placed = input.units.map((unit) => ({ unit, entry: lineOfUnit(input.lines, unit) }));
+  const datesOfLot = statedLotDates(input.lines, input.items);
   const posted: { receive: ReceiveLine; origin: ReceiveLineOrigin }[] = [];
   input.lines.forEach((entry, lineIndex) => {
     const own = placed.filter((candidate) => candidate.entry === entry);
@@ -206,7 +237,16 @@ export function receiveLinesOf(input: {
     const itemId = itemOf(input.items, entry.line.purchaseOrderLineId);
     const stockOf = (unit: ReceivedUnitToPost | null): StockToReceive =>
       input.trackedByLot.get(itemId)
-        ? { itemId, lot: lotToReceive(entry, lineIndex, unit) }
+        ? {
+            itemId,
+            lot: lotToReceive(entry, lineIndex, {
+              unit,
+              datesOf: (lotCode) => datesOfLot.get(lotKeyOf(itemId, lotCode)),
+            }),
+            ...(input.shortLifeConfirmedLineIds?.has(entry.line.id)
+              ? { shortLifeConfirmed: true }
+              : {}),
+          }
         : { itemId };
     for (const { unit } of own) {
       posted.push({
