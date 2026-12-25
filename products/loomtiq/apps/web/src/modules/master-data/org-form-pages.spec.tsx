@@ -1,18 +1,19 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter } from 'react-router';
 import type { BranchCompanyOption, BranchData, CompanyData } from '@loomtiq/contracts';
-import { MemoryBranchApi, MemoryCompanyApi } from '@loomtiq/org/ui';
+import { MemoryBranchApi, MemoryCompanyApi, type CompanyApi } from '@loomtiq/org/ui';
 import { App } from '../../App';
+import type { MenuResponse } from '../../session/menu';
 import { queryClient } from '../../session/query-client';
 import { settleFile, settleGrid, stubGridViewport } from '../../test/grid-layout';
 import { menuResponse } from '../../test/nav-labels';
-import { utcWorkingContext } from '../../test/working-context';
+import { signedInAnswers, stubAnswers } from '../../test/signed-in-answers';
 import { isLeaveWarned } from '../lost-answer-fixtures';
 import { webRoutes } from '../registry';
 import { buildRoutes } from '../routes';
 
 let branchApi: MemoryBranchApi;
-let companyApi: MemoryCompanyApi;
+let companyApi: CompanyApi;
 
 vi.mock('@loomtiq/org/ui', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@loomtiq/org/ui')>()),
@@ -23,7 +24,6 @@ vi.mock('@loomtiq/org/ui', async (importOriginal) => ({
 const ORGANISATION = '/master-data/organisation';
 const COMPANIES = `${ORGANISATION}/companies`;
 const BRANCHES = `${ORGANISATION}/branches`;
-const everyRight = ['view', 'save', 'edit'];
 
 const legal = {
   registeredName: 'Demo Mills Ltd',
@@ -71,28 +71,16 @@ const branch: BranchData = {
   legalCompany,
 };
 
-/** The server's answers for a corporate user who holds every right on companies and branches. */
-const answers: Record<string, unknown> = {
-  '/auth/menu': {
-    ...menuResponse(
-      ['organisation', 'company', 'branch'].map((menu) => ({
-        module: 'master-data',
-        menu,
-        actions: everyRight,
-      })),
-    ),
-    assignment: { level: 'corporate' },
-  },
-  '/auth/session': {
-    ['data']: {
-      state: 'active',
-      idleLimitSeconds: 300,
-      warnAtSeconds: 240,
-      absoluteExpiresAt: '2099-01-01T00:00:00.000Z',
-      keepSignedIn: false,
-    },
-  },
-  '/auth/context': { ['data']: utcWorkingContext },
+/** A corporate user who holds every right on companies and branches. */
+const menu: MenuResponse = {
+  ...menuResponse(
+    ['organisation', 'company', 'branch'].map((screenName) => ({
+      module: 'master-data',
+      menu: screenName,
+      actions: ['view', 'save', 'edit'],
+    })),
+  ),
+  assignment: { level: 'corporate' },
 };
 
 function openAt(path: string) {
@@ -129,11 +117,7 @@ function press(name: string) {
 }
 
 async function answerQuestion(name: string) {
-  const title = await screen.findByText('Unsaved changes');
-  const question = title.closest<HTMLElement>('[role="dialog"]');
-  if (!question) {
-    throw new Error('The question about unsaved changes is not a dialog');
-  }
+  const question = await screen.findByRole('dialog', { name: 'Unsaved changes' });
   fireEvent.click(within(question).getByRole('button', { name }));
 }
 
@@ -155,12 +139,7 @@ beforeAll(() => {
 beforeEach(() => {
   branchApi = new MemoryBranchApi([branch], [companyOption]);
   companyApi = new MemoryCompanyApi([company]);
-  vi.stubGlobal('fetch', async (url: RequestInfo | URL) => {
-    const [path = ''] = String(url).split('?');
-    return path in answers
-      ? Response.json(answers[path])
-      : Response.json({ code: 'AUTH-001' }, { status: 401 });
-  });
+  stubAnswers(signedInAnswers(menu));
 });
 
 afterEach(async () => {
@@ -249,5 +228,47 @@ describe('unsaved changes of a branch or a company', () => {
 
     await expectPage(router, ORGANISATION);
     expect(companyApi.get('SOUTH')).toMatchObject({ ['data']: { name: 'South' } });
+  });
+
+  it('#1707 TC2 goes on to the asked page when a link is pressed while a new company is saved', async () => {
+    const createCompany = companyApi.create.bind(companyApi);
+    let answerSave: () => void = () => undefined;
+    vi.spyOn(companyApi, 'create').mockImplementation(
+      (body) =>
+        new Promise((resolve) => {
+          answerSave = () => {
+            resolve(createCompany(body));
+          };
+        }),
+    );
+    const router = openAt(`${COMPANIES}/new`);
+    await fillNewCompany();
+    press('Save');
+    await waitFor(() => {
+      expect(companyApi.create).toHaveBeenCalledOnce();
+    });
+    await router.navigate(ORGANISATION);
+    await screen.findByRole('dialog', { name: 'Unsaved changes' });
+
+    answerSave();
+
+    await expectPage(router, ORGANISATION);
+  });
+
+  it('#1707 TC3 starts with an empty form after Back and Discard', async () => {
+    const router = openAt(`${COMPANIES}/new`);
+    await fillNewCompany();
+    press('Save');
+    await expectPage(router, `${COMPANIES}/SOUTH`);
+    await waitFor(() => {
+      expect(screen.getByRole('textbox', { name: /^Code/ })).toHaveAttribute('readonly');
+    });
+    await fill(/^Name/, 'Changed name');
+
+    await router.navigate(-1);
+    await answerQuestion('Discard');
+
+    await expectPage(router, `${COMPANIES}/new`);
+    expect(await screen.findByRole('textbox', { name: /^Name/ })).toHaveValue('');
   });
 });

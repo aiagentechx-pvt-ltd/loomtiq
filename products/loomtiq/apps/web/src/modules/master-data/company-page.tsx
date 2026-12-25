@@ -44,6 +44,8 @@ export default function CompanyPage() {
       ) : null}
       {creating || editing ? (
         <CompanyForm
+          // Another record starts with a new form, also after Back and Discard.
+          key={leaf}
           api={api}
           code={creating ? null : leaf}
           canSave={canSave}
@@ -51,8 +53,10 @@ export default function CompanyPage() {
           {...formLeaving}
           onCancel={() => void navigate('/master-data/organisation/companies')}
           onSaved={(record) => {
-            // A save that answers the question goes on to where the user was going.
-            if (!formLeaving.leaving) {
+            // The question can be open: it was answered with Save, or a link was pressed meanwhile.
+            if (formLeaving.leaving) {
+              formLeaving.onLeavingLeave();
+            } else {
               void navigate(
                 `/master-data/organisation/companies/${encodeURIComponent(record.code)}`,
               );

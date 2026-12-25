@@ -12,7 +12,7 @@ import {
 import { App } from '../../App';
 import { queryClient } from '../../session/query-client';
 import { menuResponse, navigationLabels } from '../../test/nav-labels';
-import { utcWorkingContext } from '../../test/working-context';
+import { signedInAnswers, stubAnswers } from '../../test/signed-in-answers';
 import { webRoutes } from '../registry';
 import { buildRoutes } from '../routes';
 
@@ -49,27 +49,11 @@ interface SignedIn {
 
 /** The server's answers for a signed-in user with these rights on items. */
 function answerAs({ actions, assignment = { level: 'corporate' } }: SignedIn) {
-  const answers: Record<string, unknown> = {
-    '/auth/menu': { ...menuResponse(itemGrant(...actions)), assignment },
-    '/auth/session': {
-      ['data']: {
-        state: 'active',
-        idleLimitSeconds: 300,
-        warnAtSeconds: 240,
-        absoluteExpiresAt: '2099-01-01T00:00:00.000Z',
-        keepSignedIn: false,
-      },
-    },
-    '/auth/context': { ['data']: utcWorkingContext },
+  stubAnswers({
+    ...signedInAnswers({ ...menuResponse(itemGrant(...actions)), assignment }),
     '/master-data/reference/lookups/units': {
       ['data']: { rows: unitRows, total: unitRows.length, page: 1, pageSize: 100 },
     },
-  };
-  vi.stubGlobal('fetch', async (url: RequestInfo | URL) => {
-    const [path = ''] = String(url).split('?');
-    return path in answers
-      ? Response.json(answers[path])
-      : Response.json({ code: 'AUTH-001' }, { status: 401 });
   });
 }
 

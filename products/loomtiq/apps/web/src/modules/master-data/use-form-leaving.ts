@@ -1,9 +1,15 @@
 import { useEffect, useRef } from 'react';
-import { useBlocker } from 'react-router';
+import { useBlocker, type Blocker } from 'react-router';
+import type { BranchFormProps } from '@loomtiq/org/ui';
 import { useSession } from '../../session/session';
 
+type LeavingProps = Required<
+  Pick<BranchFormProps, 'onDirtyChange' | 'leaving' | 'onLeavingStay' | 'onLeavingLeave'>
+>;
+type OpenQuestion = Extract<Blocker, { state: 'blocked' }>;
+
 /** Asks before the user leaves unsaved changes of the page's one form, by any link in the app. */
-export function useFormLeaving(isFormOpen: boolean) {
+export function useFormLeaving(isFormOpen: boolean): LeavingProps {
   const { setDirty: setSessionDirty } = useSession();
   // The ref answers a navigation that starts before the next render, such as the one after a save.
   const isUnsaved = useRef(false);
@@ -11,8 +17,10 @@ export function useFormLeaving(isFormOpen: boolean) {
     ({ currentLocation, nextLocation }) =>
       isUnsaved.current && currentLocation.pathname !== nextLocation.pathname,
   );
+  const answerQuestion = useAnswerOnce(blocker);
 
-  // A form reports no last time when it closes, so the page forgets its changes here.
+  // After Discard on a conflict, BranchForm can report its changes once more while it closes.
+  // Without this, the list would ask about them.
   useEffect(() => {
     if (!isFormOpen) {
       isUnsaved.current = false;
@@ -28,12 +36,37 @@ export function useFormLeaving(isFormOpen: boolean) {
   );
 
   return {
-    onDirtyChange: (isDirty: boolean) => {
+    onDirtyChange: (isDirty) => {
       isUnsaved.current = isDirty;
       setSessionDirty(isDirty);
     },
     leaving: blocker.state === 'blocked',
-    onLeavingStay: () => blocker.reset?.(),
-    onLeavingLeave: () => blocker.proceed?.(),
+    onLeavingStay: () => {
+      answerQuestion((question) => {
+        question.reset();
+      });
+    },
+    onLeavingLeave: () => {
+      answerQuestion((question) => {
+        question.proceed();
+      });
+    },
+  };
+}
+
+/**
+ * Answers the open question, once. A save can end after the user has answered, and both the page
+ * and the form answer when it does; the router throws on a second answer.
+ */
+function useAnswerOnce(blocker: Blocker) {
+  const latest = useRef(blocker);
+  latest.current = blocker;
+  const answered = useRef<Blocker | null>(null);
+  return (answer: (question: OpenQuestion) => void) => {
+    const question = latest.current;
+    if (question.state === 'blocked' && question !== answered.current) {
+      answered.current = question;
+      answer(question);
+    }
   };
 }

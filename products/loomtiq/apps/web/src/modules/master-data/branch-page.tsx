@@ -79,6 +79,8 @@ export default function BranchPage() {
       ) : null}
       {creating || editing ? (
         <BranchForm
+          // Another record starts with a new form, also after Back and Discard.
+          key={leaf}
           api={api}
           code={creating ? null : leaf}
           canSave={canSave}
@@ -88,8 +90,10 @@ export default function BranchPage() {
           {...formLeaving}
           onCancel={() => openPage('/master-data/organisation/branches')}
           onSaved={(record) => {
-            // A save that answers the question goes on to where the user was going.
-            if (!formLeaving.leaving) {
+            // The question can be open: it was answered with Save, or a link was pressed meanwhile.
+            if (formLeaving.leaving) {
+              formLeaving.onLeavingLeave();
+            } else {
               openPage(`/master-data/organisation/branches/${encodeURIComponent(record.code)}`);
             }
           }}
