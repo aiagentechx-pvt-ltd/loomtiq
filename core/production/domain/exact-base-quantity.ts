@@ -1,6 +1,6 @@
 import { parseDecimal, plainString } from '@loomtiq/decimal';
-import { QUANTITY_INTEGER_DIGITS, unitDecimals, type Quantity } from '@loomtiq/quantity';
-import { convertsTo, exactIn } from './exact-conversion';
+import { unitDecimals, type Quantity } from '@loomtiq/quantity';
+import { convertsTo, exactIn, isTooLargeToKeep } from './exact-conversion';
 
 /**
  * What was weighed or counted, in the base unit of its item. Null when the units do not convert, or
@@ -17,6 +17,7 @@ export function exactBaseQuantity(entered: Quantity, baseUnit: string): Quantity
   }
   const exact = exactIn({ value: parseDecimal(entered.value), unit: entered.unit }, baseUnit);
   const isRounded = exact.decimalPlaces() > unitDecimals(baseUnit);
-  const isTooLarge = exact.greaterThanOrEqualTo(`1e${QUANTITY_INTEGER_DIGITS}`);
-  return isRounded || isTooLarge ? null : { value: plainString(exact), unit: baseUnit };
+  return isRounded || isTooLargeToKeep(exact)
+    ? null
+    : { value: plainString(exact), unit: baseUnit };
 }

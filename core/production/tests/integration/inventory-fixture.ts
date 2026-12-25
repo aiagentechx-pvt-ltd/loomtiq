@@ -223,6 +223,7 @@ export async function wiredToInventory({ hasOrderSeries = true } = {}): Promise<
       raiseMaterialRequest: ({ executeNested, branchId, command }) =>
         executeNested(raiseMaterialRequestCommand({ branchId, ports: inventoryPorts }), command),
       lookupStock,
+      extraReasons: () => [{ code: 'reason_a', messageKey: 'pack.sample.reason_a' }],
       reportProduction: ({ executeNested, branchId, command }) =>
         executeNested(productionReportCommand({ branchId, ports: inventoryPorts }), command),
       holdMaterialRequest,

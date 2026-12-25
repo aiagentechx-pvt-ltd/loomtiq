@@ -9,6 +9,7 @@ import type {
 } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import type { CommandSession } from '@loomtiq/write';
+import type { ExtraLineReason } from '../pack/extra-line-reasons-topic';
 
 /** An item of master data, active or not. Production never imports master data; the host looks it up. */
 export interface ItemRecord {
@@ -105,6 +106,8 @@ export interface ProductionPorts {
   readonly cancelMaterialRequest?: (
     call: CrossModuleCall<CancelMaterialRequestCommand>,
   ) => Promise<CancelMaterialRequestResult>;
+  /** The reasons the packs give for a line beyond the recipe. None when no pack has the topic, and then every extra line is refused. */
+  readonly extraReasons?: () => readonly ExtraLineReason[];
   /** Inventory's own report: it consumes stock at a production place and brings output in. */
   readonly reportProduction?: (
     call: CrossModuleCall<ProductionReportCommand>,
