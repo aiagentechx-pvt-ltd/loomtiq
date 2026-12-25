@@ -39,7 +39,7 @@ const stockAgeBandSchema = z.object({
 /**
  * Stock of the active branch now, by age. Packages and places are those of `stockMeasuresSchema`.
  * A package is as old as its oldest stock, counted from the business date that stock first came in:
- * a receipt, an opening balance or a production report.
+ * a receipt, an opening balance, a production report or a stock adjustment.
  */
 export const stockAgeSchema = z
   .object({

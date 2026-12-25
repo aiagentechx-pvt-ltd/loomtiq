@@ -8,6 +8,7 @@ import {
 } from '@loomtiq/tenancy';
 import { fieldsFromIssues, WriteError, WriteErrorCode, writeErrorMessage } from '@loomtiq/write';
 import type { PlaceZonesPack } from '../domain/place-zone';
+import type { StockHealthRules } from '../domain/stock-age';
 import type { StockStateRule } from '../domain/stock-state';
 import type { ReadShelfLifeRules } from './ports';
 
@@ -40,6 +41,11 @@ export interface InventoryReadPorts {
   readonly placeZones?: () => PlaceZonesPack;
   /** Each zone's name in English by zone key, resolved by the host once at start like the stock-state labels. */
   readonly placeZoneLabels?: () => Readonly<Record<string, string>>;
+  /**
+   * The age bands, the limit for old stock and the idle days of the edition's pack, in English.
+   * Absent: stock has no bands, and all of it counts as idle unless days are asked for.
+   */
+  readonly stockHealth?: () => StockHealthRules;
   /** Absent: a dispatch needs no life beyond today. */
   readonly shelfLifeRules?: ReadShelfLifeRules;
 }

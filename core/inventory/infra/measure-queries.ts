@@ -5,7 +5,8 @@ import { AWAITING_QC } from '../domain/receipt-status';
 import { putAwayPlaceTypes } from './put-away-queue-queries';
 import { balance, location, stockKey } from './schema';
 
-const stockLinePlaceTypes = physicalLocationTypes.filter((type) => type !== 'production');
+/** Where stock counts as stock of the warehouse: any physical place outside production. */
+export const stockLinePlaceTypes = physicalLocationTypes.filter((type) => type !== 'production');
 
 const isBalanceOfKey = and(
   eq(balance.tenantId, stockKey.tenantId),
