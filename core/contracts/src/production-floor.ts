@@ -5,8 +5,10 @@ import {
   commandEnvelope,
   commandId,
   commandIdEnvelope,
+  commandStockLineSchema,
   handlingUnitInputSchema,
   inventoryCommandLimits,
+  inventoryCommandMessages,
   linesOf,
   positiveQuantity,
   reference,
@@ -79,6 +81,10 @@ export const productionFloorErrors = {
     code: 'order_leftover_too_much',
     message: 'More is returned than was brought and not dispensed.',
   },
+  leftoverUnitDiffers: {
+    code: 'order_leftover_unit_mismatch',
+    message: 'A handling unit goes back whole. Give the quantity it still holds.',
+  },
   postingNotOfOrder: {
     code: 'order_posting_mismatch',
     message: 'This stock movement is not one of the order.',
@@ -89,13 +95,13 @@ export const productionFloorErrors = {
   },
 } as const;
 
-/** What a person writes; the stock movement keeps it as its note. */
+/** What a person writes. As long as a note, because the movement of a reversal keeps it as its note. */
 const reason = shortText(inventoryCommandLimits.noteLength);
 
 /**
- * A weighed or counted quantity taken from a scanned lot and consumed against one order line. The
- * scan gives the stock key, which holds the lot. Stock still in the store is issued first
- * (ADR-0039 D5).
+ * A weighed or counted quantity taken from a lot and consumed against one order line. The stock key
+ * names the lot at one place, so it is chosen when a scanned lot lies in several. Stock still in the
+ * store is issued first (ADR-0039 D5).
  */
 export const dispenseCommandSchema = z.object({
   ...commandEnvelope,
@@ -104,7 +110,7 @@ export const dispenseCommandSchema = z.object({
   quantity: positiveQuantity,
 });
 
-/** The new limit takes the place of the line's own from the next dispensing on (ADR-0039 D5). */
+/** The next dispensing, or finishing the line, is judged against the new limit (ADR-0039 D5). */
 export const acceptDeviationCommandSchema = z.object({
   ...commandIdEnvelope,
   orderLineId: id,
@@ -128,12 +134,10 @@ export const addExtraLineCommandSchema = z.object({
   reasonCode: code,
 });
 
-const consumedStock = { stockKeyId: id, quantity: positiveQuantity };
-
 const outputLine = {
   itemId: id,
   variantId: id.nullable().default(null),
-  /** Where the goods are put down. Output that needs inspection goes to a quality place. */
+  /** Where the goods are put down. Output that needs inspection goes to the quality place the server chooses. */
   toLocationId: id,
   /** Required for an item tracked by unit; the server checks that. */
   handlingUnit: handlingUnitInputSchema.nullable().default(null),
@@ -157,16 +161,33 @@ const packedLineSchema = z.strictObject({
   ...outputLine,
   quantity: wholePieces,
   /** What was drawn for these pieces, so that packing shows its loss. Its lot is the bulk lot. */
-  bulk: z.strictObject(consumedStock),
-  /** The containers, labels and other materials these pieces used, each against its order line. */
-  materials: z.array(z.strictObject({ orderLineId: id, ...consumedStock })).default([]),
+  bulk: commandStockLineSchema.strict(),
+  /**
+   * The containers, labels and other materials these pieces used, each against its order line. An
+   * empty list says that they were dispensed against their lines before.
+   */
+  materials: z.array(commandStockLineSchema.extend({ orderLineId: id }).strict()),
 });
 
-/** One stock movement: a report can have some lines made and others packed. */
+const outputLineSchema = z.discriminatedUnion('kind', [madeLineSchema, packedLineSchema]);
+
+/** The stock lines an output line posts: itself, and for packed pieces their bulk and materials. */
+const stockLineCount = (line: z.infer<typeof outputLineSchema>) =>
+  line.kind === 'made' ? 1 : 2 + line.materials.length;
+
+/**
+ * Posts one stock movement for the made lines and one for each bulk lot that was packed, because
+ * whatever one movement consumes counts as an input of everything it brings in (ADR-0028 D8).
+ */
 export const reportOutputCommandSchema = z.object({
   ...commandEnvelope,
   orderId: id,
-  lines: linesOf(z.discriminatedUnion('kind', [madeLineSchema, packedLineSchema])),
+  lines: linesOf(outputLineSchema).refine(
+    (lines) =>
+      lines.reduce((count, line) => count + stockLineCount(line), 0) <=
+      inventoryCommandLimits.linesMax,
+    { message: inventoryCommandMessages.productionLinesTooMany },
+  ),
 });
 
 /** Stock brought to the production place and not dispensed, back to the store. */
@@ -175,22 +196,20 @@ export const returnLeftoverCommandSchema = z.object({
   orderId: id,
   /** The line it was brought for. */
   orderLineId: id,
-  /** A handling unit goes back whole, with all it still holds. */
   from: z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('stock'), stockKeyId: id }),
     z.object({ kind: z.literal('handling_unit'), handlingUnitId: id }),
   ]),
+  /** A handling unit goes back whole: its quantity is all it still holds, and any other is refused. */
   quantity: positiveQuantity,
   toLocationId: id,
 });
 
 /** Undoes one stock movement of the order with a second one; the first stays as it was. */
-export const reverseOrderPostingCommandSchema = z.object({
-  ...commandEnvelope,
-  orderId: id,
-  movementId: id,
-  reason,
-});
+export const reverseOrderPostingCommandSchema = z
+  .object({ ...commandEnvelope, orderId: id, movementId: id, reason })
+  /** The reason is the note of the movement. */
+  .omit({ note: true });
 
 /** The order after the command, and every movement it posted, in order. */
 const postedOnOrder = {

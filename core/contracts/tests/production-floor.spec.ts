@@ -124,8 +124,11 @@ describe('change the lines of an order on the floor', () => {
 });
 
 describe('report the output of an order', () => {
-  it('#1488 TC5 takes made and packed lines in one report, and refuses one with no lines', () => {
+  it('#1488 TC5 takes made and packed lines in one report', () => {
     expect(refusedPaths(reportOutputCommandSchema, reportOf(madeLine, packedLine))).toEqual([]);
+  });
+
+  it('#1488 TC5 refuses a report with no lines', () => {
     expect(refusedPaths(reportOutputCommandSchema, reportOf())).toEqual(['lines']);
   });
 
@@ -137,13 +140,22 @@ describe('report the output of an order', () => {
     },
   );
 
-  it('#1488 TC5 refuses a packed line that names no bulk lot, or a lot of its own', () => {
-    const withoutBulk = { ...packedLine, bulk: undefined };
-    expect(refusedPaths(reportOutputCommandSchema, reportOf(withoutBulk))).toEqual([
-      'lines.0.bulk',
+  it.each([
+    ['no bulk lot', { bulk: undefined }, 'lines.0.bulk'],
+    ['a lot of its own', { lotCode: 'P-1' }, 'lines.0'],
+    ['nothing about its materials', { materials: undefined }, 'lines.0.materials'],
+  ])('#1488 TC5 refuses a packed line that names %s', (_name, change, path) => {
+    const report = reportOf({ ...packedLine, ...change });
+    expect(refusedPaths(reportOutputCommandSchema, report)).toEqual([path]);
+  });
+
+  it('#1488 counts the bulk and the materials of packed lines towards the 500 stock lines', () => {
+    const packedLines = (count: number) => Array.from({ length: count }, () => packedLine);
+    const postsFiveHundred = reportOf(...packedLines(166), madeLine, madeLine);
+    expect(refusedPaths(reportOutputCommandSchema, postsFiveHundred)).toEqual([]);
+    expect(refusedPaths(reportOutputCommandSchema, reportOf(...packedLines(167)))).toEqual([
+      'lines',
     ]);
-    const withOwnLot = { ...packedLine, lotCode: 'P-1' };
-    expect(refusedPaths(reportOutputCommandSchema, reportOf(withOwnLot))).toEqual(['lines.0']);
   });
 
   it('#1488 refuses packed pieces that are not whole', () => {
@@ -160,13 +172,11 @@ describe('correct what was posted on an order', () => {
     ).toEqual(['reason']);
   });
 
-  it('#1488 TC7 needs an order line and a quantity with its unit to return leftovers', () => {
-    expect(
-      refusedPaths(returnLeftoverCommandSchema, { ...leftover, orderLineId: undefined }),
-    ).toEqual(['orderLineId']);
-    expect(
-      refusedPaths(returnLeftoverCommandSchema, { ...leftover, quantity: { value: '163' } }),
-    ).toEqual(['quantity.unit']);
+  it.each([
+    ['no order line', { orderLineId: undefined }, 'orderLineId'],
+    ['a quantity without its unit', { quantity: { value: '163' } }, 'quantity.unit'],
+  ])('#1488 TC7 refuses leftovers returned with %s', (_name, change, path) => {
+    expect(refusedPaths(returnLeftoverCommandSchema, { ...leftover, ...change })).toEqual([path]);
   });
 
   it('#1488 returns loose stock or a handling unit', () => {
