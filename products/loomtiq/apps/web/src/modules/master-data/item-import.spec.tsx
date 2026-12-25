@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { itemImportErrors, itemImportLimits, itemMasterMessages } from '@loomtiq/contracts';
 import {
   httpItemApi,
@@ -32,6 +32,15 @@ function choose(file: File) {
 async function pick(label: string, option: string) {
   fireEvent.mouseDown(screen.getByRole('combobox', { name: label }));
   fireEvent.click(await screen.findByTitle(option));
+}
+
+/** An answer that comes when the test says so. */
+function heldAnswer<Answer>() {
+  let resolve: (answer: Answer) => void = () => undefined;
+  const promise = new Promise<Answer>((settle) => {
+    resolve = settle;
+  });
+  return { promise, resolve };
 }
 
 function importButton() {
@@ -102,6 +111,44 @@ describe('item import', () => {
     fireEvent.click(importButton());
     await screen.findByText('Items created: 2');
     expect(commitImport).toHaveBeenCalledWith(expect.objectContaining(chosen));
+  });
+
+  it('#1473 TC2 checks a file with the formats chosen while it was still being read', async () => {
+    const api: ItemApi = emptyStore();
+    const previewImport = vi.spyOn(api, 'previewImport');
+    const slow = new File(['any'], 'items.csv');
+    const { promise: bytes, resolve: finishReading } = heldAnswer<ArrayBuffer>();
+    vi.spyOn(slow, 'arrayBuffer').mockReturnValue(bytes);
+    renderImport(api);
+    choose(slow);
+
+    await pick('Decimal separator', ',');
+    finishReading(new ArrayBuffer(1));
+
+    await screen.findByText('Rows ready to import: 2');
+    expect(previewImport).toHaveBeenCalledOnce();
+    expect(previewImport).toHaveBeenCalledWith(expect.objectContaining({ decimalSeparator: ',' }));
+  });
+
+  it('#1473 TC2 ignores a late answer for formats that were changed since', async () => {
+    const api: ItemApi = emptyStore();
+    type Answer = Awaited<ReturnType<ItemApi['previewImport']>>;
+    const { promise: lateAnswer, resolve: answerLate } = heldAnswer<Answer>();
+    vi.spyOn(api, 'previewImport').mockReturnValueOnce(lateAnswer);
+    renderImport(api);
+    choose(itemFile);
+    await waitFor(() => {
+      expect(api.previewImport).toHaveBeenCalledOnce();
+    });
+    await pick('Decimal separator', ',');
+    await screen.findByText('Rows ready to import: 2');
+
+    await act(async () => {
+      answerLate({ ok: true, record: { rows: [], readyCount: 0, refusedCount: 0 } });
+      await lateAnswer;
+    });
+
+    expect(screen.getByText('Rows ready to import: 2')).toBeInTheDocument();
   });
 
   it('#1473 TC3 imports a clean file, counts the items and leads to the list', async () => {

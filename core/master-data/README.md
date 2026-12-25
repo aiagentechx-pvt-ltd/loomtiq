@@ -60,4 +60,5 @@ The item screens are in `ui/` (`@loomtiq/master-data/ui`): `ItemList`, `ItemList
 | A saved attribute is empty in the form | The pack now gives it another type or unit. The old value stays until someone enters a new one |
 | An import is refused with `item_rows_refused` | At least one row has a fault. The answer names each row and column; the preview of the same file shows them all |
 | An item file row is refused with "A number cell keeps 15 digits" | The spreadsheet holds a long number as a number, so its last digits may be lost. Format the column as text, as the template does |
+| An item file row is refused with `The number has "," in it` | The upload names the other decimal separator, or the number has digit grouping. Choose the file's separator, or take the grouping out |
 | A party is refused with "Another party already has this code." | Party codes are unique per tenant ignoring case; pick another code |

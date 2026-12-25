@@ -12,15 +12,18 @@ import { missingRequired } from '../domain/required-attributes';
 import { invalid, parseQuery } from './deps';
 import { assertImportHeaders } from './import-headers';
 import { itemValueProblems } from './item-attributes';
-import { readItemCells, readItemTable, type ItemCells } from './item-import-cells';
+import {
+  readItemCells,
+  readItemTable,
+  type ColumnFault,
+  type ItemCells,
+} from './item-import-cells';
 import { attributeHeader, itemAttributesOf, itemImportHeaders } from './item-import-columns';
 import { fileTooLarge } from './item-import-refusal';
 
 type RowRefusal = ItemImportPreview['rows'][number]['refusals'][number];
 /** `field` is the header of the column at fault. An item file has no refusal of a whole row. */
 export type ColumnRefusal = RowRefusal & { readonly field: string };
-/** A refusal before the text of the cell is added to it. */
-export type ColumnFault = Pick<ColumnRefusal, 'code' | 'field' | 'message'>;
 
 export interface ItemImportUpload {
   /** The JSON sent beside the file. */
@@ -33,9 +36,8 @@ export interface ParsedItemRow {
   readonly rowNumber: number;
   /** The value of each filled and readable cell by its column header. */
   readonly cells: Readonly<Record<string, string>>;
-  /** Every filled cell by its column header, as it is in the file. */
   readonly fileTexts: ItemCells['fileTexts'];
-  /** Null when a cell does not fit the contract. */
+  /** As the contract carries it, a refused cell with its own text. Null when a cell does not fit. */
   readonly row: ItemImportRow | null;
   readonly refusals: readonly ColumnRefusal[];
 }
@@ -58,16 +60,16 @@ export async function parseItemImport(
   definitions: ItemDefinitionTopics,
   { payload, fileBytes }: ItemImportUpload,
 ): Promise<ParsedItemRow[]> {
-  const formats = parseQuery(itemImportUploadSchema, payload);
+  const description = parseQuery(itemImportUploadSchema, payload);
   if (fileBytes.byteLength > itemImportLimits.fileBytesMax) {
     throw fileTooLarge();
   }
-  const table = await readItemTable(fileBytes, formats.fileFormat);
+  const table = await readItemTable(fileBytes, description.fileFormat);
   assertImportHeaders(definitions, table.headers);
   if (table.rows.length > itemImportLimits.rowsMax) {
     throw invalid('file', `The file has more than ${itemImportLimits.rowsMax} rows.`);
   }
-  const mapped = readItemCells(table, definitions, formats);
+  const mapped = readItemCells(table, definitions, description);
   const firstRowOfCode = new Map<string, number>();
   return mapped.map((mappedRow) => {
     const parsed = parseRow(mappedRow, definitions);
@@ -81,15 +83,21 @@ export async function parseItemImport(
 }
 
 function parseRow(
-  { rowNumber, values, fileTexts, issues }: ItemCells,
+  { rowNumber, values, fileTexts, faults }: ItemCells,
   definitions: ItemDefinitionTopics,
 ): ParsedItemRow {
-  const refusedColumns = new Set(issues.map(({ field }) => field));
+  const refusedColumns = new Set(faults.map(({ field }) => field));
   // A refused cell is used no further: its text may be one that the database cannot take.
   const cells = Object.fromEntries(
     Object.entries(values).filter(([column]) => !refusedColumns.has(column)),
   );
-  const parsed = itemImportRowSchema.safeParse(contractFieldsOf(cells, definitions));
+  // Its own text stays in the row, so that the row never looks like one with an empty cell.
+  const refusedTexts = Object.fromEntries(
+    Object.entries(fileTexts).filter(([column]) => refusedColumns.has(column)),
+  );
+  const parsed = itemImportRowSchema.safeParse(
+    contractFieldsOf({ ...cells, ...refusedTexts }, definitions),
+  );
   const furtherFaults = [
     ...fieldFaults(parsed.error?.issues ?? []),
     ...classFaults(cells, definitions),
@@ -101,7 +109,7 @@ function parseRow(
     fileTexts,
     row: parsed['data'] ?? null,
     refusals: refusalsOf(fileTexts, [
-      ...issues,
+      ...faults,
       ...furtherFaults.filter(({ field }) => !refusedColumns.has(field)),
     ]),
   };
@@ -234,7 +242,7 @@ function booleanOrText(text: string): boolean | string {
 }
 
 function withRepeatedCode(parsed: ParsedItemRow, firstRow: number): ParsedItemRow {
-  const repeated = {
+  const repeated: ColumnFault = {
     code: 'duplicate',
     field: itemImportHeaders.code,
     message: `The code is already in row ${firstRow} of this file.`,
