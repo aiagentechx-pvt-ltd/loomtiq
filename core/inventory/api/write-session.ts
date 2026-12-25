@@ -9,6 +9,7 @@ export function writePorts(deps: { readonly ports: InventoryPorts }): InventoryP
     unitCodes: deps.ports.unitCodes,
     entryDecimals: deps.ports.entryDecimals,
     ...(deps.ports.confirmRelease && { confirmRelease: deps.ports.confirmRelease }),
+    ...(deps.ports.requestIssued && { requestIssued: deps.ports.requestIssued }),
     companyOfBranch: deps.ports.companyOfBranch,
     branchToday: deps.ports.branchToday,
     ...(deps.ports.shelfLifeRules && { shelfLifeRules: deps.ports.shelfLifeRules }),

@@ -91,7 +91,7 @@ async function movementCount() {
 describe('MRI-T09 issue against a request', () => {
   beforeAll(seedMaterialRequestSeries);
 
-  it('MRI-T09 TC1 issues a held line in full onto the place, frees the hold, posts one ledger row and closes the request', async () => {
+  it('#1642 TC3, MRI-T09 TC1 issues a held line in full onto the place, frees the hold, posts one ledger row and closes the request', async () => {
     const held = await heldRequest('4');
     expect(await reservedAt(held.keyId)).toBe('4.000000');
 
@@ -124,7 +124,7 @@ describe('MRI-T09 issue against a request', () => {
     expect(await stateOf(held.requestId)).toBe('closed');
   });
 
-  it('MRI-T09 TC2 keeps the rest reserved and the request open after a partial issue', async () => {
+  it('MRI-T09 TC2, #1477 TC4 keeps the rest reserved and the request open after a partial issue', async () => {
     const held = await heldRequest('4');
 
     const { data: issued } = await issueAs(
