@@ -6,6 +6,7 @@ import {
   movementPageSchema,
   movementReadPaths,
   movementViewSchema,
+  pickOrderSchema,
   placeRackSchema,
   putAwayQueuePageSchema,
   stockLineSchema,
@@ -17,6 +18,7 @@ import {
   type LocationListQuery,
   type MovementListQuery,
   type MovementQuery,
+  type PickOrderQuery,
   type PutAwayQueueQuery,
   type StockQuery,
   type StockSummaryQuery,
@@ -81,6 +83,17 @@ async function readPutAwayQueue(fetchImpl: typeof fetch, query: PutAwayQueueQuer
   return putAwayQueuePageSchema.parse(await readData(response));
 }
 
+async function readPickOrder(fetchImpl: typeof fetch, query: PickOrderQuery) {
+  const response = await send(
+    fetchImpl,
+    `${inventoryReadPaths.stockPickOrder}?${queryString(query)}`,
+  );
+  if (!response.ok) {
+    throw new Error('The pick order could not be loaded.');
+  }
+  return pickOrderSchema.parse(await readData(response));
+}
+
 async function readPlaceRack(fetchImpl: typeof fetch, locationId: string) {
   const path = inventoryReadPaths.placeRack.replace('{locationId}', encodeURIComponent(locationId));
   const response = await send(fetchImpl, path);
@@ -130,6 +143,7 @@ export function httpInventoryReadApi(fetchImpl: typeof fetch = fetch): Inventory
       }
       return stockLineSchema.parse(await readData(response));
     },
+    pickOrder: (query: PickOrderQuery) => readPickOrder(fetchImpl, query),
     async ledger(query: LedgerQuery) {
       const response = await send(fetchImpl, `${inventoryReadPaths.ledger}?${queryString(query)}`);
       if (!response.ok) {

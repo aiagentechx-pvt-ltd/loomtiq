@@ -1,10 +1,10 @@
-import { and, asc, eq, inArray, or } from 'drizzle-orm';
+import { and, asc, eq, inArray, ne, or } from 'drizzle-orm';
 import type { receiptResultVerdicts } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import { stampInsert, type WriteStamp } from '@loomtiq/write';
 import { RELEASE_ACTIONS } from './disposition-repository';
 import { receiptResult } from './result-schema';
-import { disposition, inspectionRequest } from './schema';
+import { disposition, inspectionRequest, PRODUCTION_OUTPUT_SOURCE } from './schema';
 
 const POSTED_STATE = 'posted';
 
@@ -16,12 +16,16 @@ export interface ReceiptRef {
 
 type ReceiptResultVerdict = (typeof receiptResultVerdicts)[number];
 
-/** The receipt a request came from, or null for a manual or import request. */
+/** The receipt a request came from, or null for a manual, import or production output request. */
 export function receiptOf(request: {
+  source: string;
   sourceModule: string | null;
   sourceType: string | null;
   sourceId: string | null;
 }): ReceiptRef | null {
+  if (request.source === PRODUCTION_OUTPUT_SOURCE) {
+    return null;
+  }
   if (request.sourceModule === null || request.sourceType === null || request.sourceId === null) {
     return null;
   }
@@ -56,6 +60,7 @@ export interface NewReceiptResult {
 function receiptMatch(branchId: string, receipt: ReceiptRef) {
   return and(
     eq(inspectionRequest.branchId, branchId),
+    ne(inspectionRequest.source, PRODUCTION_OUTPUT_SOURCE),
     eq(inspectionRequest.sourceModule, receipt.module),
     eq(inspectionRequest.sourceType, receipt.type),
     eq(inspectionRequest.sourceId, receipt.id),

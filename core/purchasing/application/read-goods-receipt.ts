@@ -5,6 +5,7 @@ import {
   findDiscrepancies,
   findDiscrepancyPhotos,
   findGoodsReceiptLines,
+  type GoodsReceiptLineRecord,
 } from '../infra/goods-receipt-repository';
 import { findUnloadingEvents, type UnloadingEventRecord } from '../infra/unloading-repository';
 import { findOrderLineHeads, findReceiptHeader } from '../infra/read-queries';
@@ -81,6 +82,18 @@ interface Lookups {
   readonly unitsOfLine: Awaited<ReturnType<typeof receivedUnitsOfLines>>;
 }
 
+function lotView(line: GoodsReceiptLineRecord) {
+  if (!line.lotCode) {
+    return null;
+  }
+  return {
+    code: line.lotCode,
+    attributes: [],
+    manufactureDate: line.lotManufactureDate,
+    expiryDate: line.lotExpiryDate,
+  };
+}
+
 function lineView(entry: AcceptedLine, check: Check | undefined, lookups: Lookups) {
   const { line } = entry;
   const head = lookups.heads.find((candidate) => candidate.id === line.purchaseOrderLineId);
@@ -99,7 +112,7 @@ function lineView(entry: AcceptedLine, check: Check | undefined, lookups: Lookup
     countedQuantity: quantityOf(line.countedValue, line.unit),
     acceptedQuantity: quantityOf(entry.accepted, line.unit),
     toLocation: { id: location.id, code: location.code },
-    lot: line.lotCode ? { code: line.lotCode, attributes: [] } : null,
+    lot: lotView(line),
     units: lookups.unitsOfLine.get(line.id) ?? [],
     discrepancies: discrepancyViews(entry, lookups.discrepancyPhotos),
     toleranceCheck: toleranceView(entry, check),
