@@ -62,7 +62,7 @@ async function takeLineToDispense(
     // Dispensed here, the bulk would be gone with no pieces for it, and packing would not count it.
     refuseField(
       LINE_FIELD,
-      `Line ${opened.line.lineNumber} takes what this order makes, for its packed pieces. Report the packed pieces to use it.`,
+      `Line ${opened.line.lineNumber} is for the bulk of this order. Report the packed pieces instead: that uses up the bulk.`,
     );
   }
   return { order, request, ...opened };

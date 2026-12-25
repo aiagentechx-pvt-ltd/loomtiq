@@ -454,7 +454,9 @@ describe('dispensing on an order that is packed', () => {
     const body = { orderLineId: ofPacked?.id, stockKeyId, quantity: kilograms('400') };
     expect(await refusalOf(dispense(body))).toMatchObject({
       code: 'WRITE-001',
-      fields: [{ field: 'orderLineId' }],
+      fields: [
+        { field: 'orderLineId', message: expect.stringContaining('Report the packed pieces') },
+      ],
     });
     expect(await contentOf(wired.placeId)).toEqual(['MADE LOT_OLD 400']);
     expect(await storedDispensings()).toEqual([]);
@@ -462,7 +464,9 @@ describe('dispensing on an order that is packed', () => {
 
   it("#1876 TC2 takes the same item against a line of the order's own recipe", async () => {
     const [binder, filler] = byPercentage.lines;
-    await releasePackedOrder(wired, {}, [binder, { ...filler, itemId: items.made.id }]);
+    await releasePackedOrder(wired, {
+      lines: [binder, { ...filler, itemId: items.made.id }],
+    });
     const { stockKeyId, ofRecipe } = await bulkAtTheLine();
     const body = { orderLineId: ofRecipe?.id, stockKeyId, quantity: kilograms('400') };
     expect((await dispense(body)).data).toMatchObject({ dispensed: kilograms('400') });
@@ -502,9 +506,11 @@ describe('packing bulk that links its units by a value of the lot', () => {
   it('#1512 TC4 compares by the value of the lot, and gives no figure for a lot without one', async () => {
     await setUp();
     orderId = await releasePackedOrder(wired, {
-      quantity: { value: '0.4', unit: 'LTR' },
-      linkAttributeKey: 'density',
-      linkRule: 'multiply',
+      bulkLine: {
+        quantity: { value: '0.4', unit: 'LTR' },
+        linkAttributeKey: 'density',
+        linkRule: 'multiply',
+      },
     });
     const stockKeyId = await makeBulk({ toLocationId: wired.placeId });
     const { data: before } = await report(

@@ -16,11 +16,17 @@ const packedRecipe = (bulkLine: object = {}) => ({
   outputs: [{ role: 'main', itemId: items.packed.id, expected: { kind: 'share', percent: '100' } }],
 });
 
-/** Releases an order of 1,000 kg that is packed in 800 pieces, and gives its id. `lines` are those of its own recipe. */
+interface PackedOrderChange {
+  /** On the line of the packed item that uses the bulk. */
+  readonly bulkLine?: object;
+  /** Of the order's own recipe. */
+  readonly lines?: readonly object[];
+}
+
+/** Releases an order of 1,000 kg that is packed in 800 pieces, and gives its id. */
 export async function releasePackedOrder(
   wired: Wired,
-  bulkLine: object = {},
-  lines: readonly object[] = byPercentage.lines,
+  { bulkLine = {}, lines = byPercentage.lines }: PackedOrderChange = {},
 ): Promise<string> {
   await publish(packedRecipe(bulkLine));
   const { recipeVersionId } = await publish({ ...byPercentage, lines });
