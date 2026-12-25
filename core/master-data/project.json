@@ -18,6 +18,7 @@
         {
           "projects": [
             "platform-db",
+            "platform-quantity",
             "platform-tenancy",
             "platform-auth",
             "platform-audit",
