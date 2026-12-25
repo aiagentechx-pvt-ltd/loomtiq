@@ -56,7 +56,7 @@ describe('sign-in page', () => {
       'Check both and try again.',
       'Your access is not active',
       'Contact the support desk to have it restored.',
-      'Signed out after 5 minutes without activity',
+      'Signed out after a time without activity',
       'Signed out on this device',
       'Only one session can be active.',
       'Signing in',
@@ -209,6 +209,21 @@ describe('sign-in page', () => {
     );
     expect(full).toContain('<span>Built for plants in</span><span class="brand-chip">North</span>');
     expect(full).toMatch(/<div class="thread-icon"><svg [^>]*><path /);
+  });
+
+  it('#1427 TC2 shows the focus on a field with an error, and keeps its error edge', () => {
+    const focusedErrorField = /\.field\.bad:focus-within \.field-box \{([^}]*)\}/.exec(html)?.[1];
+    expect(focusedErrorField).toContain('0 0 0 1px var(--lq-color-error)');
+    expect(focusedErrorField).toContain('0 0 0 3px var(--lq-color-focus)');
+    expect(focusedErrorField).toContain('var(--lq-color-focus-ring)');
+  });
+
+  it('#1580 TC1 outlines the box of the focused field in high-contrast mode', () => {
+    const highContrastFocus =
+      /@media \(forced-colors: active\) \{\s*\.field-box:has\(input:focus\) \{([^}]*)\}/.exec(
+        html,
+      )?.[1];
+    expect(highContrastFocus).toContain('outline: 3px solid Highlight');
   });
 
   it('stops the thread dot when motion is reduced', () => {

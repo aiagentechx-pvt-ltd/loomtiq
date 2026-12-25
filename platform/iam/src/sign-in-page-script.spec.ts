@@ -4,8 +4,10 @@ import { renderSignInPage, type SignInPageOptions } from './sign-in-page.js';
 type SignInAnswer = { status: number; body: unknown };
 
 /** Opens the page in a frame of its own, with its script running and the server's answer to a sign-in. */
-function openPage(options: Partial<SignInPageOptions>, answer: SignInAnswer): Document {
+function openPage(options: Partial<SignInPageOptions>, answer: SignInAnswer, query = ''): Document {
   const frame = document.createElement('iframe');
+  // The page is written into a blank frame, so its script reads `?reason=` from the frame's own address.
+  frame.src = `about:blank${query}`;
   document.body.replaceChildren(frame);
   const page = frame.contentDocument;
   if (page === null || page.defaultView === null) {
@@ -73,5 +75,13 @@ describe('sign-in page in the browser', () => {
     signIn(page);
     await vi.waitFor(() => expect(find(page, '#change-password').hidden).toBe(false));
     expect(find(page, '#sign-in').hidden).toBe(true);
+  });
+
+  it('#1427 TC1 names no number of minutes to a person signed out for being idle', () => {
+    const page = openPage({}, accepted, '?reason=timed-out');
+    const banner = find(page, '#banner');
+    expect(banner.hidden).toBe(false);
+    expect(banner.textContent).toContain('Signed out after a time without activity');
+    expect(banner.textContent).not.toMatch(/\d/);
   });
 });

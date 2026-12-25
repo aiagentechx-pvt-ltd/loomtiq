@@ -10,7 +10,7 @@ import {
   resultVoid,
 } from './schema';
 
-const FINISHED_STATE = 'finished';
+export const FINISHED_STATE = 'finished';
 
 /** The inspection of a request of this branch, with the request's version and state. Null when there is none. */
 export async function findRunOfRequest(tx: AppDatabase, branchId: string, requestId: string) {

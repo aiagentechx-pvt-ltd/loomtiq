@@ -18,6 +18,8 @@ export function toItemData(record: ItemRecord): ItemData {
     baseUnitId: record.baseUnitId,
     baseDecimals: record.baseDecimals,
     roundMode: record.roundMode,
+    // The column arrives with #1455; until then no item has a class.
+    itemClass: null,
     active: record.active,
     ...timestamps(record),
   });

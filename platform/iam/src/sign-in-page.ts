@@ -76,7 +76,7 @@ const baseText = {
     expiredBody: 'Contact the support desk for a new one.',
   },
   notices: {
-    timedOutTitle: 'Signed out after 5 minutes without activity',
+    timedOutTitle: 'Signed out after a time without activity',
     timedOutBody: 'Unsaved work is kept as a draft where the screen supports it.',
     elsewhereTitle: 'Signed out on this device',
     elsewhereBody:
@@ -177,6 +177,8 @@ const formCss = `
     }
     .field:focus-within .field-box { border-color: var(--lq-color-focus); box-shadow: 0 0 0 1px var(--lq-color-focus), 0 0 0 4px var(--lq-color-focus-ring); }
     .field.bad .field-box { border-color: var(--lq-color-error); box-shadow: 0 0 0 1px var(--lq-color-error); }
+    /* The error rule above replaces the focus shadow, so an error field with the focus draws both: the error edge, then the focus ring outside it. */
+    .field.bad:focus-within .field-box { box-shadow: 0 0 0 1px var(--lq-color-error), 0 0 0 3px var(--lq-color-focus), 0 0 0 6px var(--lq-color-focus-ring); }
     .field-icon { flex: none; width: 18px; height: 18px; color: var(--lq-color-text-secondary); }
     .field input {
       flex: 1;
@@ -243,6 +245,10 @@ const formCss = `
     .submit[disabled] { opacity: 0.55; cursor: progress; }
     :is(a, button, input):focus-visible { outline: 3px solid var(--lq-color-focus); outline-offset: 2px; }
     .field input:focus-visible { outline: none; }
+    /* High-contrast mode drops the shadows that mark the focused field, so its box gets an outline. :has(input:focus), not :focus-within: the "Show" button in the box draws its own. */
+    @media (forced-colors: active) {
+      .field-box:has(input:focus) { outline: 3px solid Highlight; outline-offset: 2px; }
+    }
     .support { margin: 0; font-size: 12px; }
 
     .notices {

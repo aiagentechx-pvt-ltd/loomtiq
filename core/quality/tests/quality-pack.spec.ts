@@ -46,17 +46,113 @@ function standardsWith(changes: object, count = 1) {
   return { standards: Array.from({ length: count }, () => ({ ...standard, ...changes })) };
 }
 
+/** The two characteristics of the standard, linked to these attributes. */
+function linkedTo(...attributeCodes: string[]) {
+  return standard.characteristics.map((characteristic, index) => ({
+    ...characteristic,
+    attributeCode: attributeCodes[index],
+  }));
+}
+
+const limitsStandard = {
+  ...standard,
+  scoringMethodKey: 'characteristic_limits',
+  measures: measuresNamed('length', 'units_failed', 'units_within_tolerance'),
+  parameters: parametersWithLimits({ length: { unit: 'MTR', min: '12' } }),
+};
+
+function measuresNamed(...codes: string[]) {
+  return codes.map((code) => ({ code, labelKey: `pack.quality.${code}`, decimals: 1 }));
+}
+
+function parametersWithLimits(characteristics: object) {
+  return { resultDecimals: 1, characteristics };
+}
+
+function limitsProblems(changes: object) {
+  return checkQualityPack({ standards: [{ ...limitsStandard, ...changes }] }, validDefects);
+}
+
+describe('the limits of a characteristic_limits standard', () => {
+  it('#1415 TC1 refuses limits for a characteristic the standard does not list', () => {
+    const problems = limitsProblems({
+      characteristics: [standard.characteristics[0]],
+      measures: measuresNamed('width', 'units_failed', 'units_within_tolerance'),
+      parameters: parametersWithLimits({ width: { unit: 'MTR', min: '1' } }),
+    });
+
+    expect(problems).toEqual([
+      {
+        file: 'standards.json',
+        path: 'standards.0.parameters.characteristics.width',
+        message:
+          'Standard "standard_a" sets limits for characteristic "width", which it does not list.',
+      },
+    ]);
+  });
+
+  it('#1415 TC2 refuses limits in a unit the unit of the characteristic does not convert to', () => {
+    const problems = limitsProblems({
+      parameters: parametersWithLimits({ length: { unit: 'KGM', min: '12' } }),
+    });
+
+    expect(problems).toEqual([
+      {
+        file: 'standards.json',
+        path: 'standards.0.parameters.characteristics.length.unit',
+        message:
+          'Standard "standard_a" measures "length" in MTR, which does not convert to KGM, the unit of its limits.',
+      },
+    ]);
+  });
+
+  it('#1415 TC3 accepts limits in another unit the unit of the characteristic converts to', () => {
+    const parameters = parametersWithLimits({ length: { unit: 'CMT', min: '1200' } });
+
+    expect(limitsProblems({ parameters })).toEqual([]);
+  });
+
+  it.each([
+    { testCase: 'TC4', missing: 'units_failed', listed: ['length', 'units_within_tolerance'] },
+    { testCase: 'TC5', missing: 'units_within_tolerance', listed: ['length', 'units_failed'] },
+    { testCase: 'TC6', missing: 'length', listed: ['units_failed', 'units_within_tolerance'] },
+  ])(
+    '#1415 $testCase refuses a standard that does not list the measure $missing',
+    ({ missing, listed }) => {
+      expect(limitsProblems({ measures: measuresNamed(...listed) })).toEqual([
+        {
+          file: 'standards.json',
+          path: 'standards.0.measures',
+          message: `Standard "standard_a" does not list measure "${missing}", which characteristic_limits returns.`,
+        },
+      ]);
+    },
+  );
+
+  it('#1415 TC7 accepts a standard whose limits fit it', () => {
+    expect(limitsProblems({})).toEqual([]);
+  });
+
+  it('#1415 TC8 does not check the parameters of a standard of another method', () => {
+    const parameters = parametersWithLimits({ width: { unit: 'KGM', min: '1' } });
+
+    expect(limitsProblems({ scoringMethodKey: 'method_a', measures: [], parameters })).toEqual([]);
+  });
+
+  it('#1415 leaves parameters that fail the schema of the method to the host', () => {
+    const parameters = parametersWithLimits({ width: { unit: 'KGM' } });
+
+    expect(limitsProblems({ parameters })).toEqual([]);
+  });
+});
+
 describe('quality pack topics', () => {
   it('#1387 TC17 a standard naming characteristic_limits is sound, and its parameters pass the registered method', () => {
     const parameters = {
       resultDecimals: 1,
       characteristics: { length: { unit: 'MTR', min: '12', max: '13', tolerance: '0.5' } },
     };
-    const measures = ['length', 'units_failed', 'units_within_tolerance'].map((code) => ({
-      code,
-      labelKey: `pack.quality.${code}`,
-      decimals: 1,
-    }));
+    const measures = measuresNamed('length', 'units_failed', 'units_within_tolerance');
     const standards = standardsWith({
       scoringMethodKey: 'characteristic_limits',
       parameters,
@@ -130,6 +226,24 @@ describe('quality pack topics', () => {
     expect(problems.map((problem) => [problem.file, problem.path])).toContainEqual([
       'standards.json',
       path,
+    ]);
+  });
+
+  it('#1420 accepts characteristics that each link to their own attribute', () => {
+    const content = standardsWith({ characteristics: linkedTo('attr_a', 'attr_b') });
+
+    expect(checkQualityPack(content, validDefects)).toEqual([]);
+  });
+
+  it('#1420 refuses two characteristics of a standard that link to the same attribute', () => {
+    const content = standardsWith({ characteristics: linkedTo('attr_a', 'attr_a') });
+
+    expect(checkQualityPack(content, validDefects)).toEqual([
+      {
+        file: 'standards.json',
+        path: 'standards.0.characteristics.1.attributeCode',
+        message: 'Standard "standard_a" links attribute "attr_a" to more than one characteristic.',
+      },
     ]);
   });
 
