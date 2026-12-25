@@ -23,6 +23,11 @@ export function tenthsText(tenths: number): string {
   return (tenths / TENTHS_PER_UNIT).toFixed(1);
 }
 
+/** "4,820": thousands are grouped, so that a large count reads at a glance. */
+export function countText(count: number): string {
+  return count.toLocaleString('en-US');
+}
+
 export interface MeasureChange {
   direction: 'up' | 'down' | 'same';
   /** How far apart the two figures are, never below zero. */

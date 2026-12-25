@@ -2012,7 +2012,7 @@ export const en = {
   'chip.direction.out': 'Out',
 
   'overview.executive.subtitle':
-    'The tiles and inspections cover the branch you work in. Arrivals and stock by state cover all your branches.',
+    'Tiles, charts and inspections cover the branch you work in. Arrivals and stock by state cover all your branches.',
   'overview.executive.period': 'Period',
   'overview.executive.period.last_30_days': 'Last 30 days',
   'overview.executive.period.this_week': 'This week',
@@ -2038,6 +2038,25 @@ export const en = {
   'overview.executive.tile.waiting.other': '{count} receipts still in inspection',
   'overview.executive.tile.ofStockLines': 'of stock lines, now',
   'overview.executive.tile.failed': 'Did not load. Try again',
+  'overview.executive.trend.title': 'Dock-to-stock, median hours by week',
+  'overview.executive.trend.scope': 'Gate-in to available',
+  'overview.executive.trend.hours': 'Median hours',
+  'overview.executive.trend.empty': 'No receipt of the last 12 weeks has a dock-to-stock time.',
+  'overview.executive.trend.error': 'The dock-to-stock trend could not be loaded.',
+  'overview.executive.pipeline.title': 'Material pipeline right now',
+  'overview.executive.pipeline.unit': 'Packages',
+  'overview.executive.pipeline.expected': 'Expected in 7 days',
+  'overview.executive.pipeline.atGate': 'At the gate or unloading',
+  'overview.executive.pipeline.receiptOpen': 'Received, receipt open',
+  'overview.executive.pipeline.inInspection': 'In inspection',
+  'overview.executive.pipeline.awaitingPutAway': 'Released, awaiting put-away',
+  'overview.executive.pipeline.bottleneck':
+    'Bottleneck: {stage}, with {percent}% of the packages in the last four stages.',
+  'overview.executive.pipeline.withoutArrivals':
+    'Packages on the way and open receipts are left out, because you cannot see arrivals.',
+  'overview.executive.pipeline.withoutStock':
+    'Packages in inspection and awaiting put-away are left out, because you cannot see stock.',
+  'overview.executive.pipeline.error': 'The material pipeline could not be loaded.',
   'overview.executive.arrivals.title': 'Arrivals now',
   'overview.executive.arrivals.unit': 'Expected receipts',
   'overview.executive.arrivals.overdue': 'Overdue',
