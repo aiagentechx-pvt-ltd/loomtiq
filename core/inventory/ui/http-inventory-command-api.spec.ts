@@ -47,6 +47,7 @@ const receiveResult: ReceiveResult = {
       statusReason: null,
     },
   ],
+  shortLifeWarnings: [],
 };
 
 const productionResult: ProductionResult = {

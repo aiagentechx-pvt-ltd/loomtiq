@@ -89,6 +89,9 @@ export const setTrackingDimensionsCommand: CommandDefinition<
         lotTracked: input.lotTracked,
         expiryRequired: input.expiryRequired,
         handlingUnitTracked: input.handlingUnitTracked,
+        shelfLife: null,
+        receiptMinimumLife: null,
+        dispatchMinimumLife: null,
       },
       auditedRows: [
         {
