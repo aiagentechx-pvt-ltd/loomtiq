@@ -196,6 +196,7 @@ Status: **Proposed, 25 Dec 2026**, for the owner and the CTO office (#1726). It 
 - With `manual` the inspector picks the units, and the plan's count is what must be finished.
 - An inspection with a plan finishes only when every unit of its sample is finished. `minimumUnits` remains the rule for a standard without a plan.
 - A request that has no handling units has nothing to pick from. The plan is skipped, and the run says so.
+- A request that names several lots (#1643) is sampled lot by lot: the plan's count is worked out for each lot, so no lot is left out of the sample.
 - **This changes D2 and D7.** It is the owner's answer Q5 again: the system picks the sample units.
 
 **S3. Units that receiving flagged can always be in the sample. It is a switch, off by default.**
