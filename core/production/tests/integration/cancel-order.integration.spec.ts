@@ -1,10 +1,15 @@
 import { eq } from 'drizzle-orm';
 import { uuidv7 } from '@loomtiq/db';
-import { cancelMaterialRequestCommand } from '@loomtiq/inventory';
+import { cancelMaterialRequestCommand, releaseReservationsCommand } from '@loomtiq/inventory';
 import { deriveCommandId } from '@loomtiq/write';
 import { productionOrder } from '../../infra/order-schema';
 import type { ProductionPorts } from '../../index';
-import { runInInventory, storedRequests, wiredToInventory } from './inventory-fixture';
+import {
+  inventoryPorts,
+  runInInventory,
+  storedRequests,
+  wiredToInventory,
+} from './inventory-fixture';
 import { planner, publish, saveDraft, storedEvents, storedOrders } from './order-command-fixture';
 import { asPlanner, branchOf, insertStatusEvent } from './order-fixture';
 import {
@@ -154,6 +159,37 @@ describe('cancelling an order', () => {
     expect(await storedRequests()).toMatchObject([
       { state: 'cancelled', lines: [{ issued: { value: '0' } }, { issued: { value: '0' } }] },
     ]);
+  });
+
+  it('#1501 TC2 asks to try again when a store lets a hold go at that moment', async () => {
+    const { body, toIssue } = await releaseWithHeldStock();
+    const released = signal();
+    const mayCommit = signal();
+    const release = releaseReservationsCommand({
+      branchId: branchOf(home()),
+      ports: inventoryPorts,
+    });
+    const slowRelease: typeof release = {
+      ...release,
+      handle: async (session) => {
+        const written = await release.handle(session);
+        released.give();
+        await mayCommit.given;
+        return written;
+      },
+    };
+    const reservationIds = [toIssue.reservationId];
+    const releasing = runInInventory(slowRelease, { reservationIds, reasonCode: 'not_needed' });
+    await released.given;
+    const cancelling = refusalOf(cancel(body));
+    await reachTheLock();
+    mayCommit.give();
+    await releasing;
+    expect(await cancelling).toMatchObject({ code: 'write_conflict_retry' });
+    expect(await storedOrders()).toMatchObject([{ status: 'released', version: 2 }]);
+    expect(await storedRequests()).toMatchObject([{ state: 'open' }]);
+    await cancel(body);
+    expect(await storedRequests()).toMatchObject([{ state: 'cancelled' }]);
   });
 
   it('#1501 TC2 asks to try again when the order got another request between the two locks', async () => {

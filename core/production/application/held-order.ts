@@ -1,9 +1,8 @@
 import { productionOrderErrors, productionOrderStatuses } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
-import { WriteError, WriteErrorCode, writeErrorMessage } from '@loomtiq/write';
 import { lockOrder, requestIdOfOrder, type OrderRow } from '../infra/order-repository';
 import type { HeldRequest, ProductionPorts } from './ports';
-import { ProductionRefusal, requirePort, versionConflict } from './refusal';
+import { changedMeanwhile, ProductionRefusal, requirePort, versionConflict } from './refusal';
 
 /** Where a refusal points when the request names the order alone. */
 export const ORDER_FIELD = 'orderId';
@@ -50,8 +49,7 @@ export async function holdOrderWithRequest(
   const request = requestId === null ? null : await holdRequest(tx, named, requestId);
   const order = await holdOrder(tx, named, field);
   if (order.materialRequestId !== requestId) {
-    const code = WriteErrorCode.retryableConflict;
-    throw new WriteError(code, writeErrorMessage(code));
+    throw changedMeanwhile();
   }
   return { order, request };
 }
