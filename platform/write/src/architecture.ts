@@ -13,8 +13,9 @@ const SKIP_DIRECTORIES = new Set([
 
 const TABLE_EXPORT = /export const (\w+) = [\w.]+\.table\(/g;
 const DRIZZLE_CONFIG = join(sep, 'infra', 'drizzle.config.ts');
-const SCHEMA_SETTING = /\bschema:\s*(\[[^\]]*\]|['"][^'"]+['"])/;
-const QUOTED_PATH = /['"]([^'"]+)['"]/g;
+const MAIN_SCHEMA = join(sep, 'infra', 'schema.ts');
+const SCHEMA_SETTING = /\bschema:\s*('[^']+'|\[\s*(?:'[^']+',?\s*)+\])/;
+const QUOTED_PATH = /'([^']+)'/g;
 const IMPORT_FROM = /import\s+(type\s+)?([\s\S]*?)\s+from\s+['"]([^'"]+)['"]/g;
 
 export interface SchemaTables {
@@ -67,13 +68,9 @@ export function findForeignTableWrites(input: {
 
 export function scanWorkspace(root: string): WriteViolation[] {
   const schemas = discoverSchemas(root);
-  const schemaFiles = new Set(schemas.map((schema) => schema.schemaFile));
   const files: SourceFile[] = [];
   walk(root, (path) => {
     if (!path.endsWith('.ts') && !path.endsWith('.tsx')) {
-      return;
-    }
-    if (schemaFiles.has(path)) {
       return;
     }
     files.push({ path, source: readFileSync(path, 'utf8') });
@@ -83,13 +80,17 @@ export function scanWorkspace(root: string): WriteViolation[] {
 
 /**
  * Lists each module's schema files from its `infra/drizzle.config.ts`: a table
- * outside that list gets no migration, so the list is complete.
+ * outside that list gets no migration, so the list is complete. `platform/iam`
+ * has no `infra/` folder, so its tables are not checked.
  */
 export function discoverSchemas(root: string): SchemaTables[] {
   const found: SchemaTables[] = [];
   walk(root, (path) => {
     if (path.endsWith(DRIZZLE_CONFIG)) {
       found.push(...moduleSchemas(path));
+    }
+    if (path.endsWith(MAIN_SCHEMA) && !existsSync(join(dirname(path), 'drizzle.config.ts'))) {
+      throw new Error(`No drizzle.config.ts lists the schema files beside ${path}`);
     }
   });
   return found;
@@ -109,11 +110,15 @@ function moduleSchemas(configFile: string): SchemaTables[] {
   return schemaFiles.map((schemaFile) => ({ moduleRoot: dirname(infra), schemaFile, tables }));
 }
 
+/**
+ * Reads the config as text, because importing it would load drizzle-kit. A list
+ * that is not all quoted paths is refused, so no schema file is missed silently.
+ */
 function listedSchemaFiles(configFile: string): string[] {
   const setting = SCHEMA_SETTING.exec(readFileSync(configFile, 'utf8'))?.[1] ?? '';
   const files = [...setting.matchAll(QUOTED_PATH)].flatMap((match) => match[1] ?? []);
   if (files.length === 0) {
-    throw new Error(`No schema file is listed as a quoted path in ${configFile}`);
+    throw new Error(`The schema setting is not a quoted path or a list of them in ${configFile}`);
   }
   return files;
 }

@@ -144,7 +144,7 @@ describe('tables declared outside infra/schema.ts', () => {
     expect(scanWorkspace(workspace)).toEqual([]);
   });
 
-  it('#1690 TC4 adds nothing for an infra file that declares no table', () => {
+  it('#1690 TC4 ignores an infra file that the drizzle config does not list', () => {
     addFile('production/infra/schema-checks.ts', 'export const checkInList = () => sql``;\n');
 
     const schemaFiles = discoverSchemas(workspace).map((schema) => schema.schemaFile);
@@ -155,12 +155,37 @@ describe('tables declared outside infra/schema.ts', () => {
     ]);
   });
 
-  it('#1690 names a drizzle config whose schema files cannot be read', () => {
-    const config = addFile(
-      'production/infra/drizzle.config.ts',
-      'export default defineConfig({ schema: schemaFiles });\n',
+  it('#1690 reports a schema file that writes a table of another module', () => {
+    addFile(
+      'shipping/infra/drizzle.config.ts',
+      "export default defineConfig({ schema: './schema.ts' });\n",
+    );
+    const file = addFile(
+      'shipping/infra/schema.ts',
+      `export const parcel = shipping.table('parcel', {});\n${orderWriter('../../production/infra/order-schema')}`,
     );
 
-    expect(() => discoverSchemas(workspace)).toThrow(config);
+    expect(scanWorkspace(workspace).map((violation) => violation.file)).toEqual([file]);
+  });
+
+  it.each(['schemaFiles', "['./schema.ts', ORDER_SCHEMA]", "['./schema.ts', ...orderSchemas]"])(
+    '#1690 refuses a drizzle config whose schema setting is %s',
+    (setting) => {
+      const config = addFile(
+        'production/infra/drizzle.config.ts',
+        `export default defineConfig({ schema: ${setting} });\n`,
+      );
+
+      expect(() => discoverSchemas(workspace)).toThrow(config);
+    },
+  );
+
+  it('#1690 refuses a module schema without a drizzle config', () => {
+    const schema = addFile(
+      'shipping/infra/schema.ts',
+      "export const parcel = shipping.table('parcel', {});\n",
+    );
+
+    expect(() => discoverSchemas(workspace)).toThrow(schema);
   });
 });
