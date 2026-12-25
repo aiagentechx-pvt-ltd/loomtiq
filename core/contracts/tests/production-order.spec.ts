@@ -140,7 +140,7 @@ describe('production order reads', () => {
     rounded: kilograms('333.333'),
     lowerLimit: kilograms('330'),
     upperLimit: kilograms('336.666'),
-    deviation: null,
+    deviations: [],
     dispensed: kilograms('0'),
     finished: null,
   };
@@ -216,6 +216,15 @@ describe('production order reads', () => {
     expect(parsesAs({ ...draftOrder, lines: [linked] })).toBe(true);
   });
 
+  it('#1487 shows a deviation of each limit of a line', () => {
+    const accepted = { by: { id, name: 'Approver A' }, at: instant, reason: 'Weak lot' };
+    const deviations = [
+      { ...accepted, side: 'lower' },
+      { ...accepted, side: 'upper' },
+    ];
+    expect(parsesAs({ ...draftOrder, lines: [{ ...line, deviations }] })).toBe(true);
+  });
+
   it('#1487 keeps up to 14 decimals of an exact figure and of the residue', () => {
     const orderWith = (value: string) => ({
       ...draftOrder,
@@ -246,6 +255,8 @@ describe('production order reads', () => {
           from: { locationId: id, code: 'PRD-1', status: 'available' },
           to: { locationId: secondId, code: 'CONSUMED', status: 'available' },
           baseQuantity: kilograms('333'),
+          lot: { id, code: 'B-1' },
+          handlingUnit: null,
         },
       ],
     };

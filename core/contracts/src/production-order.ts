@@ -48,6 +48,9 @@ export const productionOrderEventReasons = [
   'posting_reversed',
 ] as const;
 
+/** Which limit of a line: how little, or how much, may be dispensed. */
+export const productionOrderLimitSides = ['lower', 'upper'] as const;
+
 /** One place for the endpoint paths, so the screens and the API cannot drift apart. */
 export const productionOrderPaths = {
   list: '/v1/production/orders',
@@ -109,6 +112,10 @@ export const productionOrderErrors = {
   packedRecipeMissing: {
     code: 'order_packed_recipe_missing',
     message: 'A packed item has no published recipe by quantity.',
+  },
+  packedRecipeUnrelated: {
+    code: 'order_packed_recipe_unrelated',
+    message: 'The recipe of a packed item does not use the item this order makes.',
   },
   outputRepeated: {
     code: 'order_output_repeated',
@@ -201,7 +208,8 @@ export const productionOrderStatusResultSchema = z.object({
 
 export const releaseProductionOrderResultSchema = productionOrderStatusResultSchema.extend({
   number: z.string(),
-  materialRequestId: id,
+  /** Null when no line of the order asks for a quantity of stock. */
+  materialRequestId: id.nullable(),
 });
 
 export const productionOrderListQuerySchema = z
@@ -276,8 +284,10 @@ export const productionOrderLineSchema = z.object({
   rounded: quantitySchema.nullable(),
   lowerLimit: quantitySchema.nullable(),
   upperLimit: quantitySchema.nullable(),
-  /** The latest accepted one; its limits are the ones above. */
-  deviation: personAtInstant.extend({ reason: z.string() }).nullable(),
+  /** The latest accepted one of each limit, if any; its quantity is the limit above. */
+  deviations: z.array(
+    personAtInstant.extend({ side: z.enum(productionOrderLimitSides), reason: z.string() }),
+  ),
   dispensed: quantitySchema,
   finished: personAtInstant.nullable(),
 });
@@ -310,19 +320,17 @@ export const productionOrderPackingUseSchema = z.discriminatedUnion('kind', [
   }),
 ]);
 
+/** A lot or a handling unit. */
+const stockRef = z.object({ id, code: z.string() });
+
 /** A stock movement that names the order, with what it moved, so a person can tell which one to reverse. */
 const orderPostingSchema = movementSummarySchema.extend({
   /** The movement that undid this one. */
   reversedBy: id.nullable(),
   lines: z.array(
-    movementLineSchema.pick({
-      lineId: true,
-      item: true,
-      variant: true,
-      from: true,
-      to: true,
-      baseQuantity: true,
-    }),
+    movementLineSchema
+      .pick({ lineId: true, item: true, variant: true, from: true, to: true, baseQuantity: true })
+      .extend({ lot: stockRef.nullable(), handlingUnit: stockRef.nullable() }),
   ),
 });
 
