@@ -54,13 +54,15 @@ const earlierKeysOf = async (stockKeyId: string, user = clerk()) =>
 describe('the stock keys that stock was moved from', () => {
   beforeEach(() => database.reset());
 
-  it('#1961 TC1 gives every earlier key of stock that was moved twice', async () => {
+  it('#1961 TC1 gives every earlier key of stock that was moved three times', async () => {
     const first = await received();
     const second = await moveTo(await seedLocation('storage'), first.stockKeyId);
     const third = await moveTo(await seedLocation('storage'), second.stockKeyId);
 
-    expect(await earlierKeysOf(third.stockKeyId)).toEqual(
-      new Set([first.stockKeyId, second.stockKeyId]),
+    const last = await moveTo(await seedLocation('storage'), third.stockKeyId);
+
+    expect(await earlierKeysOf(last.stockKeyId)).toEqual(
+      new Set([first.stockKeyId, second.stockKeyId, third.stockKeyId]),
     );
   });
 

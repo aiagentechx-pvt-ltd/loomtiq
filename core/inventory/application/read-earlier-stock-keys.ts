@@ -23,7 +23,8 @@ async function sourcesByKey(
  * The stock keys that the stock of each key lay under before it was moved there, over all its moves.
  * A document that names a stock key does not follow the stock when somebody moves it, so a module
  * that looks for the document of some stock asks for its earlier keys too. A key can hold stock of
- * several moves, and then all their keys come back. Meant for stock of a lot: other stock shares its
+ * several moves, and then all their keys come back. The order of the moves is not looked at, so
+ * they can include a key whose stock came to an earlier place only after this stock had left. Meant for stock of a lot: other stock shares its
  * keys with everything that ever passed through. Read inside the caller's transaction, without a
  * lock. Ids are in lower case, as stored.
  */
@@ -34,6 +35,7 @@ export async function readEarlierStockKeys(
   const sources = await sourcesByKey(tx, stockKeyIds);
   const earlierOf = (stockKeyId: string): ReadonlySet<string> => {
     const earlier = new Set(sources.get(stockKeyId));
+    // A Set also visits what is added while it is walked, so this goes back to the first key.
     earlier.forEach((source) => sources.get(source)?.forEach((older) => earlier.add(older)));
     earlier.delete(stockKeyId);
     return earlier;
