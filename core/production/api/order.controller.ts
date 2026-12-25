@@ -11,9 +11,10 @@ import {
 import { permissionKey, RequirePermission } from '@loomtiq/auth';
 import { executeCommand } from '@loomtiq/write';
 import { requirePort } from '../application/refusal';
+import { cancelOrderCommand } from '../application/cancel-order';
 import { releaseOrderCommand } from '../application/release-order';
 import { saveOrderCommand } from '../application/save-order';
-import { orderApprove, orderSave } from '../domain/permissions';
+import { orderApprove, orderCancel, orderSave } from '../domain/permissions';
 import { writeCallerOf, type ProductionDeps } from './deps';
 import { activeBranchOf, type ProductionRequest } from './request';
 import { PRODUCTION_DEPS } from './tokens';
@@ -44,6 +45,16 @@ export class OrderController {
     const branchId = activeBranchOf(request);
     const businessDate = await requirePort(ports.businessDateOf, 'businessDateOf')(branchId);
     const command = releaseOrderCommand({ branchId, businessDate, ports });
+    return executeCommand(await writeCallerOf(this.deps, request), command, body);
+  }
+
+  /** Withdraws an order that has not started, and frees the stock held for it. */
+  @Post('cancel')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(orderCancel))
+  async cancel(@Req() request: ProductionRequest, @Body() body: unknown) {
+    const { ports } = this.deps;
+    const command = cancelOrderCommand({ branchId: activeBranchOf(request), ports });
     return executeCommand(await writeCallerOf(this.deps, request), command, body);
   }
 }
