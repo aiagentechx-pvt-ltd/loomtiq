@@ -49,6 +49,7 @@ export class FakeInventory {
             toStockKeyId: uuidv7(),
             ...(line.holdForInspection ? awaitingQc : this.landing(index)),
           })),
+          shortLifeWarnings: [],
         },
         auditedRows: [
           {

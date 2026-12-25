@@ -48,6 +48,7 @@ import { bootstrapOwnerEnabled, type AppEnv } from './env';
 import { FilesModule } from './files/files.module';
 import { storageFromEnv, type FileStorage } from './files/storage';
 import { integrationPorts } from './modules/integration-ports';
+import type { Edition } from './modules/edition';
 import { buildModulePorts } from './modules/ports';
 import { supplierDirectory } from './modules/supplier-directory';
 import { SettingsModule } from './settings/settings.module';
@@ -138,8 +139,8 @@ export interface AppModuleOptions {
   signInEvents?: { intervalMs?: number; tenants?: () => Promise<readonly string[]> };
   /** How often the file exchange's two workers run, where the workers above run. 0: no timer. */
   integration?: IntegrationIntervals;
-  /** The apparel pack folder. A test points it at a pack without an allocation policy. */
-  apparelPackRoot?: string;
+  /** The edition the host runs. Left out, the default one. A test points it at another pack folder. */
+  edition?: Edition;
   /** A test passes a fake sender so no socket opens; the host otherwise uses the guarded sender. */
   printerSender?: PrinterSender;
 }
@@ -172,7 +173,7 @@ export class AppModule implements NestModule {
         ...(env.PRINT_ALLOWED_NETWORKS ? { allowedNetworks: env.PRINT_ALLOWED_NETWORKS } : {}),
         ...(options.printerSender ? { sender: options.printerSender } : {}),
       },
-      ...(options.apparelPackRoot ? { apparelPackRoot: options.apparelPackRoot } : {}),
+      ...(options.edition ? { edition: options.edition } : {}),
     });
     const integration = integrationPorts({
       inventory: modulePorts.inventory,
@@ -218,6 +219,7 @@ export class AppModule implements NestModule {
           branchContext: orgBranchContext(orgBusinessToday()),
           branchNames: orgBranchName(),
           branchNameList: orgBranchNameList(),
+          scoringMethodsInUse: () => modulePorts.scoringMethodsInUse,
           accessRequestMarker: accessRequestMarker,
           ...(iam.floor ? { floor: iam.floor } : {}),
           ...options.access,
