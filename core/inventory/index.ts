@@ -147,6 +147,10 @@ export {
   type CancelMaterialRequestFactoryInput,
 } from './application/cancel-material-request';
 export {
+  closeMaterialRequestCommand,
+  type CloseMaterialRequestFactoryInput,
+} from './application/close-material-request';
+export {
   issueAgainstRequestCommand,
   type IssueAgainstRequestFactoryInput,
 } from './application/issue-against-request';
