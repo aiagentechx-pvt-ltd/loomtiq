@@ -13,7 +13,14 @@ export {
   type JudgedLine,
 } from './judge-dispensing';
 export { comparePackingUse, yieldOf } from './yield-and-loss';
-export { isSameLot, leftoverOf, type LotOfItem, type PostedMovement } from './leftover';
+export {
+  isIssue,
+  isSameLot,
+  leftoverOf,
+  withMovesAsIssues,
+  type LotOfItem,
+  type PostedMovement,
+} from './leftover';
 export { packedByLot, type PackedLot } from './packed-by-lot';
 export { producedLinesOf, reportedOf } from './standing-movements';
 export type { FinalFigures } from './final-figures';
