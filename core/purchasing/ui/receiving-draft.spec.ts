@@ -201,3 +201,38 @@ describe('unsaved changes on the receiving screen', () => {
     expect(hasUnsavedChanges({ lines, photoFileIds: [], saved: null })).toBe(true);
   });
 });
+
+describe('the dates of the lot on a receiving line', () => {
+  const datesSent = (lines: ReceivingLineState[]) => {
+    const command = buildDraftCommand({
+      lines,
+      expected: createPurchasingReceivingSample().expectedReceipt,
+      goodsReceiptId: null,
+      version: null,
+      commandId: '0199b2a0-7c31-7abc-8def-0a0000000003',
+      invalidQuantity: 'Enter a valid counted quantity.',
+      photoFileIds: [],
+    });
+    if ('error' in command) throw new Error(command.error);
+    return command.lines[0]?.lot;
+  };
+
+  it('#1555 TC2 a saved draft keeps its dates when it is opened and saved again', async () => {
+    const { saved, lines } = await savedScreen();
+    const lot = { code: 'L-9', attributes: [], manufactureDate: '2026-12-20', expiryDate: null };
+    const dated = { ...saved, lines: saved.lines.map((line) => ({ ...line, lot })) };
+
+    expect(datesSent(applyDraft(lines, dated))).toEqual(lot);
+  });
+
+  it('#1555 TC2 a lot without dates is sent with null for each', async () => {
+    const { lines } = await savedScreen();
+
+    expect(datesSent(changeFirstLine(lines, { lotCode: 'L-9' }))).toEqual({
+      code: 'L-9',
+      attributes: [],
+      manufactureDate: null,
+      expiryDate: null,
+    });
+  });
+});

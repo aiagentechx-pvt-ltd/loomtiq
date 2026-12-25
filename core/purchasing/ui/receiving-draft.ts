@@ -31,6 +31,8 @@ export function linesFromExpected(
       openQuantity,
       countedValue: line.quantity.value,
       lotCode: line.supplierLotCode ?? '',
+      manufactureDate: null,
+      expiryDate: null,
       toLocationId: defaultLocationId,
       declaredUnits: line.units,
       discrepancies: [],
@@ -52,6 +54,8 @@ export function applyDraft(
       lineId: saved.lineId,
       countedValue: saved.countedQuantity.value,
       lotCode: saved.lot?.code ?? '',
+      manufactureDate: saved.lot?.manufactureDate ?? null,
+      expiryDate: saved.lot?.expiryDate ?? null,
       toLocationId: saved.toLocation.id,
       discrepancies: saved.discrepancies.map((discrepancy) => ({
         kind: discrepancy.kind,
@@ -116,6 +120,13 @@ export function withTolerance(next: ReceivingLineState): ReceivingLineState {
   return { ...next, toleranceResult: result, needsApproval: result !== 'within' };
 }
 
+function draftLotOf(line: ReceivingLineState): SaveGoodsReceiptDraftInput['lines'][number]['lot'] {
+  const code = line.lotCode.trim();
+  if (code === '') return null;
+  const { manufactureDate, expiryDate } = line;
+  return { code, attributes: [], manufactureDate, expiryDate };
+}
+
 export function buildDraftCommand(args: {
   lines: ReceivingLineState[];
   expected: ExpectedReceiptDetail;
@@ -138,7 +149,7 @@ export function buildDraftCommand(args: {
       purchaseOrderLineId: line.purchaseOrderLineId,
       countedQuantity: counted.data,
       toLocationId: line.toLocationId,
-      lot: line.lotCode.trim() ? { code: line.lotCode.trim(), attributes: [] } : null,
+      lot: draftLotOf(line),
       units: [],
       discrepancies: line.discrepancies,
     });

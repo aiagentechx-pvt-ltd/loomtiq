@@ -10,6 +10,7 @@ import { isBeyondTolerance } from './package-weight-row';
 import type { PurchasingReceivingApi } from './purchasing-read-api';
 import { applyDraft, buildDraftCommand, hasUnsavedChanges } from './receiving-draft';
 import type { ReceivingLineState } from './receiving-line';
+import { shortLifeRefusalOf, type ShortLifeRefusal } from './short-life-refusal';
 
 export interface DraftHandles {
   api: PurchasingReceivingApi;
@@ -31,6 +32,8 @@ export interface DraftHandles {
   setDraftDiscarded: (discarded: boolean) => void;
   setBusy: (busy: boolean) => void;
   setActionError: (message: string | null) => void;
+  /** Called with the lines a confirm was refused for because of short life, and with null once that is settled. */
+  setShortLife: (refusal: ShortLifeRefusal | null) => void;
   setGoodsReceiptId: (id: string | null) => void;
   setVersion: (version: number | null) => void;
   setLines: (update: (current: ReceivingLineState[]) => ReceivingLineState[]) => void;
@@ -170,15 +173,32 @@ async function receiptToConfirm(
   };
 }
 
+/** Shows why the confirm was refused, on the draft as the server holds it now. */
+async function showConfirmRefusal(
+  handles: DraftHandles,
+  confirm: { goodsReceiptId: string; shortLifeAccepted: readonly string[] },
+  failure: WriteFailureBody,
+): Promise<void> {
+  handles.setActionError(await confirmRefusalText(handles, confirm.goodsReceiptId, failure));
+  const draft = await reloadDraft(handles, confirm.goodsReceiptId);
+  const shortLife =
+    draft === null ? null : shortLifeRefusalOf(failure, draft.lines, confirm.shortLifeAccepted);
+  handles.setShortLife(shortLife);
+  // The short-life step says it in full, so the plain sentence goes.
+  if (shortLife !== null) handles.setActionError(null);
+}
+
 export async function confirmReceipt(args: {
   handles: DraftHandles;
   confirmCommandId: string;
+  /** The lines a person accepts although their lot has little life left; none on the first confirm. */
+  shortLifeAccepted: readonly string[];
   confirmLock: { current: boolean };
   confirmedOnce: boolean;
   onConfirmed: (goodsReceiptId: string) => void;
   setConfirmedOnce: (value: boolean) => void;
 }): Promise<void> {
-  const { handles, confirmLock } = args;
+  const { handles, confirmLock, shortLifeAccepted } = args;
   if (confirmLock.current || args.confirmedOnce) return;
   confirmLock.current = true;
   const command = draftCommandOf(handles);
@@ -207,16 +227,21 @@ export async function confirmReceipt(args: {
     businessDate: target.businessDate,
     goodsReceiptId: target.goodsReceiptId,
     expectedVersion: target.version,
+    ...(shortLifeAccepted.length === 0
+      ? {}
+      : { shortLifeConfirmedLineIds: [...shortLifeAccepted] }),
   });
   if (!confirmResult.ok) {
     handles.setBusy(false);
     confirmLock.current = false;
-    handles.setActionError(
-      await confirmRefusalText(handles, target.goodsReceiptId, confirmResult.failure),
+    await showConfirmRefusal(
+      handles,
+      { goodsReceiptId: target.goodsReceiptId, shortLifeAccepted },
+      confirmResult.failure,
     );
-    await reloadDraft(handles, target.goodsReceiptId);
     return;
   }
+  handles.setShortLife(null);
   const confirmed = await reloadDraft(handles, confirmResult.receipt.goodsReceiptId);
   handles.setBusy(false);
   if (confirmed?.number) handles.setConfirmedNumber(confirmed.number);
@@ -251,5 +276,6 @@ export async function discardDraft(args: {
   handles.setVersion(result.receipt.version);
   handles.setSavedAt(null);
   handles.setSavedDraft(null);
+  handles.setShortLife(null);
   handles.setDraftDiscarded(true);
 }
