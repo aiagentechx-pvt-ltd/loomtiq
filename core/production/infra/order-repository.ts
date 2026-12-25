@@ -277,7 +277,7 @@ export async function releaseDraftOrder(
 type StatusEventRow = typeof productionOrderStatusEvent.$inferInsert;
 
 /** Where an order goes, and what its event says about it. */
-type OrderMove = Pick<StatusEventRow, 'reasonGiven' | 'movementId'> & {
+type OrderMove = Pick<StatusEventRow, 'reasonCode' | 'movementId'> & {
   readonly toStatus: (typeof productionOrderStatuses)[number];
   readonly reason: (typeof productionOrderEventReasons)[number];
   readonly createdByName: string;

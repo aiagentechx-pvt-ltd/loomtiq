@@ -91,7 +91,7 @@ async function movementCount() {
 describe('MRI-T09 issue against a request', () => {
   beforeAll(seedMaterialRequestSeries);
 
-  it('MRI-T09 TC1 issues a held line in full onto the place, frees the hold, posts one ledger row and closes the request', async () => {
+  it('#1642 TC3, MRI-T09 TC1 issues a held line in full onto the place, frees the hold, posts one ledger row and closes the request', async () => {
     const held = await heldRequest('4');
     expect(await reservedAt(held.keyId)).toBe('4.000000');
 

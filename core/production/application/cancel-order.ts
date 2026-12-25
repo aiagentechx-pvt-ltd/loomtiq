@@ -88,7 +88,7 @@ export function cancelOrderCommand(
       await moveOrder(tx, order, {
         toStatus: status,
         reason: 'cancelled',
-        reasonGiven: reasonCode,
+        reasonCode,
         createdByName: actor.label,
         stamp,
       });

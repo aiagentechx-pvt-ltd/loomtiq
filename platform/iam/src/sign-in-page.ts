@@ -248,6 +248,8 @@ const formCss = `
     /* High-contrast mode drops the shadows that mark the focused field, so its box gets an outline. :has(input:focus), not :focus-within: the "Show" button in the box draws its own. */
     @media (forced-colors: active) {
       .field-box:has(input:focus) { outline: 3px solid Highlight; outline-offset: 2px; }
+      /* The mode drops the button's background too, which is all that shows its shape. */
+      .submit { border: 1px solid ButtonText; }
     }
     .support { margin: 0; font-size: 12px; }
 

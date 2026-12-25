@@ -376,6 +376,8 @@ export function confirmGoodsReceiptCommand(
           version: receipt.version + 1,
           status: 'confirmed',
           movementId,
+          // Inventory's warnings are passed on from #1554.
+          shortLifeWarnings: [],
         },
         auditedRows: [confirmedAudit(receipt, confirmation), ...chargeAudit],
       };

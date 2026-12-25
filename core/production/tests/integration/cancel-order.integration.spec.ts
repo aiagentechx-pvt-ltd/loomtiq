@@ -192,7 +192,7 @@ describe('cancelling an order', () => {
         fromStatus: 'draft',
         toStatus: 'cancelled',
         reason: 'cancelled',
-        reasonGiven: 'material_not_available',
+        reasonCode: 'material_not_available',
         createdBy: author().id,
         createdByName: author().email,
       },
