@@ -1,22 +1,9 @@
 import type { ItemDefinitionTopics } from '../domain/pack';
 import { missingRequired } from '../domain/required-attributes';
+import { sampleAttributes } from './sample-attributes';
 
 const definitions: ItemDefinitionTopics = {
-  attributes: [
-    { code: 'attr_item', messageKey: 'pack.sample.a', appliesTo: ['item'], valueType: 'text' },
-    {
-      code: 'attr_variant',
-      messageKey: 'pack.sample.b',
-      appliesTo: ['variant'],
-      valueType: 'text',
-    },
-    {
-      code: 'attr_both',
-      messageKey: 'pack.sample.c',
-      appliesTo: ['item', 'variant'],
-      valueType: 'text',
-    },
-  ],
+  attributes: sampleAttributes,
   classes: [
     { code: 'class_item', messageKey: 'pack.sample.d', requiredAttributes: ['attr_item'] },
     { code: 'class_variant', messageKey: 'pack.sample.e', requiredAttributes: ['attr_variant'] },
