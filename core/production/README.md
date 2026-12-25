@@ -6,20 +6,36 @@ Other modules import only `index.ts` (`@loomtiq/production`).
 
 Migrations live in `infra/migrations` and are applied by the platform migration runner. See `platform/db/README.md`.
 
-Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The module has its name and permissions so far; the tables, commands and screens come in later tasks.
+Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The module has its permissions and the recipe tables so far; the order tables, commands and screens come in later tasks.
 
 ## Glossary
 
-| Term       | Meaning                                                                                                            |
-| ---------- | ------------------------------------------------------------------------------------------------------------------ |
-| Recipe     | The list of materials for one output item. It has versions; a published version never changes.                     |
-| Order      | This much of one item, made from one recipe version, with a status of its own.                                     |
-| Dispensing | Taking a weighed or counted quantity from a lot at the production place and consuming it against an order line.    |
-| Output     | What an order brings into stock: its main output, any co-products and by-products, and the pieces it is packed in. |
-| Tolerance  | The percentage allowed under and over a line's quantity, judged on the total dispensed.                            |
-| Yield      | What an output brought in, against what was expected of it.                                                        |
-| Loss       | The bulk consumed in packing beyond the expected quantity.                                                         |
-| Deviation  | A new limit for one order line, accepted with a reason by somebody who then cannot dispense against it.            |
+| Term         | Meaning                                                                                                                                                 |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Recipe       | The list of materials for one output item. It has versions; a published version never changes.                                                          |
+| Basis        | How a version states its lines: by quantity, or by percentage of any batch. Never both.                                                                 |
+| Base batch   | The batch that the lines of a version by quantity are for.                                                                                              |
+| Balance line | The one line of a version by percentage that takes the rounding difference.                                                                             |
+| Stage        | An instruction on a line, in a few words. It is not a routing step.                                                                                     |
+| Link         | The lot attribute (inventory's attribute code) that converts a line's unit to base units, and whether to multiply or divide by it. For comparison only. |
+| Order        | This much of one item, made from one recipe version, with a status of its own.                                                                          |
+| Dispensing   | Taking a weighed or counted quantity from a lot at the production place and consuming it against an order line.                                         |
+| Output       | What an order brings into stock: its main output, any co-products and by-products, and the pieces it is packed in.                                      |
+| Tolerance    | The percentage allowed under and over a line's quantity, judged on the total dispensed.                                                                 |
+| Yield        | What an output brought in, against what was expected of it.                                                                                             |
+| Loss         | The bulk consumed in packing beyond the expected quantity.                                                                                              |
+| Deviation    | A new limit for one order line, accepted with a reason by somebody who then cannot dispense against it.                                                 |
+
+## Tables
+
+| Table            | Holds                                                                                                |
+| ---------------- | ---------------------------------------------------------------------------------------------------- |
+| `recipe`         | The item and variant a recipe makes. One recipe for each                                             |
+| `recipe_version` | A numbered version on one basis: by quantity, for a base batch, or by percentage. Its author made it |
+| `recipe_line`    | A material of a version: a quantity or a percentage, as its version's basis says, and its tolerance  |
+| `recipe_output`  | What a version brings in, with the share of the batch or the quantity expected                       |
+
+Recipes belong to the tenant, not to a branch. A draft's lines and outputs may be rewritten, so these tables are not append-only: the recipe repository will refuse a change to a published or retired version (#1495). The database does not.
 
 ## Permissions
 
