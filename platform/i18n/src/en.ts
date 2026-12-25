@@ -2151,7 +2151,7 @@ export const en = {
   'inventory.home.work.transfers.label': 'Transfers to approve',
   'inventory.home.work.transfers.reason': 'Transfer approval is not set up yet',
   'inventory.home.work.openCounts.label': 'Open counts',
-  'inventory.filter.search': 'Search item code or name',
+  'inventory.filter.search': 'Search item, handling unit or lot',
   'inventory.filter.location': 'Location',
   'inventory.filter.status': 'Status',
   'inventory.filter.state': 'State',

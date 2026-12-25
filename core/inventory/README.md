@@ -498,6 +498,8 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 
 The `stateKey` stock filter is built in SQL by `stockStateCondition` (`infra/stock-queries.ts`), with the meaning of `classifyStockState`: a rule matches when every list it has holds the value, rule k wins when no earlier rule matches, and `unclassified` is no rule matching. A page is one query with a limit, like any other stock page. The board's reservation totals sum only the lines of open requests in the window. The stock search field waits `STOCK_SEARCH_DEBOUNCE_MS` (300) after the last key; the other filters send at once.
 
+The `search` stock filter (`matchesSearch` in `infra/stock-search-condition.ts`) finds a line by part of its item code or name, its lot code, its unit's code or the code of a unit around it. It reads the matching units and lots as lists of their own, at one level of nesting at a time, so its time grows with the number of units and lots, not with their product.
+
 ## HTTP routes
 
 Host prefix `/v1`. The controller is `@Controller('inventory')`. Commands use the principal's `activeBranchId` (AUTH-006 when none).

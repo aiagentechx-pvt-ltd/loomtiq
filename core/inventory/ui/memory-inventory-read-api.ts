@@ -32,10 +32,10 @@ import { inventorySample, type InventorySample } from './inventory-sample';
 
 function matches(line: StockLine, query: StockQuery): boolean {
   const search = query.search?.trim().toLowerCase() ?? '';
-  const searched =
-    search === '' ||
-    line.item.code.toLowerCase().includes(search) ||
-    line.item.name.toLowerCase().includes(search);
+  const { item, lot, handlingUnit } = line;
+  const searched = [item.code, item.name, lot?.code ?? '', handlingUnit?.code ?? ''].some((text) =>
+    text.toLowerCase().includes(search),
+  );
   return (
     searched &&
     (query.locationId === undefined || line.location.id === query.locationId) &&
