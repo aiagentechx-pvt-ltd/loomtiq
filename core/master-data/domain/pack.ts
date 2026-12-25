@@ -24,7 +24,7 @@ const messageKeySchema = z
 
 const attributeOwners = ['item', 'variant'] as const;
 
-/** A saved value is trimmed and limited in length, so any other allowed value could never match one. */
+/** A save trims a value and limits its length, so it could never match these allowed values. */
 const allowedValueSchema = z
   .object({
     value: z.string().min(1, 'Value must not be empty.'),
@@ -35,7 +35,8 @@ const allowedValueSchema = z
       const message = `Allowed value "${value}" starts or ends with a space.`;
       ctx.addIssue({ code: 'custom', path: ['value'], message });
     }
-    if (value.length > itemMasterLimits.attributeTextLength) {
+    // The contract counts characters this way too: an emoji is one, not two.
+    if ([...value].length > itemMasterLimits.attributeTextLength) {
       const message = `The allowed value of "${messageKey}" is longer than ${itemMasterLimits.attributeTextLength} characters.`;
       ctx.addIssue({ code: 'custom', path: ['value'], message });
     }

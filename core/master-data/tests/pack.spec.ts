@@ -39,7 +39,6 @@ function messagesOf(
   return result.success ? [] : result.error.issues.map((issue) => issue.message);
 }
 
-/** A definition with these allowed values. */
 function enumeratedWith(...values: string[]) {
   const allowedValues = values.map((value) => ({ value, messageKey: 'pack.attr.a.v1' }));
   return attributesWith({ valueType: 'enumerated', allowedValues });
@@ -175,10 +174,17 @@ describe('master data pack topics', () => {
     ).toEqual(['Required attributes lists "attr_a", "attr_b" more than once.']);
   });
 
-  it('#1709 TC2 takes the value types of the contract', () => {
-    const { valueType } = attributeDefinitionsPackSchema.shape.attributes.element.shape;
+  it.each(itemAttributeValueTypes)('#1709 TC2 accepts the contract value type %s', (valueType) => {
+    const changesByType: Record<typeof valueType, Record<string, unknown>> = {
+      text: {},
+      decimal: { unitCode: 'KGM' },
+      date: {},
+      boolean: {},
+      enumerated: { allowedValues: [{ value: 'v1', messageKey: 'pack.attr.a.v1' }] },
+    };
+    const input = attributesWith({ valueType, ...changesByType[valueType] });
 
-    expect(valueType.options).toEqual([...itemAttributeValueTypes]);
+    expect(issuesOf(attributeDefinitionsPackSchema, input)).toEqual([]);
   });
 
   it.each([' v1', 'v1 '])(
@@ -191,11 +197,11 @@ describe('master data pack topics', () => {
   );
 
   it('#1709 TC3 refuses an allowed value longer than a saved value can be', () => {
-    const longest = 'v'.repeat(itemMasterLimits.attributeTextLength);
+    const longest = '😀'.repeat(itemMasterLimits.attributeTextLength);
 
     expect(messagesOf(attributeDefinitionsPackSchema, enumeratedWith(longest))).toEqual([]);
     expect(messagesOf(attributeDefinitionsPackSchema, enumeratedWith(`${longest}v`))).toEqual([
-      'The allowed value of "pack.attr.a.v1" is longer than 1000 characters.',
+      `The allowed value of "pack.attr.a.v1" is longer than ${itemMasterLimits.attributeTextLength} characters.`,
     ]);
   });
 
