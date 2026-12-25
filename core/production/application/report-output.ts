@@ -13,12 +13,12 @@ import { orderOutputsOf, type OrderOutputRow, type OrderRow } from '../infra/ord
 import { holdOrderWithRequest, ORDER_FIELD, statusOf } from './held-order';
 import { openInspections } from './inspect-output';
 import { itemText } from './item-lookup';
+import { requireOwnLots, type NamedLot } from './made-lots';
 import { auditedReport } from './order-audit';
 import { itemsHeldOf, lotNamed, postReport, type OutputToPost } from './output-to-post';
 import { lockStockToPack, postPackings } from './pack-output';
 import { packingsOf, type NamedPackedLine } from './packed-lines';
 import { packingUseOf } from './packing-use';
-import { ownStoredLots, type NamedLot } from './made-lots';
 import type { LotName, ProductionPorts } from './ports';
 import { storedId, storedRef } from './recipe-content';
 import { ProductionRefusal, refuseField } from './refusal';
@@ -125,12 +125,16 @@ async function madeOutputs(
   { ports }: ReportOutputOptions,
   { order, lines, outputs }: MadeContent,
 ): Promise<OutputToPost[]> {
-  const storedLots = await ownStoredLots({ tx, ports, order }, lotsNamedBy(lines));
-  return lines.map(({ field, made }) => ({
+  const matched = lines.map((line) => ({
+    ...line,
+    output: outputOf(line.made, line.field, outputs),
+  }));
+  const storedLots = await requireOwnLots({ tx, ports, order }, lotsNamedBy(lines));
+  return matched.map(({ field, made, output }) => ({
     field,
     itemField: `${field}.itemId`,
     lotField: `${field}.lotCode`,
-    output: outputOf(made, field, outputs),
+    output,
     quantity: made.quantity,
     toLocationId: made.toLocationId,
     handlingUnit: made.handlingUnit ?? undefined,
@@ -183,8 +187,8 @@ async function postContent(
             produced: made,
           },
         ];
-  // Another order may have made one of these lots between the first look and the posting.
-  await ownStoredLots({ tx: session.tx, ports: options.ports, order }, madeLots);
+  // Looked at again: another order may have made one of these lots between the first look and the posting.
+  await requireOwnLots({ tx: session.tx, ports: options.ports, order }, madeLots);
   const packed = await postPackings(session, options, { order, packings });
   const reports = [
     ...ofMade,

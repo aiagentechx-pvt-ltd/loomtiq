@@ -25,14 +25,21 @@ import { home } from './recipe-fixture';
 
 const kilograms = (value: string) => ({ value, unit: 'KGM' });
 
-/** Receives kilograms of an item into a new storage place. */
-async function receive(itemId: string, value: string): Promise<void> {
+/** Receives kilograms of an item into a new storage place, into a lot and for a document when they are given. */
+export async function receive(
+  itemId: string,
+  value: string,
+  {
+    lot,
+    sourceDocument = null,
+  }: { lot?: object; sourceDocument?: { type: string; id: string; code: string } | null } = {},
+): Promise<void> {
   const toLocationId = await createPlace('storage', `STORE-${itemId.slice(-8)}`);
   const command = receiveStockCommand({ branchId: branchOf(home()), ports: inventoryPorts });
   await runInInventory(command, {
     businessDate: TODAY,
-    sourceDocument: null,
-    lines: [{ itemId, variantId: null, quantity: kilograms(value), toLocationId }],
+    sourceDocument,
+    lines: [{ itemId, variantId: null, quantity: kilograms(value), toLocationId, lot }],
   });
 }
 
