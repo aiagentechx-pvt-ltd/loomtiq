@@ -36,8 +36,9 @@ export function addMonthsToBusinessDate(date: string, months: number): string {
     );
   }
   const year = start.getUTCFullYear();
-  const month = start.getUTCMonth() + 1 + months;
-  const lastDayOfMonth = utcDay(year, month + 1, 0);
+  // Past 12 it rolls into the next year. Day 0 is the last day of the month before.
+  const targetMonth = start.getUTCMonth() + 1 + months;
+  const lastDayOfMonth = utcDay(year, targetMonth + 1, 0);
   const day = Math.min(start.getUTCDate(), lastDayOfMonth.getUTCDate());
   return isoDate(lastDayOfMonth.getUTCFullYear(), lastDayOfMonth.getUTCMonth() + 1, day);
 }
