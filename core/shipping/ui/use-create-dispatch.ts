@@ -11,23 +11,18 @@ import {
 import { addDecimal, compareDecimal, parseDecimal } from '@loomtiq/decimal';
 import { branchPlainDate, useHeldCommand, useIntentCommandId, useLoaded } from '@loomtiq/ui/form';
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
+import { lifeRefusalWords } from './life-refusal-words';
+import { inPickOrder, itemsWithLots } from './pick-order';
 import type { ShippingApi } from './shipping-api';
+import { usePlacePickOrder } from './use-place-pick-order';
+import { heldLinesOf, useScannedUnits, type ScannedUnitsOptions } from './use-scanned-units';
 
 export type QuantityProblem = 'not_a_number' | 'too_much';
 
-/** A handling unit as the scan route names it. The web page wires the route; shipping reads no inventory. */
-export interface UnitReference {
-  handlingUnitId: string;
-  code: string;
-}
-
-export interface CreateDispatchOptions {
+export interface CreateDispatchOptions extends ScannedUnitsOptions {
   api: Pick<ShippingApi, 'createDispatch'>;
   /** Available stock lines of one place. Keep the function the same between renders. */
   loadStock: (placeId: string) => Promise<StockLine[]>;
-  /** Null when the scanned text names no handling unit. */
-  findUnit: (scanned: string) => Promise<UnitReference | null>;
-  loadUnit: (unitId: string) => Promise<HandlingUnitView>;
   timeZone: string;
   onCreated: (dispatchId: string) => void;
 }
@@ -89,11 +84,6 @@ function quantityProblem(typed: string, available: string): QuantityProblem | nu
     // Text that is not a decimal is a mistake to show beside the box, not a failure.
     return 'not_a_number';
   }
-}
-
-/** Every stock line that goes out with the unit: its own and those of the units nested in it. */
-export function heldLinesOf(unit: HandlingUnitView): StockLine[] {
-  return [...unit.contents, ...unit.nestedContents];
 }
 
 /** The quantities added up per unit of measure. */
@@ -205,54 +195,30 @@ function nullIfBlank(text: string): string | null {
 
 /** The units the clerk added and the loose quantities typed, and what they hold. */
 function useDispatchLines(options: CreateDispatchOptions, placeId: string) {
-  const { findUnit, loadUnit, loadStock } = options;
-  const t = useMessages();
-  const [units, setUnits] = useState<readonly HandlingUnitView[]>([]);
+  const { loadStock, loadOrderedStock } = options;
+  const scanned = useScannedUnits(options);
   const [typed, setTyped] = useState<Readonly<Record<string, string>>>({});
-  const [pendingScan, setPendingScan] = useState('');
-  const [scanNote, setScanNote] = useState<string | null>(null);
   const loadPlaceStock = useCallback(
     () => (placeId === '' ? Promise.resolve([]) : loadStock(placeId)),
     [loadStock, placeId],
   );
   const stock = useLoaded(loadPlaceStock);
-  const loose = looseRowsOf(stock.kind === 'ready' ? stock.value : []);
+  const placeLoose = looseRowsOf(stock.kind === 'ready' ? stock.value : []);
+  const order = usePlacePickOrder(loadOrderedStock, placeId, itemsWithLots(placeLoose));
+  const loose = inPickOrder(placeLoose, order.facts);
   const taken = takenRows(loose, typed);
   const problemOf = (row: StockLine) => rowProblem(row, typed);
-  const pieces = piecesOf(units, taken, problemOf);
-
-  async function scan(code: string) {
-    setScanNote(null);
-    try {
-      const reference = await findUnit(code);
-      if (reference === null) {
-        setScanNote(t('shipping.form.unit.notFound', { code }));
-      } else if (units.some((unit) => unit.id === reference.handlingUnitId)) {
-        setScanNote(t('shipping.form.unit.repeated', { code: reference.code }));
-      } else {
-        const unit = await loadUnit(reference.handlingUnitId);
-        setUnits((before) => [...before, unit]);
-      }
-    } catch {
-      setScanNote(t('shipping.form.unit.scanFailed', { code }));
-    }
-  }
+  const pieces = piecesOf(scanned.units, taken, problemOf);
 
   return {
-    units,
+    ...scanned,
     stock,
+    order,
     loose,
     taken,
     typed,
     problemOf,
     pieces,
-    pendingScan,
-    scanNote,
-    scan,
-    setPendingScan,
-    removeUnit: (unitId: string) => {
-      setUnits((before) => before.filter((unit) => unit.id !== unitId));
-    },
     take: (stockKeyId: string, text: string) => {
       setTyped((before) => ({ ...before, [stockKeyId]: text }));
     },
@@ -346,10 +312,11 @@ export function useCreateDispatch(options: CreateDispatchOptions) {
         return;
       }
       const lineKey = refusedLineKey(outcome.failure.fields?.[0]?.field, command);
+      const words = lifeRefusalWords(outcome.failure, t) ?? outcome.failure.message;
       setNotice(
         lineKey === null
-          ? { ...noNotice, failure: outcome.failure.message }
-          : { ...noNotice, lines: { [lineKey]: outcome.failure.message } },
+          ? { ...noNotice, failure: words }
+          : { ...noNotice, lines: { [lineKey]: words } },
       );
     } catch (error) {
       setNotice({ ...noNotice, failure: notJudgedWords(error) });

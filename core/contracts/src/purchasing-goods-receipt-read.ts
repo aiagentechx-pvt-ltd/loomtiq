@@ -44,9 +44,8 @@ export const receivedUnitShape = {
 };
 
 /**
- * A line's lot as the receiving screen sends it, with the dates on its label. The dates are not
- * stored until #1553. No default: it would change the payload hash of a
- * draft sent again (ADR-0008 §3).
+ * A line's lot as the receiving screen sends it, with the dates on its label. No default: it would
+ * change the payload hash of a draft sent again (ADR-0008 §3).
  */
 export const goodsReceiptLot = z
   .object({
@@ -98,7 +97,7 @@ export const goodsReceiptLineSchema = z.object({
     .object({
       code: z.string(),
       attributes: z.array(stockAttributeSchema),
-      /** Both dates are left out until the receipt line stores them (#1553). */
+      /** Each date is null when the clerk gave none. */
       manufactureDate: date.nullable().optional(),
       expiryDate: date.nullable().optional(),
     })
@@ -142,7 +141,7 @@ export const goodsReceiptResultSchema = z.object({
   version,
   status: z.enum(goodsReceiptStatuses),
   movementId: id.nullable(),
-  /** The confirmed lines with little life left; empty until #1554 passes them on. Has a default, because a result stored before it existed is read again on a retry. */
+  /** The confirmed lines with little life left. Has a default, because a result stored before it existed is read again on a retry. */
   shortLifeWarnings: z.array(shortLifeWarningSchema).default([]),
 });
 

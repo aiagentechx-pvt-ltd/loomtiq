@@ -27,6 +27,7 @@ import {
   insertDispatchLines,
   type NewDispatch,
 } from '../infra/dispatch-repository';
+import { assertLifeLeft, leavingKeysOfLines } from './dispatch-life-check';
 import {
   assertKeyCount,
   assertNotOnOtherDispatches,
@@ -135,6 +136,11 @@ export function createDispatchCommand(
       const facts = await describeLines({ tx, scope }, options, input.lines);
       const checked = checkLines(input.lines, { branchId, facts });
       assertKeyCount(checked);
+      await assertLifeLeft(
+        { tx, stamp },
+        { branchId, ports, day: businessDate },
+        leavingKeysOfLines(checked),
+      );
       assertNotOnOtherDispatches(
         checked,
         await findOpenDispatchTargets(tx, openTargetsAsk(checked)),

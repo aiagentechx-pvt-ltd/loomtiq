@@ -18,11 +18,14 @@
       "dependsOn": [
         {
           "projects": [
+            "platform-audit",
             "platform-auth",
             "platform-db",
             "platform-decimal",
+            "platform-numbering",
             "platform-quantity",
             "platform-tenancy",
+            "platform-write",
             "core-contracts"
           ],
           "target": "build"

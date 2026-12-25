@@ -173,6 +173,16 @@ describe('purchasing goods receipt confirm', () => {
     expect(result.data).toMatchObject({ status: 'confirmed', movementId: receipt?.movementId });
   });
 
+  it('#1554 TC5 posts on the day of the draft and tells inventory no other day, so inventory judges the life left by itself', async () => {
+    const id = await saveDraft(await placeOrder(directory, parties));
+
+    await confirm(id, inventory, { businessDate: '2026-12-25' });
+
+    const [sent] = inventory.receiveCalls;
+    expect(sent?.businessDate).toBe('2026-12-02');
+    expect(JSON.stringify(sent)).not.toContain('2026-12-25');
+  });
+
   it('#370 TC3 refuses to confirm a receipt whose number another receipt holds, and leaves it a draft', async () => {
     const at = home();
     await readAs(at.user, (tx) =>

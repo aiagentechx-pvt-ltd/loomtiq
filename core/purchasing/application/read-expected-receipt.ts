@@ -59,10 +59,9 @@ export async function readExpectedReceipt(
   return readInScope(caller, async (tx) => {
     const { receipt, lines, heads, declared } = await expectedReceiptParts(tx, id);
     const grouped = packagesGrouped(declared);
-    const items = await caller.ports.lookupItems(
-      tx,
-      heads.map((head) => head.itemId),
-    );
+    const itemIds = [...new Set(heads.map((head) => head.itemId))];
+    const items = await caller.ports.lookupItems(tx, itemIds);
+    const trackedByLot = await caller.ports.itemsTrackedByLot(tx, itemIds);
     const suppliers = await caller.ports.lookupSuppliers(tx, [receipt.supplierId]);
     const newestVisit = (await caller.ports.findGateArrivals(tx, [id])).get(id);
     return expectedReceiptDetailSchema.parse({
@@ -93,6 +92,7 @@ export async function readExpectedReceipt(
           variant: null,
           quantity: quantityOf(line.quantityValue, line.quantityUnit),
           supplierLotCode: line.supplierLotCode,
+          trackedByLot: trackedByLot.get(head.itemId) ?? false,
           units: unitsOfLine(line.id, grouped.packagesByLine, grouped.attributesByUnit),
         };
       }),

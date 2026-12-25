@@ -32,6 +32,7 @@ import {
   loadPostingLookups,
   type PostingLookups,
 } from './posting-lookups';
+import { refuseExpiredIntoProduction } from './refuse-expired-stock';
 
 const SAME_LOCATION = 'The from and to locations must differ.';
 
@@ -208,6 +209,10 @@ export async function postPlacement(
   const drafts = lines.map((line, index) =>
     preparePlacement({ session, context, type, placed: { line, index, lookups } }),
   );
+  await refuseExpiredIntoProduction(session, context, {
+    lookups,
+    drafts: drafts.map((draft) => ({ field: `lines.${draft.index}.stockKeyId`, draft })),
+  });
   await refuseZoneMismatches(session.tx, {
     branchId: context.branchId,
     ports: context.ports,

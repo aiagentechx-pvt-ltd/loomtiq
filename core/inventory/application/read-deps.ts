@@ -40,7 +40,7 @@ export interface InventoryReadPorts {
   readonly placeZones?: () => PlaceZonesPack;
   /** Each zone's name in English by zone key, resolved by the host once at start like the stock-state labels. */
   readonly placeZoneLabels?: () => Readonly<Record<string, string>>;
-  /** Absent: a dispatch needs no life beyond today. Not read until #1552. */
+  /** Absent: a dispatch needs no life beyond today. */
   readonly shelfLifeRules?: ReadShelfLifeRules;
 }
 

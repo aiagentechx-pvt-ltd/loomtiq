@@ -10,6 +10,7 @@ export interface ItemRecord {
   baseUnitId: string;
   baseDecimals: number;
   roundMode: string;
+  itemClass: string | null;
   active: boolean;
   version: number;
   createdAt: Date;
@@ -33,7 +34,7 @@ export interface ItemVariantRecord {
   updatedBy: string;
 }
 
-function itemRecord(row: typeof item.$inferSelect): ItemRecord {
+export function itemRecord(row: typeof item.$inferSelect): ItemRecord {
   return {
     id: row.id,
     code: row.code,
@@ -41,6 +42,7 @@ function itemRecord(row: typeof item.$inferSelect): ItemRecord {
     baseUnitId: row.baseUnitId,
     baseDecimals: row.baseDecimals,
     roundMode: row.roundMode,
+    itemClass: row.itemClass,
     active: row.active,
     version: row.version,
     createdAt: row.createdAt,
@@ -72,6 +74,15 @@ export async function findItem(tx: AppDatabase, id: string): Promise<ItemRecord 
   return rows[0] ? itemRecord(rows[0]) : null;
 }
 
+/**
+ * The item, held until the transaction ends against a change of its class. Without the
+ * lock, a new class and a new variant could each pass a check that they fail together.
+ */
+export async function findItemForShare(tx: AppDatabase, id: string): Promise<ItemRecord | null> {
+  const rows = await tx.select().from(item).where(eq(item.id, id)).limit(1).for('share');
+  return rows[0] ? itemRecord(rows[0]) : null;
+}
+
 export async function insertItem(
   tx: AppDatabase,
   input: {
@@ -81,6 +92,7 @@ export async function insertItem(
     baseUnitId: string;
     baseDecimals: number;
     roundMode: string;
+    itemClass?: string | null;
     stamp: WriteStamp;
   },
 ): Promise<void> {
@@ -92,6 +104,7 @@ export async function insertItem(
     baseUnitId: input.baseUnitId,
     baseDecimals: input.baseDecimals,
     roundMode: input.roundMode,
+    itemClass: input.itemClass,
     active: true,
   });
 }
@@ -100,7 +113,7 @@ export async function updateItem(
   tx: AppDatabase,
   options: {
     current: { id: string; version: number };
-    input: { name: string; active: boolean };
+    input: { name: string; active: boolean; itemClass: string | null };
     stamp: WriteStamp;
   },
 ): Promise<'conflict' | 'ok'> {
@@ -115,6 +128,19 @@ export async function updateItem(
 export async function findVariant(tx: AppDatabase, id: string): Promise<ItemVariantRecord | null> {
   const rows = await tx.select().from(itemVariant).where(eq(itemVariant.id, id)).limit(1);
   return rows[0] ? variantRecord(rows[0]) : null;
+}
+
+/** Every variant of the items, active or not, by code within each item. */
+export async function findVariantsByItemIds(
+  tx: AppDatabase,
+  itemIds: readonly string[],
+): Promise<ItemVariantRecord[]> {
+  const rows = await tx
+    .select()
+    .from(itemVariant)
+    .where(inArray(itemVariant.itemId, [...itemIds]))
+    .orderBy(asc(itemVariant.itemId), asc(itemVariant.code));
+  return rows.map(variantRecord);
 }
 
 export async function insertVariant(
@@ -167,9 +193,7 @@ export async function findVariantByCode(
   const rows = await tx
     .select()
     .from(itemVariant)
-    .where(
-      and(eq(itemVariant.itemId, itemId), sql`lower(${itemVariant.code}) = lower(${code})`),
-    )
+    .where(and(eq(itemVariant.itemId, itemId), sql`lower(${itemVariant.code}) = lower(${code})`))
     .limit(1);
   return rows[0] ? variantRecord(rows[0]) : null;
 }

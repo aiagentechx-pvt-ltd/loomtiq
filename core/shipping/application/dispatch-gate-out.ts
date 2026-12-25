@@ -22,6 +22,7 @@ import {
   type StoredDispatchLine,
 } from '../infra/dispatch-repository';
 import { assertBranchInScope, type CreateDispatchOptions } from './create-dispatch';
+import { assertLifeLeft, leavingKeysOfDispatch } from './dispatch-life-check';
 import type { HandlingUnitFacts } from './ports';
 import { DISPATCH_FIELD, lockReadyDispatch, refuseWith, ShippingRefusal } from './refusal';
 
@@ -172,7 +173,7 @@ async function shipLines(
 export function recordDispatchGateOutCommand(
   options: CreateDispatchOptions,
 ): CommandDefinition<RecordDispatchGateOutInput, DispatchGateOutResult> {
-  const { branchId, ports } = options;
+  const { branchId, ports, businessDate } = options;
   return {
     module: 'shipping',
     name: 'record_dispatch_gate_out',
@@ -190,6 +191,8 @@ export function recordDispatchGateOutCommand(
       if (unitIds.length > 0) {
         assertUnitsUnchanged(number, lines, await ports.describeHandlingUnits(tx, unitIds));
       }
+      const leaving = leavingKeysOfDispatch(number, lines);
+      await assertLifeLeft(session, { branchId, ports, day: businessDate }, leaving);
       const movements = await shipLines(options, session, { id, number, lines });
       const shippedBy = { id: actor.id, name: actor.label };
       if (!(await markDispatchShipped(tx, { dispatchId: id, shippedBy, ...movements, stamp }))) {

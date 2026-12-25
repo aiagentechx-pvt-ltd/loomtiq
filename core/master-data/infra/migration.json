@@ -1,4 +1,5 @@
 {
   "module": "master-data",
-  "schema": "master_data"
+  "schema": "master_data",
+  "appendOnlyTables": ["attribute_value"]
 }

@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import type { GoodsReceiptDetail } from '@loomtiq/contracts';
-import { newCommandId } from '@loomtiq/ui/form';
+import { newCommandId, useIntentCommandId } from '@loomtiq/ui/form';
+import type { ShortLifeRefusal } from './short-life-refusal';
 
 /** The receiving page (`work`) or the page that reviews the counts before confirming (`review`). */
 export type ReceivingView = 'work' | 'review';
@@ -18,6 +19,8 @@ export function useReceivingUiState() {
   const [draftDiscarded, setDraftDiscarded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [shortLifeRefusal, setShortLifeRefusal] = useState<ShortLifeRefusal | null>(null);
+  const shortLifeIntent = useIntentCommandId();
   const [confirmedNumber, setConfirmedNumber] = useState<string | null>(null);
   const [discardOpen, setDiscardOpen] = useState(false);
   const [discardReason, setDiscardReason] = useState('');
@@ -47,6 +50,9 @@ export function useReceivingUiState() {
     setBusy,
     actionError,
     setActionError,
+    shortLifeRefusal,
+    setShortLifeRefusal,
+    shortLifeIntent,
     confirmedNumber,
     setConfirmedNumber,
     discardOpen,

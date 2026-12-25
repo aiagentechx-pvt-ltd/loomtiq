@@ -39,6 +39,7 @@ async function saveCountOf103(discrepancies: DiscrepancyDraft[]) {
     version: null,
     commandId: SAVE_COMMAND_ID,
     invalidQuantity: 'Enter a valid counted quantity.',
+    expiryBeforeManufacture: 'The expiry date is before the manufacture date.',
     photoFileIds: [],
   });
   if ('error' in command) throw new Error(command.error);

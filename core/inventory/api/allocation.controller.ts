@@ -37,11 +37,12 @@ export class AllocationController {
   @RequirePermission(permissionKey(allocationSave))
   async proposal(@Req() request: InventoryRequest, @Query() query: unknown) {
     const principal = signedInWithBranch(request);
+    const today = await businessDateOf(principal, this.deps);
     return {
       ['data']: await readAllocationProposal(
         readerOf(principal, this.deps),
         writePorts(this.deps),
-        query,
+        { query, today },
       ),
     };
   }

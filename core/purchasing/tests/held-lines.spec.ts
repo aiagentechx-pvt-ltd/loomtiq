@@ -18,6 +18,8 @@ function lineOf(number: number): AcceptedLine {
       unit: 'EA',
       toLocationId: 'place-a',
       lotCode: null,
+      lotManufactureDate: null,
+      lotExpiryDate: null,
     },
     discrepancies: [],
     accepted: '10',

@@ -28,6 +28,8 @@ function lineOf(number: number, orderLineId: string, accepted: string) {
       unit: 'EA',
       toLocationId: PLACE_A,
       lotCode: null,
+      lotManufactureDate: null,
+      lotExpiryDate: null,
     },
     discrepancies: [],
     accepted,
@@ -57,6 +59,16 @@ function movedTo(entry: AcceptedLine, place: string): AcceptedLine {
 
 function withLot(entry: AcceptedLine, lotCode: string): AcceptedLine {
   return { ...entry, line: { ...entry.line, lotCode } };
+}
+
+function withDatedLot(entry: AcceptedLine): AcceptedLine {
+  const line = {
+    ...entry.line,
+    lotCode: 'LOT-A',
+    lotManufactureDate: '2026-12-20',
+    lotExpiryDate: '2028-12-20',
+  };
+  return { ...entry, line };
 }
 
 function onPallet(unit: ReceivedUnitToPost, code: string): ReceivedUnitToPost {
@@ -313,5 +325,60 @@ describe('received unit posting', () => {
     });
 
     expect(lines.map(({ lot }) => lot?.code)).toEqual(['L-8', 'L-7']);
+  });
+
+  it('#1554 TC6 gives a unit the dates of the line when it has the lot of the line, and no dates when its package names another lot', () => {
+    const { lines } = receiveLinesOf({
+      lines: [withDatedLot(lineOf(1, 'ol-1', '10'))],
+      items,
+      trackedByLot: itemOneByLot,
+      units: [
+        { ...unitOf('P-1', 'ol-1', '3'), lotCode: 'LOT-A' },
+        { ...unitOf('P-2', 'ol-1', '3'), lotCode: 'L-7' },
+        unitOf('P-3', 'ol-1', '4'),
+      ],
+    });
+
+    expect(lines.map(({ lot }) => [lot?.code, lot?.manufactureDate, lot?.expiryDate])).toEqual([
+      ['LOT-A', '2026-12-20', '2028-12-20'],
+      ['L-7', null, null],
+      ['LOT-A', '2026-12-20', '2028-12-20'],
+    ]);
+  });
+
+  it('#1554 TC6 gives every line of one lot the dates that any of the lines states', () => {
+    const dated = withDatedLot(lineOf(3, 'ol-3', '5'));
+    const { lines } = receiveLinesOf({
+      lines: [
+        withLot(lineOf(1, 'ol-1', '10'), 'L-8'),
+        withLot(lineOf(2, 'ol-4', '2'), 'LOT-A'),
+        dated,
+      ],
+      items: new Map([...items, ['ol-3', 'item-1'], ['ol-4', 'item-1']]),
+      trackedByLot: itemOneByLot,
+      units: [{ ...unitOf('P-1', 'ol-1', '10'), lotCode: 'LOT-A' }],
+    });
+
+    expect(lines.map(({ lot }) => lot?.expiryDate)).toEqual([
+      '2028-12-20',
+      '2028-12-20',
+      '2028-12-20',
+    ]);
+  });
+
+  it('#1554 TC4 confirms the short life of every unit of the lines a person accepted, and of no other line', () => {
+    const { lines } = receiveLinesOf({
+      lines: [withDatedLot(lineOf(1, 'ol-1', '10')), withDatedLot(lineOf(2, 'ol-3', '5'))],
+      items: new Map([...items, ['ol-3', 'item-1']]),
+      trackedByLot: itemOneByLot,
+      units: [unitOf('P-1', 'ol-1', '4'), unitOf('P-2', 'ol-1', '6')],
+      shortLifeConfirmedLineIds: new Set(['line-1']),
+    });
+
+    expect(lines.map(({ shortLifeConfirmed }) => shortLifeConfirmed)).toEqual([
+      true,
+      true,
+      undefined,
+    ]);
   });
 });

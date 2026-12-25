@@ -10,6 +10,7 @@ const config: StorybookConfig = {
   stories: [
     '../src/**/*.stories.tsx',
     '../../../core/org/ui/*.stories.tsx',
+    '../../../core/master-data/ui/*.stories.tsx',
     '../../../core/access/ui/*.stories.tsx',
     '../../../core/inventory/ui/*.stories.tsx',
     '../../../core/gate/ui/*.stories.tsx',

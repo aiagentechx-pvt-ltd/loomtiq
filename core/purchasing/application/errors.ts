@@ -8,6 +8,7 @@ import {
   packingListErrors,
   purchasingCommandErrors,
   receivedUnitErrors,
+  shelfLifeErrors,
   supplierPortalErrors,
   trackingErrors,
 } from '@loomtiq/contracts';
@@ -31,16 +32,17 @@ type PurchasingCommandError =
   | (typeof entryDecimalsErrors)[keyof typeof entryDecimalsErrors]
   | (typeof documentNumberErrors)[keyof typeof documentNumberErrors]
   | (typeof supplierPortalErrors)['supplierNotYours' | 'notASupplierUser']
-  | (typeof trackingErrors)['lotRequired'];
+  | (typeof trackingErrors)['lotRequired' | 'lotMismatch' | 'expiryRequired' | 'attributeRequired']
+  | (typeof shelfLifeErrors)['receiptLifeTooShort'];
 
 /** Union of every `purchasingCommandErrors[*].code`. */
 export type PurchasingRefusalCode = PurchasingCommandError['code'];
 
 /** One field a coded refusal names, with the value that broke the rule. */
-export interface RefusalDetail {
-  readonly field: string;
-  readonly detail?: string;
-}
+export type RefusalDetail =
+  | { readonly field: string; readonly detail?: string; readonly message?: never }
+  /** The whole text, where another module already worded it. */
+  | { readonly field: string; readonly message: string; readonly detail?: never };
 
 /**
  * A coded purchasing refusal: still `WRITE-001` with the contract message on each field, plus the
@@ -52,9 +54,9 @@ export class PurchasingRefusal extends WriteError {
 
   constructor(error: PurchasingCommandError, details: readonly RefusalDetail[]) {
     super(WriteErrorCode.invalid, writeErrorMessage(WriteErrorCode.invalid), {
-      fields: details.map(({ field, detail }) => ({
+      fields: details.map(({ field, detail, message }) => ({
         field,
-        message: detail === undefined ? error.message : `${error.message} (${detail})`,
+        message: message ?? (detail === undefined ? error.message : `${error.message} (${detail})`),
       })),
     });
     this.name = 'PurchasingRefusal';
