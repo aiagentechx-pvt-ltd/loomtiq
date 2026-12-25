@@ -75,6 +75,8 @@ No screen mockup covers production or paints. New screens follow the base admin 
 
 The owner's rule is that clients give no requirements and the product owner decides (product scope §1). These follow common practice in paint and coatings plants.
 
+**Sources.** The measured properties follow the standard test methods for paints: density by ISO 2811, Krebs viscosity by ASTM D562 (or a rotational viscometer in mPa·s), fineness of grind by ASTM D1210, colour difference by ASTM D2244, specular gloss by ASTM D523, non-volatile content by ISO 3251 and VOC by ISO 11890. The order flow follows ERP practice for process manufacturing: versioned formulas scaled to the batch size, co-products and by-products, batch characteristics, an expiry date from the shelf life with a minimum remaining shelf life checked at goods receipt, and first-expired-first-out picking.
+
 1. **The process.** Formula → batch order → dispense → make → sample and test → adjust (zero or more times) → release → fill → label → put away → dispatch. Making (premix, grind, let-down) is one step in P2; stages are instructions on the formula, not postings.
 2. **Units.** Bulk batches and raw materials are kept in kilograms. Finished goods are counted in cans (pieces): each colour and pack size is its own variant, and the litres in one can are a variant attribute. The batch's measured density (kg/L) links the two at filling.
 3. **Items.** Raw materials (resins, pigments, solvents, additives, colourant pastes), packaging (cans, lids, labels), the bulk batch item, and finished goods whose variants are colour (or base) × pack size, with pack sizes 1, 4, 10 and 20 L in the demo data.
