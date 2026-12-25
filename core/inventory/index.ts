@@ -113,7 +113,6 @@ export {
   shipCommand,
   type SinkStockFactoryInput,
 } from './application/sink-stock';
-export { lockMaterialRequests } from './infra/material-request-repository';
 export {
   raiseMaterialRequestCommand,
   type RaiseMaterialRequestFactoryInput,
@@ -151,6 +150,7 @@ export {
   cancelMaterialRequestCommand,
   type CancelMaterialRequestFactoryInput,
 } from './application/cancel-material-request';
+export { holdMaterialRequest, type HeldMaterialRequest } from './application/hold-material-request';
 export {
   closeMaterialRequestCommand,
   type CloseMaterialRequestFactoryInput,
@@ -224,7 +224,6 @@ export { describeStockLife, type StockLife } from './application/describe-stock-
 export { describeStockLines, type StockLineOfKey } from './application/describe-stock-lines';
 export { InventoryRefusal, type InventoryRefusalCode } from './application/line-support';
 export { readHandlingUnit } from './application/read-handling-unit';
-export { readHeldStockOfLot, type HeldStockOfLot } from './application/read-held-stock-of-lot';
 export { readItemsKeptInUnits } from './application/read-items-kept-in-units';
 export { readItemsToInspect } from './application/read-items-to-inspect';
 export { readItemsTrackedByLot } from './application/read-items-tracked-by-lot';
@@ -237,6 +236,10 @@ export {
   type MismatchedStockKey,
   type MovedStockKey,
 } from './application/read-uncovered-stock';
+export {
+  readStockAwaitingInspection,
+  type StockAwaitingInspection,
+} from './application/read-stock-awaiting-inspection';
 export { readStockKeyLocationType } from './application/read-stock-key-location';
 export { readStockKeyPlaces, type StockKeyPlace } from './application/read-stock-key-places';
 export { readStockKeyTracking, type StockKeyTracking } from './application/read-stock-key-tracking';
