@@ -10,7 +10,7 @@ type ReadNamed = ReadByIds<NamedRecord>;
  * Records of master data by id, for the lines of a document. Callers pass one id per line: each
  * record is asked for once, and master data answers at most `lookupIdsMax` ids per query.
  */
-export async function readInChunks<Found>(
+export async function readMasterDataByIds<Found>(
   tx: AppDatabase,
   ids: readonly string[],
   readRecords: ReadByIds<Found>,
@@ -27,7 +27,7 @@ export async function readInChunks<Found>(
 /** Items or parties by id. Unknown ids are left out. */
 function namedLookup(readRecords: ReadNamed) {
   return async (tx: AppDatabase, ids: readonly string[]): Promise<Map<string, NamedRecord>> => {
-    const records = await readInChunks(tx, ids, readRecords);
+    const records = await readMasterDataByIds(tx, ids, readRecords);
     return new Map(records.map(({ id, code, name, active }) => [id, { id, code, name, active }]));
   };
 }

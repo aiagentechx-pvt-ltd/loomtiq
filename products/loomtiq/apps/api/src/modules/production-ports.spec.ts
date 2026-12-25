@@ -57,7 +57,7 @@ describe('#1517 what production reads of other modules', () => {
     expect(items?.get(ITEM_ID)).toMatchObject(expected);
   });
 
-  it('#1517 names the unit of an item that is not found', async () => {
+  it('#1517 refuses an item whose unit is not found, and names the unit', async () => {
     vi.mocked(readItemsByIds).mockResolvedValue([{ id: ITEM_ID, baseUnitId: UNIT_ID }] as never);
     vi.mocked(readUnitCodes).mockResolvedValue(new Map());
 

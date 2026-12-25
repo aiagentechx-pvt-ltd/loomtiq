@@ -1,4 +1,3 @@
-import { addDecimal } from '@loomtiq/decimal';
 import type { AppDatabase } from '@loomtiq/db';
 import {
   describeDocumentMovements,
@@ -27,9 +26,10 @@ import {
 import { readItemsByIds, readVariantsByIds } from '@loomtiq/master-data';
 import { companyIdOfBranch } from '@loomtiq/org';
 import type { ProductionPorts, StockRecord } from '@loomtiq/production';
+import { isZeroQuantity } from '@loomtiq/quantity';
 import { readUnitCodes } from '@loomtiq/reference';
 import type { Edition } from './edition';
-import { readInChunks } from './named-items';
+import { readMasterDataByIds } from './named-items';
 import { loadExtraLineReasons } from './pack-source';
 
 type Port<Name extends keyof ProductionPorts> = Required<ProductionPorts>[Name];
@@ -43,7 +43,7 @@ function unitCodeOf(unitCodes: ReadonlyMap<string, string>, unitId: string): str
 }
 
 const lookupItems: Port<'lookupItems'> = async (tx, ids) => {
-  const items = await readInChunks(tx, ids, readItemsByIds);
+  const items = await readMasterDataByIds(tx, ids, readItemsByIds);
   const unitCodes = await readUnitCodes(tx, [...new Set(items.map((item) => item.baseUnitId))]);
   return new Map(
     items.map(({ id, code, name, active, baseUnitId, baseDecimals }) => [
@@ -54,7 +54,7 @@ const lookupItems: Port<'lookupItems'> = async (tx, ids) => {
 };
 
 const lookupVariants: Port<'lookupVariants'> = async (tx, ids) => {
-  const variants = await readInChunks(tx, ids, readVariantsByIds);
+  const variants = await readMasterDataByIds(tx, ids, readVariantsByIds);
   return new Map(
     variants.map(({ id, itemId, code, label, active }) => [
       id,
@@ -120,7 +120,7 @@ async function linesToIssueOf(
 ) {
   const request = await readMaterialRequestInTransaction(tx, inventory, materialRequestId);
   return (request?.lines ?? [])
-    .filter(({ open }) => addDecimal(open.value, '0') !== '0')
+    .filter(({ open }) => !isZeroQuantity(open))
     .map(({ lineId, item, variant }) => ({
       id: lineId,
       itemId: item.id,
@@ -192,12 +192,15 @@ function stockReads(inventory: InventoryHttpPorts) {
 
 /** The commands of inventory that production nests. */
 function stockCommands(ports: InventoryHttpPorts) {
-  // Production worked these quantities out, or judges them itself where a person typed them.
-  const quantitiesAlreadyChecked = true;
   return {
     raiseMaterialRequest: ({ executeNested, branchId, command }) =>
       executeNested(
-        raiseMaterialRequestCommand({ branchId, ports, quantitiesAlreadyChecked }),
+        raiseMaterialRequestCommand({
+          branchId,
+          ports,
+          // Worked out from the recipe. What a person types is judged by inventory, in the commands below.
+          quantitiesAlreadyChecked: true,
+        }),
         command,
       ),
     issueAgainstRequest: ({ executeNested, branchId, command }) =>
@@ -205,10 +208,7 @@ function stockCommands(ports: InventoryHttpPorts) {
     issueUnitsAgainstRequest: ({ executeNested, branchId, command }) =>
       executeNested(issueUnitsAgainstRequestCommand({ branchId, ports }), command),
     issueToProduction: ({ executeNested, branchId, command }) =>
-      executeNested(
-        issueToProductionCommand({ branchId, ports, quantitiesAlreadyChecked }),
-        command,
-      ),
+      executeNested(issueToProductionCommand({ branchId, ports }), command),
     issueHandlingUnitsToProduction: ({ executeNested, branchId, command }) =>
       executeNested(issueHandlingUnitsToProductionCommand({ branchId, ports }), command),
     reportProduction: ({ executeNested, branchId, command }) =>

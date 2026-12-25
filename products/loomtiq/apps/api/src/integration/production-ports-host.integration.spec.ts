@@ -2,7 +2,9 @@ import 'reflect-metadata';
 import {
   allocationPaths,
   inventoryMovementPaths,
+  inventoryReadPaths,
   materialRequestPaths,
+  movementReadPaths,
   productionFloorPaths,
   productionOrderPaths,
   recipePaths,
@@ -143,14 +145,14 @@ describe('#1517 production over inventory, through the host', () => {
   const readMovement = (shift: InspectionShift, movementId: string) =>
     step<MovementView>(shift, {
       method: 'GET',
-      path: `/v1/inventory/movements/${movementId}`,
+      path: movementReadPaths.movement.replace('{movementId}', movementId),
       bearer: shift.owner,
     });
 
   async function buttonsAt(shift: InspectionShift, place: string): Promise<StockRow | undefined> {
     const { rows } = await step<{ rows: StockRow[] }>(shift, {
       method: 'GET',
-      path: '/v1/inventory/stock',
+      path: inventoryReadPaths.stock,
       bearer: shift.owner,
     });
     return rows.find((row) => row.item.code === 'BTN-SHELL-01' && row.location.code === place);
@@ -164,13 +166,18 @@ describe('#1517 production over inventory, through the host', () => {
     return stock.stockKeyId;
   }
 
-  /** The store holds stock for the request and issues it, both on inventory's own routes. */
-  async function issueFromTheStore(shift: InspectionShift, materialRequestId: string) {
+  /** Keeps stock of the store for the request, on inventory's own route. */
+  async function holdInTheStore(shift: InspectionShift, materialRequestId: string) {
     const { lines } = await readRequest(shift, materialRequestId);
-    const held = await post<AllocateResult>(shift, allocationPaths.allocate, {
+    return post<AllocateResult>(shift, allocationPaths.allocate, {
       ...today(shift),
       requestLineIds: lines.map(({ lineId }) => lineId),
     });
+  }
+
+  /** The store holds stock for the request and issues it, both on inventory's own routes. */
+  async function issueFromTheStore(shift: InspectionShift, materialRequestId: string) {
+    const held = await holdInTheStore(shift, materialRequestId);
     await post(shift, allocationPaths.issue, {
       ...today(shift),
       materialRequestId,
@@ -184,6 +191,9 @@ describe('#1517 production over inventory, through the host', () => {
     shift: InspectionShift,
     from: { orderLineId: string; stockKeyId: string },
   ) => ({ commandId: uuidv7(), ...today(shift), ...from, quantity: pieces('40') });
+
+  const movementsOf = (shift: InspectionShift, movementIds: readonly string[]) =>
+    Promise.all(movementIds.map((movementId) => readMovement(shift, movementId)));
 
   it('#1517 TC1 raises the request of a released order, and starts the order when the store issues for it', async () => {
     const shift = await startProductionShift();
@@ -214,16 +224,52 @@ describe('#1517 production over inventory, through the host', () => {
       dispenseBody(shift, { orderLineId, stockKeyId }),
     );
 
-    const movements = await Promise.all(
-      dispensed.movementIds.map((movementId) => readMovement(shift, movementId)),
-    );
-    expect(movements).toMatchObject([
+    expect(await movementsOf(shift, dispensed.movementIds)).toMatchObject([
       { movementType: 'issue_production', sourceDocument: { id: orderId } },
       { movementType: 'production', sourceDocument: { id: orderId } },
     ]);
     expect(dispensed).toMatchObject({ status: 'in_progress', dispensed: pieces('40') });
     expect((await buttonsAt(shift, 'STO-A1'))?.onHand).toEqual(pieces('560'));
     expect(await buttonsAt(shift, 'PRD-01')).toBeUndefined();
+  });
+
+  it('#1517 TC2 takes what the store holds for the request first', async () => {
+    const shift = await startProductionShift();
+    const { orderId, materialRequestId } = await releaseOrder(shift);
+    await holdInTheStore(shift, materialRequestId);
+    const orderLineId = await orderLineIdOf(shift, orderId);
+    const stockKeyId = await buttonKeyAt(shift, 'STO-A1');
+
+    await post(
+      shift,
+      productionFloorPaths.dispense,
+      dispenseBody(shift, { orderLineId, stockKeyId }),
+    );
+
+    expect(await readRequest(shift, materialRequestId)).toMatchObject({
+      lines: [{ requested: pieces('100'), open: pieces('60') }],
+    });
+    expect((await buttonsAt(shift, 'STO-A1'))?.onHand).toEqual(pieces('560'));
+  });
+
+  it('#1517 TC2 refuses a part of a piece and moves nothing', async () => {
+    const shift = await startProductionShift();
+    const { orderId } = await releaseOrder(shift);
+    const orderLineId = await orderLineIdOf(shift, orderId);
+    const stockKeyId = await buttonKeyAt(shift, 'STO-A1');
+
+    const refused = await attempt(shift, {
+      method: 'POST',
+      path: productionFloorPaths.dispense,
+      bearer: shift.owner,
+      body: { ...dispenseBody(shift, { orderLineId, stockKeyId }), quantity: pieces('2.5') },
+    });
+
+    expect(refused).toMatchObject({
+      status: 400,
+      body: { fields: [{ message: expect.stringContaining('2.5 H87, at most 0 decimals') }] },
+    });
+    expect((await buttonsAt(shift, 'STO-A1'))?.onHand).toEqual(pieces('600'));
   });
 
   it("#1517 TC2 refuses a person who may dispense but not post inventory's movements, and moves nothing", async () => {
@@ -260,11 +306,12 @@ describe('#1517 production over inventory, through the host', () => {
       toLocationId: locationIdOf(shift, 'STO-A1'),
     });
 
-    const [movementId = ''] = returned.movementIds;
-    expect(await readMovement(shift, movementId)).toMatchObject({
-      movementType: 'return_production',
-      sourceDocument: { type: 'production_order', id: orderId, code: number },
-    });
+    expect(await movementsOf(shift, returned.movementIds)).toMatchObject([
+      {
+        movementType: 'return_production',
+        sourceDocument: { type: 'production_order', id: orderId, code: number },
+      },
+    ]);
     expect((await buttonsAt(shift, 'STO-A1'))?.onHand).toEqual(pieces('530'));
   });
 
