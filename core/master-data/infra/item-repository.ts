@@ -83,6 +83,7 @@ export async function insertItem(
     baseUnitId: string;
     baseDecimals: number;
     roundMode: string;
+    itemClass?: string | null;
     stamp: WriteStamp;
   },
 ): Promise<void> {
@@ -94,6 +95,7 @@ export async function insertItem(
     baseUnitId: input.baseUnitId,
     baseDecimals: input.baseDecimals,
     roundMode: input.roundMode,
+    itemClass: input.itemClass,
     active: true,
   });
 }
@@ -102,7 +104,7 @@ export async function updateItem(
   tx: AppDatabase,
   options: {
     current: { id: string; version: number };
-    input: { name: string; active: boolean };
+    input: { name: string; active: boolean; itemClass: string | null };
     stamp: WriteStamp;
   },
 ): Promise<'conflict' | 'ok'> {
@@ -117,6 +119,18 @@ export async function updateItem(
 export async function findVariant(tx: AppDatabase, id: string): Promise<ItemVariantRecord | null> {
   const rows = await tx.select().from(itemVariant).where(eq(itemVariant.id, id)).limit(1);
   return rows[0] ? variantRecord(rows[0]) : null;
+}
+
+export async function findActiveVariants(
+  tx: AppDatabase,
+  itemId: string,
+): Promise<ItemVariantRecord[]> {
+  const rows = await tx
+    .select()
+    .from(itemVariant)
+    .where(and(eq(itemVariant.itemId, itemId), eq(itemVariant.active, true)))
+    .orderBy(asc(itemVariant.code));
+  return rows.map(variantRecord);
 }
 
 export async function insertVariant(
