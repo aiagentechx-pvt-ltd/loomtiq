@@ -130,15 +130,16 @@ export async function findVariant(tx: AppDatabase, id: string): Promise<ItemVari
   return rows[0] ? variantRecord(rows[0]) : null;
 }
 
-export async function findActiveVariants(
+/** Every variant of the items, active or not, by code within each item. */
+export async function findVariantsByItemIds(
   tx: AppDatabase,
-  itemId: string,
+  itemIds: readonly string[],
 ): Promise<ItemVariantRecord[]> {
   const rows = await tx
     .select()
     .from(itemVariant)
-    .where(and(eq(itemVariant.itemId, itemId), eq(itemVariant.active, true)))
-    .orderBy(asc(itemVariant.code));
+    .where(inArray(itemVariant.itemId, [...itemIds]))
+    .orderBy(asc(itemVariant.itemId), asc(itemVariant.code));
   return rows.map(variantRecord);
 }
 

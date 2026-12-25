@@ -2,10 +2,12 @@ export { MasterDataModule } from './api/master-data.module';
 export { createItem, updateItem } from './application/item';
 export { createParty } from './application/party';
 export {
+  readItemDetails,
   readItemsByCodes,
   readItemsByIds,
   readPartiesByCodes,
   readPartiesByIds,
+  readVariantDetails,
 } from './application/lookups';
 export { createItemVariant, updateItemVariant } from './application/item-variant';
 export { readItemFeed, readItemVariantFeed } from './application/item-feed';

@@ -2,7 +2,7 @@ import type { AppDatabase } from '@loomtiq/db';
 import type { ItemDefinitionTopics } from '../domain/pack';
 import { missingRequired, type MissingAttribute } from '../domain/required-attributes';
 import { findCurrentValues } from '../infra/attribute-value-repository';
-import { findActiveVariants, type ItemRecord } from '../infra/item-repository';
+import { findVariantsByItemIds, type ItemRecord } from '../infra/item-repository';
 import { invalid, invalidFields } from './deps';
 
 /** The class must be one the host's packs list. No class needs no definitions. */
@@ -47,17 +47,16 @@ async function findMissing(
   if (item.itemClass === null) {
     return [];
   }
-  const variants = await findActiveVariants(tx, item.id);
+  const variants = await findVariantsByItemIds(tx, [item.id]);
   const values = await findCurrentValues(tx, [item.id]);
   const codesOf = (variantId: string | null) =>
     values.filter((value) => value.variantId === variantId).map((value) => value.attribute.code);
   return missingRequired(suppliedDefinitions(definitions), {
     itemClass: item.itemClass,
     attributeCodes: codesOf(null),
-    activeVariants: variants.map((variant) => ({
-      variantCode: variant.code,
-      attributeCodes: codesOf(variant.id),
-    })),
+    activeVariants: variants
+      .filter((variant) => variant.active)
+      .map((variant) => ({ variantCode: variant.code, attributeCodes: codesOf(variant.id) })),
   });
 }
 
