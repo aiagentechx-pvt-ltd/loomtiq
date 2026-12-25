@@ -23,6 +23,26 @@ export function addDaysToBusinessDate(date: string, days: number): string {
   return isoDate(moved.getUTCFullYear(), moved.getUTCMonth() + 1, moved.getUTCDate());
 }
 
+/**
+ * The business date `months` calendar months after `date`. When the day does not exist in that
+ * month, the result is the month's last day: 31 August plus six months is 28 February.
+ */
+export function addMonthsToBusinessDate(date: string, months: number): string {
+  const start = utcDayOf(date);
+  if (!Number.isInteger(months) || months < 0) {
+    throw new PeriodError(
+      'invalid_months',
+      `Months to add must be a whole number from 0, not ${months}.`,
+    );
+  }
+  const year = start.getUTCFullYear();
+  // Past 12 it rolls into the next year. Day 0 is the last day of the month before.
+  const targetMonth = start.getUTCMonth() + 1 + months;
+  const lastDayOfMonth = utcDay(year, targetMonth + 1, 0);
+  const day = Math.min(start.getUTCDate(), lastDayOfMonth.getUTCDate());
+  return isoDate(lastDayOfMonth.getUTCFullYear(), lastDayOfMonth.getUTCMonth() + 1, day);
+}
+
 /** 0 for Monday to 6 for Sunday. */
 export function daysSinceMonday(date: string): number {
   return (utcDayOf(date).getUTCDay() + 6) % 7;

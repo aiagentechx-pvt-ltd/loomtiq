@@ -12,6 +12,9 @@
         "cwd": "tools/workspace-plugin"
       },
       "outputs": ["{projectRoot}/dist"]
+    },
+    "test": {
+      "inputs": ["...", "{workspaceRoot}/core/**/*", "{workspaceRoot}/platform/**/*"]
     }
   }
 }

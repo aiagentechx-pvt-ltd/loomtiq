@@ -7,6 +7,7 @@ import {
   lockStockToChangeStatus,
   lockStockToShip,
   readItemsKeptInUnits,
+  readItemsTrackedByLot,
   readStockKeyPlaces,
   receiveStockCommand,
   shipCommand,
@@ -23,13 +24,14 @@ import { ShippingRefusal } from '@loomtiq/shipping';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { apparelEditionAt } from './edited-pack-support';
+import { DEFAULT_EDITION } from './edition';
 import {
-  DEFAULT_APPAREL_PACK_ROOT,
   loadAllocationPolicy,
-  loadApparelStockStates,
+  loadStockStates,
   loadPackageWeightRules,
   loadStockCountRules,
-  loadApparelPackageTypes,
+  loadPackageTypes,
   loadPlaceZones,
   loadTrackingDefinitions,
 } from './pack-source';
@@ -130,10 +132,10 @@ describe('HOST-1 module ports', () => {
 
   it('HOST-1 TC4 pack source returns resolved labels and rules that pass the schema', () => {
     const raw = JSON.parse(
-      readFileSync(join(DEFAULT_APPAREL_PACK_ROOT, 'inventory', 'stock-states.json'), 'utf8'),
+      readFileSync(join(DEFAULT_EDITION.industry.root, 'inventory', 'stock-states.json'), 'utf8'),
     ) as unknown;
     const pack = stockStatesPackSchema.parse(raw);
-    const resolved = loadApparelStockStates();
+    const resolved = loadStockStates();
     expect(resolved.rules).toEqual(pack.rules);
     expect(resolved.labels.map((label) => label.key)).toEqual(
       pack.labels.map((label) => label.key),
@@ -233,6 +235,10 @@ describe('#111 purchasing package types', () => {
     expect(purchasing.itemsKeptInUnits).toBe(readItemsKeptInUnits);
   });
 
+  it('#1407 TC1 the host tells purchasing which items are tracked by lot through inventory', () => {
+    expect(purchasing.itemsTrackedByLot).toBe(readItemsTrackedByLot);
+  });
+
   it('#968 TC1 the host tells inventory how many decimals a unit may have at a branch', () => {
     const { inventory } = buildModulePorts({
       db: {} as never,
@@ -317,9 +323,9 @@ describe('#111 purchasing package types', () => {
       }
       return type;
     });
-    const packageTypes = loadApparelPackageTypes(
+    const packageTypes = loadPackageTypes(
       { attributes: trackingDefinitions.attributes, handlingUnitTypes },
-      DEFAULT_APPAREL_PACK_ROOT,
+      DEFAULT_EDITION.industry.root,
     );
     expect(
       packageTypes.find((type) => type.typeKey === 'roll')?.attributes.map((a) => a.code),
@@ -388,7 +394,7 @@ describe('MRI-T19 allocation policy', () => {
   function apparelPackWithAllocationFile(text: string | undefined): string {
     const packRoot = mkdtempSync(join(tmpdir(), 'allocation-pack-'));
     packRoots.push(packRoot);
-    cpSync(DEFAULT_APPAREL_PACK_ROOT, packRoot, { recursive: true });
+    cpSync(DEFAULT_EDITION.industry.root, packRoot, { recursive: true });
     const filePath = join(packRoot, 'inventory', 'allocation-policy.json');
     if (text === undefined) {
       rmSync(filePath);
@@ -409,8 +415,8 @@ describe('MRI-T19 allocation policy', () => {
   });
 
   it('MRI-T19 TC2 a pack without the file gives inventory no policy port', () => {
-    const apparelPackRoot = apparelPackWithAllocationFile(undefined);
-    const ports = buildModulePorts({ db: {} as never, resolver: noOneResolves, apparelPackRoot });
+    const edition = apparelEditionAt(apparelPackWithAllocationFile(undefined));
+    const ports = buildModulePorts({ db: {} as never, resolver: noOneResolves, edition });
     expect(ports.inventory.allocationPolicy).toBeUndefined();
   });
 
@@ -437,7 +443,7 @@ describe('CNT-T13 stock count rules', () => {
   function apparelPackWithStockCountFile(text: string | undefined): string {
     const packRoot = mkdtempSync(join(tmpdir(), 'stock-count-pack-'));
     packRoots.push(packRoot);
-    cpSync(DEFAULT_APPAREL_PACK_ROOT, packRoot, { recursive: true });
+    cpSync(DEFAULT_EDITION.industry.root, packRoot, { recursive: true });
     const filePath = join(packRoot, 'inventory', 'stock-count.json');
     if (text === undefined) {
       rmSync(filePath);
@@ -455,8 +461,8 @@ describe('CNT-T13 stock count rules', () => {
   });
 
   it('CNT-T13 TC4 a pack without the file gives inventory no stock count rules port', () => {
-    const apparelPackRoot = apparelPackWithStockCountFile(undefined);
-    const ports = buildModulePorts({ db: {} as never, resolver: noOneResolves, apparelPackRoot });
+    const edition = apparelEditionAt(apparelPackWithStockCountFile(undefined));
+    const ports = buildModulePorts({ db: {} as never, resolver: noOneResolves, edition });
     expect(ports.inventory.stockCountRules).toBeUndefined();
   });
 
@@ -484,12 +490,12 @@ describe('#931 place zones', () => {
   it('#931 TC5 a pack without the file gives inventory no zones port', () => {
     const packRoot = mkdtempSync(join(tmpdir(), 'place-zones-pack-'));
     try {
-      cpSync(DEFAULT_APPAREL_PACK_ROOT, packRoot, { recursive: true });
+      cpSync(DEFAULT_EDITION.industry.root, packRoot, { recursive: true });
       rmSync(join(packRoot, 'inventory', 'place-zones.json'));
       const ports = buildModulePorts({
         db: {} as never,
         resolver: noOneResolves,
-        apparelPackRoot: packRoot,
+        edition: apparelEditionAt(packRoot),
       });
       expect(ports.inventory.placeZones).toBeUndefined();
     } finally {
@@ -509,7 +515,7 @@ describe('RCV-T18 package weight rules', () => {
   function apparelPackWithWeightFile(text: string | undefined): string {
     const packRoot = mkdtempSync(join(tmpdir(), 'package-weight-pack-'));
     packRoots.push(packRoot);
-    cpSync(DEFAULT_APPAREL_PACK_ROOT, packRoot, { recursive: true });
+    cpSync(DEFAULT_EDITION.industry.root, packRoot, { recursive: true });
     const filePath = join(packRoot, 'purchasing', 'package-weight.json');
     if (text === undefined) {
       rmSync(filePath);
@@ -535,8 +541,8 @@ describe('RCV-T18 package weight rules', () => {
   });
 
   it('RCV-T18 TC2 a pack without the file gives purchasing no weight rules port', () => {
-    const apparelPackRoot = apparelPackWithWeightFile(undefined);
-    const ports = buildModulePorts({ db: {} as never, resolver: noOneResolves, apparelPackRoot });
+    const edition = apparelEditionAt(apparelPackWithWeightFile(undefined));
+    const ports = buildModulePorts({ db: {} as never, resolver: noOneResolves, edition });
     expect(ports.purchasing.packageWeightRules).toBeUndefined();
   });
 
