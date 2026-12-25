@@ -12,7 +12,7 @@ const recipeView = {
   moduleLabel: MODULE_LABEL,
 } as const satisfies PermissionDefinition;
 
-const recipeSave = {
+export const recipeSave = {
   module: 'production',
   menu: 'recipe',
   action: 'save',

@@ -6,7 +6,7 @@ Other modules import only `index.ts` (`@loomtiq/production`).
 
 Migrations live in `infra/migrations` and are applied by the platform migration runner. See `platform/db/README.md`.
 
-Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The module has its permissions and the tables of recipes and orders so far; the commands and screens come in later tasks.
+Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The module has its permissions and the tables of recipes and orders so far, and saves recipe versions; the other commands and the screens come in later tasks.
 
 ## Glossary
 
@@ -46,7 +46,18 @@ Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The modu
 | `production_order_dispensing`   | Append-only: what was consumed against a line, by which movement, and every reversal of it                             |
 | `production_order_deviation`    | Append-only: each new limit accepted for a line, with its reason. The one with the highest id of each side is in force |
 
-Recipes belong to the tenant, orders to a branch. A draft's lines and outputs may be rewritten, so the recipe tables are not append-only: the recipe repository will refuse a change to a published or retired version (#1495), and the order repository one to a released order's lines and outputs, except the finish of a line (#1500). The database does not.
+Recipes belong to the tenant, orders to a branch. A draft's lines and outputs may be rewritten, so the recipe tables are not append-only: the recipe repository refuses a change to a published or retired version, and the order repository will refuse one to a released order's lines and outputs, except the finish of a line (#1500). The database does not.
+
+## Saving a recipe version
+
+`POST /v1/production/recipe-versions` saves a draft.
+
+- A new recipe is for one item, or one variant of it, and there is only one for each.
+- For an existing recipe, a save that names no draft starts the next version. The author may write their own draft over, at the version they read. Naming somebody else's draft starts a new version and leaves theirs.
+- A published or retired version is never written over.
+- Every item and variant must exist and be active, the main output is the item and variant of the recipe, and the lines must fit the basis (`domain/recipe-basis.ts`).
+
+The host gives the module its lookups (`application/ports.ts`), because production does not import master data. Both answer inactive records too.
 
 ## Scaling and rounding
 
@@ -87,4 +98,5 @@ The stock postings inside these commands also need inventory's own keys.
 | Symptom                                                 | Likely cause                                                                        |
 | ------------------------------------------------------- | ----------------------------------------------------------------------------------- |
 | `module-boundary.spec.ts` lists a file under TC3 or TC4 | The file imports below another module's `index.ts`, or inventory imports production |
+| A request answers `port_not_wired`                      | The host did not pass the port it names to `ProductionModule.register`              |
 | `module-boundary.spec.ts` lists a file under TC5        | The file uses an industry word; the list is `industryWords` in that spec            |
