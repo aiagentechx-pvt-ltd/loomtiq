@@ -1,10 +1,12 @@
 import { Controller, Get, Inject, Query, Req, UseFilters } from '@nestjs/common';
 import { permissionKey, RequirePermission } from '@loomtiq/auth';
 import { inventoryMeasurePaths, stockHealthPaths } from '@loomtiq/contracts';
+import { readCountAccuracy } from '../application/read-count-accuracy';
 import { readCountMeasures } from '../application/read-count-measures';
 import { readIdleStock } from '../application/read-idle-stock';
 import { readStockAge } from '../application/read-stock-age';
 import { readStockMeasures } from '../application/read-stock-measures';
+import { readZoneFill } from '../application/read-zone-fill';
 import { stockCountView, stockView } from '../domain/permissions';
 import type { InventoryDeps } from './deps';
 import { businessDateOf, readerOf, readPortsOf } from './read-session';
@@ -69,6 +71,25 @@ export class MeasuresController {
         businessDate,
         query,
       }),
+    };
+  }
+
+  @Get(routeOf(stockHealthPaths.zoneFill))
+  @RequirePermission(permissionKey(stockView))
+  async zoneFill(@Req() request: InventoryRequest) {
+    const principal = signedInWithBranch(request);
+    const reader = readerOf(principal, this.deps);
+    return { ['data']: await readZoneFill(reader, this.deps.ports, principal.branchId) };
+  }
+
+  @Get(routeOf(stockHealthPaths.countAccuracy))
+  @RequirePermission(permissionKey(stockCountView))
+  async countAccuracy(@Req() request: InventoryRequest) {
+    const principal = signedInWithBranch(request);
+    const businessDate = await businessDateOf(principal, this.deps);
+    const { branchId } = principal;
+    return {
+      ['data']: await readCountAccuracy(readerOf(principal, this.deps), { branchId, businessDate }),
     };
   }
 }
