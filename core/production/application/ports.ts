@@ -1,6 +1,8 @@
 import type {
   CancelMaterialRequestCommand,
   CancelMaterialRequestResult,
+  CreateInspectionRequestInput,
+  InspectionRequestResult,
   IssueAgainstRequestCommand,
   IssueAgainstRequestResult,
   IssueToProductionCommand,
@@ -107,6 +109,8 @@ export interface StockRecord {
   readonly expiresOn: string | null;
   /** The handling unit that holds it. Null for loose stock. */
   readonly handlingUnitId: string | null;
+  /** All that lies there, reserved or not, in the base unit of the item. */
+  readonly onHand: Quantity;
 }
 
 /** A handling unit of inventory, wherever it is. */
@@ -209,6 +213,15 @@ export interface ProductionPorts {
   readonly reportProduction?: (
     call: CrossModuleCall<ProductionReportCommand>,
   ) => Promise<ProductionResult>;
+  /** Which of these items must be inspected before their output may be used. */
+  readonly itemsToInspect?: (
+    tx: AppDatabase,
+    itemIds: readonly string[],
+  ) => Promise<ReadonlySet<string>>;
+  /** Quality's own request. It takes a number of the company. */
+  readonly createInspectionRequest?: (
+    call: CrossModuleCall<CreateInspectionRequestInput> & { readonly companyId: string },
+  ) => Promise<InspectionRequestResult>;
   /** From a production place back to the store. */
   readonly returnFromProduction?: (
     call: CrossModuleCall<ReturnFromProductionCommand>,

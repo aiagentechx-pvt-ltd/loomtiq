@@ -122,10 +122,11 @@ const copyItems = () =>
     }
   });
 
-/** Runs a command of inventory as the planner, with every right. */
-export async function runInInventory<Input, Result>(
+/** Runs a command of another module as the planner, with every right of inventory and these. */
+export async function runAsPlanner<Input, Result>(
   command: CommandDefinition<Input, Result>,
   body: object,
+  moreKeys: readonly string[],
 ): Promise<Result> {
   const { tenantId, id: userId, assignment, email } = author();
   const auth = { tenantId, userId, assignment };
@@ -135,13 +136,19 @@ export async function runInInventory<Input, Result>(
     catalogue,
     resolver,
     auth,
-    granted: new Set(INVENTORY_KEYS),
+    granted: new Set([...INVENTORY_KEYS, ...moreKeys]),
     scope: await resolver.resolve(auth),
     actor: { type: 'user' as const, id: userId, label: email },
   };
   const written = await executeCommand(caller, command, { commandId: uuidv7(), ...body });
   return written.data;
 }
+
+/** Runs a command of inventory as the planner, with every right. */
+export const runInInventory = <Input, Result>(
+  command: CommandDefinition<Input, Result>,
+  body: object,
+) => runAsPlanner(command, body, []);
 
 /** A place of inventory at the active branch. */
 export async function createPlace(locationType: string, code: string): Promise<string> {
@@ -152,7 +159,7 @@ export async function createPlace(locationType: string, code: string): Promise<s
 }
 
 /** `prefix` numbers the documents `PO-00001` and on. */
-const seedSeries = (documentType: string, prefix: string) =>
+export const seedSeries = (documentType: string, prefix: string) =>
   asPlanner(async (tx) => {
     const companyId = await companyOfBranch(tx, branchOf(home()));
     const { tenantId, id: actorId } = author();
@@ -217,21 +224,24 @@ const readRequestHolds: Required<ProductionPorts>['readRequestHolds'] = async (_
 async function lookupStock(tx: AppDatabase, stockKeyIds: readonly string[]) {
   const lines = await describeStockLines(tx, readPorts, stockKeyIds);
   return new Map(
-    lines.map(({ stockKeyId, branchId, item, variant, location, status, lot, handlingUnit }) => {
-      const stock: StockRecord = {
-        id: stockKeyId,
-        branchId,
-        itemId: item.id,
-        variantId: variant?.id ?? null,
-        placeId: location.id,
-        status,
-        lotId: lot?.id ?? null,
-        lotCode: lot?.code ?? null,
-        expiresOn: null,
-        handlingUnitId: handlingUnit?.id ?? null,
-      };
-      return [stockKeyId, stock];
-    }),
+    lines.map(
+      ({ stockKeyId, branchId, item, variant, location, status, lot, handlingUnit, onHand }) => {
+        const stock: StockRecord = {
+          id: stockKeyId,
+          branchId,
+          itemId: item.id,
+          variantId: variant?.id ?? null,
+          placeId: location.id,
+          status,
+          lotId: lot?.id ?? null,
+          lotCode: lot?.code ?? null,
+          expiresOn: null,
+          handlingUnitId: handlingUnit?.id ?? null,
+          onHand,
+        };
+        return [stockKeyId, stock];
+      },
+    ),
   );
 }
 
@@ -306,6 +316,11 @@ export async function wiredToInventory({ hasOrderSeries = true } = {}): Promise<
       raiseMaterialRequest: ({ executeNested, branchId, command }) =>
         executeNested(raiseMaterialRequestCommand({ branchId, ports: inventoryPorts }), command),
       lookupStock,
+      // No item needs an inspection. `wiredToQuality` changes that.
+      itemsToInspect: async () => new Set(),
+      createInspectionRequest: async () => {
+        throw new Error('this fixture has no quality module');
+      },
       extraReasons: () => [{ code: 'reason_a', messageKey: 'pack.sample.reason_a' }],
       reportProduction: ({ executeNested, branchId, command }) =>
         executeNested(productionReportCommand({ branchId, ports: inventoryPorts }), command),

@@ -95,6 +95,25 @@ export class ProductionRefusal extends WriteError {
   }
 }
 
+/** A refusal of another module, shown at the field of this request that caused it. Its code and its words stay. */
+export class RefusalAtField extends WriteError {
+  constructor(
+    private readonly refused: WriteError,
+    field: string,
+  ) {
+    super(refused.code, refused.message, {
+      fields: (refused.fields ?? [refused]).map(({ message }) => ({ field, message })),
+      cause: refused,
+    });
+    this.name = 'RefusalAtField';
+  }
+
+  override toBody(): WriteFailureBody {
+    const { code, message } = this.refused.toBody();
+    return { ...super.toBody(), code, message };
+  }
+}
+
 /** A refusal that the contract has no code for: the field, and why. */
 export function refuseField(field: string, message: string): never {
   throw new WriteError(WriteErrorCode.invalid, writeErrorMessage(WriteErrorCode.invalid), {

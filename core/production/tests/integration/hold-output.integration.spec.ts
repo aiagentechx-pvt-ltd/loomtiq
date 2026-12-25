@@ -1,0 +1,231 @@
+import { uuidv7 } from '@loomtiq/db';
+import { floor, kilograms } from './floor-command-fixture';
+import { TODAY } from './inventory-fixture';
+import { planner, publish, saveDraft, storedOrders } from './order-command-fixture';
+import {
+  byPercentage,
+  colleague,
+  items,
+  orders,
+  refusalOf,
+  requestBy,
+  variants,
+} from './recipe-command-fixture';
+import { decide, inspectionRequests, REQUEST_KEY, wiredToQuality } from './quality-fixture';
+import { database } from './recipe-fixture';
+import { stockAt, trackByLot } from './stock-fixture';
+
+const REPORTER_KEYS = ['production.output.save', 'inventory.production.save'];
+
+let wired: Awaited<ReturnType<typeof wiredToQuality>>;
+let orderId: string;
+
+const made = (change: object = {}) => ({
+  kind: 'made',
+  itemId: items.made.id,
+  quantity: kilograms('500'),
+  toLocationId: wired.qualityId,
+  lotCode: 'LOT_A',
+  ...change,
+});
+
+/** Output that nobody inspects. */
+const coProduct = () => ({
+  ...made({ itemId: items.binder.id, quantity: kilograms('12'), lotCode: null }),
+  toLocationId: wired.storeId,
+});
+
+const drum = (code: string, value: string, change: object = {}) =>
+  made({ quantity: kilograms(value), handlingUnit: { code, typeKey: 'type_drum' }, ...change });
+
+const reportOf = (...lines: readonly object[]) => ({
+  commandId: uuidv7(),
+  businessDate: TODAY,
+  orderId,
+  lines,
+});
+
+const report = (body: object, keys: readonly string[] = [...REPORTER_KEYS, REQUEST_KEY]) =>
+  floor(wired.ports).reportOutput(requestBy(colleague(), keys), body);
+
+/** What lies at a place: the lot, the quantity, and the status with its reason. */
+const heldAt = async (placeId: string) =>
+  (await stockAt(placeId))
+    .map(({ lot, onHand, status, statusReason }) =>
+      [lot?.code ?? '-', onHand.value, status, statusReason ?? '-'].join(' '),
+    )
+    .sort();
+
+async function expectNothingPosted() {
+  expect(await heldAt(wired.qualityId)).toEqual([]);
+  expect(await heldAt(wired.storeId)).toEqual([]);
+  expect(await inspectionRequests()).toEqual([]);
+  expect(await storedOrders()).toMatchObject([{ status: 'released', version: 2 }]);
+}
+
+/** Releases an order that makes the inspected item, or its variant, and a co-product nobody inspects. */
+async function releaseOrder(variantId: string | null = null) {
+  const main = { ...byPercentage.outputs[0], variantId };
+  const expected = { kind: 'share', percent: '0.5' };
+  const { recipeVersionId } = await publish({
+    recipe: { kind: 'new', outputItemId: items.made.id, outputVariantId: variantId },
+    outputs: [main, { role: 'co_product', itemId: items.binder.id, expected }],
+  });
+  const draft = await saveDraft(wired, { recipeVersionId, variantId });
+  const { data: released } = await orders(wired.ports).release(planner(), draft);
+  orderId = released.orderId;
+}
+
+beforeEach(async () => {
+  await database.reset();
+  wired = await wiredToQuality([items.made.id]);
+});
+
+describe('holding the output of an order for its inspection', () => {
+  beforeEach(async () => {
+    await trackByLot(items.made.id);
+    await releaseOrder();
+  });
+
+  it('#1510 TC1 posts it on hold in a quality place, with a request for its lot', async () => {
+    const { data: reported } = await report(reportOf(made()));
+    expect(await heldAt(wired.qualityId)).toEqual(['LOT_A 500 quality_hold awaiting_qc']);
+    const [stock] = await stockAt(wired.qualityId);
+    const requests = await inspectionRequests();
+    expect(requests).toMatchObject([
+      {
+        id: reported.inspectionRequestIds[0],
+        state: 'ready',
+        source: 'production_output',
+        sourceModule: 'production',
+        sourceType: 'production_order',
+        sourceId: orderId,
+        itemId: items.made.id,
+        variantId: null,
+        stockKeyId: stock?.stockKeyId,
+        lotCode: 'LOT_A',
+        lotValue: '500',
+        lotUnit: 'KGM',
+      },
+    ]);
+    expect(reported.inspectionRequestIds).toHaveLength(1);
+  });
+
+  it('#1510 TC1 refuses a place that is not a quality place, with nothing posted', async () => {
+    const body = reportOf(coProduct(), made({ toLocationId: wired.storeId }));
+    expect(await refusalOf(report(body))).toMatchObject({
+      fields: [{ field: 'lines.1.toLocationId' }],
+    });
+    await expectNothingPosted();
+  });
+
+  it('#1510 TC1 lets quality release all of it', async () => {
+    const { data: reported } = await report(reportOf(made(), made()));
+    const [requestId = ''] = reported.inspectionRequestIds;
+    await decide(requestId, 'release');
+    expect(await heldAt(wired.qualityId)).toEqual(['LOT_A 1000 available -']);
+  });
+
+  it('#1510 TC2 opens no request for output that needs no inspection', async () => {
+    const { data: reported } = await report(reportOf(coProduct()), REPORTER_KEYS);
+    expect(reported.inspectionRequestIds).toEqual([]);
+    expect(await heldAt(wired.storeId)).toEqual(['- 12 available -']);
+    expect(await inspectionRequests()).toEqual([]);
+  });
+
+  it('#1510 TC3 opens a new request for the whole lot after quality asked to adjust it', async () => {
+    const { data: first } = await report(reportOf(made()));
+    const [firstId = ''] = first.inspectionRequestIds;
+    await decide(firstId, 'adjust');
+    const { data: second } = await report(reportOf(made({ quantity: kilograms('20') })));
+    expect(await inspectionRequests()).toMatchObject([
+      { id: firstId, state: 'decided', lotValue: '500' },
+      { id: second.inspectionRequestIds[0], state: 'ready', lotValue: '520' },
+    ]);
+  });
+
+  it('#1510 TC4 opens one request when the same report is sent again', async () => {
+    const body = reportOf(made());
+    const first = await report(body);
+    expect(await report(body)).toEqual(first);
+    expect(await inspectionRequests()).toHaveLength(1);
+    expect(wired.opened).toHaveLength(1);
+  });
+
+  it('#1510 TC6 refuses a second part of a lot while its request is open, with the number of the request', async () => {
+    await report(reportOf(made()));
+    const body = reportOf(coProduct(), made({ quantity: kilograms('20') }));
+    expect(await refusalOf(report(body))).toMatchObject({
+      code: 'stock_key_under_inspection',
+      fields: [{ field: 'lines.1', message: expect.stringContaining('INSP-00001') }],
+    });
+    expect(await heldAt(wired.qualityId)).toEqual(['LOT_A 500 quality_hold awaiting_qc']);
+    expect(await heldAt(wired.storeId)).toEqual([]);
+    expect(await inspectionRequests()).toHaveLength(1);
+  });
+
+  it('#1510 TC6 takes a second part of the lot at another quality place', async () => {
+    await report(reportOf(made()));
+    await report(reportOf(made({ toLocationId: wired.otherQualityId })));
+    expect(await inspectionRequests()).toMatchObject([{ lotValue: '500' }, { lotValue: '500' }]);
+  });
+
+  it('#1510 needs the right to request an inspection', async () => {
+    await expect(report(reportOf(made()), REPORTER_KEYS)).rejects.toThrow(REQUEST_KEY);
+    await expectNothingPosted();
+  });
+});
+
+describe('holding output in handling units', () => {
+  beforeEach(async () => {
+    await trackByLot(items.made.id, { inDrums: true });
+    await releaseOrder();
+  });
+
+  it('#1510 TC1 opens one request for each lot, with its handling units', async () => {
+    const { data: reported } = await report(
+      reportOf(
+        drum('DRUM-1', '200'),
+        drum('DRUM-2', '50', { lotCode: 'LOT_B' }),
+        drum('DRUM-3', '180.5', { toLocationId: wired.otherQualityId }),
+      ),
+    );
+    expect(reported.inspectionRequestIds).toHaveLength(2);
+    expect(await inspectionRequests()).toMatchObject([
+      { lotCode: 'LOT_A', lotValue: '380.5', stockKeyId: null },
+      { lotCode: 'LOT_B', lotValue: '50', stockKeyId: null },
+    ]);
+    expect(wired.opened[0]?.stockKeys).toMatchObject([
+      { handlingUnitCode: 'DRUM-1', quantity: kilograms('200') },
+      { handlingUnitCode: 'DRUM-3', quantity: kilograms('180.5') },
+    ]);
+  });
+
+  it('#1510 TC1 lets quality release every handling unit of the lot', async () => {
+    const { data: reported } = await report(reportOf(drum('DRUM-1', '200'), drum('DRUM-2', '180')));
+    const [requestId = ''] = reported.inspectionRequestIds;
+    await decide(requestId, 'release');
+    expect(await heldAt(wired.qualityId)).toEqual([
+      'LOT_A 180 available -',
+      'LOT_A 200 available -',
+    ]);
+  });
+});
+
+describe('holding output of an item without lots', () => {
+  it('#1510 TC1 names the order and the output in place of the lot', async () => {
+    await releaseOrder();
+    await report(reportOf(made({ lotCode: null })));
+    expect(await inspectionRequests()).toMatchObject([{ lotCode: 'PO-00001-1' }]);
+  });
+});
+
+describe('holding output of a variant', () => {
+  it('#1510 TC5 asks for the inspection of the variant', async () => {
+    await trackByLot(items.made.id);
+    const variantId = variants.ofMade.id;
+    await releaseOrder(variantId);
+    await report(reportOf(made({ variantId })));
+    expect(await inspectionRequests()).toMatchObject([{ itemId: items.made.id, variantId }]);
+  });
+});
