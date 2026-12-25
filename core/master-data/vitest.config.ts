@@ -7,7 +7,7 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'node',
-    include: ['tests/**/*.spec.ts'],
+    include: ['tests/**/*.spec.ts', 'ui/**/*.spec.ts'],
     exclude: ['tests/integration/**', 'dist/**', 'node_modules/**'],
   },
 });
