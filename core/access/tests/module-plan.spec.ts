@@ -1,18 +1,37 @@
 import { PermissionCatalogue, permissionKey } from '@loomtiq/auth';
 import { permissions as masterDataPermissions } from '@loomtiq/master-data';
+import { permissions as productionPermissions } from '@loomtiq/production';
 import { permissions as workforcePermissions } from '@loomtiq/workforce';
 import { permissions } from '../domain/permissions';
 import {
   CORE_FEATURE,
   OPERATIONS_FEATURE,
+  PRODUCTION_FEATURE,
   ModuleNotInPlanError,
   catalogueModules,
   featureForModule,
   isModuleExempt,
+  isModuleMapped,
   moduleAllowed,
   moduleOfKey,
 } from '../application/module-plan';
 import { toMenu, type AccessPrincipal } from '../application/principal';
+
+/** A person who holds every key in `permissions`, in a tenant whose plan has `features`. */
+const principalWith = (features: string[], permissions: Set<string>): AccessPrincipal => ({
+  tenantId: 't',
+  userId: 'u',
+  loginId: 'EMP-1',
+  displayName: 'Ada',
+  auth: null,
+  scope: null,
+  permissions,
+  branches: [],
+  activeBranchId: null,
+  accessExpiresAt: null,
+  features: new Set(features),
+  party: null,
+});
 
 describe('which plan feature covers each module', () => {
   const catalogue = new PermissionCatalogue();
@@ -60,23 +79,35 @@ describe('which plan feature covers each module', () => {
 
   it('leaves a module outside the plan out of the menu', () => {
     const granted = new Set(catalogue.grantable().map(permissionKey));
-    const principal = (features: string[]): AccessPrincipal => ({
-      tenantId: 't',
-      userId: 'u',
-      loginId: 'EMP-1',
-      displayName: 'Ada',
-      auth: null,
-      scope: null,
-      permissions: granted,
-      branches: [],
-      activeBranchId: null,
-      accessExpiresAt: null,
-      features: new Set(features),
-      party: null,
-    });
     const modulesOf = (features: string[]) =>
-      new Set(toMenu(principal(features), catalogue).menus.map((item) => item.module));
-    expect(modulesOf([CORE_FEATURE])).toEqual(new Set(['access', 'audit', 'workforce', 'master-data']));
+      new Set(toMenu(principalWith(features, granted), catalogue).menus.map((item) => item.module));
+    expect(modulesOf([CORE_FEATURE])).toEqual(
+      new Set(['access', 'audit', 'workforce', 'master-data']),
+    );
     expect(modulesOf([OPERATIONS_FEATURE])).toEqual(new Set(['access']));
+  });
+});
+
+describe('the plan feature of production', () => {
+  const catalogue = new PermissionCatalogue();
+  catalogue.register(productionPermissions);
+  const productionKeys = catalogue.grantable().map(permissionKey);
+  const shownKeys = (features: string[]) =>
+    toMenu(principalWith(features, new Set(productionKeys)), catalogue)
+      .menus.flatMap((menu) => menu.actions.map((action) => `production.${menu.menu}.${action}`))
+      .sort();
+
+  it('#1485 TC1 and TC5 maps production to a feature of its own, on purpose', () => {
+    expect(featureForModule('production')).toBe(PRODUCTION_FEATURE);
+    expect(PRODUCTION_FEATURE).not.toBe(OPERATIONS_FEATURE);
+    expect(isModuleMapped('production')).toBe(true);
+  });
+
+  it('#1485 TC2 hides every production key without the feature', () => {
+    expect(shownKeys([CORE_FEATURE, OPERATIONS_FEATURE])).toEqual([]);
+  });
+
+  it('#1485 TC3 shows every production key with the feature', () => {
+    expect(shownKeys([PRODUCTION_FEATURE])).toEqual([...productionKeys].sort());
   });
 });
