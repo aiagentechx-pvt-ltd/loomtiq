@@ -220,12 +220,20 @@ describe('pack check', () => {
     assertProblem(['master-data/item-classes.json', '"attr_b"']);
   });
 
-  it('#1454 TC5 reports only the attribute file when that file is not valid', () => {
+  it('#1454 TC5 does not report the classes when the attribute file is not valid', () => {
     freshMasterDataPack({
       'master-data/attribute-definitions.json': { attributes: [{ ...itemAttribute, code: 'Bad' }] },
       'master-data/item-classes.json': itemClasses,
     });
-    assert.ok(problems().every((problem) => !problem.includes('requires')));
+    assert.ok(problems().every((problem) => !problem.includes('item-classes.json')));
     assertProblem(['master-data/attribute-definitions.json', 'attributes.0.code']);
+  });
+
+  it('#1454 TC6 accepts every pack in the repository', () => {
+    const realRepoRoot = join(import.meta.dirname, '../..');
+    assert.deepEqual(
+      checkPacks({ packsRoot: join(realRepoRoot, 'packs'), ...packRules, repoRoot: realRepoRoot }),
+      [],
+    );
   });
 });

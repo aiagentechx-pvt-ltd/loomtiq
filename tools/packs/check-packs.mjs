@@ -1,6 +1,7 @@
 /**
  * Fails if a pack is not valid (ADR-0024): `pack.json`, every `<module>/<topic>.json` against the
- * schema its core module exports, and every message key against the pack's `i18n/en.json`.
+ * schema its core module exports, every message key against the pack's `i18n/en.json`, every
+ * attribute an item class requires, and that no attribute code is defined by two modules.
  *
  * Usage: node tools/packs/check-packs.mjs
  */
@@ -110,6 +111,8 @@ function checkTopicFile({ path, moduleName, topicName, topics, repoRoot, problem
 function checkItemClasses({ packFolder, contentByTopic, checkMasterDataPack, repoRoot, problems }) {
   const itemClasses = contentByTopic.get(itemClassesTopic);
   const attributesPath = join(packFolder, `${itemAttributesTopic}.json`);
+  // A file with a fault is already reported; without this, every class that needs it would be too.
+  // A missing file is not skipped: then the pack defines no attribute at all.
   const attributesHaveProblems =
     existsSync(attributesPath) && !contentByTopic.has(itemAttributesTopic);
   if (itemClasses === undefined || attributesHaveProblems) {
@@ -146,7 +149,7 @@ function checkMessageKeys({ packFolder, repoRoot, problems, usedKeys }) {
   }
   const content = readJson(cataloguePath, problems, repoRoot);
   if (content === undefined) {
-    return undefined;
+    return;
   }
   const parsed = catalogueSchema.safeParse(content);
   if (!parsed.success) {
@@ -238,8 +241,9 @@ export function checkPacks({
 }
 
 /**
- * Loads each core module's topic list, and master data's class check, through Vite, the way its own tests load it, so the check
- * reads the same TypeScript source and path aliases and needs no build.
+ * Loads each core module's topic list, and master data's class check, through Vite, the way the
+ * modules' own tests load them, so the check reads the same TypeScript source and path aliases and
+ * needs no build.
  */
 export async function loadPackRules() {
   const server = await createServer({
