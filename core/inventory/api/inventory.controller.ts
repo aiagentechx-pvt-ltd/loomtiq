@@ -45,7 +45,7 @@ import {
   trackingPolicySave,
 } from '../domain/permissions';
 import type { InventoryDeps } from './deps';
-import { businessDateOf } from './read-session';
+import { businessDateOf, readPortsOf } from './read-session';
 import { routeOf, signedInWithBranch, type InventoryRequest } from './request';
 import { INVENTORY_DEPS } from './tokens';
 import { writeCaller, writePorts } from './write-session';
@@ -269,8 +269,7 @@ function reader(request: InventoryRequest, deps: InventoryDeps): InventoryReader
 
 function readPorts(deps: InventoryDeps): InventoryReadPorts {
   return {
-    unitCodes: deps.ports.unitCodes,
-    stockStates: deps.ports.stockStates,
+    ...readPortsOf(deps),
     ...(deps.ports.placeZones && { placeZones: deps.ports.placeZones }),
     ...(deps.ports.placeZoneLabels && { placeZoneLabels: deps.ports.placeZoneLabels }),
   };

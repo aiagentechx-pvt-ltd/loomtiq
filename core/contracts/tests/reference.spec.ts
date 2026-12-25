@@ -1,4 +1,4 @@
-import { UNITS } from '@loomtiq/quantity';
+import { UNITS, type UnitDimension } from '@loomtiq/quantity';
 import {
   conversionFactor,
   createGlobalValueSchema,
@@ -110,10 +110,9 @@ describe('reference contracts', () => {
     expect(unitOptionSchema.safeParse(kilowattHour).success).toBe(true);
   });
 
-  it('#103 TC3 every dimension in the unit table is a contract dimension', () => {
+  it('#103 TC3 #143 TC6 the contract and the unit table have the same dimensions', () => {
     const tableDimensions = new Set(Object.values(UNITS).map((unit) => unit.dimension));
-    for (const dimension of tableDimensions) {
-      expect(unitDimensions, dimension).toContain(dimension);
-    }
+    expect([...tableDimensions].sort()).toEqual([...unitDimensions].sort());
+    expectTypeOf<(typeof unitDimensions)[number]>().toEqualTypeOf<UnitDimension>();
   });
 });

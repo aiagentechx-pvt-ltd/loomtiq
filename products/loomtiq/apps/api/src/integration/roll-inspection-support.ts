@@ -33,6 +33,8 @@ interface InspectionRun {
   lotResult: { verdict: string; unitsInspected: number; measures: Measure[] } | null;
 }
 
+type RequestToInspect = Pick<WorklistRow, 'requestId' | 'version'>;
+
 type InspectionHost = Pick<ReturnType<typeof useInspectionHost>, 'step'>;
 
 function startSteps({ step }: InspectionHost) {
@@ -69,7 +71,7 @@ function startSteps({ step }: InspectionHost) {
   }
 
   /** The inspector starts the default standard on the request. */
-  async function startInspection(shift: InspectionShift, held: WorklistRow): Promise<void> {
+  async function startInspection(shift: InspectionShift, held: RequestToInspect): Promise<void> {
     const setup = await inspectorRead<{ standards: { code: string; isDefault: boolean }[] }>(
       shift,
       '/v1/quality/inspection-setup',
@@ -126,7 +128,7 @@ export function rollInspectionSteps(host: InspectionHost) {
   /** Finishes each roll of a started inspection with its defects, then the lot. */
   async function inspectStarted(
     shift: InspectionShift,
-    held: WorklistRow,
+    held: RequestToInspect,
     defectsOfRoll: readonly (readonly string[])[],
   ): Promise<InspectionRun> {
     const started = await readRun(shift, held.requestId);
@@ -144,7 +146,7 @@ export function rollInspectionSteps(host: InspectionHost) {
 
   async function inspectLot(
     shift: InspectionShift,
-    held: WorklistRow,
+    held: RequestToInspect,
     defectsOfRoll: readonly (readonly string[])[],
   ): Promise<InspectionRun> {
     await startInspection(shift, held);
