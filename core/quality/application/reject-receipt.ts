@@ -35,6 +35,7 @@ import {
 } from '../infra/receipt-result-repository';
 import { DecisionRefusal } from './decision-refusal';
 import { auditedDecision, heldStock, type HeldStock } from './disposition-support';
+import { recordMeasuredValues } from './measured-attributes';
 import type { QualityPorts } from './ports';
 import { refuseUncoveredStock } from './uncovered-stock';
 
@@ -53,7 +54,11 @@ export interface RejectReceiptFactoryInput {
   readonly businessDate?: string;
   readonly ports: Pick<
     QualityPorts,
-    'changeStockStatus' | 'findUncoveredStock' | 'lockStockToReject'
+    | 'changeStockStatus'
+    | 'findUncoveredStock'
+    | 'lockStockToReject'
+    | 'standards'
+    | 'recordMeasuredAttributes'
   >;
 }
 
@@ -92,12 +97,12 @@ function statusLinesOf(planned: readonly HeldStock[]): ChangeStatusCommand['line
 }
 
 function statusChangeBody(
-  command: { commandId: string; requestId: string },
+  commandId: string,
   planned: readonly HeldStock[],
   context: { dispositionId: string; businessDate: string },
 ): ChangeStatusCommand {
   return {
-    commandId: deriveCommandId(command.commandId, command.requestId),
+    commandId,
     businessDate: context.businessDate,
     reasonCode: REJECT_REASON_CODE,
     dispositionId: context.dispositionId,
@@ -105,7 +110,10 @@ function statusChangeBody(
   };
 }
 
-/** Moves every held stock key through inventory. Null when the request holds no stock key. */
+/**
+ * Moves every held stock key through inventory, then hands on what was measured on them. Null when
+ * the request holds no stock key.
+ */
 async function postStock(
   session: CommandSession<RejectReceiptInput>,
   factory: RejectReceiptFactoryInput,
@@ -115,15 +123,22 @@ async function postStock(
   if (planned.length === 0) {
     return null;
   }
-  const businessDate = factory.businessDate ?? session.stamp.at.toISOString().slice(0, 10);
-  const result = await factory.ports.changeStockStatus({
-    executeNested: session.executeNested,
-    branchId: factory.branchId,
-    command: statusChangeBody({ commandId: session.input.commandId, requestId }, planned, {
-      dispositionId,
-      businessDate,
-    }),
+  const { tx, executeNested, stamp } = session;
+  const { branchId, ports } = factory;
+  // Derived per request: two requests of a receipt can hold the same stock key, and their measured
+  // values would otherwise share one command id.
+  const commandId = deriveCommandId(session.input.commandId, requestId);
+  const businessDate = factory.businessDate ?? stamp.at.toISOString().slice(0, 10);
+  const result = await ports.changeStockStatus({
+    executeNested,
+    branchId,
+    command: statusChangeBody(commandId, planned, { dispositionId, businessDate }),
   });
+  await recordMeasuredValues(
+    { tx, executeNested, input: { commandId, requestId } },
+    branchId,
+    ports,
+  );
   return movementResultSchema.parse(result).movementId;
 }
 
