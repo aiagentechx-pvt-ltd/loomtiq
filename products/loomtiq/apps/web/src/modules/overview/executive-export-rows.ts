@@ -14,6 +14,7 @@ import {
   sameDayShare,
   type ComparedFigure,
 } from './compared-figures';
+import { DOCK_TO_STOCK_TARGET_HOURS } from './dock-to-stock-target';
 import type { ExportRow } from './executive-export';
 import { tenthsOfHours, tenthsOfPercent, tenthsText } from './measure-text';
 import type { Translate } from './measure-tile';
@@ -40,16 +41,21 @@ export function dockToStockRows(t: Translate, measures: ReceivingMeasures): Expo
     dockToStockHours(measures),
     t('overview.executive.export.hours'),
   );
+  const target = {
+    measure: t('overview.executive.export.dockToStockTarget'),
+    value: DOCK_TO_STOCK_TARGET_HOURS,
+    unit: t('overview.executive.export.hours'),
+  };
   const { waitingCount } = measures.dockToStock.current;
   if (waitingCount === 0) {
-    return [median];
+    return [median, target];
   }
   const waiting = {
     measure: t('overview.executive.export.waiting'),
     value: String(waitingCount),
     unit: t('overview.executive.export.receipts'),
   };
-  return [median, waiting];
+  return [median, target, waiting];
 }
 
 export function sameDayRows(t: Translate, measures: ReceivingMeasures): ExportRow[] {

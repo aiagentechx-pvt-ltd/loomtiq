@@ -16,9 +16,10 @@ import {
 import { receivingSample } from './receiving-sample';
 
 describe('executive export rows', () => {
-  it('#1285 TC1 gives the dock-to-stock hours of both periods, and the receipts that wait', () => {
+  it('#1285 TC1 #1382 TC2 gives the dock-to-stock hours of both periods, the target, and the receipts that wait', () => {
     expect(dockToStockRows(translate, receivingSample)).toEqual([
       { measure: 'Dock-to-stock (median)', value: '31.5', unit: 'h', previous: '27.3' },
+      { measure: 'Dock-to-stock target', value: '24', unit: 'h' },
       { measure: 'Receipts still in inspection', value: '3', unit: 'receipts' },
     ]);
   });
@@ -32,6 +33,7 @@ describe('executive export rows', () => {
 
     expect(dockToStockRows(translate, quiet)).toEqual([
       { measure: 'Dock-to-stock (median)', value: '', unit: 'h', previous: '' },
+      { measure: 'Dock-to-stock target', value: '24', unit: 'h' },
     ]);
   });
 
