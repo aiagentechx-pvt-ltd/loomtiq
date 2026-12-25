@@ -189,11 +189,68 @@ describe('characteristic capture screen', () => {
     expect(screen.queryByText(/could not be read again/)).not.toBeInTheDocument();
   });
 
-  it('#1418 does not finish a unit while a typed reading is not saved, and keeps it for each unit', async () => {
+  it('#1418 TC4 empties the row and records anew after the answer of the first save was lost', async () => {
+    const api = await startedApi();
+    const applyRecord = api.recordResult.bind(api);
+    const recordResult = vi.spyOn(api, 'recordResult').mockImplementationOnce(async (command) => {
+      await applyRecord(command);
+      throw new Error('offline');
+    });
+    renderScreen(api);
+    await save('Length', '12.5');
+    await screen.findByRole('button', { name: 'Void Length' });
+    expect(screen.queryByText(/^Not saved\./)).not.toBeInTheDocument();
+    await voidLength();
+    await screen.findByRole('button', { name: 'Save Length' });
+    expect(await valueOf('Length')).toHaveValue('');
+    await save('Length', '12.5');
+    expect(await screen.findByRole('button', { name: 'Void Length' })).toBeInTheDocument();
+    const [first, second] = recordResult.mock.calls.map(([command]) => command.commandId);
+    expect(second).not.toBe(first);
+  });
+
+  it('#1418 says why a save was refused when someone else recorded the characteristic first', async () => {
+    const api = await startedApi();
+    const applyRecord = api.recordResult.bind(api);
+    vi.spyOn(api, 'recordResult').mockImplementationOnce(async (command) => {
+      const value = { value: '13', unit: 'MTR' };
+      await applyRecord({ ...command, commandId: newCommandId(), value });
+      return { ok: false, failure: captureErrors.characteristicAlreadyRecorded };
+    });
+    renderScreen(api);
+    await save('Length', '12.5');
+    await screen.findByRole('button', { name: 'Void Length' });
+    expect(await valueOf('Length')).toHaveValue('13');
+    expect(await valueOf('Length')).toHaveAccessibleDescription(
+      new RegExp(captureErrors.characteristicAlreadyRecorded.message),
+    );
+  });
+
+  it('#1418 names a standard that is not set up any more', async () => {
+    const api = await startedApi();
+    vi.spyOn(api, 'setup').mockResolvedValue({
+      ...characteristicLimitsSample.setup,
+      standards: [],
+    });
+    renderScreen(api);
+    expect(await screen.findByText(/^This inspection uses Standard A,/)).toBeVisible();
+  });
+
+  it('#1418 finishes neither the unit nor the lot while a typed reading is not saved', async () => {
     renderScreen(await startedApi());
     await userEvent.type(await valueOf('Length'), '12.5');
     expect(screen.getByRole('button', { name: 'Finish unit' })).toBeDisabled();
-    expect(screen.getByText('Save or clear these values before finishing: Length.')).toBeVisible();
+    expect(
+      screen.getByText('Save or clear these values before finishing: Unit 1 Length.'),
+    ).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Unit 2' }));
+    expect(screen.getByRole('button', { name: 'Finish unit' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Finish lot' })).toBeDisabled();
+  });
+
+  it('#1418 keeps an unsaved reading when another unit is picked', async () => {
+    renderScreen(await startedApi());
+    await userEvent.type(await valueOf('Length'), '12.5');
     await userEvent.click(screen.getByRole('button', { name: 'Unit 2' }));
     expect(await valueOf('Length')).toHaveValue('');
     await userEvent.click(screen.getByRole('button', { name: 'Unit 1' }));
@@ -236,20 +293,28 @@ describe('characteristic capture screen', () => {
     expect((await api.run(requestId))?.lotResult?.verdict).toBe('pass');
   });
 
-  it('#1418 shows why the lot was refused, and resends the same command when no answer came', async () => {
+  it('#1418 shows why the lot was refused', async () => {
+    const { onFinished } = renderScreen(await startedApi());
+    await valueOf('Length');
+    const dialog = await openFinishLot();
+    await userEvent.click(await dialog.findByRole('button', { name: /Finish lot$/ }));
+    expect(await dialog.findByText(captureErrors.unitNotFinished.message)).toBeInTheDocument();
+    expect(onFinished).not.toHaveBeenCalled();
+  });
+
+  it('#1418 finishes the lot again with the same command when no answer came', async () => {
     const api = await startedApi();
     const finishInspection = vi
       .spyOn(api, 'finishInspection')
       .mockRejectedValueOnce(new Error('offline'));
-    const { onFinished } = renderScreen(api);
+    renderScreen(api);
     await valueOf('Length');
     const dialog = await openFinishLot();
     await userEvent.click(await dialog.findByRole('button', { name: /Finish lot$/ }));
     expect(await dialog.findByText(/^Not saved\./)).toBeInTheDocument();
     await userEvent.click(await dialog.findByRole('button', { name: /Finish lot$/ }));
-    expect(await dialog.findByText(captureErrors.unitNotFinished.message)).toBeInTheDocument();
+    await waitFor(() => expect(finishInspection).toHaveBeenCalledTimes(2));
     const [first, second] = finishInspection.mock.calls.map(([command]) => command);
     expect(second).toEqual(first);
-    expect(onFinished).not.toHaveBeenCalled();
   });
 });

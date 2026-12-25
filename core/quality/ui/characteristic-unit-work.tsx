@@ -69,48 +69,56 @@ interface UnitAsideProps {
   unit: InspectionUnitView;
   unitLabel: string;
   standard: InspectionStandard;
-  /** The names of the characteristics whose typed reading is not saved yet. */
-  unsavedNames: readonly string[];
+  /** The unit and the run still take readings. */
+  isOpen: boolean;
+  /** The typed readings of every unit that are not saved yet. */
+  unsaved: readonly UnsavedReading[];
   problem: string | null;
-  /** The user may finish, and no command is running. */
-  canFinish: boolean;
+  /** The user may capture, and no command is running. */
+  canSend: boolean;
   onFinish: () => void;
-  lot: Omit<FinishLotButtonProps, 'disabled'>;
+  lot: Omit<FinishLotButtonProps, 'disabled' | 'reasonId'>;
 }
 
-/** The unit's result, Finish, which waits while a typed reading is not saved, and Finish lot. */
+/**
+ * The unit's result, the button that finishes the unit and the button that finishes the lot. Both
+ * wait while a typed reading they would drop is not saved.
+ */
 function UnitAside({
   unit,
   unitLabel,
   standard,
-  unsavedNames,
+  isOpen,
+  unsaved,
   problem,
-  canFinish,
+  canSend,
   onFinish,
   lot,
 }: UnitAsideProps) {
   const t = useMessages();
   const unsavedId = useId();
-  const isOpen = lot.run.state === 'open' && unit.state === 'open';
-  const hasUnsaved = unsavedNames.length > 0;
+  const lotReasonId = unsaved.length > 0 ? unsavedId : undefined;
+  const isUnitUnsaved = unsaved.some((reading) => reading.unit === unit);
   return (
     <Stack>
       {problem === null || !isOpen ? null : <InlineAlert tone="error" title={problem} />}
       <CharacteristicResultCard unit={unit} unitLabel={unitLabel} standard={standard} />
       <Button
         primary
-        disabled={!canFinish || !isOpen || hasUnsaved}
-        aria-describedby={hasUnsaved ? unsavedId : undefined}
+        disabled={!canSend || !isOpen || isUnitUnsaved}
+        aria-describedby={isUnitUnsaved ? unsavedId : undefined}
         onClick={onFinish}
       >
         {t('inspection.characteristics.finish', { unitLabel: unitLabel.toLowerCase() })}
       </Button>
-      {hasUnsaved ? (
+      {unsaved.length > 0 ? (
         <p id={unsavedId} role="status">
-          {t('inspection.characteristics.unsaved', { names: unsavedNames.join(', ') })}
+          {t('inspection.characteristics.unsaved', {
+            names: unsaved.map((reading) => `${reading.unit.label} ${reading.name}`).join(', '),
+          })}
         </p>
       ) : null}
-      <FinishLotButton {...lot} disabled={!canFinish} />
+      <FinishLotButton {...lot} disabled={!canSend || unsaved.length > 0} reasonId={lotReasonId} />
     </Stack>
   );
 }
@@ -122,27 +130,40 @@ interface UnitRow {
   draft: ReadingDraft;
 }
 
-/** The unit's rows with what is typed in them. Drafts are kept for each unit, so picking another loses none. */
-function useUnitRows(unit: InspectionUnitView, standard: InspectionStandard) {
+/** A typed reading that is not saved yet: its unit and the characteristic's name. */
+interface UnsavedReading {
+  unit: InspectionUnitView;
+  name: string;
+}
+
+/** Each unit's rows with what is typed in them. Drafts are kept for each unit, so picking another loses none. */
+function useUnitRows(run: InspectionRun, standard: InspectionStandard) {
   const [drafts, setDrafts] = useState<ReadonlyMap<string, ReadingDraft>>(new Map());
-  const rows = standard.characteristics.map((characteristic): UnitRow => {
-    const rowKey = `${unit.inspectionUnitId}:${characteristic.code}`;
-    return {
-      characteristic,
-      rowKey,
-      line: unit.measurements.find((line) => line.characteristicCode === characteristic.code),
-      draft: drafts.get(rowKey) ?? { value: '', unit: characteristic.unit },
-    };
-  });
-  const unsavedNames = rows
-    .filter(({ line, draft }) => line === undefined && draft.value.trim() !== '')
-    .map(({ characteristic }) => characteristic.label);
+
+  function rowsOf(unit: InspectionUnitView): UnitRow[] {
+    return standard.characteristics.map((characteristic) => {
+      const rowKey = `${unit.inspectionUnitId}:${characteristic.code}`;
+      return {
+        characteristic,
+        rowKey,
+        line: unit.measurements.find((line) => line.characteristicCode === characteristic.code),
+        draft: drafts.get(rowKey) ?? { value: '', unit: characteristic.unit },
+      };
+    });
+  }
+
+  const openUnits = run.state === 'open' ? run.units.filter((unit) => unit.state === 'open') : [];
+  const unsaved = openUnits.flatMap((unit) =>
+    rowsOf(unit)
+      .filter(({ line, draft }) => line === undefined && draft.value.trim() !== '')
+      .map(({ characteristic }): UnsavedReading => ({ unit, name: characteristic.label })),
+  );
 
   function changeDraft(rowKey: string, draft: ReadingDraft) {
     setDrafts((current) => new Map(current).set(rowKey, draft));
   }
 
-  return { rows, unsavedNames, changeDraft };
+  return { rowsOf, unsaved, changeDraft };
 }
 
 interface UnitReadingsProps {
@@ -193,13 +214,13 @@ export function CharacteristicUnitWork({
   onSelect,
 }: CharacteristicUnitWorkProps) {
   const commands = useCharacteristicCommands(api, refresh);
-  const { rows, unsavedNames, changeDraft } = useUnitRows(unit, standard);
+  const { rowsOf, unsaved, changeDraft } = useUnitRows(run, standard);
   const [finishProblem, setFinishProblem] = useState<string | null>(null);
-  const { inspectionUnitId } = unit;
-  const canEdit = canCapture && run.state === 'open' && unit.state === 'open';
+  const isOpen = run.state === 'open' && unit.state === 'open';
 
   async function finish() {
-    setFinishProblem(await commands.finishUnit(inspectionUnitId));
+    const refusal = await commands.finishUnit(unit.inspectionUnitId);
+    setFinishProblem(refusal?.sentence ?? null);
   }
 
   return (
@@ -208,7 +229,7 @@ export function CharacteristicUnitWork({
         <Stack>
           <UnitPicker
             run={run}
-            selectedId={inspectionUnitId}
+            selectedId={unit.inspectionUnitId}
             isLocked={commands.isBusy}
             onSelect={(nextUnitId) => {
               setFinishProblem(null);
@@ -218,8 +239,8 @@ export function CharacteristicUnitWork({
           <UnitReadings
             run={run}
             unit={unit}
-            rows={rows}
-            canEdit={canEdit}
+            rows={rowsOf(unit)}
+            canEdit={canCapture && isOpen}
             commands={commands}
             onDraft={(rowKey, draft) => {
               setFinishProblem(null);
@@ -233,9 +254,10 @@ export function CharacteristicUnitWork({
           unit={unit}
           unitLabel={run.standard.unitLabel}
           standard={standard}
-          unsavedNames={canEdit ? unsavedNames : []}
+          isOpen={isOpen}
+          unsaved={unsaved}
           problem={finishProblem}
-          canFinish={canCapture && !commands.isBusy}
+          canSend={canCapture && !commands.isBusy}
           onFinish={() => void finish()}
           lot={{ api, run, refresh, onFinished }}
         />

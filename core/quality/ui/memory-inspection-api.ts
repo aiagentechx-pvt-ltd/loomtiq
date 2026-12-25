@@ -183,7 +183,7 @@ export class MemoryInspectionApi implements QualityInspectionApi {
               recordedAt: SAMPLE_INSTANT,
             },
           ];
-          return { ...unit, defects, score: this.sample.scoreUnit({ ...unit, defects }) };
+          return this.scored({ ...unit, defects });
         },
         lineId,
       ),

@@ -22,11 +22,18 @@ export type CharacteristicReading = Pick<
 /** The recorded line to void and why. */
 export type ReadingVoid = Pick<VoidResultLineInput, 'inspectionUnitId' | 'lineId' | 'reason'>;
 
+/** Why a command was not accepted. */
+export interface CommandProblem {
+  sentence: string;
+  /** The server refused the command. False when no answer came, so the command may have been applied. */
+  isRefusal: boolean;
+}
+
 type IntentIds = ReturnType<typeof useIntentCommandId>;
 
 /**
  * Sends one command at a time and reads the run again after every attempt, so the screen shows
- * what the server holds. Answers null when the server accepted it, or the sentence to show.
+ * what the server holds. Answers null when the server accepted it, or what to show.
  */
 function useSend(refresh: () => Promise<void>) {
   const t = useMessages();
@@ -36,21 +43,21 @@ function useSend(refresh: () => Promise<void>) {
   async function perform(
     ids: IntentIds,
     send: () => Promise<InspectionOutcome<unknown>> | undefined,
-  ): Promise<string | null> {
+  ): Promise<CommandProblem | null> {
     setIsBusy(true);
     try {
       const outcome = await send();
       if (outcome === undefined) {
-        return t('inspection.capture.error.invalidCommand');
+        return { sentence: t('inspection.capture.error.invalidCommand'), isRefusal: true };
       }
       ids.finish();
-      return outcome.ok ? null : refusalSentence(outcome.failure);
+      return outcome.ok ? null : { sentence: refusalSentence(outcome.failure), isRefusal: true };
     } catch (error) {
       if (isAlreadySaved(error)) {
         ids.finish();
-        return t('form.held.alreadySaved');
+        return { sentence: t('form.held.alreadySaved'), isRefusal: false };
       }
-      return t('inspection.capture.error.sendCommand');
+      return { sentence: t('inspection.capture.error.sendCommand'), isRefusal: false };
     } finally {
       await refresh();
       setIsBusy(false);
@@ -61,24 +68,24 @@ function useSend(refresh: () => Promise<void>) {
 }
 
 /**
- * Records a reading, voids one and finishes a unit. Each kind of send has its own command id that
- * a retry reuses when the answer never came.
+ * Records a reading, voids one and finishes a unit. A retry reuses the command id when the answer
+ * never came. Recording and voiding share their id: a value recorded again after a void is a new
+ * command, never the retry of the first one.
  */
 export function useCharacteristicCommands(api: QualityInspectionApi, refresh: () => Promise<void>) {
   const { timeZone } = useBranchClock();
   const { perform, isBusy } = useSend(refresh);
-  const recordIds = useIntentCommandId();
-  const voidIds = useIntentCommandId();
+  const readingIds = useIntentCommandId();
   const finishIds = useIntentCommandId();
 
   const businessDate = () => branchPlainDate(new Date(), timeZone);
 
-  function record(reading: CharacteristicReading): Promise<string | null> {
-    return perform(recordIds, () => {
+  function record(reading: CharacteristicReading): Promise<CommandProblem | null> {
+    return perform(readingIds, () => {
       const { inspectionUnitId, characteristicCode, value } = reading;
       const intent = `record:${inspectionUnitId}:${characteristicCode}:${value.value}${value.unit}`;
       const command = recordCharacteristicResultSchema.safeParse({
-        commandId: recordIds.commandIdFor(intent),
+        commandId: readingIds.commandIdFor(intent),
         businessDate: businessDate(),
         ...reading,
       }).data;
@@ -86,10 +93,14 @@ export function useCharacteristicCommands(api: QualityInspectionApi, refresh: ()
     });
   }
 
-  function voidReading({ lineId, reason, inspectionUnitId }: ReadingVoid): Promise<string | null> {
-    return perform(voidIds, () => {
+  function voidReading({
+    lineId,
+    reason,
+    inspectionUnitId,
+  }: ReadingVoid): Promise<CommandProblem | null> {
+    return perform(readingIds, () => {
       const command = voidResultLineSchema.safeParse({
-        commandId: voidIds.commandIdFor(`void:${lineId}:${reason}`),
+        commandId: readingIds.commandIdFor(`void:${lineId}:${reason}`),
         businessDate: businessDate(),
         inspectionUnitId,
         lineKind: 'characteristic_result',
@@ -100,7 +111,7 @@ export function useCharacteristicCommands(api: QualityInspectionApi, refresh: ()
     });
   }
 
-  function finishUnit(inspectionUnitId: string): Promise<string | null> {
+  function finishUnit(inspectionUnitId: string): Promise<CommandProblem | null> {
     return perform(finishIds, () => {
       const command = finishUnitSchema.safeParse({
         commandId: finishIds.commandIdFor(`finish:${inspectionUnitId}`),
@@ -127,7 +138,10 @@ export function useFinishLot(api: QualityInspectionApi, refresh: () => Promise<v
   const { held, send } = useHeldCommand<FinishInspectionInput>();
   const ids = useIntentCommandId();
 
-  function finishLot(requestId: string, expectedRequestVersion: number): Promise<string | null> {
+  function finishLot(
+    requestId: string,
+    expectedRequestVersion: number,
+  ): Promise<CommandProblem | null> {
     return perform(ids, () => {
       const command =
         held ??

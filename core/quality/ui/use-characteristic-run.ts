@@ -6,6 +6,8 @@ export type CharacteristicRunState =
   | { kind: 'loading' }
   | { kind: 'failed' }
   | { kind: 'none' }
+  /** The inspection's standard is not among the loaded ones, so its characteristics are unknown. */
+  | { kind: 'unknownStandard'; label: string }
   /** `isStale` when the last read failed, so an older run is on screen. */
   | { kind: 'ready'; run: InspectionRun; standard: InspectionStandard; isStale: boolean };
 
@@ -23,11 +25,12 @@ export function useCharacteristicRun(api: QualityInspectionApi, requestId: strin
         setState({ kind: 'none' });
         return;
       }
-      const { code } = run.standard;
+      const { code, label } = run.standard;
       // By code alone, as the server does: an inspection goes on when a newer version is loaded.
       const standard = setup.standards.find((candidate) => candidate.code === code);
       if (standard === undefined) {
-        throw new Error(`The inspection names standard ${code}, which the setup does not list.`);
+        setState({ kind: 'unknownStandard', label });
+        return;
       }
       setState({ kind: 'ready', run, standard, isStale: false });
     } catch {

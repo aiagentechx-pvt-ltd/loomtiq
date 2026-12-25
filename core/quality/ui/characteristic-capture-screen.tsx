@@ -48,6 +48,12 @@ export function CharacteristicCaptureScreen({
         {state.kind === 'none' ? (
           <EmptyState kind="nothing-yet" titleKey="inspection.capture.none" />
         ) : null}
+        {state.kind === 'unknownStandard' ? (
+          <InlineAlert
+            tone="error"
+            title={t('inspection.characteristics.unknownStandard', { standard: state.label })}
+          />
+        ) : null}
       </PageFrame>
     );
   }

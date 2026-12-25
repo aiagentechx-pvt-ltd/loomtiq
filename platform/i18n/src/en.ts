@@ -4230,6 +4230,8 @@ export const en = {
   'inspection.characteristics.saveRow': 'Save {label}',
   'inspection.characteristics.stale':
     'The inspection could not be read again, so what you see may be out of date.',
+  'inspection.characteristics.unknownStandard':
+    'This inspection uses {standard}, which is not set up any more, so its readings cannot be shown.',
   'inspection.characteristics.unsaved': 'Save or clear these values before finishing: {names}.',
   'inspection.characteristics.void': 'Void',
   'inspection.characteristics.void.confirm': 'Void reading',
