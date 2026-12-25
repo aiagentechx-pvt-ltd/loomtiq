@@ -42,10 +42,10 @@ export interface ShelfLifeRules {
   readonly dispatchMinimumLife: LifeSpan | null;
 }
 
-/** The rules at one branch on one business date. */
+/** The rules as they apply at the branch on its business date at that instant. */
 export type ReadShelfLifeRules = (
   tx: AppDatabase,
-  asked: { readonly branchId: string; readonly on: string },
+  asked: { readonly tenantId: string; readonly branchId: string; readonly at: Date },
 ) => Promise<ShelfLifeRules>;
 
 export interface InventoryPorts {
