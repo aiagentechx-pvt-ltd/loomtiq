@@ -75,6 +75,8 @@ export interface AccessModuleOptions {
   suppliers?: SupplierDirectory;
   /** The key lists of the supplier portal, from the host. Without them a supplier user has no menu. */
   supplierPortal?: SupplierPortal;
+  /** The scoring methods the loaded standards use, for the menu read. Access does not know what they mean. */
+  scoringMethodsInUse?: () => readonly string[];
   /** Today's business date for the signed-in user. Required: the host builds it from org. */
   businessToday: BusinessToday;
   /** Names, the business date and the time zone for `GET /auth/context`. The host builds it from org. */
@@ -109,6 +111,7 @@ export class AccessModule {
       },
       ...(options.suppliers ? { suppliers: options.suppliers } : {}),
       ...(options.supplierPortal ? { supplierPortal: options.supplierPortal } : {}),
+      ...(options.scoringMethodsInUse ? { scoringMethodsInUse: options.scoringMethodsInUse } : {}),
       ...(options.branchContext ? { branchContext: options.branchContext } : {}),
       ...(options.branchNames ? { branchNames: options.branchNames } : {}),
       ...(options.branchNameList ? { branchNameList: options.branchNameList } : {}),
