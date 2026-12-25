@@ -78,7 +78,10 @@ function LoadedItemForm({ definitions, item, ...props }: LoadedItemFormProps) {
     },
   });
   const exit = useFormExit(form, props);
-  const readOnly = form.record === null ? !props.canSave : !props.canEdit;
+  const isNew = form.record === null;
+  const readOnly = isNew ? !props.canSave : !props.canEdit;
+  // Once a new item is saved, the page loads it as a saved item, and would drop what was typed.
+  const isLocked = readOnly || (isNew && form.saving);
   return (
     <>
       <EntityPage
@@ -89,7 +92,7 @@ function LoadedItemForm({ definitions, item, ...props }: LoadedItemFormProps) {
       >
         <ConflictOrFields form={form} fields={fields} onSave={() => void exit.save()}>
           <FormIntro errors={form.errors} fields={fields} readOnly={readOnly} />
-          <ItemFields form={form} definitions={definitions} units={units} readOnly={readOnly} />
+          <ItemFields form={form} definitions={definitions} units={units} readOnly={isLocked} />
         </ConflictOrFields>
       </EntityPage>
       <UnsavedChangesGuard
