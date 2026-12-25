@@ -1,0 +1,139 @@
+import {
+  productionFloorErrors,
+  type productionOrderLimitSides,
+  type stockStatuses,
+} from '@loomtiq/contracts';
+import { addDecimal, ExactDecimal, parseDecimal, toFixedString } from '@loomtiq/decimal';
+import { compareQuantity, type Quantity } from '@loomtiq/quantity';
+import { assertSameUnit } from './same-unit';
+
+/** The deviation in force for one side of a line: the latest one accepted. */
+interface Deviation {
+  readonly side: (typeof productionOrderLimitSides)[number];
+  readonly quantity: Quantity;
+  readonly acceptedById: string;
+}
+
+/** An order line as it is judged. Every quantity is in the base unit of its item. */
+interface JudgedLine {
+  readonly lineNumber: number;
+  /** What the line asks for. Null on a linked line, which has no limits: only a lot's value gives its base quantity. */
+  readonly rounded: Quantity | null;
+  readonly baseDecimals: number;
+  readonly underPercent: string;
+  readonly overPercent: string;
+  /** At most one for each side. */
+  readonly deviations: readonly Deviation[];
+  /** The total so far, less what was reversed. */
+  readonly dispensed: Quantity;
+}
+
+interface StockToDispense {
+  readonly lotCode: string | null;
+  readonly status: (typeof stockStatuses)[number];
+  /** The last day the stock may be used. Null when it has none. */
+  readonly expiresOn: string | null;
+}
+
+interface Dispensing {
+  readonly line: JudgedLine;
+  readonly stock: StockToDispense;
+  readonly quantity: Quantity;
+  readonly dispensedById: string;
+  /** Today at the branch, never a date the client sent (ADR-0038). */
+  readonly today: string;
+}
+
+interface LineLimits {
+  readonly lower: Quantity;
+  readonly upper: Quantity;
+}
+
+interface DispensingRefusal {
+  readonly refusal: (typeof productionFloorErrors)[keyof typeof productionFloorErrors];
+  /** The line or the lot, with the figures it was judged on. */
+  readonly detail: string;
+}
+
+const HUNDRED = '100';
+
+const quantityText = ({ value, unit }: Quantity) => `${value} ${unit}`;
+
+/**
+ * The limits in force: an accepted one, else the line's own percentages. Its own are cut inwards to
+ * the item's decimals, so a limit is never wider than the recipe allows. Null on a linked line.
+ */
+export function lineLimits(line: Omit<JudgedLine, 'dispensed' | 'lineNumber'>): LineLimits | null {
+  const { rounded, baseDecimals } = line;
+  if (rounded === null) {
+    return null;
+  }
+  const { unit } = rounded;
+  const onePercent = parseDecimal(rounded.value).dividedBy(HUNDRED);
+  const lowest = onePercent.times(parseDecimal(HUNDRED).minus(line.underPercent));
+  const highest = onePercent.times(parseDecimal(HUNDRED).plus(line.overPercent));
+  const own = {
+    lower: lowest.toDecimalPlaces(baseDecimals, ExactDecimal.ROUND_UP),
+    upper: highest.toDecimalPlaces(baseDecimals, ExactDecimal.ROUND_DOWN),
+  };
+  const accepted = (side: Deviation['side']) =>
+    line.deviations.find((limit) => limit.side === side)?.quantity;
+  return {
+    lower: accepted('lower') ?? { value: toFixedString(own.lower, baseDecimals), unit },
+    upper: accepted('upper') ?? { value: toFixedString(own.upper, baseDecimals), unit },
+  };
+}
+
+function judgeStock(stock: StockToDispense, today: string): DispensingRefusal | null {
+  const { status, expiresOn } = stock;
+  const lot = stock.lotCode ?? 'stock without a lot';
+  if (status !== 'available') {
+    return { refusal: productionFloorErrors.stockHeld, detail: `${lot}: ${status}` };
+  }
+  if (expiresOn !== null && expiresOn < today) {
+    return { refusal: productionFloorErrors.stockExpired, detail: `${lot}: ${expiresOn}` };
+  }
+  return null;
+}
+
+/** Not `addQuantity`: that rounds to the decimals of the unit, and knows no unit of the tenant's own. */
+function totalWith(dispensed: Quantity, quantity: Quantity): Quantity {
+  assertSameUnit(dispensed.unit, quantity.unit);
+  return { value: addDecimal(dispensed.value, quantity.value), unit: dispensed.unit };
+}
+
+/** Why this may not be dispensed, or null. Judged before anything posts, on the total of the line (ADR-0039 D5). */
+export function judgeDispensing(dispensing: Dispensing): DispensingRefusal | null {
+  const { line, stock, quantity, dispensedById, today } = dispensing;
+  const stockRefusal = judgeStock(stock, today);
+  if (stockRefusal !== null) {
+    return stockRefusal;
+  }
+  if (line.deviations.some(({ acceptedById }) => acceptedById === dispensedById)) {
+    return {
+      refusal: productionFloorErrors.deviationAcceptedBySelf,
+      detail: `line ${line.lineNumber}`,
+    };
+  }
+  const limits = lineLimits(line);
+  const total = totalWith(line.dispensed, quantity);
+  if (limits !== null && compareQuantity(total, limits.upper) > 0) {
+    return {
+      refusal: productionFloorErrors.aboveUpperLimit,
+      detail: `line ${line.lineNumber}: ${quantityText(total)} against ${quantityText(limits.upper)}`,
+    };
+  }
+  return null;
+}
+
+/** Why the line may not be marked as finished yet, or null. */
+export function judgeFinish(line: JudgedLine): DispensingRefusal | null {
+  const limits = lineLimits(line);
+  if (limits === null || compareQuantity(line.dispensed, limits.lower) >= 0) {
+    return null;
+  }
+  return {
+    refusal: productionFloorErrors.belowLowerLimit,
+    detail: `line ${line.lineNumber}: ${quantityText(line.dispensed)} against ${quantityText(limits.lower)}`,
+  };
+}

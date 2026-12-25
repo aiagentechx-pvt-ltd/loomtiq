@@ -57,6 +57,10 @@ Recipes belong to the tenant, orders to a branch. A draft's lines and outputs ma
 - By quantity, each line is rounded alone and nothing is left over.
 - An order in another unit than the batch, such as grams against kilograms, is scaled in its own unit.
 
+## Limits
+
+- **Limits** (`domain/judge-dispensing.ts`): the percentages of a line applied to its rounded quantity, and cut inwards to the decimals of the item. Ten pieces with 15 percent either way are 9 to 11. An accepted deviation replaces one limit. The total dispensed is judged, never one dispensing alone.
+
 ## Permissions
 
 | Key                             | Allows                                                              |
