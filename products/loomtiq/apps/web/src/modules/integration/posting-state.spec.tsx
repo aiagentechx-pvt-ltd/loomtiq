@@ -25,13 +25,13 @@ const wiring = vi.hoisted(
 );
 
 vi.mock('../../session/session', () => ({ useSession: () => ({ menu: wiring.menu }) }));
-vi.mock('@loomtiq/integration/ui', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@loomtiq/integration/ui')>()),
-  httpIntegrationApi: () => wiring.integration,
-}));
 vi.mock('@loomtiq/gate/ui', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@loomtiq/gate/ui')>()),
   httpGateApi: () => new MemoryGateApi(),
+}));
+vi.mock('@loomtiq/integration/ui', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@loomtiq/integration/ui')>()),
+  httpIntegrationApi: () => wiring.integration,
 }));
 vi.mock('@loomtiq/purchasing/ui', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@loomtiq/purchasing/ui')>()),
