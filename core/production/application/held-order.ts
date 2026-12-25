@@ -1,9 +1,8 @@
 import { productionOrderErrors, productionOrderStatuses } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
-import { WriteError, WriteErrorCode, writeErrorMessage } from '@loomtiq/write';
 import { lockOrder, requestIdOfOrder, type OrderRow } from '../infra/order-repository';
 import type { HeldRequest, ProductionPorts } from './ports';
-import { ProductionRefusal, requirePort, versionConflict } from './refusal';
+import { changedMeanwhile, ProductionRefusal, requirePort, versionConflict } from './refusal';
 
 /**
  * How inventory names an order on its documents (ADR-0039 D1). A copy of its
@@ -27,6 +26,20 @@ export async function holdOrder(
   return order;
 }
 
+/** An order names a request of its own branch that exists. Anything else is a fault, not a refusal. */
+async function holdRequest(
+  tx: AppDatabase,
+  { branchId, ports }: { readonly branchId: string; readonly ports: ProductionPorts },
+  materialRequestId: string,
+): Promise<HeldRequest> {
+  const hold = requirePort(ports.holdMaterialRequest, 'holdMaterialRequest');
+  const request = await hold(tx, { materialRequestId, branchId });
+  if (request === null) {
+    throw new Error(`Branch ${branchId} has no material request ${materialRequestId}.`);
+  }
+  return request;
+}
+
 /**
  * The order named and its material request, both held until commit. The request is locked first: a
  * store that issues against it holds it while it tells this module, which then takes the order.
@@ -39,14 +52,10 @@ export async function holdOrderWithRequest(
   field: string,
 ): Promise<{ order: OrderRow; request: HeldRequest | null }> {
   const requestId = await requestIdOfOrder(tx, named);
-  const request =
-    requestId === null
-      ? null
-      : await requirePort(named.ports.holdMaterialRequest, 'holdMaterialRequest')(tx, requestId);
+  const request = requestId === null ? null : await holdRequest(tx, named, requestId);
   const order = await holdOrder(tx, named, field);
   if (order.materialRequestId !== requestId) {
-    const code = WriteErrorCode.retryableConflict;
-    throw new WriteError(code, writeErrorMessage(code));
+    throw changedMeanwhile();
   }
   return { order, request };
 }

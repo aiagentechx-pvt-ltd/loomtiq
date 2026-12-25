@@ -14,6 +14,7 @@ import {
   loadAvailableStock,
   loadDispatchPlaces,
   loadHandlingUnit,
+  loadPickOrder,
 } from './dispatch-reads';
 
 const NEW_DISPATCH = 'new';
@@ -27,6 +28,7 @@ function NewDispatch({ api }: { api: ShippingApi }) {
       timeZone={timeZone}
       loadPlaces={loadDispatchPlaces}
       loadStock={loadAvailableStock}
+      loadOrderedStock={loadPickOrder}
       findUnit={findHandlingUnit}
       loadUnit={loadHandlingUnit}
       onCreated={(dispatchId) =>

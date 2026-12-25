@@ -1,4 +1,5 @@
 import type {
+  LifeSpan,
   MoveHandlingUnitsResult,
   MovementResult,
   ShipCommand,
@@ -59,6 +60,16 @@ export type EntryDecimals =
   | { readonly kind: 'unit_list' | 'external_system'; readonly decimals: number }
   | { readonly kind: 'not_listed' | 'unit_not_mapped' };
 
+/** Until when a stock key's lot may be used, and the least life its item needs at dispatch. */
+export interface StockLifeFacts {
+  /** Null when the stock has no lot. */
+  readonly lotCode: string | null;
+  /** The last day the lot may be used; null when it has none. */
+  readonly expiryDate: string | null;
+  /** The item's own minimum; null leaves the tenant's to decide. */
+  readonly dispatchMinimumLife: LifeSpan | null;
+}
+
 /** The host wires each port to the module that owns the data. Shipping imports no peer module. */
 export interface ShippingPorts {
   readonly companyOfBranch: (tx: AppDatabase, branchId: string) => Promise<string>;
@@ -72,6 +83,16 @@ export interface ShippingPorts {
     tx: AppDatabase,
     unitIds: readonly string[],
   ) => Promise<ReadonlyMap<string, HandlingUnitFacts>>;
+  /** The life of every stock key asked. Required, so that a host cannot turn the check off unnoticed. */
+  readonly describeStockLife: (
+    tx: AppDatabase,
+    stockKeyIds: readonly string[],
+  ) => Promise<ReadonlyMap<string, StockLifeFacts>>;
+  /** The least life the tenant wants a lot to have left when it leaves the branch; null for none. */
+  readonly dispatchMinimumLife: (
+    tx: AppDatabase,
+    asked: { readonly tenantId: string; readonly branchId: string; readonly at: Date },
+  ) => Promise<LifeSpan | null>;
   /**
    * The answer for every unit code asked, at one branch of the scope (ADR-0012); read once per create.
    * It is required, so that a host cannot leave the limit out unnoticed.

@@ -17,11 +17,16 @@ import {
 } from '@loomtiq/write';
 import { materialRequestCancel } from '../domain/permissions';
 import {
+  DOCUMENT_NOT_ALLOWED,
+  PRODUCTION_ORDER_DOCUMENT_TYPE,
+} from '../domain/reserved-document-type';
+import {
   cancelMaterialRequestRow,
-  lockMaterialRequests,
+  lockRequestOfBranch,
   type MaterialRequestRecord,
 } from '../infra/material-request-repository';
 import { findReleasableReservationsOfRequest } from '../infra/reservation-repository';
+import { notFound } from './issue-against-request';
 import { refuse, refuseWith } from './line-support';
 import { isOpen, releaseOpenReservations, type ReleasedReservation } from './release-reservations';
 
@@ -30,6 +35,11 @@ const REQUEST_OPEN_STATE = 'open';
 export interface CancelMaterialRequestFactoryInput {
   /** The principal's active branch, never a body field. */
   readonly branchId: string;
+  /**
+   * Set by the module that owns the document the request serves, in a nested command. A route leaves
+   * it out, so nobody cancels a production order's request around the order.
+   */
+  readonly ownDocumentType?: string;
 }
 
 /** The version the client read is not the stored one. */
@@ -44,22 +54,45 @@ export function versionConflict(current: MaterialRequestRecord): WriteError {
   });
 }
 
-/** The request, locked: of the branch, still open, and at the version the caller read. */
-export async function lockOpenRequestAt(
+async function lockRequest(
   tx: AppDatabase,
-  read: { readonly requestId: string; readonly branchId: string; readonly version: number },
+  wanted: { readonly materialRequestId: string; readonly branchId: string },
 ): Promise<MaterialRequestRecord> {
-  const [request] = await lockMaterialRequests(tx, [read.requestId]);
-  if (!request || request.branchId !== read.branchId) {
-    throw new WriteError(WriteErrorCode.notFound, writeErrorMessage(WriteErrorCode.notFound));
+  const request = await lockRequestOfBranch(tx, wanted);
+  if (request === null) {
+    throw notFound();
   }
+  return request;
+}
+
+function assertOpenAt(request: MaterialRequestRecord, version: number): void {
   if (request.state !== REQUEST_OPEN_STATE) {
     refuseWith(materialRequestErrors.requestNotOpen, 'materialRequestId', request.state);
   }
-  if (request.version !== read.version) {
+  if (request.version !== version) {
     throw versionConflict(request);
   }
+}
+
+/** The request, locked: of the branch, still open, and at the version the caller read. */
+export async function lockOpenRequestAt(
+  tx: AppDatabase,
+  read: { readonly materialRequestId: string; readonly branchId: string; readonly version: number },
+): Promise<MaterialRequestRecord> {
+  const request = await lockRequest(tx, read);
+  assertOpenAt(request, read.version);
   return request;
+}
+
+/** Only the module that owns production orders cancels the request of one (ADR-0039 D4). */
+function assertMayCancel(
+  request: MaterialRequestRecord,
+  ownDocumentType: string | undefined,
+): void {
+  const type = request.forDocumentType;
+  if (type === PRODUCTION_ORDER_DOCUMENT_TYPE && type !== ownDocumentType) {
+    refuse('materialRequestId', DOCUMENT_NOT_ALLOWED, type);
+  }
 }
 
 /** Lets go of every open reservation of the request's lines. */
@@ -106,11 +139,13 @@ export function cancelMaterialRequestCommand(
       if (!scope.branchIds.includes(factory.branchId)) {
         refuse('branch', 'The branch is outside your scope.', factory.branchId);
       }
-      const request = await lockOpenRequestAt(tx, {
-        requestId: input.materialRequestId,
+      const request = await lockRequest(tx, {
+        materialRequestId: input.materialRequestId,
         branchId: factory.branchId,
-        version: input.expectedVersion,
       });
+      // Before the state and the version: reading the request again would not help this caller.
+      assertMayCancel(request, factory.ownDocumentType);
+      assertOpenAt(request, input.expectedVersion);
       const { auditedRows: releasedRows } = await releaseHeldBy(tx, {
         request,
         reasonCode: input.reasonCode,
