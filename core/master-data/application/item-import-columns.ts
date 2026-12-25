@@ -19,6 +19,8 @@ const REQUIRED_HEADERS: ReadonlySet<string> = new Set([
 
 export interface ItemImportColumn {
   readonly header: string;
+  /** A number or a date is read as the upload says that the file writes it. */
+  readonly type: 'text' | 'decimal' | 'date';
   /** Every row needs a value here. */
   readonly required: boolean;
 }
@@ -34,9 +36,17 @@ export function itemAttributesOf({ attributes }: ItemDefinitionTopics): ItemAttr
 /** Every column an item file can have, the pack's item attributes last and in the pack's order. */
 export function itemImportColumns(definitions: ItemDefinitionTopics): ItemImportColumn[] {
   return [
-    ...Object.values(itemImportHeaders),
-    ...itemAttributesOf(definitions).map(({ code }) => attributeHeader(code)),
-  ].map((header) => ({ header, required: REQUIRED_HEADERS.has(header) }));
+    ...Object.values(itemImportHeaders).map((header) => ({
+      header,
+      type: 'text' as const,
+      required: REQUIRED_HEADERS.has(header),
+    })),
+    ...itemAttributesOf(definitions).map(({ code, valueType }) => ({
+      header: attributeHeader(code),
+      type: valueType === 'decimal' || valueType === 'date' ? valueType : ('text' as const),
+      required: false,
+    })),
+  ];
 }
 
 /** Headers match ignoring letter case and extra spaces. */

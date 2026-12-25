@@ -45,6 +45,8 @@ export interface MenuResponse {
   assignment: ScopeAssignment | null;
   branches: readonly string[];
   menus: readonly MenuGrant[];
+  /** The scoring methods the loaded standards use. Absent from an older api. */
+  scoringMethodsInUse?: readonly string[];
   accessExpiresAt: string | null;
   /** Filled from the organisation label. Absent until that read returns. */
   organisationName?: string | null;

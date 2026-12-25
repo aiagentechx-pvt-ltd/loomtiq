@@ -40,6 +40,7 @@ export function discardGoodsReceiptDraftCommand(
           version: receipt.version + 1,
           status: 'discarded',
           movementId: null,
+          shortLifeWarnings: [],
         },
         auditedRows: [
           {

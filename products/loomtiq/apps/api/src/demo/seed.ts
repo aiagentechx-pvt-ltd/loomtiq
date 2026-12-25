@@ -21,7 +21,7 @@ import { buildModulePorts, type ModulePorts } from '../modules/ports';
 import { PRODUCT_KEY, SITE_RESOURCE } from '../plan-resources';
 import { commandCaller, freshCatalogue, orgDeps, type SeedActor } from './seed-context';
 import { demoBusinessDate, seedNumberSeries, seedOrdersAndReceipts } from './seed-documents';
-import { keepDemoItemsInUnits, seedFinishedGoods } from './seed-finished-goods';
+import { trackDemoItems, seedFinishedGoods } from './seed-finished-goods';
 import { seedOpeningStockAndRequests } from './seed-issue';
 import { seedReceivedRolls, type ReceivedRollsSeedInput } from './seed-received-rolls';
 import { seedPlaceRules, seedUnitsAndItems } from './seed-masters';
@@ -106,7 +106,7 @@ export async function seedDemo(input: SeedDemoInput): Promise<SeedDemoResult> {
     caller,
     branchId: branch.data.id,
   });
-  await keepDemoItemsInUnits(caller, masters.itemIds);
+  await trackDemoItems(caller, masters.itemIds);
   await seedPlaceRules({
     ports,
     caller,

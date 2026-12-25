@@ -2382,6 +2382,11 @@ export const en = {
   'inventory.allocate.error.insufficientStock':
     'The stock changed and no longer covers this. The new proposal is shown.',
   'inventory.allocate.error.noPolicy': 'No allocation rule applies to this request.',
+  'inventory.refusal.stockExpired': 'Lot {lot} expired on {date}. Expired stock cannot be used.',
+  'inventory.refusal.receiptLifeTooShort':
+    'Lot {lot} has too little life left. Its expiry date is {date}. Confirm to receive it anyway.',
+  'inventory.refusal.receiptLifeNotAccepted':
+    'Lot {lot} has too little life left. Its expiry date is {date}. It cannot be received.',
   'inventory.issue.table': 'Stock held for this request',
   'inventory.issue.column.pick': 'Pick',
   'inventory.issue.column.held': 'Held',
@@ -4064,6 +4069,8 @@ export const en = {
   'shipping.form.totals.units': 'Units: {count}',
   'shipping.form.totals.pieces': 'Pieces: {quantity}',
   'shipping.form.submit': 'Create dispatch',
+  'shipping.refusal.dispatchLifeTooShort':
+    'Lot {lot} has less than {minimum} of life left. Choose stock with more life.',
   'shipping.sheet.title': 'Dispatch documents',
   'shipping.sheet.print': 'Print',
   'shipping.sheet.error': 'The dispatch could not be loaded.',
@@ -4166,6 +4173,8 @@ export const en = {
   'inspection.capture.voidReason': 'Corrected by the inspector',
   'inspection.capture.none': 'This request has no inspection yet.',
   'inspection.capture.error.load': 'The inspection could not be loaded.',
+  'inspection.capture.error.noScreen':
+    'This inspection uses the scoring method {method}, which has no capture screen.',
   'inspection.capture.error.send': 'The reading was not saved. Check the connection and try again.',
   'inspection.capture.error.invalid':
     'The reading could not be sent. Check the value and try again.',
@@ -4226,6 +4235,19 @@ export const en = {
   'inspection.capture.tablet.notMeasured': 'not measured',
   'inspection.capture.finish': 'Finish {unitLabel} and scan next',
   'inspection.capture.finishLot': 'Finish lot',
+  'inspection.characteristics.finish': 'Finish {unitLabel}',
+  'inspection.characteristics.result.outside': '{figure} · limit {limit}',
+  'inspection.characteristics.result.title': '{unitLabel} result',
+  'inspection.characteristics.save': 'Save',
+  'inspection.characteristics.saveRow': 'Save {label}',
+  'inspection.characteristics.stale':
+    'The inspection could not be read again, so what you see may be out of date.',
+  'inspection.characteristics.unsaved': 'Save or clear these values before finishing: {names}.',
+  'inspection.characteristics.void': 'Void',
+  'inspection.characteristics.void.confirm': 'Void reading',
+  'inspection.characteristics.void.reason': 'Reason',
+  'inspection.characteristics.void.title': 'Void the reading of {label}',
+  'inspection.characteristics.voidRow': 'Void {label}',
   'inspection.finishLot.title': 'Finish the lot',
   'inspection.finishLot.confirm': 'Finish lot',
   'inspection.finishLot.finished': '{unitLabel} finished: {finished} of {total}.',
@@ -4645,6 +4667,10 @@ export const en = {
   'integration.setup.problem.retryWaits':
     'Enter 1 to 5 waits in whole minutes, each from 1 to 1440.',
   'integration.setup.problem.sendsInParallel': 'Enter a whole number from 1 to 10.',
+  'settings.shelfLife': 'Shelf life',
+  'settings.shelfLife.receiptShortLife': 'Short life at receipt',
+  'settings.shelfLife.dispatchMinLifeAmount': 'Least life left at dispatch',
+  'settings.shelfLife.dispatchMinLifeUnit': 'Unit of the least life at dispatch',
   'production.recipes.title': 'Recipes',
   'production.recipes.subtitle': 'What each item is made from. A published version never changes.',
   'production.recipes.new': 'New recipe',

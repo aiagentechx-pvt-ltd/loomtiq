@@ -1,14 +1,13 @@
 import { Logger } from '@nestjs/common';
 import { permissionKey } from '@loomtiq/auth';
-import type { StockAttribute } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import type { ScopeResolver } from '@loomtiq/tenancy';
 import {
   applyItemChange,
   changeStatusCommand,
   lockStockToChangeStatus,
-  checkAttributeValues,
   readItemsKeptInUnits,
+  readItemsTrackedByLot,
   readLocationsByIds,
   readShortStock,
   readUncoveredStock,
@@ -35,16 +34,13 @@ import { companyIdOfBranch, readBranch, type OrgCaller } from '@loomtiq/org';
 import {
   goodsReceiptSave,
   readExpectedReceiptsByIds,
-  type PackageAttributeProblem,
   type PackageType,
   type PackageWeightRules,
   type PurchasingPorts,
 } from '@loomtiq/purchasing';
-import { fourPointMethod } from '@loomtiq/fabric-inspection';
 import {
   confirmRelease,
   createInspectionRequestCommand,
-  createScoringRegistry,
   inspectionMoveSave,
   readReceiptReleases,
   type InspectionRequested,
@@ -56,7 +52,9 @@ import type { LabellingPorts } from '@loomtiq/labelling';
 import type { ShippingPorts } from '@loomtiq/shipping';
 import { GroupRegistry, type SettingsDeps } from '@loomtiq/settings';
 import { itemLookup } from './named-items';
+import { checkPackageAttributes } from './package-attributes';
 import { DEFAULT_EDITION, type Edition } from './edition';
+import { editionScoringMethods } from './edition-modules';
 import {
   loadAllocationPolicy,
   loadPackageTypes,
@@ -75,9 +73,11 @@ import { labellingPorts, type LabellingHostInput } from './labelling-ports';
 import { receivingFindingsPort } from './receiving-findings';
 import { shippingPorts } from './shipping-ports';
 import { readEntryDecimals, readEntryDecimalsOrUnitList } from './unit-ports';
+import { branchTodayInTransaction } from '../business-date';
 import type { FloorPushEvent } from '../push/floor-push';
 import { declaredGroups } from '../settings/groups';
 import { orgHierarchy } from '../settings/org-hierarchy';
+import { shelfLifeRulesPort } from '../settings/shelf-life';
 import {
   selectStandardsWithLimits,
   tenantLimitsPort,
@@ -105,6 +105,8 @@ export interface ModulePorts {
   readonly itemListeners: ItemChangeListeners;
   readonly settings: SettingsDeps;
   readonly standardsWithLimits: readonly StandardWithLimits[];
+  /** The method keys of the loaded standards, each once. Empty when the pack has no standards. */
+  readonly scoringMethodsInUse: readonly string[];
   readonly isActiveUnit: typeof isActiveUnit;
 }
 
@@ -118,6 +120,15 @@ export function buildModulePorts(input: ModulePortsInput): ModulePorts {
   const stockCountRules = loadStockCountRules(packRoot);
   const placeZones = loadPlaceZones(packRoot);
   const placeZoneLabels = placeZones && loadPlaceZoneLabels(placeZones, packRoot);
+  const packageWeightRules = loadPackageWeightRules(packRoot);
+  const scoringMethods = editionScoringMethods(edition);
+  const qualityPack = loadQualityPack(scoringMethods, packRoot);
+  const standards = qualityPack?.standards ?? [];
+  const standardsWithLimits = selectStandardsWithLimits(standards, scoringMethods);
+  const settings = {
+    registry: new GroupRegistry(declaredGroups(standardsWithLimits)),
+    hierarchy: orgHierarchy,
+  };
   const inventory = inventoryPorts({
     stockStates,
     trackingDefinitions,
@@ -126,20 +137,8 @@ export function buildModulePorts(input: ModulePortsInput): ModulePorts {
     placeZones,
     placeZoneLabels,
     floorPush: input.floorPush,
+    settings,
   });
-  const packageWeightRules = loadPackageWeightRules(packRoot);
-  // Apparel is the only edition, so its method is registered whatever the pack lists.
-  const scoringMethods = createScoringRegistry();
-  scoringMethods.register(fourPointMethod);
-  const qualityPack = loadQualityPack(scoringMethods, packRoot);
-  const standardsWithLimits = selectStandardsWithLimits(
-    qualityPack?.standards ?? [],
-    scoringMethods,
-  );
-  const settings = {
-    registry: new GroupRegistry(declaredGroups(standardsWithLimits)),
-    hierarchy: orgHierarchy,
-  };
   const quality = qualityPorts(inventory, {
     packageWeightRules,
     floorPush: input.floorPush,
@@ -165,8 +164,13 @@ export function buildModulePorts(input: ModulePortsInput): ModulePorts {
     itemListeners,
     settings,
     standardsWithLimits,
+    scoringMethodsInUse: selectScoringMethodKeys(standards),
     isActiveUnit,
   };
+}
+
+function selectScoringMethodKeys(standards: ResolvedQualityPack['standards']): readonly string[] {
+  return [...new Set(standards.map(({ standard }) => standard.scoringMethodKey))];
 }
 
 interface InventoryPortSetup {
@@ -177,6 +181,7 @@ interface InventoryPortSetup {
   readonly stockCountRules: StockCountPack | undefined;
   readonly placeZones: PlaceZonesPack | undefined;
   readonly placeZoneLabels: Readonly<Record<string, string>> | undefined;
+  readonly settings: SettingsDeps;
 }
 
 /** The people who approve stock counts at a branch hear when a count waits for review. */
@@ -191,6 +196,7 @@ function inventoryPorts(setup: InventoryPortSetup): InventoryHttpPorts {
     placeZones,
     placeZoneLabels,
     floorPush,
+    settings,
   } = setup;
   return {
     ...(floorPush && {
@@ -212,6 +218,8 @@ function inventoryPorts(setup: InventoryPortSetup): InventoryHttpPorts {
     unitCodes: readUnitCodes,
     entryDecimals: readEntryDecimalsOrUnitList,
     companyOfBranch: companyIdOfBranch,
+    branchToday: branchTodayInTransaction(),
+    shelfLifeRules: shelfLifeRulesPort(settings),
     stockStates: () => stockStates,
     trackingDefinitions: () => trackingDefinitions,
     ...(allocationPolicy ? { allocationPolicy: () => allocationPolicy } : {}),
@@ -219,37 +227,6 @@ function inventoryPorts(setup: InventoryPortSetup): InventoryHttpPorts {
     ...(placeZones ? { placeZones: () => placeZones } : {}),
     ...(placeZoneLabels ? { placeZoneLabels: () => placeZoneLabels } : {}),
   };
-}
-
-interface PackageSetup {
-  readonly packageTypes: readonly PackageType[];
-  readonly trackingDefinitions: TrackingDefinitions;
-}
-
-/**
- * The problems with the attributes declared on a package: values inventory's rules refuse, then
- * the required attributes left out. A type the edition does not offer is a bug in the caller.
- */
-function checkPackageAttributes(
-  packages: PackageSetup,
-  typeKey: string,
-  attributes: readonly StockAttribute[],
-): PackageAttributeProblem[] {
-  const type = packages.packageTypes.find((candidate) => candidate.typeKey === typeKey);
-  if (!type) {
-    throw new Error(`Package type ${typeKey} is not set up for the edition.`);
-  }
-  const invalid = checkAttributeValues(packages.trackingDefinitions.attributes, {
-    target: 'handling_unit',
-    values: attributes,
-    handlingUnitTypeKey: typeKey,
-    handlingUnitTypes: packages.trackingDefinitions.handlingUnitTypes,
-  }).map(({ attributeCode }) => ({ attributeCode, problem: 'invalid' as const }));
-  const declaredCodes = new Set(attributes.map((attribute) => attribute.code));
-  const missing = type.attributes
-    .filter((attribute) => attribute.required && !declaredCodes.has(attribute.code))
-    .map((attribute) => ({ attributeCode: attribute.code, problem: 'missing' as const }));
-  return [...invalid, ...missing];
 }
 
 function purchasingPorts(
@@ -285,6 +262,7 @@ function purchasingPorts(
     findGateArrivals,
     findReceiptReleases: readReceiptReleases,
     itemsKeptInUnits: readItemsKeptInUnits,
+    itemsTrackedByLot: readItemsTrackedByLot,
     receiveStock: (call) =>
       call.executeNested(
         receiveStockCommand({ branchId: call.branchId, ports: inventory }),
