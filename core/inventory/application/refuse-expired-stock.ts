@@ -8,12 +8,16 @@ import type { MoveLineDraft } from './move-stock';
 import type { InventoryPorts } from './ports';
 import type { PostingLookups } from './posting-lookups';
 
-/** Stock a posting uses up, and the field a refusal names. */
-export interface UsedStock {
+/** How a refusal names stock. */
+export interface RefusalName {
   readonly field: string;
-  readonly lotId: string | null;
   /** The unit a command line names, when it moves whole units: the message then starts with it. */
   readonly unitCode?: string;
+}
+
+/** Stock a posting uses up. */
+interface UsedStock extends RefusalName {
+  readonly lotId: string | null;
 }
 
 interface UseContext {
@@ -43,8 +47,8 @@ export async function refuseExpiredStock(
   for (const { field, lotId, unitCode } of used) {
     const lot = lotId === null ? undefined : lots.get(lotId);
     if (lot && isExpired(lot.expiryDate, today)) {
-      const named = unitCode === undefined ? lot.code : `${unitCode}, ${lot.code}`;
-      refuseWith(shelfLifeErrors.stockExpired, field, `${named}, ${lot.expiryDate}`);
+      const stockName = unitCode === undefined ? lot.code : `${unitCode}, ${lot.code}`;
+      refuseWith(shelfLifeErrors.stockExpired, field, `${stockName}, ${lot.expiryDate}`);
     }
   }
 }
@@ -55,7 +59,7 @@ export async function refuseExpiredIntoProduction(
   context: UseContext,
   move: {
     readonly lookups: PostingLookups;
-    readonly drafts: readonly (Omit<UsedStock, 'lotId'> & { readonly draft: MoveLineDraft })[];
+    readonly drafts: readonly (RefusalName & { readonly draft: MoveLineDraft })[];
   },
 ): Promise<void> {
   const used = move.drafts
@@ -63,6 +67,6 @@ export async function refuseExpiredIntoProduction(
       ({ draft }) =>
         move.lookups.location(draft.toDimensions.locationId)?.locationType === 'production',
     )
-    .map(({ draft, ...named }) => ({ ...named, lotId: draft.toDimensions.lotId }));
+    .map(({ draft, ...refusalName }) => ({ ...refusalName, lotId: draft.toDimensions.lotId }));
   await refuseExpiredStock(session, context, used);
 }

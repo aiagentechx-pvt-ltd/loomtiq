@@ -28,7 +28,7 @@ import {
 } from './move-stock';
 import type { InventoryPorts } from './ports';
 import type { PostingLookups } from './posting-lookups';
-import { refuseExpiredStock, type UsedStock } from './refuse-expired-stock';
+import { refuseExpiredStock, type RefusalName } from './refuse-expired-stock';
 
 /** Shared body for scrap, general issue, ship and adjustment. */
 export interface SinkCommand {
@@ -227,7 +227,7 @@ export async function postSinkLines(
     command: SinkCommand;
     lookups: PostingLookups;
     /** How a refusal names expired stock of a line. Left out, by the line's stock key. */
-    nameOfLine?: (index: number) => Omit<UsedStock, 'lotId'>;
+    nameOfLine?: (index: number) => RefusalName;
   },
 ): Promise<StoredSinkMove> {
   const type = movementTypeOf(options.type);

@@ -7,19 +7,19 @@ import {
   issueUnitsAgainstRequestCommand,
   putAwayHandlingUnitsCommand,
   raiseMaterialRequestCommand,
+  returnHandlingUnitsFromProductionCommand,
   shipHandlingUnitsCommand,
   transferHandlingUnitsCommand,
 } from '../../index';
 import { findReservationsOfLine } from '../../infra/reservation-repository';
 import { materialRequest } from '../../infra/material-request-schema';
-import { movement } from '../../infra/schema';
 import { TODAY, YESTERDAY } from './expired-stock-fixtures';
 import { nar, pallet, receiveAt, unitItem, unitPorts, unitReads } from './handling-unit-fixtures';
 import {
+  balanceOf,
   branchId,
   callerOf,
   clerk,
-  countRows,
   ports,
   runCommand,
   seedLocation,
@@ -94,13 +94,13 @@ afterAll(async () => {
   await counting.end();
 });
 
-describe('handling units with expired stock', () => {
+describe('expiry of stock in handling units', () => {
   beforeEach(async () => {
     await database.reset();
     unitCodeOf.clear();
   });
 
-  it('#1550 TC1 are not shipped, and the refusal names the unit, the lot and its date', async () => {
+  it('#1550 TC1 a unit with an expired lot is not shipped, and the refusal names the unit, the lot and its date', async () => {
     await receiveCarton(await seedLocation('storage'), [FRESH, EXPIRED]);
     const before = await stockSnapshot(database);
 
@@ -118,17 +118,19 @@ describe('handling units with expired stock', () => {
       name: 'transferred into a production place',
       post: (body: unknown) => runCommand(transferHandlingUnitsCommand(factory()), body),
     },
-  ])('#1550 TC2 are not $name', async ({ post }) => {
+  ])('#1550 TC2 a unit with an expired lot is not $name', async ({ post }) => {
     await receiveCarton(await seedLocation('storage'), [FRESH, EXPIRED]);
     const { id: handlingUnitId } = await storedUnit('C-1');
     const toLocationId = await seedLocation('production');
+    const before = await stockSnapshot(database);
 
     await expect(post(bodyOf([{ handlingUnitId, toLocationId }]))).rejects.toMatchObject(
       refusedNaming('C-1'),
     );
+    expect(await stockSnapshot(database)).toEqual(before);
   });
 
-  it('#1550 TC3 are refused by the pallet that carries them', async () => {
+  it('#1550 TC3 a pallet is not shipped when a unit on it has an expired lot', async () => {
     await receiveCarton(await seedLocation('storage'), [EXPIRED], pallet('P-1'));
 
     await expect(ship('P-1')).rejects.toMatchObject(refusedNaming('P-1'));
@@ -142,20 +144,36 @@ describe('handling units with expired stock', () => {
     expect(shipped.lines).toHaveLength(2);
   });
 
-  it('#1550 TC5 can still be put away', async () => {
+  it('#1550 TC5 a unit with an expired lot can still be put away', async () => {
     await receiveCarton(await seedLocation('receiving'), [EXPIRED]);
     const { id: handlingUnitId } = await storedUnit('C-1');
     const toLocationId = await seedLocation('storage');
 
-    await runCommand(
+    const { data: placed } = await runCommand(
       putAwayHandlingUnitsCommand(factory()),
       bodyOf([{ handlingUnitId, toLocationId }]),
     );
 
-    expect(await countRows(movement)).toBe(2);
+    expect(await balanceOf(placed.lines[0]?.toStockKeyId ?? '')).toBe('10.000000');
   });
 
-  it('#1550 TC6 are not issued against a request, which stays open with nothing held', async () => {
+  it('#1550 TC5 a unit with an expired lot can still be returned from production', async () => {
+    await receiveCarton(await seedLocation('storage'), [EXPIRED]);
+    const { id: handlingUnitId } = await storedUnit('C-1');
+    await runCommand(
+      issueHandlingUnitsToProductionCommand({ branchId: branchId(), ports: unitPorts }),
+      bodyOf([{ handlingUnitId, toLocationId: await seedLocation('production') }]),
+    );
+
+    const { data: returned } = await runCommand(
+      returnHandlingUnitsFromProductionCommand(factory()),
+      bodyOf([{ handlingUnitId, toLocationId: await seedLocation('storage') }]),
+    );
+
+    expect(await balanceOf(returned.lines[0]?.toStockKeyId ?? '')).toBe('10.000000');
+  });
+
+  it('#1550 TC6 a unit with an expired lot is not issued against a request, which stays open with nothing held', async () => {
     await seedMaterialRequestSeries();
     const itemId = await receiveCarton(await seedLocation('storage'), [EXPIRED]);
     const { id: handlingUnitId } = await storedUnit('C-1');
@@ -184,7 +202,7 @@ describe('handling units with expired stock', () => {
     expect(request?.state).toBe('open');
   });
 
-  it('#1550 TC7 cost the same statements to check whatever the number of lots', async () => {
+  it('#1550 TC7 a shipment costs the same statements whatever the number of lots', async () => {
     async function statementsToShip(lotCount: number): Promise<number> {
       await database.reset();
       unitCodeOf.clear();
