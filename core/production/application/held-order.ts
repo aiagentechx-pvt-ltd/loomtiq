@@ -5,7 +5,10 @@ import { lockOrder, requestIdOfOrder, type OrderRow } from '../infra/order-repos
 import type { HeldRequest, ProductionPorts } from './ports';
 import { ProductionRefusal, requirePort, versionConflict } from './refusal';
 
-/** How inventory names an order on its documents (ADR-0039 D1). */
+/**
+ * How inventory names an order on its documents (ADR-0039 D1). A copy of its
+ * `PRODUCTION_ORDER_DOCUMENT_TYPE`, because this module reaches inventory only through the host.
+ */
 export const ORDER_DOCUMENT_TYPE = 'production_order';
 
 /** Where a refusal points when the request names the order alone. */

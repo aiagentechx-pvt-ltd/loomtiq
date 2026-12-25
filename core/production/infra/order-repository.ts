@@ -1,4 +1,5 @@
 import { and, asc, eq } from 'drizzle-orm';
+import type { productionOrderEventReasons, productionOrderStatuses } from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
 import {
@@ -276,7 +277,9 @@ export async function releaseDraftOrder(
 type StatusEventRow = typeof productionOrderStatusEvent.$inferInsert;
 
 /** Where an order goes, and what its event says about it. */
-type OrderMove = Pick<StatusEventRow, 'toStatus' | 'reason' | 'reasonGiven' | 'movementId'> & {
+type OrderMove = Pick<StatusEventRow, 'reasonGiven' | 'movementId'> & {
+  readonly toStatus: (typeof productionOrderStatuses)[number];
+  readonly reason: (typeof productionOrderEventReasons)[number];
   readonly createdByName: string;
   readonly stamp: WriteStamp;
 };

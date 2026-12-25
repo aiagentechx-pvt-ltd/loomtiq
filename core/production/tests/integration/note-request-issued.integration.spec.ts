@@ -6,13 +6,13 @@ import { ORDER_DOCUMENT_TYPE } from '../../application/held-order';
 import { productionOrder } from '../../infra/order-schema';
 import { noteRequestIssued } from '../../index';
 import { storedRequests, wiredToInventory } from './inventory-fixture';
-import { storedEvents, storedOrders } from './order-command-fixture';
+import { storedEvents, storedOrders, type Wired } from './order-command-fixture';
 import { asPlanner, insertOrder } from './order-fixture';
 import { author, refusalOf } from './recipe-command-fixture';
 import { database, otherTenant } from './recipe-fixture';
 import { issue, releaseWithHeldStock } from './stock-fixture';
 
-let wired: Awaited<ReturnType<typeof wiredToInventory>>;
+let wired: Wired;
 
 const issueToOrder = (toIssue: Parameters<typeof issue>[0]) =>
   issue(toIssue, { requestIssued: noteRequestIssued });
@@ -107,19 +107,27 @@ describe('a store issues against the request of an order', () => {
     const { toIssue } = await releaseWithHeldStock(wired);
     const tenant = otherTenant();
     const { materialRequestId } = toIssue;
-    const asOther = <Result>(run: Parameters<typeof asUser<Result>>[2]) =>
-      asUser(database, tenant.users.corporate, run);
     const released = { status: 'released', number: 'PO-7', materialRequestId };
-    const orderId = await asOther((tx) => insertOrder(tx, tenant, released));
+    const orderId = await asUser(database, tenant.users.corporate, (tx) =>
+      insertOrder(tx, tenant, released),
+    );
     const forDocument = { type: ORDER_DOCUMENT_TYPE, id: orderId, code: 'PO-7' };
     const issuing = issue(toIssue, {
       requestIssued: (tx, event) => noteRequestIssued(tx, { ...event, forDocument }),
     });
     expect(await refusalOf(issuing)).toMatchObject({ code: 'order_not_found' });
     expect(await issuedOfFirstLine()).toBe('0');
-    expect(await asOther((tx) => tx.select().from(productionOrder))).toMatchObject([
-      { id: orderId, status: 'released' },
-    ]);
+    expect(
+      await asUser(database, tenant.users.corporate, (tx) => tx.select().from(productionOrder)),
+    ).toMatchObject([{ id: orderId, status: 'released' }]);
+  });
+
+  it('#1502 TC3 refuses a request that is not the one of the order it names', async () => {
+    const { toIssue } = await releaseWithHeldStock(wired);
+    await asPlanner((tx) => tx.update(productionOrder).set({ materialRequestId: uuidv7() }));
+    expect(await refusalOf(issueToOrder(toIssue))).toMatchObject({ code: 'order_not_found' });
+    expect(await storedOrders()).toMatchObject([{ status: 'released', version: 2 }]);
+    expect(await issuedOfFirstLine()).toBe('0');
   });
 
   it('#1502 names an order as inventory does', () => {

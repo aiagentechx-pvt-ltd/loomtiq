@@ -1,7 +1,7 @@
 import { appendAudit, readOpenAuditSession } from '@loomtiq/audit';
 import { productionOrderErrors, type SourceDocument } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
-import type { WriteStamp } from '@loomtiq/write';
+import type { WriteOutcome, WriteStamp } from '@loomtiq/write';
 import { judgePosting } from '../domain';
 import { lockOrderOfRequest, moveOrder } from '../infra/order-repository';
 import { ORDER_DOCUMENT_TYPE, statusOf } from './held-order';
@@ -58,6 +58,9 @@ export async function noteRequestIssued(
     entityId: order.id,
     action: 'update',
     branchId: order.branchId,
-    fields: [{ field: 'status', before: order.status, after: posting.statusAfter }],
+    fields: [
+      { field: 'status', before: order.status, after: posting.statusAfter },
+      { field: 'write_outcome', after: 'updated' satisfies WriteOutcome },
+    ],
   });
 }

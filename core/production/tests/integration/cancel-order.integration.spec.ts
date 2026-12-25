@@ -12,6 +12,7 @@ import {
   saveDraft,
   storedEvents,
   storedOrders,
+  type Wired,
 } from './order-command-fixture';
 import { asPlanner, insertStatusEvent } from './order-fixture';
 import {
@@ -25,7 +26,7 @@ import {
 import { database, home } from './recipe-fixture';
 import { cancelInStore, issue, releaseWithHeldStock } from './stock-fixture';
 
-let wired: Awaited<ReturnType<typeof wiredToInventory>>;
+let wired: Wired;
 
 const cancel = (body: object, ports: ProductionPorts = wired.ports) =>
   orders(ports).cancel(planner(), { reasonCode: 'no_longer_needed', ...body });
