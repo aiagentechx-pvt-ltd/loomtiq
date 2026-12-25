@@ -76,7 +76,7 @@ async function saveRollReceiptDraft(
       purchaseOrderLineId: orderLineIdOf(delivery.placed, index),
       countedQuantity: quantityOf(line.itemCode, line.value),
       toLocationId,
-      lot: null,
+      lot: { code: line.packages.lotCode, attributes: [] },
       units: [],
       discrepancies: [],
     })),
