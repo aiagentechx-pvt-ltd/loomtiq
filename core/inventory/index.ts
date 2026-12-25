@@ -44,6 +44,7 @@ export {
   outboxEventSave,
   permissions,
   postgresSchema,
+  PRODUCTION_ORDER_DOCUMENT_TYPE,
   receiptSave,
   stockCountApprove,
   receiptStatus,
@@ -163,6 +164,7 @@ export type {
   EntryDecimals,
   InventoryPorts,
   ReadShelfLifeRules,
+  RequestIssued,
   ShelfLifeRules,
 } from './application/ports';
 export type { InventoryReadPorts, InventoryReader } from './application/read-deps';
@@ -182,6 +184,7 @@ export {
 export { readMovements } from './application/read-movements';
 export {
   readMaterialRequest,
+  readMaterialRequestInTransaction,
   readMaterialRequests,
   readRequestReservations,
 } from './application/read-material-requests';
@@ -245,6 +248,7 @@ export {
   reverseMovementCommand,
   type ReverseMovementFactoryInput,
 } from './application/reverse-movement';
+export { reverseDocumentMovementCommand } from './application/reverse-document-movement';
 export { inventory } from './infra';
 export { readAllocationProposal } from './application/read-allocation-proposal';
 export type { AllocationPorts } from './application/allocation-plan';
