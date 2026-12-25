@@ -122,19 +122,24 @@ function sendToApi(input: FieldApiInput, request: BytesRequest): Promise<void> {
         throw await failureOf(UPLOAD_NAME, response);
       }
     },
-    () => new FieldApiError(FieldApiErrorKind.unreachable, 'The file was not sent in time.'),
+    () =>
+      new FieldApiError(
+        FieldApiErrorKind.unreachable,
+        `The file was not sent within ${UPLOAD_TIMEOUT_MS} ms.`,
+      ),
   );
 }
 
 /**
  * The address itself allows the upload, so the person's token never goes to the store. Its failures
- * are `failed`: the API may be reachable, and a 403 of the store says nothing about the person.
+ * are `failed` with no status: our own API may be reachable, and a 403 of the store says nothing
+ * about the person.
  */
 function sendToFileStore(input: FieldApiInput, request: BytesRequest): Promise<void> {
   const { url, method, headers, bytes } = request;
   const fetchImpl = input.fetchImpl ?? fetch;
-  const storeFailed = (reason: string, status?: number) =>
-    new FieldApiError(FieldApiErrorKind.failed, `The file was not stored: ${reason}.`, { status });
+  const storeFailed = (reason: string) =>
+    new FieldApiError(FieldApiErrorKind.failed, `The file was not stored: ${reason}.`);
   return withTimeLimit(
     UPLOAD_TIMEOUT_MS,
     async (signal) => {
@@ -148,7 +153,7 @@ function sendToFileStore(input: FieldApiInput, request: BytesRequest): Promise<v
         throw storeFailed('the file store could not be reached');
       });
       if (!response.ok) {
-        throw storeFailed(`status ${response.status}`, response.status);
+        throw storeFailed(`status ${response.status}`);
       }
     },
     () => storeFailed(`no answer within ${UPLOAD_TIMEOUT_MS} ms`),

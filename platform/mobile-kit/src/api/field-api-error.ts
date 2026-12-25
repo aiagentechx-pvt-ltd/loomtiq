@@ -10,6 +10,7 @@ export const FieldApiErrorKind = {
 export type FieldApiErrorKind = (typeof FieldApiErrorKind)[keyof typeof FieldApiErrorKind];
 
 export interface FieldApiErrorDetails {
+  /** The status our API answered; absent when it did not answer. */
   status?: number;
   /** The stable refusal code of a 422, such as `route_not_allowed`. */
   code?: string;

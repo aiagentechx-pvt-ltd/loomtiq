@@ -4,7 +4,7 @@ import type { ComponentProps, ReactElement, Ref } from 'react';
 import type { FieldFile } from '../api/file-upload';
 import { useCameraAccess } from './use-camera-access';
 
-/** Keeps the photo of a handheld's camera, at full size, well under the 10 MiB the files routes take. */
+/** Chosen to keep a full-size photo under the 10 MiB the files routes take: check it on each new handheld model. */
 const PHOTO_QUALITY = 0.6;
 const PHOTO_NAME = 'photo.jpg';
 const PHOTO_CONTENT_TYPE = 'image/jpeg';
