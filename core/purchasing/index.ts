@@ -32,6 +32,7 @@ export type {
   PurchasingPorts,
   UnitRecord,
 } from './application/ports';
+export type { ReceiptReleases } from './domain/dock-to-stock';
 export {
   acceptedQuantity,
   checkPackageWeight,

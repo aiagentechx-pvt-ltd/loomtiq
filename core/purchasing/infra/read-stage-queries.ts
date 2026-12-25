@@ -18,7 +18,7 @@ function receiptsOf(tx: AppDatabase, condition: SQL | undefined) {
  * A goods receipt with a `complete` unloading event. Complete is the last move of the timer,
  * so the latest event is `complete` exactly when a `complete` event exists.
  */
-export function unloadingCompleted(tx: AppDatabase): SQL {
+function unloadingCompleted(tx: AppDatabase): SQL {
   return exists(
     tx
       .select({ id: goodsReceiptUnloadingEvent.id })

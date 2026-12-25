@@ -17,7 +17,7 @@ import {
 import { en } from '@loomtiq/i18n';
 import { readItemsByCodes, readPartiesByCodes } from '@loomtiq/master-data';
 import { companyIdOfBranch } from '@loomtiq/org';
-import { createInspectionRequestCommand } from '@loomtiq/quality';
+import { createInspectionRequestCommand, readReceiptReleases } from '@loomtiq/quality';
 import { readUnitsByCodes } from '@loomtiq/reference';
 import { ShippingRefusal } from '@loomtiq/shipping';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -117,6 +117,15 @@ describe('HOST-1 module ports', () => {
     );
     expect(factoryShape(nested[0]?.factory).name).toBe('transfer');
     expect(ports.quality.lookupStockPlaces).toBe(readStockKeyPlaces);
+  });
+
+  it('#1280 TC1 purchasing asks quality which goods receipts were released', () => {
+    const ports = buildModulePorts({
+      db: {} as never,
+      resolver: { resolve: () => Promise.reject(new Error('not used')) },
+    });
+
+    expect(ports.purchasing.findReceiptReleases).toBe(readReceiptReleases);
   });
 
   it('HOST-1 TC4 pack source returns resolved labels and rules that pass the schema', () => {

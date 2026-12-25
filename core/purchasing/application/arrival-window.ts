@@ -17,13 +17,26 @@ export async function businessDateFor(caller: PurchasingReadCaller): Promise<str
   if (!caller.businessDateOf) {
     throw invalid('businessDate', 'The host gave no business date, so this cannot be worked out.');
   }
+  return caller.businessDateOf(activeBranchOf(caller));
+}
+
+/** The caller's active branch; refused as outside scope when there is none. */
+export function activeBranchOf(caller: PurchasingReadCaller): string {
   if (!caller.activeBranchId) {
     throw new AuthError(
       AuthErrorCode.outsideScope,
-      'Choose a branch before you read the inbound board.',
+      'Choose a branch before you read its receipts.',
     );
   }
-  return caller.businessDateOf(caller.activeBranchId);
+  return caller.activeBranchId;
+}
+
+/** The first and last day of the next 7 days. */
+export function nextSevenDaysFrom(businessDate: string) {
+  return {
+    arrivalFrom: businessDate,
+    arrivalTo: addDaysToBusinessDate(businessDate, NEXT_DAYS_AFTER_TODAY),
+  };
 }
 
 /** The date bounds of a window. `overdue` has no lower bound and ends before the business date. */
@@ -32,10 +45,7 @@ export function boundsOf(window: ArrivalWindow, businessDate: string) {
     case 'today':
       return { arrivalFrom: businessDate, arrivalTo: businessDate };
     case 'next_7_days':
-      return {
-        arrivalFrom: businessDate,
-        arrivalTo: addDaysToBusinessDate(businessDate, NEXT_DAYS_AFTER_TODAY),
-      };
+      return nextSevenDaysFrom(businessDate);
     case 'overdue':
       return { arrivalBefore: businessDate };
   }

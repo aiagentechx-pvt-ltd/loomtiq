@@ -12,6 +12,7 @@ import type { ScopeResolver } from '@loomtiq/tenancy';
 import type { Pool } from 'pg';
 import type { PurchasingPorts } from '../application/ports';
 import type { PurchasingDeps } from './deps';
+import { MeasuresController } from './measures.controller';
 import { PurchaseOrderController } from './purchase-order.controller';
 import { PurchasingController } from './purchasing.controller';
 import { ReceivingDepthController } from './receiving-depth.controller';
@@ -51,6 +52,7 @@ export class PurchasingModule {
     return {
       module: PurchasingModule,
       controllers: [
+        MeasuresController,
         PurchaseOrderController,
         PurchasingController,
         ReceivingDepthController,

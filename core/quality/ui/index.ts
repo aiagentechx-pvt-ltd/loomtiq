@@ -1,5 +1,4 @@
 export { InspectorWorklist, type InspectorWorklistProps } from './inspector-worklist';
-export { tileFigure } from './worklist-tile-figures';
 export type { QualityReadApi } from './quality-read-api';
 export { MemoryQualityReadApi } from './memory-quality-read-api';
 export type { InspectionReads } from './inspection-view';

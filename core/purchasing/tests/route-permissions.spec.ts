@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { REQUIRED_PERMISSION, permissionKey } from '@loomtiq/auth';
 import { permissions } from '../domain/permissions';
+import { MeasuresController } from '../api/measures.controller';
 import { PurchaseOrderController } from '../api/purchase-order.controller';
 import { PurchasingController } from '../api/purchasing.controller';
 import { ReceivingDepthController } from '../api/receiving-depth.controller';
@@ -81,6 +82,21 @@ describe('purchase order command routes check their own action', () => {
     expect(Reflect.getMetadata(REQUIRED_PERMISSION, handler)).toBe(key);
     expect(permissions.map(permissionKey)).toContain(key);
   });
+});
+
+describe('measure routes check the view key of the board', () => {
+  it.each([
+    ['#1275 TC8', 'receivingMeasures'],
+    ['#1276 TC5', 'arrivalPackages'],
+  ] as const)(
+    '%s %s requires purchasing.expected-receipt.view, a registered key',
+    (_case, method) => {
+      const handler = MeasuresController.prototype[method];
+      const key = 'purchasing.expected-receipt.view';
+      expect(Reflect.getMetadata(REQUIRED_PERMISSION, handler)).toBe(key);
+      expect(permissions.map(permissionKey)).toContain(key);
+    },
+  );
 });
 
 describe('supplier portal routes check a portal key', () => {
