@@ -261,6 +261,10 @@ describe('item class and attributes (ADR-0036)', () => {
     ['words with a unit', { ...textInput, value: 'heavy', unit: 'KGM' }, 'value'],
     ['a boolean with a unit', { ...textInput, value: true, unit: 'KGM' }, 'value'],
     ['an empty text', { ...textInput, value: '' }, 'value'],
+    ['a text of spaces only', { ...textInput, value: '   ' }, 'value'],
+    ['a text of 1001 characters', { ...textInput, value: 'x'.repeat(1001) }, 'value'],
+    ['a text with a NUL character', { ...textInput, value: 'x\u0000' }, 'value'],
+    ['a reason with a NUL character', { ...textInput, reason: 'r\u0000' }, 'reason'],
     ['a reason of 201 characters', { ...textInput, reason: 'r'.repeat(201) }, 'reason'],
   ])('#1450 TC3 refuses %s and names the field', (_name, input, field) => {
     expect(fieldOf(attributeInputSchema.safeParse(input))).toBe(field);
