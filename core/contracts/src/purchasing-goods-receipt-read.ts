@@ -141,7 +141,7 @@ export const goodsReceiptResultSchema = z.object({
   version,
   status: z.enum(goodsReceiptStatuses),
   movementId: id.nullable(),
-  /** The confirmed lines with little life left; empty until #1554 passes them on. Has a default, because a result stored before it existed is read again on a retry. */
+  /** The confirmed lines with little life left. Has a default, because a result stored before it existed is read again on a retry. */
   shortLifeWarnings: z.array(shortLifeWarningSchema).default([]),
 });
 
