@@ -1,3 +1,4 @@
+import { setTimeout as delay } from 'node:timers/promises';
 import { asc, eq } from 'drizzle-orm';
 import type { AttributeInput, ItemChange } from '@loomtiq/contracts';
 import {
@@ -110,7 +111,7 @@ describe('attribute values saved with a variant', () => {
     expect(await refusedFields(addVariant(item.id, [sent('attr_item', 'x')]))).toEqual([
       {
         field: 'attributes[0].code',
-        message: 'Attribute "attr_item" does not apply to this variant.',
+        message: 'Attribute "attr_item" does not apply to variants.',
       },
     ]);
     expect(await countVariants(admin())).toBe(0);
@@ -146,12 +147,13 @@ describe('attribute values saved with a variant', () => {
   });
 
   it('#1460 TC5 needs no value of its own for a code that the item already has', async () => {
-    const withValue = await savedItem('class_b', [sent('attr_both', 'x')]);
+    const item = await savedItem('class_b', [sent('attr_both', 'x')]);
 
-    const added = await addVariant(withValue.id);
-    const activated = await updateVariant(added.data.id, { label: 'Smaller' });
+    const added = await addVariant(item.id);
+    await updateVariant(added.data.id, { active: false });
+    const activated = await updateVariant(added.data.id, { version: 2 });
 
-    expect(activated.data.version).toBe(2);
+    expect(activated.data).toMatchObject({ active: true, version: 3 });
     expect(await storedRows(added.data.id)).toEqual([]);
   });
 
@@ -226,17 +228,23 @@ describe('attribute values saved with a variant', () => {
     expect(reasons.sort()).toEqual(['Measured again', 'Supplier sheet']);
   });
 
-  it('#1460 TC3 never lets a new class and a new variant miss each other', async () => {
+  it('#1460 TC3 checks a new variant against a class that another save is just setting', async () => {
     const item = await savedItem(null);
-    const changeClass = updateItem({ ...write(), definitions }, item.id, {
+    let variantRefusals: ReturnType<typeof refusedFields> | undefined;
+    const listeners = new ItemChangeListeners();
+    // Runs after the item's row has the class and before that save commits.
+    listeners.register(async () => {
+      variantRefusals = refusedFields(addVariant(item.id));
+      await Promise.race([variantRefusals, delay(500)]);
+    });
+
+    await updateItem({ ...write(admin(), ALL, listeners), definitions }, item.id, {
       name: item.name,
       active: true,
       itemClass: 'class_a',
       version: 1,
     });
 
-    const saves = await Promise.allSettled([changeClass, addVariant(item.id)]);
-
-    expect(saves.filter((save) => save.status === 'rejected')).toHaveLength(1);
+    expect(await variantRefusals).toEqual([missingOnS]);
   });
 });

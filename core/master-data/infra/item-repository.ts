@@ -75,10 +75,10 @@ export async function findItem(tx: AppDatabase, id: string): Promise<ItemRecord 
 }
 
 /**
- * The item, held until the transaction ends against a change of its class. Without it a new class
- * and a new variant could each pass a check that they fail together.
+ * The item, held until the transaction ends against a change of its class. Without the
+ * lock, a new class and a new variant could each pass a check that they fail together.
  */
-export async function findItemAndHold(tx: AppDatabase, id: string): Promise<ItemRecord | null> {
+export async function findItemForShare(tx: AppDatabase, id: string): Promise<ItemRecord | null> {
   const rows = await tx.select().from(item).where(eq(item.id, id)).limit(1).for('share');
   return rows[0] ? itemRecord(rows[0]) : null;
 }

@@ -26,7 +26,7 @@ export async function assertItemComplete(
   definitions: ItemDefinitionTopics | undefined,
   item: ClassedItem,
 ): Promise<void> {
-  refuseMissing(item.itemClass, await findMissing(tx, definitions, item));
+  refuseMissing(await findMissing(tx, definitions, item));
 }
 
 /** As `assertItemComplete`, but only for what this variant lacks: the item's own gaps do not block it. */
@@ -36,10 +36,7 @@ export async function assertVariantComplete(
   { item, variantCode }: { item: ClassedItem; variantCode: string },
 ): Promise<void> {
   const missing = await findMissing(tx, definitions, item);
-  refuseMissing(
-    item.itemClass,
-    missing.filter((attribute) => attribute.variantCode === variantCode),
-  );
+  refuseMissing(missing.filter((attribute) => attribute.variantCode === variantCode));
 }
 
 async function findMissing(
@@ -66,22 +63,22 @@ async function findMissing(
 
 function suppliedDefinitions(definitions: ItemDefinitionTopics | undefined): ItemDefinitionTopics {
   if (!definitions) {
-    throw new Error('An item class cannot be saved: the host supplied no `definitions`.');
+    throw new Error('The item class cannot be checked: the host supplied no `definitions`.');
   }
   return definitions;
 }
 
-function refuseMissing(itemClass: string | null, missing: readonly MissingAttribute[]): void {
+function refuseMissing(missing: readonly MissingAttribute[]): void {
   if (missing.length === 0) {
     return;
   }
   throw invalidFields(
-    missing.map(({ attributeCode, variantCode }) => ({
+    missing.map(({ classCode, attributeCode, variantCode }) => ({
       field: `attributes.${attributeCode}`,
       message:
         variantCode === null
-          ? `Class "${itemClass}" requires attribute "${attributeCode}".`
-          : `Class "${itemClass}" requires attribute "${attributeCode}" on variant "${variantCode}".`,
+          ? `Class "${classCode}" requires attribute "${attributeCode}".`
+          : `Class "${classCode}" requires attribute "${attributeCode}" on variant "${variantCode}".`,
     })),
   );
 }

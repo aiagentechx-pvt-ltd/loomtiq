@@ -7,6 +7,8 @@ export interface VariantAttributes {
 }
 
 export interface MissingAttribute {
+  /** The class that requires it. */
+  readonly classCode: string;
   readonly attributeCode: string;
   /** Null when it is missing on the item itself. */
   readonly variantCode: string | null;
@@ -29,13 +31,17 @@ export function missingRequired(
   const ownersByCode = new Map(
     definitions.attributes.map((attribute) => [attribute.code, attribute.appliesTo]),
   );
-  return (itemClass?.requiredAttributes ?? []).flatMap((attributeCode): MissingAttribute[] => {
+  if (!itemClass) {
+    return [];
+  }
+  const classCode = itemClass.code;
+  return itemClass.requiredAttributes.flatMap((attributeCode): MissingAttribute[] => {
     const owners = ownersByCode.get(attributeCode) ?? [];
     const appliesToItem = owners.includes('item');
     if (appliesToItem && item.attributeCodes.includes(attributeCode)) {
       return [];
     }
-    const missingOnItem = { attributeCode, variantCode: null };
+    const missingOnItem = { classCode, attributeCode, variantCode: null };
     if (!owners.includes('variant')) {
       return [missingOnItem];
     }
@@ -44,6 +50,6 @@ export function missingRequired(
     }
     return item.activeVariants
       .filter((variant) => !variant.attributeCodes.includes(attributeCode))
-      .map(({ variantCode }) => ({ attributeCode, variantCode }));
+      .map(({ variantCode }) => ({ classCode, attributeCode, variantCode }));
   });
 }

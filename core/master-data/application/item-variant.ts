@@ -20,7 +20,7 @@ import { itemEdit, itemSave } from '../domain/permissions';
 import { appendAttributeValues, findCurrentValues } from '../infra/attribute-value-repository';
 import {
   findItem,
-  findItemAndHold,
+  findItemForShare,
   findVariant,
   findVariantByCode,
   findVariantByGtin,
@@ -132,7 +132,7 @@ async function writeNewVariant(
   deps: MasterDataWriteDeps,
   { tx, input, stamp }: WriteSession<CreateItemVariantInput, VariantWithValues>,
 ): Promise<VariantWithValues> {
-  const parent = await findItemAndHold(tx, input.itemId);
+  const parent = await findItemForShare(tx, input.itemId);
   if (!parent) {
     throw invalid('itemId', itemMasterMessages.itemNotFound);
   }
@@ -177,7 +177,7 @@ async function writeVariantUpdate(
   if (!existing) {
     return 'conflict';
   }
-  const parent = await findItemAndHold(tx, existing.itemId);
+  const parent = await findItemForShare(tx, existing.itemId);
   if (!parent) {
     throw invalid('itemId', itemMasterMessages.itemNotFound);
   }
@@ -211,6 +211,7 @@ async function writeVariantUpdate(
   const subject = { itemId: parent.id, variantId: existing.id, subjectVersion: stamp.version };
   await appendAttributeValues(tx, stamp, attributeRows(accepted, subject));
   const saved = await rereadVariant(tx, existing.id);
+  // Another edit is not checked: the pack may have added a requirement since.
   if (saved.active && (!existing.active || accepted.length > 0)) {
     await assertVariantComplete(tx, deps.definitions, { item: parent, variantCode: saved.code });
   }

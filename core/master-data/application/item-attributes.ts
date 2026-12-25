@@ -68,7 +68,7 @@ function refusalOf(
     return { field: 'code', message: `Attribute "${sent.code}" is not defined.` };
   }
   if (!definition.appliesTo.includes(owner)) {
-    return { field: 'code', message: `Attribute "${sent.code}" does not apply to this ${owner}.` };
+    return { field: 'code', message: `Attribute "${sent.code}" does not apply to ${owner}s.` };
   }
   if (sent.value === null) {
     return null;
