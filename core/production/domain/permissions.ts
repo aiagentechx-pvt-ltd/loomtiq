@@ -96,7 +96,7 @@ const dispensingApprove = {
   module: 'production',
   menu: 'dispensing',
   action: 'approve',
-  label: 'Accept a quantity outside the tolerance',
+  label: 'Accept a deviation from the tolerance',
   group: 'transaction',
   menuLabel: 'Dispensing',
   moduleLabel: MODULE_LABEL,

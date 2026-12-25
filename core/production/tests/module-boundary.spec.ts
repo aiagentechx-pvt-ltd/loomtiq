@@ -6,9 +6,9 @@ const coreFolder = join(moduleFolder, '..');
 const peerModules = readdirSync(coreFolder, { withFileTypes: true })
   .filter((entry) => entry.isDirectory() && !['contracts', 'production'].includes(entry.name))
   .map((entry) => entry.name);
-/** A path below a peer's `index.ts`, by its package name or by its folder. */
+/** A path below a peer's `index.ts`, by its package name or by its folder. A peer's screens have a public entry, `/ui`. */
 const peerInternals = new RegExp(
-  `from '(@loomtiq/(${peerModules.join('|')})/|(\\.\\./)+(${peerModules.join('|')})/)`,
+  `from '(@loomtiq/(${peerModules.join('|')})/(?!ui')|(\\.\\./)+(${peerModules.join('|')})/)`,
 );
 const productionImport = /from '(@loomtiq\/production|(\.\.\/)+production)\b/;
 /** The industries this product serves or plans, by the words only they use. */

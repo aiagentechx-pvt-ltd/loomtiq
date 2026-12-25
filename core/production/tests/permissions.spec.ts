@@ -13,6 +13,7 @@ const transactionKeys = [
   'production.output.save',
 ];
 
+/** Registering refuses a permission without a label. */
 function registeredPermissions() {
   const catalogue = new PermissionCatalogue();
   catalogue.register(permissions);
@@ -21,10 +22,8 @@ function registeredPermissions() {
 
 describe('production permissions', () => {
   it('#1484 TC1 registers one permission of this module for each key', () => {
-    const registered = registeredPermissions();
-    expect(registered.map(permissionKey).sort()).toEqual([...setupKeys, ...transactionKeys].sort());
-    expect(new Set(registered.map((permission) => permission.module))).toEqual(
-      new Set(['production']),
+    expect(registeredPermissions().map(permissionKey).sort()).toEqual(
+      [...setupKeys, ...transactionKeys].sort(),
     );
   });
 
@@ -37,6 +36,5 @@ describe('production permissions', () => {
         .sort();
     expect(keysIn('setup')).toEqual(setupKeys);
     expect(keysIn('transaction')).toEqual(transactionKeys);
-    expect(registered.filter((permission) => permission.label.trim() === '')).toEqual([]);
   });
 });

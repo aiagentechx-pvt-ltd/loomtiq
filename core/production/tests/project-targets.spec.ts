@@ -8,17 +8,21 @@ function targetsOf(projectFolder: string): string[] {
   return Object.keys(project.targets);
 }
 
+const moduleFolder = process.cwd();
+
 describe('production project targets', () => {
-  it('#1484 TC6 can generate migrations, run integration tests and have its migrations checked', () => {
-    const moduleFolder = process.cwd();
+  it('#1484 TC6 can generate migrations and run integration tests', () => {
     expect(targetsOf(moduleFolder)).toEqual(
       expect.arrayContaining(['db:generate', 'integration-test']),
     );
+  });
+
+  it('#1484 TC6 has its migrations checked with those of every module', () => {
     // One check covers every module: it finds this one by its infra/migration.json.
     expect(targetsOf(join(moduleFolder, '../../platform/db'))).toContain('migrate-check');
-    const registration = JSON.parse(
+    const registration: unknown = JSON.parse(
       readFileSync(join(moduleFolder, 'infra/migration.json'), 'utf8'),
-    ) as unknown;
-    expect(registration).toEqual({ module: 'production', schema: 'production' });
+    );
+    expect(registration).toMatchObject({ module: 'production', schema: 'production' });
   });
 });

@@ -16,6 +16,8 @@ Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The modu
 | Order      | This much of one item, made from one recipe version, with a status of its own.                                     |
 | Dispensing | Taking a weighed or counted quantity from a lot at the production place and consuming it against an order line.    |
 | Output     | What an order brings into stock: its main output, any co-products and by-products, and the pieces it is packed in. |
+| Tolerance  | The percentage allowed under and over a line's quantity, judged on the total dispensed.                            |
+| Deviation  | A new limit for one order line, accepted with a reason by somebody who then cannot dispense against it.            |
 
 ## Permissions
 
@@ -37,7 +39,7 @@ The stock postings inside these commands also need inventory's own keys.
 
 ## Troubleshooting
 
-| Symptom                                                    | Likely cause                                                                                             |
-| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `module-boundary.spec.ts` lists a file under TC3 or TC4    | The file imports below another module's `index.ts`, or inventory imports production                      |
-| A tenant's screen shows no production menu or a route 403s | The plan does not include the module (ADR-0039 D7), or the person's role does not carry the key it needs |
+| Symptom                                                 | Likely cause                                                                        |
+| ------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `module-boundary.spec.ts` lists a file under TC3 or TC4 | The file imports below another module's `index.ts`, or inventory imports production |
+| `module-boundary.spec.ts` lists a file under TC5        | The file uses an industry word; the list is `industryWords` in that spec            |
