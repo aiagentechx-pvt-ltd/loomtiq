@@ -1,4 +1,5 @@
 import { listRecordHistory } from '@loomtiq/audit';
+import type { ItemDefinitions } from '@loomtiq/contracts';
 import { PermissionCatalogue, permissionKey } from '@loomtiq/auth';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { useTestDatabase, type SeededUser } from '@loomtiq/testing';
@@ -6,6 +7,7 @@ import { withScopedTransaction, type VerifiedAuthContext } from '@loomtiq/tenanc
 import {
   ItemChangeListeners,
   permissions,
+  type ItemAdminDeps,
   type ItemDefinitionTopics,
   type MasterDataCaller,
   type MasterDataWriteDeps,
@@ -67,17 +69,25 @@ export function write(
   };
 }
 
-/** The item routes as the host mounts them, over the test database. */
-export function itemRoutes(definitions: ItemDefinitionTopics): ItemController {
+/** What the host passes for the item routes, over the test database. */
+export function itemAdminDeps(
+  definitions: ItemDefinitionTopics,
+  definitionsView: ItemDefinitions = { classes: [], attributes: [] },
+): ItemAdminDeps {
   const { db, resolver, catalogue: registered, isActiveUnit } = write();
-  return new ItemController({
+  return {
     db,
     resolver,
     catalogue: registered,
     isActiveUnit,
     definitions,
+    definitionsView,
     unitsByCodes: () => Promise.resolve(new Map()),
-  });
+  };
+}
+
+export function itemRoutes(definitions: ItemDefinitionTopics): ItemController {
+  return new ItemController(itemAdminDeps(definitions));
 }
 
 export function requestOf(user: SeededUser, granted: readonly string[] = ALL): ItemRequest {

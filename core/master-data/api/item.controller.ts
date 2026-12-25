@@ -15,8 +15,15 @@ import {
 import { permissionKey, RequirePermission } from '@loomtiq/auth';
 import type { ItemAdminDeps, MasterDataWriteDeps } from '../application/deps';
 import { createItem, updateItem } from '../application/item';
-import { readItemDetail, readItemList, type ItemReader } from '../application/item-list';
+import {
+  readItemDetail,
+  readItemList,
+  readItemVariants,
+  type ItemReader,
+} from '../application/item-list';
+import { createItemVariant, updateVariantOfItem } from '../application/item-variant';
 import { itemEdit, itemSave, itemView } from '../domain/permissions';
+import { requireSameItemId, withItemId } from './path-item';
 import { signedIn, type ItemRequest } from './request';
 import { ITEM_ADMIN_DEPS } from './tokens';
 import { WriteErrorFilter } from './write-error.filter';
@@ -49,6 +56,31 @@ export class ItemController {
   @RequirePermission(permissionKey(itemEdit))
   update(@Req() request: ItemRequest, @Param('id') id: string, @Body() body: unknown) {
     return updateItem(this.writerOf(request), id, body);
+  }
+
+  @Get(':id/variants')
+  @RequirePermission(permissionKey(itemView))
+  async variants(@Req() request: ItemRequest, @Param('id') id: string) {
+    return { ['data']: await readItemVariants(this.readerOf(request), id) };
+  }
+
+  @Post(':id/variants')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(itemSave))
+  async createVariant(@Req() request: ItemRequest, @Param('id') id: string, @Body() body: unknown) {
+    return createItemVariant(this.writerOf(request), withItemId(body, id));
+  }
+
+  @Patch(':id/variants/:variantId')
+  @RequirePermission(permissionKey(itemEdit))
+  async updateVariant(
+    @Req() request: ItemRequest,
+    @Param() path: { id: string; variantId: string },
+    @Body() body: unknown,
+  ) {
+    requireSameItemId(body, path.id);
+    const variant = { id: path.variantId, itemId: path.id };
+    return updateVariantOfItem(this.writerOf(request), variant, body);
   }
 
   private readerOf(request: ItemRequest): ItemReader {
