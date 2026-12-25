@@ -55,17 +55,34 @@ const MOVE_WORDS = {
 } as const;
 
 /** The refusals a worker can act on by scanning another bin, in the worker's language. */
-const BIN_REFUSALS: ReadonlyMap<string | undefined, MessageKey> = new Map([
+const BIN_REFUSALS: ReadonlyMap<string, MessageKey> = new Map([
   [placeRuleErrors.zoneMismatch.code, 'floor.lookup.move.zoneRefused'],
   [inventoryCommandErrors.routeNotAllowed.code, 'floor.lookup.move.routeRefused'],
 ]);
+
+/**
+ * Whether the server settled the move, so that it need not be remembered. A send that was turned
+ * away unjudged says nothing about an earlier send of the same move.
+ */
+function isSettled(outcome: SendFailure['outcome'], sentBefore: boolean): boolean {
+  switch (outcome) {
+    case 'alreadySaved':
+    case 'refused':
+      return true;
+    case 'notJudged':
+      return !sentBefore;
+    case 'unknown':
+      return false;
+  }
+}
 
 const isForbidden = (error: unknown) =>
   error instanceof FieldApiError && error.kind === FieldApiErrorKind.forbidden;
 
 function moveFailure(error: unknown, bin: ScannedPlace): SendFailure {
   const failure = sendFailureWith(error, MOVE_WORDS);
-  const binRefusal = error instanceof FieldApiError ? BIN_REFUSALS.get(error.code) : undefined;
+  const code = error instanceof FieldApiError ? error.code : undefined;
+  const binRefusal = code === undefined ? undefined : BIN_REFUSALS.get(code);
   return binRefusal === undefined
     ? failure
     : { ...failure, notice: wordsNotice(binRefusal, { place: placeCode(bin) }) };
@@ -102,12 +119,13 @@ interface BinScanInput {
   unit: HandlingUnitView;
   /** The move of this unit with no answer yet: its bin and its notice are shown again. */
   earlierBin: ScannedPlace | undefined;
-  /** Why no bin may be scanned now. */
-  scanOffNotice: () => Notice | undefined;
+  connection: Reachability;
+  /** Why the bin may not change now. */
+  binLockedNotice: () => Notice | undefined;
 }
 
 /** The scan of the bin a unit goes to, with the notice of the step. */
-function useBinScan({ unit, earlierBin, scanOffNotice }: BinScanInput) {
+function useBinScan({ unit, earlierBin, connection, binLockedNotice }: BinScanInput) {
   const api = useFieldApi();
   /** Counts scans and leaving the step: only the newest scan's answer counts. */
   const turn = useRef(0);
@@ -129,9 +147,9 @@ function useBinScan({ unit, earlierBin, scanOffNotice }: BinScanInput) {
   };
 
   const handleScan = async (code: string) => {
-    const offNotice = scanOffNotice();
-    if (offNotice !== undefined) {
-      refuse(offNotice);
+    const lockedNotice = binLockedNotice();
+    if (lockedNotice !== undefined) {
+      refuse(lockedNotice);
       return;
     }
     turn.current += 1;
@@ -140,6 +158,10 @@ function useBinScan({ unit, earlierBin, scanOffNotice }: BinScanInput) {
     setNotice(undefined);
     // The bin scanned before must not be sent while the new scan is read, or after it is refused.
     setBin(undefined);
+    if (connection === 'offline') {
+      refuse(wordsNotice('floor.off.needsNetwork'));
+      return;
+    }
     const path = `${inventoryReadPaths.scan}?scanned=${encodeURIComponent(code)}`;
     const verdict = await api.read(path, scanResultSchema).then(
       (result) => binFrom(result, unit),
@@ -164,22 +186,23 @@ export function useMoveUnit(input: MoveUnitInput) {
   const sendingNow = useRef(false);
   const [sending, setSending] = useState(false);
 
-  const scanOffNotice = (): Notice | undefined => {
+  const binLockedNotice = (): Notice | undefined => {
     if (sendingNow.current) return wordsNotice('floor.lookup.move.off.sending');
-    if (unanswered.has(unit.id)) return wordsNotice('floor.putaway.locked');
-    return connection === 'offline' ? wordsNotice('floor.off.needsNetwork') : undefined;
+    return unanswered.has(unit.id) ? wordsNotice('floor.putaway.locked') : undefined;
   };
   const scan = useBinScan({
     unit,
     earlierBin: unanswered.get(unit.id)?.bin,
-    scanOffNotice,
+    connection,
+    binLockedNotice,
   });
   const { bin, setNotice } = scan;
 
   /** What is sent now: the move with no answer yet as it was, or a new one for the scanned bin. */
   const moveToSend = () => {
     const earlier = unanswered.get(unit.id);
-    if (earlier !== undefined || bin === undefined || businessDate.kind !== 'date') return earlier;
+    if (earlier !== undefined) return earlier;
+    if (bin === undefined || businessDate.kind !== 'date') return undefined;
     return { command: newMove(unit.id, bin, businessDate.date), bin };
   };
 
@@ -198,8 +221,7 @@ export function useMoveUnit(input: MoveUnitInput) {
       onMoved({ wasAlreadySaved: false });
     } catch (error) {
       const failure = moveFailure(error, move.bin);
-      // A send that was turned away unjudged says nothing about an earlier send of the same move.
-      const settled = failure.outcome === 'notJudged' ? !sentBefore : failure.outcome !== 'unknown';
+      const settled = isSettled(failure.outcome, sentBefore);
       if (settled) unanswered.delete(unit.id);
       setNotice(failure.notice);
       if (failure.outcome === 'alreadySaved') onMoved({ wasAlreadySaved: true });

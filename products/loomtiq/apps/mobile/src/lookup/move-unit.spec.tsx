@@ -271,7 +271,7 @@ it('#1776 TC3 Back waits for the answer to a move that is being sent', async () 
   ).toBeTruthy();
 });
 
-it('#1776 TC3 while the move is sent a second press and a scan do nothing', async () => {
+it('#1776 TC3 while the move is sent a second press sends nothing and a scan is refused with the reason', async () => {
   const slow = held();
   const { calls } = await readyToConfirm({ moves: [slow.answer] });
   await press('floor.lookup.move.confirm');
@@ -279,6 +279,7 @@ it('#1776 TC3 while the move is sent a second press and a scan do nothing', asyn
   const scansBefore = readsOf(calls, '/inventory/scan').length;
   await press('floor.lookup.move.confirm');
   await scanCode(THIRD_BIN.path);
+  expect(await screen.findByText(words('floor.lookup.move.off.sending'))).toBeTruthy();
   expect(postsTo(calls)).toHaveLength(1);
   expect(readsOf(calls, '/inventory/scan')).toHaveLength(scansBefore);
   await act(async () => slow.release(networkFailure()));
@@ -325,6 +326,18 @@ it('#1776 TC4 says that a move needs the network, on the card and in the step', 
   await screen.findByText(NEW_BIN.code);
   await setConnection('offline');
   await expectOff('floor.lookup.move.confirm', 'floor.off.needsNetwork');
+});
+
+it('#1776 TC4 a bin scanned without the network leaves no earlier bin to move to', async () => {
+  const slow = held();
+  const { setConnection } = await readyToConfirm({ scans: { [THIRD_BIN.path]: slow.answer } });
+  await scanCode(THIRD_BIN.path);
+  await setConnection('offline');
+  await scanCode(OLD_BIN.path);
+  expect(await screen.findByText(words('floor.off.needsNetwork'))).toBeTruthy();
+  await act(async () => slow.release(reply(foundBin(THIRD_BIN))));
+  await setConnection('online');
+  expect(screen.queryByText(words('floor.lookup.move.confirm'))).toBeNull();
 });
 
 const forbidden = () => answer(403, { code: 'AUTH-005', message: 'No access.' });
