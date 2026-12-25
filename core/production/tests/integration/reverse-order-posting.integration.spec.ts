@@ -404,12 +404,15 @@ describe('reversing output', () => {
     expect(await onHandAt(wired.qualityId)).toEqual([]);
   });
 
+  /** Quality decides about the request that was opened last. */
+  const decideLatest = async (action: 'adjust' | 'reject' | 'release') =>
+    decide((await inspectionRequests()).at(-1)?.id ?? '', action);
+
   /** Reports 100 kg into the quality place, and quality decides about it. Gives the movement. */
   async function reportAndDecide(orderId: string, action: 'adjust' | 'release'): Promise<string> {
     const held = made({ toLocationId: wired.qualityId, quantity: kilograms('100') });
     const [movementId = ''] = await report(orderId, held);
-    const request = (await inspectionRequests()).at(-1);
-    await decide(request?.id ?? '', action);
+    await decideLatest(action);
     return movementId;
   }
 
@@ -463,5 +466,113 @@ describe('reversing output', () => {
     expect(reversal).toMatchObject({ reversesId: dispensing?.id, orderLineId: labelLine?.id });
     await reverse(reversalOf(orderId, movementIds[0]));
     expect(await onHandAt(wired.storeId)).toEqual(['MADE 500']);
+  });
+
+  /** Two orders that pack one item from one lot of bulk. */
+  async function ordersOnOneLot() {
+    await setUp([items.packed.id]);
+    await trackByLot(items.packed.id);
+    const first = await releasePackedOrder(wired);
+    await report(first, made());
+    const [order] = await storedOrders();
+    const draft = await saveDraft(wired, {
+      recipeVersionId: order?.recipeVersionId,
+      packedOutputs: [{ itemId: items.packed.id, quantity: pieces('800') }],
+    });
+    const { data: second } = await orders(wired.ports).release(planner(), draft);
+    const [bulk] = await stockAt(wired.storeId);
+    const labels = await putDown(items.label.id, wired.placeId, { value: '900', unit: 'H87' });
+
+    /** Packs 100 pieces into the quality place, and gives the movement of the packing. */
+    const pack = async (orderId: string) => {
+      const labelLine = (await storedLines()).find(
+        (line) => line.orderId === orderId && line.itemId === items.label.id,
+      );
+      const movementIds = await report(orderId, {
+        kind: 'packed',
+        itemId: items.packed.id,
+        bulk: { stockKeyId: bulk?.stockKeyId, quantity: kilograms('50') },
+        materials: [{ orderLineId: labelLine?.id, stockKeyId: labels, quantity: pieces('100') }],
+        pieces: [{ toLocationId: wired.qualityId, quantity: pieces('100') }],
+      });
+      return movementIds.at(-1);
+    };
+    return { first, second: second.orderId, pack };
+  }
+
+  it.each(['release', 'reject'] as const)(
+    '#1945 TC1 #1945 TC2 never takes the held pieces of another order after a %s of its own',
+    async (action) => {
+      const { first, second, pack } = await ordersOnOneLot();
+      const packingId = await pack(first);
+      await decideLatest(action);
+      await pack(second);
+      await decideLatest('adjust');
+      const before = await onHandAt(wired.qualityId);
+
+      expect(await refusalOf(reverse(reversalOf(first, packingId)))).toMatchObject({
+        fields: [{ field: 'movementId', message: expect.stringContaining('Quality has decided') }],
+      });
+      expect(await onHandAt(wired.qualityId)).toEqual(before);
+    },
+  );
+
+  it('#1945 TC4 never takes the held pieces of another order after the pieces of the first were moved', async () => {
+    const { first, second, pack } = await ordersOnOneLot();
+    const packingId = await pack(first);
+    await decideLatest('adjust');
+    const [held] = await stockAt(wired.qualityId);
+    await runInInventory(transferCommand({ branchId: branchOf(home()), ports: inventoryPorts }), {
+      businessDate: TODAY,
+      lines: [
+        {
+          stockKeyId: held?.stockKeyId,
+          quantity: pieces('100'),
+          toLocationId: wired.otherQualityId,
+        },
+      ],
+    });
+    await pack(second);
+    // What was moved is inspected again, beside the pieces of the second order.
+    for (const { id, state } of await inspectionRequests()) {
+      if (state !== 'decided') {
+        await decide(id, 'adjust');
+      }
+    }
+
+    expect(await refusalOf(reverse(reversalOf(first, packingId)))).toMatchObject({
+      fields: [{ field: 'movementId', message: expect.stringContaining('taken away') }],
+    });
+    expect(await onHandAt(wired.qualityId)).toEqual(['PACKED 100']);
+  });
+
+  it('#1945 never takes the pieces that another order packs while the reversal is under way', async () => {
+    const { first, second, pack } = await ordersOnOneLot();
+    const packingId = await pack(first);
+    await decideLatest('release');
+    const meeting: ProductionPorts = {
+      ...wired.ports,
+      reverseDocumentMovement: async (call) => {
+        await pack(second);
+        await decideLatest('adjust');
+        return wired.ports.reverseDocumentMovement(call);
+      },
+    };
+
+    expect(await refusalOf(reverse(reversalOf(first, packingId), meeting))).toMatchObject({
+      fields: [{ field: 'movementId', message: expect.stringContaining('taken away') }],
+    });
+    expect(await onHandAt(wired.qualityId)).toEqual(['PACKED 100', 'PACKED 100']);
+  });
+
+  it('#1945 TC3 undoes the packing of one order while the pieces of both are held', async () => {
+    const { first, second, pack } = await ordersOnOneLot();
+    const packingId = await pack(first);
+    await decideLatest('adjust');
+    await pack(second);
+    await decideLatest('adjust');
+
+    await reverse(reversalOf(first, packingId));
+    expect(await onHandAt(wired.qualityId)).toEqual(['PACKED 100']);
   });
 });

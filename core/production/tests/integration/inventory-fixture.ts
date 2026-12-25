@@ -30,6 +30,7 @@ import {
   readMaterialRequests,
   readOpenHoldsOfRequest,
   readStockAwaitingInspection,
+  readStockKeysTakenFrom,
   returnFromProductionCommand,
   returnHandlingUnitsFromProductionCommand,
   reverseDocumentMovementCommand,
@@ -396,6 +397,7 @@ export async function wiredToInventory({ hasOrderSeries = true } = {}): Promise<
       reverseDocumentMovement: ({ executeNested, branchId, command }) =>
         executeNested(reverseDocumentMovementCommand({ branchId, ports: inventoryPorts }), command),
       stockKeysUnderInspection: async () => new Set(),
+      stockKeysTakenFrom: readStockKeysTakenFrom,
       closeMaterialRequest: ({ executeNested, branchId, command }) =>
         executeNested(closeMaterialRequestCommand({ branchId }), command),
     },

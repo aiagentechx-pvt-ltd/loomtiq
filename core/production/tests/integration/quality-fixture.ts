@@ -126,7 +126,10 @@ export async function inspectionRequests() {
 }
 
 /** Quality decides about the stock of a request that nobody inspected yet. */
-export async function decide(requestId: string, action: 'adjust' | 'release'): Promise<void> {
+export async function decide(
+  requestId: string,
+  action: 'adjust' | 'reject' | 'release',
+): Promise<void> {
   const branchId = branchOf(home());
   const companyId = await asPlanner((tx) => inventoryPorts.companyOfBranch(tx, branchId));
   const command = decideDispositionCommand({
@@ -145,7 +148,8 @@ export async function decide(requestId: string, action: 'adjust' | 'release'): P
         readShortStock(tx, { branchId, ports: inventoryPorts }, moved),
     },
   });
-  const body = { commandId: uuidv7(), requestId, expectedRequestVersion: 1, action };
+  const reason = action === 'reject' ? 'Wrong label' : undefined;
+  const body = { commandId: uuidv7(), requestId, expectedRequestVersion: 1, action, reason };
   await runAsPlanner(command, body, QUALITY_KEYS);
 }
 
