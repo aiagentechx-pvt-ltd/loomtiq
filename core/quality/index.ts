@@ -67,6 +67,8 @@ export {
 } from './infra';
 export {
   canonicalParams,
+  characteristicLimitsMethod,
+  characteristicLimitsParamsSchema,
   checkQualityPack,
   createScoringRegistry,
   defectsPackSchema,
@@ -75,6 +77,7 @@ export {
   qualityPackTopics,
   standardsPackSchema,
   UnknownScoringMethodError,
+  type CharacteristicLimitsParams,
   type DefectsPack,
   type JsonValue,
   type LimitProblem,

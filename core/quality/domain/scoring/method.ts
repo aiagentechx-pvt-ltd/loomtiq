@@ -7,7 +7,7 @@ export type JsonValue =
 
 export type ScoringParameters = { readonly [key: string]: JsonValue };
 
-type InspectionVerdict = (typeof inspectionVerdicts)[number];
+export type InspectionVerdict = (typeof inspectionVerdicts)[number];
 
 /** One measurement of the unit being scored: a characteristic's code and its quantity as a decimal string. */
 export interface UnitMeasurement {
@@ -27,7 +27,7 @@ export interface UnitDefect {
 export interface ScoredMeasure {
   readonly code: string;
   readonly value: string;
-  /** The limit the figure was judged against, as a decimal string. Absent when it has none. */
+  /** The limit the figure was judged against, as a decimal string. Absent when it has none, or when the method gives one only for a figure outside it. */
   readonly limit?: string;
 }
 

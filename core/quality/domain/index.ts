@@ -9,6 +9,11 @@ export {
   type StandardsPack,
 } from './pack';
 export { canonicalParams } from './scoring/canonical-params';
+export { characteristicLimitsMethod } from './scoring/characteristic-limits-method';
+export {
+  characteristicLimitsParamsSchema,
+  type CharacteristicLimitsParams,
+} from './scoring/characteristic-limits-params';
 export {
   MissingCharacteristicsError,
   type JsonValue,
