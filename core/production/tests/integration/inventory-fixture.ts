@@ -389,6 +389,9 @@ export async function wiredToInventory({ hasOrderSeries = true } = {}): Promise<
       holdMaterialRequest: holdRequestWithLines,
       cancelMaterialRequest: ({ executeNested, branchId, command }) =>
         executeNested(cancelMaterialRequestCommand({ branchId, ownDocumentType }), command),
+      readOrderPostings: async () => [],
+      materialRequestNumber: async (tx, requestId) =>
+        (await readMaterialRequestInTransaction(tx, inventoryPorts, requestId))?.number ?? null,
       reverseDocumentMovement: ({ executeNested, branchId, command }) =>
         executeNested(reverseDocumentMovementCommand({ branchId, ports: inventoryPorts }), command),
       stockKeysUnderInspection: async () => new Set(),

@@ -23,6 +23,8 @@ describe('production routes check their own action', () => {
     ['#1495 saveVersion', saveVersion, 'production.recipe.save'],
     ['#1496 publishVersion', publishVersion, 'production.recipe.approve'],
     ['#1496 retireVersion', retireVersion, 'production.recipe.approve'],
+    ['#1515 list', OrderController.prototype.list, 'production.order.view'],
+    ['#1515 detail', OrderController.prototype.detail, 'production.order.view'],
     ['#1499 save', OrderController.prototype.save, 'production.order.save'],
     ['#1500 release', OrderController.prototype.release, 'production.order.approve'],
     ['#1501 cancel', OrderController.prototype.cancel, 'production.order.cancel'],
