@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MemoryGateApi } from '@loomtiq/gate/ui';
 import { MemoryPurchasingApi, receivingSamplePeople } from '@loomtiq/purchasing/ui';
@@ -65,7 +66,9 @@ function renderPage() {
   sessionGrants.grants = [{ module: 'gate', menu: 'visit', actions: ['view', 'save'] }];
   render(
     <UiKitProvider timeZone="UTC">
-      <GatePage />
+      <MemoryRouter>
+        <GatePage />
+      </MemoryRouter>
     </UiKitProvider>,
   );
 }
