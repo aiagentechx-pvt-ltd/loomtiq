@@ -223,7 +223,7 @@ function PackageIssueRowView({ row }: { row: PackageIssueRow }) {
       <PackageCell label={issue.packageLabel} code={issue.packageCode} />
       <td>
         <StatusChip tone="warning" dot>
-          {t('purchasing.review.packageIssue', { reason: issue.reason.label })}
+          {t('purchasing.review.issue.flagged', { reason: issue.reason.label })}
         </StatusChip>
       </td>
       <td className="lq-qty">{textOrDash(null)}</td>

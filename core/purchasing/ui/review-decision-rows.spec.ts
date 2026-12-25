@@ -141,7 +141,7 @@ describe('review decision rows', () => {
     expect(decisionRows([lineOf({ counted: '100' })], withinOnly, [])).toEqual([]);
   });
 
-  it('#1752 TC1 lists a flagged package after the weights, and a bulk decision never reaches it', () => {
+  describe('with a flagged package', () => {
     const issue: PackageIssue = {
       issueId: '0199b2a0-7c31-7abc-8def-140000000001',
       packageId: '0199b2a0-7c31-7abc-8def-120000000002',
@@ -155,8 +155,13 @@ describe('review decision rows', () => {
 
     const rows = decisionRows([lineOf({ counted: '100' })], packages, [issue]);
 
-    expect(rows.at(-1)).toEqual({ type: 'packageIssue', key: `issue:${issue.issueId}`, issue });
-    const allKeys = new Set(rows.map((row) => row.key));
-    expect(planBulkDecision(rows, allKeys, 'claim')).toEqual({ apply: [], skipped: [] });
+    it('#1752 TC1 lists it after the weights beyond tolerance', () => {
+      expect(rows.at(-1)).toEqual({ type: 'packageIssue', key: `issue:${issue.issueId}`, issue });
+    });
+
+    it('#1752 TC1 never gives it a bulk decision', () => {
+      const allKeys = new Set(rows.map((row) => row.key));
+      expect(planBulkDecision(rows, allKeys, 'claim')).toEqual({ apply: [], skipped: [] });
+    });
   });
 });

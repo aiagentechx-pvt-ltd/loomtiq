@@ -111,8 +111,8 @@ export interface ReviewDecisionsCardProps {
 export function ReviewDecisionsCard({ session, draft, packages }: ReviewDecisionsCardProps) {
   const t = useMessages();
   // Only the weight findings wait for the packages.
-  const weighed = packages.kind === 'ready' ? packages.packages.rows : [];
-  const rows = decisionRows(session.lines, weighed, draft.packageIssues);
+  const receivedPackages = packages.kind === 'ready' ? packages.packages.rows : [];
+  const rows = decisionRows(session.lines, receivedPackages, draft.packageIssues);
   const bulk = useBulkDecision(session, rows);
   const locked = session.confirmedNumber !== null || session.busy;
   const title = t('purchasing.review.decisions.title');

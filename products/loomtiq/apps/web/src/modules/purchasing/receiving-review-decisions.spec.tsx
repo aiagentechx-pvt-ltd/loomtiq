@@ -335,6 +335,7 @@ describe('review decision table', () => {
       await screen.findByRole('heading', { name: workHeading });
       fireEvent.change(screen.getByLabelText(/^Counted/), { target: { value: '96.000' } });
       await addDiscrepancy('Damaged', '1');
+      await saveThenFlagElsewhere(api);
       await openReview();
       fireEvent.click(screen.getByRole('checkbox', { name: /^Select / }));
       await choose('Decision to apply', ALLOW);
@@ -348,9 +349,11 @@ describe('review decision table', () => {
   );
 });
 
-/** Saves the draft, then opens the page on it again with one package flagged and two photos. */
-async function reopenWithFlaggedPackage(api: MemoryPurchasingApi) {
-  await startOnWorkPage(api);
+const sidePhotoId = '0199b2a0-7c31-7abc-8def-0000000000a1';
+const topPhotoId = '0199b2a0-7c31-7abc-8def-0000000000a2';
+
+/** Saves the draft; then another person flags one of its packages, which this page has not read. */
+async function saveThenFlagElsewhere(api: MemoryPurchasingApi) {
   fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
   await screen.findByRole('table', { name: 'Packages' });
   const expected = await api.expectedReceipt(receivingSampleIds.expectedReceipt);
@@ -361,14 +364,12 @@ async function reopenWithFlaggedPackage(api: MemoryPurchasingApi) {
     goodsReceiptId: expected.openGoodsReceiptId,
     packageId: flagged.packageId,
     reasonCode: 'torn',
-    photoFileIds: [newCommandId(), newCommandId()],
+    photoFileIds: [sidePhotoId, topPhotoId],
   });
   expect(answer.ok).toBe(true);
-  cleanup();
-  await startOnWorkPage(api);
 }
 
-/** A delivery whose weights are all within tolerance, so only a flag can be a finding. */
+/** A delivery with no package weighed yet, so only a flag can be a finding. */
 function apiWithoutWeightFindings() {
   const sample = createPurchasingReceivingSample();
   sample.receivedPackages.forEach((row) => {
@@ -378,8 +379,10 @@ function apiWithoutWeightFindings() {
 }
 
 describe('a flagged package on the review page', () => {
-  it('#1752 TC1 lists a flagged package', async () => {
-    await reopenWithFlaggedPackage(apiWithoutWeightFindings());
+  it('#1752 TC1 lists a flagged package, also one flagged since the page read the draft', async () => {
+    const api = apiWithoutWeightFindings();
+    await startOnWorkPage(api);
+    await saveThenFlagElsewhere(api);
     await openReview();
 
     const row = rowOf('PKG-000002');
@@ -389,8 +392,26 @@ describe('a flagged package on the review page', () => {
     expect(within(row).queryByRole('combobox')).not.toBeInTheDocument();
   });
 
+  it('#1752 TC1 does not open the review when the flagged packages cannot be read', async () => {
+    const api = apiWithoutWeightFindings();
+    await startOnWorkPage(api);
+    await saveThenFlagElsewhere(api);
+    const read = vi.spyOn(api, 'goodsReceipt').mockRejectedValueOnce(new Error('offline'));
+    const notRead =
+      'The package issues could not be read, so the review was not opened. Try again.';
+
+    fireEvent.click(screen.getByRole('button', { name: 'Review & confirm GRN' }));
+    expect(await screen.findByText(notRead)).toBeInTheDocument();
+    read.mockRestore();
+    await openReview();
+
+    expect(screen.queryByText(notRead)).not.toBeInTheDocument();
+  });
+
   it('#1752 TC2 does not block the confirm', async () => {
-    await reopenWithFlaggedPackage(apiWithoutWeightFindings());
+    const api = apiWithoutWeightFindings();
+    await startOnWorkPage(api);
+    await saveThenFlagElsewhere(api);
     await openReview();
 
     const confirm = screen.getByRole('button', { name: 'Confirm GRN' });
@@ -401,7 +422,7 @@ describe('a flagged package on the review page', () => {
     expect(rowOf('PKG-000002')).toHaveTextContent('Flagged: Torn');
   });
 
-  it('#1752 TC3 shows nothing without flags', async () => {
+  it('#1752 TC3 says there is nothing to decide when no package is flagged', async () => {
     await startOnWorkPage(apiWithoutWeightFindings());
     fireEvent.click(screen.getByRole('button', { name: 'Review & confirm GRN' }));
 
