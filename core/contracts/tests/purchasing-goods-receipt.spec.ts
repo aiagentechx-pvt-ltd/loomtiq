@@ -425,25 +425,25 @@ describe('lot dates on a goods receipt', () => {
     lines: [{ ...receiptLine, lot: { code: 'L-9', attributes: [], ...dates } }],
   });
 
+  const refusedPathsOf = (dates: object) =>
+    issuePaths(saveGoodsReceiptDraftSchema.safeParse(draftWithLot(dates)));
+
   it('#1541 TC1 leaves both dates out when the line states none', () => {
     const [line] = saveGoodsReceiptDraftSchema.parse(draft).lines;
 
     expect(line?.lot).toEqual({ code: 'L-9', attributes: [] });
   });
 
-  const datesRefused = (dates: object) =>
-    issuePaths(saveGoodsReceiptDraftSchema.safeParse(draftWithLot(dates)));
-
   it('#1541 TC2 refuses a manufacture date after the expiry date', () => {
-    expect(datesRefused({ manufactureDate: '2027-01-02', expiryDate: '2027-01-01' })).toEqual([
+    expect(refusedPathsOf({ manufactureDate: '2027-01-02', expiryDate: '2027-01-01' })).toEqual([
       'lines.0.lot.expiryDate',
     ]);
   });
 
   it('#1541 TC2 takes both dates on one day, or one date alone', () => {
-    expect(datesRefused({ manufactureDate: '2027-01-01', expiryDate: '2027-01-01' })).toEqual([]);
-    expect(datesRefused({ manufactureDate: '2027-01-02', expiryDate: null })).toEqual([]);
-    expect(datesRefused({ expiryDate: '2027-01-01' })).toEqual([]);
+    expect(refusedPathsOf({ manufactureDate: '2027-01-01', expiryDate: '2027-01-01' })).toEqual([]);
+    expect(refusedPathsOf({ manufactureDate: '2027-01-02', expiryDate: null })).toEqual([]);
+    expect(refusedPathsOf({ expiryDate: '2027-01-01' })).toEqual([]);
   });
 
   it('#1541 gives the dates back on the receipt', () => {

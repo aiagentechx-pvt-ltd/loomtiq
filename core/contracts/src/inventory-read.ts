@@ -107,7 +107,7 @@ export const stockLineSchema = z.object({
       id,
       code: z.string(),
       attributes: z.array(stockAttributeSchema),
-      /** The last day the lot may be used; null when it has none (ADR-0038 D2). */
+      /** The last day the lot may be used; null when it has none (ADR-0038 D2). Left out by a read that does not give it. */
       expiryDate: businessDate.nullable().optional(),
     })
     .nullable(),

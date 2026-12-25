@@ -212,7 +212,8 @@ export class MemoryPurchasingApi extends MemoryExpectedReceipts implements Purch
       return fail({ code: 'WRITE-001', message: parsed.error.issues[0]?.message ?? 'Invalid.' });
     }
     const input = parsed.data;
-    const key = `${input.commandId}:${input.goodsReceiptId}:${input.expectedVersion}:${input.businessDate}`;
+    const confirmedLines = (input.shortLifeConfirmedLineIds ?? []).join(',');
+    const key = `${input.commandId}:${input.goodsReceiptId}:${input.expectedVersion}:${input.businessDate}:${confirmedLines}`;
     const replay = this.state.confirms.get(input.commandId);
     if (replay) {
       return replay.payloadKey === key
