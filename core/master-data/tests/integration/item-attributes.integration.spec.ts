@@ -272,7 +272,7 @@ describe('attribute values saved with an item', () => {
 
     await saveValues(id, 1, [
       { ...sent('attr_a', 'x'), reason: 'Supplier sheet corrected' },
-      { ...sent('attr_boolean', true), reason: ' ' },
+      sent('attr_boolean', true),
     ]);
 
     expect(await storedRows(id)).toMatchObject([
