@@ -316,6 +316,9 @@ export const unitDimensions = [
   'temperature',
   'mass_per_area',
   'energy',
+  'mass_per_volume',
+  'dynamic_viscosity',
+  'dimensionless',
 ] as const;
 
 export const unitOfMeasureCodePattern = /^[A-Za-z0-9%][A-Za-z0-9%./-]*$/;

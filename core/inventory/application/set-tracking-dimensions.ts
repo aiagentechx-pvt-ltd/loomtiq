@@ -14,6 +14,7 @@ import {
   findStrandedDimension,
   findTrackingDimensionsForItems,
   upsertTrackingDimensions,
+  type LifeRules,
   type TrackingDimensions,
 } from '../infra/tracking-policy-repository';
 import { refuse, refuseWith } from './line-support';
@@ -40,7 +41,27 @@ function changeDirection(stored: boolean, next: boolean): 'on' | 'off' | null {
   return 'off';
 }
 
-/** Sets lot, expiry and handling-unit tracking. A change that would strand on-hand stock is refused. */
+/** The command states the whole policy, so a span left out is cleared. */
+function lifeRulesOf(input: SetTrackingDimensionsInput): LifeRules {
+  return {
+    shelfLife: input.shelfLife ?? null,
+    receiptMinimumLife: input.receiptMinimumLife ?? null,
+    dispatchMinimumLife: input.dispatchMinimumLife ?? null,
+  };
+}
+
+function lifeAuditFields({ shelfLife, receiptMinimumLife, dispatchMinimumLife }: LifeRules) {
+  return [
+    { field: 'shelf_life_amount', after: shelfLife?.amount ?? null },
+    { field: 'shelf_life_unit', after: shelfLife?.unit ?? null },
+    { field: 'receipt_min_life_amount', after: receiptMinimumLife?.amount ?? null },
+    { field: 'receipt_min_life_unit', after: receiptMinimumLife?.unit ?? null },
+    { field: 'dispatch_min_life_amount', after: dispatchMinimumLife?.amount ?? null },
+    { field: 'dispatch_min_life_unit', after: dispatchMinimumLife?.unit ?? null },
+  ];
+}
+
+/** Sets lot, expiry and handling-unit tracking, shelf life and the two minimum lives. A change that would strand on-hand stock is refused. */
 export const setTrackingDimensionsCommand: CommandDefinition<
   SetTrackingDimensionsInput,
   DimensionsResult
@@ -76,11 +97,13 @@ export const setTrackingDimensionsCommand: CommandDefinition<
         refuseWith(trackingErrors.trackingChangeStrandsStock, stranded, input.itemId);
       }
     }
+    const lifeRules = lifeRulesOf(input);
     await upsertTrackingDimensions(tx, stamp, {
       itemId: input.itemId,
       lotTracked: input.lotTracked,
       expiryRequired: input.expiryRequired,
       handlingUnitTracked: input.handlingUnitTracked,
+      ...lifeRules,
     });
     return {
       result: {
@@ -89,6 +112,7 @@ export const setTrackingDimensionsCommand: CommandDefinition<
         lotTracked: input.lotTracked,
         expiryRequired: input.expiryRequired,
         handlingUnitTracked: input.handlingUnitTracked,
+        ...lifeRules,
       },
       auditedRows: [
         {
@@ -100,6 +124,7 @@ export const setTrackingDimensionsCommand: CommandDefinition<
             { field: 'lot_tracked', after: input.lotTracked },
             { field: 'expiry_required', after: input.expiryRequired },
             { field: 'handling_unit_tracked', after: input.handlingUnitTracked },
+            ...lifeAuditFields(lifeRules),
           ],
         },
       ],

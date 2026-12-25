@@ -30,6 +30,8 @@ export const allocationSkipReasons = [
   'in_handling_unit',
   'not_available',
   'not_issuable_place',
+  /** Past its expiry date on the day the stock is needed (ADR-0038 D6). */
+  'expired',
   'no_unreserved_quantity',
   'need_met',
 ] as const;

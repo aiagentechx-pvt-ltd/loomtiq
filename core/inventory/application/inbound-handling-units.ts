@@ -19,6 +19,7 @@ import {
 } from '../infra/handling-unit-repository';
 import type { TrackingDimensions } from '../infra/tracking-policy-repository';
 import {
+  DEFAULT_LINES_FIELD,
   attributeRow,
   definitionOf,
   policyOf,
@@ -31,8 +32,6 @@ import { refuse, refuseWith } from './line-support';
 const HANDLING_UNIT_TYPE_UNKNOWN = 'The handling unit type is not one of the pack types.';
 const HANDLING_UNIT_IN_ANOTHER_PARENT =
   'The handling unit already exists outside this parent; only nesting changes its parent.';
-
-const DEFAULT_LINES_FIELD = 'lines';
 
 /** A receipt, opening or produced line, as far as handling-unit resolution needs to see it. */
 interface InboundUnitLine {
