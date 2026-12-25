@@ -54,7 +54,10 @@ type TaskOf<Kind extends NextUpKind> = Extract<NextUpTask, { kind: Kind }>;
 function issueCells(
   task: TaskOf<'issue'>,
   { t }: CellWords,
-  { onStartPick, offReasonId }: Pick<NextUpActions, 'onStartPick'> & { offReasonId: string },
+  {
+    onStartPick,
+    startPickReasonId,
+  }: Pick<NextUpActions, 'onStartPick'> & { startPickReasonId: string },
 ): TaskCells {
   const { materialRequestId, number, forDocument } = task;
   return {
@@ -69,7 +72,7 @@ function issueCells(
         size="small"
         disabled={onStartPick === undefined}
         aria-label={t('inventory.home.nextUp.startPickOf', { number })}
-        aria-describedby={onStartPick === undefined ? offReasonId : undefined}
+        aria-describedby={onStartPick === undefined ? startPickReasonId : undefined}
         onClick={() => onStartPick?.(materialRequestId)}
       >
         {t('inventory.home.nextUp.startPick')}
@@ -132,7 +135,7 @@ function countCells(
 function cellsOf(
   task: NextUpTask,
   words: CellWords,
-  actions: NextUpActions & { offReasonId: string },
+  actions: NextUpActions & { startPickReasonId: string },
 ): TaskCells {
   switch (task.kind) {
     case 'issue':
@@ -145,7 +148,7 @@ function cellsOf(
 }
 
 /** The two columns that can hold a dash point at the reason under the list. */
-function NextUpTableHead({ reasonId }: { reasonId: string }) {
+function NextUpTableHead({ assignedReasonId }: { assignedReasonId: string }) {
   const t = useMessages();
   return (
     <thead>
@@ -155,10 +158,10 @@ function NextUpTableHead({ reasonId }: { reasonId: string }) {
         <th scope="col">{t('inventory.home.nextUp.column.for')}</th>
         <th scope="col">{t('inventory.home.nextUp.column.from')}</th>
         <th scope="col">{t('inventory.home.nextUp.column.quantity')}</th>
-        <th scope="col" aria-describedby={reasonId}>
+        <th scope="col" aria-describedby={assignedReasonId}>
           {t('inventory.home.nextUp.column.assigned')}
         </th>
-        <th scope="col" aria-describedby={reasonId}>
+        <th scope="col" aria-describedby={assignedReasonId}>
           {t('inventory.home.nextUp.column.action')}
         </th>
       </tr>
@@ -177,8 +180,8 @@ function NextUpTable({
 } & NextUpActions) {
   const t = useMessages();
   const { formatDateTime } = useBranchClock();
-  const reasonId = useId();
-  const offReasonId = useId();
+  const assignedReasonId = useId();
+  const startPickReasonId = useId();
   const shownTasks = tasks.slice(0, TASKS_SHOWN);
   const more = tasks.length - TASKS_SHOWN;
   const isPickOff =
@@ -188,10 +191,10 @@ function NextUpTable({
     <>
       <PlanTableCard label={t('inventory.home.nextUp.table')} rows="compact">
         <table className="lq-plan-table" aria-label={t('inventory.home.nextUp.table')}>
-          <NextUpTableHead reasonId={reasonId} />
+          <NextUpTableHead assignedReasonId={assignedReasonId} />
           <tbody>
             {shownTasks.map((task) => {
-              const cells = cellsOf(task, { t, formatDateTime }, { ...actions, offReasonId });
+              const cells = cellsOf(task, { t, formatDateTime }, { ...actions, startPickReasonId });
               return (
                 <tr key={cells.key}>
                   <td>{cells.due}</td>
@@ -213,11 +216,11 @@ function NextUpTable({
         </p>
       )}
       {isPickOff && (
-        <p id={offReasonId} className="lq-section-note">
+        <p id={startPickReasonId} className="lq-section-note">
           {t('inventory.home.nextUp.startPickReason')}
         </p>
       )}
-      <p id={reasonId} className="lq-section-note">
+      <p id={assignedReasonId} className="lq-section-note">
         {t('inventory.home.nextUp.assignedReason')}
       </p>
     </>

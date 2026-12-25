@@ -12,15 +12,17 @@ import type { MenuResponse } from '../../session/menu';
 import { useSession } from '../../session/session';
 import { allows, allowsScreen } from '../registry';
 
-/** The stock page on what was scanned: a place by its filter, anything else by its code. */
-function stockPathOf(reference: ScanReference): string {
-  const params =
-    reference.kind === 'location'
-      ? new URLSearchParams({ location: reference.locationId, place: reference.path })
-      : new URLSearchParams({
-          search: reference.kind === 'variant' ? reference.item.code : reference.code,
-        });
-  return `/inventory/stock?${params.toString()}`;
+/** The stock page's address values for what was scanned: a place by its filter, anything else by its code. */
+function stockParamsOf(reference: ScanReference): Record<string, string> {
+  switch (reference.kind) {
+    case 'location':
+      return { locationId: reference.locationId, locationPath: reference.path };
+    case 'variant':
+      return { search: reference.item.code };
+    case 'lot':
+    case 'handling_unit':
+      return { search: reference.code };
+  }
 }
 
 /** The pages the home leads to; a page the person may not open has no opener. */
@@ -32,7 +34,8 @@ function openersFor(menu: MenuResponse, open: (path: string) => void) {
   return {
     onOpenState: (stateKey: string) =>
       open(`/inventory/stock?state=${encodeURIComponent(stateKey)}`),
-    onOpenScanned: (reference: ScanReference) => open(stockPathOf(reference)),
+    onOpenScanned: (reference: ScanReference) =>
+      open(`/inventory/stock?${new URLSearchParams(stockParamsOf(reference)).toString()}`),
     onOpenStock: () => open('/inventory/stock'),
     onOpenPutAway: canPutAway ? () => open('/inventory/put-away') : undefined,
     onOpenAllocation: canSeeRequests ? () => open('/inventory/allocation') : undefined,
@@ -58,11 +61,11 @@ export default function HomePage() {
   if (!menu || !allowsScreen(menu, 'inventory.stock.view')) {
     return <AccessDenied code="AUTH-005" />;
   }
-  // The reads need the exact view action the server checks; any action on the screen is not enough.
   return (
     <StorekeeperHome
       api={api}
       personName={menu.user.displayName ?? menu.user.loginId}
+      // The reads need the exact view action the server checks; any action on the screen is not enough.
       requests={allows(menu, 'inventory.material-request.view') ? requestApi : undefined}
       counts={allows(menu, 'inventory.stock-count.view') ? countApi : undefined}
       {...openersFor(menu, (path) => void navigate(path))}

@@ -64,10 +64,10 @@ function OpenedPath() {
   return <p>opened {useLocation().pathname}</p>;
 }
 
-function renderHomePage() {
+function renderPages(address: string) {
   render(
     <UiKitProvider timeZone="UTC">
-      <MemoryRouter initialEntries={['/inventory/home']}>
+      <MemoryRouter initialEntries={[address]}>
         <Routes>
           <Route path="/inventory/home" element={<HomePage />} />
           <Route path="/inventory/stock" element={<StockPage />} />
@@ -98,7 +98,7 @@ describe('what the storekeeper home opens', () => {
     session.grants = [stockRight];
     const code = codeOf(sampleLine((line) => codeOf(line) !== undefined)) ?? '';
     const stock = vi.spyOn(MemoryInventoryReadApi.prototype, 'stock');
-    renderHomePage();
+    renderPages('/inventory/home');
 
     await scan(code);
 
@@ -110,7 +110,7 @@ describe('what the storekeeper home opens', () => {
     session.grants = [stockRight];
     const { location } = sampleLine(() => true);
     const stock = vi.spyOn(MemoryInventoryReadApi.prototype, 'stock');
-    renderHomePage();
+    renderPages('/inventory/home');
 
     await scan(location.path);
 
@@ -120,9 +120,43 @@ describe('what the storekeeper home opens', () => {
     );
   });
 
+  it('#1775 TC1 shows the path of a place that holds no stock', async () => {
+    session.grants = [stockRight];
+    const emptyPlace = new URLSearchParams({
+      locationId: '0199b2a0-7c31-7abc-8def-990000000002',
+      locationPath: 'WH1/A/09',
+    });
+    renderPages(`/inventory/stock?${emptyPlace.toString()}`);
+
+    expect(await screen.findByText('No stock matches.')).toBeInTheDocument();
+    expect(screen.getByText('WH1/A/09')).toBeInTheDocument();
+  });
+
+  it('#1775 TC1 opens the stock page searched for a scanned item', async () => {
+    session.grants = [stockRight];
+    const { item } = sampleLine(() => true);
+    vi.spyOn(MemoryInventoryReadApi.prototype, 'scan').mockResolvedValueOnce({
+      scanned: '09506000134352',
+      gs1Elements: null,
+      references: [
+        {
+          kind: 'variant',
+          item,
+          variantId: '0199b2a0-7c31-7abc-8def-990000000003',
+          gtin: '09506000134352',
+        },
+      ],
+    });
+    renderPages('/inventory/home');
+
+    await scan('09506000134352');
+
+    expect(screen.getByRole('textbox', { name: /^Search/ })).toHaveValue(item.code);
+  });
+
   it('#1775 TC2 starts a pick on the issue page of the request', async () => {
     session.grants = [stockRight, requestRight, issueRight];
-    renderHomePage();
+    renderPages('/inventory/home');
 
     fireEvent.click(await screen.findByRole('button', { name: startPickName }));
 
@@ -133,7 +167,7 @@ describe('what the storekeeper home opens', () => {
 
   it('#1775 TC2 needs the issue permission: Start pick is off with its reason', async () => {
     session.grants = [stockRight, requestRight];
-    renderHomePage();
+    renderPages('/inventory/home');
 
     const startPick = await screen.findByRole('button', { name: startPickName });
 
@@ -147,7 +181,7 @@ describe('what the storekeeper home opens', () => {
     session.grants = [stockRight, countRight];
     const [count] = (await new MemoryStockCountApi().counts({ state: 'counting', pageSize: 1 }))
       .rows;
-    renderHomePage();
+    renderPages('/inventory/home');
 
     fireEvent.click(await screen.findByRole('button', { name: `Open ${count?.number}` }));
 

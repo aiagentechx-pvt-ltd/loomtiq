@@ -8,10 +8,10 @@ import { stockLabelPrintAction } from '../labelling/label-print-action';
 import { readReprintReasons } from '../labelling/reprint-reasons-api';
 import { allowsScreen } from '../registry';
 
-/** The place in the address. Without its name the filter shows the id until stock there names it. */
+/** The place in the address. Without its path the filter shows the id until stock there names it. */
 function locationIn(params: URLSearchParams) {
-  const id = params.get('location');
-  return id === null ? undefined : { id, name: params.get('place') ?? id };
+  const id = params.get('locationId');
+  return id === null ? undefined : { id, name: params.get('locationPath') ?? id };
 }
 
 /** Route chunk. The stock explorer loads with this page, not with the shell entry. */
