@@ -170,7 +170,11 @@ describe('dispensing against an order line', () => {
     const { orderId, binderLine, take } = await orderAtTheLine();
     await dispense(take('600'));
     const [taken] = await storedDispensings();
-    const reversal = { reversesId: taken?.id ?? null, quantityValue: '600' };
+    const reversal = {
+      reversesId: taken?.id ?? null,
+      stockKeyId: taken?.stockKeyId,
+      quantityValue: '600',
+    };
     await asPlanner((tx) =>
       insertDispensing(tx, home(), { orderId, orderLineId: binderLine.id, ...reversal }),
     );
@@ -209,7 +213,7 @@ describe('dispensing against an order line', () => {
     });
     const late = dispense(take('10', { businessDate: '2027-01-09' }), expiringOn('2027-01-09'));
     expect(await refusalOf(late)).toMatchObject({
-      code: 'order_stock_expired',
+      code: 'stock_expired',
       fields: [{ field: 'stockKeyId', message: expect.stringContaining('LOT-1: 2027-01-09') }],
     });
     await expectNothingPosted();
@@ -259,8 +263,9 @@ describe('dispensing against an order line', () => {
     const { orderId, binderLine, take } = await orderAtTheLine();
     await asPlanner(async (tx) => {
       const orderLine = { orderId, orderLineId: binderLine.id };
+      const newest = { deviationNumber: 2, limitValue: '610' };
+      await insertDeviation(tx, home(), { ...orderLine, ...newest });
       await insertDeviation(tx, home(), { ...orderLine, limitValue: '690' });
-      await insertDeviation(tx, home(), { ...orderLine, limitValue: '610' });
     });
     expect(await refusalOf(dispense(take('611')))).toMatchObject({
       code: 'order_line_above_limit',

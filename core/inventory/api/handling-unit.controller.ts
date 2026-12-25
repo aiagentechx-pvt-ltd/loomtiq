@@ -36,6 +36,7 @@ import {
 } from '../domain/permissions';
 import type { InventoryDeps } from './deps';
 import {
+  refuseMaterialRequestOverHttp,
   refuseProductionOrderOverHttp,
   refuseSourceDocumentOverHttp,
   routeOf,
@@ -136,6 +137,7 @@ export class HandlingUnitController {
   async issueUnitsToProduction(@Req() request: InventoryRequest, @Body() body: unknown) {
     const principal = signedInWithBranch(request);
     refuseProductionOrderOverHttp(body, 'sourceDocument');
+    refuseMaterialRequestOverHttp(body);
     return executeCommand(
       await writeCaller(principal, this.deps),
       issueHandlingUnitsToProductionCommand({

@@ -3,6 +3,7 @@ import {
   productionFloorErrors,
   productionOrderErrors,
   recipeErrors,
+  shelfLifeErrors,
 } from '@loomtiq/contracts';
 import {
   WriteError,
@@ -24,6 +25,7 @@ export type ProductionError =
   | (typeof productionOrderErrors)[keyof typeof productionOrderErrors]
   | (typeof productionFloorErrors)[keyof typeof productionFloorErrors]
   | typeof documentNumberErrors.numberTaken
+  | typeof shelfLifeErrors.stockExpired
   | (typeof setupErrors)[keyof typeof setupErrors];
 
 /** The status each refusal travels with. The body carries the production code, not this one. */
@@ -45,6 +47,7 @@ const STATUS_CODE: Record<ProductionError['code'], WriteErrorCode> = {
   order_recipe_version_not_usable: WriteErrorCode.invalid,
   order_packed_recipe_missing: WriteErrorCode.invalid,
   order_packed_recipe_unrelated: WriteErrorCode.invalid,
+  order_quantity_unit_mismatch: WriteErrorCode.invalid,
   order_output_repeated: WriteErrorCode.invalid,
   order_residue_does_not_fit: WriteErrorCode.invalid,
   order_needed_by_passed: WriteErrorCode.invalid,
@@ -55,7 +58,7 @@ const STATUS_CODE: Record<ProductionError['code'], WriteErrorCode> = {
   order_line_finished: WriteErrorCode.conflict,
   order_line_stock_mismatch: WriteErrorCode.invalid,
   order_stock_held: WriteErrorCode.conflict,
-  order_stock_expired: WriteErrorCode.conflict,
+  stock_expired: WriteErrorCode.conflict,
   order_line_above_limit: WriteErrorCode.conflict,
   order_line_below_limit: WriteErrorCode.conflict,
   order_deviation_accepted_by_self: WriteErrorCode.invalid,

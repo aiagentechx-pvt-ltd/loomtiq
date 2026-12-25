@@ -46,7 +46,7 @@ export function deviationsOfLine(tx: AppDatabase, orderLineId: string): Promise<
     .select()
     .from(productionOrderDeviation)
     .where(eq(productionOrderDeviation.orderLineId, orderLineId))
-    .orderBy(desc(productionOrderDeviation.id));
+    .orderBy(desc(productionOrderDeviation.deviationNumber));
 }
 
 type NewDispensing = Pick<

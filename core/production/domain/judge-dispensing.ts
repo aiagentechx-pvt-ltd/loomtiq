@@ -1,5 +1,6 @@
 import {
   productionFloorErrors,
+  shelfLifeErrors,
   type productionOrderLimitSides,
   type stockStatuses,
 } from '@loomtiq/contracts';
@@ -50,7 +51,9 @@ interface LineLimits {
 }
 
 interface DispensingRefusal {
-  readonly refusal: (typeof productionFloorErrors)[keyof typeof productionFloorErrors];
+  readonly refusal:
+    | (typeof productionFloorErrors)[keyof typeof productionFloorErrors]
+    | typeof shelfLifeErrors.stockExpired;
   /** The line or the lot, with the figures it was judged on. */
   readonly detail: string;
 }
@@ -91,7 +94,7 @@ function judgeStock(stock: StockToDispense, today: string): DispensingRefusal | 
     return { refusal: productionFloorErrors.stockHeld, detail: `${lot}: ${status}` };
   }
   if (expiresOn !== null && expiresOn < today) {
-    return { refusal: productionFloorErrors.stockExpired, detail: `${lot}: ${expiresOn}` };
+    return { refusal: shelfLifeErrors.stockExpired, detail: `${lot}: ${expiresOn}` };
   }
   return null;
 }

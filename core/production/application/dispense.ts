@@ -3,6 +3,7 @@ import {
   dispenseCommandSchema,
   dispenseResultSchema,
   productionFloorErrors,
+  shelfLifeErrors,
   type DispenseCommand,
   type DispenseResult,
 } from '@loomtiq/contracts';
@@ -95,8 +96,8 @@ function baseQuantityFor(entered: Quantity, line: OrderLineRow): Quantity {
 }
 
 function fieldOf(refusal: ProductionError): string {
-  const { stockHeld, stockExpired, aboveUpperLimit } = productionFloorErrors;
-  if (refusal === stockHeld || refusal === stockExpired) {
+  const { stockHeld, aboveUpperLimit } = productionFloorErrors;
+  if (refusal === stockHeld || refusal === shelfLifeErrors.stockExpired) {
     return STOCK_FIELD;
   }
   return refusal === aboveUpperLimit ? QUANTITY_FIELD : LINE_FIELD;
