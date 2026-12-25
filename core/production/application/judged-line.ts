@@ -57,7 +57,7 @@ const limitOf = ({ side, limitValue, limitUnit, createdBy }: DeviationInForce) =
 });
 
 /** A line as its limits are judged, with the rows of the limits that are in force on it. */
-interface Judgement {
+export interface Judgement {
   readonly judged: JudgedLine;
   readonly deviations: readonly DeviationRow[];
 }
