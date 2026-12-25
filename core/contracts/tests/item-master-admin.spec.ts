@@ -41,7 +41,7 @@ const importRow = {
   attributes: { attr_a: '1.250' },
 };
 
-function fieldOf(result: { success: boolean; error?: { issues: { path: PropertyKey[] }[] } }) {
+function fieldOf(result: { error?: { issues: { path: PropertyKey[] }[] } }) {
   return result.error?.issues[0]?.path[0];
 }
 

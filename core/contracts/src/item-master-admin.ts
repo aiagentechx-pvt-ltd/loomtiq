@@ -12,6 +12,7 @@ import {
 import { orderImportLimits } from './purchasing-order-import';
 import { packingListFileFormats, packingListRowOutcomes } from './purchasing-import';
 import { queryText } from './query-text';
+import { createUnitOfMeasureSchema } from './reference';
 
 export const itemListLimits = {
   pageSizeDefault: 50,
@@ -68,6 +69,7 @@ export const itemListRowSchema = itemSchema
 export const itemListPageSchema = z.object({
   rows: z.array(itemListRowSchema),
   nextAfterCode: z.string().nullable(),
+  /** Items per status that match the search and the class. The status and incomplete filters do not change them. */
   counts: z.object({ active: z.number().int().min(0), inactive: z.number().int().min(0) }),
 });
 
@@ -98,7 +100,7 @@ export const itemImportCommitUploadSchema = itemImportUploadSchema.extend({ comm
 export const itemImportRowSchema = z.strictObject({
   code: createItemSchema.shape.code,
   name: createItemSchema.shape.name,
-  baseUnitCode: quantitySchema.shape.unit,
+  baseUnitCode: createUnitOfMeasureSchema.shape.code,
   baseDecimals: createItemSchema.shape.baseDecimals,
   roundMode: createItemSchema.shape.roundMode,
   itemClass: itemClassCode.nullable().default(null),
@@ -139,6 +141,22 @@ export const itemImportCommitResultSchema = z.object({
 });
 
 export const itemImportErrors = {
+  fileTooLarge: {
+    code: 'item_file_too_large',
+    message: 'The file is larger than the import allows.',
+  },
+  fileUnreadable: {
+    code: 'item_file_unreadable',
+    message: 'The file could not be read as a spreadsheet.',
+  },
+  columnMissing: {
+    code: 'column_missing',
+    message: 'A required column is not in the file.',
+  },
+  columnUnknown: {
+    code: 'column_unknown',
+    message: 'The file has a column that the import does not know.',
+  },
   rowsRefused: {
     code: 'item_rows_refused',
     message: 'Some rows are refused. Fix them and upload again.',
