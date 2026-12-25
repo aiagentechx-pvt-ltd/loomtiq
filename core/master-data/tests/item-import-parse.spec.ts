@@ -19,16 +19,19 @@ const definitions: ItemDefinitionTopics = {
   classes: [{ code: 'class_a', messageKey: 'pack.s.f', requiredAttributes: ['attr_text'] }],
 };
 
-function parseCsvText(text: string) {
-  const fileBytes = new TextEncoder().encode(text);
-  return parseItemImport(definitions, { payload: { fileFormat: 'csv' }, fileBytes });
+const csv = { fileFormat: 'csv', decimalSeparator: '.', dateFormat: 'YYYY-MM-DD' };
+const xlsx = { ...csv, fileFormat: 'xlsx' };
+
+function parseCsvText(text: string, payload = csv) {
+  return parseItemImport(definitions, { payload, fileBytes: new TextEncoder().encode(text) });
 }
 
 /** One row with the four columns every row needs, and the columns under test. */
-async function parseCells(cells: Record<string, string>) {
+async function parseCells(cells: Record<string, string>, payload = csv) {
   const all = { code: 'A-1', name: 'One', base_unit: 'KG', base_decimals: '2', ...cells };
   const line = (texts: string[]) => texts.map((text) => `"${text}"`).join(',');
-  const [parsed] = await parseCsvText(`${line(Object.keys(all))}\n${line(Object.values(all))}\n`);
+  const text = `${line(Object.keys(all))}\n${line(Object.values(all))}\n`;
+  const [parsed] = await parseCsvText(text, payload);
   if (!parsed) {
     throw new Error('The file has no row.');
   }
@@ -45,7 +48,7 @@ async function parseWorkbookRow([code, weight, day, flag]: readonly unknown[]) {
   ]);
   sheet.addRow([code, 'One', 'KG', 2, weight, day, flag]);
   const [parsed] = await parseItemImport(definitions, {
-    payload: { fileFormat: 'xlsx' },
+    payload: xlsx,
     fileBytes: new Uint8Array(await workbook.xlsx.writeBuffer()),
   });
   if (!parsed) {
@@ -67,9 +70,43 @@ describe('rows of an item file', () => {
     async (text) => {
       const parsed = await parseCells({ 'attribute.attr_weight': text });
 
-      expect(parsed.refusals.map(({ column }) => column)).toEqual(['attribute.attr_weight']);
+      expect(parsed.refusals.map(({ field }) => field)).toEqual(['attribute.attr_weight']);
     },
   );
+
+  it('#1466 TC4 reads numbers and dates as the upload says that the file writes them', async () => {
+    const parsed = await parseCells(
+      { 'attribute.attr_weight': '1,250', 'attribute.attr_day': '01/02/2027' },
+      { ...csv, decimalSeparator: ',', dateFormat: 'DD/MM/YYYY' },
+    );
+
+    expect(parsed.refusals).toEqual([]);
+    expect(parsed.row?.attributes).toEqual({ attr_weight: '1.250', attr_day: '2027-02-01' });
+  });
+
+  it('#1466 TC4 refuses a number with the mark that the upload did not name, and keeps its text', async () => {
+    const parsed = await parseCells(
+      { 'attribute.attr_weight': '1.250' },
+      { ...csv, decimalSeparator: ',' },
+    );
+
+    expect(parsed.refusals).toEqual([
+      {
+        code: 'invalid',
+        field: 'attribute.attr_weight',
+        message: 'The number has "." in it, and the file writes decimals with ",".',
+        value: '1.250',
+      },
+    ]);
+  });
+
+  it('#1466 TC4 needs to know how the file writes numbers and dates', async () => {
+    const upload = { payload: { fileFormat: 'csv' }, fileBytes: new Uint8Array() };
+
+    await expect(parseItemImport(definitions, upload)).rejects.toMatchObject({
+      fields: [{ field: 'decimalSeparator' }, { field: 'dateFormat' }],
+    });
+  });
 
   it.each(['2.5', '-1', '7', '1e1', 'two'])(
     '#1466 TC2 refuses %s base decimals',
@@ -78,7 +115,12 @@ describe('rows of an item file', () => {
 
       expect(parsed.row).toBeNull();
       expect(parsed.refusals).toEqual([
-        { column: 'base_decimals', message: 'Base decimals is a whole number from 0 to 6.' },
+        {
+          code: 'invalid',
+          field: 'base_decimals',
+          message: 'Base decimals is a whole number from 0 to 6.',
+          value: baseDecimals,
+        },
       ]);
     },
   );
@@ -87,7 +129,12 @@ describe('rows of an item file', () => {
     const parsed = await parseCells({ name: ' ' });
 
     expect(parsed.refusals).toEqual([
-      { column: 'name', message: expect.stringContaining('name is required') },
+      {
+        code: 'required',
+        field: 'name',
+        message: expect.stringContaining('name is required'),
+        value: ' ',
+      },
     ]);
   });
 
@@ -95,7 +142,12 @@ describe('rows of an item file', () => {
     const parsed = await parseCells({ class: 'class_x' });
 
     expect(parsed.refusals).toEqual([
-      { column: 'class', message: 'Item class "class_x" is not defined.' },
+      {
+        code: 'reference',
+        field: 'class',
+        message: 'Item class "class_x" is not defined.',
+        value: 'class_x',
+      },
     ]);
   });
 
@@ -103,7 +155,12 @@ describe('rows of an item file', () => {
     const parsed = await parseCells({ class: 'class_a' });
 
     expect(parsed.refusals).toEqual([
-      { column: 'attribute.attr_text', message: 'Class "class_a" requires attribute "attr_text".' },
+      {
+        code: 'required',
+        field: 'attribute.attr_text',
+        message: 'Class "class_a" requires attribute "attr_text".',
+        value: null,
+      },
     ]);
   });
 
@@ -115,7 +172,7 @@ describe('rows of an item file', () => {
   ])('#1466 TC2 refuses "$text" in $column', async ({ column, text }) => {
     const parsed = await parseCells({ [column]: text });
 
-    expect(parsed.refusals.map((refusal) => refusal.column)).toEqual([column]);
+    expect(parsed.refusals.map(({ field }) => field)).toEqual([column]);
   });
 
   it('#1466 TC1 takes true in any letter case, a date, and headers in any letter case', async () => {
@@ -133,16 +190,21 @@ describe('rows of an item file', () => {
       'code,name,base_unit,base_decimals\nA-1,One,KG,0\nB-1,Two,KG,0\na-1,Three,KG,0\nA-1,Four,KG,0\n',
     );
 
+    const repeated = {
+      code: 'duplicate',
+      field: 'code',
+      message: 'The code is already in row 2 of this file.',
+    };
     expect(parsed.map(({ refusals }) => refusals)).toEqual([
       [],
       [],
-      [{ column: 'code', message: 'The code is already in row 2 of this file.' }],
-      [{ column: 'code', message: 'The code is already in row 2 of this file.' }],
+      [{ ...repeated, value: 'a-1' }],
+      [{ ...repeated, value: 'A-1' }],
     ]);
   });
 
   it('#1466 TC2 refuses a file over the size limit', async () => {
-    const upload = { payload: { fileFormat: 'csv' }, fileBytes: new Uint8Array(2_000_001) };
+    const upload = { payload: csv, fileBytes: new Uint8Array(2_000_001) };
 
     await expect(parseItemImport(definitions, upload)).rejects.toMatchObject({
       refusalCode: 'item_file_too_large',
@@ -153,9 +215,7 @@ describe('rows of an item file', () => {
   it('#1466 TC2 refuses a file that is no spreadsheet and says why', async () => {
     const fileBytes = new TextEncoder().encode('no workbook');
 
-    await expect(
-      parseItemImport(definitions, { payload: { fileFormat: 'xlsx' }, fileBytes }),
-    ).rejects.toMatchObject({
+    await expect(parseItemImport(definitions, { payload: xlsx, fileBytes })).rejects.toMatchObject({
       refusalCode: 'item_file_unreadable',
       fields: [{ field: 'file', message: expect.stringContaining('not a readable .xlsx') }],
     });
@@ -169,7 +229,12 @@ describe('rows of an item file', () => {
     const parsed = await parseCells({ name: damaged.text });
 
     expect(parsed.refusals).toEqual([
-      { column: 'name', message: expect.stringContaining(damaged.reason) },
+      {
+        code: 'invalid',
+        field: 'name',
+        message: expect.stringContaining(damaged.reason),
+        value: damaged.text,
+      },
     ]);
     expect(parsed.cells).not.toHaveProperty('name');
   });
@@ -189,7 +254,10 @@ describe('rows of an item file', () => {
     const parsed = await parseWorkbookRow([Number('1234567890123456789'), 1.25, null, null]);
 
     expect(parsed.refusals).toEqual([
-      { column: 'code', message: expect.stringContaining('keeps 15 digits') },
+      expect.objectContaining({
+        field: 'code',
+        message: expect.stringContaining('keeps 15 digits'),
+      }),
     ]);
   }, 30_000);
 

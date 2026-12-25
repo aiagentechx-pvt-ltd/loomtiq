@@ -1,9 +1,10 @@
+import { itemMasterMessages } from '@loomtiq/contracts';
 import { countingDatabase } from '@loomtiq/testing';
 import { createItem } from '../../index';
 import { previewItemImport, type ItemImporter } from '../../application/item-import-preview';
 import { newItem } from './attribute-fixtures';
 import { admin, branchUser, countItems, database, otherAdmin, reader, write } from './helpers';
-import { csvBytes, importDefinitions, unitsByCodesOf } from './item-import-fixtures';
+import { csvBytes, csvUpload, importDefinitions, unitsByCodesOf } from './item-import-fixtures';
 
 function importer(user = admin(), granted?: readonly string[]): ItemImporter {
   return {
@@ -14,7 +15,7 @@ function importer(user = admin(), granted?: readonly string[]): ItemImporter {
 }
 
 function csvFile(...lines: string[]) {
-  return { payload: { fileFormat: 'csv' }, fileBytes: csvBytes(...lines) };
+  return { payload: csvUpload, fileBytes: csvBytes(...lines) };
 }
 
 describe('item import preview', () => {
@@ -55,7 +56,7 @@ describe('item import preview', () => {
 
     const columnsAtFault = preview.rows.map(({ rowNumber, refusals }) => [
       rowNumber,
-      refusals.map(({ column }) => column),
+      refusals.map(({ field }) => field),
     ]);
     expect(columnsAtFault).toEqual([
       [2, ['code']],
@@ -64,6 +65,20 @@ describe('item import preview', () => {
       [5, []],
       [6, ['code']],
     ]);
+    expect(preview.rows[0]?.refusals).toEqual([
+      {
+        code: 'duplicate',
+        field: 'code',
+        message: itemMasterMessages.itemCodeTaken,
+        value: 'taken',
+      },
+    ]);
+    expect(preview.rows[1]?.refusals).toContainEqual({
+      code: 'reference',
+      field: 'base_unit',
+      message: itemMasterMessages.unitNotFound,
+      value: 'LTR',
+    });
     expect(preview).toMatchObject({ readyCount: 1, refusedCount: 4 });
   });
 

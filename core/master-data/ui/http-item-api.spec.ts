@@ -100,6 +100,8 @@ describe('item api over HTTP', () => {
     ]);
   });
 
+  const formats = { fileFormat: 'csv', decimalSeparator: ',', dateFormat: 'DD/MM/YYYY' } as const;
+
   it('#1473 sends the file and what describes it as the two parts of an upload', async () => {
     const file = new File(['code'], 'items.csv');
     const commandId = '0199b2a0-7c31-7abc-8def-000000000701';
@@ -107,14 +109,14 @@ describe('item api over HTTP', () => {
     const fetchImpl = answering(result);
     const api = httpItemApi(fetchImpl);
 
-    const answer = await api.commitImport({ commandId, file, fileFormat: 'csv' });
+    const answer = await api.commitImport({ commandId, file, ...formats });
 
     expect(answer).toEqual({ ok: true, record: result });
     const [path, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
     const body = init.body as FormData;
     expect(path).toBe('/master-data/items/import');
     expect(init.headers).toBeUndefined();
-    expect(body.get('payload')).toBe(JSON.stringify({ commandId, fileFormat: 'csv' }));
+    expect(body.get('payload')).toBe(JSON.stringify({ commandId, ...formats }));
     expect(body.get('file')).toMatchObject({ name: 'items.csv' });
   });
 
@@ -123,6 +125,7 @@ describe('item api over HTTP', () => {
     const fetchImpl = answering(preview);
 
     const answer = await httpItemApi(fetchImpl).previewImport({
+      ...formats,
       file: new File([], 'items.xlsx'),
       fileFormat: 'xlsx',
     });

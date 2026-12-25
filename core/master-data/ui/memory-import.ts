@@ -23,7 +23,16 @@ export function memoryImportPreview(
       code,
       name,
       outcome: isTaken ? ('refused' as const) : ('ready' as const),
-      refusals: isTaken ? [{ column: 'code', message: itemMasterMessages.itemCodeTaken }] : [],
+      refusals: isTaken
+        ? [
+            {
+              code: 'duplicate',
+              field: 'code',
+              message: itemMasterMessages.itemCodeTaken,
+              value: code,
+            },
+          ]
+        : [],
     };
   });
   const refusedCount = rows.filter(({ outcome }) => outcome === 'refused').length;
@@ -34,9 +43,9 @@ export function rowsRefused({ rows }: ItemImportPreview): WriteFailureBody {
   return {
     ...itemImportErrors.rowsRefused,
     fields: rows.flatMap(({ rowNumber, refusals }) =>
-      refusals.map(({ column, message }) => ({
+      refusals.map(({ field, message }) => ({
         field: `rows.${rowNumber}`,
-        message: `${column}: ${message}`,
+        message: `${field ?? 'row'}: ${message}`,
       })),
     ),
   };

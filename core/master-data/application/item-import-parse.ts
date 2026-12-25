@@ -7,17 +7,20 @@ import {
   type ItemImportPreview,
   type ItemImportRow,
 } from '@loomtiq/contracts';
-import type { MappedRow } from '@loomtiq/migration';
 import type { ItemAttributeDefinition, ItemDefinitionTopics } from '../domain/pack';
 import { missingRequired } from '../domain/required-attributes';
 import { invalid, parseQuery } from './deps';
 import { assertImportHeaders } from './import-headers';
 import { itemValueProblems } from './item-attributes';
-import { readItemCells, readItemTable } from './item-import-cells';
+import { readItemCells, readItemTable, type ItemCells } from './item-import-cells';
 import { attributeHeader, itemAttributesOf, itemImportHeaders } from './item-import-columns';
 import { fileTooLarge } from './item-import-refusal';
 
-export type ColumnRefusal = ItemImportPreview['rows'][number]['refusals'][number];
+type RowRefusal = ItemImportPreview['rows'][number]['refusals'][number];
+/** `field` is the header of the column at fault. An item file has no refusal of a whole row. */
+export type ColumnRefusal = RowRefusal & { readonly field: string };
+/** A refusal before the text of the cell is added to it. */
+export type ColumnFault = Pick<ColumnRefusal, 'code' | 'field' | 'message'>;
 
 export interface ItemImportUpload {
   /** The JSON sent beside the file. */
@@ -28,8 +31,10 @@ export interface ItemImportUpload {
 /** One row of the file, with every fault that the file and the pack alone show. */
 export interface ParsedItemRow {
   readonly rowNumber: number;
-  /** The text of each filled and readable cell by its column header. */
+  /** The value of each filled and readable cell by its column header. */
   readonly cells: Readonly<Record<string, string>>;
+  /** Every filled cell by its column header, as it is in the file. */
+  readonly fileTexts: ItemCells['fileTexts'];
   /** Null when a cell does not fit the contract. */
   readonly row: ItemImportRow | null;
   readonly refusals: readonly ColumnRefusal[];
@@ -53,16 +58,16 @@ export async function parseItemImport(
   definitions: ItemDefinitionTopics,
   { payload, fileBytes }: ItemImportUpload,
 ): Promise<ParsedItemRow[]> {
-  const { fileFormat } = parseQuery(itemImportUploadSchema, payload);
+  const formats = parseQuery(itemImportUploadSchema, payload);
   if (fileBytes.byteLength > itemImportLimits.fileBytesMax) {
     throw fileTooLarge();
   }
-  const table = await readItemTable(fileBytes, fileFormat);
+  const table = await readItemTable(fileBytes, formats.fileFormat);
   assertImportHeaders(definitions, table.headers);
   if (table.rows.length > itemImportLimits.rowsMax) {
     throw invalid('file', `The file has more than ${itemImportLimits.rowsMax} rows.`);
   }
-  const mapped = readItemCells(table, definitions);
+  const mapped = readItemCells(table, definitions, formats);
   const firstRowOfCode = new Map<string, number>();
   return mapped.map((mappedRow) => {
     const parsed = parseRow(mappedRow, definitions);
@@ -76,30 +81,43 @@ export async function parseItemImport(
 }
 
 function parseRow(
-  { rowNumber, values, issues }: MappedRow,
+  { rowNumber, values, fileTexts, issues }: ItemCells,
   definitions: ItemDefinitionTopics,
 ): ParsedItemRow {
-  const cellRefusals = issues.map(({ field, message }) => ({ column: field, message }));
-  const refusedColumns = new Set(cellRefusals.map((refusal) => refusal.column));
+  const refusedColumns = new Set(issues.map(({ field }) => field));
   // A refused cell is used no further: its text may be one that the database cannot take.
   const cells = Object.fromEntries(
     Object.entries(values).filter(([column]) => !refusedColumns.has(column)),
   );
   const parsed = itemImportRowSchema.safeParse(contractFieldsOf(cells, definitions));
-  const furtherRefusals = [
-    ...fieldRefusals(parsed.error?.issues ?? []),
-    ...classRefusals(cells, definitions),
-    ...attributeRefusals(cells, definitions),
+  const furtherFaults = [
+    ...fieldFaults(parsed.error?.issues ?? []),
+    ...classFaults(cells, definitions),
+    ...attributeFaults(cells, definitions),
   ];
   return {
     rowNumber,
     cells,
+    fileTexts,
     row: parsed['data'] ?? null,
-    refusals: [
-      ...cellRefusals,
-      ...furtherRefusals.filter(({ column }) => !refusedColumns.has(column)),
-    ],
+    refusals: refusalsOf(fileTexts, [
+      ...issues,
+      ...furtherFaults.filter(({ field }) => !refusedColumns.has(field)),
+    ]),
   };
+}
+
+/** Each fault with what the file has in that cell. */
+export function refusalsOf(
+  fileTexts: ItemCells['fileTexts'],
+  faults: readonly ColumnFault[],
+): ColumnRefusal[] {
+  return faults.map(({ code, field, message }) => ({
+    code,
+    field,
+    message,
+    value: fileTexts[field] ?? null,
+  }));
 }
 
 function contractFieldsOf(cells: ParsedItemRow['cells'], definitions: ItemDefinitionTopics) {
@@ -117,10 +135,10 @@ function contractFieldsOf(cells: ParsedItemRow['cells'], definitions: ItemDefini
   };
 }
 
-/** The contract's refusals of the fixed columns. `attributeRefusals` checks the values of attributes. */
-function fieldRefusals(
+/** The contract's refusals of the fixed columns. `attributeFaults` checks the values of attributes. */
+function fieldFaults(
   issues: readonly { path: readonly PropertyKey[]; message: string }[],
-): ColumnRefusal[] {
+): ColumnFault[] {
   return issues.flatMap(({ path, message }) => {
     const column = HEADER_BY_FIELD.get(path[0] ?? '');
     if (column === undefined) {
@@ -128,21 +146,31 @@ function fieldRefusals(
     }
     // The contract says "expected number" to a text such as 2.5 or two.
     const isDecimals = column === itemImportHeaders.baseDecimals;
-    return [{ column, message: isDecimals ? itemMasterMessages.baseDecimals : message }];
+    return [
+      {
+        code: 'invalid',
+        field: column,
+        message: isDecimals ? itemMasterMessages.baseDecimals : message,
+      },
+    ];
   });
 }
 
-function classRefusals(
+function classFaults(
   cells: ParsedItemRow['cells'],
   definitions: ItemDefinitionTopics,
-): ColumnRefusal[] {
+): ColumnFault[] {
   const itemClass = cells[itemImportHeaders.itemClass];
   if (itemClass === undefined) {
     return [];
   }
   if (!definitions.classes.some((candidate) => candidate.code === itemClass)) {
     return [
-      { column: itemImportHeaders.itemClass, message: `Item class "${itemClass}" is not defined.` },
+      {
+        code: 'reference',
+        field: itemImportHeaders.itemClass,
+        message: `Item class "${itemClass}" is not defined.`,
+      },
     ];
   }
   const attributeCodes = filledAttributes(cells, definitions).map(
@@ -150,19 +178,21 @@ function classRefusals(
   );
   return missingRequired(definitions, { itemClass, attributeCodes, activeVariants: [] }).map(
     ({ attributeCode }) => ({
-      column: attributeHeader(attributeCode),
+      code: 'required',
+      field: attributeHeader(attributeCode),
       message: `Class "${itemClass}" requires attribute "${attributeCode}".`,
     }),
   );
 }
 
-function attributeRefusals(
+function attributeFaults(
   cells: ParsedItemRow['cells'],
   definitions: ItemDefinitionTopics,
-): ColumnRefusal[] {
+): ColumnFault[] {
   return filledAttributes(cells, definitions).flatMap(({ definition, text }) =>
     itemValueProblems(definition, attributeInputOf(definition, text)).map((message) => ({
-      column: attributeHeader(definition.code),
+      code: 'invalid',
+      field: attributeHeader(definition.code),
       message,
     })),
   );
@@ -205,8 +235,12 @@ function booleanOrText(text: string): boolean | string {
 
 function withRepeatedCode(parsed: ParsedItemRow, firstRow: number): ParsedItemRow {
   const repeated = {
-    column: itemImportHeaders.code,
+    code: 'duplicate',
+    field: itemImportHeaders.code,
     message: `The code is already in row ${firstRow} of this file.`,
   };
-  return { ...parsed, refusals: [...parsed.refusals, repeated] };
+  return {
+    ...parsed,
+    refusals: [...parsed.refusals, ...refusalsOf(parsed.fileTexts, [repeated])],
+  };
 }

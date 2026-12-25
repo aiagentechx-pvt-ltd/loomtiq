@@ -3,6 +3,7 @@ import { itemImportLimits } from '@loomtiq/contracts';
 import { InlineAlert, SectionCard, Stack } from '@loomtiq/ui/form';
 import { AccessDenied, Button, useMessages } from '@loomtiq/ui/shell';
 import { ItemFileField } from './item-file-field';
+import { ItemFileFormatsFields } from './item-file-formats';
 import { ItemImportPreviewView } from './item-import-preview';
 import { fileMegabytesMax, type ItemImportApi } from './use-item-file';
 import { useItemImport } from './use-item-import';
@@ -38,6 +39,11 @@ function ImportSteps({ api, onOpenList }: Omit<ItemImportProps, 'canSave'>) {
         {createdCount === null ? null : (
           <CreatedNotice count={createdCount} onOpenList={onOpenList} />
         )}
+        <ItemFileFormatsFields
+          formats={itemImport.formats}
+          disabled={isSending || itemImport.isHeld}
+          onChange={itemImport.changeFormats}
+        />
         <ItemFileField
           fileName={itemImport.fileName}
           hint={t('item.import.limits', {
