@@ -21,6 +21,7 @@ import {
   type TileFigures,
   type Translate,
 } from './measure-tile';
+import { PostingsTile, type PostingsTileProps } from './postings-tile';
 
 type StockMeasuresApi = Pick<InventoryMeasuresApi, 'stockMeasures'>;
 type CountMeasuresApi = Pick<InventoryMeasuresApi, 'countMeasures'>;
@@ -223,6 +224,8 @@ export interface ExecutiveTilesProps {
   qualityApi?: QualityMeasuresApi;
   stockApi?: StockMeasuresApi;
   countApi?: CountMeasuresApi;
+  /** Left out when the person may not see deliveries, or works at no branch. */
+  postings?: Pick<PostingsTileProps, 'api' | 'branchId'>;
   onOpenPath: OpenPath;
 }
 
@@ -233,6 +236,7 @@ export function ExecutiveTiles({
   qualityApi,
   stockApi,
   countApi,
+  postings,
   onOpenPath,
 }: ExecutiveTilesProps) {
   const shared = { period, onOpenPath };
@@ -242,6 +246,7 @@ export function ExecutiveTiles({
       {qualityApi ? <FirstPassTile api={qualityApi} {...shared} /> : null}
       {stockApi ? <StockOnHoldTile api={stockApi} onOpenPath={onOpenPath} /> : null}
       {countApi ? <RecordAccuracyTile api={countApi} {...shared} /> : null}
+      {postings ? <PostingsTile {...postings} onOpenPath={onOpenPath} /> : null}
     </KpiTiles>
   );
 }

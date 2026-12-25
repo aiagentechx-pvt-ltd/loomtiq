@@ -1,6 +1,7 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import type { InboundSummary, ReportPeriod, WorklistPage, WorklistRow } from '@loomtiq/contracts';
+import { httpIntegrationApi } from '@loomtiq/integration/ui';
 import {
   httpInventoryMeasuresApi,
   httpInventoryReadApi,
@@ -244,7 +245,8 @@ function useExecutiveApis() {
   const [inventory] = useState(() => httpInventoryReadApi());
   const [receivingMeasures] = useState(() => httpPurchasingMeasuresApi());
   const [inventoryMeasures] = useState(() => httpInventoryMeasuresApi());
-  return { purchasing, quality, inventory, receivingMeasures, inventoryMeasures };
+  const [integration] = useState(() => httpIntegrationApi());
+  return { purchasing, quality, inventory, receivingMeasures, inventoryMeasures, integration };
 }
 
 interface ExecutiveRights {
@@ -253,6 +255,7 @@ interface ExecutiveRights {
   canSeeStock: boolean;
   canSeeStockCounts: boolean;
   canDecide: boolean;
+  canSeePostings: boolean;
 }
 
 /** The reads need the exact view action the server checks; any action on the screen is not enough. */
@@ -264,6 +267,7 @@ function useExecutiveRights(): ExecutiveRights {
     canSeeStock: allows(menu, 'inventory.stock.view'),
     canSeeStockCounts: allows(menu, 'inventory.stock-count.view'),
     canDecide: allows(menu, 'quality.disposition.save'),
+    canSeePostings: allows(menu, 'integration.delivery.view'),
   };
 }
 
@@ -315,10 +319,11 @@ export default function ExecutivePage() {
   const navigate = useNavigate();
   const apis = useExecutiveApis();
   const rights = useExecutiveRights();
+  const branchId = useSession().menu?.activeBranchId;
   const [period, setPeriod] = useState<ReportPeriod>('last_30_days');
   const canSeePeriodMeasure =
     rights.canSeeArrivals || rights.canSeeInspections || rights.canSeeStockCounts;
-  if (!canSeePeriodMeasure && !rights.canSeeStock) {
+  if (!canSeePeriodMeasure && !rights.canSeeStock && !rights.canSeePostings) {
     return <AccessDenied code="AUTH-005" />;
   }
   const openPath = (path: string) => {
@@ -339,10 +344,12 @@ export default function ExecutivePage() {
         qualityApi={rights.canSeeInspections ? apis.quality : undefined}
         stockApi={rights.canSeeStock ? apis.inventoryMeasures : undefined}
         countApi={rights.canSeeStockCounts ? apis.inventoryMeasures : undefined}
+        postings={
+          rights.canSeePostings && branchId ? { api: apis.integration, branchId } : undefined
+        }
         onOpenPath={openPath}
       />
       <ExecutiveCards apis={apis} rights={rights} onOpenPath={openPath} />
-      <p className="lq-section-note">{t('overview.executive.missing')}</p>
     </PageFrame>
   );
 }

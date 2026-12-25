@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import type { InboundSummary, WorklistRow } from '@loomtiq/contracts';
+import { integrationSampleIds, MemoryIntegrationApi } from '@loomtiq/integration/ui';
 import { MemoryInventoryMeasuresApi, MemoryInventoryReadApi } from '@loomtiq/inventory/ui';
 import { MemoryPurchasingMeasuresApi, MemoryPurchasingReadApi } from '@loomtiq/purchasing/ui';
 import { MemoryQualityReadApi, readyRequestSample } from '@loomtiq/quality/ui';
@@ -11,7 +12,12 @@ import type { MenuResponse } from '../../session/menu';
 import ExecutivePage from './executive-page';
 import { receivingSample } from './receiving-sample';
 
-const session = vi.hoisted((): { grants: MenuResponse['menus'] } => ({ grants: [] }));
+const session = vi.hoisted(
+  (): Pick<MenuResponse, 'activeBranchId'> & { grants: MenuResponse['menus'] } => ({
+    grants: [],
+    activeBranchId: null,
+  }),
+);
 const ports = vi.hoisted(
   (): {
     purchasing: MemoryPurchasingReadApi | null;
@@ -19,12 +25,14 @@ const ports = vi.hoisted(
     inventory: MemoryInventoryReadApi | null;
     receivingMeasures: MemoryPurchasingMeasuresApi | null;
     inventoryMeasures: MemoryInventoryMeasuresApi | null;
+    integration: MemoryIntegrationApi | null;
   } => ({
     purchasing: null,
     quality: null,
     inventory: null,
     receivingMeasures: null,
     inventoryMeasures: null,
+    integration: null,
   }),
 );
 
@@ -42,8 +50,17 @@ vi.mock('@loomtiq/inventory/ui', async (importOriginal) => ({
   httpInventoryReadApi: () => ports.inventory,
   httpInventoryMeasuresApi: () => ports.inventoryMeasures,
 }));
+vi.mock('@loomtiq/integration/ui', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@loomtiq/integration/ui')>()),
+  httpIntegrationApi: () => ports.integration,
+}));
 vi.mock('../../session/session', () => ({
-  useSession: () => ({ menu: { menus: session.grants } satisfies Pick<MenuResponse, 'menus'> }),
+  useSession: () => ({
+    menu: { menus: session.grants, activeBranchId: session.activeBranchId } satisfies Pick<
+      MenuResponse,
+      'menus' | 'activeBranchId'
+    >,
+  }),
 }));
 
 const arrivalsRight = { module: 'purchasing', menu: 'expected-receipt', actions: ['view'] };
@@ -51,7 +68,15 @@ const inspectionRight = { module: 'quality', menu: 'request', actions: ['view'] 
 const stockRight = { module: 'inventory', menu: 'stock', actions: ['view'] };
 const decideRight = { module: 'quality', menu: 'disposition', actions: ['save'] };
 const stockCountRight = { module: 'inventory', menu: 'stock-count', actions: ['view'] };
-const allRights = [arrivalsRight, inspectionRight, stockRight, stockCountRight, decideRight];
+const postingsRight = { module: 'integration', menu: 'delivery', actions: ['view'] };
+const allRights = [
+  arrivalsRight,
+  inspectionRight,
+  stockRight,
+  stockCountRight,
+  decideRight,
+  postingsRight,
+];
 
 const summary: InboundSummary = {
   businessDate: '2026-12-23',
@@ -107,8 +132,17 @@ function usePorts(rows: readonly WorklistRow[] = sixToDecide) {
     },
   });
   const inventoryMeasures = new MemoryInventoryMeasuresApi();
-  Object.assign(ports, { purchasing, quality, inventory, receivingMeasures, inventoryMeasures });
-  return { purchasing, quality, inventory, receivingMeasures, inventoryMeasures };
+  const integration = new MemoryIntegrationApi({ withSampleConnections: true });
+  const apis = {
+    purchasing,
+    quality,
+    inventory,
+    receivingMeasures,
+    inventoryMeasures,
+    integration,
+  };
+  Object.assign(ports, apis);
+  return apis;
 }
 
 function OpenedPath() {
@@ -143,6 +177,10 @@ async function figuresOf(name: string) {
 function cardNames() {
   return screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent);
 }
+
+beforeEach(() => {
+  session.activeBranchId = integrationSampleIds.firstBranch;
+});
 
 afterEach(() => {
   cleanup();
@@ -185,7 +223,6 @@ describe('executive page', () => {
       'IR-5',
     ]);
     expect(card('Needs a decision').getAllByText('24 Dec 2026')).toHaveLength(5);
-    expect(screen.getByText('Not measured yet: posting status.')).toBeVisible();
   });
 
   it('#86 TC2 shows only the inspection and decision cards with only the inspection grant', async () => {
@@ -305,7 +342,7 @@ describe('executive page', () => {
     expect(await screen.findByRole('button', { name: 'Open Quality pending' })).toBeVisible();
   });
 
-  it('#86 TC4 denies access without any of the four grants', () => {
+  it('#86 TC4 denies access without any of the five grants', () => {
     session.grants = [decideRight];
     usePorts();
     renderPage();
@@ -343,6 +380,47 @@ describe('executive page', () => {
     expect(screen.getByText(`Opened ${path}`)).toBeInTheDocument();
   });
 
+  it('#1283 TC4 opens the runs of the branch connection from the postings tile', async () => {
+    session.grants = [postingsRight];
+    usePorts();
+    renderPage();
+
+    await screen.findByText('Postings pending / failed: loaded');
+
+    await userEvent.setup().click(screen.getByRole('button', { name: /^Postings/ }));
+
+    expect(
+      screen.getByText(
+        `Opened /connectors/runs?connection=${integrationSampleIds.healthyConnection}`,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('#1283 TC3 neither draws nor reads the postings without the delivery grant', async () => {
+    session.grants = [stockRight];
+    const { integration } = usePorts();
+    const health = vi.spyOn(integration, 'health');
+    const backlog = vi.spyOn(integration, 'backlog');
+    renderPage();
+
+    await screen.findByText('Stock on hold: loaded');
+
+    expect(screen.queryByRole('button', { name: /^Postings/ })).toBeNull();
+    expect(health).not.toHaveBeenCalled();
+    expect(backlog).not.toHaveBeenCalled();
+  });
+
+  it('#1283 TC3 does not read the postings while no branch is active', () => {
+    session.grants = [postingsRight];
+    session.activeBranchId = null;
+    const { integration } = usePorts();
+    const health = vi.spyOn(integration, 'health');
+    renderPage();
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Executive MIS' })).toBeVisible();
+    expect(health).not.toHaveBeenCalled();
+  });
+
   it('#86 TC5 shows the numbers as text to a person who may not decide', async () => {
     session.grants = [inspectionRight];
     usePorts();
@@ -377,7 +455,7 @@ describe('executive page', () => {
     await figuresOf('Arrivals now');
     await figuresOf('Inspection');
     await waitFor(() => {
-      expect(screen.getAllByText(/: loaded$/)).toHaveLength(4);
+      expect(screen.getAllByText(/: loaded$/)).toHaveLength(5);
     });
 
     const results = await axe.run(container, { resultTypes: ['violations'] });
