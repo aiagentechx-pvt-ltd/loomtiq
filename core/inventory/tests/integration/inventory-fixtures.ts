@@ -51,6 +51,9 @@ const GRANTED = new Set([
 
 export const unitCodeOf = new Map<string, string>();
 
+/** The branch's date in every test that does not set its own. */
+export const FIXTURE_TODAY = '2026-12-03';
+
 export const ports = {
   /** No branch is connected and no unit is in the tenant's list, so the standard table decides. */
   entryDecimals: async (_tx: unknown, { unitCodes }: EnteredUnits) =>
@@ -66,6 +69,8 @@ export const ports = {
     }
     return branch.companyId;
   },
+  /** Fixed, so that no test depends on the day it runs. */
+  branchToday: async () => FIXTURE_TODAY,
   trackingDefinitions: () => ({ attributes: [], handlingUnitTypes: [] }),
 };
 

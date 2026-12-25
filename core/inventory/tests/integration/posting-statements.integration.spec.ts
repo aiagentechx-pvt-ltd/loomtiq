@@ -230,6 +230,24 @@ describe('posting statements', () => {
     expect(many - one, `totals ${one} and ${many}`).toBe(0);
   });
 
+  it('#1546 TC3 a receipt with no dated lot asks the host for no date and sends no other statement', async () => {
+    const rackId = await seedLocation('storage');
+    const [warmUpItemId = '', firstItemId = '', secondItemId = ''] = await seedItems(3);
+    await receiveStockAt(warmUpItemId, rackId, qty('1', UNIT));
+    const branchToday = vi.fn(ports.branchToday);
+    const receive = (itemId: string, asked: typeof ports) =>
+      statementsOf(
+        receiveStockCommand({ branchId: branchId(), ports: asked }),
+        receiptBody([receiptLine(itemId, rackId)]),
+      );
+
+    const before = await receive(firstItemId, ports);
+    const watched = await receive(secondItemId, { ...ports, branchToday });
+
+    expect(watched).toBe(before);
+    expect(branchToday).not.toHaveBeenCalled();
+  });
+
   for (const scenario of scenarios) {
     it(`PERF-T06 TC2 #529 TC1 a ${scenario.name} costs the same statements whatever its line count`, async () => {
       const one = await scenario.statements(FEW_LINES);
