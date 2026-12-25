@@ -12,11 +12,15 @@ const SKIP_DIRECTORIES = new Set([
 ]);
 
 const TABLE_EXPORT = /export const (\w+) = [\w.]+\.table\(/g;
+const DRIZZLE_CONFIG = join(sep, 'infra', 'drizzle.config.ts');
+const SCHEMA_SETTING = /\bschema:\s*(\[[^\]]*\]|['"][^'"]+['"])/;
+const QUOTED_PATH = /['"]([^'"]+)['"]/g;
 const IMPORT_FROM = /import\s+(type\s+)?([\s\S]*?)\s+from\s+['"]([^'"]+)['"]/g;
 
 export interface SchemaTables {
   readonly moduleRoot: string;
   readonly schemaFile: string;
+  /** The module's tables, whichever of its schema files declares them. */
   readonly tables: readonly string[];
 }
 
@@ -77,29 +81,46 @@ export function scanWorkspace(root: string): WriteViolation[] {
   return findForeignTableWrites({ schemas, files });
 }
 
+/**
+ * Lists each module's schema files from its `infra/drizzle.config.ts`: a table
+ * outside that list gets no migration, so the list is complete.
+ */
 export function discoverSchemas(root: string): SchemaTables[] {
   const found: SchemaTables[] = [];
   walk(root, (path) => {
-    if (!path.endsWith(`${sep}infra${sep}schema.ts`)) {
-      return;
+    if (path.endsWith(DRIZZLE_CONFIG)) {
+      found.push(...moduleSchemas(path));
     }
-    const source = readFileSync(path, 'utf8');
-    const tables: string[] = [];
-    for (const match of source.matchAll(TABLE_EXPORT)) {
-      if (match[1]) {
-        tables.push(match[1]);
-      }
-    }
-    if (tables.length === 0) {
-      return;
-    }
-    found.push({
-      moduleRoot: dirname(dirname(path)),
-      schemaFile: path,
-      tables,
-    });
   });
   return found;
+}
+
+/**
+ * Every schema file carries all the module's tables, because one schema file
+ * may re-export a table that another declares.
+ */
+function moduleSchemas(configFile: string): SchemaTables[] {
+  const infra = dirname(configFile);
+  const schemaFiles = listedSchemaFiles(configFile).map((file) => resolve(infra, file));
+  const tables = schemaFiles.flatMap(declaredTables);
+  if (tables.length === 0) {
+    return [];
+  }
+  return schemaFiles.map((schemaFile) => ({ moduleRoot: dirname(infra), schemaFile, tables }));
+}
+
+function listedSchemaFiles(configFile: string): string[] {
+  const setting = SCHEMA_SETTING.exec(readFileSync(configFile, 'utf8'))?.[1] ?? '';
+  const files = [...setting.matchAll(QUOTED_PATH)].flatMap((match) => match[1] ?? []);
+  if (files.length === 0) {
+    throw new Error(`No schema file is listed as a quoted path in ${configFile}`);
+  }
+  return files;
+}
+
+function declaredTables(schemaFile: string): string[] {
+  const source = readFileSync(schemaFile, 'utf8');
+  return [...source.matchAll(TABLE_EXPORT)].flatMap((match) => match[1] ?? []);
 }
 
 interface Binding {
