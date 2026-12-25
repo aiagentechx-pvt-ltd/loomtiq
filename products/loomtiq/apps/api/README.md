@@ -64,7 +64,9 @@ The workers read the tenant lists (IAM's organisations, and those with a user) a
 
 `EDITION` names one industry template and any number of country templates by their folder under `packs/industry` or `packs/country` ([ADR-0035](../../../../design/decisions/0035-editions-by-configuration.md)). `src/modules/edition.ts` reads it once at start. Left out, the edition is apparel with no country. One of the first log lines names the templates and says whether they were set or defaulted.
 
-The API does not start when an entry is empty (a comma at the end counts); when an id has no folder, is both an industry and a country, or is named twice; when `pack.json` cannot be read or disagrees with its folder; or when there are two industries, or countries without one.
+The API does not start when an entry is empty (a comma at the end counts); when an id has no folder, is both an industry and a country, or is named twice; when `pack.json` is not complete or disagrees with its folder; when a topic file does not fit its module's schema, or no module declares it; when an industry and a country give the same topic; or when there are two industries, or countries without one.
+
+A topic file is `<module>/<topic>.json` in a pack, and its schema is in the module's `…PackTopics`. When a module gets its first topic, add the module to `topicsByModule` in `src/modules/edition-topics.ts` and to `moduleEntries` in `tools/packs/check-packs.mjs`.
 
 **Changing the industry of a deployment that holds stock is not supported.** The stock carries the old pack's attribute codes and unit types.
 
