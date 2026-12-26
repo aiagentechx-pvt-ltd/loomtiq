@@ -590,8 +590,8 @@ describe('stock explorer', () => {
       const card = await screen.findByRole('region', { name: 'HU-0' });
       const reasons = {
         Move: 'Move is off: it needs access to transfer stock',
-        'Put on hold': 'Holding stock from here is not built yet',
-        Adjust: 'Adjusting stock from here is not built yet',
+        'Put on hold': 'Put on hold is off: it needs access to change the status of stock',
+        Adjust: 'Adjust is off: it waits for approvals',
         'Reprint label': 'Stock labels are not built yet',
       };
       for (const [name, reason] of Object.entries(reasons)) {
