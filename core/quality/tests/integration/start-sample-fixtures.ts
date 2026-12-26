@@ -1,0 +1,142 @@
+import { asc, eq } from 'drizzle-orm';
+import type { InspectionStandard, SamplingPlan } from '@loomtiq/contracts';
+import { uuidv7 } from '@loomtiq/db';
+import { asUser } from '@loomtiq/testing';
+import { executeCommand } from '@loomtiq/write';
+import { startInspectionCommand } from '../../application/start-inspection';
+import { readSamplingSnapshot, type SamplingSnapshot } from '../../domain';
+import { inspection, inspectionSampleUnit, inspectionUnit } from '../../infra/schema';
+import {
+  branchOf,
+  callerOf,
+  create,
+  createSeries,
+  database,
+  home,
+  requestBody,
+} from './request-fixtures';
+import {
+  standardA,
+  STANDARD_PARAMETERS,
+  STARTER_GRANTED,
+  startPorts,
+} from './start-inspection-fixtures';
+
+type StartPorts = Parameters<typeof startInspectionCommand>[0]['ports'];
+
+/** Ten percent of each lot, at least four units, picked by the system. */
+export const tenPercentPlan: SamplingPlan = {
+  method: 'percentage',
+  basis: 'units',
+  selection: 'systematic',
+  percentage: '10',
+  minimum: 4,
+  flaggedUnitsJoin: false,
+  onUnitFail: { action: 'none' },
+};
+
+export const clerk = () => home().users.corporate;
+
+export async function resetForSampling(): Promise<void> {
+  await database.reset();
+  await createSeries(clerk(), branchOf(home(), 0).companyId);
+}
+
+/** The ports of a host whose only standard samples by this plan. */
+export function portsWithPlan(
+  sampling: SamplingPlan | null,
+  extra: Partial<StartPorts> = {},
+  standard: InspectionStandard = standardA,
+): StartPorts {
+  return {
+    ...startPorts,
+    standards: () => [{ standard: { ...standard, sampling }, parameters: STANDARD_PARAMETERS }],
+    ...extra,
+  };
+}
+
+/** The unit code at a place of the lot; the codes sort as the places do. */
+function unitCode(lotCode: string | null, place: number): string {
+  return `${lotCode ?? 'NO-LOT'}-${String(place).padStart(3, '0')}`;
+}
+
+/** Makes a ready request whose handling units hold one metre each: this many of each lot. */
+export async function createLotsRequest(
+  lots: readonly { lotCode?: string; unitCount: number }[],
+  overrides: Parameters<typeof requestBody>[0] = {},
+): Promise<string> {
+  const stockKeys = lots.flatMap(({ lotCode, unitCount }) =>
+    Array.from({ length: unitCount }, (_unit, index) => ({
+      stockKeyId: uuidv7(),
+      handlingUnitCode: unitCode(lotCode ?? null, index + 1),
+      quantity: { value: '1', unit: 'MTR' },
+      ...(lotCode === undefined ? {} : { lotCode }),
+    })),
+  );
+  // A request of one lot carries that lot's code; one of several carries the receipt's.
+  const onlyLot = lots.length === 1 ? lots[0]?.lotCode : undefined;
+  const { data: created } = await create(
+    clerk(),
+    requestBody({
+      stockKeyId: null,
+      stockKeys,
+      lot: {
+        lotCode: onlyLot ?? 'GR-1/L-1',
+        quantity: { value: String(stockKeys.length), unit: 'MTR' },
+        units: [],
+      },
+      ...overrides,
+    }),
+  );
+  return created.requestId;
+}
+
+export function startBody(requestId: string, overrides: Record<string, unknown> = {}) {
+  return {
+    commandId: uuidv7(),
+    businessDate: '2026-12-26',
+    requestId,
+    expectedRequestVersion: 1,
+    standardCode: standardA.code,
+    ...overrides,
+  };
+}
+
+export async function startWith(ports: StartPorts, body: ReturnType<typeof startBody>) {
+  const command = startInspectionCommand({ branchId: branchOf(home(), 0).id, ports });
+  return executeCommand(await callerOf(clerk(), STARTER_GRANTED), command, body);
+}
+
+/** The sample rows of the request's inspection, in the order of their units. */
+export async function sampleRowsOf(requestId: string) {
+  return asUser(database, clerk(), (tx) =>
+    tx
+      .select({
+        inspectionUnitId: inspectionSampleUnit.inspectionUnitId,
+        entry: inspectionSampleUnit.entry,
+        origin: inspectionSampleUnit.origin,
+        lotCode: inspectionSampleUnit.lotCode,
+        position: inspectionUnit.position,
+        label: inspectionUnit.label,
+      })
+      .from(inspectionSampleUnit)
+      .innerJoin(inspectionUnit, eq(inspectionUnit.id, inspectionSampleUnit.inspectionUnitId))
+      .where(eq(inspectionUnit.requestId, requestId))
+      .orderBy(asc(inspectionUnit.position), asc(inspectionSampleUnit.id)),
+  );
+}
+
+export async function storedInspection(requestId: string) {
+  const [stored] = await asUser(database, clerk(), (tx) =>
+    tx.select().from(inspection).where(eq(inspection.requestId, requestId)),
+  );
+  return stored;
+}
+
+export async function snapshotOf(requestId: string): Promise<SamplingSnapshot> {
+  const text = (await storedInspection(requestId))?.samplingSnapshot;
+  if (typeof text !== 'string') {
+    throw new Error(`The inspection of request ${requestId} has no sampling snapshot.`);
+  }
+  return readSamplingSnapshot(text);
+}

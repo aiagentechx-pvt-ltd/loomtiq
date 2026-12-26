@@ -19,6 +19,11 @@ export interface PickInput<Unit extends PickableUnit> {
   readonly seed: string;
 }
 
+/** The seed of one lot's picks. It rests on the request, so a repeated start picks the same units. */
+export function lotSeed(requestId: string, lotCode: string | null): string {
+  return `${requestId}:${lotCode ?? ''}`;
+}
+
 function byPosition(first: PickableUnit, second: PickableUnit): number {
   return first.position - second.position;
 }
