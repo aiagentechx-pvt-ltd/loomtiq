@@ -8,6 +8,7 @@ import type {
   DecisionRow,
   DiscrepancyDecisionRow,
   DiscrepancyDisposition,
+  PackageIssueRow,
   UnresolvedCountRow,
   WeightFindingRow,
 } from './review-decision-rows';
@@ -77,10 +78,10 @@ function ItemCell({ line }: { line: DecisionLine }) {
   );
 }
 
-function EvidenceText({ row }: { row: DiscrepancyDecisionRow }) {
+function EvidenceText({ photoCount, note }: { photoCount: number; note: string | null }) {
   const t = useMessages();
-  if (row.photoCount > 0) return t('purchasing.receiving.photos.count', { count: row.photoCount });
-  return textOrDash(row.note);
+  if (photoCount > 0) return t('purchasing.receiving.photos.count', { count: photoCount });
+  return textOrDash(note);
 }
 
 type DecisionLine = DiscrepancyDecisionRow['line'];
@@ -117,7 +118,7 @@ function DiscrepancyRowView(
       <td className="lq-qty">{quantityText(row.actual)}</td>
       <td className="lq-qty">{varianceText(row.variance)}</td>
       <td>
-        <EvidenceText row={row} />
+        <EvidenceText photoCount={row.photoCount} note={row.note} />
       </td>
       <td>
         <Select
@@ -174,6 +175,25 @@ function CountRowView(props: RowProps & { row: UnresolvedCountRow }) {
   );
 }
 
+function PackageCell({ label, code }: { label: string; code: string }) {
+  return (
+    <td>
+      <strong>{label}</strong>
+      <div className="lq-qty">{code}</div>
+    </td>
+  );
+}
+
+function NoDecisionCell() {
+  const t = useMessages();
+  return (
+    <td>
+      {t('purchasing.review.decisions.noDecision')}
+      <div className="lq-field-hint">{t('purchasing.review.decisions.noDecisionCaption')}</div>
+    </td>
+  );
+}
+
 /** A weight beyond tolerance is a finding: it says what was weighed and changes nothing posted. */
 function WeightRowView({ row }: { row: WeightFindingRow }) {
   const t = useMessages();
@@ -181,10 +201,7 @@ function WeightRowView({ row }: { row: WeightFindingRow }) {
   return (
     <tr>
       <td />
-      <td>
-        <strong>{row.package.label}</strong>
-        <div className="lq-qty">{row.package.packageCode}</div>
-      </td>
+      <PackageCell label={row.package.label} code={row.package.packageCode} />
       <td>
         <StatusChip tone="warning" dot>
           {t('purchasing.review.issue.weight')}
@@ -194,10 +211,31 @@ function WeightRowView({ row }: { row: WeightFindingRow }) {
       <td className="lq-qty">{quantityText(weighing?.grossWeight ?? null)}</td>
       <td className="lq-qty">{weighing === null ? textOrDash(null) : differenceText(weighing)}</td>
       <td>{textOrDash(weighing?.reason?.label)}</td>
+      <NoDecisionCell />
+    </tr>
+  );
+}
+
+/** An issue flagged on a package has no quantity to compare, and changes nothing posted. */
+function PackageIssueRowView({ row }: { row: PackageIssueRow }) {
+  const t = useMessages();
+  const { issue } = row;
+  return (
+    <tr>
+      <td />
+      <PackageCell label={issue.packageLabel} code={issue.packageCode} />
       <td>
-        {t('purchasing.review.decisions.noDecision')}
-        <div className="lq-field-hint">{t('purchasing.review.decisions.noDecisionCaption')}</div>
+        <StatusChip tone="warning" dot>
+          {t('purchasing.review.issue.flagged', { reason: issue.reason.label })}
+        </StatusChip>
       </td>
+      <td className="lq-qty">{textOrDash(null)}</td>
+      <td className="lq-qty">{textOrDash(null)}</td>
+      <td className="lq-qty">{textOrDash(null)}</td>
+      <td>
+        <EvidenceText photoCount={issue.photoFileIds.length} note={null} />
+      </td>
+      <NoDecisionCell />
     </tr>
   );
 }
@@ -224,6 +262,7 @@ export function DecisionTable(
       <tbody>
         {props.rows.map((row) => {
           if (row.type === 'weight') return <WeightRowView key={row.key} row={row} />;
+          if (row.type === 'packageIssue') return <PackageIssueRowView key={row.key} row={row} />;
           if (row.type === 'count')
             return (
               <CountRowView key={row.key} row={row} session={props.session} locked={props.locked} />

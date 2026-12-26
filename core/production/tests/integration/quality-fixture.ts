@@ -5,6 +5,7 @@ import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { addDecimal } from '@loomtiq/decimal';
 import {
   changeStatusCommand,
+  readEarlierStockKeys,
   readShortStock,
   readStockKeyLocationType,
   readStockKeyPlaces,
@@ -40,27 +41,19 @@ catalogue.register(qualityPermissions);
 export const REQUEST_KEY = 'quality.request.save';
 const QUALITY_KEYS = qualityPermissions.map(permissionKey);
 
-/** The stock keys of the requests that quality has not decided. Several requests can name one key, one after the other. */
-async function keysUnderInspection(
-  tx: AppDatabase,
-  opened: readonly CreateInspectionRequestInput[],
-) {
-  const requests = await tx.select().from(inspectionRequest);
-  const openLines = new Set(
-    requests.filter(({ state }) => state !== 'decided').map(({ sourceLineId }) => sourceLineId),
-  );
-  return new Set(
-    opened
-      .filter(({ sourceDocument }) => openLines.has(sourceDocument?.lineId ?? null))
-      .flatMap((command) => [
-        command.stockKeyId,
-        ...command.stockKeys.map(({ stockKeyId }) => stockKeyId),
-      ]),
-  );
+/** Those of the stock keys that an open request names, or that hold stock moved from a key it names. */
+async function keysUnderInspection(tx: AppDatabase, stockKeyIds: readonly string[]) {
+  const earlierKeys = await readEarlierStockKeys(tx, stockKeyIds);
+  const keysOf = (id: string) => [id, ...(earlierKeys.get(id) ?? [])];
+  const named = await readStockKeysInOpenRequest(tx, {
+    branchId: branchOf(home()),
+    stockKeyIds: stockKeyIds.flatMap(keysOf),
+  });
+  return new Set(stockKeyIds.filter((id) => keysOf(id).some((key) => named.has(key))));
 }
 
 /**
- * Inventory and quality with their own commands, wired as a host does, with a store and two quality
+ * Inventory and quality with their own commands, wired as a host does, with a store and three quality
  * places. The items in `toInspect` need an inspection. `opened` lists the requests that production asked for, and `asked` the lots it asked about.
  */
 export async function wiredToQuality(toInspect: readonly string[]) {
@@ -72,10 +65,12 @@ export async function wiredToQuality(toInspect: readonly string[]) {
   const storeId = await createPlace('storage', 'STORE-1');
   const qualityId = await createPlace('quality', 'QUALITY-1');
   const otherQualityId = await createPlace('quality', 'QUALITY-2');
+  const thirdQualityId = await createPlace('quality', 'QUALITY-3');
   const placeTypes = new Map([
     [storeId, 'storage'],
     [qualityId, 'quality'],
     [otherQualityId, 'quality'],
+    [thirdQualityId, 'quality'],
   ]);
   const opened: CreateInspectionRequestInput[] = [];
   const asked: (readonly LotOfOutput[])[] = [];
@@ -101,8 +96,9 @@ export async function wiredToQuality(toInspect: readonly string[]) {
     },
     uninspectedStockOfLots: async (tx, wanted) => {
       asked.push(wanted.lots);
-      const covered = await keysUnderInspection(tx, opened);
       const waiting = await wired.ports.stockAwaitingInspection(tx, wanted);
+      const waitingKeyIds = waiting.map(({ stockKeyId }) => stockKeyId);
+      const covered = await keysUnderInspection(tx, waitingKeyIds);
       return waiting.filter(({ stockKeyId }) => !covered.has(stockKeyId));
     },
     stockKeysUnderInspection: readStockKeysInOpenRequest,
@@ -114,7 +110,7 @@ export async function wiredToQuality(toInspect: readonly string[]) {
       );
     },
   };
-  return { ...wired, ports, storeId, qualityId, otherQualityId, opened, asked };
+  return { ...wired, ports, storeId, qualityId, otherQualityId, thirdQualityId, opened, asked };
 }
 
 /** Every inspection request quality has, oldest first, with its quantity as people write it. */

@@ -11,6 +11,7 @@ import type { AppRoute } from '../navigation/routes';
 import { noticeForFailure, ScanNoticeCard, type ScanNotice } from '../scan/scan-handling';
 import { quantityText } from './quantity-text';
 import { StockStatusTag } from './stock-status-tag';
+import { lineStatus } from './unit-lines';
 import { useRead, type ReadResult } from './use-read';
 
 /** The stock read asks about one place or one variant. */
@@ -69,7 +70,7 @@ export function StockLinesCard({
         <SplitRow
           key={line.stockKeyId}
           left={<DataText text={[...describe(line), quantityText(line.onHand)].join(' · ')} />}
-          right={<StockStatusTag status={line.status} />}
+          right={<StockStatusTag status={lineStatus(line)} />}
         />
       ))}
     </FieldCard>

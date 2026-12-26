@@ -25,7 +25,7 @@ import {
   type WriteFailureBody,
 } from '@loomtiq/write/envelope';
 import type { z } from 'zod';
-import { MemoryPackageWeights } from './memory-package-weights';
+import { MemoryPackageIssues } from './memory-package-issues';
 import { fail } from './memory-receiving-helpers';
 import type {
   ExpectedReceiptWriteResult,
@@ -105,7 +105,7 @@ function saveRefusal(input: SaveExpectedReceiptInput): Refusal | null {
  * receipt against them. The server's rules for tolerance, repeated supplier documents, replacing a
  * receipt and declared packages are not applied here.
  */
-export class MemoryExpectedReceipts extends MemoryPackageWeights implements PurchasingEntryApi {
+export class MemoryExpectedReceipts extends MemoryPackageIssues implements PurchasingEntryApi {
   private receipts: ExpectedReceiptState = {
     expectedReceipts: new Map(),
     goodsReceipts: new Map(),

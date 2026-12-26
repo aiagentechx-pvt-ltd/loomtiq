@@ -1,5 +1,6 @@
 import type {
   ExpectedReceiptDetail,
+  PackageIssueReasons,
   PackageWeightReasons,
   PurchaseOrderDetail,
   ReceivedPackages,
@@ -61,6 +62,8 @@ export interface PurchasingReceivingSample {
   /** The draft's packages: within, under with a reason, over without, not weighed, no declared weight. */
   receivedPackages: ReceivedPackages['rows'];
   packageWeightReasons: PackageWeightReasons['rows'];
+  /** Empty is an edition that flags no packages. */
+  packageIssueReasons: PackageIssueReasons['rows'];
 }
 
 const bdt = (amount: string) => ({ amount, currency: 'BDT' });
@@ -99,6 +102,11 @@ const moistureReason = { code: 'moisture', label: 'Moisture' };
 const sampleWeightReasons = [
   moistureReason,
   { code: 'packing_differs', label: 'Packing material differs' },
+] as const;
+
+const sampleIssueReasons = [
+  { code: 'torn', label: 'Torn' },
+  { code: 'wet', label: 'Wet' },
 ] as const;
 
 type SampleWeighing = NonNullable<ReceivedPackages['rows'][number]['weighing']>;
@@ -256,6 +264,7 @@ export function createPurchasingReceivingSample(): PurchasingReceivingSample {
     waitingCharge: sampleWaitingCharge(),
     receivedPackages: sampleReceivedPackages(),
     packageWeightReasons: [...sampleWeightReasons],
+    packageIssueReasons: [...sampleIssueReasons],
   };
 }
 
