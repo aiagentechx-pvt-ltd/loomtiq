@@ -45,5 +45,9 @@
   "pack.paints.label.reprintReason.label_damaged": "Label is damaged",
   "pack.paints.label.reprintReason.label_unreadable": "Label cannot be read",
   "pack.paints.label.reprintReason.wrong_label": "Wrong label was printed",
-  "pack.paints.label.reprintReason.wrong_dates": "Wrong dates were printed"
+  "pack.paints.label.reprintReason.wrong_dates": "Wrong dates were printed",
+  "pack.paints.packageIssueReason.damaged": "Damaged",
+  "pack.paints.packageIssueReason.leaking": "Leaking",
+  "pack.paints.packageIssueReason.unlabelled": "No label",
+  "pack.paints.packageIssueReason.dented": "Dented"
 }
