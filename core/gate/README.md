@@ -31,6 +31,8 @@ Permission keys: `gate.visit.view`, `gate.visit.save`, `gate.visit.edit`, `gate.
 
 `turnVehicleAwayCommand({ branchId, ports })` records a vehicle turned away the moment it arrives, with the same checks. The stop is written decided (the decision repeats its person, instant, reason and note), and its links are never open, so the expected receipt can be held or gated in later. A receipt that is on a held stop is refused. No second person has to confirm: the key and the audit row are the control.
 
+`turnHeldVehicleAwayCommand({ branchId, ports })` decides a held stop. The state is the guard: one update that only matches a held stop of this branch, so a second or racing decision is refused with `gate_stop_not_held`, and an unknown id or another branch's stop with `gate_stop_not_found`. The stop keeps the reason it was held for; the reason it is turned away for is the decision's. Its expected receipts can be held or gated in again.
+
 The reads (`readOnSiteVisits`, `readGateVisit`) run in the caller's scope. `readOnSiteVisits(caller, query)` gives one page (`pageSize` default 50, `pageToken`), newest gate-in first, with `nextPageToken` while another page exists. `total` is every visit on site in the caller's scope, counted by one query beside the page read, so it does not change with the page size. Both queries read `gate_visit_on_site_idx`, a partial index of the visits with no gate-out by branch and newest gate-in, so visits that have left do not slow them. Expected receipt numbers come from `GatePorts.lookupExpectedReceipts`, one call for the whole list.
 
 ## Routes
@@ -41,6 +43,7 @@ The reads (`readOnSiteVisits`, `readGateVisit`) run in the caller's scope. `read
 | `POST /v1/gate/visits/:id/gate-out` | `gate.visit.edit` |
 | `POST /v1/gate/stops`               | `gate.stop.save`  |
 | `POST /v1/gate/stops/turn-away`     | `gate.stop.edit`  |
+| `POST /v1/gate/stops/:id/turn-away` | `gate.stop.edit`  |
 | `GET /v1/gate/visits/on-site`       | `gate.visit.view` |
 | `GET /v1/gate/visits/:id`           | `gate.visit.view` |
 
@@ -83,6 +86,8 @@ The Gate in / Gate out switch at the top right of the page chooses what the left
 | A hold refused with `stop_note_required`                                    | The pack marks this reason `noteRequired`, and no note was given                                                                                                                                                                                                                                                        |
 | A hold refused with `expected_receipt_held`                                 | The expected receipt is on another vehicle that is still held                                                                                                                                                                                                                                                           |
 | A stop stays held although its receipt came in and left                     | A hold and a gate-in of one receipt were committed at the same moment. Ask the person in charge of the gate to turn the held vehicle away                                                                                                                                                                               |
+| Turning away refused with `gate_stop_not_held`                              | Somebody turned the vehicle away or let it in already; read the list again                                                                                                                                                                                                                                              |
+| Turning away refused with `gate_stop_not_found`                             | The id is unknown, out of the caller's scope, or the stop is in another branch                                                                                                                                                                                                                                          |
 | Pack check says module gate has no topic                                    | The file under the pack's `gate/` folder is not named after a topic of `gatePackTopics`. The only one is `stop-reasons.json`                                                                                                                                                                                            |
 
 A kept gate-in holds the driver's name and phone in the browser. They are deleted 7 days after the send, the next time the app or a screen that keeps commands is opened.

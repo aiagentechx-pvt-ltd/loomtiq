@@ -1,7 +1,7 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { GateStopStatus } from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
-import { stampInsert, type WriteStamp } from '@loomtiq/write';
+import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
 import { gateStop, gateStopExpectedReceipt, gateStopPhoto } from './schema';
 
 export interface NewGateStop {
@@ -72,6 +72,56 @@ export type StopRow = typeof gateStop.$inferSelect;
 export async function findStopById(tx: AppDatabase, id: string): Promise<StopRow | undefined> {
   const [row] = await tx.select().from(gateStop).where(eq(gateStop.id, id));
   return row;
+}
+
+export interface StopDecision {
+  gateStopId: string;
+  branchId: string;
+  status: Exclude<GateStopStatus, 'held'>;
+  /** Why the vehicle is turned away. Null for one that is let in. */
+  reasonCode: string | null;
+  note: string | null;
+  decidedBy: { id: string; name: string };
+  /** Its instant is the decision's. */
+  stamp: WriteStamp;
+}
+
+/**
+ * Decides a held stop of this branch and frees its expected receipts for a new stop. The state is
+ * the guard: a stop that was decided already is left alone, and undefined is returned.
+ */
+export async function decideStop(
+  tx: AppDatabase,
+  decision: StopDecision,
+): Promise<{ stoppedAt: Date } | undefined> {
+  const stamp = stampUpdate(decision.stamp);
+  const [decided] = await tx
+    .update(gateStop)
+    .set({
+      ...stamp,
+      version: sql`${gateStop.version} + 1`,
+      status: decision.status,
+      decidedById: decision.decidedBy.id,
+      decidedByName: decision.decidedBy.name,
+      decidedAt: decision.stamp.at,
+      decisionReasonCode: decision.reasonCode,
+      decisionNote: decision.note,
+    })
+    .where(
+      and(
+        eq(gateStop.id, decision.gateStopId),
+        eq(gateStop.branchId, decision.branchId),
+        eq(gateStop.status, 'held'),
+      ),
+    )
+    .returning({ stoppedAt: gateStop.stoppedAt });
+  if (decided) {
+    await tx
+      .update(gateStopExpectedReceipt)
+      .set({ ...stamp, open: false, version: sql`${gateStopExpectedReceipt.version} + 1` })
+      .where(eq(gateStopExpectedReceipt.gateStopId, decision.gateStopId));
+  }
+  return decided;
 }
 
 export interface OpenStopLinkRow {
