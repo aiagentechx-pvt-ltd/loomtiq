@@ -3,7 +3,8 @@ import { characteristicLimitsParamsSchema, createScoringRegistry } from '@loomti
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PACKS_ROOT, resolveEdition } from './edition';
-import { loadExtraLineReasons, loadQualityPack } from './pack-source';
+import { loadExtraLineReasons } from './extra-line-reasons';
+import { loadQualityPack } from './pack-source';
 
 const packRoot = join(PACKS_ROOT, 'industry', 'paints');
 
