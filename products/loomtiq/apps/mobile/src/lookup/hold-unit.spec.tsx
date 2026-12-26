@@ -34,6 +34,7 @@ const BIN = {
   path: 'Fabric store/F-B07-03',
 };
 const BUSINESS_DATE = '2026-12-18';
+const NEXT_BUSINESS_DATE = '2026-12-19';
 const reasonOf = (code: string, label: string): HoldReason => ({
   code,
   label,
@@ -83,12 +84,14 @@ interface Server {
   reasonReads?: (() => Promise<Response>)[];
   /** What each hold answers, in order. After the last one a hold is saved. */
   holds?: (() => Promise<Response>)[];
+  /** The branch date each read of it answers, in order. After the last one it is `BUSINESS_DATE`. */
+  dates?: string[];
 }
 
 /** One unit, the reasons, the branch date, and holds: a saved hold puts the available stock on hold. */
 function serverAnswers(server: Server = {}) {
   resetCommandIds();
-  const { reasons = [DAMAGE, RECOUNT], reasonReads = [], holds = [] } = server;
+  const { reasons = [DAMAGE, RECOUNT], reasonReads = [], holds = [], dates = [] } = server;
   const calls: Call[] = [];
   let unit = server.unit ?? unitWith();
 
@@ -114,7 +117,8 @@ function serverAnswers(server: Server = {}) {
     if (url.includes('/auth/context')) {
       const employee = { code: 'E0042', name: 'Ravi' };
       const place = { company: null, division: null, branch: null };
-      return reply({ ...place, employee, lastSignInAt: null, businessDate: BUSINESS_DATE });
+      const businessDate = dates.shift() ?? BUSINESS_DATE;
+      return reply({ ...place, employee, lastSignInAt: null, businessDate });
     }
     if (url.includes('/inventory/ledger')) return reply({ rows: [], nextPageToken: null });
     if (url.includes('/inventory/scan')) {
@@ -184,6 +188,13 @@ it('#1777 TC1 holds a unit with a reason of the pack, and its card shows both', 
     reasonCode: DAMAGE.code,
     lines: [{ handlingUnitId: ROLL_ID }],
   });
+});
+
+it('#1978 TC1 a hold confirmed after midnight on a step opened before it carries the new date', async () => {
+  const { calls } = await readyToConfirm({ dates: [BUSINESS_DATE, NEXT_BUSINESS_DATE] });
+  await press('floor.lookup.hold.confirm');
+  await screen.findByText(words('floor.lookup.hold.done'));
+  expect(bodyOf(postsTo(calls)[0])['businessDate']).toBe(NEXT_BUSINESS_DATE);
 });
 
 it('#1777 TC1 holds a unit whose stock is all in the units inside it', async () => {

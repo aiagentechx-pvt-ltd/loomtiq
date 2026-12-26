@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   inventoryReadLimits,
   inventoryReadPaths,
@@ -60,24 +60,62 @@ export function useQueue() {
   return { load, round, reread, restart };
 }
 
-/** The branch's business date, read again with every queue read (a shift can cross the branch's midnight). */
-export function useBusinessDate(round: number): BusinessDateLoad {
+/** What a read of the branch's business date came to. */
+type BusinessDateRead = Exclude<BusinessDateLoad, { kind: 'loading' }>;
+/** Reads the branch's business date for a command about to be sent. */
+export type ReadDateNow = () => Promise<BusinessDateRead>;
+
+/** What `make` gives with the date of now, or nothing when there is no date. */
+export async function makeWithDateNow<Made>(
+  readDateNow: ReadDateNow,
+  make: (businessDate: string) => Made,
+): Promise<Made | undefined> {
+  const now = await readDateNow();
+  return now.kind === 'date' ? make(now.date) : undefined;
+}
+
+async function readBusinessDate(api: FieldApi): Promise<BusinessDateRead> {
+  try {
+    const { businessDate } = await api.read(AUTH_CONTEXT_PATH, workingContextSchema);
+    return typeof businessDate === 'string'
+      ? { kind: 'date', date: businessDate }
+      : { kind: 'none' };
+  } catch {
+    // The connection strip already reports a failed call, and the send button says why it is off.
+    return { kind: 'failed' };
+  }
+}
+
+/**
+ * The branch's business date, read again with every round: it decides whether a send may start. A
+ * screen can stay open past the branch's midnight, so a new command takes its date from
+ * `readDateNow`. That read counts as failed once the screen is gone: the work can then be entered
+ * again, so it must not be sent as well.
+ */
+export function useBusinessDate(round: number) {
   const api = useFieldApi();
   const [businessDate, setBusinessDate] = useState<BusinessDateLoad>({ kind: 'loading' });
+  const here = useRef(true);
   useEffect(() => {
     let current = true;
-    api.read(AUTH_CONTEXT_PATH, workingContextSchema).then(
-      ({ businessDate: date }) => {
-        if (current)
-          setBusinessDate(typeof date === 'string' ? { kind: 'date', date } : { kind: 'none' });
-      },
-      () => {
-        if (current) setBusinessDate({ kind: 'failed' });
-      },
-    );
+    void readBusinessDate(api).then((read) => {
+      if (current) setBusinessDate(read);
+    });
     return () => {
       current = false;
     };
   }, [api, round]);
-  return businessDate;
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
+  const readDateNow: ReadDateNow = useCallback(async () => {
+    const read = await readBusinessDate(api);
+    if (!here.current) return { kind: 'failed' };
+    setBusinessDate(read);
+    return read;
+  }, [api]);
+  return { businessDate, readDateNow };
 }

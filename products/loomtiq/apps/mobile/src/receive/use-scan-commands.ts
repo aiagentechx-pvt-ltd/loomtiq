@@ -4,15 +4,21 @@ import {
   type ReceivedPackages,
 } from '@loomtiq/contracts';
 import { newUuidV7 } from '@loomtiq/mobile-kit/device';
-import type { BusinessDateLoad } from '../putaway/putaway-queue';
-import type { PalletInHand } from './receive-pallets';
+import { wordsNotice } from '../commands/send-failure';
+import type { ReadDateNow } from '../putaway/putaway-queue';
+import { DATE_REASONS, type PalletInHand } from './receive-pallets';
 import type { Judgement } from './use-unloading-action';
 import type { useScanDisplay } from './use-scan-display';
-import { useScanSends, type ScanSend, type UnansweredScans } from './use-scan-sends';
+import {
+  useScanSends,
+  type PreparedScan,
+  type ScanSend,
+  type UnansweredScans,
+} from './use-scan-sends';
 
 interface CommandInput {
   goodsReceiptId: string;
-  businessDate: BusinessDateLoad;
+  readDateNow: ReadDateNow;
   unanswered: UnansweredScans;
   display: ReturnType<typeof useScanDisplay>;
   /** The server said the pallet in hand is closed, or a close went through. */
@@ -21,12 +27,21 @@ interface CommandInput {
   readAgain: (judgement: Judgement) => void;
 }
 
+/** The send made with the date of now, or why there is none. */
+async function prepareWithDateNow(
+  readDateNow: ReadDateNow,
+  newSend: (businessDate: string) => ScanSend,
+): Promise<PreparedScan> {
+  const now = await readDateNow();
+  return now.kind === 'date' ? newSend(now.date) : { notice: wordsNotice(DATE_REASONS[now.kind]) };
+}
+
 /**
  * The commands a scan sends: record a unit, close a pallet. A command is built once per intent, with
- * the branch date it was first built with, and a new one is built only after the earlier one was judged.
+ * the branch date of that moment, and a new one is built only after the earlier one was judged.
  */
 export function useScanCommands(input: CommandInput) {
-  const { goodsReceiptId, businessDate, display } = input;
+  const { goodsReceiptId, display } = input;
   const sends = useScanSends(goodsReceiptId, input.unanswered, {
     recorded: (result) => {
       display.setRecordedOn({ packageId: result.packageId, palletCode: result.pallet.code });
@@ -43,10 +58,12 @@ export function useScanCommands(input: CommandInput) {
     judged: input.readAgain,
     settled: () => display.setNotice(undefined),
   });
-  const start = (attempt: ScanSend) => {
+  const start = (prepare: () => Promise<PreparedScan>) => {
     display.setNotice(undefined);
-    void sends.send(attempt);
+    void sends.send(prepare);
   };
+  const startNew = (newSend: (businessDate: string) => ScanSend) =>
+    start(() => prepareWithDateNow(input.readDateNow, newSend));
   const pending = sends.unanswered;
   return {
     sending: sends.sending,
@@ -54,31 +71,29 @@ export function useScanCommands(input: CommandInput) {
     busy: sends.busy,
     clearNotice: sends.clearNotice,
     record: (pallet: PalletInHand, found: ReceivedPackages['rows'][number]) => {
-      if (businessDate.kind !== 'date') return;
-      start({
+      startNew((businessDate) => ({
         kind: 'record',
         command: recordReceivedUnitSchema.parse({
           commandId: newUuidV7(),
-          businessDate: businessDate.date,
+          businessDate,
           goodsReceiptId,
           packageId: found.packageId,
           attributes: [],
           pallet,
         }),
-      });
+      }));
     },
     close: (palletCode: string) => {
-      if (businessDate.kind !== 'date') return;
-      start({
+      startNew((businessDate) => ({
         kind: 'close',
         command: closePalletSchema.parse({
           commandId: newUuidV7(),
-          businessDate: businessDate.date,
+          businessDate,
           goodsReceiptId,
           palletCode,
         }),
-      });
+      }));
     },
-    sendAgain: pending === undefined ? undefined : () => start(pending),
+    sendAgain: pending === undefined ? undefined : () => start(() => Promise.resolve(pending)),
   };
 }

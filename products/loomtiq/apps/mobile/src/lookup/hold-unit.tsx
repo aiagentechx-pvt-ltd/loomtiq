@@ -53,7 +53,7 @@ export function HoldUnit(props: HoldUnitProps) {
   const date = useStepDate(connection);
   const { reason, choose, isReasonLocked, notice, confirm, sending, leave } = useHoldUnit({
     ...props,
-    businessDate: date.businessDate,
+    readDateNow: date.readDateNow,
   });
   useBackPress(leave);
 

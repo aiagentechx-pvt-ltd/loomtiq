@@ -129,11 +129,11 @@ const wrongEntry = (): { notice: Notice } => ({
 /**
  * One command with a line for each output that something was entered for, or why there is none. The
  * containers and labels were dispensed against their own lines, so `materials` is empty.
- * The button is hidden until all three are scanned and off without a date, so only a wrong entry is refused here.
+ * The button is hidden until all three are scanned, so only a wrong entry is refused here.
  */
 export function preparePacking(
   work: PackWork,
-  businessDate: string | undefined,
+  businessDate: string,
 ): Prepared<ReportOutputCommand, PackWork> {
   const { order, bulk, place } = work;
   if (order === undefined || bulk === undefined || place === undefined) {

@@ -5,12 +5,12 @@ import { FieldButton } from '@loomtiq/mobile-ui';
 import { useWhenConnectionReturns } from '../connection/use-when-connection-returns';
 import { useBusinessDate, type BusinessDateLoad } from '../putaway/putaway-queue';
 
-/** The branch's business date, read when the step opens, when the connection returns and on demand. */
+/** The branch's business date, read when the step opens, when the connection returns, on demand and for each send. */
 export function useStepDate(connection: Reachability) {
   const [round, setRound] = useState(0);
   const readDateAgain = useCallback(() => setRound((before) => before + 1), []);
   useWhenConnectionReturns(connection, readDateAgain);
-  return { businessDate: useBusinessDate(round), readDateAgain };
+  return { ...useBusinessDate(round), readDateAgain };
 }
 
 interface ConfirmChangeProps {
