@@ -48,6 +48,8 @@ The gate-in card has a scan field only when the page passes `findGatePass` to `G
 
 The Hold vehicle card holds a vehicle that is not let in, or turns it away at once (Reject vehicle). It shows with `canHold` or `canTurnAway`, and is off with a reason line without `stopReasons`, the edition's list that the page loads. With `canViewStops` the screen also lists the vehicles held at the gate, with the server's time held, and `canTurnAway` adds Turn away to each row. The held list refreshes when the waiting figures do. Let in (with `canTurnAway` and `canRecordGateIn`) opens New gate-in afresh with the vehicle, driver and receipts of the stop, and the gate-in then names the stop. A receipt choice with `newestStop` says under its checkbox when and why its vehicle was held or turned away.
 
+`DockDoorScreen` lists the dock doors of the branch with the vehicle on each. With `canSave` it also adds, renames and switches off a door; a door with a vehicle on it stays in use.
+
 The Gate in / Gate out switch at the top right of the page chooses what the left column shows: Gate in keeps the New gate-in card (and the Gate out card sits under the on-site table), Gate out replaces the card with the Gate out card. The New gate-in form stays mounted while hidden, so a half-typed gate-in and a running photo upload survive a look at Gate out. The vehicle button in an on-site row selects that vehicle; the Gate out card then shows its gross in weight and tare out, net received and invoice net as Not set, and the row's Gate out button still records the gate-out in one click (only gating out the selected vehicle clears the selection).
 
 ## Troubleshooting

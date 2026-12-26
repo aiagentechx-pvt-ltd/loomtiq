@@ -6,31 +6,34 @@ import {
   type CommandPlace,
 } from '@loomtiq/ui/form';
 import { useBranchClock } from '@loomtiq/ui/shell';
-import type { GateStopWriteResult } from './gate-api';
+import type { WriteFailureBody } from '@loomtiq/write/envelope';
+
+type WriteAnswer = { ok: true } | { ok: false; failure: WriteFailureBody };
 
 /** Why the last press was not saved. The code is null when the server did not judge it. */
-export interface StopFailure<Command> {
+export interface GateFailure<Command> {
   /** What was sent, because the form may have changed since. */
   command: Command;
   code: string | null;
   message: string;
+  fields?: WriteFailureBody['fields'];
 }
 
 /**
- * Sends one stop command for each intent. While its result is not known (`held`), the caller sends
+ * Sends one gate command for each intent. While its result is not known (`held`), the caller sends
  * `held` again: the same command, with its id and its business date.
  */
-export function useStopCommand<Command extends object>(options: {
+export function useGateCommand<Command extends object>(options: {
   /** Where an unanswered command is kept when the screen closes. Without it, only while it is open. */
   place?: CommandPlace<Command>;
-  post: (command: Command) => Promise<GateStopWriteResult>;
+  post: (command: Command) => Promise<WriteAnswer>;
   onSaved: (command: Command) => void;
-  onRefused: () => void;
+  onRefused: (failure: GateFailure<Command>) => void;
 }) {
   const { timeZone } = useBranchClock();
   const ids = useIntentCommandId();
   const { held, offer, send, dropOffer, notJudgedWords } = useHeldCommand(options.place);
-  const [failure, setFailure] = useState<StopFailure<Command> | null>(null);
+  const [failure, setFailure] = useState<GateFailure<Command> | null>(null);
   const [isBusy, setIsBusy] = useState(false);
 
   /** The id and the date of a new command. The same intent keeps its id. */
@@ -51,8 +54,9 @@ export function useStopCommand<Command extends object>(options: {
         options.onSaved(command);
         return;
       }
-      setFailure({ ...result.failure, command });
-      options.onRefused();
+      const refused = { ...result.failure, command };
+      setFailure(refused);
+      options.onRefused(refused);
     } catch (error) {
       setFailure({ command, code: null, message: notJudgedWords(error) });
     } finally {
