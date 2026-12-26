@@ -97,6 +97,24 @@ export const PackageWeights: Story = {
   },
 };
 
+/** A flagged package shows its reason and how many photos it has, beside "Flag issue". */
+export const FlaggedPackage: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Save draft' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Flag issue on PKG-000002' }));
+    const dialog = within(await within(document.body).findByRole('dialog'));
+    await userEvent.click(dialog.getByRole('combobox', { name: 'Reason' }));
+    await userEvent.click(await within(document.body).findByTitle('Torn'));
+    await userEvent.upload(dialog.getByLabelText('Photos of the issue'), [
+      new File(['side'], 'side.png', { type: 'image/png' }),
+      new File(['top'], 'top.png', { type: 'image/png' }),
+    ]);
+    await userEvent.click(dialog.getByRole('button', { name: 'Flag issue' }));
+    await canvas.findByText('2 photos');
+  },
+};
+
 /** The stamp beside the title reads Not saved yet, then Saved with the time after Save draft. */
 export const SavedStamp: Story = {
   play: async ({ canvasElement }) => {

@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+  packageIssueLimits,
   purchasingCommandErrors,
   purchasingLimits,
   type ExpectedReceiptDetail,
   type GoodsReceiptDetail,
+  type PackageIssue,
   type PurchaseOrderDetail,
 } from '@loomtiq/contracts';
 import { useMessages } from '@loomtiq/ui/shell';
@@ -21,6 +23,7 @@ import { useReceiptNote, type ReceiptNote } from './receipt-note';
 import { applyDraft, discrepancyPhotoCount, linesFromExpected } from './receiving-draft';
 import { lineEditors } from './receiving-line-editors';
 import type { ReceivingLineState } from './receiving-line';
+import type { DraftPackageIssues } from './use-flag-package-issue';
 import type { ShortLifeRefusal } from './short-life-refusal';
 import { useReceivingUiState, type ReceivingView } from './receiving-ui-state';
 import { useReviewState } from './receiving-view-effects';
@@ -77,6 +80,7 @@ export interface ReceivingSession {
   note: ReceiptNote;
   /** How many photos one new discrepancy may still take. */
   discrepancyPhotoLimit: number;
+  packageIssues: DraftPackageIssues;
   setExpandedLine: (value: string | null | ((current: string | null) => string | null)) => void;
   setDiscrepancyLineId: (value: string | null) => void;
   setDiscardOpen: (value: boolean) => void;
@@ -101,6 +105,8 @@ export interface ReceivingSession {
   /** Loads the page again, which opens the draft that is open now. */
   reload: () => void;
 }
+
+const noIssues: readonly PackageIssue[] = [];
 
 function useLoadedReceiving(
   api: PurchasingReceivingApi,
@@ -288,13 +294,6 @@ function sessionCommands(
   };
 }
 
-function photoRoomForDiscrepancy(onDiscrepancies: number, onReceipt: number): number {
-  return Math.min(
-    purchasingLimits.photosPerDiscrepancyMax,
-    purchasingLimits.photosPerReceiptMax - onDiscrepancies - onReceipt,
-  );
-}
-
 /** Carries the open draft's id, version and photos into the session when a load brings one. `useReceiptNote` takes its note. */
 function useAdoptOpenDraft(
   draft: GoodsReceiptDetail | null,
@@ -311,21 +310,46 @@ function useAdoptOpenDraft(
   }, [draft, setGoodsReceiptId, setVersion, showSaved]);
 }
 
-/** The receipt's photo list, and how many photos one more discrepancy may still take. */
-function useReceiptPhotos(
-  api: PurchasingReceivingApi,
-  loaded: { lines: ReceivingLineState[]; draft: GoodsReceiptDetail | null },
-  ui: ReturnType<typeof useReceivingUiState>,
-) {
-  const onDiscrepancies = discrepancyPhotoCount(loaded.lines);
-  const receiptPhotos = usePhotoList(
-    (file) => api.uploadPhoto(file),
-    purchasingLimits.photosPerReceiptMax - onDiscrepancies,
-  );
+/** Reads the draft's package issues again. The rest of the saved draft stays: a flag changes none of it. */
+async function rereadIssues(args: {
+  api: PurchasingReceivingApi;
+  openedWith: GoodsReceiptDetail | null;
+  ui: ReturnType<typeof useReceivingUiState>;
+}): Promise<boolean> {
+  const { api, openedWith, ui } = args;
+  if (ui.goodsReceiptId === null) return false;
+  const read = await api.goodsReceipt(ui.goodsReceiptId).catch(() => null);
+  if (read === null) return false;
+  const { packageIssues } = read;
+  // The session holds the draft once it saved it; before that it is the one the page opened with.
+  ui.setSavedDraft((current) => ({ ...(current ?? openedWith ?? read), packageIssues }));
+  return true;
+}
+
+/** The receipt's photo list, and how many photos one more discrepancy or package issue may still take. */
+function useSessionPhotos(args: {
+  api: PurchasingReceivingApi;
+  loaded: { lines: ReceivingLineState[]; draft: GoodsReceiptDetail | null };
+  ui: ReturnType<typeof useReceivingUiState>;
+  savedDraft: GoodsReceiptDetail | null;
+}): Pick<ReceivingSession, 'receiptPhotos' | 'discrepancyPhotoLimit' | 'packageIssues'> {
+  const { api, loaded, ui, savedDraft } = args;
+  const stored = savedDraft?.packageIssues ?? noIssues;
+  const issuePhotoCount = stored.reduce((count, issue) => count + issue.photoFileIds.length, 0);
+  const discrepancyPhotos = discrepancyPhotoCount(loaded.lines);
+  const receiptPhotoLimit =
+    purchasingLimits.photosPerReceiptMax - discrepancyPhotos - issuePhotoCount;
+  const receiptPhotos = usePhotoList((file) => api.uploadPhoto(file), receiptPhotoLimit);
   useAdoptOpenDraft(loaded.draft, ui, receiptPhotos);
+  const photosLeft = receiptPhotoLimit - receiptPhotos.photos.length;
   return {
     receiptPhotos,
-    discrepancyPhotoLimit: photoRoomForDiscrepancy(onDiscrepancies, receiptPhotos.photos.length),
+    discrepancyPhotoLimit: Math.min(purchasingLimits.photosPerDiscrepancyMax, photosLeft),
+    packageIssues: {
+      stored,
+      photoLimit: Math.min(packageIssueLimits.photosPerIssueMax, photosLeft),
+      reread: () => rereadIssues({ api, openedWith: loaded.draft, ui }),
+    },
   };
 }
 
@@ -368,9 +392,9 @@ export function useReceivingSession(args: {
   const t = useMessages();
   const ui = useReceivingUiState();
   const loaded = useLoadedReceiving(args.api, args.expectedReceiptId, args.defaultLocationId);
-  const { receiptPhotos, discrepancyPhotoLimit } = useReceiptPhotos(args.api, loaded, ui);
-  const note = useReceiptNote(loaded.draft);
   const { view, setView, savedDraft, reviewShown } = useReceivingViewState(ui, loaded, args);
+  const photos = useSessionPhotos({ api: args.api, loaded, ui, savedDraft });
+  const note = useReceiptNote(loaded.draft);
   const commands = sessionCommands({
     loadState: loaded.loadState,
     draftHandles: (expected) =>
@@ -381,7 +405,7 @@ export function useReceivingSession(args: {
         ui,
         savedDraft,
         ...draftWords(t),
-        photos: receiptPhotos,
+        photos: photos.receiptPhotos,
         note,
         closeReview: () => setView('work'),
       }),
@@ -408,9 +432,8 @@ export function useReceivingSession(args: {
     confirmedNumber: ui.confirmedNumber,
     ...discardDialogOf(ui),
     draftAlreadyOpen: ui.actionError === purchasingCommandErrors.draftAlreadyOpen.message,
-    receiptPhotos,
+    ...photos,
     note,
-    discrepancyPhotoLimit,
     setExpandedLine: ui.setExpandedLine,
     setDiscrepancyLineId: ui.setDiscrepancyLineId,
     ...lineEditors(loaded.lines, loaded.setLines, ui),
