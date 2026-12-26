@@ -5,8 +5,8 @@ import { useMessages } from '@loomtiq/ui/shell';
 const NO_DOCK = 'none';
 
 /**
- * The card's footer as the mockup draws it: Reject vehicle, Assign dock and Gate in. No reject
- * command and no docks exist yet, so those two are turned off, each with its reason in view.
+ * The card's footer: Assign dock and Gate in. No docks exist yet, so the first is turned off with
+ * its reason in view. Reject vehicle, which the mockup draws here, is on the Hold vehicle card.
  */
 export function GateInFooter(props: {
   busy: boolean;
@@ -17,13 +17,7 @@ export function GateInFooter(props: {
   const t = useMessages();
   const dockReasonId = useId();
   return (
-    <ActionBar
-      start={
-        <DisabledReason danger reason={t('gate.reject.reason')}>
-          {t('gate.reject.label')}
-        </DisabledReason>
-      }
-    >
+    <ActionBar start={null}>
       <div className="lq-disabled-reason">
         <span className="lq-section-note" aria-hidden="true">
           {t('gate.dock.label')}

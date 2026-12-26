@@ -1,15 +1,26 @@
 import type {
+  GateStop,
+  GateStopReason,
+  GateStopResult,
+  GateStops,
+  GateStopsQuery,
   GateVisit,
   GateVisitResult,
+  HoldVehicleInput,
   OnSiteVisits,
   OnSiteVisitsQuery,
   RecordGateInInput,
   RecordGateOutInput,
+  TurnHeldVehicleAwayInput,
+  TurnVehicleAwayInput,
 } from '@loomtiq/contracts';
 import type { WriteFailureBody } from '@loomtiq/write/envelope';
 
 export type GateWriteResult =
   { ok: true; visit: GateVisitResult } | { ok: false; failure: WriteFailureBody };
+
+export type GateStopWriteResult =
+  { ok: true; stop: GateStopResult } | { ok: false; failure: WriteFailureBody };
 
 /** Expected receipts the guard may attach to a new gate-in. The host loads them. */
 export interface ExpectedReceiptChoice {
@@ -23,7 +34,15 @@ export interface GateApi {
   /** One page of the visits on site, newest gate-in first. No query is the first page. */
   onSite(query?: OnSiteVisitsQuery): Promise<OnSiteVisits>;
   visit(gateVisitId: string): Promise<GateVisit | null>;
-  /** Both commands throw when the server did not judge the command, so it can be sent again. */
+  /** Every command throws when the server did not judge the command, so it can be sent again. */
   recordGateIn(command: RecordGateInInput): Promise<GateWriteResult>;
   recordGateOut(command: RecordGateOutInput): Promise<GateWriteResult>;
+  /** One page of the vehicles stopped at the gate, newest first. No status is the held ones. */
+  stops(query?: GateStopsQuery): Promise<GateStops>;
+  stop(gateStopId: string): Promise<GateStop | null>;
+  /** The reasons the edition lists, in its order. */
+  stopReasons(): Promise<GateStopReason[]>;
+  holdVehicle(command: HoldVehicleInput): Promise<GateStopWriteResult>;
+  turnVehicleAway(command: TurnVehicleAwayInput): Promise<GateStopWriteResult>;
+  turnHeldVehicleAway(command: TurnHeldVehicleAwayInput): Promise<GateStopWriteResult>;
 }
