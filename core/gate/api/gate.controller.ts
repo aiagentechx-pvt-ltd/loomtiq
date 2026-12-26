@@ -62,9 +62,10 @@ export class GateController {
   @HttpCode(HttpStatus.OK)
   @RequirePermission(permissionKey(gateVisitSave))
   async recordGateIn(@Req() request: GateRequest, @Body() body: unknown) {
+    const { permissions: granted } = signedIn(request);
     const written = await this.runCommand(
       request,
-      (branchId) => recordGateInCommand({ branchId, ports: this.deps.ports }),
+      (branchId) => recordGateInCommand({ branchId, ports: this.deps.ports, granted }),
       body,
     );
     // The command accepted the body, so it parses.
