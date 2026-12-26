@@ -23,13 +23,6 @@ export const supplierPortalPaths = {
   packingListCommit: '/v1/purchasing/supplier-portal/packing-lists',
   gatePassSheet: '/v1/purchasing/supplier-portal/expected-receipts/{expectedReceiptId}/gate-pass',
   gatePassIssue: '/v1/purchasing/supplier-portal/gate-passes',
-} as const;
-
-/**
- * Apart from `supplierPortalPaths` until #1815 serves it: a test asks for a controller route for
- * each path there.
- */
-export const supplierOrderPaths = {
   order: '/v1/purchasing/supplier-portal/purchase-orders/{purchaseOrderId}',
 } as const;
 

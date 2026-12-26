@@ -3,7 +3,8 @@ import type { SupplierPortalHome } from '@loomtiq/contracts';
 import { ErrorState, KpiTile, KpiTiles, LoadingState, useLoaded } from '@loomtiq/ui/form';
 import { PageHeader, useMessages } from '@loomtiq/ui/shell';
 import { SupplierHomeTables } from './supplier-home-tables';
-import { SupplierPortalRateLimitedError, type SupplierPortalApi } from './supplier-portal-api';
+import type { SupplierPortalApi } from './supplier-portal-api';
+import { portalRead } from './supplier-portal-read';
 
 export interface SupplierHomeScreenProps {
   api: SupplierPortalApi;
@@ -13,19 +14,7 @@ export interface SupplierHomeScreenProps {
   branchNames?: Readonly<Record<string, string>>;
   onNewPackingList: () => void;
   onOpenGatePass: (expectedReceiptId: string) => void;
-}
-
-type HomeRead = { kind: 'home'; home: SupplierPortalHome } | { kind: 'limited'; message: string };
-
-/** A 429 becomes a value, so the screen can show the contract's message; any other failure rejects. */
-function readHome(api: SupplierPortalApi): Promise<HomeRead> {
-  return api.home().then(
-    (home): HomeRead => ({ kind: 'home', home }),
-    (error: unknown) =>
-      error instanceof SupplierPortalRateLimitedError
-        ? { kind: 'limited', message: error.message }
-        : Promise.reject(error),
-  );
+  onOpenOrder: (purchaseOrderId: string) => void;
 }
 
 function HomeTiles({ home }: { home: SupplierPortalHome }) {
@@ -51,9 +40,10 @@ function SupplierHomeRead({
   branchNames = {},
   onNewPackingList,
   onOpenGatePass,
+  onOpenOrder,
   onRetry,
 }: SupplierHomeScreenProps & { onRetry: () => void }) {
-  const load = useCallback(() => readHome(api), [api]);
+  const load = useCallback(() => portalRead(api.home()), [api]);
   const read = useLoaded(load);
 
   if (read.kind === 'loading') {
@@ -71,7 +61,7 @@ function SupplierHomeRead({
       />
     );
   }
-  const { home } = read.value;
+  const home = read.value.value;
   return (
     <>
       <PageHeader
@@ -81,7 +71,12 @@ function SupplierHomeRead({
         onPrimary={onNewPackingList}
       />
       <HomeTiles home={home} />
-      <SupplierHomeTables home={home} branchNames={branchNames} onOpenGatePass={onOpenGatePass} />
+      <SupplierHomeTables
+        home={home}
+        branchNames={branchNames}
+        onOpenGatePass={onOpenGatePass}
+        onOpenOrder={onOpenOrder}
+      />
     </>
   );
 }
