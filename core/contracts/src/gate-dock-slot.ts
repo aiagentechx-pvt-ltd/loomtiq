@@ -19,10 +19,11 @@ export const dockSlotReadPaths = {
 /** Arrived and cancelled slots are history: they never change again. */
 export const dockSlotStatuses = ['booked', 'cancelled', 'arrived'] as const;
 
+/** `HH:MM` on a 24-hour clock. The database checks the stored times with the same text. */
+export const plainTimePattern = '^([01][0-9]|2[0-3]):[0-5][0-9]$';
+
 /** A local time at the branch. A slot is a plan, so no instant is derived from it (rule 4). */
-export const plainTime = z
-  .string()
-  .regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/, dockSlotMessages.plainTime);
+export const plainTime = z.string().regex(new RegExp(plainTimePattern), dockSlotMessages.plainTime);
 
 const receiptRefs = z.array(z.object({ id, number: z.string() }));
 
