@@ -17,7 +17,6 @@ export interface StockChoice {
 
 /** What one scan of a lot, a handling unit or an item label found for the order. */
 export interface ScannedStock {
-  code: string;
   choices: readonly StockChoice[];
   /** The net weight on the label, when it has one. */
   weight: Quantity | undefined;
@@ -29,11 +28,14 @@ export interface DispenseWork {
   scanned: ScannedStock | undefined;
   /** The one the operator chose, or the only one. */
   choice: StockChoice | undefined;
-  quantityText: string;
+  enteredQuantity: string;
 }
 
-const NO_STOCK = { scanned: undefined, choice: undefined, quantityText: '' } as const;
+const NO_STOCK = { scanned: undefined, choice: undefined, enteredQuantity: '' } as const;
 export const NOTHING_SCANNED: DispenseWork = { order: undefined, ...NO_STOCK };
+
+/** The same order, ready for the next scan of stock. */
+export const withoutStock = (work: DispenseWork): DispenseWork => ({ ...work, ...NO_STOCK });
 
 type OrderLineId = Pick<ProductionOrderLine, 'item' | 'variant'>;
 
@@ -87,28 +89,29 @@ export function weightOnLabel(elements: ScanResult['gs1Elements']): Quantity | u
 export function withChoice(work: DispenseWork, choice: StockChoice): DispenseWork {
   const weight = work.scanned?.weight;
   const isWeighed = weight !== undefined && weight.unit === choice.stock.onHand.unit;
-  return { ...work, choice, quantityText: isWeighed ? weight.value : '' };
+  return { ...work, choice, enteredQuantity: isWeighed ? weight.value : '' };
 }
 
 /** The work after a scan of stock: the only choice is taken, several wait for the operator. */
 export function withScannedStock(work: DispenseWork, scanned: ScannedStock): DispenseWork {
-  const next = { ...work, ...NO_STOCK, scanned };
+  const next = { ...withoutStock(work), scanned };
   const [only, another] = scanned.choices;
   return only !== undefined && another === undefined ? withChoice(next, only) : next;
 }
 
 /** The same order, ready for the next lot, with the total of the line that was just dispensed. */
 export function afterDispensing(
-  { order }: DispenseWork,
+  work: DispenseWork,
   { orderLineId, dispensed }: { orderLineId: string; dispensed: Quantity },
 ): DispenseWork {
+  const { order } = work;
   if (order === undefined) {
-    return NOTHING_SCANNED;
+    return work;
   }
   const lines = order.lines.map((line) =>
     line.lineId === orderLineId ? { ...line, dispensed } : line,
   );
-  return { order: { ...order, lines }, ...NO_STOCK };
+  return withoutStock({ ...work, order: { ...order, lines } });
 }
 
 /** What the line still asks for, or nothing when it is reached or only a lot can tell (a linked line). */
@@ -125,7 +128,7 @@ export function quantityToGo({ rounded, dispensed }: ProductionOrderLine): Quant
 const DISPENSE_STEPS = ['scanOrder', 'scanLot', 'confirm'] as const;
 type DispenseStep = (typeof DISPENSE_STEPS)[number];
 
-export function currentStep({ order, choice }: DispenseWork): DispenseStep {
+function currentStep({ order, choice }: DispenseWork): DispenseStep {
   if (order === undefined) {
     return 'scanOrder';
   }

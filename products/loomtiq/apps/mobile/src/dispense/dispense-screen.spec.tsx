@@ -1,6 +1,15 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { translate } from '@loomtiq/i18n';
-import { bodyOf, networkFailure, postsTo, readsOf, scanCode } from '../testing/field-app-frame';
+import {
+  answer,
+  bodyOf,
+  held,
+  networkFailure,
+  postsTo,
+  readsOf,
+  reply,
+  scanCode,
+} from '../testing/field-app-frame';
 import {
   BUSINESS_DATE,
   FLOOR_KEY,
@@ -21,12 +30,15 @@ import {
   sendOffReason,
   serverAnswers,
   storeStock,
+  type Server,
 } from './dispense-test-kit';
 
 // The device index loads every Expo native module; the camera is not what these tests are about.
 jest.mock('@loomtiq/mobile-kit/device', () => jest.requireActual('../testing/device-mock'));
 
 const ABOVE_LIMIT = 'The total dispensed would be above the upper limit of the line.';
+const doneText = (quantity: string) =>
+  translate('production.dispense.done', { quantity, item: 'RM-SALT' });
 const quantityField = () => screen.queryByLabelText(translate('production.dispense.quantity'));
 
 it('#1526 TC1 a scanned order and lot with a typed weight go out as one dispense command', async () => {
@@ -37,11 +49,7 @@ it('#1526 TC1 a scanned order and lot with a typed weight go out as one dispense
     screen.getByText(translate('production.dispense.toGo', { quantity: '15 kg' })),
   ).toBeTruthy();
   await pressSend();
-  expect(
-    await screen.findByText(
-      translate('production.dispense.done', { quantity: '12.5 kg', item: 'RM-SALT' }),
-    ),
-  ).toBeTruthy();
+  expect(await screen.findByText(doneText('12.5 kg'))).toBeTruthy();
   expect(postsTo(calls).map(({ url }) => new URL(url).pathname)).toEqual([
     '/v1/production/orders/dispense',
   ]);
@@ -128,11 +136,7 @@ it.each([
   expect(await screen.findByText(row.message)).toBeTruthy();
   expect(postsTo(calls)).toHaveLength(1);
   expect(quantityField()?.props.value).toBe('30');
-  expect(
-    screen.queryByText(
-      translate('production.dispense.done', { quantity: '30 kg', item: 'RM-SALT' }),
-    ),
-  ).toBeNull();
+  expect(screen.queryByText(doneText('30 kg'))).toBeNull();
 });
 
 it('#1526 TC3 after someone else accepted a deviation the same quantity passes as a new command', async () => {
@@ -151,11 +155,7 @@ it('#1526 TC3 after someone else accepted a deviation the same quantity passes a
     ),
   ).toBeTruthy();
   await pressSend();
-  expect(
-    await screen.findByText(
-      translate('production.dispense.done', { quantity: '30 kg', item: 'RM-SALT' }),
-    ),
-  ).toBeTruthy();
+  expect(await screen.findByText(doneText('30 kg'))).toBeTruthy();
   const [refused, passed] = postsTo(calls).map(bodyOf);
   expect(passed?.['commandId']).not.toBe(refused?.['commandId']);
 });
@@ -185,6 +185,7 @@ it('#1526 TC4 a lot of which nothing is left says so', async () => {
 it.each([
   {
     why: 'finished line',
+    label: 'LOT-7',
     lines: [
       {
         ...saltLine,
@@ -194,15 +195,17 @@ it.each([
   },
   {
     why: 'line that packing uses up',
+    label: 'LOT-BRINE',
     lines: [{ ...saltLine, packedOutputNo: 1, item: order.item }],
   },
-])('#1526 TC4 a lot is not taken for a $why', async ({ lines }) => {
-  serverAnswers({ orders: [{ ...order, lines }] });
+])('#1526 TC4 a lot is not taken for a $why', async ({ lines, label }) => {
+  const stock = [{ ...storeStock, item: lines[0]?.item ?? order.item }];
+  serverAnswers({ orders: [{ ...order, lines }], stock });
   await renderDispense();
   await scanOrder();
-  await scanCode('LOT-7');
+  await scanCode(label);
   expect(
-    await screen.findByText(translate('production.dispense.otherItem', { code: 'LOT-7' })),
+    await screen.findByText(translate('production.dispense.otherItem', { code: label })),
   ).toBeTruthy();
 });
 
@@ -228,11 +231,7 @@ it('#1526 TC5 a lost answer sends the same command again and shows one result', 
   await scanCode('LOT-WEIGHED');
   expect(await screen.findByText(translate('production.dispense.locked'))).toBeTruthy();
   await pressSend();
-  expect(
-    await screen.findAllByText(
-      translate('production.dispense.done', { quantity: '12.5 kg', item: 'RM-SALT' }),
-    ),
-  ).toHaveLength(1);
+  expect(await screen.findAllByText(doneText('12.5 kg'))).toHaveLength(1);
   const [first, second] = postsTo(calls).map(bodyOf);
   expect(second).toEqual(first);
 });
@@ -248,6 +247,79 @@ it('#1526 TC5 an answer that the first send was saved shows it as done, to be ch
   expect(await screen.findByText(translate('floor.send.alreadySaved'))).toBeTruthy();
   await waitFor(() => expect(readsOf(calls, ORDER_ID)).toHaveLength(2));
   expect(quantityField()).toBeNull();
+});
+
+it('#1526 TC5 a dispensing without an answer is still there after the screen was left', async () => {
+  const calls = serverAnswers({ posts: [networkFailure, dispensedTo('17.5')] });
+  const { leave } = await renderDispense();
+  await dispenseReady('12.5');
+  await pressSend();
+  await screen.findByText(translate('production.dispense.sendFailed'));
+  await leave();
+  await renderDispense();
+  expect(await screen.findByText(translate('production.dispense.sendFailed'))).toBeTruthy();
+  await pressSend();
+  expect(await screen.findByText(doneText('12.5 kg'))).toBeTruthy();
+  const [first, second] = postsTo(calls).map(bodyOf);
+  expect(second).toEqual(first);
+});
+
+it('#1526 TC5 nothing can be sent while a scan of other stock has no answer', async () => {
+  const slowScan = held();
+  const reads: Server['reads'] = {};
+  serverAnswers({ reads });
+  await renderDispense();
+  await dispenseReady('12.5');
+  reads['/v1/inventory/scan'] = slowScan.answer;
+  await scanCode('DRUM-1');
+  await waitFor(() => expect(quantityField()).toBeNull());
+  expect(
+    screen.queryByRole('button', { name: translate('production.dispense.confirm') }),
+  ).toBeNull();
+});
+
+it('#1526 TC5 the late answer of a scan does not bring back an order that was left', async () => {
+  const slowScan = held();
+  serverAnswers({ reads: { '/v1/inventory/scan': slowScan.answer } });
+  await renderDispense();
+  await scanOrder();
+  await scanCode('LOT-7');
+  await fireEvent.press(
+    screen.getByRole('button', { name: translate('production.dispense.otherOrder') }),
+  );
+  await act(async () => slowScan.release(answer(500, {})));
+  expect(screen.queryByText(ORDER_NUMBER)).toBeNull();
+  expect(screen.queryByText(translate('floor.home.scanFailed'))).toBeNull();
+});
+
+it('#1526 TC5 a slow read of the order does not undo the total of a newer dispensing', async () => {
+  const slowOrder = held();
+  const reads: Server['reads'] = {};
+  serverAnswers({
+    reads,
+    posts: [refusedWith('order_line_above_limit', ABOVE_LIMIT), dispensedTo('17.5')],
+  });
+  await renderDispense();
+  await dispenseReady('30');
+  reads[`/v1/production/orders/${ORDER_ID}`] = slowOrder.answer;
+  await pressSend();
+  await screen.findByText(ABOVE_LIMIT);
+  await enterQuantity('12.5');
+  await pressSend();
+  await screen.findByText(doneText('12.5 kg'));
+  await act(async () => slowOrder.release(reply(order)));
+  await scanCode('LOT-7');
+  expect(
+    await screen.findByText(translate('production.dispense.toGo', { quantity: '2.5 kg' })),
+  ).toBeTruthy();
+});
+
+it('#1526 TC2 a person who may not see production orders is told so', async () => {
+  const forbidden = () => answer(403, { code: 'AUTH-005', message: 'No.' });
+  serverAnswers({ reads: { '/v1/production/orders': forbidden } });
+  await renderDispense();
+  await scanCode(ORDER_NUMBER);
+  expect(await screen.findByText(translate('production.dispense.orderForbidden'))).toBeTruthy();
 });
 
 it('#1526 TC5 offline, the send is off with its reason', async () => {

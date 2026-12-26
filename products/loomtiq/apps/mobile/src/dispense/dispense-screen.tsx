@@ -77,14 +77,14 @@ function QuantityEntry({
 }
 
 /** Dispensing against a production order: scan the order, scan the lot, enter the quantity, send. */
-export function DispenseScreen({ back, connection, device }: ScreenProps) {
+export function DispenseScreen({ back, connection, device, person }: ScreenProps) {
   const { t } = useMobileUi();
   const time = useMinuteClock();
   const [dateRound, setDateRound] = useState(0);
   const rereadDate = useCallback(() => setDateRound((before) => before + 1), []);
   const businessDate = useBusinessDate(dateRound);
   useWhenConnectionReturns(connection, rereadDate);
-  const dispense = useDispense(connection);
+  const dispense = useDispense(connection, person.employeeCode);
   const { work, sending, resend } = dispense;
   const { order, choice } = work;
   const isLocked = sending || resend;
@@ -112,7 +112,7 @@ export function DispenseScreen({ back, connection, device }: ScreenProps) {
       <StepsCard work={work} />
       {choice !== undefined && (
         <QuantityEntry
-          entered={{ value: work.quantityText, unit: choice.stock.onHand.unit }}
+          entered={{ value: work.enteredQuantity, unit: choice.stock.onHand.unit }}
           isLocked={isLocked}
           onEnter={dispense.enterQuantity}
         />

@@ -19,8 +19,10 @@ import {
   type Call,
 } from '../testing/field-app-frame';
 import { DispenseScreen } from './dispense-screen';
+import { unansweredDispensings } from './unanswered-dispensing';
 
-/** What the dispensing specs share: an order and its stock on a fake server, and the screen to render. */
+// What the dispensing specs share: an order and its stock on a fake server, and the screen to render.
+
 const idOf = (last: string) => `0190a3c4-0000-7000-8000-000000000${last}`;
 
 export const BUSINESS_DATE = '2026-12-18';
@@ -31,7 +33,7 @@ export const STORE_KEY = idOf('c01');
 export const FLOOR_KEY = idOf('c02');
 const LOT_ID = idOf('d01');
 
-export const salt = { id: idOf('e01'), code: 'RM-SALT', name: 'Salt' };
+const salt = { id: idOf('e01'), code: 'RM-SALT', name: 'Salt' };
 const water = { id: idOf('e02'), code: 'RM-WATER', name: 'Water' };
 const brine = { id: idOf('e03'), code: 'FG-BRINE', name: 'Brine' };
 const kilograms = (value: string) => ({ value, unit: 'KGM' });
@@ -54,7 +56,7 @@ export const saltLine: ProductionOrderLine = {
   dispensed: kilograms('5'),
   finished: null,
 };
-export const waterLine: ProductionOrderLine = {
+const waterLine: ProductionOrderLine = {
   ...saltLine,
   lineId: idOf('b02'),
   lineNo: 2,
@@ -117,12 +119,13 @@ const scanOf = (
   gs1Elements: ScanResult['gs1Elements'] = null,
 ): Omit<ScanResult, 'scanned'> => ({ references, gs1Elements });
 
-export const UNIT_ID = idOf('d03');
+const UNIT_ID = idOf('d03');
 /** What each label names on the fake server. */
 const knownScans: Record<string, Omit<ScanResult, 'scanned'>> = {
   'LOT-7': scanOf([lotReference(salt)]),
   'LOT-WEIGHED': scanOf([lotReference(salt)], [{ applicationIdentifier: '3102', value: '001250' }]),
   'LOT-OTHER': scanOf([lotReference({ ...salt, id: idOf('e09') }, idOf('d02'))]),
+  'LOT-BRINE': scanOf([lotReference(brine)]),
   'DRUM-1': scanOf([
     { kind: 'handling_unit', handlingUnitId: UNIT_ID, code: 'DRUM-1', typeKey: 'drum' },
   ]),
@@ -175,6 +178,7 @@ export function serverAnswers({
   reads = {},
 }: Server = {}): Call[] {
   resetCommandIds();
+  unansweredDispensings.clear();
   const calls: Call[] = [];
   let orderReads = 0;
   const readAnswer = ({ pathname, searchParams }: URL): Promise<Response> => {
@@ -203,8 +207,10 @@ export function serverAnswers({
       }
       case '/v1/inventory/stock':
         return reply({ rows: stock, nextPageToken: null });
-      default:
+      case `/v1/inventory/handling-units/${UNIT_ID}`:
         return reply(unitView(stock));
+      default:
+        throw new Error(`The fake server has no answer for ${pathname}.`);
     }
   };
   globalThis.fetch = (input, init) => {
@@ -226,7 +232,10 @@ const tree = (connection: Reachability, locale?: string) =>
 
 export async function renderDispense(connection: Reachability = 'online', locale?: string) {
   const view = await render(tree(connection, locale));
-  return { setConnection: (next: Reachability) => view.rerender(tree(next, locale)) };
+  return {
+    setConnection: (next: Reachability) => view.rerender(tree(next, locale)),
+    leave: () => view.unmount(),
+  };
 }
 
 export async function scanOrder() {

@@ -1,4 +1,4 @@
-import { useState, type RefObject } from 'react';
+import { useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import type { ProductionOrder } from '@loomtiq/contracts';
 import type { FieldApi, Reachability } from '@loomtiq/mobile-kit';
 import { scanAccepted, scanRefused } from '@loomtiq/mobile-ui';
@@ -7,17 +7,22 @@ import { wordsNotice, type Notice } from '../commands/send-failure';
 import { scanFailureNotice } from '../putaway/putaway-notices';
 import { orderFailureNotice, stockScanNotice } from './dispense-notices';
 import { readOrderInWork, scanStock } from './dispense-reads';
-import { NOTHING_SCANNED, withScannedStock, type DispenseWork } from './dispense-steps';
+import {
+  NOTHING_SCANNED,
+  withScannedStock,
+  withoutStock,
+  type DispenseWork,
+} from './dispense-steps';
 
-/** What a scan came to: the work after it, or why it was refused. */
-type ScanOutcome = { work: DispenseWork } | { notice: Notice };
+/** What a scan came to: how the work goes on, or why it was refused. */
+type ScanOutcome = { goOn: (now: DispenseWork) => DispenseWork } | { notice: Notice };
 
 async function scanOrder(api: FieldApi, code: string): Promise<ScanOutcome> {
   try {
     const order = await readOrderInWork(api, code);
     return order === undefined
       ? { notice: wordsNotice('production.dispense.orderNotFound', { number: code }) }
-      : { work: { ...NOTHING_SCANNED, order } };
+      : { goOn: () => ({ ...NOTHING_SCANNED, order }) };
   } catch (error) {
     return { notice: orderFailureNotice(error) };
   }
@@ -31,7 +36,7 @@ async function scanForOrder(
   try {
     const scan = await scanStock(api, order, code);
     return scan.kind === 'found'
-      ? { work: withScannedStock({ ...NOTHING_SCANNED, order }, scan.scanned) }
+      ? { goOn: (now) => withScannedStock(now, scan.scanned) }
       : { notice: stockScanNotice(scan.kind, code) };
   } catch (error) {
     return { notice: scanFailureNotice(error) };
@@ -40,16 +45,16 @@ async function scanForOrder(
 
 interface ScansInput {
   work: DispenseWork;
-  setWork: (work: DispenseWork) => void;
+  setWork: Dispatch<SetStateAction<DispenseWork>>;
   setNotice: (notice: Notice | undefined) => void;
   connection: Reachability;
   /** Why nothing may be scanned now, or nothing. */
   lockedBy: () => Notice | undefined;
-  /** Counts scans, sends and leaving the screen: only the newest scan's answer counts. */
+  /** Counts scans, starting over and leaving the screen: only the newest scan's answer counts. */
   turn: RefObject<number>;
 }
 
-/** The scans of a dispensing: the order first, then the stock. A scan of other stock replaces the first. */
+/** The scans of a dispensing: the order first, then the stock. The next scan of stock replaces the last one. */
 export function useDispenseScans(input: ScansInput) {
   const { work, setWork, setNotice, connection, lockedBy, turn } = input;
   const api = useFieldApi();
@@ -74,6 +79,8 @@ export function useDispenseScans(input: ScansInput) {
       refuse(wordsNotice('floor.off.needsNetwork'));
       return;
     }
+    // Until the answer comes nothing can be sent: the stock on the screen is not the one just scanned.
+    setWork(withoutStock);
     const outcome =
       work.order === undefined
         ? await scanOrder(api, code)
@@ -86,7 +93,7 @@ export function useDispenseScans(input: ScansInput) {
       return;
     }
     scanAccepted();
-    setWork(outcome.work);
+    setWork(outcome.goOn);
   };
 
   return { lastCode, handleScan };

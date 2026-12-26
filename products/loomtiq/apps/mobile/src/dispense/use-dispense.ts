@@ -1,25 +1,20 @@
-import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
-import {
-  dispenseCommandSchema,
-  dispenseResultSchema,
-  productionFloorPaths,
-  type DispenseCommand,
-  type DispenseResult,
-} from '@loomtiq/contracts';
+import { useEffect, useRef, useState } from 'react';
+import type { DispenseCommand, DispenseResult } from '@loomtiq/contracts';
 import type { Reachability } from '@loomtiq/mobile-kit';
-import { newUuidV7 } from '@loomtiq/mobile-kit/device';
 import { useFieldApi } from '../api/field-api-context';
 import { wordsNotice, type Notice } from '../commands/send-failure';
-import { dispenseFailure } from './dispense-notices';
 import { readOrder } from './dispense-reads';
 import {
   NOTHING_SCANNED,
   afterDispensing,
   withChoice,
+  withoutStock,
   type DispenseWork,
   type StockChoice,
 } from './dispense-steps';
+import { unansweredDispensings, type SentDispensing } from './unanswered-dispensing';
 import { useDispenseScans } from './use-dispense-scans';
+import { useDispenseSend } from './use-dispense-send';
 
 /** The last dispensing that was saved, shown above the next one. */
 export interface LastDispensing {
@@ -29,112 +24,36 @@ export interface LastDispensing {
   wasAlreadySaved: boolean;
 }
 
-/** A dispensing sent whose outcome is not known. It is the only thing that may be sent until the server answers (rule 11). */
-type Unanswered = DispenseCommand | undefined;
-
-/** The command for the chosen stock, or nothing when the quantity is not a number above zero. The button is off without stock or a date. */
-function newCommand(
-  { choice, quantityText }: DispenseWork,
-  businessDate: string | undefined,
-): DispenseCommand | undefined {
-  if (choice === undefined || businessDate === undefined) {
-    return undefined;
-  }
-  const { lineId, stock } = choice;
-  const quantity = dispenseCommandSchema.shape.quantity.safeParse({
-    value: quantityText.trim(),
-    unit: stock.onHand.unit,
-  });
-  return quantity.success
-    ? dispenseCommandSchema.parse({
-        commandId: newUuidV7(),
-        businessDate,
-        orderLineId: lineId,
-        stockKeyId: stock.stockKeyId,
-        quantity: quantity.data,
-      })
-    : undefined;
-}
-
-/** Sends one dispensing, and keeps it to send again while its outcome is not known. */
-function useDispenseSend(
-  work: DispenseWork,
-  after: {
-    saved: (sent: DispenseCommand, result: DispenseResult | undefined) => void;
-    refused: () => void;
-    setNotice: (notice: Notice | undefined) => void;
-  },
-) {
+/** What the operator has done so far. It starts with a dispensing of theirs that has no answer yet, if there is one. */
+function useDispenseWork(employeeCode: string) {
   const api = useFieldApi();
-  const isSending = useRef(false);
-  const [sending, setSending] = useState(false);
-  const [unanswered, setUnanswered] = useState<Unanswered>();
+  const [work, setWork] = useState<DispenseWork>(
+    () => unansweredDispensings.get(employeeCode)?.work ?? NOTHING_SCANNED,
+  );
+  /** Counts the sends: a read of the order that started before the newest one has older totals. */
+  const sends = useRef(0);
 
-  const send = async (businessDate: string | undefined) => {
-    if (isSending.current) {
-      return;
-    }
-    const command = unanswered ?? newCommand(work, businessDate);
-    if (command === undefined) {
-      after.setNotice(wordsNotice('production.dispense.quantityInvalid'));
-      return;
-    }
-    isSending.current = true;
-    setSending(true);
-    after.setNotice(undefined);
-    try {
-      const result = await api.send(productionFloorPaths.dispense, command, dispenseResultSchema);
-      setUnanswered(undefined);
-      after.saved(command, result);
-    } catch (error) {
-      const { outcome, notice } = dispenseFailure(error);
-      if (outcome === 'unknown') {
-        setUnanswered(command);
-      } else if (outcome !== 'notJudged') {
-        setUnanswered(undefined);
-      }
-      if (outcome === 'alreadySaved') {
-        after.saved(command, undefined);
-        return;
-      }
-      after.setNotice(notice);
-      if (outcome === 'refused') {
-        after.refused();
-      }
-    } finally {
-      isSending.current = false;
-      setSending(false);
-    }
-  };
-
-  return { isSending, sending, unanswered, send };
-}
-
-/** Reads the order again: its limits and totals may have changed. Without an answer the old ones stay, because the server judges. */
-function useOrderReread(
-  { order: shown }: DispenseWork,
-  setWork: Dispatch<SetStateAction<DispenseWork>>,
-) {
-  const api = useFieldApi();
-  return () => {
-    const orderId = shown?.orderId;
+  /** The limits and totals may have changed. Without an answer the old ones stay, because the server judges. */
+  const rereadOrder = () => {
+    const orderId = work.order?.orderId;
     if (orderId === undefined) {
       return;
     }
+    const sendsBefore = sends.current;
     readOrder(api, orderId).then(
-      (order) => setWork((now) => (now.order?.orderId === order.orderId ? { ...now, order } : now)),
+      (order) =>
+        setWork((now) =>
+          now.order?.orderId === orderId && sendsBefore === sends.current ? { ...now, order } : now,
+        ),
       // The connection strip already reports a failed call.
       () => undefined,
     );
   };
+  return { work, setWork, sends, rereadOrder };
 }
 
-/** One operator's work at an order: its scans, the quantity, and the sends that post it. */
-export function useDispense(connection: Reachability) {
-  const [work, setWork] = useState<DispenseWork>(NOTHING_SCANNED);
-  const [notice, setNotice] = useState<Notice>();
-  const [lastDispensing, setLastDispensing] = useState<LastDispensing>();
-  const rereadOrder = useOrderReread(work, setWork);
+/** Counts scans, so that only the newest one's answer is used, and none once the screen is left. */
+function useScanTurn() {
   const turn = useRef(0);
   useEffect(
     () => () => {
@@ -142,23 +61,37 @@ export function useDispense(connection: Reachability) {
     },
     [],
   );
+  return turn;
+}
 
-  const saved = (sent: DispenseCommand, result: DispenseResult | undefined) => {
+/** One operator's work at an order: its scans, the quantity, and the sends that post it. */
+export function useDispense(connection: Reachability, employeeCode: string) {
+  const { work, setWork, sends, rereadOrder } = useDispenseWork(employeeCode);
+  const [notice, setNotice] = useState<Notice | undefined>(() =>
+    unansweredDispensings.has(employeeCode)
+      ? wordsNotice('production.dispense.sendFailed')
+      : undefined,
+  );
+  const [lastDispensing, setLastDispensing] = useState<LastDispensing>();
+  const turn = useScanTurn();
+
+  const onSaved = ({ command, itemCode }: SentDispensing, result: DispenseResult | undefined) => {
     setLastDispensing({
-      itemCode: work.choice?.stock.item.code ?? '',
-      quantity: sent.quantity,
+      itemCode,
+      quantity: command.quantity,
       wasAlreadySaved: result === undefined,
     });
     if (result === undefined) {
-      setWork({ ...NOTHING_SCANNED, order: work.order });
+      setWork(withoutStock);
       rereadOrder();
     } else {
-      setWork(afterDispensing(work, result));
+      setWork((now) => afterDispensing(now, result));
     }
   };
-  const { isSending, sending, unanswered, send } = useDispenseSend(work, {
-    saved,
-    refused: rereadOrder,
+  const { isSending, sending, unanswered, send } = useDispenseSend({
+    employeeCode,
+    onSaved,
+    onRefused: rereadOrder,
     setNotice,
   });
 
@@ -178,16 +111,17 @@ export function useDispense(connection: Reachability) {
     lastDispensing,
     sending,
     resend: unanswered !== undefined,
-    choose: (choice: StockChoice) => setWork(withChoice(work, choice)),
-    enterQuantity: (quantityText: string) => setWork({ ...work, quantityText }),
+    choose: (choice: StockChoice) => setWork((now) => withChoice(now, choice)),
+    enterQuantity: (enteredQuantity: string) => setWork((now) => ({ ...now, enteredQuantity })),
     startOver: () => {
+      // The answer to a scan still on its way must not bring the old order back.
+      turn.current += 1;
       setNotice(undefined);
       setWork(NOTHING_SCANNED);
     },
     confirm: (businessDate: string | undefined) => {
-      // An answer to a scan still on its way must not change what is being sent.
-      turn.current += 1;
-      return send(businessDate);
+      sends.current += 1;
+      return send(work, businessDate);
     },
   };
 }

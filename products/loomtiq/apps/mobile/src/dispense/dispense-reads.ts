@@ -108,5 +108,5 @@ export async function scanStock(
   const choices = choicesFor(order, stockLines);
   return choices.length === 0
     ? { kind: 'otherItem' }
-    : { kind: 'found', scanned: { code, choices, weight: weightOnLabel(gs1Elements) } };
+    : { kind: 'found', scanned: { choices, weight: weightOnLabel(gs1Elements) } };
 }

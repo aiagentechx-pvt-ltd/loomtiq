@@ -1,38 +1,45 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { translate } from '@loomtiq/i18n';
-import { inFieldApp, networkFailure, reply } from '../testing/field-app-frame';
+import {
+  answer,
+  held,
+  inFieldApp,
+  networkFailure,
+  readsOf,
+  reply,
+  type Call,
+} from '../testing/field-app-frame';
 import { GrantedScreens } from './granted-screens';
 
 const dispenseButton = () =>
   screen.queryByRole('button', { name: translate('production.dispense.title') });
 
-async function renderWith(answerMenu: () => Promise<Response>) {
-  const fetchMenu = jest.fn(answerMenu);
-  globalThis.fetch = fetchMenu;
+/** Renders the menu's screens and lets the answer be handled before the test looks. */
+async function renderWith(orders: () => Promise<Response>) {
+  const calls: Call[] = [];
+  const read = held();
+  globalThis.fetch = (url) => {
+    calls.push({ url: String(url), method: 'GET', body: undefined });
+    return read.answer();
+  };
   const open = jest.fn();
   await render(inFieldApp(<GrantedScreens open={open} />));
-  await waitFor(() => expect(fetchMenu).toHaveBeenCalledTimes(1));
+  await act(async () => read.release(orders()));
+  expect(readsOf(calls, '/v1/production/orders')).toHaveLength(1);
   return open;
 }
 
-const granted = (module: string, menu: string, actions: string[]) => () =>
-  reply({ menus: [{ module, menu, group: 'transaction', actions }] });
-
-it('#1526 TC6 the menu opens dispensing for a person who may dispense', async () => {
-  const open = await renderWith(granted('production', 'dispensing', ['save']));
-  await waitFor(() => expect(dispenseButton()).toBeTruthy());
+it('#1526 TC6 the menu opens dispensing for a person who sees production orders', async () => {
+  const open = await renderWith(() => reply({ rows: [], nextPageToken: null }));
+  expect(dispenseButton()).toBeTruthy();
   await fireEvent.press(screen.getByRole('button'));
   expect(open).toHaveBeenCalledWith({ name: 'dispense' });
 });
 
 it.each([
-  { who: 'without a right in production', answerMenu: granted('inventory', 'stock', ['view']) },
-  {
-    who: 'who may only accept a deviation',
-    answerMenu: granted('production', 'dispensing', ['approve']),
-  },
-  { who: 'whose rights could not be read', answerMenu: networkFailure },
-])('#1526 TC6 the menu is as before for a person $who', async ({ answerMenu }) => {
-  await renderWith(answerMenu);
+  { why: 'refuses them', orders: () => answer(403, { code: 'AUTH-005', message: 'No.' }) },
+  { why: 'cannot be reached', orders: networkFailure },
+])('#1526 TC6 the menu is as before when the server $why', async ({ orders }) => {
+  await renderWith(orders);
   expect(dispenseButton()).toBeNull();
 });
