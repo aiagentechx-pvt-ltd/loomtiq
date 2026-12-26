@@ -6,7 +6,7 @@ Other modules import only `index.ts` (`@loomtiq/production`).
 
 Migrations live in `infra/migrations` and are applied by the platform migration runner. See `platform/db/README.md`.
 
-Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The module has its permissions and the tables of recipes and orders so far. It saves, publishes and retires recipe versions, and saves and releases orders; the other commands and the screens come in later tasks.
+Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The module has its permissions and the tables of recipes and orders so far. It saves, publishes and retires recipe versions, saves, releases and cancels orders, dispenses materials from the line or straight from the store, accepts a new limit for a line, finishes one, adds a line beyond the recipe, returns what was not used, and reports the output of an order; the other commands and the screens come in later tasks.
 
 ## Glossary
 
@@ -21,11 +21,13 @@ Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The modu
 | Extra line    | An order line beyond the recipe, with a reason from the pack.                                                                                           |
 | Linked line   | A line whose unit only a lot attribute links to the item's base unit, so the order has no base quantity for it.                                         |
 | Residue       | What rounding left over when a recipe by percentage was scaled. One line takes it: the balance line, or else the largest.                               |
+| Leftover      | What was brought of a lot for an order, less what was used and what went back. Not the residue of rounding.                                             |
 | Packed output | Pieces of another item, filled from the order's main output by that item's own recipe.                                                                  |
 | Order         | This much of one item, made from one recipe version, with a status of its own.                                                                          |
-| Dispensing    | Taking a weighed or counted quantity from a lot at the production place and consuming it against an order line.                                         |
+| Dispensing    | Taking a weighed or counted quantity of stock, at the production place or still in the store, and consuming it against an order line.                   |
 | Output        | What an order brings into stock: its main output, any co-products and by-products, and the pieces it is packed in.                                      |
 | Tolerance     | The percentage allowed under and over a line's quantity, judged on the total dispensed.                                                                 |
+| Made line     | A line of an output report that brings in the main output, a co-product or a by-product, and not packed pieces.                                         |
 | Bulk          | The order's main output, before it is packed.                                                                                                           |
 | Yield         | What an output brought in, against what was expected of it.                                                                                             |
 | Loss          | The bulk consumed in packing beyond the expected quantity.                                                                                              |
@@ -33,20 +35,20 @@ Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The modu
 
 ## Tables
 
-| Table                           | Holds                                                                                                                      |
-| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `recipe`                        | The item and variant a recipe makes. One recipe for each                                                                   |
-| `recipe_version`                | A numbered version on one basis: by quantity, for a base batch, or by percentage. Its author made it                       |
-| `recipe_line`                   | A material of a version: a quantity or a percentage, as its version's basis says, and its tolerance                        |
-| `recipe_output`                 | What a version brings in, with the share of the batch or the quantity expected                                             |
-| `production_order`              | How much of one item is made, where, by when and from which recipe version                                                 |
-| `production_order_line`         | The order's own copy of a recipe line, scaled: exact and rounded, with its limits, and who finished it                     |
-| `production_order_output`       | What an order is expected to bring in, packed pieces included. What it brought in is read from inventory                   |
-| `production_order_status_event` | Append-only: every change of an order's status and every reversed posting, and at the close its yield and loss             |
-| `production_order_dispensing`   | Append-only: what was consumed against a line, by which movement, and every reversal of it                                 |
-| `production_order_deviation`    | Append-only: each new limit accepted for a line, with its reason. The one with the highest number of each side is in force |
+| Table                           | Holds                                                                                                                                     |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `recipe`                        | The item and variant a recipe makes. One recipe for each                                                                                  |
+| `recipe_version`                | A numbered version on one basis: by quantity, for a base batch, or by percentage. Its author made it                                      |
+| `recipe_line`                   | A material of a version: a quantity or a percentage, as its version's basis says, and its tolerance                                       |
+| `recipe_output`                 | What a version brings in, with the share of the batch or the quantity expected                                                            |
+| `production_order`              | How much of one item is made, where, by when and from which recipe version                                                                |
+| `production_order_line`         | The order's own copy of a recipe line, scaled: exact and rounded, with its limits, and who finished it; or an extra line, with its reason |
+| `production_order_output`       | What an order is expected to bring in, packed pieces included. What it brought in is read from inventory                                  |
+| `production_order_status_event` | Append-only: every change of an order's status and every reversed posting, and at the close its yield and loss                            |
+| `production_order_dispensing`   | Append-only: what was consumed against a line, by which movement, and every reversal of it                                                |
+| `production_order_deviation`    | Append-only: each new limit accepted for a line, with its reason. The one with the highest number of each side is in force                |
 
-Recipes belong to the tenant, orders to a branch. A draft's lines and outputs may be rewritten, so the recipe tables are not append-only: the recipe repository refuses a change to a published or retired version, and the order repository writes the lines and outputs of an order only while it is a draft. The database does not.
+Recipes belong to the tenant, orders to a branch. A draft's lines and outputs may be rewritten, so the recipe tables are not append-only: the recipe repository refuses a change to a published or retired version, and the order repository writes the lines and outputs of an order only while it is a draft; afterwards it adds extra lines, and writes who finished a line and when. The database itself refuses neither.
 
 ## Recipe versions
 
@@ -81,7 +83,7 @@ The host gives the module its lookups (`application/ports.ts`), because producti
 
 ## Saving an order
 
-`POST /v1/production/orders` saves an order of the active branch as a draft: what it makes, how much, at which production place, by when, from which recipe version, and the items it is packed in. It has no number until its release. Anyone with `production.order.save` may write a draft over; a released order never changes.
+`POST /v1/production/orders` saves an order of the active branch as a draft: what it makes, how much, at which production place, by when, from which recipe version, and the items it is packed in. It has no number until its release. Anyone with `production.order.save` may write a draft over; what a released order makes never changes; extra lines may be added.
 
 - The recipe version must be published and make this item and variant. It cannot be retired while the save runs.
 - The quantity may be in any unit that converts to the unit of the recipe, and has no more decimals than that unit takes: no half pieces. Pieces of a packed item are counted in its own base unit alone, such as pieces, bags or boxes, and never in a weight.
@@ -96,26 +98,123 @@ The host gives the module its lookups (`application/ports.ts`), because producti
 - The recipe version must still be published, every item active, the place an active production place, and the needed-by date today or later at the branch. Nothing is numbered or requested before all checks have passed.
 - Each packed item brings the lines of its own newest published version by quantity, after the lines of the order's recipe. That version must use the item the order makes, and be for a count of pieces.
 - **The request asks for the upper limit of each line**, with the lines of one item and variant added together. Three kinds of line are copied but not requested: one linked by a lot attribute, because only a lot gives its base quantity; the line of a packed item that uses what this order makes; and one whose limit is zero. An order with no other line has no request.
-- An order has at most 2,000 lines, and asks for at most 500 materials.
+- A release copies at most 2,000 lines, and asks for at most 500 materials.
 - The request is raised under the person's own rights, so a release also needs `inventory.material-request.save`.
+
+## Cancelling an order
+
+`POST /v1/production/orders/cancel` withdraws a draft or a released order, with a reason. The reason is kept on the event `cancelled`. In the same transaction the material request is cancelled, which frees the stock held for the order.
+
+- An order that is released or in progress is refused with `order_already_started` once anything was issued, dispensed or reported. A completed, closed or cancelled one is refused with `order_step_not_allowed`. The first refusal names what started the order, or the number of the request that stock was issued against.
+- Only the order cancels its material request. The store is refused when it tries. It may still let one hold go; when that happens at the same moment, the cancel answers `write_conflict_retry`, changes nothing and can be sent again.
+- A request that is closed already, with nothing issued against it, stays as it is.
+- An order with an open request also needs `inventory.material-request.cancel`. A draft does not.
+
+## How an order starts
+
+The first issue, dispensing or output moves a released order to `in_progress`. No person makes that move, and nobody needs a right of production for it.
+
+A store may issue against the request of an order in inventory's own screen. `noteRequestIssued` hears of it: the host wires it to inventory's port `requestIssued`, which runs in the transaction of the issue.
+
+- The first issue writes the event `first_issue` with the movement and the person. Later ones change nothing.
+- An issue for an order that is completed, closed or cancelled is refused, and nothing is issued.
+- A request that serves no production order is ignored.
+
+## Dispensing against a line
+
+`POST /v1/production/orders/dispense` consumes a weighed or counted quantity of stock against one line. Inventory posts it as a production report with the order as its source document. What is left stays where it is, also in a drum or another handling unit.
+
+Stock that is still in the store is issued to the production place first, in the same transaction. The result lists every movement in the order they were posted.
+
+- **Loose stock:** as much as the order's request holds of it is issued against the request. The rest is issued to production, with the order as its source document. So one dispensing can post three movements. An extra line takes only stock that no request holds, its own order's request included: that one asked for the lines of the recipe. A store that wants held stock used for it lets the hold go first.
+- **A handling unit is issued whole**, and only what was dispensed is consumed from it. It counts for the request while the request still asks for the item. After that, for an extra line, or when the unit holds other stock too, it is issued with the order as its source document.
+- Stock that another request holds is refused by inventory, and so is stock at a place that nothing is issued from. Nothing is posted then.
+
+What is dispensed, from either place:
+
+- **The total of the line is judged, not the single weight:** its dispensings, less their reversals, and this one. A total above the upper limit is refused. A limit that somebody accepted replaces the line's own, and that person cannot dispense against the line.
+- Stock on hold is refused whatever the reason, and so is a lot after its last day. That day is compared with today at the branch, not with the date in the request.
+- The stock must be of the item and variant of the line. Any stock at the production place may be used, also what was brought for another order there.
+- A quantity in another unit must come out exactly in the base unit of the item: grams into kilograms do, most pounds do not. The person then enters it in the base unit.
+- A line that is linked by a lot attribute has no limits: its dispensings are only added up.
+- The caller needs `production.dispensing.save`, and inventory's `inventory.production.save`. For stock in the store they need `inventory.issue-production.save` too.
+
+## Accepting a new limit
+
+`POST /v1/production/orders/accept-deviation` gives one line a new lower or upper limit, with a reason. It moves no stock. What it was accepted for is dispensed or finished afterwards.
+
+- The newest limit of each side is in force. A new upper limit leaves the lower one as it is, and the other way round. Every row is kept as it was written.
+- A new limit that would put the lower limit above the upper one is refused with `order_line_limits_reversed`.
+- An upper limit below what is dispensed already is accepted: nothing more can be dispensed then.
+- The limit must come out exactly in the base unit of the item, with no more decimals than the item has. A line that is linked by a lot attribute has no limits, so it takes none.
+- The caller needs `production.dispensing.approve`, and cannot dispense against the line while the limit is in force.
+
+## Finishing a line
+
+`POST /v1/production/orders/finish-line` stores who finished the line and when. Nothing more is dispensed against it, and it takes no new limit. The order keeps its status.
+
+- A line below its lower limit is refused with `order_line_below_limit`. Accept a lower limit first, or dispense the rest.
+- Only the lower limit is judged. The upper one was judged with every dispensing, so an upper limit lowered afterwards does not stop the finish.
+- The caller needs `production.dispensing.save`. Whoever accepted a limit of the line may finish it.
+
+Both need an order that is released or in progress, and a line that is not finished.
+
+## Adding a line beyond the recipe
+
+`POST /v1/production/orders/extra-lines` adds a line that the recipe does not have, such as an adjustment after a failed test. It moves no stock and raises no material request. The line is marked as extra, with its reason, and is dispensed and finished like any other line.
+
+- The reason is one of the codes that the packs give in the topic `production-extra-reasons` (`pack/extra-line-reasons-topic.ts`). When no pack has the topic, every extra line is refused with `order_extra_reason_unknown`.
+- The quantity is rounded once to the decimals of the item. It is the most that may be dispensed; more needs an accepted limit. Any less is fine, because no recipe asked for it.
+- The order must be released or in progress, and the item and variant active.
+- The caller needs `production.dispensing.save`.
+
+## Returning what was not used
+
+`POST /v1/production/orders/return-leftover` takes stock from the production place back to the store, with the order as its source document. The order keeps its status and the line its dispensed total.
+
+- **How much:** what was brought of the item, variant and lot, less what was used and what went back already (`domain/leftover.ts`). It is added up from the movements of the order and of its material request, less their reversals. More is refused with `order_leftover_too_much`. A movement does not say for which line of the order it was made, so two lines of one item share the figure.
+- Stock that somebody brought without naming the order does not count. It goes back by the ordinary return of inventory.
+- **A handling unit** goes back whole, and the quantity must be all it still holds. It is moved first and checked by the lines of that movement, because its content is locked only by the move. A refusal rolls the move back.
+- The order must be in progress or completed.
+- The caller needs `production.dispensing.save`, and inventory's `inventory.return-production.save`.
+- Inventory refuses to read a document with more than 500 movement lines, so an order beyond that returns nothing here.
+
+## Reporting output
+
+`POST /v1/production/orders/report-output` brings what the order made into stock. An order may be reported in several parts. All made lines of one report are one movement of inventory: a production report with the order as its source document. It consumes nothing, because the materials were consumed when they were dispensed.
+
+- Each line must be an item and variant that the order lists as its main output, a co-product or a by-product. Anything else is refused with `order_output_mismatch`, a packed item in a made line too.
+- **The report that makes a lot gives it its manufacture date**, the business date of that report. A later report onto the same lot changes no date. An expiry date follows from the shelf life of the item; a report states none.
+- **A made line may name a stored lot only when this order made it**, in an earlier part or before an adjustment. A lot that another document made is refused at its lot code, naming the lot and that document, and so is a lot whose origin is not known. This is looked at again after the posting, so two orders that make the same new lot at the same moment cannot share it. When their business dates differ, inventory refuses the second one first, at the manufacture date.
+- A report dated after today at the branch is refused, because a lot keeps its date for good. An earlier day is allowed.
+- What was reported is not stored in this module. It is read from inventory by the order. The audit names the quantity, the lot code and the movement under each output.
+- **Output that needs an inspection is held** (`application/inspect-output.ts`). The host says which items do. It is posted as `quality_hold` with the reason `awaiting_qc`, and only into a place of the type `quality`; the report names the place. It must name its lot, because an inspection is of a lot: a line without one is refused at its lot code. An inspection request opens in the same transaction. Other output is posted as available.
+  - One request covers the handling units of one lot in the report, or the loose stock of one stock key.
+  - Its source document is the order, with the first movement line that it covers, because an order reports the same output again: in parts, or after an adjustment.
+  - It asks for all that its stock keys hold, not only for what this report added. After an adjustment the earlier part is still there.
+  - A lot that quality asked to adjust stays held without a request until the next report of that lot. That report also asks for the rest of the lot: its other handling units join the request, and loose stock at another place gets a request of its own, with that stock key added to the name of the line.
+  - One limit: a request takes 500 handling units, so an adjusted lot of more than that cannot be reported again.
+  - While a request is open, nothing can be added to its stock keys: not to its handling units, nor loose stock of the lot at the same place. Quality refuses it with `stock_key_under_inspection`, shown at the output lines of that lot with the number of the open request, and nothing is posted.
+- Packed pieces are refused. Packing comes in a later task, before a host calls this command.
+- The caller needs `production.output.save`, inventory's `inventory.production.save`, and `quality.request.save` for output that must be inspected.
 
 ## Permissions
 
-| Key                             | Allows                                                              |
-| ------------------------------- | ------------------------------------------------------------------- |
-| `production.recipe.view`        | Reading recipes and their versions                                  |
-| `production.recipe.save`        | Writing a draft version                                             |
-| `production.recipe.approve`     | Publishing a version somebody else wrote, and retiring one          |
-| `production.order.view`         | Reading orders                                                      |
-| `production.order.save`         | Drafting an order                                                   |
-| `production.order.edit`         | Completing an order, and reversing one of its postings              |
-| `production.order.approve`      | Releasing and closing an order                                      |
-| `production.order.cancel`       | Cancelling an order nothing was posted against                      |
-| `production.dispensing.save`    | Dispensing materials                                                |
-| `production.dispensing.approve` | Accepting a deviation; the same person cannot then dispense with it |
-| `production.output.save`        | Reporting output                                                    |
+| Key                             | Allows                                                                                                |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `production.recipe.view`        | Reading recipes and their versions                                                                    |
+| `production.recipe.save`        | Writing a draft version                                                                               |
+| `production.recipe.approve`     | Publishing a version somebody else wrote, and retiring one                                            |
+| `production.order.view`         | Reading orders                                                                                        |
+| `production.order.save`         | Drafting an order                                                                                     |
+| `production.order.edit`         | Completing an order, and reversing one of its postings                                                |
+| `production.order.approve`      | Releasing and closing an order                                                                        |
+| `production.order.cancel`       | Cancelling an order nothing was posted against                                                        |
+| `production.dispensing.save`    | Dispensing materials, finishing a line, adding one beyond the recipe, and returning what was not used |
+| `production.dispensing.approve` | Accepting a deviation; the same person cannot then dispense with it                                   |
+| `production.output.save`        | Reporting output                                                                                      |
 
-The stock postings inside these commands also need inventory's own keys.
+The stock postings inside these commands also need inventory's own keys, and an inspection request needs quality's.
 
 ## Troubleshooting
 

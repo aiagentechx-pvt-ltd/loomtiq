@@ -1,4 +1,5 @@
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, max } from 'drizzle-orm';
+import type { productionOrderEventReasons, productionOrderStatuses } from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
 import {
@@ -73,6 +74,60 @@ export async function lockOrder(
     .where(and(eq(productionOrder.id, orderId), eq(productionOrder.branchId, branchId)))
     .for('update');
   return found ?? null;
+}
+
+/** The order that a request was raised for, held until commit. A request that another order has is no match. */
+export async function lockOrderOfRequest(
+  tx: AppDatabase,
+  { orderId, materialRequestId }: { orderId: string; materialRequestId: string },
+): Promise<OrderRow | null> {
+  const [found] = await tx
+    .select()
+    .from(productionOrder)
+    .where(
+      and(
+        eq(productionOrder.id, orderId),
+        eq(productionOrder.materialRequestId, materialRequestId),
+      ),
+    )
+    .for('update');
+  return found ?? null;
+}
+
+/** The material request of an order, read without a lock. Null for a draft and for an unknown order. */
+export async function requestIdOfOrder(
+  tx: AppDatabase,
+  { orderId, branchId }: { orderId: string; branchId: string },
+): Promise<string | null> {
+  const [found] = await tx
+    .select({ materialRequestId: productionOrder.materialRequestId })
+    .from(productionOrder)
+    .where(and(eq(productionOrder.id, orderId), eq(productionOrder.branchId, branchId)));
+  return found?.materialRequestId ?? null;
+}
+
+/** Why the order is in production: its first issue, dispensing or output. Null when nothing started it. */
+export async function startReasonOf(tx: AppDatabase, orderId: string): Promise<string | null> {
+  const [started] = await tx
+    .select({ reason: productionOrderStatusEvent.reason })
+    .from(productionOrderStatusEvent)
+    .where(
+      and(
+        eq(productionOrderStatusEvent.orderId, orderId),
+        eq(productionOrderStatusEvent.fromStatus, 'released'),
+        eq(productionOrderStatusEvent.toStatus, 'in_progress'),
+      ),
+    );
+  return started?.reason ?? null;
+}
+
+/** What the order is expected to bring in, in the order of its numbers. */
+export function orderOutputsOf(tx: AppDatabase, orderId: string): Promise<OrderOutputRow[]> {
+  return tx
+    .select()
+    .from(productionOrderOutput)
+    .where(eq(productionOrderOutput.orderId, orderId))
+    .orderBy(asc(productionOrderOutput.outputNumber));
 }
 
 /** The packed outputs of a draft, which has no others. */
@@ -187,8 +242,8 @@ interface Release {
 }
 
 /**
- * Gives a draft its number, lines, outputs and event. This is the only place that writes lines, so
- * those of a released order never change (ADR-0039 D3). The caller holds the order's lock.
+ * Gives a draft its number, lines, outputs and event. This is the only place that copies
+ * a recipe, so the lines of the recipe never change what they ask for (ADR-0039 D3). The caller holds the order's lock.
  */
 export async function releaseDraftOrder(
   tx: AppDatabase,
@@ -226,4 +281,83 @@ export async function releaseDraftOrder(
     createdByName,
   });
   return { dropped, outputs, lines };
+}
+
+type StatusEventRow = typeof productionOrderStatusEvent.$inferInsert;
+
+/** Where an order goes, and what its event says about it. */
+type OrderMove = Pick<StatusEventRow, 'reasonCode' | 'movementId'> & {
+  readonly toStatus: (typeof productionOrderStatuses)[number];
+  readonly reason: (typeof productionOrderEventReasons)[number];
+  readonly createdByName: string;
+  readonly stamp: WriteStamp;
+};
+
+/** Moves an order to its next status, with the event. The caller holds the order's lock and has judged the move. */
+export async function moveOrder(
+  tx: AppDatabase,
+  order: Pick<OrderRow, 'id' | 'branchId' | 'version' | 'status'>,
+  { stamp, ...event }: OrderMove,
+): Promise<void> {
+  const { id, branchId, version, status } = order;
+  const changed = await tx
+    .update(productionOrder)
+    .set({ status: event.toStatus, ...stampUpdate({ ...stamp, version: version + 1 }) })
+    .where(and(eq(productionOrder.id, id), eq(productionOrder.version, version)))
+    .returning({ id: productionOrder.id });
+  if (changed.length === 0) {
+    throw new Error(`Order ${id} is not at the version ${version} that was locked.`);
+  }
+  await tx
+    .insert(productionOrderStatusEvent)
+    .values({ ...partOf({ id, branchId, stamp }), fromStatus: status, ...event });
+}
+
+/** Stores who finished a line, and when. The caller holds the order and has judged the total. */
+export async function finishOrderLine(
+  tx: AppDatabase,
+  { id, version }: Pick<OrderLineRow, 'id' | 'version'>,
+  { finishedByName, stamp }: { readonly finishedByName: string; readonly stamp: WriteStamp },
+): Promise<void> {
+  const finish = { finishedAt: stamp.at, finishedById: stamp.actorId, finishedByName };
+  const changed = await tx
+    .update(productionOrderLine)
+    .set({ ...finish, ...stampUpdate({ ...stamp, version: version + 1 }) })
+    .where(and(eq(productionOrderLine.id, id), eq(productionOrderLine.version, version)))
+    .returning({ id: productionOrderLine.id });
+  if (changed.length === 0) {
+    throw new Error(`Order line ${id} is not at the version ${version} that was locked.`);
+  }
+}
+
+type NewExtraLine = Pick<
+  OrderLineRow,
+  | 'itemId'
+  | 'variantId'
+  | 'exactValue'
+  | 'exactUnit'
+  | 'roundedValue'
+  | 'baseUnit'
+  | 'underPercent'
+  | 'overPercent'
+  | 'extraReasonCode'
+> & { readonly stamp: WriteStamp };
+
+/** A line beyond the recipe, with the next number of its order. The caller holds the order, so no two lines get one number. */
+export async function insertExtraLine(
+  tx: AppDatabase,
+  { id, branchId }: Pick<OrderRow, 'id' | 'branchId'>,
+  { stamp, ...line }: NewExtraLine,
+): Promise<OrderLineRow> {
+  const [last] = await tx
+    .select({ lineNumber: max(productionOrderLine.lineNumber) })
+    .from(productionOrderLine)
+    .where(eq(productionOrderLine.orderId, id));
+  const lineNumber = (last?.lineNumber ?? 0) + 1;
+  const row = { ...partOf({ id, branchId, stamp }), ...line, lineNumber, isExtra: true };
+  const [inserted] = await tx.insert(productionOrderLine).values(row).returning();
+  if (inserted === undefined) {
+    throw new Error(`The extra line of order ${id} was not stored.`);
+  }
+  return inserted;
 }

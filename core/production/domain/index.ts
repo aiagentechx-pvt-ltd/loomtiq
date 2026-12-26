@@ -3,7 +3,18 @@ export { permissions } from './permissions';
 export { recipeBasisProblems, type LineOnBasis } from './recipe-basis';
 export { scaleRecipe } from './scale-recipe';
 export { judgeMove, judgePosting } from './order-status';
-export { judgeDispensing, judgeFinish, lineLimits } from './judge-dispensing';
+export {
+  judgeDispensing,
+  judgeFinish,
+  judgeNewLimit,
+  lineLimits,
+  totalWith,
+  type JudgedLine,
+} from './judge-dispensing';
 export { comparePackingUse, yieldOf } from './yield-and-loss';
+export { isSameLot, leftoverOf, type LotOfItem, type PostedMovement } from './leftover';
+export { inspectionGroups } from './inspection-groups';
+export { splitOverHolds } from './split-over-holds';
+export { exactBaseQuantity } from './exact-base-quantity';
 export { mayPublish } from './publisher-rule';
 export { requestedStock, type RequestedStock } from './requested-stock';

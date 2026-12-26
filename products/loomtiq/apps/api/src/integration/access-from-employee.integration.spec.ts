@@ -1221,6 +1221,7 @@ describe('giving access from the employee record', () => {
           'labelling',
           'workforce',
           'master-data',
+          'production',
           'purchasing',
           'quality',
           'shipping',

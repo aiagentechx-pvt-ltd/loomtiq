@@ -26,6 +26,7 @@ const CONTROLLERS_WITHOUT_WRITES = [
   'HealthController',
   'IntegrationController',
   'MasterDataController',
+  'ProductionController',
 ];
 
 /** The names of the registered controllers that bind no WriteErrorFilter of their own. */

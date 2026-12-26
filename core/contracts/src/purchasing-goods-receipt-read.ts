@@ -8,6 +8,7 @@ import {
   shortLifeWarningSchema,
 } from './inventory-commands';
 import { quantitySchema, stockAttributeSchema } from './inventory-read';
+import { packageIssueSchema } from './purchasing-package-issue';
 import { purchasingLimits, purchasingMessages, version } from './purchasing-read';
 import { date, id, namedRef, person, variantRef } from './purchasing-refs';
 import { unloadingSchema } from './purchasing-unloading';
@@ -131,6 +132,10 @@ export const goodsReceiptDetailSchema = z.object({
   unloading: unloadingSchema,
   waitingCharge: waitingChargeSchema.nullable(),
   photoFileIds: z.array(id).max(purchasingLimits.photosPerReceiptMax),
+  /** Null when the clerk wrote none, or when an older server does not say. */
+  note: z.string().nullable().default(null),
+  /** The issues flagged on declared packages, oldest first. Empty when an older server does not say. */
+  packageIssues: z.array(packageIssueSchema).default([]),
   lines: z.array(goodsReceiptLineSchema),
 });
 

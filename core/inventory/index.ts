@@ -145,8 +145,10 @@ export {
   expandCountScope,
   stockCountMaxLines,
   stockCountPackSchema,
+  stockHealthPackSchema,
   type CountScopePlace,
   type StockCountPack,
+  type StockHealthPack,
 } from './domain';
 export {
   cancelMaterialRequestCommand,
@@ -178,6 +180,7 @@ export type {
   RequestIssued,
   ShelfLifeRules,
 } from './application/ports';
+export type { StockHealthRules } from './domain/stock-age';
 export type { InventoryReadPorts, InventoryReader } from './application/read-deps';
 export { readLedger } from './application/read-ledger';
 export {
@@ -221,17 +224,25 @@ export {
   readHandlingUnitCodes,
   type HandlingUnitCode,
 } from './application/read-handling-unit-codes';
+export {
+  describeDocumentMovements,
+  type DescribedMovement,
+} from './application/describe-document-movements';
 export { describeLots, type LotDescription } from './application/describe-lots';
 export { describeStockLife, type StockLife } from './application/describe-stock-life';
 export { describeStockLines, type StockLineOfKey } from './application/describe-stock-lines';
 export { InventoryRefusal, type InventoryRefusalCode } from './application/line-support';
+export { readEarlierStockKeys } from './application/read-earlier-stock-keys';
 export { readHandlingUnit } from './application/read-handling-unit';
 export { readItemsKeptInUnits } from './application/read-items-kept-in-units';
 export { readItemsToInspect } from './application/read-items-to-inspect';
 export { readItemsTrackedByLot } from './application/read-items-tracked-by-lot';
 export { readLotCodes, readStoredLotNames, readVariantCodes } from './application/read-codes';
+export { readLotOrigins, type LotOrigin } from './application/read-lot-origins';
+export { readOpenHoldsOfRequest, type OpenHold } from './application/read-request-holds';
 export { readScan } from './application/read-scan';
 export { readStock, readStockLine } from './application/read-stock';
+export { readStockKeysTakenFrom } from './application/read-stock-keys-taken-from';
 export {
   readShortStock,
   readUncoveredStock,

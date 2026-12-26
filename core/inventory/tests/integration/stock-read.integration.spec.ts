@@ -14,7 +14,7 @@ import {
   receiveStockCommand,
   setInspectionRequiredCommand,
 } from '../../index';
-import { balance, movementLine } from '../../infra/schema';
+import { balance, location, movementLine } from '../../infra/schema';
 import { homeTenant, tenantBranchUser } from './branch-fixture';
 import {
   branchId,
@@ -297,9 +297,9 @@ describe('stock reads', () => {
     expect(second.rows).toHaveLength(2);
     expect(third.rows).toHaveLength(1);
     expect(third.nextPageToken).toBeNull();
-    expect(
-      [...first.rows, ...second.rows, ...third.rows].map((row) => row.stockKeyId),
-    ).toEqual(ids);
+    expect([...first.rows, ...second.rows, ...third.rows].map((row) => row.stockKeyId)).toEqual(
+      ids,
+    );
   });
 
   it('INV-T16 TC6 summarizes per state and unit', async () => {
@@ -368,6 +368,30 @@ describe('stock reads', () => {
     );
     expect(byIds.map((row) => row.id).sort()).toEqual([receiving, supplierId].sort());
     expect(byIds.map((row) => row.branchId)).toEqual([branchId(), branchId()]);
+  });
+
+  it('#1951 TC1 says of each place asked by id whether it is active', async () => {
+    const [open, closed] = [await seedLocation('storage'), await seedLocation('storage')];
+    await asUser(database, clerk(), (tx) =>
+      tx.update(location).set({ active: false }).where(eq(location.id, closed)),
+    );
+
+    const places = await asUser(database, clerk(), (tx) => readLocationsByIds(tx, [open, closed]));
+
+    expect(new Map(places.map(({ id, active }) => [id, active]))).toEqual(
+      new Map([
+        [open, true],
+        [closed, false],
+      ]),
+    );
+  });
+
+  it('#1951 TC2 keeps the rows of the public list of places as they were', async () => {
+    await seedLocation('storage');
+
+    const { rows } = await readLocations(readerOf(), {});
+
+    expect(Object.keys(rows[0] ?? {}).sort()).toEqual(['code', 'id', 'name', 'path', 'type']);
   });
 
   it('INV-T16 TC10 hides the other branch and the other tenant', async () => {

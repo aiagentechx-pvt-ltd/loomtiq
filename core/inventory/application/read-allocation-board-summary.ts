@@ -24,7 +24,9 @@ export async function readAllocationBoardSummary(
       neededWithinDays: windowDays(parsed.window),
     });
     const stock = await loadStockOfLines(tx, lines);
-    const kinds = lines.map((line) => coverageOfLine(line, stock).coverage.kind);
+    const kinds = lines.map(
+      (line) => coverageOfLine(line, { stock, today: businessDate }).coverage.kind,
+    );
     const countOf = (kind: CoverageKind) => kinds.filter((found) => found === kind).length;
     return allocationBoardSummarySchema.parse({
       businessDate,
