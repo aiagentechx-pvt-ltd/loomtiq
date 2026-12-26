@@ -395,16 +395,15 @@ function resolveStandard(
       packVersion,
       label: words(labelKey),
       unitLabel: words(unitLabelKey),
+      sampling: null,
+      samplingTable: null,
       characteristics: characteristics.map(({ code, labelKey: key, unit, required }) => ({
         code,
         label: words(key),
         unit,
         required,
       })),
-      measures: measures.map(({ labelKey: key, ...measure }) => ({
-        ...measure,
-        label: words(key),
-      })),
+      measures: measures.map(({ labelKey: key, ...rest }) => ({ ...rest, label: words(key) })),
     },
   };
 }

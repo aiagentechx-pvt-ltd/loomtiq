@@ -1573,6 +1573,48 @@ export {
   type VoidResultLineInput,
 } from './quality-capture';
 
+export {
+  inspectionSampleSchema,
+  onUnitFailActions,
+  removeSampleUnitResultSchema,
+  removeSampleUnitSchema,
+  sampleErrors,
+  sampleOrigins,
+  sampleRemovalSchema,
+  samplingBases,
+  samplingMessages,
+  samplingMethods,
+  samplingPaths,
+  samplingPercentageSchema,
+  samplingPlanSchema,
+  samplingSelections,
+  samplingTableSchema,
+  type InspectionSample,
+  type RemoveSampleUnitInput,
+  type RemoveSampleUnitResult,
+  type SampleOrigin,
+  type SamplingPlan,
+  type SamplingTable,
+} from './quality-sampling';
+
+export {
+  clearSamplingNumbersSchema,
+  samplingNumbersMessages,
+  samplingNumbersPaths,
+  samplingNumbersSchema,
+  setSamplingNumbersSchema,
+  standardPackSamplingListSchema,
+  standardPackSamplingSchema,
+  standardSamplingNumbersSchema,
+  tenantSamplingNumbersSchema,
+  type ClearSamplingNumbersInput,
+  type SamplingNumbers,
+  type SetSamplingNumbersInput,
+  type StandardPackSampling,
+  type StandardSamplingNumbers,
+  type TenantSamplingNumbers,
+} from './quality-sampling-numbers';
+
 export { inspectionPlaceSchema, type InspectionPlace } from './quality-request';
 
 export {
