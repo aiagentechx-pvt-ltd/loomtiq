@@ -15,13 +15,13 @@ async function refusalForStopNotHeld(
   return new GateRefusal(refusal, 'gateStopId', gateStopId);
 }
 
-/** Decides a held stop, or refuses. Gives the stop's own instant and the audit row of the decision. */
+/** Decides a held stop, or refuses. Gives the instants of the stop and the audit row of the decision. */
 export async function decideStopOrRefuse(
   tx: AppDatabase,
   decision: StopDecision,
-): Promise<{ stoppedAt: Date; auditRow: AuditedRow }> {
+): Promise<{ stoppedAt: Date; decidedAt: Date; auditRow: AuditedRow }> {
   const decided = await decideStop(tx, decision);
-  if (!decided) {
+  if (!decided?.decidedAt) {
     throw await refusalForStopNotHeld(tx, decision);
   }
   const given = [
@@ -30,6 +30,7 @@ export async function decideStopOrRefuse(
   ].filter((field) => field.after !== null);
   return {
     stoppedAt: decided.stoppedAt,
+    decidedAt: decided.decidedAt,
     auditRow: {
       entity: 'gate_stop',
       entityId: decision.gateStopId,
@@ -37,7 +38,7 @@ export async function decideStopOrRefuse(
       branchId: decision.branchId,
       fields: [
         { field: 'status', before: 'held', after: decision.status },
-        { field: 'decided_at', before: null, after: decision.stamp.at.toISOString() },
+        { field: 'decided_at', before: null, after: decided.decidedAt.toISOString() },
         ...given,
       ],
     },

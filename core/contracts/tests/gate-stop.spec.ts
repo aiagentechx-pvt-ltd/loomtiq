@@ -109,4 +109,19 @@ describe('gate stop contract', () => {
       'gate_stop_edit_required',
     ]);
   });
+
+  it('#1993 refuses a note about letting a vehicle in without the stop, naming the note', () => {
+    const gateIn = {
+      commandId: '0199b2a0-7c31-7abc-8def-000000000001',
+      businessDate: '2026-12-07',
+      vehicleRef: 'TRK-4471',
+      driverName: 'Ravi',
+      expectedReceiptIds: ['0199b2a0-7c31-7abc-8def-000000000010'],
+      letInNote: 'The papers came by courier',
+    };
+
+    expect(recordGateInSchema.safeParse(gateIn).error?.issues[0]?.path).toEqual(['letInNote']);
+    const gateStopId = '0199b2a0-7c31-7abc-8def-0000000000e1';
+    expect(recordGateInSchema.safeParse({ ...gateIn, gateStopId }).success).toBe(true);
+  });
 });

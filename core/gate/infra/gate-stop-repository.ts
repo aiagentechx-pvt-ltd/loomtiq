@@ -88,12 +88,13 @@ export interface StopDecision {
 
 /**
  * Decides a held stop of this branch and frees its expected receipts for a new stop. The state is
- * the guard: a stop that was decided already is left alone, and undefined is returned.
+ * the guard: a stop that was decided already is left alone, and undefined is returned. A decision is
+ * never earlier than its stop, also when another server with a slower clock records it.
  */
 export async function decideStop(
   tx: AppDatabase,
   decision: StopDecision,
-): Promise<{ stoppedAt: Date } | undefined> {
+): Promise<{ stoppedAt: Date; decidedAt: Date | null } | undefined> {
   const stamp = stampUpdate(decision.stamp);
   const [decided] = await tx
     .update(gateStop)
@@ -103,7 +104,7 @@ export async function decideStop(
       status: decision.status,
       decidedById: decision.decidedBy.id,
       decidedByName: decision.decidedBy.name,
-      decidedAt: decision.stamp.at,
+      decidedAt: sql`greatest(${gateStop.stoppedAt}, ${decision.stamp.at.toISOString()}::timestamptz)`,
       decisionReasonCode: decision.reasonCode,
       decisionNote: decision.note,
     })
@@ -114,7 +115,7 @@ export async function decideStop(
         eq(gateStop.status, 'held'),
       ),
     )
-    .returning({ stoppedAt: gateStop.stoppedAt });
+    .returning({ stoppedAt: gateStop.stoppedAt, decidedAt: gateStop.decidedAt });
   if (decided) {
     await tx
       .update(gateStopExpectedReceipt)
