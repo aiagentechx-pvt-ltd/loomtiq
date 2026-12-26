@@ -16,7 +16,8 @@ import {
   type SupplierWaitingTermsRecord,
 } from '../infra/supplier-waiting-terms-repository';
 import { invalid } from './errors';
-import type { GateArrival } from './ports';
+import { heldStopOf } from './gate-stop-summary';
+import type { GateArrival, PurchasingPorts } from './ports';
 import { parseQuery, readInScope, type PurchasingReadCaller } from './read-support';
 
 interface Party {
@@ -48,9 +49,11 @@ interface StatusFacts {
   readonly firstStartAt: Date | null;
   readonly everyReceiptConfirmed: boolean;
   readonly now: Date;
+  readonly stopReasonLabels: PurchasingPorts['gateStopReasonLabels'];
 }
 
-function statusOf(facts: StatusFacts) {
+/** Time held at the gate is shown beside the waiting and never counted in it. */
+export function waitingStatusOf(facts: StatusFacts) {
   const { visit, terms, firstStartAt, now } = facts;
   const seconds = waitingSeconds(visit.gateInAt, firstStartAt ?? now);
   const charge = terms ? waitingCharge(seconds, terms) : null;
@@ -65,6 +68,7 @@ function statusOf(facts: StatusFacts) {
     waitingSeconds: seconds,
     chargeableMinutes: charge?.chargeableMinutes ?? 0,
     amount: charge?.amount ?? null,
+    heldStop: heldStopOf(visit, facts.stopReasonLabels),
   };
 }
 
@@ -104,13 +108,14 @@ export async function readWaitingStatus(
       if (!party || !visit) {
         return [];
       }
-      return statusOf({
+      return waitingStatusOf({
         expectedReceiptId,
         visit,
         terms: terms.get(termsKey(party)) ?? null,
         firstStartAt: earliestStart(visit, starts),
         everyReceiptConfirmed: visit.expectedReceiptIds.every((id) => confirmed.has(id)),
         now,
+        stopReasonLabels: caller.ports.gateStopReasonLabels,
       });
     });
     return waitingStatusPageSchema.parse({ rows });
