@@ -18,6 +18,11 @@
   "pack.paints.handlingUnitType.pallet": "Pallet",
   "pack.paints.placeZone.general": "General stock",
   "pack.paints.placeZone.quarantine": "Quarantine",
+  "pack.paints.stockAge.band_1": "0–30 days",
+  "pack.paints.stockAge.band_2": "31–90 days",
+  "pack.paints.stockAge.band_3": "91–180 days",
+  "pack.paints.stockAge.band_4": "181–365 days",
+  "pack.paints.stockAge.band_5": "Over 365 days",
   "pack.paints.severityClass.minor": "Minor",
   "pack.paints.severityHint.minor": "Visible, does not affect use",
   "pack.paints.severityClass.major": "Major",
@@ -35,5 +40,9 @@
   "pack.paints.label.reprintReason.label_damaged": "Label is damaged",
   "pack.paints.label.reprintReason.label_unreadable": "Label cannot be read",
   "pack.paints.label.reprintReason.wrong_label": "Wrong label was printed",
-  "pack.paints.label.reprintReason.wrong_dates": "Wrong dates were printed"
+  "pack.paints.label.reprintReason.wrong_dates": "Wrong dates were printed",
+  "pack.paints.packageIssueReason.damaged": "Damaged",
+  "pack.paints.packageIssueReason.leaking": "Leaking",
+  "pack.paints.packageIssueReason.unlabelled": "No label",
+  "pack.paints.packageIssueReason.dented": "Dented"
 }

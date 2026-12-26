@@ -136,6 +136,7 @@ describe('handling unit commands', () => {
       handlingUnitPaths.issueToProduction,
       handlingUnitPaths.returnFromProduction,
       handlingUnitPaths.shipUnits,
+      handlingUnitPaths.changeStatus,
     ];
 
     for (const path of handlingMovementPaths) {
@@ -155,6 +156,7 @@ describe('handling unit commands', () => {
       handlingUnitPaths.issueToProduction,
       handlingUnitPaths.returnFromProduction,
       handlingUnitPaths.shipUnits,
+      handlingUnitPaths.changeStatus,
       handlingUnitPaths.parent,
       ...Object.values(trackingCommandPaths),
     ]);

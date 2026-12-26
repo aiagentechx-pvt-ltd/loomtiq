@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createGateSample, MemoryGateApi } from '@loomtiq/gate/ui';
 import {
@@ -63,7 +64,9 @@ function renderPage() {
   gateApi.current ??= new MemoryGateApi();
   render(
     <UiKitProvider timeZone="UTC">
-      <GatePage />
+      <MemoryRouter>
+        <GatePage />
+      </MemoryRouter>
     </UiKitProvider>,
   );
   return api;
@@ -224,7 +227,9 @@ describe('gate page', () => {
       purchasingApi.current = purchasing;
       render(
         <UiKitProvider timeZone="UTC">
-          <GatePage />
+          <MemoryRouter>
+            <GatePage />
+          </MemoryRouter>
         </UiKitProvider>,
       );
       fireEvent.click(

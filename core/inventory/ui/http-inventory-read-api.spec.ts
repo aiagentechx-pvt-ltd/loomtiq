@@ -9,6 +9,7 @@ import {
   type PickOrder,
   type PlaceRack,
   type PutAwayQueuePage,
+  type ScanResult,
   type StockLine,
   type StockPage,
   type StockStateLabels,
@@ -329,6 +330,31 @@ describe('http inventory read api', () => {
     expect(fetchImpl.mock.calls.map((call) => call[0])).toEqual([
       inventoryReadPaths.placeRack.replace('{locationId}', sampleId),
     ]);
+  });
+
+  it('#1767 TC1 looks a scanned code up as sent', async () => {
+    const found: ScanResult = {
+      scanned: 'HU 1/2',
+      gs1Elements: null,
+      references: [
+        { kind: 'handling_unit', handlingUnitId: sampleId, code: 'HU 1/2', typeKey: 'pallet' },
+      ],
+    };
+    const fetchImpl = vi.fn<typeof fetch>();
+    fetchImpl.mockResolvedValueOnce(reply(envelope(found)));
+
+    expect(await httpInventoryReadApi(fetchImpl).scan('HU 1/2')).toEqual(found);
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(`${inventoryReadPaths.scan}?scanned=HU+1%2F2`);
+  });
+
+  it('#1767 TC3 a label that cannot be read gives null, and any other failure throws', async () => {
+    const fetchImpl = vi.fn<typeof fetch>();
+    fetchImpl.mockResolvedValueOnce(reply({}, 400));
+    fetchImpl.mockResolvedValueOnce(reply({}, 500));
+    const api = httpInventoryReadApi(fetchImpl);
+
+    expect(await api.scan('(01)123')).toBeNull();
+    await expect(api.scan('HU 1/2')).rejects.toThrow('The code could not be looked up.');
   });
 
   it('#777 TC4 a failed rack read and a reply of the wrong shape both throw', async () => {
