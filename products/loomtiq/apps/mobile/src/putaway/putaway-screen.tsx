@@ -65,7 +65,7 @@ export function PutawayScreen({ back, connection, device }: ScreenProps) {
   const [lastPutAway, setLastPutAway] = useState<LastPutAway>();
   const unanswered = useRef<UnansweredSends>(new Map());
   const { load, round, reread, restart } = useQueue();
-  const businessDate = useBusinessDate(round);
+  const { businessDate, readDateNow } = useBusinessDate(round);
   useWhenConnectionReturns(connection, reread);
   useEffect(() => {
     if (load.kind === 'ready') forgetGoneUnits(unanswered.current, splitQueue(load.rows).units);
@@ -93,6 +93,7 @@ export function PutawayScreen({ back, connection, device }: ScreenProps) {
       looseLines={looseLines}
       lastPutAway={lastPutAway}
       businessDate={businessDate}
+      readDateNow={readDateNow}
       unanswered={unanswered.current}
       onPutAway={(unit) => {
         setLastPutAway(unit);

@@ -1,4 +1,4 @@
-import { Button, ConfirmDialog, InlineAlert, TextField } from '@loomtiq/ui/form';
+import { Button, ConfirmDialog, DisabledReason, InlineAlert, TextField } from '@loomtiq/ui/form';
 import { useBranchClock, useMessages } from '@loomtiq/ui/shell';
 import { savedStampOf } from './receiving-header-facts';
 import type { ReceivingSession } from './receiving-session';
@@ -60,6 +60,8 @@ export function ReceivingActionError({ session }: { session: ReceivingSession })
 export function ReceivingHeaderActions(props: {
   session: ReceivingSession;
   startedAt: string | null;
+  /** A package was flagged and the result is not known: after a confirm it could not be sent again. */
+  hasHeldFlag: boolean;
 }) {
   const t = useMessages();
   const { session } = props;
@@ -77,13 +79,19 @@ export function ReceivingHeaderActions(props: {
       >
         {t('purchasing.receiving.discard')}
       </Button>
-      <Button
-        primary
-        onClick={() => void session.openReview()}
-        disabled={session.busy || confirmed}
-      >
-        {t('purchasing.receiving.reviewAndConfirm')}
-      </Button>
+      {props.hasHeldFlag ? (
+        <DisabledReason reason={t('purchasing.packageIssue.heldBeforeReview')}>
+          {t('purchasing.receiving.reviewAndConfirm')}
+        </DisabledReason>
+      ) : (
+        <Button
+          primary
+          onClick={() => void session.openReview()}
+          disabled={session.busy || confirmed}
+        >
+          {t('purchasing.receiving.reviewAndConfirm')}
+        </Button>
+      )}
       <DiscardDraftDialog session={session} />
     </div>
   );

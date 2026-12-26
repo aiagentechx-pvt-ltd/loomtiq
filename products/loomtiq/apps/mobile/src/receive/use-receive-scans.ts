@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import type { ReceivedPackages, ReceivedUnits } from '@loomtiq/contracts';
 import type { Reachability } from '@loomtiq/mobile-kit';
-import type { BusinessDateLoad } from '../putaway/putaway-queue';
+import type { BusinessDateLoad, ReadDateNow } from '../putaway/putaway-queue';
 import { palletTypeChoices, recordingOffReason, sameLabel, unitsOnPallet } from './receive-pallets';
 import type { PackageTypesLoad } from './receive-read';
 import { usePalletInHand } from './use-pallet-in-hand';
@@ -19,6 +19,7 @@ interface ScanInput {
   typeLabels: ReadonlyMap<string, string>;
   units: ReceivedUnits | undefined;
   businessDate: BusinessDateLoad;
+  readDateNow: ReadDateNow;
   connection: Reachability;
   unanswered: UnansweredScans;
   /** The receipt, its units and its pallets are to be read again: the server answered. */

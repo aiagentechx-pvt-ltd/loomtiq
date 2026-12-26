@@ -1,0 +1,16 @@
+{
+  "reasons": [
+    {
+      "code": "adjust_after_failed_test",
+      "messageKey": "pack.paints.extraLineReason.adjust_after_failed_test"
+    },
+    {
+      "code": "rework",
+      "messageKey": "pack.paints.extraLineReason.rework"
+    },
+    {
+      "code": "shortfall",
+      "messageKey": "pack.paints.extraLineReason.shortfall"
+    }
+  ]
+}
