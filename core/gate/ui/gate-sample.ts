@@ -1,4 +1,10 @@
-import type { GatePassSheet, GateVisit, WaitingStatus } from '@loomtiq/contracts';
+import type {
+  GatePassSheet,
+  GateStop,
+  GateStopReason,
+  GateVisit,
+  WaitingStatus,
+} from '@loomtiq/contracts';
 
 function sampleId(kind: number, index: number): string {
   return `0199b2a0-7c31-7abc-8def-${String(kind).padStart(2, '0')}${String(index).padStart(10, '0')}`;
@@ -11,6 +17,7 @@ export const gateSampleIds = {
   guard: sampleId(22, 1),
   gatePass: sampleId(23, 1),
   supplier: sampleId(24, 1),
+  stop: sampleId(25, 1),
 } as const;
 
 export const gateSamplePeople = {
@@ -21,6 +28,40 @@ export const gateSamplePeople = {
 export const gateSamplePassCode = 'gp-0199b2a0-7c31-4abc-8def-000000000001';
 
 const bdt = (amount: string) => ({ amount, currency: 'BDT' });
+
+/** What the edition lists, one of them with a note the guard must write. */
+export const gateSampleStopReasons: readonly GateStopReason[] = [
+  { code: 'papers_missing', label: 'Papers missing', noteRequired: false },
+  { code: 'other', label: 'Other', noteRequired: true },
+];
+
+/** The expected receipt of the sample held vehicle. */
+export const heldReceiptChoice = {
+  expectedReceiptId: gateSampleIds.expectedReceiptOther,
+  expectedReceiptNumber: 'ER-7702',
+  supplier: { code: 'SUP-002', name: 'Second Supplier' },
+} as const;
+
+/** A vehicle held for its papers, 42 minutes before the instant it was read. */
+export function createHeldStopSample(): GateStop {
+  return {
+    id: gateSampleIds.stop,
+    status: 'held',
+    vehicleRef: 'TRK-5120',
+    driverName: 'Imran S',
+    expectedReceipts: [
+      { id: heldReceiptChoice.expectedReceiptId, number: heldReceiptChoice.expectedReceiptNumber },
+    ],
+    reasonCode: 'papers_missing',
+    note: null,
+    photoFileIds: [],
+    stoppedBy: gateSamplePeople.guard,
+    stoppedAt: '2026-12-01T07:18:00.000Z',
+    decision: null,
+    heldSeconds: 2520,
+    asOf: '2026-12-01T08:00:00.000Z',
+  };
+}
 
 /** One on-site visit and a matching waiting status for the sample receipt. */
 export function createGateSample(): {
@@ -45,6 +86,7 @@ export function createGateSample(): {
     gateOutAt: null,
     recordedBy: gateSamplePeople.guard,
     expectedReceipts: [{ id: choice.expectedReceiptId, number: choice.expectedReceiptNumber }],
+    stop: null,
   };
   const waitingStatus: WaitingStatus = {
     expectedReceiptId: choice.expectedReceiptId,
@@ -57,6 +99,7 @@ export function createGateSample(): {
     waitingSeconds: 3600,
     chargeableMinutes: 30,
     amount: bdt('300.00'),
+    heldStop: null,
   };
   return { visit, waitingStatus, choice };
 }

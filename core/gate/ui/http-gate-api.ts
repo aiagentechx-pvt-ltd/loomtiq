@@ -1,23 +1,32 @@
 import {
   gateReadPaths,
+  gateStopReadPaths,
+  gateStopReasonSchema,
+  gateStopResultSchema,
+  gateStopSchema,
+  gateStopsSchema,
   gateVisitResultSchema,
   gateVisitSchema,
   onSiteVisitsSchema,
-  type OnSiteVisitsQuery,
+  type GateStopsQuery,
   type RecordGateInInput,
   type RecordGateOutInput,
 } from '@loomtiq/contracts';
+import { z } from 'zod';
 import { readCommandRefusal, readWriteSuccessData, withPathId } from '@loomtiq/write/envelope';
-import type { GateApi, GateWriteResult } from './gate-api';
+import type { GateApi, GateStopWriteResult, GateWriteResult } from './gate-api';
 
 /** Paths the controller serves. Kept here so the merged GATE-T00 contract is not edited. */
 const gateCommandPaths = {
   recordGateIn: '/v1/gate/visits',
   recordGateOut: '/v1/gate/visits/{gateVisitId}/gate-out',
+  holdVehicle: '/v1/gate/stops',
+  turnVehicleAway: '/v1/gate/stops/turn-away',
+  turnHeldVehicleAway: '/v1/gate/stops/{gateStopId}/turn-away',
 } as const;
 
-/** The `?pageSize=…&pageToken=…` part of the on-site read; empty when the query has neither. */
-function queryString(query: OnSiteVisitsQuery = {}): string {
+/** The `?pageSize=…&pageToken=…&status=…` part of a paged read; empty when the query has none. */
+function queryString(query: GateStopsQuery = {}): string {
   const params = new URLSearchParams();
   if (query.pageSize !== undefined) {
     params.set('pageSize', String(query.pageSize));
@@ -25,18 +34,75 @@ function queryString(query: OnSiteVisitsQuery = {}): string {
   if (query.pageToken !== undefined) {
     params.set('pageToken', query.pageToken);
   }
+  if (query.status !== undefined) {
+    params.set('status', query.status);
+  }
   const text = params.toString();
   return text === '' ? '' : `?${text}`;
 }
 
 type Send = (path: string, init?: RequestInit) => Promise<Response>;
 
-async function postCommand(send: Send, path: string, command: unknown): Promise<GateWriteResult> {
+type CommandAnswer = { ok: true; body: unknown } | Extract<GateWriteResult, { ok: false }>;
+
+async function postCommand(send: Send, path: string, command: unknown): Promise<CommandAnswer> {
   const response = await send(path, { method: 'POST', body: JSON.stringify(command) });
   if (!response.ok) {
     return { ok: false, failure: await readCommandRefusal(response) };
   }
-  return { ok: true, visit: gateVisitResultSchema.parse(await readWriteSuccessData(response)) };
+  return { ok: true, body: await readWriteSuccessData(response) };
+}
+
+async function postVisit(send: Send, path: string, command: unknown): Promise<GateWriteResult> {
+  const answer = await postCommand(send, path, command);
+  return answer.ok ? { ok: true, visit: gateVisitResultSchema.parse(answer.body) } : answer;
+}
+
+async function postStop(send: Send, path: string, command: unknown): Promise<GateStopWriteResult> {
+  const answer = await postCommand(send, path, command);
+  return answer.ok ? { ok: true, stop: gateStopResultSchema.parse(answer.body) } : answer;
+}
+
+type StopCalls = Pick<
+  GateApi,
+  'stops' | 'stop' | 'stopReasons' | 'holdVehicle' | 'turnVehicleAway' | 'turnHeldVehicleAway'
+>;
+
+function stopCalls(send: Send): StopCalls {
+  return {
+    async stops(query) {
+      const response = await send(`${gateStopReadPaths.stops}${queryString(query)}`);
+      if (!response.ok) {
+        throw new Error('The vehicles held at the gate could not be loaded.');
+      }
+      return gateStopsSchema.parse(await readWriteSuccessData(response));
+    },
+    async stop(gateStopId) {
+      const response = await send(withPathId(gateStopReadPaths.stop, '{gateStopId}', gateStopId));
+      if (response.status === 404) {
+        return null;
+      }
+      if (!response.ok) {
+        throw new Error('The gate stop could not be loaded.');
+      }
+      return gateStopSchema.parse(await readWriteSuccessData(response));
+    },
+    async stopReasons() {
+      const response = await send(gateStopReadPaths.reasons);
+      if (!response.ok) {
+        throw new Error('The stop reasons could not be loaded.');
+      }
+      return z.array(gateStopReasonSchema).parse(await readWriteSuccessData(response));
+    },
+    holdVehicle: (command) => postStop(send, gateCommandPaths.holdVehicle, command),
+    turnVehicleAway: (command) => postStop(send, gateCommandPaths.turnVehicleAway, command),
+    turnHeldVehicleAway: (command) =>
+      postStop(
+        send,
+        withPathId(gateCommandPaths.turnHeldVehicleAway, '{gateStopId}', command.gateStopId),
+        command,
+      ),
+  };
 }
 
 /** Browser client for the gate routes. The shell proxies `/v1` to the api. */
@@ -67,12 +133,13 @@ export function httpGateApi(fetchImpl: typeof fetch = fetch): GateApi {
       return gateVisitSchema.parse(await readWriteSuccessData(response));
     },
     recordGateIn: (command: RecordGateInInput) =>
-      postCommand(send, gateCommandPaths.recordGateIn, command),
+      postVisit(send, gateCommandPaths.recordGateIn, command),
     recordGateOut: (command: RecordGateOutInput) =>
-      postCommand(
+      postVisit(
         send,
         withPathId(gateCommandPaths.recordGateOut, '{gateVisitId}', command.gateVisitId),
         command,
       ),
+    ...stopCalls(send),
   };
 }
