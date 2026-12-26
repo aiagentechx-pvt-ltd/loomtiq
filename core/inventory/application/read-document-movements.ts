@@ -1,14 +1,12 @@
-import { inventoryCommandLimits, type Quantity } from '@loomtiq/contracts';
+import type { Quantity } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import { parseDecimal, plainString } from '@loomtiq/decimal';
 import { virtualLocationTypes } from '../domain/location-type';
 import type { MovementLineEnd, MovementLineRow } from '../infra/movement-line-lookups';
 import { findLinesOfMovements, findMovementsOfDocument } from '../infra/movement-queries';
-import { refuse } from './line-support';
 import type { InventoryReadPorts } from './read-deps';
 import { quantityIn, unitCodesOf } from './read-quantities';
 
-const LINES_MAX = inventoryCommandLimits.linesMax;
 const virtualTypes = new Set<string>(virtualLocationTypes);
 
 /** What a line did to stock: made it, used it up, or neither (a move, a receipt, a shipment). */
@@ -21,10 +19,7 @@ export interface DocumentMovementLine {
   readonly effect: LineEffect;
   readonly item: { readonly id: string; readonly code: string; readonly name: string };
   readonly variant: { readonly id: string; readonly code: string; readonly label: string } | null;
-  /**
-   * The key that lost or gained the stock. A move between two places names the one it left, so the
-   * reversal of such a move names the other one.
-   */
+  /** The key that lost or gained the stock (`stockEndOf`). */
   readonly stockKeyId: string;
   readonly lotId: string | null;
   readonly quantity: Quantity;
@@ -52,11 +47,19 @@ function effectOf({ fromEnd, toEnd }: MovementLineRow): LineEffect {
   return placeTypes.includes('consumption') ? 'consumed' : 'other';
 }
 
+/**
+ * The end that lost or gained the stock. A move between two places names the one it left, so the
+ * reversal of such a move names the other one.
+ */
+export function stockEndOf({ fromEnd, toEnd }: MovementLineRow): MovementLineEnd {
+  return isVirtual(fromEnd) ? toEnd : fromEnd;
+}
+
 function documentLineOf(
   line: MovementLineRow,
   codes: ReadonlyMap<string, string>,
 ): DocumentMovementLine {
-  const stockEnd = isVirtual(line.fromEnd) ? line.toEnd : line.fromEnd;
+  const stockEnd = stockEndOf(line);
   return {
     lineId: line.lineId,
     lineNumber: line.lineNumber,
@@ -70,39 +73,39 @@ function documentLineOf(
   };
 }
 
+export function linesByMovement(lines: readonly MovementLineRow[]): Map<string, MovementLineRow[]> {
+  const byMovement = new Map<string, MovementLineRow[]>();
+  for (const line of lines) {
+    const linesOfMovement = byMovement.get(line.movementId) ?? [];
+    linesOfMovement.push(line);
+    byMovement.set(line.movementId, linesOfMovement);
+  }
+  return byMovement;
+}
+
 /**
  * Every movement posted against a document, oldest first, for the module that owns the document
  * (ADR-0039 D6), in that module's transaction. It sees the caller's branches only, as every read
- * does. A total must never miss a line, so a document with too many lines is refused, not cut short.
+ * does. A total must never miss a line, so all of them are read, however many there are.
  */
 export async function readDocumentMovements(
   tx: AppDatabase,
   ports: Pick<InventoryReadPorts, 'unitCodes'>,
   document: { readonly type: string; readonly id: string },
 ): Promise<DocumentMovement[]> {
-  // Every movement has a line, so a list of movements cut short always fails the check on lines.
-  const headers = await findMovementsOfDocument(tx, document, LINES_MAX + 1);
+  const headers = await findMovementsOfDocument(tx, document);
   const lines = await findLinesOfMovements(
     tx,
     headers.map((header) => header.movementId),
-    LINES_MAX + 1,
   );
-  if (lines.length > LINES_MAX) {
-    refuse(
-      'sourceDocument',
-      `The document has more than ${LINES_MAX} movement lines, too many to read at once.`,
-      `${document.type} ${document.id}`,
-    );
-  }
   const codes = await unitCodesOf(tx, ports, lines);
+  const byMovement = linesByMovement(lines);
   return headers.map((header) => ({
     movementId: header.movementId,
     movementType: header.movementType,
     postedAt: header.postedAt.toISOString(),
     businessDate: header.businessDate,
     reversalOf: header.reversalOf,
-    lines: lines
-      .filter((line) => line.movementId === header.movementId)
-      .map((line) => documentLineOf(line, codes)),
+    lines: (byMovement.get(header.movementId) ?? []).map((line) => documentLineOf(line, codes)),
   }));
 }

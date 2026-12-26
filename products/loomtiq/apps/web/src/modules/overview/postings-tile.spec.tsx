@@ -1,9 +1,9 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { IntegrationBacklog } from '@loomtiq/contracts';
 import { MemoryIntegrationApi } from '@loomtiq/integration/ui';
 import { UiKitProvider } from '@loomtiq/ui/shell';
-import { TellPageProvider, type TellPage } from './exported-figures';
+import { TellPageProvider, useFiguresOnPage, type TellPage } from './exported-figures';
 import { PostingsTile } from './postings-tile';
 
 /** A branch with a connection, and the backlog the server counts there. */
@@ -120,6 +120,31 @@ describe('the postings tile', () => {
     await waitFor(() => {
       expect(tellPage).toHaveBeenLastCalledWith('postings', undefined);
     });
+  });
+
+  it('#1756 TC1 tells the export of a loaded count once, not on every render of the page', async () => {
+    const { api, branchId } = await connectedBranch({ pending: 2 });
+    let pageRenders = 0;
+    function Page() {
+      pageRenders += 1;
+      const { tellPage } = useFiguresOnPage();
+      return (
+        <TellPageProvider tellPage={tellPage}>
+          <PostingsTile api={api} branchId={branchId} onOpenPath={vi.fn()} />
+        </TellPageProvider>
+      );
+    }
+    render(
+      <UiKitProvider timeZone="UTC">
+        <Page />
+      </UiKitProvider>,
+    );
+    await screen.findByText(loadedStatus);
+    const rendersWhenLoaded = pageRenders;
+
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+
+    expect(pageRenders - rendersWhenLoaded).toBeLessThanOrEqual(1);
   });
 
   it('#1283 TC4 opens the connection of the branch', async () => {
