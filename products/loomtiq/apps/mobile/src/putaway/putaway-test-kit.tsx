@@ -159,7 +159,7 @@ export interface Server {
   scans?: Record<string, () => Promise<Response>>;
 }
 
-function contextOf(businessDate: string | null) {
+export function contextOf(businessDate: string | null) {
   return {
     company: null,
     division: null,
@@ -251,6 +251,8 @@ export async function renderPutaway(connection: Reachability = 'online') {
   return {
     setConnection: (next: Reachability) => view.rerender(tree(next)),
     unmount: () => view.unmount(),
+    /** The screen goes, as with Back. The app and its sign-in stay. */
+    back: () => view.rerender(inFieldApp(<></>)),
   };
 }
 

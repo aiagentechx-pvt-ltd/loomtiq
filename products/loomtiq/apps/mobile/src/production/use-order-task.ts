@@ -4,6 +4,7 @@ import type { MessageKey } from '@loomtiq/i18n';
 import type { FieldApi, Reachability } from '@loomtiq/mobile-kit';
 import { useFieldApi } from '../api/field-api-context';
 import { wordsNotice, type Notice } from '../commands/send-failure';
+import type { ReadDateNow } from '../putaway/putaway-queue';
 import { readOrder } from './order-reads';
 import { useKeptSend, type KeptSend, type Prepared, type SendTarget } from './use-kept-send';
 import { useScans, type ScanOutcome } from './use-scans';
@@ -115,9 +116,12 @@ export function useOrderTask<Work extends OrderWork, Command, Result>(
       setNotice(undefined);
       setWork(task.nothingScanned);
     },
-    confirm: (prepare: () => Prepared<Command, Work>) => {
+    confirm: (
+      readDateNow: ReadDateNow,
+      prepare: (businessDate: string) => Prepared<Command, Work>,
+    ) => {
       sends.current += 1;
-      return send(prepare);
+      return send(readDateNow, prepare);
     },
   };
 }
