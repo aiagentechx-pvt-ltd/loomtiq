@@ -6,10 +6,10 @@ import { addDecimal } from '@loomtiq/decimal';
 import {
   changeStatusCommand,
   readShortStock,
-  readStock,
   readStockKeyLocationType,
   readStockKeyPlaces,
   readUncoveredStock,
+  setInspectionRequiredCommand,
 } from '@loomtiq/inventory';
 import {
   createInspectionRequestCommand,
@@ -18,6 +18,7 @@ import {
   INSPECTION_REQUEST_NUMBER_TYPE,
   inspectionRequest,
   permissions as qualityPermissions,
+  readStockKeysInOpenRequest,
   type QualityPorts,
 } from '@loomtiq/quality';
 import type { LotOfOutput } from '../../application/ports';
@@ -25,9 +26,8 @@ import type { ProductionPorts } from '../../index';
 import {
   createPlace,
   inventoryPorts,
-  inventoryReader,
-  readPorts,
   runAsPlanner,
+  runInInventory,
   seedSeries,
   TODAY,
   wiredToInventory,
@@ -38,8 +38,6 @@ import { home } from './recipe-fixture';
 
 catalogue.register(qualityPermissions);
 export const REQUEST_KEY = 'quality.request.save';
-/** The reason of stock that waits for quality. Stock on hold for another reason is not its concern. */
-const AWAITING_INSPECTION = 'awaiting_qc';
 const QUALITY_KEYS = qualityPermissions.map(permissionKey);
 
 /** The stock keys of the requests that quality has not decided. Several requests can name one key, one after the other. */
@@ -68,6 +66,9 @@ async function keysUnderInspection(
 export async function wiredToQuality(toInspect: readonly string[]) {
   const wired = await wiredToInventory();
   await seedSeries(INSPECTION_REQUEST_NUMBER_TYPE, 'INSP');
+  for (const itemId of toInspect) {
+    await runInInventory(setInspectionRequiredCommand, { itemId, inspectionRequired: true });
+  }
   const storeId = await createPlace('storage', 'STORE-1');
   const qualityId = await createPlace('quality', 'QUALITY-1');
   const otherQualityId = await createPlace('quality', 'QUALITY-2');
@@ -98,31 +99,13 @@ export async function wiredToQuality(toInspect: readonly string[]) {
         });
       return new Map([...known, ...others]);
     },
-    itemsToInspect: async (_tx, ids) => new Set(ids.filter((id) => toInspect.includes(id))),
-    uninspectedStockOfLots: async (tx, { lots }) => {
-      asked.push(lots);
+    uninspectedStockOfLots: async (tx, wanted) => {
+      asked.push(wanted.lots);
       const covered = await keysUnderInspection(tx, opened);
-      const { rows } = await readStock(inventoryReader(), readPorts, {});
-      const waiting = rows.filter(
-        ({ statusReason, stockKeyId }) =>
-          statusReason === AWAITING_INSPECTION && !covered.has(stockKeyId),
-      );
-      return lots.flatMap((lot) =>
-        waiting
-          .filter(
-            ({ item, variant, lot: found }) =>
-              item.id === lot.itemId &&
-              (variant?.id ?? null) === lot.variantId &&
-              found?.code === lot.lotCode,
-          )
-          .map(({ stockKeyId, handlingUnit, onHand }) => ({
-            ...lot,
-            stockKeyId,
-            handlingUnitCode: handlingUnit?.code ?? null,
-            onHand,
-          })),
-      );
+      const waiting = await wired.ports.stockAwaitingInspection(tx, wanted);
+      return waiting.filter(({ stockKeyId }) => !covered.has(stockKeyId));
     },
+    stockKeysUnderInspection: readStockKeysInOpenRequest,
     createInspectionRequest: ({ executeNested, branchId, companyId, command }) => {
       opened.push(command);
       return executeNested(
@@ -143,7 +126,10 @@ export async function inspectionRequests() {
 }
 
 /** Quality decides about the stock of a request that nobody inspected yet. */
-export async function decide(requestId: string, action: 'adjust' | 'release'): Promise<void> {
+export async function decide(
+  requestId: string,
+  action: 'adjust' | 'reject' | 'release',
+): Promise<void> {
   const branchId = branchOf(home());
   const companyId = await asPlanner((tx) => inventoryPorts.companyOfBranch(tx, branchId));
   const command = decideDispositionCommand({
@@ -162,7 +148,8 @@ export async function decide(requestId: string, action: 'adjust' | 'release'): P
         readShortStock(tx, { branchId, ports: inventoryPorts }, moved),
     },
   });
-  const body = { commandId: uuidv7(), requestId, expectedRequestVersion: 1, action };
+  const reason = action === 'reject' ? 'Wrong label' : undefined;
+  const body = { commandId: uuidv7(), requestId, expectedRequestVersion: 1, action, reason };
   await runAsPlanner(command, body, QUALITY_KEYS);
 }
 

@@ -16,8 +16,9 @@ import { dispenseCommand } from '../application/dispense';
 import { finishLineCommand } from '../application/finish-line';
 import { returnLeftoverCommand } from '../application/return-leftover';
 import { reportOutputCommand } from '../application/report-output';
+import { reverseOrderPostingCommand } from '../application/reverse-order-posting';
 import { requirePort } from '../application/refusal';
-import { dispensingApprove, dispensingSave, outputSave } from '../domain/permissions';
+import { dispensingApprove, dispensingSave, orderEdit, outputSave } from '../domain/permissions';
 import { writeCallerOf, type ProductionDeps } from './deps';
 import { activeBranchOf, type ProductionRequest } from './request';
 import { PRODUCTION_DEPS } from './tokens';
@@ -90,6 +91,16 @@ export class FloorController {
     const branchId = activeBranchOf(request);
     const today = await requirePort(ports.businessDateOf, 'businessDateOf')(branchId);
     const command = reportOutputCommand({ branchId, today, ports });
+    return executeCommand(await writeCallerOf(this.deps, request), command, body);
+  }
+
+  /** Undoes one stock movement of the order with a second one. */
+  @Post('reverse-posting')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(orderEdit))
+  async reversePosting(@Req() request: ProductionRequest, @Body() body: unknown) {
+    const { ports } = this.deps;
+    const command = reverseOrderPostingCommand({ branchId: activeBranchOf(request), ports });
     return executeCommand(await writeCallerOf(this.deps, request), command, body);
   }
 }
