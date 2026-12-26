@@ -81,6 +81,27 @@ describe('dock doors of the memory gate api', () => {
     expect(rows[0]?.vehicleOnDoor?.vehicleRef).toBe('TRK-9001');
   });
 
+  it('#2023 refuses the same gate-in id with another door as idempotency_conflict', async () => {
+    const api = newApi();
+    const gateIn = gateInOn(dockDoor);
+    await api.recordGateIn(gateIn);
+
+    expect(await api.recordGateIn({ ...gateIn, dockDoorId: dockDoorOther })).toMatchObject(
+      refusedWith({ code: 'idempotency_conflict' }),
+    );
+  });
+
+  it('#2023 shows a renamed door by its new name on the visit', async () => {
+    const api = newApi();
+    await api.assignDockDoor(assign(visit, dockDoor));
+    await api.saveDockDoor(doorChange({ name: 'North dock' }));
+
+    expect((await api.visit(visit))?.dockDoor).toMatchObject({
+      code: 'DOCK-1',
+      name: 'North dock',
+    });
+  });
+
   it('#2023 TC6 keeps a door active while a vehicle is on it', async () => {
     const api = newApi();
     await api.assignDockDoor(assign(visit, dockDoor));

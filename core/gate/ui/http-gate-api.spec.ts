@@ -375,6 +375,8 @@ describe('http gate api', () => {
     expect(await api.saveDockDoor(doorSave)).toEqual({ ok: true, door: saved });
     expect(await api.saveDockDoor(doorSave)).toEqual({ ok: false, failure: conflict });
     expect(fetchImpl.mock.calls[0]?.[0]).toBe('/v1/gate/dock-doors');
+    expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('POST');
+    expect(JSON.parse(String(fetchImpl.mock.calls[0]?.[1]?.body))).toEqual(doorSave);
   });
 
   it('#2023 TC3 posts the door of a vehicle to its visit', async () => {
@@ -392,13 +394,18 @@ describe('http gate api', () => {
 
     expect(await httpGateApi(fetchImpl).assignDockDoor(doorAssign)).toEqual({ ok: true, assigned });
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(`/v1/gate/visits/${gateSampleIds.visit}/dock-door`);
+    expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('POST');
+    expect(JSON.parse(String(fetchImpl.mock.calls[0]?.[1]?.body))).toEqual(doorAssign);
   });
 
   it('#2023 TC4 throws when the server did not judge an assign, so it can be sent again', async () => {
-    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValueOnce(reply({}, 503));
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce(reply({}, 503));
+    const api = httpGateApi(fetchImpl);
 
-    await expect(httpGateApi(fetchImpl).assignDockDoor(doorAssign)).rejects.toBeInstanceOf(
-      CommandNotJudgedError,
-    );
+    await expect(api.assignDockDoor(doorAssign)).rejects.toThrow('Failed to fetch');
+    await expect(api.assignDockDoor(doorAssign)).rejects.toBeInstanceOf(CommandNotJudgedError);
   });
 });
