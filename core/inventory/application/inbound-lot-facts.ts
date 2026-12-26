@@ -2,6 +2,7 @@ import { trackingErrors, type LifeSpan, type LotInput } from '@loomtiq/contracts
 import { expiryOfNewLot, type LotInflow } from '../domain/lot-expiry';
 import type { LotToStore, StoredLot } from '../infra/lot-repository';
 import type { LifeRules } from '../infra/tracking-policy-repository';
+import type { ReadToday } from './branch-today';
 import { refuseWith } from './line-support';
 
 const STATED_LOT_FACTS = [
@@ -25,9 +26,6 @@ interface NamedLot {
   readonly itemId: string;
   readonly lot: LotInput;
 }
-
-/** Asks for the branch's date today. Each call is a statement, so ask only when a lot needs it. */
-export type ReadToday = () => Promise<string>;
 
 /** The lots of a posting as they are stored, by item and then by code. */
 export type StoredLots = ReadonlyMap<string, ReadonlyMap<string, StoredLot>>;
@@ -144,23 +142,21 @@ export async function refuseMadeAfterToday(
   },
 ): Promise<void> {
   const { stored, linesField, readToday } = posting;
-  const datedLots = lines.flatMap(({ itemId, lot }, index) => {
-    const manufactureDate = lot?.manufactureDate ?? null;
-    if (lot === undefined || manufactureDate === null) {
+  const newLotsWithMadeDate = lines.flatMap(({ itemId, lot }, index) => {
+    if (lot === undefined || lot.manufactureDate === null) {
       return [];
     }
-    if (!requireStored(stored, itemId, lot.code).made) {
+    const { code, manufactureDate } = lot;
+    if (!requireStored(stored, itemId, code).made) {
       return [];
     }
-    return [
-      { field: `${linesField}.${index}.lot.manufactureDate`, code: lot.code, manufactureDate },
-    ];
+    return [{ field: `${linesField}.${index}.lot.manufactureDate`, code, manufactureDate }];
   });
-  if (datedLots.length === 0) {
+  if (newLotsWithMadeDate.length === 0) {
     return;
   }
   const today = await readToday();
-  for (const { field, code, manufactureDate } of datedLots) {
+  for (const { field, code, manufactureDate } of newLotsWithMadeDate) {
     if (manufactureDate > today) {
       refuseWith(trackingErrors.manufactureDateAfterToday, field, `${code}, ${manufactureDate}`);
     }

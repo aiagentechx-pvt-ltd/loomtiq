@@ -1,11 +1,14 @@
 import type { CommandSession } from '@loomtiq/write';
 import type { InventoryPorts } from './ports';
 
-/** Asks for the branch's date in the posting's transaction. Each call is a statement. */
+/** Asks for the branch's date today. Each call is a statement, so ask only when a lot needs it. */
+export type ReadToday = () => Promise<string>;
+
+/** Asks in the posting's own transaction. */
 export function todayReaderOf(
   session: Pick<CommandSession<unknown>, 'tx'>,
   context: { readonly branchId: string; readonly ports: Pick<InventoryPorts, 'branchToday'> },
-): () => Promise<string> {
+): ReadToday {
   return () => context.ports.branchToday(session.tx, context.branchId);
 }
 

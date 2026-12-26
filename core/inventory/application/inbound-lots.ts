@@ -25,6 +25,7 @@ import {
   type LifeRules,
   type TrackingDimensions,
 } from '../infra/tracking-policy-repository';
+import type { ReadToday } from './branch-today';
 import {
   lotInflowOf,
   lotsNamedBy,
@@ -34,7 +35,6 @@ import {
   requireStored,
   shelfLifeOf,
   type InboundLotLine,
-  type ReadToday,
   type StoredLots,
 } from './inbound-lot-facts';
 import { refuseWith } from './line-support';
