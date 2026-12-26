@@ -20,8 +20,9 @@ describe('gate routes check their own action', () => {
     ['stops', 'gate.stop.view'],
     ['stop', 'gate.stop.view'],
     ['stopReasons', 'gate.stop.view'],
+    ['saveDockDoor', 'gate.dock-door.save'],
   ])(
-    'PICK-08 TC5 #1999 TC9 #2000 TC6 #2004 TC9 %s requires %s, a registered key',
+    'PICK-08 TC5 #1999 TC9 #2000 TC6 #2004 TC9 #2018 TC7 %s requires %s, a registered key',
     (method, key) => {
       expect(requiredKey(method)).toBe(key);
       expect(permissions.map(permissionKey)).toContain(key);

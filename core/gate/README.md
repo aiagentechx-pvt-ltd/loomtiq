@@ -24,7 +24,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | Door of a visit | The door a vehicle was given, and since when. A vehicle on site has at most one, and a door has at most one vehicle. A door that is taken back or left stays in the history (`gate_visit_door`).                                                                                                                                                                                                                                                                                                                                                                                                    |
 | Dock slot       | A booked window at a door for one or more expected receipts: a business date of the branch and two `HH:MM` times. Two booked slots of a door never overlap. No constraint holds that: each command that writes a slot takes the door's lock and reads the slots that overlap.                                                                                                                                                                                                                                                                                                                       |
 
-Permission keys: `gate.visit.view`, `gate.visit.save`, `gate.visit.edit`, `gate.stop.view`, `gate.stop.save` (hold a vehicle), `gate.stop.edit` (turn away or let in a held vehicle).
+Permission keys: `gate.visit.view`, `gate.visit.save`, `gate.visit.edit`, `gate.stop.view`, `gate.stop.save` (hold a vehicle), `gate.stop.edit` (turn away or let in a held vehicle), `gate.dock-door.view`, `gate.dock-door.save` (add, change or switch off a dock door).
 
 ## Commands
 
@@ -40,6 +40,8 @@ A gate-in with a `gateStopId` lets a held vehicle in (`letInNamedStop`). It need
 
 `turnHeldVehicleAwayCommand({ branchId, ports })` decides a held stop. The state is the guard: one update that only matches a held stop of this branch, so a second or racing decision is refused with `gate_stop_not_held`, and an unknown id or another branch's stop with `gate_stop_not_found`. The stop keeps the reason it was held for; the reason it is turned away for is the decision's. Its expected receipts can be held or gated in again.
 
+`saveDockDoorCommand({ branchId })` adds a dock door, or changes its code, name or status in place at the version read. A door is switched off and never deleted, and an inactive door keeps its code. The code index decides about a code in use (`dock_door_code_taken`), whatever its letter case. A change takes the door's lock first. Switching a door off is refused with `dock_door_in_use` while a vehicle is on it (`assertDoorNotInUse`).
+
 The reads (`readOnSiteVisits`, `readGateVisit`) run in the caller's scope. `readOnSiteVisits(caller, query)` gives one page (`pageSize` default 50, `pageToken`), newest gate-in first, with `nextPageToken` while another page exists. `total` is every visit on site in the caller's scope, counted by one query beside the page read, so it does not change with the page size. Both queries read `gate_visit_on_site_idx`, a partial index of the visits with no gate-out by branch and newest gate-in, so visits that have left do not slow them. Expected receipt numbers come from `GatePorts.lookupExpectedReceipts`, one call for the whole list.
 
 The reads of the stops: `readGateStops(caller, query)` gives one page of the stops of one `status` (held when none is named), newest first, with `total` of that status; `readGateStop` gives one of any status. `heldSeconds` counts whole seconds from the stop to its decision, or to `asOf` while it is held; the screen shows it and never counts it. The clock is `GateReadCaller.now`, the system clock when it is left out. An expected receipt the caller cannot see has the number null. `readStopReasons` gives the pack's reasons with the words of `GatePorts.stopReasonLabels`, or the code when there are none.
@@ -48,18 +50,19 @@ A visit that was let in from a stop carries it as `stop`: its reason code, its i
 
 ## Routes
 
-| Route                               | Key               |
-| ----------------------------------- | ----------------- |
-| `POST /v1/gate/visits`              | `gate.visit.save` |
-| `POST /v1/gate/visits/:id/gate-out` | `gate.visit.edit` |
-| `POST /v1/gate/stops`               | `gate.stop.save`  |
-| `POST /v1/gate/stops/turn-away`     | `gate.stop.edit`  |
-| `POST /v1/gate/stops/:id/turn-away` | `gate.stop.edit`  |
-| `GET /v1/gate/visits/on-site`       | `gate.visit.view` |
-| `GET /v1/gate/visits/:id`           | `gate.visit.view` |
-| `GET /v1/gate/stops`                | `gate.stop.view`  |
-| `GET /v1/gate/stops/:id`            | `gate.stop.view`  |
-| `GET /v1/gate/stop-reasons`         | `gate.stop.view`  |
+| Route                               | Key                   |
+| ----------------------------------- | --------------------- |
+| `POST /v1/gate/visits`              | `gate.visit.save`     |
+| `POST /v1/gate/visits/:id/gate-out` | `gate.visit.edit`     |
+| `POST /v1/gate/stops`               | `gate.stop.save`      |
+| `POST /v1/gate/stops/turn-away`     | `gate.stop.edit`      |
+| `POST /v1/gate/stops/:id/turn-away` | `gate.stop.edit`      |
+| `POST /v1/gate/dock-doors`          | `gate.dock-door.save` |
+| `GET /v1/gate/visits/on-site`       | `gate.visit.view`     |
+| `GET /v1/gate/visits/:id`           | `gate.visit.view`     |
+| `GET /v1/gate/stops`                | `gate.stop.view`      |
+| `GET /v1/gate/stops/:id`            | `gate.stop.view`      |
+| `GET /v1/gate/stop-reasons`         | `gate.stop.view`      |
 
 The commands refuse with AUTH-006 when no branch is active. The reads need none.
 
@@ -105,6 +108,8 @@ The Gate in / Gate out switch at the top right of the page chooses what the left
 | Turning away refused with `gate_stop_not_found`                             | The id is unknown, out of the caller's scope, or the stop is in another branch                                                                                                                                                                                                                                          |
 | Gate-in refused with `gate_stop_edit_required`                              | The gate-in lets a held vehicle in, and the person holds only `gate.visit.save`                                                                                                                                                                                                                                         |
 | Gate-in refused with `gate_stop_not_held` or `gate_stop_not_found`          | The held vehicle it names was let in or turned away already, or its stop is not in this branch                                                                                                                                                                                                                          |
+| Saving a door refused with `dock_door_code_taken`                           | A door of the branch has this code, perhaps an inactive one or in other letter case                                                                                                                                                                                                                                     |
+| A door cannot be switched off: `dock_door_in_use`                           | A vehicle is on it. Move the vehicle to another door or record its gate-out first                                                                                                                                                                                                                                       |
 | Pack check says module gate has no topic                                    | The file under the pack's `gate/` folder is not named after a topic of `gatePackTopics`. The only one is `stop-reasons.json`                                                                                                                                                                                            |
 
 A kept gate-in holds the driver's name and phone in the browser. They are deleted 7 days after the send, the next time the app or a screen that keeps commands is opened.

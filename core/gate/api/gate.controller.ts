@@ -32,10 +32,12 @@ import {
 import { holdVehicleCommand } from '../application/hold-vehicle';
 import { readGateStop, readGateStops } from '../application/read-gate-stops';
 import { readStopReasons } from '../application/read-stop-reasons';
+import { saveDockDoorCommand } from '../application/save-dock-door';
 import { turnHeldVehicleAwayCommand } from '../application/turn-held-vehicle-away';
 import { turnVehicleAwayCommand } from '../application/turn-vehicle-away';
 import { moduleName, postgresSchema } from '../domain/name';
 import {
+  gateDockDoorSave,
   gateStopEdit,
   gateStopSave,
   gateStopView,
@@ -50,7 +52,7 @@ import { WriteErrorFilter } from './write-error.filter';
 
 const gateLogger = new Logger('gate');
 
-/** Gate routes. Each holds a `gate.visit.<action>` or `gate.stop.<action>` key; a command runs at the active branch. */
+/** Gate routes. Each holds a `gate.<menu>.<action>` key; a command runs at the active branch. */
 @UseFilters(new WriteErrorFilter())
 @Controller('gate')
 export class GateController {
@@ -173,6 +175,13 @@ export class GateController {
   @RequirePermission(permissionKey(gateStopView))
   stopReasons() {
     return { ['data']: readStopReasons(this.deps.ports) };
+  }
+
+  @Post('dock-doors')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(gateDockDoorSave))
+  async saveDockDoor(@Req() request: GateRequest, @Body() body: unknown) {
+    return this.runCommand(request, (branchId) => saveDockDoorCommand({ branchId }), body);
   }
 
   private reader(request: GateRequest): GateReadCaller {
