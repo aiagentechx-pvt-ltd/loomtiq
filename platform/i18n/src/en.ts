@@ -3290,6 +3290,7 @@ export const en = {
   'purchasing.waiting.amountSoFar': 'Charge so far',
   'purchasing.waiting.recordedAmount': 'Recorded waiting charge',
   'purchasing.waiting.minutes': '{count} min',
+  'purchasing.waiting.held': 'Held at the gate for {time}: {reason}',
   'purchasing.waiting.noTerms': 'No waiting terms for this supplier',
   'purchasing.waiting.failed':
     'The waiting figures could not be loaded. Counting and confirm still work.',
