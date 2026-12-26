@@ -3,6 +3,7 @@ import type { InspectionStandard, SamplingPlan } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import { asUser } from '@loomtiq/testing';
 import { executeCommand } from '@loomtiq/write';
+import { removeSampleUnitCommand } from '../../application/remove-sample-unit';
 import { startInspectionCommand } from '../../application/start-inspection';
 import { readSamplingSnapshot, type SamplingSnapshot } from '../../domain';
 import { inspection, inspectionSampleUnit, inspectionUnit } from '../../infra/schema';
@@ -16,6 +17,7 @@ import {
   requestBody,
 } from './request-fixtures';
 import {
+  catalogue,
   standardA,
   STANDARD_PARAMETERS,
   STARTER_GRANTED,
@@ -149,5 +151,26 @@ export async function unitsOf(requestId: string) {
       .from(inspectionUnit)
       .where(eq(inspectionUnit.requestId, requestId))
       .orderBy(asc(inspectionUnit.position)),
+  );
+}
+
+const damaged = { code: 'damaged', label: 'Damaged' };
+
+/** The ports of a host whose pack lists one reason, `damaged`, for taking a unit out. */
+export const removalPorts = {
+  defectCatalogue: () => ({ ...catalogue, unitRemovalReasons: [damaged] }),
+};
+
+export function removalBody(inspectionUnitId: string, overrides: Record<string, unknown> = {}) {
+  return { commandId: uuidv7(), inspectionUnitId, reasonCode: damaged.code, ...overrides };
+}
+
+export async function takeOutOfSample(inspectionUnitId: string) {
+  const branchId = branchOf(home(), 0).id;
+  const command = removeSampleUnitCommand({ branchId, ports: removalPorts });
+  return executeCommand(
+    await callerOf(clerk(), STARTER_GRANTED),
+    command,
+    removalBody(inspectionUnitId),
   );
 }

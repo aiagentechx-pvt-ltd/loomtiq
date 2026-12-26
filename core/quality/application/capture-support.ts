@@ -24,6 +24,8 @@ export interface OpenUnit {
   readonly version: number;
   readonly inspectionId: string;
   readonly standardCode: string;
+  /** The sampling plan its inspection started with, as stored; null without one. */
+  readonly samplingSnapshot: string | null;
 }
 
 /**
@@ -87,6 +89,7 @@ export async function loadOpenUnit(
     version: unit.version,
     inspectionId: unit.inspectionId,
     standardCode: parent.standardCode,
+    samplingSnapshot: parent.samplingSnapshot,
   };
 }
 

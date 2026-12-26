@@ -15,7 +15,8 @@ import {
   insertUnitResult,
   markUnitFinished,
 } from '../infra/result-repository';
-import { loadOpenUnit, type CaptureResult } from './capture-support';
+import { type CaptureResult } from './capture-support';
+import { loadUnitToInspect } from './sampled-unit';
 import { measuresOf, scoreUnit, scoringOf, type ScoringPorts } from './scoring-support';
 
 const OPEN_STATE = 'open';
@@ -80,7 +81,11 @@ export function finishUnitCommand(
     resultSchema: captureResultSchema,
     handle: async (session) => {
       const { input, tx, stamp, actor } = session;
-      const unit = await loadOpenUnit(session, factory.branchId, input.inspectionUnitId);
+      const { unit, auditedJoining } = await loadUnitToInspect(
+        session,
+        factory.branchId,
+        input.inspectionUnitId,
+      );
       const run = await findInspectionToScore(tx, unit.inspectionId);
       if (!run) {
         throw new Error(
@@ -104,12 +109,15 @@ export function finishUnitCommand(
       }
       return {
         result: { commandId: input.commandId, lineId: resultId },
-        auditedRows: auditedFinish({
-          branchId: factory.branchId,
-          resultId,
-          unitId: unit.id,
-          score,
-        }),
+        auditedRows: [
+          ...auditedJoining,
+          ...auditedFinish({
+            branchId: factory.branchId,
+            resultId,
+            unitId: unit.id,
+            score,
+          }),
+        ],
       };
     },
   };
