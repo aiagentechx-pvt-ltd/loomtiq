@@ -1,5 +1,6 @@
 import { productionOrderErrors, productionOrderStatuses } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
+import type { PostedMovement } from '../domain';
 import { lockOrder, requestIdOfOrder, type OrderRow } from '../infra/order-repository';
 import type { HeldRequest, ProductionPorts } from './ports';
 import { changedMeanwhile, ProductionRefusal, requirePort, versionConflict } from './refusal';
@@ -85,4 +86,14 @@ export function documentOf({ id, number }: Pick<OrderRow, 'id' | 'number'>) {
     throw new Error(`Order ${id} was released without a number.`);
   }
   return { type: ORDER_DOCUMENT_TYPE, id, code: number };
+}
+
+/** Every movement posted for the order, reversals too. The caller holds the order, so none is added meanwhile. */
+export function movementsOfOrder(
+  tx: AppDatabase,
+  ports: ProductionPorts,
+  { id }: Pick<OrderRow, 'id'>,
+): Promise<readonly PostedMovement[]> {
+  const read = requirePort(ports.readDocumentMovements, 'readDocumentMovements');
+  return read(tx, { type: ORDER_DOCUMENT_TYPE, id });
 }
