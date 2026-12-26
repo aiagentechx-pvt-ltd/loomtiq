@@ -904,6 +904,9 @@ export {
 } from './inventory-place-rack';
 
 export {
+  nearlyFullPercentSchema,
+  nearlyFullPlaceSchema,
+  nearlyFullPlacesSchema,
   placeRuleErrors,
   placeRuleLimits,
   placeRuleListSchema,
@@ -919,6 +922,8 @@ export {
   putAwaySuggestionReasonKeys,
   putAwaySuggestionSchema,
   savePlaceRuleCommandSchema,
+  type NearlyFullPlace,
+  type NearlyFullPlaces,
   type PlaceRuleList,
   type PlaceRuleView,
   type PlacesWithoutZone,
