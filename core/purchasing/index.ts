@@ -26,7 +26,9 @@ export type { DatedCommandOptions, PurchasingCommandOptions } from './applicatio
 export type {
   CrossModuleCall,
   GateArrival,
+  LetInStop,
   NamedRecord,
+  NewestGateStop,
   PackageAttributeProblem,
   PackageType,
   PurchasingPorts,
