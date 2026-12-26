@@ -19,6 +19,7 @@ import {
   type InventoryHttpPorts,
   type PlaceZonesPack,
   type StockCountPack,
+  type StockHealthRules,
   transferCommand,
   type TrackingDefinitions,
 } from '@loomtiq/inventory';
@@ -74,6 +75,7 @@ import { measuredAttributesPort } from './measured-attributes';
 import { labellingPorts, type LabellingHostInput } from './labelling-ports';
 import { receivingFindingsPort } from './receiving-findings';
 import { shippingPorts } from './shipping-ports';
+import { loadStockHealthRules } from './stock-health-rules';
 import { readEntryDecimals, readEntryDecimalsOrUnitList } from './unit-ports';
 import { branchTodayInTransaction } from '../business-date';
 import type { FloorPushEvent } from '../push/floor-push';
@@ -141,6 +143,7 @@ export function buildModulePorts(input: ModulePortsInput): ModulePorts {
     placeZones,
     placeZoneLabels,
     holdReasonPorts: holdReasonPorts(packRoot),
+    stockHealthRules: loadStockHealthRules(packRoot),
     floorPush: input.floorPush,
     settings,
   });
@@ -188,6 +191,7 @@ interface InventoryPortSetup {
   readonly placeZones: PlaceZonesPack | undefined;
   readonly placeZoneLabels: Readonly<Record<string, string>> | undefined;
   readonly holdReasonPorts: ReturnType<typeof holdReasonPorts>;
+  readonly stockHealthRules: StockHealthRules | undefined;
   readonly settings: SettingsDeps;
 }
 
@@ -214,6 +218,7 @@ function inventoryPorts(setup: InventoryPortSetup): InventoryHttpPorts {
     stockCountRules,
     placeZones,
     placeZoneLabels,
+    stockHealthRules,
     floorPush,
     settings,
   } = setup;
@@ -246,6 +251,7 @@ function inventoryPorts(setup: InventoryPortSetup): InventoryHttpPorts {
     ...(placeZones ? { placeZones: () => placeZones } : {}),
     ...(placeZoneLabels ? { placeZoneLabels: () => placeZoneLabels } : {}),
     ...setup.holdReasonPorts,
+    ...(stockHealthRules ? { stockHealth: () => stockHealthRules } : {}),
   };
 }
 

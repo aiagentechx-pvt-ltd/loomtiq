@@ -245,6 +245,7 @@ describe('tracking pack topics', () => {
       'hold-reasons',
       'place-zones',
       'stock-count',
+      'stock-health',
       'stock-states',
     ]);
   });
