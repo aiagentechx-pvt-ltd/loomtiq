@@ -78,6 +78,7 @@ describe('what happens on confirm', () => {
         waitingSeconds: 3600,
         chargeableMinutes: 30,
         amount: withTerms ? { amount: '5', currency: 'INR' } : null,
+        heldStop: null,
       },
     });
 
