@@ -2847,6 +2847,8 @@ export const en = {
   'purchasing.row.arrived': 'Arrived {dateTime}',
   'purchasing.row.confirmed': 'Confirmed {dateTime}',
   'purchasing.row.eta': 'ETA {date}',
+  'purchasing.inbound.gateStop.held': 'Held at the gate: {reason}, {dateTime}',
+  'purchasing.inbound.gateStop.turnedAway': 'Turned away: {reason}, {dateTime}',
   'purchasing.row.late': 'Late',
   'purchasing.row.discrepancies.one': '1 discrepancy',
   'purchasing.row.discrepancies.many': '{count} discrepancies',
