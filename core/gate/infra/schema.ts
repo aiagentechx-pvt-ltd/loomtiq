@@ -12,9 +12,11 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import {
+  dockDoorStatuses,
   gateCheckKeys,
   gateStopStatuses,
   inventoryReadLimits,
+  type DockDoorStatus,
   type GateStopStatus,
 } from '@loomtiq/contracts';
 import { moduleSchema, standardColumns, uuidV7PrimaryKey } from '@loomtiq/db';
@@ -35,6 +37,12 @@ export const OPEN_STOP_FOR_RECEIPT_INDEX = 'gate_stop_expected_receipt_open_uidx
 
 /** Named so a let-in can tell this violation: the stop already became a visit. */
 export const VISIT_OF_STOP_INDEX = 'gate_visit_gate_stop_uidx';
+
+/** Named so a save can tell this violation: the branch already has a door with this code. */
+export const DOCK_DOOR_CODE_INDEX = 'gate_dock_door_code_uidx';
+
+/** Named so giving a door can tell this violation: another vehicle is on it. */
+export const DOOR_ONE_VEHICLE_INDEX = 'gate_visit_door_one_vehicle_uidx';
 
 const listOf = (codes: readonly string[]) => sql.raw(codes.map((code) => `'${code}'`).join(', '));
 
@@ -291,6 +299,64 @@ export const gateVisitPhoto = gate.table(
       name: 'gate_visit_photo_visit_fk',
       columns: [table.tenantId, table.branchId, table.gateVisitId],
       foreignColumns: [gateVisit.tenantId, gateVisit.branchId, gateVisit.id],
+    }).onDelete('restrict'),
+  ],
+);
+
+/** A dock door: master data of the branch. It is switched off, never deleted, and keeps its code. */
+export const gateDockDoor = gate.table(
+  'gate_dock_door',
+  {
+    id: uuidV7PrimaryKey(),
+    ...standardColumns(),
+    ...branchScopeColumns(),
+    code: text('code').notNull(),
+    name: text('name').notNull(),
+    status: text('status').$type<DockDoorStatus>().notNull(),
+  },
+  (table) => [
+    unique('gate_dock_door_tenant_branch_id_uk').on(table.tenantId, table.branchId, table.id),
+    uniqueIndex(DOCK_DOOR_CODE_INDEX).on(table.tenantId, table.branchId, sql`lower(${table.code})`),
+    check('gate_dock_door_status_chk', sql`${table.status} in (${listOf(dockDoorStatuses)})`),
+  ],
+);
+
+/**
+ * A door given to a visit. A change of door adds a row, and the visit row is not touched. `on_door`
+ * is true until the vehicle moves to another door or leaves, and the partial unique indexes let a
+ * door have one vehicle and a visit have one door at a time.
+ */
+export const gateVisitDoor = gate.table(
+  'gate_visit_door',
+  {
+    id: uuidV7PrimaryKey(),
+    ...standardColumns(),
+    ...branchScopeColumns(),
+    gateVisitId: uuid('gate_visit_id').notNull(),
+    dockDoorId: uuid('dock_door_id').notNull(),
+    /** Names kept as text so the screen shows them without a lookup. */
+    assignedById: uuid('assigned_by_id').notNull(),
+    assignedByName: text('assigned_by_name').notNull(),
+    assignedAt: timestamp('assigned_at', { withTimezone: true, mode: 'date' }).notNull(),
+    onDoor: boolean('on_door').notNull().default(true),
+  },
+  (table) => [
+    uniqueIndex(DOOR_ONE_VEHICLE_INDEX)
+      .on(table.tenantId, table.dockDoorId)
+      .where(sql`${table.onDoor}`),
+    uniqueIndex('gate_visit_door_current_uidx')
+      .on(table.tenantId, table.gateVisitId)
+      .where(sql`${table.onDoor}`),
+    index('gate_visit_door_visit_idx').on(table.tenantId, table.gateVisitId),
+    foreignKey({
+      name: 'gate_visit_door_visit_fk',
+      columns: [table.tenantId, table.branchId, table.gateVisitId],
+      foreignColumns: [gateVisit.tenantId, gateVisit.branchId, gateVisit.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'gate_visit_door_door_fk',
+      columns: [table.tenantId, table.branchId, table.dockDoorId],
+      foreignColumns: [gateDockDoor.tenantId, gateDockDoor.branchId, gateDockDoor.id],
     }).onDelete('restrict'),
   ],
 );
