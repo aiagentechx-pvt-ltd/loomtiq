@@ -59,7 +59,7 @@ const STATUS_CODE: Record<ProductionError['code'], WriteErrorCode> = {
   order_line_finished: WriteErrorCode.conflict,
   order_line_stock_mismatch: WriteErrorCode.invalid,
   order_stock_held: WriteErrorCode.conflict,
-  stock_expired: WriteErrorCode.conflict,
+  stock_expired: WriteErrorCode.invalid,
   order_line_above_limit: WriteErrorCode.conflict,
   order_line_below_limit: WriteErrorCode.conflict,
   order_deviation_accepted_by_self: WriteErrorCode.invalid,

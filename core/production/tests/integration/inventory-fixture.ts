@@ -8,13 +8,20 @@ import {
   describeHandlingUnits,
   describeStockLines,
   holdMaterialRequest,
+  issueAgainstRequestCommand,
+  issueHandlingUnitsToProductionCommand,
+  issueToProductionCommand,
+  issueUnitsAgainstRequestCommand,
+  lockStockToProduce,
   productionReportCommand,
   permissions as inventoryPermissions,
   PRODUCTION_ORDER_DOCUMENT_TYPE as ownDocumentType,
   raiseMaterialRequestCommand,
   readDocumentMovements,
   readMaterialRequest,
+  readMaterialRequestInTransaction,
   readMaterialRequests,
+  readOpenHoldsOfRequest,
   returnFromProductionCommand,
   returnHandlingUnitsFromProductionCommand,
   type InventoryPorts,
@@ -22,7 +29,7 @@ import {
 } from '@loomtiq/inventory';
 import { saveSeries } from '@loomtiq/numbering';
 import { executeCommand, type CommandDefinition } from '@loomtiq/write';
-import type { ProductionPorts, StockRecord } from '../../index';
+import { noteRequestIssued, type ProductionPorts, type StockRecord } from '../../index';
 import { asPlanner, branchOf } from './order-fixture';
 import { author, catalogue, items, ports, variants } from './recipe-command-fixture';
 import { database, home } from './recipe-fixture';
@@ -43,6 +50,14 @@ function unitIdOf(unitCode: string): string {
     throw new Error(`the fixture has no unit ${unitCode}`);
   }
   return id;
+}
+
+function unitCodeOf(unitId: string): string {
+  const code = codesByUnitId.get(unitId);
+  if (code === undefined) {
+    throw new Error(`the fixture has no unit ${unitId}`);
+  }
+  return code;
 }
 
 const companyOfBranch: InventoryPorts['companyOfBranch'] = async (_tx, branchId) => {
@@ -72,6 +87,9 @@ export const inventoryPorts: InventoryPorts = {
     ],
   }),
 };
+
+/** Inventory tells production about an issue against a request, as in a host. */
+const tellingPorts: InventoryPorts = { ...inventoryPorts, requestIssued: noteRequestIssued };
 
 const stamp = () => ({
   version: 1,
@@ -167,11 +185,44 @@ export async function storedRequests(): Promise<MaterialRequest[]> {
   return found.flatMap((request) => request ?? []);
 }
 
+/** Inventory holds the request, and its own read says what is still to issue. */
+const holdRequestWithLines: Required<ProductionPorts>['holdMaterialRequest'] = async (
+  tx,
+  wanted,
+) => {
+  const held = await holdMaterialRequest(tx, wanted);
+  if (held === null) {
+    return null;
+  }
+  const request = await readMaterialRequestInTransaction(
+    tx,
+    inventoryPorts,
+    wanted.materialRequestId,
+  );
+  const linesToIssue = (request?.lines ?? [])
+    .filter(({ open }) => held.isOpen && open.value !== '0')
+    .map(({ lineId: id, item, variant }) => ({
+      id,
+      itemId: item.id,
+      variantId: variant?.id ?? null,
+    }));
+  return { ...held, linesToIssue };
+};
+
+const readRequestHolds: Required<ProductionPorts>['readRequestHolds'] = async (tx, wanted) => {
+  const holds = await readOpenHoldsOfRequest(tx, wanted);
+  return holds.map(({ reservationId, stockKeyId, heldBase, baseUnitId }) => ({
+    reservationId,
+    stockKeyId,
+    quantity: { value: heldBase, unit: unitCodeOf(baseUnitId) },
+  }));
+};
+
 /** No lot has an expiry date here: a test that needs one gives it. */
 async function lookupStock(tx: AppDatabase, stockKeyIds: readonly string[]) {
   const lines = await describeStockLines(tx, readPorts, stockKeyIds);
   return new Map(
-    lines.map(({ stockKeyId, branchId, item, variant, location, status, lot }) => {
+    lines.map(({ stockKeyId, branchId, item, variant, location, status, lot, handlingUnit }) => {
       const stock: StockRecord = {
         id: stockKeyId,
         branchId,
@@ -182,6 +233,7 @@ async function lookupStock(tx: AppDatabase, stockKeyIds: readonly string[]) {
         lotId: lot?.id ?? null,
         lotCode: lot?.code ?? null,
         expiresOn: null,
+        handlingUnitId: handlingUnit?.id ?? null,
       };
       return [stockKeyId, stock];
     }),
@@ -254,6 +306,19 @@ export async function wiredToInventory({ hasOrderSeries = true } = {}): Promise<
       extraReasons: () => [{ code: 'reason_a', messageKey: 'pack.sample.reason_a' }],
       reportProduction: ({ executeNested, branchId, command }) =>
         executeNested(productionReportCommand({ branchId, ports: inventoryPorts }), command),
+      readRequestHolds,
+      lockStockToProduce,
+      issueAgainstRequest: ({ executeNested, branchId, command }) =>
+        executeNested(issueAgainstRequestCommand({ branchId, ports: tellingPorts }), command),
+      issueUnitsAgainstRequest: ({ executeNested, branchId, command }) =>
+        executeNested(issueUnitsAgainstRequestCommand({ branchId, ports: tellingPorts }), command),
+      issueToProduction: ({ executeNested, branchId, command }) =>
+        executeNested(issueToProductionCommand({ branchId, ports: inventoryPorts }), command),
+      issueHandlingUnitsToProduction: ({ executeNested, branchId, command }) =>
+        executeNested(
+          issueHandlingUnitsToProductionCommand({ branchId, ports: inventoryPorts }),
+          command,
+        ),
       lookupHandlingUnits,
       readDocumentMovements: readMovementsOf,
       returnFromProduction: ({ executeNested, branchId, command }) =>
@@ -263,7 +328,7 @@ export async function wiredToInventory({ hasOrderSeries = true } = {}): Promise<
           returnHandlingUnitsFromProductionCommand({ branchId, ports: inventoryPorts }),
           command,
         ),
-      holdMaterialRequest,
+      holdMaterialRequest: holdRequestWithLines,
       cancelMaterialRequest: ({ executeNested, branchId, command }) =>
         executeNested(cancelMaterialRequestCommand({ branchId, ownDocumentType }), command),
     },

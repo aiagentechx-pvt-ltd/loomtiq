@@ -6,7 +6,7 @@ Other modules import only `index.ts` (`@loomtiq/production`).
 
 Migrations live in `infra/migrations` and are applied by the platform migration runner. See `platform/db/README.md`.
 
-Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The module has its permissions and the tables of recipes and orders so far. It saves, publishes and retires recipe versions, saves, releases and cancels orders, dispenses materials, accepts a new limit for a line, finishes one, adds a line beyond the recipe, and returns what was not used; the other commands and the screens come in later tasks.
+Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The module has its permissions and the tables of recipes and orders so far. It saves, publishes and retires recipe versions, saves, releases and cancels orders, dispenses materials from the line or straight from the store, accepts a new limit for a line, finishes one, adds a line beyond the recipe, and returns what was not used; the other commands and the screens come in later tasks.
 
 ## Glossary
 
@@ -24,7 +24,7 @@ Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The modu
 | Leftover      | What was brought of a lot for an order, less what was used and what went back. Not the residue of rounding.                                             |
 | Packed output | Pieces of another item, filled from the order's main output by that item's own recipe.                                                                  |
 | Order         | This much of one item, made from one recipe version, with a status of its own.                                                                          |
-| Dispensing    | Taking a weighed or counted quantity from a lot at the production place and consuming it against an order line.                                         |
+| Dispensing    | Taking a weighed or counted quantity of stock, at the production place or still in the store, and consuming it against an order line.                   |
 | Output        | What an order brings into stock: its main output, any co-products and by-products, and the pieces it is packed in.                                      |
 | Tolerance     | The percentage allowed under and over a line's quantity, judged on the total dispensed.                                                                 |
 | Bulk          | The order's main output, before it is packed.                                                                                                           |
@@ -121,14 +121,22 @@ A store may issue against the request of an order in inventory's own screen. `no
 
 ## Dispensing against a line
 
-`POST /v1/production/orders/dispense` consumes a weighed or counted quantity from stock at the production place of the order, against one line. Inventory posts it as a production report with the order as its source document. What is left stays where it is, also in a drum or another handling unit.
+`POST /v1/production/orders/dispense` consumes a weighed or counted quantity of stock against one line. Inventory posts it as a production report with the order as its source document. What is left stays where it is, also in a drum or another handling unit.
+
+Stock that is still in the store is issued to the production place first, in the same transaction. The result lists every movement in the order they were posted.
+
+- **Loose stock:** as much as the order's request holds of it is issued against the request. The rest is issued to production, with the order as its source document. So one dispensing can post three movements. An extra line takes only stock that no request holds, its own order's request included: that one asked for the lines of the recipe. A store that wants held stock used for it lets the hold go first.
+- **A handling unit is issued whole**, and only what was dispensed is consumed from it. It counts for the request while the request still asks for the item. After that, for an extra line, or when the unit holds other stock too, it is issued with the order as its source document.
+- Stock that another request holds is refused by inventory, and so is stock at a place that nothing is issued from. Nothing is posted then.
+
+What is dispensed, from either place:
 
 - **The total of the line is judged, not the single weight:** its dispensings, less their reversals, and this one. A total above the upper limit is refused. A limit that somebody accepted replaces the line's own, and that person cannot dispense against the line.
 - Stock on hold is refused whatever the reason, and so is a lot after its last day. That day is compared with today at the branch, not with the date in the request.
 - The stock must be of the item and variant of the line. Any stock at the production place may be used, also what was brought for another order there.
 - A quantity in another unit must come out exactly in the base unit of the item: grams into kilograms do, most pounds do not. The person then enters it in the base unit.
 - A line that is linked by a lot attribute has no limits: its dispensings are only added up.
-- The caller needs `production.dispensing.save`, and inventory's `inventory.production.save`.
+- The caller needs `production.dispensing.save`, and inventory's `inventory.production.save`. For stock in the store they need `inventory.issue-production.save` too.
 
 ## Accepting a new limit
 

@@ -324,22 +324,6 @@ describe('dispensing against an order line', () => {
     await expectNothingPosted();
   });
 
-  it('#1504 refuses stock at another place', async () => {
-    const { take } = await orderAtTheLine();
-    const elsewhere: ProductionPorts = {
-      ...wired.ports,
-      lookupStock: async (tx, ids) => {
-        const found = await wired.ports.lookupStock(tx, ids);
-        return new Map([...found].map(([id, stock]) => [id, { ...stock, placeId: uuidv7() }]));
-      },
-    };
-    expect(await refusalOf(dispense(take('10'), elsewhere))).toMatchObject({
-      code: 'WRITE-001',
-      fields: [{ field: 'stockKeyId', message: expect.stringContaining('production place') }],
-    });
-    await expectNothingPosted();
-  });
-
   it.each([
     ['that nobody knows', (stock: StockRecord) => ({ ...stock, id: uuidv7() })],
     ['of another branch', (stock: StockRecord) => ({ ...stock, branchId: otherBranch() })],

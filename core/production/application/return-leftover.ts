@@ -34,7 +34,7 @@ import { auditedReturn } from './order-audit';
 import type { ProductionPorts } from './ports';
 import { storedId } from './recipe-content';
 import { changedMeanwhile, ProductionRefusal, refuseField, requirePort } from './refusal';
-import { stockForLine } from './stock-for-line';
+import { stockAtTheLine } from './stock-for-line';
 
 const STOCK_FIELD = 'from.stockKeyId';
 const UNIT_FIELD = 'from.handlingUnitId';
@@ -109,7 +109,7 @@ async function returnStock(
 ): Promise<string> {
   const { order, line, quantity } = requested;
   const named = { stockKeyId, field: STOCK_FIELD, order, line };
-  const stock = await stockForLine(tx, ports, named);
+  const stock = await stockAtTheLine(tx, ports, named);
   assertLeft(requested, stock, quantity);
   const post = requirePort(ports.returnFromProduction, 'returnFromProduction');
   const { commandId, businessDate, device, note, toLocationId } = input;

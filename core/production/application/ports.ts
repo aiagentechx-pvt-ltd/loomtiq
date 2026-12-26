@@ -1,6 +1,11 @@
 import type {
   CancelMaterialRequestCommand,
   CancelMaterialRequestResult,
+  IssueAgainstRequestCommand,
+  IssueAgainstRequestResult,
+  IssueToProductionCommand,
+  IssueUnitsAgainstRequestCommand,
+  IssueUnitsAgainstRequestResult,
   MoveHandlingUnitsCommand,
   MoveHandlingUnitsResult,
   PlaceResult,
@@ -12,6 +17,7 @@ import type {
   stockStatuses,
 } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
+import type { Quantity } from '@loomtiq/quantity';
 import type { CommandSession } from '@loomtiq/write';
 import type { PostedMovement } from '../domain';
 import type { ExtraLineReason } from '../pack/extra-line-reasons-topic';
@@ -52,6 +58,35 @@ export interface HeldRequest {
   readonly isOpen: boolean;
   /** Some of its stock was issued, whatever became of the request later. */
   readonly hasIssues: boolean;
+  /** Its lines that are not issued in full. None when it is no longer open. */
+  readonly linesToIssue: readonly {
+    readonly id: string;
+    readonly itemId: string;
+    readonly variantId: string | null;
+  }[];
+}
+
+/** Loose stock that inventory keeps for a material request. */
+interface RequestHold {
+  readonly reservationId: string;
+  readonly stockKeyId: string;
+  /** What it still holds, in the base unit of the item. */
+  readonly quantity: Quantity;
+}
+
+/** What a command moves to a production place, consumes there and brings in, over all its postings. */
+interface StockToLock {
+  readonly branchId: string;
+  /** The request whose holds an issue lets go. */
+  readonly materialRequestId: string | null;
+  readonly moved: readonly { readonly stockKeyId: string; readonly toLocationId: string }[];
+  readonly movedUnits: readonly {
+    readonly handlingUnitId: string;
+    readonly toLocationId: string;
+  }[];
+  /** Stock that is consumed where it lies already, and stored stock that one report of the command fills and a later one consumes. */
+  readonly consumedKeyIds: readonly string[];
+  readonly produced: ProductionReportCommand['produced'];
 }
 
 /**
@@ -70,6 +105,8 @@ export interface StockRecord {
   readonly lotCode: string | null;
   /** The last day the lot may be used. Null when the lot has none. */
   readonly expiresOn: string | null;
+  /** The handling unit that holds it. Null for loose stock. */
+  readonly handlingUnitId: string | null;
 }
 
 /** A handling unit of inventory, wherever it is. */
@@ -128,6 +165,36 @@ export interface ProductionPorts {
   readonly cancelMaterialRequest?: (
     call: CrossModuleCall<CancelMaterialRequestCommand>,
   ) => Promise<CancelMaterialRequestResult>;
+  /** What the request holds now, a hold that is used up left out. Read in the caller's transaction, once its stock is locked. */
+  readonly readRequestHolds?: (
+    tx: AppDatabase,
+    wanted: { readonly materialRequestId: string; readonly branchId: string },
+  ) => Promise<readonly RequestHold[]>;
+  /**
+   * Inventory's lock of all the stock a command touches. A command that posts more than once calls it
+   * one time, after it holds the request and the order and before the first posting. A handling unit
+   * that somebody nests elsewhere at that moment is refused, or ends in a deadlock; both can be sent again.
+   */
+  readonly lockStockToProduce?: (
+    session: Pick<CommandSession<unknown>, 'tx' | 'stamp'>,
+    stock: StockToLock,
+  ) => Promise<void>;
+  /** What the request holds, to its place. It tells this module, which starts the order. */
+  readonly issueAgainstRequest?: (
+    call: CrossModuleCall<IssueAgainstRequestCommand>,
+  ) => Promise<IssueAgainstRequestResult>;
+  /** The same, for whole handling units. */
+  readonly issueUnitsAgainstRequest?: (
+    call: CrossModuleCall<IssueUnitsAgainstRequestCommand>,
+  ) => Promise<IssueUnitsAgainstRequestResult>;
+  /** From the store to a production place, for no request. */
+  readonly issueToProduction?: (
+    call: CrossModuleCall<IssueToProductionCommand>,
+  ) => Promise<PlaceResult>;
+  /** The same, for whole handling units. */
+  readonly issueHandlingUnitsToProduction?: (
+    call: CrossModuleCall<MoveHandlingUnitsCommand>,
+  ) => Promise<MoveHandlingUnitsResult>;
   /** The reasons the packs give for a line beyond the recipe. None when no pack has the topic, and then every extra line is refused. */
   readonly extraReasons?: () => readonly ExtraLineReason[];
   /** Inventory's own report: it consumes stock at a production place and brings output in. */
