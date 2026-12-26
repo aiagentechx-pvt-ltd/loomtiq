@@ -46,6 +46,7 @@ export const looseLine: StockLine = {
   statusReason: null,
   onHand: { value: '100', unit: 'MTR' },
   reserved: { value: '0', unit: 'MTR' },
+  availableToPromise: { value: '100', unit: 'MTR' },
 };
 export const unitLine: StockLine = {
   ...sampleLine((line) => line.handlingUnit !== null),
@@ -69,6 +70,13 @@ const heldFor = (reasonCode: string): Partial<StockLine> => ({
 function unitResult(line: StockLine, result: PlaceResult) {
   const handlingUnitId = line.handlingUnit?.id ?? '';
   return { ...result, lines: result.lines.map((moved) => ({ ...moved, handlingUnitId })) };
+}
+
+/** The line with its available quantity worked out again, as the server does after a change. */
+function withAvailable(line: StockLine): StockLine {
+  const { value, unit } = line.onHand;
+  const free = { value: subtractDecimal(value, line.reserved?.value ?? '0'), unit };
+  return { ...line, availableToPromise: line.status === 'available' ? free : null };
 }
 
 /** The stock of one branch: a change takes from the line and makes a new one, as on the server. */
@@ -98,13 +106,14 @@ export class StoreStock extends MemoryInventoryReadApi {
     const from = this.lines[index];
     if (from === undefined) throw new Error(`No stock line ${stockKeyId}.`);
     const left = subtractDecimal(from.onHand.value, amount);
-    const kept = left === '0' ? [] : [{ ...from, onHand: { ...from.onHand, value: left } }];
-    const moved = {
+    const kept =
+      left === '0' ? [] : [withAvailable({ ...from, onHand: { ...from.onHand, value: left } })];
+    const moved = withAvailable({
       ...from,
       stockKeyId: movedKeyId,
       ...change,
       onHand: { ...from.onHand, value: amount },
-    };
+    });
     this.lines.splice(index, 1, ...kept, moved);
     const [sampleRow] = Object.values(inventorySample.ledger).flat();
     if (sampleRow === undefined) throw new Error('The sample has no ledger.');

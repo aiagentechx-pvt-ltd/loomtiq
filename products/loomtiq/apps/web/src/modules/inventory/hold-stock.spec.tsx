@@ -32,6 +32,7 @@ const heldLine: StockLine = {
   ...looseLine,
   status: 'quality_hold',
   statusReason: 'damage_suspected',
+  availableToPromise: null,
 };
 const awaitingLine: StockLine = { ...heldLine, statusReason: 'awaiting_qc' };
 
@@ -131,6 +132,7 @@ describe('holding and releasing stock from the stock page', () => {
 
     const form = await openDialog(looseName, 'Release');
     const quantity = form.getByRole('textbox', { name: /^Quantity/ });
+    expect(quantity).toHaveValue('100');
     await userEvent.clear(quantity);
     await userEvent.type(quantity, '30');
     await press('Release');

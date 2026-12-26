@@ -1,5 +1,6 @@
 import { reportedOf, type PostedMovement } from '../domain';
 
+const stockKeyId = 'key_a';
 const main = { itemId: 'item_main', variantId: null };
 const variant = { itemId: 'item_main', variantId: 'variant_a' };
 
@@ -8,9 +9,27 @@ const report = (movementId: string, value: string, change: Partial<PostedMovemen
   movementType: 'production',
   reversalOf: null,
   lines: [
-    { ...main, lotId: null, effect: 'produced' as const, quantity: { value, unit: 'KGM' } },
-    { ...variant, lotId: null, effect: 'produced' as const, quantity: { value: '7', unit: 'KGM' } },
-    { ...main, lotId: null, effect: 'consumed' as const, quantity: { value: '3', unit: 'KGM' } },
+    {
+      ...main,
+      lotId: null,
+      stockKeyId,
+      effect: 'produced' as const,
+      quantity: { value, unit: 'KGM' },
+    },
+    {
+      ...variant,
+      lotId: null,
+      stockKeyId,
+      effect: 'produced' as const,
+      quantity: { value: '7', unit: 'KGM' },
+    },
+    {
+      ...main,
+      lotId: null,
+      stockKeyId,
+      effect: 'consumed' as const,
+      quantity: { value: '3', unit: 'KGM' },
+    },
   ],
   ...change,
 });

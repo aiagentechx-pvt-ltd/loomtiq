@@ -55,7 +55,7 @@ function packedItemsOf(
 }
 
 /** The outputs of an order, and every movement posted for it. */
-interface PostedOrder {
+export interface PostedOrder {
   readonly order: OrderRow;
   readonly outputs: readonly OrderOutputRow[];
   readonly movements: readonly PostedMovement[];

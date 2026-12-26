@@ -1,7 +1,12 @@
 import type { Quantity } from '@loomtiq/quantity';
 import type { AuditedRow } from '@loomtiq/write';
 import type { DeviationRow, DispensingRow } from '../infra/dispensing-repository';
-import type { OrderContent, OrderLineRow, OrderOutputRow } from '../infra/order-repository';
+import type {
+  OrderContent,
+  OrderLineRow,
+  OrderOutputRow,
+  OrderRow,
+} from '../infra/order-repository';
 import { auditedInsertOrDelete, auditedUpdate, type AuditedValues } from './audited-row';
 import { plainFigure } from './plain-figure';
 
@@ -125,5 +130,24 @@ export const auditedReport = (
       reported_unit: reported.quantity.unit,
       reported_lot_code: reported.lotCode,
       report_movement_id: reported.movementId,
+    },
+  );
+
+/** A correction changes no field of the order, so the audit says under it which movement was undone, and by which. */
+export const auditedReversal = (
+  { id, branchId }: Pick<OrderRow, 'id' | 'branchId'>,
+  reversed: {
+    readonly movementId: string;
+    readonly reversalId: string;
+    readonly reasonCode: string;
+  },
+): AuditedRow =>
+  auditedUpdate(
+    { entity: 'production_order', entityId: id, branchId },
+    {},
+    {
+      reversed_movement_id: reversed.movementId,
+      reversal_movement_id: reversed.reversalId,
+      reversal_reason: reversed.reasonCode,
     },
   );

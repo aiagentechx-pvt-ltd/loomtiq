@@ -6,17 +6,9 @@ import {
   type ReturnLeftoverCommand,
   type ReturnLeftoverResult,
 } from '@loomtiq/contracts';
-import type { AppDatabase } from '@loomtiq/db';
 import { compareQuantity, type Quantity } from '@loomtiq/quantity';
 import { deriveCommandId, type CommandDefinition, type CommandSession } from '@loomtiq/write';
-import {
-  isSameLot,
-  judgePosting,
-  leftoverOf,
-  totalWith,
-  type LotOfItem,
-  type PostedMovement,
-} from '../domain';
+import { judgePosting, totalWith, type PostedMovement } from '../domain';
 import { dispensingSave } from '../domain/permissions';
 import { readLine } from '../infra/dispensing-repository';
 import type { OrderLineRow, OrderRow } from '../infra/order-repository';
@@ -24,12 +16,12 @@ import { baseQuantityFor, LINE_FIELD } from './held-line';
 import {
   documentOf,
   holdOrderWithRequest,
-  movementsOfOrder,
+  movementsOfOrderAndRequest,
   ORDER_FIELD,
-  REQUEST_DOCUMENT_TYPE,
   statusOf,
 } from './held-order';
 import { itemText } from './item-lookup';
+import { assertLeft } from './leftover-check';
 import { auditedReturn } from './order-audit';
 import type { ProductionPorts } from './ports';
 import { storedId } from './recipe-content';
@@ -74,34 +66,6 @@ async function takeLineOfOrder(
   return { order, line };
 }
 
-/** The movements of the order and those of its material request, which brought its stock. */
-async function movementsOf(
-  tx: AppDatabase,
-  ports: ProductionPorts,
-  order: OrderRow,
-): Promise<PostedMovement[]> {
-  const { materialRequestId } = order;
-  const read = requirePort(ports.readDocumentMovements, 'readDocumentMovements');
-  const ofOrder = await movementsOfOrder(tx, ports, order);
-  const ofRequest =
-    materialRequestId === null
-      ? []
-      : await read(tx, { type: REQUEST_DOCUMENT_TYPE, id: materialRequestId });
-  return [...ofOrder, ...ofRequest];
-}
-
-/** Refuses more of one lot than is left of what was brought. */
-function assertLeft(requested: RequestedReturn, lot: LotOfItem, returned: Quantity): void {
-  const left = leftoverOf(requested.movementsBefore, lot, returned.unit);
-  if (compareQuantity(returned, left) > 0) {
-    throw new ProductionRefusal(
-      productionFloorErrors.leftoverTooMuch,
-      QUANTITY_FIELD,
-      `${returned.value} ${returned.unit} against ${left.value} ${left.unit}`,
-    );
-  }
-}
-
 /** Loose stock: checked, then moved. */
 async function returnStock(
   { tx, input, executeNested }: ReturnSession,
@@ -111,7 +75,7 @@ async function returnStock(
   const { order, line, quantity } = requested;
   const named = { stockKeyId, field: STOCK_FIELD, order, line };
   const stock = await stockAtTheLine(tx, ports, named);
-  assertLeft(requested, stock, quantity);
+  assertLeft(requested.movementsBefore, [{ ...stock, quantity }], QUANTITY_FIELD);
   const post = requirePort(ports.returnFromProduction, 'returnFromProduction');
   const { commandId, businessDate, device, note, toLocationId } = input;
   const { movementId } = await post({
@@ -145,14 +109,7 @@ function assertUnitFits(requested: RequestedReturn, { lines }: PostedMovement): 
     const detail = `${quantity.value} ${quantity.unit} against ${held.value} ${held.unit}`;
     throw new ProductionRefusal(productionFloorErrors.leftoverUnitDiffers, QUANTITY_FIELD, detail);
   }
-  for (const lot of lines) {
-    const ofLot = lines.filter((posted) => isSameLot(posted, lot));
-    assertLeft(
-      requested,
-      lot,
-      ofLot.reduce((sum, posted) => totalWith(sum, posted.quantity), nothing),
-    );
-  }
+  assertLeft(requested.movementsBefore, lines, QUANTITY_FIELD);
 }
 
 /**
@@ -193,7 +150,7 @@ async function returnHandlingUnit(
   if (moved.some(({ fromStockKeyId }) => !unit.stockKeyIds.includes(fromStockKeyId))) {
     throw changedMeanwhile();
   }
-  const posted = (await movementsOf(tx, ports, order)).find(
+  const posted = (await movementsOfOrderAndRequest(tx, ports, order)).find(
     (movement) => movement.movementId === movementId,
   );
   if (posted === undefined) {
@@ -222,7 +179,7 @@ export function returnLeftoverCommand(
         order,
         line,
         quantity: baseQuantityFor(input.quantity, line, QUANTITY_FIELD),
-        movementsBefore: await movementsOf(tx, options.ports, order),
+        movementsBefore: await movementsOfOrderAndRequest(tx, options.ports, order),
       };
       const movementId =
         from.kind === 'stock'

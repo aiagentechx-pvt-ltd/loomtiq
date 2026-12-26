@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ErrorState, FormDialog, InlineAlert, LoadingState, Select, Stack } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
-import { AmountToChange, freeAmountOf } from './amount-to-change';
+import { AmountToChange, startingQuantityOf } from './amount-to-change';
 import { lineTitle } from './line-title';
 import type { ChosenStock } from './stock-change-commands';
 import type { HoldReasonRead } from './use-hold-reasons';
@@ -58,7 +58,7 @@ export interface HoldStockDialogProps {
 export function HoldStockDialog({ changer, action, stock, holdReasons }: HoldStockDialogProps) {
   const t = useMessages();
   const { line } = stock;
-  const [enteredQuantity, setQuantity] = useState(() => freeAmountOf(line));
+  const [enteredQuantity, setQuantity] = useState(() => startingQuantityOf(line));
   const [reasonCode, setReasonCode] = useState('');
   const isLocked = changer.isBusy || changer.unanswered !== null;
   const quantity = enteredQuantity.trim();

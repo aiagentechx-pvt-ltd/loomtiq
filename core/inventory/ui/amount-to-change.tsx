@@ -1,12 +1,11 @@
 import type { StockLine } from '@loomtiq/contracts';
-import { subtractDecimal } from '@loomtiq/decimal';
 import { QuantityField, quantityText, unitSymbol } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import type { ChosenStock, StockAction } from './stock-change-commands';
 
-/** What is not reserved, which the quantity starts at. */
-export function freeAmountOf(line: StockLine): string {
-  return subtractDecimal(line.onHand.value, line.reserved?.value ?? '0');
+/** What the server says is available; held stock has no such figure and starts at what is on hand. */
+export function startingQuantityOf(line: StockLine): string {
+  return (line.availableToPromise ?? line.onHand).value;
 }
 
 export interface AmountToChangeProps {

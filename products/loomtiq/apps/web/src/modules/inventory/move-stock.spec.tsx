@@ -80,13 +80,18 @@ describe('moving stock from the stock page', () => {
     expect(await within(history).findAllByRole('listitem')).toHaveLength(1);
   });
 
-  it('#1765 TC1 fills in what is free: on hand without the reserved part', async () => {
-    const store = new StoreStock([{ ...looseLine, reserved: { value: '25', unit: 'MTR' } }]);
+  it('#1765 TC1 fills in the available quantity the server gives, not one worked out here', async () => {
+    const line = {
+      ...looseLine,
+      reserved: { value: '25', unit: 'MTR' },
+      availableToPromise: { value: '70', unit: 'MTR' },
+    };
+    const store = new StoreStock([line]);
     render(page(store, changesOf(store)));
 
     const form = await openMoveDialog(looseName);
 
-    expect(form.getByRole('textbox', { name: /^Quantity/ })).toHaveValue('75');
+    expect(form.getByRole('textbox', { name: /^Quantity/ })).toHaveValue('70');
     expect(form.getByText(/^On hand: 100.* Reserved: 25/)).toBeInTheDocument();
   });
 
