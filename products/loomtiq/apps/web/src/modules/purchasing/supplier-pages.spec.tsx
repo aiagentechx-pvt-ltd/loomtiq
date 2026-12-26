@@ -6,6 +6,7 @@ import { UiKitProvider } from '@loomtiq/ui/shell';
 import type { MenuResponse } from '../../session/menu';
 import SupplierGatePassPage from './supplier-gate-pass-page';
 import SupplierHomePage from './supplier-home-page';
+import SupplierOrderPage from './supplier-order-page';
 import SupplierPackingListPage from './supplier-packing-list-page';
 
 const supplier = { id: 'party-1', code: 'SUP-0001', name: 'First Supplier' };
@@ -47,6 +48,7 @@ function renderAt(path: string) {
       <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route path="/purchasing/supplier" element={<SupplierHomePage />} />
+          <Route path="/purchasing/supplier/orders/*" element={<SupplierOrderPage />} />
           <Route path="/purchasing/supplier/packing-list" element={<SupplierPackingListPage />} />
           <Route path="/purchasing/supplier/gate-pass/*" element={<SupplierGatePassPage />} />
         </Routes>
@@ -63,6 +65,38 @@ describe('supplier portal pages', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'New packing list' }));
     expect(screen.getByText('at:/purchasing/supplier/packing-list')).toBeInTheDocument();
     expect(await screen.findByText('New packing list for First Supplier')).toBeInTheDocument();
+  });
+
+  it('#1817 TC1 opens an order for a supplier from its home, with a crumb to the home', async () => {
+    asSupplier();
+    renderAt('/purchasing/supplier');
+    fireEvent.click(await screen.findByRole('button', { name: 'PO-00001' }));
+
+    expect(
+      screen.getByText(
+        `at:/purchasing/supplier/orders/${supplierPortalSampleIds.orderPartlyReceived}`,
+      ),
+    ).toBeInTheDocument();
+    expect(await screen.findByRole('table', { name: 'Lines' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Supplier portal' })).toHaveAttribute(
+      'href',
+      '/purchasing/supplier',
+    );
+  });
+
+  it('#1817 TC1 leads back to the home from an order that is not found', async () => {
+    asSupplier();
+    renderAt('/purchasing/supplier/orders/unknown');
+    fireEvent.click(await screen.findByRole('button', { name: 'Back to the supplier portal' }));
+
+    expect(screen.getByText('at:/purchasing/supplier')).toBeInTheDocument();
+  });
+
+  it('#1817 TC1 goes to the home when the address names no order', () => {
+    asSupplier();
+    renderAt('/purchasing/supplier/orders');
+
+    expect(screen.getByText('at:/purchasing/supplier')).toBeInTheDocument();
   });
 
   it('SUP-W03 TC4 a shipment Gate pass opens the gate-pass page for that shipment', async () => {
@@ -90,14 +124,20 @@ describe('supplier portal pages', () => {
     expect(screen.getByText('at:/purchasing/supplier')).toBeInTheDocument();
   });
 
-  it('SUP-W03 TC4 a user without a supplier is refused on every page', async () => {
+  it.each([
+    ['SUP-W03 TC4 the home', '/purchasing/supplier'],
+    [
+      '#1817 TC2 an order',
+      `/purchasing/supplier/orders/${supplierPortalSampleIds.orderPartlyReceived}`,
+    ],
+  ])('%s is closed to staff, who have no supplier', async (_case, path) => {
     session.menu = {
       activeBranchId: null,
       branches: [],
-      menus: [],
+      menus: [{ module: 'purchasing', menu: 'supplier-portal', actions: ['view'] }],
       user: { id: 'user-1', loginId: 'EMP-0001', tenantId: 'tenant-1', party: null },
     };
-    renderAt('/purchasing/supplier');
+    renderAt(path);
     expect(await screen.findByText(/AUTH-005/)).toBeInTheDocument();
   });
 });
