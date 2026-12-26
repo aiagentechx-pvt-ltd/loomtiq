@@ -14,8 +14,20 @@ import {
   type ScopeResolver,
   type VerifiedAuthContext,
 } from '@loomtiq/tenancy';
-import { assertNeededGrants } from './grants';
-import { demoBranch, demoCompany, demoOrganisation, RESET_MESSAGE } from './seed-data';
+import type { WriteCaller } from '@loomtiq/write';
+import { assertNeededGrants, NEEDED_SEED_KEYS } from './grants';
+import {
+  NUMBER_SERIES,
+  RESET_MESSAGE,
+  demoBranch,
+  demoCompany,
+  demoItems,
+  demoLocations,
+  demoOrganisation,
+  demoPlaceRules,
+  demoRoles,
+  demoSuppliers,
+} from './seed-data';
 import { DEFAULT_EDITION, type Edition } from '../modules/edition';
 import { buildModulePorts, type ModulePorts } from '../modules/ports';
 import { PRODUCT_KEY, SITE_RESOURCE } from '../plan-resources';
@@ -42,7 +54,7 @@ export function requireSeedEdition(edition: Edition): Edition {
 }
 
 /** Same site ledger the api host wires for OrgModule (HOST-2). */
-const demoSiteLedger: SiteLedger = {
+export const demoSiteLedger: SiteLedger = {
   reserve: async (tx, branchId, today) => {
     await reserve(tx, { product: PRODUCT_KEY, kind: SITE_RESOURCE, subject: branchId, today });
   },
@@ -98,22 +110,9 @@ export async function seedDemo(input: SeedDemoInput): Promise<SeedDemoResult> {
   const company = await createCompany(org, { ...demoCompany });
   const branch = await createBranch(org, { ...demoBranch, companyId: company.data.id });
 
-  await seedNumberSeries({ actor, companyId: company.data.id });
+  await seedNumberSeries({ actor, companyId: company.data.id, series: NUMBER_SERIES });
   const caller = await commandCaller(actor);
-  const masters = await seedUnitsAndItems({
-    actor,
-    ports,
-    caller,
-    branchId: branch.data.id,
-  });
-  await trackDemoItems(caller, masters.itemIds);
-  await seedPlaceRules({
-    ports,
-    caller,
-    branchId: branch.data.id,
-    locationIds: masters.locationIds,
-  });
-  await seedRoles({ actor, caller });
+  const masters = await seedDemoMasters({ actor, ports, caller, branchId: branch.data.id });
   const businessDate = demoBusinessDate((input.now ?? (() => new Date()))());
   const stockSeedInput = {
     ports,
@@ -149,6 +148,24 @@ export async function seedDemo(input: SeedDemoInput): Promise<SeedDemoResult> {
     expectedReceiptIds: documents.expectedReceiptIds,
     materialRequestIds: issueDemo.materialRequestIds,
   };
+}
+
+async function seedDemoMasters(input: {
+  readonly actor: SeedActor;
+  readonly ports: ModulePorts;
+  readonly caller: WriteCaller;
+  readonly branchId: string;
+}) {
+  const masters = await seedUnitsAndItems({
+    ...input,
+    locations: demoLocations,
+    items: demoItems,
+    suppliers: demoSuppliers,
+  });
+  await trackDemoItems(input.caller, masters.itemIds);
+  await seedPlaceRules({ ...input, locationIds: masters.locationIds, rules: demoPlaceRules });
+  await seedRoles({ ...input, roles: demoRoles });
+  return masters;
 }
 
 /** The deliveries still to receive first, then the one the seed receives itself. */
@@ -203,7 +220,11 @@ export async function resolveSeedActor(input: {
   return only;
 }
 
-async function openSeedActor(input: SeedDemoInput): Promise<SeedActor> {
+/** Who the seed writes as. It stops when a needed right is missing or the tenant has items. */
+export async function openSeedActor(
+  input: SeedDemoInput,
+  neededKeys: readonly string[] = NEEDED_SEED_KEYS,
+): Promise<SeedActor> {
   const catalogue = input.catalogue ?? freshCatalogue();
   const resolver = input.resolver ?? orgScopeResolver(input.db);
   const auth: VerifiedAuthContext = {
@@ -216,7 +237,7 @@ async function openSeedActor(input: SeedDemoInput): Promise<SeedActor> {
     (await withScopedTransaction(input.db, auth, resolver, (tx) =>
       grantedKeysOf(tx, input.userId),
     ));
-  assertNeededGrants(granted);
+  assertNeededGrants(granted, neededKeys);
 
   const alreadySeeded = await readItemFeed(
     { db: input.db, auth, resolver, granted },

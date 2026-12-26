@@ -3,8 +3,9 @@ import { createDatabase, createPool, loadDotEnv } from '@loomtiq/db';
 import { createDatabase as createIamDatabase, listOrganizationIds } from '@loomtiq/iam';
 import { orgScopeResolver } from '@loomtiq/org';
 import { describeTarget } from '../system/backfill-plan-allocations';
-import { PACKS_ROOT, startingEdition } from '../modules/edition';
-import { requireSeedEdition, resolveSeedActor, seedDemo } from './seed';
+import { PACKS_ROOT, startingEdition, type Edition } from '../modules/edition';
+import { requireSeedEdition, resolveSeedActor, seedDemo, type SeedDemoInput } from './seed';
+import { PAINTS_INDUSTRY_ID, seedPaints } from './seed-paints';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const USAGE =
@@ -53,15 +54,30 @@ interface SeedCliIo {
   ask(question: string): Promise<string>;
 }
 
-/** Refuses an edition the seed is not for, then prints the target, confirms, resolves the owner, and runs the demo seed. */
+/** The seed whose data fits the edition; for any other edition the command stops. */
+export function seedOf(edition: Edition): (input: SeedDemoInput, io: SeedCliIo) => Promise<void> {
+  if (edition.industry.id === PAINTS_INDUSTRY_ID) {
+    return async (input, io) => {
+      const seeded = await seedPaints(input);
+      io.log(`Organisation: ${seeded.organisationId}`);
+      io.log(`Company:      ${seeded.companyId}`);
+      io.log(`Branch:       ${seeded.branchId}`);
+    };
+  }
+  requireSeedEdition(edition);
+  return async (input, io) => logSeedResult(io, await seedDemo(input));
+}
+
+/** Refuses an edition no seed is for, then prints the target, confirms, resolves the owner, and runs the demo seed. */
 export async function runSeedCli(
   argv: readonly string[],
   env: NodeJS.ProcessEnv,
   io: SeedCliIo = defaultIo(),
 ): Promise<void> {
   const args = parseSeedArgs(argv);
-  // `seedDemo` checks this too, but only after the confirmation and the first connection.
-  const edition = requireSeedEdition(startingEdition(env.EDITION, PACKS_ROOT).edition);
+  const { edition } = startingEdition(env.EDITION, PACKS_ROOT);
+  // The seeds check this too, but only after the confirmation and the first connection.
+  const seed = seedOf(edition);
   const databaseUrl = requireDatabaseUrl(env);
   await confirmTarget(io, args.yes, databaseUrl);
   await withAppDatabase(databaseUrl, async (db) => {
@@ -72,14 +88,14 @@ export async function runSeedCli(
       ...(args.userId ? { userId: args.userId } : {}),
     });
     io.log(`Actor:  tenant ${actor.tenantId}, user ${actor.userId}`);
-    const result = await seedDemo({
+    const input = {
       db,
       resolver: orgScopeResolver(db),
       tenantId: actor.tenantId,
       userId: actor.userId,
       edition,
-    });
-    logSeedResult(io, result);
+    };
+    await seed(input, io);
   });
 }
 

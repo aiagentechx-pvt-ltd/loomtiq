@@ -34,7 +34,7 @@ import {
   demoWaitingTerms,
 } from './seed-data';
 import { declaredPackagesOf, demoBusinessDate, demoDatesOf } from './seed-documents';
-import { parseSeedArgs, runSeedCli } from './seed-cli';
+import { parseSeedArgs, runSeedCli, seedOf } from './seed-cli';
 import { demoOpeningStock, demoOpeningStockB1 } from './seed-opening-stock';
 import { seedDemo } from './seed';
 
@@ -718,15 +718,11 @@ describe('#1446 the demo seed runs for its own industry only', () => {
     );
   });
 
-  it('#1446 TC3 the command refuses another industry without asking for a confirmation', async () => {
-    const ask = vi.fn(() => Promise.resolve('yes'));
-    const terminal = { isTTY: true, log: () => undefined, ask };
-    const env = { EDITION: 'paints', DATABASE_URL: 'postgresql://unused@127.0.0.1:1/unused' };
-    await expect(runSeedCli([], env, terminal)).rejects.toThrow(/demo seed is for apparel.*paints/);
-    expect(ask).not.toHaveBeenCalled();
+  it('#1446 TC3 the command has no seed for an industry without demo data', () => {
+    expect(() => seedOf(otherEdition)).toThrow(/demo seed is for apparel.*industry_a/);
   });
 
-  it.each([undefined, 'apparel'])(
+  it.each([undefined, 'apparel', 'paints'])(
     '#1446 TC1 the command goes on to its confirmation when EDITION is %j',
     async (setting) => {
       const ask = vi.fn(() => Promise.resolve('no'));
