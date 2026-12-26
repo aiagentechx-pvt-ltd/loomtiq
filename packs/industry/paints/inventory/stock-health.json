@@ -1,0 +1,30 @@
+{
+  "ageBands": [
+    {
+      "messageKey": "pack.paints.stockAge.band_1",
+      "firstDay": 0,
+      "lastDay": 30
+    },
+    {
+      "messageKey": "pack.paints.stockAge.band_2",
+      "firstDay": 31,
+      "lastDay": 90
+    },
+    {
+      "messageKey": "pack.paints.stockAge.band_3",
+      "firstDay": 91,
+      "lastDay": 180
+    },
+    {
+      "messageKey": "pack.paints.stockAge.band_4",
+      "firstDay": 181,
+      "lastDay": 365
+    },
+    {
+      "messageKey": "pack.paints.stockAge.band_5",
+      "firstDay": 366
+    }
+  ],
+  "oldAfterDays": 180,
+  "idleDayChoices": [90, 180, 365]
+}
