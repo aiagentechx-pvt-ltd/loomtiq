@@ -34,9 +34,14 @@ export interface UnitToCapture {
   readonly state: string;
   readonly version: number;
   readonly inspectionId: string;
+  readonly requestId: string;
 }
 
-/** Locks the unit row until the transaction ends, so two captures on one unit run one after the other. */
+/**
+ * Locks the unit row until the transaction ends, so two captures on one unit run one after the
+ * other. The lock lets other transactions refer to the unit: a unit that fails adds sample rows for
+ * other units, and with a full lock two of them could each wait for the other.
+ */
 export async function lockUnitToCapture(
   tx: AppDatabase,
   unitId: string,
@@ -49,11 +54,12 @@ export async function lockUnitToCapture(
       state: inspectionUnit.state,
       version: inspectionUnit.version,
       inspectionId: inspectionUnit.inspectionId,
+      requestId: inspectionUnit.requestId,
     })
     .from(inspectionUnit)
     .where(eq(inspectionUnit.id, unitId))
     .limit(1)
-    .for('update');
+    .for('no key update');
   return found ?? null;
 }
 

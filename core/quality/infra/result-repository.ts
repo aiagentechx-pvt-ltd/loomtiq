@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
+import { and, asc, count, eq, inArray, isNull } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
 import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
 import {
@@ -127,7 +127,8 @@ export async function findCurrentLines(tx: AppDatabase, unitId: string) {
 
 /**
  * Locks every unit of the inspection, in position order, so no capture lands on a unit while the
- * lot is finished; then says which units hold a current line.
+ * lot is finished; then says which units hold a current line. The lock lets a finishing unit add
+ * sample rows for other units, so it never waits for this transaction.
  */
 export async function lockUnitsOfInspection(
   tx: AppDatabase,
@@ -138,7 +139,7 @@ export async function lockUnitsOfInspection(
     .from(inspectionUnit)
     .where(eq(inspectionUnit.inspectionId, inspectionId))
     .orderBy(asc(inspectionUnit.position))
-    .for('update');
+    .for('no key update');
   const unitIds = units.map((unit) => unit.id);
   if (unitIds.length === 0) {
     return [];
@@ -155,6 +156,16 @@ export async function lockUnitsOfInspection(
     .where(and(inArray(defectRecord.unitId, unitIds), isNull(resultVoid.id)));
   const withLines = new Set([...measured, ...defective].map((line) => line.unitId));
   return units.map((unit) => ({ ...unit, hasCurrentLines: withLines.has(unit.id) }));
+}
+
+/** How many units of the inspection failed, as this transaction sees them. */
+export async function countFailedUnits(tx: AppDatabase, inspectionId: string): Promise<number> {
+  const [failed] = await tx
+    .select({ units: count() })
+    .from(unitResult)
+    .innerJoin(inspectionUnit, eq(inspectionUnit.id, unitResult.unitId))
+    .where(and(eq(inspectionUnit.inspectionId, inspectionId), eq(unitResult.verdict, 'fail')));
+  return failed?.units ?? 0;
 }
 
 /** The stored scores of the finished units of an inspection, figures as the method returned them. */
