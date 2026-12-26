@@ -1,4 +1,5 @@
 import type { Catalogue } from './catalogue';
+import { taProduction } from './ta-production';
 
 /** Tamil, machine-drafted. Needs native review before go-live. */
 export const ta: Catalogue = {
@@ -159,6 +160,7 @@ export const ta: Catalogue = {
   'floor.lookup.hint': 'ஒரு அலகு அல்லது தொட்டியை ஸ்கேன் செய்யவும்',
   'floor.lookup.status.available': 'கிடைக்கும்',
   'floor.lookup.status.quality_hold': 'தரத் தடை',
+  'floor.lookup.status.on_hold': 'தடையில் உள்ளது',
   'floor.lookup.status.blocked': 'தடுக்கப்பட்டது',
   'floor.lookup.status.damaged': 'சேதமடைந்தது',
   'floor.lookup.lot': 'லாட்',
@@ -168,8 +170,47 @@ export const ta: Catalogue = {
   'floor.lookup.printLabel': 'லேபிள் அச்சிடு',
   'floor.lookup.reportIssue': 'சிக்கலைத் தெரிவி',
   'floor.lookup.history': 'வரலாறு',
-  'floor.lookup.off.moveToBin': 'இருப்பைத் தொட்டிக்கு நகர்த்துவது இன்னும் உருவாக்கப்படவில்லை',
-  'floor.lookup.off.putOnHold': 'இருப்பைத் தடையில் வைப்பது இன்னும் உருவாக்கப்படவில்லை',
+  'floor.lookup.move.from': 'எங்கிருந்து',
+  'floor.lookup.move.to': 'எங்கே',
+  'floor.lookup.move.scanBin': 'நீங்கள் நகர்த்தும் தொட்டியை ஸ்கேன் செய்யவும்',
+  'floor.lookup.move.confirm': 'நகர்த்தலை உறுதிசெய்',
+  'floor.lookup.move.done': 'நகர்த்தப்பட்டது',
+  'floor.lookup.move.samePlace': 'இது ஏற்கனவே {place} இல் உள்ளது. வேறு தொட்டியை ஸ்கேன் செய்யவும்.',
+  'floor.lookup.move.zoneRefused':
+    '{place} இன் மண்டலம் இந்த இருப்பை ஏற்காது. வேறு தொட்டியை ஸ்கேன் செய்யவும்.',
+  'floor.lookup.move.routeRefused':
+    'இந்த யூனிட் {place} க்குச் செல்ல முடியாது. வேறு தொட்டியை ஸ்கேன் செய்யவும்.',
+  'floor.lookup.move.unknown':
+    'நகர்த்தலின் முடிவு தெரியவில்லை. மீண்டும் உறுதிசெய்யவும்: மீண்டும் அனுப்புவது பாதுகாப்பானது.',
+  'floor.lookup.move.forbidden': 'இருப்பை நகர்த்த உங்களுக்கு அனுமதி இல்லை',
+  'floor.lookup.move.leavesParent':
+    'இது {parent} மீது உள்ளது. நகர்த்தினால் அதிலிருந்து எடுக்கப்படும்.',
+  'floor.lookup.move.off.sending': 'நகர்த்தல் அனுப்பப்படுகிறது: பதிலுக்குக் காத்திருக்கவும்',
+  'floor.lookup.move.off.noPlace': 'இந்த யூனிட் காலியாக உள்ளது, எனவே நகர்த்த இடம் இல்லை',
+  'floor.lookup.move.off.quality':
+    'இது தரப் பிரிவுக்காகக் காத்திருக்கிறது. ஆய்வின் முடிவுக்குப் பிறகு இதை நகர்த்தலாம்',
+  'floor.lookup.move.off.noBranchDate':
+    'உங்கள் கிளையின் தேதி அமைக்கப்படவில்லை, எனவே எதையும் நகர்த்த முடியாது',
+  'floor.lookup.hold.reason': 'காரணம்',
+  'floor.lookup.hold.chooseReason': 'ஏன் தடையில் வைக்கப்படுகிறது என்பதைத் தேர்ந்தெடுக்கவும்',
+  'floor.lookup.hold.confirm': 'தடையை உறுதிசெய்',
+  'floor.lookup.hold.done': 'தடையில் வைக்கப்பட்டது',
+  'floor.lookup.hold.heldFor': 'தடைக்கான காரணம்',
+  'floor.lookup.hold.unknown':
+    'தடையின் முடிவு தெரியவில்லை. மீண்டும் உறுதிசெய்யவும்: மீண்டும் அனுப்புவது பாதுகாப்பானது.',
+  'floor.lookup.hold.forbidden': 'இருப்பைத் தடையில் வைக்க உங்களுக்கு அனுமதி இல்லை',
+  'floor.lookup.hold.off.sending': 'தடை அனுப்பப்படுகிறது: பதிலுக்குக் காத்திருக்கவும்',
+  'floor.lookup.hold.off.noBranchDate':
+    'உங்கள் கிளையின் தேதி அமைக்கப்படவில்லை, எனவே எதையும் தடையில் வைக்க முடியாது',
+  'floor.lookup.hold.off.empty': 'இந்த யூனிட்டில் எதுவும் இல்லை, எனவே தடையில் வைக்க எதுவும் இல்லை',
+  'floor.lookup.hold.off.quality': 'இது தரப் பிரிவின் முடிவுக்காகக் காத்திருக்கிறது',
+  'floor.lookup.hold.off.held': 'இது ஏற்கனவே தடையில் உள்ளது',
+  'floor.lookup.hold.off.notAvailable':
+    'இதில் பயன்படுத்தக்கூடியது எதுவும் இல்லை, எனவே தடையில் வைக்க எதுவும் இல்லை',
+  'floor.lookup.hold.off.reasonsLoading': 'தடைக்கான காரணங்கள் படிக்கப்படுகின்றன',
+  'floor.lookup.hold.off.reasonsFailed':
+    'தடைக்கான காரணங்களைப் படிக்க முடியவில்லை. யூனிட்டை மீண்டும் ஸ்கேன் செய்யவும்',
+  'floor.lookup.hold.off.noReasons': 'தடைக்கான காரணங்கள் எதுவும் அமைக்கப்படவில்லை',
   'floor.lookup.off.printLabel': 'லேபிள் அச்சிடுவது இன்னும் உருவாக்கப்படவில்லை',
   'floor.lookup.off.reportIssue': 'சிக்கலைத் தெரிவிப்பது இன்னும் உருவாக்கப்படவில்லை',
   'floor.lookup.holdsUnits': 'இந்த அலகில் {count} அலகுகள் உள்ளன',
@@ -338,31 +379,5 @@ export const ta: Catalogue = {
   'floor.step.done': 'முடிந்தது',
   'floor.step.current': 'இப்போது',
   'floor.step.waiting': 'காத்திருக்கிறது',
-  'production.dispense.title': 'பொருள் வழங்கல்',
-  'production.dispense.scanOrder': 'ஆர்டரை ஸ்கேன் செய்யவும்',
-  'production.dispense.scanLot': 'லாட்டை ஸ்கேன் செய்யவும்',
-  'production.dispense.line': 'வரி {line}: {item}',
-  'production.dispense.toGo': 'இன்னும் {quantity}',
-  'production.dispense.limits': '{lower} முதல் {upper} வரை',
-  'production.dispense.quantity': 'எடை அல்லது எண்ணிக்கை',
-  'production.dispense.confirm': 'வழங்கவும்',
-  'production.dispense.done': '{item} {quantity} வழங்கப்பட்டது',
-  'production.dispense.order': 'ஆர்டர்',
-  'production.dispense.otherOrder': 'வேறு ஆர்டர்',
-  'production.dispense.chooseStock': 'எங்கிருந்து எடுக்கிறீர்கள் எனத் தேர்ந்தெடுக்கவும்',
-  'production.dispense.enterIn': '{unit} அலகில் உள்ளிடவும்',
-  'production.dispense.quantityInvalid': 'பூஜ்யத்தை விடப் பெரிய எண்ணை உள்ளிடவும், எ.கா. 12.5.',
-  'production.dispense.otherItem': '{code}-இல் இந்த ஆர்டருக்கு இன்னும் தேவையான பொருள் இல்லை.',
-  'production.dispense.nothingLeft': 'இந்தக் கிளையில் {code} எதுவும் மீதமில்லை.',
-  'production.dispense.orderForbidden':
-    'உற்பத்தி ஆர்டர்களைப் பார்க்க உங்களுக்கு அனுமதி இல்லை. உங்கள் நிர்வாகியிடம் கேளுங்கள்.',
-  'production.dispense.locked':
-    'கடைசியாக அனுப்பியதற்குப் பதில் வரவில்லை. ஸ்கேன் செய்யும் முன் அதை மீண்டும் அனுப்பவும்.',
-  'production.dispense.orderNotFound': '{number} என்ற எண்ணில் திறந்த ஆர்டர் இல்லை.',
-  'production.dispense.forbidden':
-    'இந்தக் கிளையில் பொருள் வழங்க உங்களுக்கு அனுமதி இல்லை. உங்கள் நிர்வாகியிடம் கேளுங்கள்.',
-  'production.dispense.signedOut':
-    'உங்கள் உள்நுழைவு முடிந்தது. மீண்டும் உள்நுழைந்து, பிறகு வழங்கவும்.',
-  'production.dispense.sendFailed':
-    'பதில் வரவில்லை. மீண்டும் அனுப்பவும்; இது இருமுறை வழங்கப்படாது.',
+  ...taProduction,
 };

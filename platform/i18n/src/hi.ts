@@ -1,4 +1,5 @@
 import type { Catalogue } from './catalogue';
+import { hiProduction } from './hi-production';
 
 /** Hindi, machine-drafted. Needs native review before go-live. */
 export const hi: Catalogue = {
@@ -151,6 +152,7 @@ export const hi: Catalogue = {
   'floor.lookup.hint': 'यूनिट या बिन स्कैन करें',
   'floor.lookup.status.available': 'उपलब्ध',
   'floor.lookup.status.quality_hold': 'गुणवत्ता होल्ड',
+  'floor.lookup.status.on_hold': 'होल्ड पर',
   'floor.lookup.status.blocked': 'अवरुद्ध',
   'floor.lookup.status.damaged': 'क्षतिग्रस्त',
   'floor.lookup.lot': 'लॉट',
@@ -160,8 +162,44 @@ export const hi: Catalogue = {
   'floor.lookup.printLabel': 'लेबल प्रिंट करें',
   'floor.lookup.reportIssue': 'समस्या बताएँ',
   'floor.lookup.history': 'इतिहास',
-  'floor.lookup.off.moveToBin': 'स्टॉक को बिन में ले जाना अभी बना नहीं है',
-  'floor.lookup.off.putOnHold': 'स्टॉक को होल्ड पर रखना अभी बना नहीं है',
+  'floor.lookup.move.from': 'कहाँ से',
+  'floor.lookup.move.to': 'कहाँ',
+  'floor.lookup.move.scanBin': 'जिस बिन में ले जा रहे हैं उसे स्कैन करें',
+  'floor.lookup.move.confirm': 'ले जाना पक्का करें',
+  'floor.lookup.move.done': 'ले जाया गया',
+  'floor.lookup.move.samePlace': 'यह पहले से {place} में है। दूसरा बिन स्कैन करें।',
+  'floor.lookup.move.zoneRefused': '{place} का ज़ोन यह स्टॉक नहीं लेता। दूसरा बिन स्कैन करें।',
+  'floor.lookup.move.routeRefused': 'यह यूनिट {place} में नहीं जा सकती। दूसरा बिन स्कैन करें।',
+  'floor.lookup.move.unknown':
+    'ले जाने का नतीजा पता नहीं है। दोबारा पक्का करें: दोबारा भेजना सुरक्षित है।',
+  'floor.lookup.move.forbidden': 'आप स्टॉक नहीं ले जा सकते',
+  'floor.lookup.move.leavesParent': 'यह {parent} पर है। ले जाने से यह उससे हट जाएगी।',
+  'floor.lookup.move.off.sending': 'ले जाना भेजा जा रहा है: जवाब का इंतज़ार करें',
+  'floor.lookup.move.off.noPlace': 'यह यूनिट खाली है, इसलिए इसका कोई स्थान नहीं है',
+  'floor.lookup.move.off.quality':
+    'यह गुणवत्ता विभाग के इंतज़ार में है। जाँच का फ़ैसला होने के बाद इसे ले जाया जा सकता है',
+  'floor.lookup.move.off.noBranchDate':
+    'आपकी ब्रांच की तारीख तय नहीं है, इसलिए कुछ ले जाया नहीं जा सकता',
+  'floor.lookup.hold.reason': 'कारण',
+  'floor.lookup.hold.chooseReason': 'चुनें कि इसे होल्ड पर क्यों रखा जा रहा है',
+  'floor.lookup.hold.confirm': 'होल्ड पक्का करें',
+  'floor.lookup.hold.done': 'होल्ड पर रखा गया',
+  'floor.lookup.hold.heldFor': 'होल्ड का कारण',
+  'floor.lookup.hold.unknown':
+    'होल्ड का नतीजा पता नहीं है। दोबारा पक्का करें: दोबारा भेजना सुरक्षित है।',
+  'floor.lookup.hold.forbidden': 'आप स्टॉक को होल्ड पर नहीं रख सकते',
+  'floor.lookup.hold.off.sending': 'होल्ड भेजा जा रहा है: जवाब का इंतज़ार करें',
+  'floor.lookup.hold.off.noBranchDate':
+    'आपकी ब्रांच की तारीख तय नहीं है, इसलिए कुछ होल्ड पर नहीं रखा जा सकता',
+  'floor.lookup.hold.off.empty': 'इस यूनिट में कुछ नहीं है, इसलिए होल्ड पर रखने को कुछ नहीं है',
+  'floor.lookup.hold.off.quality': 'यह गुणवत्ता विभाग के फ़ैसले का इंतज़ार कर रही है',
+  'floor.lookup.hold.off.held': 'यह पहले से होल्ड पर है',
+  'floor.lookup.hold.off.notAvailable':
+    'इसमें कुछ भी उपलब्ध नहीं है, इसलिए होल्ड पर रखने को कुछ नहीं है',
+  'floor.lookup.hold.off.reasonsLoading': 'होल्ड के कारण पढ़े जा रहे हैं',
+  'floor.lookup.hold.off.reasonsFailed':
+    'होल्ड के कारण पढ़े नहीं जा सके। यूनिट को दोबारा स्कैन करें',
+  'floor.lookup.hold.off.noReasons': 'होल्ड का कोई कारण तय नहीं है',
   'floor.lookup.off.printLabel': 'लेबल प्रिंट करना अभी बना नहीं है',
   'floor.lookup.off.reportIssue': 'समस्या बताना अभी बना नहीं है',
   'floor.lookup.holdsUnits': 'इस यूनिट में {count} यूनिट हैं',
@@ -322,27 +360,5 @@ export const hi: Catalogue = {
   'floor.step.done': 'हो गया',
   'floor.step.current': 'अभी',
   'floor.step.waiting': 'प्रतीक्षा में',
-  'production.dispense.title': 'सामग्री निकालें',
-  'production.dispense.scanOrder': 'ऑर्डर स्कैन करें',
-  'production.dispense.scanLot': 'लॉट स्कैन करें',
-  'production.dispense.line': 'लाइन {line}: {item}',
-  'production.dispense.toGo': '{quantity} बाकी',
-  'production.dispense.limits': '{lower} और {upper} के बीच',
-  'production.dispense.quantity': 'वज़न या गिनती',
-  'production.dispense.confirm': 'निकालें',
-  'production.dispense.done': '{item} का {quantity} निकाला गया',
-  'production.dispense.order': 'ऑर्डर',
-  'production.dispense.otherOrder': 'दूसरा ऑर्डर',
-  'production.dispense.chooseStock': 'चुनें कि कहाँ से ले रहे हैं',
-  'production.dispense.enterIn': '{unit} में लिखें',
-  'production.dispense.quantityInvalid': 'शून्य से बड़ी संख्या लिखें, जैसे 12.5।',
-  'production.dispense.otherItem': '{code} में ऐसा कोई आइटम नहीं है जो इस ऑर्डर को अभी चाहिए।',
-  'production.dispense.nothingLeft': 'इस ब्रांच में {code} का कुछ भी नहीं बचा है।',
-  'production.dispense.orderForbidden': 'आप उत्पादन ऑर्डर नहीं देख सकते। अपने एडमिन से पूछें।',
-  'production.dispense.locked':
-    'पिछली बार भेजने का जवाब नहीं आया। स्कैन करने से पहले उसे फिर भेजें।',
-  'production.dispense.orderNotFound': '{number} नंबर का कोई खुला ऑर्डर नहीं है।',
-  'production.dispense.forbidden': 'आप इस ब्रांच में सामग्री नहीं निकाल सकते। अपने एडमिन से पूछें।',
-  'production.dispense.signedOut': 'आपका साइन-इन खत्म हो गया है। फिर से साइन इन करें, फिर निकालें।',
-  'production.dispense.sendFailed': 'जवाब नहीं आया। इसे फिर भेजें; यह दो बार नहीं निकाला जाता।',
+  ...hiProduction,
 };

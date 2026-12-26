@@ -204,6 +204,27 @@
       "when": 1798224324220,
       "tag": "0028_goods_receipt_note",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1798225637919,
+      "tag": "0029_package_issue",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1798225642418,
+      "tag": "0030_package_issue_row_level_security",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1798225647125,
+      "tag": "0031_package_issue_party_scope",
+      "breakpoints": true
     }
   ]
 }
