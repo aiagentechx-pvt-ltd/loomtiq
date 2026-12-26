@@ -32,7 +32,12 @@ type PurchasingCommandError =
   | (typeof entryDecimalsErrors)[keyof typeof entryDecimalsErrors]
   | (typeof documentNumberErrors)[keyof typeof documentNumberErrors]
   | (typeof supplierPortalErrors)['supplierNotYours' | 'notASupplierUser']
-  | (typeof trackingErrors)['lotRequired' | 'lotMismatch' | 'expiryRequired' | 'attributeRequired']
+  | (typeof trackingErrors)[
+      | 'lotRequired'
+      | 'lotMismatch'
+      | 'expiryRequired'
+      | 'manufactureDateAfterToday'
+      | 'attributeRequired']
   | (typeof shelfLifeErrors)['receiptLifeTooShort'];
 
 /** Union of every `purchasingCommandErrors[*].code`. */
