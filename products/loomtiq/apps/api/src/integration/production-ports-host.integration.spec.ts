@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import {
+  inventoryCommandErrors,
   inventoryMovementPaths,
   productionFloorPaths,
   type DispenseResult,
@@ -106,6 +107,24 @@ describe('#1517 production over inventory, through the host', () => {
       status: 400,
       body: { fields: [{ message: expect.stringContaining('2.5 H87, at most 0 decimals') }] },
     });
+    expect((await stockAt(shift, 'STO-A1'))?.onHand).toEqual(pieces('600'));
+  });
+
+  it("#1517 TC2 answers with inventory's own code when the store has too little, and moves nothing", async () => {
+    const shift = await startProductionShift();
+    const { orderId } = await releaseOrder(shift, { madePieces: '100' });
+    const orderLineId = await orderLineIdOf(shift, orderId);
+    const stockKeyId = await stockKeyAt(shift, 'STO-A1');
+
+    const refused = await attempt(shift, {
+      method: 'POST',
+      path: productionFloorPaths.dispense,
+      bearer: shift.owner,
+      body: { ...dispenseBody(shift, { orderLineId, stockKeyId }), quantity: pieces('700') },
+    });
+
+    const { code, message } = inventoryCommandErrors.insufficientStock;
+    expect(refused).toMatchObject({ status: 422, body: { code, message } });
     expect((await stockAt(shift, 'STO-A1'))?.onHand).toEqual(pieces('600'));
   });
 
