@@ -1,7 +1,8 @@
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, lt, lte, or, sql } from 'drizzle-orm';
 import type { GateStopStatus } from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
+import type { StopCursor } from '../domain/page-cursor';
 import { gateStop, gateStopExpectedReceipt, gateStopPhoto } from './schema';
 
 export interface NewGateStop {
@@ -67,11 +68,86 @@ export async function insertGateStop(tx: AppDatabase, stop: NewGateStop): Promis
   return id;
 }
 
+export interface StopLinkRow {
+  gateStopId: string;
+  expectedReceiptId: string;
+}
+
+const stopLinkColumns = {
+  gateStopId: gateStopExpectedReceipt.gateStopId,
+  expectedReceiptId: gateStopExpectedReceipt.expectedReceiptId,
+};
+
 export type StopRow = typeof gateStop.$inferSelect;
 
 export async function findStopById(tx: AppDatabase, id: string): Promise<StopRow | undefined> {
   const [row] = await tx.select().from(gateStop).where(eq(gateStop.id, id));
   return row;
+}
+
+/** The rows that come after the cursor in newest-first order; every row when there is no cursor. */
+function startsAfter(cursor: StopCursor | undefined) {
+  if (cursor === undefined) {
+    return undefined;
+  }
+  const stoppedAt = new Date(cursor.stoppedAt);
+  // The bound repeats the first term of the row comparison so stopped_at is an index condition.
+  return and(
+    lte(gateStop.stoppedAt, stoppedAt),
+    or(
+      lt(gateStop.stoppedAt, stoppedAt),
+      and(eq(gateStop.stoppedAt, stoppedAt), lt(gateStop.id, cursor.gateStopId)),
+    ),
+  );
+}
+
+/** The stops of one status, newest first; the id breaks a tie (UUIDv7 grows with time). */
+export function findStops(
+  tx: AppDatabase,
+  page: { status: GateStopStatus; after: StopCursor | undefined; limit: number },
+): Promise<StopRow[]> {
+  return tx
+    .select()
+    .from(gateStop)
+    .where(and(eq(gateStop.status, page.status), startsAfter(page.after)))
+    .orderBy(desc(gateStop.stoppedAt), desc(gateStop.id))
+    .limit(page.limit);
+}
+
+/** How many stops of one status the caller's scope has, whatever page is being read. One query. */
+export async function countStops(tx: AppDatabase, status: GateStopStatus): Promise<number> {
+  const [row] = await tx
+    .select({ stops: count() })
+    .from(gateStop)
+    .where(eq(gateStop.status, status));
+  if (!row) {
+    throw new Error(`The count of stops with status ${status} was not read.`);
+  }
+  return row.stops;
+}
+
+/** The expected receipts of these stops, in the order they were recorded. One query. */
+export function findStopReceiptLinks(
+  tx: AppDatabase,
+  gateStopIds: readonly string[],
+): Promise<StopLinkRow[]> {
+  return tx
+    .select(stopLinkColumns)
+    .from(gateStopExpectedReceipt)
+    .where(inArray(gateStopExpectedReceipt.gateStopId, [...gateStopIds]))
+    .orderBy(gateStopExpectedReceipt.id);
+}
+
+/** The photo ids of these stops, in the order they were recorded. One query. */
+export function findStopPhotos(
+  tx: AppDatabase,
+  gateStopIds: readonly string[],
+): Promise<{ gateStopId: string; attachmentId: string }[]> {
+  return tx
+    .select({ gateStopId: gateStopPhoto.gateStopId, attachmentId: gateStopPhoto.attachmentId })
+    .from(gateStopPhoto)
+    .where(inArray(gateStopPhoto.gateStopId, [...gateStopIds]))
+    .orderBy(gateStopPhoto.id);
 }
 
 export interface StopDecision {
@@ -124,21 +200,13 @@ export async function decideStop(
   return decided;
 }
 
-export interface OpenStopLinkRow {
-  gateStopId: string;
-  expectedReceiptId: string;
-}
-
 /** The held stops that name one of these expected receipts. One query. */
 export function findOpenStopLinks(
   tx: AppDatabase,
   expectedReceiptIds: readonly string[],
-): Promise<OpenStopLinkRow[]> {
+): Promise<StopLinkRow[]> {
   return tx
-    .select({
-      gateStopId: gateStopExpectedReceipt.gateStopId,
-      expectedReceiptId: gateStopExpectedReceipt.expectedReceiptId,
-    })
+    .select(stopLinkColumns)
     .from(gateStopExpectedReceipt)
     .where(
       and(

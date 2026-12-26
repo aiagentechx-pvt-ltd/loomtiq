@@ -37,6 +37,8 @@ A gate-in with a `gateStopId` lets a held vehicle in (`letInNamedStop`). It need
 
 The reads (`readOnSiteVisits`, `readGateVisit`) run in the caller's scope. `readOnSiteVisits(caller, query)` gives one page (`pageSize` default 50, `pageToken`), newest gate-in first, with `nextPageToken` while another page exists. `total` is every visit on site in the caller's scope, counted by one query beside the page read, so it does not change with the page size. Both queries read `gate_visit_on_site_idx`, a partial index of the visits with no gate-out by branch and newest gate-in, so visits that have left do not slow them. Expected receipt numbers come from `GatePorts.lookupExpectedReceipts`, one call for the whole list.
 
+The reads of the stops: `readGateStops(caller, query)` gives one page of the stops of one `status` (held when none is named), newest first, with `total` of that status; `readGateStop` gives one of any status. `heldSeconds` counts whole seconds from the stop to its decision, or to `asOf` while it is held; the screen shows it and never counts it. The clock is `GateReadCaller.now`, the system clock when it is left out. An expected receipt the caller cannot see has the number null. `readStopReasons` gives the pack's reasons with the words of `GatePorts.stopReasonLabels`, or the code when there are none.
+
 ## Routes
 
 | Route                               | Key               |
@@ -48,6 +50,9 @@ The reads (`readOnSiteVisits`, `readGateVisit`) run in the caller's scope. `read
 | `POST /v1/gate/stops/:id/turn-away` | `gate.stop.edit`  |
 | `GET /v1/gate/visits/on-site`       | `gate.visit.view` |
 | `GET /v1/gate/visits/:id`           | `gate.visit.view` |
+| `GET /v1/gate/stops`                | `gate.stop.view`  |
+| `GET /v1/gate/stops/:id`            | `gate.stop.view`  |
+| `GET /v1/gate/stop-reasons`         | `gate.stop.view`  |
 
 The commands refuse with AUTH-006 when no branch is active. The reads need none.
 
