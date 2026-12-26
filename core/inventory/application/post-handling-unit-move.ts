@@ -133,6 +133,20 @@ export function movingAt<Line extends UnitNamedByLine>(
   return found;
 }
 
+/** The whole on-hand of a content key as a line's quantity, in the item's base unit. */
+export function wholeOnHandOf(
+  lookups: PostingLookups,
+  item: ReturnType<PostingLookups['stockKeyWithPlace']>['item'],
+  { onHand, field }: { readonly onHand: string; readonly field: string },
+): Pick<MoveLineDraft, 'quantity' | 'base'> {
+  const baseUnit = lookups.unitCodes.get(item.baseUnitId);
+  if (baseUnit === undefined) {
+    throw new Error(`Item ${item.id} has base unit ${item.baseUnitId}, which has no unit code.`);
+  }
+  const quantity = { value: onHand, unit: baseUnit };
+  return { quantity, base: baseQuantityOf(lookups.unitCodes, { quantity, item, field }) };
+}
+
 /** The key's whole on-hand, in the item's base unit, to the same dimensions at the to-place. */
 function moveDraft(checks: MoveChecks, moving: MovingKey, index: number): MoveLineDraft {
   const { type, lookups, branchId, sourceDocumentType } = checks;
@@ -161,15 +175,9 @@ function moveDraft(checks: MoveChecks, moving: MovingKey, index: number): MoveLi
   if (problem) {
     refusePlacementProblem(`${field}.toLocationId`, problem);
   }
-  const baseUnit = lookups.unitCodes.get(item.baseUnitId);
-  if (baseUnit === undefined) {
-    throw new Error(`Item ${item.id} has base unit ${item.baseUnitId}, which has no unit code.`);
-  }
-  const quantity = { value: moving.content.onHand, unit: baseUnit };
   return {
     index,
-    quantity,
-    base: baseQuantityOf(lookups.unitCodes, { quantity, item, field }),
+    ...wholeOnHandOf(lookups, item, { onHand: moving.content.onHand, field }),
     fromStockKeyId: key.id,
     toDimensions: dimensionsWithLocation(key, toPlace.id),
   };

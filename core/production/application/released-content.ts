@@ -12,6 +12,7 @@ import {
 } from '../infra/order-repository';
 import { holdPublishedByQuantity, partsOf } from '../infra/recipe-queries';
 import type { RecipeVersionRow, VersionParts } from '../infra/recipe-repository';
+import { takesBulk } from './bulk-line';
 import { ORDER_FIELD } from './held-order';
 import { itemText, requireUsableItems } from './item-lookup';
 import { requirePublishedVersion } from './order-content';
@@ -39,10 +40,21 @@ interface PackedVersion {
   readonly version: RecipeVersionRow;
 }
 
-const partsOfVersion = ({ lines, outputs }: VersionParts, { id }: RecipeVersionRow) => ({
+/** The lines and outputs of one version, from those of several. */
+export const partsOfVersion = ({ lines, outputs }: VersionParts, { id }: RecipeVersionRow) => ({
   lines: lines.filter(({ recipeVersionId }) => recipeVersionId === id),
   outputs: outputs.filter(({ recipeVersionId }) => recipeVersionId === id),
 });
+
+/** `published` are the versions of several items, the newest first. */
+export const newestVersionFor = (
+  published: Awaited<ReturnType<typeof holdPublishedByQuantity>>,
+  output: OrderOutputRow,
+): RecipeVersionRow | undefined =>
+  published.find(
+    ({ recipe: { outputItemId: itemId, outputVariantId: variantId } }) =>
+      itemText({ itemId, variantId }) === itemText(output),
+  )?.version;
 
 /** The newest published version by quantity of every packed item. It keeps its status until commit. */
 async function holdPackedVersions(
@@ -51,25 +63,32 @@ async function holdPackedVersions(
 ): Promise<PackedVersion[]> {
   const found = await holdPublishedByQuantity(tx, packed);
   return packed.map((output) => {
-    const newest = found.find(({ recipe }) => {
-      const { outputItemId: itemId, outputVariantId: variantId } = recipe;
-      return itemText({ itemId, variantId }) === itemText(output);
-    });
-    if (newest === undefined) {
+    const version = newestVersionFor(found, output);
+    if (version === undefined) {
       const refusal = productionOrderErrors.packedRecipeMissing;
       throw new ProductionRefusal(refusal, ORDER_FIELD, itemText(output));
     }
-    return { output, version: newest.version };
+    return { output, version };
   });
 }
 
-/** Refuses a recipe that cannot fill pieces from what this order makes. */
+const takesOrderItem = ({ lines }: VersionParts, order: OrderRow) =>
+  lines.some((line) => itemText(line) === itemText(order));
+
+/** Whether a recipe can fill pieces from what this order makes. */
+export const packsOrder = (
+  { output, version }: PackedVersion,
+  parts: VersionParts,
+  order: OrderRow,
+): boolean => takesOrderItem(parts, order) && convertsTo(output.expectedUnit, version.batchUnit);
+
+/** Refuses a recipe that cannot fill pieces from what this order makes. `packsOrder` tests the same for the preview of a draft: change both together. */
 function assertPacksOrder(
   { output, version }: PackedVersion,
-  { lines }: VersionParts,
+  parts: VersionParts,
   order: OrderRow,
 ): void {
-  if (!lines.some((line) => itemText(line) === itemText(order))) {
+  if (!takesOrderItem(parts, order)) {
     const refusal = productionOrderErrors.packedRecipeUnrelated;
     throw new ProductionRefusal(refusal, ORDER_FIELD, itemText(output));
   }
@@ -97,11 +116,8 @@ function storeLines(
   order: OrderRow,
   items: ReadonlyMap<string, ItemRecord>,
 ) {
-  /** What is packed is made by this order. A line of its own recipe with the same item is not: that is stock put in. */
-  const isPackedBulk = (line: OrderLineCopy) =>
-    line.packedOutputNumber !== null && itemText(line) === itemText(order);
   return lines
-    .filter((line) => !isPackedBulk(line))
+    .filter((line) => !takesBulk(line, order))
     .map((line) => {
       const { itemId, variantId, roundedValue, baseUnit, underPercent, overPercent } = line;
       const limits = lineLimits({
@@ -151,7 +167,7 @@ function copyOwnRecipe(own: VersionToCopy, order: OrderRow): CopiedContent {
 }
 
 /** The lines of a packed item's recipe for its count of pieces. The order lists itself what it packs, so the outputs of that recipe are not copied. */
-function copyPackedLines(
+export function copyPackedLines(
   recipe: VersionToCopy,
   output: OrderOutputRow,
   afterLine: number,

@@ -1,6 +1,8 @@
 import type {
   CancelMaterialRequestCommand,
   CancelMaterialRequestResult,
+  CloseMaterialRequestCommand,
+  CloseMaterialRequestResult,
   CreateInspectionRequestInput,
   InspectionRequestResult,
   IssueAgainstRequestCommand,
@@ -10,13 +12,17 @@ import type {
   IssueUnitsAgainstRequestResult,
   MoveHandlingUnitsCommand,
   MoveHandlingUnitsResult,
+  MovementResult,
   PlaceResult,
   RaiseMaterialRequestCommand,
   RaiseMaterialRequestResult,
+  ProductionOrderPosting,
   ProductionReportCommand,
   ProductionResult,
   ReturnFromProductionCommand,
+  ReverseDocumentMovementCommand,
   stockStatuses,
+  TransferCommand,
 } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import type { Quantity } from '@loomtiq/quantity';
@@ -113,6 +119,15 @@ export interface StockRecord {
   readonly onHand: Quantity;
 }
 
+/** A lot of inventory, whatever is left of it. */
+export interface LotRecord {
+  readonly id: string;
+  readonly code: string;
+  readonly manufactureDate: string | null;
+  /** Its measured values by attribute key. Those without a unit are left out. */
+  readonly attributes: ReadonlyMap<string, Quantity>;
+}
+
 /** A handling unit of inventory, wherever it is. */
 export interface HandlingUnitRecord {
   readonly id: string;
@@ -169,6 +184,9 @@ export interface UninspectedStock extends LotOfOutput {
   readonly onHand: Quantity;
 }
 
+/** A movement that names an order, as a person sees it. */
+export type OrderPosting = Omit<ProductionOrderPosting, 'reversedBy'>;
+
 /** The host wires each port. They are optional because the module is registered before they all exist (#1516 to #1518): a command or a read that needs a missing one answers `port_not_wired`. */
 export interface ProductionPorts {
   readonly lookupItems?: LookupByIds<ItemRecord>;
@@ -181,8 +199,14 @@ export interface ProductionPorts {
     tx: AppDatabase,
     lots: readonly LotName[],
   ) => Promise<readonly LotOrigin[]>;
+  readonly describeLots?: LookupByIds<LotRecord>;
+  /** Whether each of these items is tracked by lot. An item left out is not. */
+  readonly itemsTrackedByLot?: (
+    tx: AppDatabase,
+    itemIds: readonly string[],
+  ) => Promise<ReadonlyMap<string, boolean>>;
   readonly lookupHandlingUnits?: LookupByIds<HandlingUnitRecord>;
-  /** Every movement that names the document, reversals too. Refuses a document with too many lines to read at once. */
+  /** Every movement that names the document, reversals too. */
   readonly readDocumentMovements?: (
     tx: AppDatabase,
     document: { readonly type: string; readonly id: string },
@@ -206,6 +230,10 @@ export interface ProductionPorts {
   readonly cancelMaterialRequest?: (
     call: CrossModuleCall<CancelMaterialRequestCommand>,
   ) => Promise<CancelMaterialRequestResult>;
+  /** Closes the request as done and frees the stock it still holds. */
+  readonly closeMaterialRequest?: (
+    call: CrossModuleCall<CloseMaterialRequestCommand>,
+  ) => Promise<CloseMaterialRequestResult>;
   /** What the request holds now, a hold that is used up left out. Read in the caller's transaction, once its stock is locked. */
   readonly readRequestHolds?: (
     tx: AppDatabase,
@@ -236,6 +264,12 @@ export interface ProductionPorts {
   readonly issueHandlingUnitsToProduction?: (
     call: CrossModuleCall<MoveHandlingUnitsCommand>,
   ) => Promise<MoveHandlingUnitsResult>;
+  /** From any place of the branch to another. A packing moves its bulk with it, because an issue takes nothing from a quality place. Inventory judges the decimals of what was typed here, so the host does not say that they were checked. */
+  readonly transferStock?: (call: CrossModuleCall<TransferCommand>) => Promise<PlaceResult>;
+  /** The same, for whole handling units. */
+  readonly transferHandlingUnits?: (
+    call: CrossModuleCall<MoveHandlingUnitsCommand>,
+  ) => Promise<MoveHandlingUnitsResult>;
   /** The reasons the packs give for a line beyond the recipe. None when no pack has the topic, and then every extra line is refused. */
   readonly extraReasons?: () => readonly ExtraLineReason[];
   /** Inventory's own report: it consumes stock at a production place and brings output in. */
@@ -257,6 +291,14 @@ export interface ProductionPorts {
     tx: AppDatabase,
     asked: { readonly branchId: string; readonly lots: readonly LotOfOutput[] },
   ) => Promise<readonly UninspectedStock[]>;
+  /**
+   * What is held of these lots with the reason `awaiting_qc`, in an open request or not. An order is
+   * not complete while its own lots have any: `uninspectedStockOfLots` leaves out what is in a request.
+   */
+  readonly stockAwaitingInspection?: (
+    tx: AppDatabase,
+    asked: { readonly branchId: string; readonly lots: readonly LotOfOutput[] },
+  ) => Promise<readonly UninspectedStock[]>;
   /** Quality's own request. It takes a number of the company. */
   readonly createInspectionRequest?: (
     call: CrossModuleCall<CreateInspectionRequestInput> & { readonly companyId: string },
@@ -269,4 +311,28 @@ export interface ProductionPorts {
   readonly returnHandlingUnitsFromProduction?: (
     call: CrossModuleCall<MoveHandlingUnitsCommand>,
   ) => Promise<MoveHandlingUnitsResult>;
+  /** Undoes one movement that names the order. It refuses a movement that was reversed already, and stock that is no longer there. */
+  readonly reverseDocumentMovement?: (
+    call: CrossModuleCall<ReverseDocumentMovementCommand>,
+  ) => Promise<MovementResult>;
+  /** Those of the stock keys that a movement took stock from, but for reversals and what they undid. */
+  readonly stockKeysTakenFrom?: (
+    tx: AppDatabase,
+    stockKeyIds: readonly string[],
+  ) => Promise<ReadonlySet<string>>;
+  /** Those of the stock keys that an open inspection request names. */
+  readonly stockKeysUnderInspection?: (
+    tx: AppDatabase,
+    asked: { readonly branchId: string; readonly stockKeyIds: readonly string[] },
+  ) => Promise<ReadonlySet<string>>;
+  /** Every movement that names the document, oldest first, with its places, lots and handling units. */
+  readonly readOrderPostings?: (
+    tx: AppDatabase,
+    document: { readonly type: string; readonly id: string },
+  ) => Promise<readonly OrderPosting[]>;
+  /** Null for an unknown request. */
+  readonly materialRequestNumber?: (
+    tx: AppDatabase,
+    materialRequestId: string,
+  ) => Promise<string | null>;
 }

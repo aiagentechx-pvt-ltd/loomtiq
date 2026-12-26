@@ -451,3 +451,13 @@ Status: **Accepted by the owner and the CTO office, 26 Dec 2026**, as written (#
 
 **Alternatives considered:** the options under R1, and one more.
 - **One switch for the whole goods receipt** ("the rest is expected: yes or no"). Rejected: one confirmation could not claim one shortage and keep another open, which the table on `GRN-Confirm` does.
+
+## Correction, 26 Dec 2026: facts found while the tasks of the two amendments of 25 Dec were written
+
+Status: **a correction of fact, not a new decision** (#1726). Each line says which sentence above it corrects.
+
+- **No goods receipt is reversed today.** §5 describes `ReverseGoodsReceipt`, and it was never built: a goods receipt is `draft`, `confirmed` or `discarded`. So Q7 of the amendment on parts, and the half of R3 that says the projection is written "at reversal", apply when a reversal of a goods receipt is designed. Until then the projection is written at confirm only.
+- **Gate gains one read.** The Consequences of the amendment on parts say that inventory, quality and gate do not change. Gate's read for purchasing gives the newest visit of an expected receipt only, so an earlier part could no longer find its own gate-in once a second vehicle came. Gate therefore gains a read of every visit of an expected receipt, and purchasing matches each goods receipt to its own visit for dock to stock and for R8. Inventory and quality do not change.
+- **The stop reaches purchasing through a read of its own.** G4 says purchasing gets the newest stop "through the port that already tells it about visits". That port answers with a visit, and a vehicle that was turned away has none, so the stop comes through a second read beside it.
+- **Two schema turns, and one changed check.** The amendment on parts names one migration. Purchasing needs two turns: the decision check on a discrepancy gains `keep_open`, the supplier document index widens and the table that closes a rest is added in the first; the projection table in the second.
+- **A posted goods receipt is read again under R6.** A goods receipt line stores no tolerance result, so a line is judged by today's rule when it is read. A part of an order line that was confirmed with approval before R6 now reads as within the tolerance. Nothing stored changes.
