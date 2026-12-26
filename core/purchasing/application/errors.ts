@@ -4,6 +4,7 @@ import {
   entryDecimalsErrors,
   gatePassErrors,
   orderImportErrors,
+  type packageIssueErrors,
   packageWeightErrors,
   packingListErrors,
   purchasingCommandErrors,
@@ -27,6 +28,7 @@ type PurchasingCommandError =
   | (typeof orderImportErrors)[keyof typeof orderImportErrors]
   | (typeof packingListErrors)[keyof typeof packingListErrors]
   | (typeof packageWeightErrors)[keyof typeof packageWeightErrors]
+  | (typeof packageIssueErrors)[keyof typeof packageIssueErrors]
   | (typeof gatePassErrors)[keyof typeof gatePassErrors]
   | (typeof receivedUnitErrors)[keyof typeof receivedUnitErrors]
   | (typeof entryDecimalsErrors)[keyof typeof entryDecimalsErrors]

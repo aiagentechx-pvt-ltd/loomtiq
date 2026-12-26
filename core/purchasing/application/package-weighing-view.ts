@@ -1,6 +1,6 @@
 import { parseDecimal, plainString } from '@loomtiq/decimal';
 import { checkPackageWeight } from '../domain/package-weight-check';
-import type { PackageWeightRules } from '../domain/package-weight-pack';
+import type { WordedReason } from '../domain/pack-reasons';
 import type { findWeighingsOfReceipt } from '../infra/package-weight-queries';
 import { quantityOf } from './read-support';
 
@@ -23,7 +23,7 @@ export function latestByPackage(weighings: readonly Weighing[]) {
 }
 
 /** Reason code to label, in the edition's words. */
-export function reasonLabelsOf(reasons: PackageWeightRules['reasons']): Map<string, string> {
+export function reasonLabelsOf(reasons: readonly WordedReason[]): Map<string, string> {
   return new Map(reasons.map((reason) => [reason.code, reason.label]));
 }
 
