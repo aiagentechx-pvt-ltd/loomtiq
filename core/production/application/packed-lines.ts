@@ -12,6 +12,7 @@ import { takesBulk } from './bulk-line';
 import { baseQuantityFor } from './held-line';
 import { itemText } from './item-lookup';
 import { judgedLinesOf, refusedFieldOf } from './judged-line';
+import { PRODUCTION_PLACE } from './order-content';
 import { lotNamed, type OutputToPost, type StockToConsume } from './output-to-post';
 import type { LotRecord, ProductionPorts, StockRecord } from './ports';
 import { storedId, storedRef } from './recipe-content';
@@ -95,6 +96,34 @@ function bulkOf(
   }
   const baseQuantity = baseQuantityFor(quantity, bulkLine, `${field}.quantity`);
   return { field, stockKeyId: stock.id, quantity, stock, baseQuantity };
+}
+
+/**
+ * Refuses bulk that lies at the production place of another order, which may be filling from it.
+ * A store or a quality place is fine: released bulk stays where it was inspected.
+ */
+async function assertNotAtAnotherLine(
+  { tx, ports, order }: PackingContext,
+  drawn: readonly DrawnBulk[],
+): Promise<void> {
+  const elsewhere = drawn.filter(({ stock }) => stock.placeId !== order.productionPlaceId);
+  if (elsewhere.length === 0) {
+    return;
+  }
+  const placeIds = [...new Set(elsewhere.map(({ stock }) => stock.placeId))];
+  const places = await requirePort(ports.lookupPlaces, 'lookupPlaces')(tx, placeIds);
+  for (const { field, stock } of elsewhere) {
+    const place = places.get(stock.placeId);
+    if (place === undefined) {
+      throw new Error(`The host's lookup does not know place ${stock.placeId}.`);
+    }
+    if (place.locationType === PRODUCTION_PLACE) {
+      refuseField(
+        `${field}.stockKeyId`,
+        `This bulk is at another production place, ${place.code}. Bring it to the store or to the place of this order first.`,
+      );
+    }
+  }
 }
 
 /** The order line that a material names: one of this packed item, not finished, and not the bulk. */
@@ -238,6 +267,10 @@ export async function packingsOf(
     const materials = materialsOf(order, line, { stockById, lines, output });
     return { line, output, bulk, materials };
   });
+  await assertNotAtAnotherLine(
+    context,
+    drafts.map(({ bulk }) => bulk),
+  );
   await judgeMaterials(
     context,
     drafts.flatMap(({ materials }) => materials),

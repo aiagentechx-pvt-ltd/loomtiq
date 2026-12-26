@@ -181,8 +181,8 @@ const stockLineCount = (line: z.infer<typeof outputLineSchema>) =>
   line.kind === 'made' ? 1 : 1 + line.materials.length + line.pieces.length;
 
 /**
- * Posts one stock movement for the made lines and one for each packed item and bulk lot, because
- * whatever one movement consumes counts as an input of everything it brings in (ADR-0028 D8).
+ * Posts one stock movement for the made lines and one for each packed line, because whatever one
+ * movement consumes counts as an input of everything it brings in (ADR-0028 D8).
  */
 export const reportOutputCommandSchema = z.object({
   ...commandEnvelope,

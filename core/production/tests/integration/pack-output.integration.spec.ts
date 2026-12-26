@@ -2,10 +2,13 @@ import { uuidv7 } from '@loomtiq/db';
 import {
   readLotInputs,
   readMovements,
+  receiveStockCommand,
   transferCommand,
   type InventoryPorts,
 } from '@loomtiq/inventory';
+import { countingDatabase, type CountingDatabase } from '@loomtiq/testing';
 import { deriveCommandId, WriteError, WriteErrorCode } from '@loomtiq/write';
+import { FloorController } from '../../api/floor.controller';
 import type { ProductionPorts } from '../../index';
 import {
   floor,
@@ -14,12 +17,26 @@ import {
   storedDispensings,
   storedLines,
 } from './floor-command-fixture';
-import { inventoryPorts, inventoryReader, TODAY } from './inventory-fixture';
-import { storedEvents, storedOrders } from './order-command-fixture';
+import {
+  createPlace,
+  inventoryPorts,
+  inventoryReader,
+  runInInventory,
+  TODAY,
+} from './inventory-fixture';
+import { planner, saveDraft, storedEvents, storedOrders } from './order-command-fixture';
+import { branchOf } from './order-fixture';
 import { pieces, releasePackedOrder } from './packed-order-fixture';
 import { decide, inspectionRequests, REQUEST_KEY, wiredToQuality } from './quality-fixture';
-import { colleague, items, refusalOf, requestBy } from './recipe-command-fixture';
-import { database } from './recipe-fixture';
+import {
+  catalogue,
+  colleague,
+  items,
+  orders,
+  refusalOf,
+  requestBy,
+} from './recipe-command-fixture';
+import { database, home } from './recipe-fixture';
 import { expectLotDate, putDown, stockAt, trackByLot } from './stock-fixture';
 
 const PACKER_KEYS = [
@@ -69,6 +86,43 @@ const packed = (stockKeyId: string, change: object = {}) => ({
   pieces: [{ toLocationId: wired.storeId, quantity: pieces('800') }],
   ...change,
 });
+
+/** Pieces of the packed item in a lot with the code and the date of the bulk, which nobody filled from it. */
+const foreignPieces = {
+  value: '5',
+  unit: 'H87',
+  lot: { code: 'LOT_A', manufactureDate: YESTERDAY },
+};
+
+const putPiecesDown = () => putDown(items.packed.id, wired.storeId, foreignPieces);
+
+async function receivePieces(sourceDocument: object): Promise<void> {
+  const { value, unit, lot } = foreignPieces;
+  await runInInventory(receiveStockCommand({ branchId: branchOf(home()), ports: inventoryPorts }), {
+    businessDate: TODAY,
+    sourceDocument,
+    lines: [
+      {
+        itemId: items.packed.id,
+        variantId: null,
+        quantity: { value, unit },
+        toLocationId: await createPlace('storage', 'STORE-2'),
+        lot,
+      },
+    ],
+  });
+}
+
+/** A second order of the same recipe, packed the same way. */
+async function releaseAnotherPackedOrder(): Promise<string> {
+  const [first] = await storedOrders();
+  const draft = await saveDraft(wired, {
+    recipeVersionId: first?.recipeVersionId ?? '',
+    packedOutputs: [{ itemId: items.packed.id, quantity: pieces('800') }],
+  });
+  const { data: released } = await orders(wired.ports).release(planner(), draft);
+  return released.orderId;
+}
 
 const refusedAt = (field: string) =>
   new WriteError(WriteErrorCode.invalid, 'Refused.', { fields: [{ field, message: 'Refused.' }] });
@@ -433,6 +487,122 @@ describe('packing the output of an order', () => {
       code: 'order_line_finished',
       fields: [{ field: 'lines.0.materials.0.orderLineId' }],
     });
+  });
+});
+
+describe('which lot the pieces join', () => {
+  beforeEach(async () => {
+    await setUp();
+    orderId = await releasePackedOrder(wired);
+  });
+
+  const receipt = { type: 'goods_receipt', id: uuidv7(), code: 'GRN-1' };
+
+  it.each([
+    ['a goods receipt', () => receivePieces(receipt), 'GRN-1 made it'],
+    ['an opening balance', putPiecesDown, 'It is not known what made it'],
+  ])('#1989 TC1 refuses pieces whose lot was made by %s', async (_maker, makeLot, maker) => {
+    const stockKeyId = await makeBulk();
+    await makeLot();
+    const before = await contentOf(wired.storeId);
+    expect(await refusalOf(report(reportOf([packed(stockKeyId)])))).toMatchObject({
+      fields: [
+        {
+          field: 'lines.0.bulk.stockKeyId',
+          message: expect.stringMatching(new RegExp(`Lot LOT_A .*${maker}`)),
+        },
+      ],
+    });
+    expect(await contentOf(wired.storeId)).toEqual(before);
+  });
+
+  it('#1989 TC1 refuses it also when the receipt made the lot after the first look', async () => {
+    const stockKeyId = await makeBulk();
+    await receivePieces(receipt);
+    const looks: number[] = [];
+    const late: ProductionPorts = {
+      ...wired.ports,
+      lookupLots: async (tx, lots) => {
+        looks.push(lots.length);
+        return looks.length === 1 ? [] : wired.ports.lookupLots(tx, lots);
+      },
+    };
+    expect(await refusalOf(report(reportOf([packed(stockKeyId)]), late))).toMatchObject({
+      fields: [{ field: 'lines.0.bulk.stockKeyId' }],
+    });
+    expect(await contentOf(wired.storeId)).toEqual(['MADE LOT_A 500']);
+  });
+
+  it('#1989 TC2 adds the pieces of two orders that pack one bulk lot to one lot', async () => {
+    const stockKeyId = await makeBulk();
+    const some = packed(stockKeyId, {
+      bulk: { stockKeyId, quantity: kilograms('200') },
+      pieces: [{ toLocationId: wired.storeId, quantity: pieces('400') }],
+    });
+    await report(reportOf([some]));
+    orderId = await releaseAnotherPackedOrder();
+    await report(reportOf([some]));
+    expect(await contentOf(wired.storeId)).toEqual(['MADE LOT_A 100', 'PACKED LOT_A 800']);
+  });
+});
+
+describe('where the bulk may lie', () => {
+  it('#1989 TC3 refuses bulk at another production place', async () => {
+    await setUp();
+    orderId = await releasePackedOrder(wired);
+    const otherLineId = await createPlace('production', 'LINE-2');
+    const stockKeyId = await makeBulk({ toLocationId: otherLineId });
+    const otherLine = {
+      id: otherLineId,
+      code: 'LINE-2',
+      branchId: branchOf(home()),
+      locationType: 'production',
+      active: true,
+    };
+    const knowing: ProductionPorts = {
+      ...wired.ports,
+      lookupPlaces: async () => new Map([[otherLineId, otherLine]]),
+    };
+    expect(await refusalOf(report(reportOf([packed(stockKeyId)]), knowing))).toMatchObject({
+      fields: [{ field: 'lines.0.bulk.stockKeyId', message: expect.stringContaining('LINE-2') }],
+    });
+    expect(await contentOf(otherLineId)).toEqual(['MADE LOT_A 500']);
+  });
+});
+
+describe('storing the materials of a packing', () => {
+  let counting: CountingDatabase;
+
+  beforeEach(async () => {
+    counting = countingDatabase(database.appUrl, 1);
+    await setUp();
+    orderId = await releasePackedOrder(wired);
+  });
+
+  afterEach(() => counting.end());
+
+  it('#1989 TC5 takes no statement more for a third material', async () => {
+    const stockKeyId = await makeBulk({ toLocationId: wired.placeId });
+    const labels = await bringLabels('800');
+    const orderLineId = await labelLineId();
+    const material = { orderLineId, stockKeyId: labels, quantity: pieces('10') };
+    const counted = new FloorController({
+      db: counting.db,
+      catalogue,
+      resolver: database.resolver,
+      ports: wired.ports,
+    });
+    const statementsFor = async (materials: readonly object[]) => {
+      const bulk = { stockKeyId, quantity: kilograms('50') };
+      const body = reportOf([packed(stockKeyId, { bulk, materials })]);
+      counting.reset();
+      await counted.reportOutput(requestBy(colleague(), PACKER_KEYS), body);
+      return counting.statements();
+    };
+    await statementsFor([material]);
+    const forTwo = await statementsFor([material, material]);
+    expect(await statementsFor([material, material, material])).toBe(forTwo);
+    expect(await storedDispensings()).toHaveLength(6);
   });
 });
 
