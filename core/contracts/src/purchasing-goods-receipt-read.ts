@@ -131,6 +131,8 @@ export const goodsReceiptDetailSchema = z.object({
   unloading: unloadingSchema,
   waitingCharge: waitingChargeSchema.nullable(),
   photoFileIds: z.array(id).max(purchasingLimits.photosPerReceiptMax),
+  /** Null when the clerk wrote none, or when an older server does not say. */
+  note: z.string().nullable().default(null),
   lines: z.array(goodsReceiptLineSchema),
 });
 
