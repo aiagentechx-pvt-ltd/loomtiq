@@ -240,7 +240,7 @@ describe('sampling tables', () => {
     });
   });
 
-  it('#2047 TC8 has an index for the reads by receipt that does not ask for a first request', async () => {
+  it('#2047 TC8 has an index for the releases of a receipt that does not ask for a first request', async () => {
     const [found] = await inSession((tx) =>
       tx.select().from(indexes).where(eq(indexes.name, 'inspection_request_source_idx')),
     );

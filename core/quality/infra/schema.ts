@@ -77,7 +77,7 @@ export const inspectionRequest = quality.table(
     uniqueIndex('inspection_request_source_line_uidx')
       .on(table.tenantId, table.sourceModule, table.sourceType, table.sourceId, table.sourceLineId)
       .where(sql`${table.sourceLineId} is not null and ${table.previousRequestId} is null`),
-    // The reads by receipt name no previous request, so the unique index above cannot serve them.
+    // Serves the read of a receipt's releases: it states a source line and no previous request.
     index('inspection_request_source_idx')
       .on(table.tenantId, table.sourceModule, table.sourceType, table.sourceId)
       .where(sql`${table.sourceLineId} is not null`),
