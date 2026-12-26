@@ -19,7 +19,7 @@ import { createTestIssuer, type TestDatabase, type TestIssuer } from '@loomtiq/t
 import { join } from 'node:path';
 import { idOf } from '../demo/seed-issue';
 import { seedPaints, type SeedPaintsResult } from '../demo/seed-paints';
-import { BULK_ITEM } from '../demo/seed-paints-data';
+import { BULK_ITEM, FINISHED_ITEM } from '../demo/seed-paints-data';
 import { paintsRoles, paintsUsers } from '../demo/seed-paints-roles';
 import { PACKS_ROOT, type Edition } from '../modules/edition';
 import { registeredPermissions } from '../permissions';
@@ -52,9 +52,13 @@ export interface Plant {
 }
 
 export const kilograms = (value: string) => ({ value, unit: 'KGM' });
+export const pieces = (value: string) => ({ value, unit: 'H87' });
 export const itemIdOf = ({ seeded }: Plant, code: string) => idOf(seeded.itemIds, code, 'item');
 export const placeIdOf = ({ seeded }: Plant, code: string) =>
   idOf(seeded.locationIds, code, 'location');
+
+export const variantIdOf = ({ seeded }: Plant, code: string) =>
+  idOf(seeded.variantIds, code, 'variant');
 
 function keysOf(userCode: UserCode): readonly string[] {
   const roleCode = paintsUsers.find(({ code }) => code === userCode)?.roleCode;
@@ -164,10 +168,10 @@ export async function readBatchRecipe(plant: Plant) {
   return { recipeId: recipe.recipeId, ...recipe.publishedVersion };
 }
 
-/** The planner orders bulk and releases it. */
+/** The planner orders bulk and releases it. `packs` gives the count of each pack size to fill. */
 export async function releaseBatch(
   plant: Plant,
-  { kilos }: { kilos: string },
+  { kilos, packs = {} }: { kilos: string; packs?: Readonly<Record<string, string>> },
 ): Promise<ReleaseProductionOrderResult> {
   const planner = plant.as('PLAN-1');
   const { recipeVersionId } = await readBatchRecipe(plant);
@@ -177,6 +181,11 @@ export async function releaseBatch(
     productionPlaceId: placeIdOf(plant, 'PRD-01'),
     neededBy: plant.seeded.businessDate,
     recipeVersionId,
+    packedOutputs: Object.entries(packs).map(([variantCode, count]) => ({
+      itemId: itemIdOf(plant, FINISHED_ITEM),
+      variantId: variantIdOf(plant, variantCode),
+      quantity: pieces(count),
+    })),
   });
   return planner.post(productionOrderPaths.release, {
     orderId: saved.orderId,

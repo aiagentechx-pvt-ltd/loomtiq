@@ -1,9 +1,5 @@
 import 'reflect-metadata';
-import {
-  productionFloorPaths,
-  type OrderLineResult,
-  type ReportOutputResult,
-} from '@loomtiq/contracts';
+import { productionFloorPaths, type OrderLineResult } from '@loomtiq/contracts';
 import { disposition } from '@loomtiq/quality';
 import { useTestDatabase } from '@loomtiq/testing';
 import { BULK_ITEM } from '../demo/seed-paints-data';
@@ -11,6 +7,7 @@ import {
   decide,
   dispense,
   inspectBatch,
+  onlyRequestOf,
   readRequest,
   readRun,
   reportBulk,
@@ -29,14 +26,6 @@ import {
 const database = useTestDatabase();
 const LOT_CODE = 'BATCH-0005';
 const THICKENER = 'RM-THICKENER';
-
-function onlyRequestOf({ inspectionRequestIds }: ReportOutputResult): string {
-  const [requestId, ...others] = inspectionRequestIds;
-  if (requestId === undefined || others.length > 0) {
-    throw new Error(`The report opened ${inspectionRequestIds.length} inspections, not one.`);
-  }
-  return requestId;
-}
 
 describe('PP3 a batch that fails its test and is adjusted', () => {
   const startPlant = usePaintsPlant(database);
