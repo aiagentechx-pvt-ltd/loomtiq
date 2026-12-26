@@ -14,23 +14,31 @@ const STATED_LOT_FACTS = [
 
 type StatedLotFact = (typeof STATED_LOT_FACTS)[number];
 
+/** A receipt, opening or produced line, as far as lot resolution needs to see it. */
+export interface InboundLotLine {
+  readonly itemId: string;
+  readonly lot?: LotInput;
+}
+
 /** A lot of one posting, with the facts its lines state. */
 interface NamedLot {
   readonly itemId: string;
   readonly lot: LotInput;
 }
 
-/**
- * How a posting says its lots come in. For a receipt this is not yet a `LotInflow`: the business
- * date it states may lie after today at the branch, so it also says how to ask for that date.
- */
-export type StatedInflow =
-  | {
-      readonly kind: 'receipt';
-      readonly businessDate: string;
-      readonly readToday: () => Promise<string>;
-    }
-  | Exclude<LotInflow, { readonly kind: 'receipt' }>;
+/** Asks for the branch's date today. Each call is a statement, so ask only when a lot needs it. */
+export type ReadToday = () => Promise<string>;
+
+/** The lots of a posting as they are stored, by item and then by code. */
+export type StoredLots = ReadonlyMap<string, ReadonlyMap<string, StoredLot>>;
+
+export function requireStored(stored: StoredLots, itemId: string, code: string): StoredLot {
+  const found = stored.get(itemId)?.get(code);
+  if (!found) {
+    throw new Error(`Lot ${code} for item ${itemId} was not returned.`);
+  }
+  return found;
+}
 
 type ItemLifeRules = ReadonlyMap<string, LifeRules>;
 
@@ -59,10 +67,7 @@ function isMadeAfterExpiry({ manufactureDate, expiryDate }: LotInput): boolean {
  * the lines does not decide whether a stated date counts. The contract checks the two dates of one
  * line; dates that only contradict each other across lines are refused here.
  */
-export function lotsNamedBy(
-  lines: readonly { readonly itemId: string; readonly lot?: LotInput }[],
-  linesField: string,
-): NamedLot[] {
+export function lotsNamedBy(lines: readonly InboundLotLine[], linesField: string): NamedLot[] {
   const named = new Map<string, NamedLot>();
   for (const [index, { itemId, lot }] of lines.entries()) {
     if (lot === undefined) {
@@ -85,22 +90,24 @@ export function lotsNamedBy(
  * asked for only when the receipt would date a lot, which may turn out to exist already.
  */
 export async function lotInflowOf(
-  stated: StatedInflow,
-  lots: readonly NamedLot[],
-  lifeRules: ItemLifeRules,
+  stated: LotInflow,
+  posting: {
+    readonly lots: readonly NamedLot[];
+    readonly lifeRules: ItemLifeRules;
+    readonly readToday: ReadToday;
+  },
 ): Promise<LotInflow> {
   if (stated.kind !== 'receipt') {
     return stated;
   }
-  const { businessDate } = stated;
-  const inflow = { kind: 'receipt', receiptDate: businessDate } as const;
+  const { lots, lifeRules, readToday } = posting;
   const isDatedByReceipt = (lot: NamedLot) =>
-    lotToStore(lot, { lifeRules, inflow }).expirySource === 'from_receipt';
+    lotToStore(lot, { lifeRules, inflow: stated }).expirySource === 'from_receipt';
   if (!lots.some(isDatedByReceipt)) {
-    return inflow;
+    return stated;
   }
-  const today = await stated.readToday();
-  return { kind: 'receipt', receiptDate: today < businessDate ? today : businessDate };
+  const today = await readToday();
+  return today < stated.receiptDate ? { kind: 'receipt', receiptDate: today } : stated;
 }
 
 /** The lot as it is stored when this posting makes it, with its expiry date worked out. */
@@ -122,6 +129,42 @@ export function lotToStore(
       shelfLife: shelfLifeOf(lifeRules, itemId),
     }),
   };
+}
+
+/**
+ * Refuses a new lot made after today at the branch: its shelf life would count from a day that has
+ * not come. A lot that exists keeps its date, and only `refuseDifferentFacts` judges its lines.
+ */
+export async function refuseMadeAfterToday(
+  lines: readonly InboundLotLine[],
+  posting: {
+    readonly stored: StoredLots;
+    readonly linesField: string;
+    readonly readToday: ReadToday;
+  },
+): Promise<void> {
+  const { stored, linesField, readToday } = posting;
+  const datedLots = lines.flatMap(({ itemId, lot }, index) => {
+    const manufactureDate = lot?.manufactureDate ?? null;
+    if (lot === undefined || manufactureDate === null) {
+      return [];
+    }
+    if (!requireStored(stored, itemId, lot.code).made) {
+      return [];
+    }
+    return [
+      { field: `${linesField}.${index}.lot.manufactureDate`, code: lot.code, manufactureDate },
+    ];
+  });
+  if (datedLots.length === 0) {
+    return;
+  }
+  const today = await readToday();
+  for (const { field, code, manufactureDate } of datedLots) {
+    if (manufactureDate > today) {
+      refuseWith(trackingErrors.manufactureDateAfterToday, field, `${code}, ${manufactureDate}`);
+    }
+  }
 }
 
 /** Refuses a line that states a fact other than the one stored on its lot. A fact left out is not compared. */

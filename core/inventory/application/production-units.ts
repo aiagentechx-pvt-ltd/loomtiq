@@ -2,6 +2,7 @@ import type { ProductionReportCommand } from '@loomtiq/contracts';
 import type { CommandSession } from '@loomtiq/write';
 import type { HandlingUnitType } from '../domain/tracking-pack';
 import { findTrackingDimensionsForItems } from '../infra/tracking-policy-repository';
+import { todayReaderOf } from './branch-today';
 import { refuseMovesIntoUnitsElsewhereOrFull, type UnitTrees } from './handling-unit-contents';
 import type { PreparedInboundLine } from './create-stock';
 import {
@@ -43,7 +44,7 @@ export async function resolveProducedLotsAndUnits(
   };
   const lineSession = { tx, stamp, linesField: PRODUCED_FIELD };
   const lots = await resolveInboundLots(
-    { ...lineSession, inflow: { kind: 'production' } },
+    { ...lineSession, inflow: { kind: 'production' }, readToday: todayReaderOf(session, context) },
     tracking,
     input.produced,
   );
