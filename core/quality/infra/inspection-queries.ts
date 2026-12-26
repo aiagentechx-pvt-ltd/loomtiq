@@ -44,6 +44,7 @@ export function findUnitsOfInspection(tx: AppDatabase, inspectionId: string) {
       state: inspectionUnit.state,
       quantityValue: inspectionUnit.quantityValue,
       quantityUnit: inspectionUnit.quantityUnit,
+      piecesChecked: inspectionUnit.piecesChecked,
     })
     .from(inspectionUnit)
     .where(eq(inspectionUnit.inspectionId, inspectionId))

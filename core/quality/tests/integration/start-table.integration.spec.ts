@@ -4,6 +4,7 @@ import { asUser } from '@loomtiq/testing';
 import { acceptanceCountMethod } from '../../domain';
 import { canonicalParams, type ScoringParameters } from '../../index';
 import { lotResult } from '../../infra/result-schema';
+import { refusalBody } from './capture-fixtures';
 import {
   captureUnit,
   finishInspection,
@@ -129,8 +130,8 @@ describe('an inspection by an acceptance table', () => {
 
   it('#2051 TC6 is not started for a size the table does not cover', async () => {
     const requestId = await createLotsRequest([{ lotCode: 'LOT-A', unitCount: 151 }]);
-    await expect(startWith(tablePorts(), startBody(requestId))).rejects.toMatchObject({
-      fields: [{ field: 'standardCode', message: sampleErrors.samplingTableHasNoBand.message }],
+    expect(await refusalBody(startWith(tablePorts(), startBody(requestId)))).toMatchObject({
+      code: sampleErrors.samplingTableHasNoBand.code,
     });
     expect(await storedInspection(requestId)).toBeUndefined();
   });

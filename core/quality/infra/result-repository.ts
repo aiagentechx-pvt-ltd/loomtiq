@@ -56,6 +56,8 @@ export interface UnitOfInspection {
   readonly id: string;
   readonly label: string;
   readonly state: string;
+  /** Null until the unit is finished, and always unless the plan counts pieces. */
+  readonly piecesChecked: number | null;
   readonly hasCurrentLines: boolean;
 }
 
@@ -137,7 +139,12 @@ export async function lockUnitsOfInspection(
   inspectionId: string,
 ): Promise<readonly UnitOfInspection[]> {
   const units = await tx
-    .select({ id: inspectionUnit.id, label: inspectionUnit.label, state: inspectionUnit.state })
+    .select({
+      id: inspectionUnit.id,
+      label: inspectionUnit.label,
+      state: inspectionUnit.state,
+      piecesChecked: inspectionUnit.piecesChecked,
+    })
     .from(inspectionUnit)
     .where(eq(inspectionUnit.inspectionId, inspectionId))
     .orderBy(asc(inspectionUnit.position))
@@ -260,12 +267,12 @@ async function insertMeasures(
 /** Marks the unit finished. The stamp carries the new version. False when the stored version moved on. */
 export async function markUnitFinished(
   tx: AppDatabase,
-  unit: { id: string; version: number },
+  unit: { id: string; version: number; piecesChecked: number | null },
   stamp: WriteStamp,
 ): Promise<boolean> {
   const changed = await tx
     .update(inspectionUnit)
-    .set({ state: 'finished', ...stampUpdate(stamp) })
+    .set({ state: 'finished', piecesChecked: unit.piecesChecked, ...stampUpdate(stamp) })
     .where(and(eq(inspectionUnit.id, unit.id), eq(inspectionUnit.version, unit.version)))
     .returning({ id: inspectionUnit.id });
   return changed.length === 1;

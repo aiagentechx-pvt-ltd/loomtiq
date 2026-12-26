@@ -16,8 +16,10 @@ import {
   type SamplingSnapshot,
 } from '../domain/sampling';
 import type { JoiningUnit } from '../infra/sample-repository';
+import { CaptureRefusal } from './capture-support';
 import { refusalOf } from './field-refusal';
 import { flaggedUnitIds } from './flagged-units';
+import { piecesIn, type HeldQuantity } from './pieces';
 import type { QualityPorts } from './ports';
 import type { SourceLine } from './read-request-findings';
 
@@ -26,7 +28,7 @@ const FIRST_ROUND = 1;
 type TableRow = NonNullable<SamplingSnapshot['tableRow']>;
 
 /** A unit of the new inspection, with the lot of its stock; null when the request does not state it. */
-export interface UnitToSample {
+export interface UnitToSample extends HeldQuantity {
   readonly id: string;
   readonly label: string;
   readonly position: number;
@@ -81,12 +83,6 @@ async function planToStart(
   return settableSamplingNumbers.apply(plan, numbers);
 }
 
-function refuseUnbuiltPlan(code: string, { basis }: SamplingPlan): void {
-  if (basis === 'pieces') {
-    throw new Error(`Standard "${code}" samples on the basis ${basis}, which is not built yet.`);
-  }
-}
-
 /** The row of the standard's table for this lot size; null for a plan that has no table. */
 function tableRowOf(
   { code, samplingTable }: InspectionStandard,
@@ -104,7 +100,7 @@ function tableRowOf(
       lotSizeFrom <= lotSize && (lotSizeTo === null || lotSize <= lotSizeTo),
   );
   if (!row) {
-    throw refusalOf('standardCode', sampleErrors.samplingTableHasNoBand.message);
+    throw new CaptureRefusal(sampleErrors.samplingTableHasNoBand, 'standardCode');
   }
   return row;
 }
@@ -117,6 +113,13 @@ function unitsByLot(units: readonly UnitToSample[]): Map<string | null, UnitToSa
   return byLot;
 }
 
+const sumOf = (sizes: readonly number[]) => sizes.reduce((total, size) => total + size, 0);
+
+/** The size of a lot as the plan counts it: its units, or the pieces they hold. */
+function lotSizeOf({ basis }: SamplingPlan, units: readonly UnitToSample[]): number {
+  return basis === 'pieces' ? sumOf(units.map(piecesIn)) : units.length;
+}
+
 /** The plan's count for each lot. A table is read once, for the whole request, and its size is spread. */
 function targetSizesOf(
   plan: SamplingPlan,
@@ -126,8 +129,7 @@ function targetSizesOf(
   if (!tableRow) {
     return lotSizes.map((lotSize) => planSampleSize(plan, lotSize));
   }
-  const unitCount = lotSizes.reduce((total, lotSize) => total + lotSize, 0);
-  return splitSampleSize(planSampleSize(plan, unitCount, tableRow.sampleSize), lotSizes);
+  return splitSampleSize(planSampleSize(plan, sumOf(lotSizes), tableRow.sampleSize), lotSizes);
 }
 
 type SampledLot = {
@@ -138,6 +140,7 @@ type SampledLot = {
 interface LotToSample {
   readonly lotCode: string | null;
   readonly units: readonly UnitToSample[];
+  readonly lotSize: number;
   readonly targetSize: number;
   readonly seed: string;
 }
@@ -148,7 +151,7 @@ interface LotToSample {
  */
 function sampleLot(
   plan: SamplingPlan,
-  { lotCode, units, targetSize, seed }: LotToSample,
+  { lotCode, units, lotSize, targetSize, seed }: LotToSample,
   flaggedIds: ReadonlySet<string>,
 ): SampledLot {
   const { selection } = plan;
@@ -162,7 +165,7 @@ function sampleLot(
     lotCode,
   });
   return {
-    lot: { lotCode, lotSize: units.length, targetSize },
+    lot: { lotCode, lotSize, targetSize },
     joining: [...picked.map(joinAs('plan')), ...flagged.map(joinAs('flag'))],
   };
 }
@@ -178,12 +181,15 @@ export async function sampleAtStart(
     return null;
   }
   const plan = await planToStart(session, scope, { code, plan: sampling });
-  refuseUnbuiltPlan(code, plan);
   const { requestId, source, units } = request;
-  // Without handling units the request is one unit, so a table is read for a lot of one.
-  const tableRow = tableRowOf(request.standard, plan, units.length);
+  // Lot by lot, so that no lot of the request is left out.
+  const lots = [...unitsByLot(units)];
+  const lotSizes = lots.map(([, lotUnits]) => lotSizeOf(plan, lotUnits));
+  // Without handling units the request is one unit, so a table on units is read for a lot of one.
+  const tableRow = tableRowOf(request.standard, plan, sumOf(lotSizes));
   const base = { plan, round: FIRST_ROUND, furtherUnits: null, tableRow };
-  if (!request.hasHandlingUnits) {
+  // The inspector picks the pieces, so a plan on pieces needs no handling units.
+  if (!request.hasHandlingUnits && plan.basis === 'units') {
     return { snapshot: { ...base, skipped: true, lots: [] }, joining: [] };
   }
   const flaggedIds = await flaggedUnitIds(session.tx, scope.ports.receivingFindings, {
@@ -191,9 +197,6 @@ export async function sampleAtStart(
     source,
     units,
   });
-  // Lot by lot, so that no lot of the request is left out.
-  const lots = [...unitsByLot(units)];
-  const lotSizes = lots.map(([, lotUnits]) => lotUnits.length);
   const targetSizes = targetSizesOf(plan, lotSizes, tableRow);
   const sampled = lots.map(([lotCode, lotUnits], index) =>
     sampleLot(
@@ -201,6 +204,7 @@ export async function sampleAtStart(
       {
         lotCode,
         units: lotUnits,
+        lotSize: lotSizes[index] ?? 0,
         targetSize: targetSizes[index] ?? 0,
         seed: lotSeed(requestId, lotCode),
       },
