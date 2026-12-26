@@ -124,6 +124,12 @@ export const gateStopSamples: readonly GateStopSummary[] = [
   },
 ];
 
+/** Three deliveries on their way: one vehicle held at the gate, one turned away, one not stopped. */
+export const stoppedAtGateSample: readonly InboundBoardRow[] = purchasingSample
+  .filter((row) => row.stage === 'expected' && row.vehicleRef !== null && row.arrivedAt === null)
+  .slice(0, gateStopSamples.length + 1)
+  .map((row, index) => ({ ...row, gateStop: gateStopSamples[index] ?? null }));
+
 const poStatuses = ['draft', 'confirmed', 'cancelled', 'closed'] as const;
 const poProgress = ['not_received', 'partly_received', 'fully_received'] as const;
 

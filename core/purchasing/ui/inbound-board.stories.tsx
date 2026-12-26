@@ -5,7 +5,7 @@ import { MemoryPurchasingApi } from './memory-purchasing-api';
 import { receivingSamplePeople } from './purchasing-receiving-sample';
 import { MemoryPurchasingReadApi } from './memory-purchasing-read-api';
 import { InboundBoard } from './inbound-board';
-import { gateStopSamples, purchasingSample } from './purchasing-sample';
+import { stoppedAtGateSample } from './purchasing-sample';
 
 /** The board read fails; the summary tiles still answer. */
 class FailedBoardApi extends MemoryPurchasingReadApi {
@@ -13,12 +13,6 @@ class FailedBoardApi extends MemoryPurchasingReadApi {
     return Promise.reject(new Error('The read failed.'));
   }
 }
-
-/** The first two expected deliveries: one vehicle is held at the gate, one was turned away. */
-const stoppedRows = purchasingSample
-  .filter((row) => row.stage === 'expected')
-  .slice(0, 3)
-  .map((row, index) => ({ ...row, gateStop: gateStopSamples[index] ?? null }));
 
 const doNothing = () => undefined;
 const vehiclesOnSite = () => Promise.resolve(3);
@@ -47,7 +41,7 @@ export const Ready: Story = {};
 
 /** The stage cell says that a vehicle is held at the gate or was turned away, why and when. */
 export const StoppedAtTheGate: Story = {
-  args: { api: new MemoryPurchasingReadApi(stoppedRows) },
+  args: { api: new MemoryPurchasingReadApi(stoppedAtGateSample) },
 };
 
 /** Nothing is expected yet. */

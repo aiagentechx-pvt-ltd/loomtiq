@@ -5,7 +5,7 @@ import axe from 'axe-core';
 import type { GateStopSummary, InboundBoardRow } from '@loomtiq/contracts';
 import { UiKitProvider } from '@loomtiq/ui/shell';
 import { InboundTable } from './inbound-table';
-import { gateStopSamples, purchasingSample } from './purchasing-sample';
+import { gateStopSamples, purchasingSample, stoppedAtGateSample } from './purchasing-sample';
 
 afterEach(cleanup);
 
@@ -69,6 +69,14 @@ describe('newest stop on the inbound board', () => {
     renderRow({ stage: 'unloading', gateStop: heldStop });
 
     expect(stageText()).toMatch(/^Unloading.*Held at the gate/);
+  });
+
+  it('#2015 TC6 the sample board has a held vehicle, a turned-away one and one not stopped', () => {
+    expect(stoppedAtGateSample.map((row) => row.gateStop?.status)).toEqual([
+      'held',
+      'turned_away',
+      undefined,
+    ]);
   });
 
   it.each(['light', 'dark'] as const)('#2015 TC7 has no axe violations in %s', async (scheme) => {
