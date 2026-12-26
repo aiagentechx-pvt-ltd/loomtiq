@@ -17,6 +17,7 @@ import { issueGatePassCommand } from '../application/gate-pass';
 import { closePalletCommand } from '../application/pallet-close';
 import { recordPackageWeightCommand } from '../application/package-weighing';
 import { readGatePassByCode, readGatePassSheet } from '../application/read-gate-pass';
+import { readPackageIssueReasons } from '../application/read-package-issue-reasons';
 import { readPackageWeightReasons } from '../application/read-package-weight-reasons';
 import type { PurchasingCommandOptions } from '../application/options';
 import { readReceivedPackages } from '../application/read-received-packages';
@@ -34,7 +35,7 @@ import { signedIn, type PurchasingRequest } from './request';
 import { PURCHASING_DEPS } from './tokens';
 import { WriteErrorFilter } from './write-error.filter';
 
-/** Gate pass, package weight and received-package routes; the coded refusals reach the screen as 422. */
+/** Gate pass, package weight, package issue and received-package routes; the coded refusals reach the screen as 422. */
 @Controller('purchasing')
 @UseFilters(new WriteErrorFilter())
 export class ReceivingDepthController {
@@ -112,6 +113,12 @@ export class ReceivingDepthController {
   @RequirePermission(permissionKey(goodsReceiptView))
   packageWeightReasons() {
     return { ['data']: readPackageWeightReasons(this.deps.ports) };
+  }
+
+  @Get('package-issue-reasons')
+  @RequirePermission(permissionKey(goodsReceiptView))
+  packageIssueReasons() {
+    return { ['data']: readPackageIssueReasons(this.deps.ports) };
   }
 
   private async run<TInput, TResult>(

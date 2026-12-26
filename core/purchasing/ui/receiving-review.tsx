@@ -2,6 +2,7 @@ import { useEffect, useRef, type ReactNode, type Ref } from 'react';
 import type { GoodsReceiptDetail } from '@loomtiq/contracts';
 import { Button, InlineAlert, Stack, StatusChip } from '@loomtiq/ui/form';
 import { PageFrame, useMessages, type Crumb, type PageFrameProps } from '@loomtiq/ui/shell';
+import type { PostingState } from './inbound-tile-ports';
 import { ReceivingActionError, SavedStamp } from './receiving-actions';
 import type { ReceivingSession } from './receiving-session';
 import { ShortLifeStep } from './short-life-step';
@@ -71,6 +72,8 @@ export function ReceivingReview(props: {
   canApprove: boolean;
   /** The waiting figures of the delivery's gate visit, which the effects list reads. */
   waiting: WaitingFigures;
+  /** How the branch's documents stand with the connected system, for the effects list. */
+  postings?: PostingState;
   /** When the draft this page opened with was started; null for none. */
   startedAt: string | null;
   /** The step pills, which need the unloading timer the receiving page owns. */
@@ -105,7 +108,12 @@ export function ReceivingReview(props: {
           draft={props.draft}
           packages={props.packages.state}
         />
-        <ReviewConfirmCards session={session} draft={props.draft} waiting={props.waiting} />
+        <ReviewConfirmCards
+          session={session}
+          draft={props.draft}
+          waiting={props.waiting}
+          postings={props.postings}
+        />
       </Stack>
     </PageFrame>
   );

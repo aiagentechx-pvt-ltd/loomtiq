@@ -1,5 +1,4 @@
 import {
-  supplierPortalErrors,
   supplierPortalHomeSchema,
   supplierPortalLimits,
   type SupplierPortalHome,
@@ -10,21 +9,13 @@ import {
   pageOpenOrdersOf,
   pageShipmentsOf,
 } from '../infra/supplier-portal-queries';
-import { refuseWith } from './errors';
-import { named, readInScope, type PurchasingReadCaller } from './read-support';
+import { named, readInScope, supplierOf, type PurchasingReadCaller } from './read-support';
 
 /** The supplier's open orders and recent shipments (expected receipts with their gate pass), in a fixed number of statements. */
 export async function readSupplierPortalHome(
   caller: PurchasingReadCaller,
 ): Promise<SupplierPortalHome> {
-  const supplierId = caller.partyId;
-  if (!supplierId) {
-    return refuseWith(
-      supplierPortalErrors.notASupplierUser,
-      'partyId',
-      `user ${caller.auth.userId} has no supplier`,
-    );
-  }
+  const supplierId = supplierOf(caller);
   return readInScope(caller, async (tx) => {
     const orders = await pageOpenOrdersOf(tx, supplierId, supplierPortalLimits.ordersShownMax);
     const receipts = await pageShipmentsOf(tx, supplierId, supplierPortalLimits.shipmentsShownMax);

@@ -185,6 +185,12 @@ export const ReviewNote: Story = {
   },
 };
 
+/** The review when a system is connected: its row shows what failed and what waits at the branch. */
+export const ReviewWithPostings: Story = {
+  args: { postings: { kind: 'ready', backlog: { failed: 1, pending: 4 } } },
+  play: Review.play,
+};
+
 /** The review's five tiles after four are counted short: expected, received, short with its percent, mismatch and damaged. */
 export const ReviewTiles: Story = {
   play: async ({ canvasElement }) => {

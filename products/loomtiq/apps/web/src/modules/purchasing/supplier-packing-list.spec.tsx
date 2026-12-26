@@ -71,6 +71,15 @@ describe('supplier packing list screen', () => {
     expect(template).toHaveBeenCalledTimes(1);
   });
 
+  it('#1816 TC2 does not ask a supplier for a supplier', async () => {
+    renderScreen(new MemorySupplierPortalApi());
+
+    expect(
+      await screen.findByText('Choose the arrival date and file to preview.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Choose a supplier/)).not.toBeInTheDocument();
+  });
+
   it('SUP-W02 TC1 previews the rows, submits the preview command id and offers the gate pass', async () => {
     const api = new MemorySupplierPortalApi();
     const commit = vi.spyOn(api, 'commitPackingList');

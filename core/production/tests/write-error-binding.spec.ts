@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { FloorController } from '../api/floor.controller';
 import { OrderController } from '../api/order.controller';
 import { ProductionController } from '../api/production.controller';
 import { RecipeController } from '../api/recipe.controller';
@@ -8,7 +9,7 @@ import { WriteErrorFilter } from '../api/write-error.filter';
 
 /** The status route refuses nothing, so it has no filter. */
 const withoutRefusals = [ProductionController];
-const controllers = [RecipeController, OrderController];
+const controllers = [RecipeController, OrderController, FloorController];
 
 describe('production controllers answer their own refusals', () => {
   it('#1495 lists every controller file in api/', () => {

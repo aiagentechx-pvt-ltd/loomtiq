@@ -274,6 +274,17 @@ interface LineEnd {
   readonly status: StockStatus;
 }
 
+/** The types that bring stock in from outside. Every other type moves stock that is already here. */
+export const inboundTypeKeys: readonly string[] = [
+  'receipt',
+  'opening_balance',
+  'production',
+  'adjustment',
+];
+
+/** The types that change the handling unit of stock. */
+export const repackingTypeKeys: readonly string[] = ['pack', 'unpack'];
+
 export interface MovementLine {
   readonly from: LineEnd;
   readonly to: LineEnd;
