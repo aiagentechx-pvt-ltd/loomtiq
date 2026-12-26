@@ -27,6 +27,7 @@ import { InventoryModule } from '@loomtiq/inventory';
 import { LabellingModule, type PrinterSender } from '@loomtiq/labelling';
 import { WorkforceModule } from '@loomtiq/workforce';
 import { MasterDataModule } from '@loomtiq/master-data';
+import { ProductionModule } from '@loomtiq/production';
 import { PurchasingModule, supplierPortalRouteKeys, supplierRoleKeys } from '@loomtiq/purchasing';
 import { QualityModule } from '@loomtiq/quality';
 import { ShippingModule } from '@loomtiq/shipping';
@@ -306,6 +307,8 @@ export class AppModule implements NestModule {
           now: () => new Date(),
         }),
         QualityModule.register({ ...operations, ports: modulePorts.quality, businessDateOf }),
+        // #1517 and #1518 wire the ports. Until then, a request that needs one answers `port_not_wired`.
+        ProductionModule.register({ ...operations, ports: {} }),
         GateModule.register({ ...operations, ports: modulePorts.gate }),
         ShippingModule.register({
           ...operations,

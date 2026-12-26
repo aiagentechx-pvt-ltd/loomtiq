@@ -1,0 +1,213 @@
+import { eq } from 'drizzle-orm';
+import { uuidv7 } from '@loomtiq/db';
+import { auditEntryProbe } from '@loomtiq/testing';
+import { productionOrder } from '../../infra/order-schema';
+import type { ProductionPorts } from '../../index';
+import {
+  floor,
+  kilograms,
+  operator,
+  OPERATOR_KEYS,
+  releaseWithStockAtTheLine,
+  storedDispensings,
+  storedLines,
+} from './floor-command-fixture';
+import { storedRequests, wiredToInventory } from './inventory-fixture';
+import { saveDraft, storedEvents, storedOrders, type Wired } from './order-command-fixture';
+import { asPlanner, branchOf } from './order-fixture';
+import {
+  author,
+  items,
+  otherBranch,
+  refusalOf,
+  requestBy,
+  variants,
+} from './recipe-command-fixture';
+import { database, otherTenant } from './recipe-fixture';
+
+let wired: Wired;
+let atTheLine: Awaited<ReturnType<typeof releaseWithStockAtTheLine>>;
+
+const extraLine = (change: object = {}) => ({
+  commandId: uuidv7(),
+  orderId: atTheLine.orderId,
+  itemId: items.binder.id,
+  quantity: kilograms('25'),
+  reasonCode: 'reason_a',
+  ...change,
+});
+
+const add = (change: object = {}, ports: ProductionPorts = wired.ports) =>
+  floor(ports).addExtraLine(operator(), extraLine(change));
+
+const dispense = (orderLineId: string, value: string) =>
+  floor(wired.ports).dispense(operator(), atTheLine.take(value, { orderLineId }));
+
+const setStatus = (status: string) => asPlanner((tx) => tx.update(productionOrder).set({ status }));
+
+const expectNoExtraLine = async () => expect(await storedLines()).toHaveLength(2);
+
+beforeEach(async () => {
+  await database.reset();
+  wired = await wiredToInventory();
+  atTheLine = await releaseWithStockAtTheLine(wired);
+});
+
+describe('adding a line beyond the recipe', () => {
+  it('#1508 TC4 stores it as extra with its reason, after the lines of the recipe', async () => {
+    const variantId = variants.ofBinder.id;
+    const { data: added } = await add({
+      variantId,
+      quantity: { value: '25000.6', unit: 'GRM' },
+    });
+    expect(added).toEqual({
+      commandId: expect.any(String),
+      orderId: atTheLine.orderId,
+      orderLineId: expect.any(String),
+    });
+    expect((await storedLines())[2]).toMatchObject({
+      id: added.orderLineId,
+      lineNumber: 3,
+      isExtra: true,
+      extraReasonCode: 'reason_a',
+      itemId: items.binder.id,
+      variantId,
+      packedOutputNumber: null,
+      stage: null,
+      exactValue: '25000.60000000000000',
+      exactUnit: 'GRM',
+      roundedValue: '25.001000',
+      baseUnit: 'KGM',
+      underPercent: '100.000000',
+      overPercent: '0.000000',
+    });
+  });
+
+  it('#1508 TC4 raises no request, and leaves the order as it was', async () => {
+    const before = [await storedRequests(), await storedOrders(), await storedEvents()];
+    await add();
+    expect([await storedRequests(), await storedOrders(), await storedEvents()]).toEqual(before);
+  });
+
+  it('#1508 audits the line with its reason', async () => {
+    const { data: added } = await add();
+    const audits = await asPlanner((tx) =>
+      tx.select().from(auditEntryProbe).where(eq(auditEntryProbe.entityId, added.orderLineId)),
+    );
+    expect(audits).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ fieldName: 'is_extra', afterValue: true }),
+        expect.objectContaining({ fieldName: 'extra_reason_code', afterValue: 'reason_a' }),
+      ]),
+    );
+  });
+
+  it('#1508 TC2 posts nothing, and is dispensed like any other line up to its quantity', async () => {
+    const { data: added } = await add();
+    expect(await storedDispensings()).toEqual([]);
+    await dispense(added.orderLineId, '24');
+    expect(await refusalOf(dispense(added.orderLineId, '1.001'))).toMatchObject({
+      code: 'order_line_above_limit',
+    });
+    await dispense(added.orderLineId, '1');
+  });
+
+  it('#1508 TC2 is added to an order in progress too', async () => {
+    await dispense(atTheLine.binderLine.id, '10');
+    expect(await storedOrders()).toMatchObject([{ status: 'in_progress' }]);
+    await add();
+    expect(await storedLines()).toHaveLength(3);
+  });
+
+  it('#1508 is finished with nothing dispensed', async () => {
+    const { data: added } = await add();
+    await floor(wired.ports).finishLine(operator(), {
+      commandId: uuidv7(),
+      orderLineId: added.orderLineId,
+    });
+    expect((await storedLines())[2]?.finishedAt).toBeInstanceOf(Date);
+  });
+
+  it('#1508 numbers two that are added at once one after the other', async () => {
+    await Promise.all([add(), add()]);
+    expect((await storedLines()).map(({ lineNumber }) => lineNumber)).toEqual([1, 2, 3, 4]);
+  });
+
+  it('#1508 adds one line when it is sent again', async () => {
+    const body = extraLine();
+    const first = await add(body);
+    expect(await add(body)).toEqual(first);
+    expect(await storedLines()).toHaveLength(3);
+  });
+
+  it.each([
+    ['is not in the list', {}, { reasonCode: 'reason_x' }],
+    ['has no list, because no pack gives one', { extraReasons: () => [] }, {}],
+  ])('#1508 TC3 refuses a reason that %s', async (_case, ports, change) => {
+    expect(await refusalOf(add(change, { ...wired.ports, ...ports }))).toMatchObject({
+      code: 'order_extra_reason_unknown',
+      fields: [{ field: 'reasonCode' }],
+    });
+    await expectNoExtraLine();
+  });
+
+  it.each(['completed', 'closed', 'cancelled'])(
+    '#1508 TC5 is refused for an order that is %s',
+    async (status) => {
+      await setStatus(status);
+      expect(await refusalOf(add())).toMatchObject({
+        code: 'order_step_not_allowed',
+        fields: [{ field: 'orderId' }],
+      });
+      await expectNoExtraLine();
+    },
+  );
+
+  it('#1508 is refused for a draft', async () => {
+    const recipeVersionId = (await storedOrders())[0]?.recipeVersionId ?? '';
+    const { orderId } = await saveDraft(wired, { recipeVersionId });
+    expect(await refusalOf(add({ orderId }))).toMatchObject({ code: 'order_step_not_allowed' });
+  });
+
+  it.each([
+    ['an inactive item', { itemId: items.retired.id }],
+    ['a variant of another item', { variantId: variants.ofMade.id }],
+  ])('#1508 refuses %s', async (_case, change) => {
+    expect(await refusalOf(add(change))).toMatchObject({
+      code: 'order_item_inactive',
+      fields: [{ field: 'itemId' }],
+    });
+    await expectNoExtraLine();
+  });
+
+  it.each([
+    ['does not convert', { value: '25', unit: 'LTR' }, 'quantity.unit'],
+    ['comes to nothing', { value: '0.4', unit: 'GRM' }, 'quantity.value'],
+    ['is too large to keep', { value: '99999999999999', unit: 'TNE' }, 'quantity.value'],
+  ])('#1508 refuses a quantity that %s', async (_case, quantity, field) => {
+    expect(await refusalOf(add({ quantity }))).toMatchObject({
+      code: 'WRITE-001',
+      fields: [{ field }],
+    });
+    await expectNoExtraLine();
+  });
+
+  it('#1508 TC6 needs the right to dispense', async () => {
+    const reader = requestBy(author(), ['production.order.view']);
+    const attempt = floor(wired.ports).addExtraLine(reader, extraLine());
+    await expect(attempt).rejects.toThrow('production.dispensing.save');
+  });
+
+  it.each([
+    ['another tenant', () => [otherTenant().users.corporate, branchOf(otherTenant())] as const],
+    ['another branch', () => [author(), otherBranch()] as const],
+  ])('#1508 does not find the order from %s', async (_case, caller) => {
+    const [user, branchId] = caller();
+    const attempt = floor(wired.ports).addExtraLine(
+      requestBy(user, OPERATOR_KEYS, branchId),
+      extraLine(),
+    );
+    expect(await refusalOf(attempt)).toMatchObject({ code: 'order_not_found' });
+    await expectNoExtraLine();
+  });
+});
