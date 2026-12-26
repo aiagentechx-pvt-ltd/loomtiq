@@ -227,6 +227,7 @@ export { describeLots, type LotDescription } from './application/describe-lots';
 export { describeStockLife, type StockLife } from './application/describe-stock-life';
 export { describeStockLines, type StockLineOfKey } from './application/describe-stock-lines';
 export { InventoryRefusal, type InventoryRefusalCode } from './application/line-support';
+export { readEarlierStockKeys } from './application/read-earlier-stock-keys';
 export { readHandlingUnit } from './application/read-handling-unit';
 export { readItemsKeptInUnits } from './application/read-items-kept-in-units';
 export { readItemsToInspect } from './application/read-items-to-inspect';
@@ -236,6 +237,7 @@ export { readLotOrigins, type LotOrigin } from './application/read-lot-origins';
 export { readOpenHoldsOfRequest, type OpenHold } from './application/read-request-holds';
 export { readScan } from './application/read-scan';
 export { readStock, readStockLine } from './application/read-stock';
+export { readStockKeysTakenFrom } from './application/read-stock-keys-taken-from';
 export {
   readShortStock,
   readUncoveredStock,
