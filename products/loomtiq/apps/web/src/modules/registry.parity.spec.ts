@@ -37,6 +37,7 @@ const permissionsSource = [
   readFileSync(resolve(here, '../../../../../../core/shipping/domain/permissions.ts'), 'utf8'),
   readFileSync(resolve(here, '../../../../../../core/labelling/domain/permissions.ts'), 'utf8'),
   readFileSync(resolve(here, '../../../../../../core/integration/domain/permissions.ts'), 'utf8'),
+  readFileSync(resolve(here, '../../../../../../core/production/domain/permissions.ts'), 'utf8'),
 ].join('\n');
 
 function catalogueKeys(source: string): string[] {
@@ -77,6 +78,10 @@ describe('route catalogue', () => {
       'shipping.dispatch.view',
       'inventory.issue-production.save',
       'inventory.material-request.save',
+      'production.recipe.view',
+      'production.recipe.view',
+      'production.order.view',
+      'production.order.view',
       'integration.delivery.view',
       'integration.connection.view',
       'integration.mapping.view',
@@ -153,6 +158,10 @@ describe('route catalogue', () => {
         'master-data/items',
         'master-data/items/*',
         'master-data/items/import',
+        'production/recipes',
+        'production/recipes/*',
+        'production/orders',
+        'production/orders/*',
       ].includes(item.path),
     )) {
       await expect(route.lazy()).resolves.toMatchObject({
@@ -433,6 +442,60 @@ describe('route catalogue', () => {
       ['connectors/reconciliation', 'reconciliation', undefined, undefined],
     ]);
     expect(routes.every((route) => route.ownsFrame)).toBe(true);
+  });
+
+  it('#1524 TC1 registers the recipes and the orders behind their view permission', () => {
+    const routes = webRoutes.filter((route) => route.path.startsWith('production/'));
+    expect(routes.map((route) => [route.path, route.permission, route.nav?.link])).toEqual([
+      ['production/recipes', 'production.recipe.view', 'recipes'],
+      ['production/recipes/*', 'production.recipe.view', undefined],
+      ['production/orders', 'production.order.view', 'orders'],
+      ['production/orders/*', 'production.order.view', undefined],
+    ]);
+    expect(routes.every((route) => route.ownsFrame)).toBe(true);
+  });
+
+  it.each([
+    {
+      behaviour: '#1524 TC2 shows Production with both links',
+      screens: ['recipe', 'order'],
+      action: 'view',
+      links: ['Recipes', 'Production orders'],
+    },
+    {
+      behaviour: '#1524 TC2 shows only the link of the screen a person may view',
+      screens: ['order'],
+      action: 'view',
+      links: ['Production orders'],
+    },
+    {
+      behaviour: '#1524 TC2 hides a screen from a person who may not view it',
+      screens: ['order'],
+      action: 'edit',
+      links: undefined,
+    },
+    {
+      // Without the plan feature the server answers with no permission of the module.
+      behaviour: '#1524 TC4 hides the group when the plan lacks the module',
+      screens: [],
+      action: 'view',
+      links: undefined,
+    },
+  ])('$behaviour', ({ screens, action, links }) => {
+    const menu: MenuResponse = {
+      user: { id: 'user-1', loginId: 'EMP-0001', tenantId: 'tenant-1' },
+      activeBranchId: 'branch-a',
+      assignment: { level: 'branch', branchId: 'branch-a' },
+      branches: ['branch-a'],
+      menus: [
+        { module: 'inventory', menu: 'stock', actions: ['view'] },
+        ...screens.map((screen) => ({ module: 'production', menu: screen, actions: [action] })),
+      ],
+      accessExpiresAt: null,
+    };
+    const group = navigationFor(menu, webRoutes).find(({ key }) => key === 'production');
+    expect(group?.links.map((link) => en[link.labelKey])).toEqual(links);
+    expect(group === undefined ? undefined : en[group.labelKey]).toBe(links && 'Production');
   });
 
   it('SUP-W03 TC3 lists the three supplier routes, the gate pass owning its frame', () => {
