@@ -71,6 +71,13 @@ const READ_FAILURES: ReadonlySet<MessageKey> = new Set([
 export const isReadFailure = (reasonKey: MessageKey | undefined): boolean =>
   reasonKey !== undefined && READ_FAILURES.has(reasonKey);
 
+/** Why nothing is recorded with the branch date as it was read. */
+export const DATE_REASONS = {
+  loading: 'floor.receive.off.dateLoading',
+  failed: 'floor.receive.off.dateFailed',
+  none: 'floor.receive.off.noBranchDate',
+} as const satisfies Record<Exclude<BusinessDateLoad['kind'], 'date'>, MessageKey>;
+
 interface RecordingState {
   choices: PalletTypeChoices;
   receiptStatus: string;
@@ -90,8 +97,6 @@ export function recordingOffReason({
   if (choices.kind === 'off') return choices.reasonKey;
   if (receiptStatus !== 'draft') return 'floor.receive.off.notDraft';
   if (units === undefined) return 'floor.receive.off.unitsUnread';
-  if (businessDate.kind === 'loading') return 'floor.receive.off.dateLoading';
-  if (businessDate.kind === 'failed') return 'floor.receive.off.dateFailed';
-  if (businessDate.kind === 'none') return 'floor.receive.off.noBranchDate';
+  if (businessDate.kind !== 'date') return DATE_REASONS[businessDate.kind];
   return online ? undefined : 'floor.off.needsNetwork';
 }

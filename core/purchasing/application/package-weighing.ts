@@ -13,15 +13,15 @@ import type { PackageWeightRules } from '../domain/package-weight-pack';
 import { goodsReceiptSave } from '../domain/permissions';
 import type { GoodsReceiptRecord } from '../infra/goods-receipt-repository';
 import {
-  findDeclaredPackageForWeighing,
   insertPackageWeight,
-  type DeclaredPackageForWeighing,
+  type DeclaredPackageRecord,
 } from '../infra/package-weight-repository';
 import { lockGoodsReceipt } from '../infra/unloading-repository';
 import { assertWeightIsMass } from './declared-package-check';
 import { assertBranchInScope, refuseWith } from './errors';
 import { loadOpenDraft } from './goods-receipt-load';
 import type { PurchasingCommandOptions } from './options';
+import { loadDeclaredPackage } from './package-on-receipt';
 import { assertWeightDecimals } from './quantity-decimals';
 
 const WEIGHT_FIELD = 'grossWeight';
@@ -31,28 +31,11 @@ interface Weight {
   readonly unit: string;
 }
 
-/** The package must be declared on the receipt's own expected receipt. */
-async function loadPackageOnReceipt(
-  tx: AppDatabase,
-  receipt: GoodsReceiptRecord,
-  packageId: string,
-): Promise<DeclaredPackageForWeighing> {
-  const declaredPackage = await findDeclaredPackageForWeighing(tx, packageId);
-  if (
-    declaredPackage === null ||
-    receipt.expectedReceiptId === null ||
-    declaredPackage.expectedReceiptId !== receipt.expectedReceiptId
-  ) {
-    refuseWith(packageWeightErrors.packageNotOnReceipt, 'packageId', packageId);
-  }
-  return declaredPackage;
-}
-
 /** A measured weight is in a mass unit with allowed decimals, and in the declared unit when there is one. */
 async function assertMeasuredWeight(
   options: PurchasingCommandOptions,
   tx: AppDatabase,
-  weighing: { declaredPackage: DeclaredPackageForWeighing; measured: Weight },
+  weighing: { declaredPackage: DeclaredPackageRecord; measured: Weight },
 ): Promise<void> {
   const { declaredPackage, measured } = weighing;
   const { label, grossWeight: declared } = declaredPackage;
@@ -96,7 +79,7 @@ function assertReason(
 function weighedOutcome(weighed: {
   input: RecordPackageWeightInput;
   receipt: GoodsReceiptRecord;
-  declaredPackage: DeclaredPackageForWeighing;
+  declaredPackage: DeclaredPackageRecord;
   weighingId: string;
   result: PackageWeightResult['result'];
 }) {
@@ -145,7 +128,7 @@ export function recordPackageWeightCommand(
       assertBranchInScope(scope, options.branchId);
       await lockGoodsReceipt(tx, input.goodsReceiptId);
       const receipt = await loadOpenDraft(tx, input.goodsReceiptId, options.branchId);
-      const declaredPackage = await loadPackageOnReceipt(tx, receipt, input.packageId);
+      const declaredPackage = await loadDeclaredPackage(tx, receipt, input.packageId);
       const measured = input.grossWeight;
       await assertMeasuredWeight(options, tx, { declaredPackage, measured });
       const rules = options.ports.packageWeightRules?.();

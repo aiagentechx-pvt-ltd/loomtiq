@@ -39,11 +39,12 @@ class CountingApi extends MemoryPurchasingApi {
 }
 
 const draftId = receivingSampleIds.expectedReceipt;
+const noIssues = { stored: [], photoLimit: 5, reread: () => Promise.resolve(true) };
 
 function renderPackages(api: CountingApi, goodsReceiptId: string | null) {
   return renderHook(
     (props: { goodsReceiptId: string | null; confirmed: boolean }) =>
-      useReceivedPackages({ api, ...props }),
+      useReceivedPackages({ api, issues: noIssues, ...props }),
     { initialProps: { goodsReceiptId, confirmed: false } },
   );
 }

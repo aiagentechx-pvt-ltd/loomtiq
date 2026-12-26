@@ -35,6 +35,9 @@ const LOCATION_ID = '0190a3c4-0000-7000-8000-0000000b0006';
 export const UNLOADING_PATH = `/v1/purchasing/goods-receipts/${RECEIPT_ID}/unloading`;
 export const PACKAGES_PATH = `/v1/purchasing/goods-receipts/${RECEIPT_ID}/packages`;
 const RECEIPT_PATH = `/v1/purchasing/goods-receipts/${RECEIPT_ID}`;
+export const FLAG_PATH = `/v1/purchasing/goods-receipts/${RECEIPT_ID}/package-issues`;
+const ISSUE_REASONS_PATH = '/v1/purchasing/package-issue-reasons';
+const UPLOADS_PATH = '/v1/files/uploads';
 const TYPES_PATH = '/v1/purchasing/package-types';
 export const UNITS_PATH = `/v1/purchasing/goods-receipts/${RECEIPT_ID}/received-units`;
 export const CLOSE_PATH = `/v1/purchasing/goods-receipts/${RECEIPT_ID}/pallets/close`;
@@ -91,7 +94,11 @@ function unitsOf(typeKey: string, count: number): GoodsReceiptDetail['lines'][nu
 }
 
 /** A receipt of one line holding `unitsReceived` units of type `roll`, and `cartons` of type `carton`. */
-function receiptOf(unloading: Unloading, unitsReceived = 74, cartons = 0): GoodsReceiptDetail {
+export function receiptOf(
+  unloading: Unloading,
+  unitsReceived = 74,
+  cartons = 0,
+): GoodsReceiptDetail {
   return {
     id: RECEIPT_ID,
     number: null,
@@ -167,6 +174,14 @@ export function packagesOf(declared = 120): ReceivedPackages {
 /** A pack that does not say what its types may hold: recording is off. */
 const packageTypes = { rows: [{ typeKey: 'roll', label: 'Rolls', attributes: [] }] };
 
+/** The pack's reasons for flagging a package. */
+export const issueReasons = {
+  rows: [
+    { code: 'wet', label: 'Wet package' },
+    { code: 'torn', label: 'Torn wrapping' },
+  ],
+};
+
 /** A pack whose pallet may hold rolls and cartons, and whose roll and carton hold nothing. */
 export const palletTypes = {
   rows: [
@@ -225,10 +240,39 @@ export interface Server {
   posts?: Answer[];
   packages?: Answer;
   types?: Answer;
+  issueReasons?: Answer;
+  /** What finishing each upload answers, in order; the last one repeats. Without one every file is stored. */
+  completes?: Answer[];
   /** The received units and pallets, one entry per read; the last one repeats. */
   units?: Answer[];
   /** The working context, one entry per read; the last one repeats. */
   context?: Answer[];
+}
+
+/** The file id the files routes give to the upload with this number, counted from 1. */
+export const fileIdOf = (upload: number) =>
+  `0190a3c4-0000-7000-8000-${String(upload).padStart(12, 'f')}`;
+
+/** The three calls of the files routes: a ticket, the bytes, and complete. */
+function filesRoutes(completes: Answer[]) {
+  let tickets = 0;
+  let completed = 0;
+  return (path: string): Promise<Response> => {
+    if (path === UPLOADS_PATH) {
+      tickets += 1;
+      const url = `/files/uploads/${tickets}/content?token=t`;
+      return reply({ uploadId: String(tickets), url, method: 'PUT', headers: {} });
+    }
+    if (!path.endsWith('/complete')) return Promise.resolve(new Response(null, { status: 204 }));
+    completed += 1;
+    const stored = {
+      attachmentId: fileIdOf(Number(path.split('/').at(-2))),
+      name: 'photo.jpg',
+      size: 3,
+      contentType: 'image/jpeg',
+    };
+    return lastOr(completes, completed - 1)?.() ?? reply(stored);
+  };
 }
 
 /** A receipt answer for the server: the receipt as it reads with this unloading. */
@@ -243,11 +287,14 @@ export function serverAnswers({
   posts = [],
   packages = () => reply(packagesOf()),
   types = () => reply(packageTypes),
+  issueReasons: reasonsAnswer = () => reply(issueReasons),
+  completes = [],
   units = [unitsReply([], [])],
   context = [() => reply(workingContext)],
 }: Server): Call[] {
   resetCommandIds();
   const calls: Call[] = [];
+  const answerFiles = filesRoutes(completes);
   let receiptReads = 0;
   let unitReads = 0;
   let contextReads = 0;
@@ -256,12 +303,16 @@ export function serverAnswers({
     const method = init?.method ?? 'GET';
     const body = typeof init?.body === 'string' ? init.body : undefined;
     calls.push({ url: String(input), method, body });
+    if (url.pathname.startsWith(UPLOADS_PATH)) return answerFiles(url.pathname);
     if (method === 'POST') {
-      const posted = calls.filter((call) => call.method === 'POST').length - 1;
+      const posted =
+        calls.filter((call) => call.method === 'POST' && !call.url.includes(UPLOADS_PATH)).length -
+        1;
       return lastOr(posts, posted)?.() ?? reply({});
     }
     if (url.pathname === PACKAGES_PATH) return packages();
     if (url.pathname === TYPES_PATH) return types();
+    if (url.pathname === ISSUE_REASONS_PATH) return reasonsAnswer();
     if (url.pathname === CONTEXT_PATH) {
       contextReads += 1;
       return lastOr(context, contextReads - 1)?.() ?? reply({});
@@ -295,6 +346,8 @@ export async function renderReceive(connection: Reachability = 'online', locale?
   const view = await render(tree(connection, locale));
   return {
     setConnection: (next: Reachability) => view.rerender(tree(next, locale)),
+    /** The screen goes, as with Back. The app and its sign-in stay. */
+    back: () => view.rerender(inFieldApp(<></>, locale)),
     showReceipt: (goodsReceiptId: string) => view.rerender(tree('online', locale, goodsReceiptId)),
   };
 }
