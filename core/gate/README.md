@@ -46,6 +46,8 @@ The reads (`readOnSiteVisits`, `readGateVisit`) run in the caller's scope. `read
 
 The reads of the stops: `readGateStops(caller, query)` gives one page of the stops of one `status` (held when none is named), newest first, with `total` of that status; `readGateStop` gives one of any status. `heldSeconds` counts whole seconds from the stop to its decision, or to `asOf` while it is held; the screen shows it and never counts it. The clock is `GateReadCaller.now`, the system clock when it is left out. An expected receipt the caller cannot see has the number null. `readStopReasons` gives the pack's reasons with the words of `GatePorts.stopReasonLabels`, or the code when there are none.
 
+`readDockDoors(caller, branchId, query)` gives every door of the active branch in code order, of one `status` when it is named, each with the vehicle on it now (`vehicleOnDoor`, null for a free door). The list is not paged: a branch has few doors. The vehicles are read in one query.
+
 A visit that was let in from a stop carries it as `stop`: its reason code, its instant and `heldSeconds`, up to the gate-in and never below zero. The stops of a page are read in one query.
 
 ## Routes
@@ -60,11 +62,12 @@ A visit that was let in from a stop carries it as `stop`: its reason code, its i
 | `POST /v1/gate/dock-doors`          | `gate.dock-door.save` |
 | `GET /v1/gate/visits/on-site`       | `gate.visit.view`     |
 | `GET /v1/gate/visits/:id`           | `gate.visit.view`     |
+| `GET /v1/gate/dock-doors`           | `gate.dock-door.view` |
 | `GET /v1/gate/stops`                | `gate.stop.view`      |
 | `GET /v1/gate/stops/:id`            | `gate.stop.view`      |
 | `GET /v1/gate/stop-reasons`         | `gate.stop.view`      |
 
-The commands refuse with AUTH-006 when no branch is active. The reads need none.
+The commands refuse with AUTH-006 when no branch is active, and so does the read of the dock doors. The other reads need none.
 
 ## Screen
 
