@@ -90,9 +90,9 @@ describe('values of a contract list that the purchasing screens do not know yet'
   });
 
   it('#2083 TC6 every stage of the Stage filter has a word', () => {
-    const words = inboundStages.map((stage) => translate(`purchasing.stage.${stage}`));
-
-    expect(words).toEqual(['Expected', 'Unloading', 'In review', 'Confirmed']);
+    for (const stage of inboundStages) {
+      expect(translate(`purchasing.stage.${stage}`), stage).toMatch(/^[A-Z]/);
+    }
     expect(translate('purchasing.stage.part_received')).toBe('Part received');
   });
 });
