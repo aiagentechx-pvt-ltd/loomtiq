@@ -4,6 +4,7 @@ import {
   holdVehicleSchema,
   turnHeldVehicleAwaySchema,
 } from '../src/gate-stop-commands';
+import { recordGateInSchema } from '../src/gate-visit-commands';
 
 const idAt = (index: number) => `0199b2a0-7c31-7abc-8def-${String(index).padStart(12, '0')}`;
 const idsOf = (count: number) => Array.from({ length: count }, (_, index) => idAt(index + 100));
@@ -111,17 +112,11 @@ describe('gate stop contract', () => {
   });
 
   it('#1993 refuses a note about letting a vehicle in without the stop, naming the note', () => {
-    const gateIn = {
-      commandId: '0199b2a0-7c31-7abc-8def-000000000001',
-      businessDate: '2026-12-07',
-      vehicleRef: 'TRK-4471',
-      driverName: 'Ravi',
-      expectedReceiptIds: ['0199b2a0-7c31-7abc-8def-000000000010'],
-      letInNote: 'The papers came by courier',
-    };
+    const { reasonCode: _reasonCode, ...vehicle } = hold;
+    const gateIn = { ...vehicle, expectedReceiptIds: idsOf(1), letInNote: 'Papers by courier' };
 
     expect(recordGateInSchema.safeParse(gateIn).error?.issues[0]?.path).toEqual(['letInNote']);
-    const gateStopId = '0199b2a0-7c31-7abc-8def-0000000000e1';
+    const gateStopId = idAt(2);
     expect(recordGateInSchema.safeParse({ ...gateIn, gateStopId }).success).toBe(true);
   });
 });
