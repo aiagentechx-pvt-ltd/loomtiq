@@ -1,11 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  packageIssueLimits,
   purchasingCommandErrors,
-  purchasingLimits,
   type ExpectedReceiptDetail,
   type GoodsReceiptDetail,
-  type PackageIssue,
   type PurchaseOrderDetail,
 } from '@loomtiq/contracts';
 import { useMessages } from '@loomtiq/ui/shell';
@@ -18,9 +15,10 @@ import {
   saveDraftForReview as runSaveForReview,
   type DraftHandles,
 } from './receiving-actions-logic';
-import { usePhotoList, type PhotoList } from './photo-picker';
+import type { PhotoList } from './photo-picker';
+import { issueReader, useSessionPhotos } from './receiving-session-photos';
 import { useReceiptNote, type ReceiptNote } from './receipt-note';
-import { applyDraft, discrepancyPhotoCount, linesFromExpected } from './receiving-draft';
+import { applyDraft, linesFromExpected } from './receiving-draft';
 import { lineEditors } from './receiving-line-editors';
 import type { ReceivingLineState } from './receiving-line';
 import type { DraftPackageIssues } from './use-flag-package-issue';
@@ -105,8 +103,6 @@ export interface ReceivingSession {
   /** Loads the page again, which opens the draft that is open now. */
   reload: () => void;
 }
-
-const noIssues: readonly PackageIssue[] = [];
 
 function useLoadedReceiving(
   api: PurchasingReceivingApi,
@@ -252,6 +248,8 @@ function confirmCommands({ loadState, draftHandles, ui, onConfirmed }: ConfirmCo
 function sessionCommands(
   args: ConfirmCommandArgs & {
     loadError: string;
+    issuesNotRead: string;
+    readIssues: (goodsReceiptId: string) => Promise<boolean>;
     reload: () => void;
     setView: (view: ReceivingView) => void;
   },
@@ -274,7 +272,12 @@ function sessionCommands(
     },
     saveDraft: () => saveWith(runSave),
     openReview: async () => {
-      if ((await saveWith(runSaveForReview)) === null) return;
+      const goodsReceiptId = await saveWith(runSaveForReview);
+      if (goodsReceiptId === null) return;
+      // Another person can have flagged a package since the draft was read, without a new version.
+      const isRead = await args.readIssues(goodsReceiptId);
+      args.ui.setActionError(isRead ? null : args.issuesNotRead);
+      if (!isRead) return;
       args.ui.setReviewOpened(true);
       args.setView('review');
     },
@@ -290,65 +293,6 @@ function sessionCommands(
         discardReason: args.ui.discardReason,
         setDiscardOpen: args.ui.setDiscardOpen,
       });
-    },
-  };
-}
-
-/** Carries the open draft's id, version and photos into the session when a load brings one. `useReceiptNote` takes its note. */
-function useAdoptOpenDraft(
-  draft: GoodsReceiptDetail | null,
-  ui: ReturnType<typeof useReceivingUiState>,
-  photos: PhotoList,
-) {
-  const { setGoodsReceiptId, setVersion } = ui;
-  const { showSaved } = photos;
-  useEffect(() => {
-    if (!draft) return;
-    setGoodsReceiptId(draft.id);
-    setVersion(draft.version);
-    showSaved(draft.photoFileIds);
-  }, [draft, setGoodsReceiptId, setVersion, showSaved]);
-}
-
-/** Reads the draft's package issues again. The rest of the saved draft stays: a flag changes none of it. */
-async function rereadIssues(args: {
-  api: PurchasingReceivingApi;
-  openedWith: GoodsReceiptDetail | null;
-  ui: ReturnType<typeof useReceivingUiState>;
-}): Promise<boolean> {
-  const { api, openedWith, ui } = args;
-  if (ui.goodsReceiptId === null) return false;
-  const read = await api.goodsReceipt(ui.goodsReceiptId).catch(() => null);
-  if (read === null) return false;
-  const { packageIssues } = read;
-  // The session holds the draft once it saved it; before that it is the one the page opened with.
-  ui.setSavedDraft((current) => ({ ...(current ?? openedWith ?? read), packageIssues }));
-  return true;
-}
-
-/** The receipt's photo list, and how many photos one more discrepancy or package issue may still take. */
-function useSessionPhotos(args: {
-  api: PurchasingReceivingApi;
-  loaded: { lines: ReceivingLineState[]; draft: GoodsReceiptDetail | null };
-  ui: ReturnType<typeof useReceivingUiState>;
-  savedDraft: GoodsReceiptDetail | null;
-}): Pick<ReceivingSession, 'receiptPhotos' | 'discrepancyPhotoLimit' | 'packageIssues'> {
-  const { api, loaded, ui, savedDraft } = args;
-  const stored = savedDraft?.packageIssues ?? noIssues;
-  const issuePhotoCount = stored.reduce((count, issue) => count + issue.photoFileIds.length, 0);
-  const discrepancyPhotos = discrepancyPhotoCount(loaded.lines);
-  const receiptPhotoLimit =
-    purchasingLimits.photosPerReceiptMax - discrepancyPhotos - issuePhotoCount;
-  const receiptPhotos = usePhotoList((file) => api.uploadPhoto(file), receiptPhotoLimit);
-  useAdoptOpenDraft(loaded.draft, ui, receiptPhotos);
-  const photosLeft = receiptPhotoLimit - receiptPhotos.photos.length;
-  return {
-    receiptPhotos,
-    discrepancyPhotoLimit: Math.min(purchasingLimits.photosPerDiscrepancyMax, photosLeft),
-    packageIssues: {
-      stored,
-      photoLimit: Math.min(packageIssueLimits.photosPerIssueMax, photosLeft),
-      reread: () => rereadIssues({ api, openedWith: loaded.draft, ui }),
     },
   };
 }
@@ -373,6 +317,14 @@ function useReceivingViewState(
     leaveReview: () => setView('work'),
   });
   return { view, setView, ...shown };
+}
+
+/** The sentences the commands show when what they need was not read. */
+function commandWords(t: ReturnType<typeof useMessages>) {
+  return {
+    loadError: t('purchasing.receiving.error'),
+    issuesNotRead: t('purchasing.review.packageIssuesNotRead'),
+  };
 }
 
 function discardDialogOf(ui: ReturnType<typeof useReceivingUiState>) {
@@ -411,7 +363,8 @@ export function useReceivingSession(args: {
       }),
     ui,
     onConfirmed: args.onConfirmed,
-    loadError: t('purchasing.receiving.error'),
+    ...commandWords(t),
+    readIssues: issueReader({ api: args.api, openedWith: loaded.draft, ui }),
     reload: loaded.reload,
     setView,
   });

@@ -244,6 +244,16 @@ export const ReviewDecisions: Story = {
   },
 };
 
+/** A flagged package is a finding on the review: its reason, its photos and "No decision needed". */
+export const ReviewFlaggedPackage: Story = {
+  play: async (context) => {
+    await FlaggedPackage.play?.(context);
+    const canvas = within(context.canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Review & confirm GRN' }));
+    await canvas.findByText('Flagged: Torn');
+  },
+};
+
 /** The item is tracked by lot, so its line asks for the lot's dates. Here it would expire before it was made. */
 export const LineLotDates: Story = {
   render: (args) => <LotTrackedReceivingScreen {...args} />,
