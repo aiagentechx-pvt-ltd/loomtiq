@@ -13,7 +13,7 @@ import { orderOutputsOf, type OrderOutputRow, type OrderRow } from '../infra/ord
 import { holdOrderWithRequest, ORDER_FIELD, statusOf } from './held-order';
 import { openInspections } from './inspect-output';
 import { itemText } from './item-lookup';
-import { requireOwnLots, type NamedLot } from './made-lots';
+import { requireLotsOfProduction, requireOwnLots, type NamedLot } from './made-lots';
 import { auditedReport } from './order-audit';
 import { itemsHeldOf, lotNamed, postReport, type OutputToPost } from './output-to-post';
 import { lockStockToPack, postPackings } from './pack-output';
@@ -97,6 +97,12 @@ function lotsNamedBy(lines: readonly NamedMadeLine[]): NamedLot[] {
   );
 }
 
+/** The lots that the pieces go into, each shown at the bulk that gives it its code. */
+const lotsOfPieces = (pieces: readonly OutputToPost[]): NamedLot[] =>
+  pieces.flatMap(({ lot, lotField: field, output: { itemId } }) =>
+    lot === undefined ? [] : [{ field, itemId, code: lot.code }],
+  );
+
 /**
  * The lot of a made line, as inventory is told. The line that makes a lot dates it with the business
  * date of the report. One onto a lot that exists states no date, because the dates of a lot never
@@ -152,6 +158,8 @@ async function contentOf(session: ReportSession, options: ReportOutputOptions, o
   const context = { tx, ports, order, outputs, packedById: stamp.actorId, today };
   const packings = await packingsOf(context, packedLines);
   const pieces = packings.flatMap((packing) => packing.pieces);
+  const pieceLots = lotsOfPieces(pieces);
+  await requireLotsOfProduction({ tx, ports }, pieceLots);
   const heldItems = await itemsHeldOf(tx, ports, [...made, ...pieces]);
   const withHold = (output: OutputToPost) => ({
     ...output,
@@ -160,6 +168,7 @@ async function contentOf(session: ReportSession, options: ReportOutputOptions, o
   return {
     made: made.map(withHold),
     madeLots: lotsNamedBy(madeLines),
+    pieceLots,
     packings: packings.map((packing) => ({ ...packing, pieces: packing.pieces.map(withHold) })),
   };
 }
@@ -172,7 +181,13 @@ async function contentOf(session: ReportSession, options: ReportOutputOptions, o
 async function postContent(
   session: ReportSession,
   options: ReportOutputOptions,
-  { order, made, madeLots, packings }: Awaited<ReturnType<typeof contentOf>> & { order: OrderRow },
+  {
+    order,
+    made,
+    madeLots,
+    pieceLots,
+    packings,
+  }: Awaited<ReturnType<typeof contentOf>> & { order: OrderRow },
 ) {
   if (packings.length > 0) {
     await lockStockToPack(session, options, { order, packings, made });
@@ -188,8 +203,11 @@ async function postContent(
           },
         ];
   // Looked at again: another order may have made one of these lots between the first look and the posting.
-  await requireOwnLots({ tx: session.tx, ports: options.ports, order }, madeLots);
+  const reading = { tx: session.tx, ports: options.ports };
+  await requireOwnLots({ ...reading, order }, madeLots);
   const packed = await postPackings(session, options, { order, packings });
+  // The same for the pieces: a receipt may have made their lot meanwhile.
+  await requireLotsOfProduction(reading, pieceLots);
   const reports = [
     ...ofMade,
     ...packed.reports.map(({ packing, ...report }) => ({ ...report, produced: packing.pieces })),
