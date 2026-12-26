@@ -365,4 +365,30 @@ export const ta: Catalogue = {
     'உங்கள் உள்நுழைவு முடிந்தது. மீண்டும் உள்நுழைந்து, பிறகு வழங்கவும்.',
   'production.dispense.sendFailed':
     'பதில் வரவில்லை. மீண்டும் அனுப்பவும்; இது இருமுறை வழங்கப்படாது.',
+  'production.off.scanning': 'ஸ்கேன் படிக்கப்படுகிறது: பதிலுக்குக் காத்திருக்கவும்',
+  'production.pack.title': 'பேக் செய்',
+  'production.pack.scanLot': 'எந்த லாட்டிலிருந்து பேக் செய்கிறீர்களோ அதை ஸ்கேன் செய்யவும்',
+  'production.pack.scanPlace': 'துண்டுகள் வைக்கும் இடத்தை ஸ்கேன் செய்யவும்',
+  'production.pack.from': 'இதிலிருந்து பேக் ஆனது',
+  'production.pack.to': 'வைத்த இடம்',
+  'production.pack.pieces': 'துண்டுகள்',
+  'production.pack.used': 'லாட்டிலிருந்து பயன்படுத்தியது',
+  'production.pack.count': '{item} துண்டுகள்',
+  'production.pack.confirm': 'துண்டுகளைப் பதிவுசெய்',
+  'production.pack.done': '{count} துண்டுகள் பதிவாயின',
+  'production.pack.countInvalid':
+    'துண்டுகளின் முழு எண்ணையும் லாட்டிலிருந்து பயன்படுத்திய அளவையும் உள்ளிடவும். இரண்டும் பூஜ்யத்தை விடப் பெரிதாக இருக்க வேண்டும்.',
+  'production.pack.nothingToPack': 'ஆர்டர் {number}-இல் பேக் செய்ய எதுவும் இல்லை.',
+  'production.pack.otherLot': '{code} இந்த ஆர்டரில் தயாரித்தது அல்ல.',
+  'production.pack.lotHeld': 'தரப் பிரிவு விடுவிக்கும் வரை லாட் {lot} நிறுத்தி வைக்கப்பட்டுள்ளது.',
+  'production.pack.lotBlocked':
+    'லாட் {lot} தடுக்கப்பட்டது அல்லது சேதமடைந்தது, எனவே பேக் செய்ய முடியாது.',
+  'production.pack.forbidden':
+    'இந்தக் கிளையில் உற்பத்தியைப் பதிவுசெய்ய உங்களுக்கு அனுமதி இல்லை. உங்கள் நிர்வாகியிடம் கேளுங்கள்.',
+  'production.pack.signedOut':
+    'உங்கள் உள்நுழைவு முடிந்தது. மீண்டும் உள்நுழைந்து, பிறகு துண்டுகளைப் பதிவுசெய்யவும்.',
+  'production.pack.sendFailed': 'பதில் வரவில்லை. மீண்டும் அனுப்பவும்; துண்டுகள் இருமுறை பதிவாகாது.',
+  'production.pack.expected': 'எதிர்பார்க்கும் பயன்பாடு: {quantity}',
+  'production.pack.loss': 'இழப்பு: {quantity}',
+  'production.pack.lossUnknown': 'இழப்பு தெரியவில்லை: லாட்டில் {attribute} மதிப்பு இல்லை.',
 };

@@ -272,10 +272,7 @@ it('#1526 TC5 nothing can be sent while a scan of other stock has no answer', as
   await dispenseReady('12.5');
   reads['/v1/inventory/scan'] = slowScan.answer;
   await scanCode('DRUM-1');
-  await waitFor(() => expect(quantityField()).toBeNull());
-  expect(
-    screen.queryByRole('button', { name: translate('production.dispense.confirm') }),
-  ).toBeNull();
+  await waitFor(() => expect(sendOffReason()).toBe(translate('production.off.scanning')));
 });
 
 it('#1526 TC5 the late answer of a scan does not bring back an order that was left', async () => {

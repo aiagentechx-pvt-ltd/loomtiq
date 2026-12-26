@@ -1,0 +1,100 @@
+import { useRef, useState } from 'react';
+import type { FieldApi } from '@loomtiq/mobile-kit';
+import type { z } from 'zod';
+import { useFieldApi } from '../api/field-api-context';
+import { sendFailureWith, type Notice, type SendWords } from '../commands/send-failure';
+
+/** A command that was sent, with what the screen showed for it. */
+export interface KeptSend<Command, Work> {
+  command: Command;
+  work: Work;
+}
+
+/**
+ * The commands without an answer, by employee code. A screen keeps them outside itself, because Back
+ * or an idle sign-out can take it away before the answer comes. Entered afresh, the same work would
+ * get a new `commandId` and post twice (rule 11). They last as long as the app runs.
+ */
+export type KeptSends<Command, Work> = Map<string, KeptSend<Command, Work>>;
+
+/** Where a command goes, what answers it, and the words of its failures. */
+export interface SendTarget<Command, Work, Result> {
+  path: Parameters<FieldApi['send']>[0];
+  resultSchema: z.ZodType<Result>;
+  words: SendWords;
+  kept: KeptSends<Command, Work>;
+}
+
+interface SendOutcomes<Command, Work, Result> {
+  employeeCode: string;
+  /** Without a result the server said only that an earlier send was saved. */
+  onSaved: (sent: KeptSend<Command, Work>, result: Result | undefined) => void;
+  onRefused: () => void;
+  setNotice: (notice: Notice | undefined) => void;
+}
+
+/** What is to be sent, or why it cannot be. */
+export type Prepared<Command, Work> = KeptSend<Command, Work> | { notice: Notice };
+
+/** Sends one command, and keeps it to send again as it was while its outcome is not known. */
+export function useKeptSend<Command, Work, Result>(
+  { path, resultSchema, words, kept }: SendTarget<Command, Work, Result>,
+  { employeeCode, onSaved, onRefused, setNotice }: SendOutcomes<Command, Work, Result>,
+) {
+  const api = useFieldApi();
+  const isSending = useRef(false);
+  const [sending, setSending] = useState(false);
+  const [unanswered, setUnanswered] = useState(() => kept.get(employeeCode));
+
+  const keep = (sent: KeptSend<Command, Work> | undefined) => {
+    setUnanswered(sent);
+    if (sent === undefined) {
+      kept.delete(employeeCode);
+    } else {
+      kept.set(employeeCode, sent);
+    }
+  };
+
+  const showFailure = (error: unknown, sent: KeptSend<Command, Work>) => {
+    const { outcome, notice } = sendFailureWith(error, words);
+    const mayBeSaved =
+      outcome === 'unknown' || (outcome === 'notJudged' && unanswered !== undefined);
+    keep(mayBeSaved ? sent : undefined);
+    if (outcome === 'alreadySaved') {
+      onSaved(sent, undefined);
+      return;
+    }
+    setNotice(notice);
+    if (outcome === 'refused') {
+      onRefused();
+    }
+  };
+
+  const send = async (prepare: () => Prepared<Command, Work>) => {
+    if (isSending.current) {
+      return;
+    }
+    const sent = unanswered ?? prepare();
+    if ('notice' in sent) {
+      setNotice(sent.notice);
+      return;
+    }
+    isSending.current = true;
+    setSending(true);
+    setNotice(undefined);
+    // Kept before it goes out: the screen may be gone when the answer comes.
+    kept.set(employeeCode, sent);
+    try {
+      const result = await api.send(path, sent.command, resultSchema);
+      keep(undefined);
+      onSaved(sent, result);
+    } catch (error) {
+      showFailure(error, sent);
+    } finally {
+      isSending.current = false;
+      setSending(false);
+    }
+  };
+
+  return { isSending, sending, unanswered, send };
+}
