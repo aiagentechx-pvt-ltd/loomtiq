@@ -14,8 +14,7 @@ export interface SupplierHomeScreenProps {
   branchNames?: Readonly<Record<string, string>>;
   onNewPackingList: () => void;
   onOpenGatePass: (expectedReceiptId: string) => void;
-  /** Opens one order; without it the order number is plain text. */
-  onOpenOrder?: (purchaseOrderId: string) => void;
+  onOpenOrder: (purchaseOrderId: string) => void;
 }
 
 function HomeTiles({ home }: { home: SupplierPortalHome }) {
