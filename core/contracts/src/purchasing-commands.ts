@@ -372,4 +372,5 @@ export const purchasingCommandPaths = {
   expectedReceipt: '/v1/purchasing/expected-receipts',
   submitExpectedReceipt: '/v1/purchasing/expected-receipts/{expectedReceiptId}/submit',
   voidExpectedReceipt: '/v1/purchasing/expected-receipts/{expectedReceiptId}/void',
+  closeExpectedReceiptRest: '/v1/purchasing/expected-receipts/{expectedReceiptId}/close-rest',
 } as const;
