@@ -57,7 +57,8 @@ export const expectedReceiptLineClosure = purchasing.table(
 
 /**
  * A projection, rewritten when a part is confirmed or reversed or a rest is closed: the history is in
- * the goods receipts and the closings. A line with no row expects nothing more once its receipt is received.
+ * the goods receipts and the closings. Lines have no row until a part is
+ * confirmed, and never when it was confirmed before this table existed: then nothing more is expected.
  */
 export const expectedReceiptLineProgress = purchasing.table(
   'expected_receipt_line_progress',
@@ -72,7 +73,7 @@ export const expectedReceiptLineProgress = purchasing.table(
     closedValue: quantityColumn('closed_value').notNull(),
     stillExpectedValue: quantityColumn('still_expected_value').notNull(),
     unit: text('unit').notNull(),
-    /** The branch's business date since which a rest is kept open. Null when nothing is. */
+    /** The branch's business date since which the line has a rest. Null when nothing is still expected. */
     keptOpenSince: date('kept_open_since', { mode: 'string' }),
   },
   (table) => [
