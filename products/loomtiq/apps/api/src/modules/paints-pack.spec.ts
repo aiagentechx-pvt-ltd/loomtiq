@@ -39,24 +39,29 @@ function readLotAttributeUnits(): Map<string, string | undefined> {
 }
 
 describe('the measured values of the paints pack', () => {
-  it('#1539 TC1 #1539 TC4 the edition loads the pack without a problem', () => {
+  it('#1539 TC1 the edition loads the pack without a problem', () => {
     expect(resolveEdition('paints', PACKS_ROOT).problems).toEqual([]);
   });
 
   it('#1539 TC2 each property is written to a lot attribute that is kept in the same unit', () => {
     const { standard, attributeLinks } = loadBatchStandard();
     const lotAttributeUnits = readLotAttributeUnits();
-    const attributeOf = new Map(
+    const attributeByProperty = new Map(
       attributeLinks.map(({ characteristicCode, attributeCode }) => [
         characteristicCode,
         attributeCode,
       ]),
     );
 
-    expect(standard.characteristics.map(({ code }) => code)).toEqual(MEASURED_PROPERTIES);
+    expect(attributeLinks).toEqual(
+      MEASURED_PROPERTIES.map((characteristicCode) => ({
+        characteristicCode,
+        attributeCode: characteristicCode === 'solids' ? 'solids_percent' : characteristicCode,
+      })),
+    );
     expect(
       standard.characteristics.map(({ code }) =>
-        lotAttributeUnits.get(attributeOf.get(code) ?? ''),
+        lotAttributeUnits.get(attributeByProperty.get(code) ?? ''),
       ),
     ).toEqual(standard.characteristics.map(({ unit }) => unit));
   });

@@ -62,12 +62,12 @@
         {
           "code": "viscosity",
           "labelKey": "pack.paints.measure.viscosity",
-          "decimals": 0
+          "decimals": 2
         },
         {
           "code": "density",
           "labelKey": "pack.paints.measure.density",
-          "decimals": 3
+          "decimals": 2
         },
         {
           "code": "colour_difference",
@@ -77,22 +77,22 @@
         {
           "code": "gloss",
           "labelKey": "pack.paints.measure.gloss",
-          "decimals": 1
+          "decimals": 2
         },
         {
           "code": "fineness_of_grind",
           "labelKey": "pack.paints.measure.fineness_of_grind",
-          "decimals": 0
+          "decimals": 2
         },
         {
           "code": "solids",
           "labelKey": "pack.paints.measure.solids",
-          "decimals": 1
+          "decimals": 2
         },
         {
           "code": "voc",
           "labelKey": "pack.paints.measure.voc",
-          "decimals": 0
+          "decimals": 2
         },
         {
           "code": "units_failed",
@@ -107,7 +107,7 @@
       ],
       "scoringMethodKey": "characteristic_limits",
       "parameters": {
-        "resultDecimals": 3,
+        "resultDecimals": 2,
         "characteristics": {
           "viscosity": {
             "unit": "C24",

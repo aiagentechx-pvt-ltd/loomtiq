@@ -7,7 +7,7 @@ Semver, see [ADR-0024](../../../design/decisions/0024-pack-format-and-loading.md
 A minor version: only new keys.
 
 - Tracking: six measured lot attributes: density in kilograms per litre, viscosity in millipascal seconds, colour difference, gloss, fineness of grind in micrometres and VOC in grams per litre.
-- Quality: the inspection standard `decorative_batch`, one sample for each batch. It judges seven properties and writes each figure to the lot: viscosity (ASTM D562), density (ISO 2811), colour difference (ASTM D2244), gloss (ASTM D523), fineness of grind (ASTM D1210), solids (ISO 3251) and VOC (ISO 11890). **The limits are invented demo values, not a client's.** Each client sets its own before use.
+- Quality: the inspection standard `decorative_batch`, one sample for each batch. It judges seven properties and writes each figure to the lot: viscosity (a rotational viscometer, not the Krebs units of ASTM D562), density (ISO 2811), colour difference (ASTM D2244), gloss (ASTM D523), fineness of grind (ASTM D1210), solids (ISO 3251) and VOC (ISO 11890). **The limits are invented demo values, not a client's.** Change them in this pack before a client uses it: a tenant cannot set them yet.
 - Production: three reasons for a line beyond the recipe: adjustment after a failed test, rework, shortfall. They are examples until a client confirms them.
 
 ## 0.2.0
