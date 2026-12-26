@@ -5040,7 +5040,7 @@ export const en = {
   'production.order.sending': 'Sending…',
   'production.off.scanning': 'Reading the scan: wait for the answer',
   'production.off.scannedTooSoon':
-    '{code} was not read, because the scan before it was still being read. Scan it again.',
+    '{code} was scanned while the scan before it was still being read, so neither was taken. Scan again, one at a time.',
   'production.dispense.title': 'Dispense',
   'production.dispense.scanOrder': 'Scan the order',
   'production.dispense.scanLot': 'Scan the lot',

@@ -8,6 +8,7 @@ import {
   order,
   refusedWith,
   scanOrder,
+  type Server,
 } from '../dispense/dispense-test-kit';
 import {
   answer,
@@ -137,17 +138,22 @@ it('#1527 TC2 after a refused lot the lot before it cannot be reported', async (
   expect(screen.queryByText(translate('production.pack.from'))).toBeNull();
 });
 
-it('#1527 TC2 a scan made while another is read is refused, so neither is lost unseen', async () => {
+it('#1527 TC2 a scan made while another is read stops both, and the place is scanned again', async () => {
   const slowScan = held();
-  packingServer({ reads: { '/v1/inventory/scan': slowScan.answer } });
+  const reads: Server['reads'] = {};
+  packingServer({ reads });
   await renderPacking();
-  await scanOrder();
+  await scanLotAndPlace();
+  reads['/v1/inventory/scan'] = slowScan.answer;
   await scanCode('BRINE-3');
-  await scanCode(PLACE_PATH);
+  await scanCode('STO-02');
   expect(
-    await screen.findByText(translate('production.off.scannedTooSoon', { code: PLACE_PATH })),
+    await screen.findByText(translate('production.off.scannedTooSoon', { code: 'STO-02' })),
   ).toBeTruthy();
+  expect(screen.queryByText(translate('production.pack.from'))).toBeNull();
+  expect(screen.queryByText(translate('production.pack.to'))).toBeNull();
   await act(async () => slowScan.release(answer(500, {})));
+  expect(screen.queryByText(translate('floor.home.scanFailed'))).toBeNull();
 });
 
 it('#1527 TC2 an order without packed items is refused at the scan', async () => {

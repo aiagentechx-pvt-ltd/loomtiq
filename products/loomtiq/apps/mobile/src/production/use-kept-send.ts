@@ -46,12 +46,11 @@ export function useKeptSend<Command, Work, Result>(
   const [sending, setSending] = useState(false);
   const [unanswered, setUnanswered] = useState(() => kept.get(employeeCode));
 
-  const keep = (sent: KeptSend<Command, Work> | undefined) => {
-    setUnanswered(sent);
-    if (sent === undefined) {
+  /** A late answer to an older send leaves the command of a newer one as it is kept. */
+  const settle = (sent: KeptSend<Command, Work>, isAnswered: boolean) => {
+    setUnanswered(isAnswered ? undefined : sent);
+    if (isAnswered && kept.get(employeeCode) === sent) {
       kept.delete(employeeCode);
-    } else {
-      kept.set(employeeCode, sent);
     }
   };
 
@@ -59,7 +58,7 @@ export function useKeptSend<Command, Work, Result>(
     const { outcome, notice } = sendFailureWith(error, words);
     const mayBeSaved =
       outcome === 'unknown' || (outcome === 'notJudged' && unanswered !== undefined);
-    keep(mayBeSaved ? sent : undefined);
+    settle(sent, !mayBeSaved);
     if (outcome === 'alreadySaved') {
       onSaved(sent, undefined);
       return;
@@ -86,7 +85,7 @@ export function useKeptSend<Command, Work, Result>(
     kept.set(employeeCode, sent);
     try {
       const result = await api.send(path, sent.command, resultSchema);
-      keep(undefined);
+      settle(sent, true);
       onSaved(sent, result);
     } catch (error) {
       showFailure(error, sent);

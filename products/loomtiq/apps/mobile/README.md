@@ -148,7 +148,7 @@ The send is one `POST /v1/production/orders/report-output` with a line for each 
 
 Containers and labels are dispensed in Dispense, so the lines carry no materials. Pieces of an item kept in handling units cannot be reported here: the server refuses them, and no screen reports them yet.
 
-Scans are read one at a time. After a refused scan the lot and the place are scanned again, so that an earlier lot is never sent for the refused one.
+Scans are read one at a time: when a second one comes while the first is read, neither is taken. After a refused scan the lot and the place are scanned again, so that an earlier lot is never sent for the refused one.
 
 Packing needs `inventory.stock.view`, `production.output.save` and `inventory.production.save`. It also needs `inventory.transfer.save` when the lot does not lie at the production place, and `quality.request.save` when the pieces must be inspected.
 
