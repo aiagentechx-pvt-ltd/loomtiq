@@ -93,9 +93,11 @@ describe('line progress', () => {
     });
   });
 
-  it('#2088 TC12 gives the same answer for the same events', () => {
+  it('#2088 TC12 closes the rest a second part keeps open, the same way each time', () => {
     const events = [firstPartKeepsFourOpen, part('3', '1'), closing('1')];
+    const closed = { declared: '86', received: '85', closed: '1', stillExpected: '0' };
 
-    expect(foldLineProgress('86', events)).toEqual(foldLineProgress('86', events));
+    expect(foldLineProgress('86', events)).toEqual(closed);
+    expect(foldLineProgress('86', events)).toEqual(closed);
   });
 });
