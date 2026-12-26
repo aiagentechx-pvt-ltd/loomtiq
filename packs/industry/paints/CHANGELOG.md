@@ -6,6 +6,10 @@ Semver, see [ADR-0024](../../../design/decisions/0024-pack-format-and-loading.md
 
 - Inventory: five reasons to put stock on hold: the container is damaged, the container leaks, a question about the label, stored too warm or too cold, a question to the supplier. They are examples for the client to confirm.
 
+## 0.4.0
+
+- Receiving: four reasons to flag one package of a goods receipt: damaged, leaking, no label, dented. They are examples until the client confirms them. A minor version: only new keys.
+
 ## 0.3.0
 
 - Inventory: new topic `stock-health`. Five age bands (up to 30, 90, 180 and 365 days, and over 365), stock counts as old after 180 days, and as idle after 90, 180 or 365 days without a movement, 90 first. All are examples until the client confirms them.
