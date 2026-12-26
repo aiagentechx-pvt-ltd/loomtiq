@@ -2,7 +2,7 @@ import type { ProductionOrderPosting } from '@loomtiq/contracts';
 import { Button, quantityText, StatusChip } from '@loomtiq/ui/form';
 import { useBranchClock, useMessages } from '@loomtiq/ui/shell';
 import { itemText } from './item-text';
-import { catalogueText } from './refusal-words';
+import { catalogueText, type Translate } from './refusal-words';
 import { TitledTable } from './titled-table';
 
 interface PostingRowProps {
@@ -10,6 +10,10 @@ interface PostingRowProps {
   /** Absent when the person may not reverse a movement of this order. */
   onReverse?: (posting: ProductionOrderPosting) => void;
 }
+
+/** Where stock comes from when it is made, and goes when it is used, is no place a person knows by code. */
+const placeText = (code: string, t: Translate) =>
+  catalogueText(`production.order.posting.place.${code}`, code, t);
 
 /** What one movement moved: how much of which lot, from where to where. */
 function MovedLines({ lines }: Pick<ProductionOrderPosting, 'lines'>) {
@@ -19,8 +23,8 @@ function MovedLines({ lines }: Pick<ProductionOrderPosting, 'lines'>) {
       {t('production.order.posting.line', {
         quantity: quantityText(baseQuantity),
         stock: [itemText(item, variant), lot?.code, handlingUnit?.code].filter(Boolean).join(', '),
-        from: from.code,
-        to: to.code,
+        from: placeText(from.code, t),
+        to: placeText(to.code, t),
       })}
     </div>
   ));

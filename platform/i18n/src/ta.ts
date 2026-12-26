@@ -159,6 +159,7 @@ export const ta: Catalogue = {
   'floor.lookup.hint': 'ஒரு அலகு அல்லது தொட்டியை ஸ்கேன் செய்யவும்',
   'floor.lookup.status.available': 'கிடைக்கும்',
   'floor.lookup.status.quality_hold': 'தரத் தடை',
+  'floor.lookup.status.on_hold': 'தடையில் உள்ளது',
   'floor.lookup.status.blocked': 'தடுக்கப்பட்டது',
   'floor.lookup.status.damaged': 'சேதமடைந்தது',
   'floor.lookup.lot': 'லாட்',
@@ -168,8 +169,47 @@ export const ta: Catalogue = {
   'floor.lookup.printLabel': 'லேபிள் அச்சிடு',
   'floor.lookup.reportIssue': 'சிக்கலைத் தெரிவி',
   'floor.lookup.history': 'வரலாறு',
-  'floor.lookup.off.moveToBin': 'இருப்பைத் தொட்டிக்கு நகர்த்துவது இன்னும் உருவாக்கப்படவில்லை',
-  'floor.lookup.off.putOnHold': 'இருப்பைத் தடையில் வைப்பது இன்னும் உருவாக்கப்படவில்லை',
+  'floor.lookup.move.from': 'எங்கிருந்து',
+  'floor.lookup.move.to': 'எங்கே',
+  'floor.lookup.move.scanBin': 'நீங்கள் நகர்த்தும் தொட்டியை ஸ்கேன் செய்யவும்',
+  'floor.lookup.move.confirm': 'நகர்த்தலை உறுதிசெய்',
+  'floor.lookup.move.done': 'நகர்த்தப்பட்டது',
+  'floor.lookup.move.samePlace': 'இது ஏற்கனவே {place} இல் உள்ளது. வேறு தொட்டியை ஸ்கேன் செய்யவும்.',
+  'floor.lookup.move.zoneRefused':
+    '{place} இன் மண்டலம் இந்த இருப்பை ஏற்காது. வேறு தொட்டியை ஸ்கேன் செய்யவும்.',
+  'floor.lookup.move.routeRefused':
+    'இந்த யூனிட் {place} க்குச் செல்ல முடியாது. வேறு தொட்டியை ஸ்கேன் செய்யவும்.',
+  'floor.lookup.move.unknown':
+    'நகர்த்தலின் முடிவு தெரியவில்லை. மீண்டும் உறுதிசெய்யவும்: மீண்டும் அனுப்புவது பாதுகாப்பானது.',
+  'floor.lookup.move.forbidden': 'இருப்பை நகர்த்த உங்களுக்கு அனுமதி இல்லை',
+  'floor.lookup.move.leavesParent':
+    'இது {parent} மீது உள்ளது. நகர்த்தினால் அதிலிருந்து எடுக்கப்படும்.',
+  'floor.lookup.move.off.sending': 'நகர்த்தல் அனுப்பப்படுகிறது: பதிலுக்குக் காத்திருக்கவும்',
+  'floor.lookup.move.off.noPlace': 'இந்த யூனிட் காலியாக உள்ளது, எனவே நகர்த்த இடம் இல்லை',
+  'floor.lookup.move.off.quality':
+    'இது தரப் பிரிவுக்காகக் காத்திருக்கிறது. ஆய்வின் முடிவுக்குப் பிறகு இதை நகர்த்தலாம்',
+  'floor.lookup.move.off.noBranchDate':
+    'உங்கள் கிளையின் தேதி அமைக்கப்படவில்லை, எனவே எதையும் நகர்த்த முடியாது',
+  'floor.lookup.hold.reason': 'காரணம்',
+  'floor.lookup.hold.chooseReason': 'ஏன் தடையில் வைக்கப்படுகிறது என்பதைத் தேர்ந்தெடுக்கவும்',
+  'floor.lookup.hold.confirm': 'தடையை உறுதிசெய்',
+  'floor.lookup.hold.done': 'தடையில் வைக்கப்பட்டது',
+  'floor.lookup.hold.heldFor': 'தடைக்கான காரணம்',
+  'floor.lookup.hold.unknown':
+    'தடையின் முடிவு தெரியவில்லை. மீண்டும் உறுதிசெய்யவும்: மீண்டும் அனுப்புவது பாதுகாப்பானது.',
+  'floor.lookup.hold.forbidden': 'இருப்பைத் தடையில் வைக்க உங்களுக்கு அனுமதி இல்லை',
+  'floor.lookup.hold.off.sending': 'தடை அனுப்பப்படுகிறது: பதிலுக்குக் காத்திருக்கவும்',
+  'floor.lookup.hold.off.noBranchDate':
+    'உங்கள் கிளையின் தேதி அமைக்கப்படவில்லை, எனவே எதையும் தடையில் வைக்க முடியாது',
+  'floor.lookup.hold.off.empty': 'இந்த யூனிட்டில் எதுவும் இல்லை, எனவே தடையில் வைக்க எதுவும் இல்லை',
+  'floor.lookup.hold.off.quality': 'இது தரப் பிரிவின் முடிவுக்காகக் காத்திருக்கிறது',
+  'floor.lookup.hold.off.held': 'இது ஏற்கனவே தடையில் உள்ளது',
+  'floor.lookup.hold.off.notAvailable':
+    'இதில் பயன்படுத்தக்கூடியது எதுவும் இல்லை, எனவே தடையில் வைக்க எதுவும் இல்லை',
+  'floor.lookup.hold.off.reasonsLoading': 'தடைக்கான காரணங்கள் படிக்கப்படுகின்றன',
+  'floor.lookup.hold.off.reasonsFailed':
+    'தடைக்கான காரணங்களைப் படிக்க முடியவில்லை. யூனிட்டை மீண்டும் ஸ்கேன் செய்யவும்',
+  'floor.lookup.hold.off.noReasons': 'தடைக்கான காரணங்கள் எதுவும் அமைக்கப்படவில்லை',
   'floor.lookup.off.printLabel': 'லேபிள் அச்சிடுவது இன்னும் உருவாக்கப்படவில்லை',
   'floor.lookup.off.reportIssue': 'சிக்கலைத் தெரிவிப்பது இன்னும் உருவாக்கப்படவில்லை',
   'floor.lookup.holdsUnits': 'இந்த அலகில் {count} அலகுகள் உள்ளன',
