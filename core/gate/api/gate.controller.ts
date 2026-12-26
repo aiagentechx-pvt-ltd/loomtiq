@@ -30,8 +30,15 @@ import {
   type GateReadCaller,
 } from '../application/read-gate-visit';
 import { holdVehicleCommand } from '../application/hold-vehicle';
+import { turnVehicleAwayCommand } from '../application/turn-vehicle-away';
 import { moduleName, postgresSchema } from '../domain/name';
-import { gateStopSave, gateVisitEdit, gateVisitSave, gateVisitView } from '../domain/permissions';
+import {
+  gateStopEdit,
+  gateStopSave,
+  gateVisitEdit,
+  gateVisitSave,
+  gateVisitView,
+} from '../domain/permissions';
 import type { GateDeps } from './deps';
 import { activeBranch, signedIn, type GateRequest, type SignedIn } from './request';
 import { GATE_DEPS } from './tokens';
@@ -114,6 +121,17 @@ export class GateController {
     return this.runCommand(
       request,
       (branchId) => holdVehicleCommand({ branchId, ports: this.deps.ports }),
+      body,
+    );
+  }
+
+  @Post('stops/turn-away')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(gateStopEdit))
+  async turnVehicleAway(@Req() request: GateRequest, @Body() body: unknown) {
+    return this.runCommand(
+      request,
+      (branchId) => turnVehicleAwayCommand({ branchId, ports: this.deps.ports }),
       body,
     );
   }

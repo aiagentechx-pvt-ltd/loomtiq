@@ -21,6 +21,6 @@ export function holdVehicleCommand(
     schema: holdVehicleSchema,
     commandId: (input) => input.commandId,
     resultSchema: gateStopResultSchema,
-    handle: (session) => recordStop(session, options),
+    handle: (session) => recordStop(session, { ...options, status: 'held' }),
   };
 }

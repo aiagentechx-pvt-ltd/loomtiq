@@ -29,6 +29,8 @@ Permission keys: `gate.visit.view`, `gate.visit.save`, `gate.visit.edit`, `gate.
 
 `holdVehicleCommand({ branchId, ports })` records a held stop (`recordStop`). It takes the expected receipts a gate-in would take, none that is on site, and a reason of `GatePorts.stopReasons`; a reason with `noteRequired` needs a note. The photos are attached to the record `gate` / `gate_stop` in the same transaction. A unique violation on the open-stop index becomes `expected_receipt_held`. A host that passes no `stopReasons` lists no reason, so every hold is refused.
 
+`turnVehicleAwayCommand({ branchId, ports })` records a vehicle turned away the moment it arrives, with the same checks. The stop is written decided (the decision repeats its person, instant, reason and note), and its links are never open, so the expected receipt can be held or gated in later. A receipt that is on a held stop is refused. No second person has to confirm: the key and the audit row are the control.
+
 The reads (`readOnSiteVisits`, `readGateVisit`) run in the caller's scope. `readOnSiteVisits(caller, query)` gives one page (`pageSize` default 50, `pageToken`), newest gate-in first, with `nextPageToken` while another page exists. `total` is every visit on site in the caller's scope, counted by one query beside the page read, so it does not change with the page size. Both queries read `gate_visit_on_site_idx`, a partial index of the visits with no gate-out by branch and newest gate-in, so visits that have left do not slow them. Expected receipt numbers come from `GatePorts.lookupExpectedReceipts`, one call for the whole list.
 
 ## Routes
@@ -38,6 +40,7 @@ The reads (`readOnSiteVisits`, `readGateVisit`) run in the caller's scope. `read
 | `POST /v1/gate/visits`              | `gate.visit.save` |
 | `POST /v1/gate/visits/:id/gate-out` | `gate.visit.edit` |
 | `POST /v1/gate/stops`               | `gate.stop.save`  |
+| `POST /v1/gate/stops/turn-away`     | `gate.stop.edit`  |
 | `GET /v1/gate/visits/on-site`       | `gate.visit.view` |
 | `GET /v1/gate/visits/:id`           | `gate.visit.view` |
 
