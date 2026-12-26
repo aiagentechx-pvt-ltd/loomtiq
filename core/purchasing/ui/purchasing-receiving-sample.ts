@@ -77,6 +77,7 @@ function sampleWaitingStatus(): WaitingStatus {
     waitingSeconds: 3600,
     chargeableMinutes: 55,
     amount: bdt('550.00'),
+    heldStop: null,
   };
 }
 
