@@ -22,6 +22,7 @@ import type { BusinessDateLoad } from './putaway-queue';
 import {
   currentStep,
   differsFromSuggestion,
+  placeCode,
   stepStates,
   type HandlingUnitRow,
   type PutawayProgress,
@@ -32,8 +33,8 @@ import { useUnitPutaway, type UnansweredSends } from './use-unit-putaway';
 
 const NO_VALUE = '—';
 
-function binCode(progress: PutawayProgress): string | undefined {
-  return progress.bin?.path.split('/').pop();
+function binCode({ bin }: PutawayProgress): string | undefined {
+  return bin === null ? undefined : placeCode(bin);
 }
 
 function scanBinStep(suggestedCode: string | undefined, state: StepState): Step {

@@ -52,8 +52,8 @@ describe('judging what is dispensed against an order line', () => {
   });
 
   it('#1503 TC3 does not finish a line below its lower limit, and names both figures', () => {
-    expect(judgeFinish({ ...line, dispensed: kilograms('36.63') })).toBeNull();
-    expect(judgeFinish({ ...line, dispensed: kilograms('36.629') })).toEqual({
+    expect(judgeFinish({ ...line, dispensed: kilograms('36.63') }, operator)).toBeNull();
+    expect(judgeFinish({ ...line, dispensed: kilograms('36.629') }, operator)).toEqual({
       refusal: productionFloorErrors.belowLowerLimit,
       detail: 'line 1: 36.629 KGM against 36.630 KGM',
     });
@@ -64,8 +64,8 @@ describe('judging what is dispensed against an order line', () => {
     expect(dispense('38', { line: higher })).toBeNull();
     expect(dispense('38.001', { line: higher })).not.toBeNull();
     const lower = { ...line, deviations: [accepted('lower', '30')] };
-    expect(judgeFinish({ ...lower, dispensed: kilograms('30') })).toBeNull();
-    expect(judgeFinish({ ...lower, dispensed: kilograms('29.999') })).not.toBeNull();
+    expect(judgeFinish({ ...lower, dispensed: kilograms('30') }, operator)).toBeNull();
+    expect(judgeFinish({ ...lower, dispensed: kilograms('29.999') }, operator)).not.toBeNull();
     expect(dispense('37.001', { line: lower })).not.toBeNull();
   });
 
@@ -80,6 +80,15 @@ describe('judging what is dispensed against an order line', () => {
       expect(dispense('1', { line: deviating })).toBeNull();
     },
   );
+
+  it('#1899 TC1, TC3 refuses a finish by whoever accepted the lower limit, only where that limit is used', () => {
+    const lower = { ...line, deviations: [accepted('lower', '30')] };
+    expect(judgeFinish({ ...lower, dispensed: kilograms('36.629') }, supervisor)).toEqual({
+      refusal: productionFloorErrors.deviationAcceptedBySelf,
+      detail: 'line 1: 36.629 KGM against 36.630 KGM',
+    });
+    expect(judgeFinish({ ...lower, dispensed: kilograms('36.63') }, supervisor)).toBeNull();
+  });
 
   it.each(['quality_hold', 'blocked', 'damaged'] as const)(
     '#1503 TC6 refuses stock that is %s',
@@ -139,7 +148,7 @@ describe('judging what is dispensed against an order line', () => {
   it('#1503 judges no quantity on a linked line, only its stock', () => {
     const linked = { ...line, rounded: null };
     expect(dispense('500', { line: linked })).toBeNull();
-    expect(judgeFinish(linked)).toBeNull();
+    expect(judgeFinish(linked, operator)).toBeNull();
     expect(
       dispense('1', { line: linked, stock: { ...usableStock, status: 'blocked' } }),
     ).toMatchObject({ refusal: productionFloorErrors.stockHeld });
