@@ -1,5 +1,4 @@
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import axe from 'axe-core';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { Recipe } from '@loomtiq/contracts';
 import { WriteErrorCode } from '@loomtiq/write/envelope';
@@ -12,11 +11,15 @@ import {
   type ProductionApi,
 } from '@loomtiq/production/ui';
 import {
+  choose,
+  expectNoViolations,
   findSampleItems,
+  formIsReady,
   loadSampleUnits,
   productionApiWith,
   productionGrants,
   renderInKit,
+  type,
 } from './production-fixtures';
 
 const writeGrants = productionGrants('recipe', 'view', 'save');
@@ -76,22 +79,7 @@ function showRecipe(options: {
   );
 }
 
-function type(label: string, value: string) {
-  fireEvent.change(screen.getByLabelText(label), { target: { value } });
-}
-
-async function choose(label: string, optionName: string) {
-  const picker = screen.getByRole('combobox', { name: label });
-  fireEvent.mouseDown(picker);
-  // Lists opened before stay in the page. The newest one comes last.
-  const found = await screen.findAllByTitle(optionName);
-  fireEvent.click(found[found.length - 1] ?? picker);
-}
-
 const saveButton = () => screen.getByRole('button', { name: /Save draft$/ });
-
-/** Waits for the first search of the pickers and for the units. */
-const formIsReady = () => act(async () => Promise.resolve());
 
 /** Writes over the draft of the sample recipe by percentage, which is complete. */
 async function openDraft(api: Partial<ProductionApi> = {}) {
@@ -219,7 +207,7 @@ describe('recipe version form, by quantity', () => {
 const refuseAsChanged = () =>
   Promise.resolve({
     ok: false as const,
-    failure: { code: 'conflict', message: 'The version was changed meanwhile.' },
+    failure: { code: WriteErrorCode.conflict, message: 'x' },
   });
 
 describe('publishing and retiring a version', () => {
@@ -260,7 +248,7 @@ describe('publishing and retiring a version', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Publish version 2' });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Publish' }));
     expect(
-      await within(dialog).findByText(/The version was changed meanwhile/),
+      await within(dialog).findByText(/Someone else changed this meanwhile/),
     ).toBeInTheDocument();
   });
 
@@ -275,7 +263,7 @@ describe('publishing and retiring a version', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Publish' }));
     const dialog = await screen.findByRole('dialog', { name: 'Publish version 2' });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Publish' }));
-    await within(dialog).findByText(/The version was changed meanwhile/);
+    await within(dialog).findByText(/Someone else changed this meanwhile/);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Leave as it is' }));
     await waitFor(() => {
       expect(recipe).toHaveBeenCalledTimes(2);
@@ -391,13 +379,9 @@ describe('saving a recipe version', () => {
     expect(onNavigate).not.toHaveBeenCalled();
   });
 
-  it.each(['light', 'dark'] as const)(
-    '#1520 TC6 has no accessibility fault in %s',
-    async (colorScheme) => {
-      const { container } = showNewRecipe({ colorScheme });
-      await formIsReady();
-      const { violations } = await axe.run(container, { resultTypes: ['violations'] });
-      expect(violations).toEqual([]);
-    },
-  );
+  it.each(['light', 'dark'] as const)('has no accessibility fault in %s', async (colorScheme) => {
+    const { container } = showNewRecipe({ colorScheme });
+    await formIsReady();
+    await expectNoViolations(container);
+  });
 });

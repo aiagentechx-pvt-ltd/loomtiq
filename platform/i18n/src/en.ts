@@ -4853,6 +4853,8 @@ export const en = {
   'production.items.noVariant': 'No variant',
   'production.items.tooManyVariants':
     'This item has too many variants to list here. The recipe can only name the item as a whole.',
+  'production.refused.changed':
+    'Someone else changed this meanwhile, so nothing was saved. Leave, open it again and look at it before you repeat your change.',
   'production.items.error': 'The items could not be searched. Type again to retry.',
   'production.recipes.nonePublished': 'None published',
   'production.recipes.empty': 'No recipe has been written yet.',
@@ -5004,12 +5006,21 @@ export const en = {
   'production.orderForm.packed.add': 'Add packed item',
   'production.orderForm.packed.remove': 'Remove packed item {number}',
   'production.orderForm.save': 'Save draft',
+  'production.orderForm.whatToMake': 'What to make',
+  'production.orderForm.ofPacked': '{column}, packed item {number}',
+  'production.orderForm.error.places': 'The places could not be searched. Type again to retry.',
+  'production.orderForm.error.versions':
+    'The recipe versions could not be loaded. Choose the item again.',
+  'production.orderForm.error.packedRepeated': 'Name each packed item and variant once.',
+  'production.orderForm.error.packedIsMade':
+    'The item this order makes cannot also be one of its packed items.',
   'production.orderForm.error.fields': 'Correct the fields marked below.',
   'production.orderForm.error.required': 'Fill in this field.',
   'production.orderForm.error.notNumber': 'Enter a quantity above zero.',
   'production.orderForm.error.wholePieces': 'Enter a whole number of pieces above zero.',
   'production.order.title': 'Production order {number}',
   'production.order.title.draft': 'Draft production order',
+  'production.order.title.unnumbered': 'Production order',
   'production.order.error.load': 'The production order could not be loaded.',
   'production.order.notFound': 'This production order was not found.',
   'production.order.retry': 'Try again',
@@ -5031,6 +5042,8 @@ export const en = {
   'production.order.column.dispensed': 'Dispensed',
   'production.order.column.state': 'State',
   'production.order.residue': 'Rounding difference of {quantity}, taken by line {line}',
+  'production.order.residue.doesNotFit':
+    'The rounding difference of {quantity} does not fit line {line}, so this order cannot be released. Change the quantity.',
   'production.order.outputs': 'Outputs',
   'production.order.column.expected': 'Expected',
   'production.order.column.reported': 'Reported',
@@ -5051,6 +5064,7 @@ export const en = {
   'production.order.history.reason.completed': 'All output was reported',
   'production.order.history.reason.closed': 'The yield, loss and deviations were reviewed',
   'production.order.history.reason.posting_reversed': 'A stock movement was reversed',
+  'production.order.edit': 'Edit draft',
   'production.order.release': 'Release',
   'production.order.release.title': 'Release this order',
   'production.order.release.body':

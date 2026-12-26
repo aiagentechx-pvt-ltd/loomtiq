@@ -1,5 +1,4 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import axe from 'axe-core';
 import { describe, expect, it, vi } from 'vitest';
 import {
   MemoryProductionApi,
@@ -10,10 +9,13 @@ import {
   type ProductionApi,
 } from '@loomtiq/production/ui';
 import {
+  choose,
+  expectNoViolations,
   findSampleItems,
   productionApiWith,
   productionGrants,
   renderInKit,
+  rowsOf,
 } from './production-fixtures';
 
 const viewGrants = productionGrants('recipe', 'view');
@@ -51,26 +53,6 @@ function showRecipe(
 
 const recipeTable = () => screen.findByRole('table', { name: 'Recipes' });
 
-function rowsOf(table: HTMLElement): string[] {
-  const [, ...rows] = within(table).getAllByRole('row');
-  return rows.map((row) =>
-    within(row)
-      .getAllByRole('cell')
-      .map((cell) => cell.textContent)
-      .join(' | '),
-  );
-}
-
-async function expectNoViolations(container: HTMLElement) {
-  const { violations } = await axe.run(container, { resultTypes: ['violations'] });
-  expect(violations).toEqual([]);
-}
-
-async function choose(name: string, option: string) {
-  fireEvent.mouseDown(screen.getByRole('combobox', { name }));
-  fireEvent.click(await screen.findByTitle(option));
-}
-
 describe('the list of recipes', () => {
   it('#1519 TC1 shows the output item, the published version and the newest one with its status', async () => {
     showList();
@@ -79,6 +61,20 @@ describe('the list of recipes', () => {
       'MIX-10 Base mix | Version 1 | Version 2 Draft',
       'KIT-01 Starter kit, Large | None published | Version 1 Draft',
     ]);
+  });
+
+  it('offers a new recipe only to a person who may write one', async () => {
+    const onNew = vi.fn();
+    renderInKit(
+      <RecipeListScreen
+        api={productionApiWith()}
+        grants={productionGrants('recipe', 'view', 'save')}
+        onOpen={vi.fn()}
+        onNew={onNew}
+      />,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'New recipe' }));
+    expect(onNew).toHaveBeenCalledOnce();
   });
 
   it('#1519 TC1 filters by status, and says when nothing matches', async () => {

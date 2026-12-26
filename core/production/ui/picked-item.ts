@@ -29,3 +29,9 @@ export function pickedFromRecord(
 ): PickedItem {
   return { ...item, baseUnit: null, variants: variant === null ? [] : [variant] };
 }
+
+/** A row with another item starts in the base unit of that item, and any variant is of that item only. */
+export function changeOfItem(before: PickedItem | null, chosen: ChosenItem) {
+  const isOtherItem = chosen.item.id !== before?.id;
+  return { ...chosen, ...(isOtherItem ? { unit: chosen.item.baseUnit ?? '' } : {}) };
+}

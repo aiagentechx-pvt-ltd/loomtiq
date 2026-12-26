@@ -1,4 +1,7 @@
 import type {
+  ProductionOrder,
+  ProductionOrderListQuery,
+  ProductionOrderPage,
   PublishRecipeVersionCommand,
   Recipe,
   RecipeListQuery,
@@ -6,7 +9,11 @@ import type {
   RecipeRow,
   RecipeVersion,
   RecipeVersionStatusResult,
+  ReleaseProductionOrderCommand,
+  ReleaseProductionOrderResult,
   RetireRecipeVersionCommand,
+  SaveProductionOrderCommand,
+  SaveProductionOrderResult,
   SaveRecipeVersionCommand,
   SaveRecipeVersionResult,
 } from '@loomtiq/contracts';
@@ -32,7 +39,10 @@ function rowOf(recipe: Recipe): RecipeRow {
 
 /** In-memory production API for the stories and the specs. */
 export class MemoryProductionApi implements ProductionApi {
-  constructor(private storedRecipes: readonly Recipe[] = []) {}
+  constructor(
+    private storedRecipes: readonly Recipe[] = [],
+    private storedOrders: readonly ProductionOrder[] = [],
+  ) {}
 
   recipes({ outputItemId, status, pageToken, pageSize }: RecipeListQuery): Promise<RecipePage> {
     const rows = this.storedRecipes
@@ -73,6 +83,44 @@ export class MemoryProductionApi implements ProductionApi {
 
   retireRecipeVersion(command: RetireRecipeVersionCommand) {
     return this.changeStatus(command, 'retired');
+  }
+
+  orders({ status, pageToken, pageSize }: ProductionOrderListQuery): Promise<ProductionOrderPage> {
+    const rows = this.storedOrders.filter(
+      (order) => status === undefined || order.status === status,
+    );
+    return Promise.resolve(memoryPage(rows, pageToken, pageSize));
+  }
+
+  order(orderId: string): Promise<ProductionOrder | null> {
+    return Promise.resolve(this.storedOrders.find((order) => order.orderId === orderId) ?? null);
+  }
+
+  /** Answers as if the draft was saved. The orders it shows stay as they are. */
+  saveOrder({
+    commandId,
+    draft,
+  }: SaveProductionOrderCommand): Promise<ProductionWriteResult<SaveProductionOrderResult>> {
+    const orderId = draft?.orderId ?? crypto.randomUUID();
+    const version = (draft?.expectedVersion ?? 0) + 1;
+    return Promise.resolve({ ok: true, result: { commandId, orderId, version } });
+  }
+
+  releaseOrder({
+    commandId,
+    orderId,
+    expectedVersion,
+  }: ReleaseProductionOrderCommand): Promise<ProductionWriteResult<ReleaseProductionOrderResult>> {
+    const released = {
+      status: 'released' as const,
+      version: expectedVersion + 1,
+      number: 'PRO-0099',
+    };
+    this.storedOrders = this.storedOrders.map((order) =>
+      order.orderId === orderId ? { ...order, ...released } : order,
+    );
+    const result = { commandId, orderId, ...released, materialRequestId: crypto.randomUUID() };
+    return Promise.resolve({ ok: true, result });
   }
 
   private changeStatus(

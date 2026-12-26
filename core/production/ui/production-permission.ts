@@ -6,3 +6,8 @@ export function mayDo(grants: readonly ActionGrant[], permission: string): boole
     actions.some((action) => `${module}.${menu}.${action}` === permission),
   );
 }
+
+/** An order names a published recipe version, so whoever drafts one also has to see the recipes. */
+export function mayDraftOrder(grants: readonly ActionGrant[]): boolean {
+  return mayDo(grants, 'production.order.save') && mayDo(grants, 'production.recipe.view');
+}

@@ -6,8 +6,8 @@ import { CellProblem } from './cell-problem';
 import { CellSelect } from './cell-select';
 import { ItemCell } from './item-cell';
 import { itemText } from './item-text';
-import type { PickedItem } from './picked-item';
-import { blankOutput, changeOfItem, type OutputDraft, type RecipeBasis } from './recipe-draft';
+import { changeOfItem, type PickedItem } from './picked-item';
+import { blankOutput, type OutputDraft, type RecipeBasis } from './recipe-draft';
 import { TitledTable } from './titled-table';
 import type { FindItems } from './use-item-search';
 

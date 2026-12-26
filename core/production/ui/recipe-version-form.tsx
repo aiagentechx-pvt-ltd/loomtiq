@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
   ChoiceField,
-  InlineAlert,
   LockedFields,
   LookupSelect,
   QuantityField,
@@ -11,14 +10,25 @@ import {
   type SelectOption,
 } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
+import { FormNotices } from './form-notices';
+import { FormActions, type FormActionsProps } from './form-actions';
 import { ItemField } from './item-field';
 import { itemText } from './item-text';
-import { blankRecipe, draftOf, onBasis, recipeBases, type RecipeDraft } from './recipe-draft';
-import { RecipeFormActions } from './recipe-form-actions';
+import {
+  blankRecipe,
+  draftOf,
+  onBasis,
+  recipeBases,
+  sumOfPercentages,
+  type RecipeDraft,
+} from './recipe-draft';
 import { RecipeLinesTable } from './recipe-lines-table';
+import type { Translate } from './refusal-words';
 import { RecipeOutputsTable } from './recipe-outputs-table';
 import { rememberedSearch, type FindItems } from './use-item-search';
 import { useSaveRecipe, type SaveRecipeOptions } from './use-save-recipe';
+
+const HUNDRED = '100';
 
 /** The active units, by code. Keep the function the same between renders. */
 export type LoadUnits = () => Promise<readonly SelectOption<string>[]>;
@@ -80,7 +90,7 @@ function BasisFields(props: FieldsProps & { isNew: boolean }) {
   const t = useMessages();
   const { outputItem } = draft;
   return (
-    <SectionCard title={outputItem === null ? t('production.recipe.title') : itemText(outputItem)}>
+    <SectionCard title={nameOf(draft, t)}>
       <div className="lq-form-grid">
         {isNew ? (
           <ItemField
@@ -120,6 +130,26 @@ function BasisFields(props: FieldsProps & { isNew: boolean }) {
   );
 }
 
+/** The item the recipe makes, once it is chosen. */
+function nameOf({ outputItem }: RecipeDraft, t: Translate): string {
+  return outputItem === null ? t('production.recipe.title') : itemText(outputItem);
+}
+
+/** The running sum of a recipe by percentage, which can only be saved at exactly 100. */
+function sumState(
+  { basis, lines }: RecipeDraft,
+  t: Translate,
+): Pick<FormActionsProps, 'status' | 'blockedReason'> {
+  if (basis === 'by_quantity') {
+    return {};
+  }
+  const sum = sumOfPercentages(lines);
+  return {
+    status: t('production.recipeForm.sum', { sum }),
+    blockedReason: sum === HUNDRED ? undefined : t('production.recipeForm.sum.wrong'),
+  };
+}
+
 /** Writes a recipe version, by quantity or by percentage. A refusal stays at its field with what was typed. */
 export function RecipeVersionForm(props: RecipeVersionFormProps) {
   const { startsFrom, findItems, loadUnits, onCancel } = props;
@@ -130,7 +160,7 @@ export function RecipeVersionForm(props: RecipeVersionFormProps) {
   const [draft, setDraft] = useState(opened);
   const searchItems = useMemo(() => rememberedSearch(findItems), [findItems]);
   const units = useLoaded(loadUnits);
-  const { save, problems, isBusy, isLocked } = useSaveRecipe(props);
+  const { save, problems, isBusy, isLocked } = useSaveRecipe(props, draft);
   const fields: FieldsProps = {
     draft,
     problems: problems.places,
@@ -143,10 +173,7 @@ export function RecipeVersionForm(props: RecipeVersionFormProps) {
 
   return (
     <Stack>
-      {problems.summary === null ? null : <InlineAlert tone="error" title={problems.summary} />}
-      {units.kind === 'failed' ? (
-        <InlineAlert tone="error" title={t('production.recipeForm.error.units')} />
-      ) : null}
+      <FormNotices summary={problems.summary} hasNoUnits={units.kind === 'failed'} />
       <LockedFields isLocked={isLocked}>
         <Stack>
           <BasisFields {...fields} isNew={startsFrom === null} />
@@ -169,14 +196,14 @@ export function RecipeVersionForm(props: RecipeVersionFormProps) {
           />
         </Stack>
       </LockedFields>
-      <RecipeFormActions
-        draft={draft}
+      <FormActions
+        saveKey="production.recipeForm.save"
+        record={nameOf(draft, t)}
+        {...sumState(draft, t)}
         isChanged={draft !== opened}
         isBusy={isBusy}
         isLocked={isLocked}
-        onSave={() => {
-          save(draft);
-        }}
+        onSave={save}
         onLeave={onCancel}
       />
     </Stack>

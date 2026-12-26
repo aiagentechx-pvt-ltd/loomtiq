@@ -8,7 +8,7 @@ export interface NewRecipeScreenProps extends RecipeWriting {
   api: Pick<ProductionApi, 'saveRecipeVersion'>;
   /** Without `production.recipe.save` the screen shows no form. */
   grants: readonly ActionGrant[];
-  /** Where the crumb "Recipes" and Cancel lead. */
+  /** Where Cancel leads. */
   listHref: string;
   onNavigate: (href: string) => void;
   onSaved: (recipeId: string) => void;
@@ -24,10 +24,10 @@ export function NewRecipeScreen(props: NewRecipeScreenProps) {
     <PageFrame
       crumbs={[
         { labelKey: 'nav.production' },
-        { labelKey: 'production.recipes.title', href: listHref },
+        // No link: it would leave past Cancel, which asks first and stays off while a save is unknown.
+        { labelKey: 'production.recipes.title' },
         { labelKey: 'production.recipeForm.title.new' },
       ]}
-      onCrumb={onNavigate}
       titleKey="production.recipeForm.title.new"
     >
       <RecipeVersionForm

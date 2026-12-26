@@ -1,6 +1,6 @@
 import type { RecipeVersion, SaveRecipeVersionCommand } from '@loomtiq/contracts';
 import { parseDecimal, plainString } from '@loomtiq/decimal';
-import { pickedFromRecord, type ChosenItem, type PickedItem } from './picked-item';
+import { pickedFromRecord, type PickedItem } from './picked-item';
 
 export type RecipeBasis = RecipeVersion['basis'];
 export const recipeBases: readonly RecipeBasis[] = ['by_percentage', 'by_quantity'];
@@ -62,12 +62,6 @@ export function blankLine(stage = ''): LineDraft {
     linkAttribute: '',
     linkRule: '',
   };
-}
-
-/** A row with another item starts in the base unit of that item, and any variant is of that item only. */
-export function changeOfItem(before: PickedItem | null, chosen: ChosenItem) {
-  const isOtherItem = chosen.item.id !== before?.id;
-  return { ...chosen, ...(isOtherItem ? { unit: chosen.item.baseUnit ?? '' } : {}) };
 }
 
 export function blankOutput(role: OutputRole): OutputDraft {

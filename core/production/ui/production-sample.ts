@@ -5,6 +5,7 @@ const sampleId = (suffix: string) => `0199c1a0-5b20-7abc-8def-${suffix.padStart(
 export const productionSampleIds = {
   mixRecipe: sampleId('a1'),
   kitRecipe: sampleId('a2'),
+  mixPublishedVersion: sampleId('e1'),
   mixItem: sampleId('b1'),
   kitItem: sampleId('b2'),
   author: sampleId('c1'),
@@ -73,7 +74,7 @@ const mixRecipe: Recipe = {
       ],
     },
     {
-      recipeVersionId: sampleId('e1'),
+      recipeVersionId: productionSampleIds.mixPublishedVersion,
       versionNumber: 1,
       version: 2,
       status: 'published',
