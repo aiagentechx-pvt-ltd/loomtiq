@@ -4,7 +4,13 @@ import type { GateVisitDetails } from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
 import type { OnSiteCursor } from '../domain/page-cursor';
-import { gateVisit, gateVisitCheck, gateVisitExpectedReceipt, gateVisitPhoto } from './schema';
+import {
+  gateStop,
+  gateVisit,
+  gateVisitCheck,
+  gateVisitExpectedReceipt,
+  gateVisitPhoto,
+} from './schema';
 
 export interface NewGateVisit {
   branchId: string;
@@ -13,6 +19,8 @@ export interface NewGateVisit {
   /** Written here only: the visit changes once, at gate-out, and never its details. */
   details: GateVisitDetails;
   expectedReceiptIds: readonly string[];
+  /** The stop this vehicle was let in from. Null for one that was not held. */
+  gateStopId: string | null;
   recordedBy: { id: string; name: string };
   /** Its instant is the gate-in. */
   stamp: WriteStamp;
@@ -25,6 +33,8 @@ export interface VisitLinkRow {
   gateInAt: Date;
   gateOutAt: Date | null;
   visitReceiptId: string;
+  /** The stop the visit was let in from. Null for a vehicle that was not held. */
+  letInFromStop: { gateStopId: string; reasonCode: string; stoppedAt: Date } | null;
 }
 
 /** Writes the visit, one link per expected receipt (all on site), and each check and photo it came with. Returns the visit id. */
@@ -38,6 +48,7 @@ export async function insertGateVisit(tx: AppDatabase, visit: NewGateVisit): Pro
     vehicleRef: visit.vehicleRef,
     driverName: visit.driverName,
     gateInAt: visit.stamp.at,
+    gateStopId: visit.gateStopId,
     recordedById: visit.recordedBy.id,
     recordedByName: visit.recordedBy.name,
     driverPhone: visit.details.driverPhone,
@@ -100,6 +111,11 @@ export function findVisitLinks(
       gateInAt: gateVisit.gateInAt,
       gateOutAt: gateVisit.gateOutAt,
       visitReceiptId: sibling.expectedReceiptId,
+      letInFromStop: {
+        gateStopId: gateStop.id,
+        reasonCode: gateStop.reasonCode,
+        stoppedAt: gateStop.stoppedAt,
+      },
     })
     .from(wanted)
     .innerJoin(
@@ -109,6 +125,10 @@ export function findVisitLinks(
     .innerJoin(
       sibling,
       and(eq(sibling.tenantId, gateVisit.tenantId), eq(sibling.gateVisitId, gateVisit.id)),
+    )
+    .leftJoin(
+      gateStop,
+      and(eq(gateStop.tenantId, gateVisit.tenantId), eq(gateStop.id, gateVisit.gateStopId)),
     )
     .where(inArray(wanted.expectedReceiptId, [...expectedReceiptIds]));
 }
@@ -132,6 +152,7 @@ export interface VisitRow {
   grossWeightUnit: string | null;
   invoiceGrossWeightValue: string | null;
   invoiceGrossWeightUnit: string | null;
+  gateStopId: string | null;
 }
 
 export interface ReceiptLinkRow {
@@ -168,6 +189,7 @@ const visitColumns = {
   grossWeightUnit: gateVisit.grossWeightUnit,
   invoiceGrossWeightValue: gateVisit.invoiceGrossWeightValue,
   invoiceGrossWeightUnit: gateVisit.invoiceGrossWeightUnit,
+  gateStopId: gateVisit.gateStopId,
 };
 
 /** The rows that come after the cursor in newest-first order; every row when there is no cursor. */
@@ -216,6 +238,22 @@ export async function findVisitById(tx: AppDatabase, id: string): Promise<VisitR
   return row;
 }
 
+/**
+ * The visit of this branch, held until the transaction ends; undefined when the id is unknown or of
+ * another branch. The caller holds the lock of the door already, if it takes one.
+ */
+export async function lockVisit(
+  tx: AppDatabase,
+  target: { branchId: string; gateVisitId: string },
+): Promise<Pick<VisitRow, 'gateOutAt'> | undefined> {
+  const [visit] = await tx
+    .select({ gateOutAt: gateVisit.gateOutAt })
+    .from(gateVisit)
+    .where(and(eq(gateVisit.branchId, target.branchId), eq(gateVisit.id, target.gateVisitId)))
+    .for('update');
+  return visit;
+}
+
 /** The expected receipts of these visits, in the order they were linked. One query. */
 export function findReceiptLinks(
   tx: AppDatabase,
@@ -229,6 +267,23 @@ export function findReceiptLinks(
     .from(gateVisitExpectedReceipt)
     .where(inArray(gateVisitExpectedReceipt.gateVisitId, [...gateVisitIds]))
     .orderBy(gateVisitExpectedReceipt.id);
+}
+
+/** Those of these expected receipts that are on a vehicle that has not left. One query. */
+export async function findOnSiteReceiptIds(
+  tx: AppDatabase,
+  expectedReceiptIds: readonly string[],
+): Promise<string[]> {
+  const links = await tx
+    .select({ expectedReceiptId: gateVisitExpectedReceipt.expectedReceiptId })
+    .from(gateVisitExpectedReceipt)
+    .where(
+      and(
+        inArray(gateVisitExpectedReceipt.expectedReceiptId, [...expectedReceiptIds]),
+        eq(gateVisitExpectedReceipt.onSite, true),
+      ),
+    );
+  return links.map((link) => link.expectedReceiptId);
 }
 
 /** The expected receipts of every visit this vehicle has on site at the branch. One query. */
