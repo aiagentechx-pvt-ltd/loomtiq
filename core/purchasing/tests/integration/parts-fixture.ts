@@ -60,7 +60,7 @@ interface PartLine {
 }
 
 export type NewPart = Partial<typeof goodsReceipt.$inferInsert> & {
-  expected: ExpectedReceiptWithLines;
+  expected: Omit<ExpectedReceiptWithLines, 'branchId'>;
   lines: readonly PartLine[];
 };
 
