@@ -29,6 +29,7 @@ const SOURCE_LANGUAGE = 'en';
 
 /** Each core module's topic list, read from its public entry, by the module's folder name. */
 const moduleEntries = {
+  gate: { entry: 'core/gate/index.ts', topicsExport: 'gatePackTopics' },
   inventory: { entry: 'core/inventory/index.ts', topicsExport: 'inventoryPackTopics' },
   purchasing: { entry: 'core/purchasing/index.ts', topicsExport: 'purchasingPackTopics' },
   quality: { entry: 'core/quality/index.ts', topicsExport: 'qualityPackTopics' },
