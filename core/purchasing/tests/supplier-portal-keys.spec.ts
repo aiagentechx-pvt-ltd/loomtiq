@@ -23,4 +23,8 @@ describe('the supplier portal key lists', () => {
       expect(registered).toContain(key);
     }
   });
+
+  it('#1999 TC10 gives a supplier no right at the gate', () => {
+    expect(supplierRoleKeys.filter((key) => key.startsWith('gate.'))).toEqual([]);
+  });
 });
