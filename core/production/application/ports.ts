@@ -1,6 +1,8 @@
 import type {
   CancelMaterialRequestCommand,
   CancelMaterialRequestResult,
+  CreateInspectionRequestInput,
+  InspectionRequestResult,
   IssueAgainstRequestCommand,
   IssueAgainstRequestResult,
   IssueToProductionCommand,
@@ -107,6 +109,8 @@ export interface StockRecord {
   readonly expiresOn: string | null;
   /** The handling unit that holds it. Null for loose stock. */
   readonly handlingUnitId: string | null;
+  /** All that lies there, reserved or not, in the base unit of the item. */
+  readonly onHand: Quantity;
 }
 
 /** A handling unit of inventory, wherever it is. */
@@ -147,6 +151,22 @@ interface CrossModuleCall<Command> {
   readonly executeNested: CommandSession<unknown>['executeNested'];
   readonly branchId: string;
   readonly command: Command;
+}
+
+/** The lot that an output went into. */
+export interface LotOfOutput {
+  readonly itemId: string;
+  readonly variantId: string | null;
+  readonly lotCode: string;
+}
+
+/** A stock key that is held until its inspection. */
+export interface UninspectedStock extends LotOfOutput {
+  readonly stockKeyId: string;
+  /** Null for loose stock. */
+  readonly handlingUnitCode: string | null;
+  /** All that lies there, in the base unit of the item. */
+  readonly onHand: Quantity;
 }
 
 /** The host wires each port. They are optional because the module is registered before they all exist (#1516 to #1518): a command or a read that needs a missing one answers `port_not_wired`. */
@@ -222,6 +242,25 @@ export interface ProductionPorts {
   readonly reportProduction?: (
     call: CrossModuleCall<ProductionReportCommand>,
   ) => Promise<ProductionResult>;
+  /** Which of these items must be inspected before their output may be used. */
+  readonly itemsToInspect?: (
+    tx: AppDatabase,
+    itemIds: readonly string[],
+  ) => Promise<ReadonlySet<string>>;
+  /**
+   * What is held of these lots with the reason `awaiting_qc` and is in no open request: after quality
+   * asked to adjust a lot, all of it. A report adds it to the inspection it opens. Stock that is held
+   * for another reason stays out, or the release of the inspection would free it too. Stock that was
+   * moved since its request opened is still in that request.
+   */
+  readonly uninspectedStockOfLots?: (
+    tx: AppDatabase,
+    asked: { readonly branchId: string; readonly lots: readonly LotOfOutput[] },
+  ) => Promise<readonly UninspectedStock[]>;
+  /** Quality's own request. It takes a number of the company. */
+  readonly createInspectionRequest?: (
+    call: CrossModuleCall<CreateInspectionRequestInput> & { readonly companyId: string },
+  ) => Promise<InspectionRequestResult>;
   /** From a production place back to the store. */
   readonly returnFromProduction?: (
     call: CrossModuleCall<ReturnFromProductionCommand>,

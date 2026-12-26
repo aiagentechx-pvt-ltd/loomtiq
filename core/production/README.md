@@ -187,8 +187,15 @@ Both need an order that is released or in progress, and a line that is not finis
 - **The report that makes a lot gives it its manufacture date**, the business date of that report. A later report onto the same lot changes no date. An expiry date follows from the shelf life of the item; a report states none.
 - **A made line may name a stored lot only when this order made it**, in an earlier part or before an adjustment. A lot that another document made is refused at its lot code, naming the lot and that document, and so is a lot whose origin is not known. This is looked at again after the posting, so two orders that make the same new lot at the same moment cannot share it. When their business dates differ, inventory refuses the second one first, at the manufacture date.
 - What was reported is not stored in this module. It is read from inventory by the order. The audit names the quantity, the lot code and the movement under each output.
-- Output is posted as available, and packed pieces are refused. The quality hold and packing come in later tasks, before a host calls this command.
-- The caller needs `production.output.save`, and inventory's `inventory.production.save`.
+- **Output that needs an inspection is held** (`application/inspect-output.ts`). The host says which items do. It is posted as `quality_hold` with the reason `awaiting_qc`, and only into a place of the type `quality`; the report names the place. It must name its lot, because an inspection is of a lot: a line without one is refused at its lot code. An inspection request opens in the same transaction. Other output is posted as available.
+  - One request covers the handling units of one lot in the report, or the loose stock of one stock key.
+  - Its source document is the order, with the first movement line that it covers, because an order reports the same output again: in parts, or after an adjustment.
+  - It asks for all that its stock keys hold, not only for what this report added. After an adjustment the earlier part is still there.
+  - A lot that quality asked to adjust stays held without a request until the next report of that lot. That report also asks for the rest of the lot: its other handling units join the request, and loose stock at another place gets a request of its own, with that stock key added to the name of the line.
+  - One limit: a request takes 500 handling units, so an adjusted lot of more than that cannot be reported again.
+  - While a request is open, nothing can be added to its stock keys: not to its handling units, nor loose stock of the lot at the same place. Quality refuses it with `stock_key_under_inspection`, shown at the output lines of that lot with the number of the open request, and nothing is posted.
+- Packed pieces are refused. Packing comes in a later task, before a host calls this command.
+- The caller needs `production.output.save`, inventory's `inventory.production.save`, and `quality.request.save` for output that must be inspected.
 
 ## Permissions
 
@@ -206,7 +213,7 @@ Both need an order that is released or in progress, and a line that is not finis
 | `production.dispensing.approve` | Accepting a deviation; the same person cannot then dispense with it                                   |
 | `production.output.save`        | Reporting output                                                                                      |
 
-The stock postings inside these commands also need inventory's own keys.
+The stock postings inside these commands also need inventory's own keys, and an inspection request needs quality's.
 
 ## Troubleshooting
 
