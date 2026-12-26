@@ -6,13 +6,11 @@ import {
   attributeDefinitionsPackSchema,
   checkTrackingPack,
   handlingUnitTypesPackSchema,
-  holdReasonsPackSchema,
   placeZonesPackSchema,
   stockCountPackSchema,
   stockStatesPackSchema,
   type AllocationPolicyPack,
   type AttributeDefinition,
-  type HoldReasonsPack,
   type PlaceZonesPack,
   type StockCountPack,
   type StockStateRule,
@@ -35,9 +33,11 @@ import {
   type ScoringRegistry,
 } from '@loomtiq/quality';
 import {
+  packageIssueReasonsPackSchema,
   packageWeightPackSchema,
   type PackageType,
   type PackageWeightRules,
+  type WordedReason,
 } from '@loomtiq/purchasing';
 import { z } from 'zod';
 import { attributeLinkProblems } from './attribute-links';
@@ -94,8 +94,8 @@ const HANDLING_UNIT_TYPES_FILE = 'handling-unit-types.json';
 const ALLOCATION_POLICY_FILE = 'allocation-policy.json';
 const STOCK_COUNT_FILE = 'stock-count.json';
 const PLACE_ZONES_FILE = 'place-zones.json';
-const HOLD_REASONS_FILE = 'hold-reasons.json';
 const PACKAGE_WEIGHT_FILE = 'package-weight.json';
+const PACKAGE_ISSUE_REASONS_FILE = 'package-issue-reasons.json';
 
 const LABEL_TEMPLATES_FILE = 'label-templates.json';
 const QUALITY_STANDARDS_FILE = 'standards.json';
@@ -194,22 +194,16 @@ export function loadPlaceZones(
   return readPackTopic(packRoot, inventoryFile(PLACE_ZONES_FILE), placeZonesPackSchema);
 }
 
-/** Reads the pack's reasons to put stock on hold. A pack without the file has none: the list is empty. */
-export function loadHoldReasons(
-  packRoot: string = DEFAULT_EDITION.industry.root,
-): HoldReasonsPack | undefined {
-  return readPackTopic(packRoot, inventoryFile(HOLD_REASONS_FILE), holdReasonsPackSchema);
-}
-
-/** Each hold reason's words in English by its code; a reason with no words in the pack stops the start. */
-export function loadHoldReasonLabels(
-  { reasons }: HoldReasonsPack,
-  packRoot: string = DEFAULT_EDITION.industry.root,
-): Readonly<Record<string, string>> {
+function wordedReasons(
+  packRoot: string,
+  reasons: readonly { readonly code: string; readonly messageKey: string }[],
+  subject: string,
+): WordedReason[] {
   const messages = readEnglishMessages(packRoot);
-  return Object.fromEntries(
-    reasons.map((reason) => [reason.code, englishText(messages, reason.messageKey, 'hold reason')]),
-  );
+  return reasons.map((reason) => ({
+    code: reason.code,
+    label: englishText(messages, reason.messageKey, subject),
+  }));
 }
 
 /**
@@ -227,14 +221,25 @@ export function loadPackageWeightRules(
   if (!pack) {
     return undefined;
   }
-  const messages = readEnglishMessages(packRoot);
   return {
     grossWeightTolerance: pack.grossWeightTolerance,
-    reasons: pack.reasons.map((reason) => ({
-      code: reason.code,
-      label: englishText(messages, reason.messageKey, 'package weight reason'),
-    })),
+    reasons: wordedReasons(packRoot, pack.reasons, 'package weight reason'),
   };
+}
+
+/**
+ * Reads the pack's reasons to flag a package while receiving, in English. A pack without the file
+ * has none: a package then cannot be flagged.
+ */
+export function loadPackageIssueReasons(
+  packRoot: string = DEFAULT_EDITION.industry.root,
+): readonly WordedReason[] | undefined {
+  const pack = readPackTopic(
+    packRoot,
+    { folder: 'purchasing', fileName: PACKAGE_ISSUE_REASONS_FILE },
+    packageIssueReasonsPackSchema,
+  );
+  return pack && wordedReasons(packRoot, pack.reasons, 'package issue reason');
 }
 
 /**

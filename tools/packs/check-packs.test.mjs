@@ -47,6 +47,7 @@ const catalogue = { 'pack.sample.on_hold': 'On hold' };
 /** The packs of this repository that list hold reasons, each with the key of one reason. */
 const holdReasonPacks = [
   { issue: '#1761', pack: 'apparel', key: 'pack.apparel.holdReason.damage_suspected' },
+  { issue: '#1762', pack: 'paints', key: 'pack.paints.holdReason.leaking' },
 ];
 
 let declarations;
@@ -149,7 +150,7 @@ describe('pack check', () => {
     assertProblem(['inventory/stock-states.json', 'not valid JSON']);
   });
 
-  it('INV-T08 TC3 #1747 TC2 names a message key missing from the catalogue', () => {
+  it('INV-T08 TC3 #1747 TC2 #1748 TC2 names a message key missing from the catalogue', () => {
     freshPack({ i18n: {} });
     assertProblem(['i18n/en.json', '"pack.sample.on_hold"', 'missing']);
   });
@@ -419,7 +420,7 @@ describe('pack check', () => {
     });
   });
 
-  it('#1610 TC3 #1447 TC7 #1448 TC6 #1454 TC6 #1747 TC1 accepts every pack of the repository', () => {
+  it('#1610 TC3 #1447 TC7 #1448 TC6 #1454 TC6 #1747 TC1 #1748 TC1 accepts every pack of the repository', () => {
     const repository = join(dirname(fileURLToPath(import.meta.url)), '../..');
     const found = checkPacks({
       packsRoot: join(repository, 'packs'),

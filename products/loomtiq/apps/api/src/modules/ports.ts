@@ -19,7 +19,6 @@ import {
   type InventoryHttpPorts,
   type PlaceZonesPack,
   type StockCountPack,
-  type StockHealthRules,
   transferCommand,
   type TrackingDefinitions,
 } from '@loomtiq/inventory';
@@ -37,6 +36,7 @@ import {
   type PackageType,
   type PackageWeightRules,
   type PurchasingPorts,
+  type WordedReason,
 } from '@loomtiq/purchasing';
 import {
   confirmRelease,
@@ -51,6 +51,7 @@ import { isActiveUnit, readUnitCodes, readUnitsByCodes } from '@loomtiq/referenc
 import type { LabellingPorts } from '@loomtiq/labelling';
 import type { ShippingPorts } from '@loomtiq/shipping';
 import { GroupRegistry, type SettingsDeps } from '@loomtiq/settings';
+import { holdReasonPorts } from './hold-reasons';
 import { itemLookup } from './named-items';
 import { checkPackageAttributes } from './package-attributes';
 import { DEFAULT_EDITION, type Edition } from './edition';
@@ -58,10 +59,9 @@ import { loadItemDefinitions, type LoadedItemDefinitions } from './item-definiti
 import { editionScoringMethods } from './edition-modules';
 import {
   loadAllocationPolicy,
-  loadHoldReasonLabels,
-  loadHoldReasons,
   loadPackageTypes,
   loadStockStates,
+  loadPackageIssueReasons,
   loadPackageWeightRules,
   loadPlaceZones,
   loadQualityPack,
@@ -142,8 +142,7 @@ export function buildModulePorts(input: ModulePortsInput): ModulePorts {
     stockCountRules,
     placeZones,
     placeZoneLabels,
-    holdReasonPorts: holdReasonPorts(packRoot),
-    stockHealthRules: loadStockHealthRules(packRoot),
+    packRoot,
     floorPush: input.floorPush,
     settings,
   });
@@ -158,6 +157,7 @@ export function buildModulePorts(input: ModulePortsInput): ModulePorts {
     inventory,
     quality,
     packageWeightRules,
+    packageIssueReasons: loadPackageIssueReasons(packRoot),
     packageTypes: loadPackageTypes(trackingDefinitions, packRoot),
   });
   const itemListeners = new ItemChangeListeners();
@@ -190,25 +190,12 @@ interface InventoryPortSetup {
   readonly stockCountRules: StockCountPack | undefined;
   readonly placeZones: PlaceZonesPack | undefined;
   readonly placeZoneLabels: Readonly<Record<string, string>> | undefined;
-  readonly holdReasonPorts: ReturnType<typeof holdReasonPorts>;
-  readonly stockHealthRules: StockHealthRules | undefined;
+  readonly packRoot: string;
   readonly settings: SettingsDeps;
 }
 
 /** The people who approve stock counts at a branch hear when a count waits for review. */
 const COUNT_REVIEW_PERMISSION = permissionKey(stockCountApprove);
-
-/** The hold reasons of the pack with their words, read once at start; no ports without the topic. */
-function holdReasonPorts(
-  packRoot: string,
-): Pick<InventoryHttpPorts, 'holdReasons' | 'holdReasonLabels'> {
-  const holdReasons = loadHoldReasons(packRoot);
-  if (!holdReasons) {
-    return {};
-  }
-  const holdReasonLabels = loadHoldReasonLabels(holdReasons, packRoot);
-  return { holdReasons: () => holdReasons, holdReasonLabels: () => holdReasonLabels };
-}
 
 function inventoryPorts(setup: InventoryPortSetup): InventoryHttpPorts {
   const {
@@ -218,10 +205,11 @@ function inventoryPorts(setup: InventoryPortSetup): InventoryHttpPorts {
     stockCountRules,
     placeZones,
     placeZoneLabels,
-    stockHealthRules,
+    packRoot,
     floorPush,
     settings,
   } = setup;
+  const stockHealthRules = loadStockHealthRules(packRoot);
   return {
     ...(floorPush && {
       countAwaitingReview: (count: CountAwaitingReview) =>
@@ -250,7 +238,7 @@ function inventoryPorts(setup: InventoryPortSetup): InventoryHttpPorts {
     ...(stockCountRules ? { stockCountRules: () => stockCountRules } : {}),
     ...(placeZones ? { placeZones: () => placeZones } : {}),
     ...(placeZoneLabels ? { placeZoneLabels: () => placeZoneLabels } : {}),
-    ...setup.holdReasonPorts,
+    ...holdReasonPorts(packRoot),
     ...(stockHealthRules ? { stockHealth: () => stockHealthRules } : {}),
   };
 }
@@ -261,14 +249,16 @@ function purchasingPorts(
     readonly inventory: InventoryHttpPorts;
     readonly quality: QualityPorts;
     readonly packageWeightRules: PackageWeightRules | undefined;
+    readonly packageIssueReasons: readonly WordedReason[] | undefined;
     readonly packageTypes: readonly PackageType[];
   },
 ): PurchasingPorts {
-  const { inventory, quality, packageWeightRules, packageTypes } = wired;
+  const { inventory, quality, packageWeightRules, packageIssueReasons, packageTypes } = wired;
   const packages = { packageTypes, trackingDefinitions: inventory.trackingDefinitions() };
   return {
     packageTypes: () => packageTypes,
     ...(packageWeightRules ? { packageWeightRules: () => packageWeightRules } : {}),
+    ...(packageIssueReasons ? { packageIssueReasons: () => packageIssueReasons } : {}),
     checkPackageAttributes: (typeKey, attributes) =>
       checkPackageAttributes(packages, typeKey, attributes),
     lookupItems: itemLookup(),
