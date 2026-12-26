@@ -22,6 +22,7 @@ function link(row: Partial<VisitLinkRow>): VisitLinkRow {
     gateInAt: earlier,
     gateOutAt: null,
     visitReceiptId: receiptA,
+    letInFromStop: null,
     ...row,
   };
 }

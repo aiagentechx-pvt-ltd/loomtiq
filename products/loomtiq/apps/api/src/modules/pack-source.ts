@@ -194,6 +194,18 @@ export function loadPlaceZones(
   return readPackTopic(packRoot, inventoryFile(PLACE_ZONES_FILE), placeZonesPackSchema);
 }
 
+/** The English words of each reason by its code; a reason with no words stops the start. */
+export function wordsByCode(
+  reasons: readonly { readonly code: string; readonly messageKey: string }[],
+  packRoot: string,
+  subject: string,
+): ReadonlyMap<string, string> {
+  if (reasons.length === 0) {
+    return new Map();
+  }
+  return new Map(wordedReasons(packRoot, reasons, subject).map(({ code, label }) => [code, label]));
+}
+
 function wordedReasons(
   packRoot: string,
   reasons: readonly { readonly code: string; readonly messageKey: string }[],
@@ -272,17 +284,7 @@ export function loadReprintReasons(
 export function loadReprintReasonLabels(
   packRoot: string = DEFAULT_EDITION.industry.root,
 ): ReadonlyMap<string, string> {
-  const reasons = loadReprintReasons(packRoot);
-  if (reasons.length === 0) {
-    return new Map();
-  }
-  const messages = readEnglishMessages(packRoot);
-  return new Map(
-    reasons.map((reason) => [
-      reason.code,
-      englishText(messages, reason.messageKey, 'reprint reason'),
-    ]),
-  );
+  return wordsByCode(loadReprintReasons(packRoot), packRoot, 'reprint reason');
 }
 
 function packageAttributeOf(
