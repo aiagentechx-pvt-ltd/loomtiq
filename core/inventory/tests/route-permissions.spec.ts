@@ -127,6 +127,13 @@ describe('inventory routes check their own action', () => {
     );
   });
 
+  it.each(['stockAge', 'idleStock'])(
+    '#1785 TC1 the route %s is read behind the stock view permission',
+    (method) => {
+      expect(requiredKey(MeasuresController.prototype, method)).toBe('inventory.stock.view');
+    },
+  );
+
   it('INS-T03 TC4 a request history is read behind the request view permission', () => {
     expect(requiredKey(MaterialRequestController.prototype, 'history')).toBe(
       'inventory.material-request.view',

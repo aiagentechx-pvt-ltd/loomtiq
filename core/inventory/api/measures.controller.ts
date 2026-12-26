@@ -1,11 +1,13 @@
 import { Controller, Get, Inject, Query, Req, UseFilters } from '@nestjs/common';
 import { permissionKey, RequirePermission } from '@loomtiq/auth';
-import { inventoryMeasurePaths } from '@loomtiq/contracts';
+import { inventoryMeasurePaths, stockHealthPaths } from '@loomtiq/contracts';
 import { readCountMeasures } from '../application/read-count-measures';
+import { readIdleStock } from '../application/read-idle-stock';
+import { readStockAge } from '../application/read-stock-age';
 import { readStockMeasures } from '../application/read-stock-measures';
 import { stockCountView, stockView } from '../domain/permissions';
 import type { InventoryDeps } from './deps';
-import { businessDateOf, readerOf } from './read-session';
+import { businessDateOf, readerOf, readPortsOf } from './read-session';
 import { routeOf, signedInWithBranch, type InventoryRequest } from './request';
 import { INVENTORY_DEPS } from './tokens';
 import { WriteErrorFilter } from './write-error.filter';
@@ -34,6 +36,35 @@ export class MeasuresController {
     const { branchId } = principal;
     return {
       ['data']: await readCountMeasures(readerOf(principal, this.deps), {
+        branchId,
+        businessDate,
+        query,
+      }),
+    };
+  }
+
+  @Get(routeOf(stockHealthPaths.stockAge))
+  @RequirePermission(permissionKey(stockView))
+  async stockAge(@Req() request: InventoryRequest) {
+    const principal = signedInWithBranch(request);
+    const businessDate = await businessDateOf(principal, this.deps);
+    const { branchId } = principal;
+    return {
+      ['data']: await readStockAge(readerOf(principal, this.deps), readPortsOf(this.deps), {
+        branchId,
+        businessDate,
+      }),
+    };
+  }
+
+  @Get(routeOf(stockHealthPaths.idleStock))
+  @RequirePermission(permissionKey(stockView))
+  async idleStock(@Req() request: InventoryRequest, @Query() query: unknown) {
+    const principal = signedInWithBranch(request);
+    const businessDate = await businessDateOf(principal, this.deps);
+    const { branchId } = principal;
+    return {
+      ['data']: await readIdleStock(readerOf(principal, this.deps), readPortsOf(this.deps), {
         branchId,
         businessDate,
         query,
