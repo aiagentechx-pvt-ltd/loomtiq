@@ -25,7 +25,7 @@ export function turnHeldVehicleAwayCommand(
     handle: async ({ tx, input, scope, stamp, actor }) => {
       assertBranchInScope(scope, options.branchId);
       assertKnownReason(options.ports, input);
-      const { stoppedAt, auditRow } = await decideStopOrRefuse(tx, {
+      const { stoppedAt, decidedAt, auditRow } = await decideStopOrRefuse(tx, {
         gateStopId: input.gateStopId,
         branchId: options.branchId,
         status: 'turned_away',
@@ -40,7 +40,7 @@ export function turnHeldVehicleAwayCommand(
           gateStopId: input.gateStopId,
           status: 'turned_away',
           stoppedAt: stoppedAt.toISOString(),
-          decidedAt: stamp.at.toISOString(),
+          decidedAt: decidedAt.toISOString(),
         },
         auditedRows: [auditRow],
       };

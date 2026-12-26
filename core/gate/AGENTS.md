@@ -9,3 +9,5 @@ The gate page's banner for the connected system counts every kind of document of
 Why a vehicle may be held or turned away is pack data: the topic `stop-reasons` in `pack/`. Never write a reason code, or a rule about one, in this module. A reason that needs a note says so with `noteRequired`.
 
 A stop (`gate_stop`) is not a visit. Holding or turning away writes no visit, no gate-in and nothing to the expected receipt. Every new stop goes through `recordStop`, so a hold and a turn-away make the same checks.
+
+Take the lock of a dock door (`lockDockDoor`) before writing anything about it: a vehicle on it, or a slot. Two transactions that skip the lock can both find the door free.

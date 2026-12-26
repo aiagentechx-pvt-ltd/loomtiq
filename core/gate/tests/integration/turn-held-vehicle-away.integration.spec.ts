@@ -74,6 +74,18 @@ describe('turn a held vehicle away', () => {
     expect(audit.get('decision_note')).toBe(note);
   });
 
+  it('#2001 TC1 decides at the instant of the stop when a faster clock recorded the stop', async () => {
+    const aheadOfThisServer = new Date(Date.now() + 60_000);
+    const id = await storeStop(home().user, {
+      branchId: home().branch.id,
+      stoppedAt: aheadOfThisServer,
+    });
+
+    const turnedAway = await turnAway(turnAwayBody(id));
+
+    expect(turnedAway.data.decidedAt).toBe(aheadOfThisServer.toISOString());
+  });
+
   it('#2001 TC2 refuses a vehicle that was turned away already', async () => {
     const id = await heldStop();
     await turnAway(turnAwayBody(id));

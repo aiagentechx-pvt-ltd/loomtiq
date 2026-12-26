@@ -1,4 +1,5 @@
-import { readGateStops } from '../application/read-gate-stops';
+import { gateStopErrors } from '@loomtiq/contracts';
+import { readGateStop, readGateStops } from '../application/read-gate-stops';
 import type { GateReadCaller } from '../application/read-gate-visit';
 import { readStopReasons } from '../application/read-stop-reasons';
 
@@ -26,6 +27,12 @@ describe('the reads of the stops, before the database', () => {
     await expect(readGateStops(caller, query)).rejects.toMatchObject({
       code: 'WRITE-001',
       fields: [expect.objectContaining({ field })],
+    });
+  });
+
+  it('#2004 TC4 finds no stop under an address that is not an id', async () => {
+    await expect(readGateStop(caller, 'turn-away')).rejects.toMatchObject({
+      refusal: gateStopErrors.gateStopNotFound,
     });
   });
 
