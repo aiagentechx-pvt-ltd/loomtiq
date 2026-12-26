@@ -6,6 +6,7 @@ import {
   cancelMaterialRequestCommand,
   createLocationCommand,
   describeHandlingUnits,
+  describeLots,
   describeStockLines,
   holdMaterialRequest,
   issueAgainstRequestCommand,
@@ -18,6 +19,8 @@ import {
   PRODUCTION_ORDER_DOCUMENT_TYPE as ownDocumentType,
   raiseMaterialRequestCommand,
   readDocumentMovements,
+  readItemsToInspect,
+  readItemsTrackedByLot,
   readLotOrigins,
   readMaterialRequest,
   readMaterialRequestInTransaction,
@@ -25,10 +28,13 @@ import {
   readOpenHoldsOfRequest,
   returnFromProductionCommand,
   returnHandlingUnitsFromProductionCommand,
+  transferCommand,
+  transferHandlingUnitsCommand,
   type InventoryPorts,
   type InventoryReadPorts,
 } from '@loomtiq/inventory';
 import { saveSeries } from '@loomtiq/numbering';
+import type { Quantity } from '@loomtiq/quantity';
 import { executeCommand, type CommandDefinition } from '@loomtiq/write';
 import { noteRequestIssued, type ProductionPorts, type StockRecord } from '../../index';
 import { asPlanner, branchOf } from './order-fixture';
@@ -290,6 +296,8 @@ export const readMovementsOf: Required<ProductionPorts>['readDocumentMovements']
 export async function wiredToInventory({ hasOrderSeries = true } = {}): Promise<{
   placeId: string;
   ports: Required<ProductionPorts>;
+  /** The measured values that every lot has. A test sets them. */
+  lotValues: Map<string, Quantity>;
 }> {
   await copyItems();
   const placeId = await createPlace('production', 'LINE-1');
@@ -304,8 +312,10 @@ export async function wiredToInventory({ hasOrderSeries = true } = {}): Promise<
     locationType: 'production',
     active: true,
   };
+  const lotValues = new Map<string, Quantity>();
   return {
     placeId,
+    lotValues,
     ports: {
       ...ports,
       lookupPlaces: async (_tx, ids) => new Map(ids.includes(placeId) ? [[placeId, place]] : []),
@@ -314,8 +324,7 @@ export async function wiredToInventory({ hasOrderSeries = true } = {}): Promise<
       raiseMaterialRequest: ({ executeNested, branchId, command }) =>
         executeNested(raiseMaterialRequestCommand({ branchId, ports: inventoryPorts }), command),
       lookupStock,
-      // No item needs an inspection. `wiredToQuality` changes that.
-      itemsToInspect: async () => new Set(),
+      itemsToInspect: readItemsToInspect,
       uninspectedStockOfLots: async () => [],
       createInspectionRequest: async () => {
         throw new Error('this fixture has no quality module');
@@ -337,6 +346,20 @@ export async function wiredToInventory({ hasOrderSeries = true } = {}): Promise<
           command,
         ),
       lookupHandlingUnits,
+      itemsTrackedByLot: readItemsTrackedByLot,
+      describeLots: async (tx, lotIds) => {
+        const lots = await describeLots(tx, lotIds);
+        return new Map(
+          [...lots].map(([id, { code, manufactureDate }]) => [
+            id,
+            { id, code, manufactureDate, attributes: lotValues },
+          ]),
+        );
+      },
+      transferStock: ({ executeNested, branchId, command }) =>
+        executeNested(transferCommand({ branchId, ports: inventoryPorts }), command),
+      transferHandlingUnits: ({ executeNested, branchId, command }) =>
+        executeNested(transferHandlingUnitsCommand({ branchId, ports: inventoryPorts }), command),
       lookupLots: readLotOrigins,
       readDocumentMovements: readMovementsOf,
       returnFromProduction: ({ executeNested, branchId, command }) =>

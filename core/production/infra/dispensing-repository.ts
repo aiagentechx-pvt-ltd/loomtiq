@@ -1,4 +1,4 @@
-import { and, asc, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { stampInsert, type WriteStamp } from '@loomtiq/write';
 import { productionOrderDeviation, productionOrderDispensing } from './floor-schema';
@@ -31,44 +31,53 @@ export async function readLine(tx: AppDatabase, orderLineId: string): Promise<Or
   return found ?? null;
 }
 
-/** Every dispensing against a line and every reversal of one, oldest first. */
-export function dispensingsOfLine(tx: AppDatabase, orderLineId: string): Promise<DispensingRow[]> {
+/** Every dispensing against these lines and every reversal of one, oldest first. */
+export function dispensingsOfLines(
+  tx: AppDatabase,
+  orderLineIds: readonly string[],
+): Promise<DispensingRow[]> {
   return tx
     .select()
     .from(productionOrderDispensing)
-    .where(eq(productionOrderDispensing.orderLineId, orderLineId))
+    .where(inArray(productionOrderDispensing.orderLineId, [...orderLineIds]))
     .orderBy(asc(productionOrderDispensing.id));
 }
 
-/** Every limit accepted for a line, newest first. The first of each side is in force. */
-export function deviationsOfLine(tx: AppDatabase, orderLineId: string): Promise<DeviationRow[]> {
+/** Every limit accepted for these lines, newest first. The first of a line and side is in force. */
+export function deviationsOfLines(
+  tx: AppDatabase,
+  orderLineIds: readonly string[],
+): Promise<DeviationRow[]> {
   return tx
     .select()
     .from(productionOrderDeviation)
-    .where(eq(productionOrderDeviation.orderLineId, orderLineId))
+    .where(inArray(productionOrderDeviation.orderLineId, [...orderLineIds]))
     .orderBy(desc(productionOrderDeviation.deviationNumber));
 }
 
+type LineOfDispensing = Pick<OrderLineRow, 'id' | 'orderId' | 'branchId'>;
+
+/** What was taken for a line, with the movement that consumed it. */
 type NewDispensing = Pick<
   DispensingRow,
   'stockKeyId' | 'lotId' | 'quantityValue' | 'quantityUnit' | 'movementId' | 'createdByName'
-> & { readonly stamp: WriteStamp };
+> & { readonly line: LineOfDispensing };
 
-/** What was taken for a line, with the movement that consumed it. The row never changes. */
-export async function insertDispensing(
+/** Stores what one movement consumed for the lines of an order. The rows never change. */
+export async function insertDispensings(
   tx: AppDatabase,
-  { id: orderLineId, orderId, branchId }: Pick<OrderLineRow, 'id' | 'orderId' | 'branchId'>,
-  { stamp, ...dispensing }: NewDispensing,
-): Promise<DispensingRow> {
-  const row = { ...dispensing, id: uuidv7(), branchId, orderId, orderLineId };
-  const [inserted] = await tx
-    .insert(productionOrderDispensing)
-    .values({ ...stampInsert({ ...stamp, version: 1 }), ...row })
-    .returning();
-  if (inserted === undefined) {
-    throw new Error(`The dispensing for line ${orderLineId} was not stored.`);
+  stamp: WriteStamp,
+  dispensings: readonly NewDispensing[],
+): Promise<DispensingRow[]> {
+  if (dispensings.length === 0) {
+    return [];
   }
-  return inserted;
+  const stamped = stampInsert({ ...stamp, version: 1 });
+  const rows = dispensings.map(({ line, ...dispensing }) => {
+    const { id: orderLineId, orderId, branchId } = line;
+    return { ...stamped, ...dispensing, id: uuidv7(), branchId, orderId, orderLineId };
+  });
+  return tx.insert(productionOrderDispensing).values(rows).returning();
 }
 
 type NewDeviation = Pick<
@@ -85,7 +94,7 @@ export async function insertDeviation(
   { id: orderLineId, orderId, branchId }: Pick<OrderLineRow, 'id' | 'orderId' | 'branchId'>,
   { stamp, ...deviation }: NewDeviation,
 ): Promise<DeviationRow> {
-  const accepted = await deviationsOfLine(tx, orderLineId);
+  const accepted = await deviationsOfLines(tx, [orderLineId]);
   const newest = accepted.find(({ side }) => side === deviation.side);
   const deviationNumber = (newest?.deviationNumber ?? 0) + 1;
   const row = { ...deviation, deviationNumber, id: uuidv7(), branchId, orderId, orderLineId };

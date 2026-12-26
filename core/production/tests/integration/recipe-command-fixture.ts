@@ -34,6 +34,7 @@ export const items = {
   binder: item('BINDER'),
   filler: item('FILLER'),
   packed: item('PACKED', { baseUnit: 'H87', baseDecimals: 0 }),
+  label: item('LABEL', { baseUnit: 'H87', baseDecimals: 0 }),
   liquid: item('LIQUID', { baseUnit: 'LTR' }),
   retired: item('RETIRED', { active: false }),
 };
