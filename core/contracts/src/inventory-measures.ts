@@ -25,7 +25,7 @@ export const stockMeasuresSchema = z
     path: ['heldStockLines'],
   });
 
-const recordAccuracySchema = z
+export const recordAccuracySchema = z
   .object({
     /** Lines whose counted quantity equals the recorded one exactly. */
     matchedLines: count,
