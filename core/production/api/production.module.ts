@@ -8,6 +8,7 @@ import {
 import { createDatabase, createPool, type AppDatabase } from '@loomtiq/db';
 import type { Pool } from 'pg';
 import type { ProductionDeps } from './deps';
+import { FloorController } from './floor.controller';
 import { OrderController } from './order.controller';
 import { ProductionController } from './production.controller';
 import { RecipeController } from './recipe.controller';
@@ -33,7 +34,7 @@ export class ProductionModule {
     };
     return {
       module: ProductionModule,
-      controllers: [ProductionController, RecipeController, OrderController],
+      controllers: [ProductionController, RecipeController, OrderController, FloorController],
       providers: [
         { provide: PRODUCTION_DEPS, useValue: deps },
         { provide: PRODUCTION_POOL, useValue: pool },

@@ -3,7 +3,7 @@ import { writeRefusal } from '@loomtiq/write/envelope';
 import { MemoryPurchasingApi } from './memory-purchasing-api';
 import { receivingSamplePeople } from './purchasing-receiving-sample';
 import type { SupplierPortalApi } from './supplier-portal-api';
-import { sampleSupplierPortalHome } from './supplier-portal-sample';
+import { sampleSupplierPortalHome, sampleSupplierPortalOrder } from './supplier-portal-sample';
 
 export interface MemorySupplierPortalApiOptions {
   home?: SupplierPortalHome;
@@ -27,6 +27,11 @@ export class MemorySupplierPortalApi implements SupplierPortalApi {
   }
 
   home = () => Promise.resolve(structuredClone(this.homeData));
+
+  order = (purchaseOrderId: string) => {
+    const sample = sampleSupplierPortalOrder();
+    return Promise.resolve(sample.purchaseOrder.id === purchaseOrderId ? sample : null);
+  };
 
   packingListTemplate = () => this.purchasing.packingListTemplate({ supplierId: this.supplierId });
 
