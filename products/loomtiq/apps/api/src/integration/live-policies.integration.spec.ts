@@ -9,6 +9,8 @@ const database = useTestDatabase();
 /** Rows of these tables belong to a branch. */
 const branchTables = [
   'gate.gate_dock_door',
+  'gate.gate_dock_slot',
+  'gate.gate_dock_slot_expected_receipt',
   'gate.gate_stop',
   'gate.gate_stop_expected_receipt',
   'gate.gate_stop_photo',
