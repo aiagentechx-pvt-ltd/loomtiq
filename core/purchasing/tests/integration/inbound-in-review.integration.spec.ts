@@ -124,6 +124,7 @@ describe('inbound board in-review stage', () => {
   it('#2083 TC3 answers no rows for a stage it does not know', async () => {
     await receiving(await placeOrder(directory, parties));
 
+    // `or` drops an undefined condition, as the board's stage filter does.
     const rows = await readAs(home().user, (tx) =>
       tx
         .select({ id: expectedReceipt.id })
