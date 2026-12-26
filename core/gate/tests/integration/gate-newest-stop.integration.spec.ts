@@ -16,12 +16,11 @@ const stopOf = (
     ...stop,
   });
 
-const visitOf = (receiptId: string, gateInAt: Date, gateStopId?: string) =>
+const visitOf = (receiptId: string, gateInAt: Date) =>
   storeVisit(home().user, {
     branchId: home().branch.id,
     expectedReceiptIds: [receiptId],
     gateInAt,
-    ...(gateStopId === undefined ? {} : { gateStopId }),
   });
 
 const newestStopOf = async (receiptId: string, user = home().user) =>
@@ -71,11 +70,12 @@ describe('the newest stop of an expected receipt', () => {
     });
   });
 
-  it('#2006 TC3 is gone when the clocks put the gate-in before the stop it came from', async () => {
+  it('#2006 TC3 is gone for a receipt that was left out when its vehicle was let in', async () => {
     const gateStopId = await stopOf(receiptId);
-    await visitOf(receiptId, hoursAfterStop(-1), gateStopId);
+    await gateIn(gateInBody([receipts.add('submitted')], { gateStopId }));
 
     expect(await newestStopOf(receiptId)).toBeUndefined();
+    expect(await arrivalOf(receiptId)).toBeUndefined();
   });
 
   it('#2006 TC4 is gone after a later gate-in, also one that came from no stop', async () => {

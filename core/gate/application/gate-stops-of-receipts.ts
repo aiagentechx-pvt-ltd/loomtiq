@@ -19,17 +19,14 @@ function isNewer(stop: NewestGateStop, other: NewestGateStop): boolean {
   return difference > 0 || (difference === 0 && stop.gateStopId > other.gateStopId);
 }
 
-/** A visit let in from this very stop ends it, also when the clocks of two servers disagree. */
+/** A stop has ended when its vehicle was let in, or when a vehicle came in with the receipt since. */
 function hasEndedBy(stop: NewestGateStop, visit: GateArrival | undefined): boolean {
-  return (
-    visit !== undefined &&
-    (visit.gateInAt >= stop.stoppedAt || visit.letInFromStop?.gateStopId === stop.gateStopId)
-  );
+  return stop.status === 'let_in' || (visit !== undefined && visit.gateInAt >= stop.stoppedAt);
 }
 
 /**
- * The newest stop of each expected receipt id, in the caller's scope, while no newer visit exists.
- * An expected receipt without one is left out. The host hands this to purchasing.
+ * The newest stop of each expected receipt id, in the caller's scope, while the vehicle is held
+ * or was turned away and no newer visit exists. An expected receipt without one is left out. The host hands this to purchasing.
  */
 export async function findNewestGateStops(
   tx: AppDatabase,
