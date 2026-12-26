@@ -263,8 +263,9 @@ describe('#1779 flag a package', () => {
     });
     await renderReceive();
     await screen.findByText('74 / 120');
+    expect(offReason()).toBe(translate('floor.receive.off.notDraft'));
     await scanCode('R-0001');
-    await waitFor(() => expect(offReason()).toBe(translate('floor.receive.off.notDraft')));
+    expect(offReason()).toBe(translate('floor.receive.off.notDraft'));
   });
 
   it('#1779 any scan closes the reasons, so a reason never goes to another package', async () => {

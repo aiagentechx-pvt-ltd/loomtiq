@@ -60,12 +60,12 @@ function useStartedFlag() {
   const [cameraRefused, setCameraRefused] = useState(false);
   const photos = useFlagPhotos();
   return {
-    started,
+    flag: started,
     photos,
     cameraOpen,
     cameraRefused,
     start: setStarted,
-    giveUp: () => {
+    clear: () => {
       setStarted(undefined);
       setCameraRefused(false);
       photos.clear();
@@ -87,12 +87,19 @@ function useStartedFlag() {
  * and its photos stay until the server has the flag, or the worker gives it up.
  */
 export function useFlagControl(input: FlagControlInput) {
-  const { goodsReceiptId, unanswered, onJudged, reasons, packageInHand, connection } = input;
+  const { goodsReceiptId, receiptStatus, unanswered, onJudged } = input;
+  const { reasons, packageInHand, connection } = input;
   const [askedFor, setAskedFor] = useState<PackageToFlag>();
-  const draft = useStartedFlag();
-  const flagging = useFlagPackage({ goodsReceiptId, unanswered, onJudged, onSaved: draft.giveUp });
+  const startedFlag = useStartedFlag();
+  const flagging = useFlagPackage({
+    goodsReceiptId,
+    unanswered,
+    onJudged,
+    onSaved: startedFlag.clear,
+  });
   const offReasonKey =
-    earlierFlagOffReason(flagging, draft.started) ??
+    earlierFlagOffReason(flagging, startedFlag.flag) ??
+    (receiptStatus === 'draft' ? undefined : 'floor.receive.off.notDraft') ??
     reasonsOffReason(reasons) ??
     (packageInHand === undefined ? 'floor.receive.flag.off.noPackage' : deliveryOffReason(input));
   const closeReasons = () => setAskedFor(undefined);
@@ -106,15 +113,15 @@ export function useFlagControl(input: FlagControlInput) {
     choose: (packageToFlag: PackageToFlag, reason: IssueReason) => {
       closeReasons();
       flagging.clearNotice();
-      draft.start({ packageToFlag, reason });
+      startedFlag.start({ packageToFlag, reason });
     },
-    draft: {
-      ...draft,
+    startedFlag: {
+      ...startedFlag,
       // A flag with no answer may be saved: only that one can be sent, so its card waits unseen.
-      started: flagging.sendAgain === undefined ? draft.started : undefined,
+      flag: flagging.sendAgain === undefined ? startedFlag.flag : undefined,
       giveUp: () => {
         flagging.clearNotice();
-        draft.giveUp();
+        startedFlag.clear();
       },
     },
     sending: flagging.sending,
@@ -123,7 +130,7 @@ export function useFlagControl(input: FlagControlInput) {
       flagging.flag({
         packageToFlag,
         reasonCode: reason.code,
-        uploadPhotos: draft.photos.uploadAll,
+        uploadPhotos: startedFlag.photos.uploadAll,
       }),
     flagNotice: flagging.flagNotice,
     sendAgain: flagging.sending ? undefined : flagging.sendAgain,

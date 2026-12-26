@@ -1,5 +1,6 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import {
+  FILE_UPLOAD_MAX_BYTES,
   packageIssueErrors,
   packageIssueLimits,
   type GoodsReceiptDetail,
@@ -178,7 +179,7 @@ describe('#1781 photos with a flag', () => {
   });
 
   it('#1781 TC3 a photo above the size limit asks for another one', async () => {
-    const tooLarge = 11 * 1024 * 1024;
+    const tooLarge = FILE_UPLOAD_MAX_BYTES + 1;
     photoCamera.takePhoto = () =>
       Promise.resolve({
         uri: 'file:///cache/large.jpg',
@@ -193,6 +194,15 @@ describe('#1781 photos with a flag', () => {
       await screen.findByText(translate('floor.receive.flag.photoTooLarge', { number: 1 })),
     ).toBeTruthy();
     expect(ticketsIn(calls)).toEqual([]);
+  });
+
+  it('#1781 TC3 a sign-in that ended is not called a fault of the photo', async () => {
+    await startFlag({ completes: [() => answer(401, { code: 'unauthorized', message: 'No.' })] });
+    await takePhoto();
+    await press('floor.receive.flag.send');
+    expect(await screen.findByText(translate('floor.receive.action.signedOut'))).toBeTruthy();
+    expect(screen.queryByText(photoFailed(1))).toBeNull();
+    expect(screen.getByText(photo(1))).toBeTruthy();
   });
 
   it('#1781 a refused flag keeps its reason and photos, and does not upload them again', async () => {

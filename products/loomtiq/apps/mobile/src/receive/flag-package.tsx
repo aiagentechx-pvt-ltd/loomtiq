@@ -5,10 +5,10 @@ import type { FlagControl, StartedFlag } from './use-flag-control';
 
 /** What the last flag was told, and the way to send it again. Its package is named here when its card is not on show. */
 function FlagAnswer({ control }: { control: FlagControl }) {
-  const { flagNotice, sendAgain, sendAgainOffKey, draft } = control;
+  const { flagNotice, sendAgain, sendAgainOffKey, startedFlag } = control;
   return (
     <>
-      {flagNotice !== undefined && draft.started === undefined && (
+      {flagNotice !== undefined && startedFlag.flag === undefined && (
         <MessageText
           messageKey="floor.receive.flag.about"
           values={{ code: flagNotice.packageCode }}
@@ -29,9 +29,9 @@ function FlagAnswer({ control }: { control: FlagControl }) {
 
 /** What can still be done to a started flag before it is sent. */
 function StartedFlagActions({ control, started }: { control: FlagControl; started: StartedFlag }) {
-  const { draft, send, sendOffKey } = control;
+  const { startedFlag, send, sendOffKey } = control;
   const { photos, cameraOpen, cameraRefused, openCamera, closeCamera, refuseCamera, giveUp } =
-    draft;
+    startedFlag;
   if (cameraOpen) {
     return (
       <PhotoTaker
@@ -51,7 +51,7 @@ function StartedFlagActions({ control, started }: { control: FlagControl; starte
       <FieldButton
         labelKey="floor.receive.flag.photoAdd"
         onPress={openCamera}
-        offReasonKey={photos.full ? 'floor.receive.flag.off.photosFull' : undefined}
+        offReasonKey={photos.isFull ? 'floor.receive.flag.off.photosFull' : undefined}
       />
       <FieldButton
         labelKey="floor.receive.flag.send"
@@ -66,7 +66,7 @@ function StartedFlagActions({ control, started }: { control: FlagControl; starte
 
 /** The flag the worker started: its package, its reason and its photos, until it is sent or given up. */
 function StartedFlagCard({ control, started }: { control: FlagControl; started: StartedFlag }) {
-  const { notice } = control.draft.photos;
+  const { notice } = control.startedFlag.photos;
   return (
     <>
       {notice !== undefined && <NoticeCard notice={notice} />}
@@ -88,12 +88,14 @@ function StartedFlagCard({ control, started }: { control: FlagControl; started: 
 
 /** What stands above the Flag issue button: the last flag's answer, the started flag, and the reasons of the pack once it is pressed. */
 export function FlagCards({ control, readAgain }: { control: FlagControl; readAgain: () => void }) {
-  const { askedFor, reasons, reasonsFailed, choose, closeReasons, draft } = control;
+  const { askedFor, reasons, reasonsFailed, choose, closeReasons, startedFlag } = control;
   return (
     <>
       <FlagAnswer control={control} />
       {reasonsFailed && <FieldButton labelKey="floor.receive.tryAgain" onPress={readAgain} />}
-      {draft.started !== undefined && <StartedFlagCard control={control} started={draft.started} />}
+      {startedFlag.flag !== undefined && (
+        <StartedFlagCard control={control} started={startedFlag.flag} />
+      )}
       {askedFor !== undefined && (
         <FieldCard tone="accent">
           <MessageText

@@ -1,6 +1,11 @@
 import { useRef, useState } from 'react';
 import { FILE_UPLOAD_MAX_BYTES, attachmentSchema, packageIssueLimits } from '@loomtiq/contracts';
-import { FILE_TOO_LARGE_CODE, FieldApiError, type FieldFile } from '@loomtiq/mobile-kit';
+import {
+  FILE_TOO_LARGE_CODE,
+  FieldApiError,
+  FieldApiErrorKind,
+  type FieldFile,
+} from '@loomtiq/mobile-kit';
 import { useFieldApi } from '../api/field-api-context';
 import { wordsNotice, type Notice } from '../commands/send-failure';
 
@@ -10,13 +15,17 @@ export interface FlagPhoto {
   file: FieldFile;
 }
 
-/** A photo above the limit fails every time, so it is not offered to be sent again. */
+/** A photo above the limit fails every time, and a sign-in that ended is no fault of the photo. */
 function uploadFailureNotice(error: unknown, { number }: FlagPhoto): Notice {
-  const tooLarge = error instanceof FieldApiError && error.code === FILE_TOO_LARGE_CODE;
-  return wordsNotice(
-    tooLarge ? 'floor.receive.flag.photoTooLarge' : 'floor.receive.flag.photoFailed',
-    { number },
-  );
+  if (error instanceof FieldApiError) {
+    if (error.kind === FieldApiErrorKind.signedOut) {
+      return wordsNotice('floor.receive.action.signedOut');
+    }
+    if (error.code === FILE_TOO_LARGE_CODE) {
+      return wordsNotice('floor.receive.flag.photoTooLarge', { number });
+    }
+  }
+  return wordsNotice('floor.receive.flag.photoFailed', { number });
 }
 
 /** The photos of one flag. They stay until the flag is saved or given up, whatever fails before. */
@@ -56,7 +65,7 @@ export function useFlagPhotos() {
   return {
     photos,
     notice,
-    full: photos.length >= packageIssueLimits.photosPerIssueMax,
+    isFull: photos.length >= packageIssueLimits.photosPerIssueMax,
     add: (file: FieldFile) =>
       setPhotos((before) => [...before, { number: (before.at(-1)?.number ?? 0) + 1, file }]),
     remove: (number: number) => {
