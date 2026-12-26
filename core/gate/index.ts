@@ -6,3 +6,8 @@ export type { ExpectedReceiptRecord, GatePorts, VehicleArrival } from './applica
 export { moduleName, postgresSchema } from './domain';
 export { gateVisitEdit, gateVisitSave, gateVisitView, permissions } from './domain/permissions';
 export { gate } from './infra';
+export {
+  gatePackTopics,
+  gateStopReasonsPackSchema,
+  type GateStopReasonEntry,
+} from './pack/stop-reasons-topic';
