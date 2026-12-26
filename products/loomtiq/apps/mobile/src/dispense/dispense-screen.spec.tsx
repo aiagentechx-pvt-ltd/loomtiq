@@ -18,6 +18,7 @@ import {
   ORDER_NUMBER,
   STORE_KEY,
   dispenseReady,
+  knownScans,
   dispensedTo,
   enterQuantity,
   floorStock,
@@ -262,6 +263,55 @@ it('#1526 TC5 a dispensing without an answer is still there after the screen was
   expect(await screen.findByText(doneText('12.5 kg'))).toBeTruthy();
   const [first, second] = postsTo(calls).map(bodyOf);
   expect(second).toEqual(first);
+});
+
+it.each([
+  { answered: 'as saved', late: dispensedTo('17.5') },
+  { answered: 'with a failure', late: networkFailure },
+])(
+  '#1526 TC5 an older send answered late $answered leaves the newer dispensing to send again',
+  async ({ late }) => {
+    const slowSend = held();
+    const calls = serverAnswers({
+      posts: [slowSend.answer, dispensedTo('17.5'), networkFailure, dispensedTo('20')],
+    });
+    const first = await renderDispense();
+    await dispenseReady('12.5');
+    await pressSend();
+    await first.leave();
+    const second = await renderDispense();
+    await pressSend();
+    await screen.findByText(doneText('12.5 kg'));
+    await scanCode('LOT-7');
+    await waitFor(() => expect(quantityField()).toBeTruthy());
+    await enterQuantity('2.5');
+    await pressSend();
+    await screen.findByText(translate('production.dispense.sendFailed'));
+    await act(async () => slowSend.release(late()));
+    await second.leave();
+    await renderDispense();
+    await pressSend();
+    expect(await screen.findByText(doneText('2.5 kg'))).toBeTruthy();
+    const [, , newer, repeated] = postsTo(calls).map(bodyOf);
+    expect(repeated).toEqual(newer);
+  },
+);
+
+it('#1526 TC5 when a second scan comes too soon, the first one is not taken either', async () => {
+  const slowScan = held();
+  serverAnswers({ reads: { '/v1/inventory/scan': slowScan.answer } });
+  await renderDispense();
+  await scanOrder();
+  await scanCode('LOT-WEIGHED');
+  await scanCode('LOT-7');
+  await screen.findByText(translate('production.off.scannedTooSoon', { code: 'LOT-7' }));
+  await act(async () =>
+    slowScan.release(reply({ scanned: 'LOT-WEIGHED', ...knownScans['LOT-WEIGHED'] })),
+  );
+  expect(quantityField()).toBeNull();
+  expect(
+    screen.getByText(translate('production.off.scannedTooSoon', { code: 'LOT-7' })),
+  ).toBeTruthy();
 });
 
 it('#1526 TC5 nothing can be sent while a scan of other stock has no answer', async () => {

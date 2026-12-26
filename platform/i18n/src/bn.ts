@@ -343,7 +343,7 @@ export const bn: Catalogue = {
   'production.dispense.sendFailed': 'উত্তর আসেনি। আবার পাঠান; এটি কখনও দুবার দেওয়া হয় না।',
   'production.off.scanning': 'স্ক্যান পড়া হচ্ছে: উত্তরের জন্য অপেক্ষা করুন',
   'production.off.scannedTooSoon':
-    '{code} পড়া হয়নি, কারণ আগের স্ক্যান তখনও পড়া হচ্ছিল। আবার স্ক্যান করুন।',
+    'আগের স্ক্যান পড়া চলার সময় {code} স্ক্যান হয়েছে, তাই কোনোটিই নেওয়া হয়নি। একটি একটি করে আবার স্ক্যান করুন।',
   'production.pack.title': 'প্যাক করুন',
   'production.pack.scanLot': 'যে লট থেকে প্যাক করবেন তা স্ক্যান করুন',
   'production.pack.scanPlace': 'পিস যেখানে যাবে তা স্ক্যান করুন',

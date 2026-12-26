@@ -347,7 +347,7 @@ export const hi: Catalogue = {
   'production.dispense.sendFailed': 'जवाब नहीं आया। इसे फिर भेजें; यह दो बार नहीं निकाला जाता।',
   'production.off.scanning': 'स्कैन पढ़ा जा रहा है: जवाब का इंतज़ार करें',
   'production.off.scannedTooSoon':
-    '{code} नहीं पढ़ा गया, क्योंकि उससे पहले का स्कैन अभी पढ़ा जा रहा था। इसे फिर से स्कैन करें।',
+    '{code} तब स्कैन हुआ जब उससे पहले का स्कैन पढ़ा जा रहा था, इसलिए कोई भी नहीं लिया गया। एक-एक करके फिर से स्कैन करें।',
   'production.pack.title': 'पैक करें',
   'production.pack.scanLot': 'जिस लॉट से पैक करना है उसे स्कैन करें',
   'production.pack.scanPlace': 'जहाँ पीस रखे जाएँगे उसे स्कैन करें',

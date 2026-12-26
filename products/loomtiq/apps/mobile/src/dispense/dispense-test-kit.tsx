@@ -121,7 +121,7 @@ export const scanOf = (
 
 const UNIT_ID = idOf('d03');
 /** What each label names on the fake server. */
-const knownScans: Record<string, Omit<ScanResult, 'scanned'>> = {
+export const knownScans: Record<string, Omit<ScanResult, 'scanned'>> = {
   'LOT-7': scanOf([lotReference(salt)]),
   'LOT-WEIGHED': scanOf([lotReference(salt)], [{ applicationIdentifier: '3102', value: '001250' }]),
   'LOT-OTHER': scanOf([lotReference({ ...salt, id: idOf('e09') }, idOf('d02'))]),

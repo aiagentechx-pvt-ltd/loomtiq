@@ -19,12 +19,9 @@ interface ScansInput<Work> {
   setNotice: (notice: Notice | undefined) => void;
 }
 
-/** The scans of a screen, one at a time. The answer to a scan is dropped once the screen is left. */
-export function useScans<Work>(input: ScansInput<Work>) {
-  const { connection, lockedBy, scan, goOn, afterRefusedScan, setNotice } = input;
-  const api = useFieldApi();
-  const [lastCode, setLastCode] = useState<string>();
-  /** A scan is being read, so what the screen shows is not what was scanned last. */
+/** Whether a scan is being read, and whether its answer is still wanted when it comes. */
+function useReading() {
+  /** While it is true, what the screen shows is not what was scanned last. */
   const [scanning, setScanning] = useState(false);
   /** Tells it at once, because two scans can come before the screen draws again. */
   const isReading = useRef(false);
@@ -36,23 +33,44 @@ export function useScans<Work>(input: ScansInput<Work>) {
     [],
   );
 
-  const showReading = (next: boolean) => {
+  const show = (next: boolean) => {
+    turn.current += 1;
     isReading.current = next;
     setScanning(next);
   };
+  const startReading = () => {
+    show(true);
+    const mine = turn.current;
+    return () => mine === turn.current;
+  };
+  /** The answer to a scan still on its way is dropped. */
+  const stopReading = () => show(false);
+  return { scanning, isReading, startReading, stopReading };
+}
+
+/** The scans of a screen, one at a time. The answer to a scan is dropped once the screen is left. */
+export function useScans<Work>(input: ScansInput<Work>) {
+  const { connection, lockedBy, scan, goOn, afterRefusedScan, setNotice } = input;
+  const api = useFieldApi();
+  const [lastCode, setLastCode] = useState<string>();
+  const { scanning, isReading, startReading, stopReading } = useReading();
 
   const refuse = (notice: Notice) => {
     scanRefused();
     setNotice(notice);
+    goOn(afterRefusedScan);
   };
 
   const handleScan = async (code: string) => {
     const lock = lockedBy();
     if (lock !== undefined) {
-      refuse(lock);
+      scanRefused();
+      setNotice(lock);
       return;
     }
     if (isReading.current) {
+      // Which of the two the operator goes on with is not known, so neither is taken.
+      stopReading();
       refuse(wordsNotice('production.off.scannedTooSoon', { code }));
       return;
     }
@@ -60,31 +78,21 @@ export function useScans<Work>(input: ScansInput<Work>) {
     setNotice(undefined);
     if (connection === 'offline') {
       refuse(wordsNotice('floor.off.needsNetwork'));
-      goOn(afterRefusedScan);
       return;
     }
-    turn.current += 1;
-    const mine = turn.current;
-    showReading(true);
+    const isStillWanted = startReading();
     const outcome = await scan(api, code);
-    if (mine !== turn.current) {
+    if (!isStillWanted()) {
       return;
     }
-    showReading(false);
+    stopReading();
     if ('notice' in outcome) {
       refuse(outcome.notice);
-      goOn(afterRefusedScan);
       return;
     }
     scanAccepted();
     goOn(outcome.goOn);
   };
 
-  /** The answer to a scan still on its way is dropped. */
-  const dropScan = () => {
-    turn.current += 1;
-    showReading(false);
-  };
-
-  return { lastCode, scanning, handleScan, dropScan };
+  return { lastCode, scanning, handleScan, dropScan: stopReading };
 }
