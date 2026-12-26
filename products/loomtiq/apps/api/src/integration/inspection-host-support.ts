@@ -19,7 +19,7 @@ interface HostRequest {
 }
 
 /** What the server answered: the status and the body as sent. */
-interface HostAnswer {
+export interface HostAnswer {
   status: number;
   body: { ['data']?: unknown; code?: string; fields?: { field: string; message: string }[] };
 }
@@ -34,7 +34,7 @@ const OWNER_LOGIN = 'DEMO-OWN';
 
 export type Step = <T>(shift: { branchId: string }, request: HostRequest) => Promise<T>;
 
-function hostClient(baseUrlOf: () => string) {
+export function hostClient(baseUrlOf: () => string) {
   async function attempt(shift: { branchId: string }, request: HostRequest): Promise<HostAnswer> {
     const response = await fetch(`${baseUrlOf()}${request.path}`, {
       method: request.method,

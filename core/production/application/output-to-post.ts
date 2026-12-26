@@ -112,7 +112,10 @@ export const producedLineOf = ({
   handlingUnit,
 });
 
-function heldLines(outputs: readonly JudgedOutput[], { produced }: ProductionResult): HeldLine[] {
+function heldLines(
+  outputs: readonly JudgedOutput[],
+  { movementId, produced }: ProductionResult,
+): HeldLine[] {
   return outputs.flatMap(({ field, output, lot, handlingUnit, isHeld }, index) => {
     const posted = produced[index];
     if (posted === undefined) {
@@ -125,7 +128,7 @@ function heldLines(outputs: readonly JudgedOutput[], { produced }: ProductionRes
       throw new Error(`${field} was posted on hold without a lot.`);
     }
     const handlingUnitCode = handlingUnit?.code ?? null;
-    return [{ field, output, lotCode: lot.code, handlingUnitCode, posted }];
+    return [{ field, output, lotCode: lot.code, handlingUnitCode, movementId, posted }];
   });
 }
 

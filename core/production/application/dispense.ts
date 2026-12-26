@@ -11,6 +11,7 @@ import { judgeDispensing, totalWith } from '../domain';
 import { dispensingSave } from '../domain/permissions';
 import { insertDispensings } from '../infra/dispensing-repository';
 import type { OrderLineRow, OrderRow } from '../infra/order-repository';
+import { takesBulk } from './bulk-line';
 import { documentOf, holdOrder, holdOrderWithRequest } from './held-order';
 import {
   baseQuantityFor,
@@ -24,7 +25,7 @@ import { issueForDispensing, type StockToIssue } from './issue-for-dispensing';
 import { judgedLineOf, refusedFieldOf } from './judged-line';
 import { auditedDispensing } from './order-audit';
 import type { ProductionPorts, StockRecord } from './ports';
-import { ProductionRefusal, requirePort } from './refusal';
+import { ProductionRefusal, refuseField, requirePort, showRefusalAt } from './refusal';
 import { stockForLine } from './stock-for-line';
 import { startOrder } from './start-order';
 
@@ -37,6 +38,20 @@ interface DispenseOptions {
 
 type DispenseSession = CommandSession<DispenseCommand>;
 
+/** How inventory's commands name the stock they take. */
+const INVENTORY_STOCK_FIELD = /^(lines|consumed)\b/;
+
+/**
+ * The field of this request for one that inventory refused. A dispensing names one stock and one
+ * quantity, so the line numbers of inventory say nothing to the person. Other fields keep their name.
+ */
+function requestField(field: string): string {
+  if (!INVENTORY_STOCK_FIELD.test(field)) {
+    return field;
+  }
+  return /\.quantity\b/.test(field) ? QUANTITY_FIELD : STOCK_FIELD;
+}
+
 /** The order and its line, both held, when they still take a dispensing. The request is held too, because stock is posted. */
 async function takeLineToDispense(
   { tx, input }: DispenseSession,
@@ -45,7 +60,15 @@ async function takeLineToDispense(
   const orderId = await requireOrderIdOfLine(tx, { orderLineId: input.orderLineId, branchId });
   const named = { orderId, branchId, ports };
   const { order, request } = await holdOrderWithRequest(tx, named, LINE_FIELD);
-  return { order, request, ...(await openLineOf(tx, order, input.orderLineId)) };
+  const opened = await openLineOf(tx, order, input.orderLineId);
+  if (takesBulk(opened.line, order)) {
+    // Dispensed here, the bulk would be gone with no pieces for it, and packing would not count it.
+    refuseField(
+      LINE_FIELD,
+      `Line ${opened.line.lineNumber} is for the bulk of this order. Report the packed pieces instead: that uses up the bulk.`,
+    );
+  }
+  return { order, request, ...opened };
 }
 
 /** Judged on the total of the line before anything is posted. Gives that total. */
@@ -132,7 +155,9 @@ export function dispenseCommand(
       const quantity = baseQuantityFor(input.quantity, line, QUANTITY_FIELD);
       const dispensed = await judgeTotal(session, options, { line, stock, quantity });
       const taken = { order, request, line, stock, quantity };
-      const posted = await issueAndConsume(session, options, taken);
+      const posted = await issueAndConsume(session, options, taken).catch((error: unknown) =>
+        showRefusalAt(error, requestField),
+      );
       const rows = await insertDispensings(tx, stamp, [
         {
           line,

@@ -64,6 +64,7 @@ const branchTables = [
   'purchasing.goods_receipt_discrepancy',
   'purchasing.goods_receipt_discrepancy_photo',
   'purchasing.goods_receipt_line',
+  'purchasing.goods_receipt_package_issue',
   'purchasing.goods_receipt_package_weight',
   'purchasing.goods_receipt_pallet',
   'purchasing.goods_receipt_pallet_closure',

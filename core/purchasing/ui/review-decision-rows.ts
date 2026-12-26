@@ -1,4 +1,4 @@
-import { unpostedDiscrepancyKinds, type Quantity } from '@loomtiq/contracts';
+import { unpostedDiscrepancyKinds, type PackageIssue, type Quantity } from '@loomtiq/contracts';
 import { compareDecimal, subtractDecimal } from '@loomtiq/decimal';
 import type { DiscrepancyDraft } from './discrepancy-form';
 import { isBeyondTolerance, type ReceivedPackageRow } from './package-weight-row';
@@ -67,7 +67,15 @@ export interface WeightFindingRow {
   package: ReceivedPackageRow;
 }
 
-export type DecisionRow = DiscrepancyDecisionRow | UnresolvedCountRow | WeightFindingRow;
+/** An issue flagged on a package: a finding, with nothing to decide. */
+export interface PackageIssueRow {
+  type: 'packageIssue';
+  key: string;
+  issue: PackageIssue;
+}
+
+export type DecisionRow =
+  DiscrepancyDecisionRow | UnresolvedCountRow | WeightFindingRow | PackageIssueRow;
 
 function discrepancyRows(line: ReceivingLineState): DiscrepancyDecisionRow[] {
   const actual = { value: line.countedValue.trim(), unit: line.expectedQuantity.unit };
@@ -115,19 +123,26 @@ function lineRows(line: ReceivingLineState): DecisionRow[] {
 }
 
 /**
- * What the review asks a decision for, from the lines as edited and the packages read: each
- * discrepancy, each count that differs with none recorded, and each package weighed beyond tolerance.
+ * What the review shows, from the lines as edited, the packages read and the issues flagged on
+ * them: each discrepancy, each count that differs with none recorded, and the findings, which ask no
+ * decision: each package weighed beyond tolerance and each issue flagged.
  */
 export function decisionRows(
   lines: readonly ReceivingLineState[],
   packages: readonly ReceivedPackageRow[],
+  issues: readonly PackageIssue[],
 ): DecisionRow[] {
-  const findings = packages.filter(isBeyondTolerance).map((row): WeightFindingRow => ({
+  const weights = packages.filter(isBeyondTolerance).map((row): WeightFindingRow => ({
     type: 'weight',
     key: `package:${row.packageId}`,
     package: row,
   }));
-  return [...lines.flatMap(lineRows), ...findings];
+  const flagged = issues.map((issue): PackageIssueRow => ({
+    type: 'packageIssue',
+    key: `issue:${issue.issueId}`,
+    issue,
+  }));
+  return [...lines.flatMap(lineRows), ...weights, ...flagged];
 }
 
 /** The line with one discrepancy's decision changed; a decision the kind may not take changes nothing. */
