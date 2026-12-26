@@ -26,8 +26,10 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 - **Tolerance:** how far outside a limit a figure may be and still be accepted, flagged as within tolerance.
 - **Measure:** a named figure a scoring method returns, with the decimals to show it.
 - **Minimum units:** how many units must be finished before the lot result can be made (at least 1).
-- **Sampling plan:** how many units of a lot are inspected.
-- **Sample unit:** one drum, box, pallet or piece taken for inspection.
+- **Sampling plan:** how many units of a lot are inspected, and which. The plan an inspection started with is kept in `inspection.sampling_snapshot`; it is null for a standard with no plan.
+- **Sample unit:** one drum, box, pallet or piece taken for inspection. With a plan, its rows are in `inspection_sample_unit`: `joined`, with why, and `taken_out`, with the reason. Rows are append-only.
+- **Further units:** how many more units the decision `inspect_more` asked for (`disposition.further_units`).
+- **Pieces checked:** how many pieces of a unit were checked, for a plan that counts pieces.
 - **Verdict:** the result of the checks for a unit or a lot: pass, within tolerance or fail.
 - **Disposition:** what happens to the lot after the verdict. There are three actions: release, reject and, for production output only, adjust.
 - **Release:** a disposition that lets the lot go on: its held stock becomes available.

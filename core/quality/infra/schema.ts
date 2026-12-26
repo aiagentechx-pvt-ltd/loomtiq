@@ -17,6 +17,8 @@ import {
   inspectionRequestStates,
   inspectionSources,
   inspectionStates,
+  inspectMoreAction,
+  sampleOrigins,
   storedDispositionActions,
 } from '@loomtiq/contracts';
 import { moduleSchema, standardColumns, uuidV7PrimaryKey } from '@loomtiq/db';
@@ -74,6 +76,10 @@ export const inspectionRequest = quality.table(
     unique('inspection_request_tenant_number_uk').on(table.tenantId, table.number),
     uniqueIndex('inspection_request_source_line_uidx')
       .on(table.tenantId, table.sourceModule, table.sourceType, table.sourceId, table.sourceLineId)
+      .where(sql`${table.sourceLineId} is not null and ${table.previousRequestId} is null`),
+    // The reads by receipt name no previous request, so the unique index above cannot serve them.
+    index('inspection_request_source_idx')
+      .on(table.tenantId, table.sourceModule, table.sourceType, table.sourceId)
       .where(sql`${table.sourceLineId} is not null`),
     index('inspection_request_tenant_branch_state_idx').on(
       table.tenantId,
@@ -109,6 +115,8 @@ export const disposition = quality.table(
     decidedByName: text('decided_by_name').notNull(),
     /** The branch's business date of the decision; null on decisions made before it was kept, or when the host gave none. */
     decidedOn: date('decided_on', { mode: 'string' }),
+    /** How many more units `inspect_more` asked for; null for any other action. */
+    furtherUnits: integer('further_units'),
   },
   (table) => [
     index('disposition_decided_on_idx')
@@ -126,7 +134,15 @@ export const disposition = quality.table(
         inspectionRequest.id,
       ],
     }).onDelete('restrict'),
-    check('disposition_action_chk', checkInList(sql`${table.action}`, storedDispositionActions)),
+    check(
+      'disposition_action_chk',
+      checkInList(sql`${table.action}`, [...storedDispositionActions, inspectMoreAction]),
+    ),
+    check(
+      'disposition_further_units_chk',
+      sql`(${table.action} = ${sql.raw(`'${inspectMoreAction}'`)}) = (${table.furtherUnits} is not null)`,
+    ),
+    check('disposition_further_units_count_chk', sql`${table.furtherUnits} >= 1`),
     check('disposition_state_chk', checkInList(sql`${table.state}`, dispositionStates)),
   ],
 );
@@ -183,6 +199,8 @@ export const inspection = quality.table(
     methodVersion: integer('method_version').notNull(),
     minimumUnits: integer('minimum_units').notNull(),
     paramsSnapshot: text('params_snapshot').notNull(),
+    /** Canonical text of the sampling plan it was started with; null for a standard with no plan. */
+    samplingSnapshot: text('sampling_snapshot'),
     state: text('state').notNull(),
     startedByName: text('started_by_name').notNull(),
   },
@@ -228,9 +246,17 @@ export const inspectionUnit = quality.table(
     quantityUnit: text('quantity_unit').notNull(),
     position: integer('position').notNull(),
     state: text('state').notNull(),
+    /** Written once, when the unit is finished; null unless the plan counts pieces. */
+    piecesChecked: integer('pieces_checked'),
   },
   (table) => [
     unique('inspection_unit_tenant_branch_id_uk').on(table.tenantId, table.branchId, table.id),
+    unique('inspection_unit_tenant_branch_inspection_id_uk').on(
+      table.tenantId,
+      table.branchId,
+      table.inspectionId,
+      table.id,
+    ),
     unique('inspection_unit_inspection_stock_key_uk').on(
       table.tenantId,
       table.inspectionId,
@@ -249,6 +275,61 @@ export const inspectionUnit = quality.table(
     }).onDelete('restrict'),
     check('inspection_unit_state_chk', checkInList(sql`${table.state}`, inspectionStates)),
     check('inspection_unit_quantity_chk', sql`${table.quantityValue} > 0`),
+    check('inspection_unit_pieces_checked_chk', sql`${table.piecesChecked} >= 1`),
+  ],
+);
+
+/** What happened to a unit of the sample. A unit is in the sample when it joined and was not taken out. */
+export const sampleEntries = ['joined', 'taken_out'] as const;
+
+/**
+ * Append-only: a unit that joined the sample of its inspection, with why, or one that was taken
+ * out, with the pack's reason. Taking a unit out is a new row, never a delete (ADR-0026 D3).
+ */
+export const inspectionSampleUnit = quality.table(
+  'inspection_sample_unit',
+  {
+    id: uuidV7PrimaryKey(),
+    ...standardColumns(),
+    ...branchScopeColumns(),
+    inspectionId: uuid('inspection_id').notNull(),
+    inspectionUnitId: uuid('inspection_unit_id').notNull(),
+    entry: text('entry').$type<(typeof sampleEntries)[number]>().notNull(),
+    /** Why the unit joined; null when it was taken out. */
+    origin: text('origin').$type<(typeof sampleOrigins)[number]>(),
+    /** The lot of the unit's stock; null when the request does not state it. */
+    lotCode: text('lot_code'),
+    /** Why the unit was taken out, and by whom; both null when it joined. */
+    reasonCode: text('reason_code'),
+    removedByName: text('removed_by_name'),
+  },
+  (table) => [
+    unique('inspection_sample_unit_entry_uk').on(
+      table.tenantId,
+      table.inspectionUnitId,
+      table.entry,
+    ),
+    index('inspection_sample_unit_inspection_idx').on(table.tenantId, table.inspectionId),
+    foreignKey({
+      name: 'inspection_sample_unit_unit_fk',
+      columns: [table.tenantId, table.branchId, table.inspectionId, table.inspectionUnitId],
+      foreignColumns: [
+        inspectionUnit.tenantId,
+        inspectionUnit.branchId,
+        inspectionUnit.inspectionId,
+        inspectionUnit.id,
+      ],
+    }).onDelete('restrict'),
+    check('inspection_sample_unit_entry_chk', checkInList(sql`${table.entry}`, sampleEntries)),
+    check('inspection_sample_unit_origin_chk', checkInList(sql`${table.origin}`, sampleOrigins)),
+    check(
+      'inspection_sample_unit_joined_chk',
+      sql`(${table.entry} = 'joined') = (${table.origin} is not null)`,
+    ),
+    check(
+      'inspection_sample_unit_taken_out_chk',
+      sql`(${table.entry} = 'taken_out') = (${table.reasonCode} is not null) and (${table.entry} = 'taken_out') = (${table.removedByName} is not null)`,
+    ),
   ],
 );
 

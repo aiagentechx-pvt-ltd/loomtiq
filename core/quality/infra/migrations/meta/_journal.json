@@ -113,6 +113,20 @@
       "when": 1798211059410,
       "tag": "0015_request_stock_key_lot",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1798257016545,
+      "tag": "0016_sampling_and_follow_up",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798257017766,
+      "tag": "0017_sampling_rls",
+      "breakpoints": true
     }
   ]
 }
