@@ -74,10 +74,21 @@ describe('gate stop on the inbound board', () => {
     expect((await rowsByReceipt(boardReaderFor(gate))).get(id)?.gateStop).toBeNull();
   });
 
-  it('#2008 TC1 shows the stop on its own row only, and TC4 asks gate once for the page', async () => {
+  it('#2008 TC1 shows the stop on its own row only', async () => {
     const gate = new FakeGate();
     const [stopped, other] = [await expectedReceipt(), await expectedReceipt()];
     turnAway(gate, stopped);
+
+    const rows = await rowsByReceipt(boardReaderFor(gate));
+
+    expect(rows.get(stopped)?.gateStop?.reasonCode).toBe('seal_broken');
+    expect(rows.get(other)?.gateStop).toBeNull();
+  });
+
+  it('#2008 TC4 asks gate once for a page of several rows', async () => {
+    const gate = new FakeGate();
+    await expectedReceipt();
+    await expectedReceipt();
     const reader = boardReaderFor(gate);
     const findNewestGateStops = vi.fn(gate.findNewestGateStops);
 
@@ -86,8 +97,7 @@ describe('gate stop on the inbound board', () => {
       ports: { ...reader.ports, findNewestGateStops },
     });
 
-    expect(rows.get(stopped)?.gateStop?.reasonCode).toBe('seal_broken');
-    expect(rows.get(other)?.gateStop).toBeNull();
+    expect(rows.size).toBe(2);
     expect(findNewestGateStops).toHaveBeenCalledTimes(1);
   });
 
