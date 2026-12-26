@@ -1,18 +1,10 @@
-import { useCallback } from 'react';
 import type { IntegrationBacklog } from '@loomtiq/contracts';
-import type { IntegrationApi } from '@loomtiq/integration/ui';
-import { useLoaded } from '@loomtiq/ui/form';
 import { runsAddress } from '../integration/connector-addresses';
+import { useBranchBacklog, type PostingsApi } from '../integration/posting-state';
 import { postingsRows } from './executive-export-rows';
 import type { OpenPath } from './executive-paths';
 import { useExportedPart } from './exported-figures';
-import {
-  MeasureTile,
-  ReadStatus,
-  useMeasures,
-  type TileFigures,
-  type Translate,
-} from './measure-tile';
+import { MeasureTile, ReadStatus, type TileFigures, type Translate } from './measure-tile';
 
 function postingsFigures(
   t: Translate,
@@ -25,29 +17,6 @@ function postingsFigures(
   };
 }
 
-function BacklogTile({
-  api,
-  onOpen,
-}: {
-  api: Pick<IntegrationApi, 'backlog'>;
-  onOpen: () => void;
-}) {
-  const measures = useMeasures(useCallback(() => api.backlog(), [api]));
-  return (
-    <>
-      <MeasureTile
-        part="postings"
-        labelKey="overview.executive.tile.postings"
-        measures={measures}
-        figuresOf={postingsFigures}
-        rowsOf={postingsRows}
-        onOpen={onOpen}
-      />
-      <ReadStatus kind={measures.read.kind} subjectKey="overview.executive.tile.postings" />
-    </>
-  );
-}
-
 const waiting = { kind: 'loading' } as const;
 
 /** Draws nothing, but keeps the export waiting until it is known whether there is a tile. */
@@ -57,7 +26,7 @@ function UnknownConnection() {
 }
 
 export interface PostingsTileProps {
-  api: Pick<IntegrationApi, 'health' | 'backlog'>;
+  api: PostingsApi;
   /** The branch the person works at. The backlog is counted there. */
   branchId: string;
   onOpenPath: OpenPath;
@@ -65,28 +34,31 @@ export interface PostingsTileProps {
 
 /**
  * The documents that have not reached the external system. Nothing is drawn until the branch is known
- * to have a connection: without one, zeros would say that everything was posted.
+ * to have a connection.
  */
 export function PostingsTile({ api, branchId, onOpenPath }: PostingsTileProps) {
-  const connections = useLoaded(useCallback(() => api.health(), [api]));
-  if (connections.kind === 'loading') {
+  const backlog = useBranchBacklog(api, branchId);
+  if (backlog.kind === 'checking') {
     return <UnknownConnection />;
   }
-  // When the connections did not load, the figures still show: the backlog has its own answer.
-  const branchHealth =
-    connections.kind === 'ready'
-      ? connections.value.rows.find(({ branch }) => branch.id === branchId)
-      : undefined;
-  if (connections.kind === 'ready' && branchHealth === undefined) {
+  if (backlog.kind !== 'connected') {
     return null;
   }
+  const { connectionId, measures } = backlog;
   return (
-    <BacklogTile
-      api={api}
-      onOpen={() => {
-        // The runs of the branch's connection, or of all when it is not known.
-        onOpenPath(runsAddress(branchHealth?.connection.id));
-      }}
-    />
+    <>
+      <MeasureTile
+        part="postings"
+        labelKey="overview.executive.tile.postings"
+        measures={measures}
+        figuresOf={postingsFigures}
+        rowsOf={postingsRows}
+        onOpen={() => {
+          // The runs of the branch's connection, or of all when it is not known.
+          onOpenPath(runsAddress(connectionId));
+        }}
+      />
+      <ReadStatus kind={measures.read.kind} subjectKey="overview.executive.tile.postings" />
+    </>
   );
 }

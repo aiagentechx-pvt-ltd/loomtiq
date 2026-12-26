@@ -14,8 +14,9 @@ export interface LotExpiry {
 
 /**
  * How lots come into stock, which decides what a missing expiry date means (ADR-0038 D2).
- * Only a receipt may count the shelf life from its own date: opening stock is older than the
- * day it is entered, and a produced lot is dated by its manufacture.
+ * Only a receipt may count the shelf life from its own date, and never from a day after today at
+ * the branch. Opening stock is older than the day it is entered, and a produced lot is dated by its
+ * manufacture.
  */
 export type LotInflow =
   | { readonly kind: 'receipt'; readonly receiptDate: string }
@@ -62,13 +63,22 @@ export function isExpired(expiryDate: string | null, day: string): boolean {
 }
 
 /**
- * Whether a lot must have an expiry date. Opening stock with a shelf life must, whatever the
- * policy asks: without one nobody would know that it is running out.
+ * Whether a lot must have an expiry date. Opening stock with a shelf life must, and so must a lot
+ * that a production report makes, whatever the policy asks: without one nobody would know that it
+ * is running out. Output that joins an older lot without a date still posts.
  */
 export function needsExpiryDate(lot: {
   expiryRequired: boolean;
   shelfLife: LifeSpan | null;
   inflow: LotInflow;
+  /** Whether this posting made the lot. */
+  made: boolean;
 }): boolean {
-  return lot.expiryRequired || (lot.inflow.kind === 'opening_balance' && lot.shelfLife !== null);
+  if (lot.expiryRequired) {
+    return true;
+  }
+  if (lot.shelfLife === null) {
+    return false;
+  }
+  return lot.inflow.kind === 'opening_balance' || (lot.inflow.kind === 'production' && lot.made);
 }
