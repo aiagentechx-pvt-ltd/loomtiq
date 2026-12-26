@@ -96,6 +96,7 @@ export {
   returnHandlingUnitsFromProductionCommand,
   transferHandlingUnitsCommand,
 } from './application/move-handling-units';
+export { changeHandlingUnitStatusCommand } from './application/change-handling-unit-status';
 export { shipHandlingUnitsCommand } from './application/ship-handling-units';
 export {
   nestHandlingUnitCommand,
