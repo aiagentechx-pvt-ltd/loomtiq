@@ -105,6 +105,17 @@ const calls = [
     call: (api: ReturnType<typeof httpHandlingUnitApi>) => api.transferUnits(moveCommand),
   },
   {
+    path: handlingUnitPaths.changeStatus,
+    result: moveResult,
+    call: (api: ReturnType<typeof httpHandlingUnitApi>) =>
+      api.changeUnitStatus({
+        commandId,
+        businessDate: BUSINESS_DATE,
+        change: 'release',
+        lines: [{ handlingUnitId: unitId }],
+      }),
+  },
+  {
     path: handlingUnitPaths.issueToProduction,
     result: moveResult,
     call: (api: ReturnType<typeof httpHandlingUnitApi>) => api.issueUnitsToProduction(moveCommand),
