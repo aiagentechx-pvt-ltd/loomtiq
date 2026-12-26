@@ -151,6 +151,7 @@ export const hi: Catalogue = {
   'floor.lookup.hint': 'यूनिट या बिन स्कैन करें',
   'floor.lookup.status.available': 'उपलब्ध',
   'floor.lookup.status.quality_hold': 'गुणवत्ता होल्ड',
+  'floor.lookup.status.on_hold': 'होल्ड पर',
   'floor.lookup.status.blocked': 'अवरुद्ध',
   'floor.lookup.status.damaged': 'क्षतिग्रस्त',
   'floor.lookup.lot': 'लॉट',
@@ -178,7 +179,26 @@ export const hi: Catalogue = {
     'यह गुणवत्ता विभाग के इंतज़ार में है। जाँच का फ़ैसला होने के बाद इसे ले जाया जा सकता है',
   'floor.lookup.move.off.noBranchDate':
     'आपकी ब्रांच की तारीख तय नहीं है, इसलिए कुछ ले जाया नहीं जा सकता',
-  'floor.lookup.off.putOnHold': 'स्टॉक को होल्ड पर रखना अभी बना नहीं है',
+  'floor.lookup.hold.reason': 'कारण',
+  'floor.lookup.hold.chooseReason': 'चुनें कि इसे होल्ड पर क्यों रखा जा रहा है',
+  'floor.lookup.hold.confirm': 'होल्ड पक्का करें',
+  'floor.lookup.hold.done': 'होल्ड पर रखा गया',
+  'floor.lookup.hold.heldFor': 'होल्ड का कारण',
+  'floor.lookup.hold.unknown':
+    'होल्ड का नतीजा पता नहीं है। दोबारा पक्का करें: दोबारा भेजना सुरक्षित है।',
+  'floor.lookup.hold.forbidden': 'आप स्टॉक को होल्ड पर नहीं रख सकते',
+  'floor.lookup.hold.off.sending': 'होल्ड भेजा जा रहा है: जवाब का इंतज़ार करें',
+  'floor.lookup.hold.off.noBranchDate':
+    'आपकी ब्रांच की तारीख तय नहीं है, इसलिए कुछ होल्ड पर नहीं रखा जा सकता',
+  'floor.lookup.hold.off.empty': 'इस यूनिट में कुछ नहीं है, इसलिए होल्ड पर रखने को कुछ नहीं है',
+  'floor.lookup.hold.off.quality': 'यह गुणवत्ता विभाग के फ़ैसले का इंतज़ार कर रही है',
+  'floor.lookup.hold.off.held': 'यह पहले से होल्ड पर है',
+  'floor.lookup.hold.off.notAvailable':
+    'इसमें कुछ भी उपलब्ध नहीं है, इसलिए होल्ड पर रखने को कुछ नहीं है',
+  'floor.lookup.hold.off.reasonsLoading': 'होल्ड के कारण पढ़े जा रहे हैं',
+  'floor.lookup.hold.off.reasonsFailed':
+    'होल्ड के कारण पढ़े नहीं जा सके। यूनिट को दोबारा स्कैन करें',
+  'floor.lookup.hold.off.noReasons': 'होल्ड का कोई कारण तय नहीं है',
   'floor.lookup.off.printLabel': 'लेबल प्रिंट करना अभी बना नहीं है',
   'floor.lookup.off.reportIssue': 'समस्या बताना अभी बना नहीं है',
   'floor.lookup.holdsUnits': 'इस यूनिट में {count} यूनिट हैं',

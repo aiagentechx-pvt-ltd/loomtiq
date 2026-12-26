@@ -150,6 +150,7 @@ export const si: Catalogue = {
   'floor.lookup.hint': 'ඒකකයක් හෝ බින් එකක් ස්කෑන් කරන්න',
   'floor.lookup.status.available': 'ලබාගත හැකි',
   'floor.lookup.status.quality_hold': 'ගුණත්ව රඳවා තැබීම',
+  'floor.lookup.status.on_hold': 'රඳවා ඇත',
   'floor.lookup.status.blocked': 'අවහිර කළ',
   'floor.lookup.status.damaged': 'හානි වූ',
   'floor.lookup.lot': 'ලොට්',
@@ -176,7 +177,26 @@ export const si: Catalogue = {
   'floor.lookup.move.off.quality':
     'එය ගුණත්ව අංශය බලාපොරොත්තුවෙන් සිටී. පරීක්ෂණයේ තීරණයෙන් පසු එය ගෙන යා හැක',
   'floor.lookup.move.off.noBranchDate': 'ඔබේ ශාඛාවේ දිනය සකසා නැත, එබැවින් කිසිවක් ගෙන යා නොහැක',
-  'floor.lookup.off.putOnHold': 'තොග රඳවා තැබීම තවම සාදා නැත',
+  'floor.lookup.hold.reason': 'හේතුව',
+  'floor.lookup.hold.chooseReason': 'එය රඳවා තබන්නේ ඇයි දැයි තෝරන්න',
+  'floor.lookup.hold.confirm': 'රඳවා තැබීම තහවුරු කරන්න',
+  'floor.lookup.hold.done': 'රඳවා තබන ලදී',
+  'floor.lookup.hold.heldFor': 'රඳවා තැබීමට හේතුව',
+  'floor.lookup.hold.unknown':
+    'රඳවා තැබීමේ ප්‍රතිඵලය නොදනී. නැවත තහවුරු කරන්න: නැවත යැවීම ආරක්ෂිතයි.',
+  'floor.lookup.hold.forbidden': 'ඔබට තොග රඳවා තැබීමට අවසර නැත',
+  'floor.lookup.hold.off.sending': 'රඳවා තැබීම යවමින්: පිළිතුර සඳහා රැඳී සිටින්න',
+  'floor.lookup.hold.off.noBranchDate':
+    'ඔබේ ශාඛාවේ දිනය සකසා නැත, එබැවින් කිසිවක් රඳවා තැබිය නොහැක',
+  'floor.lookup.hold.off.empty': 'මෙම ඒකකයේ කිසිවක් නැත, එබැවින් රඳවා තැබීමට කිසිවක් නැත',
+  'floor.lookup.hold.off.quality': 'එය ගුණත්ව අංශයේ තීරණය බලාපොරොත්තුවෙන් සිටී',
+  'floor.lookup.hold.off.held': 'එය දැනටමත් රඳවා ඇත',
+  'floor.lookup.hold.off.notAvailable':
+    'එහි ලබා ගත හැකි කිසිවක් නැත, එබැවින් රඳවා තැබීමට කිසිවක් නැත',
+  'floor.lookup.hold.off.reasonsLoading': 'රඳවා තැබීමේ හේතු කියවමින්',
+  'floor.lookup.hold.off.reasonsFailed':
+    'රඳවා තැබීමේ හේතු කියවිය නොහැකි විය. ඒකකය නැවත ස්කෑන් කරන්න',
+  'floor.lookup.hold.off.noReasons': 'රඳවා තැබීමට හේතු කිසිවක් සකසා නැත',
   'floor.lookup.off.printLabel': 'ලේබල් මුද්‍රණය තවම සාදා නැත',
   'floor.lookup.off.reportIssue': 'ගැටලුවක් වාර්තා කිරීම තවම සාදා නැත',
   'floor.lookup.holdsUnits': 'මෙම ඒකකයේ ඒකක {count} ක් ඇත',

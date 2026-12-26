@@ -25,7 +25,7 @@ import {
 import { useFieldApi } from '../api/field-api-context';
 import { quantityText } from './quantity-text';
 import { StockStatusTag } from './stock-status-tag';
-import { itemText, sharedLine, unitStatus } from './unit-lines';
+import { allStockOf, itemText, sharedLine, unitStatus } from './unit-lines';
 
 /** The history shows the last three movements of the unit's stock. */
 const HISTORY_ROWS = 3;
@@ -138,19 +138,25 @@ function HistoryCard({ contents }: { contents: readonly StockLine[] }) {
   );
 }
 
-/** "Move to bin" on a unit's card: what a press opens, or why it is off. */
-export interface MoveAction {
+/** An action on a unit's card: what a press opens, or why it is off. */
+interface UnitAction {
   onPress: () => void;
   offReasonKey: MessageKey | undefined;
 }
 
+/** "Move to bin" and "Put on hold". */
+export interface UnitActions {
+  move: UnitAction;
+  hold: UnitAction;
+}
+
 /** The four actions as the mockup has them; those not built yet are turned off with their reason. */
-function ActionButtons({ move }: { move: MoveAction }) {
+function ActionButtons({ move, hold }: UnitActions) {
   return (
     <>
       <ButtonRow>
         <FieldButton labelKey="floor.lookup.moveToBin" tone="primary" {...move} />
-        <FieldButton labelKey="floor.lookup.putOnHold" offReasonKey="floor.lookup.off.putOnHold" />
+        <FieldButton labelKey="floor.lookup.putOnHold" {...hold} />
       </ButtonRow>
       <ButtonRow>
         <FieldButton
@@ -184,30 +190,40 @@ function StockSummary({
   );
 }
 
+interface UnitCardProps {
+  view: HandlingUnitView;
+  actions: UnitActions;
+  /** Why a person put stock of the unit on hold; left out when nobody did. */
+  heldFor: string | undefined;
+}
+
 /** What a scanned handling unit shows as in MOB-Lookup: the card, the actions and the history. */
-export function UnitCard({ view, move }: { view: HandlingUnitView; move: MoveAction }) {
+export function UnitCard({ view, actions, heldFor }: UnitCardProps) {
   const { contents, children } = view;
+  const stock = allStockOf(view);
   const shared = sharedLine(contents);
-  const status = unitStatus(contents);
   const empty = contents.length === 0 && children.length === 0;
   return (
     <>
       <FieldCard>
         <SplitRow
           left={<BigReadout text={view.code} />}
-          right={contents.length === 0 ? null : <StockStatusTag status={status} />}
+          right={stock.length === 0 ? null : <StockStatusTag status={unitStatus(stock)} />}
         />
         <StockSummary contents={contents} shared={shared} />
         {children.length > 0 && (
           <MessageText messageKey="floor.lookup.holdsUnits" values={{ count: children.length }} />
         )}
         {empty && <MessageText messageKey="floor.lookup.empty" />}
+        {heldFor !== undefined && (
+          <LabelValueGrid items={[{ labelKey: 'floor.lookup.hold.heldFor', text: heldFor }]} />
+        )}
         <LabelValueGrid items={unitCells(view, shared)} />
         {contents.length > 0 && (
           <MessageText messageKey="floor.lookup.off.inspection" variant="support" />
         )}
       </FieldCard>
-      <ActionButtons move={move} />
+      <ActionButtons {...actions} />
       <HistoryCard contents={contents} />
     </>
   );

@@ -1,10 +1,11 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import type {
-  HandlingUnitView,
-  LedgerPage,
-  ScanResult,
-  StockLine,
-  StockPage,
+import {
+  qualityHoldReasonCode,
+  type HandlingUnitView,
+  type LedgerPage,
+  type ScanResult,
+  type StockLine,
+  type StockPage,
 } from '@loomtiq/contracts';
 import { translate } from '@loomtiq/i18n';
 import type { SignInSession } from '@loomtiq/mobile-kit';
@@ -332,7 +333,6 @@ it('APP-FA05 TC4 each turned-off action shows its reason and a press does nothin
   await waitFor(() => expect(callsTo(fetchSpy, '/inventory/ledger')).toHaveLength(1));
   const calls = fetchSpy.mock.calls.length;
   const actions = [
-    ['floor.lookup.putOnHold', 'floor.lookup.off.putOnHold'],
     ['floor.lookup.printLabel', 'floor.lookup.off.printLabel'],
     ['floor.lookup.reportIssue', 'floor.lookup.off.reportIssue'],
   ] as const;
@@ -437,7 +437,11 @@ it('APP-FA05 TC1 a unit whose lines agree on item and lot shows them once', asyn
 
 it('APP-FA05 TC1 lines with different statuses show the most restrictive one', async () => {
   const lines = [
-    { ...stockLine(STOCK_KEY_ID), status: 'quality_hold' as const },
+    {
+      ...stockLine(STOCK_KEY_ID),
+      status: 'quality_hold' as const,
+      statusReason: qualityHoldReasonCode,
+    },
     { ...stockLine(SECOND_KEY_ID), status: 'damaged' as const },
     { ...stockLine(SECOND_KEY_ID), status: 'available' as const },
   ];
