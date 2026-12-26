@@ -1,6 +1,7 @@
 import { masterPartyLimits } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
-import { readItemsByIds, readPartiesByIds } from '@loomtiq/master-data';
+import { readItemsByIds, readPartiesByIds, readVariantsByIds } from '@loomtiq/master-data';
+import type { ItemVariantRecord } from '@loomtiq/quality';
 import type { NamedRecord } from '@loomtiq/purchasing';
 
 type ReadByIds<Found> = (tx: AppDatabase, ids: readonly string[]) => Promise<readonly Found[]>;
@@ -34,3 +35,17 @@ function namedLookup(readRecords: ReadNamed) {
 
 export const itemLookup = (readItems: ReadNamed = readItemsByIds) => namedLookup(readItems);
 export const partyLookup = () => namedLookup(readPartiesByIds);
+
+/** Variants by their own ids, active or not. Unknown ids are left out. */
+export async function lookupVariants(
+  tx: AppDatabase,
+  ids: readonly string[],
+): Promise<ReadonlyMap<string, ItemVariantRecord>> {
+  const variants = await readMasterDataByIds(tx, ids, readVariantsByIds);
+  return new Map(
+    variants.map(({ id, itemId, code, label, active }) => [
+      id,
+      { id, itemId, code, label, active },
+    ]),
+  );
+}

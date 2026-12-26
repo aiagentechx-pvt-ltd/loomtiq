@@ -1,5 +1,8 @@
+import { addDecimal } from '@loomtiq/decimal';
 import type { AppDatabase } from '@loomtiq/db';
 import {
+  cancelMaterialRequestCommand,
+  closeMaterialRequestCommand,
   describeDocumentMovements,
   describeHandlingUnits,
   describeLots,
@@ -11,27 +14,41 @@ import {
   issueToProductionCommand,
   issueUnitsAgainstRequestCommand,
   lockStockToProduce,
+  PRODUCTION_ORDER_DOCUMENT_TYPE,
   productionReportCommand,
   raiseMaterialRequestCommand,
   readDocumentMovements,
+  readEarlierStockKeys,
+  readItemsToInspect,
   readItemsTrackedByLot,
   readLocationsByIds,
+  readLotOrigins,
   readMaterialRequestInTransaction,
   readOpenHoldsOfRequest,
+  readStockAwaitingInspection,
+  readStockKeysTakenFrom,
   returnFromProductionCommand,
   returnHandlingUnitsFromProductionCommand,
+  reverseDocumentMovementCommand,
+  transferCommand,
+  transferHandlingUnitsCommand,
   type DocumentMovementLine,
   type InventoryHttpPorts,
   type StockLineOfKey,
 } from '@loomtiq/inventory';
-import { readItemsByIds, readVariantsByIds } from '@loomtiq/master-data';
+import { readItemsByIds } from '@loomtiq/master-data';
 import { companyIdOfBranch } from '@loomtiq/org';
 import type { ProductionPorts, StockRecord } from '@loomtiq/production';
+import {
+  createInspectionRequestCommand,
+  readStockKeysInOpenRequest,
+  type QualityPorts,
+} from '@loomtiq/quality';
 import { isZeroQuantity } from '@loomtiq/quantity';
 import { readUnitCodes } from '@loomtiq/reference';
 import type { Edition } from './edition';
 import { loadExtraLineReasons } from './extra-line-reasons';
-import { readMasterDataByIds } from './named-items';
+import { lookupVariants, readMasterDataByIds } from './named-items';
 import { rethrowWithInventoryCode } from './nested-inventory-refusal';
 
 type Port<Name extends keyof ProductionPorts> = Required<ProductionPorts>[Name];
@@ -51,16 +68,6 @@ const lookupItems: Port<'lookupItems'> = async (tx, ids) => {
     items.map(({ id, code, name, active, baseUnitId, baseDecimals }) => [
       id,
       { id, code, name, active, baseUnit: unitCodeOf(unitCodes, baseUnitId), baseDecimals },
-    ]),
-  );
-};
-
-const lookupVariants: Port<'lookupVariants'> = async (tx, ids) => {
-  const variants = await readMasterDataByIds(tx, ids, readVariantsByIds);
-  return new Map(
-    variants.map(({ id, itemId, code, label, active }) => [
-      id,
-      { id, itemId, code, label, active },
     ]),
   );
 };
@@ -112,6 +119,36 @@ const readRequestHolds: Port<'readRequestHolds'> = async (tx, wanted) => {
     stockKeyId,
     quantity: { value: heldBase, unit: unitCodeOf(unitCodes, baseUnitId) },
   }));
+};
+
+/** Held until an inspection, in an open request or not. */
+const stockAwaitingInspection: Port<'stockAwaitingInspection'> = async (tx, asked) => {
+  const found = await readStockAwaitingInspection(tx, asked);
+  const unitCodes = await readUnitCodes(tx, [...new Set(found.map((stock) => stock.baseUnitId))]);
+  return found.map(({ onHand, baseUnitId, ...stock }) => ({
+    ...stock,
+    // Adding zero drops the zeros at the end: 5.500000 is stored, 5.5 is shown.
+    onHand: { value: addDecimal(onHand, '0'), unit: unitCodeOf(unitCodes, baseUnitId) },
+  }));
+};
+
+/**
+ * Leaves out what an open request covers. A request names the stock key that the stock lay under
+ * when it opened, so stock that somebody moved since is found by its earlier keys. A second request
+ * for it could release what the first one failed.
+ */
+const uninspectedStockOfLots: Port<'uninspectedStockOfLots'> = async (tx, asked) => {
+  const waiting = await stockAwaitingInspection(tx, asked);
+  const waitingKeyIds = waiting.map(({ stockKeyId }) => stockKeyId);
+  const earlierKeys = await readEarlierStockKeys(tx, waitingKeyIds);
+  const keysOf = (stockKeyId: string) => [stockKeyId, ...(earlierKeys.get(stockKeyId) ?? [])];
+  const inOpenRequest = await readStockKeysInOpenRequest(tx, {
+    branchId: asked.branchId,
+    stockKeyIds: [...new Set(waitingKeyIds.flatMap(keysOf))],
+  });
+  return waiting.filter(
+    ({ stockKeyId }) => !keysOf(stockKeyId).some((id) => inOpenRequest.has(id)),
+  );
 };
 
 /** The lines of a request that are not issued in full. */
@@ -194,8 +231,8 @@ function stockReads(inventory: InventoryHttpPorts) {
   } satisfies ProductionPorts;
 }
 
-/** The commands of inventory that production nests. Each refusal keeps inventory's code and status. */
-function stockCommands(ports: InventoryHttpPorts) {
+/** The commands of inventory on the material request of an order. Each refusal keeps inventory's code and status. */
+function requestCommands(ports: InventoryHttpPorts) {
   return {
     raiseMaterialRequest: ({ executeNested, branchId, command }) =>
       executeNested(
@@ -215,6 +252,24 @@ function stockCommands(ports: InventoryHttpPorts) {
       executeNested(issueUnitsAgainstRequestCommand({ branchId, ports }), command).catch(
         rethrowWithInventoryCode,
       ),
+    closeMaterialRequest: ({ executeNested, branchId, command }) =>
+      executeNested(closeMaterialRequestCommand({ branchId }), command).catch(
+        rethrowWithInventoryCode,
+      ),
+    cancelMaterialRequest: ({ executeNested, branchId, command }) =>
+      executeNested(
+        cancelMaterialRequestCommand({
+          branchId,
+          ownDocumentType: PRODUCTION_ORDER_DOCUMENT_TYPE,
+        }),
+        command,
+      ).catch(rethrowWithInventoryCode),
+  } satisfies ProductionPorts;
+}
+
+/** The commands of inventory that move stock for an order. Each refusal keeps inventory's code and status. */
+function stockCommands(ports: InventoryHttpPorts) {
+  return {
     issueToProduction: ({ executeNested, branchId, command }) =>
       executeNested(issueToProductionCommand({ branchId, ports }), command).catch(
         rethrowWithInventoryCode,
@@ -235,14 +290,33 @@ function stockCommands(ports: InventoryHttpPorts) {
       executeNested(returnHandlingUnitsFromProductionCommand({ branchId, ports }), command).catch(
         rethrowWithInventoryCode,
       ),
+    transferStock: ({ executeNested, branchId, command }) =>
+      executeNested(transferCommand({ branchId, ports }), command).catch(rethrowWithInventoryCode),
+    transferHandlingUnits: ({ executeNested, branchId, command }) =>
+      executeNested(transferHandlingUnitsCommand({ branchId, ports }), command).catch(
+        rethrowWithInventoryCode,
+      ),
+    reverseDocumentMovement: ({ executeNested, branchId, command }) =>
+      executeNested(reverseDocumentMovementCommand({ branchId, ports }), command).catch(
+        rethrowWithInventoryCode,
+      ),
   } satisfies ProductionPorts;
 }
 
+/** Every port is required here, so one that is not wired fails the type check. `AppModule` adds `businessDateOf`. */
+type EveryPort = Omit<Required<ProductionPorts>, 'businessDateOf'>;
+
 /**
- * Production's ports over master data, org and inventory. Nested commands run under the caller's own
- * rights (ADR-0039 D1). A port that is not here answers `port_not_wired` where a request needs it.
+ * Production's ports over master data, org, inventory and quality. Nested commands run under the
+ * caller's own rights (ADR-0039 D1).
  */
-export function productionPorts(inventory: InventoryHttpPorts, edition: Edition): ProductionPorts {
+export function productionPorts(
+  {
+    inventory,
+    quality,
+  }: { readonly inventory: InventoryHttpPorts; readonly quality: QualityPorts },
+  edition: Edition,
+): EveryPort {
   const extraReasons = loadExtraLineReasons(edition.industry.root);
   return {
     lookupItems,
@@ -252,11 +326,23 @@ export function productionPorts(inventory: InventoryHttpPorts, edition: Edition)
     lookupHandlingUnits,
     itemsTrackedByLot: readItemsTrackedByLot,
     describeLots: lotsWithMeasuredValues,
+    lookupLots: readLotOrigins,
     readRequestHolds,
     lockStockToProduce: (session, stock) =>
       lockStockToProduce(session, stock).catch(rethrowWithInventoryCode),
+    itemsToInspect: readItemsToInspect,
+    stockAwaitingInspection,
+    uninspectedStockOfLots,
+    stockKeysUnderInspection: readStockKeysInOpenRequest,
+    stockKeysTakenFrom: readStockKeysTakenFrom,
     extraReasons: () => extraReasons,
     ...stockReads(inventory),
+    ...requestCommands(inventory),
     ...stockCommands(inventory),
+    createInspectionRequest: ({ executeNested, branchId, companyId, command }) =>
+      executeNested(
+        createInspectionRequestCommand({ branchId, companyId, ports: quality }),
+        command,
+      ),
   };
 }
