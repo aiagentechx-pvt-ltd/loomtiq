@@ -9,7 +9,7 @@ It changes no ADR and builds nothing. The second version answered RBP's review o
 - Of the 34 mockups from the supplier portal to dispatch, 1 is built as drawn, 22 are built with parts missing or turned off, and 11 are not built. Section 4 names each.
 - **The mockups stop at the gate.** `design/screens` has no mockup of a dispatch or of finished goods. Those screens are built (ADR-0030) and this plan adds nothing to them except the gate's side of a dispatch.
 - **108 small tasks can be built on accepted decisions**: 48 serve Phase 1 of the process pack, 15 serve its "Next" list, and 45 complete a mockup only. Each has one module and at most about 400 changed lines; 32 of them are contracts, pack files and wiring of 100 lines or fewer.
-- **23 parts wait** for an ADR, a device, an outside service or the owner. Three of them (W4, W19, W20) wait for the owner's answer to the texts proposed in PR 1733.
+- **19 parts wait** for an ADR, a device, an outside service or the owner. The three texts of PR 1733 (W4, W19, W20) are answered and accepted, and prices (W22) are decided yes, all on 26 Dec 2026. Their tasks are in [w4-gate.md](tasks/mockup-flows/w4-gate.md) (GS1 to GS47), [w19-sampling.md](tasks/mockup-flows/w19-sampling.md) (QS1 to QS43) and [w20-parts.md](tasks/mockup-flows/w20-parts.md) (RP1 to RP37, SP1 to SP3). They are not in the counts above.
 - Of the 11 mockups that are not built, these tasks build 6, some without the parts that wait. The other 5 wait whole: SUP-Loading, MOB-Loading, GRN-MIS, CON-Tracking and MOB-RFID.
 - The largest single gap for the customer is approvals (W1), then scanning without a connection (W6).
 
@@ -47,17 +47,17 @@ Compared again on `develop` at **52b7b90e** (25 Dec 2026) by reading the code an
 | ------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------ | ---------------------------------------------------------- |
 | P01 Order release sync          | Orders by file upload; the file exchange for stock documents           | Orders picked up from a folder or an API                                 | [Go-live plan](warehouse-go-live-plan.md#1-scope), "Later" |
 | P02 Packing list, blind receipt | Upload by the buyer or the supplier, typed by the buyer                | Receipt without an order; packing list as a must; typed by the supplier  | W7, W2                                                     |
-| P03 Dock slot, notice           | Nothing                                                                | Doors, slots, messages                                                   | W4, W13                                                    |
-| P04 Gate-in, G1                 | Gate-in with details, checks and photos                                | The same on the handheld; hold or turn away a vehicle                    | FA13; W4; devices in W17                                   |
+| P03 Dock slot, notice           | Nothing                                                                | Doors, slots, messages                                                   | GS24 to GS45; W13                                          |
+| P04 Gate-in, G1                 | Gate-in with details, checks and photos                                | The same on the handheld; hold or turn away a vehicle                    | FA13; GS1 to GS23, GS46, GS47; devices in W17              |
 | P05 Unload, condition           | Timer, photos, discrepancies                                           | Issue and photo on one package                                           | RC4 to RC11, RC13, FA9 to FA11                             |
-| P05a Deviation                  | Tolerance per rule, second person confirms                             | Note; receipt in parts; approval levels; claim                           | RC1 to RC3; W20, W1, W8                                    |
+| P05a Deviation                  | Tolerance per rule, second person confirms                             | Note; receipt in parts; approval levels; claim                           | RC1 to RC3; RP1 to RP37; W1, W8                            |
 | P06 Label and measure, G2       | Labels on the web, reprint with a reason, weights                      | Printing on the handheld; block without a label                          | W16                                                        |
-| P07 Variance, samples           | Weight tolerance and findings                                          | Samples by plan                                                          | W19                                                        |
+| P07 Variance, samples           | Weight tolerance and findings                                          | Samples by plan                                                          | QS1 to QS18                                                |
 | P08 Receipt to inspection stock | Built, by lot too                                                      | -                                                                        | -                                                          |
 | P09 Pallet by order, lot, batch | Pallets at receiving, with the lot of each package                     | Rules on what may share a pallet; pallet capacity                        | W10                                                        |
 | P10 Quarantine rack, G3         | Zone by status, suggested bin, another bin when it is full, scan check | Forklift tasks                                                           | W5                                                         |
-| P11 Inspection                  | 4-point; characteristic limits as a method                             | Accept and reject numbers; samples, photos; certificates                 | QA1; W19; W11                                              |
-| P11a More samples               | Nothing                                                                | Further inspection, by hand or by rule                                   | W19                                                        |
+| P11 Inspection                  | 4-point; characteristic limits as a method                             | Accept and reject numbers; samples, photos; certificates                 | QA1; QS1 to QS18, QS25, QS26, QS38, QS39; W11              |
+| P11a More samples               | Nothing                                                                | Further inspection, by hand or by rule                                   | QS19 to QS24, QS35 to QS37                                 |
 | P12 Laboratory, P13 shade       | Measured values on the lot                                             | Several tests per lot, shade groups                                      | W11                                                        |
 | P14 Usage decision, G4          | Release, partial release, reject                                       | Only when every test is cleared; concession                              | W11, W1                                                    |
 | P15 Stock status                | Built through the decision                                             | Hold and release by hand; adjust                                         | ST1 to ST8, FA2; W1                                        |
@@ -72,22 +72,22 @@ Across the steps: alerts (W13), scanning without a connection (W6), standards th
 
 | Mockup                       | Today                                       | Tasks in this plan         | Rest waits in                                            |
 | ---------------------------- | ------------------------------------------- | -------------------------- | -------------------------------------------------------- |
-| SUP-Home                     | Built in part                               | GP8 to GP11                | W2, W22                                                  |
+| SUP-Home                     | Built in part                               | GP8 to GP11, SP1 to SP3    | W2                                                       |
 | SUP-PackingList              | Built in part                               | GP10                       | W2                                                       |
 | SUP-GatePass                 | Built                                       | -                          | PDF and text message in W2; signed pass in W17           |
 | SUP-Loading, MOB-Loading     | **Not built**                               | -                          | W3                                                       |
 | ACC-SupplierInvite           | Built in part                               | GP14                       | Messages in W2                                           |
-| GRN-Inbound                  | Built in part                               | RC12, GP12                 | W4, W14; the category column needs item classes (lane I) |
-| GRN-Gate                     | Built in part                               | GP12, GP13                 | W4, W17                                                  |
-| GRN-Receiving                | Built in part                               | RC4 to RC10                | W4                                                       |
-| GRN-Confirm                  | Built in part                               | RC1 to RC3, RC11, RC12     | W1, W8, W20                                              |
+| GRN-Inbound                  | Built in part                               | RC12, GP12, GS23, RP34     | W14; the category column needs item classes (lane I)     |
+| GRN-Gate                     | Built in part                               | GP12, GP13, GS19 to GS21   | W17                                                      |
+| GRN-Receiving                | Built in part                               | RC4 to RC10, GS22, RP31    | -                                                        |
+| GRN-Confirm                  | Built in part                               | RC1 to RC3, RC11, RC12     | W1, W8                                                   |
 | GRN-Putaway                  | Built                                       | -                          | W5, W10                                                  |
-| GRN-MIS                      | **Not built**                               | -                          | W20; claims in W8, weekly e-mail in W13                  |
+| GRN-MIS                      | **Not built**                               | -                          | On time and in full (no task yet); claims in W8, weekly e-mail in W13 |
 | GP-Hub                       | Built in part                               | GP1 to GP7                 | W1, W9, W15                                              |
-| INS-Worklist                 | Built in part                               | QA2 to QA6, QA12           | W21 "Request material"; W19 "Trims AQL"; W11 "Yarn"; W5  |
-| INS-FourPoint, TAB-FourPoint | Built in part                               | -                          | W11; W19 with the defects along the roll                 |
-| INS-Decision                 | Built in part                               | -                          | W1, W8, W11, W19                                         |
-| INS-Standards                | **Not built**                               | QA9, QA10                  | Sampling in W19, editing in W12                          |
+| INS-Worklist                 | Built in part                               | QA2 to QA6, QA12, QS37     | W21 "Request material"; W11 "Yarn"; W5; "Trims AQL" needs a pack standard |
+| INS-FourPoint, TAB-FourPoint | Built in part                               | QS31, QS33, QS39           | W11                                                      |
+| INS-Decision                 | Built in part                               | QS35, QS36                 | W1, W8, W11                                              |
+| INS-Standards                | **Not built**                               | QA9, QA10, QS40, QS41, QS43 | Editing in W12                                          |
 | INS-PointLimits              | Built as drawn                              | -                          | -                                                        |
 | INS-MIS                      | **Not built**                               | MG1 to MG9, MG15 to MG20   | W1, W2                                                   |
 | INV-Overview                 | Built in part                               | ST25 to ST32               | W1, W5                                                   |
@@ -97,19 +97,19 @@ Across the steps: alerts (W13), scanning without a connection (W6), standards th
 | INV-MIS                      | **Not built**                               | MG10 to MG14, MG21 to MG24 | W13                                                      |
 | CON-Tracking                 | **Not built**                               | -                          | W14                                                      |
 | MOB-Home                     | Built in part                               | FA7, FA8                   | W1, W6, W15                                              |
-| MOB-Receive                  | Built in part                               | FA6, FA9 to FA11, FA15     | W6, W19                                                  |
+| MOB-Receive                  | Built in part                               | FA6, FA9 to FA11, FA15     | W6; sampling on the handheld needs a decision of its own |
 | MOB-Putaway                  | Built, "Bin full, suggest another" included | -                          | W5, W6, W10; device checks in #852 and #935              |
 | MOB-Lookup                   | Built in part                               | FA1 to FA4                 | W16 "Print label", W23 "Report issue"                    |
 | MOB-Camera                   | **Not built**                               | FA5, FA6                   | W6                                                       |
-| MOB-GatePassList             | **Not built**                               | FA12                       | W1                                                       |
-| MOB-GatePass                 | **Not built**                               | FA13, FA14                 | W1, W4, W15, W17                                         |
+| MOB-GatePassList             | **Not built**                               | FA12, GS47                 | W1                                                       |
+| MOB-GatePass                 | **Not built**                               | FA13, FA14, GS46           | W1, W15, W17                                             |
 | MOB-RFID                     | **Not built**                               | -                          | W15                                                      |
 
 The other connector screens were not compared again. Three drawn parts were checked one by one:
 
 - INV-Overview "Start pick" opens the issue page of the request, which is built. ST26 and ST32 add the button.
 - MOB-Putaway "Bin full, suggest another" works already (`products/loomtiq/apps/mobile/src/putaway/unit-putaway.tsx`).
-- INS-Worklist draws the tabs "Yarn" and "Trims AQL". The tabs come from the standards of the pack, and the apparel pack has only the 4-point standard. A yarn standard needs the client's tests (W11). A trims standard needs samples (W19), after the method of QA1.
+- INS-Worklist draws the tabs "Yarn" and "Trims AQL". The tabs come from the standards of the pack, and the apparel pack has only the 4-point standard. A yarn standard needs the client's tests (W11). A trims standard needs a pack standard and the client's figures, after the method of QA1 and the sampling tasks QS1 to QS29.
 
 ## 5. Tasks that can be built now
 
@@ -258,20 +258,19 @@ These were in the table before and are merged now, so nothing waits for them: #1
 
 Within this plan, FA12 comes after FA7, because both change the home of the field app. ST28 builds the read of units against capacity, and MG12 uses it.
 
-**Migrations:** one schema change at a time per module. This plan has two in purchasing (RC2, then RC8) and three in quality (QA3, then MG16, then MG18). The texts of PR 1733 will bring more, which take their turn after these. It has none in inventory, where #1566 has its turn, nor in gate, shipping, access or master data.
+**Migrations:** one schema change at a time per module. This plan has two in purchasing (RC2, then RC8) and four in quality (QS8 of W19 first, then QA3, MG16, MG18). The accepted amendments bring more in purchasing, after RC2 and RC8: the two turns of W20, RP4 then RP5. They bring three in gate, in this order: GS6, GS25, GS36. It has none in inventory, where #1566 has its turn, nor in shipping, access or master data.
 
 Shared by all lanes, and only added to: the translation catalogue, the `index.ts` of `core/contracts`, the web's route files, and the packs' `en.json` and `CHANGELOG.md`. When two tasks meet there, the later one keeps both additions.
 
 ## 7. What waits
 
-The questions, and the outline tests of the other parts, are in [waiting.md](tasks/mockup-flows/waiting.md).
+The questions, and the outline tests of the other parts, are in [waiting.md](tasks/mockup-flows/waiting.md). W4, W19, W20 and W22 no longer wait: the owner accepted them on 26 Dec 2026, and their tasks are in [w4-gate.md](tasks/mockup-flows/w4-gate.md), [w19-sampling.md](tasks/mockup-flows/w19-sampling.md) and [w20-parts.md](tasks/mockup-flows/w20-parts.md).
 
 | Part                                                                                             | Tag                                        | Waits for                               |
 | ------------------------------------------------------------------------------------------------ | ------------------------------------------ | --------------------------------------- |
 | W1 Approvals: one inbox and one rule set for documents that need a second person                 | Phase 1                                    | ADR                                     |
 | W2 Supplier portal, second part: accept an order, answer a claim, type a packing list            | Phase 1 (packing list) and mockup          | ADR                                     |
 | W3 Vehicle loading at the supplier                                                               | Mockup                                     | ADR                                     |
-| W4 A vehicle held or turned away at the gate, dock doors and slots                               | Phase 1                                    | ADR-0025 amendment, proposed in PR 1733 |
 | W5 Move tasks for forklift drivers, with priority                                                | Phase 1                                    | ADR                                     |
 | W6 Handheld scanning without a connection                                                        | Phase 1                                    | ADR                                     |
 | W7 Receipt without a purchase order, and a packing list as a must before the gate                | Phase 1                                    | ADR                                     |
@@ -286,28 +285,24 @@ The questions, and the outline tests of the other parts, are in [waiting.md](tas
 | W16 Printing from the handheld, and no put-away without a label                                  | Phase 1                                    | ADR and a device                        |
 | W17 Weighbridge, number plate and signed pass checks at the gate                                 | Mockup                                     | Device and an outside service           |
 | W18 Stock kept for an order, and moving it from one order to another                             | Mockup                                     | Owner's decision                        |
-| W19 Sampling, further inspection and photos on a defect                                          | Phase 1                                    | ADR-0026 amendment, proposed in PR 1733 |
-| W20 A delivery received in parts, and the inbound figures that measure it                        | Phase 1, and Next for the supplier figures | ADR-0025 amendment, proposed in PR 1733 |
 | W21 Request material to the inspection place                                                     | Mockup                                     | CTO office, with #888                   |
-| W22 Prices on the supplier portal                                                                | Mockup                                     | Owner's yes                             |
 | W23 "Report issue" on the handheld lookup                                                        | Mockup                                     | Owner's decision                        |
 
 Suggested order of the decisions, by what the process pack asks for in Phase 1:
 
-1. The three texts of PR 1733: W19, W4 and W20.
-2. W1 approvals. Adjusting and scrapping, receipts without an order (W7), returnable goods (W9) and a concession (W11) lean on it.
-3. W6 scanning without a connection.
-4. W11, then W12, after W19.
-5. W5 and W10, tasks and rack rules, then W7.
-6. W2 and W3, one amendment of ADR-0031.
-7. W8, W13 and W16. Then the rest.
+1. W1 approvals. Adjusting and scrapping, receipts without an order (W7), returnable goods (W9) and a concession (W11) lean on it.
+2. W6 scanning without a connection.
+3. W11, then W12, after the sampling tasks (QS1 to QS43).
+4. W5 and W10, tasks and rack rules, then W7.
+5. W2 and W3, one amendment of ADR-0031.
+6. W8, W13 and W16. Then the rest.
 
 ## 8. For the owner
 
-Yes or no on each. No answer keeps the part waiting and stops nothing else. The three texts of PR 1733 have their own questions there.
+Yes or no on each. No answer keeps the part waiting and stops nothing else.
 
 1. **Supplier portal, second part** (W2, W3): may the amendment of ADR-0031 be written for accepting and rejecting orders, revisions, claims, vehicle loading, text messages and PDF?
-2. **Prices** (W22): may a supplier see the prices of its own orders?
+2. **Prices** (W22): decided yes on 26 Dec 2026. A supplier sees the prices of its own order lines, read-only (amendment of ADR-0031, 26 Dec 2026). The tasks are SP1 to SP3.
 3. **RFID** (W15): is it wanted, and with which reader and tags?
 4. **Shipment tracking** (W14): which carrier or tracking service?
 5. **The other ADR texts** (W1, W5 to W13, W16): may they be written as Proposed, in the order of section 7?

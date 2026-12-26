@@ -16,8 +16,9 @@ export default function SupplierHomePage() {
     <SupplierHomeScreen
       api={portal.api}
       branchName={menu.activeBranchId ? branchName(menu, menu.activeBranchId) : ''}
-      branchNames={Object.fromEntries(menu.branches.map((id) => [id, branchName(menu, id)]))}
+      branchNames={portal.branchNames}
       onNewPackingList={() => void navigate(supplierPortalPaths.packingList)}
+      onOpenOrder={(id) => void navigate(supplierPortalPaths.order(id))}
       onOpenGatePass={(id) => void navigate(supplierPortalPaths.gatePass(id))}
     />
   );

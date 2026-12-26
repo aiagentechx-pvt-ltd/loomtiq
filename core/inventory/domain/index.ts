@@ -36,6 +36,7 @@ export {
   type MovementType,
 } from './movement-type';
 export { moduleName, postgresSchema } from './name';
+export { holdReasonsPackSchema, type HoldReasonsPack } from './hold-reasons-pack';
 export {
   placeZonesPackSchema,
   zoneTakesStatuses,
@@ -52,6 +53,7 @@ export {
 } from './suggest-place';
 export { permissions, outboxEventSave, receiptSave, stockCountApprove } from './permissions';
 export { stockCountPackSchema, type StockCountPack } from './stock-count-pack';
+export { stockHealthPackSchema, type StockHealthPack } from './stock-health-pack';
 export {
   countablePlaceTypes,
   expandCountScope,

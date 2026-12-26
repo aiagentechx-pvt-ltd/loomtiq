@@ -6,13 +6,13 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 
 - **Tag:** Phase 1. **Covers:** INS-Standards "Ac / Re"; P11; ADR-0026 decision 5.
 - **Module:** `core/quality`
-- **Goal:** A lot passes or fails by how many defects of each class it has (`acceptance_count`).
+- **Goal:** A lot passes or fails by how many defects of each class it has (`acceptance_count`). The parameters name each class as `classes: { <classCode>: { accept, reject } }`, whole numbers.
 - **Contract:** None: it fills the contract in `domain/scoring/method.ts`.
 - **Generator:** none
 - **Files:** `domain/scoring/acceptance-count-method.ts` (new), `domain/scoring/acceptance-count-params.ts` (new), `domain/scoring/registry.ts`, `domain/index.ts`, tests
 - **Copy this:** `domain/scoring/characteristic-limits-method.ts` and its parameters file
 - **After:** nothing in this plan
-- **Out of scope:** Choosing numbers from the lot size, and pack standards that use the method: both need sampling (W19). The class codes come from the standard's parameters. Core and its fixtures name none. A capture screen for the method: until one is entered in the web's `capture-screens.ts`, such an inspection says that it has none.
+- **Out of scope:** Choosing numbers from the lot size: for a standard whose plan is `acceptance_table`, `accept` and `reject` may be left out of the pack parameters, and QS12 fills them at Start from the table row. AC4 and AC5 apply after the row is filled. Pack standards that use the method are not in this task. The class codes come from the standard's parameters. Core and its fixtures name none. A capture screen for the method: until one is entered in the web's `capture-screens.ts`, such an inspection says that it has none.
 - **Size:** about 260 lines
 - **Review:** Usual review.
 
@@ -34,7 +34,8 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Files:** `src/quality-request.ts`, `src/quality-result.ts`, `src/quality-worklist-summary.ts` (new), `src/index.ts`, `tests/`
 - **Copy this:** How `unitCount` was added to `worklistRowSchema`
 - **After:** nothing in this plan
-- **Out of scope:** Samples, more units, defect photos (W19).
+- **Order against other work:** `quality-request.ts` and `quality-result.ts` are also changed by QS1 and QS3: one at a time, keep both additions.
+- **Out of scope:** Samples, more units, defect photos (QS1, QS3).
 - **Size:** about 170 lines
 - **Review:** Usual review.
 
@@ -55,7 +56,7 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Files:** `infra/schema.ts` and a new migration (one nullable column), `infra/request-repository.ts`, `application/assign-request.ts` (new), `infra/worklist-queries.ts`, `domain/permissions.ts`, `api/quality.controller.ts`, `README.md`
 - **Copy this:** `application/create-request.ts`
 - **After:** QA2
-- **Order against other work:** Quality migration turn: the first of this plan, before MG16 and MG18.
+- **Order against other work:** Quality migration turn: after QS8 (0016 and 0017); it takes 0018, before MG16 and MG18.
 - **Out of scope:** Messages, shifts.
 - **Size:** about 330 lines
 - **Review:** Usual review.
@@ -120,7 +121,8 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Files:** `ui/standards-screen.tsx` (new), `ui/quality-inspection-api.ts` and `ui/http-inspection-api.ts` (the setup read is there), `ui/memory-inspection-api.ts`, stories, catalogue keys `quality.standards.*`
 - **Copy this:** `products/loomtiq/modules/fabric-inspection/ui/point-limits-screen.tsx` for the layout
 - **After:** nothing in this plan
-- **Out of scope:** Sampling (W19). Editing (W12).
+- **Order against other work:** QS40 changes `ui/standards-screen.tsx`, the file this task makes: build this task first.
+- **Out of scope:** Sampling (QS40, QS41). Editing (W12).
 - **Size:** about 300 lines
 - **Review:** Usual review.
 
@@ -128,7 +130,7 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 | --- | --------------------------------------------------------------- | ------------------------ | -------------------------------------------------------------------------- | ------------------------------ |
 | AC1 | Two standards                                                   | The screen shows         | Each has its version, its tests with units and its scoring method in words | TC1 lists the standards        |
 | AC2 | Limits that the tenant set, for a method that has a limits page | The standard is selected | Those limits show, with a link to change them                              | TC2 shows the limits in force  |
-| AC3 | Sampling, "New standard", "Save draft" and "Publish"            | The screen shows         | Each is turned off with its reason                                         | TC3 says what is not there yet |
+| AC3 | "New standard", "Save draft" and "Publish"                        | The screen shows         | Each is turned off with its reason                                         | TC3 says what is not there yet |
 
 ## QA10: Web page for the standards
 
@@ -141,7 +143,7 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Copy this:** `src/modules/quality/point-limits-page.tsx`
 - **After:** QA9
 - **Order against other work:** `quality-routes.ts` is also changed by #1474.
-- **Out of scope:** Sampling (W19) and editing (W12).
+- **Out of scope:** Sampling (QS43 adds the sampling props to this page) and editing (W12).
 - **Size:** about 80 lines
 - **Review:** Usual review.
 
