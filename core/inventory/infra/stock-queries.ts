@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, ilike, inArray, isNotNull, not, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNotNull, not, or, sql, type SQL } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
 import { physicalLocationTypes } from '../domain/location-type';
 import { unclassifiedStateKey, type StockStateRule } from '../domain/stock-state';
@@ -14,6 +14,7 @@ import {
   movementLine,
   stockKey,
 } from './schema';
+import { matchesSearch } from './stock-search-condition';
 
 const physicalTypes = [...physicalLocationTypes];
 
@@ -98,7 +99,7 @@ function stockStateCondition(rules: readonly StockStateRule[], stateKey: string)
   return or(...firstMatches, ...noRuleMatches) ?? sql`false`;
 }
 
-function stockFilter(filter: StockListFilter): SQL | undefined {
+function stockFilter(tx: AppDatabase, filter: StockListFilter): SQL | undefined {
   const search = filter.search?.trim();
   return and(
     inArray(location.locationType, physicalTypes),
@@ -109,7 +110,7 @@ function stockFilter(filter: StockListFilter): SQL | undefined {
     filter.status ? eq(stockKey.status, filter.status) : undefined,
     filter.afterId ? gt(stockKey.id, filter.afterId) : undefined,
     filter.state ? stockStateCondition(filter.state.rules, filter.state.stateKey) : undefined,
-    search ? or(ilike(itemCopy.code, `%${search}%`), ilike(itemCopy.name, `%${search}%`)) : undefined,
+    search ? matchesSearch(tx, search) : undefined,
   );
 }
 
@@ -134,7 +135,7 @@ async function listPhysicalStockKeys(
       itemCopy,
       and(eq(itemCopy.tenantId, stockKey.tenantId), eq(itemCopy.id, stockKey.itemId)),
     )
-    .where(stockFilter(filter))
+    .where(stockFilter(tx, filter))
     .groupBy(stockKey.id)
     .having(onHandAboveZero())
     .orderBy(asc(stockKey.id))

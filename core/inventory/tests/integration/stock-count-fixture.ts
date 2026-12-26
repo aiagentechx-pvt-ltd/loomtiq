@@ -19,6 +19,7 @@ import {
   receiveStockAt,
   runCommand,
   seedItem,
+  seedLocation,
 } from './inventory-fixtures';
 
 export const STOCK_COUNT_BUSINESS_DATE = '2026-12-14';
@@ -331,4 +332,46 @@ export async function recordAllLines(input: {
       ),
     );
   }
+}
+
+interface OneLineCountInput {
+  readonly state?: StockCountFixtureState;
+  readonly postedOn?: string;
+  readonly counted?: string;
+  readonly onBranch?: 0 | 1;
+}
+
+/** Stores a count of one line whose record says 5. */
+export async function seedOneLineCount(
+  database: TestDatabase,
+  { state = 'posted', postedOn, counted = '5', onBranch = 0 }: OneLineCountInput = {},
+): Promise<void> {
+  const locationId = await seedLocation('storage', onBranch);
+  const itemId = await seedItem({ unit: 'NAR' });
+  const received = await receiveStockAt(itemId, locationId, { ...qty('5', 'NAR'), onBranch });
+  const { id } = await insertStockCount(database, {
+    locationIds: [locationId],
+    state,
+    onBranch,
+    postedOn,
+  });
+  const user = clerk();
+  await asUser(database, user, (tx) =>
+    tx.insert(stockCountLine).values({
+      tenantId: user.tenantId,
+      branchId: branchId(onBranch),
+      createdBy: user.id,
+      updatedBy: user.id,
+      stockCountId: id,
+      lineNo: 1,
+      stockKeyId: received.data.lines[0]?.toStockKeyId ?? '',
+      expectedBase: '5',
+      countedValue: counted,
+      countedUnit: 'NAR',
+      countedBase: counted,
+      countedById: user.id,
+      countedByName: 'Sample Counter',
+      countedAt: openedAt,
+    }),
+  );
 }
