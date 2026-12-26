@@ -52,6 +52,7 @@ export {
 } from './suggest-place';
 export { permissions, outboxEventSave, receiptSave, stockCountApprove } from './permissions';
 export { stockCountPackSchema, type StockCountPack } from './stock-count-pack';
+export { stockHealthPackSchema, type StockHealthPack } from './stock-health-pack';
 export {
   countablePlaceTypes,
   expandCountScope,
