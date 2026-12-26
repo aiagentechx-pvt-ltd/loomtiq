@@ -53,6 +53,7 @@ import {
   type ReceiveLinesToPost,
   type ReceivedUnitToPost,
 } from './received-unit-posting';
+import { recordPart } from './part-record';
 import { recordWaitingCharge } from './waiting-charge-record';
 
 const GOODS_RECEIPT_NUMBER = 'goods_receipt';
@@ -395,6 +396,7 @@ export function confirmGoodsReceiptCommand(
       const confirmation = { number, movementId, confirmedOn: options.businessDate };
       await storeConfirmation(tx, { receipt, confirmation, stamp });
       const chargeAudit = await recordWaitingCharge(options, tx, { receipt, stamp });
+      const progressAudit = await recordPart(tx, receipt, stamp);
       return {
         result: {
           commandId: input.commandId,
@@ -404,7 +406,7 @@ export function confirmGoodsReceiptCommand(
           movementId,
           shortLifeWarnings,
         },
-        auditedRows: [confirmedAudit(receipt, confirmation), ...chargeAudit],
+        auditedRows: [confirmedAudit(receipt, confirmation), ...chargeAudit, ...progressAudit],
       };
     },
   };

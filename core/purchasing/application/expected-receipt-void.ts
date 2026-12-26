@@ -40,9 +40,6 @@ export function voidExpectedReceiptCommand(
       if (receipt.status === VOIDED) {
         refuseWith(purchasingCommandErrors.expectedReceiptVoided, 'expectedReceiptId');
       }
-      if (!VOIDABLE_STATUSES.some((status) => status === receipt.status)) {
-        throw invalid('expectedReceiptId', `The expected receipt is already ${receipt.status}.`);
-      }
       const [receiving] = await findLiveReceiptsOf(tx, [receipt.id]);
       if (receiving) {
         refuseWith(
@@ -50,6 +47,9 @@ export function voidExpectedReceiptCommand(
           'expectedReceiptId',
           `goods receipt ${receiving.number ?? receiving.id} names it`,
         );
+      }
+      if (!VOIDABLE_STATUSES.some((status) => status === receipt.status)) {
+        throw invalid('expectedReceiptId', `The expected receipt is already ${receipt.status}.`);
       }
       if (receipt.version !== input.expectedVersion) {
         throw versionConflict(receipt);
