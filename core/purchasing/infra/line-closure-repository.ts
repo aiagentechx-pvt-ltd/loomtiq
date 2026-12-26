@@ -4,7 +4,7 @@ import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { stampInsert, type WriteStamp } from '@loomtiq/write';
 import { expectedReceiptLineClosure } from './line-progress-schema';
 
-export interface ClosedLine {
+interface ClosedLine {
   expectedReceiptLineId: string;
   quantityValue: string;
   unit: string;
