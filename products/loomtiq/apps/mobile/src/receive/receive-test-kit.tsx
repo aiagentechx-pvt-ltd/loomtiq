@@ -35,6 +35,8 @@ const LOCATION_ID = '0190a3c4-0000-7000-8000-0000000b0006';
 export const UNLOADING_PATH = `/v1/purchasing/goods-receipts/${RECEIPT_ID}/unloading`;
 export const PACKAGES_PATH = `/v1/purchasing/goods-receipts/${RECEIPT_ID}/packages`;
 const RECEIPT_PATH = `/v1/purchasing/goods-receipts/${RECEIPT_ID}`;
+export const FLAG_PATH = `/v1/purchasing/goods-receipts/${RECEIPT_ID}/package-issues`;
+const ISSUE_REASONS_PATH = '/v1/purchasing/package-issue-reasons';
 const TYPES_PATH = '/v1/purchasing/package-types';
 export const UNITS_PATH = `/v1/purchasing/goods-receipts/${RECEIPT_ID}/received-units`;
 export const CLOSE_PATH = `/v1/purchasing/goods-receipts/${RECEIPT_ID}/pallets/close`;
@@ -91,7 +93,11 @@ function unitsOf(typeKey: string, count: number): GoodsReceiptDetail['lines'][nu
 }
 
 /** A receipt of one line holding `unitsReceived` units of type `roll`, and `cartons` of type `carton`. */
-function receiptOf(unloading: Unloading, unitsReceived = 74, cartons = 0): GoodsReceiptDetail {
+export function receiptOf(
+  unloading: Unloading,
+  unitsReceived = 74,
+  cartons = 0,
+): GoodsReceiptDetail {
   return {
     id: RECEIPT_ID,
     number: null,
@@ -167,6 +173,14 @@ export function packagesOf(declared = 120): ReceivedPackages {
 /** A pack that does not say what its types may hold: recording is off. */
 const packageTypes = { rows: [{ typeKey: 'roll', label: 'Rolls', attributes: [] }] };
 
+/** The pack's reasons for flagging a package. */
+export const issueReasons = {
+  rows: [
+    { code: 'wet', label: 'Wet package' },
+    { code: 'torn', label: 'Torn wrapping' },
+  ],
+};
+
 /** A pack whose pallet may hold rolls and cartons, and whose roll and carton hold nothing. */
 export const palletTypes = {
   rows: [
@@ -225,6 +239,7 @@ export interface Server {
   posts?: Answer[];
   packages?: Answer;
   types?: Answer;
+  issueReasons?: Answer;
   /** The received units and pallets, one entry per read; the last one repeats. */
   units?: Answer[];
   /** The working context, one entry per read; the last one repeats. */
@@ -243,6 +258,7 @@ export function serverAnswers({
   posts = [],
   packages = () => reply(packagesOf()),
   types = () => reply(packageTypes),
+  issueReasons: reasonsAnswer = () => reply(issueReasons),
   units = [unitsReply([], [])],
   context = [() => reply(workingContext)],
 }: Server): Call[] {
@@ -262,6 +278,7 @@ export function serverAnswers({
     }
     if (url.pathname === PACKAGES_PATH) return packages();
     if (url.pathname === TYPES_PATH) return types();
+    if (url.pathname === ISSUE_REASONS_PATH) return reasonsAnswer();
     if (url.pathname === CONTEXT_PATH) {
       contextReads += 1;
       return lastOr(context, contextReads - 1)?.() ?? reply({});

@@ -191,6 +191,16 @@ pnpm exec nx test platform-i18n
 | bn, hi, ta, si                           | `floor.receive.pauseReason.typed`                    |
 | bn, hi, ta, si                           | `floor.receive.pauseReason.send`                     |
 | bn, hi, ta, si                           | `floor.receive.pauseReason.empty`                    |
+| bn, hi, ta, si                           | `floor.receive.flag.about`                           |
+| bn, hi, ta, si                           | `floor.receive.flag.why`                             |
+| bn, hi, ta, si                           | `floor.receive.flag.keep`                            |
+| bn, hi, ta, si                           | `floor.receive.flag.sendAgain`                       |
+| bn, hi, ta, si                           | `floor.receive.flag.forbidden`                       |
+| bn, hi, ta, si                           | `floor.receive.flag.off.noReasons`                   |
+| bn, hi, ta, si                           | `floor.receive.flag.off.noPackage`                   |
+| bn, hi, ta, si                           | `floor.receive.flag.off.reasonsLoading`              |
+| bn, hi, ta, si                           | `floor.receive.flag.off.reasonsFailed`               |
+| bn, hi, ta, si                           | `floor.receive.flag.off.unanswered`                  |
 | bn, hi, ta, si                           | `floor.textField.count`                              |
 | bn, hi, ta, si                           | `floor.device.enrol`                                 |
 | bn, hi, ta, si                           | `floor.device.enrolHint`                             |
