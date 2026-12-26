@@ -2,6 +2,7 @@ import {
   inviteSupplierUserResultSchema,
   inviteSupplierUserSchema,
   supplierCommitPackingListSchema,
+  supplierPortalOrderDetailSchema,
   supplierPackingListImportSchema,
   supplierPortalHomeSchema,
 } from '../src/supplier-portal';
@@ -134,5 +135,62 @@ describe('supplier portal contract', () => {
       ],
     };
     expect(supplierPortalHomeSchema.safeParse(bad).success).toBe(false);
+  });
+});
+
+describe('one order on the supplier portal', () => {
+  const metres = (value: string) => ({ value, unit: 'MTR' });
+  const line = {
+    lineId: receiptId,
+    lineNumber: 1,
+    item: { id: passId, code: 'FAB-0001', name: 'Fabric A' },
+    variant: null,
+    orderedQuantity: metres('120'),
+    receivedQuantity: metres('45.5'),
+    openQuantity: metres('74.5'),
+    expectedDate: '2026-12-28',
+    status: 'open',
+  };
+  const secondLine = {
+    ...line,
+    lineId: roleId,
+    lineNumber: 2,
+    receivedQuantity: metres('0'),
+    openQuantity: metres('120'),
+    expectedDate: null,
+  };
+  const order = {
+    purchaseOrder: { id: orderId, number: 'PO-00001' },
+    branchId: branchA,
+    orderDate: '2026-12-01',
+    lines: [line, secondLine],
+  };
+
+  it('#1814 TC1 describes the lines', () => {
+    expect(supplierPortalOrderDetailSchema.parse(order)).toEqual(order);
+  });
+
+  it('#1814 TC1 refuses a line without its open quantity', () => {
+    const { openQuantity: _openQuantity, ...withoutOpen } = line;
+
+    expect(
+      supplierPortalOrderDetailSchema.safeParse({ ...order, lines: [withoutOpen] }).success,
+    ).toBe(false);
+  });
+
+  it('#1814 TC2 carries no price', () => {
+    const priced = {
+      ...order,
+      currency: 'USD',
+      lines: [
+        {
+          ...line,
+          unitPrice: { amount: '4.20', currency: 'USD', unit: 'MTR' },
+          note: 'Agreed below list price',
+        },
+      ],
+    };
+
+    expect(supplierPortalOrderDetailSchema.parse(priced)).toEqual({ ...order, lines: [line] });
   });
 });

@@ -1,4 +1,4 @@
-import { packageWeightPackSchema, purchasingPackTopics } from '../domain/package-weight-pack';
+import { packageWeightPackSchema, purchasingPackTopics } from '../domain';
 
 const validPack = {
   grossWeightTolerance: { overPercent: '2', underPercent: '2.5' },

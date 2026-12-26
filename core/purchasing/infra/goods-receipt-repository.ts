@@ -56,6 +56,8 @@ export interface NewGoodsReceipt {
   businessDate: string;
   deliveryNoteRef: string | null;
   vehicleRef: string | null;
+  /** Undefined when the save says nothing about the note: a stored one stays. */
+  note: string | null | undefined;
   saverName: string;
   saverId: string;
 }
@@ -129,6 +131,7 @@ export async function insertGoodsReceipt(
     expectedReceiptId: receipt.expectedReceiptId,
     deliveryNoteRef: receipt.deliveryNoteRef,
     vehicleRef: receipt.vehicleRef,
+    note: receipt.note,
     startedAt: input.stamp.at,
     createdByName: receipt.saverName,
     lastSavedByName: receipt.saverName,
@@ -156,6 +159,7 @@ export async function replaceGoodsReceiptDraft(
       businessDate: header.businessDate,
       deliveryNoteRef: header.deliveryNoteRef,
       vehicleRef: header.vehicleRef,
+      note: header.note,
       lastSavedByName: header.saverName,
       lastSavedBy: header.saverId,
       ...stampUpdate({ ...input.stamp, version: current.version + 1 }),

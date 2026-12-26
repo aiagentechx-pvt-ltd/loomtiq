@@ -24,13 +24,14 @@ import {
 import { en } from '@loomtiq/i18n';
 import { readItemsByCodes, readPartiesByCodes } from '@loomtiq/master-data';
 import { companyIdOfBranch } from '@loomtiq/org';
+import { readPackageIssueReasons } from '@loomtiq/purchasing';
 import { createInspectionRequestCommand, readReceiptReleases } from '@loomtiq/quality';
 import { readUnitsByCodes } from '@loomtiq/reference';
 import { ShippingRefusal } from '@loomtiq/shipping';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { apparelEditionAt } from './edited-pack-support';
+import { apparelEditionAt, editedApparelPack } from './edited-pack-support';
 import { DEFAULT_EDITION } from './edition';
 import {
   loadAllocationPolicy,
@@ -483,6 +484,53 @@ describe('CNT-T13 stock count rules', () => {
   });
 });
 
+describe('#1763 hold reasons', () => {
+  const noOneResolves = { resolve: () => Promise.reject(new Error('not used')) };
+
+  it('#1763 TC1 gives inventory the reasons of the apparel pack with their English words', () => {
+    const { inventory } = buildModulePorts({ db: {} as never, resolver: noOneResolves });
+    const codes = inventory.holdReasons?.().reasons.map((reason) => reason.code);
+
+    expect(codes).toContain('damage_suspected');
+    expect(Object.keys(inventory.holdReasonLabels?.() ?? {})).toEqual(codes);
+    expect(inventory.holdReasonLabels?.()).toMatchObject({ damage_suspected: 'Damage suspected' });
+  });
+
+  it('#1763 TC2 starts without the topic, and gives inventory no reasons', () => {
+    const packRoot = editedApparelPack([]);
+    try {
+      rmSync(join(packRoot, 'inventory', 'hold-reasons.json'));
+      const { inventory } = buildModulePorts({
+        db: {} as never,
+        resolver: noOneResolves,
+        edition: apparelEditionAt(packRoot),
+      });
+
+      expect(inventory.holdReasons).toBeUndefined();
+      expect(inventory.holdReasonLabels).toBeUndefined();
+    } finally {
+      rmSync(packRoot, { recursive: true, force: true });
+    }
+  });
+
+  it('#1763 a reason with no words stops the start, naming the key', () => {
+    const packRoot = editedApparelPack([
+      { file: 'i18n/en.json', was: 'holdReason.recount', now: 'holdReason.other' },
+    ]);
+    try {
+      expect(() =>
+        buildModulePorts({
+          db: {} as never,
+          resolver: noOneResolves,
+          edition: apparelEditionAt(packRoot),
+        }),
+      ).toThrow('pack.apparel.holdReason.recount');
+    } finally {
+      rmSync(packRoot, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('#931 place zones', () => {
   const noOneResolves = { resolve: () => Promise.reject(new Error('not used')) };
 
@@ -878,5 +926,49 @@ describe('FGD-T14 shipping ports', () => {
         .catch((error: unknown) => error);
       expect(failure).toBe(thrown);
     }
+  });
+});
+
+describe('#1754 package issue reasons', () => {
+  let packRoot: string;
+
+  beforeEach(() => {
+    packRoot = mkdtempSync(join(tmpdir(), 'package-issue-pack-'));
+    cpSync(DEFAULT_EDITION.industry.root, packRoot, { recursive: true });
+  });
+
+  afterEach(() => {
+    rmSync(packRoot, { recursive: true, force: true });
+  });
+
+  function reasonsOf(edition = DEFAULT_EDITION) {
+    const resolver = { resolve: () => Promise.reject(new Error('not used')) };
+    const ports = buildModulePorts({ db: {} as never, resolver, edition });
+    return readPackageIssueReasons(ports.purchasing).rows;
+  }
+
+  it('#1754 TC1 serves the reasons of the edition', () => {
+    expect(reasonsOf()).toEqual([
+      { code: 'damaged', label: 'Damaged' },
+      { code: 'wet', label: 'Wet' },
+      { code: 'unlabelled', label: 'No label' },
+      { code: 'open', label: 'Open or torn' },
+    ]);
+  });
+
+  it('#1754 TC2 starts without the topic and then offers no reasons', () => {
+    rmSync(join(packRoot, 'purchasing', 'package-issue-reasons.json'));
+
+    expect(reasonsOf(apparelEditionAt(packRoot))).toEqual([]);
+  });
+
+  it('stops the start at a reason with no English text, naming the key', () => {
+    const messageKey = 'pack.apparel.packageIssueReason.reason_a';
+    writeFileSync(
+      join(packRoot, 'purchasing', 'package-issue-reasons.json'),
+      JSON.stringify({ reasons: [{ code: 'reason_a', messageKey }] }),
+    );
+
+    expect(() => reasonsOf(apparelEditionAt(packRoot))).toThrow(messageKey);
   });
 });
