@@ -45,6 +45,8 @@ export function createGateSample(): {
     gateOutAt: null,
     recordedBy: gateSamplePeople.guard,
     expectedReceipts: [{ id: choice.expectedReceiptId, number: choice.expectedReceiptNumber }],
+    stop: null,
+    dockDoor: null,
   };
   const waitingStatus: WaitingStatus = {
     expectedReceiptId: choice.expectedReceiptId,
@@ -57,6 +59,7 @@ export function createGateSample(): {
     waitingSeconds: 3600,
     chargeableMinutes: 30,
     amount: bdt('300.00'),
+    heldStop: null,
   };
   return { visit, waitingStatus, choice };
 }

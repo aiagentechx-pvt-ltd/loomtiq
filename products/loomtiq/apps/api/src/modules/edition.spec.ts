@@ -151,6 +151,36 @@ describe('the edition setting', () => {
     ]);
   });
 
+  const stopReason = { code: 'reason_a', messageKey: 'pack.sample.reason_a' };
+
+  it('#1996 TC1 accepts the stop reasons of a pack', () => {
+    writeTopic('industry', 'industry_a', {
+      topic: 'gate/stop-reasons.json',
+      text: JSON.stringify({ reasons: [stopReason] }),
+    });
+    expect(problemsOf('industry_a')).toEqual([]);
+  });
+
+  it('#1996 TC2 refuses a stop reason listed twice, naming the file', () => {
+    const path = writeTopic('industry', 'industry_a', {
+      topic: 'gate/stop-reasons.json',
+      text: JSON.stringify({ reasons: [stopReason, stopReason] }),
+    });
+    expect(problemsOf('industry_a')).toEqual([
+      `template "industry_a": ${path}: reasons.1: Reason "reason_a" is listed more than once.`,
+    ]);
+  });
+
+  it('#1996 TC3 refuses a gate file that is no topic of gate', () => {
+    const path = writeTopic('industry', 'industry_a', {
+      topic: 'gate/unknown-topic.json',
+      text: '{}',
+    });
+    expect(problemsOf('industry_a')).toEqual([
+      `template "industry_a": ${path}: module "gate" has no topic "unknown-topic"`,
+    ]);
+  });
+
   it('#1443 TC2 refuses a topic file without the .json ending, which no loader would read', () => {
     const path = writeTopic('industry', 'industry_a', {
       ...stockCount,
@@ -182,8 +212,8 @@ describe('the edition setting', () => {
     );
   });
 
-  it('#1443 TC6 accepts the apparel pack', () => {
-    expect(resolveEdition('apparel', PACKS_ROOT).problems).toEqual([]);
+  it.each(['apparel', 'paints'])('#1443 TC6 #1996 TC4 accepts the %s pack', (pack) => {
+    expect(resolveEdition(pack, PACKS_ROOT).problems).toEqual([]);
   });
 
   it('#1442 TC4 lists the three faults of a setting on three lines', () => {
