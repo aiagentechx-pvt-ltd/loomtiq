@@ -60,7 +60,7 @@ export function useFlagControl(input: FlagControlInput) {
       close();
       flagging.flag(packageToFlag, reasonCode);
     },
-    told: flagging.told,
+    flagNotice: flagging.flagNotice,
     sendAgain: flagging.sending ? undefined : flagging.sendAgain,
     sendAgainOffKey: connection === 'offline' ? ('floor.off.needsNetwork' as const) : undefined,
   };
@@ -70,17 +70,17 @@ export type FlagControl = ReturnType<typeof useFlagControl>;
 
 /** What the last flag was told, naming its package, and the way to send it again. */
 function FlagAnswer({ control }: { control: FlagControl }) {
-  const { told, sendAgain, sendAgainOffKey } = control;
+  const { flagNotice, sendAgain, sendAgainOffKey } = control;
   return (
     <>
-      {told !== undefined && (
+      {flagNotice !== undefined && (
         <>
           <MessageText
             messageKey="floor.receive.flag.about"
-            values={{ code: told.packageCode }}
+            values={{ code: flagNotice.packageCode }}
             variant="support"
           />
-          <NoticeCard notice={told.notice} />
+          <NoticeCard notice={flagNotice.notice} />
         </>
       )}
       {sendAgain !== undefined && (

@@ -172,7 +172,7 @@ function useDeliveryScans({ delivery, readRound, unansweredScans, frame, onJudge
   });
 }
 
-interface FlagInput {
+interface DeliveryFlagInput {
   delivery: Ready;
   frame: Frame;
   unanswered: UnansweredFlags;
@@ -184,7 +184,7 @@ interface FlagInput {
  * Flagging the package that the last scan found. Even a refused scan may mean that another package
  * is in hand, so the reasons close with every scan.
  */
-function useDeliveryFlag({ delivery, frame, unanswered, scans, onJudged }: FlagInput) {
+function useDeliveryFlag({ delivery, frame, unanswered, scans, onJudged }: DeliveryFlagInput) {
   const { receipt, freshness, issueReasons } = delivery;
   const control = useFlagControl({
     receiptStatus: receipt.status,

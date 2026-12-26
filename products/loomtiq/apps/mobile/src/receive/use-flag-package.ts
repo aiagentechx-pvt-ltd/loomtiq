@@ -67,7 +67,9 @@ export function useFlagPackage({ goodsReceiptId, unanswered, onJudged }: FlagInp
   const sendingNow = useRef(false);
   const here = useRef(true);
   const [sending, setSending] = useState(false);
-  const [told, setTold] = useState(() => noticeOfUnanswered(unanswered.get(goodsReceiptId)));
+  const [flagNotice, setFlagNotice] = useState(() =>
+    noticeOfUnanswered(unanswered.get(goodsReceiptId)),
+  );
   useEffect(
     () => () => {
       here.current = false;
@@ -75,7 +77,11 @@ export function useFlagPackage({ goodsReceiptId, unanswered, onJudged }: FlagInp
     [],
   );
 
-  /** A judged flag is let go, and one with no known outcome is kept for the retry. */
+  /**
+   * A judged flag is let go, and one with no known outcome is kept for the retry. `notJudged` (401,
+   * 403) changes nothing: a first flag was never kept, and a repeated one stays kept, because its
+   * earlier send may have been saved.
+   */
   const judgeFailure = (error: unknown, sent: SentFlag): Notice => {
     const { notice, outcome } = sendFailureWith(error, FLAG_WORDS);
     if (outcome === 'unknown') unanswered.set(goodsReceiptId, sent);
@@ -90,7 +96,7 @@ export function useFlagPackage({ goodsReceiptId, unanswered, onJudged }: FlagInp
     if (sendingNow.current) return;
     sendingNow.current = true;
     setSending(true);
-    setTold(undefined);
+    setFlagNotice(undefined);
     try {
       await api.send(
         packageIssuePaths.flag.replace('{goodsReceiptId}', goodsReceiptId),
@@ -101,7 +107,7 @@ export function useFlagPackage({ goodsReceiptId, unanswered, onJudged }: FlagInp
       onJudged('applied');
     } catch (error) {
       const notice = judgeFailure(error, sent);
-      if (here.current) setTold({ packageCode: sent.packageCode, notice });
+      if (here.current) setFlagNotice({ packageCode: sent.packageCode, notice });
     } finally {
       sendingNow.current = false;
       if (here.current) setSending(false);
@@ -111,7 +117,7 @@ export function useFlagPackage({ goodsReceiptId, unanswered, onJudged }: FlagInp
   const pending = unanswered.get(goodsReceiptId);
   return {
     sending,
-    told,
+    flagNotice,
     flag: ({ packageId, packageCode }: PackageToFlag, reasonCode: string) => {
       const command = flagPackageIssueSchema.parse({
         commandId: newUuidV7(),

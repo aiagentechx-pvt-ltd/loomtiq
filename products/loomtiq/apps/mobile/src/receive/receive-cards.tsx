@@ -110,9 +110,11 @@ export function NotOnDeliveryCard({ code }: { code: string }) {
 /** The packages flagged on this delivery with the reason of each, the newest first. */
 export function FlaggedPackagesCard({ issues }: { issues: GoodsReceiptDetail['packageIssues'] }) {
   if (issues.length === 0) return null;
+  // The contract lists the issues oldest first.
+  const newestFirst = [...issues].reverse();
   return (
     <FieldCard tone="warning">
-      {[...issues].reverse().map(({ issueId, packageCode, reason }) => (
+      {newestFirst.map(({ issueId, packageCode, reason }) => (
         <SplitRow
           key={issueId}
           left={

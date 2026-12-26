@@ -15,6 +15,7 @@ import {
 } from '../testing/field-app-frame';
 import {
   FLAG_PATH,
+  OTHER_RECEIPT_ID,
   RECEIPT_ID,
   issueReasons,
   packagesOf,
@@ -159,7 +160,7 @@ describe('#1779 flag a package', () => {
     expect(new Set(flagBodies(calls).map((body) => body['commandId'])).size).toBe(1);
   });
 
-  it('#1779 TC2 two presses on a reason send one flag, and the next flag waits for its answer', async () => {
+  it('#1779 TC2 two presses on a reason send one flag', async () => {
     const post = held();
     const { calls } = await renderWithPackage({ posts: [post.answer] });
     await press('floor.receive.flagIssue');
@@ -170,11 +171,34 @@ describe('#1779 flag a package', () => {
       await Promise.resolve();
     });
     expect(flagBodies(calls)).toHaveLength(1);
+    await act(async () => {
+      post.release(flagged());
+      await Promise.resolve();
+    });
+  });
+
+  it('#1779 TC2 the next flag waits for the answer to the last one', async () => {
+    const post = held();
+    await renderWithPackage({ posts: [post.answer] });
+    await flagAsWet();
     expect(offReason()).toBe(translate('floor.receive.off.sending'));
     await act(async () => {
       post.release(flagged());
       await Promise.resolve();
     });
+  });
+
+  it('#1779 TC2 a flag with no answer outlives a look at another delivery', async () => {
+    const { calls, showReceipt } = await renderWithPackage({ posts: [networkFailure, flagged] });
+    await flagAsWet();
+    await screen.findByText(translate('floor.receive.flag.about', { code: 'R-0001' }));
+    await showReceipt(OTHER_RECEIPT_ID);
+    await showReceipt(RECEIPT_ID);
+    await screen.findByText(translate('floor.receive.flag.about', { code: 'R-0001' }));
+    await press('floor.receive.flag.sendAgain');
+    await waitFor(() => expect(flagBodies(calls)).toHaveLength(2));
+    const [first, second] = flagBodies(calls);
+    expect(second).toEqual(first);
   });
 
   it('#1779 TC3 needs reasons', async () => {
@@ -226,6 +250,16 @@ describe('#1779 flag a package', () => {
     await waitFor(() =>
       expect(stateOf('floor.receive.flagIssue')).toMatchObject({ disabled: false }),
     );
+  });
+
+  it('#1779 a delivery that is no longer a draft takes no flag', async () => {
+    serverAnswers({
+      receipts: [() => reply({ ...receiptOf(runningUnloading), status: 'confirmed' })],
+    });
+    await renderReceive();
+    await screen.findByText('74 / 120');
+    await scanCode('R-0001');
+    await waitFor(() => expect(offReason()).toBe(translate('floor.receive.off.notDraft')));
   });
 
   it('#1779 any scan closes the reasons, so a reason never goes to another package', async () => {
