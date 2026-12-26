@@ -204,13 +204,22 @@ export async function lineOf(plant: Plant, orderId: string, itemCode: string) {
   return { ...line, lineId: line.lineId };
 }
 
+interface MaterialToTake {
+  readonly orderId: string;
+  readonly itemCode: string;
+  readonly kilos: string;
+  /** Any lot when left out. */
+  readonly lotCode?: string;
+}
+
 /** What a dispensing of kilograms sends: the first stock of the material that holds that much. */
 export async function dispenseBody(
   plant: Plant,
-  { orderId, itemCode, kilos }: { orderId: string; itemCode: string; kilos: string },
+  { orderId, itemCode, kilos, lotCode }: MaterialToTake,
 ) {
   const stock = (await readStock(plant, itemCode)).find(
-    ({ onHand }) => compareDecimal(onHand.value, kilos) >= 0,
+    ({ onHand, lot }) =>
+      compareDecimal(onHand.value, kilos) >= 0 && (lotCode === undefined || lot?.code === lotCode),
   );
   if (stock === undefined) {
     throw new Error(`No single stock of ${itemCode} holds ${kilos} kg.`);
