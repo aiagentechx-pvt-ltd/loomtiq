@@ -1,6 +1,6 @@
 import { ExactDecimal, parseDecimal, plainString, type ExactDecimalValue } from '@loomtiq/decimal';
 
-/** What happened to an expected receipt line, oldest first. All quantities are in the line's unit. */
+/** One thing that happened to an expected receipt line. All quantities are in the line's unit. */
 export type LineProgressEvent =
   | { readonly kind: 'part'; readonly counted: string; readonly keptOpen: string }
   | { readonly kind: 'closing'; readonly quantity: string };
@@ -43,7 +43,7 @@ function applyEvent(declared: ExactDecimalValue, totals: Totals, event: LineProg
 /**
  * Folds the parts and closings of one expected receipt line into what is still expected (ADR-0025,
  * amendment of 25 Dec 2026, R3). The confirm, the closing of a rest and a rebuild all call it. The
- * shortage of a part that is not kept open is closed.
+ * shortage of a part that is not kept open is closed. `events` are oldest first.
  */
 export function foldLineProgress(
   declared: string,
