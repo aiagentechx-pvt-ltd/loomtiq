@@ -4941,13 +4941,15 @@ export const en = {
   'production.order.lines': 'Materials',
   'production.order.line.extra': 'Extra',
   'production.order.line.finished': 'Finished by {name}, {at}',
-  'production.order.line.deviation': 'Deviation accepted by {name}: {reason}',
+  'production.order.line.deviation.lower': 'New lower limit accepted by {name}, {at}: {reason}',
+  'production.order.line.deviation.upper': 'New upper limit accepted by {name}, {at}: {reason}',
   'production.order.line.within': 'Within the limits',
   'production.order.line.under': 'Below the lower limit',
   'production.order.line.over': 'Above the upper limit',
-  'production.order.line.not_comparable':
+  'production.order.line.used_by_packing': 'Used by packing, see below',
+  'production.order.line.no_limits':
     'Cannot be compared: only the lot can say what its unit weighs',
-  'production.order.line.none': 'Nothing dispensed yet',
+  'production.order.line.none': 'Nothing dispensed',
   'production.order.column.exact': 'Before rounding',
   'production.order.column.rounded': 'To dispense',
   'production.order.column.lower': 'Lower limit',

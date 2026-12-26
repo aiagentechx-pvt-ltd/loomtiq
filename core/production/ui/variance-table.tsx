@@ -3,7 +3,7 @@ import { quantityText, StatusChip, textOrDash } from '@loomtiq/ui/form';
 import { useBranchClock, useMessages, type MessageKey } from '@loomtiq/ui/shell';
 import { itemText } from './item-text';
 import { LineHeadings } from './line-headings';
-import { lineStateOf, lineToneOf } from './line-state';
+import { isLineEnded, lineStateOf, lineToneOf, takesOwnOutput } from './line-state';
 import { Residue } from './residue';
 import { TitledTable } from './titled-table';
 
@@ -14,19 +14,30 @@ const quantityKeys: readonly MessageKey[] = [
   'production.order.column.dispensed',
 ];
 
+interface OrderLineProps {
+  line: ProductionOrderLine;
+  order: ProductionOrder;
+}
+
 /** Within or beyond the limits, in words, with who accepted a deviation and who finished the line. */
-function LineStateCell({ line }: { line: ProductionOrderLine }) {
+function LineStateCell({ line, order }: OrderLineProps) {
   const t = useMessages();
   const clock = useBranchClock();
   const { deviations, finished } = line;
-  const state = lineStateOf(line);
+  const state = lineStateOf(line, order);
   return (
     <>
-      <StatusChip tone={lineToneOf(state, finished !== null)}>
+      <StatusChip tone={lineToneOf(state, isLineEnded(line, order))}>
         {t(`production.order.line.${state}`)}
       </StatusChip>
-      {deviations.map(({ side, by, reason }) => (
-        <div key={side}>{t('production.order.line.deviation', { name: by.name, reason })}</div>
+      {deviations.map(({ side, by, at, reason }) => (
+        <div key={side}>
+          {t(`production.order.line.deviation.${side}`, {
+            name: by.name,
+            at: clock.formatDateTime(at),
+            reason,
+          })}
+        </div>
       ))}
       {finished === null ? null : (
         <div>
@@ -40,7 +51,7 @@ function LineStateCell({ line }: { line: ProductionOrderLine }) {
   );
 }
 
-function VarianceRow({ line }: { line: ProductionOrderLine }) {
+function VarianceRow({ line, order }: OrderLineProps) {
   const t = useMessages();
   return (
     <tr>
@@ -58,9 +69,11 @@ function VarianceRow({ line }: { line: ProductionOrderLine }) {
       <td className="lq-qty">{quantityText(line.rounded ?? line.exact)}</td>
       <td className="lq-qty">{quantityText(line.lowerLimit)}</td>
       <td className="lq-qty">{quantityText(line.upperLimit)}</td>
-      <td className="lq-qty">{quantityText(line.dispensed)}</td>
+      <td className="lq-qty">
+        {quantityText(takesOwnOutput(line, order) ? null : line.dispensed)}
+      </td>
       <td>
-        <LineStateCell line={line} />
+        <LineStateCell line={line} order={order} />
       </td>
     </tr>
   );
@@ -78,10 +91,11 @@ export function VarianceTable({ order }: { order: ProductionOrder }) {
           <th scope="col">{t('production.order.column.state')}</th>
         </>
       }
+      // An element that renders nothing would still draw the footer.
       footer={order.residue === null ? null : <Residue order={order} />}
     >
       {order.lines.map((line) => (
-        <VarianceRow key={line.lineNo} line={line} />
+        <VarianceRow key={line.lineNo} line={line} order={order} />
       ))}
     </TitledTable>
   );

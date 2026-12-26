@@ -8,7 +8,7 @@ function isMessageKey(key: string): key is MessageKey {
 }
 
 /** The catalogue's words for a code that arrives as data, or the given ones when it has none. */
-export function messageOr(key: string, fallback: string, t: Translate): string {
+export function catalogueText(key: string, fallback: string, t: Translate): string {
   return isMessageKey(key) ? t(key) : fallback;
 }
 
@@ -18,5 +18,5 @@ export function refusalWords(failure: WriteFailureBody, t: Translate): string {
     return t('production.refused.changed');
   }
   // An order's refusal has no words of its own in the catalogue: the server's say it.
-  return messageOr(`production.recipe.refused.${failure.code}`, refusalSentence(failure), t);
+  return catalogueText(`production.recipe.refused.${failure.code}`, refusalSentence(failure), t);
 }

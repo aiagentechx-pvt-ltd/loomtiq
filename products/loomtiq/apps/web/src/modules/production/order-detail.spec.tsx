@@ -38,10 +38,16 @@ describe('the detail of a production order', () => {
   it('#1522 TC1 shows what was dispensed against both limits, and says what is beyond them', async () => {
     await showOrder(inProgress);
 
-    const [powder, liquid, extra] = rowsOf(await table('Materials'));
+    const [powder, liquid, extra, bulk] = rowsOf(await table('Materials'));
     expect(powder).toContain('166.667 kg | 160 kg | 170.833 kg | 161.2 kg | Within the limits');
     expect(liquid).toContain('83.333 kg | 84.166 kg | 84.5 kg | Above the upper limit');
-    expect(extra).toContain('2 kg | 2 kg | 1 kg | Below the lower limit');
+    expect(extra).toContain('2 kg | 0 kg | 2 kg | 1 kg | Within the limits');
+    expect(bulk).toContain('170 kg | 170 kg | 170 kg | — | Used by packing, see below');
+  });
+
+  it('#1522 TC1 says that a line is below its lower limit once the order takes no more', async () => {
+    await showOrder(released, { status: 'completed' });
+    expect(rowsOf(await table('Materials'))[0]).toContain('0 kg | Below the lower limit');
   });
 
   it('#1522 TC1 marks a line beyond the recipe', async () => {
@@ -57,9 +63,9 @@ describe('the detail of a production order', () => {
     expect(rowsOf(await table('Materials'))[0]).toContain('Cannot be compared');
   });
 
-  it('#1522 TC1 says that nothing was dispensed yet', async () => {
+  it('#1522 TC1 says that nothing was dispensed', async () => {
     await showOrder(released);
-    expect(rowsOf(await table('Materials'))[0]).toContain('Nothing dispensed yet');
+    expect(rowsOf(await table('Materials'))[0]).toContain('Nothing dispensed');
   });
 
   it('#1522 TC2 shows expected, reported and yield of each output', async () => {
@@ -90,13 +96,12 @@ describe('the detail of a production order', () => {
 
   it('#1522 TC3 says why an order was cancelled', async () => {
     const { history } = await sampleOrder(released);
-    const by = { id: productionOrderSampleIds.draft, name: 'Planner One' };
     await showOrder(released, {
       status: 'cancelled',
       history: [
         ...history,
         {
-          by,
+          by: { id: '0199c1a0-6c30-7abc-8def-0000000000c9', name: 'Planner One' },
           at: '2026-12-22T05:00:00.000Z',
           from: 'released',
           to: 'cancelled',
@@ -116,12 +121,13 @@ describe('the detail of a production order', () => {
     expect(screen.queryByRole('table', { name: 'Outputs' })).not.toBeInTheDocument();
   });
 
-  it('#1522 TC5 shows an accepted deviation on its line', async () => {
+  it('#1522 TC5 shows on its line which limit was accepted, by whom, when and why', async () => {
     await showOrder(inProgress);
-    const [, powder] = within(await table('Materials')).getAllByRole('row');
+    const [, powder, liquid] = within(await table('Materials')).getAllByRole('row');
     expect(powder).toHaveTextContent(
-      'Deviation accepted by Supervisor One: The bag held less than its label says.',
+      'New lower limit accepted by Supervisor One, 22 Dec 2026, 06:30: The bag held less than its label says.',
     );
+    expect(liquid).toHaveTextContent('New upper limit accepted by Supervisor One');
   });
 
   it.each([draft, inProgress])('has no accessibility fault on order %s', async (orderId) => {

@@ -60,7 +60,7 @@ const mainOutput: ProductionOrder['outputs'][number] = {
   variant: null,
   expected: kilograms('242.5'),
   reported: kilograms('0'),
-  yield: null,
+  yield: { value: '0', unit: 'P1' },
 };
 
 const packedOutput: ProductionOrder['outputs'][number] = {
@@ -70,7 +70,7 @@ const packedOutput: ProductionOrder['outputs'][number] = {
   variant: null,
   expected: { value: '40', unit: 'H87' },
   reported: { value: '0', unit: 'H87' },
-  yield: null,
+  yield: { value: '0', unit: 'P1' },
 };
 
 const draftOrder: ProductionOrder = {
@@ -154,7 +154,19 @@ const inProgressOrder: ProductionOrder = {
       dispensed: kilograms('161.2'),
       finished: { by: operator, at: '2026-12-22T07:00:00.000Z' },
     },
-    { ...liquidLine, lineId: sampleId('f4'), dispensed: kilograms('84.5') },
+    {
+      ...liquidLine,
+      lineId: sampleId('f4'),
+      deviations: [
+        {
+          side: 'upper',
+          reason: 'The next batch needs the rest.',
+          by: supervisor,
+          at: '2026-12-22T09:00:00.000Z',
+        },
+      ],
+      dispensed: kilograms('84.5'),
+    },
     {
       ...powderLine,
       lineId: sampleId('f5'),
@@ -163,9 +175,21 @@ const inProgressOrder: ProductionOrder = {
       extraReasonCode: 'quality_correction',
       exact: kilograms('2'),
       rounded: kilograms('2'),
-      lowerLimit: kilograms('2'),
+      lowerLimit: kilograms('0'),
       upperLimit: kilograms('2'),
       dispensed: kilograms('1'),
+    },
+    {
+      ...powderLine,
+      lineId: sampleId('f6'),
+      lineNo: 4,
+      packedOutputNo: packedOutput.outputNo,
+      item: mixItem,
+      stage: null,
+      exact: kilograms('170'),
+      rounded: kilograms('170'),
+      lowerLimit: kilograms('170'),
+      upperLimit: kilograms('170'),
     },
   ],
   outputs: [

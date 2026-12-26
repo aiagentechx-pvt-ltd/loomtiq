@@ -27,6 +27,7 @@ Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The modu
 | Dispensing    | Taking a weighed or counted quantity of stock, at the production place or still in the store, and consuming it against an order line.                   |
 | Output        | What an order brings into stock: its main output, any co-products and by-products, and the pieces it is packed in.                                      |
 | Tolerance     | The percentage allowed under and over a line's quantity, judged on the total dispensed.                                                                 |
+| Variance      | How the dispensed total of a line stands to its limits.                                                                                                 |
 | Made line     | A line of an output report that brings in the main output, a co-product or a by-product, and not packed pieces.                                         |
 | Packed line   | A line of an output report that fills pieces of a packed item from one lot of bulk.                                                                     |
 | Bulk          | The order's main output, before it is packed.                                                                                                           |
@@ -263,7 +264,7 @@ The screens are in `ui/`, the project `core-production-ui`, and are imported as 
 
 - `RecipeListScreen` lists the recipes with their published and newest versions. `RecipeScreen` shows one recipe with all its versions.
 - `NewRecipeScreen` writes the first version of a recipe. `RecipeScreen` writes the next one, writes a draft over (its author only), and publishes or retires a version. Both use `RecipeVersionForm`.
-- `OrderListScreen` lists the orders of the branch, `NewOrderScreen` drafts one from a published recipe version, and `OrderScreen` shows one order. A draft has no number and shows the preview the server scaled. A released order shows what was dispensed against the limits, the yield, the loss and the status history.
+- `OrderListScreen` lists the orders of the branch, `NewOrderScreen` drafts one from a published recipe version, and `OrderScreen` shows one order. A draft has no number and shows the preview the server scaled. A released order shows what was dispensed against the limits, the yield, the loss and the status history. An order cancelled as a draft shows only its history.
 - The recipe form links a material to a lot attribute only by quantity, and lets one take the rounding difference only by percentage, as the server does.
 - A screen takes the `grants` of the signed-in person. Without the view permission it reads nothing and says "No access".
 - `ProductionApi` is the port to the server: `httpProductionApi` for the app, `MemoryProductionApi` in stories and specs.

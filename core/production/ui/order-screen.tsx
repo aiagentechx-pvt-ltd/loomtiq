@@ -116,7 +116,10 @@ function DraftActions({ api, grants, order, onEdit, onChanged }: DraftActionsPro
   );
 }
 
-/** The preview of a draft, or what was dispensed and reported since the release. Then the history. */
+/**
+ * The preview of a draft, or what was dispensed and reported since the release. Then the history.
+ * An order cancelled as a draft has only its history: nothing will be made from its preview.
+ */
 function OrderParts({ order }: { order: ProductionOrder }) {
   return (
     <>

@@ -2,20 +2,23 @@ import type { ProductionOrderEvent } from '@loomtiq/contracts';
 import { textOrDash } from '@loomtiq/ui/form';
 import { useBranchClock, useMessages } from '@loomtiq/ui/shell';
 import { OrderStatusChip } from './order-status-chip';
-import { messageOr, type Translate } from './refusal-words';
+import { catalogueText, type Translate } from './refusal-words';
 import { TitledTable } from './titled-table';
 
 /** What happened and, for a cancel or a reversal, the reason the person chose. */
 function whyText({ reason, reasonCode }: ProductionOrderEvent, t: Translate): string {
+  // The status already says "Cancelled", so only the reason is added.
   if (reason === 'cancelled') {
     return reasonCode === null
       ? textOrDash(null)
-      : messageOr(`production.order.cancel.reason.${reasonCode}`, reasonCode, t);
+      : catalogueText(`production.order.cancel.reason.${reasonCode}`, reasonCode, t);
   }
   const happened = t(`production.order.history.reason.${reason}`);
-  return reasonCode === null
-    ? happened
-    : `${happened}: ${messageOr(`production.order.reverse.reason.${reasonCode}`, reasonCode, t)}`;
+  if (reasonCode === null) {
+    return happened;
+  }
+  const chosen = catalogueText(`production.order.reverse.reason.${reasonCode}`, reasonCode, t);
+  return `${happened}: ${chosen}`;
 }
 
 /** Who moved the order on, when and why, oldest first. */
