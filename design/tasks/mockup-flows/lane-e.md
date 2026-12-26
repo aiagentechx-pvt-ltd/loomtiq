@@ -257,8 +257,8 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Files:** `src/gate/pass-list-screen.tsx` (new), `src/gate/use-pass-list.ts` (new), `src/navigation/built-routes.ts`, `src/navigation/routes.ts`, `src/home/home.tsx`, catalogue keys `floor.gate.list.*`
 - **Copy this:** `src/receive/delivery-picker.tsx`
 - **After:** GP5
-- **Order against other work:** After FA7, which changes the same `src/home/home.tsx`.
-- **Out of scope:** "To approve" (W1), a held vehicle (W4).
+- **Order against other work:** After FA7, which changes the same `src/home/home.tsx`. This task is built before GS47.
+- **Out of scope:** "To approve" (W1). The Held tab is GS47.
 - **Size:** about 300 lines
 - **Review:** Usual review.
 
@@ -280,7 +280,7 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Files:** `src/gate/pass-check-screen.tsx` (new), `src/gate/use-gate-in.ts` (new), catalogue keys `floor.gate.check.*`
 - **Copy this:** `core/gate/ui/security-checklist.tsx` for the checks, `src/receive/use-scan-commands.ts` for the command
 - **After:** FA12
-- **Out of scope:** Hold and turn away (W4), devices (W17, W15).
+- **Out of scope:** Hold and turn away (GS46), devices (W17, W15).
 - **Size:** about 370 lines
 - **Review:** Usual review.
 
@@ -290,7 +290,7 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 | AC2 | A seal that differs                                 | It is scanned                                   | The screen shows both numbers      | TC2 shows a seal that differs         |
 | AC3 | A delivery that is on site already                  | "Gate in" is pressed                            | The refusal shows in words         | TC3 refuses a second gate-in          |
 | AC4 | A gate-in whose answer was lost                     | It is sent again                                | There is one visit                 | TC4 records a repeated gate-in once   |
-| AC5 | "Hold", "Reject", weighbridge, plate photo and RFID | The screen shows                                | Each is turned off with its reason | TC5 says what waits                   |
+| AC5 | Weighbridge, plate photo and RFID                   | The screen shows                                | Each is turned off with its reason | TC5 says what waits                   |
 
 ## FA14: Handheld gate: let a dispatch out
 
