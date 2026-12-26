@@ -1454,6 +1454,33 @@ export {
 } from './gate-dock-door-commands';
 
 export {
+  dockScheduleQuerySchema,
+  dockScheduleSchema,
+  dockSlotLimits,
+  dockSlotMessages,
+  dockSlotReadPaths,
+  dockSlotSchema,
+  dockSlotStatuses,
+  plainTime,
+  type DockSchedule,
+  type DockScheduleQuery,
+  type DockSlot,
+  type DockSlotStatus,
+} from './gate-dock-slot';
+
+export {
+  bookDockSlotSchema,
+  cancelDockSlotSchema,
+  changeDockSlotSchema,
+  dockSlotErrors,
+  dockSlotResultSchema,
+  type BookDockSlotInput,
+  type CancelDockSlotInput,
+  type ChangeDockSlotInput,
+  type DockSlotResult,
+} from './gate-dock-slot-commands';
+
+export {
   gatePassCode,
   gatePassErrors,
   gatePassLineSchema,
