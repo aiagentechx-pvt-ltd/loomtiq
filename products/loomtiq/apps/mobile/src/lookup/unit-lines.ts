@@ -1,4 +1,4 @@
-import type { HandlingUnitView, StockLine } from '@loomtiq/contracts';
+import { qualityHoldReasonCode, type HandlingUnitView, type StockLine } from '@loomtiq/contracts';
 
 type Status = StockLine['status'];
 
@@ -14,6 +14,22 @@ export function unitStatus(contents: readonly StockLine[]): Status {
   return (
     MOST_RESTRICTIVE_FIRST.find((status) => contents.some((line) => line.status === status)) ??
     'available'
+  );
+}
+
+/** All stock of a unit, that of the units nested in it included. */
+function allStockOf({ contents, nestedContents }: HandlingUnitView): StockLine[] {
+  return [...contents, ...nestedContents];
+}
+
+/**
+ * Whether anything in the unit waits for quality. Its inspection request names the stock line, and
+ * a move makes a new line, so the decision would not find the stock.
+ */
+export function awaitsQuality(unit: HandlingUnitView): boolean {
+  return allStockOf(unit).some(
+    ({ status, statusReason }) =>
+      status === 'quality_hold' && statusReason === qualityHoldReasonCode,
   );
 }
 
