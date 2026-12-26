@@ -1,15 +1,20 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { allocationErrors, handlingUnitErrors, inventoryCommandErrors } from '@loomtiq/contracts';
 import {
   describeLots,
   describeStockLife,
   describeStockLines,
+  InventoryRefusal,
+  lockStockToProduce,
   readEarlierStockKeys,
   readStockAwaitingInspection,
 } from '@loomtiq/inventory';
 import { readItemsByIds } from '@loomtiq/master-data';
+import type { ProductionPorts } from '@loomtiq/production';
 import { readStockKeysInOpenRequest } from '@loomtiq/quality';
 import { readUnitCodes } from '@loomtiq/reference';
+import { WriteError, WriteErrorCode } from '@loomtiq/write';
 import { DEFAULT_EDITION, type Edition } from './edition';
 import { apparelEditionAt, editedApparelPack } from './edited-pack-support';
 import { topicFileProblems } from './edition-topics';
@@ -20,6 +25,7 @@ vi.mock('@loomtiq/inventory', async (importOriginal) => ({
   describeLots: vi.fn(),
   describeStockLife: vi.fn(),
   describeStockLines: vi.fn(),
+  lockStockToProduce: vi.fn(),
   readEarlierStockKeys: vi.fn(),
   readStockAwaitingInspection: vi.fn(),
 }));
@@ -172,6 +178,69 @@ describe('#1518 the stock of a lot that no inspection covers', () => {
 
     expect(await portsOf().uninspectedStockOfLots?.(tx, asked)).toEqual([]);
     expect(await portsOf().stockAwaitingInspection?.(tx, asked)).toHaveLength(1);
+  });
+});
+
+const NESTED_INVENTORY_COMMANDS = [
+  'raiseMaterialRequest',
+  'issueAgainstRequest',
+  'issueUnitsAgainstRequest',
+  'issueToProduction',
+  'issueHandlingUnitsToProduction',
+  'reportProduction',
+  'returnFromProduction',
+  'returnHandlingUnitsFromProduction',
+  'transferStock',
+  'transferHandlingUnits',
+  'reverseDocumentMovement',
+  'closeMaterialRequest',
+  'cancelMaterialRequest',
+] as const satisfies readonly (keyof ProductionPorts)[];
+
+describe('#1517 a refusal of an inventory command that production nests', () => {
+  /** What production gets when inventory refuses the nested command. */
+  function answerOf(command: (typeof NESTED_INVENTORY_COMMANDS)[number], refusal: Error) {
+    // The ports take different commands. The refusal comes before any of them is read.
+    const port = portsOf()[command] as ((input: never) => Promise<unknown>) | undefined;
+    const nested = { executeNested: () => Promise.reject(refusal), branchId: 'branch' };
+    return port?.(nested as never).catch((error: unknown) => error);
+  }
+
+  it.each(NESTED_INVENTORY_COMMANDS)(
+    "#1517 TC2 keeps inventory's code, words, fields and status in %s",
+    async (command) => {
+      const { code, message } = inventoryCommandErrors.insufficientStock;
+      const refusal = new InventoryRefusal(code, 'lines.0.quantity', message, 'key_a has 0');
+
+      const answer = await answerOf(command, refusal);
+
+      expect(answer).toBeInstanceOf(WriteError);
+      expect(answer).toMatchObject({ status: 422 });
+      expect((answer as WriteError).toBody()).toEqual({ code, message, fields: refusal.fields });
+    },
+  );
+
+  it("#1517 TC2 keeps inventory's code when the lock before the postings refuses", async () => {
+    const { code, message } = handlingUnitErrors.tooLarge;
+    const refusal = new InventoryRefusal(code, 'lines.0.handlingUnitId', message, 'HU-1');
+    vi.mocked(lockStockToProduce).mockRejectedValue(refusal);
+
+    const answer = portsOf().lockStockToProduce?.({} as never, {} as never);
+
+    await expect(answer).rejects.toMatchObject({ status: 422, refusalCode: code });
+  });
+
+  it('#1517 TC2 still names a hold that was let go, which production answers with a retry', async () => {
+    const { code, message } = allocationErrors.reservationNotOpen;
+    const refusal = new InventoryRefusal(code, 'lines.0.reservationId', message, 'res_a');
+
+    expect(await answerOf('issueAgainstRequest', refusal)).toMatchObject({ refusalCode: code });
+  });
+
+  it('#1517 TC2 passes any other error unchanged', async () => {
+    const conflict = new WriteError(WriteErrorCode.retryableConflict, 'Send it again.');
+
+    expect(await answerOf('issueToProduction', conflict)).toBe(conflict);
   });
 });
 
