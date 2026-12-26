@@ -123,6 +123,7 @@ interface PieceRecipe {
 
 interface OrderToRelease {
   readonly madeItemCode?: string;
+  readonly madePieces?: string;
   readonly packedOutputs?: readonly object[];
 }
 
@@ -153,15 +154,15 @@ function orderSteps(host: ProductionHost) {
     return recipeVersionId;
   }
 
-  /** An order of 10 pieces at 10 buttons each, released: it asks the store for 100 buttons. */
+  /** A released order, of 10 pieces unless the test says another number. It asks the store for 10 buttons a piece. */
   async function releaseOrder(
     shift: InspectionShift,
-    { madeItemCode = SHIRT_CODE, packedOutputs = [] }: OrderToRelease = {},
+    { madeItemCode = SHIRT_CODE, madePieces = '10', packedOutputs = [] }: OrderToRelease = {},
   ) {
     const madeItemId = itemIdOf(shift, madeItemCode);
     const saved = await post<SaveProductionOrderResult>(shift, productionOrderPaths.save, {
       itemId: madeItemId,
-      quantity: pieces('10'),
+      quantity: pieces(madePieces),
       productionPlaceId: locationIdOf(shift, 'PRD-01'),
       neededBy: shift.seeded.businessDate,
       recipeVersionId: await publishRecipe(shift, {
