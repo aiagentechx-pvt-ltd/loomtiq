@@ -313,13 +313,13 @@ describe('dispensing against an order line', () => {
     await expectNothingPosted();
   });
 
-  it('#1504 passes on the refusal of inventory when there is not enough', async () => {
+  it('#1929 TC2 shows at the quantity that there is not enough at the line', async () => {
     const { orderId, binderLine, take } = await orderAtTheLine();
     await asPlanner((tx) =>
       insertDeviation(tx, home(), { orderId, orderLineId: binderLine.id, limitValue: '800' }),
     );
     expect(await refusalOf(dispense(take('700.5')))).toMatchObject({
-      fields: [{ field: 'consumed.0.quantity' }],
+      fields: [{ field: 'quantity' }],
     });
     await expectNothingPosted();
   });

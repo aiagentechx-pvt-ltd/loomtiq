@@ -27,7 +27,7 @@ import { findOrderLines } from '../infra/purchase-order-repository';
 import { openQuantities } from './accepted-lines';
 import { assertBranchInScope, invalid } from './errors';
 import { loadDraft, loadOpenDraft, staleDraft } from './goods-receipt-load';
-import { assertExpectedReceiptKeptWithUnits } from './goods-receipt-draft-units';
+import { assertExpectedReceiptKept } from './goods-receipt-draft-units';
 import { attachReceiptPhotos } from './goods-receipt-photos';
 import { orderLineRefusal } from './expected-receipt';
 import type { DatedCommandOptions, PurchasingCommandOptions } from './options';
@@ -104,13 +104,13 @@ async function assertNoOpenDraft(
   }
 }
 
-/** The refusals that need no line: units already scanned, an unusable expected receipt, another open draft. */
+/** The refusals that need no line: units already scanned or a package flagged, an unusable expected receipt, another open draft. */
 async function assertSaveAllowed(
   tx: AppDatabase,
   input: DraftInput,
   branchId: string,
 ): Promise<void> {
-  await assertExpectedReceiptKeptWithUnits(tx, input, branchId);
+  await assertExpectedReceiptKept(tx, input, branchId);
   await assertExpectedReceiptUsable(tx, input.expectedReceiptId, branchId);
   await assertNoOpenDraft(tx, input, branchId);
 }
