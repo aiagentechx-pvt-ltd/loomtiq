@@ -1,10 +1,9 @@
 import { supplierPortalErrors, supplierPortalHomeSchema } from '@loomtiq/contracts';
-import { uuidv7, type AppDatabase } from '@loomtiq/db';
+import type { AppDatabase } from '@loomtiq/db';
 import { asUser, type SeededUser } from '@loomtiq/testing';
 import type { PurchasingReadCaller } from '../../application/read-support';
 import { readSupplierPortalHome } from '../../application/read-supplier-portal-home';
 import { database, Directory, home, readerFor } from './command-fixture';
-import { insertSupplierUserRow } from './party-scope.sql-escape';
 import {
   insertDeclaredPackage,
   insertExpectedLine,
@@ -16,6 +15,7 @@ import {
   insertPass,
 } from './purchasing-fixtures';
 import { selectsRunBy } from './select-count';
+import { userOfSupplier } from './supplier-user';
 
 const directory = new Directory();
 const supplierA = directory.add('SUP-0001');
@@ -24,17 +24,6 @@ const itemA = directory.add('item_a');
 const at = () => ({ tenant: home().tenant, branchId: home().branch.id });
 let orderCount = 0;
 let passCount = 0;
-
-/** A signed-in supplier user for the supplier: an access row carrying it, and a session as that user. */
-async function userOfSupplier(supplierId: string): Promise<SeededUser> {
-  const { tenant, user } = home();
-  const userId = uuidv7();
-  await asUser(database, user, (tx) =>
-    insertSupplierUserRow(tx, { tenantId: tenant.id, userId, supplierId }),
-  );
-  // The email mirrors the display name insertSupplierUserRow seeds for the user.
-  return { ...user, id: userId, email: 'SUP-0001.asha' };
-}
 
 function callerOf(user: SeededUser, partyId: string): PurchasingReadCaller {
   return { ...readerFor(user, directory), partyId };

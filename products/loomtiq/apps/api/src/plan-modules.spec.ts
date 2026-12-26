@@ -1,7 +1,8 @@
 import { PermissionCatalogue, permissionKey } from '@loomtiq/auth';
-import { catalogueModules, isModuleMapped } from '@loomtiq/access';
+import { catalogueModules, featureForModule, isModuleMapped } from '@loomtiq/access';
 import { permissions as inventoryPermissions } from '@loomtiq/inventory';
 import { permissions as labellingPermissions } from '@loomtiq/labelling';
+import { permissions as productionPermissions } from '@loomtiq/production';
 import { permissions as purchasingPermissions } from '@loomtiq/purchasing';
 import { permissions as qualityPermissions } from '@loomtiq/quality';
 import { permissions as shippingPermissions } from '@loomtiq/shipping';
@@ -28,6 +29,7 @@ describe('the plan map covers every module the api registers', () => {
       'inventory',
       'labelling',
       'master-data',
+      'production',
       'purchasing',
       'quality',
       'shipping',
@@ -61,5 +63,17 @@ describe('the plan map covers every module the api registers', () => {
       labellingPermissions.filter((permission) => !keys.has(permissionKey(permission))),
     ).toEqual([]);
     expect(isModuleMapped('labelling')).toBe(true);
+  });
+
+  it('#1516 TC1 registers every production permission key', () => {
+    const keys = new Set(registeredPermissions.map(permissionKey));
+    expect(
+      productionPermissions.filter((permission) => !keys.has(permissionKey(permission))),
+    ).toEqual([]);
+  });
+
+  it('#1516 TC2 names production on purpose, in a plan feature of its own', () => {
+    expect(isModuleMapped('production')).toBe(true);
+    expect(featureForModule('production')).toBe('production');
   });
 });

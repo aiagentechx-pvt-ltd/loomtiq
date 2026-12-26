@@ -1,6 +1,7 @@
-import { useState, type ComponentProps } from 'react';
-import { KpiTile, textOrDash, useLoaded } from '@loomtiq/ui/form';
+import type { ComponentProps } from 'react';
+import { KpiTile, textOrDash } from '@loomtiq/ui/form';
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
+import { useMeasures } from '../use-measures';
 import type { ExportedPart, ExportRow } from './executive-export';
 import { useExportedPart } from './exported-figures';
 
@@ -9,22 +10,6 @@ export type TileFigures = Pick<
   ComponentProps<typeof KpiTile>,
   'value' | 'delta' | 'detail' | 'detailTone'
 >;
-
-/**
- * One read of the tiles, and a way to run it again. Wrap `load` in `useCallback`, as `useLoaded` asks.
- * Not the page's `useRetry`: that mounts a card anew, and the tile the person pressed would lose the focus.
- */
-export function useMeasures<Measures>(load: () => Promise<Measures>) {
-  const [retried, setRetried] = useState({ load, run: load });
-  // Another period brings a new `load`; a retry of the period before it no longer counts.
-  const isRetryOfThisRead = retried.load === load;
-  const read = useLoaded(isRetryOfThisRead ? retried.run : load);
-  const retry = () => {
-    // `useLoaded` reads again when it gets a new function.
-    setRetried({ load, run: () => load() });
-  };
-  return { read, retry };
-}
 
 interface MeasureTileProps<Measures> {
   part: ExportedPart;

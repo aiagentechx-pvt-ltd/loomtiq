@@ -55,6 +55,7 @@ export type PeerSession = Parameters<PeerCommand['handle']>[0];
 export async function runTogether(
   commandId: string,
   post: (session: PeerSession) => Promise<void>,
+  granted?: ReadonlySet<string>,
 ) {
   const schema = z.object({ commandId: z.uuid() });
   const command: PeerCommand = {
@@ -75,5 +76,5 @@ export async function runTogether(
       };
     },
   };
-  return executeCommand(await callerOf(clerk()), command, { commandId });
+  return executeCommand(await callerOf(clerk(), granted), command, { commandId });
 }
