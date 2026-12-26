@@ -1,3 +1,4 @@
+import type { IntegrationBacklog } from '@loomtiq/contracts';
 import { InlineAlert, Stack } from '@loomtiq/ui/form';
 import { useBranchClock, useMessages } from '@loomtiq/ui/shell';
 
@@ -49,4 +50,68 @@ export function PostingBanner({ postingIssues, onRetryPosting }: PostingBannerPr
       ))}
     </Stack>
   );
+}
+
+type PostingBacklog = Pick<IntegrationBacklog, 'failed' | 'pending'>;
+
+/**
+ * How the documents of the branch stand with the connected system. The host reads the figures and
+ * passes the result, because gate does not import integration.
+ */
+export type BranchPostings =
+  | { kind: 'not_connected' }
+  | { kind: 'no_access' }
+  | { kind: 'loading' }
+  | { kind: 'failed'; onRetry: () => void }
+  | { kind: 'ready'; backlog: PostingBacklog };
+
+export interface BranchPostingsBannerProps {
+  postings: BranchPostings;
+  /** Opens the runs of the connected system; without it the banner has no action. */
+  onOpenPostings?: () => void;
+}
+
+/** What failed and what waits; nothing of either draws nothing. Only failed documents are an error. */
+function BacklogAlert(props: { backlog: PostingBacklog; onOpenPostings?: () => void }) {
+  const t = useMessages();
+  const { failed, pending } = props.backlog;
+  if (failed === 0 && pending === 0) {
+    return null;
+  }
+  return (
+    <InlineAlert
+      tone={failed > 0 ? 'error' : 'info'}
+      title={t('gate.posting.branchFigures', { failed, pending })}
+      description={t('gate.posting.notBlocked')}
+      action={
+        props.onOpenPostings
+          ? { label: t('gate.posting.openRuns'), button: true, onClick: props.onOpenPostings }
+          : undefined
+      }
+    />
+  );
+}
+
+/**
+ * The branch's documents of every kind that did not reach the connected system. It draws nothing
+ * unless the guard has something to know: documents failed or wait, or the figures did not load.
+ */
+export function BranchPostingsBanner({ postings, onOpenPostings }: BranchPostingsBannerProps) {
+  const t = useMessages();
+  switch (postings.kind) {
+    case 'ready':
+      return <BacklogAlert backlog={postings.backlog} onOpenPostings={onOpenPostings} />;
+    case 'failed':
+      return (
+        <InlineAlert
+          tone="info"
+          title={t('gate.posting.loadFailed')}
+          action={{ label: t('list.error.retry'), button: true, onClick: postings.onRetry }}
+        />
+      );
+    case 'not_connected':
+    case 'no_access':
+    case 'loading':
+      return null;
+  }
 }

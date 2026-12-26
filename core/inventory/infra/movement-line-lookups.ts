@@ -14,10 +14,11 @@ interface MovementLinePlace {
   readonly status: string;
 }
 
-/** One end of a line as stock: its key, the lot on it and the kind of place it is at. */
+/** One end of a line as stock: its key, the lot and the handling unit on it, and the kind of place it is at. */
 export interface MovementLineEnd {
   readonly stockKeyId: string;
   readonly lotId: string | null;
+  readonly handlingUnitId: string | null;
   readonly locationType: string;
 }
 
@@ -95,7 +96,12 @@ function placeOf(
   return {
     key,
     place: { locationId: location.id, code: location.code, status: key.status },
-    end: { stockKeyId: key.id, lotId: key.lotId, locationType: location.locationType },
+    end: {
+      stockKeyId: key.id,
+      lotId: key.lotId,
+      handlingUnitId: key.handlingUnitId,
+      locationType: location.locationType,
+    },
   };
 }
 

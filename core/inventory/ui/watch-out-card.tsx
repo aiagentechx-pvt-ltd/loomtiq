@@ -34,7 +34,7 @@ function reviewNumbersOf(numbers: readonly string[], hasMore: boolean): string {
 export function WatchOutCard({ work, onOpenPutAway, onOpenCounts }: WatchOutCardProps) {
   const t = useMessages();
   const { putAway, inReview } = work;
-  const onHold = putAway.kind === 'ready' ? putAway.value.qc_hold : 0;
+  const onHold = putAway.kind === 'ready' ? putAway.value.counts.qc_hold : 0;
   const reviewNumbers =
     inReview.kind === 'ready' ? inReview.value.rows.map((row) => row.number) : [];
   const readsSettled = putAway.kind !== 'loading' && inReview.kind !== 'loading';

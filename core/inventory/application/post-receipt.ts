@@ -19,6 +19,7 @@ import {
   type PostedInbound,
 } from './create-stock';
 import { lineUnitOf, resolveInboundUnits, type LineUnit } from './inbound-handling-units';
+import type { StatedInflow } from './inbound-lot-facts';
 import { lotIdOf, resolveInboundLots } from './inbound-lots';
 import { finishInboundUnitLines } from './handling-unit-contents';
 import { newQuantities, refuseTooManyDecimals } from './line-support';
@@ -107,6 +108,17 @@ function refuseTooPreciseLines(
   return refuseTooManyDecimals(session, check, newQuantities(session.input.lines, lookups));
 }
 
+function statedInflowOf(
+  session: CommandSession<ReceiveCommand>,
+  context: ReceiptContext,
+): StatedInflow {
+  return {
+    kind: 'receipt',
+    businessDate: session.input.businessDate,
+    readToday: () => context.ports.branchToday(session.tx, context.branchId),
+  };
+}
+
 export interface PostedReceipt extends PostedInbound {
   /** The lines a person confirmed although their lot has little life left. */
   readonly shortLifeWarnings: readonly ShortLifeWarning[];
@@ -142,7 +154,7 @@ export async function postReceipt(
     definitions: context.ports.trackingDefinitions(),
     policies: await findTrackingDimensionsForItems(session.tx, itemIds),
   };
-  const inflow = { kind: 'receipt', receiptDate: session.input.businessDate } as const;
+  const inflow = statedInflowOf(session, context);
   const resolved = await resolveInboundLots({ ...session, inflow }, tracking, lines);
   const shortLifeWarnings = await checkLifeAtReceipt(session, context, resolved.lotIds);
   const unitSession = { tx: session.tx, stamp: session.stamp, branchId: context.branchId };

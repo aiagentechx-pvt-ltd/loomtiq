@@ -40,7 +40,12 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     [
       'expo-camera',
       // Android shows its own prompt; the text is for iOS and for the store listing.
-      { cameraPermission: 'Allow the camera to scan ID badges and labels.' },
+      {
+        cameraPermission:
+          'Allow the camera to scan ID badges and labels, and to take photos of packages.',
+        // The plugin asks for the microphone unless told not to. The app records no sound.
+        recordAudioAndroid: false,
+      },
     ],
     'expo-sqlite',
     './plugins/with-short-cmake-path',

@@ -3,8 +3,6 @@ import { placeRuleLimits } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import { asUser, useTestDatabase } from '@loomtiq/testing';
 import { readNearlyFullPlaces } from '../../application/read-nearly-full-places';
-import { savePlaceRuleCommand } from '../../index';
-import { insertLocation } from '../../infra/location-repository';
 import { location } from '../../infra/schema';
 import { homeTenant, tenantBranchUser } from './branch-fixture';
 import { nar, pallet, receiveAt, unitItem, type Parent } from './handling-unit-fixtures';
@@ -14,12 +12,12 @@ import {
   ports,
   qty,
   receiveStockAt,
-  runCommand,
   seedItem,
   unitCodeOf,
   useFixtureDatabase,
 } from './inventory-fixtures';
 import { inventoryHttpController, inventoryHttpRequest } from './inventory-http-fixture';
+import { seedStoragePlace } from './place-rule-fixture';
 import { insertStockCount } from './stock-count-fixture';
 import { countingReaderOf, stockReaderOf, stockReadPorts } from './stock-read-fixture';
 
@@ -31,37 +29,8 @@ const packWith = (limit: { nearlyFullPercent?: number }) => ({
 });
 const at80Percent = packWith({ nearlyFullPercent: 80 });
 
-async function seedBin(
-  path: string,
-  { capacityUnits = null, onBranch = 0 }: { capacityUnits?: number | null; onBranch?: 0 | 1 } = {},
-): Promise<string> {
-  const id = uuidv7();
-  const user = clerk();
-  await asUser(database, user, (tx) =>
-    insertLocation(tx, {
-      id,
-      branchId: branchId(onBranch),
-      parentId: null,
-      locationType: 'storage',
-      code: path.replaceAll('/', '-'),
-      name: path,
-      path,
-      tenantId: user.tenantId,
-      actorId: user.id,
-      at: new Date(),
-    }),
-  );
-  if (capacityUnits !== null) {
-    await runCommand(savePlaceRuleCommand({ branchId: branchId(onBranch), ports: {} }), {
-      commandId: uuidv7(),
-      locationId: id,
-      expectedVersion: null,
-      zoneKey: null,
-      capacityUnits,
-    });
-  }
-  return id;
-}
+const seedBin = (path: string, input?: { capacityUnits: number; onBranch?: 0 | 1 }) =>
+  seedStoragePlace(database, path, input);
 
 /** Receives that many boxes of one item, maybe all on one pallet. */
 async function putBoxes(

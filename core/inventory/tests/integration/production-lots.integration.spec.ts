@@ -45,9 +45,13 @@ const DATED_LOT = { code: 'B-1', manufactureDate: '2026-12-20', expiryDate: '202
 
 async function lotItem(shelfLife: LifeSpan | null = null) {
   const itemId = await seedItem({ unit: 'NAR' });
+  await setShelfLife(itemId, shelfLife);
+  return itemId;
+}
+
+async function setShelfLife(itemId: string, shelfLife: LifeSpan | null) {
   const policy = { lotTracked: true, expiryRequired: false, handlingUnitTracked: false, shelfLife };
   await runCommand(setTrackingDimensionsCommand, { commandId: uuidv7(), itemId, ...policy });
-  return itemId;
 }
 
 function producedLine(itemId: string, toLocationId: string, stated: object = {}) {
@@ -218,20 +222,55 @@ describe('production output into lots', () => {
     expect(key).toMatchObject({ lotId: made?.id, handlingUnitId: unit.id });
   });
 
-  it('#1545 TC8 counts the shelf life from the manufacture date of a produced lot, and never from the report', async () => {
+  it('#1545 TC8 counts the shelf life from the manufacture date of a produced lot', async () => {
     const itemId = await lotItem({ amount: 24, unit: 'month' });
     const placeId = await seedLocation('storage');
 
     await produce([
       producedLine(itemId, placeId, { lot: { code: 'B-1', manufactureDate: '2026-12-20' } }),
-      producedLine(itemId, placeId, { lot: { code: 'B-2' } }),
     ]);
 
-    const made = new Map((await storedLots()).map((stored) => [stored.code, stored]));
-    expect(made.get('B-1')).toMatchObject({
-      expiryDate: '2028-12-20',
-      expirySource: 'from_manufacture',
+    expect(await storedLots()).toMatchObject([
+      { code: 'B-1', expiryDate: '2028-12-20', expirySource: 'from_manufacture' },
+    ]);
+  });
+
+  it('#1729 TC4 refuses a new lot of an item with a shelf life that states neither date', async () => {
+    const itemId = await lotItem({ amount: 24, unit: 'month' });
+    const placeId = await seedLocation('storage');
+
+    await expect(
+      produce([
+        producedLine(itemId, placeId, { lot: { code: 'B-1', manufactureDate: '2026-12-20' } }),
+        producedLine(itemId, placeId, { lot: { code: 'B-2' } }),
+      ]),
+    ).rejects.toMatchObject({
+      refusalCode: trackingErrors.expiryRequired.code,
+      fields: [{ field: 'produced.1.lot.expiryDate', message: expect.stringContaining('B-2') }],
     });
-    expect(made.get('B-2')).toMatchObject({ expiryDate: null, expirySource: null });
+    expect(await storedLots()).toEqual([]);
+    expect(await countRows(movement)).toBe(0);
+  });
+
+  it('#1729 TC4 makes an undated lot of an item without a shelf life', async () => {
+    const itemId = await lotItem();
+    const placeId = await seedLocation('storage');
+
+    await produce([producedLine(itemId, placeId, { lot: { code: 'B-1' } })]);
+
+    expect(await storedLots()).toMatchObject([
+      { code: 'B-1', expiryDate: null, expirySource: null },
+    ]);
+  });
+
+  it('#1729 TC4 puts more output into an undated lot made before its item had a shelf life', async () => {
+    const itemId = await lotItem();
+    const placeId = await seedLocation('storage');
+    await produce([producedLine(itemId, placeId, { lot: { code: 'B-1' } })]);
+    await setShelfLife(itemId, { amount: 24, unit: 'month' });
+
+    const key = await producedKey(producedLine(itemId, placeId, { lot: { code: 'B-1' } }));
+
+    expect(await balanceOf(key.id)).toBe('20.000000');
   });
 });

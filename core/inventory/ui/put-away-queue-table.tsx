@@ -71,7 +71,7 @@ function unitsInside(row: PutAwayQueueRow, t: Translate): string | undefined {
 }
 
 /** One line: what the row holds first, and how many more entries it holds. */
-function contentsLine(row: PutAwayQueueRow, t: Translate): string {
+export function contentsLine(row: PutAwayQueueRow, t: Translate): string {
   const [first] = row.contents;
   const line = [
     row.kind === 'stock_line' && first ? quantityText(first.quantity) : unitsInside(row, t),

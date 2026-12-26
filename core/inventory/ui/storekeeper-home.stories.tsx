@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import type { StockSummary } from '@loomtiq/contracts';
+import type { AllocationBoardPage, AllocationBoardQuery, StockSummary } from '@loomtiq/contracts';
 import { MemoryInventoryReadApi } from './memory-inventory-read-api';
 import { MemoryMaterialRequestApi } from './memory-material-request-api';
 import { MemoryStockCountApi } from './memory-stock-count-api';
@@ -16,6 +16,17 @@ class FixedSummaryApi extends MemoryInventoryReadApi {
   }
 }
 
+/** The sample board with stock held for its first line, so the list has a pick to start. */
+class HeldStockRequestApi extends MemoryMaterialRequestApi {
+  override async board(query: AllocationBoardQuery): Promise<AllocationBoardPage> {
+    const page = await super.board(query);
+    return {
+      ...page,
+      rows: page.rows.map((row, index) => (index === 0 ? { ...row, allocated: row.need } : row)),
+    };
+  }
+}
+
 const meta = {
   title: 'Inventory/Storekeeper home',
   component: StorekeeperHome,
@@ -24,9 +35,14 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** The Store stock by state card beside the slot cards, greeting a named person; the card links to the stock explorer. */
+/** The Store stock by state card beside the task list, greeting a named person; the card links to the stock explorer. */
 export const Ready: Story = {
   args: { personName: 'Sam Lee', onOpenStock: () => {} },
+};
+
+/** The scan box is on: LOT-1 opens a lot, an unknown code shows a message under the box. */
+export const Scanning: Story = {
+  args: { personName: 'Sam Lee', onOpenScanned: () => {} },
 };
 
 /** The branch holds no stock yet. */
@@ -52,14 +68,16 @@ export const TwoUnits: Story = {
   },
 };
 
-/** The four task tiles with their reads and open actions; the board and the counts come from the samples. */
+/** The four task tiles and the Next up list with their reads and actions; the board and the counts come from the samples. */
 export const WithWork: Story = {
   args: {
     personName: 'Sam Lee',
-    requests: new MemoryMaterialRequestApi(),
+    requests: new HeldStockRequestApi(),
     counts: new MemoryStockCountApi(),
     onOpenPutAway: () => {},
     onOpenAllocation: () => {},
+    onStartPick: () => {},
+    onOpenCount: () => {},
     onOpenCounts: () => {},
   },
 };

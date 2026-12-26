@@ -2,13 +2,17 @@
 
 Semver, see [ADR-0024](../../../design/decisions/0024-pack-format-and-loading.md): renaming or removing a key, or changing what a rule matches, is a major version; adding is a minor one.
 
-## 0.12.0
+## 0.14.0
 
 - Inventory: a place counts as nearly full when 85 percent of its capacity is in use. The share is the example of the approved screen design, for the client to confirm.
 
-## 0.11.0
+## 0.13.0
 
 - Inventory: five reasons to put stock on hold: damage suspected, wrong item suspected, a question about the label, a question to the supplier, to be counted again. They are examples for the client to confirm.
+
+## 0.11.0
+
+- Inventory: new topic `stock-health`. Six age bands (up to 30, 60, 90, 180 and 360 days, and over 360), stock counts as old after 180 days, and as idle after 90, 180 or 360 days without a movement, 90 first. The bands, the 180 and the 90 days are from the approved screen design; all are examples until the client confirms them.
 
 ## 0.10.0
 

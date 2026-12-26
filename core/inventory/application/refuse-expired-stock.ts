@@ -54,13 +54,15 @@ export async function refuseExpiredStock(
   }
 }
 
-/** Moving stock onto a production place uses it, whether it is issued or transferred there. */
+/** Putting stock onto a production place uses it, whether it is issued, transferred or opened there. */
 export async function refuseExpiredIntoProduction(
   session: { readonly tx: AppDatabase },
   context: UseContext,
   move: {
     readonly lookups: PostingLookups;
-    readonly drafts: readonly (RefusalName & { readonly draft: MoveLineDraft })[];
+    readonly drafts: readonly (RefusalName & {
+      readonly draft: Pick<MoveLineDraft, 'toDimensions'>;
+    })[];
   },
 ): Promise<void> {
   const used = move.drafts

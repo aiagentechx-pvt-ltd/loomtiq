@@ -17,6 +17,7 @@ import {
   type ScoringMethod,
   type UnitMeasurement,
 } from './method';
+import { worstOf } from './worst-verdict';
 
 export const characteristicLimitsKey = 'characteristic_limits';
 
@@ -45,13 +46,6 @@ function judge(figure: string, { min, max, tolerance }: LimitSet): Judgement {
     return { verdict: isTolerated ? 'within_tolerance' : 'fail', limit: max };
   }
   return { verdict: 'pass' };
-}
-
-function worstOf(verdicts: readonly InspectionVerdict[]): InspectionVerdict {
-  if (verdicts.includes('fail')) {
-    return 'fail';
-  }
-  return verdicts.includes('within_tolerance') ? 'within_tolerance' : 'pass';
 }
 
 /** Every listed characteristic needs a measurement, so a limit is never skipped in silence. */
