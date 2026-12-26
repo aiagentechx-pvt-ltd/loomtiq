@@ -1,6 +1,6 @@
 {
   "id": "paints",
   "kind": "industry",
-  "version": "0.4.0",
+  "version": "0.7.0",
   "description": "Paints edition: containers, stock states, zones, lot attributes, defects, the batch standard, and the reasons for reprints and extra lines."
 }

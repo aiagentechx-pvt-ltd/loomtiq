@@ -2,7 +2,7 @@
 
 Semver, see [ADR-0024](../../../design/decisions/0024-pack-format-and-loading.md): renaming or removing a key, or changing what a rule matches, is a major version; adding is a minor one.
 
-## 0.4.0
+## 0.7.0
 
 A minor version: only new keys.
 
