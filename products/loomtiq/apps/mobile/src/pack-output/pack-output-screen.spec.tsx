@@ -2,8 +2,10 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { translate } from '@loomtiq/i18n';
 import {
   BUSINESS_DATE,
+  NEXT_BUSINESS_DATE,
   ORDER_ID,
   ORDER_NUMBER,
+  dateOf,
   idOf,
   order,
   refusedWith,
@@ -74,6 +76,19 @@ it('#1527 TC1 the counts of every packed item go out once, in one command', asyn
       packedLine(largeCan.id, { pieces: '4', used: '21' }),
     ],
   });
+});
+
+it('#1978 TC1 pieces reported after midnight on a screen opened before it carry the new date', async () => {
+  const calls = packingServer({
+    dates: [dateOf(BUSINESS_DATE), dateOf(NEXT_BUSINESS_DATE)],
+    posts: [reported([])],
+  });
+  await renderPacking();
+  await scanLotAndPlace();
+  await enterPacked(0, { pieces: '20', used: '21' });
+  await pressReport();
+  await waitFor(() => expect(postsTo(calls)).toHaveLength(1));
+  expect(bodyOf(postsTo(calls)[0])['businessDate']).toBe(NEXT_BUSINESS_DATE);
 });
 
 it('#1527 TC1 a packed item left empty is not reported', async () => {

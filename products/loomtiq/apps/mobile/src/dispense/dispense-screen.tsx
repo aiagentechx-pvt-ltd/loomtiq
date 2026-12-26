@@ -50,7 +50,9 @@ export function DispenseScreen(props: ScreenProps) {
       scanKey="production.dispense.scanLot"
       sendKey="production.dispense.confirm"
       isReady={choice !== undefined}
-      onSend={(businessDate) => void task.confirm(() => prepareDispensing(work, businessDate))}
+      onSend={(readDateNow) =>
+        void task.confirm(readDateNow, (businessDate) => prepareDispensing(work, businessDate))
+      }
       done={<DoneCard last={task.lastSaved} />}
     >
       <StockCard work={work} onChoose={(chosen) => setWork((now) => withChoice(now, chosen))} />

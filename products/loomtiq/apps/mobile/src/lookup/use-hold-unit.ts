@@ -7,7 +7,7 @@ import {
 } from '@loomtiq/contracts';
 import { newUuidV7 } from '@loomtiq/mobile-kit/device';
 import { sendFailureWith, wordsNotice, type Notice } from '../commands/send-failure';
-import type { BusinessDateLoad } from '../putaway/putaway-queue';
+import type { ReadDateNow } from '../putaway/putaway-queue';
 import { useUnitSend } from './use-unit-send';
 import type { UnitStep } from './use-unit-step';
 
@@ -18,7 +18,7 @@ export interface SentHold {
 }
 
 interface HoldUnitInput extends UnitStep<SentHold> {
-  businessDate: BusinessDateLoad;
+  readDateNow: ReadDateNow;
 }
 
 const HOLD_WORDS = {
@@ -43,7 +43,7 @@ function newHold(
 
 /** The hold of one unit: the choice of its reason, and the confirm that posts it once. */
 export function useHoldUnit(input: HoldUnitInput) {
-  const { unit, businessDate, unanswered } = input;
+  const { unit, unanswered } = input;
   const [reason, setReason] = useState(() => unanswered.get(unit.id)?.reason);
   const [notice, setNotice] = useState<Notice | undefined>(() =>
     unanswered.has(unit.id) ? wordsNotice(HOLD_WORDS.unknown) : undefined,
@@ -56,12 +56,10 @@ export function useHoldUnit(input: HoldUnitInput) {
     showNotice: setNotice,
   });
 
-  const confirm = () =>
-    send(() =>
-      reason === undefined || businessDate.kind !== 'date'
-        ? undefined
-        : { command: newHold(unit.id, reason, businessDate.date), reason },
-    );
+  const confirm = async () => {
+    if (reason === undefined) return;
+    await send((businessDate) => ({ command: newHold(unit.id, reason, businessDate), reason }));
+  };
 
   return {
     reason,
