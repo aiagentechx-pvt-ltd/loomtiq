@@ -1,0 +1,140 @@
+import {
+  inspectMoreAction,
+  qualityDecisionErrors,
+  type DispositionResult,
+  type InspectMoreDecisionInput,
+} from '@loomtiq/contracts';
+import { uuidv7, type AppDatabase } from '@loomtiq/db';
+import type { AuditedRow, CommandSession } from '@loomtiq/write';
+import {
+  insertDisposition,
+  insertDispositionLines,
+  markRequestDecided,
+  type RequestToDecide,
+} from '../infra/disposition-repository';
+import { findRequestVerdicts, findStockKeysWithoutResult } from '../infra/inspection-queries';
+import { findEarlierResults, type EarlierRound } from '../infra/round-queries';
+import type { NewRequestFactoryInput } from './create-request';
+import { DecisionRefusal } from './decision-refusal';
+import { auditedDecision, heldStock } from './disposition-support';
+import { createFollowUpRequest } from './follow-up-request';
+import { conflict, INSPECTED_STATE, loadEarlierRounds, loadRequest } from './request-to-decide';
+
+const RECORDED_STATE = 'recorded';
+
+export interface InspectMoreFactoryInput extends NewRequestFactoryInput {
+  /** The branch's business date; without one the decision keeps no date. */
+  readonly businessDate?: string;
+}
+
+/** Units are asked for only while enough of the lot has no result in any round. */
+async function refuseTooManyUnits(
+  tx: AppDatabase,
+  { request, rounds }: { request: RequestToDecide; rounds: readonly EarlierRound[] },
+  furtherUnits: number,
+): Promise<void> {
+  const earlierResults = await findEarlierResults(tx, rounds);
+  const openKeys = await findStockKeysWithoutResult(tx, request.id);
+  const unitsLeft = openKeys.filter((stockKeyId) => !earlierResults.has(stockKeyId)).length;
+  if (unitsLeft === 0) {
+    throw new DecisionRefusal(qualityDecisionErrors.inspectMoreAllUnitsInspected, 'action');
+  }
+  if (furtherUnits > unitsLeft) {
+    throw new DecisionRefusal(qualityDecisionErrors.furtherUnitsTooMany, 'furtherUnits', [
+      `${furtherUnits} of ${unitsLeft}`,
+    ]);
+  }
+}
+
+/** Refuses a request without a finished inspection, too many units, and a failed lot. */
+async function loadToInspectMore(
+  { tx, input }: CommandSession<InspectMoreDecisionInput>,
+  branchId: string,
+): Promise<RequestToDecide> {
+  const request = await loadRequest(tx, branchId, input);
+  if (request.state !== INSPECTED_STATE) {
+    throw new DecisionRefusal(qualityDecisionErrors.inspectMoreNeedsFinishedInspection, 'action');
+  }
+  const rounds = await loadEarlierRounds(tx, request);
+  await refuseTooManyUnits(tx, { request, rounds }, input.furtherUnits);
+  const { lotFailed } = await findRequestVerdicts(tx, request.id, rounds);
+  if (lotFailed) {
+    throw new DecisionRefusal(qualityDecisionErrors.secondPersonNeeded, 'action');
+  }
+  return request;
+}
+
+/** Stores the decision, with a line for each stock key, and marks the request decided. */
+async function storeDecision(
+  { tx, input, stamp, actor }: CommandSession<InspectMoreDecisionInput>,
+  { branchId, businessDate }: InspectMoreFactoryInput,
+  request: RequestToDecide,
+): Promise<{ dispositionId: string; auditedRows: readonly AuditedRow[] }> {
+  const dispositionId = uuidv7();
+  const held = heldStock(request);
+  const decidedOn = businessDate ?? null;
+  await insertDisposition(tx, stamp, {
+    id: dispositionId,
+    branchId,
+    requestId: request.id,
+    action: inspectMoreAction,
+    state: RECORDED_STATE,
+    reason: input.reason,
+    movementId: null,
+    decidedByName: actor.label,
+    decidedOn,
+    furtherUnits: input.furtherUnits,
+  });
+  await insertDispositionLines(tx, stamp, {
+    dispositionId,
+    branchId,
+    lines: held.map(({ stockKeyId, handlingUnitCode, quantity }) => ({
+      stockKeyId,
+      handlingUnitCode,
+      action: inspectMoreAction,
+      quantityValue: quantity.value,
+      quantityUnit: quantity.unit,
+    })),
+  });
+  if (!(await markRequestDecided(tx, request, { ...stamp, version: request.version + 1 }))) {
+    throw conflict();
+  }
+  return {
+    dispositionId,
+    auditedRows: auditedDecision({
+      branchId,
+      dispositionId,
+      request,
+      action: inspectMoreAction,
+      state: RECORDED_STATE,
+      lineCount: held.length,
+      decidedOn,
+      furtherUnits: input.furtherUnits,
+    }),
+  };
+}
+
+/**
+ * Asks for more units of a lot whose inspection is finished: the request is decided, the stock stays
+ * on hold where it is, and a new request for the same stock is made in the same transaction. The
+ * finished inspection is never opened again.
+ */
+export async function inspectMore(
+  session: CommandSession<InspectMoreDecisionInput>,
+  factory: InspectMoreFactoryInput,
+): Promise<{ result: DispositionResult; auditedRows: readonly AuditedRow[] }> {
+  const request = await loadToInspectMore(session, factory.branchId);
+  const { dispositionId, auditedRows } = await storeDecision(session, factory, request);
+  const followUp = await createFollowUpRequest(session, factory, request.id);
+  return {
+    result: {
+      commandId: session.input.commandId,
+      dispositionId,
+      version: session.stamp.version,
+      state: RECORDED_STATE,
+      movementId: null,
+      followUpRequestId: followUp.requestId,
+    },
+    auditedRows: [...auditedRows, followUp.auditedRow],
+  };
+}

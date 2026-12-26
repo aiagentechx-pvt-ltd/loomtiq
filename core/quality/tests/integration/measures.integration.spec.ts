@@ -52,7 +52,7 @@ const NOTHING_DECIDED: QualityMeasures = {
 
 interface Lot {
   readonly receiptId?: string;
-  readonly action?: 'release' | 'partial_release' | 'reject';
+  readonly action?: 'release' | 'partial_release' | 'reject' | 'inspect_more';
   readonly decidedOn?: string | null;
   readonly decidedAt?: Date;
   /** `recorded` when the lot had no stock key to move. */
@@ -101,6 +101,7 @@ async function addLot(lot: Lot, tenant: SeededTenant = home()): Promise<string> 
         state: lot.decisionState ?? 'posted',
         decidedByName: 'Inspector A',
         decidedOn: lot.decidedOn === undefined ? IN_WINDOW : lot.decidedOn,
+        furtherUnits: lot.action === 'inspect_more' ? 5 : null,
       },
     );
   });
@@ -154,6 +155,14 @@ describe('quality measures', () => {
     await addLot({ action: 'release', previousRequestId: first });
     await addLot({ action: 'release', kind: 'retest' });
     await addLot({ action: 'release', decidedOn: null });
+
+    const { firstPass } = await readMeasures(readerOn(), THIS_WEEK, TODAY);
+    expect(firstPass.current).toEqual({ passed: 0, decided: 1 });
+  });
+
+  it('#2062 TC9 counts a lot that needs more units as decided, and its follow-up not at all', async () => {
+    const first = await addLot({ action: 'inspect_more', decisionState: 'recorded' });
+    await addLot({ action: 'release', previousRequestId: first });
 
     const { firstPass } = await readMeasures(readerOn(), THIS_WEEK, TODAY);
     expect(firstPass.current).toEqual({ passed: 0, decided: 1 });

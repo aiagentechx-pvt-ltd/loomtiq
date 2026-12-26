@@ -1,6 +1,8 @@
 import {
   decideDispositionSchema,
   dispositionResultSchema,
+  inspectMoreAction,
+  inspectMoreDecisionSchema,
   movementResultSchema,
   qualityDecisionErrors,
   receiptFailVerdict,
@@ -10,43 +12,32 @@ import {
 } from '@loomtiq/contracts';
 import { AuthError, AuthErrorCode, permissionKey } from '@loomtiq/auth';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
-import {
-  deriveCommandId,
-  WriteError,
-  WriteErrorCode,
-  writeErrorMessage,
-  type CommandDefinition,
-  type CommandSession,
-} from '@loomtiq/write';
+import { deriveCommandId, type CommandDefinition, type CommandSession } from '@loomtiq/write';
+import { z } from 'zod';
 import { dispositionSave } from '../domain/permissions';
-import {
-  awaitsRetest,
-  lockOpenRequestsOfStock,
-  type ReleaseToCheck,
-} from '../infra/adjusted-lot-queries';
+import { awaitsRetest, type ReleaseToCheck } from '../infra/adjusted-lot-queries';
 import { findRequestVerdicts } from '../infra/inspection-queries';
-import { findEarlierRounds, type EarlierRound } from '../infra/round-queries';
+import type { EarlierRound } from '../infra/round-queries';
 import { findReceiptResult, receiptOf } from '../infra/receipt-result-repository';
-import { GOODS_RECEIPT_SOURCE, PRODUCTION_OUTPUT_SOURCE } from '../infra/schema';
+import { PRODUCTION_OUTPUT_SOURCE } from '../infra/schema';
 import {
   ADJUST_ACTION,
-  findRequestsToDecide,
-  findRequestToDecide,
   insertDisposition,
   insertDispositionLines,
   markRequestDecided,
   type NewDispositionLine,
   type RequestToDecide,
 } from '../infra/disposition-repository';
+import type { NewRequestFactoryInput } from './create-request';
 import { DecisionRefusal } from './decision-refusal';
 import { auditedDecision, heldStock, type HeldStock } from './disposition-support';
+import { inspectMore } from './inspect-more';
 import { recordMeasuredValues } from './measured-attributes';
 import type { QualityPorts } from './ports';
+import { conflict, loadEarlierRounds, loadRequest, refuseField } from './request-to-decide';
 import { refuseReleaseOfSharedStock } from './shared-stock';
 import { refuseShortStock, refuseUncoveredStock } from './uncovered-stock';
 
-const INSPECTED_STATE = 'awaiting_decision';
-const DECIDABLE_STATES = ['ready', INSPECTED_STATE];
 const STATUS_CHANGE_PURPOSE = 'change-status';
 const ADJUST_OUTPUT_ONLY_MESSAGE =
   'Only a lot of production output can be adjusted, and this request has another source.';
@@ -62,15 +53,22 @@ export interface DecideDispositionFactoryInput {
   readonly companyId: string;
   /** The branch's business date. Without one the stock moves on the date of the stamp in UTC, and the decision keeps no date. */
   readonly businessDate?: string;
-  readonly ports: Pick<
-    QualityPorts,
-    | 'changeStockStatus'
-    | 'findUncoveredStock'
-    | 'findShortStock'
-    | 'standards'
-    | 'recordMeasuredAttributes'
-  >;
+  readonly ports: NewRequestFactoryInput['ports'] &
+    Pick<
+      QualityPorts,
+      | 'changeStockStatus'
+      | 'findUncoveredStock'
+      | 'findShortStock'
+      | 'standards'
+      | 'recordMeasuredAttributes'
+    >;
 }
+
+const decisionSchema = z.discriminatedUnion('action', [
+  decideDispositionSchema,
+  inspectMoreDecisionSchema,
+]);
+type DecisionInput = z.infer<typeof decisionSchema>;
 
 /** What each action that moves stock does to the held stock. */
 const STOCK_TARGETS = {
@@ -78,76 +76,10 @@ const STOCK_TARGETS = {
   reject: { reasonCode: 'quality_reject', toStatus: 'blocked', toStatusReason: 'rejected' },
 } as const;
 
-function refuseField(field: string, message: string): never {
-  throw new WriteError(WriteErrorCode.invalid, writeErrorMessage(WriteErrorCode.invalid), {
-    fields: [{ field, message }],
-  });
-}
-
 function refuseOutsideScope(scope: CommandSession<unknown>['scope'], branchId: string): void {
   if (!scope.branchIds.includes(branchId)) {
     throw new AuthError(AuthErrorCode.outsideScope, 'The branch is outside your scope.');
   }
-}
-
-function conflict(): WriteError {
-  return new WriteError(WriteErrorCode.conflict, writeErrorMessage(WriteErrorCode.conflict));
-}
-
-function loadDecidable(found: RequestToDecide | null, input: DecideDispositionInput) {
-  if (!found) {
-    throw new WriteError(WriteErrorCode.notFound, writeErrorMessage(WriteErrorCode.notFound));
-  }
-  if (found.version !== input.expectedRequestVersion) {
-    throw conflict();
-  }
-  if (!DECIDABLE_STATES.includes(found.state)) {
-    refuseField('requestId', qualityDecisionErrors.requestNotReady.message);
-  }
-  return found;
-}
-
-/**
- * The rounds of inspection before this request's own. A further round is decided only after its own
- * inspection, whose lot result covers every round: otherwise a failed lot could be released from its
- * follow-up at once. A request that follows nothing may be decided without an inspection.
- */
-async function loadEarlierRounds(
-  tx: AppDatabase,
-  request: RequestToDecide,
-): Promise<readonly EarlierRound[]> {
-  if (request.previousRequestId === null) {
-    return [];
-  }
-  const rounds = await findEarlierRounds(tx, request.id);
-  if (rounds.length > 0 && request.state !== INSPECTED_STATE) {
-    refuseField('requestId', qualityDecisionErrors.requestNotReady.message);
-  }
-  return rounds;
-}
-
-/**
- * Makes this decision wait for another one on the same lot, before it takes the request's own lock:
- * taking the locks in two steps could deadlock. A received lot takes only its own lock: an adjustment
- * on its stock key locks that row too, so those two still run one after the other.
- */
-async function waitForDecisionsOnLot(
-  tx: AppDatabase,
-  branchId: string,
-  requestId: string,
-): Promise<void> {
-  const [request] = await findRequestsToDecide(tx, { requestIds: [requestId], branchId });
-  if (request !== undefined && request.source !== GOODS_RECEIPT_SOURCE) {
-    await lockOpenRequestsOfStock(tx, request);
-  }
-}
-
-async function loadRequest(tx: AppDatabase, branchId: string, input: DecideDispositionInput) {
-  await waitForDecisionsOnLot(tx, branchId, input.requestId);
-  return loadDecidable(
-    await findRequestToDecide(tx, { requestId: input.requestId, branchId }),
-    input,
-  );
 }
 
 type UnitAction = DecideDispositionInput['action'];
@@ -373,63 +305,76 @@ async function markDecidedAndCheckStock(
   await refuseShortStock(tx, ports, { branchId, moved: released, field });
 }
 
+type Decided = Awaited<ReturnType<CommandDefinition<DecisionInput, DispositionResult>['handle']>>;
+
+/** Releases, rejects or adjusts the stock of a request, and stores the decision. */
+async function decideStock(
+  session: CommandSession<DecideDispositionInput>,
+  factory: DecideDispositionFactoryInput,
+): Promise<Decided> {
+  const { input, tx, stamp, actor } = session;
+  const request = await loadRequest(tx, factory.branchId, input);
+  const earlierRounds = await loadEarlierRounds(tx, request);
+  const { planned, action } = planDecision(request, input);
+  await assertReleasable(tx, { request, earlierRounds, planned }, input);
+  const moved = planned.filter(isMoved);
+  const dispositionId = uuidv7();
+  const movementId = await postStock(session, factory, { moved, dispositionId });
+  const state = movementId === null ? 'recorded' : 'posted';
+  await insertDisposition(tx, stamp, {
+    id: dispositionId,
+    branchId: factory.branchId,
+    requestId: request.id,
+    action,
+    state,
+    reason: input.reason,
+    movementId,
+    decidedByName: actor.label,
+    decidedOn: factory.businessDate ?? null,
+  });
+  await insertDispositionLines(tx, stamp, {
+    dispositionId,
+    branchId: factory.branchId,
+    lines: planned.map(dispositionLineOf),
+  });
+  await markDecidedAndCheckStock(session, factory, { request, moved });
+  return {
+    result: {
+      commandId: input.commandId,
+      dispositionId,
+      version: stamp.version,
+      state,
+      movementId,
+      followUpRequestId: null,
+    },
+    auditedRows: auditedDecision({
+      branchId: factory.branchId,
+      dispositionId,
+      request,
+      action,
+      state,
+      lineCount: planned.length,
+      decidedOn: factory.businessDate ?? null,
+    }),
+  };
+}
+
 export function decideDispositionCommand(
   factory: DecideDispositionFactoryInput,
-): CommandDefinition<DecideDispositionInput, DispositionResult> {
+): CommandDefinition<DecisionInput, DispositionResult> {
   return {
     module: 'quality',
     name: 'decide_disposition',
     permission: { kind: 'catalogue', key: permissionKey(dispositionSave) },
-    schema: decideDispositionSchema,
+    schema: decisionSchema,
     commandId: (input) => input.commandId,
     resultSchema: dispositionResultSchema,
     handle: async (session) => {
-      const { input, tx, stamp, scope, actor } = session;
+      const { input, scope } = session;
       refuseOutsideScope(scope, factory.branchId);
-      const request = await loadRequest(tx, factory.branchId, input);
-      const earlierRounds = await loadEarlierRounds(tx, request);
-      const { planned, action } = planDecision(request, input);
-      await assertReleasable(tx, { request, earlierRounds, planned }, input);
-      const moved = planned.filter(isMoved);
-      const dispositionId = uuidv7();
-      const movementId = await postStock(session, factory, { moved, dispositionId });
-      const state = movementId === null ? 'recorded' : 'posted';
-      await insertDisposition(tx, stamp, {
-        id: dispositionId,
-        branchId: factory.branchId,
-        requestId: request.id,
-        action,
-        state,
-        reason: input.reason,
-        movementId,
-        decidedByName: actor.label,
-        decidedOn: factory.businessDate ?? null,
-      });
-      await insertDispositionLines(tx, stamp, {
-        dispositionId,
-        branchId: factory.branchId,
-        lines: planned.map(dispositionLineOf),
-      });
-      await markDecidedAndCheckStock(session, factory, { request, moved });
-      return {
-        result: {
-          commandId: input.commandId,
-          dispositionId,
-          version: stamp.version,
-          state,
-          movementId,
-          followUpRequestId: null,
-        },
-        auditedRows: auditedDecision({
-          branchId: factory.branchId,
-          dispositionId,
-          request,
-          action,
-          state,
-          lineCount: planned.length,
-          decidedOn: factory.businessDate ?? null,
-        }),
-      };
+      return input.action === inspectMoreAction
+        ? inspectMore({ ...session, input }, factory)
+        : decideStock({ ...session, input }, factory);
     },
   };
 }

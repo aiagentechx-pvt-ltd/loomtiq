@@ -298,6 +298,8 @@ export function fakeStatusPort() {
     );
   };
   return {
+    lookupStockLocationType: ports.lookupStockLocationType,
+    lookupStockPlaces: ports.lookupStockPlaces,
     calls,
     lockedLines,
     checkedKeys,
