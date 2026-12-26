@@ -18,7 +18,7 @@ import type { ScreenProps } from '../navigation/routes';
 import { FieldScanDock } from '../scan/scan-handling';
 import { DoneCard, LooseLines, PutawayFrame, type LastPutAway } from './putaway-frame';
 import { wordsNotice } from './putaway-notices';
-import type { BusinessDateLoad } from './putaway-queue';
+import type { BusinessDateLoad, ReadDateNow } from './putaway-queue';
 import {
   currentStep,
   differsFromSuggestion,
@@ -217,6 +217,7 @@ interface UnitPutawayProps extends Pick<ScreenProps, 'back' | 'connection' | 'de
   looseLines: number;
   lastPutAway: LastPutAway | undefined;
   businessDate: BusinessDateLoad;
+  readDateNow: ReadDateNow;
   unanswered: UnansweredSends;
   onPutAway: (unit: LastPutAway) => void;
   onSkip: () => void;

@@ -159,6 +159,11 @@ interface ScansInput {
 /** The scans of one delivery, with the units, pallets and branch date they need, read again with every round. */
 function useDeliveryScans({ delivery, readRound, unansweredScans, frame, onJudged }: ScansInput) {
   const { receipt, packages, typeLabels, packageTypes } = delivery;
+  const { businessDate, readDateNow } = useBusinessDate(readRound);
+  // The date is also read for each scan, so it can be the only read that the lost connection failed.
+  useWhenConnectionReturns(frame.connection, () => {
+    if (businessDate.kind === 'failed') void readDateNow();
+  });
   return useReceiveScans({
     goodsReceiptId: receipt.id,
     receiptStatus: receipt.status,
@@ -166,7 +171,8 @@ function useDeliveryScans({ delivery, readRound, unansweredScans, frame, onJudge
     packageTypes,
     typeLabels,
     units: useReceivedUnits(receipt.id, readRound),
-    businessDate: useBusinessDate(readRound),
+    businessDate,
+    readDateNow,
     connection: frame.connection,
     unanswered: unansweredScans,
     readAgain: onJudged,

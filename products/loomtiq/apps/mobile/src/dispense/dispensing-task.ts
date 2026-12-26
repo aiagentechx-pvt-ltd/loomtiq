@@ -80,10 +80,10 @@ export const dispensingTask: OrderTask<DispenseWork, DispenseCommand, DispenseRe
 
 export type LastDispensing = LastSaved<DispenseCommand, DispenseWork, DispenseResult>;
 
-/** The command for the chosen stock, or why there is none. The button is off without stock or a date. */
+/** The command for the chosen stock, or why there is none. The button is off without stock. */
 export function prepareDispensing(
   work: DispenseWork,
-  businessDate: string | undefined,
+  businessDate: string,
 ): Prepared<DispenseCommand, DispenseWork> {
   const { choice, enteredQuantity } = work;
   const command = dispenseCommandSchema.safeParse({

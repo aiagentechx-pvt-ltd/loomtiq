@@ -24,7 +24,9 @@ export function PackOutputScreen(props: ScreenProps) {
       scanKey={scanKey}
       sendKey="production.pack.confirm"
       isReady={isReady}
-      onSend={(businessDate) => void task.confirm(() => preparePacking(work, businessDate))}
+      onSend={(readDateNow) =>
+        void task.confirm(readDateNow, (businessDate) => preparePacking(work, businessDate))
+      }
       done={<DoneCard last={task.lastSaved} />}
     >
       <ScannedCard work={work} onChange={setWork} />

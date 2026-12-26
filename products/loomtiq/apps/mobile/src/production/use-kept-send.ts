@@ -3,6 +3,7 @@ import type { FieldApi } from '@loomtiq/mobile-kit';
 import type { z } from 'zod';
 import { useFieldApi } from '../api/field-api-context';
 import { sendFailureWith, type Notice, type SendWords } from '../commands/send-failure';
+import { makeWithDateNow, type ReadDateNow } from '../putaway/putaway-queue';
 
 /** A command that was sent, with what the screen showed for it. */
 export interface KeptSend<Command, Work> {
@@ -36,14 +37,33 @@ interface SendOutcomes<Command, Work, Result> {
 /** What is to be sent, or why it cannot be. */
 export type Prepared<Command, Work> = KeptSend<Command, Work> | { notice: Notice };
 
+/** Runs one send at a time, from its first step to its answer. A send that comes meanwhile does nothing. */
+function useOneAtATime() {
+  const isSending = useRef(false);
+  const [sending, setSending] = useState(false);
+  const run = async (send: () => Promise<void>) => {
+    if (isSending.current) {
+      return;
+    }
+    isSending.current = true;
+    setSending(true);
+    try {
+      await send();
+    } finally {
+      isSending.current = false;
+      setSending(false);
+    }
+  };
+  return { isSending, sending, run };
+}
+
 /** Sends one command, and keeps it to send again as it was while its outcome is not known. */
 export function useKeptSend<Command, Work, Result>(
   { path, resultSchema, words, kept }: SendTarget<Command, Work, Result>,
   { employeeCode, onSaved, onRefused, setNotice }: SendOutcomes<Command, Work, Result>,
 ) {
   const api = useFieldApi();
-  const isSending = useRef(false);
-  const [sending, setSending] = useState(false);
+  const { isSending, sending, run } = useOneAtATime();
   const [unanswered, setUnanswered] = useState(() => kept.get(employeeCode));
 
   /** A late answer to an older send leaves the command of a newer one as it is kept. */
@@ -69,18 +89,7 @@ export function useKeptSend<Command, Work, Result>(
     }
   };
 
-  const send = async (prepare: () => Prepared<Command, Work>) => {
-    if (isSending.current) {
-      return;
-    }
-    const sent = unanswered ?? prepare();
-    if ('notice' in sent) {
-      setNotice(sent.notice);
-      return;
-    }
-    isSending.current = true;
-    setSending(true);
-    setNotice(undefined);
+  const post = async (sent: KeptSend<Command, Work>) => {
     // Kept before it goes out: the screen may be gone when the answer comes.
     kept.set(employeeCode, sent);
     try {
@@ -89,11 +98,21 @@ export function useKeptSend<Command, Work, Result>(
       onSaved(sent, result);
     } catch (error) {
       showFailure(error, sent);
-    } finally {
-      isSending.current = false;
-      setSending(false);
     }
   };
+
+  /** Sends the command with no answer yet as it was, or else the one `prepare` makes with the date of now. */
+  const send = (
+    readDateNow: ReadDateNow,
+    prepare: (businessDate: string) => Prepared<Command, Work>,
+  ) =>
+    run(async () => {
+      setNotice(undefined);
+      const sent = unanswered ?? (await makeWithDateNow(readDateNow, prepare));
+      // Set again, because a scan refused while the date was read shows a notice. Without a date the button gives the reason.
+      setNotice(sent !== undefined && 'notice' in sent ? sent.notice : undefined);
+      if (sent !== undefined && !('notice' in sent)) await post(sent);
+    });
 
   return { isSending, sending, unanswered, send };
 }
