@@ -58,7 +58,7 @@ export function MoveUnit(props: MoveUnitProps) {
   const date = useStepDate(connection);
   const { bin, notice, setNotice, lastCode, handleScan, confirm, sending, leave } = useMoveUnit({
     ...props,
-    businessDate: date.businessDate,
+    readDateNow: date.readDateNow,
   });
   useBackPress(leave);
 

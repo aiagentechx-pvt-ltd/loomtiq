@@ -26,6 +26,7 @@ import { dispensingTask } from './dispensing-task';
 export const idOf = (last: string) => `0190a3c4-0000-7000-8000-000000000${last}`;
 
 export const BUSINESS_DATE = '2026-12-18';
+export const NEXT_BUSINESS_DATE = '2026-12-19';
 export const ORDER_NUMBER = 'PRO-00001';
 export const ORDER_ID = idOf('a01');
 export const LINE_ID = idOf('b01');
@@ -114,6 +115,16 @@ const lotReference = (item: typeof salt, lotId = LOT_ID): ScanReference => ({
   originLotCode: null,
 });
 
+export const dateOf = (businessDate: string | null) => () =>
+  reply({
+    company: null,
+    division: null,
+    branch: null,
+    employee: { code: 'E0042', name: 'Ravi' },
+    lastSignInAt: null,
+    businessDate,
+  });
+
 export const scanOf = (
   references: ScanReference[],
   gs1Elements: ScanResult['gs1Elements'] = null,
@@ -162,6 +173,8 @@ export interface Server {
   stock?: StockLine[];
   /** What more labels name. */
   scans?: Record<string, Omit<ScanResult, 'scanned'>>;
+  /** What each read of the branch date answers, in order; the last one repeats. */
+  dates?: (() => Promise<Response>)[];
   /** What each POST answers, in order; the last one repeats. */
   posts?: (() => Promise<Response>)[];
   /** What a read of this path answers instead. */
@@ -177,6 +190,7 @@ export function serverAnswers({
   orders = [order],
   stock = [storeStock],
   scans = {},
+  dates = [dateOf(BUSINESS_DATE)],
   posts = [],
   reads = {},
 }: Server = {}): Call[] {
@@ -184,18 +198,13 @@ export function serverAnswers({
   dispensingTask.kept.clear();
   const calls: Call[] = [];
   let orderReads = 0;
+  let dateReads = 0;
   const readAnswer = ({ pathname, searchParams }: URL): Promise<Response> => {
     const first = orders[0] ?? order;
     switch (pathname) {
       case '/auth/context':
-        return reply({
-          company: null,
-          division: null,
-          branch: null,
-          employee: { code: 'E0042', name: 'Ravi' },
-          lastSignInAt: null,
-          businessDate: BUSINESS_DATE,
-        });
+        dateReads += 1;
+        return lastOr(dates, dateReads - 1)?.() ?? reply({});
       case '/v1/production/orders':
         return reply({
           rows: searchParams.get('number') === ORDER_NUMBER ? [rowOf(first)] : [],
@@ -238,6 +247,8 @@ export async function renderDispense(connection: Reachability = 'online', locale
   return {
     setConnection: (next: Reachability) => view.rerender(tree(next, locale)),
     leave: () => view.unmount(),
+    /** The screen goes, as with Back. The app and its sign-in stay. */
+    back: () => view.rerender(inFieldApp(<></>)),
   };
 }
 

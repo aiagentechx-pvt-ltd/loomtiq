@@ -22,7 +22,7 @@ import {
   type SendFailure,
 } from '../commands/send-failure';
 import { scanFailureNotice } from '../putaway/putaway-notices';
-import type { BusinessDateLoad } from '../putaway/putaway-queue';
+import type { ReadDateNow } from '../putaway/putaway-queue';
 import { onlyPlaceIn, placeCode, type ScannedPlace } from '../putaway/putaway-steps';
 import { useUnitSend } from './use-unit-send';
 import type { UnitStep } from './use-unit-step';
@@ -35,7 +35,7 @@ export interface SentMove {
 
 interface MoveUnitInput extends UnitStep<SentMove> {
   connection: Reachability;
-  businessDate: BusinessDateLoad;
+  readDateNow: ReadDateNow;
 }
 
 const MOVE_WORDS = {
@@ -151,7 +151,7 @@ function useBinScan(input: BinScanInput) {
 
 /** The move of one unit: the scan of its bin, and the confirm that posts it once. */
 export function useMoveUnit(input: MoveUnitInput) {
-  const { unit, connection, businessDate, unanswered } = input;
+  const { unit, connection, unanswered } = input;
   const [notice, setNotice] = useState<Notice | undefined>(() =>
     unanswered.has(unit.id) ? wordsNotice(MOVE_WORDS.unknown) : undefined,
   );
@@ -174,12 +174,10 @@ export function useMoveUnit(input: MoveUnitInput) {
     showNotice: setNotice,
   });
 
-  const confirm = () =>
-    send(() =>
-      bin === undefined || businessDate.kind !== 'date'
-        ? undefined
-        : { command: newMove(unit.id, bin, businessDate.date), bin },
-    );
+  const confirm = async () => {
+    if (bin === undefined) return;
+    await send((businessDate) => ({ command: newMove(unit.id, bin, businessDate), bin }));
+  };
 
   return { bin, notice, setNotice, lastCode, handleScan, confirm, sending, leave };
 }
