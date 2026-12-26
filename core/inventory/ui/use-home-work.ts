@@ -3,6 +3,7 @@ import {
   inventoryReadLimits,
   type AllocationBoardRow,
   type AllocationBoardSummary,
+  type NearlyFullPlaces,
   type PutAwayQueuePage,
   type PutAwayQueueRow,
   type StockCountRow,
@@ -43,6 +44,8 @@ export interface HomeWork {
   openCounts: HomeRead<OpenCounts>;
   /** The counts waiting for a reviewer, for the Watch out card. */
   inReview: HomeRead<OpenCounts>;
+  /** The places that fill up, for the Watch out card. */
+  nearlyFull: HomeRead<NearlyFullPlaces>;
 }
 
 /** Turns a read that resolves to null (no way to read it) into `noAccess`. */
@@ -116,11 +119,13 @@ export function useHomeWork(props: {
   const requestLines = useLoaded(useCallback(() => readRequestLines(requests), [requests]));
   const openCounts = useLoaded(useCallback(() => readCounts(counts, 'counting'), [counts]));
   const inReview = useLoaded(useCallback(() => readCounts(counts, 'review'), [counts]));
+  const nearlyFull = useLoaded(useCallback(() => api.nearlyFullPlaces(), [api]));
   return {
     putAway: homeRead(putAway),
     readyToIssue: homeRead(readyToIssue),
     requestLines: homeRead(requestLines),
     openCounts: homeRead(openCounts),
     inReview: homeRead(inReview),
+    nearlyFull,
   };
 }

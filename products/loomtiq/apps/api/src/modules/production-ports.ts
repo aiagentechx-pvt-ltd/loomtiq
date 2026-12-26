@@ -47,9 +47,9 @@ import {
 import { isZeroQuantity } from '@loomtiq/quantity';
 import { readUnitCodes } from '@loomtiq/reference';
 import type { Edition } from './edition';
+import { loadExtraLineReasons } from './extra-line-reasons';
 import { lookupVariants, readMasterDataByIds } from './named-items';
 import { rethrowWithInventoryCode } from './nested-inventory-refusal';
-import { loadExtraLineReasons } from './pack-source';
 
 type Port<Name extends keyof ProductionPorts> = Required<ProductionPorts>[Name];
 
