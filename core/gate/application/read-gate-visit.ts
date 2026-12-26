@@ -14,7 +14,9 @@ import {
   type ScopeResolver,
   type VerifiedAuthContext,
 } from '@loomtiq/tenancy';
+import { heldSeconds } from '../domain/held-seconds';
 import { decodeOnSiteCursor, encodeOnSiteCursor } from '../domain/page-cursor';
+import { findStopsByIds, type StopSummaryRow } from '../infra/gate-stop-repository';
 import {
   countOnSiteVisits,
   findOnSiteVisits,
@@ -55,6 +57,28 @@ function detailsOf(visit: VisitRow): Omit<GateVisitDetails, 'checks' | 'photoFil
   };
 }
 
+/** The stops these visits were let in from, by stop id. No query when none of them was held. */
+async function stopsOfVisits(
+  tx: AppDatabase,
+  visits: readonly VisitRow[],
+): Promise<ReadonlyMap<string | null, StopSummaryRow>> {
+  const stopIds = visits.flatMap((visit) => visit.gateStopId ?? []);
+  const stops = stopIds.length === 0 ? [] : await findStopsByIds(tx, stopIds);
+  return new Map(stops.map((stop) => [stop.id, stop]));
+}
+
+function visitStopOf(visit: VisitRow, stop: StopSummaryRow | undefined): GateVisit['stop'] {
+  if (!stop) {
+    return null;
+  }
+  return {
+    id: stop.id,
+    reasonCode: stop.reasonCode,
+    stoppedAt: stop.stoppedAt.toISOString(),
+    heldSeconds: heldSeconds(stop.stoppedAt, visit.gateInAt),
+  };
+}
+
 /** Each visit with the numbers of its expected receipts: one query for each child list and one port call for all. */
 async function withReceiptNumbers(
   tx: AppDatabase,
@@ -68,6 +92,7 @@ async function withReceiptNumbers(
   const links = await findReceiptLinks(tx, visitIds);
   const checks = await findVisitChecks(tx, visitIds);
   const photos = await findVisitPhotos(tx, visitIds);
+  const stops = await stopsOfVisits(tx, visits);
   const receipts = await ports.lookupExpectedReceipts(
     tx,
     links.map((link) => link.expectedReceiptId),
@@ -89,6 +114,7 @@ async function withReceiptNumbers(
           .filter((photo) => photo.gateVisitId === visit.id)
           .map((photo) => photo.attachmentId),
       },
+      stop: visitStopOf(visit, stops.get(visit.gateStopId)),
       expectedReceipts: links
         .filter((link) => link.gateVisitId === visit.id)
         .map((link) => {

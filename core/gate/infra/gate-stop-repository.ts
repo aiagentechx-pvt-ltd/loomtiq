@@ -85,6 +85,23 @@ export async function findStopById(tx: AppDatabase, id: string): Promise<StopRow
   return row;
 }
 
+export type StopSummaryRow = Pick<StopRow, 'id' | 'reasonCode' | 'stoppedAt'>;
+
+/** Why and when these stops began. One query. */
+export function findStopsByIds(
+  tx: AppDatabase,
+  gateStopIds: readonly string[],
+): Promise<StopSummaryRow[]> {
+  return tx
+    .select({
+      id: gateStop.id,
+      reasonCode: gateStop.reasonCode,
+      stoppedAt: gateStop.stoppedAt,
+    })
+    .from(gateStop)
+    .where(inArray(gateStop.id, [...gateStopIds]));
+}
+
 /** The rows that come after the cursor in newest-first order; every row when there is no cursor. */
 function startsAfter(cursor: StopCursor | undefined) {
   if (cursor === undefined) {

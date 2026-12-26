@@ -39,6 +39,8 @@ The reads (`readOnSiteVisits`, `readGateVisit`) run in the caller's scope. `read
 
 The reads of the stops: `readGateStops(caller, query)` gives one page of the stops of one `status` (held when none is named), newest first, with `total` of that status; `readGateStop` gives one of any status. `heldSeconds` counts whole seconds from the stop to its decision, or to `asOf` while it is held; the screen shows it and never counts it. The clock is `GateReadCaller.now`, the system clock when it is left out. An expected receipt the caller cannot see has the number null. `readStopReasons` gives the pack's reasons with the words of `GatePorts.stopReasonLabels`, or the code when there are none.
 
+A visit that was let in from a stop carries it as `stop`: its reason code, its instant and `heldSeconds`, up to the gate-in and never below zero. The stops of a page are read in one query.
+
 ## Routes
 
 | Route                               | Key               |
