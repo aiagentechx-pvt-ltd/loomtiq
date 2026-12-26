@@ -12,6 +12,7 @@ import {
   type MovementPage,
   type MovementQuery,
   type MovementView,
+  type NearlyFullPlaces,
   type PickOrder,
   type PickOrderQuery,
   type PickOrderRow,
@@ -225,6 +226,11 @@ export class MemoryInventoryReadApi implements InventoryReadApi {
       rack.places.some((place) => place.id === locationId),
     );
     return Promise.resolve(found ?? { rack: null, places: [] });
+  }
+
+  /** The sample pack sets no percent, so no place is nearly full. */
+  nearlyFullPlaces(): Promise<NearlyFullPlaces> {
+    return Promise.resolve({ nearlyFullPercent: null, placeCount: 0, places: [] });
   }
 
   /** Finds a unit or lot by its code and a place by its path. The sample holds no GTIN, so an item is never found. */

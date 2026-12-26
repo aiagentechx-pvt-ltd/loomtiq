@@ -143,6 +143,17 @@ export async function findVariantsByItemIds(
   return rows.map(variantRecord);
 }
 
+export async function findVariantsByIds(
+  tx: AppDatabase,
+  ids: readonly string[],
+): Promise<ItemVariantRecord[]> {
+  const rows = await tx
+    .select()
+    .from(itemVariant)
+    .where(inArray(itemVariant.id, [...ids]));
+  return rows.map(variantRecord);
+}
+
 export async function insertVariant(
   tx: AppDatabase,
   input: {

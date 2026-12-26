@@ -1,6 +1,6 @@
 {
   "id": "paints",
   "kind": "industry",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Paints edition: containers, stock states, zones, lot attributes, defects and reprint reasons. Not loaded by the host yet."
 }
