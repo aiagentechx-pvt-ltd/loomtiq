@@ -1,12 +1,19 @@
-export type { ExpectedReceiptChoice, GateApi, GateWriteResult } from './gate-api';
+export type {
+  ExpectedReceiptChoice,
+  GateApi,
+  GateStopWriteResult,
+  GateWriteResult,
+} from './gate-api';
 export { MemoryGateApi, type MemoryGateApiOptions } from './memory-gate-api';
 export { httpGateApi } from './http-gate-api';
 export {
   createGatePassSheet,
   createGateSample,
+  createHeldStopSample,
   gateSampleIds,
   gateSamplePassCode,
   gateSamplePeople,
+  gateSampleStopReasons,
 } from './gate-sample';
 export {
   GateScreen,
