@@ -5,7 +5,7 @@ export type LineProgressEvent =
   | { readonly kind: 'part'; readonly counted: string; readonly keptOpen: string }
   | { readonly kind: 'closing'; readonly quantity: string };
 
-export interface LineProgress {
+interface LineProgress {
   readonly declared: string;
   /** What arrived, damaged goods included: they are not still expected. */
   readonly received: string;
