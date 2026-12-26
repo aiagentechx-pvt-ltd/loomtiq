@@ -6,7 +6,9 @@ import { useWhenConnectionReturns } from '../connection/use-when-connection-retu
 import type { ScreenProps } from '../navigation/routes';
 import { useBusinessDate } from '../putaway/putaway-queue';
 import { FieldScanDock } from '../scan/scan-handling';
+import { FlagCards } from './flag-package';
 import {
+  FlaggedPackagesCard,
   NotKeptInUnitsNotice,
   NotOnDeliveryCard,
   PackageFoundCard,
@@ -26,6 +28,8 @@ import {
 import { packagesKeptInUnits, progressByType } from './receive-packages';
 import { isReadFailure } from './receive-pallets';
 import { useDelivery, type DeliveryLoad } from './receive-read';
+import { useFlagControl, type FlagControl } from './use-flag-control';
+import type { UnansweredFlags } from './use-flag-package';
 import { useReceiveScans } from './use-receive-scans';
 import { useReceivedUnits } from './use-received-units';
 import type { UnansweredScans } from './use-scan-sends';
@@ -61,6 +65,7 @@ interface DeliveryProps {
   /** Counts the receipt's reads: the units, pallets and branch date are read with it. */
   readRound: number;
   unansweredScans: UnansweredScans;
+  unansweredFlags: UnansweredFlags;
   /** Whether the last send was applied by the server: it decides what a failed re-read says. */
   actionSaved: boolean;
   /** A send was answered, either way: the receipt is read again and `actionSaved` follows. */
@@ -70,19 +75,33 @@ interface DeliveryProps {
 
 /** The receipt on show could not be read again: it may be old, and a press reads it again. */
 function OldReceiptCard({
-  error,
+  freshness,
   actionSaved,
   readReceiptAgain,
 }: {
-  error: unknown;
+  freshness: Ready['freshness'];
   actionSaved: boolean;
   readReceiptAgain: () => void;
 }) {
+  if (freshness.kind !== 'old') return null;
   return (
     <FieldCard tone="error">
-      <MessageText messageKey={rereadFailureKey(error, actionSaved)} />
+      <MessageText messageKey={rereadFailureKey(freshness.error, actionSaved)} />
       <FieldButton labelKey="floor.receive.tryAgain" onPress={readReceiptAgain} />
     </FieldCard>
+  );
+}
+
+/** What the last scan's send was told, and the way to send it again while it has no answer. */
+function ScanAnswer({ scans }: { scans: ReturnType<typeof useReceiveScans> }) {
+  const { notice, sendAgain, sending } = scans;
+  return (
+    <>
+      {notice !== undefined && <NoticeCard notice={notice} />}
+      {sendAgain !== undefined && !sending && (
+        <FieldButton labelKey="floor.receive.sendAgain" onPress={sendAgain} />
+      )}
+    </>
   );
 }
 
@@ -154,14 +173,46 @@ function useDeliveryScans({ delivery, readRound, unansweredScans, frame, onJudge
   });
 }
 
+interface DeliveryFlagInput {
+  delivery: Ready;
+  frame: Frame;
+  unanswered: UnansweredFlags;
+  scans: ReturnType<typeof useReceiveScans>;
+  onJudged: (judgement: Judgement) => void;
+}
+
+/**
+ * Flagging the package that the last scan found. Even a refused scan may mean that another package
+ * is in hand, so the reasons close with every scan. A started flag names its own package and stays.
+ */
+function useDeliveryFlag({ delivery, frame, unanswered, scans, onJudged }: DeliveryFlagInput) {
+  const { receipt, freshness, issueReasons } = delivery;
+  const control = useFlagControl({
+    goodsReceiptId: receipt.id,
+    unanswered,
+    onJudged,
+    receiptStatus: receipt.status,
+    freshness,
+    reasons: issueReasons,
+    packageInHand: scans.scan?.found,
+    connection: frame.connection,
+  });
+  const handleScan = (code: string) => {
+    control.closeReasons();
+    scans.handleScan(code);
+  };
+  return { control, handleScan };
+}
+
 interface CardsProps {
   delivery: Ready;
   scans: ReturnType<typeof useReceiveScans>;
+  flag: FlagControl;
   readReceiptAgain: () => void;
 }
 
-/** Progress and the pallet in hand, what the scans asked or answered, the turned-off slots and the two buttons. */
-function ReceiveCards({ delivery, scans, readReceiptAgain }: CardsProps) {
+/** Progress and the pallet in hand, what the scans asked or answered, the flagged packages, the turned-off slots and the two buttons. */
+function ReceiveCards({ delivery, scans, flag, readReceiptAgain }: CardsProps) {
   const { receipt, packages, typeLabels } = delivery;
   return (
     <>
@@ -196,8 +247,15 @@ function ReceiveCards({ delivery, scans, readReceiptAgain }: CardsProps) {
         <PalletClosedCard pallet={scans.closed.palletCode} count={scans.closed.unitCount} />
       )}
       <ScanCards scans={scans} />
+      <FlaggedPackagesCard issues={receipt.packageIssues} />
       <TurnedOffSlots />
-      <ReceiveButtons closeOffKey={closeOffReason(scans)} askToClose={scans.askToClose} />
+      <FlagCards control={flag} readAgain={readReceiptAgain} />
+      <ReceiveButtons
+        flagOffKey={flag.offReasonKey}
+        askToFlag={flag.ask}
+        closeOffKey={closeOffReason(scans)}
+        askToClose={scans.askToClose}
+      />
     </>
   );
 }
@@ -209,6 +267,7 @@ function DeliveryView({
   action,
   readRound,
   unansweredScans,
+  unansweredFlags,
   actionSaved,
   onJudged,
   readReceiptAgain,
@@ -224,6 +283,7 @@ function DeliveryView({
     connection: frame.connection,
   });
   const scans = useDeliveryScans({ delivery, readRound, unansweredScans, frame, onJudged });
+  const flag = useDeliveryFlag({ delivery, frame, unanswered: unansweredFlags, scans, onJudged });
   return (
     <FloorFrame
       titleKey="floor.receive.title"
@@ -236,27 +296,28 @@ function DeliveryView({
       trailing={control.trailing}
       dock={
         <FieldScanDock
-          onScan={scans.handleScan}
+          onScan={flag.handleScan}
           lastCode={scans.lastCode}
           placeholderKey="floor.receive.hint"
           onCameraRefused={scans.onCameraRefused}
+          cameraLent={flag.control.startedFlag.cameraOpen}
           focusLent={control.asking && control.typedReason.text !== undefined}
         />
       }
     >
       <ControlCards control={control} action={action} />
-      {scans.notice !== undefined && <NoticeCard notice={scans.notice} />}
-      {scans.sendAgain !== undefined && !scans.sending && (
-        <FieldButton labelKey="floor.receive.sendAgain" onPress={scans.sendAgain} />
-      )}
-      {freshness.kind === 'old' && (
-        <OldReceiptCard
-          error={freshness.error}
-          actionSaved={actionSaved}
-          readReceiptAgain={readReceiptAgain}
-        />
-      )}
-      <ReceiveCards delivery={delivery} scans={scans} readReceiptAgain={readReceiptAgain} />
+      <ScanAnswer scans={scans} />
+      <OldReceiptCard
+        freshness={freshness}
+        actionSaved={actionSaved}
+        readReceiptAgain={readReceiptAgain}
+      />
+      <ReceiveCards
+        delivery={delivery}
+        scans={scans}
+        flag={flag.control}
+        readReceiptAgain={readReceiptAgain}
+      />
     </FloorFrame>
   );
 }
@@ -265,9 +326,16 @@ interface UnloadingProps extends Frame {
   goodsReceiptId: string;
   unanswered: UnansweredSends;
   unansweredScans: UnansweredScans;
+  unansweredFlags: UnansweredFlags;
 }
 
-function Unloading({ goodsReceiptId, unanswered, unansweredScans, ...frame }: UnloadingProps) {
+function Unloading({
+  goodsReceiptId,
+  unanswered,
+  unansweredScans,
+  unansweredFlags,
+  ...frame
+}: UnloadingProps) {
   const [round, setRound] = useState(0);
   const [refreshes, setRefreshes] = useState(0);
   const [actionSaved, setActionSaved] = useState(false);
@@ -293,6 +361,7 @@ function Unloading({ goodsReceiptId, unanswered, unansweredScans, ...frame }: Un
         action={action}
         readRound={round + refreshes}
         unansweredScans={unansweredScans}
+        unansweredFlags={unansweredFlags}
         actionSaved={actionSaved}
         onJudged={onJudged}
         readReceiptAgain={readReceiptAgain}
@@ -320,6 +389,7 @@ function Unloading({ goodsReceiptId, unanswered, unansweredScans, ...frame }: Un
 export function ReceiveScreen({ route, back, connection, device }: ScreenProps) {
   const unanswered = useRef<UnansweredSends>(new Map());
   const unansweredScans = useRef<UnansweredScans>(new Map());
+  const unansweredFlags = useRef<UnansweredFlags>(new Map());
   if (route.name !== 'receiving') return null;
   return (
     <Unloading
@@ -327,6 +397,7 @@ export function ReceiveScreen({ route, back, connection, device }: ScreenProps) 
       goodsReceiptId={route.goodsReceiptId}
       unanswered={unanswered.current}
       unansweredScans={unansweredScans.current}
+      unansweredFlags={unansweredFlags.current}
       back={back}
       connection={connection}
       device={device}
