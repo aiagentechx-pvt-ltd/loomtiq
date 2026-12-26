@@ -158,6 +158,12 @@ describe('place zones pack topic', () => {
     expect(result.error?.issues[0]?.message).toContain('"general"');
   });
 
+  it.each([0, 101, 80.5])('#1771 fails when %s percent is given as nearly full', (percent) => {
+    const result = placeZonesPackSchema.safeParse({ zones, nearlyFullPercent: percent });
+
+    expect(result.error?.issues[0]?.path).toEqual(['nearlyFullPercent']);
+  });
+
   it('RCK-02 TC7 accepts a valid topic', () => {
     expect(placeZonesPackSchema.safeParse({ zones }).success).toBe(true);
   });

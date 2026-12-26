@@ -1,4 +1,5 @@
 {
+  "nearlyFullPercent": 85,
   "zones": [
     { "key": "general", "messageKey": "pack.apparel.placeZone.general", "statuses": ["available"] },
     {
