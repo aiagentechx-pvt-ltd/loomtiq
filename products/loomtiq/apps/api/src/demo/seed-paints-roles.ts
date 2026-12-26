@@ -72,5 +72,6 @@ export const paintsUsers = [
   { code: 'OPR-1', name: 'Demo batch operator', roleCode: 'batch-operator' },
   { code: 'INSP-1', name: 'Demo quality inspector', roleCode: 'quality-inspector' },
   { code: 'STORE-1', name: 'Demo storekeeper', roleCode: 'storekeeper' },
+  { code: 'STORE-2', name: 'Demo store in-charge', roleCode: 'store-in-charge' },
   { code: 'DISP-1', name: 'Demo dispatch clerk', roleCode: 'dispatch-clerk' },
 ] as const;
