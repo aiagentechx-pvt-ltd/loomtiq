@@ -36,6 +36,8 @@ export const sampleSetup: InspectionSetup = {
         { code: 'points_per_area', label: 'Points per 100 sq yd', decimals: 1 },
       ],
       scoringMethodKey: 'four_point',
+      sampling: null,
+      samplingTable: null,
     },
   ],
   severityClasses: [
@@ -84,6 +86,7 @@ export const sampleSetup: InspectionSetup = {
       severityClasses: ['points_1', 'points_2', 'points_3', 'points_4'],
     },
   ],
+  unitRemovalReasons: [],
 };
 
 /** The server's answer for a unit that has both readings: a fixed one, so the screen's own arithmetic would show. */
@@ -120,6 +123,11 @@ function openUnit(label: string, index: number): InspectionUnitView {
     score: null,
     scoreIsLive: true,
     missingCharacteristics: ['actual_length', 'cuttable_width'],
+    earlierResult: null,
+    lotCode: null,
+    sampleOrigin: null,
+    removal: null,
+    piecesChecked: null,
   };
 }
 
@@ -140,6 +148,9 @@ function startingRun(unitLabel: string): InspectionRun {
     },
     units: rollLabels.map(openUnit),
     lotResult: null,
+    round: 1,
+    furtherUnits: null,
+    sample: null,
   };
 }
 
@@ -247,6 +258,7 @@ export class SampleCaptureApi implements QualityInspectionApi {
           severityClass: command.severityClass,
           along: command.along,
           zone: command.zone,
+          photoFileIds: command.photoFileIds ?? [],
           recordedBy: 'Sample Inspector',
           recordedAt: sampleInstant,
         },

@@ -82,6 +82,12 @@ function refuseField(field: string, message: string): never {
   });
 }
 
+function refuseOutsideScope(scope: CommandSession<unknown>['scope'], branchId: string): void {
+  if (!scope.branchIds.includes(branchId)) {
+    throw new AuthError(AuthErrorCode.outsideScope, 'The branch is outside your scope.');
+  }
+}
+
 function conflict(): WriteError {
   return new WriteError(WriteErrorCode.conflict, writeErrorMessage(WriteErrorCode.conflict));
 }
@@ -354,9 +360,7 @@ export function decideDispositionCommand(
     resultSchema: dispositionResultSchema,
     handle: async (session) => {
       const { input, tx, stamp, scope, actor } = session;
-      if (!scope.branchIds.includes(factory.branchId)) {
-        throw new AuthError(AuthErrorCode.outsideScope, 'The branch is outside your scope.');
-      }
+      refuseOutsideScope(scope, factory.branchId);
       const request = await loadRequest(tx, factory.branchId, input);
       const { planned, action } = planDecision(request, input);
       await assertReleasable(tx, { request, planned }, input);
@@ -388,6 +392,7 @@ export function decideDispositionCommand(
           version: stamp.version,
           state,
           movementId,
+          followUpRequestId: null,
         },
         auditedRows: auditedDecision({
           branchId: factory.branchId,

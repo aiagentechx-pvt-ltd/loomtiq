@@ -25,6 +25,11 @@ export {
 export const dispositionActions = ['release', 'reject', 'adjust'] as const;
 /** A decision that mixes actions across stock keys is stored as `partial_release`. */
 export const storedDispositionActions = [...dispositionActions, 'partial_release'] as const;
+/**
+ * Asks for more units of the lot, in a new request that follows this one (ADR-0026, amendment of
+ * 25 Dec 2026, S5). It moves no stock, so it is not one of `dispositionActions`.
+ */
+export const inspectMoreAction = 'inspect_more';
 /** The slice produces `posted` (stock moved) and `recorded` (no stock key to move). */
 export const dispositionStates = [
   'draft',
@@ -101,6 +106,22 @@ export const qualityDecisionErrors = {
     code: 'receipt_result_failed',
     message: 'This receipt failed, so it cannot be released.',
   },
+  inspectMoreAllUnitsInspected: {
+    code: 'inspect_more_all_units_inspected',
+    message: 'Every unit of the lot already has a result.',
+  },
+  inspectMoreNeedsFinishedInspection: {
+    code: 'inspect_more_needs_finished_inspection',
+    message: 'Finish the inspection before asking for more units.',
+  },
+  secondPersonNeeded: {
+    code: 'second_person_needed',
+    message: 'A lot that failed needs a second person who captured none of its results.',
+  },
+  furtherUnitsTooMany: {
+    code: 'further_units_too_many',
+    message: 'The lot has fewer units without a result than that.',
+  },
 } as const;
 
 export const receiptMessages = {
@@ -156,15 +177,28 @@ export const decideDispositionSchema = z
     }
   });
 
+/** Asks for `furtherUnits` more units of the whole request, never a number for each lot. */
+export const inspectMoreDecisionSchema = z.object({
+  commandId,
+  requestId: id,
+  expectedRequestVersion: version,
+  action: z.literal(inspectMoreAction),
+  furtherUnits: z.number().int().min(1),
+  reason: reason.nullable().default(null),
+});
+
 export const dispositionResultSchema = z.object({
   commandId,
   dispositionId: id,
   version,
   state: z.enum(dispositionStates),
   movementId: id.nullable(),
+  /** The request made for the further units. Null for any other decision, and from an older server. */
+  followUpRequestId: id.nullable().default(null),
 });
 
 export type DecideDispositionInput = z.infer<typeof decideDispositionSchema>;
+export type InspectMoreDecisionInput = z.infer<typeof inspectMoreDecisionSchema>;
 export type DispositionResult = z.infer<typeof dispositionResultSchema>;
 
 const receiptNote = z

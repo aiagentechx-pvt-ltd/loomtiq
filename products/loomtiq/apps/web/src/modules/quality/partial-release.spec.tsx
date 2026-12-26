@@ -29,6 +29,11 @@ function unitView(number: number, score: Score): InspectionUnitView {
     score,
     scoreIsLive: false,
     missingCharacteristics: [],
+    earlierResult: null,
+    lotCode: null,
+    sampleOrigin: null,
+    removal: null,
+    piecesChecked: null,
   };
 }
 
@@ -47,7 +52,10 @@ function runOf(units: InspectionUnitView[]): InspectionRun {
       minimumUnits: 2,
     },
     units,
-    lotResult: { ...passScore, unitsInspected: units.length },
+    lotResult: { ...passScore, unitsInspected: units.length, rounds: 1 },
+    round: 1,
+    furtherUnits: null,
+    sample: null,
   };
 }
 

@@ -75,6 +75,7 @@ const branchTables = [
   'quality.inspection',
   'quality.inspection_request',
   'quality.inspection_request_stock_key',
+  'quality.inspection_sample_unit',
   'quality.inspection_unit',
   'quality.lot_result',
   'quality.receipt_result',
