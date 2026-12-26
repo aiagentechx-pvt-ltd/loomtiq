@@ -4,7 +4,6 @@ import {
   inventoryCommandErrors,
   inventoryReadPaths,
   moveHandlingUnitsCommandSchema,
-  moveHandlingUnitsResultSchema,
   placeRuleErrors,
   scanResultSchema,
   type HandlingUnitView,
@@ -12,7 +11,7 @@ import {
   type ScanResult,
 } from '@loomtiq/contracts';
 import type { MessageKey } from '@loomtiq/i18n';
-import { FieldApiError, FieldApiErrorKind, type Reachability } from '@loomtiq/mobile-kit';
+import { FieldApiError, type Reachability } from '@loomtiq/mobile-kit';
 import { newUuidV7 } from '@loomtiq/mobile-kit/device';
 import { scanAccepted, scanRefused } from '@loomtiq/mobile-ui';
 import { useFieldApi } from '../api/field-api-context';
@@ -25,27 +24,18 @@ import {
 import { scanFailureNotice } from '../putaway/putaway-notices';
 import type { BusinessDateLoad } from '../putaway/putaway-queue';
 import { onlyPlaceIn, placeCode, type ScannedPlace } from '../putaway/putaway-steps';
+import { useUnitSend } from './use-unit-send';
+import type { UnitStep } from './use-unit-step';
 
-/**
- * The moves sent whose outcome is not known, by unit. The lookup keeps them while it is open: the
- * same body, with the same `commandId`, is the only move that may be sent for that unit until the
- * server answers (rule 11), and its bin cannot change.
- */
-export type UnansweredMoves = Map<string, { command: MoveHandlingUnitsCommand; bin: ScannedPlace }>;
-
-/** A move the server saved; `wasAlreadySaved` when it said only that an earlier send was. */
-export interface SavedMove {
-  wasAlreadySaved: boolean;
+/** A move that was sent, with the bin it goes to. */
+export interface SentMove {
+  command: MoveHandlingUnitsCommand;
+  bin: ScannedPlace;
 }
 
-interface MoveUnitInput {
-  unit: HandlingUnitView;
+interface MoveUnitInput extends UnitStep<SentMove> {
   connection: Reachability;
   businessDate: BusinessDateLoad;
-  unanswered: UnansweredMoves;
-  back: () => void;
-  onMoved: (move: SavedMove) => void;
-  onForbidden: () => void;
 }
 
 const MOVE_WORDS = {
@@ -60,26 +50,7 @@ const BIN_REFUSALS: ReadonlyMap<string, MessageKey> = new Map([
   [inventoryCommandErrors.routeNotAllowed.code, 'floor.lookup.move.routeRefused'],
 ]);
 
-/**
- * Whether the server settled the move, so that it need not be remembered. A send that was turned
- * away unjudged says nothing about an earlier send of the same move.
- */
-function isSettled(outcome: SendFailure['outcome'], sentBefore: boolean): boolean {
-  switch (outcome) {
-    case 'alreadySaved':
-    case 'refused':
-      return true;
-    case 'notJudged':
-      return !sentBefore;
-    case 'unknown':
-      return false;
-  }
-}
-
-const isForbidden = (error: unknown) =>
-  error instanceof FieldApiError && error.kind === FieldApiErrorKind.forbidden;
-
-function moveFailure(error: unknown, bin: ScannedPlace): SendFailure {
+function moveFailure(error: unknown, { bin }: SentMove): SendFailure {
   const failure = sendFailureWith(error, MOVE_WORDS);
   const code = error instanceof FieldApiError ? error.code : undefined;
   const binRefusal = code === undefined ? undefined : BIN_REFUSALS.get(code);
@@ -117,23 +88,22 @@ function newMove(
 
 interface BinScanInput {
   unit: HandlingUnitView;
-  /** The move of this unit with no answer yet: its bin and its notice are shown again. */
+  /** The bin of this unit's move with no answer yet: it is shown again. */
   earlierBin: ScannedPlace | undefined;
   connection: Reachability;
   /** Why the bin may not change now. */
   binLockedNotice: () => Notice | undefined;
+  showNotice: (notice: Notice | undefined) => void;
 }
 
-/** The scan of the bin a unit goes to, with the notice of the step. */
-function useBinScan({ unit, earlierBin, connection, binLockedNotice }: BinScanInput) {
+/** The scan of the bin a unit goes to. */
+function useBinScan(input: BinScanInput) {
+  const { unit, earlierBin, connection, binLockedNotice, showNotice } = input;
   const api = useFieldApi();
   /** Counts scans and leaving the step: only the newest scan's answer counts. */
   const turn = useRef(0);
   const [bin, setBin] = useState(earlierBin);
   const [lastCode, setLastCode] = useState<string>();
-  const [notice, setNotice] = useState<Notice | undefined>(() =>
-    earlierBin === undefined ? undefined : wordsNotice(MOVE_WORDS.unknown),
-  );
   useEffect(
     () => () => {
       turn.current += 1;
@@ -143,7 +113,7 @@ function useBinScan({ unit, earlierBin, connection, binLockedNotice }: BinScanIn
 
   const refuse = (reason: Notice) => {
     scanRefused();
-    setNotice(reason);
+    showNotice(reason);
   };
 
   const handleScan = async (code: string) => {
@@ -155,7 +125,7 @@ function useBinScan({ unit, earlierBin, connection, binLockedNotice }: BinScanIn
     turn.current += 1;
     const mine = turn.current;
     setLastCode(code);
-    setNotice(undefined);
+    showNotice(undefined);
     // The bin scanned before must not be sent while the new scan is read, or after it is refused.
     setBin(undefined);
     if (connection === 'offline') {
@@ -176,68 +146,40 @@ function useBinScan({ unit, earlierBin, connection, binLockedNotice }: BinScanIn
     setBin(verdict.bin);
   };
 
-  return { bin, notice, setNotice, lastCode, handleScan };
+  return { bin, lastCode, handleScan };
 }
 
 /** The move of one unit: the scan of its bin, and the confirm that posts it once. */
 export function useMoveUnit(input: MoveUnitInput) {
-  const { unit, connection, businessDate, unanswered, back, onMoved, onForbidden } = input;
-  const api = useFieldApi();
-  const sendingNow = useRef(false);
-  const [sending, setSending] = useState(false);
-
+  const { unit, connection, businessDate, unanswered } = input;
+  const [notice, setNotice] = useState<Notice | undefined>(() =>
+    unanswered.has(unit.id) ? wordsNotice(MOVE_WORDS.unknown) : undefined,
+  );
+  const { send, sending, isSending, leave } = useUnitSend<SentMove>({
+    ...input,
+    path: handlingUnitPaths.transfer,
+    failureOf: moveFailure,
+    sendingKey: 'floor.lookup.move.off.sending',
+    showNotice: setNotice,
+  });
   const binLockedNotice = (): Notice | undefined => {
-    if (sendingNow.current) return wordsNotice('floor.lookup.move.off.sending');
+    if (isSending()) return wordsNotice('floor.lookup.move.off.sending');
     return unanswered.has(unit.id) ? wordsNotice('floor.putaway.locked') : undefined;
   };
-  const scan = useBinScan({
+  const { bin, lastCode, handleScan } = useBinScan({
     unit,
     earlierBin: unanswered.get(unit.id)?.bin,
     connection,
     binLockedNotice,
+    showNotice: setNotice,
   });
-  const { bin, setNotice } = scan;
 
-  /** What is sent now: the move with no answer yet as it was, or a new one for the scanned bin. */
-  const moveToSend = () => {
-    const earlier = unanswered.get(unit.id);
-    if (earlier !== undefined) return earlier;
-    if (bin === undefined || businessDate.kind !== 'date') return undefined;
-    return { command: newMove(unit.id, bin, businessDate.date), bin };
-  };
+  const confirm = () =>
+    send(() =>
+      bin === undefined || businessDate.kind !== 'date'
+        ? undefined
+        : { command: newMove(unit.id, bin, businessDate.date), bin },
+    );
 
-  const confirm = async () => {
-    const move = moveToSend();
-    if (sendingNow.current || move === undefined) return;
-    const sentBefore = unanswered.has(unit.id);
-    sendingNow.current = true;
-    setSending(true);
-    setNotice(undefined);
-    // Kept before it is sent, so a worker who leaves and comes back cannot make a second move of it.
-    unanswered.set(unit.id, move);
-    try {
-      await api.send(handlingUnitPaths.transfer, move.command, moveHandlingUnitsResultSchema);
-      unanswered.delete(unit.id);
-      onMoved({ wasAlreadySaved: false });
-    } catch (error) {
-      const failure = moveFailure(error, move.bin);
-      const settled = isSettled(failure.outcome, sentBefore);
-      if (settled) unanswered.delete(unit.id);
-      setNotice(failure.notice);
-      if (failure.outcome === 'alreadySaved') onMoved({ wasAlreadySaved: true });
-      // The step stays open while an earlier send has no answer: the worker can still send it again.
-      if (settled && isForbidden(error)) onForbidden();
-    } finally {
-      sendingNow.current = false;
-      setSending(false);
-    }
-  };
-
-  /** The answer to a move being sent must reach the worker, so the step stays open until it came. */
-  const leave = () => {
-    if (sendingNow.current) setNotice(wordsNotice('floor.lookup.move.off.sending'));
-    else back();
-  };
-
-  return { ...scan, confirm, sending, leave };
+  return { bin, notice, setNotice, lastCode, handleScan, confirm, sending, leave };
 }

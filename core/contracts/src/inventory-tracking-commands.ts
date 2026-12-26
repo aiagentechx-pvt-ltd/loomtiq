@@ -38,6 +38,10 @@ export const trackingErrors = {
     code: 'expiry_required',
     message: 'This item needs an expiry date on its lot.',
   },
+  manufactureDateAfterToday: {
+    code: 'manufacture_date_after_today',
+    message: 'The manufacture date cannot be after today.',
+  },
   handlingUnitRequired: {
     code: 'handling_unit_required',
     message: 'This item is kept in handling units. Enter the handling unit.',

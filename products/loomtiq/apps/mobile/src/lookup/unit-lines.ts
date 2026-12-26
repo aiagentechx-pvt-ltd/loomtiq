@@ -1,24 +1,29 @@
 import { qualityHoldReasonCode, type HandlingUnitView, type StockLine } from '@loomtiq/contracts';
 
-type Status = StockLine['status'];
+/** The status of stock in the words of the lookup: a hold by a person is told apart from quality's. */
+export type LookupStatus = StockLine['status'] | 'on_hold';
 
 /** The order in which a status stops stock being used; a unit shows the first one any line has. */
 const MOST_RESTRICTIVE_FIRST = [
   'blocked',
   'damaged',
   'quality_hold',
+  'on_hold',
   'available',
-] as const satisfies readonly Status[];
+] as const satisfies readonly LookupStatus[];
 
-export function unitStatus(contents: readonly StockLine[]): Status {
-  return (
-    MOST_RESTRICTIVE_FIRST.find((status) => contents.some((line) => line.status === status)) ??
-    'available'
-  );
+/** The API has one status for both holds; only quality's own reason means that quality decides. */
+export function lineStatus({ status, statusReason }: StockLine): LookupStatus {
+  return status === 'quality_hold' && statusReason !== qualityHoldReasonCode ? 'on_hold' : status;
 }
 
-/** All stock of a unit, that of the units nested in it included. */
-function allStockOf({ contents, nestedContents }: HandlingUnitView): StockLine[] {
+export function unitStatus(stock: readonly StockLine[]): LookupStatus {
+  const statuses = stock.map(lineStatus);
+  return MOST_RESTRICTIVE_FIRST.find((status) => statuses.includes(status)) ?? 'available';
+}
+
+/** All stock of a unit, that of the units nested in it included: a hold takes all of it. */
+export function allStockOf({ contents, nestedContents }: HandlingUnitView): StockLine[] {
   return [...contents, ...nestedContents];
 }
 
@@ -27,10 +32,7 @@ function allStockOf({ contents, nestedContents }: HandlingUnitView): StockLine[]
  * a move makes a new line, so the decision would not find the stock.
  */
 export function awaitsQuality(unit: HandlingUnitView): boolean {
-  return allStockOf(unit).some(
-    ({ status, statusReason }) =>
-      status === 'quality_hold' && statusReason === qualityHoldReasonCode,
-  );
+  return allStockOf(unit).some((line) => lineStatus(line) === 'quality_hold');
 }
 
 /** What a line is, apart from how much of it there is: item, variant and lot. */

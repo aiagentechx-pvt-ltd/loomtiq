@@ -3767,6 +3767,7 @@ export const en = {
   'purchasing.packages.column.measured': 'Measured gross',
   'purchasing.packages.column.difference': 'Difference',
   'purchasing.packages.column.status': 'Status',
+  'purchasing.packages.column.issues': 'Issues',
   'purchasing.packages.column.reason': 'Reason',
   'purchasing.packages.status.within': 'Within',
   'purchasing.packages.status.over': 'Over',
@@ -3784,6 +3785,23 @@ export const en = {
   'purchasing.packages.weigh.label': 'Gross weight of {code}',
   'purchasing.packages.weigh.save': 'Save',
   'purchasing.packages.reason.label': 'Reason for {code}',
+  'purchasing.packageIssue.flag': 'Flag issue',
+  'purchasing.packageIssue.flagOn': 'Flag issue on {code}',
+  'purchasing.packageIssue.title': 'Flag an issue on {code}',
+  'purchasing.packageIssue.reason': 'Reason',
+  'purchasing.packageIssue.photos': 'Photos of the issue',
+  'purchasing.packageIssue.photoCount.one': '1 photo',
+  'purchasing.packageIssue.photoCount.many': '{count} photos',
+  'purchasing.packageIssue.photoLimit':
+    'A package issue holds at most {max} photos and a receipt {receiptMax}. No more can be added.',
+  'purchasing.packageIssue.notAvailable':
+    'No package issue reasons are set up, so a package cannot be flagged.',
+  'purchasing.packageIssue.savedNotShown':
+    'The issue is saved, but this page could not show it yet. Save the draft to see it.',
+  'purchasing.packageIssue.reasonsFailed':
+    'The package issue reasons could not be loaded, so a package cannot be flagged now.',
+  'purchasing.packageIssue.heldBeforeReview':
+    'Send the package issue again first: its result is not known.',
   'purchasing.packages.confirmRefused':
     'Give a reason for each package beyond tolerance before confirming: {packages}.',
   'purchasing.history.purchaseOrder': 'Purchase order history',
@@ -3995,6 +4013,7 @@ export const en = {
   'floor.lookup.hint': 'Scan a unit or a bin',
   'floor.lookup.status.available': 'Available',
   'floor.lookup.status.quality_hold': 'Quality hold',
+  'floor.lookup.status.on_hold': 'On hold',
   'floor.lookup.status.blocked': 'Blocked',
   'floor.lookup.status.damaged': 'Damaged',
   'floor.lookup.lot': 'Lot',
@@ -4022,7 +4041,26 @@ export const en = {
   'floor.lookup.move.off.quality':
     'It waits for quality. It can be moved after the inspection is decided',
   'floor.lookup.move.off.noBranchDate': 'Your branch date is not set, so nothing can be moved',
-  'floor.lookup.off.putOnHold': 'Putting stock on hold is not built yet',
+  'floor.lookup.hold.reason': 'Reason',
+  'floor.lookup.hold.chooseReason': 'Choose why it is put on hold',
+  'floor.lookup.hold.confirm': 'Confirm hold',
+  'floor.lookup.hold.done': 'The unit is on hold now',
+  'floor.lookup.hold.heldFor': 'On hold for',
+  'floor.lookup.hold.unknown':
+    'The result of the hold is not known. Confirm again: sending it again is safe.',
+  'floor.lookup.hold.forbidden': 'You may not put stock on hold',
+  'floor.lookup.hold.off.sending': 'Sending the hold: wait for the answer',
+  'floor.lookup.hold.off.noBranchDate':
+    'Your branch date is not set, so nothing can be put on hold',
+  'floor.lookup.hold.off.empty': 'This unit holds nothing, so there is nothing to put on hold',
+  'floor.lookup.hold.off.quality': 'It waits for quality, who decides on it',
+  'floor.lookup.hold.off.held': 'It is on hold already',
+  'floor.lookup.hold.off.notAvailable':
+    'Nothing in it is available, so there is nothing to put on hold',
+  'floor.lookup.hold.off.reasonsLoading': 'Reading the reasons for a hold',
+  'floor.lookup.hold.off.reasonsFailed':
+    'The reasons for a hold could not be read. Scan the unit again',
+  'floor.lookup.hold.off.noReasons': 'No reasons for a hold are set up',
   'floor.lookup.off.printLabel': 'Label printing is not built yet',
   'floor.lookup.off.reportIssue': 'Reporting an issue is not built yet',
   'floor.lookup.holdsUnits': 'This unit holds {count} units',
@@ -5108,6 +5146,8 @@ export const en = {
   'production.order.posting.kind.return_production': 'Returned',
   'production.order.posting.kind.transfer': 'Moved',
   'production.order.posting.kind.reversal': 'Reversal',
+  'production.order.posting.place.consumption': 'production use',
+  'production.order.posting.place.production_output': 'production',
   'production.order.posting.moved': 'What was moved',
   'production.order.posting.line': '{quantity} of {stock}, from {from} to {to}',
   'production.order.posting.reversed': 'Reversed',
