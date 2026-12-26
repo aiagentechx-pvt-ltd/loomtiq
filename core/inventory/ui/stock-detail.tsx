@@ -3,9 +3,11 @@ import { FactList, quantityText, textOrDash } from '@loomtiq/ui/form';
 import { useBranchClock, useMessages } from '@loomtiq/ui/shell';
 import { AttributeSection } from './attribute-section';
 import type { InventoryReadApi } from './inventory-read-api';
+import type { MoveAction } from './move-action';
 import type { StockLabelPrintAction } from './stock-label-print-job';
 import { StockLineActions } from './stock-line-actions';
 import { StockLineHistory } from './stock-line-history';
+import type { StockToMove } from './use-move-stock';
 
 function LineFields({ line }: { line: StockLine }) {
   const t = useMessages();
@@ -67,13 +69,15 @@ function LineFields({ line }: { line: StockLine }) {
 
 export interface StockLineDetailProps {
   api: InventoryReadApi;
-  line: StockLine;
+  stock: StockToMove;
+  move?: MoveAction;
   printAction?: StockLabelPrintAction;
 }
 
 /** One stock line: its fields, its lot and handling unit attributes, and its history. */
-export function StockLineDetail({ api, line, printAction }: StockLineDetailProps) {
+export function StockLineDetail({ api, stock, move, printAction }: StockLineDetailProps) {
   const t = useMessages();
+  const { line } = stock;
   const { lot, handlingUnit } = line;
   return (
     <div className="lq-detail-section">
@@ -90,7 +94,7 @@ export function StockLineDetail({ api, line, printAction }: StockLineDetailProps
           attributes={handlingUnit.attributes}
         />
       )}
-      <StockLineActions line={line} printAction={printAction} />
+      <StockLineActions stock={stock} move={move} printAction={printAction} />
       <StockLineHistory api={api} stockKeyId={line.stockKeyId} />
     </div>
   );
