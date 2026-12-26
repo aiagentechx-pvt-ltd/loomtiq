@@ -14,7 +14,7 @@ import type {
 } from './method';
 import { worstOf } from './worst-verdict';
 
-const acceptanceCountKey = 'acceptance_count';
+export const acceptanceCountKey = 'acceptance_count';
 
 const NO_DEFECTS = '0';
 const COUNT_DECIMALS = 0;
