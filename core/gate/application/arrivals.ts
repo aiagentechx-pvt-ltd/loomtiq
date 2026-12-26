@@ -9,6 +9,12 @@ export interface GateArrival {
   readonly gateOutAt: Date | null;
   /** Every expected receipt of the visit, the asked one included. */
   readonly expectedReceiptIds: readonly string[];
+  /** The stop the vehicle was let in from. Null for a vehicle that was not held. */
+  readonly letInFromStop: {
+    readonly gateStopId: string;
+    readonly reasonCode: string;
+    readonly stoppedAt: Date;
+  } | null;
 }
 
 interface VisitBeingRead extends Omit<GateArrival, 'expectedReceiptIds'> {
@@ -40,6 +46,7 @@ export async function findGateArrivals(
       gateInAt: row.gateInAt,
       gateOutAt: row.gateOutAt,
       expectedReceiptIds: new Set<string>(),
+      letInFromStop: row.letInFromStop,
     };
     visits.set(visit.gateVisitId, visit);
     visit.expectedReceiptIds.add(row.visitReceiptId);

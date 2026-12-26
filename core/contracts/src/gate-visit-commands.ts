@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { commandEnvelope, commandId, positiveQuantity } from './inventory-commands';
+import { gateStopNote } from './gate-stop';
 import {
   driverName,
   gateLimits,
@@ -18,17 +19,27 @@ export const gateVisitDetailsInputSchema = gateVisitDetailsSchema.extend({
 });
 
 /** The server stamps both instants (ADR-0025 D2), so no command carries one. A visit changes once, so the visit state is the guard, not a version. */
-export const recordGateInSchema = z.object({
-  ...commandEnvelope,
-  vehicleRef,
-  driverName,
-  expectedReceiptIds: z
-    .array(id)
-    .min(1)
-    .max(gateLimits.expectedReceiptsPerVisitMax)
-    .refine((ids) => new Set(ids).size === ids.length, { message: gateMessages.receiptRepeated }),
-  details: gateVisitDetailsInputSchema.prefault({}),
-});
+export const recordGateInSchema = z
+  .object({
+    ...commandEnvelope,
+    vehicleRef,
+    driverName,
+    expectedReceiptIds: z
+      .array(id)
+      .min(1)
+      .max(gateLimits.expectedReceiptsPerVisitMax)
+      .refine((ids) => new Set(ids).size === ids.length, { message: gateMessages.receiptRepeated }),
+    details: gateVisitDetailsInputSchema.prefault({}),
+    /** The held stop this gate-in lets in. No default, so a retry sent before the field keeps its fingerprint (rule 11). */
+    gateStopId: id.optional(),
+    letInNote: gateStopNote.optional(),
+    /** The door given at gate-in. Without one the vehicle waits for a door. */
+    dockDoorId: id.optional(),
+  })
+  .refine(({ gateStopId, letInNote }) => letInNote === undefined || gateStopId !== undefined, {
+    message: gateMessages.noteNeedsStop,
+    path: ['letInNote'],
+  });
 
 export const recordGateOutSchema = z.object({ ...commandEnvelope, gateVisitId: id });
 
