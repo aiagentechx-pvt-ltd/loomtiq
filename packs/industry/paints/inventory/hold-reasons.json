@@ -1,0 +1,24 @@
+{
+  "reasons": [
+    {
+      "code": "container_damaged",
+      "messageKey": "pack.paints.holdReason.container_damaged"
+    },
+    {
+      "code": "leaking",
+      "messageKey": "pack.paints.holdReason.leaking"
+    },
+    {
+      "code": "label_query",
+      "messageKey": "pack.paints.holdReason.label_query"
+    },
+    {
+      "code": "storage_temperature",
+      "messageKey": "pack.paints.holdReason.storage_temperature"
+    },
+    {
+      "code": "supplier_query",
+      "messageKey": "pack.paints.holdReason.supplier_query"
+    }
+  ]
+}

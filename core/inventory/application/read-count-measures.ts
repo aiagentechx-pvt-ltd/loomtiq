@@ -3,23 +3,9 @@ import {
   reportPeriodQuerySchema,
   type CountMeasures,
 } from '@loomtiq/contracts';
-import { reportWindowsOf, type DateWindow } from '@loomtiq/periods';
-import {
-  findPostedCounts,
-  lineTotalsByCount,
-  type StockCountLineTotalsRow,
-} from '../infra/stock-count-queries';
+import { reportWindowsOf } from '@loomtiq/periods';
+import { accuracyIn, readPostedCounts } from './count-accuracy';
 import { parseQuery, readInScope, type InventoryReader } from './read-deps';
-
-function accuracyOf(totals: readonly StockCountLineTotalsRow[]) {
-  return totals.reduce(
-    (accuracy, count) => ({
-      matchedLines: accuracy.matchedLines + count.countedLineCount - count.varianceLineCount,
-      countedLines: accuracy.countedLines + count.lineCount,
-    }),
-    { matchedLines: 0, countedLines: 0 },
-  );
-}
 
 /**
  * How many lines of the branch's posted counts matched the record exactly, in the period and in
@@ -32,22 +18,15 @@ export function readCountMeasures(
   const { period } = parseQuery(reportPeriodQuerySchema, scope.query);
   const windows = reportWindowsOf(period, scope.businessDate);
   return readInScope(reader, async (tx) => {
-    const counts = await findPostedCounts(tx, {
+    const posted = await readPostedCounts(tx, {
       branchId: scope.branchId,
       windows: [windows.current, windows.previous],
     });
-    const totals = await lineTotalsByCount(
-      tx,
-      counts.map(({ id }) => id),
-    );
-    const accuracyIn = ({ from, to }: DateWindow) => {
-      const postedInWindow = counts.filter(
-        ({ postedOn }) => postedOn !== null && from <= postedOn && postedOn <= to,
-      );
-      return accuracyOf(postedInWindow.flatMap(({ id }) => totals.get(id) ?? []));
-    };
     return countMeasuresSchema.parse({
-      accuracy: { current: accuracyIn(windows.current), previous: accuracyIn(windows.previous) },
+      accuracy: {
+        current: accuracyIn(windows.current, posted),
+        previous: accuracyIn(windows.previous, posted),
+      },
     });
   });
 }
