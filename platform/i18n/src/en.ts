@@ -4004,6 +4004,8 @@ export const en = {
   'floor.lookup.move.leavesParent': 'It is on {parent}. Moving it takes it off.',
   'floor.lookup.move.off.sending': 'Sending the move: wait for the answer',
   'floor.lookup.move.off.noPlace': 'This unit is empty, so it has no place to move from',
+  'floor.lookup.move.off.quality':
+    'It waits for quality. It can be moved after the inspection is decided',
   'floor.lookup.move.off.noBranchDate': 'Your branch date is not set, so nothing can be moved',
   'floor.lookup.off.putOnHold': 'Putting stock on hold is not built yet',
   'floor.lookup.off.printLabel': 'Label printing is not built yet',

@@ -174,6 +174,8 @@ export const hi: Catalogue = {
   'floor.lookup.move.leavesParent': 'यह {parent} पर है। ले जाने से यह उससे हट जाएगी।',
   'floor.lookup.move.off.sending': 'ले जाना भेजा जा रहा है: जवाब का इंतज़ार करें',
   'floor.lookup.move.off.noPlace': 'यह यूनिट खाली है, इसलिए इसका कोई स्थान नहीं है',
+  'floor.lookup.move.off.quality':
+    'यह गुणवत्ता विभाग के इंतज़ार में है। जाँच का फ़ैसला होने के बाद इसे ले जाया जा सकता है',
   'floor.lookup.move.off.noBranchDate':
     'आपकी ब्रांच की तारीख तय नहीं है, इसलिए कुछ ले जाया नहीं जा सकता',
   'floor.lookup.off.putOnHold': 'स्टॉक को होल्ड पर रखना अभी बना नहीं है',

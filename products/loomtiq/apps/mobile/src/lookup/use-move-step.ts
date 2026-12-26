@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import type { HandlingUnitView } from '@loomtiq/contracts';
 import type { MessageKey } from '@loomtiq/i18n';
 import type { Reachability } from '@loomtiq/mobile-kit';
+import { awaitsQuality } from './unit-lines';
 import type { SavedMove, UnansweredMoves } from './use-move-unit';
 
 /** Which unit the lookup is moving, and what the last move came to. `rereadCard` reads the unit's card again. */
@@ -44,6 +45,7 @@ export function useMoveStep(connection: Reachability, rereadCard: () => void) {
     /** Why this unit cannot be moved, or nothing when the action is on. */
     offReasonFor: (unit: HandlingUnitView): MessageKey | undefined => {
       if (unit.location === null) return 'floor.lookup.move.off.noPlace';
+      if (awaitsQuality(unit)) return 'floor.lookup.move.off.quality';
       if (isMoveForbidden) return 'floor.lookup.move.forbidden';
       return connection === 'offline' ? 'floor.off.needsNetwork' : undefined;
     },

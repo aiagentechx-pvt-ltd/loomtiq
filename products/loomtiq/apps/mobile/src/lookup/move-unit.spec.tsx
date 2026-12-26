@@ -4,6 +4,7 @@ import {
   handlingUnitPaths,
   moveHandlingUnitsCommandSchema,
   type HandlingUnitView,
+  type StockLine,
   type ScanResult,
 } from '@loomtiq/contracts';
 import { translate, type MessageKey, type MessageValues } from '@loomtiq/i18n';
@@ -369,6 +370,43 @@ it.each([
     expect(new Set(postsTo(calls).map((call) => call.body)).size).toBe(1);
   },
 );
+
+describe('a unit that holds stock waiting for quality', () => {
+  const stockLine: StockLine = {
+    stockKeyId: '0190a3c4-0000-7000-8000-0000000a0101',
+    item: { id: '0190a3c4-0000-7000-8000-0000000a0102', code: 'TW-2/1-140', name: 'Twill' },
+    variant: null,
+    location: { ...OLD_BIN, type: 'bin' },
+    status: 'available',
+    statusReason: null,
+    stateKey: 'available',
+    segment: null,
+    onHand: { value: '1', unit: 'ROLL' },
+    reserved: null,
+    availableToPromise: null,
+    lot: null,
+    handlingUnit: null,
+    lastMovementAt: '2026-11-20T08:00:00.000Z',
+  };
+  const waiting = { ...stockLine, status: 'quality_hold', statusReason: 'awaiting_qc' } as const;
+  const damagedByHand = { ...waiting, statusReason: 'damaged_wrapping' } as const;
+
+  it.each([
+    ['in the unit itself', { contents: [waiting] }],
+    ['beside available stock', { contents: [stockLine, waiting] }],
+    ['in a unit nested in it', { contents: [], nestedContents: [waiting] }],
+  ])('#1776 TC4 is not offered the move: %s', async (_where, stock) => {
+    serverAnswers({ units: [{ ...roll, ...stock }] });
+    await openCard();
+    await expectOff('floor.lookup.moveToBin', 'floor.lookup.move.off.quality');
+  });
+
+  it('#1776 TC4 stock on hold for another reason can still be moved', async () => {
+    serverAnswers({ units: [{ ...roll, contents: [damagedByHand] }] });
+    await openCard();
+    expect(button('floor.lookup.moveToBin')).toBeEnabled();
+  });
+});
 
 it('#1776 TC4 says that an empty unit has no place to move from', async () => {
   serverAnswers({ units: [{ ...roll, location: null }] });

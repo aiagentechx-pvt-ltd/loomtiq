@@ -173,6 +173,8 @@ export const si: Catalogue = {
   'floor.lookup.move.leavesParent': 'එය {parent} මත ඇත. ගෙන ගිය විට එයින් ඉවත් වේ.',
   'floor.lookup.move.off.sending': 'ගෙන යාම යවමින්: පිළිතුර සඳහා රැඳී සිටින්න',
   'floor.lookup.move.off.noPlace': 'මෙම ඒකකය හිස් ය, එබැවින් ගෙන යාමට ස්ථානයක් නැත',
+  'floor.lookup.move.off.quality':
+    'එය ගුණත්ව අංශය බලාපොරොත්තුවෙන් සිටී. පරීක්ෂණයේ තීරණයෙන් පසු එය ගෙන යා හැක',
   'floor.lookup.move.off.noBranchDate': 'ඔබේ ශාඛාවේ දිනය සකසා නැත, එබැවින් කිසිවක් ගෙන යා නොහැක',
   'floor.lookup.off.putOnHold': 'තොග රඳවා තැබීම තවම සාදා නැත',
   'floor.lookup.off.printLabel': 'ලේබල් මුද්‍රණය තවම සාදා නැත',
