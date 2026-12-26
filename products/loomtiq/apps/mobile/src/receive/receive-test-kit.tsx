@@ -37,6 +37,7 @@ export const PACKAGES_PATH = `/v1/purchasing/goods-receipts/${RECEIPT_ID}/packag
 const RECEIPT_PATH = `/v1/purchasing/goods-receipts/${RECEIPT_ID}`;
 export const FLAG_PATH = `/v1/purchasing/goods-receipts/${RECEIPT_ID}/package-issues`;
 const ISSUE_REASONS_PATH = '/v1/purchasing/package-issue-reasons';
+const UPLOADS_PATH = '/v1/files/uploads';
 const TYPES_PATH = '/v1/purchasing/package-types';
 export const UNITS_PATH = `/v1/purchasing/goods-receipts/${RECEIPT_ID}/received-units`;
 export const CLOSE_PATH = `/v1/purchasing/goods-receipts/${RECEIPT_ID}/pallets/close`;
@@ -240,10 +241,38 @@ export interface Server {
   packages?: Answer;
   types?: Answer;
   issueReasons?: Answer;
+  /** What finishing each upload answers, in order; the last one repeats. Without one every file is stored. */
+  completes?: Answer[];
   /** The received units and pallets, one entry per read; the last one repeats. */
   units?: Answer[];
   /** The working context, one entry per read; the last one repeats. */
   context?: Answer[];
+}
+
+/** The file id the files routes give to the upload with this number, counted from 1. */
+export const fileIdOf = (upload: number) =>
+  `0190a3c4-0000-7000-8000-${String(upload).padStart(12, 'f')}`;
+
+/** The three calls of the files routes: a ticket, the bytes, and complete. */
+function filesRoutes(completes: Answer[]) {
+  let tickets = 0;
+  let completed = 0;
+  return (path: string): Promise<Response> => {
+    if (path === UPLOADS_PATH) {
+      tickets += 1;
+      const url = `/files/uploads/${tickets}/content?token=t`;
+      return reply({ uploadId: String(tickets), url, method: 'PUT', headers: {} });
+    }
+    if (!path.endsWith('/complete')) return Promise.resolve(new Response(null, { status: 204 }));
+    completed += 1;
+    const stored = {
+      attachmentId: fileIdOf(Number(path.split('/').at(-2))),
+      name: 'photo.jpg',
+      size: 3,
+      contentType: 'image/jpeg',
+    };
+    return lastOr(completes, completed - 1)?.() ?? reply(stored);
+  };
 }
 
 /** A receipt answer for the server: the receipt as it reads with this unloading. */
@@ -259,11 +288,13 @@ export function serverAnswers({
   packages = () => reply(packagesOf()),
   types = () => reply(packageTypes),
   issueReasons: reasonsAnswer = () => reply(issueReasons),
+  completes = [],
   units = [unitsReply([], [])],
   context = [() => reply(workingContext)],
 }: Server): Call[] {
   resetCommandIds();
   const calls: Call[] = [];
+  const answerFiles = filesRoutes(completes);
   let receiptReads = 0;
   let unitReads = 0;
   let contextReads = 0;
@@ -272,8 +303,11 @@ export function serverAnswers({
     const method = init?.method ?? 'GET';
     const body = typeof init?.body === 'string' ? init.body : undefined;
     calls.push({ url: String(input), method, body });
+    if (url.pathname.startsWith(UPLOADS_PATH)) return answerFiles(url.pathname);
     if (method === 'POST') {
-      const posted = calls.filter((call) => call.method === 'POST').length - 1;
+      const posted =
+        calls.filter((call) => call.method === 'POST' && !call.url.includes(UPLOADS_PATH)).length -
+        1;
       return lastOr(posts, posted)?.() ?? reply({});
     }
     if (url.pathname === PACKAGES_PATH) return packages();

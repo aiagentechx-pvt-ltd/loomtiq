@@ -6,7 +6,7 @@ import { useWhenConnectionReturns } from '../connection/use-when-connection-retu
 import type { ScreenProps } from '../navigation/routes';
 import { useBusinessDate } from '../putaway/putaway-queue';
 import { FieldScanDock } from '../scan/scan-handling';
-import { FlagCards, useFlagControl, type FlagControl } from './flag-package';
+import { FlagCards } from './flag-package';
 import {
   FlaggedPackagesCard,
   NotKeptInUnitsNotice,
@@ -28,7 +28,8 @@ import {
 import { packagesKeptInUnits, progressByType } from './receive-packages';
 import { isReadFailure } from './receive-pallets';
 import { useDelivery, type DeliveryLoad } from './receive-read';
-import { useFlagPackage, type UnansweredFlags } from './use-flag-package';
+import { useFlagControl, type FlagControl } from './use-flag-control';
+import type { UnansweredFlags } from './use-flag-package';
 import { useReceiveScans } from './use-receive-scans';
 import { useReceivedUnits } from './use-received-units';
 import type { UnansweredScans } from './use-scan-sends';
@@ -182,20 +183,22 @@ interface DeliveryFlagInput {
 
 /**
  * Flagging the package that the last scan found. Even a refused scan may mean that another package
- * is in hand, so the reasons close with every scan.
+ * is in hand, so the reasons close with every scan. A started flag names its own package and stays.
  */
 function useDeliveryFlag({ delivery, frame, unanswered, scans, onJudged }: DeliveryFlagInput) {
   const { receipt, freshness, issueReasons } = delivery;
   const control = useFlagControl({
+    goodsReceiptId: receipt.id,
+    unanswered,
+    onJudged,
     receiptStatus: receipt.status,
     freshness,
     reasons: issueReasons,
     packageInHand: scans.scan?.found,
     connection: frame.connection,
-    flagging: useFlagPackage({ goodsReceiptId: receipt.id, unanswered, onJudged }),
   });
   const handleScan = (code: string) => {
-    control.close();
+    control.closeReasons();
     scans.handleScan(code);
   };
   return { control, handleScan };
@@ -297,6 +300,7 @@ function DeliveryView({
           lastCode={scans.lastCode}
           placeholderKey="floor.receive.hint"
           onCameraRefused={scans.onCameraRefused}
+          cameraLent={flag.control.startedFlag.cameraOpen}
           focusLent={control.asking && control.typedReason.text !== undefined}
         />
       }

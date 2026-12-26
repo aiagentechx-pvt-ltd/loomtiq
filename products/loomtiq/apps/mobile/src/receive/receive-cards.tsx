@@ -114,13 +114,20 @@ export function FlaggedPackagesCard({ issues }: { issues: GoodsReceiptDetail['pa
   const newestFirst = [...issues].reverse();
   return (
     <FieldCard tone="warning">
-      {newestFirst.map(({ issueId, packageCode, reason }) => (
+      {newestFirst.map(({ issueId, packageCode, reason, photoFileIds }) => (
         <SplitRow
           key={issueId}
           left={
             <>
               <DataText text={packageCode} />
               <DataText text={reason.label} size="small" />
+              {photoFileIds.length > 0 && (
+                <MessageText
+                  messageKey="floor.receive.flag.photoCount"
+                  values={{ count: photoFileIds.length }}
+                  variant="support"
+                />
+              )}
             </>
           }
           right={<StatusTag tone="amber" labelKey="floor.receive.flagged" />}
