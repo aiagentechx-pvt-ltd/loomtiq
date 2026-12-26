@@ -11,9 +11,10 @@ import {
   type StockPage,
 } from '@loomtiq/contracts';
 import { permissionKey } from '@loomtiq/auth';
-import { uuidv7 } from '@loomtiq/db';
+import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { compareDecimal } from '@loomtiq/decimal';
 import { orgScopeResolver } from '@loomtiq/org';
+import { withScopedTransaction, type VerifiedAuthContext } from '@loomtiq/tenancy';
 import { createTestIssuer, type TestDatabase, type TestIssuer } from '@loomtiq/testing';
 import { join } from 'node:path';
 import { idOf } from '../demo/seed-issue';
@@ -43,14 +44,17 @@ interface PersonSteps {
 /** The seeded demo plant, with its people signed in. */
 export interface Plant {
   readonly seeded: SeedPaintsResult;
+  /** Reads as the owner what no route gives. */
+  readonly readDatabase: <Found>(read: (tx: AppDatabase) => Promise<Found>) => Promise<Found>;
   readonly as: (userCode: UserCode) => PersonSteps;
   /** One more person, who holds the rights of both demo users. */
   readonly signInWithRightsOf: (first: UserCode, second: UserCode) => Promise<PersonSteps>;
 }
 
 export const kilograms = (value: string) => ({ value, unit: 'KGM' });
-const itemIdOf = ({ seeded }: Plant, code: string) => idOf(seeded.itemIds, code, 'item');
-const placeIdOf = ({ seeded }: Plant, code: string) => idOf(seeded.locationIds, code, 'location');
+export const itemIdOf = ({ seeded }: Plant, code: string) => idOf(seeded.itemIds, code, 'item');
+export const placeIdOf = ({ seeded }: Plant, code: string) =>
+  idOf(seeded.locationIds, code, 'location');
 
 function keysOf(userCode: UserCode): readonly string[] {
   const roleCode = paintsUsers.find(({ code }) => code === userCode)?.roleCode;
@@ -59,6 +63,23 @@ function keysOf(userCode: UserCode): readonly string[] {
     throw new Error(`The demo user ${userCode} has no role.`);
   }
   return role.permissionKeys;
+}
+
+function personSteps(
+  { attempt, step }: ReturnType<typeof hostClient>,
+  { branchId, bearer }: { branchId: string; bearer: string },
+): PersonSteps {
+  const postOf = (path: string, body: object) => ({
+    method: 'POST' as const,
+    path,
+    bearer,
+    body: { commandId: uuidv7(), ...body },
+  });
+  return {
+    post: (path, body) => step({ branchId }, postOf(path, body)),
+    tryPost: (path, body) => attempt({ branchId }, postOf(path, body)),
+    get: (path) => step({ branchId }, { method: 'GET', path, bearer }),
+  };
 }
 
 /** Starts the api for the paints edition; each `startPlant` seeds an empty database. */
@@ -80,28 +101,15 @@ export function usePaintsPlant(database: TestDatabase) {
     await app.close();
   });
 
-  const { attempt, step } = hostClient(() => baseUrl);
+  const client = hostClient(() => baseUrl);
   const { makeOwner, makeUser } = hostUsers(database, () => issuer);
-
-  const stepsOf = (branchId: string, bearer: string): PersonSteps => {
-    const postOf = (path: string, body: object) => ({
-      method: 'POST' as const,
-      path,
-      bearer,
-      body: { commandId: uuidv7(), ...body },
-    });
-    return {
-      post: (path, body) => step({ branchId }, postOf(path, body)),
-      tryPost: (path, body) => attempt({ branchId }, postOf(path, body)),
-      get: (path) => step({ branchId }, { method: 'GET', path, bearer }),
-    };
-  };
 
   return async function startPlant(): Promise<Plant> {
     const owner = await makeOwner();
+    const resolver = orgScopeResolver(database.app);
     const seeded = await seedPaints({
       db: database.app,
-      resolver: orgScopeResolver(database.app),
+      resolver,
       tenantId: owner.tenantId,
       userId: owner.id,
       granted: new Set(registeredPermissions.map(permissionKey)),
@@ -110,7 +118,7 @@ export function usePaintsPlant(database: TestDatabase) {
     const { branchId } = seeded;
     const signIn = async (code: string, keys: readonly string[]) => {
       const { token } = await makeUser(code, keys, branchId);
-      return stepsOf(branchId, await token());
+      return personSteps(client, { branchId, bearer: await token() });
     };
     const people = new Map<UserCode, PersonSteps>();
     for (const { code } of paintsUsers) {
@@ -125,7 +133,14 @@ export function usePaintsPlant(database: TestDatabase) {
     };
     const signInWithRightsOf = (first: UserCode, second: UserCode) =>
       signIn('BOTH-1', [...new Set([...keysOf(first), ...keysOf(second)])]);
-    return { seeded, as, signInWithRightsOf };
+    const ownerAuth: VerifiedAuthContext = {
+      tenantId: owner.tenantId,
+      userId: owner.id,
+      assignment: { level: 'corporate' },
+    };
+    const readDatabase: Plant['readDatabase'] = (read) =>
+      withScopedTransaction(database.app, ownerAuth, resolver, read);
+    return { seeded, readDatabase, as, signInWithRightsOf };
   };
 }
 
@@ -172,7 +187,8 @@ export async function releaseBatch(
 /** The order line of a material, as the server reads it now. */
 export async function lineOf(plant: Plant, orderId: string, itemCode: string) {
   const { lines } = await readOrder(plant, orderId);
-  const line = lines.find(({ item }) => item.code === itemCode);
+  // An extra line comes after the recipe's line for the same material: take the extra one.
+  const line = lines.filter(({ item }) => item.code === itemCode).at(-1);
   if (!line?.lineId) {
     throw new Error(`The order has no released line for ${itemCode}.`);
   }
