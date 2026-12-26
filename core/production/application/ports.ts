@@ -16,6 +16,7 @@ import type {
   PlaceResult,
   RaiseMaterialRequestCommand,
   RaiseMaterialRequestResult,
+  ProductionOrderPosting,
   ProductionReportCommand,
   ProductionResult,
   ReturnFromProductionCommand,
@@ -183,6 +184,9 @@ export interface UninspectedStock extends LotOfOutput {
   readonly onHand: Quantity;
 }
 
+/** A movement that names an order, as a person sees it. */
+export type OrderPosting = Omit<ProductionOrderPosting, 'reversedBy'>;
+
 /** The host wires each port. They are optional because the module is registered before they all exist (#1516 to #1518): a command or a read that needs a missing one answers `port_not_wired`. */
 export interface ProductionPorts {
   readonly lookupItems?: LookupByIds<ItemRecord>;
@@ -321,4 +325,14 @@ export interface ProductionPorts {
     tx: AppDatabase,
     asked: { readonly branchId: string; readonly stockKeyIds: readonly string[] },
   ) => Promise<ReadonlySet<string>>;
+  /** Every movement that names the document, oldest first, with its places, lots and handling units. */
+  readonly readOrderPostings?: (
+    tx: AppDatabase,
+    document: { readonly type: string; readonly id: string },
+  ) => Promise<readonly OrderPosting[]>;
+  /** Null for an unknown request. */
+  readonly materialRequestNumber?: (
+    tx: AppDatabase,
+    materialRequestId: string,
+  ) => Promise<string | null>;
 }

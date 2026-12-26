@@ -1,10 +1,13 @@
 import {
   Body,
   Controller,
+  Get,
   HttpCode,
   HttpStatus,
   Inject,
+  Param,
   Post,
+  Query,
   Req,
   UseFilters,
 } from '@nestjs/common';
@@ -14,10 +17,11 @@ import { requirePort } from '../application/refusal';
 import { cancelOrderCommand } from '../application/cancel-order';
 import { closeOrderCommand } from '../application/close-order';
 import { completeOrderCommand } from '../application/complete-order';
+import { readOrder, readOrders } from '../application/read-orders';
 import { releaseOrderCommand } from '../application/release-order';
 import { saveOrderCommand } from '../application/save-order';
-import { orderApprove, orderCancel, orderEdit, orderSave } from '../domain/permissions';
-import { writeCallerOf, type ProductionDeps } from './deps';
+import { orderApprove, orderCancel, orderEdit, orderSave, orderView } from '../domain/permissions';
+import { readerOf, writeCallerOf, type ProductionDeps } from './deps';
 import { activeBranchOf, type ProductionRequest } from './request';
 import { PRODUCTION_DEPS } from './tokens';
 import { WriteErrorFilter } from './write-error.filter';
@@ -27,6 +31,20 @@ import { WriteErrorFilter } from './write-error.filter';
 @Controller('production/orders')
 export class OrderController {
   constructor(@Inject(PRODUCTION_DEPS) private readonly deps: ProductionDeps) {}
+
+  @Get()
+  @RequirePermission(permissionKey(orderView))
+  async list(@Req() request: ProductionRequest, @Query() query: unknown) {
+    const reader = readerOf(this.deps, request);
+    return { ['data']: await readOrders({ reader, branchId: activeBranchOf(request) }, query) };
+  }
+
+  @Get(':orderId')
+  @RequirePermission(permissionKey(orderView))
+  async detail(@Req() request: ProductionRequest, @Param() params: unknown) {
+    const reader = readerOf(this.deps, request);
+    return { ['data']: await readOrder({ reader, branchId: activeBranchOf(request) }, params) };
+  }
 
   /** Saves a new draft, or a draft over. */
   @Post()

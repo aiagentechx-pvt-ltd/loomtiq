@@ -6,7 +6,7 @@ Other modules import only `index.ts` (`@loomtiq/production`).
 
 Migrations live in `infra/migrations` and are applied by the platform migration runner. See `platform/db/README.md`.
 
-Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The module has its permissions and the tables of recipes and orders so far. It saves, publishes and retires recipe versions, saves, releases, cancels, completes and closes orders, dispenses materials from the line or straight from the store, accepts a new limit for a line, finishes one, adds a line beyond the recipe, returns what was not used, reports the output of an order, and reverses one of its postings; the reads and the screens come in later tasks.
+Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The module has its permissions and the tables of recipes and orders so far. It saves, publishes and retires recipe versions, saves, releases, cancels, completes and closes orders, dispenses materials from the line or straight from the store, accepts a new limit for a line, finishes one, adds a line beyond the recipe, returns what was not used, reports the output of an order, reverses one of its postings, and reads orders; the screens come in later tasks.
 
 ## Glossary
 
@@ -189,8 +189,8 @@ Both need an order that is released or in progress, and a line that is not finis
 - Each line must be an item and variant that the order lists as its main output, a co-product or a by-product. Anything else is refused with `order_output_mismatch`, a packed item in a made line too.
 - What inventory refuses about a line is shown at that line of the report, because one report can post several movements. It refuses an unknown or inactive place without naming a line.
 - **The report that makes a lot gives it its manufacture date**, the business date of that report. A later report onto the same lot changes no date. An expiry date follows from the shelf life of the item; a report states none.
-- A report dated after today at the branch is refused, because a lot keeps its date for good. An earlier day is allowed.
 - **A made line may name a stored lot only when this order made it**, in an earlier part or before an adjustment. A lot that another document made is refused at its lot code, naming the lot and that document, and so is a lot whose origin is not known. This is looked at again after the posting, so two orders that make the same new lot at the same moment cannot share it. When their business dates differ, inventory refuses the second one first, at the manufacture date.
+- A report dated after today at the branch is refused, because a lot keeps its date for good. An earlier day is allowed.
 - What was reported is not stored in this module. It is read from inventory by the order. The audit names the quantity, the lot code and the movement under each output.
 - **Output that needs an inspection is held** (`application/inspect-output.ts`). The host says which items do. It is posted as `quality_hold` with the reason `awaiting_qc`, and only into a place of the type `quality`; the report names the place. It must name its lot, because an inspection is of a lot: a made line without one is refused at its lot code. An inspection request opens in the same transaction. Other output is posted as available.
   - One request covers the handling units of one lot in the report, or the loose stock of one stock key.
@@ -245,6 +245,16 @@ A packed line of the same route (`application/packed-lines.ts`, `application/pac
 - A lot stays the lot of the order that made it, with its manufacture date, also when that report is reversed. When the code was a mistake, the right output is reported under another code.
 - The order keeps its status and gets a new version and the event `posting_reversed`, so nobody closes it on figures read before.
 - The caller needs `production.order.edit` and `inventory.reversal.save`.
+
+## Reading orders
+
+`GET /v1/production/orders` gives one page of the orders of the active branch, the newest first, by number, status and needed-by date. `GET /v1/production/orders/{orderId}` gives one order. Both need `production.order.view`.
+
+- **A draft shows what a release would copy now** (`application/order-preview.ts`): its lines have no id. A release refuses a recipe that it cannot use, for example of a packed item without one; the preview leaves its lines out, so a draft always opens. When the rounding difference fits no line, nothing is scaled: `lines` is empty, `outputs` has the packed items alone, and `residue` names the line of the recipe. An order that was cancelled as a draft shows the same preview.
+- A line shows what it asks for, exact and rounded, the limits in force with the deviation behind each, and the total dispensed less what was reversed.
+- **Yield and loss are worked out from the movements of the order until it is closed.** From then on they are the stored ones.
+- `postings` are the stock movements that name the order. `reversedBy` names the movement that undid one. What the material request brought is not among them.
+- The read holds the order as `for share`, so it shows one state and waits for a command that is writing.
 
 ## Permissions
 

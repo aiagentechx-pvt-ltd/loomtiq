@@ -32,7 +32,7 @@ export const recipeApprove = {
   moduleLabel: MODULE_LABEL,
 } as const satisfies PermissionDefinition;
 
-const orderView = {
+export const orderView = {
   module: 'production',
   menu: 'order',
   action: 'view',

@@ -127,7 +127,7 @@ describe('stock explorer', () => {
     const table = screen.getByRole('table', { name: 'Stock' });
     expect(within(table).getAllByText('Quality pending')).toHaveLength(8);
 
-    fireEvent.change(screen.getByLabelText('Search item code or name'), {
+    fireEvent.change(screen.getByLabelText('Search item, handling unit or lot'), {
       target: { value: 'no such item' },
     });
     expect(await screen.findByText('No stock matches.')).toBeInTheDocument();
@@ -722,7 +722,7 @@ describe('stock explorer', () => {
       });
       expect(stockRequests).toHaveBeenCalledTimes(1);
 
-      const search = screen.getByLabelText('Search item code or name');
+      const search = screen.getByLabelText('Search item, handling unit or lot');
       for (const typed of ['a', 'ab', 'abc']) {
         fireEvent.change(search, { target: { value: typed } });
         await act(async () => {
