@@ -13,7 +13,7 @@ export interface UnitStep<Sent> {
   /**
    * The commands sent whose outcome is not known, by unit. The lookup keeps them while it is open:
    * the same body, with the same `commandId`, is the only one the step may send for that unit until
-   * the server answers (rule 11).
+   * the server answers (rule 11), or until the unit's card shows that it has nothing left to do.
    */
   unanswered: Map<string, Sent>;
   back: () => void;
@@ -50,7 +50,7 @@ export function useUnitStep<Sent>(rereadCard: () => void) {
     /** What the open step needs, or nothing while the card is shown. */
     step,
     start: setUnit,
-    /** Nothing is left for the command sent for this unit to do. */
+    /** Only for when the unit's card shows that its command has nothing left to do: the next send is a new one. */
     forgetUnanswered: useCallback((unitId: string) => {
       unanswered.current.delete(unitId);
     }, []),
