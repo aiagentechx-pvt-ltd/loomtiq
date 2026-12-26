@@ -112,7 +112,17 @@ export class MemoryDockDoors {
     const id = current?.id ?? doorId(this.doors.size + 1);
     const version = (expectedVersion ?? 0) + 1;
     this.doors.set(id, { id, code, name, status, version });
+    this.renameOnVisits(id, { code, name });
     return { commandId, dockDoorId: id, status, version };
+  }
+
+  /** A visit names its door as the door is named now, also after the vehicle has left. */
+  private renameOnVisits(dockDoorId: string, names: Pick<StoredDoor, 'code' | 'name'>) {
+    for (const visit of this.options.visits.values()) {
+      if (visit.dockDoor?.id === dockDoorId) {
+        this.options.putOnDoor(visit.id, { ...visit.dockDoor, ...names });
+      }
+    }
   }
 
   private saveRefusal(
