@@ -1,63 +1,28 @@
 import { gateCommandErrors, gateStopErrors } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
-import { executeCommand, WriteError } from '@loomtiq/write';
-import { recordGateInCommand, turnHeldVehicleAwayCommand } from '../../index';
-import { gateVisit, gateVisitExpectedReceipt } from '../../infra/schema';
+import { executeCommand } from '@loomtiq/write';
+import { turnHeldVehicleAwayCommand } from '../../index';
+import { gateVisitExpectedReceipt } from '../../infra/schema';
 import {
-  ALL_KEYS,
   auditedValues,
   callerWith,
   database,
-  ExpectedReceipts,
   home,
   readAs,
   storeStop,
   storeVisit,
-  VEHICLE_REF,
 } from './gate-fixture';
+import {
+  gateIn,
+  gateInBody,
+  gateInOutcome,
+  heldStop,
+  receipts,
+  RECORDED,
+  STOPPED_AT,
+  storedVisits,
+} from './let-in-fixture';
 import { storedStopLinks, storedStops, stopOptionsFor, stopOutcome } from './stop-fixture';
-
-const receipts = new ExpectedReceipts();
-const STOPPED_AT = new Date('2026-12-07T04:30:00.000Z');
-const RECORDED = 'recorded';
-
-function gateInBody(expectedReceiptIds: string[], overrides: object) {
-  return {
-    commandId: uuidv7(),
-    businessDate: '2026-12-07',
-    vehicleRef: VEHICLE_REF,
-    driverName: 'Ravi',
-    expectedReceiptIds,
-    ...overrides,
-  };
-}
-
-async function gateIn(body: unknown, keys: readonly string[] = ALL_KEYS) {
-  const options = { ...stopOptionsFor(receipts), granted: new Set(keys) };
-  return executeCommand(await callerWith(home().user, keys), recordGateInCommand(options), body);
-}
-
-/** `recorded`, or the code of the refusal; any other failure is a test failure. */
-async function outcomeOf(body: unknown, keys?: readonly string[]): Promise<string> {
-  try {
-    await gateIn(body, keys);
-    return RECORDED;
-  } catch (error) {
-    if (error instanceof WriteError) {
-      return error.toBody().code;
-    }
-    throw error;
-  }
-}
-
-const heldStop = (expectedReceiptIds: string[]) =>
-  storeStop(home().user, {
-    branchId: home().branch.id,
-    expectedReceiptIds,
-    stoppedAt: STOPPED_AT,
-  });
-
-const storedVisits = () => readAs(home().user, (tx) => tx.select().from(gateVisit));
 
 async function receiptIdsOnSite(): Promise<string[]> {
   const links = await readAs(home().user, (tx) => tx.select().from(gateVisitExpectedReceipt));
@@ -101,7 +66,7 @@ describe('let a held vehicle in', () => {
     const [heldWith, added] = [receipts.add('submitted'), receipts.add('submitted')];
     const gateStopId = await heldStop([heldWith]);
 
-    expect(await outcomeOf(gateInBody([heldWith, added], { gateStopId }))).toBe(RECORDED);
+    expect(await gateInOutcome(gateInBody([heldWith, added], { gateStopId }))).toBe(RECORDED);
     expect((await receiptIdsOnSite()).sort()).toEqual([heldWith, added].sort());
   });
 
@@ -109,7 +74,7 @@ describe('let a held vehicle in', () => {
     const receiptId = receipts.add('submitted');
     const gateStopId = await heldStop([]);
 
-    expect(await outcomeOf(gateInBody([receiptId], { gateStopId }))).toBe(RECORDED);
+    expect(await gateInOutcome(gateInBody([receiptId], { gateStopId }))).toBe(RECORDED);
     expect(await receiptIdsOnSite()).toEqual([receiptId]);
   });
 
@@ -117,7 +82,9 @@ describe('let a held vehicle in', () => {
     const receiptId = receipts.add('submitted');
     const gateStopId = await heldStop([receiptId]);
 
-    const outcome = await outcomeOf(gateInBody([receiptId], { gateStopId }), ['gate.visit.save']);
+    const outcome = await gateInOutcome(gateInBody([receiptId], { gateStopId }), [
+      'gate.visit.save',
+    ]);
 
     expect(outcome).toBe(gateStopErrors.gateStopEditRequired.code);
     await expectStillHeld();
@@ -131,7 +98,7 @@ describe('let a held vehicle in', () => {
       status: 'turned_away',
     });
 
-    expect(await outcomeOf(gateInBody([receiptId], { gateStopId }))).toBe(
+    expect(await gateInOutcome(gateInBody([receiptId], { gateStopId }))).toBe(
       gateStopErrors.gateStopNotHeld.code,
     );
     expect(await storedVisits()).toEqual([]);
@@ -147,7 +114,7 @@ describe('let a held vehicle in', () => {
       vehicleRef: 'TRK-9000',
     });
 
-    expect(await outcomeOf(gateInBody([receiptId], { gateStopId }))).toBe(
+    expect(await gateInOutcome(gateInBody([receiptId], { gateStopId }))).toBe(
       gateCommandErrors.expectedReceiptOnSite.code,
     );
     await expectStillHeld();
@@ -158,7 +125,7 @@ describe('let a held vehicle in', () => {
     const gateStopId = await heldStop([receiptId]);
     receipts.void(receiptId);
 
-    expect(await outcomeOf(gateInBody([receiptId], { gateStopId }))).toBe(
+    expect(await gateInOutcome(gateInBody([receiptId], { gateStopId }))).toBe(
       gateCommandErrors.expectedReceiptNotSubmitted.code,
     );
     await expectStillHeld();

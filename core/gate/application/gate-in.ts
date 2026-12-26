@@ -23,7 +23,8 @@ import { EXPECTED_RECEIPT_ON_SITE_INDEX, VISIT_OF_STOP_INDEX } from '../infra/sc
 import { detailAuditFields } from './gate-in-details';
 import { letInNamedStop } from './let-in-stop';
 import type { GatePorts } from './ports';
-import { GateRefusal } from './refusal';
+import { assertNoReceiptHeld } from './held-receipts';
+import { EXPECTED_RECEIPT_FIELD, GateRefusal } from './refusal';
 import { gateOutVoidedVisits } from './voided-visits';
 
 /** What a command factory closes over: the request's branch, never a body field. */
@@ -35,7 +36,6 @@ export interface GateCommandOptions {
 }
 
 const SUBMITTED = 'submitted' satisfies (typeof expectedReceiptStatuses)[number];
-export const EXPECTED_RECEIPT_FIELD = 'expectedReceiptIds';
 
 /** The command's branch is the principal's active branch; it must be one the principal may use. */
 export function assertBranchInScope(scope: ResolvedScope, branchId: string): void {
@@ -129,6 +129,8 @@ export function recordGateInCommand(
       assertBranchInScope(scope, options.branchId);
       await assertReceiptsCanArrive(options, tx, input.expectedReceiptIds);
       const letInAuditRows = await letInNamedStop(session, options);
+      // The receipts of the vehicle just let in are free by now.
+      await assertNoReceiptHeld(tx, input.expectedReceiptIds);
       const voidedVisitAuditRows = await gateOutVoidedVisits(tx, {
         branchId: options.branchId,
         vehicleRef: input.vehicleRef,

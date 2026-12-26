@@ -11,6 +11,10 @@ vi.mock('../infra/gate-visit-repository', () => ({
   findOnSiteReceiptLinksOfVehicle: vi.fn(() => Promise.resolve([])),
 }));
 
+vi.mock('../infra/gate-stop-repository', () => ({
+  findOpenStopLinks: vi.fn(() => Promise.resolve([])),
+}));
+
 const branchId = '0199b2a0-7c31-7abc-8def-0000000000b1';
 const otherBranchId = '0199b2a0-7c31-7abc-8def-0000000000b2';
 const tenantId = '0199b2a0-7c31-7abc-8def-0000000000a1';

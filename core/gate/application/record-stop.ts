@@ -8,16 +8,12 @@ import {
 import type { AppDatabase } from '@loomtiq/db';
 import { attachToRecord } from '@loomtiq/files';
 import { isUniqueViolationOn, type AuditedRow, type CommandSession } from '@loomtiq/write';
-import { findOpenStopLinks, insertGateStop, type NewGateStop } from '../infra/gate-stop-repository';
+import { insertGateStop, type NewGateStop } from '../infra/gate-stop-repository';
 import { findOnSiteReceiptIds } from '../infra/gate-visit-repository';
 import { OPEN_STOP_FOR_RECEIPT_INDEX } from '../infra/schema';
-import {
-  assertBranchInScope,
-  assertReceiptsCanArrive,
-  EXPECTED_RECEIPT_FIELD,
-  type GateCommandOptions,
-} from './gate-in';
-import { GateRefusal } from './refusal';
+import { assertBranchInScope, assertReceiptsCanArrive, type GateCommandOptions } from './gate-in';
+import { assertNoReceiptHeld } from './held-receipts';
+import { EXPECTED_RECEIPT_FIELD, GateRefusal } from './refusal';
 import { assertKnownReason } from './stop-reasons';
 
 /** A stop takes the receipts a gate-in would take, and none that is already inside the gate. */
@@ -36,21 +32,6 @@ async function assertReceiptsCanStop(
       gateCommandErrors.expectedReceiptOnSite,
       EXPECTED_RECEIPT_FIELD,
       onSiteId,
-    );
-  }
-}
-
-/** The open-stop index does not see a vehicle turned away at once, because its links are never open. */
-async function assertNoReceiptHeld(
-  tx: AppDatabase,
-  expectedReceiptIds: readonly string[],
-): Promise<void> {
-  const [held] = await findOpenStopLinks(tx, expectedReceiptIds);
-  if (held) {
-    throw new GateRefusal(
-      gateStopErrors.expectedReceiptHeld,
-      EXPECTED_RECEIPT_FIELD,
-      held.expectedReceiptId,
     );
   }
 }
@@ -112,6 +93,7 @@ export async function recordStop(
   assertBranchInScope(scope, options.branchId);
   assertKnownReason(options.ports, input);
   await assertReceiptsCanStop(options, tx, input.expectedReceiptIds);
+  // The open-stop index does not see a vehicle turned away at once: its links are never open.
   if (options.status === 'turned_away') {
     await assertNoReceiptHeld(tx, input.expectedReceiptIds);
   }
