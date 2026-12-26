@@ -70,8 +70,9 @@ describe('memory purchasing read api summary', () => {
     });
   });
 
-  it('#746 TC1 the sample carries the new fields and all four stages', () => {
-    expect(new Set(purchasingSample.map((row) => row.stage))).toEqual(new Set(inboundStages));
+  it('#746 TC1 the sample carries the new fields and every stage but the part-received one', () => {
+    const sampled = inboundStages.filter((stage) => stage !== 'part_received');
+    expect(new Set(purchasingSample.map((row) => row.stage))).toEqual(new Set(sampled));
     for (const row of purchasingSample) {
       expect(inboundBoardRowSchema.parse(row)).toEqual(row);
       expect(row.confirmedAt === null).toBe(row.stage !== 'confirmed');

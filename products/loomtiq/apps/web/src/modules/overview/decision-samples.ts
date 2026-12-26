@@ -38,6 +38,9 @@ export const disputedReceipt: InboundBoardRow = {
   discrepancyCount: 3,
   isLate: false,
   stage: 'in_review',
+  stillExpectedLineCount: 0,
+  stillExpectedPackageCount: 0,
+  stillExpectedSince: null,
 };
 
 /** Counted 8 hours ago; two lines differ. */
