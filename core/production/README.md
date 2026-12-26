@@ -262,9 +262,12 @@ A packed line of the same route (`application/packed-lines.ts`, `application/pac
 The screens are in `ui/`, the project `core-production-ui`, and are imported as `@loomtiq/production/ui`. They follow the base admin pattern; there is no mockup.
 
 - `RecipeListScreen` lists the recipes with their published and newest versions. `RecipeScreen` shows one recipe with all its versions.
+- `NewRecipeScreen` writes the first version of a recipe. `RecipeScreen` writes the next one, writes a draft over (its author only), and publishes or retires a version. Both use `RecipeVersionForm`.
+- The form links a material to a lot attribute only by quantity, and lets one take the rounding difference only by percentage, as the server does.
 - A screen takes the `grants` of the signed-in person. Without the view permission it reads nothing and says "No access".
 - `ProductionApi` is the port to the server: `httpProductionApi` for the app, `MemoryProductionApi` in stories and specs.
 - The host passes `findItems`, because production reads no other module's data. Without it, for a person who may not search the items, the list has no filter by item.
+- The host also passes `writing`, the items and units a form offers. Without it `RecipeScreen` offers no form.
 - A unit link shows the code of the lot attribute: the recipe carries no label of it.
 
 ## Permissions

@@ -162,3 +162,9 @@ export const sampleItems: readonly RequestableItem[] = [
   { itemId: liquid.id, code: liquid.code, name: liquid.name, baseUnit: 'KGM', variants: [] },
   { itemId: box.id, code: box.code, name: box.name, baseUnit: 'H87', variants: [] },
 ];
+
+export const sampleUnits = [
+  { value: 'KGM', label: 'kg' },
+  { value: 'H87', label: 'piece' },
+  { value: 'LTR', label: 'L' },
+];

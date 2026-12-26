@@ -9,7 +9,12 @@ import {
   sampleRecipes,
   type ProductionApi,
 } from '@loomtiq/production/ui';
-import { findSampleItems, productionGrants, renderInKit } from './production-fixtures';
+import {
+  findSampleItems,
+  productionApiWith,
+  productionGrants,
+  renderInKit,
+} from './production-fixtures';
 
 const viewGrants = productionGrants('recipe', 'view');
 
@@ -29,13 +34,14 @@ function showList(
 
 function showRecipe(
   recipeId: string = productionSampleIds.mixRecipe,
-  api: Pick<ProductionApi, 'recipe'> = new MemoryProductionApi(sampleRecipes),
+  replaced: Partial<ProductionApi> = {},
   grants = viewGrants,
 ) {
   return renderInKit(
     <RecipeScreen
-      api={api}
+      api={productionApiWith(replaced)}
       grants={grants}
+      personId={productionSampleIds.author}
       recipeId={recipeId}
       listHref="/production/recipes"
       onCrumb={vi.fn()}

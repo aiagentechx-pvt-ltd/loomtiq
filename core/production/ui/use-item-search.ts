@@ -4,6 +4,23 @@ import type { RequestableItem } from '@loomtiq/contracts';
 /** Active items whose code or name holds the text; the first page when the text is empty. */
 export type FindItems = (search: string) => Promise<readonly RequestableItem[]>;
 
+/** A search that asks once for each text, for a form with a picker in every row. A failed one is asked again. */
+export function rememberedSearch(findItems: FindItems): FindItems {
+  const answers = new Map<string, ReturnType<FindItems>>();
+  return (search) => {
+    const known = answers.get(search);
+    if (known !== undefined) {
+      return known;
+    }
+    const answer = findItems(search);
+    answers.set(search, answer);
+    answer.catch(() => {
+      answers.delete(search);
+    });
+    return answer;
+  };
+}
+
 interface ItemSearch {
   kind: 'loading' | 'failed' | 'ready';
   items: readonly RequestableItem[];
