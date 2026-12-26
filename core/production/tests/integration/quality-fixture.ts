@@ -18,6 +18,7 @@ import {
   INSPECTION_REQUEST_NUMBER_TYPE,
   inspectionRequest,
   permissions as qualityPermissions,
+  readStockKeysInOpenRequest,
   type QualityPorts,
 } from '@loomtiq/quality';
 import type { LotOfOutput } from '../../application/ports';
@@ -104,6 +105,7 @@ export async function wiredToQuality(toInspect: readonly string[]) {
       const waiting = await wired.ports.stockAwaitingInspection(tx, wanted);
       return waiting.filter(({ stockKeyId }) => !covered.has(stockKeyId));
     },
+    stockKeysUnderInspection: readStockKeysInOpenRequest,
     createInspectionRequest: ({ executeNested, branchId, companyId, command }) => {
       opened.push(command);
       return executeNested(

@@ -14,6 +14,7 @@ const moved = (
     {
       ...lot,
       ...line.of,
+      stockKeyId: 'key_a',
       effect: line.effect ?? 'other',
       quantity: { value: line.value, unit: 'KGM' },
     },

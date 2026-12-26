@@ -31,6 +31,7 @@ import {
   readStockAwaitingInspection,
   returnFromProductionCommand,
   returnHandlingUnitsFromProductionCommand,
+  reverseDocumentMovementCommand,
   transferCommand,
   transferHandlingUnitsCommand,
   type InventoryPorts,
@@ -296,7 +297,8 @@ export const readMovementsOf: Required<ProductionPorts>['readDocumentMovements']
     movementId,
     movementType,
     reversalOf,
-    lines: lines.map(({ item, variant, lotId, effect, baseQuantity }) => ({
+    lines: lines.map(({ item, variant, lotId, stockKeyId, effect, baseQuantity }) => ({
+      stockKeyId,
       itemId: item.id,
       variantId: variant?.id ?? null,
       lotId,
@@ -387,6 +389,9 @@ export async function wiredToInventory({ hasOrderSeries = true } = {}): Promise<
       holdMaterialRequest: holdRequestWithLines,
       cancelMaterialRequest: ({ executeNested, branchId, command }) =>
         executeNested(cancelMaterialRequestCommand({ branchId, ownDocumentType }), command),
+      reverseDocumentMovement: ({ executeNested, branchId, command }) =>
+        executeNested(reverseDocumentMovementCommand({ branchId, ports: inventoryPorts }), command),
+      stockKeysUnderInspection: async () => new Set(),
       closeMaterialRequest: ({ executeNested, branchId, command }) =>
         executeNested(closeMaterialRequestCommand({ branchId }), command),
     },

@@ -12,12 +12,14 @@ import type {
   IssueUnitsAgainstRequestResult,
   MoveHandlingUnitsCommand,
   MoveHandlingUnitsResult,
+  MovementResult,
   PlaceResult,
   RaiseMaterialRequestCommand,
   RaiseMaterialRequestResult,
   ProductionReportCommand,
   ProductionResult,
   ReturnFromProductionCommand,
+  ReverseDocumentMovementCommand,
   stockStatuses,
   TransferCommand,
 } from '@loomtiq/contracts';
@@ -305,4 +307,13 @@ export interface ProductionPorts {
   readonly returnHandlingUnitsFromProduction?: (
     call: CrossModuleCall<MoveHandlingUnitsCommand>,
   ) => Promise<MoveHandlingUnitsResult>;
+  /** Undoes one movement that names the order. It refuses a movement that was reversed already, and stock that is no longer there. */
+  readonly reverseDocumentMovement?: (
+    call: CrossModuleCall<ReverseDocumentMovementCommand>,
+  ) => Promise<MovementResult>;
+  /** Those of the stock keys that an open inspection request names. */
+  readonly stockKeysUnderInspection?: (
+    tx: AppDatabase,
+    asked: { readonly branchId: string; readonly stockKeyIds: readonly string[] },
+  ) => Promise<ReadonlySet<string>>;
 }
