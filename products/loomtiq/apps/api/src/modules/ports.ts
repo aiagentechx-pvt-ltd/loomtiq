@@ -30,6 +30,7 @@ import {
   readPartiesByIds,
 } from '@loomtiq/master-data';
 import { companyIdOfBranch, readBranch, type OrgCaller } from '@loomtiq/org';
+import { noteRequestIssued, type ProductionPorts } from '@loomtiq/production';
 import {
   goodsReceiptSave,
   readExpectedReceiptsByIds,
@@ -52,7 +53,7 @@ import type { LabellingPorts } from '@loomtiq/labelling';
 import type { ShippingPorts } from '@loomtiq/shipping';
 import { GroupRegistry, type SettingsDeps } from '@loomtiq/settings';
 import { holdReasonPorts } from './hold-reasons';
-import { itemLookup } from './named-items';
+import { itemLookup, lookupVariants } from './named-items';
 import { checkPackageAttributes } from './package-attributes';
 import { DEFAULT_EDITION, type Edition } from './edition';
 import { loadItemDefinitions, type LoadedItemDefinitions } from './item-definitions';
@@ -73,6 +74,7 @@ import {
 import { loadPlaceZoneLabels } from './place-zone-labels';
 import { measuredAttributesPort } from './measured-attributes';
 import { labellingPorts, type LabellingHostInput } from './labelling-ports';
+import { productionPorts } from './production-ports';
 import { receivingFindingsPort } from './receiving-findings';
 import { shippingPorts } from './shipping-ports';
 import { loadStockHealthRules } from './stock-health-rules';
@@ -106,6 +108,7 @@ export interface ModulePorts {
   readonly gate: GatePorts;
   readonly quality: QualityPorts;
   readonly shipping: ShippingPorts;
+  readonly production: ProductionPorts;
   readonly labelling: LabellingPorts;
   readonly itemListeners: ItemChangeListeners;
   readonly itemDefinitions: LoadedItemDefinitions;
@@ -123,7 +126,6 @@ export function buildModulePorts(input: ModulePortsInput): ModulePorts {
   const stockStates = loadStockStates(packRoot);
   const trackingDefinitions = loadTrackingDefinitions(packRoot);
   const allocationPolicy = loadAllocationPolicy(packRoot);
-  const stockCountRules = loadStockCountRules(packRoot);
   const placeZones = loadPlaceZones(packRoot);
   const placeZoneLabels = placeZones && loadPlaceZoneLabels(placeZones, packRoot);
   const packageWeightRules = loadPackageWeightRules(packRoot);
@@ -139,7 +141,7 @@ export function buildModulePorts(input: ModulePortsInput): ModulePorts {
     stockStates,
     trackingDefinitions,
     allocationPolicy,
-    stockCountRules,
+    stockCountRules: loadStockCountRules(packRoot),
     placeZones,
     placeZoneLabels,
     packRoot,
@@ -168,6 +170,7 @@ export function buildModulePorts(input: ModulePortsInput): ModulePorts {
     gate: gatePorts(input.floorPush),
     quality,
     shipping: shippingPorts(inventory, shelfLifeRulesPort(settings)),
+    production: productionPorts({ inventory, quality }, edition),
     labelling: labellingPorts({ ...input.labelling, edition }, purchasing),
     itemListeners,
     itemDefinitions: loadItemDefinitions(packRoot),
@@ -227,6 +230,7 @@ function inventoryPorts(setup: InventoryPortSetup): InventoryHttpPorts {
         ),
     }),
     confirmRelease,
+    requestIssued: noteRequestIssued,
     unitCodes: readUnitCodes,
     entryDecimals: readEntryDecimalsOrUnitList,
     companyOfBranch: companyIdOfBranch,
@@ -364,6 +368,7 @@ function qualityPorts(
     }),
     ...(floorPush && { inspectionRequested: tellInspectors(floorPush) }),
     lookupItems: itemLookup(),
+    lookupVariants,
     lookupSuppliers: namedParties,
     lookupStockLocationType: readStockKeyLocationType,
     changeStockStatus: (call) =>

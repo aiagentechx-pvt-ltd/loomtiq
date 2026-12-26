@@ -7,6 +7,7 @@ import { movementRoutes } from './inventory-routes';
 import { labellingRoutes } from './labelling-routes';
 import { itemRoutes, orgStructureRoutes } from './master-data-routes';
 import { overviewRoutes } from './overview-routes';
+import { productionRoutes } from './production-routes';
 import { newExpectedReceiptRoute } from './purchasing-routes';
 import { isMethodPageInUse } from './quality/capture-screens';
 import { qualityRoutes } from './quality-routes';
@@ -298,6 +299,7 @@ export const webRoutes: readonly WebRoute[] = [
     },
     lazy: () => import('./inventory/raise-material-request-page'),
   },
+  ...productionRoutes,
   ...integrationRoutes,
   {
     path: 'master-data/organisation',

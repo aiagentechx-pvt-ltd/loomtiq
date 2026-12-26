@@ -4,8 +4,8 @@ import { stampInsert, type WriteStamp } from '@loomtiq/write';
 import type { packageWeightResults } from '@loomtiq/contracts';
 import { expectedReceiptUnit, goodsReceiptPackageWeight } from './declared-package-schema';
 
-/** A declared package as weighing needs it: where it belongs and what it declares. */
-export interface DeclaredPackageForWeighing {
+/** A declared package: the expected receipt it belongs to and what it declares. */
+export interface DeclaredPackageRecord {
   id: string;
   expectedReceiptId: string;
   label: string;
@@ -26,10 +26,10 @@ export interface NewPackageWeight {
 }
 
 /** The declared package with this id, or null when none is visible to the caller. */
-export async function findDeclaredPackageForWeighing(
+export async function findDeclaredPackage(
   tx: AppDatabase,
   packageId: string,
-): Promise<DeclaredPackageForWeighing | null> {
+): Promise<DeclaredPackageRecord | null> {
   const [row] = await tx
     .select({
       id: expectedReceiptUnit.id,

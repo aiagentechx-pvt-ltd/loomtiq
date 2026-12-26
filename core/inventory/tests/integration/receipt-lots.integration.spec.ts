@@ -24,6 +24,7 @@ import {
   type AttributeDefinition,
 } from '../../domain';
 import {
+  FIXTURE_TODAY,
   balanceOf,
   branchId,
   clerk,
@@ -621,6 +622,80 @@ describe('receipt and opening balance with lots', () => {
         expiryDate: '2027-04-15',
         expirySource: 'from_manufacture',
       });
+    });
+
+    const DAY_AFTER_TODAY = '2026-12-04';
+
+    it.each([
+      {
+        name: 'a receipt',
+        post: (line: ReturnType<typeof lineOf>) =>
+          receive({ ...receiptBody([line]), businessDate: DAY_AFTER_TODAY }),
+      },
+      { name: 'an opening balance', post: openStock },
+    ])('#1903 TC1 refuses $name of a new lot made after today', async ({ post }) => {
+      const itemId = await seedItem({ unit: 'NAR' });
+      await trackItem(itemId);
+      const bin = await seedLocation('storage');
+
+      await expect(
+        post(lineOf(itemId, bin, { code: 'L1', manufactureDate: DAY_AFTER_TODAY })),
+      ).rejects.toMatchObject({
+        refusalCode: trackingErrors.manufactureDateAfterToday.code,
+        fields: [
+          {
+            field: 'lines.0.lot.manufactureDate',
+            message: expect.stringContaining(`(L1, ${DAY_AFTER_TODAY})`),
+          },
+        ],
+      });
+      await expectNothingStored();
+    });
+
+    it('#1903 TC2 receives a new lot made today', async () => {
+      const itemId = await seedItem({ unit: 'NAR' });
+      await trackItem(itemId);
+      const bin = await seedLocation('storage');
+
+      await receive(
+        receiptBody([lineOf(itemId, bin, { code: 'L1', manufactureDate: FIXTURE_TODAY })]),
+      );
+
+      expect((await requireLot('L1')).manufactureDate).toBe(FIXTURE_TODAY);
+    });
+
+    it('#1903 receives more of a lot stored with a later date, whatever today is', async () => {
+      const itemId = await seedItem({ unit: 'NAR' });
+      await trackItem(itemId);
+      const bin = await seedLocation('storage');
+      const madeLater = receiptBody([
+        lineOf(itemId, bin, { code: 'L1', manufactureDate: DAY_AFTER_TODAY }),
+      ]);
+      await runCommand(
+        receiveStockCommand({
+          branchId: branchId(),
+          ports: { ...ports, branchToday: async () => DAY_AFTER_TODAY },
+        }),
+        madeLater,
+      );
+
+      await receive({ ...madeLater, commandId: uuidv7() });
+
+      expect(await countRows(movement)).toBe(2);
+    });
+
+    it('#1903 TC4 asks for no date when no lot states one', async () => {
+      const itemId = await seedItem({ unit: 'NAR' });
+      await trackItem(itemId);
+      const bin = await seedLocation('storage');
+      const branchToday = vi.fn(ports.branchToday);
+
+      await runCommand(
+        receiveStockCommand({ branchId: branchId(), ports: { ...ports, branchToday } }),
+        receiptBody([lineOf(itemId, bin, { code: 'L1' })]),
+      );
+
+      expect(branchToday).not.toHaveBeenCalled();
     });
 
     it('#1545 TC5 keeps the date of a lot that a later delivery joins', async () => {

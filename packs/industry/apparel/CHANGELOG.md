@@ -2,6 +2,10 @@
 
 Semver, see [ADR-0024](../../../design/decisions/0024-pack-format-and-loading.md): renaming or removing a key, or changing what a rule matches, is a major version; adding is a minor one.
 
+## 0.14.0
+
+- Inventory: a place counts as nearly full when 85 percent of its capacity is in use. The share is the example of the approved screen design, for the client to confirm.
+
 ## 0.13.0
 
 - Inventory: five reasons to put stock on hold: damage suspected, wrong item suspected, a question about the label, a question to the supplier, to be counted again. They are examples for the client to confirm.
