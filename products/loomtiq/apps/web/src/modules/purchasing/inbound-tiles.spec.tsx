@@ -140,6 +140,65 @@ describe('inbound tiles', () => {
     expect(within(postingIssuesTile).queryByRole('button')).not.toBeInTheDocument();
   });
 
+  it('#1753 TC1 shows the figures of the connected system and opens its runs', async () => {
+    const onOpenPostings = vi.fn();
+    renderBoard(apiWith(summary), {
+      postings: { kind: 'ready', backlog: { failed: 3, pending: 5 } },
+      onOpenPostings,
+    });
+
+    const tile = tileOf('Posting issues');
+    expect(within(tile).getByText('3')).toBeInTheDocument();
+    expect(within(tile).getByText('3 failed, 5 waiting')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /Posting issues/ }));
+    expect(onOpenPostings).toHaveBeenCalledTimes(1);
+  });
+
+  it('#1753 TC2 says when nothing is connected', () => {
+    renderBoard(apiWith(summary), {
+      postings: { kind: 'not_connected' },
+      onOpenPostings: vi.fn(),
+    });
+
+    const tile = tileOf('Posting issues');
+    expect(within(tile).getByText('No connected system yet')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Posting issues/ })).not.toBeInTheDocument();
+  });
+
+  it('#1753 TC3 never shows a zero for no access', () => {
+    renderBoard(apiWith(summary), { postings: { kind: 'no_access' }, onOpenPostings: vi.fn() });
+
+    const tile = tileOf('Posting issues');
+    expect(within(tile).getByText('You do not have access to this figure')).toBeInTheDocument();
+    expect(within(tile).getByText('—')).toBeInTheDocument();
+    expect(within(tile).queryByText('0')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Posting issues/ })).not.toBeInTheDocument();
+  });
+
+  it('#1753 TC4 offers a retry when the figures could not be read', async () => {
+    const onRetry = vi.fn();
+    const onOpenPostings = vi.fn();
+    renderBoard(apiWith(summary), { postings: { kind: 'failed', onRetry }, onOpenPostings });
+
+    const tile = tileOf('Posting issues');
+    expect(within(tile).getByText('Could not be loaded. Try again')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /Posting issues/ }));
+
+    expect(onRetry).toHaveBeenCalledTimes(1);
+    expect(onOpenPostings).not.toHaveBeenCalled();
+  });
+
+  it('#1753 TC4 shows no figure and opens nothing while it loads', async () => {
+    const onOpenPostings = vi.fn();
+    renderBoard(apiWith(summary), { postings: { kind: 'loading' }, onOpenPostings });
+
+    const tile = tileOf('Posting issues');
+    expect(within(tile).getByText('Loading')).toBeInTheDocument();
+    expect(within(tile).getByText('—')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /Posting issues/ }));
+    expect(onOpenPostings).not.toHaveBeenCalled();
+  });
+
   it('#749 TC5 the At gate and Awaiting put-away tiles open the gate and the put-away queue', async () => {
     const onOpenGate = vi.fn();
     const onOpenPutAway = vi.fn();

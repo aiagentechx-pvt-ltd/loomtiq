@@ -8,22 +8,14 @@ export {
   readPartiesByCodes,
   readPartiesByIds,
   readVariantDetails,
+  readVariantsByIds,
 } from './application/lookups';
 export { createItemVariant, updateItemVariant } from './application/item-variant';
 export { readItemFeed, readItemVariantFeed } from './application/item-feed';
-export {
-  ItemChangeListeners,
-  type ItemChangeListener,
-} from './application/item-listeners';
+export { ItemChangeListeners, type ItemChangeListener } from './application/item-listeners';
 export type { ItemAdminDeps, MasterDataCaller, MasterDataWriteDeps } from './application/deps';
 export { moduleName, postgresSchema } from './domain/name';
-export {
-  itemEdit,
-  itemSave,
-  itemView,
-  partySave,
-  permissions,
-} from './domain/permissions';
+export { itemEdit, itemSave, itemView, partySave, permissions } from './domain/permissions';
 export {
   checkMasterDataPack,
   masterDataPackTopics,

@@ -9,6 +9,7 @@ import {
   receivingSampleLocations,
   receivingSamplePeople,
   receivingSampleReasons,
+  type PostingState,
 } from '@loomtiq/purchasing/ui';
 import { UiKitProvider, type UiKitProviderProps } from '@loomtiq/ui/shell';
 
@@ -27,8 +28,11 @@ const screenProps = {
 function renderReceiving(
   api: MemoryPurchasingApi,
   colorScheme: UiKitProviderProps['colorScheme'] = 'light',
+  postings?: PostingState,
 ) {
-  const screenElement = <ReceivingScreen api={api} onConfirmed={vi.fn()} {...screenProps} />;
+  const screenElement = (
+    <ReceivingScreen api={api} onConfirmed={vi.fn()} postings={postings} {...screenProps} />
+  );
   return render(
     <UiKitProvider colorScheme={colorScheme} timeZone="UTC">
       {screenElement}
@@ -88,6 +92,68 @@ describe('review confirm cards', () => {
     expect(effects.getAllByText('On confirm').length).toBeGreaterThanOrEqual(3);
     expect(effects.getAllByText('Not set up')).toHaveLength(4);
     expect(effects.getByText('Put-away tasks')).toBeInTheDocument();
+  });
+
+  it.each([
+    [{ failed: 3, pending: 5 }, 'At this branch: 3 failed, 5 waiting', 'Some failed'],
+    [{ failed: 0, pending: 2 }, 'At this branch: 0 failed, 2 waiting', 'Connected'],
+  ])('#1753 TC1 shows the figures %o of the branch on the review', async (backlog, text, chip) => {
+    renderReceiving(newApi(), 'light', { kind: 'ready', backlog });
+    await openReview();
+
+    const effects = card('What happens on confirm');
+    expect(effects.getByText(text)).toBeInTheDocument();
+    expect(effects.getByText(chip)).toBeInTheDocument();
+    expect(effects.getAllByText('Not set up')).toHaveLength(3);
+  });
+
+  it('#1753 TC2 says Not set up on the review when nothing is connected', async () => {
+    renderReceiving(newApi(), 'light', { kind: 'not_connected' });
+    await openReview();
+
+    expect(card('What happens on confirm').getAllByText('Not set up')).toHaveLength(4);
+  });
+
+  it('#1753 TC3 says no access on the review and shows no figure', async () => {
+    renderReceiving(newApi(), 'light', { kind: 'no_access' });
+    await openReview();
+
+    const effects = card('What happens on confirm');
+    expect(effects.getByText('No access')).toBeInTheDocument();
+    expect(effects.queryByText(/failed/)).not.toBeInTheDocument();
+  });
+
+  it('#1753 TC4 offers a retry on the review when the figures could not be read', async () => {
+    const onRetry = vi.fn();
+    renderReceiving(newApi(), 'light', { kind: 'failed', onRetry });
+    await openReview();
+
+    const effects = card('What happens on confirm');
+    expect(effects.getByText('Could not be loaded')).toBeInTheDocument();
+    fireEvent.click(effects.getByRole('button', { name: 'Try again' }));
+
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it('#1753 TC4 shows no figure on the review and keeps the focus while it loads again', async () => {
+    const api = newApi();
+    const onConfirmed = vi.fn();
+    const receiving = (postings: PostingState) => (
+      <UiKitProvider colorScheme="light" timeZone="UTC">
+        <ReceivingScreen api={api} onConfirmed={onConfirmed} postings={postings} {...screenProps} />
+      </UiKitProvider>
+    );
+    const view = render(receiving({ kind: 'failed', onRetry: vi.fn() }));
+    await openReview();
+    const retry = card('What happens on confirm').getByRole('button', { name: 'Try again' });
+    retry.focus();
+
+    view.rerender(receiving({ kind: 'loading' }));
+
+    const effects = card('What happens on confirm');
+    expect(effects.getByText('Loading')).toBeInTheDocument();
+    expect(effects.queryByText(/failed/)).not.toBeInTheDocument();
+    expect(retry).toHaveFocus();
   });
 
   it('RCV-U10 TC4 says nothing is posted when the accepted quantity is 0', async () => {

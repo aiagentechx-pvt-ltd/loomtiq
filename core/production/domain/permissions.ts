@@ -32,7 +32,7 @@ export const recipeApprove = {
   moduleLabel: MODULE_LABEL,
 } as const satisfies PermissionDefinition;
 
-const orderView = {
+export const orderView = {
   module: 'production',
   menu: 'order',
   action: 'view',
@@ -82,7 +82,7 @@ export const orderCancel = {
   moduleLabel: MODULE_LABEL,
 } as const satisfies PermissionDefinition;
 
-const dispensingSave = {
+export const dispensingSave = {
   module: 'production',
   menu: 'dispensing',
   action: 'save',
@@ -92,7 +92,7 @@ const dispensingSave = {
   moduleLabel: MODULE_LABEL,
 } as const satisfies PermissionDefinition;
 
-const dispensingApprove = {
+export const dispensingApprove = {
   module: 'production',
   menu: 'dispensing',
   action: 'approve',
@@ -102,7 +102,7 @@ const dispensingApprove = {
   moduleLabel: MODULE_LABEL,
 } as const satisfies PermissionDefinition;
 
-const outputSave = {
+export const outputSave = {
   module: 'production',
   menu: 'output',
   action: 'save',
