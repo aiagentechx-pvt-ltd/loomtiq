@@ -46,7 +46,7 @@ const dispositionWords = new Map<string, MessageKey>([
 ]);
 
 /** The word of a decision, or its key when a newer server sends one this screen has no word for. */
-export function dispositionText(disposition: string, t: Translate): string {
+function dispositionText(disposition: string, t: Translate): string {
   const word = dispositionWords.get(disposition);
   return word === undefined ? disposition : t(word);
 }
