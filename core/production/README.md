@@ -153,7 +153,7 @@ What is dispensed, from either place:
 - A new limit that would put the lower limit above the upper one is refused with `order_line_limits_reversed`.
 - An upper limit below what is dispensed already is accepted: nothing more can be dispensed then.
 - The limit must come out exactly in the base unit of the item, with no more decimals than the item has. A line that is linked by a lot attribute has no limits, so it takes none.
-- The caller needs `production.dispensing.approve`, and cannot dispense against the line while the limit is in force.
+- The caller needs `production.dispensing.approve`, and cannot dispense against the line while the limit is in force. Who accepted a lower limit cannot use it to [finish the line](#finishing-a-line) either.
 
 ## Finishing a line
 
@@ -161,7 +161,7 @@ What is dispensed, from either place:
 
 - A line below its lower limit is refused with `order_line_below_limit`. Accept a lower limit first, or dispense the rest.
 - Only the lower limit is judged. The upper one was judged with every dispensing, so an upper limit lowered afterwards does not stop the finish.
-- The caller needs `production.dispensing.save`. Whoever accepted a limit of the line may finish it.
+- The caller needs `production.dispensing.save`. A line below the lower limit of its recipe is finished by somebody other than the person who accepted its newest lower limit; that person is refused with `order_deviation_accepted_by_self`. From the recipe's lower limit on, no accepted limit is used and anyone with the permission may finish the line.
 
 Both need an order that is released or in progress, and a line that is not finished.
 
@@ -208,8 +208,8 @@ Both need an order that is released or in progress, and a line that is not finis
 A packed line of the same route (`application/packed-lines.ts`, `application/pack-output.ts`) fills pieces of an item that the order lists as packed. It names the bulk with how much was drawn, the materials used, and where the pieces went. All is checked and locked before the first posting.
 
 - **One movement for each packed line** uses up the bulk and the materials and brings in the pieces. Inventory counts everything a movement uses as an input of everything it brings in, so two bulk lots never share one.
-- **The bulk** must be the item the order makes, available, and not past its last day. Where it lies elsewhere in the branch, a quality place too, inventory's transfer first brings it to the production place: loose stock as much as is drawn, a handling unit whole. What is left in the unit stays there, under a new stock key. It goes back by inventory's transfer, because a return of leftovers counts only what was issued.
-- **The pieces get the code and the manufacture date of the bulk lot**, not the date of the report. An item that is not tracked by lot gets none. Pieces are counted in the unit of the order. Those that must be inspected are held like other output. Pieces of an item that is not tracked by lot cannot be inspected, so they are refused at the bulk.
+- **The bulk** must be the item the order makes, available, and not past its last day. Where it lies elsewhere in the branch, a quality place too, inventory's transfer first brings it to the production place: loose stock as much as is drawn, a handling unit whole. Bulk at any other production place is refused, because another order may be filling from it: bring it to the store or to the place of this order first. What is left in the unit stays there, under a new stock key. It goes back by inventory's transfer, because a return of leftovers counts only what was issued.
+- **The pieces get the code and the manufacture date of the bulk lot**, not the date of the report. An item that is not tracked by lot gets none. Orders that pack one bulk lot add to one lot of pieces. When a receipt, an opening balance or something unknown made the lot of that code, the packing is refused at the bulk, also when that receipt was reversed: the lot stays its lot. Any production order counts as the maker, whatever bulk it packed. Pieces are counted in the unit of the order. Those that must be inspected are held like other output. Pieces of an item that is not tracked by lot cannot be inspected, so they are refused at the bulk.
 - **A material** is a line of that packed item on this order, and its stock lies at the production place. It is judged and stored as a dispensing, so it counts in the total of the line. An empty list says that the materials were dispensed before.
 - **What packing used** (`application/packing-use.ts`) comes back for each bulk lot of the order so far: the bulk drawn, what the recipes expect for the pieces, and the loss. It is worked out from the movements that name the order. A reversed one does not count.
 - The caller also needs `inventory.transfer.save` when bulk has to be moved.
@@ -228,7 +228,7 @@ A packed line of the same route (`application/packed-lines.ts`, `application/pac
 
 - **The final figures are stored once, on the event `closed`** (`domain/final-figures.ts`): expected, reported and yield for each output, and what packing used of each bulk lot. Until then they are worked out from the movements of the order, because a correction can still change them.
 - A posting that was reversed does not count, and neither does its reversal (`domain/standing-movements.ts`).
-- A correction after the completion may leave no main output. The order can still be closed; its yield is then zero.
+- Of the main output something must be left. When a correction after the completion took back all of it, the close is refused. The order then stays completed: it takes no new output and cannot be cancelled.
 - The caller needs `production.order.approve`.
 
 ## Reversing one posting
@@ -287,7 +287,7 @@ The screens are in `ui/`, the project `core-production-ui`, and are imported as 
 | `production.order.approve`      | Releasing and closing an order                                                                        |
 | `production.order.cancel`       | Cancelling an order nothing was posted against                                                        |
 | `production.dispensing.save`    | Dispensing materials, finishing a line, adding one beyond the recipe, and returning what was not used |
-| `production.dispensing.approve` | Accepting a deviation; the same person cannot then dispense with it                                   |
+| `production.dispensing.approve` | Accepting a deviation; the same person cannot then dispense or finish the line with it                |
 | `production.output.save`        | Reporting output                                                                                      |
 
 The stock postings inside these commands also need inventory's own keys, and an inspection request needs quality's.
