@@ -1,11 +1,13 @@
 import { and, asc, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
 import { lotResult, resultMeasure, unitResult } from './result-schema';
+import { requestKeyOfUnit } from './sample-repository';
 import {
   characteristicResult,
   defectRecord,
   inspection,
   inspectionRequest,
+  inspectionRequestStockKey,
   inspectionUnit,
   resultVoid,
 } from './schema';
@@ -27,6 +29,7 @@ export async function findRunOfRequest(tx: AppDatabase, branchId: string, reques
       methodVersion: inspection.methodVersion,
       minimumUnits: inspection.minimumUnits,
       paramsSnapshot: inspection.paramsSnapshot,
+      samplingSnapshot: inspection.samplingSnapshot,
     })
     .from(inspection)
     .innerJoin(inspectionRequest, eq(inspectionRequest.id, inspection.requestId))
@@ -35,6 +38,7 @@ export async function findRunOfRequest(tx: AppDatabase, branchId: string, reques
   return found ?? null;
 }
 
+/** The units in the order of their places, each with the lot its request names for it. */
 export function findUnitsOfInspection(tx: AppDatabase, inspectionId: string) {
   return tx
     .select({
@@ -45,8 +49,10 @@ export function findUnitsOfInspection(tx: AppDatabase, inspectionId: string) {
       quantityValue: inspectionUnit.quantityValue,
       quantityUnit: inspectionUnit.quantityUnit,
       piecesChecked: inspectionUnit.piecesChecked,
+      lotCode: inspectionRequestStockKey.lotCode,
     })
     .from(inspectionUnit)
+    .leftJoin(inspectionRequestStockKey, requestKeyOfUnit)
     .where(eq(inspectionUnit.inspectionId, inspectionId))
     .orderBy(asc(inspectionUnit.position));
 }

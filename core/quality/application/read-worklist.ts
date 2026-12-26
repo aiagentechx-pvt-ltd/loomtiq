@@ -51,6 +51,7 @@ export interface QualityReader {
     | 'lookupStockPlaces'
     | 'standards'
     | 'scoringMethods'
+    | 'defectCatalogue'
   >;
 }
 

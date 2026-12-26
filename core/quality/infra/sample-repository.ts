@@ -93,6 +93,9 @@ export async function findSampleRows(tx: AppDatabase, inspectionId: string) {
       entry: inspectionSampleUnit.entry,
       origin: inspectionSampleUnit.origin,
       lotCode: inspectionSampleUnit.lotCode,
+      reasonCode: inspectionSampleUnit.reasonCode,
+      removedByName: inspectionSampleUnit.removedByName,
+      recordedAt: inspectionSampleUnit.createdAt,
     })
     .from(inspectionSampleUnit)
     .where(eq(inspectionSampleUnit.inspectionId, inspectionId));
@@ -141,7 +144,8 @@ export async function lockInspectionOfUnit(
   return found ?? null;
 }
 
-const requestKeyOfUnit = and(
+/** Joins a unit to the stock key row of its request, which names its lot. */
+export const requestKeyOfUnit = and(
   eq(inspectionRequestStockKey.requestId, inspectionUnit.requestId),
   eq(inspectionRequestStockKey.stockKeyId, inspectionUnit.stockKeyId),
 );

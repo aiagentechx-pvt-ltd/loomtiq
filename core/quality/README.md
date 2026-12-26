@@ -80,6 +80,10 @@ An inspection with a plan finishes when its sample is finished (`application/sam
 
 With the basis `pieces` (`application/pieces.ts`) the size of a lot is the pieces its units hold, so a request without handling units has a plan too. Its quantities must be whole numbers in a unit that the unit table counts in wholes, or the start is refused with `pieces_basis_needs_count_unit`. The inspector picks, so the start stores no unit in the sample except flagged ones. Finishing a unit then needs `piecesChecked`, at most what the unit holds, stored in the same update; any other inspection refuses it. The inspection finishes when the pieces checked of each lot's finished units, flagged ones included, reach the lot's size; until then it is refused with `sample_pieces_short`.
 
+### Reading the sample
+
+The run of an inspection with a plan has a `sample` (`application/sample-view.ts`): its sizes for each lot, how many units are in it and finished, and the pieces checked. `raised` and the larger target are worked out from the plan once a unit has failed; they are not stored. Each unit shows its lot, why it is in the sample and, once taken out, the reason in the pack's words, or the code when the pack no longer lists it. Without a plan `sample` is null.
+
 ### Taking a unit out of the sample
 
 `removeSampleUnitCommand({ branchId, ports })` takes out a unit that cannot be inspected. The route is `POST quality/inspection-units/:inspectionUnitId/sample-removal` and it needs `quality.inspection.save`. The reason is a code of the pack's `unitRemovalReasons`, given by the port `defectCatalogue`; a pack that lists none allows no removal (`removal_reason_unknown`). A unit with any line, voided or not, or with a result stays (`unit_has_result`), and so does one that joined by a flag or after a failed unit (`unit_joined_by_rule`). The `joined` row stays and a `taken_out` row is added. When the plan picked the unit, the next one of the same lot joins by the same rule, while one is left. The command locks the inspection first and then the unit, as finishing an inspection does.

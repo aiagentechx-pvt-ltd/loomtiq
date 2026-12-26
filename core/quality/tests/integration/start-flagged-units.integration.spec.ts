@@ -1,6 +1,7 @@
-import type { ReceivingFinding, SamplingNumbers, SamplingPlan } from '@loomtiq/contracts';
+import type { SamplingNumbers, SamplingPlan } from '@loomtiq/contracts';
 import {
   createLotsRequest,
+  findingOf,
   portsWithPlan,
   resetForSampling,
   sampleRowsOf,
@@ -10,21 +11,6 @@ import {
   tenPercentPlan,
   unitCode,
 } from './start-sample-fixtures';
-
-function findingOf(packageCode: string): ReceivingFinding {
-  return {
-    packageCode,
-    packageLabel: packageCode,
-    kind: 'gross_weight',
-    declared: { value: '25', unit: 'KGM' },
-    measured: { value: '26', unit: 'KGM' },
-    difference: { value: '1', unit: 'KGM' },
-    differencePercent: '4.0',
-    tolerance: { overPercent: '2.0', underPercent: '2.0' },
-    result: 'over',
-    reason: { code: 'moisture', label: 'Moisture' },
-  };
-}
 
 const flaggedJoinPlan: SamplingPlan = { ...tenPercentPlan, flaggedUnitsJoin: true };
 const oneLot = [{ lotCode: 'LOT-A', unitCount: 40 }];

@@ -7,7 +7,7 @@ const FIRST_ROUND = 1;
 type SampledLot = SamplingSnapshot['lots'][number];
 
 /** A unit of an inspection, whether or not it is in the sample. */
-interface InspectedUnit {
+export interface InspectedUnit {
   readonly id: string;
   readonly label: string;
   readonly state: string;
@@ -40,7 +40,7 @@ export function currentSample(
 }
 
 /** The size asked of each lot: the raised one once a unit has failed, when the plan raises. */
-function targetLots(
+export function targetLots(
   { plan, lots, round }: SamplingSnapshot,
   hasFailedUnit: boolean,
 ): readonly SampledLot[] {
