@@ -4,6 +4,7 @@
  * It also fails if an industry pack and a country pack hold the same topic, or words for the same key
  * in one language: any two of them can be loaded together. Within one pack, an item class may require
  * only attributes the pack defines, and two modules may not define the same attribute code (ADR-0036).
+ * A pack's quality files must agree on sampling tables and severity classes (ADR-0026).
  *
  * Usage: node tools/packs/check-packs.mjs
  */
@@ -38,6 +39,9 @@ const moduleEntries = {
 
 /** Master data's own check of its item classes against its attributes. */
 const itemClassCheck = { entry: 'core/master-data/index.ts', checkExport: 'checkMasterDataPack' };
+
+/** Quality's own check of its standards against its defects and sampling tables. */
+const qualityCheck = { entry: 'core/quality/index.ts', checkExport: 'checkQualityPack' };
 
 /** The product's own English words, which a pack may translate. */
 const productCatalogue = { entry: 'platform/i18n/src/index.ts', catalogueExport: 'en' };
@@ -286,6 +290,24 @@ function checkItemClasses(pack, checkMasterDataPack, problems) {
   }).forEach((problem) => problems.push(`${classFile.shown}: ${formatIssue(problem)}`));
 }
 
+/** ADR-0026: a standard names a table its pack has, and a table counts classes its pack lists. */
+function checkQualityFiles(pack, checkQualityPack, problems) {
+  const standards = findTopicFile(pack, 'quality', 'standards');
+  const defects = findTopicFile(pack, 'quality', 'defects');
+  const tables = findTopicFile(pack, 'quality', 'sampling-tables');
+  // A file with a fault is already reported, and the host refuses standards without defects.
+  const tablesHaveProblems = tables !== undefined && tables.content === undefined;
+  if (standards?.content === undefined || defects?.content === undefined || tablesHaveProblems) {
+    return;
+  }
+  checkQualityPack(standards.content, defects.content, tables?.content).forEach(
+    ({ file, path, message }) => {
+      const { shown } = findTopicFile(pack, 'quality', file.replace(/\.json$/, ''));
+      problems.push(`${shown}: ${path}: ${message}`);
+    },
+  );
+}
+
 /** ADR-0036 D1: one code has one meaning in a pack, whichever module defines it. */
 function checkAttributeCodes(pack, problems) {
   const itemFile = findTopicFile(pack, 'master-data', 'attribute-definitions');
@@ -346,13 +368,15 @@ function checkClashes(packs, problems) {
 /**
  * Every problem found in the packs under `packsRoot` (`<kind>/<name>/`), each naming the file and
  * the key. `topicsByModule` maps a module's folder name to its topic schemas; `productKeys` are the
- * keys of the product's own words; `checkMasterDataPack` checks item classes against attributes.
+ * keys of the product's own words; `checkMasterDataPack` checks item classes against attributes, and
+ * `checkQualityPack` checks quality's files against each other.
  */
 export function checkPacks({
   packsRoot,
   topicsByModule,
   productKeys,
   checkMasterDataPack,
+  checkQualityPack,
   repoRoot = dirname(packsRoot),
 }) {
   const problems = [];
@@ -366,6 +390,7 @@ export function checkPacks({
     checkUsedKeys(pack, problems);
     checkSourceWords(pack, problems);
     checkItemClasses(pack, checkMasterDataPack, problems);
+    checkQualityFiles(pack, checkQualityPack, problems);
     checkAttributeCodes(pack, problems);
     pack.languageFiles
       .filter(({ keys }) => keys !== null)
@@ -376,8 +401,8 @@ export function checkPacks({
 }
 
 /**
- * Loads each core module's topic list, master data's class check and the product's message keys
- * through Vite, the way their own tests load them, so the check reads the same TypeScript source and
+ * Loads each core module's topic list, the checks of master data and quality and the product's message
+ * keys through Vite, the way their own tests load them, so the check reads the same TypeScript source and
  * path aliases and needs no build.
  */
 export async function loadDeclarations() {
@@ -399,10 +424,12 @@ export async function loadDeclarations() {
     const { entry, catalogueExport } = productCatalogue;
     const product = await server.ssrLoadModule(`/${entry}`);
     const masterData = await server.ssrLoadModule(`/${itemClassCheck.entry}`);
+    const quality = await server.ssrLoadModule(`/${qualityCheck.entry}`);
     return {
       topicsByModule,
       productKeys: Object.keys(product[catalogueExport]),
       checkMasterDataPack: masterData[itemClassCheck.checkExport],
+      checkQualityPack: quality[qualityCheck.checkExport],
     };
   } finally {
     await server.close();
