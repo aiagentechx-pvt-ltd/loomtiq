@@ -6,14 +6,22 @@ import { refuseWith } from './line-support';
 export interface FreezeCheckLine {
   readonly index: number;
   readonly stockKeyIds: readonly string[];
+  /** Field named on stock_frozen_by_count; defaults to `lines.${index}.stockKeyId`. */
+  readonly refusedField?: string | undefined;
 }
 
 export function freezeLinesOfMoves(
-  prepared: readonly { index: number; fromStockKeyId: string; toStockKeyId: string }[],
+  prepared: readonly {
+    index: number;
+    fromStockKeyId: string;
+    toStockKeyId: string;
+    stockKeyField?: string;
+  }[],
 ): FreezeCheckLine[] {
   return prepared.map((move) => ({
     index: move.index,
     stockKeyIds: [move.fromStockKeyId, move.toStockKeyId],
+    refusedField: move.stockKeyField,
   }));
 }
 
@@ -48,7 +56,7 @@ export async function assertStockNotFrozen(
       }
       return refuseWith(
         stockCountErrors.stockFrozen,
-        `lines.${line.index}.stockKeyId`,
+        line.refusedField ?? `lines.${line.index}.stockKeyId`,
         `count ${frozen.countNumber} freezes place ${frozen.placeCode}`,
       );
     }

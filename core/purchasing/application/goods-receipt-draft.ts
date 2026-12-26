@@ -219,6 +219,16 @@ async function persistDraftOrRefuse(
   }
 }
 
+/** The note is audited only by a save that carries one, because any other leaves it as it is. */
+function auditedFields(input: DraftInput, businessDate: string) {
+  const fields = [
+    { field: 'supplier_id', after: input.supplierId },
+    { field: 'business_date', after: businessDate },
+    { field: 'line_count', after: input.lines.length },
+  ];
+  return input.note === undefined ? fields : [...fields, { field: 'note', after: input.note }];
+}
+
 export function saveGoodsReceiptDraftCommand(
   options: DatedCommandOptions,
 ): CommandDefinition<DraftInput, GoodsReceiptResult> {
@@ -239,6 +249,7 @@ export function saveGoodsReceiptDraftCommand(
         businessDate: options.businessDate,
         deliveryNoteRef: input.deliveryNoteRef,
         vehicleRef: input.vehicleRef,
+        note: input.note,
         saverName: actor.label,
         saverId: actor.id,
       };
@@ -268,11 +279,7 @@ export function saveGoodsReceiptDraftCommand(
             entityId: id,
             action: input.goodsReceiptId === null ? 'insert' : 'update',
             branchId: options.branchId,
-            fields: [
-              { field: 'supplier_id', after: input.supplierId },
-              { field: 'business_date', after: header.businessDate },
-              { field: 'line_count', after: lines.length },
-            ],
+            fields: auditedFields(input, header.businessDate),
           },
         ],
       };

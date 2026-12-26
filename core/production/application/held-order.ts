@@ -1,5 +1,6 @@
 import { productionOrderErrors, productionOrderStatuses } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
+import type { PostedMovement } from '../domain';
 import { lockOrder, requestIdOfOrder, type OrderRow } from '../infra/order-repository';
 import type { HeldRequest, ProductionPorts } from './ports';
 import { changedMeanwhile, ProductionRefusal, requirePort, versionConflict } from './refusal';
@@ -11,7 +12,7 @@ import { changedMeanwhile, ProductionRefusal, requirePort, versionConflict } fro
 export const ORDER_DOCUMENT_TYPE = 'production_order';
 
 /** How inventory names a material request on its documents. A copy for the same reason. */
-export const REQUEST_DOCUMENT_TYPE = 'material_request';
+const REQUEST_DOCUMENT_TYPE = 'material_request';
 
 /** Where a refusal points when the request names the order alone. */
 export const ORDER_FIELD = 'orderId';
@@ -85,4 +86,30 @@ export function documentOf({ id, number }: Pick<OrderRow, 'id' | 'number'>) {
     throw new Error(`Order ${id} was released without a number.`);
   }
   return { type: ORDER_DOCUMENT_TYPE, id, code: number };
+}
+
+/** Every movement posted for the order, reversals too. The caller holds the order, so none is added meanwhile. */
+export function movementsOfOrder(
+  tx: AppDatabase,
+  ports: ProductionPorts,
+  { id }: Pick<OrderRow, 'id'>,
+): Promise<readonly PostedMovement[]> {
+  const read = requirePort(ports.readDocumentMovements, 'readDocumentMovements');
+  return read(tx, { type: ORDER_DOCUMENT_TYPE, id });
+}
+
+/** The movements of the order and those of its material request, which brought its stock. */
+export async function movementsOfOrderAndRequest(
+  tx: AppDatabase,
+  ports: ProductionPorts,
+  order: OrderRow,
+): Promise<PostedMovement[]> {
+  const { materialRequestId } = order;
+  const read = requirePort(ports.readDocumentMovements, 'readDocumentMovements');
+  const ofOrder = await movementsOfOrder(tx, ports, order);
+  const ofRequest =
+    materialRequestId === null
+      ? []
+      : await read(tx, { type: REQUEST_DOCUMENT_TYPE, id: materialRequestId });
+  return [...ofOrder, ...ofRequest];
 }
