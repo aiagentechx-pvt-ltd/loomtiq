@@ -6,7 +6,7 @@ Other modules import only `index.ts` (`@loomtiq/production`).
 
 Migrations live in `infra/migrations` and are applied by the platform migration runner. See `platform/db/README.md`.
 
-Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The module has its permissions and the tables of recipes and orders so far. It saves, publishes and retires recipe versions, saves, releases, cancels, completes and closes orders, dispenses materials from the line or straight from the store, accepts a new limit for a line, finishes one, adds a line beyond the recipe, returns what was not used, and reports the output of an order; the other commands and the screens come in later tasks.
+Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The module has its permissions and the tables of recipes and orders so far. It saves, publishes and retires recipe versions, saves, releases, cancels, completes and closes orders, dispenses materials from the line or straight from the store, accepts a new limit for a line, finishes one, adds a line beyond the recipe, returns what was not used, reports the output of an order, reverses one of its postings, and reads orders; the screens come in later tasks.
 
 ## Glossary
 
@@ -32,6 +32,8 @@ Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The modu
 | Bulk          | The order's main output, before it is packed.                                                                                                           |
 | Yield         | What an output brought in, against what was expected of it.                                                                                             |
 | Loss          | The bulk consumed in packing beyond the expected quantity.                                                                                              |
+| Posting       | A stock movement that names the order as its document.                                                                                                  |
+| Reversal      | A second movement that undoes a posting. The first stays as it was.                                                                                     |
 | Final figures | Expected, reported and yield of each output, and what packing used of each bulk lot. Stored once, when the order is closed.                             |
 | Deviation     | A new limit for one order line, accepted with a reason by somebody who then cannot dispense against it.                                                 |
 
@@ -226,6 +228,33 @@ A packed line of the same route (`application/packed-lines.ts`, `application/pac
 - A posting that was reversed does not count, and neither does its reversal (`domain/standing-movements.ts`).
 - A correction after the completion may leave no main output. The order can still be closed; its yield is then zero.
 - The caller needs `production.order.approve`.
+
+## Reversing one posting
+
+`POST /v1/production/orders/reverse-posting` undoes one stock movement of an order with a second one that names it. Nothing that was posted is changed. It is allowed while the order is in progress or completed, and refused once it is closed.
+
+- The movement must name the order. Any other is refused with `order_posting_mismatch`, also what was issued against the material request: that goes back as a leftover.
+- **What was brought to the production place goes back only as far as it was not used**, or other stock of the lot that lies there would go in its place. Reverse the consumption first. Otherwise the answer is `order_leftover_too_much`. All bulk of a lot that the order packed counts as used, also what was made at the place: bulk that this leaves there goes back by inventory's transfer.
+- Output with an open inspection is refused with `order_output_under_inspection`. After quality asked to adjust a lot, nothing is open and its report can be reversed, unless stock of the lot at that place was taken away before, also that of an earlier report.
+- **Held output goes back only while no held stock of its lot at that place was taken away.** All reports share one stock key, so once quality released or rejected part of it, or part was moved, nobody can tell whose stock is left. The same goes for the pieces that two orders packed from one lot of bulk. The reversal is refused at `movementId`, and quality decides about the rest.
+- Output that quality released has another stock key than the one it was reported into, so its report can no longer be reversed: inventory finds not enough stock. A wrong quantity that is found after the inspection is put right by a count.
+- Inventory refuses a movement that was reversed already, a reversal, and stock that is no longer there. What it says about a line is shown at `movementId`.
+- Each dispensing of the movement gets a reversal row (`production_order_dispensing.reverses_id`), which takes it off the total of its line. A finished line stays finished: what is missing is added as an extra line.
+- One call undoes one movement. A packing whose bulk was moved first is two, and its report comes first.
+- A completed order takes no new output, so a wrong report is reversed and reported again before the completion.
+- A lot stays the lot of the order that made it, with its manufacture date, also when that report is reversed. When the code was a mistake, the right output is reported under another code.
+- The order keeps its status and gets a new version and the event `posting_reversed`, so nobody closes it on figures read before.
+- The caller needs `production.order.edit` and `inventory.reversal.save`.
+
+## Reading orders
+
+`GET /v1/production/orders` gives one page of the orders of the active branch, the newest first, by number, status and needed-by date. `GET /v1/production/orders/{orderId}` gives one order. Both need `production.order.view`.
+
+- **A draft shows what a release would copy now** (`application/order-preview.ts`): its lines have no id. A release refuses a recipe that it cannot use, for example of a packed item without one; the preview leaves its lines out, so a draft always opens. When the rounding difference fits no line, nothing is scaled: `lines` is empty, `outputs` has the packed items alone, and `residue` names the line of the recipe. An order that was cancelled as a draft shows the same preview.
+- A line shows what it asks for, exact and rounded, the limits in force with the deviation behind each, and the total dispensed less what was reversed.
+- **Yield and loss are worked out from the movements of the order until it is closed.** From then on they are the stored ones.
+- `postings` are the stock movements that name the order. `reversedBy` names the movement that undid one. What the material request brought is not among them.
+- The read holds the order as `for share`, so it shows one state and waits for a command that is writing.
 
 ## Permissions
 

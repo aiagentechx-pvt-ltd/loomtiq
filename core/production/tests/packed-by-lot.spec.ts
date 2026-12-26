@@ -8,12 +8,14 @@ const other = { itemId: 'item_other', variantId: null };
 const consumed = (item: typeof small, value: string, lotId: string | null = 'lot_a') => ({
   ...item,
   lotId,
+  stockKeyId: 'key_a',
   effect: 'consumed' as const,
   quantity: { value, unit: 'KGM' },
 });
 const produced = (item: typeof small, value: string) => ({
   ...item,
   lotId: 'lot_of_pieces',
+  stockKeyId: 'key_b',
   effect: 'produced' as const,
   quantity: { value, unit: 'H87' },
 });

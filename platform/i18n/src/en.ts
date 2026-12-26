@@ -3186,9 +3186,8 @@ export const en = {
   'purchasing.review.confirm.partial': 'Partial GRN',
   'purchasing.review.confirm.partialReason':
     'Not available yet: partial receipts and backorders are not set up.',
-  'purchasing.review.confirm.note': 'Note to supplier and approver',
-  'purchasing.review.confirm.noteReason':
-    'Not available yet: a receipt has nowhere to keep a note.',
+  'purchasing.review.note': 'Note',
+  'purchasing.review.noteTooLong': 'A note is at most {max} characters.',
   'purchasing.review.approval.title': 'Approval',
   'purchasing.review.approval.needed':
     'Needed because a line is beyond tolerance. Someone with the approve permission, other than the person who saved the draft, must confirm.',
@@ -3821,6 +3820,7 @@ export const en = {
   'purchasing.history.field.confirmed_on': 'Confirmed on',
   'purchasing.history.field.status': 'Status',
   'purchasing.history.field.line_count': 'Number of lines',
+  'purchasing.history.field.note': 'Note',
   'purchasing.history.field.number': 'Number',
   'purchasing.history.field.reason': 'Reason',
   'purchasing.history.field.movement_id': 'Stock movement',
