@@ -18,8 +18,7 @@ export interface SupplierHomeTablesProps {
   /** Branch names by id; a branch missing here shows its id. */
   branchNames: Readonly<Record<string, string>>;
   onOpenGatePass: (expectedReceiptId: string) => void;
-  /** Opens one order; without it the order number is plain text. */
-  onOpenOrder?: (purchaseOrderId: string) => void;
+  onOpenOrder: (purchaseOrderId: string) => void;
 }
 
 const statusWords = {
@@ -41,13 +40,9 @@ function OrderRow({
   return (
     <tr>
       <td>
-        {onOpenOrder ? (
-          <button type="button" className="lq-code-link" onClick={() => onOpenOrder(id)}>
-            {number}
-          </button>
-        ) : (
-          number
-        )}
+        <button type="button" className="lq-code-link" onClick={() => onOpenOrder(id)}>
+          {number}
+        </button>
       </td>
       <td>{branchName}</td>
       <td>{formatPlainDate(order.orderDate)}</td>
