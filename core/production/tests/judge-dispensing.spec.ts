@@ -85,7 +85,7 @@ describe('judging what is dispensed against an order line', () => {
     const lower = { ...line, deviations: [accepted('lower', '30')] };
     expect(judgeFinish({ ...lower, dispensed: kilograms('36.629') }, supervisor)).toEqual({
       refusal: productionFloorErrors.deviationAcceptedBySelf,
-      detail: 'line 1',
+      detail: 'line 1: 36.629 KGM against 36.630 KGM',
     });
     expect(judgeFinish({ ...lower, dispensed: kilograms('36.63') }, supervisor)).toBeNull();
   });

@@ -10,28 +10,28 @@ Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The modu
 
 ## Glossary
 
-| Term          | Meaning                                                                                                                                                 |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Recipe        | The list of materials for one output item. It has versions; a published version never changes.                                                          |
-| Basis         | How a version states its lines: by quantity, or by percentage of any batch. Never both.                                                                 |
-| Base batch    | The batch that the lines of a version by quantity are for.                                                                                              |
-| Balance line  | The one line of a version by percentage that takes the rounding difference.                                                                             |
-| Stage         | An instruction on a line, in a few words. It is not a routing step.                                                                                     |
-| Link          | The lot attribute (inventory's attribute code) that converts a line's unit to base units, and whether to multiply or divide by it. For comparison only. |
-| Extra line    | An order line beyond the recipe, with a reason from the pack.                                                                                           |
-| Linked line   | A line whose unit only a lot attribute links to the item's base unit, so the order has no base quantity for it.                                         |
-| Residue       | What rounding left over when a recipe by percentage was scaled. One line takes it: the balance line, or else the largest.                               |
-| Leftover      | What was brought of a lot for an order, less what was used and what went back. Not the residue of rounding.                                             |
-| Packed output | Pieces of another item, filled from the order's main output by that item's own recipe.                                                                  |
-| Order         | This much of one item, made from one recipe version, with a status of its own.                                                                          |
-| Dispensing    | Taking a weighed or counted quantity of stock, at the production place or still in the store, and consuming it against an order line.                   |
-| Output        | What an order brings into stock: its main output, any co-products and by-products, and the pieces it is packed in.                                      |
-| Tolerance     | The percentage allowed under and over a line's quantity, judged on the total dispensed.                                                                 |
-| Made line     | A line of an output report that brings in the main output, a co-product or a by-product, and not packed pieces.                                         |
-| Bulk          | The order's main output, before it is packed.                                                                                                           |
-| Yield         | What an output brought in, against what was expected of it.                                                                                             |
-| Loss          | The bulk consumed in packing beyond the expected quantity.                                                                                              |
-| Deviation     | A new limit for one order line, accepted with a reason by somebody who then cannot dispense against it.                                                 |
+| Term          | Meaning                                                                                                                                                                          |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Recipe        | The list of materials for one output item. It has versions; a published version never changes.                                                                                   |
+| Basis         | How a version states its lines: by quantity, or by percentage of any batch. Never both.                                                                                          |
+| Base batch    | The batch that the lines of a version by quantity are for.                                                                                                                       |
+| Balance line  | The one line of a version by percentage that takes the rounding difference.                                                                                                      |
+| Stage         | An instruction on a line, in a few words. It is not a routing step.                                                                                                              |
+| Link          | The lot attribute (inventory's attribute code) that converts a line's unit to base units, and whether to multiply or divide by it. For comparison only.                          |
+| Extra line    | An order line beyond the recipe, with a reason from the pack.                                                                                                                    |
+| Linked line   | A line whose unit only a lot attribute links to the item's base unit, so the order has no base quantity for it.                                                                  |
+| Residue       | What rounding left over when a recipe by percentage was scaled. One line takes it: the balance line, or else the largest.                                                        |
+| Leftover      | What was brought of a lot for an order, less what was used and what went back. Not the residue of rounding.                                                                      |
+| Packed output | Pieces of another item, filled from the order's main output by that item's own recipe.                                                                                           |
+| Order         | This much of one item, made from one recipe version, with a status of its own.                                                                                                   |
+| Dispensing    | Taking a weighed or counted quantity of stock, at the production place or still in the store, and consuming it against an order line.                                            |
+| Output        | What an order brings into stock: its main output, any co-products and by-products, and the pieces it is packed in.                                                               |
+| Tolerance     | The percentage allowed under and over a line's quantity, judged on the total dispensed.                                                                                          |
+| Made line     | A line of an output report that brings in the main output, a co-product or a by-product, and not packed pieces.                                                                  |
+| Bulk          | The order's main output, before it is packed.                                                                                                                                    |
+| Yield         | What an output brought in, against what was expected of it.                                                                                                                      |
+| Loss          | The bulk consumed in packing beyond the expected quantity.                                                                                                                       |
+| Deviation     | A new limit for one order line, accepted with a reason by somebody who then cannot use it: neither dispense against the line, nor finish it below the lower limit of its recipe. |
 
 ## Tables
 
@@ -147,7 +147,7 @@ What is dispensed, from either place:
 - A new limit that would put the lower limit above the upper one is refused with `order_line_limits_reversed`.
 - An upper limit below what is dispensed already is accepted: nothing more can be dispensed then.
 - The limit must come out exactly in the base unit of the item, with no more decimals than the item has. A line that is linked by a lot attribute has no limits, so it takes none.
-- The caller needs `production.dispensing.approve`, and cannot dispense against the line while the limit is in force.
+- The caller needs `production.dispensing.approve`, and cannot dispense against the line while the limit is in force. Who accepted a lower limit cannot use it to [finish the line](#finishing-a-line) either.
 
 ## Finishing a line
 
@@ -211,7 +211,7 @@ Both need an order that is released or in progress, and a line that is not finis
 | `production.order.approve`      | Releasing and closing an order                                                                        |
 | `production.order.cancel`       | Cancelling an order nothing was posted against                                                        |
 | `production.dispensing.save`    | Dispensing materials, finishing a line, adding one beyond the recipe, and returning what was not used |
-| `production.dispensing.approve` | Accepting a deviation; the same person cannot then dispense with it                                   |
+| `production.dispensing.approve` | Accepting a deviation; the same person cannot then dispense or finish the line with it                |
 | `production.output.save`        | Reporting output                                                                                      |
 
 The stock postings inside these commands also need inventory's own keys, and an inspection request needs quality's.

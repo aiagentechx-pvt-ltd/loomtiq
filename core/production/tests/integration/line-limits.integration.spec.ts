@@ -300,7 +300,12 @@ describe('finishing a line', () => {
 
       expect(await refusalOf(finishAsApprover())).toMatchObject({
         code: 'order_deviation_accepted_by_self',
-        fields: [{ field: 'orderLineId', message: expect.stringContaining('line 1') }],
+        fields: [
+          {
+            field: 'orderLineId',
+            message: expect.stringContaining('line 1: 500 KGM against 594.000 KGM'),
+          },
+        ],
       });
       expect((await storedLines())[0]?.finishedAt).toBeNull();
 

@@ -141,31 +141,29 @@ export function judgeDispensing(dispensing: Dispensing): DispensingRefusal | nul
   return null;
 }
 
-/** A total below the recipe's lower limit uses the accepted one, so somebody else finishes the line (ADR-0039 D5). */
-function usesOwnLowerLimit(line: JudgedLine, finishedById: string): boolean {
-  const limits = recipeLimits(line);
-  return (
-    limits !== null &&
-    compareQuantity(line.dispensed, limits.lower) < 0 &&
-    line.deviations.some(
-      ({ side, acceptedById }) => side === 'lower' && acceptedById === finishedById,
-    )
-  );
-}
-
-/** Why this person may not mark the line as finished yet, or null. */
+/**
+ * Why this person may not mark the line as finished yet, or null. A total below the recipe's lower
+ * limit uses the accepted one, and the person who accepted a deviation does not use it (#1899).
+ */
 export function judgeFinish(line: JudgedLine, finishedById: string): DispensingRefusal | null {
-  const limits = lineLimits(line);
-  if (limits !== null && compareQuantity(line.dispensed, limits.lower) < 0) {
+  const inForce = lineLimits(line);
+  const ofRecipe = recipeLimits(line);
+  if (inForce === null || ofRecipe === null) {
+    return null;
+  }
+  const againstLimit = ({ lower }: LineLimits) =>
+    `line ${line.lineNumber}: ${quantityText(line.dispensed)} against ${quantityText(lower)}`;
+  if (compareQuantity(line.dispensed, inForce.lower) < 0) {
     return {
       refusal: productionFloorErrors.belowLowerLimit,
-      detail: `line ${line.lineNumber}: ${quantityText(line.dispensed)} against ${quantityText(limits.lower)}`,
+      detail: againstLimit(inForce),
     };
   }
-  if (usesOwnLowerLimit(line, finishedById)) {
+  const acceptedById = line.deviations.find(({ side }) => side === 'lower')?.acceptedById;
+  if (acceptedById === finishedById && compareQuantity(line.dispensed, ofRecipe.lower) < 0) {
     return {
       refusal: productionFloorErrors.deviationAcceptedBySelf,
-      detail: `line ${line.lineNumber}`,
+      detail: againstLimit(ofRecipe),
     };
   }
   return null;
