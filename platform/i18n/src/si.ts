@@ -1,4 +1,5 @@
 import type { Catalogue } from './catalogue';
+import { siProduction } from './si-production';
 
 /** Sinhala, machine-drafted. Needs native review before go-live. */
 export const si: Catalogue = {
@@ -379,4 +380,5 @@ export const si: Catalogue = {
   'floor.step.done': 'අවසන්',
   'floor.step.current': 'දැන්',
   'floor.step.waiting': 'රැඳී සිටී',
+  ...siProduction,
 };

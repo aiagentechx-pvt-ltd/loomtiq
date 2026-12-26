@@ -1,4 +1,5 @@
 import type { Catalogue } from './catalogue';
+import { bnProduction } from './bn-production';
 
 /** Bengali (Bangladesh), machine-drafted. Needs native review before go-live. */
 export const bn: Catalogue = {
@@ -379,4 +380,5 @@ export const bn: Catalogue = {
   'floor.step.done': 'সম্পন্ন',
   'floor.step.current': 'এখন',
   'floor.step.waiting': 'অপেক্ষায়',
+  ...bnProduction,
 };

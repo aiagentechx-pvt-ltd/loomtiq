@@ -1,4 +1,5 @@
 import type { Catalogue } from './catalogue';
+import { hiProduction } from './hi-production';
 
 /** Hindi, machine-drafted. Needs native review before go-live. */
 export const hi: Catalogue = {
@@ -388,4 +389,5 @@ export const hi: Catalogue = {
   'floor.step.done': 'हो गया',
   'floor.step.current': 'अभी',
   'floor.step.waiting': 'प्रतीक्षा में',
+  ...hiProduction,
 };
