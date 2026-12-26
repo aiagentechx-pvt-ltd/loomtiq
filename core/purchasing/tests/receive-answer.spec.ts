@@ -38,6 +38,7 @@ describe('the answer of inventory to a goods receipt', () => {
     [shelfLifeErrors.receiptLifeTooShort.code, 'lot.expiryDate'],
     [trackingErrors.lotMismatch.code, 'lot.expiryDate'],
     [trackingErrors.expiryRequired.code, 'lot.expiryDate'],
+    [trackingErrors.manufactureDateAfterToday.code, 'lot.manufactureDate'],
   ])(
     '#1554 TC3 a refusal %s at %s names the goods receipt line and keeps its code, field and words',
     (code, fact) => {

@@ -15,7 +15,6 @@ import { executeCommand, type WriteCaller } from '@loomtiq/write';
 import type { ModulePorts } from '../modules/ports';
 import { plainDateIn } from '../business-date';
 import {
-  NUMBER_SERIES,
   demoBranch,
   demoCurrency,
   demoItems,
@@ -60,13 +59,14 @@ export function supplierOf(
 export async function seedNumberSeries(input: {
   readonly actor: SeedActor;
   readonly companyId: string;
+  readonly series: readonly { readonly documentType: string; readonly template: string }[];
 }): Promise<void> {
   await withScopedTransaction(
     input.actor.db,
     input.actor.auth,
     input.actor.resolver,
     async (tx) => {
-      for (const series of NUMBER_SERIES) {
+      for (const series of input.series) {
         await saveSeries(tx, {
           tenantId: input.actor.auth.tenantId,
           actorId: input.actor.auth.userId,

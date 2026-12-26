@@ -1,7 +1,11 @@
-import { useState } from 'react';
-import { handlingUnitViewSchema, inventoryReadPaths } from '@loomtiq/contracts';
+import { useEffect, useState } from 'react';
+import {
+  handlingUnitViewSchema,
+  inventoryReadPaths,
+  type HandlingUnitView,
+} from '@loomtiq/contracts';
 import { FieldApiError, FieldApiErrorKind } from '@loomtiq/mobile-kit';
-import { FloorFrame, MessageText, useMobileUi } from '@loomtiq/mobile-ui';
+import { FieldCard, FloorFrame, MessageText, useMobileUi } from '@loomtiq/mobile-ui';
 import { useMinuteClock } from '../clock/use-minute-clock';
 import type { AppRoute, ScreenProps } from '../navigation/routes';
 import {
@@ -11,9 +15,13 @@ import {
   useScanHandling,
   type ScanNotice,
 } from '../scan/scan-handling';
+import { heldForText, type HoldReasonsLoad } from './hold-reasons';
+import { HoldUnit } from './hold-unit';
+import { MoveUnit } from './move-unit';
 import { ReferenceView } from './place-card';
-import { UnitCard } from './unit-card';
+import { UnitCard, type UnitActions } from './unit-card';
 import { useRead } from './use-read';
+import { useUnitActions, type SavedCardChange } from './use-unit-actions';
 
 type UnitRoute = Extract<AppRoute, { handlingUnitId: string }>;
 
@@ -36,18 +44,42 @@ function UnitView({
   route,
   round,
   onPick,
+  onRead,
+  holdReasons,
+  actionsFor,
 }: {
   route: UnitRoute;
   round: number;
   onPick: (route: AppRoute) => void;
+  onRead: (unit: HandlingUnitView) => void;
+  holdReasons: HoldReasonsLoad;
+  actionsFor: (unit: HandlingUnitView) => UnitActions;
 }) {
   const path = inventoryReadPaths.handlingUnit.replace('{handlingUnitId}', route.handlingUnitId);
   const unit = useRead(path, round, handlingUnitViewSchema);
+  useEffect(() => {
+    if (unit.kind === 'ready') onRead(unit.value);
+  }, [unit, onRead]);
   if (unit.kind === 'loading') return <MessageText messageKey="floor.lookup.loading" />;
   if (unit.kind === 'failed') {
     return <ScanNoticeCard notice={noticeForUnitFailure(unit.error, route.code)} onPick={onPick} />;
   }
-  return <UnitCard view={unit.value} />;
+  return (
+    <UnitCard
+      view={unit.value}
+      actions={actionsFor(unit.value)}
+      heldFor={heldForText(unit.value, holdReasons)}
+    />
+  );
+}
+
+/** Says what was just done to the unit on the card, or that an earlier send of it was saved. */
+function SavedChangeCard({ doneKey, wasAlreadySaved }: SavedCardChange) {
+  return (
+    <FieldCard tone={wasAlreadySaved ? 'warning' : 'ok'}>
+      <MessageText messageKey={wasAlreadySaved ? 'floor.send.alreadySaved' : doneKey} />
+    </FieldCard>
+  );
 }
 
 /** The stock lookup of the field app, laid out as MOB-Lookup, for a scanned unit, place, variant or lot. */
@@ -55,10 +87,25 @@ export function LookupScreen({ route, device, connection, back }: ScreenProps) {
   const { t } = useMobileUi();
   const time = useMinuteClock();
   const [target, setTarget] = useState<Target>({ route, round: 0 });
-  const { notice, lastCode, setNotice, handleScan, pickMatch } = useScanHandling(
-    connection,
-    (opened) => setTarget((before) => ({ route: opened, round: before.round + 1 })),
+  const actions = useUnitActions(connection, () =>
+    setTarget((before) => ({ ...before, round: before.round + 1 })),
   );
+  const { notice, lastCode, setNotice, handleScan, pickMatch, dropScan } = useScanHandling(
+    connection,
+    (opened) => {
+      actions.cardChanged();
+      setTarget((before) => ({ route: opened, round: before.round + 1 }));
+    },
+  );
+  const { moveStep, holdStep, holdReasons, savedChange } = actions;
+
+  if (moveStep !== undefined) {
+    return <MoveUnit {...moveStep} connection={connection} device={device} />;
+  }
+  if (holdStep !== undefined) {
+    const reasons = holdReasons.kind === 'ready' ? holdReasons.value.reasons : [];
+    return <HoldUnit {...holdStep} reasons={reasons} connection={connection} device={device} />;
+  }
 
   return (
     <FloorFrame
@@ -78,7 +125,17 @@ export function LookupScreen({ route, device, connection, back }: ScreenProps) {
     >
       {notice !== undefined && <ScanNoticeCard notice={notice} onPick={pickMatch} />}
       {'handlingUnitId' in target.route ? (
-        <UnitView route={target.route} round={target.round} onPick={pickMatch} />
+        <>
+          {savedChange !== undefined && <SavedChangeCard {...savedChange} />}
+          <UnitView
+            route={target.route}
+            round={target.round}
+            onPick={pickMatch}
+            onRead={actions.unitRead}
+            holdReasons={holdReasons}
+            actionsFor={(unit) => actions.actionsFor(unit, dropScan)}
+          />
+        </>
       ) : (
         <ReferenceView route={target.route} round={target.round} onPick={pickMatch} />
       )}
