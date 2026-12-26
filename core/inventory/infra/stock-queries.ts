@@ -3,6 +3,7 @@ import type { AppDatabase } from '@loomtiq/db';
 import { physicalLocationTypes } from '../domain/location-type';
 import { unclassifiedStateKey, type StockStateRule } from '../domain/stock-state';
 import { handlingUnit } from './handling-unit-schema';
+import { queryInChunks } from './query-in-chunks';
 import {
   balance,
   itemCopy,
@@ -16,9 +17,6 @@ import {
 import { matchesSearch } from './stock-search-condition';
 
 const physicalTypes = [...physicalLocationTypes];
-
-/** Each id is one parameter, and PostgreSQL takes at most 65,535 of them in one statement. */
-const MAX_STOCK_KEYS_PER_STATEMENT = 10_000;
 
 export interface StockLineRow {
   stockKeyId: string;
@@ -364,20 +362,6 @@ export interface StockKeyPlaceRow {
   code: string;
   name: string;
   locationType: string;
-}
-
-/** Runs a query over any number of ids, one statement per chunk; no statement for no ids. */
-async function queryInChunks<Row>(
-  stockKeyIds: readonly string[],
-  queryChunk: (chunk: string[]) => Promise<Row[]>,
-): Promise<Row[]> {
-  const rows: Row[] = [];
-  for (let start = 0; start < stockKeyIds.length; start += MAX_STOCK_KEYS_PER_STATEMENT) {
-    rows.push(
-      ...(await queryChunk(stockKeyIds.slice(start, start + MAX_STOCK_KEYS_PER_STATEMENT))),
-    );
-  }
-  return rows;
 }
 
 /**

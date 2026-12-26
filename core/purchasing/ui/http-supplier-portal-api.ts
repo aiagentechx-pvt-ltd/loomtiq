@@ -5,6 +5,7 @@ import {
   packingListPreviewSchema,
   supplierPortalErrors,
   supplierPortalHomeSchema,
+  supplierPortalOrderDetailSchema,
   supplierPortalPaths,
   type IssueGatePassInput,
 } from '@loomtiq/contracts';
@@ -99,6 +100,17 @@ async function issueGatePass(
   });
 }
 
+async function order(send: Send, purchaseOrderId: string) {
+  const path = withPathId(supplierPortalPaths.order, '{purchaseOrderId}', purchaseOrderId);
+  const response = await send(path);
+  if (response.status === HTTP_NOT_FOUND) {
+    return null;
+  }
+  return supplierPortalOrderDetailSchema.parse(
+    await readData(response, 'The purchase order could not be loaded.'),
+  );
+}
+
 async function home(send: Send) {
   const response = await send(supplierPortalPaths.home);
   return supplierPortalHomeSchema.parse(
@@ -109,6 +121,7 @@ async function home(send: Send) {
 function httpPortalMethods(send: Send): SupplierPortalApi {
   return {
     home: () => home(send),
+    order: (purchaseOrderId) => order(send, purchaseOrderId),
     packingListTemplate: () => packingListTemplate(send),
     previewPackingList: (body) => previewPackingList(send, body),
     commitPackingList: (body) => commitPackingList(send, body),

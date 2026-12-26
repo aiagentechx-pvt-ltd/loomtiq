@@ -17,6 +17,15 @@ export const supplierRoutes: readonly WebRoute[] = [
     lazy: () => import('./purchasing/supplier-home-page'),
   },
   {
+    path: 'purchasing/supplier/orders/*',
+    href: 'purchasing/supplier/orders',
+    permission: supplierPortalPermission,
+    parent: 'purchasing/supplier',
+    title,
+    ownsFrame: true,
+    lazy: () => import('./purchasing/supplier-order-page'),
+  },
+  {
     path: 'purchasing/supplier/packing-list',
     permission: supplierPortalPermission,
     parent: 'purchasing/supplier',

@@ -242,8 +242,10 @@ describe('tracking pack topics', () => {
       'allocation-policy',
       'attribute-definitions',
       'handling-unit-types',
+      'hold-reasons',
       'place-zones',
       'stock-count',
+      'stock-health',
       'stock-states',
     ]);
   });
