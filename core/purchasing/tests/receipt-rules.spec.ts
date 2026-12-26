@@ -118,7 +118,7 @@ describe('tolerance of a part', () => {
     expect(judge({ ...nothingExpected, counted: '11' })).toMatchObject(over);
   });
 
-  it('#2089 TC10 does not count a claimed shortage as arrived', () => {
+  it('#2089 TC10 needs a second person when the shortage not kept open is beyond the limit', () => {
     expect(judge({ counted: '70', keptOpen: '10' })).toMatchObject(under);
   });
 
