@@ -22,7 +22,7 @@ import {
   transferCommand,
   type TrackingDefinitions,
 } from '@loomtiq/inventory';
-import { findGateArrivals, type GatePorts, type VehicleArrival } from '@loomtiq/gate';
+import { findGateArrivals, findNewestGateStops, type GatePorts } from '@loomtiq/gate';
 import {
   ItemChangeListeners,
   readItemsByCodes,
@@ -32,8 +32,6 @@ import {
 import { companyIdOfBranch, readBranch, type OrgCaller } from '@loomtiq/org';
 import { noteRequestIssued, type ProductionPorts } from '@loomtiq/production';
 import {
-  goodsReceiptSave,
-  readExpectedReceiptsByIds,
   type PackageType,
   type PackageWeightRules,
   type PurchasingPorts,
@@ -52,6 +50,7 @@ import { isActiveUnit, readUnitCodes, readUnitsByCodes } from '@loomtiq/referenc
 import type { LabellingPorts } from '@loomtiq/labelling';
 import type { ShippingPorts } from '@loomtiq/shipping';
 import { GroupRegistry, type SettingsDeps } from '@loomtiq/settings';
+import { gatePorts } from './gate-ports';
 import { holdReasonPorts } from './hold-reasons';
 import { itemLookup, lookupVariants } from './named-items';
 import { checkPackageAttributes } from './package-attributes';
@@ -133,10 +132,7 @@ export function buildModulePorts(input: ModulePortsInput): ModulePorts {
   const qualityPack = loadQualityPack(scoringMethods, packRoot);
   const standards = qualityPack?.standards ?? [];
   const standardsWithLimits = selectStandardsWithLimits(standards, scoringMethods);
-  const settings = {
-    registry: new GroupRegistry(declaredGroups(standardsWithLimits)),
-    hierarchy: orgHierarchy,
-  };
+  const settings = settingsOf(standardsWithLimits);
   const inventory = inventoryPorts({
     stockStates,
     trackingDefinitions,
@@ -155,7 +151,9 @@ export function buildModulePorts(input: ModulePortsInput): ModulePorts {
     qualityPack,
     settings,
   });
+  const gate = gatePorts({ floorPush: input.floorPush, packRoot });
   const purchasing = purchasingPorts(input, {
+    gateStopReasonLabels: gate.stopReasonLabels,
     inventory,
     quality,
     packageWeightRules,
@@ -167,7 +165,7 @@ export function buildModulePorts(input: ModulePortsInput): ModulePorts {
   return {
     inventory,
     purchasing,
-    gate: gatePorts(input.floorPush),
+    gate,
     quality,
     shipping: shippingPorts(inventory, shelfLifeRulesPort(settings)),
     production: productionPorts({ inventory, quality }, edition),
@@ -178,6 +176,13 @@ export function buildModulePorts(input: ModulePortsInput): ModulePorts {
     standardsWithLimits,
     scoringMethodsInUse: selectScoringMethodKeys(standards),
     isActiveUnit,
+  };
+}
+
+function settingsOf(standardsWithLimits: readonly StandardWithLimits[]): SettingsDeps {
+  return {
+    registry: new GroupRegistry(declaredGroups(standardsWithLimits)),
+    hierarchy: orgHierarchy,
   };
 }
 
@@ -255,6 +260,7 @@ function purchasingPorts(
     readonly packageWeightRules: PackageWeightRules | undefined;
     readonly packageIssueReasons: readonly WordedReason[] | undefined;
     readonly packageTypes: readonly PackageType[];
+    readonly gateStopReasonLabels: ReadonlyMap<string, string>;
   },
 ): PurchasingPorts {
   const { inventory, quality, packageWeightRules, packageIssueReasons, packageTypes } = wired;
@@ -280,6 +286,8 @@ function purchasingPorts(
       return (await readBranch(caller, branchId)).companyId;
     },
     findGateArrivals,
+    findNewestGateStops,
+    gateStopReasonLabels: wired.gateStopReasonLabels,
     findReceiptReleases: readReceiptReleases,
     itemsKeptInUnits: readItemsKeptInUnits,
     itemsTrackedByLot: readItemsTrackedByLot,
@@ -297,35 +305,6 @@ function purchasingPorts(
         }),
         call.command,
       ),
-  };
-}
-
-/** The people who receive goods at a branch hear when a vehicle checks in at its gate. */
-const VEHICLE_ARRIVED_PERMISSION = permissionKey(goodsReceiptSave);
-
-function gatePorts(floorPush: ModulePortsInput['floorPush']): GatePorts {
-  return {
-    ...(floorPush && {
-      vehicleArrived: (arrival: VehicleArrival) =>
-        floorPush({
-          tenantId: arrival.tenantId,
-          branchId: arrival.branchId,
-          permissionKey: VEHICLE_ARRIVED_PERMISSION,
-          eventKey: 'vehicle_arrived',
-          eventId: arrival.gateVisitId,
-          variables: { vehicle: arrival.vehicleRef },
-          screen: 'gate.arrivals',
-        }),
-    }),
-    lookupExpectedReceipts: async (tx, ids) => {
-      const rows = await readExpectedReceiptsByIds(tx, ids);
-      return new Map(
-        rows.map((row) => [
-          row.id,
-          { id: row.id, number: row.number, status: row.status, branchId: row.branchId },
-        ]),
-      );
-    },
   };
 }
 

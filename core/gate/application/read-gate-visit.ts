@@ -14,8 +14,9 @@ import {
   type ScopeResolver,
   type VerifiedAuthContext,
 } from '@loomtiq/tenancy';
-import { fieldsFromIssues, WriteError, WriteErrorCode, writeErrorMessage } from '@loomtiq/write';
+import { heldSeconds } from '../domain/held-seconds';
 import { decodeOnSiteCursor, encodeOnSiteCursor } from '../domain/page-cursor';
+import { findStopsByIds, type StopSummaryRow } from '../infra/gate-stop-repository';
 import {
   countOnSiteVisits,
   findOnSiteVisits,
@@ -26,6 +27,7 @@ import {
   type VisitRow,
 } from '../infra/gate-visit-repository';
 import type { GatePorts } from './ports';
+import { parseReadQuery } from './read-query';
 import { GateRefusal } from './refusal';
 
 /** Who is reading: reads see the branches of the caller's scope. */
@@ -34,6 +36,8 @@ export interface GateReadCaller {
   readonly auth: VerifiedAuthContext;
   readonly resolver: ScopeResolver;
   readonly ports: GatePorts;
+  /** The clock a running time is counted to. The system clock when it is left out. */
+  readonly now?: () => Date;
 }
 
 /** A weight is stored as a value and a unit, both or neither. */
@@ -53,6 +57,32 @@ function detailsOf(visit: VisitRow): Omit<GateVisitDetails, 'checks' | 'photoFil
   };
 }
 
+/** The stops these visits were let in from, by stop id. No query when none of them was held. */
+async function stopsOfVisits(
+  tx: AppDatabase,
+  visits: readonly VisitRow[],
+): Promise<ReadonlyMap<string, StopSummaryRow>> {
+  const stopIds = visits.flatMap((visit) => visit.gateStopId ?? []);
+  const stops = stopIds.length === 0 ? [] : await findStopsByIds(tx, stopIds);
+  return new Map(stops.map((stop) => [stop.id, stop]));
+}
+
+function visitStopOf(
+  visit: VisitRow,
+  stops: ReadonlyMap<string, StopSummaryRow>,
+): GateVisit['stop'] {
+  const stop = visit.gateStopId === null ? undefined : stops.get(visit.gateStopId);
+  if (!stop) {
+    return null;
+  }
+  return {
+    id: stop.id,
+    reasonCode: stop.reasonCode,
+    stoppedAt: stop.stoppedAt.toISOString(),
+    heldSeconds: heldSeconds(stop.stoppedAt, visit.gateInAt),
+  };
+}
+
 /** Each visit with the numbers of its expected receipts: one query for each child list and one port call for all. */
 async function withReceiptNumbers(
   tx: AppDatabase,
@@ -66,6 +96,7 @@ async function withReceiptNumbers(
   const links = await findReceiptLinks(tx, visitIds);
   const checks = await findVisitChecks(tx, visitIds);
   const photos = await findVisitPhotos(tx, visitIds);
+  const stops = await stopsOfVisits(tx, visits);
   const receipts = await ports.lookupExpectedReceipts(
     tx,
     links.map((link) => link.expectedReceiptId),
@@ -87,6 +118,7 @@ async function withReceiptNumbers(
           .filter((photo) => photo.gateVisitId === visit.id)
           .map((photo) => photo.attachmentId),
       },
+      stop: visitStopOf(visit, stops),
       expectedReceipts: links
         .filter((link) => link.gateVisitId === visit.id)
         .map((link) => {
@@ -100,23 +132,12 @@ async function withReceiptNumbers(
   );
 }
 
-/** A query that does not fit its schema is WRITE-001 with the fields, never a server error. */
-function parseOnSiteQuery(query: unknown) {
-  const parsed = onSiteVisitsQuerySchema.safeParse(query);
-  if (parsed.success) {
-    return parsed.data;
-  }
-  throw new WriteError(WriteErrorCode.invalid, writeErrorMessage(WriteErrorCode.invalid), {
-    fields: fieldsFromIssues(parsed.error.issues),
-  });
-}
-
 /** One page of the visits on site, newest gate-in first. */
 export async function readOnSiteVisits(
   caller: GateReadCaller,
   query: unknown,
 ): Promise<OnSiteVisits> {
-  const { pageSize, pageToken } = parseOnSiteQuery(query);
+  const { pageSize, pageToken } = parseReadQuery(onSiteVisitsQuerySchema, query);
   const after = decodeOnSiteCursor(pageToken);
   return withScopedTransaction(caller.db, caller.auth, caller.resolver, async (tx) => {
     const found = await findOnSiteVisits(tx, { after, limit: pageSize + 1 });
