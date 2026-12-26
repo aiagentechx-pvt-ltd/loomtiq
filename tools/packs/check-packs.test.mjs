@@ -47,6 +47,7 @@ const catalogue = { 'pack.sample.on_hold': 'On hold' };
 /** The packs of this repository that say when a place counts as nearly full. */
 const nearlyFullPacks = [
   { issue: '#1772', pack: 'apparel' },
+  { issue: '#1773', pack: 'paints' },
 ];
 /** The packs of this repository that list hold reasons, each with the key of one reason. */
 const holdReasonPacks = [
