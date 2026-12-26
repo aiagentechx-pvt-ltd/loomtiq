@@ -1,9 +1,7 @@
 import { useState } from 'react';
-import type { ZodError } from 'zod';
-import { recordGateInSchema, type RecordGateInInput } from '@loomtiq/contracts';
+import { gateLimits, recordGateInSchema, type RecordGateInInput } from '@loomtiq/contracts';
 import {
   branchPlainDate,
-  Checkbox,
   HeldCommandNotice,
   InlineAlert,
   LockedFields,
@@ -20,8 +18,10 @@ import {
   type GateInPreset,
   type VerifiedPass,
 } from './arrival-scan';
+import { fieldErrorsOf } from './field-errors';
 import type { ExpectedReceiptChoice, GateApi } from './gate-api';
 import { GateInFooter } from './gate-in-footer';
+import { ReceiptPicker, toggled } from './receipt-picker';
 import { checksPayload, SecurityChecklist, type ChecksDraft } from './security-checklist';
 import { VerifiedCard } from './verified-card';
 import {
@@ -50,43 +50,6 @@ export interface GateInFormProps {
   /** Without it the photo control is off with a reason. */
   uploadPhoto?: GatePhotoUpload;
   onRecorded: () => void;
-}
-
-function choiceLabel(choice: ExpectedReceiptChoice): string {
-  return `${choice.expectedReceiptNumber} · ${choice.supplier.code} ${choice.supplier.name}`;
-}
-
-function ReceiptPicker(props: {
-  choices: readonly ExpectedReceiptChoice[];
-  selected: ReadonlySet<string>;
-  error: string | undefined;
-  onToggle: (id: string) => void;
-}) {
-  const t = useMessages();
-  return (
-    <fieldset>
-      <legend>{t('gate.in.expectedReceipts')}</legend>
-      {props.choices.map((choice) => (
-        <Checkbox
-          key={choice.expectedReceiptId}
-          checked={props.selected.has(choice.expectedReceiptId)}
-          onChange={() => props.onToggle(choice.expectedReceiptId)}
-        >
-          {choiceLabel(choice)}
-        </Checkbox>
-      ))}
-      {props.error ? <p className="lq-field-error">{props.error}</p> : null}
-    </fieldset>
-  );
-}
-
-function fieldErrorsOf(error: ZodError): Record<string, string> {
-  const errors: Record<string, string> = {};
-  for (const issue of error.issues) {
-    const field = issue.path.join('.') || 'form';
-    if (!errors[field]) errors[field] = issue.message;
-  }
-  return errors;
 }
 
 interface GateInDraft {
@@ -263,9 +226,7 @@ function useGateInFields(choices: readonly ExpectedReceiptChoice[]) {
   }
 
   function toggle(id: string) {
-    const next = new Set(selected);
-    if (!next.delete(id)) next.add(id);
-    setSelected(next);
+    setSelected(toggled(selected, id));
   }
 
   function clear() {
@@ -394,6 +355,7 @@ function GateInFields(
       <VisitPhotos
         key={fields.visitPhotos.controlKey}
         photos={fields.photos}
+        maxCount={gateLimits.photosPerVisitMax}
         uploadPhoto={props.uploadPhoto}
         onChange={fields.visitPhotos.setPhotos}
         onPendingChange={fields.visitPhotos.setPendingUploads}

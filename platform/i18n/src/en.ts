@@ -541,6 +541,8 @@ export const en = {
     'Send it again to finish it. If it was saved the first time, it is not saved twice.',
   'form.held.sendAgain': 'Send it again',
   'form.held.drop': 'Do not send it',
+  'form.duration.minutes': '{minutes} min',
+  'form.duration.hoursMinutes': '{hours} h {minutes} min',
   'form.held.cannotSend.title':
     'What was sent on {time} had no known result and can no longer be sent again',
   'form.held.checkFirst': 'Check whether it was saved before you enter it again.',
@@ -3429,7 +3431,28 @@ export const en = {
   'gate.verified.phoneCheck':
     "The same check on the guard's phone is not available: the field app has no gate pass screen yet.",
   'gate.reject.label': 'Reject vehicle',
-  'gate.reject.reason': 'Rejecting a vehicle cannot be recorded yet.',
+  'gate.stop.hold': 'Hold vehicle',
+  'gate.stop.title': 'Held at the gate',
+  'gate.stop.table': 'Held vehicle list',
+  'gate.stop.none': 'No vehicle is held',
+  'gate.stop.loadFailed': 'The vehicles held at the gate could not be loaded.',
+  'gate.stop.noReasons':
+    'No stop reasons are available, so a vehicle cannot be held or rejected here.',
+  'gate.stop.reason': 'Reason',
+  'gate.stop.reasonNeeded': 'Choose a reason.',
+  'gate.stop.note': 'Note',
+  'gate.stop.heldBy': 'Held by',
+  'gate.stop.timeHeld': 'Time held',
+  'gate.stop.turnAway': 'Turn away',
+  'gate.stop.turnAwayVehicle': 'Turn away {vehicle}',
+  'gate.stop.held': '{vehicle} is held at the gate.',
+  'gate.stop.rejected': '{vehicle} was turned away.',
+  'gate.stop.receiptHeld':
+    'Expected receipt {number} is already on {vehicle}, which is held at the gate.',
+  'gate.stop.receiptHeldSomewhere':
+    'Expected receipt {number} is already on a vehicle that is held at the gate.',
+  'gate.stop.receiptHidden': 'A receipt you cannot see',
+  'gate.stop.heldFor': 'Held {time}',
   'gate.dock.label': 'Assign dock',
   'gate.dock.none': 'No docks set up',
   'gate.dock.reason': 'Docks are not set up yet, so none can be assigned.',
