@@ -6,6 +6,7 @@ import type {
 } from '@loomtiq/contracts';
 import { parseDecimal } from '@loomtiq/decimal';
 import type { StepState } from '@loomtiq/mobile-ui';
+import { isSameItem } from '../production/order-stock';
 
 type Quantity = StockLine['onHand'];
 
@@ -16,7 +17,7 @@ export interface StockChoice {
 }
 
 /** What one scan of a lot, a handling unit or an item label found for the order. */
-export interface ScannedStock {
+export interface StockChoices {
   choices: readonly StockChoice[];
   /** The net weight on the label, when it has one. */
   weight: Quantity | undefined;
@@ -25,7 +26,7 @@ export interface ScannedStock {
 /** What the operator has scanned and entered so far. */
 export interface DispenseWork {
   order: ProductionOrder | undefined;
-  scanned: ScannedStock | undefined;
+  scanned: StockChoices | undefined;
   /** The one the operator chose, or the only one. */
   choice: StockChoice | undefined;
   enteredQuantity: string;
@@ -36,11 +37,6 @@ export const NOTHING_SCANNED: DispenseWork = { order: undefined, ...NO_STOCK };
 
 /** The same order, ready for the next scan of stock. */
 export const withoutStock = (work: DispenseWork): DispenseWork => ({ ...work, ...NO_STOCK });
-
-type OrderLineId = Pick<ProductionOrderLine, 'item' | 'variant'>;
-
-const isSameItem = (one: OrderLineId, other: OrderLineId): boolean =>
-  one.item.id === other.item.id && (one.variant?.id ?? null) === (other.variant?.id ?? null);
 
 /** Packing uses up what the order itself made, so nothing is dispensed against that line. */
 const takesOwnOutput = (line: ProductionOrderLine, order: ProductionOrder): boolean =>
@@ -93,7 +89,7 @@ export function withChoice(work: DispenseWork, choice: StockChoice): DispenseWor
 }
 
 /** The work after a scan of stock: the only choice is taken, several wait for the operator. */
-export function withScannedStock(work: DispenseWork, scanned: ScannedStock): DispenseWork {
+export function withScannedStock(work: DispenseWork, scanned: StockChoices): DispenseWork {
   const next = { ...withoutStock(work), scanned };
   const [only, another] = scanned.choices;
   return only !== undefined && another === undefined ? withChoice(next, only) : next;

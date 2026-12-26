@@ -19,11 +19,11 @@ import {
   type Call,
 } from '../testing/field-app-frame';
 import { DispenseScreen } from './dispense-screen';
-import { unansweredDispensings } from './unanswered-dispensing';
+import { dispensingTask } from './dispensing-task';
 
-// What the dispensing specs share: an order and its stock on a fake server, and the screen to render.
+// What the dispensing and packing specs share: an order and its stock on a fake server, and the screen to render.
 
-const idOf = (last: string) => `0190a3c4-0000-7000-8000-000000000${last}`;
+export const idOf = (last: string) => `0190a3c4-0000-7000-8000-000000000${last}`;
 
 export const BUSINESS_DATE = '2026-12-18';
 export const ORDER_NUMBER = 'PRO-00001';
@@ -35,8 +35,8 @@ const LOT_ID = idOf('d01');
 
 const salt = { id: idOf('e01'), code: 'RM-SALT', name: 'Salt' };
 const water = { id: idOf('e02'), code: 'RM-WATER', name: 'Water' };
-const brine = { id: idOf('e03'), code: 'FG-BRINE', name: 'Brine' };
-const kilograms = (value: string) => ({ value, unit: 'KGM' });
+export const brine = { id: idOf('e03'), code: 'FG-BRINE', name: 'Brine' };
+export const kilograms = (value: string) => ({ value, unit: 'KGM' });
 
 export const saltLine: ProductionOrderLine = {
   lineId: LINE_ID,
@@ -114,14 +114,14 @@ const lotReference = (item: typeof salt, lotId = LOT_ID): ScanReference => ({
   originLotCode: null,
 });
 
-const scanOf = (
+export const scanOf = (
   references: ScanReference[],
   gs1Elements: ScanResult['gs1Elements'] = null,
 ): Omit<ScanResult, 'scanned'> => ({ references, gs1Elements });
 
 const UNIT_ID = idOf('d03');
 /** What each label names on the fake server. */
-const knownScans: Record<string, Omit<ScanResult, 'scanned'>> = {
+export const knownScans: Record<string, Omit<ScanResult, 'scanned'>> = {
   'LOT-7': scanOf([lotReference(salt)]),
   'LOT-WEIGHED': scanOf([lotReference(salt)], [{ applicationIdentifier: '3102', value: '001250' }]),
   'LOT-OTHER': scanOf([lotReference({ ...salt, id: idOf('e09') }, idOf('d02'))]),
@@ -160,6 +160,8 @@ export interface Server {
   /** The order, one entry for each read of it; the last one repeats. */
   orders?: ProductionOrder[];
   stock?: StockLine[];
+  /** What more labels name. */
+  scans?: Record<string, Omit<ScanResult, 'scanned'>>;
   /** What each POST answers, in order; the last one repeats. */
   posts?: (() => Promise<Response>)[];
   /** What a read of this path answers instead. */
@@ -174,11 +176,12 @@ function rowOf({ orderId, number, item, variant, quantity, status, neededBy }: P
 export function serverAnswers({
   orders = [order],
   stock = [storeStock],
+  scans = {},
   posts = [],
   reads = {},
 }: Server = {}): Call[] {
   resetCommandIds();
-  unansweredDispensings.clear();
+  dispensingTask.kept.clear();
   const calls: Call[] = [];
   let orderReads = 0;
   const readAnswer = ({ pathname, searchParams }: URL): Promise<Response> => {
@@ -203,7 +206,7 @@ export function serverAnswers({
         return reply(lastOr(orders, orderReads - 1));
       case '/v1/inventory/scan': {
         const scanned = searchParams.get('scanned') ?? '';
-        return reply({ scanned, ...(knownScans[scanned] ?? scanOf([])) });
+        return reply({ scanned, ...(scans[scanned] ?? knownScans[scanned] ?? scanOf([])) });
       }
       case '/v1/inventory/stock':
         return reply({ rows: stock, nextPageToken: null });

@@ -1,6 +1,5 @@
 import type { ProductionOrder } from '@loomtiq/contracts';
 import {
-  BigReadout,
   DataText,
   FieldCard,
   MessageText,
@@ -10,49 +9,36 @@ import {
   type Step,
 } from '@loomtiq/mobile-ui';
 import { quantityText } from '../lookup/quantity-text';
-import { itemText, textParts } from '../lookup/unit-lines';
+import { itemText } from '../lookup/unit-lines';
+import { stockText } from '../production/order-stock';
 import {
   lineOf,
   quantityToGo,
   stepStates,
   type DispenseWork,
-  type ScannedStock,
   type StockChoice,
+  type StockChoices,
 } from './dispense-steps';
-import type { LastDispensing } from './use-dispense';
-
-const WORDS_SEPARATOR = ' · ';
+import type { LastDispensing } from './dispensing-task';
 
 /** What was dispensed last, shown above the next one. */
 export function DoneCard({ last }: { last: LastDispensing | undefined }) {
   if (last === undefined) return null;
-  const values = { quantity: quantityText(last.quantity), item: last.itemCode };
+  const { command, work } = last.sent;
+  const wasAlreadySaved = last.result === undefined;
   return (
-    <FieldCard tone={last.wasAlreadySaved ? 'warning' : 'ok'}>
-      {last.wasAlreadySaved && <MessageText messageKey="floor.send.alreadySaved" />}
-      <MessageText messageKey="production.dispense.done" values={values} />
-    </FieldCard>
-  );
-}
-
-function OrderCard({ order }: { order: ProductionOrder }) {
-  return (
-    <FieldCard labelKey="production.dispense.order">
-      <BigReadout text={order.number ?? ''} />
-      <DataText
-        text={[itemText(order.item, order.variant), quantityText(order.quantity)].join(
-          WORDS_SEPARATOR,
-        )}
+    <FieldCard tone={wasAlreadySaved ? 'warning' : 'ok'}>
+      {wasAlreadySaved && <MessageText messageKey="floor.send.alreadySaved" />}
+      <MessageText
+        messageKey="production.dispense.done"
+        values={{
+          quantity: quantityText(command.quantity),
+          item: work.choice?.stock.item.code ?? '',
+        }}
       />
     </FieldCard>
   );
 }
-
-/** Which lot, in which unit, at which place: what tells two choices apart. */
-const stockText = ({ lot, handlingUnit, location, onHand }: StockChoice['stock']): string =>
-  textParts(lot?.code, handlingUnit?.code, location.code, quantityText(onHand)).join(
-    WORDS_SEPARATOR,
-  );
 
 /** The line that takes the stock, with what it still asks for and its limits, and the stock itself. */
 function LineCard({ order, choice }: { order: ProductionOrder; choice: StockChoice }) {
@@ -91,7 +77,7 @@ function ChoiceCard({
   onChoose,
 }: {
   order: ProductionOrder;
-  scanned: ScannedStock;
+  scanned: StockChoices;
   onChoose: (choice: StockChoice) => void;
 }) {
   const { t } = useMobileUi();
@@ -113,8 +99,8 @@ function ChoiceCard({
   );
 }
 
-/** The order, and the line its stock is for once one is chosen. */
-export function OrderWork({
+/** The line the scanned stock is for, once one is chosen. */
+export function StockCard({
   work: { order, scanned, choice },
   onChoose,
 }: {
@@ -122,14 +108,9 @@ export function OrderWork({
   onChoose: (choice: StockChoice) => void;
 }) {
   if (order === undefined) return null;
-  return (
-    <>
-      <OrderCard order={order} />
-      {choice !== undefined && <LineCard order={order} choice={choice} />}
-      {scanned !== undefined && choice === undefined && (
-        <ChoiceCard order={order} scanned={scanned} onChoose={onChoose} />
-      )}
-    </>
+  if (choice !== undefined) return <LineCard order={order} choice={choice} />;
+  return scanned === undefined ? null : (
+    <ChoiceCard order={order} scanned={scanned} onChoose={onChoose} />
   );
 }
 

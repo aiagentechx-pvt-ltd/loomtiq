@@ -135,9 +135,28 @@ The redirect scheme is `com.loomtiq.field`, the same custom scheme as `com.loomt
 2. **Scan the lot**, a handling unit or an item label. The screen takes stock of an item that an open line still needs. When it lies in several places, or fits several lines, the operator picks one.
 3. **Enter the quantity** in the item's base unit. A GS1 label with a net weight in kilograms (identifiers 3100 to 3105) fills it in for an item kept in kilograms.
 
-The send is one `POST /v1/production/orders/dispense`. The server judges the limits, the expiry and the hold, and the screen shows its sentence. After a send with no answer only the same command, with the same `commandId`, can be sent again. It is kept for the person outside the screen (`src/dispense/unanswered-dispensing.ts`), so Back or an idle sign-out does not lose it; closing the app does.
+The send is one `POST /v1/production/orders/dispense`. The server judges the limits, the expiry and the hold, and the screen shows its sentence. After a send with no answer only the same command, with the same `commandId`, can be sent again. It is kept for the person outside the screen (`src/production/use-kept-send.ts`), so Back or an idle sign-out does not lose it; closing the app does.
 
 The home follows its mockup and has no button for it. The home's menu offers it to a person whom the server lets see production orders (`src/home/granted-screens.tsx`, asked when the menu is opened). Dispensing itself needs `production.dispensing.save` and `inventory.stock.view` as well.
+
+`src/production/` holds what this screen shares with Pack: the reads of an order and its stock, the scans, the kept send and the frame.
+
+## Pack
+
+`src/pack-output/pack-output-screen.tsx` reports the pieces packed from a lot of the item a production order makes. It has no mockup yet and follows Dispense. The steps are pure state in `src/pack-output/pack-steps.ts`:
+
+1. **Scan the order.** An order whose recipe packs nothing is refused.
+2. **Scan the lot** of the order's item, its handling unit or an item label. The lot may come from another order, and when it lies in several places the operator picks one. Only available stock is taken: a lot on hold or blocked is refused with its reason.
+3. **Scan the place** the pieces are put down at. The lot and the place may be scanned in either order.
+4. **Enter, for each packed item, the pieces and how much of the lot they used**, in the unit the lot is kept in. An item left empty is not reported.
+
+The send is one `POST /v1/production/orders/report-output` with a line for each packed item. Its answer says what packing should have used of the lot and what was lost, for all reports of the order so far. A send with no answer is kept and sent again as in Dispense.
+
+Containers and labels are dispensed in Dispense, so the lines carry no materials. Pieces of an item kept in handling units cannot be reported here: the server refuses them, and no screen reports them yet.
+
+Scans are read one at a time: when a second one comes while the first is read, neither is taken. After a refused scan the lot and the place are scanned again, so that an earlier lot is never sent for the refused one.
+
+Packing needs `inventory.stock.view`, `production.output.save` and `inventory.production.save`. It also needs `inventory.transfer.save` when the lot does not lie at the production place, and `quality.request.save` when the pieces must be inspected.
 
 ## Receive
 
@@ -247,6 +266,9 @@ First build, with the Gradle cache partly warm: Gradle took 6 minutes 56 seconds
 | Turned-off slot     | A mockup element drawn muted and not pressable, with the reason it is off.                                                                                                     |
 | Lookup card         | What a scanned unit, place, variant or lot shows: its code and item, then its stock or its actions and history.                                                                |
 | Open line           | A line of a production order that still takes a dispensing: not finished, and not the bulk that packing uses up.                                                               |
+| Bulk                | The main output of a production order before it is packed. The screen calls it the lot.                                                                                        |
+| Packed output       | An item a production order packs from its main output, such as a can or a box of it.                                                                                           |
+| Loss                | What packing used of a lot above what the packed pieces should have taken. Below zero when it used less.                                                                       |
 | Put-away step       | One of scan the unit, scan the bin, confirm, kept in `src/putaway/putaway-steps.ts`.                                                                                           |
 | Delivery picker     | Receive's first screen: the deliveries being unloaded, one card each; a tap chooses the goods receipt to work on.                                                              |
 | Pallet in hand      | The pallet a scanned package is recorded on: its code and type, kept by the screen until it is closed, put down or found closed by the server.                                 |
@@ -295,5 +317,7 @@ First build, with the Gradle cache partly warm: Gradle took 6 minutes 56 seconds
 | "Too many sign-ins at once"                                      | More than three sign-ins started on this device in 10 seconds, or more from the site's network address than the policy allows (30 unless changed), or more than 200 sign-ins and refreshes behind that address in a minute, which the policy value does not change. The keys work again after the time the service names.                        |
 | Put on hold says "The result of the hold is not known"           | As for a put-away: Confirm again, and the same `commandId` goes. The reason cannot change until it is answered. When the card already says On hold, the hold was saved.                                                                                                                                                                          |
 | Put on hold cannot be confirmed because of the branch date       | As for Putaway above: the date is not set, or it could not be read.                                                                                                                                                                                                                                                                              |
-| The menu has no Dispense                                         | The server refused the read of production orders: the plan lacks production, or the person lacks `production.order.view`.                                                                                                                                                                                                                        |
-| Dispense says "The answer did not arrive"                        | The dispensing may be saved or not. Press Dispense again: the same `commandId` is sent, so it is never posted twice. Nothing else can be scanned until it is answered.                                                                                                                                                                           |
+| The menu has no Dispense or Pack                                 | The server refused the read of production orders: the plan lacks production, or the person lacks `production.order.view`.                                                                                                                                                                                                                        |
+| Dispense or Pack says "The answer did not arrive"                | It may be saved or not. Press the same button again: the same `commandId` is sent, so it is never posted twice. Nothing else can be scanned until it is answered.                                                                                                                                                                                |
+| Pack says "is blocked or damaged" or "is on hold"                | None of the lot is available stock. Quality releases a lot on hold; blocked stock is changed on the stock screens.                                                                                                                                                                                                                               |
+| Pack says the loss is not known                                  | The recipe compares by a value the lot does not carry, the one the message names. Record it on the lot.                                                                                                                                                                                                                                          |

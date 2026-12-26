@@ -9,16 +9,18 @@ import {
   stockPageSchema,
   type ProductionOrder,
   type ScanReference,
+  type ScanResult,
   type StockLine,
 } from '@loomtiq/contracts';
-import type { FieldApi } from '@loomtiq/mobile-kit';
-import { choicesFor, openLines, weightOnLabel, type ScannedStock } from './dispense-steps';
+import { FieldApiError, FieldApiErrorKind, type FieldApi } from '@loomtiq/mobile-kit';
+import { wordsNotice, type Notice } from '../commands/send-failure';
+import { scanFailureNotice } from '../putaway/putaway-notices';
 
 export const readOrder = (api: FieldApi, orderId: string): Promise<ProductionOrder> =>
   api.read(productionOrderPaths.detail.replace('{orderId}', orderId), productionOrderSchema);
 
 /** The order with this number that is being made, or nothing. */
-export async function readOrderInWork(
+async function readOrderInWork(
   api: FieldApi,
   number: string,
 ): Promise<ProductionOrder | undefined> {
@@ -26,6 +28,27 @@ export async function readOrderInWork(
   const { rows } = await api.read(path, productionOrderPageSchema);
   const inWork = rows.find(({ status }) => status === 'released' || status === 'in_progress');
   return inWork === undefined ? undefined : readOrder(api, inWork.orderId);
+}
+
+/** Why the order could not be read. */
+const orderFailureNotice = (error: unknown): Notice =>
+  error instanceof FieldApiError && error.kind === FieldApiErrorKind.forbidden
+    ? wordsNotice('production.dispense.orderForbidden')
+    : scanFailureNotice(error);
+
+/** The order a scan names, or why there is none. */
+export async function scanOrder(
+  api: FieldApi,
+  code: string,
+): Promise<{ order: ProductionOrder } | { notice: Notice }> {
+  try {
+    const order = await readOrderInWork(api, code);
+    return order === undefined
+      ? { notice: wordsNotice('production.dispense.orderNotFound', { number: code }) }
+      : { order };
+  } catch (error) {
+    return { notice: orderFailureNotice(error) };
+  }
 }
 
 /** Every stock line the filter matches: the read is paged. */
@@ -67,33 +90,34 @@ function readReference(api: FieldApi, reference: ScanReference): Promise<StockLi
 }
 
 /** A label with an item number and a lot names the item too, but the lot says which stock it is. */
-function stockReferences(references: readonly ScanReference[]): ScanReference[] {
+export function stockReferences(references: readonly ScanReference[]): ScanReference[] {
   const named = references.filter(({ kind }) => kind !== 'location');
   const lotsAndUnits = named.filter(({ kind }) => kind !== 'variant');
   return lotsAndUnits.length > 0 ? lotsAndUnits : named;
 }
 
-/** What a scan of stock means for the order. */
-export type StockScan =
-  | { kind: 'found'; scanned: ScannedStock }
+export const readScan = (api: FieldApi, code: string): Promise<ScanResult> =>
+  api.read(`${inventoryReadPaths.scan}?scanned=${encodeURIComponent(code)}`, scanResultSchema);
+
+/** The stock that a scan names. */
+export type ScannedStock =
+  | { kind: 'found'; stockLines: StockLine[] }
   /** The code names no stock at all. */
   | { kind: 'unknown' }
-  /** It names an item that no open line of the order asks for. */
+  /** It names an item that is not one of those asked for. */
   | { kind: 'otherItem' }
   | { kind: 'nothingLeft' };
 
-export async function scanStock(
+/** The stock of these items that a scan names. A handling unit is read whole, whatever it holds. */
+export async function readScannedStock(
   api: FieldApi,
-  order: ProductionOrder,
-  code: string,
-): Promise<StockScan> {
-  const path = `${inventoryReadPaths.scan}?scanned=${encodeURIComponent(code)}`;
-  const { references, gs1Elements } = await api.read(path, scanResultSchema);
+  { references }: ScanResult,
+  itemIds: ReadonlySet<string>,
+): Promise<ScannedStock> {
   const named = stockReferences(references);
   if (named.length === 0) {
     return { kind: 'unknown' };
   }
-  const itemIds = new Set(openLines(order).map(({ item }) => item.id));
   const wanted = named.filter(
     (reference) => !('item' in reference) || itemIds.has(reference.item.id),
   );
@@ -102,11 +126,5 @@ export async function scanStock(
   }
   const found = await Promise.all(wanted.map((reference) => readReference(api, reference)));
   const stockLines = found.flat();
-  if (stockLines.length === 0) {
-    return { kind: 'nothingLeft' };
-  }
-  const choices = choicesFor(order, stockLines);
-  return choices.length === 0
-    ? { kind: 'otherItem' }
-    : { kind: 'found', scanned: { choices, weight: weightOnLabel(gs1Elements) } };
+  return stockLines.length === 0 ? { kind: 'nothingLeft' } : { kind: 'found', stockLines };
 }

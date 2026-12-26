@@ -9,6 +9,7 @@ const builtRouteNames = [
   'dispense',
   'home',
   'lookup',
+  'packOutput',
   'putaway',
   'receive',
   'receiving',

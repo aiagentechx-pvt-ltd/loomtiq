@@ -5,6 +5,7 @@ import { DispenseScreen } from '../dispense/dispense-screen';
 import { Home } from '../home/home';
 import type { SignedInPerson } from '../home/signed-in-person';
 import { LookupScreen } from '../lookup/lookup-screen';
+import { PackOutputScreen } from '../pack-output/pack-output-screen';
 import { PutawayScreen } from '../putaway/putaway-screen';
 import { DeliveryPicker } from '../receive/delivery-picker';
 import { ReceiveScreen } from '../receive/receive-screen';
@@ -24,6 +25,7 @@ export type AppRoute =
   | { name: 'lookup'; variantId: string; code: string; item: ScanItem }
   | { name: 'lookup'; locationId: string; code: string }
   | { name: 'dispense' }
+  | { name: 'packOutput' }
   | { name: 'putaway' }
   | { name: 'receive' }
   | { name: 'receiving'; goodsReceiptId: string };
@@ -42,6 +44,7 @@ const builtScreens: Record<BuiltRouteName, ComponentType<ScreenProps>> = {
   dispense: DispenseScreen,
   home: Home,
   lookup: LookupScreen,
+  packOutput: PackOutputScreen,
   putaway: PutawayScreen,
   receive: DeliveryPicker,
   receiving: ReceiveScreen,
