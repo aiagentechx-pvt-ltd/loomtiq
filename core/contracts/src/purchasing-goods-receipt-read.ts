@@ -16,6 +16,7 @@ import { waitingChargeSchema } from './purchasing-waiting';
 
 export const goodsReceiptStatuses = ['draft', 'confirmed', 'discarded'] as const;
 export const discrepancyKinds = ['short', 'excess', 'damaged', 'wrong_item'] as const;
+/** The decisions that settle a discrepancy. `discrepancyDecisions` adds the one that keeps it open. */
 export const discrepancyDispositions = ['accept', 'return', 'claim', 'inspect'] as const;
 /** The missing quantity is still expected on the same expected receipt. For `short` only. */
 export const keepOpenDisposition = 'keep_open';

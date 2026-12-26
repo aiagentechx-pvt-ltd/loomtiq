@@ -1,6 +1,6 @@
 import { inventoryCommandErrors } from './inventory-commands';
 
-/** The codes these commands add to the write envelope. The transport for them is a separate change. */
+/** The codes these commands add to the write envelope. */
 export const purchasingCommandErrors = {
   idempotencyConflict: inventoryCommandErrors.idempotencyConflict,
   supplierInactive: {
