@@ -1,6 +1,6 @@
 import { createElement } from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { UiKitProvider } from '@loomtiq/ui/shell';
+import { CommandOwnerProvider, UiKitProvider } from '@loomtiq/ui/shell';
 import { createGateSample, gateSampleStopReasons, heldReceiptChoice } from './gate-sample';
 import { GateScreen, type GateScreenProps } from './gate-screen';
 
@@ -24,16 +24,19 @@ export function renderGateStops(
     createElement(UiKitProvider, {
       timeZone: 'UTC',
       colorScheme,
-      children: createElement(GateScreen, {
-        expectedReceiptChoices: [createGateSample().choice, heldReceiptChoice],
-        loadWaiting: async () => [],
-        canRecordGateIn: false,
-        canRecordGateOut: true,
-        canViewStops: true,
-        canHold: true,
-        canTurnAway: true,
-        stopReasons: gateSampleStopReasons,
-        ...props,
+      children: createElement(CommandOwnerProvider, {
+        owner: { tenantId: 'tenant-1', personId: 'person-1', branchId: 'branch-1' },
+        children: createElement(GateScreen, {
+          expectedReceiptChoices: [createGateSample().choice, heldReceiptChoice],
+          loadWaiting: async () => [],
+          canRecordGateIn: false,
+          canRecordGateOut: true,
+          canViewStops: true,
+          canHold: true,
+          canTurnAway: true,
+          stopReasons: gateSampleStopReasons,
+          ...props,
+        }),
       }),
     }),
   );

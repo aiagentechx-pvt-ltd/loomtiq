@@ -3428,6 +3428,9 @@ export const en = {
   'gate.stop.rejected': '{vehicle} was turned away.',
   'gate.stop.receiptHeld':
     'Expected receipt {number} is already on {vehicle}, which is held at the gate.',
+  'gate.stop.receiptHeldSomewhere':
+    'Expected receipt {number} is already on a vehicle that is held at the gate.',
+  'gate.stop.receiptHidden': 'A receipt you cannot see',
   'gate.stop.heldFor': 'Held {time}',
   'gate.stop.minutes': '{minutes} min',
   'gate.stop.hoursMinutes': '{hours} h {minutes} min',

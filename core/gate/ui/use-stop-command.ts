@@ -9,7 +9,9 @@ import { useBranchClock } from '@loomtiq/ui/shell';
 import type { GateStopWriteResult } from './gate-api';
 
 /** Why the last press was not saved. The code is null when the server did not judge it. */
-export interface StopFailure {
+export interface StopFailure<Command> {
+  /** What was sent, because the form may have changed since. */
+  command: Command;
   code: string | null;
   message: string;
 }
@@ -28,7 +30,7 @@ export function useStopCommand<Command extends object>(options: {
   const { timeZone } = useBranchClock();
   const ids = useIntentCommandId();
   const { held, offer, send, dropOffer, notJudgedWords } = useHeldCommand(options.place);
-  const [failure, setFailure] = useState<StopFailure | null>(null);
+  const [failure, setFailure] = useState<StopFailure<Command> | null>(null);
   const [isBusy, setIsBusy] = useState(false);
 
   /** The id and the date of a new command. The same intent keeps its id. */
@@ -49,10 +51,10 @@ export function useStopCommand<Command extends object>(options: {
         options.onSaved(command);
         return;
       }
-      setFailure(result.failure);
+      setFailure({ ...result.failure, command });
       options.onRefused();
     } catch (error) {
-      setFailure({ code: null, message: notJudgedWords(error) });
+      setFailure({ command, code: null, message: notJudgedWords(error) });
     } finally {
       setIsBusy(false);
     }
@@ -72,5 +74,6 @@ export function useStopCommand<Command extends object>(options: {
     envelopeFor,
     submit,
     drop,
+    clearFailure: () => setFailure(null),
   };
 }

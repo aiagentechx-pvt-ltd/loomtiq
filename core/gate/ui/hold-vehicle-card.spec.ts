@@ -12,7 +12,10 @@ import {
 import { heldReceiptChoice } from './gate-sample';
 import { MemoryGateApi } from './memory-gate-api';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+});
 
 function press(name: string) {
   fireEvent.click(screen.getByRole('button', { name }));
@@ -101,6 +104,27 @@ describe('hold vehicle card', () => {
     expect(reject.disabled).toBe(false);
   });
 
+  it('#2011 TC3 offers a rejection with a lost answer after a reload, and sends it as a rejection', async () => {
+    const api = new MemoryGateApi();
+    const holdVehicle = vi.spyOn(api, 'holdVehicle');
+    const turnVehicleAway = vi
+      .spyOn(api, 'turnVehicleAway')
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    renderGateStops({ api });
+    await fillStop();
+    press('Reject vehicle');
+    await screen.findByRole('alert');
+    cleanup();
+
+    renderGateStops({ api });
+    fireEvent.click(await screen.findByRole('button', { name: 'Send it again' }));
+
+    await screen.findByText('TRK-9001 was turned away.');
+    const [first, second] = turnVehicleAway.mock.calls;
+    expect(second).toEqual(first);
+    expect(holdVehicle).not.toHaveBeenCalled();
+  });
+
   it('#2011 TC4 without the turn-away right shows Hold vehicle and neither Reject nor Turn away', async () => {
     renderGateStops({ api: new MemoryGateApi({ withSampleStop: true }), canTurnAway: false });
     await findHeldRow('TRK-5120');
@@ -130,6 +154,21 @@ describe('hold vehicle card', () => {
         'Expected receipt ER-7702 is already on TRK-5120, which is held at the gate.',
       ),
     ).not.toBeNull();
+  });
+
+  it('#2011 TC6 names the only receipt sent when the person may not see the held vehicles', async () => {
+    renderGateStops({ api: new MemoryGateApi({ withSampleStop: true }), canViewStops: false });
+    await fillStop();
+    const receipt = screen.getByRole('checkbox', {
+      name: new RegExp(heldReceiptChoice.expectedReceiptNumber),
+    });
+    fireEvent.click(receipt);
+    press('Hold vehicle');
+    const words = 'Expected receipt ER-7702 is already on a vehicle that is held at the gate.';
+    await screen.findByText(words);
+    fireEvent.click(receipt);
+
+    expect(screen.getByText(words)).not.toBeNull();
   });
 
   it('#2011 TC9 without stop reasons is off with its reason, and the rest works', async () => {

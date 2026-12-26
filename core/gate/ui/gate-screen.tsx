@@ -297,19 +297,27 @@ function DirectionSwitch(props: {
 
 type StopSlotProps = GateScreenProps & { heldStops: ReturnType<typeof useHeldStops> };
 
-function HoldVehicleSlot({ heldStops, ...props }: StopSlotProps) {
+/** What the guard does with a vehicle at the gate: lets it in, holds it, or turns it away. */
+function ArrivalCards({
+  heldStops,
+  onRecorded,
+  ...props
+}: StopSlotProps & { onRecorded: () => void }) {
   const { state, refresh } = heldStops;
   return (
-    <HoldVehicleCard
-      api={props.api}
-      choices={props.expectedReceiptChoices}
-      stopReasons={props.stopReasons}
-      heldStops={state.kind === 'ready' ? state.held.rows : []}
-      canHold={props.canHold ?? false}
-      canTurnAway={props.canTurnAway ?? false}
-      uploadPhoto={props.uploadPhoto}
-      onChanged={refresh}
-    />
+    <Stack>
+      {props.canRecordGateIn ? <GateInSlot {...props} onRecorded={onRecorded} /> : null}
+      <HoldVehicleCard
+        api={props.api}
+        choices={props.expectedReceiptChoices}
+        stopReasons={props.stopReasons}
+        heldStops={state.kind === 'ready' ? state.held.rows : []}
+        canHold={props.canHold ?? false}
+        canTurnAway={props.canTurnAway ?? false}
+        uploadPhoto={props.uploadPhoto}
+        onChanged={refresh}
+      />
+    </Stack>
   );
 }
 
@@ -332,15 +340,17 @@ function HeldVehiclesSlot({ heldStops, ...props }: StopSlotProps) {
  * Purchasing data arrives only through `expectedReceiptChoices` and `loadWaiting`.
  */
 export function GateScreen(props: GateScreenProps) {
-  const { api, loadWaiting, canRecordGateIn, canRecordGateOut } = props;
-  const { postingIssues, onRetryPosting, postings, onOpenPostings } = props;
+  const { api, loadWaiting, postings } = props;
   const t = useMessages();
   const { load, waitingByReceipt, loadAll, loadMore, refresh } = useOnSiteLoad(api, loadWaiting);
   const heldStops = useHeldStops(api, props.canViewStops ?? false);
+  const refreshAll = () => {
+    refresh();
+    heldStops.refresh();
+  };
   const [direction, setDirection] = useState<Direction>('in');
   const { selectedVisitId, selectedVisit, select } = useVehicleSelection(load);
   const gateOutCard = <GateOutCard visit={selectedVisit} inset={direction === 'in'} />;
-  const gateInForm = canRecordGateIn ? <GateInSlot {...props} onRecorded={refresh} /> : null;
 
   return (
     <PageFrame
@@ -351,18 +361,18 @@ export function GateScreen(props: GateScreenProps) {
     >
       <Stack>
         {postings ? (
-          <BranchPostingsBanner postings={postings} onOpenPostings={onOpenPostings} />
+          <BranchPostingsBanner postings={postings} onOpenPostings={props.onOpenPostings} />
         ) : null}
-        <PostingBanner postingIssues={postingIssues ?? []} onRetryPosting={onRetryPosting} />
+        <PostingBanner
+          postingIssues={props.postingIssues ?? []}
+          onRetryPosting={props.onRetryPosting}
+        />
         <ColumnPair
           first={
             <>
               {/* Hidden, not unmounted, so a half-typed gate-in and a running upload survive a look at Gate out. */}
               <div hidden={direction === 'out'}>
-                <Stack>
-                  {gateInForm}
-                  <HoldVehicleSlot {...props} heldStops={heldStops} />
-                </Stack>
+                <ArrivalCards {...props} heldStops={heldStops} onRecorded={refreshAll} />
               </div>
               {direction === 'out' ? gateOutCard : null}
             </>
@@ -373,11 +383,11 @@ export function GateScreen(props: GateScreenProps) {
                 api={api}
                 load={load}
                 waitingByReceipt={waitingByReceipt}
-                canRecordGateOut={canRecordGateOut}
+                canRecordGateOut={props.canRecordGateOut}
                 selectedVisitId={selectedVisitId}
                 onSelect={select}
                 below={direction === 'in' ? gateOutCard : undefined}
-                onRefresh={refresh}
+                onRefresh={refreshAll}
                 onRetry={() => void loadAll('full')}
                 onLoadMore={() => void loadMore()}
               />

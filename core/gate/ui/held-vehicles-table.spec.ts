@@ -2,7 +2,13 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { gateStopErrors, type GateVisit } from '@loomtiq/contracts';
 import { newCommandId } from '@loomtiq/ui/form';
-import { chooseReason, findHeldRow, gateClock, renderGateStops } from './gate-screen-fixture';
+import {
+  chooseReason,
+  findHeldRow,
+  gateClock,
+  renderGateStops,
+  typeInto,
+} from './gate-screen-fixture';
 import { createGateSample, gateSampleIds } from './gate-sample';
 import { MemoryGateApi } from './memory-gate-api';
 import { WAITING_REFRESH_MS } from './use-refresh-while-visible';
@@ -21,7 +27,8 @@ async function openTurnAway(): Promise<HTMLElement> {
 }
 
 function confirm(dialog: HTMLElement) {
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Turn away' }));
+  // The busy icon of an earlier press fades out, and is part of the name until then.
+  fireEvent.click(within(dialog).getByRole('button', { name: /Turn away$/ }));
 }
 
 describe('held vehicles', () => {
@@ -56,6 +63,35 @@ describe('held vehicles', () => {
 
     expect(within(dialog).getByText('Choose a reason.')).not.toBeNull();
     expect(turnHeldVehicleAway).not.toHaveBeenCalled();
+  });
+
+  it('#2011 TC7 shows a note that is too long under its field', async () => {
+    renderGateStops({ api: new MemoryGateApi({ withSampleStop: true }) });
+    const dialog = await openTurnAway();
+    await chooseReason('Papers missing', dialog);
+    typeInto(/^Note/, 'x'.repeat(501), dialog);
+    confirm(dialog);
+
+    expect(
+      within(dialog).getByRole('textbox', { name: /^Note/ }).getAttribute('aria-invalid'),
+    ).toBe('true');
+  });
+
+  it('#2011 TC7 sends the same turn away again after a lost answer', async () => {
+    const api = new MemoryGateApi({ withSampleStop: true });
+    const turnHeldVehicleAway = vi
+      .spyOn(api, 'turnHeldVehicleAway')
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    renderGateStops({ api });
+    const dialog = await openTurnAway();
+    await chooseReason('Papers missing', dialog);
+    confirm(dialog);
+    await within(dialog).findByRole('alert');
+    confirm(dialog);
+
+    await screen.findByText('No vehicle is held');
+    const [first, second] = turnHeldVehicleAway.mock.calls;
+    expect(second).toEqual(first);
   });
 
   it('#2011 TC7 says that another person decided the stop first', async () => {

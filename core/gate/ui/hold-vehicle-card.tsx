@@ -127,6 +127,7 @@ function useStopSubmit(
       void sending.submit(sending.held);
       return;
     }
+    sending.clearFailure();
     const body = stopBody(fields);
     const parsed = holdVehicleSchema.safeParse({
       ...sending.envelopeFor({ action, body }),
@@ -147,20 +148,28 @@ function useStopSubmit(
 
 type StopSubmit = ReturnType<typeof useStopSubmit>;
 
-/** The server names no receipt in this refusal, so the held list tells which one it is. */
-function useRefusalWords(selected: ReadonlySet<string>, heldStops: readonly GateStop[]) {
+/**
+ * The server names no receipt in this refusal, so the held list tells which one it is. A person who
+ * may not see that list learns it when the command named only one.
+ */
+function useRefusalWords({ choices, heldStops }: HoldVehicleCardProps) {
   const t = useMessages();
-  return (failure: StopFailure): string => {
+  return (failure: StopFailure<PressedStop>): string => {
     if (failure.code !== gateStopErrors.expectedReceiptHeld.code) {
       return failure.message;
     }
+    const { expectedReceiptIds } = failure.command.command;
     for (const stop of heldStops) {
-      const receipt = stop.expectedReceipts.find((entry) => selected.has(entry.id));
+      const receipt = stop.expectedReceipts.find((entry) => expectedReceiptIds.includes(entry.id));
       if (receipt?.number) {
         return t('gate.stop.receiptHeld', { number: receipt.number, vehicle: stop.vehicleRef });
       }
     }
-    return failure.message;
+    const [onlyId, ...otherIds] = expectedReceiptIds;
+    const named = choices.find((choice) => choice.expectedReceiptId === onlyId);
+    return named && otherIds.length === 0
+      ? t('gate.stop.receiptHeldSomewhere', { number: named.expectedReceiptNumber })
+      : failure.message;
   };
 }
 
@@ -228,30 +237,20 @@ function StopActions(props: {
   const { held, isBusy, press } = props.submitState;
   /** While a press has no known result, only the same action may be pressed again. */
   const isOff = (action: StopAction) => isBusy || (held !== null && held.action !== action);
-  if (props.isUploading) {
-    return (
-      <ActionBar start={null}>
-        <DisabledReason primary reason={t('gate.photos.uploading')}>
-          {t(props.canHold ? 'gate.stop.hold' : 'gate.reject.label')}
-        </DisabledReason>
-      </ActionBar>
-    );
-  }
+  const reject = props.canTurnAway ? (
+    <Button danger disabled={props.isUploading || isOff('reject')} onClick={() => press('reject')}>
+      {t('gate.reject.label')}
+    </Button>
+  ) : null;
+  const hold = props.canHold ? (
+    <Button primary disabled={props.isUploading || isOff('hold')} onClick={() => press('hold')}>
+      {t('gate.stop.hold')}
+    </Button>
+  ) : null;
   return (
-    <ActionBar
-      start={
-        props.canTurnAway ? (
-          <Button danger disabled={isOff('reject')} onClick={() => press('reject')}>
-            {t('gate.reject.label')}
-          </Button>
-        ) : null
-      }
-    >
-      {props.canHold ? (
-        <Button primary disabled={isOff('hold')} onClick={() => press('hold')}>
-          {t('gate.stop.hold')}
-        </Button>
-      ) : null}
+    <ActionBar start={reject}>
+      {props.isUploading ? <p className="lq-field-hint">{t('gate.photos.uploading')}</p> : null}
+      {hold}
     </ActionBar>
   );
 }
@@ -260,7 +259,7 @@ function StopForm(props: HoldVehicleCardProps & { reasons: readonly GateStopReas
   const t = useMessages();
   const fields = useStopFields();
   const submitState = useStopSubmit({ ...props, fields });
-  const refusalWords = useRefusalWords(fields.selected, props.heldStops);
+  const refusalWords = useRefusalWords(props);
   const { held, offer, failure, saved } = submitState;
   return (
     <>

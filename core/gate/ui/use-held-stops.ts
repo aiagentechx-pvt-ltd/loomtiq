@@ -7,8 +7,8 @@ export type HeldStopsState =
   { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; held: GateStops };
 
 /**
- * The vehicles held at the gate, newest first. `reload` keeps the list in view until the new one
- * arrives, and keeps it when the read fails. Nothing is asked for while `isEnabled` is false.
+ * The vehicles held at the gate, newest first. `refresh` keeps the list in view until the new
+ * one arrives, and keeps it when the read fails; `retry` starts over. Nothing is asked for while `isEnabled` is false.
  */
 export function useHeldStops(api: GateApi, isEnabled: boolean) {
   const [state, setState] = useState<HeldStopsState>({ kind: 'loading' });

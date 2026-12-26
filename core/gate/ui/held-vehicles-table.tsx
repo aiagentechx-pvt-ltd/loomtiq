@@ -17,6 +17,7 @@ import {
   SectionCard,
 } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
+import { fieldErrorsOf } from './field-errors';
 import type { GateApi } from './gate-api';
 import { heldTimeText } from './held-time';
 import {
@@ -62,11 +63,15 @@ function TurnAwayDialog(props: {
       void sending.submit(sending.held);
       return;
     }
-    const missing = stopReasonErrors(t, reason, reasons);
-    setErrors(missing);
-    if (Object.keys(missing).length > 0) return;
+    sending.clearFailure();
     const body = { gateStopId: stop.id, ...stopReasonPayload(reason) };
-    void sending.submit(turnHeldVehicleAwaySchema.parse({ ...sending.envelopeFor(body), ...body }));
+    const parsed = turnHeldVehicleAwaySchema.safeParse({ ...sending.envelopeFor(body), ...body });
+    const found = {
+      ...(parsed.success ? {} : fieldErrorsOf(parsed.error)),
+      ...stopReasonErrors(t, reason, reasons),
+    };
+    setErrors(found);
+    if (parsed.success && Object.keys(found).length === 0) void sending.submit(parsed.data);
   }
 
   return (
@@ -92,10 +97,6 @@ function TurnAwayDialog(props: {
   );
 }
 
-function receiptNumbers(stop: GateStop): string {
-  return stop.expectedReceipts.flatMap((receipt) => receipt.number ?? []).join(', ');
-}
-
 function HeldRow(props: {
   stop: GateStop;
   /** The edition's words for the reason, or its code when the edition no longer lists it. */
@@ -107,7 +108,11 @@ function HeldRow(props: {
   return (
     <tr>
       <td>{stop.vehicleRef}</td>
-      <td>{receiptNumbers(stop)}</td>
+      <td>
+        {stop.expectedReceipts
+          .map((receipt) => receipt.number ?? t('gate.stop.receiptHidden'))
+          .join(', ')}
+      </td>
       <td>
         {props.reasonLabel}
         {stop.note ? <div className="lq-section-note">{stop.note}</div> : null}
