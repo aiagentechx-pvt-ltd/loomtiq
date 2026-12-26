@@ -2,6 +2,10 @@
 
 Semver, see [ADR-0024](../../../design/decisions/0024-pack-format-and-loading.md): renaming or removing a key, or changing what a rule matches, is a major version; adding is a minor one.
 
+## 0.3.0
+
+- Inventory: new topic `stock-health`. Five age bands (up to 30, 90, 180 and 365 days, and over 365), stock counts as old after 180 days, and as idle after 90, 180 or 365 days without a movement, 90 first. All are examples until the client confirms them.
+
 ## 0.2.0
 
 - Allocation: `paints_default` is version 2. It allocates the stock that expires first, then the oldest (ADR-0038 D5). Reservations made under version 1 keep it. A minor version: only the order of one policy changes, no key is renamed or removed, and no matching rule changes.

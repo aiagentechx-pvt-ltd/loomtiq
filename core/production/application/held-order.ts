@@ -10,6 +10,9 @@ import { changedMeanwhile, ProductionRefusal, requirePort, versionConflict } fro
  */
 export const ORDER_DOCUMENT_TYPE = 'production_order';
 
+/** How inventory names a material request on its documents. A copy for the same reason. */
+export const REQUEST_DOCUMENT_TYPE = 'material_request';
+
 /** Where a refusal points when the request names the order alone. */
 export const ORDER_FIELD = 'orderId';
 
@@ -74,4 +77,12 @@ export function statusOf(order: OrderRow): (typeof productionOrderStatuses)[numb
     throw new Error(`Order ${order.id} has the unknown status ${order.status}.`);
   }
   return status;
+}
+
+/** How the movements of an order name it. */
+export function documentOf({ id, number }: Pick<OrderRow, 'id' | 'number'>) {
+  if (number === null) {
+    throw new Error(`Order ${id} was released without a number.`);
+  }
+  return { type: ORDER_DOCUMENT_TYPE, id, code: number };
 }
