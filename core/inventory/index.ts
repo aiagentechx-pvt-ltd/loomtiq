@@ -143,8 +143,10 @@ export {
   expandCountScope,
   stockCountMaxLines,
   stockCountPackSchema,
+  stockHealthPackSchema,
   type CountScopePlace,
   type StockCountPack,
+  type StockHealthPack,
 } from './domain';
 export {
   cancelMaterialRequestCommand,
@@ -176,6 +178,7 @@ export type {
   RequestIssued,
   ShelfLifeRules,
 } from './application/ports';
+export type { StockHealthRules } from './domain/stock-age';
 export type { InventoryReadPorts, InventoryReader } from './application/read-deps';
 export { readLedger } from './application/read-ledger';
 export {

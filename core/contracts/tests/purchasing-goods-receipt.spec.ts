@@ -528,3 +528,9 @@ describe('note on a goods receipt', () => {
     );
   });
 });
+
+describe('package issues on a goods receipt', () => {
+  it('#1745 TC4 reads an older receipt without flags', () => {
+    expect(goodsReceiptDetailSchema.parse(detail).packageIssues).toEqual([]);
+  });
+});

@@ -112,6 +112,7 @@ function receiptOf(unloading: Unloading, unitsReceived = 74, cartons = 0): Goods
     waitingCharge: null,
     photoFileIds: [],
     note: null,
+    packageIssues: [],
     lines: [
       {
         lineId: '0190a3c4-0000-7000-8000-0000000b0007',

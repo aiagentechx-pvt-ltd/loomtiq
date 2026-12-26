@@ -25,6 +25,7 @@ function renderHome(api: SupplierPortalApi, scheme: 'light' | 'dark' = 'light') 
         branchName="Main Branch"
         branchNames={{ [supplierPortalSampleIds.branch]: 'Branch Alpha' }}
         onNewPackingList={onNewPackingList}
+        onOpenOrder={vi.fn()}
         onOpenGatePass={onOpenGatePass}
       />
     </UiKitProvider>,
