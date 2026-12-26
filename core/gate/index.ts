@@ -2,6 +2,7 @@ export { GateModule, type GateModuleOptions } from './api';
 export { findGateArrivals, type GateArrival } from './application/arrivals';
 export { recordGateInCommand, type GateCommandOptions } from './application/gate-in';
 export { recordGateOutCommand } from './application/gate-out';
+export { findNewestGateStops, type NewestGateStop } from './application/gate-stops-of-receipts';
 export { holdVehicleCommand } from './application/hold-vehicle';
 export type { ExpectedReceiptRecord, GatePorts, VehicleArrival } from './application/ports';
 export { turnHeldVehicleAwayCommand } from './application/turn-held-vehicle-away';
