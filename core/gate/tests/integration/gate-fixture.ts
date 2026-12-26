@@ -13,6 +13,8 @@ import {
 import { withScopedTransaction, type VerifiedAuthContext } from '@loomtiq/tenancy';
 import type { WriteCaller } from '@loomtiq/write';
 import { permissions, type ExpectedReceiptRecord, type GateCommandOptions } from '../../index';
+import { insertDockDoor } from '../../infra/dock-door-repository';
+import { insertGateStop, type NewGateStop } from '../../infra/gate-stop-repository';
 import { insertGateVisit } from '../../infra/gate-visit-repository';
 import { gateVisit, gateVisitExpectedReceipt } from '../../infra/schema';
 
@@ -136,6 +138,52 @@ export function insertVisitIn(
 
 export function storeVisit(user: SeededUser, visit: StoredVisit): Promise<string> {
   return asUser(database, user, (tx) => insertVisitIn(tx, user, visit));
+}
+
+export interface StoredStop {
+  branchId: string;
+  stoppedAt: Date;
+  expectedReceiptIds?: readonly string[];
+  photoFileIds?: readonly string[];
+  status?: NewGateStop['status'];
+}
+
+/** A stop the way a hold would store it, at a branch and an instant the test chooses. */
+export function insertStopIn(tx: AppDatabase, user: SeededUser, stop: StoredStop): Promise<string> {
+  return insertGateStop(tx, {
+    branchId: stop.branchId,
+    vehicleRef: VEHICLE_REF,
+    driverName: 'Ravi',
+    status: stop.status ?? 'held',
+    reasonCode: 'papers_missing',
+    note: null,
+    expectedReceiptIds: stop.expectedReceiptIds ?? [],
+    photoFileIds: stop.photoFileIds ?? [],
+    stoppedBy: { id: user.id, name: user.email },
+    stamp: { tenantId: user.tenantId, actorId: user.id, at: stop.stoppedAt, version: 1 },
+  });
+}
+
+export function storeStop(user: SeededUser, stop: StoredStop): Promise<string> {
+  return asUser(database, user, (tx) => insertStopIn(tx, user, stop));
+}
+
+/** An active dock door named after its code, at a branch the test chooses. */
+export function insertDoorIn(
+  tx: AppDatabase,
+  user: SeededUser,
+  door: { branchId: string; code: string },
+): Promise<string> {
+  return insertDockDoor(tx, {
+    branchId: door.branchId,
+    values: { code: door.code, name: door.code, status: 'active' },
+    stamp: { tenantId: user.tenantId, actorId: user.id, at: new Date(), version: 1 },
+  });
+}
+
+export function storeDoor(code: string, branchId: string = home().branch.id): Promise<string> {
+  const { user } = home();
+  return asUser(database, user, (tx) => insertDoorIn(tx, user, { branchId, code }));
 }
 
 /** The vehicle leaves: the visit gets a gate-out and its receipts are no longer on site. */
