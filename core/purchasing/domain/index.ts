@@ -1,7 +1,7 @@
 export { moduleName, postgresSchema } from './name';
 export { acceptedQuantity, type DiscrepancyLine } from './accepted-quantity';
 export { differenceNeedsDiscrepancy } from './line-difference';
-export { foldLineProgress, type LineProgress, type LineProgressEvent } from './line-progress';
+export { foldLineProgress, type LineProgressEvent } from './line-progress';
 export { needsInspectionHold } from './inspection-hold';
 export { checkTolerance, receiptTolerance, type ToleranceCheck } from './receipt-tolerance';
 export {
