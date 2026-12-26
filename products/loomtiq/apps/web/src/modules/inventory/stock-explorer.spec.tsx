@@ -171,7 +171,7 @@ describe('stock explorer', () => {
       .map((movement) => movement.textContent ?? '');
     expect(movements).toHaveLength(3);
     expect(movements[0]).toContain('Reversal');
-    expect(movements[2]).toContain('receipt');
+    expect(movements[2]).toContain('Received');
   });
 
   it('INV-T09 TC7 shows the error state when stock cannot be loaded', async () => {
@@ -565,7 +565,7 @@ describe('stock explorer', () => {
       const movements = await within(history).findAllByRole('listitem');
       expect(movements).toHaveLength(3);
       expect(movements[0]?.textContent).toContain(' · Reversal');
-      expect(movements[2]?.textContent).toContain('receipt');
+      expect(movements[2]?.textContent).toContain('Received');
       expect(movements[2]?.textContent).toContain(' → ');
     });
 
@@ -583,6 +583,18 @@ describe('stock explorer', () => {
       expect(read).toHaveBeenCalledTimes(2);
     });
 
+    it('#1957 TC1 names each movement in words', async () => {
+      renderExplorer(new MemoryInventoryReadApi());
+      openHandlingUnitLine(await stockTable(), 'HU-8');
+
+      const history = await screen.findByRole('region', { name: 'History' });
+      const movements = await within(history).findAllByRole('listitem');
+
+      for (const movement of movements) {
+        expect(movement.textContent).toMatch(/^[A-Z][a-z ]+ · /);
+      }
+    });
+
     it('INV-S4 TC3 the card shows four turned-off actions, each with its reason', async () => {
       renderExplorer(new MemoryInventoryReadApi());
       fireEvent.click(firstItemButton(await stockTable()));
@@ -590,8 +602,8 @@ describe('stock explorer', () => {
       const card = await screen.findByRole('region', { name: 'HU-0' });
       const reasons = {
         Move: 'Move is off: it needs access to transfer stock',
-        'Put on hold': 'Holding stock from here is not built yet',
-        Adjust: 'Adjusting stock from here is not built yet',
+        'Put on hold': 'Put on hold is off: it needs access to change the status of stock',
+        Adjust: 'Adjust is off: it waits for approvals',
         'Reprint label': 'Stock labels are not built yet',
       };
       for (const [name, reason] of Object.entries(reasons)) {

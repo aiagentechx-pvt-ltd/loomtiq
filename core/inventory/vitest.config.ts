@@ -26,6 +26,7 @@ export default defineConfig({
       'ui/state-shares.spec.ts',
       'ui/use-raise-material-request.spec.ts',
       'ui/use-movement.spec.ts',
+      'ui/use-movement-type-words.spec.ts',
     ],
     exclude: ['tests/integration/**', 'dist/**', 'node_modules/**'],
   },

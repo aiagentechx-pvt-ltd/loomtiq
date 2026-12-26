@@ -66,9 +66,11 @@ const unanswered = () => Promise.reject(new Error('The story sends nothing.'));
 /** Move is pressed on a handling unit: it goes whole, so the dialog asks only for the place. */
 export const MoveOpened: Story = {
   args: {
-    move: {
-      commands: { transfer: unanswered },
-      unitCommands: { transferUnits: unanswered },
+    changes: {
+      commands: { transfer: unanswered, changeStatus: unanswered },
+      unitCommands: { transferUnits: unanswered, changeUnitStatus: unanswered },
+      canMove: true,
+      canChangeStatus: true,
       findPlaces: () =>
         Promise.resolve({
           rows: [{ value: 'bin-7', label: 'WH1/B/07' }],
@@ -80,5 +82,15 @@ export const MoveOpened: Story = {
     await LineOpened.play?.(context);
     const canvas = within(context.canvasElement);
     await userEvent.click(await canvas.findByRole('button', { name: 'Move' }));
+  },
+};
+
+/** Put on hold is pressed on a handling unit: it is held whole, for a reason of the edition's pack. */
+export const HoldOpened: Story = {
+  args: MoveOpened.args,
+  play: async (context) => {
+    await LineOpened.play?.(context);
+    const canvas = within(context.canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Put on hold' }));
   },
 };

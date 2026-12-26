@@ -3,14 +3,15 @@ import { ErrorState, LoadingState, SectionCard, useLoaded } from '@loomtiq/ui/fo
 import { useMessages } from '@loomtiq/ui/shell';
 import type { InventoryReadApi } from './inventory-read-api';
 import { lineTitle } from './line-title';
-import type { MoveAction } from './move-action';
 import { StateChip, type StateLabels } from './state-chip';
 import type { StockLabelPrintAction } from './stock-label-print-job';
 import { StockLineDetail } from './stock-detail';
-import type { StockToMove } from './use-move-stock';
+import type { ChosenStock } from './stock-change-commands';
+import type { StockLineActionSetup } from './stock-line-offers';
+import type { ReasonWords } from './use-hold-reasons';
 
 /** The line with its handling unit; null when either is not found, such as after a move by someone else. */
-async function readStock(api: InventoryReadApi, stockKeyId: string): Promise<StockToMove | null> {
+async function readStock(api: InventoryReadApi, stockKeyId: string): Promise<ChosenStock | null> {
   const line = await api.stockLine(stockKeyId);
   if (line === null) return null;
   if (line.handlingUnit === null) return { line, unit: null };
@@ -22,11 +23,12 @@ interface ChosenLineProps {
   api: InventoryReadApi;
   stockKeyId: string;
   labels: StateLabels;
-  move: MoveAction | undefined;
+  setup: StockLineActionSetup | undefined;
+  reasonWords: ReasonWords;
   printAction: StockLabelPrintAction | undefined;
 }
 
-function ChosenLine({ api, stockKeyId, labels, move, printAction }: ChosenLineProps) {
+function ChosenLine({ api, stockKeyId, labels, setup, reasonWords, printAction }: ChosenLineProps) {
   const t = useMessages();
   const [attempt, setAttempt] = useState(0);
   // A new attempt makes a new loader, so Retry reads the line again.
@@ -59,7 +61,13 @@ function ChosenLine({ api, stockKeyId, labels, move, printAction }: ChosenLinePr
       title={lineTitle(line)}
       headerEnd={<StateChip stateKey={line.stateKey} labels={labels} />}
     >
-      <StockLineDetail api={api} stock={stock.value} move={move} printAction={printAction} />
+      <StockLineDetail
+        api={api}
+        stock={stock.value}
+        setup={setup}
+        reasonWords={reasonWords}
+        printAction={printAction}
+      />
     </SectionCard>
   );
 }
@@ -69,7 +77,8 @@ export interface StockLinePanelProps {
   /** The line to explain; null shows a hint and reads nothing. */
   stockKeyId: string | null;
   labels: StateLabels;
-  move?: MoveAction;
+  setup?: StockLineActionSetup;
+  reasonWords: ReasonWords;
   printAction?: StockLabelPrintAction;
 }
 
@@ -78,7 +87,8 @@ export function StockLinePanel({
   api,
   stockKeyId,
   labels,
-  move,
+  setup,
+  reasonWords,
   printAction,
 }: StockLinePanelProps) {
   const t = useMessages();
@@ -95,7 +105,8 @@ export function StockLinePanel({
       api={api}
       stockKeyId={stockKeyId}
       labels={labels}
-      move={move}
+      setup={setup}
+      reasonWords={reasonWords}
       printAction={printAction}
     />
   );
