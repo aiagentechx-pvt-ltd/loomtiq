@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { supplierPortalErrors } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import { parseDecimal, plainString } from '@loomtiq/decimal';
 import {
@@ -7,7 +8,7 @@ import {
   type VerifiedAuthContext,
 } from '@loomtiq/tenancy';
 import { fieldsFromIssues, WriteError, WriteErrorCode, writeErrorMessage } from '@loomtiq/write';
-import { invalid } from './errors';
+import { invalid, refuseWith } from './errors';
 import type { NamedRecord, PurchasingPorts } from './ports';
 
 /** Who is reading: reads see the branches of the caller's scope. */
@@ -31,6 +32,18 @@ export function readInScope<T>(
   run: (tx: AppDatabase) => Promise<T>,
 ): Promise<T> {
   return withScopedTransaction(caller.db, caller.auth, caller.resolver, run);
+}
+
+/** The supplier the caller acts for; our own staff are refused with `not_a_supplier_user`. */
+export function supplierOf(caller: PurchasingReadCaller): string {
+  if (!caller.partyId) {
+    return refuseWith(
+      supplierPortalErrors.notASupplierUser,
+      'partyId',
+      `user ${caller.auth.userId} has no supplier`,
+    );
+  }
+  return caller.partyId;
 }
 
 /** A query that does not fit its schema is  with the fields, never a server error. */

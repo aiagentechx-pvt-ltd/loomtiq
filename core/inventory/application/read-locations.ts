@@ -55,11 +55,14 @@ export async function readLocations(
   });
 }
 
-/** Locations by id in one query (purchasing's and labelling's location ports), each with its branch. */
+/**
+ * Locations by id in one query, for the location ports of other modules. An inactive one comes back
+ * too and says so, because older documents name it.
+ */
 export async function readLocationsByIds(
   tx: AppDatabase,
   ids: readonly string[],
-): Promise<(LocationRow & { branchId: string })[]> {
+): Promise<(LocationRow & { branchId: string; active: boolean })[]> {
   const rows = await queryLocationsByIds(tx, ids);
-  return rows.map((row) => ({ ...toRow(row), branchId: row.branchId }));
+  return rows.map((row) => ({ ...toRow(row), branchId: row.branchId, active: row.active }));
 }

@@ -5,7 +5,12 @@ import { createLocalJWKSet } from 'jose';
 import { Client } from 'pg';
 import { PermissionCatalogue, createAccessTokenVerifier, permissionKey } from '@loomtiq/auth';
 import { uuidv7 } from '@loomtiq/db';
-import { ItemChangeListeners, createItem, permissions as masterDataPermissions } from '@loomtiq/master-data';
+import {
+  ItemChangeListeners,
+  createItem,
+  permissions as masterDataPermissions,
+} from '@loomtiq/master-data';
+import { applyEntitlement } from '@loomtiq/entitlements';
 import { orgScopeResolver } from '@loomtiq/org';
 import {
   createUnitOfMeasure,
@@ -20,12 +25,13 @@ import {
   type TestIssuer,
 } from '@loomtiq/testing';
 import type { IdentityDirectory } from '@loomtiq/access';
-import { BRANCH_HEADER } from '@loomtiq/contracts';
+import { BRANCH_HEADER, holdReasonListSchema } from '@loomtiq/contracts';
 import type { ScopeResolver } from '@loomtiq/tenancy';
 import { applyItemChange } from '@loomtiq/inventory';
 import { AppModule } from '../app.module';
 import { applyApiVersionPrefix } from '../api-prefix';
 import type { AppEnv } from '../env';
+import { PRODUCT_KEY } from '../plan-resources';
 import { buildModulePorts } from '../modules/ports';
 
 const database = useTestDatabase();
@@ -142,6 +148,23 @@ describe('HOST-1 registered inventory, purchasing and quality modules', () => {
     };
   }
 
+  async function planWith(features: string[]): Promise<void> {
+    await applyEntitlement(database.app, {
+      tenantId: home().id,
+      operator: { id: uuidv7(), label: 'platform ops' },
+      plan: {
+        product: PRODUCT_KEY,
+        planCode: 'test',
+        features,
+        limits: {},
+        validFrom: '2020-01-01',
+        validTo: null,
+        state: 'active',
+      },
+      today: '2026-12-25',
+    });
+  }
+
   async function fetchJson(request: {
     verb: string;
     route: string;
@@ -221,9 +244,7 @@ describe('HOST-1 registered inventory, purchasing and quality modules', () => {
       branchId: user.branchId,
     });
     expect(labels.status).toBe(200);
-    const states = (
-      labels.body['data'] as { states: { key: string; label: string }[] }
-    ).states;
+    const states = (labels.body['data'] as { states: { key: string; label: string }[] }).states;
     expect(states.some((state) => state.label === 'QC pending')).toBe(true);
 
     const locations = await fetchJson({
@@ -233,6 +254,24 @@ describe('HOST-1 registered inventory, purchasing and quality modules', () => {
       branchId: user.branchId,
     });
     expect(locations.status).toBe(200);
+  });
+
+  it('#1763 TC1 serves the hold reasons of the edition, in English', async () => {
+    const user = await makeUser('INV-HOLD', ['inventory.stock.view']);
+
+    const reply = await fetchJson({
+      verb: 'GET',
+      route: '/v1/inventory/hold-reasons',
+      token: await user.token(),
+      branchId: user.branchId,
+    });
+
+    expect(reply.status).toBe(200);
+    expect(holdReasonListSchema.parse(reply.body['data']).reasons).toContainEqual({
+      code: 'damage_suspected',
+      messageKey: 'pack.apparel.holdReason.damage_suspected',
+      label: 'Damage suspected',
+    });
   });
 
   it('HOST-1 TC5 item create copies into inventory and rolls both back on listener failure', async () => {
@@ -272,10 +311,9 @@ describe('HOST-1 registered inventory, purchasing and quality modules', () => {
         baseDecimals: 0,
       },
     );
-    const copies = await sql<{ id: string }>(
-      'select id from inventory.item_copy where id = $1',
-      [created.data.id],
-    );
+    const copies = await sql<{ id: string }>('select id from inventory.item_copy where id = $1', [
+      created.data.id,
+    ]);
     expect(copies).toHaveLength(1);
 
     const failing = new ItemChangeListeners();
@@ -312,5 +350,30 @@ describe('HOST-1 registered inventory, purchasing and quality modules', () => {
     );
     expect(items).toHaveLength(0);
     expect(rolled).toHaveLength(0);
+  });
+
+  it('#1516 TC3 serves the recipes when the plan includes production', async () => {
+    await planWith(['core', 'food-ops', 'production']);
+    const user = await makeUser('PRD-HOST', ['production.recipe.view']);
+    const recipes = await fetchJson({
+      verb: 'GET',
+      route: '/v1/production/recipes',
+      token: await user.token(),
+      branchId: user.branchId,
+    });
+    expect(recipes.status).toBe(200);
+    expect(recipes.body['data']).toMatchObject({ rows: [] });
+  });
+
+  it('#1516 TC4 refuses a production route and leaves production out of the menu when the plan lacks it', async () => {
+    await planWith(['core', 'food-ops']);
+    const user = await makeUser('PRD-HOST', ['production.recipe.view', 'inventory.stock.view']);
+    const request = { verb: 'GET', token: await user.token(), branchId: user.branchId };
+    const refused = await fetchJson({ ...request, route: '/v1/production/recipes' });
+    expect(refused).toMatchObject({ status: 403, body: { code: 'ENT-003', module: 'production' } });
+
+    const menu = await fetchJson({ ...request, route: '/auth/menu' });
+    const modules = (menu.body['menus'] as { module: string }[]).map(({ module }) => module);
+    expect(modules).toEqual(['inventory']);
   });
 });

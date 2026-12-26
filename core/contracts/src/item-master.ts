@@ -78,7 +78,7 @@ const attributeDecimal = signedQuantitySchema.shape.value;
 const attributeUnit = quantitySchema.shape.unit;
 
 /** Trimmed, and without the NUL character a database text cannot hold. */
-const trimmedText = (max: number, tooLongMessage: string) =>
+export const trimmedText = (max: number, tooLongMessage: string) =>
   z
     .string()
     .trim()

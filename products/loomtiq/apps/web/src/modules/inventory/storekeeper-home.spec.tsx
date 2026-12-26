@@ -1,8 +1,16 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import axe from 'axe-core';
-import type { StockCountPage, StockLine, StockStateLabel } from '@loomtiq/contracts';
+import type {
+  AllocationBoardRow,
+  PutAwayQueueRow,
+  ScanReference,
+  StockCountPage,
+  StockLine,
+  StockStateLabel,
+} from '@loomtiq/contracts';
 import {
   MemoryInventoryReadApi,
+  MemoryMaterialRequestApi,
   MemoryStockCountApi,
   StorekeeperHome,
   type InventoryReadApi,
@@ -16,15 +24,23 @@ function renderHome(
   {
     personName,
     onOpenStock,
+    onOpenScanned,
     colorScheme = 'light',
     work = {},
   }: {
     personName?: string;
     onOpenStock?: () => void;
+    onOpenScanned?: StorekeeperHomeProps['onOpenScanned'];
     colorScheme?: UiKitProviderProps['colorScheme'];
     work?: Pick<
       StorekeeperHomeProps,
-      'onOpenPutAway' | 'requests' | 'onOpenAllocation' | 'counts' | 'onOpenCounts'
+      | 'onOpenPutAway'
+      | 'requests'
+      | 'onStartPick'
+      | 'onOpenCount'
+      | 'onOpenAllocation'
+      | 'counts'
+      | 'onOpenCounts'
     >;
   } = {},
 ) {
@@ -34,6 +50,7 @@ function renderHome(
         api={api}
         onOpenState={onOpenState}
         onOpenStock={onOpenStock}
+        onOpenScanned={onOpenScanned}
         personName={personName}
         {...work}
       />
@@ -200,7 +217,7 @@ describe('storekeeper home', () => {
       expect(screen.getByRole('heading', { level: 1, name: 'Storekeeper home' })).toBeVisible();
     });
 
-    it('INV-H1 TC2 turns the scan box off and names its reason', async () => {
+    it('INV-H1 TC2 turns the scan box off and names its reason when the app cannot open a scan', async () => {
       renderHome(await stockOf([]));
 
       const scan = await screen.findByRole('textbox', { name: 'Scan a code' });
@@ -209,23 +226,14 @@ describe('storekeeper home', () => {
       expect(scan).toHaveAccessibleDescription('Looking up by scan is not built yet');
     });
 
-    it('INV-H1 TC3 shows the Next up slot card with its reason and the Watch out card', async () => {
+    it('INV-H1 TC3 shows the Next up card and the Watch out card', async () => {
       renderHome(new MemoryInventoryReadApi());
 
-      const nextUp = await screen.findByRole('region', { name: 'Next up' });
-      const taskType = within(nextUp).getByRole('combobox', { name: 'Task type' });
-
-      expect(taskType).toBeDisabled();
-      expect(taskType).toHaveAccessibleDescription('Task lists are not set up yet');
-      expect(within(nextUp).getByText('All')).toBeInTheDocument();
-      expect(within(nextUp).getByText('No task list yet')).toBeVisible();
-      const watchOutRegion = screen.getByRole('region', { name: 'Watch out' });
-      expect(
-        within(watchOutRegion).getByText('Capacity warnings are not set up yet'),
-      ).toBeVisible();
+      expect(await screen.findByRole('region', { name: 'Next up' })).toBeVisible();
+      expect(screen.getByRole('region', { name: 'Watch out' })).toBeVisible();
     });
 
-    it('INV-H1 TC3 keeps the slot cards when the summary cannot be read', async () => {
+    it('INV-H1 TC3 keeps the Next up card when the summary cannot be read', async () => {
       const api = new MemoryInventoryReadApi();
       api.stockSummary = () => Promise.reject(new Error('The summary service is down.'));
       renderHome(api);
@@ -251,6 +259,138 @@ describe('storekeeper home', () => {
     );
   });
 
+  describe('scan box', () => {
+    const itemId = '0199b2a0-7c31-7abc-8def-550000000001';
+    const item = { id: itemId, code: 'ITEM-1', name: 'Steel wire' };
+    const lot: ScanReference = {
+      kind: 'lot',
+      lotId: '0199b2a0-7c31-7abc-8def-550000000002',
+      item,
+      code: 'A-1',
+      originLotCode: null,
+    };
+    const unit: ScanReference = {
+      kind: 'handling_unit',
+      handlingUnitId: '0199b2a0-7c31-7abc-8def-550000000003',
+      code: 'A-1',
+      typeKey: 'pallet',
+    };
+    const variant: ScanReference = {
+      kind: 'variant',
+      item,
+      variantId: '0199b2a0-7c31-7abc-8def-550000000004',
+      gtin: '04012345678901',
+    };
+    const place: ScanReference = {
+      kind: 'location',
+      locationId: '0199b2a0-7c31-7abc-8def-550000000005',
+      path: 'MAIN/A-01',
+    };
+
+    /** A home whose scan answers with the given references, and the box ready to take a code. */
+    function renderScan(references: ScanReference[]) {
+      const api = new MemoryInventoryReadApi();
+      api.scan = (scanned) => Promise.resolve({ scanned, gs1Elements: null, references });
+      const onOpenScanned = vi.fn();
+      renderHome(api, undefined, { onOpenScanned });
+      return { api, onOpenScanned };
+    }
+
+    function scanCode(code: string) {
+      const box = screen.getByRole('textbox', { name: 'Scan a code' });
+      fireEvent.change(box, { target: { value: code } });
+      fireEvent.keyDown(box, { key: 'Enter' });
+      return box;
+    }
+
+    it.each([
+      ['unit', unit],
+      ['lot', lot],
+      ['item', variant],
+      ['place', place],
+    ])('#1767 TC1 opens what was scanned: a %s', async (_name, reference) => {
+      const { onOpenScanned } = renderScan([reference]);
+
+      scanCode('A-1');
+
+      await waitFor(() => expect(onOpenScanned).toHaveBeenCalledExactlyOnceWith(reference));
+    });
+
+    it('#1767 TC1 opens only the last of two codes scanned in a row', async () => {
+      const { api, onOpenScanned } = renderScan([]);
+      const answers = new Map<string, (references: ScanReference[]) => void>();
+      api.scan = (scanned) =>
+        new Promise((resolve) => {
+          answers.set(scanned, (references) => resolve({ scanned, gs1Elements: null, references }));
+        });
+
+      scanCode('FIRST');
+      scanCode('LAST');
+      answers.get('LAST')?.([unit]);
+      await waitFor(() => expect(onOpenScanned).toHaveBeenCalledExactlyOnceWith(unit));
+      answers.get('FIRST')?.([lot]);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(onOpenScanned).toHaveBeenCalledOnce();
+    });
+
+    it('#1767 TC2 lets the person choose when a code matches more than one thing', async () => {
+      const { onOpenScanned } = renderScan([lot, unit]);
+
+      scanCode('A-1');
+
+      expect(await screen.findByText('A-1 matches more than one thing. Choose one.')).toBeVisible();
+      expect(onOpenScanned).not.toHaveBeenCalled();
+      expect(screen.getByRole('button', { name: 'Lot A-1 · ITEM-1' })).toBeVisible();
+      fireEvent.click(screen.getByRole('button', { name: 'Unit A-1' }));
+      expect(onOpenScanned).toHaveBeenCalledExactlyOnceWith(unit);
+      expect(screen.queryByRole('button', { name: 'Unit A-1' })).toBeNull();
+    });
+
+    it('#1767 TC3 says when a code is unknown and keeps the focus in the box', async () => {
+      const { onOpenScanned } = renderScan([]);
+
+      const box = scanCode('NOPE');
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Nothing matches NOPE.');
+      expect(box).toHaveFocus();
+      expect(box).toBeEnabled();
+      expect(onOpenScanned).not.toHaveBeenCalled();
+    });
+
+    it('#1767 TC3 finds an item by its label only, not by a typed item code', async () => {
+      const onOpenScanned = vi.fn();
+      renderHome(new MemoryInventoryReadApi(), undefined, { onOpenScanned });
+
+      const box = scanCode('ITEM-100');
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Nothing matches ITEM-100.');
+      expect(box).toHaveAccessibleDescription(
+        "A unit or lot code, an item's GS1 label or a place's full path.",
+      );
+    });
+
+    it('#1767 TC3 says when a label cannot be read', async () => {
+      const { api } = renderScan([]);
+      api.scan = () => Promise.resolve(null);
+
+      scanCode('(01)12');
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'The code (01)12 cannot be read. Scan or type it again.',
+      );
+    });
+
+    it('#1767 TC3 says which code could not be looked up', async () => {
+      const { api } = renderScan([]);
+      api.scan = () => Promise.reject(new Error('The scan service is down.'));
+      scanCode('A-1');
+      expect(
+        await screen.findByText('The code A-1 could not be looked up. Scan it again.'),
+      ).toBeVisible();
+    });
+  });
+
   describe('work tiles', () => {
     const board = {
       businessDate: '2026-12-20',
@@ -259,7 +399,10 @@ describe('storekeeper home', () => {
       coveredAfterInspection: 1,
       short: 3,
     };
-    const requests = { boardSummary: () => Promise.resolve(board) };
+    const requests = {
+      boardSummary: () => Promise.resolve(board),
+      board: () => Promise.resolve({ rows: [], nextPageToken: null }),
+    };
 
     function putAwayApi() {
       const api = new MemoryInventoryReadApi();
@@ -416,7 +559,8 @@ describe('storekeeper home', () => {
           .filter(
             (button) =>
               !stateCard().contains(button) &&
-              !screen.getByRole('region', { name: 'Watch out' }).contains(button),
+              !screen.getByRole('region', { name: 'Watch out' }).contains(button) &&
+              !screen.getByRole('region', { name: 'Next up' }).contains(button),
           )
           .map((button) => button.textContent ?? '');
         const results = await axe.run(container, { resultTypes: ['violations'] });
@@ -426,6 +570,286 @@ describe('storekeeper home', () => {
         expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
       },
     );
+  });
+
+  describe('next up', () => {
+    const nothingWaiting = { released: 0, to_inspection: 0, qc_hold: 0 };
+
+    function nextUp() {
+      return screen.getByRole('region', { name: 'Next up' });
+    }
+
+    /** The first cells of each row: when it is due, the kind of work and what it is for. */
+    async function rowsShown() {
+      const table = await within(nextUp()).findByRole('table', { name: 'Work in order' });
+      return within(table)
+        .getAllByRole('row')
+        .slice(1)
+        .map((row) =>
+          within(row)
+            .getAllByRole('cell')
+            .slice(0, 3)
+            .map((cell) => cell.textContent),
+        );
+    }
+
+    async function requestLine(change: Partial<AllocationBoardRow>): Promise<AllocationBoardRow> {
+      const { rows } = await new MemoryMaterialRequestApi().board({ window: 'all', pageSize: 1 });
+      const [template] = rows;
+      if (!template) {
+        throw new Error('The sample has no open request line.');
+      }
+      return {
+        ...template,
+        forDocument: null,
+        allocated: { value: '0', unit: template.need.unit },
+        ...change,
+      };
+    }
+
+    function requestsWith(rows: AllocationBoardRow[]) {
+      const board = vi.fn(() => Promise.resolve({ rows, nextPageToken: null }));
+      const { boardSummary } = MemoryMaterialRequestApi.prototype;
+      return { board, boardSummary: boardSummary.bind(new MemoryMaterialRequestApi()) };
+    }
+
+    function waitingRow(code: string, lastMovementAt: string): PutAwayQueueRow {
+      return {
+        kind: 'handling_unit',
+        rowKey: `handling_unit:${code}`,
+        bucket: 'released',
+        location: { id: '0199b2a0-7c31-7abc-8def-440000000001', code: 'RCV-1', path: 'RCV/RCV-1' },
+        contents: [
+          {
+            item: {
+              id: '0199b2a0-7c31-7abc-8def-440000000002',
+              code: 'ITEM-1',
+              name: 'Steel wire',
+            },
+            lot: null,
+            quantity: { value: '5', unit: 'KGM' },
+          },
+        ],
+        contentsMore: 0,
+        lastMovementAt,
+        handlingUnit: { id: '0199b2a0-7c31-7abc-8def-440000000003', code, typeKey: 'pallet' },
+        unitCount: 1,
+      };
+    }
+
+    /** A queue whose pages hold the given rows, one array per page. */
+    function queueOf(...pages: PutAwayQueueRow[][]) {
+      const api = new MemoryInventoryReadApi();
+      api.putAwayQueue = vi.fn(({ pageToken }: { pageToken?: string }) => {
+        const page = Number(pageToken ?? 0);
+        return Promise.resolve({
+          rows: pages[page] ?? [],
+          nextPageToken: page + 1 < pages.length ? String(page + 1) : null,
+          counts: { ...nothingWaiting, released: pages.flat().length },
+        });
+      });
+      return api;
+    }
+
+    async function countNumbered(number: string) {
+      const { rows } = await new MemoryStockCountApi().counts({ state: 'counting', pageSize: 1 });
+      return {
+        counts: ({ state }: { state?: string }) =>
+          Promise.resolve({
+            rows: state === 'counting' ? rows.map((row) => ({ ...row, number })) : [],
+            nextPageToken: null,
+          }),
+      };
+    }
+
+    const requestId = '0199b2a0-7c31-7abc-8def-440000000010';
+
+    async function renderAllKinds(options: Parameters<typeof renderHome>[2] = {}) {
+      const requests = requestsWith([
+        await requestLine({
+          materialRequestId: '0199b2a0-7c31-7abc-8def-440000000011',
+          number: 'MR-LATER',
+          neededBy: '2026-12-24',
+        }),
+        await requestLine({
+          materialRequestId: requestId,
+          number: 'MR-TODAY',
+          neededBy: '2026-12-20',
+          allocated: { value: '1', unit: 'MTR' },
+        }),
+        await requestLine({
+          materialRequestId: requestId,
+          number: 'MR-TODAY',
+          neededBy: '2026-12-22',
+        }),
+        await requestLine({
+          materialRequestId: requestId,
+          number: 'MR-TODAY',
+          neededBy: '2026-12-19',
+          need: { value: '0', unit: 'MTR' },
+        }),
+      ]);
+      const api = queueOf(
+        [waitingRow('PAL-NEW', '2026-12-20T06:00:00.000Z')],
+        [waitingRow('PAL-OLD', '2026-12-19T06:00:00.000Z')],
+      );
+      const onStartPick = vi.fn();
+      const onOpenPutAway = vi.fn();
+      const onOpenCount = vi.fn();
+      const view = renderHome(api, undefined, {
+        ...options,
+        work: {
+          requests,
+          counts: await countNumbered('SC-1'),
+          onStartPick,
+          onOpenPutAway,
+          onOpenCount,
+          ...options.work,
+        },
+      });
+      return { ...view, onStartPick, onOpenPutAway, onOpenCount };
+    }
+
+    it('#1769 TC1 orders the work: open requests by date, then put-away by age, then counts', async () => {
+      await renderAllKinds();
+
+      expect(await rowsShown()).toEqual([
+        ['20 Dec 2026', 'Issue', 'MR-TODAY'],
+        ['24 Dec 2026', 'Issue', 'MR-LATER'],
+        [expect.stringMatching(/^Since .*19 Dec/), 'Put-away', 'PAL-OLD'],
+        [expect.stringMatching(/^Since .*20 Dec/), 'Put-away', 'PAL-NEW'],
+        [expect.stringMatching(/^Since /), 'Count', 'SC-1'],
+      ]);
+      expect(within(nextUp()).getByText('Lines: 2')).toBeVisible();
+    });
+
+    it('#1769 TC1 shows the ten next and says how many more wait', async () => {
+      const rows = Array.from({ length: 12 }, (_, index) =>
+        waitingRow(`PAL-${index}`, '2026-12-19T06:00:00.000Z'),
+      );
+      renderHome(queueOf(rows));
+
+      expect(await rowsShown()).toHaveLength(10);
+      expect(within(nextUp()).getByText('More waiting: 2')).toBeVisible();
+    });
+
+    it('#1769 TC1 marks the number of further rows when more counts wait on a next page', async () => {
+      const { rows } = await new MemoryStockCountApi().counts({ state: 'counting', pageSize: 1 });
+      const elevenCounts = Array.from({ length: 11 }, (_, index) =>
+        rows.map((row) => ({
+          ...row,
+          stockCountId: `0199b2a0-7c31-7abc-8def-45${String(index).padStart(10, '0')}`,
+        })),
+      ).flat();
+      const elevenUnits = Array.from({ length: 11 }, (_, index) =>
+        waitingRow(`PAL-${index}`, '2026-12-19T06:00:00.000Z'),
+      );
+      renderHome(queueOf(elevenUnits), undefined, {
+        work: {
+          counts: { counts: () => Promise.resolve({ rows: elevenCounts, nextPageToken: 'next' }) },
+        },
+      });
+
+      expect(await within(nextUp()).findByText('More waiting: 12+')).toBeVisible();
+      fireEvent.click(within(nextUp()).getByRole('tab', { name: 'Put-away' }));
+      expect(within(nextUp()).getByText('More waiting: 1')).toBeVisible();
+    });
+
+    it('#1769 TC2 starts a pick only on a request that stock is held for', async () => {
+      const { onStartPick } = await renderAllKinds();
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Start pick MR-TODAY' }));
+
+      expect(onStartPick).toHaveBeenCalledExactlyOnceWith(requestId);
+      expect(screen.queryByRole('button', { name: 'Start pick MR-LATER' })).toBeNull();
+    });
+
+    it('#1769 TC2 opens put-away and a count from their rows', async () => {
+      const { onOpenPutAway, onOpenCount } = await renderAllKinds();
+      const { rows: sampleCounts } = await new MemoryStockCountApi().counts({
+        state: 'counting',
+        pageSize: 1,
+      });
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Open put-away of PAL-OLD' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Open SC-1' }));
+
+      expect(onOpenPutAway).toHaveBeenCalledOnce();
+      expect(onOpenCount).toHaveBeenCalledExactlyOnceWith(sampleCounts[0]?.stockCountId);
+    });
+
+    it('#1769 TC3 filters by kind', async () => {
+      await renderAllKinds();
+      await rowsShown();
+
+      fireEvent.click(within(nextUp()).getByRole('tab', { name: 'Put-away' }));
+
+      expect((await rowsShown()).map(([, , subject]) => subject)).toEqual(['PAL-OLD', 'PAL-NEW']);
+    });
+
+    it('#1769 TC3 says so when no work of the chosen kind waits', async () => {
+      renderHome(queueOf([waitingRow('PAL-1', '2026-12-19T06:00:00.000Z')]), undefined, {
+        work: { requests: requestsWith([]) },
+      });
+      await rowsShown();
+
+      fireEvent.click(within(nextUp()).getByRole('tab', { name: 'Issue' }));
+
+      expect(within(nextUp()).getByText('No work of this kind is waiting')).toBeVisible();
+    });
+
+    it('#1769 TC4 shows what it could read and says what is missing', async () => {
+      const requests = requestsWith([]);
+      requests.board.mockRejectedValue(new Error('The board service is down.'));
+      await renderAllKinds({ work: { requests } });
+
+      expect((await rowsShown()).map(([, , subject]) => subject)).toEqual([
+        'PAL-OLD',
+        'PAL-NEW',
+        'SC-1',
+      ]);
+      expect(
+        within(nextUp()).getByText('The material requests could not be loaded.'),
+      ).toBeVisible();
+    });
+
+    it('#1769 TC4 names the access it needs, and claims no empty list without it', async () => {
+      renderHome(queueOf([]));
+
+      expect(
+        await within(nextUp()).findByText(
+          'Issue work is left out: it needs access to material requests.',
+        ),
+      ).toBeVisible();
+      expect(
+        within(nextUp()).getByText('Counts are left out: they need access to stock counts.'),
+      ).toBeVisible();
+      expect(within(nextUp()).queryByText('No work is waiting')).toBeNull();
+    });
+
+    it('#1769 TC5 says that nobody is assigned', async () => {
+      await renderAllKinds();
+      await rowsShown();
+
+      expect(
+        within(nextUp()).getByRole('columnheader', { name: 'Assigned' }),
+      ).toHaveAccessibleDescription(/^Nobody is assigned: .* nothing can be started here\.$/);
+      const later = within(nextUp()).getByRole('row', { name: /MR-LATER/ });
+      expect(within(later).getAllByRole('cell').at(-1)).toHaveTextContent('—');
+      expect(
+        within(nextUp()).getByRole('columnheader', { name: 'Action' }),
+      ).toHaveAccessibleDescription(/^Nobody is assigned: .* nothing can be started here\.$/);
+    });
+
+    it.each(['light', 'dark'] as const)('#1769 has no axe violations in %s', async (scheme) => {
+      const { container } = await renderAllKinds({ colorScheme: scheme });
+      await rowsShown();
+      await screen.findByRole('button', { name: /Quality pending/ });
+
+      const results = await axe.run(container, { resultTypes: ['violations'] });
+
+      expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+    });
   });
 
   describe('watch out', () => {
@@ -519,8 +943,8 @@ describe('storekeeper home', () => {
     it('INV-H4 TC3 does not claim all is well when counts cannot be read for lack of access', async () => {
       renderHome(putAwayWith(0));
 
-      await within(watchOut()).findByText('Capacity warnings are not set up yet');
       await screen.findByText('Needs access to stock counts');
+      await screen.findByRole('button', { name: /Quality pending/ });
       expect(within(watchOut()).queryByText('Nothing needs a look right now.')).toBeNull();
     });
 
@@ -534,18 +958,91 @@ describe('storekeeper home', () => {
       ).toBeVisible();
     });
 
-    it('INV-H4 TC4 always notes that capacity warnings are not set up', async () => {
-      renderHome(putAwayWith(1));
+    /** A home whose places fill up: each code with its units of ten, and how many there are in all. */
+    async function renderFillingUp(places: [string, number][], placeCount = places.length) {
+      const api = putAwayWith(1);
+      api.nearlyFullPlaces = () =>
+        Promise.resolve({
+          nearlyFullPercent: 80,
+          placeCount,
+          places: places.map(([code, used], index) => ({
+            id: `0199b2a0-7c31-7abc-8def-33${String(index).padStart(10, '0')}`,
+            code,
+            path: `MAIN/${code}`,
+            used,
+            capacityUnits: 10,
+          })),
+        });
+      return renderHome(api, undefined, { work: { counts: await reviewOf([]) } });
+    }
 
-      await within(watchOut()).findByText(/on quality hold/);
+    it('#1774 TC1 names the full places with their units and capacity', async () => {
+      await renderFillingUp([
+        ['A-01', 10],
+        ['B-02', 9],
+      ]);
 
-      expect(within(watchOut()).getByText('Capacity warnings are not set up yet')).toBeVisible();
+      expect(
+        await within(watchOut()).findByText('Nearly full: A-01 (10 of 10), B-02 (9 of 10)'),
+      ).toBeVisible();
+    });
+
+    it('#1774 TC1 names three places and says how many more fill up', async () => {
+      await renderFillingUp(
+        [
+          ['A-01', 10],
+          ['B-02', 9],
+          ['C-03', 8],
+          ['D-04', 8],
+        ],
+        14,
+      );
+
+      expect(
+        await within(watchOut()).findByText(
+          'Nearly full: A-01 (10 of 10), B-02 (9 of 10), C-03 (8 of 10), +11',
+        ),
+      ).toBeVisible();
+    });
+
+    it('#1774 TC2 stays quiet without a limit', async () => {
+      renderHome(putAwayWith(0), undefined, { work: { counts: await reviewOf([]) } });
+
+      expect(await within(watchOut()).findByText('Nothing needs a look right now.')).toBeVisible();
+      expect(within(watchOut()).queryByText(/Nearly full/)).toBeNull();
+    });
+
+    it('#1774 TC3 keeps the other alerts when the places cannot be read', async () => {
+      const api = putAwayWith(2);
+      api.nearlyFullPlaces = () => Promise.reject(new Error('The place service is down.'));
+      renderHome(api, undefined, { work: { counts: await reviewOf([]) } });
+
+      expect(
+        await within(watchOut()).findByText('Some alerts could not be checked.'),
+      ).toBeVisible();
+      expect(
+        within(watchOut()).getByText('2 received pallets or lines are on quality hold'),
+      ).toBeVisible();
     });
 
     it.each(['light', 'dark'] as const)(
       'INV-H4 TC5 reads the put-away queue once and has no axe violations in %s',
       async (scheme) => {
         const api = putAwayWith(2);
+        api.nearlyFullPlaces = () =>
+          Promise.resolve({
+            nearlyFullPercent: 80,
+            placeCount: 1,
+            places: [
+              {
+                id: '0199b2a0-7c31-7abc-8def-330000000001',
+                code: 'A-01',
+                path: 'MAIN/A-01',
+                used: 9,
+                capacityUnits: 10,
+              },
+            ],
+          });
         const { container } = renderHome(api, undefined, {
           colorScheme: scheme,
           work: {
@@ -555,6 +1052,7 @@ describe('storekeeper home', () => {
           },
         });
         await within(watchOut()).findByText('Waiting for review: C-1');
+        await within(watchOut()).findByText('Nearly full: A-01 (9 of 10)');
         await screen.findByRole('button', { name: /Quality pending/ });
 
         const results = await axe.run(container, { resultTypes: ['violations'] });
