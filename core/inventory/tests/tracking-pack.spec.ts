@@ -244,6 +244,7 @@ describe('tracking pack topics', () => {
       'handling-unit-types',
       'place-zones',
       'stock-count',
+      'stock-health',
       'stock-states',
     ]);
   });
