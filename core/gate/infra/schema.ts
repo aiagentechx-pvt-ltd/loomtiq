@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import {
   boolean,
   check,
+  date,
   foreignKey,
   index,
   type PgColumn,
@@ -13,10 +14,12 @@ import {
 } from 'drizzle-orm/pg-core';
 import {
   dockDoorStatuses,
+  dockSlotStatuses,
   gateCheckKeys,
   gateStopStatuses,
   inventoryReadLimits,
   type DockDoorStatus,
+  type DockSlotStatus,
   type GateStopStatus,
 } from '@loomtiq/contracts';
 import { moduleSchema, standardColumns, uuidV7PrimaryKey } from '@loomtiq/db';
@@ -43,6 +46,12 @@ export const DOCK_DOOR_CODE_INDEX = 'gate_dock_door_code_uidx';
 
 /** Named so giving a door can tell this violation: another vehicle is on it. */
 export const DOOR_ONE_VEHICLE_INDEX = 'gate_visit_door_one_vehicle_uidx';
+
+/** Named so a booking can tell this violation: the expected receipt already has an open slot. */
+export const OPEN_SLOT_FOR_RECEIPT_INDEX = 'gate_dock_slot_receipt_open_uidx';
+
+const PLAIN_TIME_PATTERN = '^([01][0-9]|2[0-3]):[0-5][0-9]$';
+const isPlainTime = (column: PgColumn) => sql`${column} ~ ${sql.raw(`'${PLAIN_TIME_PATTERN}'`)}`;
 
 const listOf = (codes: readonly string[]) => sql.raw(codes.map((code) => `'${code}'`).join(', '));
 
@@ -357,6 +366,90 @@ export const gateVisitDoor = gate.table(
       name: 'gate_visit_door_door_fk',
       columns: [table.tenantId, table.branchId, table.dockDoorId],
       foreignColumns: [gateDockDoor.tenantId, gateDockDoor.branchId, gateDockDoor.id],
+    }).onDelete('restrict'),
+  ],
+);
+
+/**
+ * A booked slot: the plan for the delivery one vehicle brings, a door and a window. The date and the
+ * two times are the branch's own, and no instant is derived from them (rule 4). It changes in place
+ * while it is booked. No constraint refuses an overlap: every command that writes a slot holds the
+ * door's lock and checks it.
+ */
+export const gateDockSlot = gate.table(
+  'gate_dock_slot',
+  {
+    id: uuidV7PrimaryKey(),
+    ...standardColumns(),
+    ...branchScopeColumns(),
+    dockDoorId: uuid('dock_door_id').notNull(),
+    slotDate: date('slot_date', { mode: 'string' }).notNull(),
+    startTime: text('start_time').notNull(),
+    endTime: text('end_time').notNull(),
+    status: text('status').$type<DockSlotStatus>().notNull(),
+    /** Names kept as text so the screen shows them without a lookup. */
+    bookedById: uuid('booked_by_id').notNull(),
+    bookedByName: text('booked_by_name').notNull(),
+    /** The visit that brought the slot's delivery. Set once, with the status `arrived`. */
+    arrivedVisitId: uuid('arrived_visit_id'),
+  },
+  (table) => [
+    unique('gate_dock_slot_tenant_branch_id_uk').on(table.tenantId, table.branchId, table.id),
+    index('gate_dock_slot_schedule_idx').on(
+      table.tenantId,
+      table.branchId,
+      table.slotDate,
+      table.dockDoorId,
+    ),
+    check('gate_dock_slot_status_chk', sql`${table.status} in (${listOf(dockSlotStatuses)})`),
+    check('gate_dock_slot_start_chk', isPlainTime(table.startTime)),
+    check('gate_dock_slot_end_chk', isPlainTime(table.endTime)),
+    check('gate_dock_slot_window_chk', sql`${table.endTime} > ${table.startTime}`),
+    check(
+      'gate_dock_slot_arrived_chk',
+      sql`(${table.status} = 'arrived') = (${table.arrivedVisitId} is not null)`,
+    ),
+    foreignKey({
+      name: 'gate_dock_slot_door_fk',
+      columns: [table.tenantId, table.branchId, table.dockDoorId],
+      foreignColumns: [gateDockDoor.tenantId, gateDockDoor.branchId, gateDockDoor.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'gate_dock_slot_visit_fk',
+      columns: [table.tenantId, table.branchId, table.arrivedVisitId],
+      foreignColumns: [gateVisit.tenantId, gateVisit.branchId, gateVisit.id],
+    }).onDelete('restrict'),
+  ],
+);
+
+/**
+ * An expected receipt a slot is booked for. `open` is true while the slot is booked for it, and the
+ * partial unique index lets one expected receipt have only one open slot.
+ */
+export const gateDockSlotExpectedReceipt = gate.table(
+  'gate_dock_slot_expected_receipt',
+  {
+    id: uuidV7PrimaryKey(),
+    ...standardColumns(),
+    ...branchScopeColumns(),
+    gateDockSlotId: uuid('gate_dock_slot_id').notNull(),
+    /** Owner: purchasing.expected_receipt.id (ADR-0016). Checked through the host's port, not a foreign key. */
+    expectedReceiptId: uuid('expected_receipt_id').notNull(),
+    open: boolean('open').notNull().default(true),
+  },
+  (table) => [
+    unique('gate_dock_slot_expected_receipt_uk').on(
+      table.tenantId,
+      table.gateDockSlotId,
+      table.expectedReceiptId,
+    ),
+    uniqueIndex(OPEN_SLOT_FOR_RECEIPT_INDEX)
+      .on(table.tenantId, table.expectedReceiptId)
+      .where(sql`${table.open}`),
+    foreignKey({
+      name: 'gate_dock_slot_expected_receipt_slot_fk',
+      columns: [table.tenantId, table.branchId, table.gateDockSlotId],
+      foreignColumns: [gateDockSlot.tenantId, gateDockSlot.branchId, gateDockSlot.id],
     }).onDelete('restrict'),
   ],
 );

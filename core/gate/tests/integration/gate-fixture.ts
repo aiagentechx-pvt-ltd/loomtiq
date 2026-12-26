@@ -14,6 +14,7 @@ import { withScopedTransaction, type VerifiedAuthContext } from '@loomtiq/tenanc
 import type { WriteCaller } from '@loomtiq/write';
 import { permissions, type ExpectedReceiptRecord, type GateCommandOptions } from '../../index';
 import { insertDockDoor } from '../../infra/dock-door-repository';
+import { insertDockSlot } from '../../infra/dock-slot-repository';
 import { insertGateStop, type NewGateStop } from '../../infra/gate-stop-repository';
 import { insertGateVisit } from '../../infra/gate-visit-repository';
 import { gateVisit, gateVisitExpectedReceipt } from '../../infra/schema';
@@ -184,6 +185,31 @@ export function insertDoorIn(
 export function storeDoor(code: string, branchId: string = home().branch.id): Promise<string> {
   const { user } = home();
   return asUser(database, user, (tx) => insertDoorIn(tx, user, { branchId, code }));
+}
+
+export interface StoredSlot {
+  branchId: string;
+  dockDoorId: string;
+  expectedReceiptIds: readonly string[];
+  slotDate?: string;
+  startTime?: string;
+  endTime?: string;
+}
+
+/** A booked slot the way a booking would store it: 09:00 to 10:00 on the test's day unless it says so. */
+export function insertSlotIn(tx: AppDatabase, user: SeededUser, slot: StoredSlot): Promise<string> {
+  return insertDockSlot(tx, {
+    branchId: slot.branchId,
+    window: {
+      dockDoorId: slot.dockDoorId,
+      slotDate: slot.slotDate ?? '2026-12-07',
+      startTime: slot.startTime ?? '09:00',
+      endTime: slot.endTime ?? '10:00',
+    },
+    expectedReceiptIds: slot.expectedReceiptIds,
+    bookedBy: { id: user.id, name: user.email },
+    stamp: { tenantId: user.tenantId, actorId: user.id, at: new Date(), version: 1 },
+  });
 }
 
 /** The vehicle leaves: the visit gets a gate-out and its receipts are no longer on site. */
