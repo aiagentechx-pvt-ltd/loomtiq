@@ -1,9 +1,11 @@
 import { permissionKey } from '@loomtiq/auth';
 import type { ItemData, ItemVariantData, MaterialRequest } from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
+import { addDecimal } from '@loomtiq/decimal';
 import {
   applyItemChange,
   cancelMaterialRequestCommand,
+  closeMaterialRequestCommand,
   createLocationCommand,
   describeHandlingUnits,
   describeLots,
@@ -26,6 +28,7 @@ import {
   readMaterialRequestInTransaction,
   readMaterialRequests,
   readOpenHoldsOfRequest,
+  readStockAwaitingInspection,
   returnFromProductionCommand,
   returnHandlingUnitsFromProductionCommand,
   transferCommand,
@@ -257,6 +260,17 @@ async function lookupStock(tx: AppDatabase, stockKeyIds: readonly string[]) {
   );
 }
 
+const stockAwaitingInspection: Required<ProductionPorts>['stockAwaitingInspection'] = async (
+  tx,
+  asked,
+) => {
+  const found = await readStockAwaitingInspection(tx, asked);
+  return found.map(({ onHand, baseUnitId, ...stock }) => ({
+    ...stock,
+    onHand: { value: addDecimal(onHand, '0'), unit: codesByUnitId.get(baseUnitId) ?? '' },
+  }));
+};
+
 async function lookupHandlingUnits(tx: AppDatabase, unitIds: readonly string[]) {
   const units = await describeHandlingUnits(tx, unitIds);
   return new Map(
@@ -326,6 +340,7 @@ export async function wiredToInventory({ hasOrderSeries = true } = {}): Promise<
       lookupStock,
       itemsToInspect: readItemsToInspect,
       uninspectedStockOfLots: async () => [],
+      stockAwaitingInspection,
       createInspectionRequest: async () => {
         throw new Error('this fixture has no quality module');
       },
@@ -372,6 +387,8 @@ export async function wiredToInventory({ hasOrderSeries = true } = {}): Promise<
       holdMaterialRequest: holdRequestWithLines,
       cancelMaterialRequest: ({ executeNested, branchId, command }) =>
         executeNested(cancelMaterialRequestCommand({ branchId, ownDocumentType }), command),
+      closeMaterialRequest: ({ executeNested, branchId, command }) =>
+        executeNested(closeMaterialRequestCommand({ branchId }), command),
     },
   };
 }

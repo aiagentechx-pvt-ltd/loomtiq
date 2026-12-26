@@ -7,19 +7,18 @@ import {
 } from '@loomtiq/inventory';
 import { deriveCommandId, WriteError, WriteErrorCode } from '@loomtiq/write';
 import type { ProductionPorts } from '../../index';
-import { floor, kilograms, storedDispensings, storedLines } from './floor-command-fixture';
-import { inventoryPorts, inventoryReader, TODAY } from './inventory-fixture';
-import { planner, publish, saveDraft, storedEvents, storedOrders } from './order-command-fixture';
-import { decide, inspectionRequests, REQUEST_KEY, wiredToQuality } from './quality-fixture';
 import {
-  byPercentage,
-  byQuantity,
-  colleague,
-  items,
-  orders,
-  refusalOf,
-  requestBy,
-} from './recipe-command-fixture';
+  floor,
+  kilograms,
+  reportBody,
+  storedDispensings,
+  storedLines,
+} from './floor-command-fixture';
+import { inventoryPorts, inventoryReader, TODAY } from './inventory-fixture';
+import { storedEvents, storedOrders } from './order-command-fixture';
+import { pieces, releasePackedOrder } from './packed-order-fixture';
+import { decide, inspectionRequests, REQUEST_KEY, wiredToQuality } from './quality-fixture';
+import { colleague, items, refusalOf, requestBy } from './recipe-command-fixture';
 import { database } from './recipe-fixture';
 import { expectLotDate, putDown, stockAt, trackByLot } from './stock-fixture';
 
@@ -30,42 +29,12 @@ const PACKER_KEYS = [
   REQUEST_KEY,
 ];
 const YESTERDAY = '2027-01-09';
-const tolerance = { underPercent: '1', overPercent: '1' };
 
 let wired: Awaited<ReturnType<typeof wiredToQuality>>;
 let orderId: string;
 
-const pieces = (value: string) => ({ value, unit: 'H87' });
-
-/** Half a kilogram of the bulk and one label for a piece. */
-const packedRecipe = (bulkLine: object = {}) => ({
-  recipe: { kind: 'new', outputItemId: items.packed.id },
-  ...byQuantity,
-  baseBatch: pieces('1'),
-  lines: [
-    { itemId: items.made.id, quantity: kilograms('0.5'), tolerance, ...bulkLine },
-    { itemId: items.label.id, quantity: pieces('1'), tolerance },
-  ],
-  outputs: [{ role: 'main', itemId: items.packed.id, expected: { kind: 'share', percent: '100' } }],
-});
-
-/** Releases an order of 1,000 kg that is packed in 800 pieces. */
-async function releasePackedOrder(bulkLine: object = {}): Promise<void> {
-  await publish(packedRecipe(bulkLine));
-  const { recipeVersionId } = await publish(byPercentage);
-  const packedOutputs = [{ itemId: items.packed.id, quantity: pieces('800') }];
-  const draft = await saveDraft(wired, { recipeVersionId, packedOutputs });
-  const { data: released } = await orders(wired.ports).release(planner(), draft);
-  orderId = released.orderId;
-}
-
-const reportOf = (lines: readonly object[], change: object = {}) => ({
-  commandId: uuidv7(),
-  businessDate: TODAY,
-  orderId,
-  lines,
-  ...change,
-});
+const reportOf = (lines: readonly object[], change: object = {}) =>
+  reportBody(orderId, lines, change);
 
 const report = (body: object, ports: ProductionPorts = wired.ports) =>
   floor(ports).reportOutput(requestBy(colleague(), PACKER_KEYS), body);
@@ -137,7 +106,7 @@ beforeEach(async () => {
 describe('packing the output of an order', () => {
   beforeEach(async () => {
     await setUp();
-    await releasePackedOrder();
+    orderId = await releasePackedOrder(wired);
   });
 
   it('#1512 TC1 fills pieces from the bulk, into a lot with its code and its manufacture date', async () => {
@@ -471,7 +440,7 @@ describe('packing an item that is not tracked by lot', () => {
   it('#1512 brings its pieces in without a lot', async () => {
     wired = await wiredToQuality([]);
     await trackByLot(items.made.id);
-    await releasePackedOrder();
+    orderId = await releasePackedOrder(wired);
     await report(reportOf([packed(await makeBulk())]));
     expect(await contentOf(wired.storeId)).toEqual(['MADE LOT_A 99.5', 'PACKED - 800']);
   });
@@ -479,7 +448,7 @@ describe('packing an item that is not tracked by lot', () => {
   it('#1512 refuses its pieces when they must be inspected, because they have no lot', async () => {
     wired = await wiredToQuality([items.packed.id]);
     await trackByLot(items.made.id);
-    await releasePackedOrder();
+    orderId = await releasePackedOrder(wired);
     const body = reportOf([packed(await makeBulk())]);
     expect(await refusalOf(report(body))).toMatchObject({
       code: 'WRITE-001',
@@ -492,7 +461,7 @@ describe('packing an item that is not tracked by lot', () => {
 describe('packing bulk that links its units by a value of the lot', () => {
   it('#1512 TC4 compares by the value of the lot, and gives no figure for a lot without one', async () => {
     await setUp();
-    await releasePackedOrder({
+    orderId = await releasePackedOrder(wired, {
       quantity: { value: '0.4', unit: 'LTR' },
       linkAttributeKey: 'density',
       linkRule: 'multiply',
@@ -527,7 +496,7 @@ describe('packing bulk that links its units by a value of the lot', () => {
 describe('packing bulk that must be inspected', () => {
   it('#1512 TC2 refuses it while it is held, and packs it from the quality place once released', async () => {
     await setUp([items.made.id]);
-    await releasePackedOrder();
+    orderId = await releasePackedOrder(wired);
     const held = await makeBulk({ toLocationId: wired.qualityId });
     expect(await refusalOf(report(reportOf([packed(held)])))).toMatchObject({
       code: 'order_stock_held',
@@ -544,7 +513,7 @@ describe('packing bulk that must be inspected', () => {
 
   it('#1512 TC2 moves a drum whole and leaves the rest in it at the production place', async () => {
     await setUp([], { inDrums: true });
-    await releasePackedOrder();
+    orderId = await releasePackedOrder(wired);
     const stockKeyId = await makeBulk({
       handlingUnit: { code: 'DRUM-1', typeKey: 'type_drum' },
     });
@@ -561,7 +530,7 @@ describe('packing bulk that must be inspected', () => {
 
   it('#1512 shows at the bulk a drum that cannot be locked', async () => {
     await setUp([], { inDrums: true });
-    await releasePackedOrder();
+    orderId = await releasePackedOrder(wired);
     const stockKeyId = await makeBulk({
       handlingUnit: { code: 'DRUM-1', typeKey: 'type_drum' },
     });
@@ -575,7 +544,7 @@ describe('packing bulk that must be inspected', () => {
 
   it('#1512 holds pieces that must be inspected themselves, in one request for their lot', async () => {
     await setUp([items.packed.id]);
-    await releasePackedOrder();
+    orderId = await releasePackedOrder(wired);
     const stockKeyId = await makeBulk();
     const inStore = reportOf([packed(stockKeyId)]);
     expect(await refusalOf(report(inStore))).toMatchObject({

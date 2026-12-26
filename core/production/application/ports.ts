@@ -1,6 +1,8 @@
 import type {
   CancelMaterialRequestCommand,
   CancelMaterialRequestResult,
+  CloseMaterialRequestCommand,
+  CloseMaterialRequestResult,
   CreateInspectionRequestInput,
   InspectionRequestResult,
   IssueAgainstRequestCommand,
@@ -198,7 +200,7 @@ export interface ProductionPorts {
     itemIds: readonly string[],
   ) => Promise<ReadonlyMap<string, boolean>>;
   readonly lookupHandlingUnits?: LookupByIds<HandlingUnitRecord>;
-  /** Every movement that names the document, reversals too. Refuses a document with too many lines to read at once. */
+  /** Every movement that names the document, reversals too. */
   readonly readDocumentMovements?: (
     tx: AppDatabase,
     document: { readonly type: string; readonly id: string },
@@ -222,6 +224,10 @@ export interface ProductionPorts {
   readonly cancelMaterialRequest?: (
     call: CrossModuleCall<CancelMaterialRequestCommand>,
   ) => Promise<CancelMaterialRequestResult>;
+  /** Closes the request as done and frees the stock it still holds. */
+  readonly closeMaterialRequest?: (
+    call: CrossModuleCall<CloseMaterialRequestCommand>,
+  ) => Promise<CloseMaterialRequestResult>;
   /** What the request holds now, a hold that is used up left out. Read in the caller's transaction, once its stock is locked. */
   readonly readRequestHolds?: (
     tx: AppDatabase,
@@ -276,6 +282,14 @@ export interface ProductionPorts {
    * moved since its request opened is still in that request.
    */
   readonly uninspectedStockOfLots?: (
+    tx: AppDatabase,
+    asked: { readonly branchId: string; readonly lots: readonly LotOfOutput[] },
+  ) => Promise<readonly UninspectedStock[]>;
+  /**
+   * What is held of these lots with the reason `awaiting_qc`, in an open request or not. An order is
+   * not complete while its own lots have any: `uninspectedStockOfLots` leaves out what is in a request.
+   */
+  readonly stockAwaitingInspection?: (
     tx: AppDatabase,
     asked: { readonly branchId: string; readonly lots: readonly LotOfOutput[] },
   ) => Promise<readonly UninspectedStock[]>;
