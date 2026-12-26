@@ -528,7 +528,7 @@ describe('a scan while an earlier send is not settled', () => {
   it('APP-FA10 with a pallet in hand and the branch date failing to read again a package scan is refused', async () => {
     const calls = recordingServer({
       posts: [recorded],
-      context: [() => reply(workingContext), networkFailure],
+      context: [() => reply(workingContext), () => reply(workingContext), networkFailure],
     });
     await renderWithPallet();
     await scanCode('R-0001');

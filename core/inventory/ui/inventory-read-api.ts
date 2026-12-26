@@ -1,4 +1,5 @@
 import type {
+  HandlingUnitView,
   LedgerPage,
   LedgerQuery,
   MovementListQuery,
@@ -28,6 +29,8 @@ export interface InventoryReadApi {
   stock(query: StockQuery): Promise<StockPage>;
   /** Resolves to null when no line has this key. */
   stockLine(stockKeyId: string): Promise<StockLine | null>;
+  /** The unit, what it holds and what sits in it. Resolves to null when no unit has this id. */
+  handlingUnit(handlingUnitId: string): Promise<HandlingUnitView | null>;
   /** The item's available stock in the order the default allocation policy takes it, whole handling units as one row. */
   pickOrder(query: PickOrderQuery): Promise<PickOrder>;
   ledger(query: LedgerQuery): Promise<LedgerPage>;

@@ -22,6 +22,7 @@ const LOT_REFUSALS = [
   shelfLifeErrors.receiptLifeTooShort,
   trackingErrors.lotMismatch,
   trackingErrors.expiryRequired,
+  trackingErrors.manufactureDateAfterToday,
   trackingErrors.attributeRequired,
 ] as const;
 
