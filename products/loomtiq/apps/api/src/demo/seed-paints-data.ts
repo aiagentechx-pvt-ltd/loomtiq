@@ -42,6 +42,7 @@ export const paintsLocations = [
 
 export const paintsPlaceRules = [
   { locationCode: 'STO-GEN', zoneKey: 'general', capacityUnits: 40 },
+  // The paints pack has no zone for flammable goods yet.
   { locationCode: 'STO-FLM', zoneKey: 'general', capacityUnits: 10 },
   { locationCode: 'FG-01', zoneKey: 'general', capacityUnits: 60 },
   { locationCode: 'QUA-01', zoneKey: 'quarantine', capacityUnits: 10 },
@@ -143,6 +144,7 @@ export const paintsOpeningMaterials = {
   locationCode: 'STO-GEN',
   lines: [
     { itemCode: 'RM-EMULSION', value: '1000', lotCode: 'EMU-LOT-1' },
+    // One batch needs 220 kg, so its dispensing takes from two lots.
     { itemCode: 'RM-TITANIUM', value: '200', lotCode: 'TIO-LOT-1' },
     { itemCode: 'RM-TITANIUM', value: '400', lotCode: 'TIO-LOT-2' },
     { itemCode: 'RM-CALCIUM', value: '400', lotCode: 'CAL-LOT-1' },

@@ -8,6 +8,7 @@ import { commandCaller, orgDeps, type SeedActor } from './seed-context';
 import { NUMBER_SERIES } from './seed-data';
 import { seedNumberSeries } from './seed-documents';
 import { seedPlaceRules, seedUnitsAndItems } from './seed-masters';
+import { postOpeningStock } from './seed-issue';
 import {
   paintsBranch,
   paintsCompany,
@@ -20,7 +21,7 @@ import { seedPaintsRecipes } from './seed-paints-recipes';
 import { paintsRoles } from './seed-paints-roles';
 import {
   createPackSizes,
-  openPaintsCans,
+  canLines,
   openPaintsMaterials,
   trackPaintsItems,
 } from './seed-paints-stock';
@@ -115,7 +116,7 @@ export async function seedPaints(input: SeedDemoInput): Promise<SeedPaintsResult
   const businessDate = plainDateIn(paintsBranch.timeZone, (input.now ?? (() => new Date()))());
   const seeded = { ...place, ...masters, today: businessDate };
   await openPaintsMaterials(seeded);
-  await openPaintsCans(seeded, masters.variantIds);
+  await postOpeningStock(seeded, canLines(seeded));
   await seedPaintsRecipes(seeded, masters.variantIds);
   return { ...plant, ...masters, businessDate };
 }

@@ -1,14 +1,13 @@
 import { uuidv7 } from '@loomtiq/db';
-import { openingBalanceCommand, setTrackingDimensionsCommand } from '@loomtiq/inventory';
+import { setTrackingDimensionsCommand } from '@loomtiq/inventory';
 import { createItemVariant } from '@loomtiq/master-data';
 import { addDaysToBusinessDate } from '@loomtiq/periods';
 import { executeCommand, type WriteCaller } from '@loomtiq/write';
 import type { ModulePorts } from '../modules/ports';
 import { masterDeps, type SeedActor } from './seed-context';
-import { idOf, quantityOf } from './seed-issue';
+import { idOf, openingLines, postOpeningStock, quantityOf, type OpeningLines } from './seed-issue';
 import {
   FINISHED_ITEM,
-  PIECE,
   paintsItems,
   paintsLotMaterials,
   paintsOpeningCans,
@@ -66,51 +65,29 @@ export async function createPackSizes({
   return variantIds;
 }
 
-async function openStock(input: PaintsSeedInput, lines: readonly object[]): Promise<void> {
-  const { caller, branchId, ports, today } = input;
-  await executeCommand(caller, openingBalanceCommand({ branchId, ports: ports.inventory }), {
-    commandId: uuidv7(),
-    businessDate: today,
-    lines: [...lines],
-  });
-}
-
 /** Puts the raw materials and packages in their stores. */
 export async function openPaintsMaterials(input: PaintsSeedInput): Promise<void> {
-  for (const { locationCode, lines } of [paintsOpeningMaterials, paintsOpeningSolvent]) {
-    const toLocationId = idOf(input.locationIds, locationCode, 'location');
-    await openStock(
-      input,
-      lines.map((line) => ({
-        itemId: idOf(input.itemIds, line.itemCode, 'item'),
-        variantId: null,
-        quantity: quantityOf(line.itemCode, line.value, paintsItems),
-        toLocationId,
-        status: 'available',
-        ...('lotCode' in line ? { lot: { code: line.lotCode } } : {}),
-      })),
-    );
+  for (const opening of [paintsOpeningMaterials, paintsOpeningSolvent]) {
+    await postOpeningStock(input, openingLines(input, opening, paintsItems));
   }
 }
 
-/** Puts cans of older batches in the finished goods store, each lot with the day it was made. */
-export async function openPaintsCans(
-  input: PaintsSeedInput,
-  variantIds: Readonly<Record<string, string>>,
-): Promise<void> {
+/** The opening lines of the older cans, each lot with the day it was made. */
+export function canLines({
+  itemIds,
+  locationIds,
+  variantIds,
+  today,
+}: Pick<PaintsSeedInput, 'itemIds' | 'locationIds' | 'today'> & {
+  readonly variantIds: Readonly<Record<string, string>>;
+}): OpeningLines {
   const { locationCode, variantCode, lots } = paintsOpeningCans;
-  await openStock(
-    input,
-    lots.map(({ lotCode, value, madeDaysAgo }) => ({
-      itemId: idOf(input.itemIds, FINISHED_ITEM, 'item'),
-      variantId: idOf(variantIds, variantCode, 'variant'),
-      quantity: { value, unit: PIECE },
-      toLocationId: idOf(input.locationIds, locationCode, 'location'),
-      status: 'available',
-      lot: {
-        code: lotCode,
-        manufactureDate: addDaysToBusinessDate(input.today, -madeDaysAgo),
-      },
-    })),
-  );
+  return lots.map(({ lotCode, value, madeDaysAgo }) => ({
+    itemId: idOf(itemIds, FINISHED_ITEM, 'item'),
+    variantId: idOf(variantIds, variantCode, 'variant'),
+    quantity: quantityOf(FINISHED_ITEM, value, paintsItems),
+    toLocationId: idOf(locationIds, locationCode, 'location'),
+    status: 'available',
+    lot: { code: lotCode, manufactureDate: addDaysToBusinessDate(today, -madeDaysAgo) },
+  }));
 }

@@ -101,7 +101,7 @@ export interface SeedDemoResult {
 /** Builds the write context from the signed-in demo user's real grants and seeds the demo. */
 export async function seedDemo(input: SeedDemoInput): Promise<SeedDemoResult> {
   const edition = requireSeedEdition(input.edition ?? DEFAULT_EDITION);
-  const actor = await openSeedActor(input);
+  const actor = await openSeedActor(input, NEEDED_SEED_KEYS);
   const ports = input.ports ?? buildModulePorts({ ...actor, edition });
   const sites = input.sites ?? demoSiteLedger;
 
@@ -223,7 +223,7 @@ export async function resolveSeedActor(input: {
 /** Who the seed writes as. It stops when a needed right is missing or the tenant has items. */
 export async function openSeedActor(
   input: SeedDemoInput,
-  neededKeys: readonly string[] = NEEDED_SEED_KEYS,
+  neededKeys: readonly string[],
 ): Promise<SeedActor> {
   const catalogue = input.catalogue ?? freshCatalogue();
   const resolver = input.resolver ?? orgScopeResolver(input.db);

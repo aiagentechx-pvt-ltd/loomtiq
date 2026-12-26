@@ -27,7 +27,7 @@ export const NEEDED_SEED_KEYS = [
 /** Throws naming every missing key when the grant set is short of the seed's needs. */
 export function assertNeededGrants(
   granted: ReadonlySet<string>,
-  neededKeys: readonly string[] = NEEDED_SEED_KEYS,
+  neededKeys: readonly string[],
 ): void {
   const missing = neededKeys.filter((key) => !granted.has(key));
   if (missing.length === 0) {

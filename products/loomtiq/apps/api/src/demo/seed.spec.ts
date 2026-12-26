@@ -144,7 +144,9 @@ describe('HOST-2 demo seed contracts and grants', () => {
   it('HOST-2 TC3: a grant set missing one needed key is refused by name and writes nothing', async () => {
     const almost = new Set<string>(NEEDED_SEED_KEYS);
     almost.delete('purchasing.expected-receipt.edit');
-    expect(() => assertNeededGrants(almost)).toThrow(/purchasing\.expected-receipt\.edit/);
+    expect(() => assertNeededGrants(almost, NEEDED_SEED_KEYS)).toThrow(
+      /purchasing\.expected-receipt\.edit/,
+    );
     await expect(
       seedDemo({
         db: unusedDatabase,
@@ -153,7 +155,7 @@ describe('HOST-2 demo seed contracts and grants', () => {
         granted: almost,
       }),
     ).rejects.toThrow(/purchasing\.expected-receipt\.edit/);
-    expect(() => assertNeededGrants(new Set(NEEDED_SEED_KEYS))).not.toThrow();
+    expect(() => assertNeededGrants(new Set(NEEDED_SEED_KEYS), NEEDED_SEED_KEYS)).not.toThrow();
   });
 
   it('DEMO-T02 TC7: a seeding user without the key that saves roles is stopped, naming it', async () => {

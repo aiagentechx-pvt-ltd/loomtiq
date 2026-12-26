@@ -13,15 +13,14 @@ import { join } from 'node:path';
 import { Pool } from 'pg';
 import { DEFAULT_EDITION, PACKS_ROOT } from '../modules/edition';
 import { NEEDED_PAINTS_SEED_KEYS, PAINTS_NUMBER_SERIES, seedPaints } from './seed-paints';
-import { quantityOf } from './seed-issue';
+import { openingLines } from './seed-issue';
 import {
-  FINISHED_ITEM,
   paintsBatchRecipe,
   paintsCompany,
   paintsFilling,
   paintsItems,
+  paintsLocations,
   paintsLotMaterials,
-  paintsOpeningCans,
   paintsOpeningMaterials,
   paintsOpeningSolvent,
   paintsOrganisation,
@@ -31,6 +30,7 @@ import {
 } from './seed-paints-data';
 import { batchRecipeBody, fillingRecipeBody } from './seed-paints-recipes';
 import { paintsRoles, paintsUsers } from './seed-paints-roles';
+import { canLines } from './seed-paints-stock';
 
 const paintsPack = join(PACKS_ROOT, 'industry', 'paints');
 const paintsEdition = { industry: { id: 'paints', root: paintsPack }, countries: [] };
@@ -105,25 +105,13 @@ describe('#1528 the paints demo seed', () => {
   });
 
   it('#1528 TC1 the opening stock passes its contract', () => {
-    const toLocationId = uuidv7();
-    const posted = { toLocationId, status: 'available' };
-    const materials = [...paintsOpeningMaterials.lines, ...paintsOpeningSolvent.lines].map(
-      (line) => ({
-        ...posted,
-        itemId: itemIds[line.itemCode],
-        variantId: null,
-        quantity: quantityOf(line.itemCode, line.value, paintsItems),
-        ...('lotCode' in line ? { lot: { code: line.lotCode } } : {}),
-      }),
-    );
-    const cans = paintsOpeningCans.lots.map(({ lotCode, value }) => ({
-      ...posted,
-      itemId: itemIds[FINISHED_ITEM],
-      variantId: variantIds[paintsOpeningCans.variantCode],
-      quantity: quantityOf(FINISHED_ITEM, value, paintsItems),
-      lot: { code: lotCode, manufactureDate: '2026-10-01' },
-    }));
-    for (const lines of [materials, cans]) {
+    const places = { itemIds, locationIds: idsOf(paintsLocations.map(({ code }) => code)) };
+    const openings = [
+      openingLines(places, paintsOpeningMaterials, paintsItems),
+      openingLines(places, paintsOpeningSolvent, paintsItems),
+      canLines({ ...places, variantIds, today: '2026-12-08' }),
+    ];
+    for (const lines of openings) {
       expect(() =>
         openingBalanceCommandSchema.parse({
           commandId: uuidv7(),
