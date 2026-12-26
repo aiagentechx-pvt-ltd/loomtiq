@@ -13,6 +13,7 @@ export function readPortsOf(deps: { readonly ports: InventoryReadPorts }): Inven
   return {
     unitCodes: deps.ports.unitCodes,
     stockStates: deps.ports.stockStates,
+    ...(deps.ports.stockHealth && { stockHealth: deps.ports.stockHealth }),
     ...(deps.ports.shelfLifeRules && { shelfLifeRules: deps.ports.shelfLifeRules }),
   };
 }

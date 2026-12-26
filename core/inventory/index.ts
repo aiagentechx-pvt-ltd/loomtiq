@@ -36,6 +36,8 @@ export {
   checkTrackingPack,
   classifyStockState,
   handlingUnitTypesPackSchema,
+  holdReasonsPackSchema,
+  type HoldReasonsPack,
   inventoryPackTopics,
   moduleName,
   placeZonesPackSchema,
@@ -95,6 +97,7 @@ export {
   returnHandlingUnitsFromProductionCommand,
   transferHandlingUnitsCommand,
 } from './application/move-handling-units';
+export { changeHandlingUnitStatusCommand } from './application/change-handling-unit-status';
 export { shipHandlingUnitsCommand } from './application/ship-handling-units';
 export {
   nestHandlingUnitCommand,
@@ -144,8 +147,10 @@ export {
   expandCountScope,
   stockCountMaxLines,
   stockCountPackSchema,
+  stockHealthPackSchema,
   type CountScopePlace,
   type StockCountPack,
+  type StockHealthPack,
 } from './domain';
 export {
   cancelMaterialRequestCommand,
@@ -177,6 +182,7 @@ export type {
   RequestIssued,
   ShelfLifeRules,
 } from './application/ports';
+export type { StockHealthRules } from './domain/stock-age';
 export type { InventoryReadPorts, InventoryReader } from './application/read-deps';
 export { readLedger } from './application/read-ledger';
 export {

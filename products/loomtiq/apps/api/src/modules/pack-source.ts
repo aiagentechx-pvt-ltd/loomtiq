@@ -22,7 +22,6 @@ import {
   type LabelTemplateEntry,
   type ReprintReasonEntry,
 } from '@loomtiq/labelling';
-import { extraLineReasonsPackSchema, type ProductionPorts } from '@loomtiq/production';
 import { unitInfo } from '@loomtiq/quantity';
 import {
   qualityPackTopics,
@@ -34,9 +33,11 @@ import {
   type ScoringRegistry,
 } from '@loomtiq/quality';
 import {
+  packageIssueReasonsPackSchema,
   packageWeightPackSchema,
   type PackageType,
   type PackageWeightRules,
+  type WordedReason,
 } from '@loomtiq/purchasing';
 import { z } from 'zod';
 import { attributeLinkProblems } from './attribute-links';
@@ -94,12 +95,12 @@ const ALLOCATION_POLICY_FILE = 'allocation-policy.json';
 const STOCK_COUNT_FILE = 'stock-count.json';
 const PLACE_ZONES_FILE = 'place-zones.json';
 const PACKAGE_WEIGHT_FILE = 'package-weight.json';
+const PACKAGE_ISSUE_REASONS_FILE = 'package-issue-reasons.json';
 
 const LABEL_TEMPLATES_FILE = 'label-templates.json';
 const QUALITY_STANDARDS_FILE = 'standards.json';
 const QUALITY_DEFECTS_FILE = 'defects.json';
 const REPRINT_REASONS_FILE = 'label-reprint-reasons.json';
-const EXTRA_REASONS_FILE = 'production-extra-reasons.json';
 
 function labellingFile(fileName: string) {
   return { folder: 'labelling', fileName };
@@ -193,6 +194,18 @@ export function loadPlaceZones(
   return readPackTopic(packRoot, inventoryFile(PLACE_ZONES_FILE), placeZonesPackSchema);
 }
 
+function wordedReasons(
+  packRoot: string,
+  reasons: readonly { readonly code: string; readonly messageKey: string }[],
+  subject: string,
+): WordedReason[] {
+  const messages = readEnglishMessages(packRoot);
+  return reasons.map((reason) => ({
+    code: reason.code,
+    label: englishText(messages, reason.messageKey, subject),
+  }));
+}
+
 /**
  * Reads the pack's package weight tolerance and reasons, with the reason words in English. A pack
  * without the file has no rules: weighings are then recorded as not checked.
@@ -208,14 +221,25 @@ export function loadPackageWeightRules(
   if (!pack) {
     return undefined;
   }
-  const messages = readEnglishMessages(packRoot);
   return {
     grossWeightTolerance: pack.grossWeightTolerance,
-    reasons: pack.reasons.map((reason) => ({
-      code: reason.code,
-      label: englishText(messages, reason.messageKey, 'package weight reason'),
-    })),
+    reasons: wordedReasons(packRoot, pack.reasons, 'package weight reason'),
   };
+}
+
+/**
+ * Reads the pack's reasons to flag a package while receiving, in English. A pack without the file
+ * has none: a package then cannot be flagged.
+ */
+export function loadPackageIssueReasons(
+  packRoot: string = DEFAULT_EDITION.industry.root,
+): readonly WordedReason[] | undefined {
+  const pack = readPackTopic(
+    packRoot,
+    { folder: 'purchasing', fileName: PACKAGE_ISSUE_REASONS_FILE },
+    packageIssueReasonsPackSchema,
+  );
+  return pack && wordedReasons(packRoot, pack.reasons, 'package issue reason');
 }
 
 /**
@@ -239,14 +263,6 @@ export function loadReprintReasons(
     readPackTopic(packRoot, labellingFile(REPRINT_REASONS_FILE), labelReprintReasonsPackSchema)
       ?.reasons ?? []
   );
-}
-
-/** The pack's reasons for a line beyond a recipe. A pack without the file has none, so every extra line is refused. */
-export function loadExtraLineReasons(
-  packRoot: string = DEFAULT_EDITION.industry.root,
-): ReturnType<Required<ProductionPorts>['extraReasons']> {
-  const file = { folder: 'production', fileName: EXTRA_REASONS_FILE };
-  return readPackTopic(packRoot, file, extraLineReasonsPackSchema)?.reasons ?? [];
 }
 
 /**
