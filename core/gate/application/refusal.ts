@@ -9,6 +9,9 @@ import {
 /** The field a refusal about an expected receipt names. */
 export const EXPECTED_RECEIPT_FIELD = 'expectedReceiptIds';
 
+/** The field a refusal about a visit names. */
+export const GATE_VISIT_FIELD = 'gateVisitId';
+
 /** The field a refusal about a dock door names. */
 export const DOCK_DOOR_FIELD = 'dockDoorId';
 
@@ -26,7 +29,10 @@ type GateRefusalCode =
   | typeof gateStopErrors.gateStopEditRequired
   | typeof dockDoorErrors.dockDoorNotFound
   | typeof dockDoorErrors.dockDoorCodeTaken
-  | typeof dockDoorErrors.dockDoorInUse;
+  | typeof dockDoorErrors.dockDoorInactive
+  | typeof dockDoorErrors.dockDoorInUse
+  | typeof dockDoorErrors.dockDoorOccupied
+  | typeof dockDoorErrors.dockDoorUnchanged;
 
 /** The status each refusal travels with. The body carries the gate code, not this one. */
 const STATUS_CODE: Record<GateRefusalCode['code'], WriteErrorCode> = {
@@ -43,7 +49,10 @@ const STATUS_CODE: Record<GateRefusalCode['code'], WriteErrorCode> = {
   gate_stop_edit_required: WriteErrorCode.invalid,
   dock_door_not_found: WriteErrorCode.notFound,
   dock_door_code_taken: WriteErrorCode.invalid,
+  dock_door_inactive: WriteErrorCode.invalid,
   dock_door_in_use: WriteErrorCode.inUse,
+  dock_door_occupied: WriteErrorCode.inUse,
+  dock_door_unchanged: WriteErrorCode.invalid,
 };
 
 /**

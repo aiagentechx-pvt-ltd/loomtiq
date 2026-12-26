@@ -238,6 +238,22 @@ export async function findVisitById(tx: AppDatabase, id: string): Promise<VisitR
   return row;
 }
 
+/**
+ * The visit of this branch, held until the transaction ends; undefined when the id is unknown or of
+ * another branch. The caller holds the lock of the door already, if it takes one.
+ */
+export async function lockVisit(
+  tx: AppDatabase,
+  target: { branchId: string; gateVisitId: string },
+): Promise<Pick<VisitRow, 'gateOutAt'> | undefined> {
+  const [visit] = await tx
+    .select({ gateOutAt: gateVisit.gateOutAt })
+    .from(gateVisit)
+    .where(and(eq(gateVisit.branchId, target.branchId), eq(gateVisit.id, target.gateVisitId)))
+    .for('update');
+  return visit;
+}
+
 /** The expected receipts of these visits, in the order they were linked. One query. */
 export function findReceiptLinks(
   tx: AppDatabase,

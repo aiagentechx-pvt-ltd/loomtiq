@@ -1,4 +1,5 @@
 export { GateModule, type GateModuleOptions } from './api';
+export { assignDockDoorCommand } from './application/assign-dock-door';
 export { findGateArrivals, type GateArrival } from './application/arrivals';
 export { recordGateInCommand, type GateCommandOptions } from './application/gate-in';
 export { recordGateOutCommand } from './application/gate-out';

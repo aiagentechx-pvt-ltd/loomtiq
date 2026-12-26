@@ -12,7 +12,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Gate visit      | One vehicle's stay at the gate, from gate-in to gate-out.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | Gate-in         | The moment the gate records a vehicle arriving. Needs `gate.visit.save`. The server stamps the instant.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| Gate-out        | The moment the gate records the vehicle leaving. Needs `gate.visit.edit`. The server stamps the instant, and the visit's expected receipts can be named by a new visit. Allowed whatever the unloading state. A gate-in of the same vehicle also records it for a visit whose receipts are all voided; that needs only `gate.visit.save`.                                                                                                                                                                                                                                                           |
+| Gate-out        | The moment the gate records the vehicle leaving. Needs `gate.visit.edit`, as giving a door does. The server stamps the instant, and the visit's expected receipts can be named by a new visit. Allowed whatever the unloading state. A gate-in of the same vehicle also records it for a visit whose receipts are all voided; that needs only `gate.visit.save`.                                                                                                                                                                                                                                    |
 | On site         | A gate visit that has a gate-in and no gate-out yet. An expected receipt may sit on only one on-site visit.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | Gate arrivals   | `findGateArrivals(tx, expectedReceiptIds)` gives the newest visit for each expected receipt id the caller's scope can see: visit id, gate-in, gate-out, every expected receipt of that visit, and the stop it was let in from (`letInFromStop`, null when it was not held). An id with no visit is absent. One query. The host hands this to purchasing.                                                                                                                                                                                                                                            |
 | Newest stop     | `findNewestGateStops(tx, expectedReceiptIds)` gives the newest stop of each expected receipt id the caller's scope can see, held or turned away, while no newer visit exists: a gate-in at or after the stop ends it, and so does letting its vehicle in, also for a receipt that was left out of that gate-in. An id with no such stop is absent. The host hands this to purchasing.                                                                                                                                                                                                               |
@@ -34,6 +34,8 @@ A gate-in with a `gateStopId` lets a held vehicle in (`letInNamedStop`). It need
 
 `recordGateOutCommand({ branchId })` sets `gate_out_at` and frees the visit's expected receipts. The state is the guard: an update that only matches a visit of this branch with no gate-out, so a second or racing gate-out is refused with `gate_visit_already_out`, and an unknown id or another branch's visit with `gate_visit_not_found`.
 
+`assignDockDoorCommand({ branchId })` gives a vehicle on site a free door, or moves it to another; it needs `gate.visit.edit`. A change of door frees the old row and adds one, and the visit row is not written. It takes the door's lock first and then the visit's, so a vehicle cannot leave in between. A booked slot does not bind the guard: any free door may be given. Unloading does not need a door, and purchasing does not know doors.
+
 `holdVehicleCommand({ branchId, ports })` records a held stop (`recordStop`). It takes the expected receipts a gate-in would take, none that is on site, and a reason of `GatePorts.stopReasons`; a reason with `noteRequired` needs a note. The photos are attached to the record `gate` / `gate_stop` in the same transaction. A unique violation on the open-stop index becomes `expected_receipt_held`. A host that passes no `stopReasons` lists no reason, so every hold is refused.
 
 `turnVehicleAwayCommand({ branchId, ports })` records a vehicle turned away the moment it arrives, with the same checks. The stop is written decided (the decision repeats its person, instant, reason and note), and its links are never open, so the expected receipt can be held or gated in later. A receipt that is on a held stop is refused. No second person has to confirm: the key and the audit row are the control.
@@ -52,20 +54,21 @@ A visit that was let in from a stop carries it as `stop`: its reason code, its i
 
 ## Routes
 
-| Route                               | Key                   |
-| ----------------------------------- | --------------------- |
-| `POST /v1/gate/visits`              | `gate.visit.save`     |
-| `POST /v1/gate/visits/:id/gate-out` | `gate.visit.edit`     |
-| `POST /v1/gate/stops`               | `gate.stop.save`      |
-| `POST /v1/gate/stops/turn-away`     | `gate.stop.edit`      |
-| `POST /v1/gate/stops/:id/turn-away` | `gate.stop.edit`      |
-| `POST /v1/gate/dock-doors`          | `gate.dock-door.save` |
-| `GET /v1/gate/visits/on-site`       | `gate.visit.view`     |
-| `GET /v1/gate/visits/:id`           | `gate.visit.view`     |
-| `GET /v1/gate/dock-doors`           | `gate.dock-door.view` |
-| `GET /v1/gate/stops`                | `gate.stop.view`      |
-| `GET /v1/gate/stops/:id`            | `gate.stop.view`      |
-| `GET /v1/gate/stop-reasons`         | `gate.stop.view`      |
+| Route                                | Key                   |
+| ------------------------------------ | --------------------- |
+| `POST /v1/gate/visits`               | `gate.visit.save`     |
+| `POST /v1/gate/visits/:id/gate-out`  | `gate.visit.edit`     |
+| `POST /v1/gate/visits/:id/dock-door` | `gate.visit.edit`     |
+| `POST /v1/gate/stops`                | `gate.stop.save`      |
+| `POST /v1/gate/stops/turn-away`      | `gate.stop.edit`      |
+| `POST /v1/gate/stops/:id/turn-away`  | `gate.stop.edit`      |
+| `POST /v1/gate/dock-doors`           | `gate.dock-door.save` |
+| `GET /v1/gate/visits/on-site`        | `gate.visit.view`     |
+| `GET /v1/gate/visits/:id`            | `gate.visit.view`     |
+| `GET /v1/gate/dock-doors`            | `gate.dock-door.view` |
+| `GET /v1/gate/stops`                 | `gate.stop.view`      |
+| `GET /v1/gate/stops/:id`             | `gate.stop.view`      |
+| `GET /v1/gate/stop-reasons`          | `gate.stop.view`      |
 
 The commands refuse with AUTH-006 when no branch is active, and so does the read of the dock doors. The other reads need none.
 
@@ -113,6 +116,8 @@ The Gate in / Gate out switch at the top right of the page chooses what the left
 | Gate-in refused with `gate_stop_not_held` or `gate_stop_not_found`          | The held vehicle it names was let in or turned away already, or its stop is not in this branch                                                                                                                                                                                                                          |
 | Saving a door refused with `dock_door_code_taken`                           | A door of the branch has this code, perhaps an inactive one or in other letter case                                                                                                                                                                                                                                     |
 | A door cannot be switched off: `dock_door_in_use`                           | A vehicle is on it. Move the vehicle to another door or record its gate-out first                                                                                                                                                                                                                                       |
+| Giving a door refused with `dock_door_occupied`                             | Another vehicle is on it, or two people gave the last free door at once. Read the doors again                                                                                                                                                                                                                           |
+| Giving a door refused with `dock_door_inactive`                             | The door is switched off. Choose another one, or switch it on in the list of doors                                                                                                                                                                                                                                      |
 | Pack check says module gate has no topic                                    | The file under the pack's `gate/` folder is not named after a topic of `gatePackTopics`. The only one is `stop-reasons.json`                                                                                                                                                                                            |
 
 A kept gate-in holds the driver's name and phone in the browser. They are deleted 7 days after the send, the next time the app or a screen that keeps commands is opened.
