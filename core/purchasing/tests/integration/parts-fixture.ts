@@ -1,0 +1,105 @@
+import { keepOpenDisposition } from '@loomtiq/contracts';
+import type { AppDatabase } from '@loomtiq/db';
+import type { goodsReceipt } from '../../infra/schema';
+import {
+  insertDiscrepancy,
+  insertExpectedLine,
+  insertExpectedReceipt,
+  insertGoodsReceipt,
+  insertGoodsReceiptLine,
+  insertOrder,
+  insertOrderLine,
+  type Writer,
+} from './purchasing-fixtures';
+
+interface ExpectedReceiptLineRef {
+  orderLineId: string;
+  expectedLineId: string;
+}
+
+export interface ExpectedReceiptWithLines {
+  id: string;
+  branchId: string;
+  supplierId: string;
+  lines: ExpectedReceiptLineRef[];
+}
+
+/** A submitted expected receipt with one line per declared quantity, each against its own order line. */
+export async function insertExpectedReceiptWithLines(
+  tx: AppDatabase,
+  writer: Writer,
+  expected: { supplierId: string; declared: readonly string[] },
+): Promise<ExpectedReceiptWithLines> {
+  const { supplierId, declared } = expected;
+  const id = await insertExpectedReceipt(tx, writer, { supplierId });
+  const purchaseOrderId = await insertOrder(tx, writer, { supplierId });
+  const lines: ExpectedReceiptLineRef[] = [];
+  for (const [index, quantityValue] of declared.entries()) {
+    const orderLineId = await insertOrderLine(tx, writer, {
+      purchaseOrderId,
+      lineNumber: index + 1,
+      orderedValue: quantityValue,
+    });
+    const expectedLineId = await insertExpectedLine(tx, writer, {
+      expectedReceiptId: id,
+      purchaseOrderLineId: orderLineId,
+      quantityValue,
+    });
+    lines.push({ orderLineId, expectedLineId });
+  }
+  return { id, branchId: writer.branchId, supplierId, lines };
+}
+
+interface PartLine {
+  line: ExpectedReceiptLineRef | undefined;
+  counted: string;
+  /** A short of this quantity that is kept open. */
+  keptOpen?: string;
+  /** A short of this quantity that is claimed. */
+  claimed?: string;
+}
+
+export type NewPart = Partial<typeof goodsReceipt.$inferInsert> & {
+  expected: ExpectedReceiptWithLines;
+  lines: readonly PartLine[];
+};
+
+/** A goods receipt of the expected receipt, confirmed unless the overrides say otherwise, written straight to its tables. */
+export async function insertPart(tx: AppDatabase, writer: Writer, part: NewPart): Promise<string> {
+  const { expected, lines, ...overrides } = part;
+  const goodsReceiptId = await insertGoodsReceipt(tx, writer, {
+    supplierId: expected.supplierId,
+    expectedReceiptId: expected.id,
+    status: 'confirmed',
+    confirmedAt: new Date('2026-12-02T10:00:00.000Z'),
+    confirmedOn: '2026-12-02',
+    ...overrides,
+  });
+  for (const [index, { line, counted, keptOpen, claimed }] of lines.entries()) {
+    if (!line) {
+      throw new Error(`Line ${index + 1} of the part names no line of the expected receipt.`);
+    }
+    const goodsReceiptLineId = await insertGoodsReceiptLine(tx, writer, {
+      goodsReceiptId,
+      purchaseOrderLineId: line.orderLineId,
+      lineNumber: index + 1,
+      countedValue: counted,
+      acceptedValue: counted,
+    });
+    if (keptOpen !== undefined) {
+      await insertDiscrepancy(tx, writer, {
+        goodsReceiptLineId,
+        quantityValue: keptOpen,
+        disposition: keepOpenDisposition,
+      });
+    }
+    if (claimed !== undefined) {
+      await insertDiscrepancy(tx, writer, {
+        goodsReceiptLineId,
+        quantityValue: claimed,
+        disposition: 'claim',
+      });
+    }
+  }
+  return goodsReceiptId;
+}
