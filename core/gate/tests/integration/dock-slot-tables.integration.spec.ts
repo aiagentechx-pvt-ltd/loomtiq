@@ -100,7 +100,11 @@ describe('dock slot tables', () => {
         .where(eq(gateDockSlotExpectedReceipt.gateDockSlotId, slot)),
     );
 
-    await storeSlot({ expectedReceiptIds: [receipt] });
+    const newSlot = await storeSlot({ expectedReceiptIds: [receipt] });
+
+    expect(await readAs(home().user, (tx) => findOpenSlotLinks(tx, [receipt]))).toEqual([
+      { gateDockSlotId: newSlot, expectedReceiptId: receipt },
+    ]);
   });
 
   it('#2028 TC3 refuses a window that ends before it starts, a badly written time and an unknown status', async () => {
