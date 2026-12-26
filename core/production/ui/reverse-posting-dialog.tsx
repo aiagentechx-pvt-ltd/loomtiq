@@ -49,7 +49,6 @@ export function ReversePostingDialog(props: ReversePostingDialogProps) {
           />
         ),
         isFilled: reasonCode !== null,
-        invalidKey: 'production.order.reason.required',
       }}
       onChanged={onChanged}
       onClose={onClose}

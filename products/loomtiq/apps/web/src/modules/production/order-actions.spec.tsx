@@ -22,6 +22,8 @@ const viewOnly = productionGrants('order', 'view');
 const allGrants = [
   ...productionGrants('order', 'view', 'edit', 'approve', 'cancel'),
   ...productionGrants('dispensing', 'approve'),
+  { module: 'inventory', menu: 'reversal', actions: ['save'] },
+  { module: 'inventory', menu: 'material-request', actions: ['cancel'] },
 ];
 
 interface ShownOrder {
@@ -29,9 +31,11 @@ interface ShownOrder {
   status?: ProductionOrder['status'];
   grants?: typeof viewOnly;
   api?: Partial<ProductionApi>;
+  timeZone?: string;
 }
 
-async function showOrder({ orderId = inProgress, status, grants = allGrants, api }: ShownOrder) {
+async function showOrder(shownOrder: ShownOrder) {
+  const { orderId = inProgress, status, grants = allGrants, api, timeZone } = shownOrder;
   const memory = productionApiWith();
   const shown = renderInKit(
     <OrderScreen
@@ -47,6 +51,8 @@ async function showOrder({ orderId = inProgress, status, grants = allGrants, api
       listHref="/production/orders"
       onCrumb={vi.fn()}
     />,
+    'light',
+    timeZone,
   );
   await screen.findByRole('table', { name: 'Status history' });
   return shown;
@@ -58,6 +64,15 @@ const press = (name: string) => {
 const openDialog = async (buttonName: string) => {
   press(buttonName);
   return screen.findByRole('dialog');
+};
+/** Opens the dialog of the first line that takes a new limit. */
+const openDeviation = async () => {
+  const [button] = screen.getAllByRole('button', { name: 'Accept deviation' });
+  if (button === undefined) {
+    throw new Error('No line takes a new limit.');
+  }
+  fireEvent.click(button);
+  return screen.findByRole('dialog', { name: 'Accept a deviation on line 1' });
 };
 const confirmIn = (dialog: HTMLElement, name: string | RegExp) =>
   within(dialog).getByRole('button', { name });
@@ -84,8 +99,10 @@ describe('what a person may do with an order', () => {
 
   it.each([
     ['draft', 'approve', ['Release']],
-    ['released', 'cancel', ['Cancel order']],
-    ['in_progress', 'edit', ['Complete', 'Reverse']],
+    ['draft', 'cancel', ['Cancel order']],
+    // The rest also needs a permission of inventory.
+    ['released', 'cancel', []],
+    ['in_progress', 'edit', ['Complete']],
     ['completed', 'approve', ['Close']],
   ] as const)(
     '#1523 TC3 offers on an order that is %s only what the permission to %s allows',
@@ -114,6 +131,19 @@ describe('what a person may do with an order', () => {
     });
     expect(await screen.findByText('Completed')).toBeInTheDocument();
     expect(shownActions()).toEqual(['Close', 'Reverse']);
+  });
+
+  it('#1523 TC3 closes a completed order at the version that was read', async () => {
+    const closeOrder = vi.fn(productionApiWith().closeOrder);
+    await showOrder({ status: 'completed', api: { closeOrder } });
+    // The frame's own Close button comes first in the dialog.
+    const dialog = await openDialog('Close');
+    fireEvent.click(within(dialog).getAllByRole('button', { name: 'Close' }).at(-1) ?? dialog);
+    await waitFor(() => {
+      expect(closeOrder).toHaveBeenCalledWith(
+        expect.objectContaining({ orderId: inProgress, expectedVersion: 5 }),
+      );
+    });
   });
 
   it('#1523 TC3 cancels a released order with the chosen reason', async () => {
@@ -149,10 +179,7 @@ describe('accepting a deviation', () => {
   it('#1523 TC1 needs a reason, then sends the limit in the base unit', async () => {
     const acceptDeviation = vi.fn(productionApiWith().acceptDeviation);
     await showOrder({ orderId: released, api: { acceptDeviation } });
-    fireEvent.click(
-      screen.getAllByRole('button', { name: 'Accept deviation' })[0] ?? document.body,
-    );
-    const dialog = await screen.findByRole('dialog', { name: 'Accept a deviation on line 1' });
+    const dialog = await openDeviation();
     type(/New upper limit/, '172.5');
     expect(confirmIn(dialog, 'Accept deviation')).toBeDisabled();
     type(/Reason/, 'A wet batch');
@@ -164,15 +191,14 @@ describe('accepting a deviation', () => {
     const sent: AcceptDeviationCommand | undefined = acceptDeviation.mock.calls[0]?.[0];
     expect(sent?.limit).toEqual({ side: 'upper', quantity: { value: '172.5', unit: 'KGM' } });
     expect(sent?.reason).toBe('A wet batch');
+    const order = await productionApiWith().order(released);
+    expect(sent?.orderLineId).toBe(order?.lines[0]?.lineId);
   });
 
   it('#1523 TC1 says what to correct when the limit is no number', async () => {
     const acceptDeviation = vi.fn(productionApiWith().acceptDeviation);
     await showOrder({ orderId: released, api: { acceptDeviation } });
-    fireEvent.click(
-      screen.getAllByRole('button', { name: 'Accept deviation' })[0] ?? document.body,
-    );
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await openDeviation();
     fireEvent.click(within(dialog).getByText('Lower limit'));
     type(/New lower limit/, '1,5');
     type(/Reason/, 'A wet batch');
@@ -205,10 +231,28 @@ describe('the stock movements of an order', () => {
     await waitFor(() => {
       expect(reversePosting).toHaveBeenCalledOnce();
     });
+    const order = await productionApiWith().order(inProgress);
     expect(reversePosting.mock.calls[0]?.[0]).toMatchObject({
+      movementId: order?.postings[0]?.movementId,
       orderId: inProgress,
       reasonCode: 'entered_twice',
     });
+  });
+
+  it('dates a reversal by the day at the branch', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-22T20:00:00.000Z'), toFake: ['Date'] });
+    try {
+      const reversePosting = vi.fn(productionApiWith().reversePosting);
+      await showOrder({ api: { reversePosting }, timeZone: 'Asia/Kolkata' });
+      const dialog = await openDialog('Reverse');
+      await choose(/Reason/, 'Entered twice');
+      fireEvent.click(confirmIn(dialog, 'Reverse'));
+      await waitFor(() => {
+        expect(reversePosting.mock.calls[0]?.[0].businessDate).toBe('2026-12-23');
+      });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('#1523 TC4 says in words that the output waits for its inspection', async () => {
@@ -251,9 +295,6 @@ describe('the order actions for everyone', () => {
 
   it('have no accessibility fault in the dialog of a deviation', async () => {
     await showOrder({ orderId: released });
-    fireEvent.click(
-      screen.getAllByRole('button', { name: 'Accept deviation' })[0] ?? document.body,
-    );
-    await expectNoViolations(await screen.findByRole('dialog'));
+    await expectNoViolations(await openDeviation());
   });
 });

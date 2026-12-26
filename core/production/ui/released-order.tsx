@@ -17,45 +17,46 @@ export interface ReleasedOrderProps {
   api: Pick<ProductionApi, 'acceptDeviation' | 'reversePosting'>;
   grants: readonly ActionGrant[];
   order: ProductionOrder;
+  /** Reads the order again. That takes this part off the page, and an open dialog with it. */
   onChanged: () => void;
 }
 
 /** What was dispensed, reported and moved since the release, and the corrections a person may make. */
 export function ReleasedOrder({ api, grants, order, onChanged }: ReleasedOrderProps) {
-  const [line, setLine] = useState<ProductionOrderLine | null>(null);
-  const [posting, setPosting] = useState<ProductionOrderPosting | null>(null);
+  const [lineToAccept, setLineToAccept] = useState<ProductionOrderLine | null>(null);
+  const [postingToReverse, setPostingToReverse] = useState<ProductionOrderPosting | null>(null);
   return (
     <>
       <VarianceTable
         order={order}
-        onAcceptDeviation={mayAcceptDeviation(order, grants) ? setLine : undefined}
+        onAcceptDeviation={mayAcceptDeviation(order, grants) ? setLineToAccept : undefined}
       />
       <OutputTable outputs={order.outputs} />
       {order.packingUse.length === 0 ? null : <PackingUseTable uses={order.packingUse} />}
       {order.postings.length === 0 ? null : (
         <PostingTable
           postings={order.postings}
-          onReverse={mayReverse(order, grants) ? setPosting : undefined}
+          onReverse={mayReverse(order, grants) ? setPostingToReverse : undefined}
         />
       )}
-      {line === null ? null : (
+      {lineToAccept === null ? null : (
         <AcceptDeviationDialog
           api={api}
-          line={line}
+          line={lineToAccept}
           onChanged={onChanged}
           onClose={() => {
-            setLine(null);
+            setLineToAccept(null);
           }}
         />
       )}
-      {posting === null ? null : (
+      {postingToReverse === null ? null : (
         <ReversePostingDialog
           api={api}
           orderId={order.orderId}
-          posting={posting}
+          posting={postingToReverse}
           onChanged={onChanged}
           onClose={() => {
-            setPosting(null);
+            setPostingToReverse(null);
           }}
         />
       )}

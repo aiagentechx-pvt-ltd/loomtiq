@@ -7,11 +7,11 @@ import { refusalWords } from './refusal-words';
 import { useProductionCommand } from './use-production-command';
 
 /** What a person fills in before the command is sent. */
-export interface DialogFields {
+interface DialogFields {
   inputs: ReactNode;
   isFilled: boolean;
-  /** Says what to correct when the contract does not accept what was typed. */
-  invalidKey: MessageKey;
+  /** Says what to correct when the contract does not accept what was typed. Absent when nothing is typed freely. */
+  invalidKey?: MessageKey;
 }
 
 export interface CommandDialogProps<Command, Result> {
@@ -45,8 +45,8 @@ export function CommandDialog<Command extends object, Result>(
     send,
     onDone: onChanged,
     onInvalid: (error) => {
-      if (fields === undefined) {
-        // The body comes from a record the server sent, so this is a fault of the screen.
+      if (fields?.invalidKey === undefined) {
+        // The body comes from a record the server sent and from fixed lists, so this is a fault of the screen.
         throw new Error(`${titleKey} makes no command: ${error.message}`);
       }
       setFailure(t(fields.invalidKey));

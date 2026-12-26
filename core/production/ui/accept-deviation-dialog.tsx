@@ -82,7 +82,7 @@ function DeviationInputs({ line, draft, onChange }: DeviationInputsProps) {
 export function AcceptDeviationDialog(props: AcceptDeviationDialogProps) {
   const { api, line, onChanged, onClose } = props;
   const [draft, setDraft] = useState<DeviationDraft>({ side: 'upper', limit: '', reason: '' });
-  const value = draft.limit.trim();
+  const limitValue = draft.limit.trim();
   const reason = draft.reason.trim();
   return (
     <CommandDialog
@@ -95,7 +95,7 @@ export function AcceptDeviationDialog(props: AcceptDeviationDialogProps) {
       send={(command: AcceptDeviationCommand) => api.acceptDeviation(command)}
       body={{
         orderLineId: line.lineId,
-        limit: { side: draft.side, quantity: { value, unit: line.dispensed.unit } },
+        limit: { side: draft.side, quantity: { value: limitValue, unit: line.dispensed.unit } },
         reason,
       }}
       fields={{
@@ -108,7 +108,7 @@ export function AcceptDeviationDialog(props: AcceptDeviationDialogProps) {
             }}
           />
         ),
-        isFilled: value !== '' && reason !== '',
+        isFilled: limitValue !== '' && reason !== '',
         invalidKey: 'production.order.deviation.invalid',
       }}
       onChanged={onChanged}

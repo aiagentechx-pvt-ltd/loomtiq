@@ -12,6 +12,9 @@ import type { ProductionApi, ProductionWriteResult } from './production-api';
 /** The steps that ask for nothing but a yes. A cancel asks for a reason too. */
 export type OrderStep = 'release' | 'complete' | 'close';
 
+/** The three take the same command: the order and the version that was read. */
+type OrderStepCommand = CompleteProductionOrderCommand;
+
 export type OrderStepApi = Pick<ProductionApi, 'releaseOrder' | 'completeOrder' | 'closeOrder'>;
 
 export interface OrderStepDialogProps {
@@ -31,7 +34,7 @@ const schemas = {
 
 type SendStep = (
   api: OrderStepApi,
-  command: CompleteProductionOrderCommand,
+  command: OrderStepCommand,
 ) => Promise<ProductionWriteResult<ProductionOrderStatusResult>>;
 
 const senders: Record<OrderStep, SendStep> = {
@@ -50,7 +53,7 @@ export function OrderStepDialog({ api, step, order, onChanged, onClose }: OrderS
       confirmKey={`production.order.${step}`}
       cancelKey="production.order.keep"
       schema={schemas[step]}
-      send={(command: CompleteProductionOrderCommand) => senders[step](api, command)}
+      send={(command: OrderStepCommand) => senders[step](api, command)}
       body={{ orderId: order.orderId, expectedVersion: order.version }}
       onChanged={onChanged}
       onClose={onClose}

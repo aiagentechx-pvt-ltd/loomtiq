@@ -4,12 +4,10 @@ import type {
   CloseProductionOrderCommand,
   CompleteProductionOrderCommand,
   OrderLineResult,
-  ProductionOrderStatusResult,
-  ReverseOrderPostingCommand,
-  ReverseOrderPostingResult,
   ProductionOrder,
   ProductionOrderListQuery,
   ProductionOrderPage,
+  ProductionOrderStatusResult,
   PublishRecipeVersionCommand,
   Recipe,
   RecipeListQuery,
@@ -20,6 +18,8 @@ import type {
   ReleaseProductionOrderCommand,
   ReleaseProductionOrderResult,
   RetireRecipeVersionCommand,
+  ReverseOrderPostingCommand,
+  ReverseOrderPostingResult,
   SaveProductionOrderCommand,
   SaveProductionOrderResult,
   SaveRecipeVersionCommand,
@@ -45,7 +45,7 @@ function rowOf(recipe: Recipe): RecipeRow {
   };
 }
 
-const judged = <Result>(result: Result): Promise<ProductionWriteResult<Result>> =>
+const accepted = <Result>(result: Result): Promise<ProductionWriteResult<Result>> =>
   Promise.resolve({ ok: true, result });
 
 /** In-memory production API for the stories and the specs. */
@@ -122,19 +122,19 @@ export class MemoryProductionApi implements ProductionApi {
   ): Promise<ProductionWriteResult<ReleaseProductionOrderResult>> {
     const number = 'PRO-0099';
     const result = this.moveOrder(command, { status: 'released', number });
-    return judged({ ...result, number, materialRequestId: crypto.randomUUID() });
+    return accepted({ ...result, number, materialRequestId: crypto.randomUUID() });
   }
 
   completeOrder(command: CompleteProductionOrderCommand) {
-    return judged(this.moveOrder(command, { status: 'completed' }));
+    return accepted(this.moveOrder(command, { status: 'completed' }));
   }
 
   closeOrder(command: CloseProductionOrderCommand) {
-    return judged(this.moveOrder(command, { status: 'closed' }));
+    return accepted(this.moveOrder(command, { status: 'closed' }));
   }
 
   cancelOrder(command: CancelProductionOrderCommand) {
-    return judged(this.moveOrder(command, { status: 'cancelled' }));
+    return accepted(this.moveOrder(command, { status: 'cancelled' }));
   }
 
   /** Answers as if the limit was accepted. The order it shows stays as it is. */
@@ -142,7 +142,7 @@ export class MemoryProductionApi implements ProductionApi {
     commandId,
     orderLineId,
   }: AcceptDeviationCommand): Promise<ProductionWriteResult<OrderLineResult>> {
-    return judged({ commandId, orderId: crypto.randomUUID(), orderLineId });
+    return accepted({ commandId, orderId: crypto.randomUUID(), orderLineId });
   }
 
   /** Answers as if the movement was reversed. The order it shows stays as it is. */
@@ -151,7 +151,7 @@ export class MemoryProductionApi implements ProductionApi {
     orderId,
   }: ReverseOrderPostingCommand): Promise<ProductionWriteResult<ReverseOrderPostingResult>> {
     const movementIds = [crypto.randomUUID()];
-    return judged({ commandId, orderId, status: 'in_progress', movementIds });
+    return accepted({ commandId, orderId, status: 'in_progress', movementIds });
   }
 
   private moveOrder(

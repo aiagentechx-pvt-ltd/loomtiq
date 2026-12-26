@@ -44,7 +44,6 @@ export function CancelOrderDialog({ api, order, onChanged, onClose }: CancelOrde
           />
         ),
         isFilled: reasonCode !== null,
-        invalidKey: 'production.order.reason.required',
       }}
       onChanged={onChanged}
       onClose={onClose}

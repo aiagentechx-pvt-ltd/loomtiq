@@ -91,9 +91,10 @@ export function rowsOf(table: HTMLElement): string[] {
 export function renderInKit(
   node: ReactNode,
   colorScheme: 'light' | 'dark' = 'light',
+  timeZone = 'UTC',
 ): RenderResult {
   return render(
-    <UiKitProvider timeZone="UTC" colorScheme={colorScheme}>
+    <UiKitProvider timeZone={timeZone} colorScheme={colorScheme}>
       {node}
     </UiKitProvider>,
   );

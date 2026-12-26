@@ -13,6 +13,7 @@ export interface OrderActionsProps {
   order: ProductionOrder;
   /** Absent when the order cannot be edited here. */
   onEdit?: () => void;
+  /** Reads the order again. That takes this part off the page, and an open dialog with it. */
   onChanged: () => void;
 }
 
@@ -25,7 +26,7 @@ export function OrderActions({ api, grants, order, onEdit, onChanged }: OrderAct
   if (step === null && !canCancel && onEdit === undefined) {
     return null;
   }
-  const dialog = {
+  const dialogProps = {
     api,
     order,
     onChanged,
@@ -55,8 +56,8 @@ export function OrderActions({ api, grants, order, onEdit, onChanged }: OrderAct
           {t(`production.order.${step}`)}
         </Button>
       )}
-      {asked === 'cancel' ? <CancelOrderDialog {...dialog} /> : null}
-      {asked === 'step' && step !== null ? <OrderStepDialog {...dialog} step={step} /> : null}
+      {asked === 'cancel' ? <CancelOrderDialog {...dialogProps} /> : null}
+      {asked === 'step' && step !== null ? <OrderStepDialog {...dialogProps} step={step} /> : null}
     </div>
   );
 }
