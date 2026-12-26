@@ -1,11 +1,13 @@
 import { permissionKey } from '@loomtiq/auth';
 import type { ItemData, ItemVariantData, MaterialRequest } from '@loomtiq/contracts';
-import { uuidv7 } from '@loomtiq/db';
+import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import {
   applyItemChange,
   cancelMaterialRequestCommand,
   createLocationCommand,
+  describeStockLines,
   holdMaterialRequest,
+  productionReportCommand,
   permissions as inventoryPermissions,
   PRODUCTION_ORDER_DOCUMENT_TYPE as ownDocumentType,
   raiseMaterialRequestCommand,
@@ -16,7 +18,7 @@ import {
 } from '@loomtiq/inventory';
 import { saveSeries } from '@loomtiq/numbering';
 import { executeCommand, type CommandDefinition } from '@loomtiq/write';
-import type { ProductionPorts } from '../../index';
+import type { ProductionPorts, StockRecord } from '../../index';
 import { asPlanner, branchOf } from './order-fixture';
 import { author, catalogue, items, ports, variants } from './recipe-command-fixture';
 import { database, home } from './recipe-fixture';
@@ -161,6 +163,27 @@ export async function storedRequests(): Promise<MaterialRequest[]> {
   return found.flatMap((request) => request ?? []);
 }
 
+/** No lot has an expiry date here: a test that needs one gives it. */
+async function lookupStock(tx: AppDatabase, stockKeyIds: readonly string[]) {
+  const lines = await describeStockLines(tx, readPorts, stockKeyIds);
+  return new Map(
+    lines.map(({ stockKeyId, branchId, item, variant, location, status, lot }) => {
+      const stock: StockRecord = {
+        id: stockKeyId,
+        branchId,
+        itemId: item.id,
+        variantId: variant?.id ?? null,
+        placeId: location.id,
+        status,
+        lotId: lot?.id ?? null,
+        lotCode: lot?.code ?? null,
+        expiresOn: null,
+      };
+      return [stockKeyId, stock];
+    }),
+  );
+}
+
 /** Inventory with the items, a production place and the number series, and production wired to it as a host does. */
 export async function wiredToInventory({ hasOrderSeries = true } = {}): Promise<{
   placeId: string;
@@ -188,6 +211,9 @@ export async function wiredToInventory({ hasOrderSeries = true } = {}): Promise<
       businessDateOf: async () => TODAY,
       raiseMaterialRequest: ({ executeNested, branchId, command }) =>
         executeNested(raiseMaterialRequestCommand({ branchId, ports: inventoryPorts }), command),
+      lookupStock,
+      reportProduction: ({ executeNested, branchId, command }) =>
+        executeNested(productionReportCommand({ branchId, ports: inventoryPorts }), command),
       holdMaterialRequest,
       cancelMaterialRequest: ({ executeNested, branchId, command }) =>
         executeNested(cancelMaterialRequestCommand({ branchId, ownDocumentType }), command),

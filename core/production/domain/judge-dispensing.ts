@@ -16,7 +16,7 @@ interface Deviation {
 }
 
 /** An order line as it is judged. Every quantity is in the base unit of its item. */
-interface JudgedLine {
+export interface JudgedLine {
   readonly lineNumber: number;
   /** What the line asks for. Null on a linked line, which has no limits: only a lot's value gives its base quantity. */
   readonly rounded: Quantity | null;
@@ -99,8 +99,8 @@ function judgeStock(stock: StockToDispense, today: string): DispensingRefusal | 
   return null;
 }
 
-/** Not `addQuantity`: that rounds to the decimals of the unit, and knows no unit of the tenant's own. */
-function totalWith(dispensed: Quantity, quantity: Quantity): Quantity {
+/** The total with one more dispensing. Not `addQuantity`: that rounds to the decimals of the unit, and knows no unit of the tenant's own. */
+export function totalWith(dispensed: Quantity, quantity: Quantity): Quantity {
   assertSameUnit(dispensed.unit, quantity.unit);
   return { value: addDecimal(dispensed.value, quantity.value), unit: dispensed.unit };
 }

@@ -3,6 +3,9 @@ import type {
   CancelMaterialRequestResult,
   RaiseMaterialRequestCommand,
   RaiseMaterialRequestResult,
+  ProductionReportCommand,
+  ProductionResult,
+  stockStatuses,
 } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import type { CommandSession } from '@loomtiq/write';
@@ -45,6 +48,24 @@ export interface HeldRequest {
   readonly hasIssues: boolean;
 }
 
+/**
+ * Stock of inventory at one place: one lot in one status. Those never change on a stock key, because
+ * a move or a new status puts the stock on another key.
+ */
+export interface StockRecord {
+  readonly id: string;
+  readonly branchId: string;
+  readonly itemId: string;
+  readonly variantId: string | null;
+  readonly placeId: string;
+  readonly status: (typeof stockStatuses)[number];
+  /** Null for an item that is not tracked by lot. */
+  readonly lotId: string | null;
+  readonly lotCode: string | null;
+  /** The last day the lot may be used. Null when the lot has none. */
+  readonly expiresOn: string | null;
+}
+
 /** Records by id, in one call and in the caller's transaction. An unknown id is left out. */
 type LookupByIds<Found> = (
   tx: AppDatabase,
@@ -63,6 +84,8 @@ export interface ProductionPorts {
   readonly lookupItems?: LookupByIds<ItemRecord>;
   readonly lookupVariants?: LookupByIds<ItemVariantRecord>;
   readonly lookupPlaces?: LookupByIds<PlaceRecord>;
+  /** By stock key id. A key that holds nothing may be left out, like an unknown one. */
+  readonly lookupStock?: LookupByIds<StockRecord>;
   /** The company a branch belongs to; its number series numbers the orders of the branch. */
   readonly companyOfBranch?: (tx: AppDatabase, branchId: string) => Promise<string>;
   /** Today at the branch, as `YYYY-MM-DD`. Read before the transaction starts. */
@@ -82,4 +105,8 @@ export interface ProductionPorts {
   readonly cancelMaterialRequest?: (
     call: CrossModuleCall<CancelMaterialRequestCommand>,
   ) => Promise<CancelMaterialRequestResult>;
+  /** Inventory's own report: it consumes stock at a production place and brings output in. */
+  readonly reportProduction?: (
+    call: CrossModuleCall<ProductionReportCommand>,
+  ) => Promise<ProductionResult>;
 }
