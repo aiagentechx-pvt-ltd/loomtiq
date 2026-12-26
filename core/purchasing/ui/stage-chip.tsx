@@ -1,23 +1,26 @@
-import { inboundStages, type InboundBoardRow } from '@loomtiq/contracts';
 import { StatusChip, type ChipTone } from '@loomtiq/ui/form';
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
 
-const stageTones = {
-  expected: 'neutral',
-  unloading: 'info',
-  in_review: 'warning',
-  confirmed: 'success',
-} as const satisfies Record<InboundBoardRow['stage'], ChipTone>;
+interface StageLook {
+  tone: ChipTone;
+  /** Null for a stage this screen does not know yet. */
+  wordKey: MessageKey | null;
+}
 
-const stageWords = new Map<string, { tone: ChipTone; wordKey: MessageKey }>(
-  inboundStages.map((stage) => [
-    stage,
-    { tone: stageTones[stage], wordKey: `purchasing.stage.${stage}` },
-  ]),
-);
+const stageLooks = new Map<string, StageLook>([
+  ['expected', { tone: 'neutral', wordKey: 'purchasing.stage.expected' }],
+  ['unloading', { tone: 'info', wordKey: 'purchasing.stage.unloading' }],
+  ['in_review', { tone: 'warning', wordKey: 'purchasing.stage.in_review' }],
+  ['confirmed', { tone: 'success', wordKey: 'purchasing.stage.confirmed' }],
+]);
+
+/** How the chip of a stage looks. A newer server can send a stage that has no look here yet. */
+export function stageLookOf(stage: string): StageLook {
+  return stageLooks.get(stage) ?? { tone: 'neutral', wordKey: null };
+}
 
 /**
- * A stage the catalogue has no word for shows its key. A stage in review says how many
+ * A stage without a look shows its key. A stage in review says how many
  * discrepancies wait, in words.
  */
 export function StageChip({
@@ -28,14 +31,14 @@ export function StageChip({
   discrepancyCount: number;
 }) {
   const t = useMessages();
-  const known = stageWords.get(stage);
-  if (known === undefined) {
-    return <StatusChip tone="neutral">{stage}</StatusChip>;
+  const { tone, wordKey } = stageLookOf(stage);
+  if (wordKey === null) {
+    return <StatusChip tone={tone}>{stage}</StatusChip>;
   }
-  const stageWord = t(known.wordKey);
+  const stageWord = t(wordKey);
   if (stage !== 'in_review' || discrepancyCount === 0) {
     return (
-      <StatusChip tone={known.tone} dot>
+      <StatusChip tone={tone} dot>
         {stageWord}
       </StatusChip>
     );
@@ -45,7 +48,7 @@ export function StageChip({
       ? t('purchasing.row.discrepancies.one')
       : t('purchasing.row.discrepancies.many', { count: discrepancyCount });
   return (
-    <StatusChip tone={known.tone} dot>
+    <StatusChip tone={tone} dot>
       {t('purchasing.row.stageWithDiscrepancies', { stage: stageWord, discrepancies })}
     </StatusChip>
   );

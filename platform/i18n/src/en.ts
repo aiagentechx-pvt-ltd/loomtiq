@@ -2832,6 +2832,7 @@ export const en = {
   'purchasing.stage.expected': 'Expected',
   'purchasing.stage.unloading': 'Unloading',
   'purchasing.stage.in_review': 'In review',
+  'purchasing.stage.part_received': 'Part received',
   'purchasing.stage.confirmed': 'Confirmed',
   'purchasing.column.expectedReceipt': 'Expected receipt',
   'purchasing.column.supplier': 'Supplier',

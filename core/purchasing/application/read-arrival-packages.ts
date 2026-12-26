@@ -1,4 +1,4 @@
-import { arrivalPackagesSchema, type ArrivalPackages, type InboundStage } from '@loomtiq/contracts';
+import { arrivalPackagesSchema, type ArrivalPackages } from '@loomtiq/contracts';
 import { newestReceipt, stageOf } from '../domain/inbound-stage';
 import { findUnconfirmedReceipts } from '../infra/arrival-package-queries';
 import { countDeclaredPackagesByType, findLiveReceiptsOf } from '../infra/read-queries';
@@ -6,13 +6,13 @@ import { activeBranchOf, businessDateFor, nextSevenDaysFrom } from './arrival-wi
 import { readInScope, type PurchasingReadCaller } from './read-support';
 
 interface Arrival {
-  readonly stage: InboundStage;
+  readonly stage: string;
   readonly isGatedIn: boolean;
   readonly isDueInNextSevenDays: boolean;
 }
 
 /** The one figure that counts the packages of this expected receipt; null when none does. */
-function figureOf(arrival: Arrival): keyof ArrivalPackages | null {
+export function figureOf(arrival: Arrival): keyof ArrivalPackages | null {
   switch (arrival.stage) {
     case 'expected':
       if (arrival.isGatedIn) {
@@ -23,8 +23,8 @@ function figureOf(arrival: Arrival): keyof ArrivalPackages | null {
       return 'atGateOrUnloading';
     case 'in_review':
       return 'receiptOpen';
-    // Confirmed by someone else after the open receipts were read.
-    case 'confirmed':
+    // Confirmed by someone else after the open receipts were read, or a stage with no figure.
+    default:
       return null;
   }
 }
