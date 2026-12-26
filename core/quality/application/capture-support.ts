@@ -1,4 +1,4 @@
-import { captureErrors, type captureResultSchema } from '@loomtiq/contracts';
+import { captureErrors, type captureResultSchema, type sampleErrors } from '@loomtiq/contracts';
 import { AuthError, AuthErrorCode } from '@loomtiq/auth';
 import {
   WriteError,
@@ -14,7 +14,9 @@ import { findInspectionToCapture, lockUnitToCapture } from '../infra/result-line
 const OPEN_STATE = 'open';
 
 export type CaptureResult = z.infer<typeof captureResultSchema>;
-export type CaptureError = (typeof captureErrors)[keyof typeof captureErrors];
+export type CaptureError =
+  | (typeof captureErrors)[keyof typeof captureErrors]
+  | (typeof sampleErrors)[keyof typeof sampleErrors];
 
 /** The unit a capture goes to, and the standard its inspection is judged by. */
 export interface OpenUnit {

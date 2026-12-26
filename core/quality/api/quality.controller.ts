@@ -33,6 +33,7 @@ import { recordResultCommand } from '../application/record-result';
 import { readRequest } from '../application/read-request';
 import { readRequestFindings } from '../application/read-request-findings';
 import { readWorklist, type QualityReader } from '../application/read-worklist';
+import { removeSampleUnitCommand } from '../application/remove-sample-unit';
 import { startInspectionCommand } from '../application/start-inspection';
 import { voidResultLineCommand } from '../application/void-result-line';
 import {
@@ -229,6 +230,23 @@ export class QualityController {
     return executeCommand(
       await this.callerOf(principal),
       voidResultLineCommand({ branchId: principal.branchId }),
+      body,
+    );
+  }
+
+  @Post('inspection-units/:inspectionUnitId/sample-removal')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(inspectionSave))
+  async removeSampleUnit(
+    @Req() request: QualityRequest,
+    @Param('inspectionUnitId') inspectionUnitId: string,
+    @Body() body: unknown,
+  ) {
+    const principal = signedInWithBranch(request);
+    requireSameUnitId(body, inspectionUnitId);
+    return executeCommand(
+      await this.callerOf(principal),
+      removeSampleUnitCommand({ branchId: principal.branchId, ports: this.deps.ports }),
       body,
     );
   }

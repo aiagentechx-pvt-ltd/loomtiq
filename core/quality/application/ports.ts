@@ -205,8 +205,12 @@ export interface QualityPorts {
     tx: AppDatabase,
     scope: { tenantId: string; branchId: string; standardCode: string; at: Date },
   ) => Promise<SamplingNumbers>;
-  /** The severity classes, zones and defects the pack lists, with the words resolved. */
-  readonly defectCatalogue?: () => Pick<InspectionSetup, 'severityClasses' | 'zones' | 'defects'>;
+  /**
+   * The severity classes, zones and defects the pack lists, with the words resolved, and why a unit
+   * may be taken out of a sample. A catalogue that gives no reasons allows no removal.
+   */
+  readonly defectCatalogue?: () => Pick<InspectionSetup, 'severityClasses' | 'zones' | 'defects'> &
+    Partial<Pick<InspectionSetup, 'unitRemovalReasons'>>;
   /** The scoring methods the host registered. Without it, nothing can be scored. */
   readonly scoringMethods?: ScoringRegistry;
 }

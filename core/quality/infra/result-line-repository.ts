@@ -29,6 +29,7 @@ export interface NewVoid {
 
 export interface UnitToCapture {
   readonly id: string;
+  readonly label: string;
   readonly branchId: string;
   readonly state: string;
   readonly version: number;
@@ -43,6 +44,7 @@ export async function lockUnitToCapture(
   const [found] = await tx
     .select({
       id: inspectionUnit.id,
+      label: inspectionUnit.label,
       branchId: inspectionUnit.branchId,
       state: inspectionUnit.state,
       version: inspectionUnit.version,
@@ -78,6 +80,21 @@ export async function findCurrentCharacteristicCodes(
     .leftJoin(resultVoid, eq(resultVoid.characteristicResultId, characteristicResult.id))
     .where(and(eq(characteristicResult.unitId, unitId), isNull(resultVoid.id)));
   return rows.map((row) => row.code);
+}
+
+/** Whether the unit has any line, voided or not. */
+export async function unitHasLines(tx: AppDatabase, unitId: string): Promise<boolean> {
+  const [measurement] = await tx
+    .select({ id: characteristicResult.id })
+    .from(characteristicResult)
+    .where(eq(characteristicResult.unitId, unitId))
+    .limit(1);
+  const [defect] = await tx
+    .select({ id: defectRecord.id })
+    .from(defectRecord)
+    .where(eq(defectRecord.unitId, unitId))
+    .limit(1);
+  return measurement !== undefined || defect !== undefined;
 }
 
 /** The line, when it belongs to the unit, and whether a void row names it; null for any other line. */

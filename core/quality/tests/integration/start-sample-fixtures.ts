@@ -140,3 +140,14 @@ export async function snapshotOf(requestId: string): Promise<SamplingSnapshot> {
   }
   return readSamplingSnapshot(text);
 }
+
+/** Every unit of the request's inspection, in the order of their places. */
+export async function unitsOf(requestId: string) {
+  return asUser(database, clerk(), (tx) =>
+    tx
+      .select({ id: inspectionUnit.id, position: inspectionUnit.position })
+      .from(inspectionUnit)
+      .where(eq(inspectionUnit.requestId, requestId))
+      .orderBy(asc(inspectionUnit.position)),
+  );
+}
