@@ -43,7 +43,7 @@ export const nextStep = (orderId: string, expectedVersion: number) => ({
 /** A draft of 1,000 kilograms, and the body of its next step. */
 export async function saveDraft(
   { placeId, ports }: Wired,
-  content: { recipeVersionId: string } & object,
+  content: { recipeVersionId: string; variantId?: string | null },
 ) {
   const { data: draft } = await orders(ports).save(planner(), {
     commandId: uuidv7(),

@@ -127,6 +127,20 @@ describe('inventory routes check their own action', () => {
     );
   });
 
+  it.each(['stockAge', 'idleStock'])(
+    '#1785 TC1 the route %s is read behind the stock view permission',
+    (method) => {
+      expect(requiredKey(MeasuresController.prototype, method)).toBe('inventory.stock.view');
+    },
+  );
+
+  it('#1783 TC1 the zone fill is read behind the stock view, the accuracy behind the stock counts', () => {
+    expect(requiredKey(MeasuresController.prototype, 'zoneFill')).toBe('inventory.stock.view');
+    expect(requiredKey(MeasuresController.prototype, 'countAccuracy')).toBe(
+      'inventory.stock-count.view',
+    );
+  });
+
   it('INS-T03 TC4 a request history is read behind the request view permission', () => {
     expect(requiredKey(MaterialRequestController.prototype, 'history')).toBe(
       'inventory.material-request.view',
@@ -228,6 +242,7 @@ describe('inventory routes check their own action', () => {
     ['savePlaceRule', 'inventory.place-rule.save', 'transaction'],
     ['putAwaySuggestions', 'inventory.stock.view', 'report'],
     ['holdReasons', 'inventory.stock.view', 'report'],
+    ['nearlyFullPlaces', 'inventory.stock.view', 'report'],
   ] as const)('#931 TC1 %s requires %s, a %s permission', (method, key, group) => {
     expect(requiredKey(InventoryController.prototype, method)).toBe(key);
     expect(byKey.get(key)?.group).toBe(group);

@@ -490,3 +490,47 @@ describe('short-life lines at confirm', () => {
     expect(goodsReceiptResultSchema.parse(stored).shortLifeWarnings).toEqual([]);
   });
 });
+
+describe('note on a goods receipt', () => {
+  const longestNote = 'n'.repeat(500);
+
+  it('#1742 TC1 keeps a trimmed note', () => {
+    const parsed = saveGoodsReceiptDraftSchema.parse({ ...draft, note: `  ${longestNote}  ` });
+
+    expect(parsed.note).toBe(longestNote);
+  });
+
+  it('#1742 TC1 leaves the note out when none is sent', () => {
+    expect(saveGoodsReceiptDraftSchema.parse(draft)).not.toHaveProperty('note');
+  });
+
+  it.each([null, '', '   '])('#1742 TC1 takes %j as no note', (note) => {
+    expect(saveGoodsReceiptDraftSchema.parse({ ...draft, note }).note).toBeNull();
+  });
+
+  it('#1742 TC2 refuses a note that is too long', () => {
+    const refused = saveGoodsReceiptDraftSchema.safeParse({ ...draft, note: `${longestNote}n` });
+
+    expect(issuePaths(refused)).toEqual(['note']);
+    expect(refused.error?.issues[0]?.message).toBe('A note is at most 500 characters.');
+  });
+
+  it('#1742 TC2 refuses a note with a character the database cannot store', () => {
+    const refused = saveGoodsReceiptDraftSchema.safeParse({ ...draft, note: 'torn\u0000box' });
+
+    expect(issuePaths(refused)).toEqual(['note']);
+  });
+
+  it('#1742 TC3 reads an older receipt without a note', () => {
+    expect(goodsReceiptDetailSchema.parse(detail).note).toBeNull();
+    expect(goodsReceiptDetailSchema.parse({ ...detail, note: 'Two boxes wet' }).note).toBe(
+      'Two boxes wet',
+    );
+  });
+});
+
+describe('package issues on a goods receipt', () => {
+  it('#1745 TC4 reads an older receipt without flags', () => {
+    expect(goodsReceiptDetailSchema.parse(detail).packageIssues).toEqual([]);
+  });
+});
