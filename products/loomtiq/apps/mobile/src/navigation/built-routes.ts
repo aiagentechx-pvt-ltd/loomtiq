@@ -6,6 +6,7 @@ import type { AppRoute } from './routes';
  * `routes.ts` keys its screens by these names, so the compiler keeps the two in step.
  */
 const builtRouteNames = [
+  'dispense',
   'home',
   'lookup',
   'putaway',

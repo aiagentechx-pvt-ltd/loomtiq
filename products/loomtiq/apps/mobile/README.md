@@ -121,6 +121,18 @@ pnpm exec nx run mobile:run-android
 
 The redirect scheme is `com.loomtiq.field`, the same custom scheme as `com.loomtiq.field:/oauth/callback`.
 
+## Dispense
+
+`src/dispense/dispense-screen.tsx` dispenses stock against a production order. It has no mockup yet and follows the put-away screen. The steps are pure state in `src/dispense/dispense-steps.ts`:
+
+1. **Scan the order.** The number is looked up with `GET /v1/production/orders?number=`; only a released or started order is taken.
+2. **Scan the lot**, a handling unit or an item label. The screen takes stock of an item that an open line still needs. When it lies in several places, or fits several lines, the operator picks one.
+3. **Enter the quantity** in the item's base unit. A GS1 label with a net weight in kilograms (identifiers 3100 to 3105) fills it in for an item kept in kilograms.
+
+The send is one `POST /v1/production/orders/dispense`. The server judges the limits, the expiry and the hold, and the screen shows its sentence. After a send with no answer only the same command, with the same `commandId`, can be sent again. As in put-away, it is lost when the screen is left.
+
+The home follows its mockup and has no button for it. The home's menu offers it to a person who holds `production.dispensing.save` (`src/home/granted-screens.tsx`, from `GET /auth/menu`, read when the menu is opened). It also needs `production.order.view` and `inventory.stock.view`.
+
 ## Receive
 
 `src/receive/delivery-picker.tsx` draws the first step of Receive: the deliveries being unloaded. It reads `GET /v1/purchasing/inbound-board?stage=unloading` at the largest page size the contract allows and follows `nextPageToken` until it is null, so every unloading delivery is listed. The person needs the permission `purchasing.expected-receipt.view`; without it the card says "You may not see deliveries".

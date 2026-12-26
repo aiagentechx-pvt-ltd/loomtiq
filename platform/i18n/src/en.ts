@@ -5048,7 +5048,17 @@ export const en = {
   'production.dispense.confirm': 'Dispense',
   'production.dispense.finishLine': 'Finish line',
   'production.dispense.done': '{quantity} of {item} dispensed',
-  'production.dispense.otherItem': 'Lot {lot} holds an item that is not on this order.',
+  'production.dispense.order': 'Order',
+  'production.dispense.otherOrder': 'Another order',
+  'production.dispense.chooseStock': 'Choose where you take it from',
+  'production.dispense.enterIn': 'Enter it in {unit}',
+  'production.dispense.quantityInvalid': 'Enter a number above zero, such as 12.5.',
+  'production.dispense.otherItem': '{code} holds no item that this order still needs.',
+  'production.dispense.nothingLeft': 'Nothing is left of {code} at this branch.',
+  'production.dispense.orderForbidden':
+    'You may not see production orders. Ask your administrator.',
+  'production.dispense.locked':
+    'The answer to the last send did not arrive. Send it again before you scan.',
   'production.dispense.orderNotFound': 'No open order has the number {number}.',
   'production.dispense.forbidden': 'You may not dispense at this branch. Ask your administrator.',
   'production.dispense.signedOut': 'You are signed out. Sign in again, then dispense.',
