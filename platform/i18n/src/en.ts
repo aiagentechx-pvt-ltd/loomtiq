@@ -4764,6 +4764,8 @@ export const en = {
   'production.items.noVariant': 'No variant',
   'production.items.tooManyVariants':
     'This item has too many variants to list here. The recipe can only name the item as a whole.',
+  'production.refused.changed':
+    'Someone else changed this meanwhile, so nothing was saved. Leave, open it again and look at it before you repeat your change.',
   'production.items.error': 'The items could not be searched. Type again to retry.',
   'production.recipes.nonePublished': 'None published',
   'production.recipes.empty': 'No recipe has been written yet.',
@@ -4929,6 +4931,7 @@ export const en = {
   'production.orderForm.error.wholePieces': 'Enter a whole number of pieces above zero.',
   'production.order.title': 'Production order {number}',
   'production.order.title.draft': 'Draft production order',
+  'production.order.title.unnumbered': 'Production order',
   'production.order.error.load': 'The production order could not be loaded.',
   'production.order.notFound': 'This production order was not found.',
   'production.order.retry': 'Try again',

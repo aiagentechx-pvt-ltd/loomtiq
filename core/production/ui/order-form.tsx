@@ -35,7 +35,7 @@ export interface OrderWriting extends RecipeWriting {
 }
 
 export interface OrderFormProps extends OrderWriting {
-  api: Pick<ProductionApi, 'recipes' | 'saveOrder'>;
+  api: Pick<ProductionApi, 'recipes' | 'recipe' | 'saveOrder'>;
   /** The draft to write over, or null for a new order. */
   saved: ProductionOrder | null;
   onSaved: (orderId: string) => void;
@@ -141,10 +141,9 @@ export function OrderForm(props: OrderFormProps) {
       onSaved(orderId);
     },
     problemReader: orderProblems,
+    rowKeys: draft.packed.map(({ key }) => key),
   });
-  const change = (part: Partial<OrderDraft>) => {
-    setTyped((before) => ({ ...before, ...part }));
-  };
+  const change = (part: Partial<OrderDraft>) => void setTyped((before) => ({ ...before, ...part }));
 
   return (
     <Stack>
@@ -185,12 +184,18 @@ export function OrderForm(props: OrderFormProps) {
   );
 }
 
-/** The chosen version while it can still be used, else the only one there is. */
+/**
+ * The chosen version while it can still be used. Only a new choice is made by itself, when there is
+ * one version: a draft whose version was retired asks the person, because another one has other materials.
+ */
 function usableVersionOf(
   { recipeVersionId }: OrderDraft,
   versions: readonly { recipeVersionId: string }[],
 ): string {
-  const chosen = versions.find((version) => version.recipeVersionId === recipeVersionId);
-  const [only, ...others] = versions;
-  return (chosen ?? (others.length === 0 ? only : undefined))?.recipeVersionId ?? '';
+  if (versions.some((version) => version.recipeVersionId === recipeVersionId)) {
+    return recipeVersionId;
+  }
+  const [newest] = versions;
+  const isOnlyChoice = recipeVersionId === '' && versions.length === 1;
+  return isOnlyChoice && newest !== undefined ? newest.recipeVersionId : '';
 }

@@ -23,16 +23,16 @@ export function rememberedSearch(findItems: FindItems): FindItems {
 
 interface SearchState<Found> {
   kind: 'loading' | 'failed' | 'ready';
-  items: readonly Found[];
+  found: readonly Found[];
   /** The text the last search was for. */
   searched: string;
 }
 
 /** What a search-as-you-type picker found. A reply to an older search is ignored. */
-export function useTypedSearch<Found>(findItems: (search: string) => Promise<readonly Found[]>) {
+export function useTypedSearch<Found>(find: (search: string) => Promise<readonly Found[]>) {
   const [state, setState] = useState<SearchState<Found>>({
     kind: 'loading',
-    items: [],
+    found: [],
     searched: '',
   });
   const newestSearch = useRef(0);
@@ -41,15 +41,15 @@ export function useTypedSearch<Found>(findItems: (search: string) => Promise<rea
     const searched = typed.trim();
     newestSearch.current += 1;
     const thisSearch = newestSearch.current;
-    const settle = (kind: 'failed' | 'ready', items: readonly Found[]) => {
+    const settle = (kind: 'failed' | 'ready', found: readonly Found[]) => {
       if (thisSearch === newestSearch.current) {
-        setState({ kind, items, searched });
+        setState({ kind, found, searched });
       }
     };
-    setState(({ items }) => ({ kind: 'loading', items, searched }));
-    findItems(searched).then(
-      (items) => {
-        settle('ready', items);
+    setState(({ found }) => ({ kind: 'loading', found, searched }));
+    find(searched).then(
+      (found) => {
+        settle('ready', found);
       },
       () => {
         settle('failed', []);

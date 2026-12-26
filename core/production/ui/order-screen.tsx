@@ -15,7 +15,7 @@ import { OrderForm, type OrderWriting } from './order-form';
 import { OrderPreview } from './order-preview';
 import { OrderStatusChip } from './order-status-chip';
 import type { ProductionApi } from './production-api';
-import { mayDo } from './production-permission';
+import { mayDo, mayDraftOrder } from './production-permission';
 import { RecordReadState } from './record-read-state';
 import { ReleaseOrderDialog } from './release-order-dialog';
 import { useRead } from './use-read';
@@ -80,7 +80,7 @@ function DraftActions({ api, grants, order, onEdit, onChanged }: DraftActionsPro
   const [isReleasing, setIsReleasing] = useState(false);
   return (
     <div className="lq-page-actions">
-      {onEdit !== undefined && mayDo(grants, 'production.order.save') ? (
+      {onEdit !== undefined && mayDraftOrder(grants) ? (
         <Button onClick={onEdit}>{t('production.order.edit')}</Button>
       ) : null}
       {mayDo(grants, 'production.order.approve') ? (
@@ -107,13 +107,22 @@ function DraftActions({ api, grants, order, onEdit, onChanged }: DraftActionsPro
   );
 }
 
-function crumbsOf(listHref: string, order: ProductionOrder | null): Crumb[] {
+/** A draft that was cancelled has no number either. */
+function titleKeyOf(order: ProductionOrder | null) {
+  if (typeof order?.number === 'string') {
+    return 'production.order.title';
+  }
+  return order?.status === 'draft'
+    ? 'production.order.title.draft'
+    : 'production.order.title.unnumbered';
+}
+
+/** `listHref` is absent on a form: its crumb would leave past Cancel, which asks first. */
+function crumbsOf(listHref: string | undefined, order: ProductionOrder | null): Crumb[] {
   return [
     { labelKey: 'nav.production' },
     { labelKey: 'production.orders.title', href: listHref },
-    typeof order?.number === 'string'
-      ? { label: order.number }
-      : { labelKey: 'production.order.title.draft' },
+    typeof order?.number === 'string' ? { label: order.number } : { labelKey: titleKeyOf(order) },
   ];
 }
 
@@ -131,13 +140,9 @@ function OrderPage(props: OrderScreenProps) {
   const isForm = isEditing && writing !== undefined;
   return (
     <PageFrame
-      crumbs={crumbsOf(listHref, order)}
+      crumbs={crumbsOf(isForm ? undefined : listHref, order)}
       onCrumb={onCrumb}
-      titleKey={
-        typeof order?.number === 'string'
-          ? 'production.order.title'
-          : 'production.order.title.draft'
-      }
+      titleKey={titleKeyOf(order)}
       titleVars={{ number: order?.number ?? '' }}
     >
       <RecordReadState

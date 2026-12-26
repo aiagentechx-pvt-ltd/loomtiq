@@ -160,7 +160,7 @@ export function RecipeVersionForm(props: RecipeVersionFormProps) {
   const [draft, setDraft] = useState(opened);
   const searchItems = useMemo(() => rememberedSearch(findItems), [findItems]);
   const units = useLoaded(loadUnits);
-  const { save, problems, isBusy, isLocked } = useSaveRecipe(props);
+  const { save, problems, isBusy, isLocked } = useSaveRecipe(props, draft);
   const fields: FieldsProps = {
     draft,
     problems: problems.places,
@@ -203,9 +203,7 @@ export function RecipeVersionForm(props: RecipeVersionFormProps) {
         isChanged={draft !== opened}
         isBusy={isBusy}
         isLocked={isLocked}
-        onSave={() => {
-          save(draft);
-        }}
+        onSave={save}
         onLeave={onCancel}
       />
     </Stack>

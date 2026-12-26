@@ -207,7 +207,7 @@ describe('recipe version form, by quantity', () => {
 const refuseAsChanged = () =>
   Promise.resolve({
     ok: false as const,
-    failure: { code: 'conflict', message: 'The version was changed meanwhile.' },
+    failure: { code: WriteErrorCode.conflict, message: 'x' },
   });
 
 describe('publishing and retiring a version', () => {
@@ -248,7 +248,7 @@ describe('publishing and retiring a version', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Publish version 2' });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Publish' }));
     expect(
-      await within(dialog).findByText(/The version was changed meanwhile/),
+      await within(dialog).findByText(/Someone else changed this meanwhile/),
     ).toBeInTheDocument();
   });
 
@@ -263,7 +263,7 @@ describe('publishing and retiring a version', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Publish' }));
     const dialog = await screen.findByRole('dialog', { name: 'Publish version 2' });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Publish' }));
-    await within(dialog).findByText(/The version was changed meanwhile/);
+    await within(dialog).findByText(/Someone else changed this meanwhile/);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Leave as it is' }));
     await waitFor(() => {
       expect(recipe).toHaveBeenCalledTimes(2);
@@ -379,12 +379,9 @@ describe('saving a recipe version', () => {
     expect(onNavigate).not.toHaveBeenCalled();
   });
 
-  it.each(['light', 'dark'] as const)(
-    '#1520 TC6 has no accessibility fault in %s',
-    async (colorScheme) => {
-      const { container } = showNewRecipe({ colorScheme });
-      await formIsReady();
-      await expectNoViolations(container);
-    },
-  );
+  it.each(['light', 'dark'] as const)('has no accessibility fault in %s', async (colorScheme) => {
+    const { container } = showNewRecipe({ colorScheme });
+    await formIsReady();
+    await expectNoViolations(container);
+  });
 });

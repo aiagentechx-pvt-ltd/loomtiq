@@ -16,7 +16,7 @@ export interface PlaceFieldProps {
 /** The place where the order is made, found by typing its code. */
 export function PlaceField({ place, findPlaces, problem, onChange }: PlaceFieldProps) {
   const t = useMessages();
-  const { kind, items: found, search } = useTypedSearch(findPlaces);
+  const { kind, found, search } = useTypedSearch(findPlaces);
   const isListed = found.some(({ id }) => id === place?.id);
   // Last, because Enter takes the first option and must take a match.
   const listed = place === null || isListed ? found : [...found, place];

@@ -30,6 +30,11 @@ const writing = {
   findPlaces: findSamplePlaces,
 };
 const viewGrants = productionGrants('order', 'view');
+/** A person who drafts orders also sees the recipes. */
+const draftGrants = [
+  ...productionGrants('order', 'view', 'save'),
+  ...productionGrants('recipe', 'view'),
+];
 
 function showList(grants = viewGrants, onNew = vi.fn()) {
   renderInKit(
@@ -60,7 +65,7 @@ function showNewOrder(api: Partial<ProductionApi> = {}) {
     <NewOrderScreen
       {...writing}
       api={productionApiWith(api)}
-      grants={productionGrants('order', 'view', 'save')}
+      grants={draftGrants}
       listHref="/production/orders"
       onNavigate={vi.fn()}
       onSaved={onSaved}
@@ -102,7 +107,7 @@ describe('the list of production orders', () => {
 
   it('#1521 TC5 opens the form from the list', async () => {
     const onNew = vi.fn();
-    showList(productionGrants('order', 'view', 'save'), onNew);
+    showList(draftGrants, onNew);
     fireEvent.click(await screen.findByRole('button', { name: 'New order' }));
     expect(onNew).toHaveBeenCalledOnce();
   });
@@ -170,8 +175,40 @@ describe('the form of a production order', () => {
     expect(saveOrder).not.toHaveBeenCalled();
   });
 
+  it('asks for a version when the one of the draft was retired', async () => {
+    const recipe = await productionApiWith().recipe(productionSampleIds.mixRecipe);
+    const otherVersion = recipe && {
+      ...recipe,
+      versions: recipe.versions.map((version) => ({
+        ...version,
+        status: version.versionNumber === 2 ? ('published' as const) : ('retired' as const),
+      })),
+    };
+    showOrder({ grants: draftGrants, api: { recipe: () => Promise.resolve(otherVersion) } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit draft' }));
+    await formIsReady();
+    fireEvent.click(saveButton());
+
+    await waitFor(() => {
+      expect(screen.getByRole('combobox', { name: 'Recipe version' })).toBeInvalid();
+    });
+  });
+
+  it('drops the problems of the rows when a row is removed', async () => {
+    showOrder({ grants: draftGrants });
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit draft' }));
+    await formIsReady();
+    fireEvent.click(screen.getByRole('button', { name: 'Add packed item' }));
+    type('Pieces, packed item 1', '1.5');
+    fireEvent.click(saveButton());
+    await screen.findByText('Enter a whole number of pieces above zero.');
+    fireEvent.click(screen.getByRole('button', { name: 'Remove packed item 1' }));
+
+    expect(screen.getByLabelText('Pieces, packed item 1')).not.toBeInvalid();
+  });
+
   it('refuses a part of a packed piece', async () => {
-    showOrder({ grants: productionGrants('order', 'view', 'save') });
+    showOrder({ grants: draftGrants });
     fireEvent.click(await screen.findByRole('button', { name: 'Edit draft' }));
     await formIsReady();
     type('Pieces, packed item 1', '1.5');
@@ -185,7 +222,7 @@ describe('the form of a production order', () => {
   it('shows a refusal at the field the API names', async () => {
     const { code, message } = productionOrderErrors.quantityUnitMismatch;
     showOrder({
-      grants: productionGrants('order', 'view', 'save'),
+      grants: draftGrants,
       api: {
         saveOrder: () =>
           Promise.resolve({
@@ -231,6 +268,14 @@ describe('a draft and a released order', () => {
     ).toBeInTheDocument();
   });
 
+  it('does not call an order a draft that was cancelled before its release', async () => {
+    const draft = await productionApiWith().order(productionOrderSampleIds.draft);
+    showOrder({
+      api: { order: () => Promise.resolve(draft && { ...draft, status: 'cancelled' }) },
+    });
+    expect(await screen.findByRole('heading', { name: 'Production order' })).toBeInTheDocument();
+  });
+
   it('#1521 TC4 shows the number of a released order', async () => {
     showOrder({ orderId: productionOrderSampleIds.released });
     expect(
@@ -258,15 +303,15 @@ describe('a draft and a released order', () => {
 });
 
 describe('the order screens for everyone', () => {
-  it('#1521 TC6 have no accessibility fault', async () => {
+  it('have no accessibility fault', async () => {
     const { container } = showNewOrder();
     await formIsReady();
     await expectNoViolations(container);
   });
 
-  it('#1521 TC6 have no accessibility fault on a draft', async () => {
+  it('have no accessibility fault on a draft', async () => {
     const { container } = showOrder({
-      grants: productionGrants('order', 'view', 'save', 'approve'),
+      grants: [...draftGrants, ...productionGrants('order', 'approve')],
     });
     await screen.findByRole('table', { name: 'Materials' });
     await expectNoViolations(container);

@@ -1,12 +1,12 @@
 import type { ActionGrant } from '@loomtiq/ui/form';
 import { AccessDenied, PageFrame } from '@loomtiq/ui/shell';
 import { OrderForm, type OrderFormProps } from './order-form';
-import { mayDo } from './production-permission';
+import { mayDraftOrder } from './production-permission';
 
 export interface NewOrderScreenProps extends Omit<OrderFormProps, 'saved' | 'onCancel'> {
-  /** Without `production.order.save` the screen shows no form. */
+  /** Without `production.order.save` and `production.recipe.view` the screen shows no form. */
   grants: readonly ActionGrant[];
-  /** Where the crumb "Production orders" and Cancel lead. */
+  /** Where Cancel leads. */
   listHref: string;
   onNavigate: (href: string) => void;
 }
@@ -14,17 +14,17 @@ export interface NewOrderScreenProps extends Omit<OrderFormProps, 'saved' | 'onC
 /** Drafts an order from a published recipe version. */
 export function NewOrderScreen(props: NewOrderScreenProps) {
   const { grants, listHref, onNavigate, ...form } = props;
-  if (!mayDo(grants, 'production.order.save')) {
+  if (!mayDraftOrder(grants)) {
     return <AccessDenied code="AUTH-005" />;
   }
   return (
     <PageFrame
       crumbs={[
         { labelKey: 'nav.production' },
-        { labelKey: 'production.orders.title', href: listHref },
+        // No link: it would leave past Cancel, which asks first and stays off while a save is unknown.
+        { labelKey: 'production.orders.title' },
         { labelKey: 'production.orderForm.title.new' },
       ]}
-      onCrumb={onNavigate}
       titleKey="production.orderForm.title.new"
     >
       <OrderForm

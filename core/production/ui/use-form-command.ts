@@ -14,15 +14,19 @@ interface FormCommandOptions<Command, Result> extends Pick<
   'schema' | 'send' | 'onDone'
 > {
   problemReader: ProblemReader;
+  /** The rows of the form. Problems name a row by its number, so they end when a row is removed. */
+  rowKeys: readonly string[];
 }
 
 /** The save of a form, with what is wrong with the last try. */
 export function useFormCommand<Command extends object, Result>({
   problemReader,
+  rowKeys,
   ...command
 }: FormCommandOptions<Command, Result>) {
   const t = useMessages();
   const [problems, setProblems] = useState<FormProblems>(noProblems);
+  const [savedRowKeys, setSavedRowKeys] = useState(rowKeys);
   const { run, isBusy, isLocked } = useProductionCommand({
     ...command,
     onInvalid: (error) => {
@@ -38,8 +42,10 @@ export function useFormCommand<Command extends object, Result>({
 
   function save(body: object) {
     setProblems(noProblems);
+    setSavedRowKeys(rowKeys);
     void run(body);
   }
 
-  return { save, problems, isBusy, isLocked };
+  const hasLostRow = savedRowKeys.some((key) => !rowKeys.includes(key));
+  return { save, problems: hasLostRow ? noProblems : problems, isBusy, isLocked };
 }

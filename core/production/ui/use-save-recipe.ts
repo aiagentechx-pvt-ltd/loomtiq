@@ -47,7 +47,7 @@ function savedRecipe(
 }
 
 /** The save of the form. */
-export function useSaveRecipe({ api, startsFrom, onSaved }: SaveRecipeOptions) {
+export function useSaveRecipe({ api, startsFrom, onSaved }: SaveRecipeOptions, draft: RecipeDraft) {
   const { save, ...state } = useFormCommand({
     schema: saveRecipeVersionCommandSchema,
     send: (command: SaveRecipeVersionCommand) => api.saveRecipeVersion(command),
@@ -55,10 +55,11 @@ export function useSaveRecipe({ api, startsFrom, onSaved }: SaveRecipeOptions) {
       onSaved(recipeId);
     },
     problemReader: recipeProblems,
+    rowKeys: [...draft.lines, ...draft.outputs].map(({ key }) => key),
   });
   return {
     ...state,
-    save: (draft: RecipeDraft) => {
+    save: () => {
       save(commandBody(draft, savedRecipe(draft, startsFrom)));
     },
   };

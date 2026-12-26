@@ -9,6 +9,7 @@ import { sampleItems, sampleRecipes, sampleUnits } from './production-sample';
 const api = new MemoryProductionApi(sampleRecipes, sampleOrders);
 const grants = [
   { module: 'production', menu: 'order', actions: ['view', 'save', 'edit', 'approve', 'cancel'] },
+  { module: 'production', menu: 'recipe', actions: ['view'] },
 ];
 const writing = {
   findItems: () => Promise.resolve(sampleItems),

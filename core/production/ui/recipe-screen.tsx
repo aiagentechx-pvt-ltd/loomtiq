@@ -82,7 +82,8 @@ function RecipeView(props: RecipeViewProps) {
   );
 }
 
-function crumbsOf(listHref: string, recipeName: string | undefined): Crumb[] {
+/** `listHref` is absent on a form: its crumb would leave past Cancel, which asks first. */
+function crumbsOf(listHref: string | undefined, recipeName: string | undefined): Crumb[] {
   return [
     { labelKey: 'nav.production' },
     { labelKey: 'production.recipes.title', href: listHref },
@@ -107,7 +108,7 @@ function RecipePage(props: RecipeScreenProps) {
   const isWriting = startsFrom !== null && writing !== undefined;
   return (
     <PageFrame
-      crumbs={crumbsOf(listHref, recipeName)}
+      crumbs={crumbsOf(isWriting ? undefined : listHref, recipeName)}
       onCrumb={onCrumb}
       titleKey={startsFrom === null ? 'production.recipe.title' : formTitleKey(startsFrom)}
       titleVars={{ item: recipeName ?? '', number: startsFrom?.version.versionNumber ?? 0 }}

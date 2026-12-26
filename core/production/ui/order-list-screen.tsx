@@ -12,7 +12,7 @@ import { AccessDenied, PageFrame, useMessages, type Crumb } from '@loomtiq/ui/sh
 import { ListRows } from './list-rows';
 import { OrderTable } from './order-table';
 import type { ProductionApi } from './production-api';
-import { mayDo } from './production-permission';
+import { mayDo, mayDraftOrder } from './production-permission';
 
 const PAGE_SIZE = 50;
 
@@ -78,7 +78,7 @@ function OrderList({ api, grants, onOpen, onNew }: OrderListScreenProps) {
       titleKey="production.orders.title"
       subtitle={t('production.orders.subtitle')}
       actions={
-        onNew !== undefined && mayDo(grants, 'production.order.save') ? (
+        onNew !== undefined && mayDraftOrder(grants) ? (
           <Button primary onClick={onNew}>
             {t('production.orders.new')}
           </Button>

@@ -9,6 +9,7 @@ import {
   type ProductionApi,
 } from '@loomtiq/production/ui';
 import {
+  choose,
   expectNoViolations,
   findSampleItems,
   productionApiWith,
@@ -52,11 +53,6 @@ function showRecipe(
 
 const recipeTable = () => screen.findByRole('table', { name: 'Recipes' });
 
-async function choose(name: string, option: string) {
-  fireEvent.mouseDown(screen.getByRole('combobox', { name }));
-  fireEvent.click(await screen.findByTitle(option));
-}
-
 describe('the list of recipes', () => {
   it('#1519 TC1 shows the output item, the published version and the newest one with its status', async () => {
     showList();
@@ -65,6 +61,20 @@ describe('the list of recipes', () => {
       'MIX-10 Base mix | Version 1 | Version 2 Draft',
       'KIT-01 Starter kit, Large | None published | Version 1 Draft',
     ]);
+  });
+
+  it('offers a new recipe only to a person who may write one', async () => {
+    const onNew = vi.fn();
+    renderInKit(
+      <RecipeListScreen
+        api={productionApiWith()}
+        grants={productionGrants('recipe', 'view', 'save')}
+        onOpen={vi.fn()}
+        onNew={onNew}
+      />,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'New recipe' }));
+    expect(onNew).toHaveBeenCalledOnce();
   });
 
   it('#1519 TC1 filters by status, and says when nothing matches', async () => {
