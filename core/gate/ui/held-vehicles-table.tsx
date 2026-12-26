@@ -7,6 +7,7 @@ import {
 } from '@loomtiq/contracts';
 import {
   Button,
+  durationText,
   EmptyState,
   ErrorState,
   FormDialog,
@@ -19,7 +20,6 @@ import {
 import { useMessages } from '@loomtiq/ui/shell';
 import { fieldErrorsOf } from './field-errors';
 import type { GateApi } from './gate-api';
-import { heldTimeText } from './held-time';
 import {
   emptyStopReason,
   StopReasonFields,
@@ -118,7 +118,7 @@ function HeldRow(props: {
         {stop.note ? <div className="lq-section-note">{stop.note}</div> : null}
       </td>
       <td>{stop.stoppedBy.name}</td>
-      <td>{heldTimeText(t, stop.heldSeconds)}</td>
+      <td>{durationText(t, stop.heldSeconds)}</td>
       <td>
         {props.onTurnAway ? (
           <Button

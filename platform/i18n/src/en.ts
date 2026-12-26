@@ -541,6 +541,8 @@ export const en = {
     'Send it again to finish it. If it was saved the first time, it is not saved twice.',
   'form.held.sendAgain': 'Send it again',
   'form.held.drop': 'Do not send it',
+  'form.duration.minutes': '{minutes} min',
+  'form.duration.hoursMinutes': '{hours} h {minutes} min',
   'form.held.cannotSend.title':
     'What was sent on {time} had no known result and can no longer be sent again',
   'form.held.checkFirst': 'Check whether it was saved before you enter it again.',
@@ -3432,8 +3434,6 @@ export const en = {
     'Expected receipt {number} is already on a vehicle that is held at the gate.',
   'gate.stop.receiptHidden': 'A receipt you cannot see',
   'gate.stop.heldFor': 'Held {time}',
-  'gate.stop.minutes': '{minutes} min',
-  'gate.stop.hoursMinutes': '{hours} h {minutes} min',
   'gate.dock.label': 'Assign dock',
   'gate.dock.none': 'No docks set up',
   'gate.dock.reason': 'Docks are not set up yet, so none can be assigned.',

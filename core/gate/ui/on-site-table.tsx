@@ -5,6 +5,7 @@ import {
   branchPlainDate,
   Button,
   EmptyState,
+  durationText,
   formatHoursMinutes,
   HeldCommandNotice,
   StatusChip,
@@ -14,7 +15,6 @@ import {
 } from '@loomtiq/ui/form';
 import { useBranchClock, useMessages, type MessageKey } from '@loomtiq/ui/shell';
 import type { GateApi } from './gate-api';
-import { heldTimeText } from './held-time';
 
 const DISPLAY_LOCALE = 'en';
 const SECONDS_PER_MINUTE = 60;
@@ -220,7 +220,7 @@ function VisitStatus(props: { status: WaitingStatus | undefined; stop: GateVisit
       <div className="lq-section-note">
         <WaitingCell status={status} />
         {stop ? (
-          <div>{t('gate.stop.heldFor', { time: heldTimeText(t, stop.heldSeconds) })}</div>
+          <div>{t('gate.stop.heldFor', { time: durationText(t, stop.heldSeconds) })}</div>
         ) : null}
       </div>
     </>
