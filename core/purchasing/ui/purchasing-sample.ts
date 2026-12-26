@@ -1,5 +1,4 @@
 import {
-  inboundStages,
   type InboundBoardRow,
   type OpenOrderLine,
   type PurchaseOrderRow,
@@ -57,11 +56,14 @@ function packageCountsOf(index: number): InboundBoardRow['packageCounts'] {
   }));
 }
 
+/** No sample delivery came in parts, so none of them waits for a rest. */
+const sampleStages = ['expected', 'unloading', 'in_review', 'confirmed'] as const;
+
 function inboundRow(index: number): InboundBoardRow {
   const packageCounts = packageCountsOf(index);
   const supplierIndex = index % suppliers.length;
   const supplier = suppliers[supplierIndex] ?? suppliers[0];
-  const stage = inboundStages[index % inboundStages.length] ?? inboundStages[0];
+  const stage = sampleStages[index % sampleStages.length] ?? sampleStages[0];
   const hasExpectedReceipt = index % 7 !== 6;
   const hasGoodsReceipt = !hasExpectedReceipt || stage !== 'expected';
   const expectedArrivalDate = `2026-12-${String(1 + (index % 28)).padStart(2, '0')}`;
@@ -93,6 +95,9 @@ function inboundRow(index: number): InboundBoardRow {
     discrepancyCount: stage === 'expected' ? 0 : index % 3,
     isLate: stage === 'expected' && expectedArrivalDate < purchasingSampleBusinessDate,
     stage,
+    stillExpectedLineCount: 0,
+    stillExpectedPackageCount: 0,
+    stillExpectedSince: null,
   };
 }
 
