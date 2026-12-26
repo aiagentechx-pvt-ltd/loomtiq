@@ -39,6 +39,9 @@ export type ScanSend =
   | { kind: 'record'; command: RecordReceivedUnitInput }
   | { kind: 'close'; command: ClosePalletInput };
 
+/** What is to be sent, or why it cannot be. */
+export type PreparedScan = ScanSend | { notice: Notice };
+
 /**
  * The scan sends whose outcome is not known, by goods receipt. The screen keeps them while it is
  * open: the same body, with the same `commandId`, is the only thing that may be sent for that
@@ -124,19 +127,33 @@ export function useScanSends(
     [],
   );
 
-  const send = async (attempt: ScanSend) => {
-    if (sendingNow.current) return;
-    sendingNow.current = true;
-    setSending(true);
-    setNotice(undefined);
+  const refuse = (reason: Notice) => {
+    if (!here.current) return;
+    scanRefused();
+    setNotice(reason);
+  };
+
+  const post = async (attempt: ScanSend) => {
     try {
       await sendCommand(api, attempt, effects);
       unanswered.delete(goodsReceiptId);
       effects.judged('applied');
     } catch (error) {
       const failure = judgeFailure(error, attempt, { goodsReceiptId, unanswered, effects });
-      if (here.current) scanRefused();
-      if (here.current) setNotice(failure.notice);
+      refuse(failure.notice);
+    }
+  };
+
+  /** No other scan is sent from the moment this one is being prepared. */
+  const send = async (prepare: () => Promise<PreparedScan>) => {
+    if (sendingNow.current) return;
+    sendingNow.current = true;
+    setSending(true);
+    setNotice(undefined);
+    try {
+      const prepared = await prepare();
+      if ('notice' in prepared) refuse(prepared.notice);
+      else await post(prepared);
     } finally {
       sendingNow.current = false;
       if (here.current) effects.settled();

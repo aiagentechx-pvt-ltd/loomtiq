@@ -16,7 +16,7 @@ import { useWhenConnectionReturns } from '../connection/use-when-connection-retu
 import { quantityText } from '../lookup/quantity-text';
 import { itemText } from '../lookup/unit-lines';
 import type { ScreenProps } from '../navigation/routes';
-import { useBusinessDate, type BusinessDateLoad } from '../putaway/putaway-queue';
+import { useBusinessDate, type BusinessDateLoad, type ReadDateNow } from '../putaway/putaway-queue';
 import { FieldScanDock } from '../scan/scan-handling';
 
 /** What a quantity field takes: the digits before and after the point, and the point. */
@@ -79,7 +79,8 @@ interface OrderTaskScreenProps {
   sendKey: MessageKey;
   /** Everything was scanned, so the fields and the send button show. */
   isReady: boolean;
-  onSend: (businessDate: string | undefined) => void;
+  /** The command is made with the date that `readDateNow` gives, not with one read earlier. */
+  onSend: (readDateNow: ReadDateNow) => void;
   /** What was saved last, above the order. */
   done: ReactNode;
   children: ReactNode;
@@ -92,7 +93,7 @@ export function OrderTaskScreen({ screen, task, children, ...parts }: OrderTaskS
   const time = useMinuteClock();
   const [dateRound, setDateRound] = useState(0);
   const rereadDate = useCallback(() => setDateRound((before) => before + 1), []);
-  const businessDate = useBusinessDate(dateRound);
+  const { businessDate, readDateNow } = useBusinessDate(dateRound);
   useWhenConnectionReturns(connection, rereadDate);
   const { order } = task.work;
   const isLocked = task.sending || task.resend;
@@ -121,7 +122,7 @@ export function OrderTaskScreen({ screen, task, children, ...parts }: OrderTaskS
         <FieldButton
           labelKey={parts.sendKey}
           tone="primary"
-          onPress={() => parts.onSend(businessDate.kind === 'date' ? businessDate.date : undefined)}
+          onPress={() => parts.onSend(readDateNow)}
           offReasonKey={sendOffReason(task, connection, businessDate)}
         />
       )}

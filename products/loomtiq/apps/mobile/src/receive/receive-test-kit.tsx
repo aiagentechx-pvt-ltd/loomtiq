@@ -346,6 +346,8 @@ export async function renderReceive(connection: Reachability = 'online', locale?
   const view = await render(tree(connection, locale));
   return {
     setConnection: (next: Reachability) => view.rerender(tree(next, locale)),
+    /** The screen goes, as with Back. The app and its sign-in stay. */
+    back: () => view.rerender(inFieldApp(<></>, locale)),
     showReceipt: (goodsReceiptId: string) => view.rerender(tree('online', locale, goodsReceiptId)),
   };
 }

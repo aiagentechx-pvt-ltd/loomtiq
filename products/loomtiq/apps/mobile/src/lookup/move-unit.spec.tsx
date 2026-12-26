@@ -34,6 +34,7 @@ const OLD_BIN_ID = '0190a3c4-0000-7000-8000-000000000b01';
 const NEW_BIN_ID = '0190a3c4-0000-7000-8000-000000000b02';
 const THIRD_BIN_ID = '0190a3c4-0000-7000-8000-000000000b03';
 const BUSINESS_DATE = '2026-12-18';
+const NEXT_BUSINESS_DATE = '2026-12-19';
 const OLD_BIN = { id: OLD_BIN_ID, code: 'F-B07-03', path: 'Fabric store/F-B07-03' };
 const NEW_BIN = { id: NEW_BIN_ID, code: 'F-B08-01', path: 'Fabric store/F-B08-01' };
 const THIRD_BIN = { id: THIRD_BIN_ID, code: 'F-B09-01', path: 'Fabric store/F-B09-01' };
@@ -370,6 +371,46 @@ it.each([
     expect(new Set(postsTo(calls).map((call) => call.body)).size).toBe(1);
   },
 );
+
+it('#1978 TC1 a move confirmed after midnight on a step opened before it carries the new date', async () => {
+  const { calls } = await readyToConfirm({
+    dates: [contextWith(BUSINESS_DATE), contextWith(NEXT_BUSINESS_DATE)],
+  });
+  await press('floor.lookup.move.confirm');
+  await screen.findByText(words('floor.lookup.move.done'));
+  expect(bodyOf(postsTo(calls)[0])['businessDate']).toBe(NEXT_BUSINESS_DATE);
+});
+
+it('#1978 TC3 a move without an answer from before midnight goes again after it with its first id and date', async () => {
+  const today = contextWith(BUSINESS_DATE);
+  const { calls } = await readyToConfirm({
+    dates: [today, today, contextWith(NEXT_BUSINESS_DATE)],
+    moves: [networkFailure],
+  });
+  await press('floor.lookup.move.confirm');
+  await screen.findByText(words('floor.lookup.move.unknown'));
+  await press('floor.lookup.move.confirm');
+  await screen.findByText(words('floor.lookup.move.done'));
+  const [first, second] = postsTo(calls);
+  expect(second?.body).toBe(first?.body);
+  expect(bodyOf(first)['businessDate']).toBe(BUSINESS_DATE);
+});
+
+it('#1978 TC4 when the date cannot be read at the confirm the move is not sent, and Back is free again', async () => {
+  const slow = held();
+  const { calls } = await readyToConfirm({ dates: [contextWith(BUSINESS_DATE), slow.answer] });
+  await press('floor.lookup.move.confirm');
+  await fireEvent.press(screen.getByLabelText(words('floor.frame.back')));
+  expect(screen.getByText(words('floor.lookup.move.off.sending'))).toBeTruthy();
+  await act(async () => slow.release(networkFailure()));
+  await expectOff('floor.lookup.move.confirm', 'floor.putaway.off.dateFailed');
+  expect(screen.queryByText(words('floor.lookup.move.off.sending'))).toBeNull();
+  expect(postsTo(calls)).toHaveLength(0);
+  await press('floor.putaway.tryAgain');
+  await waitFor(() => expect(button('floor.lookup.move.confirm')).toBeEnabled());
+  await fireEvent.press(screen.getByLabelText(words('floor.frame.back')));
+  expect(await screen.findByText(words('floor.lookup.moveToBin'))).toBeTruthy();
+});
 
 describe('a unit that holds stock waiting for quality', () => {
   const stockLine: StockLine = {
