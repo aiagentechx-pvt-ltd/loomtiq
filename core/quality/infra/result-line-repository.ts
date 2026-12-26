@@ -35,6 +35,7 @@ export interface UnitToCapture {
   readonly version: number;
   readonly inspectionId: string;
   readonly requestId: string;
+  readonly stockKeyId: string;
   readonly quantityValue: string;
   readonly quantityUnit: string;
 }
@@ -57,6 +58,7 @@ export async function lockUnitToCapture(
       version: inspectionUnit.version,
       inspectionId: inspectionUnit.inspectionId,
       requestId: inspectionUnit.requestId,
+      stockKeyId: inspectionUnit.stockKeyId,
       quantityValue: inspectionUnit.quantityValue,
       quantityUnit: inspectionUnit.quantityUnit,
     })

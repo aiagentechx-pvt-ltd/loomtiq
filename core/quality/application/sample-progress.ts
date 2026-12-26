@@ -94,18 +94,19 @@ export function missingFromSample(
   sample: readonly SampleUnit[],
   hasFailedUnit: boolean,
 ): MissingFromSample {
-  const { plan, furtherUnits } = snapshot;
+  const { plan, round } = snapshot;
+  const lots = targetLots(snapshot, hasFailedUnit);
   const error = sampleErrors.sampleNotFinished;
   if (plan && plan.selection !== 'manual') {
     return { error, named: unfinishedLabels(sample) };
   }
   const finished = sample.filter(isFinished);
-  if (furtherUnits !== null) {
-    const isShort = finished.length < furtherUnits;
-    return { error, named: isShort ? [`${finished.length} of ${furtherUnits}`] : [] };
+  if (round > FIRST_ROUND) {
+    const target = lots.reduce((total, lot) => total + lot.targetSize, 0);
+    const isShort = finished.length < target;
+    return { error, named: isShort ? [`${finished.length} of ${target}`] : [] };
   }
   const openFlagged = unfinishedLabels(sample.filter((unit) => unit.origin === 'flag'));
-  const lots = targetLots(snapshot, hasFailedUnit);
   if (plan?.basis !== 'pieces') {
     const chosen = finished.filter((unit) => unit.origin !== 'flag');
     return { error, named: [...openFlagged, ...shortLots(chosen, lots, unitCount)] };

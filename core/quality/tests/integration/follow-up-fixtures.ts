@@ -8,6 +8,13 @@ import { createFollowUpRequest } from '../../application/follow-up-request';
 import { insertDisposition, markRequestDecided } from '../../infra/disposition-repository';
 import { inspectionRequest } from '../../infra/schema';
 import { clerk } from './capture-fixtures';
+import {
+  captureUnit,
+  finishInspection,
+  finishInspectionBody,
+  finishUnit,
+  finishUnitBody,
+} from './finish-fixtures';
 import { branchOf, callerOf, database, home, ports, stampFor } from './request-fixtures';
 
 type FollowUpPorts = Parameters<typeof createFollowUpRequest>[1]['ports'];
@@ -41,6 +48,20 @@ export async function followUp(body: FollowUpInput, extraPorts: Partial<FollowUp
     },
   };
   return executeCommand(await callerOf(clerk()), command, body);
+}
+
+/** Inspects and finishes these units, finishes the inspection and decides the request `inspect_more`. */
+export async function judgeAndAskForMore(
+  requestId: string,
+  unitIds: readonly string[],
+  { furtherUnits, defects = 0 }: { furtherUnits: number; defects?: number },
+): Promise<void> {
+  for (const unitId of unitIds) {
+    await captureUnit(unitId, defects);
+    await finishUnit(finishUnitBody(unitId));
+  }
+  await finishInspection(finishInspectionBody(requestId));
+  await askForMore(requestId, furtherUnits);
 }
 
 /** Decides a request `inspect_more`, as the decision command will, without making the follow-up. */
