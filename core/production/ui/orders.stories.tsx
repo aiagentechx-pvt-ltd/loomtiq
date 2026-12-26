@@ -10,6 +10,7 @@ const api = new MemoryProductionApi(sampleRecipes, sampleOrders);
 const grants = [
   { module: 'production', menu: 'order', actions: ['view', 'save', 'edit', 'approve', 'cancel'] },
   { module: 'production', menu: 'recipe', actions: ['view'] },
+  { module: 'production', menu: 'dispensing', actions: ['approve'] },
 ];
 const writing = {
   findItems: () => Promise.resolve(sampleItems),

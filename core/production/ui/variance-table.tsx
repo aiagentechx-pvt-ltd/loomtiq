@@ -1,9 +1,10 @@
 import type { ProductionOrder, ProductionOrderLine } from '@loomtiq/contracts';
-import { quantityText, StatusChip, textOrDash } from '@loomtiq/ui/form';
+import { Button, quantityText, StatusChip, textOrDash } from '@loomtiq/ui/form';
 import { useBranchClock, useMessages, type MessageKey } from '@loomtiq/ui/shell';
 import { itemText } from './item-text';
 import { LineHeadings } from './line-headings';
 import { isLineEnded, lineStateOf, lineToneOf, takesOwnOutput } from './line-state';
+import { takesNewLimit } from './order-steps';
 import { Residue } from './residue';
 import { TitledTable } from './titled-table';
 
@@ -17,10 +18,12 @@ const quantityKeys: readonly MessageKey[] = [
 interface OrderLineProps {
   line: ProductionOrderLine;
   order: ProductionOrder;
+  /** Absent when the person may not accept a deviation on this order. */
+  onAcceptDeviation?: (line: ProductionOrderLine) => void;
 }
 
 /** Within or beyond the limits, in words, with who accepted a deviation and who finished the line. */
-function LineStateCell({ line, order }: OrderLineProps) {
+function LineStateCell({ line, order, onAcceptDeviation }: OrderLineProps) {
   const t = useMessages();
   const clock = useBranchClock();
   const { deviations, finished } = line;
@@ -47,11 +50,22 @@ function LineStateCell({ line, order }: OrderLineProps) {
           })}
         </div>
       )}
+      {onAcceptDeviation !== undefined && takesNewLimit(line, order) ? (
+        <div>
+          <Button
+            onClick={() => {
+              onAcceptDeviation(line);
+            }}
+          >
+            {t('production.order.deviation')}
+          </Button>
+        </div>
+      ) : null}
     </>
   );
 }
 
-function VarianceRow({ line, order }: OrderLineProps) {
+function VarianceRow({ line, order, onAcceptDeviation }: OrderLineProps) {
   const t = useMessages();
   return (
     <tr>
@@ -73,14 +87,14 @@ function VarianceRow({ line, order }: OrderLineProps) {
         {quantityText(takesOwnOutput(line, order) ? null : line.dispensed)}
       </td>
       <td>
-        <LineStateCell line={line} order={order} />
+        <LineStateCell line={line} order={order} onAcceptDeviation={onAcceptDeviation} />
       </td>
     </tr>
   );
 }
 
 /** The lines of a released order: what was dispensed against what may be. */
-export function VarianceTable({ order }: { order: ProductionOrder }) {
+export function VarianceTable({ order, onAcceptDeviation }: Omit<OrderLineProps, 'line'>) {
   const t = useMessages();
   return (
     <TitledTable
@@ -95,7 +109,12 @@ export function VarianceTable({ order }: { order: ProductionOrder }) {
       footer={order.residue === null ? null : <Residue order={order} />}
     >
       {order.lines.map((line) => (
-        <VarianceRow key={line.lineNo} line={line} order={order} />
+        <VarianceRow
+          key={line.lineNo}
+          line={line}
+          order={order}
+          onAcceptDeviation={onAcceptDeviation}
+        />
       ))}
     </TitledTable>
   );

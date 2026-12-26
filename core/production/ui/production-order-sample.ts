@@ -22,6 +22,7 @@ const mixingPlace = { id: sampleId('d1'), code: 'MIX-A' };
 const kilograms = (value: string) => ({ value, unit: 'KGM' });
 
 type OrderLine = ProductionOrder['lines'][number];
+type Posting = ProductionOrder['postings'][number];
 
 const powderLine: OrderLine = {
   lineId: null,
@@ -72,6 +73,78 @@ const packedOutput: ProductionOrder['outputs'][number] = {
   reported: { value: '0', unit: 'H87' },
   yield: { value: '0', unit: 'P1' },
 };
+
+const store = { locationId: sampleId('d8'), code: 'STORE-01', status: 'available' as const };
+const floor = { locationId: mixingPlace.id, code: mixingPlace.code, status: 'available' as const };
+const used = { locationId: sampleId('d9'), code: 'PRODUCTION', status: 'available' as const };
+
+const firstDispensing: Posting = {
+  movementId: sampleId('9a'),
+  movementType: 'production',
+  postedAt: '2026-12-22T06:00:00.000Z',
+  businessDate: '2026-12-22',
+  postedBy: operator,
+  reasonCode: null,
+  sourceDocument: null,
+  reversalOf: null,
+  reversedBy: null,
+  lineCount: 1,
+  lines: [
+    {
+      lineId: sampleId('91'),
+      item: powder,
+      variant: null,
+      from: floor,
+      to: used,
+      baseQuantity: kilograms('161.2'),
+      lot: { id: sampleId('8c'), code: 'POW-L-0031' },
+      handlingUnit: null,
+    },
+  ],
+};
+
+const samplePostings: Posting[] = [
+  firstDispensing,
+  {
+    ...firstDispensing,
+    movementId: sampleId('9b'),
+    postedAt: '2026-12-22T07:30:00.000Z',
+    reversedBy: sampleId('9c'),
+    lines: [
+      {
+        lineId: sampleId('92'),
+        item: liquid,
+        variant: null,
+        from: store,
+        to: used,
+        baseQuantity: kilograms('48.5'),
+        lot: { id: sampleId('8d'), code: 'LIQ-L-0012' },
+        handlingUnit: { id: sampleId('8e'), code: 'DRUM-07' },
+      },
+    ],
+  },
+  {
+    ...firstDispensing,
+    movementId: sampleId('9c'),
+    movementType: 'reversal',
+    postedAt: '2026-12-22T08:00:00.000Z',
+    postedBy: supervisor,
+    reasonCode: 'wrong_quantity',
+    reversalOf: sampleId('9b'),
+    lines: [
+      {
+        lineId: sampleId('93'),
+        item: liquid,
+        variant: null,
+        from: used,
+        to: store,
+        baseQuantity: kilograms('48.5'),
+        lot: { id: sampleId('8d'), code: 'LIQ-L-0012' },
+        handlingUnit: { id: sampleId('8e'), code: 'DRUM-07' },
+      },
+    ],
+  },
+];
 
 const draftOrder: ProductionOrder = {
   orderId: productionOrderSampleIds.draft,
@@ -215,6 +288,7 @@ const inProgressOrder: ProductionOrder = {
       attributeKey: 'solid_share',
     },
   ],
+  postings: samplePostings,
   history: [
     ...releasedOrder.history,
     {

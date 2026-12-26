@@ -1,4 +1,12 @@
 import type {
+  AcceptDeviationCommand,
+  CancelProductionOrderCommand,
+  CloseProductionOrderCommand,
+  CompleteProductionOrderCommand,
+  OrderLineResult,
+  ProductionOrderStatusResult,
+  ReverseOrderPostingCommand,
+  ReverseOrderPostingResult,
   ProductionOrder,
   ProductionOrderListQuery,
   ProductionOrderPage,
@@ -36,6 +44,9 @@ function rowOf(recipe: Recipe): RecipeRow {
         : { recipeVersionId: published.recipeVersionId, versionNumber: published.versionNumber },
   };
 }
+
+const judged = <Result>(result: Result): Promise<ProductionWriteResult<Result>> =>
+  Promise.resolve({ ok: true, result });
 
 /** In-memory production API for the stories and the specs. */
 export class MemoryProductionApi implements ProductionApi {
@@ -106,21 +117,52 @@ export class MemoryProductionApi implements ProductionApi {
     return Promise.resolve({ ok: true, result: { commandId, orderId, version } });
   }
 
-  releaseOrder({
+  releaseOrder(
+    command: ReleaseProductionOrderCommand,
+  ): Promise<ProductionWriteResult<ReleaseProductionOrderResult>> {
+    const number = 'PRO-0099';
+    const result = this.moveOrder(command, { status: 'released', number });
+    return judged({ ...result, number, materialRequestId: crypto.randomUUID() });
+  }
+
+  completeOrder(command: CompleteProductionOrderCommand) {
+    return judged(this.moveOrder(command, { status: 'completed' }));
+  }
+
+  closeOrder(command: CloseProductionOrderCommand) {
+    return judged(this.moveOrder(command, { status: 'closed' }));
+  }
+
+  cancelOrder(command: CancelProductionOrderCommand) {
+    return judged(this.moveOrder(command, { status: 'cancelled' }));
+  }
+
+  /** Answers as if the limit was accepted. The order it shows stays as it is. */
+  acceptDeviation({
+    commandId,
+    orderLineId,
+  }: AcceptDeviationCommand): Promise<ProductionWriteResult<OrderLineResult>> {
+    return judged({ commandId, orderId: crypto.randomUUID(), orderLineId });
+  }
+
+  /** Answers as if the movement was reversed. The order it shows stays as it is. */
+  reversePosting({
     commandId,
     orderId,
-    expectedVersion,
-  }: ReleaseProductionOrderCommand): Promise<ProductionWriteResult<ReleaseProductionOrderResult>> {
-    const released = {
-      status: 'released' as const,
-      version: expectedVersion + 1,
-      number: 'PRO-0099',
-    };
+  }: ReverseOrderPostingCommand): Promise<ProductionWriteResult<ReverseOrderPostingResult>> {
+    const movementIds = [crypto.randomUUID()];
+    return judged({ commandId, orderId, status: 'in_progress', movementIds });
+  }
+
+  private moveOrder(
+    { commandId, orderId, expectedVersion }: CompleteProductionOrderCommand,
+    change: Pick<ProductionOrder, 'status'> & Partial<Pick<ProductionOrder, 'number'>>,
+  ): ProductionOrderStatusResult {
+    const version = expectedVersion + 1;
     this.storedOrders = this.storedOrders.map((order) =>
-      order.orderId === orderId ? { ...order, ...released } : order,
+      order.orderId === orderId ? { ...order, ...change, version } : order,
     );
-    const result = { commandId, orderId, ...released, materialRequestId: crypto.randomUUID() };
-    return Promise.resolve({ ok: true, result });
+    return { commandId, orderId, status: change.status, version };
   }
 
   private changeStatus(
