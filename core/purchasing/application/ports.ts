@@ -1,5 +1,6 @@
 import type {
   CreateInspectionRequestInput,
+  GateStopStatus,
   InspectionRequestResult,
   packageTypesSchema,
   ReceiveCommand,
@@ -72,6 +73,13 @@ export interface PackageAttributeProblem {
   readonly problem: 'missing' | 'invalid';
 }
 
+/** The stop at the gate that a visit was let in from, as the gate module reports it. */
+export interface LetInStop {
+  readonly gateStopId: string;
+  readonly reasonCode: string;
+  readonly stoppedAt: Date;
+}
+
 /** The newest gate visit that names an expected receipt, as the gate module reports it. */
 export interface GateArrival {
   readonly gateVisitId: string;
@@ -80,6 +88,18 @@ export interface GateArrival {
   readonly gateOutAt: Date | null;
   /** Every expected receipt of the visit, the asked one included. */
   readonly expectedReceiptIds: readonly string[];
+  /** The stop the vehicle was let in from. Null or absent when it was let in at once. */
+  readonly letInFromStop?: LetInStop | null;
+}
+
+/** The newest stop at the gate that names an expected receipt, as the gate module reports it. */
+export interface NewestGateStop {
+  readonly gateStopId: string;
+  readonly status: GateStopStatus;
+  readonly reasonCode: string;
+  readonly stoppedAt: Date;
+  /** Null while the vehicle is held. */
+  readonly decidedAt: Date | null;
 }
 
 /** The host wires each port to the module that owns the data. Purchasing imports no peer module. */
@@ -115,6 +135,16 @@ export interface PurchasingPorts {
     tx: AppDatabase,
     expectedReceiptIds: readonly string[],
   ) => Promise<ReadonlyMap<string, GateArrival>>;
+  /**
+   * The newest stop at the gate of each expected receipt id, while no newer visit exists. One with
+   * no such stop is left out. Absent means "not known": the board shows no stop.
+   */
+  readonly findNewestGateStops?: (
+    tx: AppDatabase,
+    expectedReceiptIds: readonly string[],
+  ) => Promise<ReadonlyMap<string, NewestGateStop>>;
+  /** The edition's words for each stop reason code. Absent means "no words": the code stands alone. */
+  readonly gateStopReasonLabels?: ReadonlyMap<string, string>;
   /**
    * For each item id asked, whether it is tracked by lot. Inventory refuses a tracked item
    * without a lot and any other item with one, so it is required: a host cannot leave it out unnoticed.
