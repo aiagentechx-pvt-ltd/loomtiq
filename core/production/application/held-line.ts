@@ -9,6 +9,9 @@ import { ProductionRefusal, refuseField } from './refusal';
 
 /** Where a refusal points when the request names a line. */
 export const LINE_FIELD = 'orderLineId';
+/** Where it names what is taken for the line, and how much. */
+export const STOCK_FIELD = 'stockKeyId';
+export const QUANTITY_FIELD = 'quantity';
 
 /** The order to hold before the line is read. */
 export async function requireOrderIdOfLine(

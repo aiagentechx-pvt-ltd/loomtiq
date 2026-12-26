@@ -18,6 +18,15 @@ export const operator = () => requestBy(colleague(), OPERATOR_KEYS);
 export const floor = (ports: ProductionPorts) =>
   new FloorController({ db: database.app, catalogue, resolver: database.resolver, ports });
 
+/** A report of output of an order. */
+export const reportBody = (orderId: string, lines: readonly object[], change: object = {}) => ({
+  commandId: uuidv7(),
+  businessDate: TODAY,
+  orderId,
+  lines,
+  ...change,
+});
+
 export const kilograms = (value: string) => ({ value, unit: 'KGM' });
 
 export const storedLines = () =>

@@ -12,6 +12,7 @@ import {
 } from '../infra/order-repository';
 import { holdPublishedByQuantity, partsOf } from '../infra/recipe-queries';
 import type { RecipeVersionRow, VersionParts } from '../infra/recipe-repository';
+import { takesBulk } from './bulk-line';
 import { ORDER_FIELD } from './held-order';
 import { itemText, requireUsableItems } from './item-lookup';
 import { requirePublishedVersion } from './order-content';
@@ -97,11 +98,8 @@ function storeLines(
   order: OrderRow,
   items: ReadonlyMap<string, ItemRecord>,
 ) {
-  /** What is packed is made by this order. A line of its own recipe with the same item is not: that is stock put in. */
-  const isPackedBulk = (line: OrderLineCopy) =>
-    line.packedOutputNumber !== null && itemText(line) === itemText(order);
   return lines
-    .filter((line) => !isPackedBulk(line))
+    .filter((line) => !takesBulk(line, order))
     .map((line) => {
       const { itemId, variantId, roundedValue, baseUnit, underPercent, overPercent } = line;
       const limits = lineLimits({

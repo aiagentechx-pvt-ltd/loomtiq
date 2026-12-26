@@ -14,14 +14,14 @@ interface NamedStock {
   readonly line: OrderLineRow;
 }
 
-/** The stock named, wherever it is in the branch, when it is what the line asks for. */
-export async function stockForLine(
-  tx: AppDatabase,
-  ports: ProductionPorts,
+type StockById = ReadonlyMap<string, StockRecord>;
+
+/** Of the stock looked up, the one named, when it is of this branch and what the line asks for. */
+export function stockForLineIn(
+  found: StockById,
   { stockKeyId: named, field, order, line }: NamedStock,
-): Promise<StockRecord> {
+): StockRecord {
   const stockKeyId = storedId(named);
-  const found = await requirePort(ports.lookupStock, 'lookupStock')(tx, [stockKeyId]);
   const stock = found.get(stockKeyId);
   if (stock === undefined || stock.branchId !== order.branchId) {
     refuseField(field, `This branch has nothing left of stock ${stockKeyId}.`);
@@ -35,14 +35,32 @@ export async function stockForLine(
 }
 
 /** The same, refused unless it lies where the order is made. */
-export async function stockAtTheLine(
-  tx: AppDatabase,
-  ports: ProductionPorts,
-  named: NamedStock,
-): Promise<StockRecord> {
-  const stock = await stockForLine(tx, ports, named);
+export function stockAtTheLineIn(found: StockById, named: NamedStock): StockRecord {
+  const stock = stockForLineIn(found, named);
   if (stock.placeId !== named.order.productionPlaceId) {
     refuseField(named.field, 'This stock is not at the production place of the order.');
   }
   return stock;
 }
+
+/** The stock of these keys, in one call. */
+export const stockByKey = (
+  tx: AppDatabase,
+  ports: ProductionPorts,
+  stockKeyIds: readonly string[],
+): Promise<StockById> =>
+  requirePort(ports.lookupStock, 'lookupStock')(tx, [...new Set(stockKeyIds.map(storedId))]);
+
+/** The stock named, wherever it is in the branch, when it is what the line asks for. */
+export const stockForLine = async (
+  tx: AppDatabase,
+  ports: ProductionPorts,
+  named: NamedStock,
+): Promise<StockRecord> => stockForLineIn(await stockByKey(tx, ports, [named.stockKeyId]), named);
+
+/** The same, refused unless it lies where the order is made. */
+export const stockAtTheLine = async (
+  tx: AppDatabase,
+  ports: ProductionPorts,
+  named: NamedStock,
+): Promise<StockRecord> => stockAtTheLineIn(await stockByKey(tx, ports, [named.stockKeyId]), named);

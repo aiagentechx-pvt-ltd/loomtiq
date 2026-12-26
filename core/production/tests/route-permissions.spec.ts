@@ -19,6 +19,8 @@ describe('production routes check their own action', () => {
     ['#1499 save', OrderController.prototype.save, 'production.order.save'],
     ['#1500 release', OrderController.prototype.release, 'production.order.approve'],
     ['#1501 cancel', OrderController.prototype.cancel, 'production.order.cancel'],
+    ['#1513 TC3 complete', OrderController.prototype.complete, 'production.order.edit'],
+    ['#1513 TC3 close', OrderController.prototype.close, 'production.order.approve'],
     ['#1504 dispense', dispense, 'production.dispensing.save'],
     ['#1507 TC2 acceptDeviation', acceptDeviation, 'production.dispensing.approve'],
     ['#1507 finishLine', finishLine, 'production.dispensing.save'],

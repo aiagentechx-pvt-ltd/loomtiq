@@ -4,6 +4,7 @@ import type {
   SupplierCommitPackingList,
   SupplierPackingListImport,
   SupplierPortalHome,
+  SupplierPortalOrderDetail,
 } from '@loomtiq/contracts';
 import type {
   GatePassWriteResult,
@@ -26,6 +27,8 @@ export interface SupplierPackingListCommitRequest {
 export interface SupplierPortalApi {
   /** Rejects with `SupplierPortalRateLimitedError` on a 429 and with a plain error on any other failed read. */
   home(): Promise<SupplierPortalHome>;
+  /** One confirmed order; null when the supplier has no such order. Rejects as `home` does. */
+  order(purchaseOrderId: string): Promise<SupplierPortalOrderDetail | null>;
   packingListTemplate(): Promise<PackingListTemplateOutcome>;
   previewPackingList(
     request: SupplierPackingListPreviewRequest,

@@ -1,6 +1,8 @@
 import type {
   CancelMaterialRequestCommand,
   CancelMaterialRequestResult,
+  CloseMaterialRequestCommand,
+  CloseMaterialRequestResult,
   CreateInspectionRequestInput,
   InspectionRequestResult,
   IssueAgainstRequestCommand,
@@ -17,6 +19,7 @@ import type {
   ProductionResult,
   ReturnFromProductionCommand,
   stockStatuses,
+  TransferCommand,
 } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import type { Quantity } from '@loomtiq/quantity';
@@ -113,6 +116,15 @@ export interface StockRecord {
   readonly onHand: Quantity;
 }
 
+/** A lot of inventory, whatever is left of it. */
+export interface LotRecord {
+  readonly id: string;
+  readonly code: string;
+  readonly manufactureDate: string | null;
+  /** Its measured values by attribute key. Those without a unit are left out. */
+  readonly attributes: ReadonlyMap<string, Quantity>;
+}
+
 /** A handling unit of inventory, wherever it is. */
 export interface HandlingUnitRecord {
   readonly id: string;
@@ -181,8 +193,14 @@ export interface ProductionPorts {
     tx: AppDatabase,
     lots: readonly LotName[],
   ) => Promise<readonly LotOrigin[]>;
+  readonly describeLots?: LookupByIds<LotRecord>;
+  /** Whether each of these items is tracked by lot. An item left out is not. */
+  readonly itemsTrackedByLot?: (
+    tx: AppDatabase,
+    itemIds: readonly string[],
+  ) => Promise<ReadonlyMap<string, boolean>>;
   readonly lookupHandlingUnits?: LookupByIds<HandlingUnitRecord>;
-  /** Every movement that names the document, reversals too. Refuses a document with too many lines to read at once. */
+  /** Every movement that names the document, reversals too. */
   readonly readDocumentMovements?: (
     tx: AppDatabase,
     document: { readonly type: string; readonly id: string },
@@ -206,6 +224,10 @@ export interface ProductionPorts {
   readonly cancelMaterialRequest?: (
     call: CrossModuleCall<CancelMaterialRequestCommand>,
   ) => Promise<CancelMaterialRequestResult>;
+  /** Closes the request as done and frees the stock it still holds. */
+  readonly closeMaterialRequest?: (
+    call: CrossModuleCall<CloseMaterialRequestCommand>,
+  ) => Promise<CloseMaterialRequestResult>;
   /** What the request holds now, a hold that is used up left out. Read in the caller's transaction, once its stock is locked. */
   readonly readRequestHolds?: (
     tx: AppDatabase,
@@ -236,6 +258,12 @@ export interface ProductionPorts {
   readonly issueHandlingUnitsToProduction?: (
     call: CrossModuleCall<MoveHandlingUnitsCommand>,
   ) => Promise<MoveHandlingUnitsResult>;
+  /** From any place of the branch to another. A packing moves its bulk with it, because an issue takes nothing from a quality place. Inventory judges the decimals of what was typed here, so the host does not say that they were checked. */
+  readonly transferStock?: (call: CrossModuleCall<TransferCommand>) => Promise<PlaceResult>;
+  /** The same, for whole handling units. */
+  readonly transferHandlingUnits?: (
+    call: CrossModuleCall<MoveHandlingUnitsCommand>,
+  ) => Promise<MoveHandlingUnitsResult>;
   /** The reasons the packs give for a line beyond the recipe. None when no pack has the topic, and then every extra line is refused. */
   readonly extraReasons?: () => readonly ExtraLineReason[];
   /** Inventory's own report: it consumes stock at a production place and brings output in. */
@@ -254,6 +282,14 @@ export interface ProductionPorts {
    * moved since its request opened is still in that request.
    */
   readonly uninspectedStockOfLots?: (
+    tx: AppDatabase,
+    asked: { readonly branchId: string; readonly lots: readonly LotOfOutput[] },
+  ) => Promise<readonly UninspectedStock[]>;
+  /**
+   * What is held of these lots with the reason `awaiting_qc`, in an open request or not. An order is
+   * not complete while its own lots have any: `uninspectedStockOfLots` leaves out what is in a request.
+   */
+  readonly stockAwaitingInspection?: (
     tx: AppDatabase,
     asked: { readonly branchId: string; readonly lots: readonly LotOfOutput[] },
   ) => Promise<readonly UninspectedStock[]>;
