@@ -62,7 +62,15 @@ const productionMenus = [
 ];
 const itemSearch = { module: 'inventory', menu: 'stock', actions: ['view'] };
 
-function openPage(path: string, page: ReactElement, menus: MenuResponse['menus']) {
+interface OpenedPage {
+  path: string;
+  /** The pattern the host registers the page under. */
+  route: string;
+  page: ReactElement;
+  menus: MenuResponse['menus'];
+}
+
+function openPage({ path, route, page, menus }: OpenedPage) {
   session.menu = {
     user: { id: 'user-1', loginId: 'EMP-0001', tenantId: 'tenant-1' },
     activeBranchId: 'branch-a',
@@ -71,70 +79,83 @@ function openPage(path: string, page: ReactElement, menus: MenuResponse['menus']
     menus,
     accessExpiresAt: null,
   };
-  const [, area = '', splat] = /^(\/production\/[a-z]+)(\/.*)?$/.exec(path) ?? [];
   renderInKit(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
-        <Route path={splat === undefined ? area : `${area}/*`} element={page} />
+        <Route path={route} element={page} />
         <Route path="*" element={<p>another page</p>} />
       </Routes>
     </MemoryRouter>,
   );
 }
 
-const pages = [
-  ['/production/recipes', <RecipesPage key="recipes" />, 'New recipe'],
-  ['/production/orders', <OrdersPage key="orders" />, 'New order'],
-] as const;
+const lists = [
+  { path: '/production/recipes', page: <RecipesPage />, newButton: 'New recipe' },
+  { path: '/production/orders', page: <OrdersPage />, newButton: 'New order' },
+];
+const forms = [
+  { path: '/production/recipes/new', page: <RecipePage />, title: 'New recipe' },
+  { path: '/production/orders/new', page: <OrderPage />, title: 'New production order' },
+].map((form) => ({ ...form, route: form.path.replace('new', '*') }));
 
 describe('the pages of production', () => {
-  it.each(pages)('#1524 TC1 opens %s with its rows and a button for a new one', async (...row) => {
-    await stubServer();
-    const [path, page, newButton] = row;
-    openPage(path, page, [...productionMenus, itemSearch]);
-    expect(await screen.findByRole('button', { name: newButton })).toBeInTheDocument();
-    expect((await screen.findAllByText(/MIX-10/)).length).toBeGreaterThan(0);
-  });
-
-  it.each(pages)(
-    'offers no form from %s to a person who may not search the items',
-    async (...row) => {
+  it.each(lists)(
+    '#1524 TC1 opens $path with its rows and a button for a new one',
+    async ({ path, page, newButton }) => {
       await stubServer();
-      const [path, page, newButton] = row;
-      openPage(path, page, productionMenus);
+      openPage({ path, route: path, page, menus: [...productionMenus, itemSearch] });
+      expect(await screen.findByRole('button', { name: newButton })).toBeInTheDocument();
+      expect((await screen.findAllByText(/MIX-10/)).length).toBeGreaterThan(0);
+    },
+  );
+
+  it.each(lists)(
+    'offers no form from $path to a person who may not search the items',
+    async ({ path, page, newButton }) => {
+      await stubServer();
+      openPage({ path, route: path, page, menus: productionMenus });
       await screen.findAllByText(/MIX-10/);
       expect(screen.queryByRole('button', { name: newButton })).not.toBeInTheDocument();
     },
   );
 
-  it.each([
-    ['/production/recipes/new', <RecipePage key="recipe" />, 'New recipe'],
-    ['/production/orders/new', <OrderPage key="order" />, 'New production order'],
-  ])('#1524 TC1 opens the form at %s and asks for its first items', async (path, page, title) => {
-    const asked = await stubServer();
-    openPage(path, page, [...productionMenus, itemSearch]);
+  it.each(forms)('#1524 TC1 opens the form at $path', async ({ path, route, page, title }) => {
+    await stubServer();
+    openPage({ path, route, page, menus: [...productionMenus, itemSearch] });
     expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument();
-    // The server refuses an empty search text, so none is sent.
+  });
+
+  it('asks for the first items and places of an order without an empty search text', async () => {
+    const asked = await stubServer();
+    openPage({
+      path: '/production/orders/new',
+      route: '/production/orders/*',
+      page: <OrderPage />,
+      menus: [...productionMenus, itemSearch],
+    });
+    // The server refuses an empty search text.
     await waitFor(() => {
       expect(asked).toContain(requestableItemPaths.items);
+      expect(asked.some((url) => url.startsWith(`${PLACES}?type=production`))).toBe(true);
     });
+    expect(asked.filter((url) => /[?&]search=(&|$)/.test(url))).toEqual([]);
   });
 
-  it.each([
-    ['/production/recipes/new', <RecipePage key="recipe" />],
-    ['/production/orders/new', <OrderPage key="order" />],
-  ])('shows no form at %s to a person who may not search the items', async (path, page) => {
-    await stubServer();
-    openPage(path, page, productionMenus);
-    expect(await screen.findByText(/AUTH-005/)).toBeInTheDocument();
-  });
+  it.each(forms)(
+    'shows no form at $path to a person who may not search the items',
+    async ({ path, route, page }) => {
+      await stubServer();
+      openPage({ path, route, page, menus: productionMenus });
+      expect(await screen.findByText(/AUTH-005/)).toBeInTheDocument();
+    },
+  );
 
   it.each([
-    ['/production/recipes/unknown', <RecipePage key="recipe" />, /recipe was not found/],
-    ['/production/orders/unknown', <OrderPage key="order" />, /order was not found/],
-  ])('reads the record that %s names', async (path, page, words) => {
+    { path: '/production/recipes/unknown', page: <RecipePage />, words: /recipe was not found/ },
+    { path: '/production/orders/unknown', page: <OrderPage />, words: /order was not found/ },
+  ])('says that there is no record at $path', async ({ path, page, words }) => {
     await stubServer();
-    openPage(path, page, productionMenus);
+    openPage({ path, route: path.replace('unknown', '*'), page, menus: productionMenus });
     expect(await screen.findByText(words)).toBeInTheDocument();
   });
 });

@@ -24,6 +24,10 @@ const workforceSource = readFileSync(
   resolve(here, '../../../../../../core/workforce/domain/permissions.ts'),
   'utf8',
 );
+const productionSource = readFileSync(
+  resolve(here, '../../../../../../core/production/domain/permissions.ts'),
+  'utf8',
+);
 const permissionsSource = [
   masterDataSource,
   orgSource,
@@ -37,7 +41,7 @@ const permissionsSource = [
   readFileSync(resolve(here, '../../../../../../core/shipping/domain/permissions.ts'), 'utf8'),
   readFileSync(resolve(here, '../../../../../../core/labelling/domain/permissions.ts'), 'utf8'),
   readFileSync(resolve(here, '../../../../../../core/integration/domain/permissions.ts'), 'utf8'),
-  readFileSync(resolve(here, '../../../../../../core/production/domain/permissions.ts'), 'utf8'),
+  productionSource,
 ].join('\n');
 
 function catalogueKeys(source: string): string[] {
@@ -460,28 +464,28 @@ describe('route catalogue', () => {
       behaviour: '#1524 TC2 shows Production with both links',
       screens: ['recipe', 'order'],
       action: 'view',
-      links: ['Recipes', 'Production orders'],
+      expected: [{ group: 'Production', links: ['Recipes', 'Production orders'] }],
     },
     {
       behaviour: '#1524 TC2 shows only the link of the screen a person may view',
       screens: ['order'],
       action: 'view',
-      links: ['Production orders'],
+      expected: [{ group: 'Production', links: ['Production orders'] }],
     },
     {
       behaviour: '#1524 TC2 hides a screen from a person who may not view it',
       screens: ['order'],
       action: 'edit',
-      links: undefined,
+      expected: [],
     },
     {
       // Without the plan feature the server answers with no permission of the module.
       behaviour: '#1524 TC4 hides the group when the plan lacks the module',
       screens: [],
       action: 'view',
-      links: undefined,
+      expected: [],
     },
-  ])('$behaviour', ({ screens, action, links }) => {
+  ])('$behaviour', ({ screens, action, expected }) => {
     const menu: MenuResponse = {
       user: { id: 'user-1', loginId: 'EMP-0001', tenantId: 'tenant-1' },
       activeBranchId: 'branch-a',
@@ -493,9 +497,21 @@ describe('route catalogue', () => {
       ],
       accessExpiresAt: null,
     };
-    const group = navigationFor(menu, webRoutes).find(({ key }) => key === 'production');
-    expect(group?.links.map((link) => en[link.labelKey])).toEqual(links);
-    expect(group === undefined ? undefined : en[group.labelKey]).toBe(links && 'Production');
+    const groups = navigationFor(menu, webRoutes)
+      .filter(({ key }) => key === 'production')
+      .map((group) => ({
+        group: en[group.labelKey],
+        links: group.links.map((link) => en[link.labelKey]),
+      }));
+    expect(groups).toEqual(expected);
+  });
+
+  it('#1524 TC3 finds every permission of the production routes in the production catalogue', () => {
+    const published = catalogueKeys(productionSource);
+    const named = webRoutes
+      .filter((route) => route.path.startsWith('production/'))
+      .flatMap((route) => [route.permission, ...(route.alsoNeeds ?? [])]);
+    expect(named.filter((key) => !published.includes(key))).toEqual([]);
   });
 
   it('SUP-W03 TC3 lists the three supplier routes, the gate pass owning its frame', () => {

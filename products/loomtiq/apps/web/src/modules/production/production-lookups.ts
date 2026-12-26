@@ -7,8 +7,10 @@ import { readAllUnits } from '../unit-lookup';
 
 const findProductionPlaces = placeFinder('production');
 
+/** The first page only: a person narrows a longer list by typing. The server refuses an empty text. */
 const findPlaces: FindPlaces = async (search) => {
-  const { rows } = await findProductionPlaces(search, undefined);
+  const firstPage = undefined;
+  const { rows } = await findProductionPlaces(search === '' ? undefined : search, firstPage);
   return rows.map(({ value, label }) => ({ id: value, code: label }));
 };
 
