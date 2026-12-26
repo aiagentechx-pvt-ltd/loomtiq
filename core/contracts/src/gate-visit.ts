@@ -15,6 +15,7 @@ export const gateMessages = {
   receiptRepeated: 'Each expected receipt can be named once per visit.',
   checkRepeated: 'Each security check can be answered once per visit.',
   photoRepeated: 'Each photo can be attached once per visit.',
+  noteNeedsStop: 'A note about letting a vehicle in needs the stop it is let in from.',
   textHasNul: 'Text cannot contain a NUL character.',
 };
 
@@ -72,6 +73,7 @@ export const gateVisitDetailsSchema = z.object({
 /** The stop a visit was let in from. */
 export const visitStopSchema = z.object({
   id,
+  /** Plain text, because the stop contract imports this file and cannot be imported back. */
   reasonCode: z.string().min(1),
   stoppedAt: z.iso.datetime(),
   /** Whole seconds from the stop to the gate-in. Never part of the waiting time. */
