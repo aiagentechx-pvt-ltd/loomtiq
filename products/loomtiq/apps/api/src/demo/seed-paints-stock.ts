@@ -5,7 +5,7 @@ import { addDaysToBusinessDate } from '@loomtiq/periods';
 import { executeCommand, type WriteCaller } from '@loomtiq/write';
 import type { ModulePorts } from '../modules/ports';
 import { masterDeps, type SeedActor } from './seed-context';
-import { idOf } from './seed-issue';
+import { idOf, quantityOf } from './seed-issue';
 import {
   FINISHED_ITEM,
   PIECE,
@@ -66,14 +66,6 @@ export async function createPackSizes({
   return variantIds;
 }
 
-export function paintsQuantityOf(itemCode: string, value: string): { value: string; unit: string } {
-  const item = paintsItems.find(({ code }) => code === itemCode);
-  if (item === undefined) {
-    throw new Error(`Demo item ${itemCode} is missing.`);
-  }
-  return { value, unit: item.unitCode };
-}
-
 async function openStock(input: PaintsSeedInput, lines: readonly object[]): Promise<void> {
   const { caller, branchId, ports, today } = input;
   await executeCommand(caller, openingBalanceCommand({ branchId, ports: ports.inventory }), {
@@ -92,7 +84,7 @@ export async function openPaintsMaterials(input: PaintsSeedInput): Promise<void>
       lines.map((line) => ({
         itemId: idOf(input.itemIds, line.itemCode, 'item'),
         variantId: null,
-        quantity: paintsQuantityOf(line.itemCode, line.value),
+        quantity: quantityOf(line.itemCode, line.value, paintsItems),
         toLocationId,
         status: 'available',
         ...('lotCode' in line ? { lot: { code: line.lotCode } } : {}),

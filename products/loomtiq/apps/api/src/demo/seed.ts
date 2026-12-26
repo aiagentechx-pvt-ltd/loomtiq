@@ -40,10 +40,10 @@ import { seedPlaceRules, seedUnitsAndItems } from './seed-masters';
 import { seedRoles } from './seed-roles';
 
 /** The industry whose items, units and standards this data uses. */
-const SEED_INDUSTRY_ID = 'apparel';
+export const SEED_INDUSTRY_ID = 'apparel';
 
 /** The edition given, when this seed's data fits it; otherwise the seed stops (ADR-0035 Q6). */
-export function requireSeedEdition(edition: Edition): Edition {
+function requireSeedEdition(edition: Edition): Edition {
   const { industry } = edition;
   if (industry.id !== SEED_INDUSTRY_ID) {
     throw new Error(

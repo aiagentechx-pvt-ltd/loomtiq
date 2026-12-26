@@ -3,7 +3,6 @@ import type { WriteCaller } from '@loomtiq/write';
 import { plainDateIn } from '../business-date';
 import { DEFAULT_EDITION, type Edition } from '../modules/edition';
 import { buildModulePorts, type ModulePorts } from '../modules/ports';
-import { NEEDED_SEED_KEYS } from './grants';
 import { demoSiteLedger, openSeedActor, type SeedDemoInput } from './seed';
 import { commandCaller, orgDeps, type SeedActor } from './seed-context';
 import { NUMBER_SERIES } from './seed-data';
@@ -30,9 +29,18 @@ import { seedRoles } from './seed-roles';
 /** The industry whose pack this data uses. */
 export const PAINTS_INDUSTRY_ID = 'paints';
 
-/** The keys of the first demo seed, and the ones that write and publish recipes. */
+/** The keys this seed needs. Stops naming each missing one. */
 export const NEEDED_PAINTS_SEED_KEYS = [
-  ...NEEDED_SEED_KEYS,
+  'master-data.organisation.save',
+  'master-data.company.save',
+  'master-data.branch.save',
+  'master-data.item.view',
+  'master-data.item.save',
+  'access.roles.save',
+  'inventory.location.save',
+  'inventory.place-rule.save',
+  'inventory.tracking-policy.save',
+  'inventory.opening-balance.save',
   'production.recipe.save',
   'production.recipe.approve',
 ] as const;

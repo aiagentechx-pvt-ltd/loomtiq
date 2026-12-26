@@ -13,7 +13,11 @@ const plannerKeys = [
   'inventory.stock.view',
 ];
 
-/** The second person of the plant: publishes what the planner wrote and accepts what the floor weighed. */
+/**
+ * The second person of the plant: publishes what the planner wrote and accepts what the floor
+ * weighed. Completing or cancelling an order closes its material request, and a reversal posts
+ * stock back, so those need inventory's own keys.
+ */
 const managerKeys = [
   'production.order.view',
   'production.order.edit',
@@ -21,6 +25,8 @@ const managerKeys = [
   'production.recipe.view',
   'production.recipe.approve',
   'production.dispensing.approve',
+  'inventory.material-request.cancel',
+  'inventory.reversal.save',
   'inventory.stock.view',
   'inventory.ledger.view',
 ];
@@ -32,6 +38,7 @@ const operatorKeys = [
   'production.output.save',
   'inventory.production.save',
   'inventory.issue-production.save',
+  'inventory.return-production.save',
   'inventory.transfer.save',
   'inventory.stock.view',
   'quality.request.save',

@@ -4,7 +4,7 @@ import { createDatabase as createIamDatabase, listOrganizationIds } from '@loomt
 import { orgScopeResolver } from '@loomtiq/org';
 import { describeTarget } from '../system/backfill-plan-allocations';
 import { PACKS_ROOT, startingEdition, type Edition } from '../modules/edition';
-import { requireSeedEdition, resolveSeedActor, seedDemo, type SeedDemoInput } from './seed';
+import { resolveSeedActor, seedDemo, SEED_INDUSTRY_ID, type SeedDemoInput } from './seed';
 import { PAINTS_INDUSTRY_ID, seedPaints } from './seed-paints';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -55,7 +55,7 @@ interface SeedCliIo {
 }
 
 /** The seed whose data fits the edition; for any other edition the command stops. */
-export function seedOf(edition: Edition): (input: SeedDemoInput, io: SeedCliIo) => Promise<void> {
+function seedOf(edition: Edition): (input: SeedDemoInput, io: SeedCliIo) => Promise<void> {
   if (edition.industry.id === PAINTS_INDUSTRY_ID) {
     return async (input, io) => {
       const seeded = await seedPaints(input);
@@ -64,8 +64,12 @@ export function seedOf(edition: Edition): (input: SeedDemoInput, io: SeedCliIo) 
       io.log(`Branch:       ${seeded.branchId}`);
     };
   }
-  requireSeedEdition(edition);
-  return async (input, io) => logSeedResult(io, await seedDemo(input));
+  if (edition.industry.id === SEED_INDUSTRY_ID) {
+    return async (input, io) => logSeedResult(io, await seedDemo(input));
+  }
+  throw new Error(
+    `There is no demo seed for ${edition.industry.id}, only for ${SEED_INDUSTRY_ID} and ${PAINTS_INDUSTRY_ID}. Nothing was written.`,
+  );
 }
 
 /** Refuses an edition no seed is for, then prints the target, confirms, resolves the owner, and runs the demo seed. */

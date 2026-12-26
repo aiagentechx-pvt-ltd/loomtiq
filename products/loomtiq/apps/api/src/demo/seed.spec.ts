@@ -34,7 +34,7 @@ import {
   demoWaitingTerms,
 } from './seed-data';
 import { declaredPackagesOf, demoBusinessDate, demoDatesOf } from './seed-documents';
-import { parseSeedArgs, runSeedCli, seedOf } from './seed-cli';
+import { parseSeedArgs, runSeedCli } from './seed-cli';
 import { demoOpeningStock, demoOpeningStockB1 } from './seed-opening-stock';
 import { seedDemo } from './seed';
 
@@ -718,8 +718,22 @@ describe('#1446 the demo seed runs for its own industry only', () => {
     );
   });
 
-  it('#1446 TC3 the command has no seed for an industry without demo data', () => {
-    expect(() => seedOf(otherEdition)).toThrow(/demo seed is for apparel.*industry_a/);
+  it('#1446 TC3 the command refuses another industry without asking for a confirmation', async () => {
+    // No pack folder of a third industry exists, so the setting alone cannot name one.
+    vi.doMock('../modules/edition', async (original) => ({
+      ...(await original<typeof import('../modules/edition')>()),
+      startingEdition: () => ({ edition: otherEdition }),
+    }));
+    vi.resetModules();
+    const command = await import('./seed-cli');
+    vi.doUnmock('../modules/edition');
+    const ask = vi.fn(() => Promise.resolve('yes'));
+    const terminal = { isTTY: true, log: () => undefined, ask };
+    const env = { DATABASE_URL: 'postgresql://unused@127.0.0.1:1/unused' };
+    await expect(command.runSeedCli([], env, terminal)).rejects.toThrow(
+      /no demo seed for industry_a, only for apparel and paints/,
+    );
+    expect(ask).not.toHaveBeenCalled();
   });
 
   it.each([undefined, 'apparel', 'paints'])(

@@ -5,6 +5,7 @@ import { executeCommand, type WriteCaller } from '@loomtiq/write';
 import type { ModulePorts } from '../modules/ports';
 import { demoItems, demoMaterialRequests } from './seed-data';
 import { demoOpeningStock, demoOpeningStockB1 } from './seed-opening-stock';
+import type { SeedItem } from './seed-masters';
 
 interface IssueSeedInput {
   readonly ports: ModulePorts;
@@ -23,8 +24,12 @@ export function idOf(ids: Readonly<Record<string, string>>, code: string, what: 
   return id;
 }
 
-export function quantityOf(code: string, value: string): { value: string; unit: string } {
-  const sample = demoItems.find((row) => row.code === code);
+export function quantityOf(
+  code: string,
+  value: string,
+  items: readonly SeedItem[] = demoItems,
+): { value: string; unit: string } {
+  const sample = items.find((row) => row.code === code);
   if (!sample) {
     throw new Error(`Demo item ${code} is missing.`);
   }

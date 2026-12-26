@@ -166,8 +166,8 @@ export const paintsOpeningSolvent = {
 } as const;
 
 /**
- * Cans of older batches, whose lots end after 24 months: one fresh, one that ends first, one with
- * less life than a dispatch needs, and one that is past its last day.
+ * Cans of older batches, whose lots end after 24 months: two fresh ones, one with less life left
+ * than a dispatch needs, and one past its last day.
  */
 export const paintsOpeningCans = {
   locationCode: 'FG-01',

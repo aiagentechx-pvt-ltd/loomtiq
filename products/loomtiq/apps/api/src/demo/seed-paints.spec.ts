@@ -1,27 +1,32 @@
 import {
   createItemSchema,
   createItemVariantSchema,
+  openingBalanceCommandSchema,
   saveRecipeVersionCommandSchema,
   setTrackingDimensionsSchema,
 } from '@loomtiq/contracts';
 import { createDatabase, uuidv7 } from '@loomtiq/db';
 import { addDecimal } from '@loomtiq/decimal';
-import { attributeDefinitionsPackSchema } from '@loomtiq/inventory';
+import { attributeDefinitionsPackSchema, placeZonesPackSchema } from '@loomtiq/inventory';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Pool } from 'pg';
 import { DEFAULT_EDITION, PACKS_ROOT } from '../modules/edition';
 import { NEEDED_PAINTS_SEED_KEYS, PAINTS_NUMBER_SERIES, seedPaints } from './seed-paints';
+import { quantityOf } from './seed-issue';
 import {
+  FINISHED_ITEM,
   paintsBatchRecipe,
   paintsCompany,
   paintsFilling,
   paintsItems,
   paintsLotMaterials,
+  paintsOpeningCans,
   paintsOpeningMaterials,
   paintsOpeningSolvent,
   paintsOrganisation,
   paintsPackSizes,
+  paintsPlaceRules,
   paintsShelfLives,
 } from './seed-paints-data';
 import { batchRecipeBody, fillingRecipeBody } from './seed-paints-recipes';
@@ -96,6 +101,45 @@ describe('#1528 the paints demo seed', () => {
           [line.itemCode]: paintsLotMaterials.includes(line.itemCode),
         });
       }
+    }
+  });
+
+  it('#1528 TC1 the opening stock passes its contract', () => {
+    const toLocationId = uuidv7();
+    const posted = { toLocationId, status: 'available' };
+    const materials = [...paintsOpeningMaterials.lines, ...paintsOpeningSolvent.lines].map(
+      (line) => ({
+        ...posted,
+        itemId: itemIds[line.itemCode],
+        variantId: null,
+        quantity: quantityOf(line.itemCode, line.value, paintsItems),
+        ...('lotCode' in line ? { lot: { code: line.lotCode } } : {}),
+      }),
+    );
+    const cans = paintsOpeningCans.lots.map(({ lotCode, value }) => ({
+      ...posted,
+      itemId: itemIds[FINISHED_ITEM],
+      variantId: variantIds[paintsOpeningCans.variantCode],
+      quantity: quantityOf(FINISHED_ITEM, value, paintsItems),
+      lot: { code: lotCode, manufactureDate: '2026-10-01' },
+    }));
+    for (const lines of [materials, cans]) {
+      expect(() =>
+        openingBalanceCommandSchema.parse({
+          commandId: uuidv7(),
+          businessDate: '2026-12-08',
+          lines,
+        }),
+      ).not.toThrow();
+    }
+  });
+
+  it('#1528 TC1 every place rule names a zone of the pack', () => {
+    const path = join(paintsPack, 'inventory', 'place-zones.json');
+    const { zones } = placeZonesPackSchema.parse(JSON.parse(readFileSync(path, 'utf8')));
+    const zoneKeys = zones.map(({ key }) => key);
+    for (const { zoneKey } of paintsPlaceRules) {
+      expect(zoneKeys).toContain(zoneKey);
     }
   });
 
