@@ -44,20 +44,22 @@ const QUALITY_LOCATION_TYPE = 'quality';
 const VARIANT_NOT_FOUND_MESSAGE = 'The item has no such variant.';
 const VARIANT_INACTIVE_MESSAGE = 'The variant is inactive. Choose an active one.';
 const REQUEST_EXISTS_MESSAGE = 'An inspection request already exists for this document line.';
+const LINE_WITH_PREVIOUS_MESSAGE = 'A request with a source line cannot name a request it follows.';
 
-export interface CreateInspectionRequestFactoryInput {
+/** Where a new request is stored, and what the host wires for it. */
+export interface NewRequestFactoryInput {
   /** The principal's active branch, never a body field. */
   readonly branchId: string;
   readonly companyId: string;
   readonly ports: Pick<
     QualityPorts,
-    | 'lookupItems'
-    | 'lookupSuppliers'
-    | 'lookupVariants'
-    | 'lookupStockLocationType'
-    | 'lookupStockPlaces'
-    | 'inspectionRequested'
+    'lookupStockLocationType' | 'lookupStockPlaces' | 'inspectionRequested'
   >;
+}
+
+export interface CreateInspectionRequestFactoryInput extends NewRequestFactoryInput {
+  readonly ports: NewRequestFactoryInput['ports'] &
+    Pick<QualityPorts, 'lookupItems' | 'lookupSuppliers' | 'lookupVariants'>;
 }
 
 function refuse(fields: readonly FieldError[]): never {
@@ -157,6 +159,30 @@ function checkStockKeysAddUp(input: CreateInspectionRequestInput): void {
 }
 
 /**
+ * Refuses a source line on a request that names the one it follows: only the decision that asks for
+ * a further inspection makes such a request, and the key of source lines leaves it out.
+ */
+function refuseLineWithPrevious({
+  sourceDocument,
+  previousRequestId,
+}: CreateInspectionRequestInput) {
+  if (sourceDocument?.lineId && previousRequestId !== null) {
+    refuse([{ field: 'previousRequestId', message: LINE_WITH_PREVIOUS_MESSAGE }]);
+  }
+}
+
+/** A request before it has an id, a number and a state. */
+type RequestContent = Omit<NewInspectionRequest, 'id' | 'branchId' | 'number' | 'state'>;
+
+interface RequestToStore {
+  readonly content: RequestContent;
+  /** Sorted by stock key id; empty for a request that names one stock key, or none. */
+  readonly stockKeys: readonly RequestStockKey[];
+}
+
+type NewRequestSession = Pick<CommandSession<unknown>, 'tx' | 'stamp' | 'afterCommit'>;
+
+/**
  * Refuses a request without a source document, or from production output, on stock that an open
  * request already holds: its release would free stock that the other request's result keeps on hold.
  * Receipts of one item into one place share a stock key, so a receipt's request is never refused here.
@@ -165,34 +191,34 @@ function checkStockKeysAddUp(input: CreateInspectionRequestInput): void {
  * at once the second waits there, and then reads the request of the first.
  */
 async function refuseStockUnderInspection(
-  { input, tx }: CommandSession<CreateInspectionRequestInput>,
+  tx: AppDatabase,
   branchId: string,
+  { content, stockKeys }: RequestToStore,
 ): Promise<void> {
-  if (input.sourceDocument !== null && input.source !== PRODUCTION_OUTPUT_SOURCE) {
+  if (content.sourceId && content.source !== PRODUCTION_OUTPUT_SOURCE) {
     return;
   }
-  const stockKeyIds =
-    input.stockKeyId === null ? input.stockKeys.map((key) => key.stockKeyId) : [input.stockKeyId];
+  const { stockKeyId } = content;
+  const stockKeyIds = stockKeyId ? [stockKeyId] : stockKeys.map((key) => key.stockKeyId);
   const openRequestNumber = await findOpenRequestNumberOnKeys(tx, { branchId, stockKeyIds });
   if (openRequestNumber !== null) {
-    const field = input.stockKeyId === null ? 'stockKeys' : 'stockKeyId';
+    const field = stockKeyId ? 'stockKeyId' : 'stockKeys';
     throw new DecisionRefusal(qualityStockKeyErrors.underInspection, field, [openRequestNumber]);
   }
 }
 
 /** Ready only when every key sits in a quality location; a key inventory does not know does not. */
 async function startingStateOfKeys(
-  session: CommandSession<CreateInspectionRequestInput>,
-  ports: CreateInspectionRequestFactoryInput['ports'],
+  tx: AppDatabase,
+  { lookupStockPlaces }: NewRequestFactoryInput['ports'],
+  stockKeyIds: readonly string[],
 ): Promise<'ready' | 'requested'> {
-  const { lookupStockPlaces } = ports;
   if (!lookupStockPlaces) {
     throw new Error(
       'Creating a request from handling units needs the lookupStockPlaces port, and the host did not wire it.',
     );
   }
-  const stockKeyIds = session.input.stockKeys.map((key) => key.stockKeyId);
-  const places = await lookupStockPlaces(session.tx, stockKeyIds);
+  const places = await lookupStockPlaces(tx, stockKeyIds);
   const allInQualityPlaces = stockKeyIds.every(
     (stockKeyId) => places.get(stockKeyId)?.locationType === QUALITY_LOCATION_TYPE,
   );
@@ -201,28 +227,23 @@ async function startingStateOfKeys(
 
 /** Ready when the stock already sits in a quality location, or when there is no stock to wait for. */
 async function startingState(
-  session: CommandSession<CreateInspectionRequestInput>,
-  ports: CreateInspectionRequestFactoryInput['ports'],
+  tx: AppDatabase,
+  ports: NewRequestFactoryInput['ports'],
+  { content, stockKeys }: RequestToStore,
 ): Promise<'ready' | 'requested'> {
-  const { input, tx } = session;
-  if (input.stockKeys.length > 0) {
-    return startingStateOfKeys(session, ports);
+  if (stockKeys.length > 0) {
+    const stockKeyIds = stockKeys.map((key) => key.stockKeyId);
+    return startingStateOfKeys(tx, ports, stockKeyIds);
   }
-  if (input.stockKeyId === null) {
+  if (!content.stockKeyId) {
     return 'ready';
   }
-  const locationType = await ports.lookupStockLocationType(tx, input.stockKeyId);
+  const locationType = await ports.lookupStockLocationType(tx, content.stockKeyId);
   return locationType === QUALITY_LOCATION_TYPE ? 'ready' : 'requested';
 }
 
-function requestRow(
-  input: CreateInspectionRequestInput,
-  placement: { id: string; branchId: string; number: string; state: string },
-): NewInspectionRequest {
+function requestContent(input: CreateInspectionRequestInput): RequestContent {
   return {
-    id: placement.id,
-    branchId: placement.branchId,
-    number: placement.number,
     kind: input.kind,
     source: input.source,
     sourceModule: input.sourceDocument?.module ?? null,
@@ -238,7 +259,6 @@ function requestRow(
     lotUnit: input.lot.quantity.unit,
     dueDate: input.dueDate,
     priority: input.priority,
-    state: placement.state,
     previousRequestId: input.previousRequestId,
     note: input.note,
   };
@@ -246,6 +266,9 @@ function requestRow(
 
 function auditedRequest(row: NewInspectionRequest, stockKeyCount: number): AuditedRow {
   const variantFields = row.variantId ? [{ field: 'variant_id', after: row.variantId }] : [];
+  const previousFields = row.previousRequestId
+    ? [{ field: 'previous_request_id', after: row.previousRequestId }]
+    : [];
   const stockKeyFields =
     stockKeyCount > 0 ? [{ field: 'stock_key_count', after: String(stockKeyCount) }] : [];
   return {
@@ -260,12 +283,13 @@ function auditedRequest(row: NewInspectionRequest, stockKeyCount: number): Audit
       ...variantFields,
       { field: 'lot_code', after: row.lotCode },
       ...stockKeyFields,
+      ...previousFields,
     ],
   };
 }
 
-async function storeRequest(
-  session: CommandSession<CreateInspectionRequestInput>,
+async function insertRequest(
+  session: NewRequestSession,
   row: NewInspectionRequest,
   keys: readonly RequestStockKey[],
 ): Promise<void> {
@@ -287,6 +311,33 @@ async function storeRequest(
   });
 }
 
+/**
+ * Works out the state of a new request, numbers it, stores it with its stock keys and, once the
+ * outermost command has committed, tells the inspectors.
+ */
+export async function storeNewRequest(
+  session: NewRequestSession,
+  { branchId, companyId, ports }: NewRequestFactoryInput,
+  request: RequestToStore,
+): Promise<{ requestId: string; state: 'ready' | 'requested'; auditedRow: AuditedRow }> {
+  const { tx, stamp } = session;
+  const state = await startingState(tx, ports, request);
+  const { number } = await allocate(tx, {
+    companyId,
+    documentType: INSPECTION_REQUEST_NUMBER_TYPE,
+  });
+  await refuseStockUnderInspection(tx, branchId, request);
+  const row = { ...request.content, id: uuidv7(), branchId, number, state };
+  await insertRequest(session, row, request.stockKeys);
+  const tell = ports.inspectionRequested;
+  if (tell) {
+    session.afterCommit?.(() =>
+      tell({ tenantId: stamp.tenantId, branchId, requestId: row.id, number }),
+    );
+  }
+  return { requestId: row.id, state, auditedRow: auditedRequest(row, request.stockKeys.length) };
+}
+
 export function createInspectionRequestCommand(
   factory: CreateInspectionRequestFactoryInput,
 ): CommandDefinition<CreateInspectionRequestInput, InspectionRequestResult> {
@@ -298,34 +349,20 @@ export function createInspectionRequestCommand(
     commandId: (input) => input.commandId,
     resultSchema: inspectionRequestResultSchema,
     handle: async (session) => {
-      const { input, tx, stamp, scope } = session;
+      const { input, stamp, scope } = session;
       if (!scope.branchIds.includes(factory.branchId)) {
         throw new AuthError(AuthErrorCode.outsideScope, 'The branch is outside your scope.');
       }
+      refuseLineWithPrevious(input);
       await checkReferences(session, factory.ports);
       checkStockKeysAddUp(input);
-      const state = await startingState(session, factory.ports);
-      const { number } = await allocate(tx, {
-        companyId: factory.companyId,
-        documentType: INSPECTION_REQUEST_NUMBER_TYPE,
+      const { requestId, state, auditedRow } = await storeNewRequest(session, factory, {
+        content: requestContent(input),
+        stockKeys: stockKeyRows(input),
       });
-      await refuseStockUnderInspection(session, factory.branchId);
-      const row = requestRow(input, { id: uuidv7(), branchId: factory.branchId, number, state });
-      await storeRequest(session, row, stockKeyRows(input));
-      const tell = factory.ports.inspectionRequested;
-      if (tell) {
-        session.afterCommit?.(() =>
-          tell({ tenantId: stamp.tenantId, branchId: factory.branchId, requestId: row.id, number }),
-        );
-      }
       return {
-        result: {
-          commandId: input.commandId,
-          requestId: row.id,
-          version: stamp.version,
-          state,
-        },
-        auditedRows: [auditedRequest(row, input.stockKeys.length)],
+        result: { commandId: input.commandId, requestId, version: stamp.version, state },
+        auditedRows: [auditedRow],
       };
     },
   };
