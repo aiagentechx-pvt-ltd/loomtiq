@@ -275,6 +275,18 @@ it('#1526 TC5 nothing can be sent while a scan of other stock has no answer', as
   await waitFor(() => expect(sendOffReason()).toBe(translate('production.off.scanning')));
 });
 
+it('#1526 TC5 after a refused scan the stock before it cannot be sent for it', async () => {
+  serverAnswers();
+  await renderDispense();
+  await dispenseReady('12.5');
+  await scanCode('LOT-OTHER');
+  await screen.findByText(translate('production.dispense.otherItem', { code: 'LOT-OTHER' }));
+  expect(quantityField()).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: translate('production.dispense.confirm') }),
+  ).toBeNull();
+});
+
 it('#1526 TC5 the late answer of a scan does not bring back an order that was left', async () => {
   const slowScan = held();
   serverAnswers({ reads: { '/v1/inventory/scan': slowScan.answer } });

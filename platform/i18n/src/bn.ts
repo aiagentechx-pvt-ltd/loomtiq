@@ -342,6 +342,8 @@ export const bn: Catalogue = {
   'production.dispense.signedOut': 'আপনার সাইন-ইন শেষ হয়েছে। আবার সাইন ইন করুন, তারপর উপকরণ দিন।',
   'production.dispense.sendFailed': 'উত্তর আসেনি। আবার পাঠান; এটি কখনও দুবার দেওয়া হয় না।',
   'production.off.scanning': 'স্ক্যান পড়া হচ্ছে: উত্তরের জন্য অপেক্ষা করুন',
+  'production.off.scannedTooSoon':
+    '{code} পড়া হয়নি, কারণ আগের স্ক্যান তখনও পড়া হচ্ছিল। আবার স্ক্যান করুন।',
   'production.pack.title': 'প্যাক করুন',
   'production.pack.scanLot': 'যে লট থেকে প্যাক করবেন তা স্ক্যান করুন',
   'production.pack.scanPlace': 'পিস যেখানে যাবে তা স্ক্যান করুন',
@@ -351,7 +353,7 @@ export const bn: Catalogue = {
   'production.pack.used': 'লট থেকে ব্যবহার',
   'production.pack.count': '{item} এর পিস',
   'production.pack.confirm': 'পিস জানান',
-  'production.pack.done': '{count} পিস জানানো হয়েছে',
+  'production.pack.done': '{item} এর {quantity} জানানো হয়েছে',
   'production.pack.countInvalid':
     'পিসের পূর্ণ সংখ্যা ও লট থেকে কতটা লেগেছে লিখুন। দুটিই শূন্যের বেশি হতে হবে।',
   'production.pack.nothingToPack': 'অর্ডার {number}-এ প্যাক করার কিছু নেই।',

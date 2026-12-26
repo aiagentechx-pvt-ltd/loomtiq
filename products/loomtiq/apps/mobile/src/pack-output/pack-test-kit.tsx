@@ -119,8 +119,13 @@ export async function enterPacked(
   index: number,
   { pieces, used }: Record<'pieces' | 'used', string>,
 ) {
-  const fieldOf = (key: 'production.pack.pieces' | 'production.pack.used') =>
-    screen.getAllByLabelText(translate(key))[index] ?? screen.getByLabelText(translate(key));
+  const fieldOf = (key: 'production.pack.pieces' | 'production.pack.used') => {
+    const field = screen.getAllByLabelText(translate(key))[index];
+    if (field === undefined) {
+      throw new Error(`Packed item ${index} has no field ${key}.`);
+    }
+    return field;
+  };
   await fireEvent.changeText(fieldOf('production.pack.pieces'), pieces);
   await fireEvent.changeText(fieldOf('production.pack.used'), used);
 }

@@ -56,7 +56,7 @@ function scannedPlace({ references }: ScanResult): ScanOutcome<PackWork> {
   return { goOn: (now) => ({ ...now, place: { locationId, path } }) };
 }
 
-/** The stock of what the order made that the label names, when it may be used. */
+/** The stock of the order's item that the label names, when it may be used. It may be of another order. */
 async function scannedLot(
   api: FieldApi,
   order: ProductionOrder,
@@ -103,7 +103,7 @@ async function scan(
   }
 }
 
-/** Reporting the pieces packed from one lot of what the order made. */
+/** Reporting the pieces packed from one lot of the order's item. */
 export const packingTask: OrderTask<PackWork, ReportOutputCommand, ReportOutputResult> = {
   path: productionFloorPaths.reportOutput,
   resultSchema: reportOutputResultSchema,
@@ -115,6 +115,8 @@ export const packingTask: OrderTask<PackWork, ReportOutputCommand, ReportOutputR
   kept: new Map(),
   nothingScanned: NOTHING_SCANNED,
   scan,
+  // The code may have been meant as the lot or as the place, so both are scanned again.
+  afterRefusedScan: ({ order }) => ({ ...NOTHING_SCANNED, order }),
   afterSaved: withoutBulk,
 };
 
@@ -127,6 +129,7 @@ const wrongEntry = (): { notice: Notice } => ({
 /**
  * One command with a line for each output that something was entered for, or why there is none. The
  * containers and labels were dispensed against their own lines, so `materials` is empty.
+ * The button is hidden until all three are scanned and off without a date, so only a wrong entry is refused here.
  */
 export function preparePacking(
   work: PackWork,

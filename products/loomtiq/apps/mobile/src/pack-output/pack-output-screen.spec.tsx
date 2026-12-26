@@ -1,14 +1,22 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { translate } from '@loomtiq/i18n';
 import {
   BUSINESS_DATE,
   ORDER_ID,
   ORDER_NUMBER,
+  idOf,
   order,
   refusedWith,
   scanOrder,
 } from '../dispense/dispense-test-kit';
-import { bodyOf, networkFailure, postsTo, scanCode } from '../testing/field-app-frame';
+import {
+  answer,
+  bodyOf,
+  held,
+  networkFailure,
+  postsTo,
+  scanCode,
+} from '../testing/field-app-frame';
 import {
   BULK_KEY,
   PLACE_ID,
@@ -30,7 +38,8 @@ import {
 // The device index loads every Expo native module; the camera is not what these tests are about.
 jest.mock('@loomtiq/mobile-kit/device', () => jest.requireActual('../testing/device-mock'));
 
-const doneText = (count: string) => translate('production.pack.done', { count });
+const doneText = (quantity: string, item: string) =>
+  translate('production.pack.done', { quantity, item });
 
 const packedLine = (itemId: string, { pieces, used }: Record<'pieces' | 'used', string>) => ({
   kind: 'packed',
@@ -50,7 +59,8 @@ it('#1527 TC1 the counts of every packed item go out once, in one command', asyn
   await enterPacked(0, { pieces: '20', used: '21' });
   await enterPacked(1, { pieces: '4', used: '21' });
   await pressReport();
-  expect(await screen.findByText(doneText('24'))).toBeTruthy();
+  expect(await screen.findByText(doneText('20 pcs', 'FG-CAN-1 Can 1 kg'))).toBeTruthy();
+  expect(screen.getByText(doneText('4 pcs', 'FG-CAN-5 Can 5 kg'))).toBeTruthy();
   expect(postsTo(calls).map(({ url }) => new URL(url).pathname)).toEqual([
     '/v1/production/orders/report-output',
   ]);
@@ -80,7 +90,7 @@ it('#1527 TC1 a packed item left empty is not reported', async () => {
 it('#1527 TC1 a lot in several places is packed from the place the operator picks', async () => {
   const atTheLine = {
     ...bulkStock,
-    stockKeyId: ORDER_ID,
+    stockKeyId: idOf('1c2'),
     location: { ...bulkStock.location, code: 'PRD-01' },
   };
   packingServer({ stock: [bulkStock, atTheLine] });
@@ -91,6 +101,7 @@ it('#1527 TC1 a lot in several places is packed from the place the operator pick
   await fireEvent.press(screen.getByRole('button', { name: 'BRINE-3 · PRD-01 · 60 kg' }));
   expect(screen.getByText(translate('production.pack.from'))).toBeTruthy();
   expect(screen.queryByText(translate('production.dispense.chooseStock'))).toBeNull();
+  expect(screen.getByText('BRINE-3 · PRD-01 · 60 kg')).toBeTruthy();
 });
 
 it.each([
@@ -113,6 +124,30 @@ it('#1527 TC2 a lot of another item is refused at the scan', async () => {
   expect(
     await screen.findByText(translate('production.pack.otherLot', { code: 'LOT-7' })),
   ).toBeTruthy();
+});
+
+it('#1527 TC2 after a refused lot the lot before it cannot be reported', async () => {
+  packingServer();
+  await renderPacking();
+  await scanLotAndPlace();
+  await enterPacked(0, { pieces: '40', used: '42' });
+  await scanCode('LOT-7');
+  await screen.findByText(translate('production.pack.otherLot', { code: 'LOT-7' }));
+  expect(piecesFields()).toHaveLength(0);
+  expect(screen.queryByText(translate('production.pack.from'))).toBeNull();
+});
+
+it('#1527 TC2 a scan made while another is read is refused, so neither is lost unseen', async () => {
+  const slowScan = held();
+  packingServer({ reads: { '/v1/inventory/scan': slowScan.answer } });
+  await renderPacking();
+  await scanOrder();
+  await scanCode('BRINE-3');
+  await scanCode(PLACE_PATH);
+  expect(
+    await screen.findByText(translate('production.off.scannedTooSoon', { code: PLACE_PATH })),
+  ).toBeTruthy();
+  await act(async () => slowScan.release(answer(500, {})));
 });
 
 it('#1527 TC2 an order without packed items is refused at the scan', async () => {
@@ -157,8 +192,11 @@ it('#1527 TC4 a retry after a lost answer sends the same command, also after lea
   await leave();
   await renderPacking();
   expect(await screen.findByText('40 pcs · 42 kg')).toBeTruthy();
+  expect(
+    screen.queryByText(translate('production.pack.count', { item: 'FG-CAN-5 Can 5 kg' })),
+  ).toBeNull();
   await pressReport();
-  expect(await screen.findByText(doneText('40'))).toBeTruthy();
+  expect(await screen.findByText(doneText('40 pcs', 'FG-CAN-1 Can 1 kg'))).toBeTruthy();
   const [first, second] = postsTo(calls).map(bodyOf);
   expect(second).toEqual(first);
 });

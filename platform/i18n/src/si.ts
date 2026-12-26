@@ -341,6 +341,8 @@ export const si: Catalogue = {
   'production.dispense.sendFailed':
     'පිළිතුර ලැබුණේ නැත. එය නැවත යවන්න; එය කිසිදා දෙවරක් නිකුත් නොවේ.',
   'production.off.scanning': 'ස්කෑන් එක කියවමින්: පිළිතුර සඳහා රැඳී සිටින්න',
+  'production.off.scannedTooSoon':
+    '{code} කියවූයේ නැත, මන්ද ඊට පෙර ස්කෑන් එක තවමත් කියවමින් තිබුණි. එය නැවත ස්කෑන් කරන්න.',
   'production.pack.title': 'ඇසුරුම් කරන්න',
   'production.pack.scanLot': 'ඇසුරුම් කරන ලොට් එක ස්කෑන් කරන්න',
   'production.pack.scanPlace': 'කෑලි තබන තැන ස්කෑන් කරන්න',
@@ -350,7 +352,7 @@ export const si: Catalogue = {
   'production.pack.used': 'ලොට් එකෙන් භාවිත කළ',
   'production.pack.count': '{item} කෑලි',
   'production.pack.confirm': 'කෑලි වාර්තා කරන්න',
-  'production.pack.done': 'කෑලි {count}ක් වාර්තා කළා',
+  'production.pack.done': '{item} {quantity} වාර්තා කළා',
   'production.pack.countInvalid':
     'කෑලි ගණන පූර්ණ සංඛ්‍යාවක් ලෙස සහ ලොට් එකෙන් භාවිත කළ ප්‍රමාණය ඇතුළත් කරන්න. දෙකම බිංදුවට වැඩි විය යුතුය.',
   'production.pack.nothingToPack': 'ඇණවුම {number} හි ඇසුරුම් කිරීමට කිසිවක් නැත.',

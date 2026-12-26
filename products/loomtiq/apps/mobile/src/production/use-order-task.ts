@@ -22,6 +22,8 @@ export interface OrderTask<Work extends OrderWork, Command, Result> extends Send
   nothingScanned: Work;
   /** Reads what a code names for the work so far. It gives every failure as a notice. */
   scan: (api: FieldApi, work: Work, code: string) => Promise<ScanOutcome<Work>>;
+  /** What stays after a refused scan. */
+  afterRefusedScan: (now: Work) => Work;
   /** The work after its command was saved, ready for the next one. Without a result an earlier send was saved. */
   afterSaved: (now: Work, result: Result | undefined) => Work;
 }
@@ -95,6 +97,7 @@ export function useOrderTask<Work extends OrderWork, Command, Result>(
     },
     scan: (api, code) => task.scan(api, work, code),
     goOn: setWork,
+    afterRefusedScan: task.afterRefusedScan,
     setNotice,
   });
 

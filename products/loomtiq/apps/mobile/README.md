@@ -137,16 +137,20 @@ The home follows its mockup and has no button for it. The home's menu offers it 
 
 ## Pack
 
-`src/pack-output/pack-output-screen.tsx` reports the pieces packed from a lot that a production order made. It has no mockup yet and follows Dispense. The steps are pure state in `src/pack-output/pack-steps.ts`:
+`src/pack-output/pack-output-screen.tsx` reports the pieces packed from a lot of the item a production order makes. It has no mockup yet and follows Dispense. The steps are pure state in `src/pack-output/pack-steps.ts`:
 
 1. **Scan the order.** An order whose recipe packs nothing is refused.
-2. **Scan the lot** of what the order made, or its handling unit. Only available stock is taken: a lot on hold or blocked is refused with its reason.
+2. **Scan the lot** of the order's item, its handling unit or an item label. The lot may come from another order, and when it lies in several places the operator picks one. Only available stock is taken: a lot on hold or blocked is refused with its reason.
 3. **Scan the place** the pieces are put down at. The lot and the place may be scanned in either order.
 4. **Enter, for each packed item, the pieces and how much of the lot they used**, in the unit the lot is kept in. An item left empty is not reported.
 
 The send is one `POST /v1/production/orders/report-output` with a line for each packed item. Its answer says what packing should have used of the lot and what was lost, for all reports of the order so far. A send with no answer is kept and sent again as in Dispense.
 
-Containers and labels are dispensed in Dispense, so the lines carry no materials. Pieces of an item kept in handling units cannot be reported here: the server refuses them, and the web screen reports them. Packing needs `production.output.save` and `inventory.stock.view`.
+Containers and labels are dispensed in Dispense, so the lines carry no materials. Pieces of an item kept in handling units cannot be reported here: the server refuses them, and no screen reports them yet.
+
+Scans are read one at a time. After a refused scan the lot and the place are scanned again, so that an earlier lot is never sent for the refused one.
+
+Packing needs `inventory.stock.view`, `production.output.save` and `inventory.production.save`. It also needs `inventory.transfer.save` when the lot does not lie at the production place, and `quality.request.save` when the pieces must be inspected.
 
 ## Receive
 
@@ -250,8 +254,9 @@ First build, with the Gradle cache partly warm: Gradle took 6 minutes 56 seconds
 | Turned-off slot     | A mockup element drawn muted and not pressable, with the reason it is off.                                                                                                     |
 | Lookup card         | What a scanned unit, place, variant or lot shows: its code and item, then its stock or its actions and history.                                                                |
 | Open line           | A line of a production order that still takes a dispensing: not finished, and not the bulk that packing uses up.                                                               |
-| Packed output       | An item a production order packs from the lot it made, such as a can or a box of it.                                                                                           |
-| Loss                | What packing used of a lot above what the packed pieces should have taken.                                                                                                     |
+| Bulk                | The main output of a production order before it is packed. The screen calls it the lot.                                                                                        |
+| Packed output       | An item a production order packs from its main output, such as a can or a box of it.                                                                                           |
+| Loss                | What packing used of a lot above what the packed pieces should have taken. Below zero when it used less.                                                                       |
 | Put-away step       | One of scan the unit, scan the bin, confirm, kept in `src/putaway/putaway-steps.ts`.                                                                                           |
 | Delivery picker     | Receive's first screen: the deliveries being unloaded, one card each; a tap chooses the goods receipt to work on.                                                              |
 | Pallet in hand      | The pallet a scanned package is recorded on: its code and type, kept by the screen until it is closed, put down or found closed by the server.                                 |
@@ -268,7 +273,7 @@ First build, with the Gradle cache partly warm: Gradle took 6 minutes 56 seconds
 | The log says `Default FirebaseApp is not initialized`          | No `google-services.json` was set at build time. Follow Push notifications above, then build again.                                                                                                                                                                                                                                              |
 | The strip says Offline although the network works              | `/health` did not answer 200 within 5 seconds. Open `EXPO_PUBLIC_API_BASE_URL/health` from the device (the emulator reaches the host at `10.0.2.2`), and check the API is running.                                                                                                                                                               |
 | The menu has no Dispense or Pack                               | The server refused the read of production orders: the plan lacks production, or the person lacks `production.order.view`.                                                                                                                                                                                                                        |
-| Dispense says "The answer did not arrive"                      | The dispensing may be saved or not. Press Dispense again: the same `commandId` is sent, so it is never posted twice. Nothing else can be scanned until it is answered.                                                                                                                                                                           |
+| Dispense or Pack says "The answer did not arrive"              | It may be saved or not. Press the same button again: the same `commandId` is sent, so it is never posted twice. Nothing else can be scanned until it is answered.                                                                                                                                                                                |
 | Pack says "is blocked or damaged" or "is on hold"              | None of the lot is available stock. Quality releases a lot on hold; blocked stock is changed on the stock screens.                                                                                                                                                                                                                               |
 | Pack says the loss is not known                                | The recipe compares by a value the lot does not carry, the one the message names. Record it on the lot.                                                                                                                                                                                                                                          |
 | Putaway says "Your branch date is not set"                     | The working context has no `businessDate`: the person has no branch. Set the branch on the person in the web app; the device date is never used.                                                                                                                                                                                                 |

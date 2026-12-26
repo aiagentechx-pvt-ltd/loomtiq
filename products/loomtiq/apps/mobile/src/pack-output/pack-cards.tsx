@@ -1,5 +1,4 @@
 import type { ProductionOrderOutput, ProductionOrderPackingUse } from '@loomtiq/contracts';
-import { parseDecimal } from '@loomtiq/decimal';
 import {
   DataText,
   FieldCard,
@@ -13,7 +12,7 @@ import { quantityText, unitText } from '../lookup/quantity-text';
 import { itemText } from '../lookup/unit-lines';
 import { stockText } from '../production/order-stock';
 import { QUANTITY_LENGTH } from '../production/order-task-screen';
-import { stepStates, withBulk, type PackWork, type PackedEntry } from './pack-steps';
+import { packedOutputs, stepStates, withBulk, type PackWork, type PackedEntry } from './pack-steps';
 import type { LastPacking } from './packing-task';
 
 /** What packing used of the lot against what the recipe expects, for every report of the order so far. */
@@ -40,11 +39,25 @@ function PackingUse({ use }: { use: ProductionOrderPackingUse }) {
   );
 }
 
-function countOfPieces({ command }: LastPacking['sent']): string {
-  const counts = command.lines.flatMap((line) =>
-    line.kind === 'packed' ? line.pieces.map(({ quantity }) => parseDecimal(quantity.value)) : [],
-  );
-  return counts.reduce((sum, count) => sum.plus(count), parseDecimal('0')).toFixed();
+/** One line for each packed item that was reported. */
+function ReportedPieces({ command, work }: LastPacking['sent']) {
+  const outputs = work.order === undefined ? [] : packedOutputs(work.order);
+  return outputs.map(({ outputNo, item, variant }) => {
+    const variantId = variant?.id ?? null;
+    const line = command.lines.find(
+      (packed) => packed.itemId === item.id && packed.variantId === variantId,
+    );
+    const quantity = line?.kind === 'packed' ? line.pieces[0]?.quantity : undefined;
+    return (
+      quantity !== undefined && (
+        <MessageText
+          key={outputNo}
+          messageKey="production.pack.done"
+          values={{ quantity: quantityText(quantity), item: itemText(item, variant) }}
+        />
+      )
+    );
+  });
 }
 
 /** What was packed last, with what the lot lost, shown above the next one. */
@@ -56,7 +69,7 @@ export function DoneCard({ last }: { last: LastPacking | undefined }) {
   return (
     <FieldCard tone={result === undefined ? 'warning' : 'ok'}>
       {result === undefined && <MessageText messageKey="floor.send.alreadySaved" />}
-      <MessageText messageKey="production.pack.done" values={{ count: countOfPieces(sent) }} />
+      <ReportedPieces {...sent} />
       {use !== undefined && <PackingUse use={use} />}
     </FieldCard>
   );
@@ -127,6 +140,7 @@ interface OutputEntryProps {
 /** One packed output: its pieces, and how much of the lot went into them. */
 export function OutputEntry({ output, entry, usedUnit, isLocked, onEnter }: OutputEntryProps) {
   const { item, variant, expected } = output;
+  if (isLocked && entry.pieces === '' && entry.used === '') return null;
   return (
     <FieldCard>
       <MessageText messageKey="production.pack.count" values={{ item: itemText(item, variant) }} />
@@ -144,6 +158,11 @@ export function OutputEntry({ output, entry, usedUnit, isLocked, onEnter }: Outp
             text={entry.pieces}
             onChangeText={(pieces) => onEnter({ pieces })}
             limit={QUANTITY_LENGTH}
+          />
+          <MessageText
+            messageKey="production.dispense.enterIn"
+            values={{ unit: unitText(expected.unit) }}
+            variant="support"
           />
           <TextField
             labelKey="production.pack.used"

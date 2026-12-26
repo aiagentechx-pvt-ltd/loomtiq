@@ -21,7 +21,7 @@ import {
 import { DispenseScreen } from './dispense-screen';
 import { dispensingTask } from './dispensing-task';
 
-// What the dispensing specs share: an order and its stock on a fake server, and the screen to render.
+// What the dispensing and packing specs share: an order and its stock on a fake server, and the screen to render.
 
 export const idOf = (last: string) => `0190a3c4-0000-7000-8000-000000000${last}`;
 

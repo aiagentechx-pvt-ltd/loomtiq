@@ -73,6 +73,7 @@ export const dispensingTask: OrderTask<DispenseWork, DispenseCommand, DispenseRe
   kept: new Map(),
   nothingScanned: NOTHING_SCANNED,
   scan,
+  afterRefusedScan: withoutStock,
   afterSaved: (now, result) =>
     result === undefined ? withoutStock(now) : afterDispensing(now, result),
 };

@@ -366,6 +366,8 @@ export const ta: Catalogue = {
   'production.dispense.sendFailed':
     'பதில் வரவில்லை. மீண்டும் அனுப்பவும்; இது இருமுறை வழங்கப்படாது.',
   'production.off.scanning': 'ஸ்கேன் படிக்கப்படுகிறது: பதிலுக்குக் காத்திருக்கவும்',
+  'production.off.scannedTooSoon':
+    '{code} படிக்கப்படவில்லை, ஏனெனில் முந்தைய ஸ்கேன் இன்னும் படிக்கப்பட்டுக்கொண்டிருந்தது. மீண்டும் ஸ்கேன் செய்யவும்.',
   'production.pack.title': 'பேக் செய்',
   'production.pack.scanLot': 'எந்த லாட்டிலிருந்து பேக் செய்கிறீர்களோ அதை ஸ்கேன் செய்யவும்',
   'production.pack.scanPlace': 'துண்டுகள் வைக்கும் இடத்தை ஸ்கேன் செய்யவும்',
@@ -375,7 +377,7 @@ export const ta: Catalogue = {
   'production.pack.used': 'லாட்டிலிருந்து பயன்படுத்தியது',
   'production.pack.count': '{item} துண்டுகள்',
   'production.pack.confirm': 'துண்டுகளைப் பதிவுசெய்',
-  'production.pack.done': '{count} துண்டுகள் பதிவாயின',
+  'production.pack.done': '{item} {quantity} பதிவானது',
   'production.pack.countInvalid':
     'துண்டுகளின் முழு எண்ணையும் லாட்டிலிருந்து பயன்படுத்திய அளவையும் உள்ளிடவும். இரண்டும் பூஜ்யத்தை விடப் பெரிதாக இருக்க வேண்டும்.',
   'production.pack.nothingToPack': 'ஆர்டர் {number}-இல் பேக் செய்ய எதுவும் இல்லை.',

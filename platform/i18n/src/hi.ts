@@ -346,6 +346,8 @@ export const hi: Catalogue = {
   'production.dispense.signedOut': 'आपका साइन-इन खत्म हो गया है। फिर से साइन इन करें, फिर निकालें।',
   'production.dispense.sendFailed': 'जवाब नहीं आया। इसे फिर भेजें; यह दो बार नहीं निकाला जाता।',
   'production.off.scanning': 'स्कैन पढ़ा जा रहा है: जवाब का इंतज़ार करें',
+  'production.off.scannedTooSoon':
+    '{code} नहीं पढ़ा गया, क्योंकि उससे पहले का स्कैन अभी पढ़ा जा रहा था। इसे फिर से स्कैन करें।',
   'production.pack.title': 'पैक करें',
   'production.pack.scanLot': 'जिस लॉट से पैक करना है उसे स्कैन करें',
   'production.pack.scanPlace': 'जहाँ पीस रखे जाएँगे उसे स्कैन करें',
@@ -355,7 +357,7 @@ export const hi: Catalogue = {
   'production.pack.used': 'लॉट से इस्तेमाल हुआ',
   'production.pack.count': '{item} के पीस',
   'production.pack.confirm': 'पीस दर्ज करें',
-  'production.pack.done': '{count} पीस दर्ज हुए',
+  'production.pack.done': '{item} के {quantity} दर्ज हुए',
   'production.pack.countInvalid':
     'पीस की पूरी संख्या लिखें, और लॉट से कितना लगा। दोनों शून्य से ज़्यादा हों।',
   'production.pack.nothingToPack': 'ऑर्डर {number} में पैक करने को कुछ नहीं है।',

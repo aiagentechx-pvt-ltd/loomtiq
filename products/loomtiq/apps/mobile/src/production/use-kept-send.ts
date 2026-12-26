@@ -15,7 +15,7 @@ export interface KeptSend<Command, Work> {
  * or an idle sign-out can take it away before the answer comes. Entered afresh, the same work would
  * get a new `commandId` and post twice (rule 11). They last as long as the app runs.
  */
-export type KeptSends<Command, Work> = Map<string, KeptSend<Command, Work>>;
+type KeptSends<Command, Work> = Map<string, KeptSend<Command, Work>>;
 
 /** Where a command goes, what answers it, and the words of its failures. */
 export interface SendTarget<Command, Work, Result> {

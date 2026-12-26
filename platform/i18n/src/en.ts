@@ -5039,6 +5039,8 @@ export const en = {
   'production.order.reverse.reason.entered_twice': 'Entered twice',
   'production.order.sending': 'Sending…',
   'production.off.scanning': 'Reading the scan: wait for the answer',
+  'production.off.scannedTooSoon':
+    '{code} was not read, because the scan before it was still being read. Scan it again.',
   'production.dispense.title': 'Dispense',
   'production.dispense.scanOrder': 'Scan the order',
   'production.dispense.scanLot': 'Scan the lot',
@@ -5069,7 +5071,7 @@ export const en = {
   'production.pack.scanLot': 'Scan the lot to pack from',
   'production.pack.count': 'Pieces of {item}',
   'production.pack.confirm': 'Report pieces',
-  'production.pack.done': '{count} pieces reported',
+  'production.pack.done': '{quantity} of {item} reported',
   'production.pack.scanPlace': 'Scan where the pieces go',
   'production.pack.from': 'Packed from',
   'production.pack.to': 'Put down at',
