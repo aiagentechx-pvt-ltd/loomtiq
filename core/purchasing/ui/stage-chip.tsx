@@ -15,7 +15,7 @@ const stageLooks = new Map<string, StageLook>([
 ]);
 
 /** How the chip of a stage looks. A newer server can send a stage that has no look here yet. */
-export function stageLookOf(stage: string): StageLook {
+function stageLookOf(stage: string): StageLook {
   return stageLooks.get(stage) ?? { tone: 'neutral', wordKey: null };
 }
 
