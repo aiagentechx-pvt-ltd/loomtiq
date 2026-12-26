@@ -75,8 +75,9 @@ export function newestDraftHasDiscrepancy(tx: AppDatabase): SQL {
 
 /**
  * Confirmed wins over draft; the newest draft decides: with a completed unloading it is in review,
- * otherwise unloading. A receipt with only discarded goods receipts is still expected. An unknown
- * stage matches nothing: an undefined condition would be dropped and match every row.
+ * otherwise unloading. A receipt with only discarded goods receipts is still expected. The
+ * stage is a string, because the contract may list one before this module handles it. Such a stage
+ * matches nothing: an undefined condition would be dropped and match every row.
  */
 export function stageCondition(tx: AppDatabase, stage: string): SQL | undefined {
   const confirmed = receiptsOf(tx, eq(goodsReceipt.status, 'confirmed'));

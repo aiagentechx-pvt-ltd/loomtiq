@@ -6,6 +6,7 @@ import { activeBranchOf, businessDateFor, nextSevenDaysFrom } from './arrival-wi
 import { readInScope, type PurchasingReadCaller } from './read-support';
 
 interface Arrival {
+  /** A string, because the contract may list a stage before this module handles it. */
   readonly stage: string;
   readonly isGatedIn: boolean;
   readonly isDueInNextSevenDays: boolean;
