@@ -1,4 +1,4 @@
-export { StockExplorer, type StockExplorerProps } from './stock-explorer';
+export { StockExplorer, type StockExplorerProps, type StockChangeSetup } from './stock-explorer';
 export type { StockLabelPrintAction, StockLabelPrintJob } from './stock-label-print-job';
 export { PutAwayScreen, type PutAwayScreenProps } from './put-away-screen';
 export type { PlaceFinder } from './use-place-search';
@@ -19,7 +19,7 @@ export type { MaterialRequestApi } from './material-request-api';
 export { httpMaterialRequestApi, issueUnitsAgainstRequest } from './http-material-request-api';
 export { MemoryMaterialRequestApi } from './memory-material-request-api';
 export { materialRequestSample, type MaterialRequestSample } from './material-request-sample';
-export type { InventoryMeasuresApi } from './measures-api';
+export { IdleDaysRefusedError, type InventoryMeasuresApi } from './measures-api';
 export { httpInventoryMeasuresApi } from './http-measures-api';
 export { MemoryInventoryMeasuresApi } from './memory-measures-api';
 export type { StockCountApi } from './stock-count-api';
@@ -54,3 +54,7 @@ export {
   placeRuleSampleUse,
   placeRuleSampleZones,
 } from './place-rule-sample';
+export { StockHealthScreen, type StockHealthScreenProps } from './stock-health-screen';
+export { StockHealthActions, type StockHealthActionsProps } from './stock-health-actions';
+export { useStockHealth, type StockHealth } from './use-stock-health';
+export { stockHealthSample, type StockHealthSample } from './stock-health-sample';

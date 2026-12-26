@@ -33,7 +33,7 @@ type Story = StoryObj<typeof meta>;
 /** Stock lines with lot / unit, quantity, place, state and reserved; the caption counts the lines shown and Load more fetches the next page. */
 export const Ready: Story = {};
 
-/** A line is chosen: the card beside the table shows its fields, attributes, four turned-off actions and its History, and the footnote names what is available to promise. */
+/** A line is chosen: the card beside the table shows its fields, attributes, its actions and its History, and the footnote names what is available to promise. */
 export const LineOpened: Story = {
   args: { onOpenAllocation: () => undefined },
   play: async ({ canvasElement }) => {
@@ -59,4 +59,38 @@ export const Failed: Story = {
 /** The state labels could not be read; the frame stays and the error shows inside it. */
 export const LabelsFailed: Story = {
   args: { api: new FailedLabelsApi() },
+};
+
+const unanswered = () => Promise.reject(new Error('The story sends nothing.'));
+
+/** Move is pressed on a handling unit: it goes whole, so the dialog asks only for the place. */
+export const MoveOpened: Story = {
+  args: {
+    changes: {
+      commands: { transfer: unanswered, changeStatus: unanswered },
+      unitCommands: { transferUnits: unanswered, changeUnitStatus: unanswered },
+      canMove: true,
+      canChangeStatus: true,
+      findPlaces: () =>
+        Promise.resolve({
+          rows: [{ value: 'bin-7', label: 'WH1/B/07' }],
+          nextPageToken: null,
+        }),
+    },
+  },
+  play: async (context) => {
+    await LineOpened.play?.(context);
+    const canvas = within(context.canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Move' }));
+  },
+};
+
+/** Put on hold is pressed on a handling unit: it is held whole, for a reason of the edition's pack. */
+export const HoldOpened: Story = {
+  args: MoveOpened.args,
+  play: async (context) => {
+    await LineOpened.play?.(context);
+    const canvas = within(context.canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Put on hold' }));
+  },
 };

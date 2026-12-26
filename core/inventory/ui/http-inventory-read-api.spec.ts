@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ZodError } from 'zod';
 import {
+  holdReasonPaths,
   inventoryReadPaths,
   movementReadPaths,
+  type HandlingUnitView,
   type LedgerPage,
   type MovementPage,
   type MovementView,
@@ -158,6 +160,15 @@ describe('http inventory read api', () => {
       `${inventoryReadPaths.ledger}?stockKeyId=${line.stockKeyId}&pageSize=2`,
       `${inventoryReadPaths.locations}?type=storage`,
     ]);
+  });
+
+  it('#1766 reads the hold reasons of the edition', async () => {
+    const reasons = [{ code: 'label_query', messageKey: 'sample.label', label: 'Check the label' }];
+    const fetchImpl = vi.fn<typeof fetch>();
+    fetchImpl.mockResolvedValueOnce(reply(envelope({ reasons })));
+
+    expect(await httpInventoryReadApi(fetchImpl).holdReasons()).toEqual({ reasons });
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(holdReasonPaths.holdReasons);
   });
 
   it('PICK-03 TC8 sends the type, search, page size and page token and parses the next token', async () => {
@@ -331,6 +342,33 @@ describe('http inventory read api', () => {
     expect(fetchImpl.mock.calls.map((call) => call[0])).toEqual([
       inventoryReadPaths.placeRack.replace('{locationId}', sampleId),
     ]);
+  });
+
+  it('#1765 TC2 reads a handling unit, and null for one that is not found', async () => {
+    const unit: HandlingUnitView = {
+      id: sampleId,
+      code: 'PAL-1',
+      typeKey: 'pallet',
+      parent: null,
+      location: null,
+      attributes: [],
+      children: [],
+      contents: [line],
+      nestedContents: [],
+    };
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ ['data']: unit }))
+      .mockResolvedValueOnce(new Response(null, { status: 404 }))
+      .mockResolvedValueOnce(new Response(null, { status: 500 }));
+    const api = httpInventoryReadApi(fetchImpl);
+
+    expect(await api.handlingUnit(sampleId)).toEqual(unit);
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(`/v1/inventory/handling-units/${sampleId}`);
+    expect(await api.handlingUnit(sampleId)).toBeNull();
+    await expect(api.handlingUnit(sampleId)).rejects.toThrow(
+      'The handling unit could not be loaded.',
+    );
   });
 
   it('#1774 TC1 reads the nearly full places, and TC3 a failed read throws', async () => {

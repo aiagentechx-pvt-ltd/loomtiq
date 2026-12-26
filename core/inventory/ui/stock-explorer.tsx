@@ -20,6 +20,7 @@ import {
 } from '@loomtiq/ui/form';
 import { PageFrame, useMessages, type Crumb } from '@loomtiq/ui/shell';
 import type { InventoryReadApi } from './inventory-read-api';
+import { lineTitle } from './line-title';
 import type { StateLabels } from './state-chip';
 import type { StockLabelPrintAction } from './stock-label-print-job';
 import { StockHeaderActions } from './stock-header-actions';
@@ -29,14 +30,29 @@ import {
   StockFilters,
   type StockFilterValues,
 } from './stock-filters';
-import { lineTitle, StockLinePanel } from './stock-line-panel';
+import { StockLinePanel } from './stock-line-panel';
 import { StockTable } from './stock-table';
 import { useKnownLocations, type KnownLocation } from './use-known-locations';
+import { useHoldReasons } from './use-hold-reasons';
+import type { PlaceFinder } from './use-place-search';
+import { useStockChange, type StockChanger } from './use-stock-change';
+import type { StockChangeApis } from './stock-change-commands';
+import { StockChanges } from './stock-changes';
+import type { StockLineActionSetup } from './stock-line-offers';
 
 const crumbs: Crumb[] = [{ labelKey: 'nav.inventory' }, { labelKey: 'nav.inventory.stock' }];
 
 /** How long typing in the search field must pause before stock is asked for. */
 const STOCK_SEARCH_DEBOUNCE_MS = 300;
+
+/** What the host gives to change stock from the page, and what the person may do with it. */
+export interface StockChangeSetup
+  extends
+    StockChangeApis,
+    Pick<StockLineActionSetup, 'canMove' | 'canChangeStatus' | 'onOpenInspection'> {
+  /** Finds the places stock may be moved to, one page at a time. */
+  findPlaces: PlaceFinder;
+}
 
 /** What the filters start on; the person can change them afterwards. */
 interface InitialFilters {
@@ -52,6 +68,8 @@ export interface StockExplorerProps extends InitialFilters {
   api: InventoryReadApi;
   /** Shows an Allocate button under the table that opens the allocation board. */
   onOpenAllocation?: () => void;
+  /** Lets the person move, hold and release the chosen stock; without it those actions are off. */
+  changes?: StockChangeSetup;
   /** The host's print and reprint buttons for the chosen line's handling unit and place. Without it none show. */
   printAction?: StockLabelPrintAction;
 }
@@ -234,44 +252,94 @@ function useStateLabels(states: readonly StockStateLabel[]): StateLabels {
   return useMemo(() => new Map(states.map((label) => [label.key, label])), [states]);
 }
 
+interface StockListCardProps extends Omit<StockResultsProps, 'state' | 'onRetry'> {
+  pages: ReturnType<typeof useStockPages>;
+}
+
+/** The table of stock lines with its count and Load more. */
+function StockListCard({ pages: { state, loadMore, retry }, ...results }: StockListCardProps) {
+  const t = useMessages();
+  return (
+    <PlanTableCard
+      label={t('inventory.title')}
+      toolbar={stockCaption(state, t)}
+      footer={stockFooter(state, loadMore)}
+    >
+      <StockResults state={state} onRetry={retry} {...results} />
+    </PlanTableCard>
+  );
+}
+
+/** The actions of the line card; none while the app gives no way to change stock. */
+function actionSetupOf(
+  changer: StockChanger,
+  changes: StockChangeSetup | undefined,
+): StockLineActionSetup | undefined {
+  return (
+    changes && {
+      canMove: changes.canMove,
+      canChangeStatus: changes.canChangeStatus,
+      onOpenInspection: changes.onOpenInspection,
+      isUnanswered: changer.unanswered !== null,
+      onOpen: changer.open,
+    }
+  );
+}
+
+/** The chosen line and the changes of its stock. After a change or a refusal the stock is read again. */
+function useChosenStock(changes: StockChangeSetup | undefined, readPagesAgain: () => void) {
+  const [openStockKeyId, setOpenStockKeyId] = useState<string | null>(null);
+  const [cardReads, setCardReads] = useState(0);
+  const readAgain = () => {
+    setCardReads((count) => count + 1);
+    readPagesAgain();
+  };
+  const changer = useStockChange({
+    apis: changes,
+    onChanged: (stockKeyId) => {
+      setOpenStockKeyId(stockKeyId);
+      readAgain();
+    },
+    onRefused: readAgain,
+  });
+  return { openStockKeyId, setOpenStockKeyId, cardReads, changer };
+}
+
 function StockExplorerBody({
   api,
   states,
   onOpenAllocation,
+  changes,
   printAction,
   ...initial
 }: StockExplorerBodyProps) {
-  const t = useMessages();
   const [filters, setFilters] = useState<StockFilterValues>(() => seedFilters(states, initial));
-  const [openStockKeyId, setOpenStockKeyId] = useState<string | null>(null);
-
-  const { state, loadMore, retry } = useStockPages(api, filters);
+  const pages = useStockPages(api, filters);
+  const { state, retry } = pages;
+  const { openStockKeyId, setOpenStockKeyId, cardReads, changer } = useChosenStock(changes, retry);
+  const holdReasons = useHoldReasons(api);
   const locations = useKnownLocations(state, initial.initialLocation);
   const labels = useStateLabels(states);
 
   return (
     <>
       <StockFilters values={filters} locations={locations} states={states} onChange={setFilters} />
+      {changes ? (
+        <StockChanges changer={changer} findPlaces={changes.findPlaces} holdReasons={holdReasons} />
+      ) : null}
       <MainAside
         main={
           <>
-            <PlanTableCard
-              label={t('inventory.title')}
-              toolbar={stockCaption(state, t)}
-              footer={stockFooter(state, loadMore)}
-            >
-              <StockResults
-                state={state}
-                labels={labels}
-                isFiltered={hasStockFilter(filters)}
-                selectedStockKeyId={openStockKeyId}
-                onOpen={setOpenStockKeyId}
-                onClearFilters={() => {
-                  setFilters(noStockFilters);
-                }}
-                onRetry={retry}
-              />
-            </PlanTableCard>
+            <StockListCard
+              pages={pages}
+              labels={labels}
+              isFiltered={hasStockFilter(filters)}
+              selectedStockKeyId={openStockKeyId}
+              onOpen={setOpenStockKeyId}
+              onClearFilters={() => {
+                setFilters(noStockFilters);
+              }}
+            />
             <AvailabilityFootnote
               state={state}
               selectedStockKeyId={openStockKeyId}
@@ -281,9 +349,13 @@ function StockExplorerBody({
         }
         aside={
           <StockLinePanel
+            // A new key reads the line again, also when it stays the chosen one.
+            key={cardReads}
             api={api}
             stockKeyId={openStockKeyId}
             labels={labels}
+            setup={actionSetupOf(changer, changes)}
+            reasonWords={holdReasons.wordsOf}
             printAction={printAction}
           />
         }
@@ -306,7 +378,7 @@ function StockExplorerContent(props: StockExplorerProps) {
   return <StockExplorerBody {...props} states={stateLabels.value.states} />;
 }
 
-/** Find stock lines, open one for its detail and history. Reads only. */
+/** Find stock lines, open one for its detail and history, and move, hold or release its stock. */
 export function StockExplorer(props: StockExplorerProps) {
   const t = useMessages();
   return (

@@ -22,6 +22,7 @@ import { commitPackingList } from '../application/packing-list-commit';
 import { previewPackingList } from '../application/packing-list-preview';
 import { readPackingListTemplate } from '../application/packing-list-template';
 import { readGatePassSheet } from '../application/read-gate-pass';
+import { readSupplierOrder } from '../application/read-supplier-order';
 import { readSupplierPortalHome } from '../application/read-supplier-portal-home';
 import { supplierPortalSave, supplierPortalView } from '../domain/permissions';
 import {
@@ -62,6 +63,17 @@ export class SupplierPortalController {
   async home(@Req() request: PurchasingRequest) {
     assertSupplierUser(request);
     return { ['data']: await readSupplierPortalHome(reader(request, this.deps)) };
+  }
+
+  /** One confirmed order of the signed-in supplier, with its lines and open quantities. */
+  @Get('purchase-orders/:purchaseOrderId')
+  @RequirePermission(permissionKey(supplierPortalView))
+  async order(
+    @Req() request: PurchasingRequest,
+    @Param('purchaseOrderId') purchaseOrderId: string,
+  ) {
+    assertSupplierUser(request);
+    return { ['data']: await readSupplierOrder(reader(request, this.deps), purchaseOrderId) };
   }
 
   /** Packing-list .xlsx for the signed-in supplier's open lines. */

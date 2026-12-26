@@ -5,6 +5,8 @@ import {
   movementQuerySchema,
   movementSummarySchema,
   putAwayQueueQuerySchema,
+  type HandlingUnitView,
+  type HoldReasonList,
   type LedgerPage,
   type LedgerQuery,
   type MovementListQuery,
@@ -140,6 +142,34 @@ export class MemoryInventoryReadApi implements InventoryReadApi {
   stockLine(stockKeyId: string): Promise<StockLine | null> {
     const found = this.sample.lines.find((line) => line.stockKeyId === stockKeyId);
     return Promise.resolve(found ?? null);
+  }
+
+  /** A sample unit holds its stock lines and no other unit. */
+  handlingUnit(handlingUnitId: string): Promise<HandlingUnitView | null> {
+    const contents = this.sample.lines.filter((line) => line.handlingUnit?.id === handlingUnitId);
+    const [first] = contents;
+    if (!first?.handlingUnit) return Promise.resolve(null);
+    const { id, code, typeKey, attributes } = first.handlingUnit;
+    return Promise.resolve({
+      id,
+      code,
+      typeKey,
+      parent: null,
+      location: first.location,
+      attributes,
+      children: [],
+      contents,
+      nestedContents: [],
+    });
+  }
+
+  holdReasons(): Promise<HoldReasonList> {
+    return Promise.resolve({
+      reasons: [
+        { code: 'damage_suspected', messageKey: 'sample.damage', label: 'Damage suspected' },
+        { code: 'label_query', messageKey: 'sample.label', label: 'Label to be checked' },
+      ],
+    });
   }
 
   /** The item's available sample lines in sample order, by a policy that sets no order to follow. */

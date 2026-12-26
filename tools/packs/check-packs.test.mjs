@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { after, before, describe, it } from 'node:test';
 import { checkPacks, loadDeclarations } from './check-packs.mjs';
 
+const repositoryPacks = join(dirname(fileURLToPath(import.meta.url)), '../../packs/industry');
 const manifest = { id: 'sample', kind: 'industry', version: '1.0.0', description: 'A sample.' };
 const label = { key: 'on_hold', messageKey: 'pack.sample.on_hold', tone: 'amber', order: 1 };
 const rule = { stateKey: 'on_hold', statuses: ['quality_hold'] };
@@ -43,6 +44,11 @@ const itemClasses = {
 };
 const stockAttribute = { ...itemAttribute, appliesTo: ['lot'], sources: ['supplier'] };
 const catalogue = { 'pack.sample.on_hold': 'On hold' };
+/** The packs of this repository that list hold reasons, each with the key of one reason. */
+const holdReasonPacks = [
+  { issue: '#1761', pack: 'apparel', key: 'pack.apparel.holdReason.damage_suspected' },
+  { issue: '#1762', pack: 'paints', key: 'pack.paints.holdReason.leaking' },
+];
 
 let declarations;
 let repoRoot;
@@ -92,6 +98,17 @@ describe('pack check', () => {
     writePack(options);
   }
 
+  /** A copy of one industry pack of this repository, for a test to change one of its files. */
+  function copyRepositoryPack(name) {
+    rmSync(join(repoRoot, 'packs'), { recursive: true, force: true });
+    packFolder = join(repoRoot, 'packs', 'industry', name);
+    cpSync(join(repositoryPacks, name), packFolder, { recursive: true });
+  }
+
+  function readCopiedJson(relativePath) {
+    return JSON.parse(readFileSync(join(packFolder, relativePath), 'utf8'));
+  }
+
   it('INV-T08 TC3 accepts a valid pack', () => {
     freshPack();
     assert.deepEqual(problems(), []);
@@ -133,7 +150,7 @@ describe('pack check', () => {
     assertProblem(['inventory/stock-states.json', 'not valid JSON']);
   });
 
-  it('INV-T08 TC3 names a message key missing from the catalogue', () => {
+  it('INV-T08 TC3 #1747 TC2 #1748 TC2 names a message key missing from the catalogue', () => {
     freshPack({ i18n: {} });
     assertProblem(['i18n/en.json', '"pack.sample.on_hold"', 'missing']);
   });
@@ -384,7 +401,26 @@ describe('pack check', () => {
     ]);
   });
 
-  it('#1610 TC3 #1447 TC7 #1448 TC6 #1454 TC6 accepts every pack of the repository', () => {
+  holdReasonPacks.forEach(({ issue, pack, key }) => {
+    it(`${issue} TC1 the ${pack} pack passes the check with its hold reasons`, () => {
+      copyRepositoryPack(pack);
+      const messageKeys = readCopiedJson('inventory/hold-reasons.json').reasons.map(
+        ({ messageKey }) => messageKey,
+      );
+      assert.ok(messageKeys.includes(key));
+      assert.deepEqual(problems(), []);
+    });
+
+    it(`${issue} TC2 names a hold reason of the ${pack} pack that has no words`, () => {
+      copyRepositoryPack(pack);
+      const words = readCopiedJson('i18n/en.json');
+      // JSON leaves out a key whose value is undefined.
+      writeJson('i18n/en.json', { ...words, [key]: undefined });
+      assertProblem(['i18n/en.json', `"${key}"`]);
+    });
+  });
+
+  it('#1610 TC3 #1447 TC7 #1448 TC6 #1454 TC6 #1747 TC1 #1748 TC1 accepts every pack of the repository', () => {
     const repository = join(dirname(fileURLToPath(import.meta.url)), '../..');
     const found = checkPacks({
       packsRoot: join(repository, 'packs'),
