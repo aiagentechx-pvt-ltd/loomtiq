@@ -20,7 +20,7 @@ import {
   wiredToQuality,
 } from './quality-fixture';
 import { database } from './recipe-fixture';
-import { putDown, stockAt, trackByLot } from './stock-fixture';
+import { moveStock, putDown, stockAt, trackByLot } from './stock-fixture';
 
 const REPORTER_KEYS = ['production.output.save', 'inventory.production.save'];
 
@@ -225,6 +225,45 @@ describe('holding the output of an order for its inspection', () => {
     await report(reportOf(made()));
     await report(reportOf(made({ toLocationId: wired.otherQualityId })));
     expect(await inspectionRequests()).toMatchObject([{ lotValue: '500' }, { lotValue: '500' }]);
+  });
+
+  const moreAt = (toLocationId: string) => made({ quantity: kilograms('20'), toLocationId });
+
+  it('#1965 TC1 refuses a second part of a lot onto stock that was moved while its request is open', async () => {
+    await report(reportOf(made()));
+    await moveStock(wired.qualityId, wired.otherQualityId);
+    const body = reportOf(coProduct(), moreAt(wired.otherQualityId));
+    expect(await refusalOf(report(body))).toMatchObject({
+      code: 'stock_key_under_inspection',
+      fields: [{ field: 'lines.1', message: expect.stringContaining('LOT_A') }],
+    });
+    const moved = ['LOT_A 500 quality_hold awaiting_qc'];
+    expect(await stockLinesAt(wired.otherQualityId)).toEqual(moved);
+    expect(await stockLinesAt(wired.storeId)).toEqual([]);
+    expect(await inspectionRequests()).toHaveLength(1);
+  });
+
+  it('#1965 TC2 asks only for the new part at a place that no moved stock came to', async () => {
+    await report(reportOf(made()));
+    await moveStock(wired.qualityId, wired.otherQualityId);
+    await report(reportOf(moreAt(wired.thirdQualityId)));
+    expect((await inspectionRequests()).map(({ lotValue }) => lotValue)).toEqual(['500', '20']);
+  });
+
+  it('#1965 TC2 asks only for the new part at a place that the moved stock has left again', async () => {
+    await report(reportOf(made()));
+    await moveStock(wired.qualityId, wired.otherQualityId);
+    await moveStock(wired.otherQualityId, wired.thirdQualityId);
+    await report(reportOf(moreAt(wired.otherQualityId), moreAt(wired.otherQualityId)));
+    expect((await inspectionRequests()).map(({ lotValue }) => lotValue)).toEqual(['500', '40']);
+  });
+
+  it('#1965 TC3 asks for all of an adjusted lot at the place it was moved to', async () => {
+    const { data: first } = await report(reportOf(made()));
+    await decide(first.inspectionRequestIds[0] ?? '', 'adjust');
+    await moveStock(wired.qualityId, wired.otherQualityId);
+    await report(reportOf(moreAt(wired.otherQualityId)));
+    expect((await inspectionRequests()).map(({ lotValue }) => lotValue)).toEqual(['500', '520']);
   });
 
   it('#1510 needs the right to request an inspection', async () => {

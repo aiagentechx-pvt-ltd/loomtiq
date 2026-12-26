@@ -44,6 +44,11 @@ const itemClasses = {
 };
 const stockAttribute = { ...itemAttribute, appliesTo: ['lot'], sources: ['supplier'] };
 const catalogue = { 'pack.sample.on_hold': 'On hold' };
+/** The packs of this repository that say when a place counts as nearly full. */
+const nearlyFullPacks = [
+  { issue: '#1772', pack: 'apparel' },
+  { issue: '#1773', pack: 'paints' },
+];
 /** The packs of this repository that list hold reasons, each with the key of one reason. */
 const holdReasonPacks = [
   { issue: '#1761', pack: 'apparel', key: 'pack.apparel.holdReason.damage_suspected' },
@@ -417,6 +422,23 @@ describe('pack check', () => {
       // JSON leaves out a key whose value is undefined.
       writeJson('i18n/en.json', { ...words, [key]: undefined });
       assertProblem(['i18n/en.json', `"${key}"`]);
+    });
+  });
+
+  nearlyFullPacks.forEach(({ issue, pack }) => {
+    it(`${issue} TC1 the ${pack} pack passes the check with its share for nearly full places`, () => {
+      copyRepositoryPack(pack);
+      assert.equal(readCopiedJson('inventory/place-zones.json').nearlyFullPercent, 85);
+      assert.deepEqual(problems(), []);
+    });
+
+    [0, 101].forEach((nearlyFullPercent) => {
+      it(`${issue} TC2 refuses ${nearlyFullPercent} percent in the ${pack} pack`, () => {
+        copyRepositoryPack(pack);
+        const placeZones = readCopiedJson('inventory/place-zones.json');
+        writeJson('inventory/place-zones.json', { ...placeZones, nearlyFullPercent });
+        assertProblem(['inventory/place-zones.json', 'nearlyFullPercent']);
+      });
     });
   });
 
