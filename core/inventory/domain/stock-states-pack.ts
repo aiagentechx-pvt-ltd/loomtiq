@@ -6,6 +6,7 @@ import { messageKeySchema } from './message-key';
 import { placeZonesPackSchema } from './place-zone';
 import { stockStateKeySchema, stockStateRulesSchema } from './stock-state';
 import { stockCountPackSchema } from './stock-count-pack';
+import { stockHealthPackSchema } from './stock-health-pack';
 import { attributeDefinitionsPackSchema, handlingUnitTypesPackSchema } from './tracking-pack';
 
 const stockStateLabelSchema = z.object({
@@ -52,5 +53,6 @@ export const inventoryPackTopics = {
   'hold-reasons': holdReasonsPackSchema,
   'place-zones': placeZonesPackSchema,
   'stock-count': stockCountPackSchema,
+  'stock-health': stockHealthPackSchema,
   'stock-states': stockStatesPackSchema,
 };

@@ -1,5 +1,5 @@
 import { plainString, roundExact, type ExactDecimalValue } from '@loomtiq/decimal';
-import { isKnownUnit, unitInfo } from '@loomtiq/quantity';
+import { isKnownUnit, QUANTITY_INTEGER_DIGITS, unitInfo } from '@loomtiq/quantity';
 
 /** Whether the unit table alone converts the first unit to the second. A unit converts to itself. */
 export function convertsTo(fromUnit: string, toUnit: string): boolean {
@@ -41,3 +41,7 @@ const SAFE_DIGITS = 60;
 export function roundHalfUp(value: ExactDecimalValue, decimals: number): string {
   return roundExact(value.toSignificantDigits(SAFE_DIGITS), decimals, 'half-up');
 }
+
+/** Whether a figure has more digits before the point than a stored quantity may. */
+export const isTooLargeToKeep = (value: ExactDecimalValue) =>
+  value.greaterThanOrEqualTo(`1e${QUANTITY_INTEGER_DIGITS}`);

@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { identityCheckSchema, temporaryPasswordIssueSchema, userDisplayName } from './access';
 import { commandId } from './inventory-commands';
 import { packingListImportSchema } from './purchasing-import';
-import { expectedReceiptStatuses } from './purchasing-read';
+import { expectedReceiptStatuses, purchaseOrderLineSchema } from './purchasing-read';
 import { count, date, id, namedRef } from './purchasing-refs';
 
 export { userKinds, type UserKind } from './user-kinds';
@@ -23,6 +23,14 @@ export const supplierPortalPaths = {
   packingListCommit: '/v1/purchasing/supplier-portal/packing-lists',
   gatePassSheet: '/v1/purchasing/supplier-portal/expected-receipts/{expectedReceiptId}/gate-pass',
   gatePassIssue: '/v1/purchasing/supplier-portal/gate-passes',
+} as const;
+
+/**
+ * Apart from `supplierPortalPaths` until #1815 serves it: a test asks for a controller route for
+ * each path there.
+ */
+export const supplierOrderPaths = {
+  order: '/v1/purchasing/supplier-portal/purchase-orders/{purchaseOrderId}',
 } as const;
 
 /** The characters IAM allows. The server also checks that it starts with the supplier's code and a dot. */
@@ -107,6 +115,30 @@ export const supplierPortalOrderSchema = z.object({
   nextExpectedDate: date.nullable(),
 });
 
+/**
+ * A line as the supplier sees it. It names each field it takes from the buyer's line, so a price, or
+ * a note that the buyer wrote for its own staff, never reaches the portal.
+ */
+export const supplierPortalOrderLineSchema = purchaseOrderLineSchema.pick({
+  lineId: true,
+  lineNumber: true,
+  item: true,
+  variant: true,
+  orderedQuantity: true,
+  receivedQuantity: true,
+  openQuantity: true,
+  expectedDate: true,
+  status: true,
+});
+
+/** One confirmed order of the signed-in supplier. */
+export const supplierPortalOrderDetailSchema = z.object({
+  purchaseOrder: z.object({ id, number: z.string() }),
+  branchId: id,
+  orderDate: date,
+  lines: z.array(supplierPortalOrderLineSchema),
+});
+
 export const supplierPortalShipmentSchema = z.object({
   expectedReceipt: z.object({
     id,
@@ -149,3 +181,5 @@ export type InviteSupplierUserResult = z.infer<typeof inviteSupplierUserResultSc
 export type SupplierPackingListImport = z.infer<typeof supplierPackingListImportSchema>;
 export type SupplierCommitPackingList = z.infer<typeof supplierCommitPackingListSchema>;
 export type SupplierPortalHome = z.infer<typeof supplierPortalHomeSchema>;
+export type SupplierPortalOrderDetail = z.infer<typeof supplierPortalOrderDetailSchema>;
+export type SupplierPortalOrderLine = z.infer<typeof supplierPortalOrderLineSchema>;

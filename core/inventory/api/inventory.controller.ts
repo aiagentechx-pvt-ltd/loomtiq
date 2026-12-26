@@ -23,6 +23,7 @@ import { readLedger } from '../application/read-ledger';
 import { readLotInputs } from '../application/read-lot-inputs';
 import { readMovement } from '../application/read-movement';
 import { readMovements } from '../application/read-movements';
+import { readNearlyFullPlaces } from '../application/read-nearly-full-places';
 import { readPutAwayQueue } from '../application/read-put-away-queue';
 import { readPutAwaySuggestions } from '../application/read-put-away-suggestions';
 import { readStockStateLabels } from '../application/read-labels';
@@ -201,6 +202,14 @@ export class InventoryController {
   @RequirePermission(permissionKey(placeRuleView))
   async placesWithoutZone(@Req() request: InventoryRequest, @Query() query: unknown) {
     return { ['data']: await readPlacesWithoutZone(reader(request, this.deps), query) };
+  }
+
+  @Get(routeOf(placeRulePaths.nearlyFull))
+  @RequirePermission(permissionKey(stockView))
+  async nearlyFullPlaces(@Req() request: InventoryRequest) {
+    return {
+      ['data']: await readNearlyFullPlaces(reader(request, this.deps), readPorts(this.deps)),
+    };
   }
 
   @Post(routeOf(placeRulePaths.rules))

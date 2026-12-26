@@ -1,8 +1,7 @@
 import { AuthError } from '@loomtiq/auth';
-import { asUser, useTestDatabase, type SeededUser } from '@loomtiq/testing';
+import { useTestDatabase, type SeededUser } from '@loomtiq/testing';
 import { executeCommand, WriteError, WriteErrorCode } from '@loomtiq/write';
 import { readCountMeasures } from '../../application/read-count-measures';
-import { stockCountLine } from '../../infra/stock-count-schema';
 import {
   cancelStockCountCommand,
   finishCountingCommand,
@@ -29,15 +28,14 @@ import { inventoryHttpRequest, measuresController } from './inventory-http-fixtu
 import {
   cancelBody,
   finishBody,
-  insertStockCount,
   openBody,
   postBody,
   readStoredCount,
   readStoredLines,
   receiveMany,
   recordBody,
+  seedOneLineCount,
   seedStockCountSeries,
-  type StockCountFixtureState,
 } from './stock-count-fixture';
 import { stockReaderOf } from './stock-read-fixture';
 
@@ -54,44 +52,6 @@ const COUNT_KEYS = new Set([
   'inventory.stock-count.approve',
   'inventory.stock-count.cancel',
 ]);
-
-interface CountInput {
-  readonly state?: StockCountFixtureState;
-  readonly postedOn?: string;
-  readonly onBranch?: 0 | 1;
-}
-
-/** Stores a count of one line that matched the record. */
-async function seedMatchedCount({ state = 'posted', postedOn, onBranch = 0 }: CountInput) {
-  const locationId = await seedLocation('storage', onBranch);
-  const itemId = await seedItem({ unit: 'NAR' });
-  const received = await receiveStockAt(itemId, locationId, { ...qty('5', 'NAR'), onBranch });
-  const { id } = await insertStockCount(database, {
-    locationIds: [locationId],
-    state,
-    onBranch,
-    postedOn,
-  });
-  const user = clerk();
-  await asUser(database, user, (tx) =>
-    tx.insert(stockCountLine).values({
-      tenantId: user.tenantId,
-      branchId: branchId(onBranch),
-      createdBy: user.id,
-      updatedBy: user.id,
-      stockCountId: id,
-      lineNo: 1,
-      stockKeyId: received.data.lines[0]?.toStockKeyId ?? '',
-      expectedBase: '5',
-      countedValue: '5',
-      countedUnit: 'NAR',
-      countedBase: '5',
-      countedById: user.id,
-      countedByName: 'Sample Counter',
-      countedAt: new Date('2026-12-14T09:00:00Z'),
-    }),
-  );
-}
 
 async function readAccuracy(user: SeededUser = clerk(), onBranch: 0 | 1 = 0) {
   const { accuracy } = await readCountMeasures(stockReaderOf(database, user), {
@@ -174,8 +134,8 @@ describe('count measures', () => {
   });
 
   it('#1278 TC3 leaves out counts in review and cancelled counts', async () => {
-    await seedMatchedCount({ state: 'review' });
-    await seedMatchedCount({ state: 'cancelled' });
+    await seedOneLineCount(database, { state: 'review' });
+    await seedOneLineCount(database, { state: 'cancelled' });
 
     expect(await readAccuracy()).toEqual({ current: NO_LINES, previous: NO_LINES });
   });
@@ -185,7 +145,7 @@ describe('count measures', () => {
     const thisWeek = ['2026-12-21', '2026-12-24'];
     const outside = ['2026-12-13', '2026-12-18', '2026-12-20'];
     for (const postedOn of [...lastWeek, ...thisWeek, ...outside]) {
-      await seedMatchedCount({ postedOn });
+      await seedOneLineCount(database, { postedOn });
     }
 
     expect(await readAccuracy()).toEqual({
@@ -224,14 +184,14 @@ describe('count measures', () => {
   });
 
   it('#1278 TC5 counts only the active branch, also for a user who sees both', async () => {
-    await seedMatchedCount({ postedOn: BUSINESS_DATE, onBranch: 1 });
+    await seedOneLineCount(database, { postedOn: BUSINESS_DATE, onBranch: 1 });
 
     expect((await readAccuracy(clerk(), 0)).current).toEqual(NO_LINES);
     expect((await readAccuracy(clerk(), 1)).current).toEqual({ matchedLines: 1, countedLines: 1 });
   });
 
   it('#1278 TC5 counts nothing of another tenant', async () => {
-    await seedMatchedCount({ postedOn: BUSINESS_DATE });
+    await seedOneLineCount(database, { postedOn: BUSINESS_DATE });
     const stranger = database.fixture.tenants[1]?.users.corporate;
     if (stranger === undefined) throw new Error('The fixture needs a second tenant.');
 
@@ -239,7 +199,7 @@ describe('count measures', () => {
   });
 
   it("#1278 TC5 the route answers for the active branch's business date", async () => {
-    await seedMatchedCount({ postedOn: BUSINESS_DATE });
+    await seedOneLineCount(database, { postedOn: BUSINESS_DATE });
     const controller = measuresController(database, { businessDateOf: async () => BUSINESS_DATE });
 
     expect(await controller.countMeasures(inventoryHttpRequest(branchId()), THIS_WEEK)).toEqual({

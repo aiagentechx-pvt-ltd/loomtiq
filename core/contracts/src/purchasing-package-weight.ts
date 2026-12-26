@@ -27,7 +27,8 @@ export const packageWeightPaths = {
 const percent = quantitySchema.shape.value;
 const signedPercent = signedQuantitySchema.shape.value;
 const toleranceSchema = z.object({ overPercent: percent, underPercent: percent });
-const reasonRef = z.object({ code, label: z.string() });
+/** A pack's reason with its words, as every reason list of the receiving screens gives it. */
+export const reasonRef = z.object({ code, label: z.string() });
 
 /** One weighing of one declared package on a draft goods receipt. Weighing again adds a row; the latest counts. */
 export const recordPackageWeightSchema = z.object({
