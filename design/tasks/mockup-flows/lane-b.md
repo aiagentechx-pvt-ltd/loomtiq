@@ -12,6 +12,7 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Files:** `ui/posting-banner.tsx`, `ui/gate-screen.tsx`, stories, catalogue keys `gate.posting.*`
 - **Copy this:** `core/inventory/ui/watch-out-card.tsx`, an alert with a count and an action
 - **After:** nothing in this plan
+- **Order against other work:** `gate-screen.tsx` is also changed by GS19, GS20, GS33 and GS34: they merge after this task, keeping both additions.
 - **Out of scope:** Reading the figure (GP12).
 - **Size:** about 90 lines
 - **Review:** Usual review.
@@ -32,6 +33,7 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Files:** `src/modules/integration/posting-state.ts` (new), `src/modules/purchasing/inbound-page.tsx`, `src/modules/purchasing/receiving-page.tsx`, `src/modules/gate/gate-page.tsx`, `src/modules/overview/postings-tile.tsx`, specs
 - **Copy this:** `src/modules/overview/postings-tile.tsx`, which then uses the same reader
 - **After:** RC12, GP13
+- **Order against other work:** `gate-page.tsx` is also changed by GS19, GS20, GS21, GS33 and GS34: they merge after this task, keeping both additions.
 - **Out of scope:** Drawing it (RC12, GP13).
 - **Size:** about 180 lines
 - **Review:** Usual review.
@@ -113,6 +115,7 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Files:** `application/read-pass-register.ts` (new), `application/ports.ts` (two optional ports), `api/gate.controller.ts`, `domain/name.ts`, `README.md`
 - **Copy this:** `application/arrivals.ts`, and `domain/page-cursor.ts` for the paging
 - **After:** GP1
+- **Order against other work:** `application/ports.ts`, `api/gate.controller.ts` and `domain/name.ts` are also changed by GS7, GS8, GS9, GS10, GS12, GS26, GS28, GS37, GS38 and GS40: one at a time, keep both additions.
 - **Out of scope:** A pass table of its own.
 - **Size:** about 260 lines
 - **Review:** Usual review.
@@ -135,7 +138,7 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Files:** `src/modules/ports.ts`, `src/modules/ports.spec.ts`, one integration spec in `src/integration/`
 - **Copy this:** How `lookupExpectedReceipts` is wired in the same file
 - **After:** GP2, GP3, GP4
-- **Order against other work:** `ports.ts` is also changed by #1517, #1518 and #1557: one at a time, keep both additions.
+- **Order against other work:** `ports.ts` is also changed by #1517, #1518 and #1557: one at a time, keep both additions. Order: #1517, #1518, #1557, then this task, then GS17, each task keeping the others' additions.
 - **Out of scope:** Logic: the host only wires.
 - **Size:** about 90 lines
 - **Review:** Usual review.
@@ -190,20 +193,19 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 
 - **Tag:** Mockup. **Covers:** SUP-Home.
 - **Module:** `core/contracts`
-- **Goal:** The portal contract has the lines of one order, without prices.
+- **Goal:** The portal contract has the lines of one order.
 - **Contract:** This task is the contract.
 - **Generator:** none
 - **Files:** `src/supplier-portal.ts`, `tests/`
 - **Copy this:** `supplierPortalPaths` and the home read in the same file
 - **After:** nothing in this plan
-- **Out of scope:** Prices (W22). Accepting an order (W2).
+- **Out of scope:** Accepting an order (W2). The price of a line is SP1, which adds the field and its test.
 - **Size:** about 70 lines
 - **Review:** Usual review.
 
 | AC  | Given                              | When         | Then                                                                | Test                    |
 | --- | ---------------------------------- | ------------ | ------------------------------------------------------------------- | ----------------------- |
 | AC1 | An order with two lines            | It is parsed | Each line has the ordered, received and open quantity with its unit | TC1 describes the lines |
-| AC2 | An order read that carries a price | It is parsed | The price is dropped                                                | TC2 carries no price    |
 
 ## GP9: A supplier reads one of its orders
 
@@ -215,7 +217,7 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Files:** `application/read-supplier-order.ts` (new), `infra/supplier-portal-queries.ts`, `api/supplier-portal.controller.ts`
 - **Copy this:** `application/read-supplier-portal-home.ts`
 - **After:** GP8
-- **Out of scope:** Prices, and everything in W2.
+- **Out of scope:** Everything in W2. The price of a line is SP2.
 - **Size:** about 200 lines
 - **Review:** An independent review of the supplier scope.
 
@@ -236,7 +238,7 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Files:** `ui/supplier-order-screen.tsx` (new), `ui/supplier-home-tables.tsx`, `ui/packing-list-upload.tsx`, `ui/supplier-portal-api.ts`, `ui/http-supplier-portal-api.ts`, `ui/memory-supplier-portal-api.ts`, stories, catalogue keys `purchasing.supplierPortal.order.*`
 - **Copy this:** `ui/purchase-order-detail.tsx`
 - **After:** GP9
-- **Out of scope:** Prices, accept, reject, revisions.
+- **Out of scope:** Accept, reject, revisions. The price column is SP3.
 - **Size:** about 260 lines
 - **Review:** Usual review.
 
@@ -256,7 +258,7 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Files:** `src/modules/supplier-routes.ts`, a page file beside the other supplier pages, specs
 - **Copy this:** The gate pass route in `src/modules/supplier-routes.ts`
 - **After:** GP10
-- **Out of scope:** Prices (W22), and everything in W2.
+- **Out of scope:** Everything in W2.
 - **Size:** about 60 lines
 - **Review:** Usual review.
 

@@ -11,6 +11,7 @@ import {
   reference,
 } from './inventory-commands';
 import { quantitySchema } from './inventory-read';
+import { trimmedText } from './item-master';
 import { currencyCode, unitPriceSchema } from './money';
 import {
   declaredUnitSchema,
@@ -389,6 +390,14 @@ const goodsReceiptHeader = {
   deliveryNoteRef: reference.nullable(),
   vehicleRef: reference.nullable(),
   photoFileIds: z.array(id).max(purchasingLimits.photosPerReceiptMax).default([]),
+  /**
+   * What the clerk writes about the delivery. Left out: the stored note stays; null or a blank text
+   * clears it. No default: it would change the payload hash of a draft sent again (ADR-0008 §3).
+   */
+  note: trimmedText(inventoryCommandLimits.noteLength, inventoryCommandMessages.noteTooLong)
+    .transform((text) => (text === '' ? null : text))
+    .nullable()
+    .optional(),
 };
 
 export const saveGoodsReceiptDraftSchema = z

@@ -10,7 +10,9 @@ import {
   ReceivingScreen,
   type ReceivingScreenProps,
 } from '@loomtiq/purchasing/ui';
+import type { MenuResponse } from '../../session/menu';
 import { useSession } from '../../session/session';
+import { usePostingState } from '../integration/posting-state';
 import { allows, allowsScreen } from '../registry';
 import { ConfirmedNextSteps } from './confirmed-next-steps';
 import { receivingReasonOptions } from './receiving-reasons';
@@ -72,6 +74,16 @@ function useReviewStepParam() {
   return { view, changeView };
 }
 
+/** These are the exact rights the work needs; any other right on the screen is not enough. */
+function PermittedNextSteps({ menu }: { menu: MenuResponse }) {
+  return (
+    <ConfirmedNextSteps
+      canViewWorklist={allows(menu, 'quality.request.view')}
+      canPutAway={allows(menu, 'inventory.put-away.save')}
+    />
+  );
+}
+
 /** Route chunk. Receiving loads with this page, not with the shell entry. */
 export default function ReceivingPage() {
   const session = useSession();
@@ -83,6 +95,7 @@ export default function ReceivingPage() {
   const [confirmedExpectedReceiptId, setConfirmedExpectedReceiptId] = useState<string | null>(null);
   const { locations, defaultLocationId, ready } = useReceivingLocations();
   const menu = session.menu;
+  const { postings } = usePostingState(menu);
   const expectedReceiptId = (params['*'] ?? '').split('/').find((part) => part !== '');
   const { view, changeView } = useReviewStepParam();
 
@@ -113,6 +126,7 @@ export default function ReceivingPage() {
         locations={locations}
         reasonOptions={receivingReasonOptions}
         canApprove={allows(menu, 'purchasing.goods-receipt.approve')}
+        postings={postings}
         view={view}
         onViewChange={changeView}
         onPrintLabels={
@@ -126,13 +140,7 @@ export default function ReceivingPage() {
           setConfirmedExpectedReceiptId(expectedReceiptId);
         }}
       />
-      {/* These are the exact rights the work needs; any other right on the screen is not enough. */}
-      {confirmedExpectedReceiptId === expectedReceiptId ? (
-        <ConfirmedNextSteps
-          canViewWorklist={allows(menu, 'quality.request.view')}
-          canPutAway={allows(menu, 'inventory.put-away.save')}
-        />
-      ) : null}
+      {confirmedExpectedReceiptId === expectedReceiptId ? <PermittedNextSteps menu={menu} /> : null}
     </Stack>
   );
 }

@@ -12,9 +12,11 @@ import { permissionKey, RequirePermission } from '@loomtiq/auth';
 import { executeCommand } from '@loomtiq/write';
 import { requirePort } from '../application/refusal';
 import { cancelOrderCommand } from '../application/cancel-order';
+import { closeOrderCommand } from '../application/close-order';
+import { completeOrderCommand } from '../application/complete-order';
 import { releaseOrderCommand } from '../application/release-order';
 import { saveOrderCommand } from '../application/save-order';
-import { orderApprove, orderCancel, orderSave } from '../domain/permissions';
+import { orderApprove, orderCancel, orderEdit, orderSave } from '../domain/permissions';
 import { writeCallerOf, type ProductionDeps } from './deps';
 import { activeBranchOf, type ProductionRequest } from './request';
 import { PRODUCTION_DEPS } from './tokens';
@@ -45,6 +47,26 @@ export class OrderController {
     const branchId = activeBranchOf(request);
     const businessDate = await requirePort(ports.businessDateOf, 'businessDateOf')(branchId);
     const command = releaseOrderCommand({ branchId, businessDate, ports });
+    return executeCommand(await writeCallerOf(this.deps, request), command, body);
+  }
+
+  /** Ends the production of an order: its output is in stock and inspected. */
+  @Post('complete')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(orderEdit))
+  async complete(@Req() request: ProductionRequest, @Body() body: unknown) {
+    const { ports } = this.deps;
+    const command = completeOrderCommand({ branchId: activeBranchOf(request), ports });
+    return executeCommand(await writeCallerOf(this.deps, request), command, body);
+  }
+
+  /** Ends the review of a completed order, and stores its yield and loss. */
+  @Post('close')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(orderApprove))
+  async close(@Req() request: ProductionRequest, @Body() body: unknown) {
+    const { ports } = this.deps;
+    const command = closeOrderCommand({ branchId: activeBranchOf(request), ports });
     return executeCommand(await writeCallerOf(this.deps, request), command, body);
   }
 

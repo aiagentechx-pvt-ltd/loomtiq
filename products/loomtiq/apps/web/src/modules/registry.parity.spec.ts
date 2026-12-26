@@ -104,8 +104,9 @@ describe('route catalogue', () => {
       'purchasing.supplier-portal.view',
       'purchasing.supplier-portal.view',
       'purchasing.supplier-portal.view',
+      'purchasing.supplier-portal.view',
     ]);
-    // The portal permission is listed once for each of the three supplier routes.
+    // The portal permission is listed once for each of the four supplier routes.
     for (const route of webRoutes) {
       expect(keys.has(route.permission)).toBe(true);
     }
@@ -139,6 +140,7 @@ describe('route catalogue', () => {
         'labelling/printers',
         'labelling/jobs',
         'purchasing/supplier',
+        'purchasing/supplier/orders/*',
         'purchasing/supplier/packing-list',
         'purchasing/supplier/gate-pass/*',
         'quality/worklist',
@@ -435,14 +437,15 @@ describe('route catalogue', () => {
     expect(routes.every((route) => route.ownsFrame)).toBe(true);
   });
 
-  it('SUP-W03 TC3 lists the three supplier routes, the gate pass owning its frame', () => {
+  it('SUP-W03 TC3 lists the four supplier routes, the order and the gate pass owning their frame', () => {
     expect(
       supplierRoutes.map((route) => [route.path, route.ownsFrame === true, route.parent ?? null]),
     ).toEqual([
       ['purchasing/supplier', false, null],
+      ['purchasing/supplier/orders/*', true, 'purchasing/supplier'],
       ['purchasing/supplier/packing-list', false, 'purchasing/supplier'],
       ['purchasing/supplier/gate-pass/*', true, 'purchasing/supplier'],
     ]);
-    expect(webRoutes.slice(-3)).toEqual(supplierRoutes);
+    expect(webRoutes.slice(-supplierRoutes.length)).toEqual(supplierRoutes);
   });
 });
