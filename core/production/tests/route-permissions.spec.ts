@@ -6,7 +6,7 @@ import { RecipeController } from '../api/recipe.controller';
 import { permissions } from '../index';
 
 const { list, detail, saveVersion, publishVersion, retireVersion } = RecipeController.prototype;
-const { dispense, acceptDeviation, finishLine } = FloorController.prototype;
+const { dispense, acceptDeviation, finishLine, addExtraLine } = FloorController.prototype;
 
 describe('production routes check their own action', () => {
   it.each([
@@ -21,6 +21,7 @@ describe('production routes check their own action', () => {
     ['#1504 dispense', dispense, 'production.dispensing.save'],
     ['#1507 TC2 acceptDeviation', acceptDeviation, 'production.dispensing.approve'],
     ['#1507 finishLine', finishLine, 'production.dispensing.save'],
+    ['#1508 TC6 addExtraLine', addExtraLine, 'production.dispensing.save'],
   ])('%s requires %s, a registered key', (_route, handler, key) => {
     expect(Reflect.getMetadata(REQUIRED_PERMISSION, handler)).toBe(key);
     expect(permissions.map(permissionKey)).toContain(key);

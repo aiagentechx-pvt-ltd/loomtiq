@@ -35,7 +35,7 @@ export const auditedOutputs = (
     ),
   );
 
-/** One row for each line a release copied. */
+/** One row for each line that came to an order. */
 export const auditedLines = (lines: readonly OrderLineRow[]): AuditedRow[] =>
   lines.map(({ id, branchId, ...line }) =>
     auditedInsertOrDelete(
@@ -47,6 +47,8 @@ export const auditedLines = (lines: readonly OrderLineRow[]): AuditedRow[] =>
         item_id: line.itemId,
         variant_id: line.variantId,
         stage: line.stage,
+        is_extra: line.isExtra,
+        extra_reason_code: line.extraReasonCode,
         exact_value: plainFigure(line.exactValue),
         exact_unit: line.exactUnit,
         rounded_value: plainFigure(line.roundedValue),

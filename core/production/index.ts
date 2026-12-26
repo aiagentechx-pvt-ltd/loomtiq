@@ -7,6 +7,7 @@ export type {
   ProductionPorts,
   StockRecord,
 } from './application/ports';
+export { addExtraLineCommand } from './application/add-extra-line';
 export { acceptDeviationCommand } from './application/accept-deviation';
 export { cancelOrderCommand } from './application/cancel-order';
 export { dispenseCommand } from './application/dispense';
@@ -19,3 +20,4 @@ export { saveOrderCommand } from './application/save-order';
 export { saveRecipeVersionCommand } from './application/save-recipe-version';
 export { moduleName, permissions, postgresSchema } from './domain';
 export { production } from './infra';
+export { extraLineReasonsPackSchema, productionPackTopics } from './pack/extra-line-reasons-topic';

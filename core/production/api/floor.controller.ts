@@ -11,6 +11,7 @@ import {
 import { permissionKey, RequirePermission } from '@loomtiq/auth';
 import { executeCommand } from '@loomtiq/write';
 import { acceptDeviationCommand } from '../application/accept-deviation';
+import { addExtraLineCommand } from '../application/add-extra-line';
 import { dispenseCommand } from '../application/dispense';
 import { finishLineCommand } from '../application/finish-line';
 import { requirePort } from '../application/refusal';
@@ -55,6 +56,16 @@ export class FloorController {
   async finishLine(@Req() request: ProductionRequest, @Body() body: unknown) {
     const { ports } = this.deps;
     const command = finishLineCommand({ branchId: activeBranchOf(request), ports });
+    return executeCommand(await writeCallerOf(this.deps, request), command, body);
+  }
+
+  /** Adds a line beyond the recipe. What it asks for is dispensed afterwards, like any other line. */
+  @Post('extra-lines')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(dispensingSave))
+  async addExtraLine(@Req() request: ProductionRequest, @Body() body: unknown) {
+    const { ports } = this.deps;
+    const command = addExtraLineCommand({ branchId: activeBranchOf(request), ports });
     return executeCommand(await writeCallerOf(this.deps, request), command, body);
   }
 }

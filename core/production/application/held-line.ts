@@ -22,15 +22,21 @@ export async function requireOrderIdOfLine(
   return orderId;
 }
 
+/** The status an order has after a dispensing. Refused when it takes none; `field` is where the request names the order. */
+export function requireTakesDispensing(order: OrderRow, field: string) {
+  const posting = judgePosting(statusOf(order), 'dispensing');
+  if (posting.kind === 'refused') {
+    throw new ProductionRefusal(posting.refusal, field, posting.detail);
+  }
+  return posting.statusAfter;
+}
+
 /**
  * A line that still takes a dispensing, and the status its order has after the first one. The caller
  * holds the order, so nobody finishes the line or adds to its total meanwhile.
  */
 export async function openLineOf(tx: AppDatabase, order: OrderRow, orderLineId: string) {
-  const posting = judgePosting(statusOf(order), 'dispensing');
-  if (posting.kind === 'refused') {
-    throw new ProductionRefusal(posting.refusal, LINE_FIELD, posting.detail);
-  }
+  const statusAfter = requireTakesDispensing(order, LINE_FIELD);
   const line = await readLine(tx, orderLineId);
   if (line === null) {
     throw new Error(`Order line ${orderLineId} is gone, but lines are never deleted.`);
@@ -39,7 +45,7 @@ export async function openLineOf(tx: AppDatabase, order: OrderRow, orderLineId: 
     const { lineFinished } = productionFloorErrors;
     throw new ProductionRefusal(lineFinished, LINE_FIELD, `line ${line.lineNumber}`);
   }
-  return { line, statusAfter: posting.statusAfter };
+  return { line, statusAfter };
 }
 
 /**

@@ -1,4 +1,4 @@
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, max } from 'drizzle-orm';
 import type { productionOrderEventReasons, productionOrderStatuses } from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
@@ -234,7 +234,7 @@ interface Release {
 
 /**
  * Gives a draft its number, lines, outputs and event. This is the only place that copies
- * a recipe, so what a released order asks for never changes (ADR-0039 D3). The caller holds the order's lock.
+ * a recipe, so the lines of the recipe never change what they ask for (ADR-0039 D3). The caller holds the order's lock.
  */
 export async function releaseDraftOrder(
   tx: AppDatabase,
@@ -319,4 +319,36 @@ export async function finishOrderLine(
   if (changed.length === 0) {
     throw new Error(`Order line ${id} is not at the version ${version} that was locked.`);
   }
+}
+
+type NewExtraLine = Pick<
+  OrderLineRow,
+  | 'itemId'
+  | 'variantId'
+  | 'exactValue'
+  | 'exactUnit'
+  | 'roundedValue'
+  | 'baseUnit'
+  | 'underPercent'
+  | 'overPercent'
+  | 'extraReasonCode'
+> & { readonly stamp: WriteStamp };
+
+/** A line beyond the recipe, with the next number of its order. The caller holds the order, so no two lines get one number. */
+export async function insertExtraLine(
+  tx: AppDatabase,
+  { id, branchId }: Pick<OrderRow, 'id' | 'branchId'>,
+  { stamp, ...line }: NewExtraLine,
+): Promise<OrderLineRow> {
+  const [last] = await tx
+    .select({ lineNumber: max(productionOrderLine.lineNumber) })
+    .from(productionOrderLine)
+    .where(eq(productionOrderLine.orderId, id));
+  const lineNumber = (last?.lineNumber ?? 0) + 1;
+  const row = { ...partOf({ id, branchId, stamp }), ...line, lineNumber, isExtra: true };
+  const [inserted] = await tx.insert(productionOrderLine).values(row).returning();
+  if (inserted === undefined) {
+    throw new Error(`The extra line of order ${id} was not stored.`);
+  }
+  return inserted;
 }
